@@ -1,0 +1,1577 @@
+{
+  "date": "2026-12-16",
+  "platform": "Windows Electron",
+  "direct": [
+    {
+      "name": "NC1",
+      "api": "musicapi.haitangw.net/music/wy.php",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "seconds": 167.955,
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.272653,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.191383,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "iot102.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "iot102.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC2",
+      "api": "metings.qjqq.cn/Song_V1",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "seconds": 167.955,
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.261043,
+        "peak": 609,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.142041,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "m801.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m801.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC3",
+      "api": "api.bileizhen.top/api/netease",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "seconds": 167.955,
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.310385,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.281319,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          302,
+          302
+        ],
+        "media": [
+          {
+            "host": "m701.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m801.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC4",
+      "api": "api.qijieya.cn/meting/",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "seconds": 167.955,
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 2
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.023039,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.280366,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          302,
+          302
+        ],
+        "media": [
+          {
+            "host": "m801.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m701.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC5",
+      "api": "metingapi.nanorocky.top/",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "seconds": 167.955,
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 2
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.002721,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.002519,
+        "peak": 609,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          302,
+          302
+        ],
+        "media": [
+          {
+            "host": "m801.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m801.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC6",
+      "api": "api.byfuns.top/1/",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "seconds": 167.955,
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 2
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.290068,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.002721,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "m701.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m701.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "QQ1",
+      "api": "api.xunhuisi.store/API/QQMusic/Song.php",
+      "quality": 128000,
+      "title": "Gracie's Theme",
+      "seconds": 340,
+      "download": {
+        "state": "已完成",
+        "bytes": 8236028,
+        "format": "m4a",
+        "actual": "QQ",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 340.742,
+        "sha256": "57613d569b82d8783a93854410747bdd093b7c3460650d56b33b95ae7febc48b"
+      },
+      "local": {
+        "seconds": 2.287992,
+        "peak": 328,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.096852,
+        "peak": 375,
+        "source": "QQ",
+        "quality": "M4A · ≈194 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "isure6.stream.qqmusic.qq.com",
+            "status": 200,
+            "range": false,
+            "size": 8236028
+          },
+          {
+            "host": "isure6.stream.qqmusic.qq.com",
+            "status": 206,
+            "range": true,
+            "size": 8236028
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "KW1",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "seconds": 220,
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.30458,
+        "peak": 328,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.162358,
+        "peak": 328,
+        "source": "KW",
+        "quality": "M4A · ≈97 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          },
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 2664782
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "KW2",
+      "api": "music.nxinxz.com/kw.php",
+      "quality": 320000,
+      "title": "Baptism",
+      "seconds": 220,
+      "download": {
+        "state": "已完成",
+        "bytes": 8819182,
+        "format": "mp3",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "c59227b04c365ff6dc1ee4f71117855e1c370648b20fd25aee2ea9f1fbdf9bf9"
+      },
+      "local": {
+        "seconds": 2.249433,
+        "peak": 328,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.092698,
+        "peak": 328,
+        "source": "KW",
+        "quality": "MP3 · ≈321 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "car-lw.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 8819182
+          },
+          {
+            "host": "car-lw.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 8819182
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "KG1",
+      "api": "trackercdn.kugou.com/i/v2/",
+      "quality": 128000,
+      "title": "城南花已开 (钢琴版)",
+      "seconds": 167,
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "KG",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.281361,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.232018,
+        "peak": 609,
+        "source": "KG",
+        "quality": "MP3 · ≈129 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "fspc.kugou.com",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "fspc.kugou.com",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "FS1",
+      "api": "mobileapi.5sing.kugou.com/song/getSongUrl",
+      "quality": 128000,
+      "title": "轻音乐",
+      "seconds": 0,
+      "download": {
+        "state": "已完成",
+        "bytes": 2653666,
+        "format": "mp3",
+        "actual": "FS",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 165.825,
+        "sha256": "474cf90298839c56a022c49e6647f749318df2bc6c16adcac07f58b542c0e427"
+      },
+      "local": {
+        "seconds": 2.031746,
+        "peak": 188,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.150748,
+        "peak": 188,
+        "source": "FS",
+        "quality": "MP3"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "wsaudiobssdlbig.kugou.com",
+            "status": 200,
+            "range": false,
+            "size": 2653666
+          },
+          {
+            "host": "wsaudiobssdlbig.kugou.com",
+            "status": 206,
+            "range": true,
+            "size": 2653666
+          }
+        ],
+        "failures": []
+      }
+    }
+  ],
+  "switched": [
+    {
+      "name": "NC1",
+      "api": "musicapi.haitangw.net/music/wy.php",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "artist": "Killed by Moy",
+      "seconds": 167.955,
+      "reference": "1445583737",
+      "from": "QQ",
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.034654,
+        "peak": 609,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.220408,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "iot102.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "iot202.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "iot202.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC2",
+      "api": "metings.qjqq.cn/Song_V1",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "artist": "Killed by Moy",
+      "seconds": 167.955,
+      "reference": "1445583737",
+      "from": "QQ",
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.279518,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.049161,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "m801.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m701.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "m701.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC3",
+      "api": "api.bileizhen.top/api/netease",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "artist": "Killed by Moy",
+      "seconds": 167.955,
+      "reference": "1445583737",
+      "from": "QQ",
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.272131,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.169287,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          302,
+          302
+        ],
+        "media": [
+          {
+            "host": "m701.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m701.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "m701.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC4",
+      "api": "api.qijieya.cn/meting/",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "artist": "Killed by Moy",
+      "seconds": 167.955,
+      "reference": "1445583737",
+      "from": "QQ",
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.002721,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.072381,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          302,
+          302
+        ],
+        "media": [
+          {
+            "host": "m801.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m701.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "m701.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC5",
+      "api": "metingapi.nanorocky.top/",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "artist": "Killed by Moy",
+      "seconds": 167.955,
+      "reference": "1445583737",
+      "from": "QQ",
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.011429,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.023039,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          302,
+          302
+        ],
+        "media": [
+          {
+            "host": "m701.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m801.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "m801.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "NC6",
+      "api": "api.byfuns.top/1/",
+      "quality": 128000,
+      "title": "城南花已开（钢琴版）",
+      "artist": "Killed by Moy",
+      "seconds": 167.955,
+      "reference": "1445583737",
+      "from": "QQ",
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "NC",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.002721,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.133333,
+        "peak": 563,
+        "source": "NC",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "m701.music.126.net",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "m801.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "m801.music.126.net",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "QQ1",
+      "api": "api.xunhuisi.store/API/QQMusic/Song.php",
+      "quality": 128000,
+      "title": "Gracie's Theme",
+      "artist": "Paul Cardall",
+      "seconds": 340,
+      "reference": "000qfQ3N0tK6pQ",
+      "from": "NC",
+      "download": {
+        "state": "已完成",
+        "bytes": 8236028,
+        "format": "m4a",
+        "actual": "QQ",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 340.742,
+        "sha256": "57613d569b82d8783a93854410747bdd093b7c3460650d56b33b95ae7febc48b"
+      },
+      "local": {
+        "seconds": 2.002721,
+        "peak": 328,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.278898,
+        "peak": 375,
+        "source": "QQ",
+        "quality": "M4A · ≈194 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "isure6.stream.qqmusic.qq.com",
+            "status": 200,
+            "range": false,
+            "size": 8236028
+          },
+          {
+            "host": "isure6.stream.qqmusic.qq.com",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "isure6.stream.qqmusic.qq.com",
+            "status": 206,
+            "range": true,
+            "size": 8236028
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "KW1",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "1496071",
+      "from": "NC",
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.011429,
+        "peak": 422,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.110113,
+        "peak": 328,
+        "source": "KW",
+        "quality": "M4A · ≈97 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          },
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 2664782
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "KW2",
+      "api": "music.nxinxz.com/kw.php",
+      "quality": 320000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "1496071",
+      "from": "NC",
+      "download": {
+        "state": "已完成",
+        "bytes": 8819182,
+        "format": "mp3",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "c59227b04c365ff6dc1ee4f71117855e1c370648b20fd25aee2ea9f1fbdf9bf9"
+      },
+      "local": {
+        "seconds": 2.272653,
+        "peak": 328,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.310385,
+        "peak": 609,
+        "source": "KW",
+        "quality": "MP3 · ≈321 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "car-lw.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 8819182
+          },
+          {
+            "host": "car-lw.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "car-lw.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 8819182
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "KG1",
+      "api": "trackercdn.kugou.com/i/v2/",
+      "quality": 128000,
+      "title": "城南花已开 (钢琴版)",
+      "artist": "嗼念倾",
+      "seconds": 167,
+      "reference": "265053481",
+      "from": "NC",
+      "download": {
+        "state": "已完成",
+        "bytes": 2688357,
+        "format": "mp3",
+        "actual": "KG",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 167.994,
+        "sha256": "4a1b67c656083c57ed1fc36147b00b7ef615370de74dbbd7fe3e02ed63169339"
+      },
+      "local": {
+        "seconds": 2.281361,
+        "peak": 563,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.092698,
+        "peak": 563,
+        "source": "KG",
+        "quality": "MP3 · ≈129 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "fspc.kugou.com",
+            "status": 200,
+            "range": false,
+            "size": 2688357
+          },
+          {
+            "host": "fspc.kugou.com",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "fspc.kugou.com",
+            "status": 206,
+            "range": true,
+            "size": 2688357
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "FS1",
+      "api": "mobileapi.5sing.kugou.com/song/getSongUrl",
+      "quality": 128000,
+      "title": "轻音乐",
+      "artist": "蓝颜木木",
+      "seconds": 165.825,
+      "reference": "yc_2392440",
+      "from": "NC",
+      "download": {
+        "state": "已完成",
+        "bytes": 2653666,
+        "format": "mp3",
+        "actual": "FS",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 165.825,
+        "sha256": "474cf90298839c56a022c49e6647f749318df2bc6c16adcac07f58b542c0e427"
+      },
+      "local": {
+        "seconds": 2.261043,
+        "peak": 281,
+        "source": "local"
+      },
+      "online": {
+        "matched": true,
+        "seconds": 2.002721,
+        "peak": 188,
+        "source": "FS",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200,
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "wsaudiobssdlbig.kugou.com",
+            "status": 206,
+            "range": true,
+            "size": 16384
+          },
+          {
+            "host": "wsaudiobssdlbig.kugou.com",
+            "status": 200,
+            "range": false,
+            "size": 2653666
+          },
+          {
+            "host": "wsaudiobssdlbig.kugou.com",
+            "status": 206,
+            "range": true,
+            "size": 16384
+          },
+          {
+            "host": "wsaudiobssdlbig.kugou.com",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "wsaudiobssdlbig.kugou.com",
+            "status": 206,
+            "range": true,
+            "size": 2653666
+          }
+        ],
+        "failures": []
+      }
+    }
+  ],
+  "recovery": [
+    {
+      "name": "outage",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "000GSBcE07UOuk",
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.281361,
+        "peak": 328,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.002721,
+        "peak": 422,
+        "source": "KW",
+        "quality": "M4A · ≈97 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          },
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 2664782
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "empty",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "000GSBcE07UOuk",
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.301678,
+        "peak": 328,
+        "source": "local"
+      },
+      "trace": {
+        "attempts": [
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          }
+        ],
+        "failures": []
+      }
+    },
+    {
+      "name": "drop",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "000GSBcE07UOuk",
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.272653,
+        "peak": 328,
+        "source": "local"
+      },
+      "trace": {
+        "attempts": [
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          }
+        ],
+        "failures": [
+          "drop"
+        ]
+      }
+    },
+    {
+      "name": "partial",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "000GSBcE07UOuk",
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.263946,
+        "peak": 328,
+        "source": "local"
+      },
+      "trace": {
+        "attempts": [
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          }
+        ],
+        "failures": [
+          "partial"
+        ]
+      }
+    },
+    {
+      "name": "short",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "000GSBcE07UOuk",
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.001901,
+        "peak": 422,
+        "source": "local"
+      },
+      "trace": {
+        "attempts": [
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          }
+        ],
+        "failures": [
+          "short"
+        ]
+      }
+    },
+    {
+      "name": "timeout",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "000GSBcE07UOuk",
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.00097,
+        "peak": 422,
+        "source": "local"
+      },
+      "trace": {
+        "attempts": [
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          }
+        ],
+        "failures": [
+          "timeout"
+        ]
+      }
+    },
+    {
+      "name": "postprobe",
+      "api": "musicapi.haitangw.net/music/kw.php",
+      "quality": 128000,
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "seconds": 220,
+      "reference": "000GSBcE07UOuk",
+      "download": {
+        "state": "已完成",
+        "bytes": 2664782,
+        "format": "m4a",
+        "actual": "KW",
+        "round": 1
+      },
+      "decode": {
+        "seconds": 220.413,
+        "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+      },
+      "local": {
+        "seconds": 2.033531,
+        "peak": 422,
+        "source": "local"
+      },
+      "online": {
+        "seconds": 2.140898,
+        "peak": 328,
+        "source": "KW",
+        "quality": "M4A · ≈97 kbps"
+      },
+      "trace": {
+        "attempts": [
+          200,
+          200
+        ],
+        "media": [
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 200,
+            "range": false,
+            "size": 2664782
+          },
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 1024
+          },
+          {
+            "host": "car-bj.kuwo.cn",
+            "status": 206,
+            "range": true,
+            "size": 2664782
+          }
+        ],
+        "failures": [
+          "probe",
+          "after-probe",
+          "after-probe"
+        ]
+      }
+    }
+  ],
+  "playback": {
+    "manual": {
+      "from": "NC",
+      "to": "QQ",
+      "clock": 5.148933,
+      "peak": 422,
+      "quality": "M4A · ≈193 kbps",
+      "api": "api.xunhuisi.store",
+      "status": 200
+    },
+    "automatic": {
+      "from": "NC",
+      "to": "KW",
+      "clock": 2.011429,
+      "peak": 516,
+      "quality": "MP3 · ≈128 kbps",
+      "api": "musicapi.haitangw.net",
+      "status": 200
+    }
+  }
+}

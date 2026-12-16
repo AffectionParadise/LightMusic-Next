@@ -1,16 +1,7 @@
+import { LazyTail } from './LazyTail'
+import { appendPage } from '../../core/appendPage'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Heart,
-  Link2,
-  MapPin,
-  MessageSquareText,
-  RefreshCw,
-  X
-} from 'lucide-react'
+import { Check, ChevronDown, Heart, Link2, MapPin, MessageSquareText, RefreshCw, X } from 'lucide-react'
 import {
   commentTerm,
   commentTimeFormatter,
@@ -149,13 +140,18 @@ const CommentRow = memo(function Row({ item, en, dates }: RowProps) {
       <div className="comment-content">
         <div className="comment-meta">
           <strong>{name}</strong>
-          {!!item.timestamp && <CommentTime timestamp={item.timestamp} dates={dates} />}
+          {item.timestamp ? (
+            <CommentTime timestamp={item.timestamp} dates={dates} />
+          ) : (
+            item.timeLabel && <time>{item.timeLabel}</time>
+          )}
           {item.location && (
             <span className="comment-place">
               <MapPin size={12} />
               {item.location}
             </span>
           )}
+          {item.score != null && <span className="comment-place">{item.score} / 10</span>}
           {item.likes > 0 && (
             <span
               className="comment-likes"
@@ -194,15 +190,44 @@ export function Comments(props: Props) {
 }
 
 function ThreadList({ track, en, close }: Props) {
-  const [history, move] = useState<string[]>(['']),
-    page = history.length,
+  const [page, move] = useState(1),
     [hot, sort] = useState(false),
     [retry, refresh] = useState(0)
   const [data, set] = useState<CommentPage>(),
     [failed, fail] = useState(false)
   const source = commentSource(track),
-    cursor = history[page - 1],
-    term = commentTerm(track, hot) + (cursor ? '.' + cursor : '')
+    term = commentTerm(track, hot)
+  const epoch = useRef(0)
+  async function moreComments() {
+    if (!data) return
+    const key = epoch.current
+    const next = await api.discover(
+      'comments',
+      term + (data.cursor ? '.' + data.cursor : ''),
+      page + 1,
+      source
+    )
+    if (key !== epoch.current) return
+    const prev = data.threads || []
+    const threads = appendPage(
+      prev,
+      next.threads || [],
+      (r) => r.id || JSON.stringify([r.author, r.timestamp, r.text])
+    )
+    const before = data.notes || [],
+      notes = appendPage(before, next.notes || [], (n) => n)
+    set({
+      ...next,
+      threads,
+      notes,
+      total: next.total ?? data.total,
+      more:
+        !!next.more &&
+        (threads !== prev || notes !== before) &&
+        (!next.cursor || next.cursor !== data.cursor)
+    })
+    move(page + 1)
+  }
   const dates = useMemo(() => commentTimeFormatter(en), [en])
   const cn = (a: string, b: string) => (en ? b : a)
   const dialog = useDialogFocus<HTMLElement>('comments')
@@ -212,10 +237,11 @@ function ThreadList({ track, en, close }: Props) {
     'kind' in track ? (track.image ? 'light://art/tile-' + entityKey(track) : undefined) : track.cover
   useEffect(() => {
     let active = true
+    move(1)
     fail(false)
     set(undefined)
     void api
-      .discover('comments', term, page, source)
+      .discover('comments', term, 1, source)
       .then((r) => {
         if (active) set(r)
       })
@@ -224,10 +250,10 @@ function ThreadList({ track, en, close }: Props) {
       })
     return () => {
       active = false
+      epoch.current++
     }
-  }, [term, source, page, retry])
+  }, [term, source, retry])
   useEffect(() => {
-    // A pagination button can lose focus as soon as it becomes disabled.
     function escape(e: KeyboardEvent) {
       if (e.key === 'Escape' && !e.isComposing) {
         e.preventDefault()
@@ -262,7 +288,11 @@ function ThreadList({ track, en, close }: Props) {
           />
           <div className="grow">
             <h2 title={title}>{title}</h2>
-            <p>{[by, sourceName(source)].filter(Boolean).join(' · ')}</p>
+            <p>
+              {[by, sourceName(source), data?.commentSource && sourceName(data.commentSource)]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
           </div>
           <Btn title={cn('关闭', 'Close')} click={close}>
             <X />
@@ -279,13 +309,13 @@ function ThreadList({ track, en, close }: Props) {
               items={en ? ['Latest', 'Top'] : ['最新', '热门']}
               change={(i) => {
                 if (hot === !!i) return
-                move([''])
+                set(undefined)
                 sort(!!i)
               }}
             />
           )}
         </div>
-        <div className="body" key={term + ':' + page} aria-live="polite" aria-busy={!data && !failed}>
+        <div className="body" key={term} aria-live="polite" aria-busy={!data && !failed}>
           {failed ? (
             <div className="comment-state">
               {cn('评论暂时无法加载', 'Comments unavailable')}
@@ -306,23 +336,7 @@ function ThreadList({ track, en, close }: Props) {
               {cn('暂无评论', 'No comments yet')}
             </div>
           )}
-        </div>
-        <div className="comment-pages">
-          <Btn
-            title={cn('上一页', 'Previous')}
-            disabled={page === 1 || (!data && !failed)}
-            click={() => move(history.slice(0, -1))}
-          >
-            <ChevronLeft />
-          </Btn>
-          <span>{en ? 'Page ' + page : '第 ' + page + ' 页'}</span>
-          <Btn
-            title={cn('下一页', 'Next')}
-            disabled={!data?.more || page >= 500}
-            click={() => move([...history, data?.cursor || ''])}
-          >
-            <ChevronRight />
-          </Btn>
+          {data?.more && page < 500 && <LazyTail key={page} en={en} load={moreComments} />}
         </div>
       </section>
     </div>

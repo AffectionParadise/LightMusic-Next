@@ -91,6 +91,8 @@
   text-align: center;
 }
 .discoveryTitle .recommendation-category {
-  max-width: clamp(82px, 16vw, 170px);
+  field-sizing: content;
+  min-width: 96px;
+  max-width: clamp(145px, 26vw, 340px);
   text-overflow: ellipsis;
 }

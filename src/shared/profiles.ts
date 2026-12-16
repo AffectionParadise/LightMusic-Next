@@ -1,8 +1,23 @@
 export const subPages = [
+  'playlistSubscribersId',
+  'radioDescId',
   'radioPostersId',
-  'radioArtistsId','radioSubscribersId',
-  'userFollowsId','userFansId','userCoversId','userBackingId',
-  'artistFansId','artistPartnersId','artistPhotosId',
+  'radioArtistsId',
+  'radioSubscribersId',
+  'userWeekId',
+  'userAllId',
+  'userDescId',
+  'userHotId',
+  'userVideosId',
+  'userVideosPlayedId',
+  'userVideosSavedId',
+  'userFollowsId',
+  'userFansId',
+  'userCoversId',
+  'userBackingId',
+  'artistFansId',
+  'artistPartnersId',
+  'artistPhotosId',
   'artistAlbumsId',
   'artistVideosId',
   'userCreatedId',
@@ -14,9 +29,10 @@ export const subPages = [
 export type SubPage = (typeof subPages)[number]
 const profiles: Record<string, Record<string, string[]>> = {
   artist: {
-    NC: ['artistId', 'artistAlbumsId', 'artistVideosId','artistFansId'],
-    DB:['artistId','artistPartnersId','artistPhotosId','artistFansId'],
-    QI:['artistId','artistAlbumsId'],
+    ME: ['artistId'],
+    NC: ['artistId', 'artistAlbumsId', 'artistVideosId', 'artistFansId'],
+    DB: ['artistId', 'artistPartnersId', 'artistPhotosId', 'artistFansId'],
+    QI: ['artistId', 'artistAlbumsId'],
     KG: ['artistId', 'artistAlbumsId', 'artistVideosId'],
     KW: ['artistId', 'artistAlbumsId', 'artistVideosId'],
     QQ: ['artistId', 'artistAlbumsId', 'artistVideosId'],
@@ -24,47 +40,134 @@ const profiles: Record<string, Record<string, string[]>> = {
     QS: ['artistId', 'artistAlbumsId']
   },
   user: {
-    NC: ['userId', 'userRadiosId','userFollowsId','userFansId'],
-    BI:['userId','userFollowsId','userFansId'],
-    FS:['userId','userCoversId','userBackingId','userFollowsId','userFansId'],
-    HK:['userId'],
-    QQ: ['userId', 'userSavedId', 'userAlbumsId'],
-    ME: ['userId', 'userCreatedId', 'userSavedId', 'userRadiosId', 'userSubscriptionsId','userFollowsId','userFansId'],
-    XM: ['userId', 'userRadiosId', 'userSubscriptionsId','userFollowsId','userFansId'],
-    DT: ['userId','userFollowsId','userFansId'],
+    HF: ['userId'],
+    GG: ['userId'],
+    NC: ['userId', 'userWeekId', 'userAllId', 'userRadiosId', 'userFollowsId', 'userFansId'],
+    BI: [
+      'userId',
+      'userHotId',
+      'userVideosId',
+      'userVideosPlayedId',
+      'userVideosSavedId',
+      'userFollowsId',
+      'userFansId'
+    ],
+    FS: ['userId', 'userCoversId', 'userBackingId', 'userFollowsId', 'userFansId'],
+    HK: ['userId'],
+    QQ: ['userId', 'userCreatedId', 'userSavedId', 'userAlbumsId'],
+    ME: [
+      'userId',
+      'userHotId',
+      'userCreatedId',
+      'userSavedId',
+      'userRadiosId',
+      'userSubscriptionsId',
+      'userFollowsId',
+      'userFansId'
+    ],
+    XM: ['userId', 'userDescId', 'userRadiosId', 'userSubscriptionsId', 'userFollowsId', 'userFansId'],
+    DT: ['userId', 'userFollowsId', 'userFansId'],
     DB: ['userId', 'userRadiosId']
   }
 }
-export function profileTabs(source: string, kind: string) {
-  if (kind.startsWith('radio')){
-    const tabs=source==='DB'?['radioId','radioPostersId','radioArtistsId']:source==='ME'?['radioId','radioArtistsId']:source==='NC'?['radioId','radioSubscribersId']:[]
-    return tabs.includes(kind)?tabs:[]
+export type DetailPage = {
+  source: string
+  kind: string
+  term: string
+  name: string
+  album?: { item: { id: string; name: string } }
+}
+
+// Profile tabs are views of the same entity. Never equate names when both
+// sides provide an ID: two releases can share the same title.
+export function currentEntity(
+  page: DetailPage | undefined,
+  source: string,
+  type: string,
+  id?: string,
+  name?: string
+) {
+  if (!page || page.source !== source || !page.kind.endsWith('Id')) return false
+  if (page.kind !== type + 'Id' && !(page.kind.startsWith(type) && subPages.some((k) => k === page.kind)))
+    return false
+  const album = type === 'album' ? page.album?.item : undefined
+  if (id) return id === page.term || id === album?.id
+  const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase()
+  return !!name && normalize(name) === normalize(album?.name || page.name)
+}
+export function profileTabs(source: string, kind: string, term?: string) {
+  if (source === 'ME' && (term == null || term.startsWith('org_'))) {
+    const groups = ['artistId', 'artistPartnersId', 'artistFansId']
+    if (groups.includes(kind)) return groups
+  }
+  if (source === 'NC' && (kind === 'playlistId' || kind === 'playlistSubscribersId'))
+    return ['playlistId', 'playlistSubscribersId']
+  if (source === 'XM' && (kind === 'radioId' || kind === 'radioDescId')) return ['radioId', 'radioDescId']
+  if (kind.startsWith('radio')) {
+    const tabs =
+      source === 'DB'
+        ? ['radioId', 'radioPostersId', 'radioArtistsId']
+        : source === 'ME'
+          ? ['radioId', 'radioArtistsId']
+          : source === 'NC'
+            ? ['radioId', 'radioSubscribersId']
+            : []
+    return tabs.includes(kind) ? tabs : []
   }
   const group = kind.startsWith('artist') ? profiles.artist : profiles.user
   const keys = Object.hasOwn(group, source) ? group[source] : []
   return keys.includes(kind) ? keys : []
 }
-export const detailTitle = (id: string, source: string, en: boolean) => {
+export const detailTitle = (id: string, source: string, en: boolean, term?: string) => {
   const labels: Record<string, string[]> = {
-    radioId: source==='DB'?['剧照','Stills']:['节目','Episodes'],
-    radioArtistsId:source==='DB'?['演职人员','Cast']:['配音演员','Cast'],
-    radioSubscribersId:['订阅者','Subscribers'],
-    artistFansId:['粉丝','Fans'],
-    artistPartnersId:['合作影人','Co-stars'],
-    artistPhotosId:['影人照片','Photos'],
-    userFollowsId:['关注','Following'],
-    userFansId:['粉丝','Fans'],
-    userCoversId:['翻唱','Covers'],
-    userBackingId:['伴奏','Backing tracks'],
+    playlistId: ['歌曲', 'Songs'],
+    playlistSubscribersId: ['收藏者', 'Subscribers'],
+    radioDescId: ['降序', 'Descending'],
+    radioId:
+      source === 'XM' ? ['升序', 'Ascending'] : source === 'DB' ? ['剧照', 'Stills'] : ['节目', 'Episodes'],
+    radioArtistsId: source === 'DB' ? ['演职人员', 'Cast'] : ['配音演员', 'Cast'],
+    radioSubscribersId: ['订阅者', 'Subscribers'],
+    artistFansId: source === 'ME' ? ['社团职员', 'Staff'] : ['粉丝', 'Fans'],
+    artistPartnersId: source === 'ME' ? ['声优', 'Cast'] : ['合作影人', 'Co-stars'],
+    artistPhotosId: ['影人照片', 'Photos'],
+    userFollowsId: ['关注', 'Following'],
+    userFansId: ['粉丝', 'Fans'],
+    userCoversId: ['翻唱', 'Covers'],
+    userBackingId: ['伴奏', 'Backing tracks'],
     radioPostersId: ['海报', 'Posters'],
-    artistId: source==='DB'?['参演作品','Filmography']:['歌曲', 'Songs'],
+    artistId:
+      source === 'ME'
+        ? term?.startsWith('org_')
+          ? ['社团广播剧', 'Dramas']
+          : ['参演广播剧', 'Drama credits']
+        : source === 'DB'
+          ? ['参演作品', 'Filmography']
+          : ['歌曲', 'Songs'],
     artistAlbumsId: ['专辑', 'Albums'],
     artistVideosId: ['MV', 'Videos'],
-    userId:source==='FS'?['原唱','Originals']:['BI','HK'].includes(source)?['视频','Videos']:['DB', 'DT'].includes(source)
-      ? ['专辑', 'Albums']
-      : ['NC', 'QQ'].includes(source)
-        ? ['公开歌单', 'Playlists']
-        : ['作品', 'Tracks'],
+    userWeekId: ['最近一周', 'Last week'],
+    userAllId: ['所有时间', 'All time'],
+    userDescId: ['降序', 'Descending'],
+    userHotId: ['最多播放', 'Most played'],
+    userVideosId: ['视频', 'Videos'],
+    userVideosPlayedId: ['视频播放量', 'Most watched'],
+    userVideosSavedId: ['视频收藏量', 'Most saved videos'],
+    userId:
+      source === 'XM'
+        ? ['升序', 'Ascending']
+        : source === 'ME'
+          ? ['最新作品', 'Latest works']
+          : source === 'BI'
+            ? ['音频', 'Audio']
+            : source === 'FS'
+              ? ['原唱', 'Originals']
+              : source === 'HK'
+                ? ['视频', 'Videos']
+                : ['DB', 'DT'].includes(source)
+                  ? ['专辑', 'Albums']
+                  : ['NC', 'QQ'].includes(source)
+                    ? ['公开歌单', 'Playlists']
+                    : ['作品', 'Tracks'],
     userCreatedId: ['创建的歌单', 'Created playlists'],
     userSavedId: ['收藏的歌单', 'Saved playlists'],
     userAlbumsId: ['收藏的专辑', 'Saved albums'],

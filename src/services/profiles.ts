@@ -1,10 +1,13 @@
+import { dtProfile } from './dtProfile'
+import { qqUser } from './qqUser'
+import { ncWeapi } from './neteaseApi'
+import { kgCatalogue } from './kgCatalogue'
 import { sodaArtist } from './sodaArtist'
-import JSON5 from 'json5'
 import {
   tiles,
   tracks,
   asRows,
-  kwSong,
+  playlistPage,
   metadata,
   get,
   qqRequest,
@@ -34,15 +37,18 @@ export async function profile(
       return metadata(remoteTrack(source, key, title, by, 'MV', duration, true), pic)
     })
   if (source === 'NC') {
-    const route = radio
-      ? 'djradio/get/byuser?userId=' + id
-      : albums
-        ? 'artist/albums/' + id + '?total=true' + slice
-        : 'artist/mvs?artistId=' + id + slice
+    if (radio) {
+      const data = await ncWeapi('djradio/get/byuser', { userId: id }, signal)
+      return {
+        ...tiles(source, 'radio', data.djRadios, (t) => [t.id, t.name, obj(t.dj).nickname, t.picUrl]),
+        more: false
+      }
+    }
+    const route = albums
+      ? 'artist/albums/' + id + '?total=true' + slice
+      : 'artist/mvs?artistId=' + id + slice
     const data = await pull('https://music.163.com/api/' + route)
     if (data.code !== 200) throw Error('restricted')
-    if (radio)
-      return tiles(source, 'radio', data.djRadios, (t) => [t.id, t.name, obj(t.dj).nickname, t.picUrl])
     if (albums) return tiles(source, 'album', data.hotAlbums, (t) => [t.id, t.name, t.artists, t.picUrl])
     return video(data.mvs, (t) => [
       t.id,
@@ -82,85 +88,66 @@ export async function profile(
         t.picurl
       ])
     }
-    const created = kind === 'userId',
-      album = kind === 'userAlbumsId'
-    const path = created
-      ? 'rsc/fcgi-bin/fcg_user_created_diss?hostUin=0&hostuin=' +
-        id +
-        '&sin=' +
-        offset +
-        '&size=30&loginUin=0&inCharset=utf8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=0'
-      : 'fav/fcgi-bin/fcg_get_profile_order_asset.fcg?ct=20&cid=205360956&userid=' +
-        id +
-        '&reqtype=' +
-        (album ? 2 : 3) +
-        '&sin=' +
-        offset +
-        '&ein=' +
-        (offset + size - (album ? 1 : 0))
-    const r = await pull('https://c.y.qq.com/' + path + '&format=json')
-    if (r.code !== 0) throw Error('restricted')
-    const data = obj(r.data)
-    if (album)
-      return tiles(source, 'album', data.albumlist, (t) => [
-        t.albummid,
-        t.albumname,
-        t.singername,
-        'https://y.gtimg.cn/music/photo_new/T002R300x300M000' + t.albummid + '.jpg'
-      ])
-    return tiles(source, 'playlist', created ? data.disslist : data.cdlist, (t) => [
-      t.tid || t.dissid,
-      t.diss_name || t.dissname,
-      t.nickname,
-      t.diss_cover || t.logo
-    ])
+    return qqUser(id, kind, page, signal)
   }
   if (source === 'KG') {
-    const url = albums
-      ? 'https://mobiles.kugou.com/api/v3/singer/album?singerid='
-      : 'https://openapicdn.kugou.com/kmr/v1/author/videos?is_fanmade=&tag_idx=&author_id='
-    const result = await pull(url + id + '&page=' + page + '&pagesize=30')
-    if (result.status === 0) throw Error(result.error_code === 20006 ? 'restricted' : 'schema')
-    const data = result.data
-    if (albums)
-      return tiles(source, 'album', obj(data).info, (t) => [
+    if (!/^\d+$/.test(id)) throw Error('id')
+    if (albums) {
+      const r = await pull(
+        'https://mobiles.kugou.com/api/v3/singer/album?singerid=' + id + '&page=' + page + '&pagesize=30'
+      )
+      if (r.status === 0) throw Error(r.error_code === 20006 ? 'restricted' : 'schema')
+      const data = obj(r.data)
+      const entries = asRows(data.info)
+      const result = tiles(source, 'album', entries, (t) => [
         t.albumid,
         t.albumname,
         t.publishtime,
         t.imgurl
       ])
-    return video(data, (t) => [
-      t.mkv_qhd_hash,
+      return playlistPage(result, page, data.total, entries.length)
+    }
+    const result = await kgCatalogue('/kmr/v1/author/videos', signal, {
+      author_id: id,
+      is_fanmade: '',
+      tag_idx: '',
+      page: String(page),
+      pagesize: String(size)
+    })
+    const entries = asRows(result.list)
+    const clips = video(entries, (t) => [
+      t.mkv_qhd_hash || t.mkv_sd_hash,
       t.video_name,
       t.author_name,
       Number(t.timelength) / 1000,
-      t.hdpic
+      t.hdpic || t.cover
     ])
+    return playlistPage(clips, page, result.total, entries.length)
   }
   if (source === 'KW') {
     if (!/^\d+$/.test(id)) throw Error('id')
-    const url =
-      'https://search.kuwo.cn/r.s?encoding=utf8&rformat=json&pn=' +
-      (page - 1) +
-      '&rn=30&ft=' +
-      (albums ? 'album' : 'music&hasmv=1') +
-      '&artistid=' +
-      id
-    const response = obj(JSON5.parse(await body(url, signal)))
-    const matches = (row: Row) =>
-      [row.artistid, row.ARTISTID, row.allartistid].some((value) =>
-        String(value ?? '')
-          .split(/\D+/)
-          .includes(id)
-      )
-    if (albums)
-      return tiles(source, 'album', asRows(response.albumlist).filter(matches), (t) => [
-        t.albumid,
-        t.name || t.album,
-        t.artist,
-        t.pic
-      ])
-    return tracks(asRows(response.abslist).filter(matches), (t) => kwSong(t, true))
+    // The artist directory includes collaborations where only the lead
+    // artist's ID appears in the row. A keyword search loses these releases.
+    const route = albums ? 'artistAlbum' : 'artistMv'
+    const r = await pull(
+      'https://wapi.kuwo.cn/api/www/artist/' +
+        route +
+        '?' +
+        new URLSearchParams({ artistid: id, pn: String(page), rn: String(size), httpsStatus: '1' })
+    )
+    if (r.success === false || [401, 403].includes(Number(r.code))) throw Error('restricted')
+    if (Number(r.code) !== 200) throw Error('schema')
+    const data = obj(r.data)
+    if (data.artistid != null && String(data.artistid) !== id) throw Error('schema id')
+    if (data.pn != null && Number(data.pn) !== page) throw Error('schema page')
+    const entries = asRows(albums ? data.albumList : data.mvlist)
+    const result = albums
+      ? tiles(source, 'album', entries, (t) => [t.albumid, t.album, t.artist, t.pic])
+      : video(
+          entries.filter((t) => t.online == null || String(t.online) === '1'),
+          (t) => [t.id, t.name, t.artist, t.duration, t.pic]
+        )
+    return playlistPage(result, page, data.total, entries.length)
   }
   if (source === 'QS' && albums) {
     const { rows, more } = await sodaArtist(id, page, true, signal)
@@ -170,12 +157,16 @@ export async function profile(
     const r = await pull(
       'https://app.c.nf.migu.cn/pc/bmw/singer/album/v1.0?singerId=' + id + '&pageNo=' + page
     )
-    return tiles(source, 'album', field(r, 'data', 'contents'), (t) => [
+    if (r.code != null && r.code !== '000000') throw Error('schema ' + r.code)
+    const result = tiles(source, 'album', field(r, 'data', 'contents'), (t) => [
       t.resId || t.albumId,
       t.txt || t.title,
       t.txt2 || t.singer,
       t.img
     ])
+    // Migu pages may be just ten items. Only use the next URL as a flag.
+    const next = obj(obj(r.data).header).nextPageUrl
+    return { ...result, more: typeof next === 'string' && next.trim().length > 0 }
   }
   if (source === 'ME') {
     const drama = radio || kind === 'userSubscriptionsId'
@@ -184,12 +175,14 @@ export async function profile(
       : 'person/getuseralbum?type=' + (kind === 'userCreatedId' ? 0 : 1) + '&p=' + page
     const r = await pull('https://www.missevan.com/' + route + '&user_id=' + id + '&page_size=30')
     if (r.success === false) throw Error('restricted')
-    return tiles(source, drama ? 'radio' : 'playlist', field(r, 'info', 'Datas'), (t) => [
+    const list = asRows(field(r, 'info', 'Datas'))
+    const result = tiles(source, drama ? 'radio' : 'playlist', list, (t) => [
       t.id,
       t.title || t.name,
       t.username,
       t.front_cover || t.cover
     ])
+    return playlistPage(result, page, field(r, 'info', 'pagination', 'count'), list.length)
   }
   if (source === 'XM') {
     const data = obj(
@@ -213,17 +206,7 @@ export async function profile(
       t.coverPath
     ])
   }
-  if (source === 'DT') {
-    const data = await pull(
-      'https://www.duitang.com/napi/album/list/by_user/?user_id=' + id + '&start=' + offset + '&limit=30'
-    )
-    return tiles(source, 'album', field(data, 'data', 'object_list'), (t) => [
-      t.id,
-      t.name,
-      obj(t.user).username,
-      Array.isArray(t.covers) ? obj(t.covers[0]).path || t.covers[0] : undefined
-    ])
-  }
+  if (source === 'DT') return dtProfile('albums', id, page, signal)
   if (source === 'DB') {
     const { load } = await import('cheerio')
     const $ = load(

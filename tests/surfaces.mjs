@@ -35,6 +35,16 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
         )
       })
     )
+    assert.ok(await dock.locator('.cover-trigger').isVisible())
+    if (mode === 'compact') {
+      assert.ok((await dock.boundingBox()).height <= 60)
+      assert.ok(
+        await dock
+          .locator('.btn')
+          .evaluateAll((buttons) => buttons.every((b) => b.offsetWidth === b.offsetHeight))
+      )
+      assert.equal(await dock.locator('.rate-button').count(), 0)
+    }
     const bad = await dock.evaluate((bar) => {
       const r = bar.getBoundingClientRect()
       return [...bar.querySelectorAll('button, input')]
@@ -96,6 +106,15 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await resize(690, 490)
   await settle('compact')
   await snap('folia-small')
+  await $('.dock-card .track-more').click()
+  await w.getByRole('menuitem', { name: '播放速度' }).hover()
+  await w.getByRole('menuitemradio', { name: '1.25×' }).click()
+  assert.equal((await read()).prefs.speed, 1.25)
+  await settings({ speed: 1 })
+  await click('选歌')
+  await $('.wall-search input').waitFor()
+  await click('选歌')
+  await settle('compact')
   const slider = $('footer .volume input')
   await $('footer .volume').hover()
   await slider.waitFor()
@@ -174,7 +193,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
       album: { name: '星空来信', id: 88 },
       duration: 180000
     }))
-    globalThis.fetch = async (input) => {
+    globalThis.fetch = async (input, init) => {
       const u = new URL(String(input))
       if (u.hostname === 'p1.music.126.net')
         return new Response(
@@ -195,7 +214,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
         '/api/discovery/new/songs': { data: songs },
         '/api/v6/playlist/detail': { playlist: { tracks: songs } },
         '/api/search/chart/detail': { data: { itemList: names.map((searchWord) => ({ searchWord })) } },
-        '/api/search/get': { result: { songs, artists: [{ name: '试音乐队', id: 42 }] } },
+        '/eapi/cloudsearch/pc': { result: { songs, artists: [{ name: '试音乐队', id: 42 }] } },
         '/api/v1/artist/songs': {
           songs: u.searchParams.get('id') === '43' ? [{ id: 333, name: '夏至独唱' }] : songs
         },
@@ -207,7 +226,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
               {
                 baseInfo: {
                   id: 707,
-                  name: u.searchParams.get('keyword') + '访谈',
+                  name: new URLSearchParams(String(init?.body)).get('keyword') + '访谈',
                   mainSong: { id: 567, duration: 120000 },
                   dj: { userId: 702, nickname: '夜话主播' },
                   radio: { id: 703, name: '音乐晚间谈' }
@@ -216,7 +235,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
             ]
           }
         },
-        '/api/v1/dj/program/byradio': {
+        '/weapi/dj/program/byradio': {
           programs: [{ id: 708, mainSong: { id: 568, name: '晚间谈第二期' } }]
         },
         '/api/playlist/catalogue': { sub: [{ name: '民谣' }] }
@@ -353,9 +372,13 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await w.keyboard.press('Escape')
   await $('.chart-feature > button').first().click()
   await $('.resource-song').first().waitFor()
+  // Entity details hide the recommendation tabs. Return to the chart list first.
+  await click('Back')
   await click('新歌')
-  await w.waitForFunction(() => document.querySelector('.discoveryTitle strong')?.textContent === '新歌')
+  await $('.choice-item[aria-current="page"]').filter({ hasText: '新歌' }).waitFor()
+  await $('.resource-song').first().waitFor()
   await click('榜单')
+  await $('.chart-feature > button').first().click()
   await $('.resource-song').first().waitFor()
   await click('Back')
   await $('.chart-feature').first().waitFor()

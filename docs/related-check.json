@@ -1,8 +1,8 @@
 {
-  "checked": "2026-12-15T12:31:07.948Z",
+  "checked": "2026-12-16T09:38:27.360Z",
   "results": {
     "NC:new": {
-      "items": 3,
+      "items": 1,
       "songs": 5
     },
     "NC:recommended": {
@@ -19,6 +19,30 @@
     "QQ:singers": {
       "items": 10,
       "songs": 0
+    },
+    "QQ:new": {
+      "items": 0,
+      "songs": 4
+    },
+    "QQ:mvTop": {
+      "items": 0,
+      "songs": 0
+    },
+    "GG:new": {
+      "items": 0,
+      "songs": 10
+    },
+    "GG:hotSongs": {
+      "items": 0,
+      "songs": 10
+    },
+    "HF:new": {
+      "items": 0,
+      "songs": 1
+    },
+    "HF:hotSongs": {
+      "items": 0,
+      "songs": 9
     },
     "ME:program": {
       "items": 3,

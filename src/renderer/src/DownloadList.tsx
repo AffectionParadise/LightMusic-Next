@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowDownToLine, Ban, FolderSearch, Link2, Trash2 } from 'lucide-react'
 import { acceptsJob, describeBytes, type JobAction } from '../../shared/download'
-import { SourceBadge } from './TrackBadges'
+import { QualityBadge, SourceBadge } from './TrackBadges'
 import { Btn, type Shared } from './App'
 import { Icon } from './Controls'
 import './downloads.css'
@@ -44,6 +44,7 @@ export function DownloadActions({ s, en, send }: Props) {
       </button>
       {!!s.videoDestination && (
         <button className="pill" onClick={() => send({ type: 'videoFolder' })}>
+          <Icon name="videoFolder" />
           {en ? 'MV folder' : 'MV 目录'}
         </button>
       )}
@@ -196,6 +197,14 @@ export function DownloadList({ s, en, send }: Props) {
                 </strong>
                 <small>
                   {kind} {j.actualSource && <SourceBadge source={j.actualSource} en={en} />}{' '}
+                  {j.kind !== 'video' && j.kind !== 'lyrics' && (
+                    <QualityBadge
+                      download
+                      en={en}
+                      track={(j.trackId && s.tracks[j.trackId]) || { source: j.actualSource || 'download' }}
+                      quality={j.actualQuality}
+                    />
+                  )}{' '}
                   {j.actualQuality} {j.format?.toUpperCase()}{' '}
                   {j.lyricFormat && '+ ' + j.lyricFormat.toUpperCase()}{' '}
                   {j.bytes > 0 && describeBytes(j.bytes)}
@@ -243,6 +252,7 @@ export function DownloadList({ s, en, send }: Props) {
                   className="pill"
                   onClick={() => send({ type: active ? 'cancel' : 'retry', id: j.id })}
                 >
+                  {active ? <Ban /> : <Icon name="refresh" />}
                   {active ? cn('取消', 'Cancel') : cn('重新下载', 'Retry')}
                 </button>
               )}

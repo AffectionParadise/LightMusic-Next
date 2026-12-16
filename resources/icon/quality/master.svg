@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20" viewBox="0 0 30 20">
+    <title>Master</title>
+    <rect width="30" height="20" rx="5" fill="#503624"/>
+    <g fill="none" stroke="#FFCD69" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m6.2 5.9 5 3.1L15 4l3.8 5 5-3.1-1.9 7.2H8.1zM9 16h12"/>
+    </g>
+</svg>

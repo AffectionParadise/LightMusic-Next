@@ -1,0 +1,208 @@
+import JSON5 from 'json5'
+import { validArtistId } from '../shared/artist'
+import type { PlaylistInfo } from '../shared/playlist'
+import { picture } from '../shared/picture'
+import { get, qqRequest, resultCount } from './catalogue'
+import { body, clean, obj, rowsOf } from './remote'
+import { collectionInfo, type CollectionFields } from './collectionInfo'
+import { kgCatalogue } from './kgCatalogue'
+import { qiDirectory } from './qiDirectory'
+import { sodaCover } from './sodaCover'
+
+interface ArtistFields extends CollectionFields {
+  albums?: unknown
+  videos?: unknown
+  dramas?: unknown
+  fans?: unknown
+  partial?: boolean
+}
+function details(source: string, id: string, data: ArtistFields): PlaylistInfo {
+  if (data.id == null || String(data.id) !== id) throw Error('schema id')
+  const info = collectionInfo(source, id, data, 'artist')
+  for (const key of ['albums', 'videos', 'dramas', 'fans'] as const) info[key] = resultCount(data[key])
+  if (data.partial) info.partial = true
+  return info
+}
+function labels(...values: unknown[]) {
+  return values.flat().filter((x) => typeof x === 'string' && !/^\d+$/.test(x))
+}
+async function kugou(id: string, signal: AbortSignal) {
+  if (!Number.isSafeInteger(Number(id))) throw Error('id')
+  try {
+    const t = await kgCatalogue('/kmr/v3/author', signal, {}, { author_id: Number(id) })
+    return details('KG', id, {
+      id: t.author_id,
+      name: t.author_name,
+      image: t.sizable_avatar || t.avatar,
+      text: t.intro,
+      tracks: t.audio_count,
+      albums: t.album_count,
+      videos: t.video_count,
+      fans: t.fans_count
+    })
+  } catch (e) {
+    signal.throwIfAborted()
+    // The public mobile directory also works when opening a pasted ID.
+    // Only retry transient failures, never an access denial or mismatched ID.
+    if (!(e instanceof Error) || !/^HTTP (404|500|502|503|504)$/.test(e.message)) throw e
+    const r = await get('https://mobiles.kugou.com/api/v3/singer/info?singerid=' + id, signal)
+    if (Number(r.status) !== 1) throw e
+    const t = obj(r.data)
+    return details('KG', id, {
+      id: t.singerid,
+      name: t.singername,
+      image: t.imgurl,
+      tracks: t.songcount,
+      albums: t.albumcount,
+      videos: t.mvcount,
+      text: t.intro,
+      tags: labels(t.alias, t.style, t.identity),
+      partial: !clean(t.intro)
+    })
+  }
+}
+export async function artistInfo(source: string, id: string, signal: AbortSignal): Promise<PlaylistInfo> {
+  signal.throwIfAborted()
+  if (!validArtistId(source, id)) throw Error('id')
+  const read = (url: string) => get(url, signal)
+  const make = (fields: ArtistFields) => details(source, id, fields)
+  switch (source) {
+    case 'NC': {
+      const r = await read('https://music.163.com/api/artist/head/info/get?id=' + id)
+      if (r.code !== 200) throw Error('schema ' + r.code)
+      const t = obj(obj(r.data).artist)
+      return make({
+        id: t.id,
+        name: t.name,
+        image: t.avatar || t.cover,
+        text: t.briefDesc,
+        tracks: t.musicSize,
+        albums: t.albumSize,
+        videos: t.mvSize,
+        tags: labels(t.alias, t.transNames, t.identities)
+      })
+    }
+    case 'KG':
+      return kugou(id, signal)
+    case 'QQ': {
+      const d = await qqRequest(
+        'music.musichallSinger.SingerInfoInter',
+        'GetSingerDetail',
+        { singer_mids: [id], ex_singer: 1, wiki_singer: 1, group_singer: 0, pic: 1, photos: 0 },
+        signal
+      )
+      const t = rowsOf(d.singer_list).find((x) => obj(x.basic_info).singer_mid === id)
+      const base = obj(t?.basic_info),
+        ext = obj(t?.ex_info)
+      return make({
+        id: base.singer_mid,
+        name: base.name,
+        image: 'https://y.gtimg.cn/music/photo_new/T001R500x500M000' + id + '.jpg',
+        text: ext.desc,
+        tags: labels(ext.foreign_name, ext.tag, ext.identity)
+      })
+    }
+    case 'KW': {
+      const t = obj(
+        JSON5.parse(
+          await body(
+            'https://search.kuwo.cn/r.s?encoding=utf8&rformat=json&stype=artistinfo&artistid=' + id,
+            signal
+          )
+        )
+      )
+      const path = clean(t.pic)
+      return make({
+        id: t.id,
+        name: t.name,
+        image:
+          picture(path) ||
+          (/^[\w/-]+\.jpg$/i.test(path) ? 'https://img4.kuwo.cn/star/starheads/' + path : undefined),
+        text: t.info || t.desc,
+        tracks: t.musicnum,
+        albums: t.albumnum,
+        videos: t.mvnum,
+        tags: labels(t.country, t.language, t.oname)
+      })
+    }
+    case 'MG': {
+      const r = await read('https://app.c.nf.migu.cn/pc/bmw/singer/info/v1.1?singerId=' + id)
+      if (r.code !== '000000') throw Error('schema ' + r.code)
+      const groups = rowsOf(obj(r.data).contents),
+        t = rowsOf(groups[0]?.contents)[0] || {}
+      const counts = rowsOf(groups[1]?.contents)
+      const count = (action: string) => counts.find((x) => x.action === action)?.txt2
+      const ref = URL.parse(clean(t.action))
+      return make({
+        id: t.singerId || ref?.searchParams.get('id'),
+        name: t.txt,
+        image: t.img3 || t.img,
+        tracks: count('song'),
+        albums: count('album'),
+        videos: count('mv')
+      })
+    }
+    case 'QI': {
+      const t = obj((await qiDirectory('artist/info', { artistCode: id }, signal)).data)
+      return make({
+        id: t.artistCode,
+        name: t.name,
+        image: t.pic,
+        text: t.introduce,
+        tracks: t.trackTotal,
+        albums: t.albumTotal,
+        videos: t.videoTotal,
+        tags: labels(t.region, t.birthPlace)
+      })
+    }
+    case 'QS': {
+      const r = await read('https://api.qishui.com/luna/pc/artists/' + id)
+      if (Number(r.status_code || obj(r.status_info).status_code)) throw Error('restricted')
+      const t = obj(r.artist_info),
+        a = obj(t.artist_profile),
+        stats = obj(t.stats)
+      return make({
+        id: t.id,
+        name: t.name,
+        image: sodaCover({ cover: t.url_avatar }),
+        text: a.intro,
+        tracks: stats.track_count,
+        albums: stats.album_count,
+        fans: stats.follower_count,
+        tags: labels(a.career, a.born)
+      })
+    }
+    case 'ME': {
+      if (id.startsWith('org_')) {
+        const r = await read('https://www.missevan.com/organization/profile?organization_id=' + id.slice(4))
+        if (r.success === false) throw Error('restricted')
+        const org = obj(obj(r.info).organization)
+        return make({
+          id: 'org_' + org.id,
+          name: org.name,
+          image: org.avatar || org.cover,
+          text: [org.intro, org.announcement].filter(Boolean).join('\n'),
+          tags: ['社团']
+        })
+      }
+      const r = await read('https://www.missevan.com/dramaapi/cvinfo?cv_id=' + id + '&page=1&page_size=1')
+      if (r.success === false) throw Error('restricted')
+      const t = obj(obj(r.info).cv),
+        icon = clean(t.icon)
+      return make({
+        id: t.id,
+        name: t.name,
+        image:
+          picture(icon) ||
+          (/^\/?(?:avatars|covers)\//.test(icon)
+            ? new URL(icon, 'https://static.missevan.com/').href
+            : undefined),
+        text: t.profile,
+        tags: labels(t.seiyalias, t.group, t.career),
+        dramas: obj(obj(obj(r.info).dramas).pagination).count
+      })
+    }
+    default:
+      throw Error('source')
+  }
+}

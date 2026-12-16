@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-16T13:43:22.126Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "NC:songVideo": {
+      "attempts": 1,
+      "entries": 1,
+      "play": {
+        "index": 1,
+        "seconds": 2.159456,
+        "peak": 234,
+        "via": "NC",
+        "width": 960,
+        "height": 540,
+        "frames": 69
+      },
+      "download": {
+        "index": 1,
+        "bytes": 6052635,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.252336,
+          "peak": 188,
+          "via": "local",
+          "width": 960,
+          "height": 540,
+          "frames": 73
+        }
+      }
+    },
+    "QQ:songVideo": {
+      "attempts": 1,
+      "entries": 1,
+      "play": {
+        "index": 1,
+        "seconds": 2.200091,
+        "peak": 3656,
+        "via": "QQ",
+        "width": 640,
+        "height": 480,
+        "frames": 60
+      },
+      "download": {
+        "index": 1,
+        "bytes": 18299143,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.261043,
+          "peak": 7031,
+          "via": "local",
+          "width": 640,
+          "height": 480,
+          "frames": 62
+        }
+      }
+    },
+    "NC:official": {
+      "attempts": 1,
+      "entries": 1,
+      "play": {
+        "index": 1,
+        "seconds": 2.211701,
+        "peak": 94,
+        "via": "NC",
+        "width": 1366,
+        "height": 720,
+        "frames": 58
+      },
+      "download": {
+        "index": 1,
+        "bytes": 54852566,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.281361,
+          "peak": 94,
+          "via": "local",
+          "width": 1366,
+          "height": 720,
+          "frames": 59
+        }
+      }
+    },
+    "NC:similarMV": {
+      "attempts": 1,
+      "entries": 5,
+      "play": {
+        "index": 1,
+        "seconds": 2.020136,
+        "peak": 328,
+        "via": "NC",
+        "width": 1280,
+        "height": 720,
+        "frames": 55
+      },
+      "download": {
+        "index": 1,
+        "bytes": 85419609,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.272653,
+          "peak": 328,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 62
+        }
+      }
+    }
+  },
+  "version": "0.16.0"
+}

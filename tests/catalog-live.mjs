@@ -8,6 +8,7 @@ const dev = await createServer({
 })
 try {
   const { directory, supports } = await dev.ssrLoadModule('/src/shared/catalogue.ts')
+  const { isRecommendation } = await dev.ssrLoadModule('/src/shared/recommendations.ts')
   const { discover } = await dev.ssrLoadModule('/src/services/discover.ts')
   const keys = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(directory)
   const report = Object.fromEntries(keys.map((k) => [k, {}]))
@@ -25,7 +26,7 @@ try {
         try {
           const { items, songs, notes } = await query(
             kind,
-            ['singers', 'new', 'newAlbum', 'mvTop'].includes(kind) ? '' : term
+            isRecommendation(kind) || ['rank', 'trends', 'tags', 'allPlaylists'].includes(kind) ? '' : term
           )
           const count = items.length + songs.length + (notes?.length || 0)
           output[kind] = count

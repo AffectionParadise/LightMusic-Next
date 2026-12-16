@@ -1,3 +1,4 @@
+import { ImagePlus, ImageMinus, RotateCcw, Save, FolderOpen, Disc3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { duration, type TagPatch, type Track } from '../../shared/model'
 import { tagFields, maxArt, numericTags, tagLength, validNumber, type TagDetails } from '../../shared/tags'
@@ -129,6 +130,7 @@ export function Tags({
                     </small>
                   )}
                   <button className="pill" onClick={() => send({ type: 'reveal', id: track.id })}>
+                    <FolderOpen size={16} aria-hidden />
                     {cn('打开所在位置', 'Show in folder')}
                   </button>
                 </div>
@@ -146,7 +148,9 @@ export function Tags({
                   {cover ? (
                     <img alt={cn('封面', 'Cover')} src={cover} />
                   ) : (
-                    <div>{one || patch.cover === '' ? '♪' : cn('多首', 'Batch')}</div>
+                    <div>
+                      {one || patch.cover === '' ? <Disc3 size={32} aria-hidden /> : cn('多首', 'Batch')}
+                    </div>
                   )}
                   <input
                     ref={picker}
@@ -160,6 +164,7 @@ export function Tags({
                     }}
                   />
                   <button className="pill" onClick={() => picker.current?.click()}>
+                    <ImagePlus size={16} aria-hidden />
                     {cn('更换封面', 'Choose image')}
                   </button>
                   <button
@@ -167,10 +172,12 @@ export function Tags({
                     disabled={one && !cover}
                     onClick={() => change('cover', one && !t.cover ? undefined : '')}
                   >
+                    <ImageMinus size={16} aria-hidden />
                     {cn('移除封面', 'Remove cover')}
                   </button>
                   {patch.cover !== undefined && (
                     <button className="pill" onClick={() => change('cover')}>
+                      <RotateCcw size={16} aria-hidden />
                       {cn('还原', 'Reset')}
                     </button>
                   )}
@@ -245,6 +252,7 @@ export function Tags({
               close()
             }}
           >
+            <Save size={16} aria-hidden />
             {cn('保存标签', 'Save')}
           </button>
         </div>

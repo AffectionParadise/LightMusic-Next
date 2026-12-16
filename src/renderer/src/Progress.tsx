@@ -1,6 +1,6 @@
 import { Layer } from './Popups'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { duration } from '../../shared/model'
+import { duration, timestamp } from '../../shared/model'
 import { currentLine } from '../../core/lyrics'
 import type { Shared } from './App'
 import { rangePosition, rangeStyle } from './Inputs'
@@ -14,7 +14,8 @@ type Props = Shared & {
   drag: Drag
   dragTo: (drag: Drag) => void
 }
-export function Progress({ s, send, set, en, time, total, video, drag, dragTo }: Props) {
+export function Progress({ s, send, set, en, time, total: length, video, drag, dragTo }: Props) {
+  const total = Number.isFinite(length) && length > 0 ? length : 0
   const p = s.prefs,
     session = s.session
   const pos = drag?.session === session ? drag.time : time
@@ -99,14 +100,14 @@ export function Progress({ s, send, set, en, time, total, video, drag, dragTo }:
   const lyric = target === null ? '' : s.lines[currentLine(s.lines, target + p.offset)]?.text
   return (
     <div className="progress">
-      <small>{duration(shown)}</small>
+      <small>{timestamp(shown)}</small>
       <div className="seek-rail" style={bar} data-hover={(!!total && !drag && hover !== null) || undefined}>
         <input
           ref={input}
           type="range"
           aria-label="Progress"
           disabled={!total}
-          aria-valuetext={duration(shown)}
+          aria-valuetext={timestamp(shown)}
           min={0}
           max={total || 1}
           step=".01"
@@ -163,7 +164,7 @@ export function Progress({ s, send, set, en, time, total, video, drag, dragTo }:
               role="tooltip"
               style={{ '--preview-fraction': ratio(target) } as CSSProperties}
             >
-              <strong>{duration(target)}</strong> <span>{lyric || duration(total)}</span>
+              <strong>{timestamp(target)}</strong> <span>{lyric || duration(total)}</span>
             </div>
           )}
         </Layer>
@@ -173,7 +174,7 @@ export function Progress({ s, send, set, en, time, total, video, drag, dragTo }:
         data-tip={en ? 'Toggle remaining time' : '切换剩余时间'}
         onClick={() => set(video ? { videoRemaining: !remaining } : { remaining: !remaining })}
       >
-        {remaining ? '−' + duration(Math.max(0, total - shown)) : duration(total)}
+        {remaining && total > 0 ? '−' + timestamp(Math.max(0, total - shown)) : duration(total)}
       </button>
     </div>
   )

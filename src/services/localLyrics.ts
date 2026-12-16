@@ -1,43 +1,23 @@
-import { readFile, stat } from 'node:fs/promises'
-import { extname } from 'node:path'
+import { readFile, readdir, stat } from 'node:fs/promises'
+import { basename, dirname, extname, join } from 'node:path'
 import { load } from 'cheerio'
+import { timedPart, type Line } from '../core/lyrics'
 import { netEaseLyric, stamp } from '../core/neteaseLyrics'
 import {
   kugouLyrics,
   kuwoLyrics,
-  miguLyrics,
+  kuwoText,
+  lizhiLyrics,
+  miguDocument,
   normalizeTimed,
   qqLyrics,
   qrcText,
   type LyricsData
 } from './lyricFormats'
 
-export const lyricExtensions = [
-  'lml',
-  'lrc',
-  'ttml',
-  'yrc',
-  'qrc',
-  'krc',
-  'lrcx',
-  'mrc',
-  'lys',
-  'elrc',
-  'ksc',
-  'trc',
-  'srt',
-  'vtt',
-  'webvtt',
-  'sbv',
-  'smi',
-  'sami',
-  'ass',
-  'ssa',
-  'dfxp',
-  'xml',
-  'json',
-  'txt'
-]
+import { legacyLyric, lyricExtensions } from '../shared/lyricFiles'
+export { lyricExtensions }
+
 const limit = 4000000
 
 function decode(b: Buffer) {
@@ -145,49 +125,136 @@ function subtitle(raw: string, ass: boolean) {
 function ttml(raw: string) {
   const $ = load(raw, { xml: true }),
     rows: Cue[] = []
-  const extra = new Map<string, string[]>()
-  $('*[for]').each((_, el) => {
+  const paragraphs = $('body p, body tt\\:p, tt\\:body tt\\:p')
+  const extra = new Map<string, Partial<Record<'sub' | 'roman', typeof paragraphs>>>()
+  $('[for]').each((_, el) => {
     const key = $(el).attr('for')!
-    const pair = extra.get(key) || []
-    pair[$(el).parents().is('transliterations,transliteration,romanizations') ? 1 : 0] = $(el).text().trim()
+    const pair = extra.get(key) ?? {}
+    const type = $(el).parents().is('transliterations,transliteration,romanizations') ? 'roman' : 'sub'
+    pair[type] = $(el)
     extra.set(key, pair)
   })
-  $('body p, body tt\\:p, tt\\:body tt\\:p').each((_, el) => {
-    const p = $(el),
-      pair = extra.get(p.attr('itunes:key') || p.attr('xml:id') || '') || []
-    let translation = pair[0],
-      roman = pair[1]
-    p.find('*').each((_, child) => {
-      const node = $(child),
-        role = node.attr('ttm:role') || node.attr('role') || ''
-      if (/translat/i.test(role)) {
-        translation = node.text().trim()
-        node.remove()
-      } else if (/roman|translit/i.test(role)) {
-        roman = node.text().trim()
-        node.remove()
-      } else if (child.name === 'br') node.replaceWith(' ')
-    })
-    const spans = p
+  // Read an independent main, backing, translation or pronunciation clock.
+  function timedText(node: typeof paragraphs, from: number, until: number, separate: boolean) {
+    node.find('br,tt\\:br').replaceWith(' ')
+    const spans = node
       .find('[begin]')
-      .filter((_, item) => !$(item).find('[begin]').length)
       .toArray()
-    const start = ms(p.attr('begin') || $(spans[0]).attr('begin'))
-    let end = ms(p.attr('end'))
-    if (!Number.isFinite(end)) end = start + ms(p.attr('dur'))
-    if (!Number.isFinite(end)) end = ms($(spans.at(-1)).attr('end'))
-    spans.forEach((item, i) => {
-      const word = $(item),
-        at = ms(word.attr('begin'))
-      let until = ms(word.attr('end'))
-      if (!Number.isFinite(until)) until = at + ms(word.attr('dur'))
-      if (!Number.isFinite(until)) until = spans[i + 1] ? ms($(spans[i + 1]).attr('begin')) : end
-      if (Number.isFinite(at))
-        word.text('<' + (at - start) + ',' + (until > at ? until - at : 0) + '>' + word.text())
+      .flatMap((item) => {
+        const word = $(item)
+        const begin = ms(word.attr('begin'))
+        if (word.find('[begin]').length || !Number.isSafeInteger(begin)) return []
+        const end = ms(word.attr('end'))
+        return [{ word, begin, end: Number.isFinite(end) ? end : begin + ms(word.attr('dur')) }]
+      })
+    const own = ms(node.attr('begin'))
+    const start =
+      separate && spans.length
+        ? spans[0].begin
+        : Number.isSafeInteger(own)
+          ? own
+          : (spans[0]?.begin ?? from)
+    if (!Number.isSafeInteger(start)) return
+    let end = ms(node.attr('end'))
+    if (!Number.isFinite(end)) end = start + ms(node.attr('dur'))
+    const tail = spans.at(-1)?.end
+    if ((separate || !Number.isFinite(end)) && tail != null && Number.isFinite(tail)) end = tail
+    if (!Number.isFinite(end)) end = until
+    spans.forEach(({ word, begin, end: stop }, j) => {
+      const finish = Number.isFinite(stop) ? stop : (spans[j + 1]?.begin ?? end)
+      word.text('<' + (begin - start) + ',' + (finish > begin ? finish - begin : 0) + '>' + word.text())
     })
-    rows.push({ start, end, text: p.text().replace(/\s+/g, ' ').trim(), translation, roman })
+    const text = node.text().replace(/\s+/g, ' ').trim()
+    const voice = timedPart(start, end, text)
+    if (!voice.text.trim()) return
+    return { voice, start, end, text }
+  }
+  const voices: Line[] = []
+  const pending: Line[] = []
+  const agents = new Map<string, 'start' | 'end'>()
+  paragraphs.each((i, el) => {
+    const p = $(el)
+    const agentOf = (node: typeof p) => node.attr('ttm:agent') || node.attr('agent')
+    const roleOf = (node: typeof p) => node.attr('ttm:role') || node.attr('role') || ''
+    const bg = (node: typeof p) => /(?:^|\s)x-bg(?:$|\s)/i.test(roleOf(node))
+    const owner = agentOf(p) || agentOf(p.parents('[ttm\\:agent],[agent]').first())
+    const keyOf = (node: typeof p) => node.attr('itunes:key') || node.attr('xml:id')
+    const id = keyOf(p) || 'p' + i
+    const from = ms(p.attr('begin')),
+      to = ms(p.attr('end'))
+    const until = Number.isFinite(to) ? to : from + ms(p.attr('dur'))
+    // Extract each vocal subtree before taking the parent's text. The p
+    // clock may cover both singers, including a backing pickup or a tail.
+    function part(node: typeof p, key: string, separate: boolean) {
+      const pair = { ...extra.get(key) }
+      node.find('*').each((_, child) => {
+        const annotation = $(child)
+        const role = roleOf(annotation)
+        if (/roman|translit/i.test(role)) pair.roman = annotation.remove()
+        else if (/translat/i.test(role)) pair.sub = annotation.remove()
+      })
+      const parsed = timedText(node, from, until, separate)
+      if (!parsed) return
+      const { voice, start, end, text } = parsed
+      voice.id = key
+      voice.agent = agentOf(node) ?? owner
+      for (const type of ['sub', 'roman'] as const) {
+        const annotation = pair[type]
+        if (!annotation) continue
+        const track = timedText(annotation.clone(), start, end, true)?.voice
+        if (!track) continue
+        voice[type] = track.text
+        if (track.words.length) voice[type === 'sub' ? 'subWords' : 'romanWords'] = track.words
+      }
+      return { voice, cue: { start, end, text, translation: voice.sub, roman: voice.roman } }
+    }
+    const backing: Line[] = []
+    const layers = p
+      .find('*')
+      .filter((_, child) => bg($(child)))
+      .toArray()
+    for (const [j, child] of layers.entries()) {
+      const layer = $(child)
+      const item = part(layer, keyOf(layer) ?? id + '-bg' + j, true)
+      if (item) backing.push(item.voice)
+      layer.remove()
+    }
+    const main = part(p, id, backing.length > 0)
+    if (!main || bg(p)) {
+      // A separate x-bg paragraph can precede the first lead, or be a
+      // wrapper with no lead text of its own.
+      const prev = voices.at(-1)
+      const target = prev ? (prev.backing ??= []) : pending
+      if (main) target.push(main.voice)
+      target.push(...backing)
+      return
+    }
+    const line = main.voice
+    if (pending.length || backing.length) line.backing = [...pending.splice(0), ...backing]
+    voices.push(line)
+    rows.push(main.cue)
   })
-  return cues(rows)
+  // A backing-only file still has readable timed text.
+  for (const voice of pending) {
+    voices.push(voice)
+    rows.push({
+      start: Math.round(voice.time * 1000),
+      end: Math.round((voice.endTime ?? NaN) * 1000),
+      text: voice.text,
+      translation: voice.sub,
+      roman: voice.roman
+    })
+  }
+  for (const lead of voices)
+    for (const part of [lead, ...(lead.backing ?? [])]) {
+      if (part.agent && !agents.has(part.agent)) agents.set(part.agent, agents.size % 2 ? 'end' : 'start')
+    }
+  if (agents.size > 1)
+    for (const lead of voices) {
+      lead.side = lead.agent ? agents.get(lead.agent) : undefined
+      for (const part of lead.backing ?? []) part.side = (part.agent && agents.get(part.agent)) || lead.side
+    }
+  return { ...cues(rows), rawTtml: raw, voices: voices.sort((a, b) => a.time - b.time) }
 }
 
 function lrc(raw: string) {
@@ -244,30 +311,52 @@ function sami(raw: string) {
   return cues(rows)
 }
 
+function lyricTextTrack(raw: string) {
+  if (/^\[\d+,\d+\].*<\d+,-?\d+,\d+>/m.test(raw)) return normalizeTimed(raw)
+  if (/^\[\d+,\d+\].*\(\d+,\d+\)/m.test(raw)) return normalizeTimed(raw, true)
+  return lrc(netEaseLyric(raw))
+}
 function jsonLyrics(raw: string): LyricsData {
   const data = JSON.parse(raw)
+  if (Array.isArray(data?.lines) || Array.isArray(data?.data?.lines)) return { lyric: lizhiLyrics(data) }
+  const list = data?.lrclist ?? data?.data?.lrclist
+  if (Array.isArray(list))
+    return { lyric: lizhiLyrics({ lines: list.map((l) => ({ time: l?.time, text: l?.lineLyric })) }) }
   const get = (...keys: string[]) => {
     for (const key of keys) {
       const value = data?.[key]?.lyric ?? data?.[key]
       if (typeof value === 'string' && value.trim()) return value
     }
   }
-  const main = get('yrc', 'klyric', 'lxlyric', 'lyric', 'lrc')
+  const main = get('yrc', 'klyric', 'lxlyric', 'lyric', 'lrc', 'lyrics', 'plain')
   if (!main) throw Error('Invalid lyrics')
+  const normalize = (value?: string) => (value ? lyricTextTrack(value) : undefined)
   return {
-    lyric: lrc(netEaseLyric(main)),
-    translation: get('ytlrc', 'tlyric', 'tlyricContent', 'translation'),
-    roman: get('yromalrc', 'romalrc', 'rlyric', 'roman')
+    lyric: lyricTextTrack(main),
+    translation: normalize(get('ytlrc', 'tlyric', 'tlyricContent', 'translation')),
+    roman: normalize(get('yromalrc', 'romalrc', 'rlyric', 'roman'))
   }
 }
 
 export async function decodeLyrics(buf: Buffer, ext: string): Promise<LyricsData> {
+  const format = ext.toLowerCase().replace(/^\./, '')
+  const result = await decodeDocument(buf, format)
+  if (!result.lyric.trim()) throw Error('Empty lyrics')
+  // A broken karaoke file must not shadow a working line-timed fallback.
+  if (['yrc', 'qrc', 'krc', 'mrc', 'lrcx'].includes(format)) {
+    const text = result.lyric.replace(/<-?\d+,-?\d+>/g, '')
+    if (!/^\s*\[\d+:\d+(?:[.:]\d+)?\][^\S\r\n]*\S/m.test(text)) throw Error('Missing lyric timing')
+  }
+  return result
+}
+
+async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   if (!buf.length || buf.length > limit) throw Error('Invalid lyric size')
   if (buf.toString('ascii', 0, 4) === 'krc1') return kugouLyrics(buf.toString('base64'))
   if (buf.toString('ascii', 0, 10).toLowerCase() === 'tp=content') return kuwoLyrics(buf)
   const raw = decode(buf).replace(/\r\n?/g, '\n').trim()
   if (!raw || raw.includes('\0')) throw Error('Invalid text')
-  switch (ext.toLowerCase().replace(/^\./, '')) {
+  switch (ext) {
     case 'ksc':
       return karaoke(raw)
     case 'trc':
@@ -298,12 +387,19 @@ export async function decodeLyrics(buf: Buffer, ext: string): Promise<LyricsData
       return subtitle(raw, true)
     case 'json':
       return jsonLyrics(raw)
+    case 'lrcx': {
+      const parsed = /\[kuwo:|<\d+,-\d+>/.test(raw) ? kuwoText(raw) : { lyric: lrc(raw) }
+      return { ...parsed, sourceText: raw }
+    }
+    case 'lrc':
     case 'yrc':
-      return { lyric: netEaseLyric(raw) }
+      return { lyric: lyricTextTrack(raw) }
     case 'krc':
       return kugouLyrics(Buffer.from(raw).toString('base64'))
-    case 'mrc':
-      return { lyric: miguLyrics(raw) }
+    case 'mrc': {
+      const sourceText = miguDocument(raw)
+      return { lyric: normalizeTimed(sourceText, true), sourceText }
+    }
     case 'lys': {
       const rows: Cue[] = []
       for (const line of raw.split('\n')) {
@@ -343,30 +439,48 @@ export async function decodeLyrics(buf: Buffer, ext: string): Promise<LyricsData
 export async function readLyrics(file: string) {
   const info = await stat(file)
   if (!info.isFile() || info.size > limit) throw Error('Invalid lyrics file')
-  const data = await decodeLyrics(await readFile(file), extname(file))
-  if (!data.lyric.trim()) throw Error('Empty lyrics')
+  const buffer = await readFile(file)
+  const format = extname(file).slice(1).toLowerCase()
+  const data = await decodeLyrics(buffer, format)
+  data.format = format === legacyLyric ? undefined : format
+  data.sourceText ??= decode(buffer)
   return data
 }
 
 export async function sidecar(path: string) {
   const stem = path.slice(0, path.length - extname(path).length)
+  // Enumerate once instead of issuing up to 74 failed stat calls per track.
+  const dir = dirname(path),
+    prefix = basename(stem) + '.'
+  const names = new Map<string, string>()
+  const files = await readdir(dir).catch(() => undefined)
+  for (const file of files || []) {
+    if (file.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase())
+      names.set(file.slice(prefix.length).toLowerCase(), file)
+  }
   async function first(suffixes: string[]) {
     for (const suffix of suffixes) {
+      const filename = names.get(suffix)
+      if (files && !filename) continue
       try {
-        return await readLyrics(stem + '.' + suffix)
+        return await readLyrics(filename ? join(dir, filename) : stem + '.' + suffix)
       } catch {
         continue
       }
     }
   }
-  const data = await first(lyricExtensions)
+  const data = await first([...lyricExtensions, legacyLyric])
   if (!data) return
   const [trans, roman] = await Promise.all([
-    data.translation ? undefined : first(['trans.lrc', 'translation.lrc', 't.lrc']),
-    data.roman ? undefined : first(['roma.lrc', 'roman.lrc', 'romaji.lrc'])
+    data.translation
+      ? undefined
+      : first([...lyricExtensions.map((ext) => 'trans.' + ext), 'translation.lrc', 't.lrc']),
+    data.roman
+      ? undefined
+      : first([...lyricExtensions.map((ext) => 'roma.' + ext), 'roman.lrc', 'romaji.lrc'])
   ])
   return {
-    lyric: data.lyric,
+    ...data,
     translation: data.translation || trans?.lyric,
     roman: data.roman || roman?.lyric
   }

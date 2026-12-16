@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20" viewBox="0 0 30 20">
+    <title>Atmosphere</title>
+    <rect width="30" height="20" rx="5" fill="#DCF6FE"/>
+    <g fill="none" stroke="#006780" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.6 8.1c-4.8 2.2-2.1 7.1 8.4 7.1s13.2-4.9 8.4-7.1"/>
+        <path d="M8.9 10V8.8m3.05 2.3V6.7M15 12.2V4.5m3.05 6.6V6.7M21.1 10V8.8"/>
+    </g>
+</svg>

@@ -1,4 +1,6 @@
 import { audioLevels } from '../shared/quality'
+import { windowPresets } from '../core/layout'
+import { fontFamily } from '../shared/fonts'
 import { videoHeights } from '../shared/sources'
 import { miniEdges } from '../core/mini'
 import { sorts } from '../core/lists'
@@ -12,6 +14,10 @@ import { defaults, type Prefs } from '../shared/model'
 import catalog from '../shared/catalog.json'
 export function update(prefs: Prefs, data: unknown) {
   if (!data || typeof data !== 'object') return
+  if (Reflect.get(data, 'verbatimTimeline') === false && !('lyricLrcCopy' in data))
+    prefs.lyricLrcCopy = true
+  if (typeof Reflect.get(data, 'clearOnExit') === 'boolean' && !('cachePolicy' in data))
+    prefs.cachePolicy = Reflect.get(data, 'clearOnExit') ? 'exit' : 'trim'
   const limits: Partial<Record<keyof Prefs, number[]>> = {
     miniPosition: [0, 1000],
     miniWidth: [340, 640],
@@ -65,11 +71,14 @@ export function update(prefs: Prefs, data: unknown) {
   )
     bindings.forEach((k, i) => (prefs[k] = shortcuts[i]))
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
-    const value = Reflect.get(data, k)
+    const raw = Reflect.get(data, k)
+    const value = (k === 'uiFont' || k === 'lyricFont') && raw === 'pingfang' ? 'sourcehan' : raw
     if (k === 'spectrumType' && value !== undefined) {
       prefs.spectrumType = spectrumId(value)
       continue
     }
+    if (k === 'cachePolicy' && !['exit', 'trim', 'manual'].includes(value)) continue
+    if (k === 'spectrumResponse' && !['smooth', 'balanced', 'fast'].includes(value)) continue
     if (k === 'spectrumFps' && !spectrumRates.includes(value)) continue
     if (
       ['skipLimit', 'resampleQuality', 'connectionRetries', 'searchLimit', 'historyLimit'].includes(k) &&
@@ -79,6 +88,9 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'nativeDevice' && value !== '' && !endpointId(value)) continue
     if (k === 'sort' && value !== '' && !sorts.some(([id]) => id === value)) continue
     if (k === 'defaultSource' && value !== 'ALL' && !Object.hasOwn(channels, value)) continue
+    if (k === 'windowSize' && value !== 'default' && !windowPresets.includes(value)) continue
+    if (k === 'uiFont' && value !== 'system' && !fontFamily(value)) continue
+    if (k === 'lyricFont' && value !== 'inherit' && value !== 'system' && !fontFamily(value)) continue
     if (k === 'startup' && !['restore', 'main', 'mini', 'tray'].includes(value)) continue
     if (k === 'volumeMode' && !['last', 'fixed', 'muted'].includes(value)) continue
     if (k === 'doubleClick' && !['source', 'replace', 'next', 'append'].includes(value)) continue
@@ -103,7 +115,7 @@ export function update(prefs: Prefs, data: unknown) {
       (k === 'material' && !['none', 'mica', 'acrylic'].includes(value)) ||
       (k === 'duplicate' && !['rename', 'ask', 'skip'].includes(value)) ||
       (k === 'language' && !['zh', 'en'].includes(value)) ||
-      (k === 'close' && !['ask', 'exit', 'hide'].includes(value)) ||
+      (k === 'close' && !['ask', 'exit', 'hide', 'mini'].includes(value)) ||
       (k === 'deskMode' && !['single', 'dual', 'next'].includes(value))
     )
       continue
@@ -148,5 +160,10 @@ export function update(prefs: Prefs, data: unknown) {
     )
       continue
     Reflect.set(prefs, k, value)
+  }
+  // Older profiles stored Traditional Chinese in the script selector.
+  if (prefs.script === 'tw') {
+    prefs.script = 'original'
+    prefs.traditionalLyric = true
   }
 }

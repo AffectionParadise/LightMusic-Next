@@ -1,4 +1,8 @@
-import { useState } from 'react'
+import { SegmentSetting } from './Controls'
+import { SettingExplanation, SettingRow } from './SettingExplanation'
+import { RotateCcw, Check, Trash2 } from 'lucide-react'
+import { describeBytes } from '../../shared/download'
+import { useState, useEffect, useRef } from 'react'
 import { bindings, shortcuts, chord, allowedKey, validProxy } from '../../shared/keys'
 import type { Shared } from './App'
 type Part = Pick<Shared, 's' | 'set' | 'send' | 'en'>
@@ -42,8 +46,7 @@ export function Shortcuts({ s, set, en }: Part) {
           : '点选下方输入框并按下新组合键。仅在轻音窗口内生效。'}
       </p>
       {bindings.map((key, i) => (
-        <label key={key}>
-          {names[i]}
+        <SettingRow key={key} pref={key} title={names[i]} en={en}>
           <input
             className="hotkey"
             readOnly
@@ -62,7 +65,7 @@ export function Shortcuts({ s, set, en }: Part) {
               set({ [key]: value })
             }}
           />
-        </label>
+        </SettingRow>
       ))}
       <p>{error}</p>
       <button
@@ -72,24 +75,42 @@ export function Shortcuts({ s, set, en }: Part) {
           notify('')
         }}
       >
+        <RotateCcw size={16} aria-hidden />
         {en ? 'Reset shortcuts' : '恢复默认快捷键'}
       </button>
     </>
   )
 }
-export function Network({ s, set, send, en }: Part) {
+export function Network({ s, set, en }: Part) {
   const p = s.prefs
   const [url, write] = useState(p.proxy)
+  const [usage, scan] = useState<{ pcm: number; images: number; other: number } | null>()
+  const [refresh, reload] = useState(0)
+  const [clearing, clear] = useState(false)
+  const [message, notice] = useState('')
+  const serial = useRef(0)
+  useEffect(() => {
+    const ticket = ++serial.current
+    scan(undefined)
+    void window.light
+      .send({ type: 'cacheUsage' })
+      .then((text) => {
+        if (ticket === serial.current) scan(JSON.parse(text))
+      })
+      .catch(() => {
+        if (ticket === serial.current) scan(null)
+      })
+    return () => {
+      serial.current++
+    }
+  }, [refresh])
   return (
     <>
-      <p>
-        {en
-          ? 'HTTP or HTTPS proxy for online music. Clear to connect directly.'
-          : '在线音乐服务使用 HTTP 或 HTTPS 代理。留空直连，不保存用户名或密码。'}
-      </p>
+      <SettingExplanation pref="proxy" title={en ? 'Online proxy' : '在线代理'} en={en} />
       <div className="row">
         <input
           className="hotkey grow"
+          aria-label={en ? 'Online proxy' : '在线代理'}
           value={url}
           maxLength={200}
           placeholder="http://127.0.0.1:7890"
@@ -100,33 +121,84 @@ export function Network({ s, set, send, en }: Part) {
           disabled={!validProxy(url) || p.proxy === url}
           onClick={() => set({ proxy: url })}
         >
+          <Check size={16} aria-hidden />
           {en ? 'Apply' : '应用代理'}
         </button>
       </div>
-      <label>
-        {en ? 'PCM cache limit' : '转码缓存上限'}
-        <select value={p.cacheLimit} onChange={(e) => set({ cacheLimit: Number(e.target.value) })}>
-          {[128, 256, 512, 1024, 2048, 4096].map((n) => (
-            <option key={n} value={n}>
-              {n} MiB
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {en ? 'Clear PCM on exit' : '退出后清除转码缓存'}
-        <input
-          type="checkbox"
-          checked={p.clearOnExit}
-          onChange={() => set({ clearOnExit: !p.clearOnExit })}
+      <div className="cache-summary" aria-live="polite">
+        <div className="row">
+          <strong>
+            {en ? 'Media cache' : '媒体缓存'} ·{' '}
+            {usage
+              ? describeBytes(usage.pcm + usage.images + usage.other)
+              : usage === undefined
+                ? '…'
+                : '—'}
+          </strong>
+          <div className="grow" />
+          <button
+            className="pill"
+            disabled={clearing || usage === undefined}
+            onClick={() => reload((n) => n + 1)}
+          >
+            <RotateCcw size={15} aria-hidden />
+            {en ? 'Refresh' : '刷新统计'}
+          </button>
+        </div>
+        {usage && (
+          <p>
+            {en ? 'PCM' : '转码'} {describeBytes(usage.pcm)} · {en ? 'Images' : '图片'}{' '}
+            {describeBytes(usage.images)} · {en ? 'Other' : '其他'} {describeBytes(usage.other)}
+          </p>
+        )}
+        {message && <p>{message}</p>}
+      </div>
+      <SettingExplanation pref="cachePolicy" title={en ? 'PCM cleanup' : '转码缓存清理'} en={en}>
+        <SegmentSetting
+          title={en ? 'PCM cleanup' : '转码缓存清理'}
+          value={p.cachePolicy}
+          options={[
+            ['trim', en ? 'Limit' : '按上限'],
+            ['exit', en ? 'Clear on exit' : '退出清空'],
+            ['manual', en ? 'Manual' : '仅手动']
+          ]}
+          change={(cachePolicy) => set({ cachePolicy })}
         />
-      </label>
+      </SettingExplanation>
+      {p.cachePolicy !== 'manual' && (
+        <SettingRow pref="cacheLimit" title={en ? 'PCM cache limit' : '转码缓存上限'} en={en}>
+          <select value={p.cacheLimit} onChange={(e) => set({ cacheLimit: Number(e.target.value) })}>
+            {[...new Set([128, 256, 512, 1024, 2048, 4096, p.cacheLimit])]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>
+                  {n} MiB
+                </option>
+              ))}
+          </select>
+        </SettingRow>
+      )}
       <p>
         {en
           ? 'Only generated PCM files are removed. Music and downloads are preserved.'
           : '仅清理程序生成的转码文件，保留原始音乐、下载和封面。'}
       </p>
-      <button className="pill" onClick={() => send({ type: 'clearCache' })}>
+      <button
+        className="pill"
+        disabled={clearing}
+        onClick={async () => {
+          clear(true)
+          try {
+            notice(await window.light.send({ type: 'clearCache' }))
+          } catch {
+            notice(en ? 'Unable to clear cache' : '无法清理缓存')
+          } finally {
+            clear(false)
+            reload((n) => n + 1)
+          }
+        }}
+      >
+        <Trash2 size={16} aria-hidden />
         {en ? 'Clear cache' : '清理转码与在线查询缓存'}
       </button>
     </>

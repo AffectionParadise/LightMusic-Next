@@ -74,7 +74,50 @@ import lock from '../../../resources/icon/window/lock.svg?inline'
 import pin from '../../../resources/icon/window/pin.svg?inline'
 import unpin from '../../../resources/icon/window/unpin.svg?inline'
 
+import unlock from '../../../resources/icon/action/unlock.svg?inline'
+import recenter from '../../../resources/icon/action/recenter.svg?inline'
+import wordHighlight from '../../../resources/icon/action/wordHighlight.svg?inline'
+import simulatedWords from '../../../resources/icon/action/simulatedWords.svg?inline'
+import sheetMusic from '../../../resources/icon/action/sheetMusic.svg?inline'
+import sourceSwitch from '../../../resources/icon/action/sourceSwitch.svg?inline'
+import songInfo from '../../../resources/icon/action/songInfo.svg?inline'
+import videoInfo from '../../../resources/icon/action/videoInfo.svg?inline'
+import videoSearch from '../../../resources/icon/action/videoSearch.svg?inline'
+import relatedVideos from '../../../resources/icon/action/relatedVideos.svg?inline'
+import videoParts from '../../../resources/icon/action/videoParts.svg?inline'
+import related from '../../../resources/icon/action/related.svg?inline'
+import playlistAdd from '../../../resources/icon/action/playlistAdd.svg?inline'
+import lyricFile from '../../../resources/icon/action/lyricFile.svg?inline'
+import lyricOpen from '../../../resources/icon/action/lyricOpen.svg?inline'
+import lyricDownload from '../../../resources/icon/action/lyricDownload.svg?inline'
+import seekLine from '../../../resources/icon/action/seekLine.svg?inline'
+import videoFolder from '../../../resources/icon/action/videoFolder.svg?inline'
+import locatePlaying from '../../../resources/icon/action/locatePlaying.svg?inline'
+import undoOrder from '../../../resources/icon/action/undoOrder.svg?inline'
+import editTheme from '../../../resources/icon/action/editTheme.svg?inline'
+
 const art = {
+  unlock,
+  recenter,
+  wordHighlight,
+  simulatedWords,
+  sheetMusic,
+  sourceSwitch,
+  songInfo,
+  videoInfo,
+  videoSearch,
+  relatedVideos,
+  videoParts,
+  related,
+  playlistAdd,
+  lyricFile,
+  lyricOpen,
+  lyricDownload,
+  seekLine,
+  videoFolder,
+  locatePlaying,
+  undoOrder,
+  editTheme,
   fontSmaller,
   fontLarger,
   lock,
@@ -157,6 +200,33 @@ export function Icon({ name, cls = '' }: { name: IconName; cls?: string }) {
       className={'control-icon ' + cls}
       style={{ maskImage: 'url("' + art[name] + '")' }}
     />
+  )
+}
+
+export function SegmentSetting({
+  title,
+  value,
+  options,
+  change
+}: {
+  title: string
+  value: string
+  options: string[][]
+  change: (value: string) => void
+}) {
+  return (
+    <div className="segment-setting">
+      <span>{title}</span>
+      <Segments
+        label={title}
+        items={options.map(([, name]) => name)}
+        value={Math.max(
+          0,
+          options.findIndex(([key]) => key === value)
+        )}
+        change={(index) => change(options[index][0])}
+      />
+    </div>
   )
 }
 

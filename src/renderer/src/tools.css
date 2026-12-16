@@ -60,16 +60,21 @@
   color: var(--muted);
 }
 .score-view {
+  position: relative;
   height: 100%;
   overflow: auto;
   background: #0002;
   border-radius: 10px;
 }
 .score-view img {
+  aspect-ratio: auto 1 / 1.414;
   display: block;
   margin: auto;
   max-width: none;
   height: auto;
+}
+.score-view img + img {
+  margin-top: 14px;
 }
 .tool-footer {
   min-height: 34px;

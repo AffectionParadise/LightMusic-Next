@@ -111,6 +111,7 @@ export async function buildFolia(output) {
   }
   for (const path of [
     entry,
+    join(root, 'src/shared/fonts.css'),
     archive,
     join(vendor, 'mods'),
     join(vendor, 'build-renderer.mjs'),

@@ -1,0 +1,96 @@
+import type { Entity } from './model'
+
+export interface PlaylistInfo {
+  item: Entity
+  ownerId?: string
+  tracks?: number
+  albums?: number
+  videos?: number
+  dramas?: number
+  fans?: number
+  level?: number
+  playlists?: number
+  radios?: number
+  plays?: number
+  description?: string
+  tags: string[]
+  partial?: boolean
+  published?: string
+  company?: string
+  language?: string
+}
+
+// Only identifiers are passed to provider adapters. Never request a pasted URL.
+export function validPlaylistId(source: string, id: string) {
+  if (source === 'FS') return /^[1-9]\d{0,21}_[a-zA-Z0-9]{1,90}$/.test(id)
+  if (source === 'QI') return /^[\w-]{1,100}$/.test(id)
+  if (source === 'KG') return /^[a-zA-Z0-9_-]{1,80}$/.test(id)
+  if (source === 'QQ' && !Number.isSafeInteger(Number(id))) return false
+  return ['NC', 'QQ', 'KW', 'BI', 'QS', 'MG', 'ME'].includes(source) && /^[1-9]\d{0,23}$/.test(id)
+}
+export function playlistLink(source: string, id: string): string | undefined {
+  if (!validPlaylistId(source, id)) return
+  switch (source) {
+    case 'NC':
+      return 'https://music.163.com/#/playlist?id=' + id
+    case 'QQ':
+      return 'https://y.qq.com/n/ryqq/playlist/' + id
+    case 'KG':
+      return /^\d+$/.test(id) ? 'https://www.kugou.com/yy/special/single/' + id + '.html' : undefined
+    case 'KW':
+      return 'https://www.kuwo.cn/playlist_detail/' + id
+    case 'BI':
+      return 'https://www.bilibili.com/audio/am' + id
+    case 'FS':
+      return 'https://5sing.kugou.com/' + id.replace('_', '/dj/') + '.html'
+    case 'MG':
+      return 'https://music.migu.cn/v3/music/playlist/' + id
+  }
+}
+export function playlistInput(text: string, source: string) {
+  const raw = text.trim()
+  if (validPlaylistId(source, raw)) return { source, id: raw }
+  const url = URL.parse(raw)
+  if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return
+  const host = url.hostname.replace(/^www\./, '')
+  const path = url.pathname.replace(/\/$/, '')
+  let site = '',
+    id: string | undefined
+  if (host === 'music.163.com' || host === 'y.music.163.com') {
+    const route = url.hash.startsWith('#/') ? URL.parse(url.hash.slice(1), url.origin) : url
+    if (!route || route.origin !== url.origin || !/^\/(?:(?:m|share)\/)?playlist\/?$/.test(route.pathname))
+      return
+    site = 'NC'
+    id = route.searchParams.get('id') || ''
+  } else if (host === 'y.qq.com') {
+    site = 'QQ'
+    id = path.match(
+      /^\/(?:n\/ryqq\/playlist|n\/yqq\/playlist|n\/yqq\/playsquare|n\/ryqq\/playsquare)\/(\d+)(?:\.html)?$/
+    )?.[1]
+    if (path === '/n2/m/share/details/taoge') id = url.searchParams.get('id') || ''
+  } else if (host === 'kugou.com' || host === 'm.kugou.com') {
+    site = 'KG'
+    id = path.match(/^\/(?:yy\/special\/single|plist\/list)\/([\w-]+?)(?:\.html)?$/)?.[1]
+  } else if (host === 'kuwo.cn') {
+    site = 'KW'
+    id = path.match(/^\/playlist_detail\/(\d+)$/)?.[1]
+  } else if (host === 'bilibili.com') {
+    site = 'BI'
+    id = path.match(/^\/audio\/am(\d+)$/)?.[1]
+  } else if (host === 'missevan.com') {
+    site = 'ME'
+    id = path.match(/^\/(?:album|albumintro)\/(\d+)$/)?.[1]
+    if (path === '/sound/album') id = url.searchParams.get('albumid') || ''
+  } else if (host === '5sing.kugou.com') {
+    site = 'FS'
+    const pair = path.match(/^\/(\d+)\/dj\/([a-zA-Z0-9]+)\.html$/)
+    if (pair) id = pair[1] + '_' + pair[2]
+  } else if (host === 'music.migu.cn') {
+    site = 'MG'
+    id = path.match(/^\/v3\/music\/playlist\/(\d+)$/)?.[1]
+  } else if (host === 'music.91q.com') {
+    site = 'QI'
+    id = path.match(/^\/(?:songlist|tracklist)\/([\w-]+)$/)?.[1]
+  }
+  if (id && validPlaylistId(site, id)) return { source: site, id }
+}

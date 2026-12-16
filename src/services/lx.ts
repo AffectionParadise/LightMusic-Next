@@ -1,11 +1,13 @@
-import { request } from 'node:https'
+import { request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
+import { playbackRestricted } from '../shared/access'
 import type { Local } from '../shared/model'
 import type { AudioLevel } from '../shared/quality'
-import { checkAccess, validatedUrl } from './mediaSources'
+import { checkAccess, checkMediaPath } from './mediaSources'
 
 export const providers: Record<string, string> = { NC: 'wy', QQ: 'tx', KG: 'kg', KW: 'kw', MG: 'mg' }
 const tiers = ['128k', '320k', 'flac', 'flac24bit']
@@ -26,7 +28,7 @@ export function capabilities(value: unknown) {
     const choices = tiers.filter((q) => source.qualitys.includes(q))
     if (choices.length) sources[key] = choices
   }
-  if (!Object.keys(sources).length) throw Error('No musicUrl provider')
+  if (!Object.keys(sources).length) throw new LxImportError('providers')
   return sources
 }
 
@@ -39,7 +41,7 @@ export function musicQuery(track: Local, quality: AudioLevel, sources: Record<st
     !r?.id ||
     track.path ||
     track.video ||
-    track.restricted ||
+    playbackRestricted(track) ||
     Number(r.payType) > 0 ||
     [1, 4].includes(Number(r.fee))
   )
@@ -47,11 +49,14 @@ export function musicQuery(track: Local, quality: AudioLevel, sources: Record<st
   checkAccess(r, 'play')
   const rank =
     quality === 128000 || quality === 192000 ? 0 : quality === 320000 ? 1 : quality === 999000 ? 2 : 3
+  const mask = source === 'kw' ? String(r.payPlay || '') : ''
+  const available = sources[source].filter((q) => mask.length !== 4 || mask[3 - tiers.indexOf(q)] !== '1')
   const type =
     tiers
       .slice(0, rank + 1)
       .reverse()
-      .find((q) => sources[source].includes(q)) || sources[source][0]
+      .find((q) => available.includes(q)) || available[0]
+  if (!type) return
   const hash =
     ({ flac24bit: r.hrHash, flac: r.sqHash, '320k': r.hqHash } as Record<string, unknown>)[type] || r.hash
   const id = String(r.id)
@@ -67,13 +72,12 @@ export function musicQuery(track: Local, quality: AudioLevel, sources: Record<st
     copyrightId: source === 'mg' ? id : undefined,
     interval:
       Math.floor(track.duration / 60) + ':' + String(Math.floor(track.duration % 60)).padStart(2, '0'),
-    types: sources[source].map((type) => ({ type }))
+    types: available.map((type) => ({ type }))
   }
   return { source, action: 'musicUrl', info: { type, musicInfo } }
 }
 
-// Restrict every hop to an ordinary public HTTPS origin, including the actual
-// socket address. Pin the lookup result while keeping TLS verification and SNI.
+// Check public IP literals and pinned DNS answers against the same network restrictions.
 export function publicAddress(address: string) {
   if (isIP(address) !== 4) return false
   const [a, b, c] = address.split('.').map(Number)
@@ -81,6 +85,7 @@ export function publicAddress(address: string) {
     a === 0 ||
     a === 10 ||
     a === 127 ||
+    address === '168.63.129.16' ||
     a >= 224 ||
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b < 32) ||
@@ -90,15 +95,19 @@ export function publicAddress(address: string) {
     (a === 203 && b === 0 && c === 113)
   )
 }
-export function publicUrl(raw: string) {
+type NetworkScope = 'script' | 'playback'
+export function publicUrl(raw: string, scope: NetworkScope = 'script') {
   const u = new URL(raw)
+  const playback = scope === 'playback'
+  const ip = isIP(u.hostname)
   if (
-    u.protocol !== 'https:' ||
+    (u.protocol !== 'https:' && !(playback && u.protocol === 'http:')) ||
     u.port ||
     u.username ||
     u.password ||
     !u.hostname.includes('.') ||
-    isIP(u.hostname) ||
+    u.hostname.includes(':') ||
+    (ip && (!playback || !publicAddress(u.hostname))) ||
     /\.(local|localhost|internal|home|lan)\.?$/i.test(u.hostname)
   )
     throw Error('Blocked LX address')
@@ -112,16 +121,27 @@ const optionsSchema = z.object({
   form: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional()
 })
 async function open(
-  raw: string,
+  u: URL,
   signal: AbortSignal,
   method: string,
   headers: Record<string, string>,
   body?: string
 ) {
-  const u = publicUrl(raw)
-  const { address } = await lookup(u.hostname, { family: 4 })
-  if (!publicAddress(address)) throw Error('Blocked LX network')
   signal.throwIfAborted()
+  // DNS lookup has no native AbortSignal support.
+  const address =
+    isIP(u.hostname) === 4
+      ? u.hostname
+      : await new Promise<string>((resolve, reject) => {
+          const stop = () => reject(signal.reason)
+          signal.addEventListener('abort', stop, { once: true })
+          lookup(u.hostname, { family: 4 })
+            .then((result) => resolve(result.address), reject)
+            .finally(() => signal.removeEventListener('abort', stop))
+        })
+  if (!publicAddress(address)) throw new LxImportError('address')
+  signal.throwIfAborted()
+  const request = u.protocol === 'http:' ? httpRequest : httpsRequest
   const req = request(u, {
     agent: false,
     method,
@@ -138,13 +158,83 @@ async function open(
   return response
 }
 
-export async function lxRequest(raw: string, options: unknown, signal: AbortSignal) {
+export const lxMaxBytes = 1024 * 1024
+export class LxImportError extends Error {
+  constructor(
+    readonly code:
+      'address' | 'download' | 'size' | 'html' | 'format' | 'script' | 'timeout' | 'providers' | 'storage',
+    readonly status?: number
+  ) {
+    super(code)
+  }
+}
+
+async function readLimited(res: import('node:http').IncomingMessage, method = 'GET') {
+  if (method !== 'HEAD' && Number(res.headers['content-length']) > lxMaxBytes) {
+    res.destroy()
+    throw new LxImportError('size')
+  }
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of res) {
+    size += chunk.length
+    if (size > lxMaxBytes) throw new LxImportError('size')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
+// Accept the Markdown escapes commonly copied with GitHub raw links.
+export function lxScriptUrl(input: string) {
+  const raw = input.trim().replace(/\\([:.])/g, '$1')
+  try {
+    if (raw.length > 8192 || !/^https:\/\/[^/]/i.test(raw) || /[\s\\]/.test(raw)) throw Error()
+    return publicUrl(raw)
+  } catch {
+    throw new LxImportError('address')
+  }
+}
+
+export async function downloadLxScript(input: string, signal: AbortSignal) {
+  let url = lxScriptUrl(input)
+  for (let hop = 0; hop < 4; hop++) {
+    const res = await open(url, signal, 'GET', {
+      Accept: 'application/javascript, text/javascript, text/plain, */*',
+      'Accept-Encoding': 'identity',
+      'User-Agent': 'LightMusic'
+    })
+    const status = res.statusCode || 0
+    if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
+      res.destroy()
+      url = lxScriptUrl(new URL(res.headers.location, url).href)
+      continue
+    }
+    if (status !== 200) {
+      res.destroy()
+      throw new LxImportError('download', status)
+    }
+    if (/^(text\/html|application\/xhtml\+xml)\b/i.test(res.headers['content-type'] || '')) {
+      res.destroy()
+      throw new LxImportError('html')
+    }
+    return { bytes: await readLimited(res), name: url.pathname.split('/').pop() || 'source.js' }
+  }
+  throw new LxImportError('download')
+}
+
+export async function lxRequest(
+  raw: string,
+  options: unknown,
+  signal: AbortSignal,
+  scope: NetworkScope = 'playback'
+) {
+  const url = publicUrl(raw, scope)
   const opts = optionsSchema.parse(options)
   const method = opts.method.toUpperCase()
   if (!['GET', 'POST', 'HEAD'].includes(method)) throw Error('Invalid method')
   const headers: Record<string, string> = {}
   for (const [k, v] of Object.entries(opts.headers))
-    if (/^(accept|content-type|user-agent|referer|authorization|x-[a-z0-9-]+)$/i.test(k))
+    if (/^(accept|content-type|user-agent|referer|authorization|ver|source-ver|tag|x-[a-z0-9-]+)$/i.test(k))
       headers[k.toLowerCase()] = v
   let body: string | undefined
   if (method === 'POST') {
@@ -158,15 +248,10 @@ export async function lxRequest(raw: string, options: unknown, signal: AbortSign
     }
   }
   if (body && Buffer.byteLength(body) > 262144) throw Error('Large body')
-  const res = await open(raw, signal, method, headers, body)
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of res) {
-    size += chunk.length
-    if (size > 1048576) throw Error('Large response')
-    chunks.push(chunk)
-  }
-  const text = Buffer.concat(chunks).toString('utf8')
+  headers.accept ||= '*/*'
+  if (url.protocol === 'http:') delete headers.authorization
+  const res = await open(url, signal, method, headers, body)
+  const text = (await readLimited(res, method)).toString('utf8')
   let value: unknown = text
   try {
     value = JSON.parse(text)
@@ -178,7 +263,9 @@ export async function lxRequest(raw: string, options: unknown, signal: AbortSign
 
 export async function lxAudio(url: string, range: string | null, signal: AbortSignal) {
   for (let hop = 0; hop < 4; hop++) {
-    const res = await open(validatedUrl(url), signal, 'GET', range ? { Range: range } : {})
+    const target = publicUrl(url, 'playback')
+    checkMediaPath(target)
+    const res = await open(target, signal, 'GET', range ? { Range: range } : {})
     const status = res.statusCode || 0
     if (status >= 300 && status < 400 && res.headers.location) {
       res.destroy()

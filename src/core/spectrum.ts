@@ -80,9 +80,10 @@ export function envelope(count: number) {
   const bars = new Float32Array(count)
   const peaks = new Float32Array(count)
   const hold = new Float32Array(count)
-  function advance(target: ArrayLike<number>, dt: number, keepPeaks: boolean) {
-    const attack = 1 - Math.exp(-dt / 0.024)
-    const release = 1 - Math.exp(-dt / 0.145)
+  function advance(target: ArrayLike<number>, dt: number, keepPeaks: boolean, response = 'balanced') {
+    const speed = response === 'fast' ? 1.8 : response === 'smooth' ? 0.55 : 1
+    const attack = 1 - Math.exp((-dt * speed) / 0.024)
+    const release = 1 - Math.exp((-dt * speed) / 0.145)
     let maximum = 0
     for (let i = 0; i < count; i++) {
       const v = target[i]

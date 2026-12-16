@@ -1,7 +1,9 @@
+import { SettingExplanation } from './SettingExplanation'
 import { memo, useMemo, useState } from 'react'
 import { frequencies, type Prefs } from '../../shared/model'
 import type { Shared } from './App'
-import { Segments, Icon } from './Controls'
+import { RotateCcw } from 'lucide-react'
+import { Segments } from './Controls'
 import { engine } from './dsp'
 import { Slider, Spinner } from './Inputs'
 
@@ -110,6 +112,7 @@ export function Equalizer({ p, en, set }: { p: Prefs; en: boolean; set: Shared['
     })
   return (
     <div className="equalizer">
+      <SettingExplanation pref="parametric" title={cn('均衡器模式', 'Equalizer mode')} en={en} />
       <div className="row eq-head">
         <Segments
           label={cn('均衡器模式', 'Equalizer mode')}
@@ -125,36 +128,39 @@ export function Equalizer({ p, en, set }: { p: Prefs; en: boolean; set: Shared['
           className="pill"
           onClick={() => set(p.parametric ? { peaks: p.peaks.map(() => 0) } : { eq: p.eq.map(() => 0) })}
         >
-          <Icon name="clearSelection" />
+          <RotateCcw size={16} aria-hidden />
           {cn('增益归零', 'Flat')}
         </button>
       </div>
       <Graph p={p} active={active} en={en} />
       {!p.parametric ? (
-        <div className="eq">
-          {p.eq.map((gain, i) => (
-            <div key={i} className={active === i ? 'hot' : ''}>
-              <Slider
-                label={frequencies[i] + 'Hz'}
-                unit=" dB"
-                min={-12}
-                max={12}
-                value={gain}
-                neutral={0}
-                vertical
-                active={(on) => mark(on ? i : -1)}
-                change={(n) => update('eq', i, n)}
-              />
-              <small>{hz(frequencies[i])}</small>
-            </div>
-          ))}
-        </div>
+        <>
+          <SettingExplanation pref="eq" title={cn('频段增益', 'Band gain')} en={en} />
+          <div className="eq">
+            {p.eq.map((gain, i) => (
+              <div key={i} className={active === i ? 'hot' : ''}>
+                <Slider
+                  label={frequencies[i] + 'Hz'}
+                  unit=" dB"
+                  min={-12}
+                  max={12}
+                  value={gain}
+                  neutral={0}
+                  vertical
+                  active={(on) => mark(on ? i : -1)}
+                  change={(n) => update('eq', i, n)}
+                />
+                <small>{hz(frequencies[i])}</small>
+              </div>
+            ))}
+          </div>{' '}
+        </>
       ) : (
         <>
           <div className="param-grid param-head">
             <span>#</span>
-            {Object.values(columns).map((label) => (
-              <span key={label}>{label}</span>
+            {(['centers', 'widths', 'peaks'] as const).map((key) => (
+              <SettingExplanation key={key} pref={key} title={columns[key]} en={en} />
             ))}
           </div>
           {p.centers.map((_, i) => (

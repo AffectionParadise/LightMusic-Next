@@ -1,6 +1,7 @@
 import { it, expect, vi, afterEach } from 'vitest'
 import { resolveMedia, mediaHost, NotAvailable } from '../src/services/mediaSources'
-import { stream } from '../src/services/online'
+import { stream, lyrics } from '../src/services/online'
+import { parseLyric } from '../src/core/lyrics'
 import type { Local } from '../src/shared/model'
 const signal = new AbortController().signal
 function track(source: string, video = false): Local {
@@ -86,6 +87,36 @@ it('stops before gated, encrypted, truncated or untrusted media', async () => {
   await expect(resolveMedia(track('QS'), signal, 320000, 'play')).rejects.toBeInstanceOf(NotAvailable)
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+it('loads Li Zhi standard lyrics in seconds and retains support for legacy LRC', async () => {
+  const request = vi.fn(async (input: string) => {
+    expect(String(input)).toBe('https://www.lizhinb.com/api/v1/music/lyrics/25?quality=standard')
+    return Response.json({
+      lines: [
+        { time: 0, text: '标题' },
+        { time: 48.71, text: '第一行' },
+        { time: '65.9', text: '第二行' },
+        { time: 69, text: '' },
+        { time: null, text: '跳过' },
+        { time: 'bad', text: '跳过' },
+        { time: -1, text: '跳过' }
+      ]
+    })
+  })
+  vi.stubGlobal('fetch', request)
+  const raw = (await lyrics(track('LZ')))?.lyric
+  expect(raw).toContain('[01:05.900]第二行')
+  expect(parseLyric(raw || '').map((l) => [l.time, l.text, l.endTime])).toEqual([
+    [0, '标题', undefined],
+    [48.71, '第一行', undefined],
+    [65.9, '第二行', 69]
+  ])
+  request.mockImplementationOnce(async () => Response.json({ data: { lyrics: '[00:01]旧格式' } }))
+  expect((await lyrics(track('LZ')))?.lyric).toBe('[00:01]旧格式')
+  request.mockImplementationOnce(async () => Response.json({ lines: [], plain: '没有时间轴' }))
+  expect((await lyrics(track('LZ')))?.lyric).toBe('没有时间轴')
+  expect(await lyrics(track('LZ', true))).toBeUndefined()
+  expect(request).toHaveBeenCalledTimes(3)
+})
 it('keeps LZ session data inside one origin and selects the free video episode', async () => {
   const calls: string[] = []
   const fetch = vi.fn(async (input: string | URL, init: RequestInit) => {
@@ -93,9 +124,14 @@ it('keeps LZ session data inside one origin and selects the free video episode',
     const h = new Headers(init.headers)
     calls.push(url.pathname)
     if (url.hostname === 'media.tinglizhi.com') {
+      expect(h.get('Referer')).toBe('https://www.lizhinb.com/')
+      expect(h.get('Origin')).toBe('https://www.lizhinb.com')
       expect(h.has('Cookie')).toBe(false)
       expect(h.has('X-CSRF-TOKEN')).toBe(false)
-      return new Response('audio', { status: 206, headers: { 'Content-Type': 'audio/mp4' } })
+      return new Response('audio', {
+        status: 206,
+        headers: { 'Content-Type': 'audio/mp4', 'content-range': 'bytes 0-4/1024' }
+      })
     }
     expect(url.origin).toBe('https://www.lizhinb.com')
     expect(init.redirect).toBe('manual')
@@ -123,16 +159,31 @@ it('keeps LZ session data inside one origin and selects the free video episode',
   await response.body?.cancel()
   await resolveMedia(track('LZ', true), signal, 720, 'play')
   expect(calls.at(-1)).toBe('/api/v1/video/play')
+  fetch
+    .mockImplementationOnce(async () => Response.json({ episodes: [{ id: 32, lines: ['free'] }] }))
+    .mockImplementationOnce(async () =>
+      Response.json({ csrf: 'test' }, { headers: { 'Set-Cookie': 'sample=fake; Path=/' } })
+    )
+    .mockImplementationOnce(async () => Response.json({ message: '请先登录后观看。' }, { status: 403 }))
+  await expect(resolveMedia(track('LZ', true), signal, 720, 'play')).rejects.toMatchObject({
+    detail: 'login'
+  })
   expect(mediaHost('LZ', new URL('https://tinglizhi.com/test'))).toBe(false)
 })
 it('declines unlisted video lines and protected ME audio', async () => {
   const fetch = vi.fn(async (input: string) =>
     input.includes('/videos/')
       ? Response.json({ episodes: [{ id: 32, lines: ['other'] }] })
-      : Response.json({ info: { sound: { soundurl: 'https://www.missevan.com/a.m3u8', download: 1 } } })
+      : input.endsWith('a.m3u8')
+        ? new Response(
+            '#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd:ref"\n#EXTINF:190,\na.ts\n#EXT-X-ENDLIST'
+          )
+        : Response.json({ info: { sound: { soundurl: 'https://www.missevan.com/a.m3u8', download: 1 } } })
   )
   vi.stubGlobal('fetch', fetch)
   await expect(resolveMedia(track('LZ', true), signal, 720, 'play')).rejects.toBeInstanceOf(NotAvailable)
-  await expect(stream(track('ME'), null, signal, 128000, 'play')).rejects.toBeInstanceOf(NotAvailable)
-  expect(fetch).toHaveBeenCalledTimes(2)
+  await expect(stream(track('ME'), null, signal, 128000, 'play')).rejects.toMatchObject({
+    detail: 'protected'
+  })
+  expect(fetch).toHaveBeenCalledTimes(3)
 })

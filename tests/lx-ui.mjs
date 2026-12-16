@@ -1,6 +1,6 @@
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
-import { mkdtempSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
@@ -14,6 +14,16 @@ writeFileSync(
     version: 1,
     lists: [],
     data: {
+      tone: {
+        id: 'tone',
+        title: 'Test tone',
+        artist: 'Fixture',
+        album: 'Demo',
+        duration: 8,
+        source: 'NC',
+        format: 'NC',
+        remote: { id: '43' }
+      },
       sample: {
         id: 'sample',
         title: 'Example',
@@ -54,7 +64,12 @@ try {
  if(typeof process!=='undefined'||typeof require!=='undefined'||globalThis.light)throw Error()
  const {on,send,request,EVENT_NAMES}=globalThis.lx
  on(EVENT_NAMES.request,async({source,action,info})=>{
-  if(source!=='wy'||action!=='musicUrl'||info.type!=='128k'||info.musicInfo.songmid!=='42')throw Error()
+  if(source!=='wy'||action!=='musicUrl'||info.type!=='128k')throw Error()
+  if(info.musicInfo.songmid==='43'){
+    const headers={ver:lx.version,'source-ver':lx.currentScriptInfo.version,tag:'test'}
+    return new Promise((resolve,reject)=>request('http://8.8.8.8/resolve',{headers},(error,res)=>error?reject(error):resolve(res.body.url)))
+  }
+  if(info.musicInfo.songmid!=='42')throw Error()
   return new Promise((resolve,reject)=>request('https://api.example.org/resolve',{},(error,res)=>error?reject(error):resolve(res.body.url)))
  })
  request('https://127.0.0.1/',{},err=>{
@@ -105,6 +120,75 @@ try {
     }
   })
   assert.equal(body, 'ID3 fixture')
+  // The transport is mocked. Electron still has to resolve the URL through LX and
+  // decode a known 440 Hz tone through the real media handler and player.
+  await app.evaluate(() => {
+    const http = process.getBuiltinModule('node:http')
+    const { EventEmitter } = process.getBuiltinModule('node:events')
+    const { Readable } = process.getBuiltinModule('node:stream')
+    const { syncBuiltinESMExports } = process.getBuiltinModule('node:module')
+    const rate = 16000
+    const wave = Buffer.alloc(44 + rate * 2 * 8)
+    wave.write('RIFF', 0)
+    wave.writeUInt32LE(wave.length - 8, 4)
+    wave.write('WAVEfmt ', 8)
+    wave.writeUInt32LE(16, 16)
+    wave.writeUInt16LE(1, 20)
+    wave.writeUInt16LE(1, 22)
+    wave.writeUInt32LE(rate, 24)
+    wave.writeUInt32LE(rate * 2, 28)
+    wave.writeUInt16LE(2, 32)
+    wave.writeUInt16LE(16, 34)
+    wave.write('data', 36)
+    wave.writeUInt32LE(wave.length - 44, 40)
+    for (let i = 0; i < rate * 8; i++)
+      wave.writeInt16LE(Math.round(12000 * Math.sin((2 * Math.PI * 440 * i) / rate)), 44 + i * 2)
+    const original = http.request
+    globalThis.restoreLxHttp = () => {
+      http.request = original
+      syncBuiltinESMExports()
+    }
+    http.request = (url, options) => {
+      const req = new EventEmitter()
+      req.end = () => {
+        const api =
+          url.href === 'http://8.8.8.8/resolve' &&
+          options.headers.tag === 'test' &&
+          options.headers['source-ver'] === '1.2' &&
+          options.headers.ver === '2.0.0'
+        const music = url.href === 'http://1.1.1.1/tone.wav'
+        if (!music && !api) return req.emit('error', Error('Unexpected LX request'))
+        const data = music ? wave : Buffer.from(JSON.stringify({ url: 'http://1.1.1.1/tone.wav' }))
+        const res = Readable.from([data])
+        res.headers = {
+          'content-type': music ? 'audio/wav' : 'application/json',
+          'content-length': String(data.length)
+        }
+        res.statusCode = 200
+        req.emit('response', res)
+      }
+      return req
+    }
+    syncBuiltinESMExports()
+  })
+  try {
+    const session = (await state()).session
+    await w.evaluate(() => window.light.send({ type: 'play', ids: ['tone'] }))
+    await w.waitForFunction((previous) => {
+      const { session, clock, peak } = document.querySelector('#audio-system').dataset
+      return Number(session) !== previous && Number(clock) > 2 && Math.abs(Number(peak) - 440) < 55
+    }, session)
+    const proof = await w.evaluate(() => ({ ...document.querySelector('#audio-system').dataset }))
+    const playing = await state()
+    assert.deepEqual(playing.lxPlayback, { name: 'Test Music', used: true })
+    assert.equal(playing.session, Number(proof.session))
+    assert.equal(playing.queue.find((entry) => entry.key === playing.current)?.id, 'tone')
+    assert.ok(playing.playing && !playing.error && !playing.actualSource)
+    console.log('PASS HTTP IPv4 LX audio fixture', proof.clock, 's', proof.peak, 'Hz')
+    await send('toggle')
+  } finally {
+    await app.evaluate(() => globalThis.restoreLxHttp())
+  }
   await click('设置')
   await w.locator('.pref-grid nav').getByText('关于', { exact: true }).click()
   await w.locator('.about-music').waitFor()
@@ -130,11 +214,89 @@ try {
     ])
   )
   assert.ok(Date.now() - timeout < 9000)
+  // Exercise an integrity-checking script and a mirror race without fetching external code.
+  const fixture = `/** @name Mirror 🌾
+ * @version 1
+ */
+ const {on,send,request,EVENT_NAMES,utils,currentScriptInfo}=lx
+ on(EVENT_NAMES.request,async()=>{ throw Error() })
+ const mirror=path=>new Promise((resolve,reject)=>{
+   request('https://lx.example.org/'+path,{},(error,response)=>error?reject(error):resolve(response.body))
+ })
+ Promise.any([mirror('slow'),mirror('fast')]).then(({hash})=>{
+   if(hash!==utils.crypto.md5(currentScriptInfo.rawScript.trim()))throw Error('Checksum mismatch')
+   send(EVENT_NAMES.inited,{sources:{kw:{type:'music',actions:['musicUrl'],qualitys:['128k']}}})
+ })
+`
+  await app.evaluate((_, script) => {
+    const https = process.getBuiltinModule('node:https')
+    const dns = process.getBuiltinModule('node:dns/promises')
+    const { EventEmitter } = process.getBuiltinModule('node:events')
+    const { Readable } = process.getBuiltinModule('node:stream')
+    const { syncBuiltinESMExports } = process.getBuiltinModule('node:module')
+    const hash = process
+      .getBuiltinModule('node:crypto')
+      .createHash('md5')
+      .update(script.trim())
+      .digest('hex')
+    const request = https.request,
+      lookup = dns.lookup
+    dns.lookup = (host, ...args) =>
+      host === 'lx.example.org' ? Promise.resolve({ address: '8.8.8.8', family: 4 }) : lookup(host, ...args)
+    https.request = (url, options, ...args) => {
+      if (url.hostname !== 'lx.example.org') return request(url, options, ...args)
+      const req = new EventEmitter()
+      req.end = () => {
+        if (url.pathname === '/slow') {
+          options.signal.addEventListener('abort', () => req.emit('error', Error('aborted')), {
+            once: true
+          })
+          return
+        }
+        const text =
+          url.pathname === '/fast'
+            ? JSON.stringify({ hash })
+            : url.pathname === '/page.js'
+              ? '<!DOCTYPE html>Not a script'
+              : script
+        const res = Readable.from([Buffer.from(text)])
+        res.headers = { 'content-type': 'text/plain' }
+        res.statusCode = 200
+        req.emit('response', res)
+      }
+      return req
+    }
+    syncBuiltinESMExports()
+  }, fixture)
+  await click('设置')
+  await w.locator('.pref-grid nav').getByText('播放', { exact: true }).click()
+  const panel = w.locator('.lx-panel')
+  await panel.getByRole('button', { name: '链接导入' }).click()
+  const field = panel.getByRole('textbox', { name: '音源链接' })
+  const submit = panel.getByRole('button', { name: '导入并替换' })
+  assert.equal(await submit.isDisabled(), true)
+  await field.fill('https://lx.example.org/page.js')
+  await submit.click()
+  await panel.getByRole('alert').waitFor()
+  assert.match(await panel.getByRole('alert').textContent(), /网页/)
+  assert.equal((await state()).lxSource.enabled, false)
+  await field.fill('https://lx.example.org/source.js?token=secret')
+  await field.press('Enter')
+  await panel.getByText(/Mirror 🌾/).waitFor()
+  assert.deepEqual((await state()).lxSource, {
+    name: 'Mirror 🌾',
+    version: '1',
+    enabled: true,
+    providers: ['kw']
+  })
+  const saved = readFileSync(join(profile, 'lx-source.json'), 'utf8')
+  assert.ok(!saved.includes('token=secret'))
+  assert.equal(JSON.parse(saved).meta.rawScript, fixture)
   await send('lxRemove')
   assert.equal((await state()).lxSource, undefined)
   assert.ok(!existsSync(join(profile, 'lx-source.json')))
   console.log(
-    'PASS LX import, isolation, blocked local network, disable, restore, invalid replacement, timeout, removal and About'
+    'PASS LX file and URL import, MD5, concurrent mirrors, isolation, blocked local network, disable, restore, invalid replacement, timeout, removal and About'
   )
 } finally {
   await app?.close()

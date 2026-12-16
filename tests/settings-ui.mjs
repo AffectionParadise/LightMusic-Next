@@ -23,6 +23,13 @@ function spacing(root, settings) {
       }
     })
   }
+  if (settings)
+    for (const control of root.querySelectorAll('.segment-setting .segments')) {
+      if (control.scrollWidth > control.clientWidth + 1)
+        errors.push([control.getAttribute('aria-label'), 'segments overflow'])
+      for (const button of control.children)
+        if (button.scrollWidth > button.clientWidth + 1) errors.push([button.innerText, 'text overflow'])
+    }
   return errors
 }
 
@@ -56,15 +63,48 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   await w.waitForTimeout(300)
   assert.equal((await description.boundingBox()).height, 0)
   assert.equal((await read()).prefs.suggest, before)
+  await tabs.nth(1).click()
+  const lyricSwitches = ['translation', 'romaji', 'traditionalLyric'].map((key) =>
+    page.locator('[data-pref="' + key + '"] input')
+  )
+  for (const control of lyricSwitches) if (!(await control.isChecked())) await control.click()
+  assert.deepEqual(await Promise.all(lyricSwitches.map((el) => el.isChecked())), [true, true, true])
+  await lyricSwitches[2].click()
+  assert.deepEqual(await Promise.all(lyricSwitches.map((el) => el.isChecked())), [true, true, false])
+  await lyricSwitches[1].click()
   await tabs.nth(4).click()
   await page.locator('[data-pref="doubleClick"] button').click()
   await page.locator('[data-pref="skipFailed"] button').click()
   await w.waitForTimeout(300)
   await snap('playback-settings')
+  const upgrade = page.locator('[data-pref="autoUpgrade"]')
+  const box = upgrade.locator('input')
+  assert.equal(await box.isChecked(), false)
+  await upgrade.locator('.setting-info').click()
+  await box.check()
+  assert.equal((await read()).prefs.autoUpgrade, true)
+  await w.waitForTimeout(330)
+  await snap('audio-upgrade')
+  await box.uncheck()
+  assert.equal((await read()).prefs.autoUpgrade, false)
   await tabs.nth(7).click()
   await page.locator('[data-pref="downloadPattern"] button').click()
   await w.waitForTimeout(300)
   await snap('download-settings')
+  assert.equal(await page.locator('[data-pref="lyricLrcCopy"] input').isChecked(), false)
+  assert.equal(await page.locator('[data-pref="downloadLyricTracks"] input').isChecked(), true)
+  await tabs.nth(10).click()
+  await page.locator('.cache-summary p').first().waitFor()
+  assert.match(await page.locator('.cache-summary').innerText(), /转码.*图片.*其他/)
+  const cleanup = page.locator('[data-pref="cachePolicy"]')
+  await cleanup.getByRole('button', { name: '仅手动', exact: true }).click()
+  assert.equal((await read()).prefs.cachePolicy, 'manual')
+  await page.locator('[data-pref="cacheLimit"]').waitFor({ state: 'hidden' })
+  await cleanup.getByRole('button', { name: '按上限', exact: true }).click()
+  await page.locator('[data-pref="cacheLimit"]').waitFor()
+  await tabs.nth(8).click()
+  await w.waitForTimeout(320)
+  await snap('segments')
   const issues = []
   await resize(690, 490)
   for (const language of ['zh', 'en']) {
@@ -72,7 +112,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
     for (let index = 0; index < (await tabs.count()); index++) {
       await tabs.nth(index).click()
       const problems = await page.evaluate(spacing, true)
-      if (index === 7 || problems.length) await snap('prefs-' + language + '-' + index)
+      if (index === 7 || index === 8 || problems.length) await snap('prefs-' + language + '-' + index)
       if (problems.length) issues.push({ language, index, problems })
     }
     await tabs.nth(9).click()
@@ -92,5 +132,30 @@ export async function testSettings({ app, w, send, read, snap, click }) {
     }
   }
   assert.deepEqual(issues, [])
+  await send({
+    type: 'settings',
+    patch: {
+      language: 'zh',
+      smoothPause: true,
+      recommendTabEnabled: false,
+      rankTabEnabled: true,
+      userTabEnabled: true
+    }
+  })
+  const aside = w.locator('aside')
+  await aside.getByRole('button', { name: '榜单', exact: true }).waitFor()
+  assert.equal(await aside.getByRole('button', { name: '推荐', exact: true }).count(), 0)
+  await aside.getByRole('button', { name: '用户', exact: true }).click()
+  await w.waitForFunction(() => document.querySelector('.search-type select')?.value === 'user')
+  await send({ type: 'toggle' })
+  await w.waitForTimeout(260)
+  await send({ type: 'toggle' })
+  await w.waitForTimeout(30)
+  await send({ type: 'toggle' })
+  await w.waitForTimeout(220)
+  assert.equal((await read()).playing, true)
+  await send({ type: 'toggle' })
+  await w.waitForTimeout(180)
+  assert.equal((await read()).playing, false)
   console.log('PASS keyboard explanations, settings spacing and wrapping at minimum size in both languages')
 }

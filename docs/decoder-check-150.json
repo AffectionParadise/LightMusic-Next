@@ -1,0 +1,204 @@
+{
+  "checked": "2026-12-16T12:59:02.027Z",
+  "version": "0.15.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "Up to six candidates. Default uses new tracks, BI falls back to the chart excerpt, QS uses a selected playlist or the first recommendation. Search uses 夜曲. Similar uses the first new song. Author starts from a chart entry.",
+  "results": {
+    "BI": {
+      "entries": 3,
+      "attempts": 1,
+      "seconds": 2.389333,
+      "peak": 3469,
+      "via": "BI"
+    },
+    "KW": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.310385,
+      "peak": 1266,
+      "via": "KW"
+    },
+    "HF": {
+      "entries": 45,
+      "attempts": 1,
+      "seconds": 2.339908,
+      "peak": 47,
+      "via": "KW"
+    },
+    "GG:search": {
+      "entries": 25,
+      "attempts": 1,
+      "seconds": 2.142041,
+      "peak": 375,
+      "via": "KW"
+    },
+    "MG": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.841542,
+      "peak": 94,
+      "via": "MG"
+    },
+    "NC": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.458667,
+      "peak": 328,
+      "via": "NC"
+    },
+    "KG": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.020136,
+      "peak": 188,
+      "via": "KG"
+    },
+    "QQ": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.380045,
+      "peak": 188,
+      "via": "QQ"
+    },
+    "QS": {
+      "entries": 27,
+      "attempts": 1,
+      "seconds": 2.539683,
+      "peak": 891,
+      "via": "QS"
+    },
+    "QS:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.461315,
+      "peak": 328,
+      "via": "QS"
+    },
+    "BI:author": {
+      "entries": 23,
+      "attempts": 1,
+      "seconds": 2.039387,
+      "peak": 234,
+      "via": "BI"
+    },
+    "QQ:similar": {
+      "entries": 4,
+      "attempts": 1,
+      "seconds": 2.023039,
+      "peak": 94,
+      "via": "QQ"
+    },
+    "HF:search": {
+      "entries": 20,
+      "attempts": 1,
+      "seconds": 2.272653,
+      "peak": 47,
+      "via": "KW"
+    },
+    "NC:search": {
+      "entries": 30,
+      "attempts": 2,
+      "seconds": 2.081088,
+      "peak": 94,
+      "via": "NC"
+    },
+    "KW:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.54078,
+      "peak": 938,
+      "via": "KW"
+    },
+    "QI": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.509333,
+      "peak": 141,
+      "via": "QI"
+    },
+    "QI:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.150748,
+      "peak": 516,
+      "via": "QI"
+    },
+    "QI:mvTop": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.549333,
+      "peak": 234,
+      "via": "QI"
+    },
+    "FS:search": {
+      "entries": 10,
+      "attempts": 2,
+      "seconds": 2.36263,
+      "peak": 1031,
+      "via": "FS"
+    },
+    "QQ:search": {
+      "entries": 30,
+      "attempts": 4,
+      "seconds": 2.382545,
+      "peak": 234,
+      "via": "QQ"
+    },
+    "MG:search": {
+      "entries": 32,
+      "attempts": 6,
+      "seconds": 2.223311,
+      "peak": 797,
+      "via": "MG"
+    },
+    "KG:search": {
+      "entries": 30,
+      "attempts": 4,
+      "seconds": 2.36263,
+      "peak": 281,
+      "via": "KG"
+    },
+    "BI:mvTop": {
+      "entries": 20,
+      "attempts": 1,
+      "width": 720,
+      "height": 1280,
+      "seconds": 2.261043,
+      "peak": 94,
+      "via": "BI"
+    },
+    "HK:mvTop": {
+      "entries": 17,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.60644,
+      "peak": 328,
+      "via": "HK"
+    },
+    "FS:mvTop": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 960,
+      "height": 540,
+      "seconds": 2.68,
+      "peak": 328,
+      "via": "FS"
+    },
+    "FA:mvTop": {
+      "entries": 176,
+      "attempts": 1,
+      "width": 1080,
+      "height": 1920,
+      "seconds": 2.452608,
+      "peak": 47,
+      "via": "FA"
+    }
+  }
+}

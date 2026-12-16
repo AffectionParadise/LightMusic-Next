@@ -1,0 +1,123 @@
+{
+  "checked": "2026-12-16T13:01:43.737Z",
+  "version": "0.15.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "First recommended artist (QS uses the first 周杰伦 result). ME continues into the first radio drama. artistMV uses the video tab, artistNext samples the second artist separately. Up to six candidates.",
+  "results": {
+    "NC:artist": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "KG:artist": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "QQ:artist": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "KW:artist": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.533878,
+      "peak": 328,
+      "via": "KW"
+    },
+    "MG:artist": {
+      "entries": 50,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "QI:artist": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.170667,
+      "peak": 1500,
+      "via": "QI"
+    },
+    "QS:artist": {
+      "entries": 0,
+      "attempts": 0,
+      "error": "no decoded sample"
+    },
+    "ME:artist": {
+      "entries": 20,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "NC:artistMV": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.047865,
+      "peak": 422,
+      "via": "NC"
+    },
+    "KG:artistMV": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.43229,
+      "peak": 47,
+      "via": "KG"
+    },
+    "QQ:artistMV": {
+      "entries": 30,
+      "attempts": 6,
+      "unavailableVideos": 6,
+      "error": "no decoded sample"
+    },
+    "KW:artistMV": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 569,
+      "height": 320,
+      "seconds": 2.048,
+      "peak": 47,
+      "via": "KW"
+    },
+    "NC:artistNext": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "KG:artistNext": {
+      "entries": 4,
+      "attempts": 3,
+      "seconds": 2.150748,
+      "peak": 375,
+      "via": "KG"
+    },
+    "QQ:artistNext": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "MG:artistNext": {
+      "entries": 50,
+      "attempts": 1,
+      "seconds": 2.002721,
+      "peak": 234,
+      "via": "MG"
+    },
+    "QS:artistNext": {
+      "entries": 10,
+      "attempts": 0,
+      "error": "no decoded sample"
+    },
+    "ME:artistNext": {
+      "entries": 2,
+      "attempts": 2,
+      "error": "no decoded sample"
+    }
+  }
+}

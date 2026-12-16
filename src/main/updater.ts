@@ -6,8 +6,15 @@ type Config = { publicKey: string; url: string }
 type Info = { notes: string; version: string }
 type Updater = {
   check(c: Config, v: string): Promise<{ m: Info | null; envelope: string }>
-  download(dir: string, c: Config, v: string, envelope: string): Promise<string>
-  prepare(dir: string, stage: string, c: Config, v: string): Promise<void>
+  download(
+    dir: string,
+    c: Config,
+    v: string,
+    envelope: string,
+    progress: (percent: number) => void
+  ): Promise<string>
+  verifyStage(stage: string, c: Config, v: string, envelope: string): Promise<Info>
+  prepare(dir: string, stage: string, c: Config, v: string, envelope: string): Promise<void>
 }
 const dir = dirname(process.execPath)
 let busy = false
@@ -32,22 +39,28 @@ export async function checkUpdate(
   root: string,
   profile: string,
   en: boolean,
-  progress: (m: string) => void
+  progress: (m: string) => void,
+  startup?: { download: boolean }
 ) {
   const t = (zh: string, english: string) => (en ? english : zh)
-  if (busy) return
+  if (busy) return progress(t('更新任务正在进行', 'An update check is already running'))
   busy = true
   try {
     const config: Config = JSON.parse(readFileSync(join(root, 'update.json'), 'utf8'))
     if (!config.url || !config.publicKey)
       return progress(t('此版本尚未配置签名发布源', 'No signed release source configured'))
+    if (process.platform !== 'win32' || process.arch !== 'x64')
+      return progress(t('更新仅支持 Windows x64 便携版', 'Only the Windows x64 portable build can update'))
     if (!app.isPackaged || !existsSync(join(dir, 'portable.flag')))
       return progress(t('仅支持便携版更新', 'Portable releases only'))
     const api = createRequire(import.meta.url)(join(root, 'update.cjs')) as Updater
     const current = app.getVersion()
     progress(t('检查更新中…', 'Checking…'))
     const { m, envelope } = await api.check(config, current)
-    if (!m) return progress(t('已经是最新版本', 'Up to date'))
+    if (!m) return progress(t('已经是最新版本', 'Up to date') + ' · ' + current)
+    const available = t('可用版本 ', 'Available ') + m.version
+    const hidden = () => w.isDestroyed() || (startup && (!w.isVisible() || w.isMinimized()))
+    if (hidden() && !startup?.download) return progress(available)
     const record = join(profile, 'pending-update.json')
     let stage = ''
     if (existsSync(record)) {
@@ -55,30 +68,38 @@ export async function checkUpdate(
         const saved = JSON.parse(readFileSync(record, 'utf8'))
         if (saved.envelope === envelope && /^\.lightmusic-[a-zA-Z0-9]{6}$/.test(saved.name)) {
           const path = join(dirname(dir), saved.name)
-          if (existsSync(path) && !existsSync(join(path, 'fresh')) && !existsSync(join(path, 'broker')))
+          if (existsSync(path) && !existsSync(join(path, 'fresh')) && !existsSync(join(path, 'broker'))) {
+            await api.verifyStage(path, config, current, envelope)
             stage = path
+          }
         }
       } catch {
         /* Ignore an incomplete pending record. */
       }
     }
     if (!stage) {
-      const answer = await dialog.showMessageBox(w, {
-        message: 'LightMusic ' + m.version,
-        detail: m.notes,
-        buttons: [t('下载更新', 'Download'), t('稍后', 'Later')],
-        cancelId: 1
-      })
-      if (answer.response !== 0) return progress(t('可用版本 ', 'Available ') + m.version)
+      if (!startup?.download) {
+        if (hidden()) return progress(available)
+        const answer = await dialog.showMessageBox(w, {
+          message: 'LightMusic ' + current + ' → ' + m.version,
+          detail: m.notes,
+          buttons: [t('下载更新', 'Download'), t('稍后', 'Later')],
+          cancelId: 1
+        })
+        if (answer.response !== 0) return progress(available)
+      }
       progress(t('正在下载并校验…', 'Downloading and verifying…'))
-      stage = await api.download(dir, config, current, envelope)
+      stage = await api.download(dir, config, current, envelope, (percent) => {
+        progress(t('正在下载 ', 'Downloading ') + m.version + ' · ' + percent + '%')
+      })
       writeFileSync(record, JSON.stringify({ envelope, name: basename(stage) }))
     }
-    progress(t('下次检查时可以继续安装 ', 'Ready to install on the next check ') + m.version)
+    progress(t('已验证，下次检查时可以继续安装 ', 'Verified. Ready on the next check ') + m.version)
+    if (hidden()) return
     if (
       (
         await dialog.showMessageBox(w, {
-          message: 'LightMusic ' + m.version,
+          message: 'LightMusic ' + current + ' → ' + m.version,
           detail: m.notes,
           buttons: [t('重启并安装', 'Restart and install'), t('稍后安装', 'Later')],
           cancelId: 1
@@ -87,7 +108,7 @@ export async function checkUpdate(
     )
       return
     progress(t('正在准备安装…', 'Preparing installation…'))
-    await api.prepare(dir, stage, config, current)
+    await api.prepare(dir, stage, config, current, envelope)
     app.quit()
   } catch (e) {
     progress(

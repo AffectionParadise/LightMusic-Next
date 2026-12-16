@@ -12,4 +12,6 @@ import './catalogue.css'
 import './comments.css'
 import './video.css'
 import './mini.css'
+import './fonts.css'
+import './settings.css'
 createRoot(document.getElementById('root')!).render(location.hash === '#tray' ? <TrayMenu /> : <App />)

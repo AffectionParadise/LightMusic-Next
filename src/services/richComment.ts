@@ -111,7 +111,12 @@ export function richComment(raw: string) {
         return
       const name = node.name
       if (name === 'br') return append('\n', marks)
-      if (name === 'img') return inline(node.attribs.alt || '', marks)
+      if (name === 'img') {
+        // 5sing often returns only inline face images, with no alt text.
+        // Keep their identity without loading the supplied image URL.
+        const face = /\/images\/face\/(\d{1,4})\.gif(?:[?#]|$)/i.exec(node.attribs.src || '')
+        return inline(node.attribs.alt || (face ? '[表情' + face[1] + ']' : ''), marks)
+      }
       const block = /^(p|div|li|blockquote|pre|h[1-6])$/.test(name)
       if (block) newline()
       if (name === 'li') append('• ', marks)

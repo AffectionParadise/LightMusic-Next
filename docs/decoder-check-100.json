@@ -1,0 +1,116 @@
+{
+  "checked": "2026-12-16T09:48:02.670Z",
+  "version": "0.10.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "Up to six candidates. Default uses new tracks, BI falls back to the chart excerpt, QS uses a selected playlist or the first recommendation. Search uses 夜曲. Similar uses the first new song. Author starts from a chart entry.",
+  "results": {
+    "BI": {
+      "entries": 3,
+      "attempts": 1,
+      "seconds": 2.4,
+      "peak": 141,
+      "via": "BI"
+    },
+    "KW": {
+      "entries": 30,
+      "attempts": 3,
+      "seconds": 2.471228,
+      "peak": 234,
+      "via": "KW"
+    },
+    "HF": {
+      "entries": 45,
+      "attempts": 2,
+      "seconds": 2.383074,
+      "peak": 141,
+      "via": "KW"
+    },
+    "GG:search": {
+      "entries": 25,
+      "attempts": 2,
+      "seconds": 2.353923,
+      "peak": 328,
+      "via": "KW"
+    },
+    "MG": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.504853,
+      "peak": 47,
+      "via": "MG"
+    },
+    "NC": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.021333,
+      "peak": 234,
+      "via": "NC"
+    },
+    "KG": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.052063,
+      "peak": 188,
+      "via": "KG"
+    },
+    "QQ": {
+      "entries": 57,
+      "attempts": 1,
+      "seconds": 2.057868,
+      "peak": 188,
+      "via": "QQ"
+    },
+    "QS": {
+      "entries": 46,
+      "attempts": 1,
+      "seconds": 2.081078,
+      "peak": 188,
+      "via": "QS"
+    },
+    "QS:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.411973,
+      "peak": 141,
+      "via": "QS"
+    },
+    "BI:author": {
+      "entries": 23,
+      "attempts": 1,
+      "seconds": 2.021333,
+      "peak": 234,
+      "via": "BI"
+    },
+    "QQ:similar": {
+      "entries": 4,
+      "attempts": 1,
+      "seconds": 2.072381,
+      "peak": 94,
+      "via": "QQ"
+    },
+    "HF:search": {
+      "entries": 20,
+      "attempts": 2,
+      "seconds": 2.42068,
+      "peak": 375,
+      "via": "KW"
+    },
+    "NC:search": {
+      "entries": 30,
+      "attempts": 3,
+      "seconds": 2.142041,
+      "peak": 47,
+      "via": "NC"
+    },
+    "KW:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.533878,
+      "peak": 141,
+      "via": "KW"
+    }
+  }
+}

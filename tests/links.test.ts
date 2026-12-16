@@ -61,6 +61,17 @@ it('keeps artist recommendations separate from music and video', async () => {
   await expect(discover('related', 'song.A', 1, signal(), 'QQ')).rejects.toThrow()
   expect(fn).toHaveBeenCalledTimes(1)
 })
+it('uses the Java web recommendation routes and reports a login requirement without retrying', async () => {
+  const f = vi.fn(async (url: string, init?: RequestInit) => {
+    expect(init?.method).toBe('POST')
+    expect(init?.body).toBeInstanceOf(URLSearchParams)
+    expect(url).toBe('https://music.163.com/weapi/discovery/simiArtist')
+    return Response.json({ code: 301 })
+  })
+  vi.stubGlobal('fetch', f)
+  await expect(discover('related', 'artist.32', 1, signal(), 'NC')).rejects.toThrow('restricted')
+  expect(f).toHaveBeenCalledTimes(1)
+})
 it('preserves playlist recommendations if the separate song lookup fails', async () => {
   vi.stubGlobal('fetch', async (url: string) =>
     url.includes('simiSong')

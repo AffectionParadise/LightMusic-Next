@@ -1,4 +1,26 @@
 export type Rect = { x: number; y: number; width: number; height: number }
+// Keep the Java preference indices stable. Values are Electron device-independent pixels.
+export const windowPresets = ['1040', '1200', '1360', '1520', '1680', '1920', 'auto']
+export function mainBounds(preset: string, area: Rect, current?: Rect) {
+  const fixed = windowPresets.includes(preset) && preset !== 'auto' ? Number(preset) : 0
+  const auto = preset === 'auto'
+  const width = Math.min(
+    Math.max(690, area.width - 24),
+    auto ? Math.min(1920, Math.round(area.width * 0.88)) : fixed || 1190
+  )
+  const height = Math.min(
+    Math.max(490, area.height - 24),
+    auto ? Math.min(1200, Math.round(area.height * 0.9)) : fixed ? (fixed * 5) / 8 : 770
+  )
+  const center = current ?? area
+  const box = {
+    width,
+    height,
+    x: Math.round(center.x + (center.width - width) / 2),
+    y: Math.round(center.y + (center.height - height) / 2)
+  }
+  return fitWindow(box, area, [area], 690, 490)!
+}
 export function fitWindow(
   saved: Rect | undefined,
   primary: Rect,

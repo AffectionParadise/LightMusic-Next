@@ -1,4 +1,5 @@
 import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
+import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../core/mini'
 import { z } from 'zod'
 import { motions, scenes, textures } from '../shared/appearance'
@@ -41,7 +42,7 @@ const unit = z.enum([
   'relinkFolder',
   'retryJobs',
   'recenter',
-  'switchSource',
+  'cacheUsage',
   'clearCache',
   'lxImport',
   'lxRemove',
@@ -51,6 +52,23 @@ const unit = z.enum([
 ])
 export const commandSchema = z.union([
   z.object({ type: unit }),
+  z
+    .object({
+      type: z.literal('switchSource'),
+      session: z.number().int().nonnegative(),
+      token: z.string().min(1).max(64),
+      quality: z.literal(audioLevels).optional(),
+      id: id.min(1)
+    })
+    .strict(),
+  z.object({ type: z.literal('lxImportUrl'), url: z.string().trim().min(1).max(8192) }).strict(),
+  z
+    .object({
+      type: z.literal('closeChoice'),
+      action: z.enum(['hide', 'mini', 'exit']),
+      remember: z.boolean()
+    })
+    .strict(),
   z.object({
     type: z.literal('aboutLink'),
     target: z.enum(['project', 'issues', 'java', 'license', 'notices', 'guide'])
@@ -160,6 +178,8 @@ export const commandSchema = z.union([
       'select',
       'reveal',
       'download',
+      'playMv',
+      'downloadMv',
       'downloadLyric',
       'sourcePage',
       'relinkDownload',

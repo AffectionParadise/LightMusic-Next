@@ -4,14 +4,13 @@ import {
   currentLine,
   introCountdown,
   lineEnd,
-  lyricDownload,
   lyricWords,
   parseLyric,
   timeline,
   wordProgress
 } from '../src/core/lyrics'
 import { readBehavior } from '../src/core/behavior'
-import { empty, lyricSubtitle } from '../src/shared/model'
+import { empty } from '../src/shared/model'
 import { kugouLyrics, kuwoLyrics, miguLyrics, normalizeTimed, qqLyrics } from '../src/services/lyricFormats'
 import { lyrics } from '../src/services/online'
 import { remoteTrack } from '../src/services/remote'
@@ -69,8 +68,12 @@ it('imports the Java secondary track and download preference without changing th
   const p = empty().prefs
   for (const lyricType of [2, 0, 1]) {
     readBehavior({ lyricType, verbatimTimeline: false }, p)
-    expect(lyricSubtitle(p)).toBe(['translation', 'roman', 'traditional'][lyricType])
-    expect(p.verbatimTimeline).toBe(false)
+    expect(p).toMatchObject({
+      translation: lyricType === 0,
+      romaji: lyricType === 1,
+      traditionalLyric: lyricType === 2
+    })
+    expect(p.lyricLrcCopy).toBe(true)
     expect(p.script).toBe('original')
   }
 })
@@ -83,14 +86,13 @@ it('exports natural word boundaries and a dedicated romanization track for lyric
   expect(view.lines[0].words.at(-1)?.endTime).toBe(3)
 })
 
-const lml = '[00:01.000]<0,250>星<250,350>光'
+const timedText = '[00:01.000]<0,250>星<250,350>光'
 const raw = '[1000,600]星(1000,250)光(1250,350)'
 const lrc = '[00:01.000]星光'
-it('preserves genuine timing on LML download and strips only timing tags for LRC', () => {
-  expect(lyricDownload(lml, true)).toEqual({ text: lml, ext: '.lml' })
-  expect(lyricDownload(lml, false)).toEqual({ text: lrc, ext: '.lrc' })
-  expect(lyricDownload(lrc, true)).toEqual({ text: lrc, ext: '.lrc' })
-  expect(lyricDownload('', true)).toBeUndefined()
+it('keeps independent word clocks for aligned secondary tracks', () => {
+  const [line] = parseLyric(lrc, '[00:01]<0,300>Light', '[00:01]<10,250>xing <260,300>guang')
+  expect(line.subWords?.[0]).toMatchObject({ text: 'Light', startTime: 1, endTime: 1.3 })
+  expect(line.romanWords?.[1].startTime).toBeCloseTo(1.26)
 })
 
 // Short original fixture encoded with the Java QrcDecodeHelper.
@@ -100,10 +102,10 @@ const mrc =
   '2e65ad686e013683239e117f21b24fcb2a869c8bf72f074308d831e0dff18b7141f0bbd579e8f2d14c663c433d3ff4efbbd8e8bf3bcb86f5bb7de2ae802b5635'
 const qq = '<root><content><![CDATA[' + qrc + ']]></content><contentts>[00:01]Light</contentts></root>'
 it('converts QQ, Migu and Luna timing to the same millisecond offsets', async () => {
-  expect(await qqLyrics(qq)).toMatchObject({ lyric: lml, translation: '[00:01]Light' })
-  expect(miguLyrics(mrc)).toBe(lml)
-  expect(miguLyrics(raw)).toBe(lml)
-  expect(normalizeTimed('[1000,600]<0,250,0>星<250,350,0>光')).toBe(lml)
+  expect(await qqLyrics(qq)).toMatchObject({ lyric: timedText, translation: '[00:01]Light' })
+  expect(miguLyrics(mrc)).toBe(timedText)
+  expect(miguLyrics(raw)).toBe(timedText)
+  expect(normalizeTimed('[1000,600]<0,250,0>星<250,350,0>光')).toBe(timedText)
   await expect(qqLyrics('<content>broken</content>')).rejects.toThrow()
   expect(() => miguLyrics('broken')).toThrow()
 })
@@ -128,7 +130,7 @@ it('loads KRC word timing with translations and phonetics, including gaps', asyn
     encoded(input, Buffer.from('404761775e3274475136312dced26e69', 'hex'))
   ])
   const { lyric, translation, roman } = await kugouLyrics(file.toString('base64'))
-  expect(lyric.trim().split('\n')[0]).toBe(lml)
+  expect(lyric.trim().split('\n')[0]).toBe(timedText)
   const result = parseLyric(lyric, translation, roman)
   expect(result.map((l) => l.sub || '')).toEqual(['Light', '', 'Sea'])
   expect(result.map((l) => l.roman)).toEqual(['xing guang', 'tian', 'hai'])
@@ -139,7 +141,7 @@ it('decodes Kuwo timing and shifts interleaved translations back to their origin
     Buffer.from('tp=content\r\n\r\n'),
     deflateSync('[00:01]<250,-250>星<600,-100>光\n[00:02]Light\n[00:02]海\n[00:03]Sea')
   ])
-  expect(await kuwoLyrics(data)).toEqual({
+  expect(await kuwoLyrics(data)).toMatchObject({
     lyric: '[00:01]<0,250>星<250,350>光\n[00:02]海',
     translation: '[00:01]Light\n[00:02]Sea'
   })
@@ -172,5 +174,5 @@ it('selects QRC, MRC and Luna from offline provider responses', async () => {
     .mockResolvedValueOnce(Response.json({ lyric: { content: '[1000,600]<0,250,0>星<250,350,0>光' } }))
   vi.stubGlobal('fetch', fetch)
   for (const src of ['QQ', 'MG', 'QS'])
-    expect((await lyrics(remoteTrack(src, '123', '星光', '测试')[0]))?.lyric).toBe(lml)
+    expect((await lyrics(remoteTrack(src, '123', '星光', '测试')[0]))?.lyric).toBe(timedText)
 })

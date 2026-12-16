@@ -12,7 +12,7 @@
   align-items: center;
   gap: 8px;
 }
-.setting-line > label {
+.dialog .setting-line > label {
   display: contents;
 }
 .setting-line > label > :not(span) {
@@ -22,7 +22,8 @@
   min-width: 0;
   line-height: 1.45;
 }
-.setting-line > label > select {
+.setting-line > label > select,
+.setting-line > label > output {
   flex-shrink: 0;
 }
 .setting-info {
@@ -88,14 +89,23 @@
 }
 .download-folders {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: max-content minmax(0, 1fr) 25px;
+  gap: 8px;
 }
-.download-folders .row {
+.download-folders :is(.explained-setting, .setting-line, .row) {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
+}
+.download-folders .row {
+  grid-column: 1 / 3;
+}
+.download-folders .setting-info {
+  grid-column: 3;
+}
+.download-folders .setting-description {
+  grid-column: 1 / -1;
 }
 .download-folders .pill:not(:first-child) {
   grid-column: 2;
@@ -158,6 +168,10 @@
   gap: 12px;
   margin-block: 4px;
 }
+.desk-actions-row .explained-setting {
+  flex: 1;
+  min-width: 0;
+}
 .dialog .desk-actions-row label {
   flex: 1;
   border: none;
@@ -167,6 +181,14 @@
 .desk-layouts {
   padding: 6px 0 10px;
   border-bottom: 1px solid var(--hover);
+}
+.desk-layouts .setting-line > .desk-choice {
+  display: contents;
+}
+.desk-layouts .setting-line .segments {
+  order: 1;
+  margin-left: auto;
+  min-width: 0;
 }
 .desk-layouts .desk-choice {
   min-height: 39px;
@@ -357,6 +379,24 @@
   border-radius: 9px;
 }
 .param-head {
+  font-size: 12px;
+  align-items: start;
+}
+.param-head .explained-setting {
+  border: 0;
+}
+.param-head .setting-line {
+  justify-content: center;
+  min-height: 33px;
+  padding: 0;
+  gap: 3px;
+}
+.param-head .setting-info {
+  margin: 0;
+}
+.param-head .setting-description p {
+  text-align: left;
+  padding-right: 0;
   font-size: 12px;
 }
 .lm-spinner {

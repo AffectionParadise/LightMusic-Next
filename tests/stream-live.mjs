@@ -1,14 +1,20 @@
+import { savedSamples } from './media-samples.mjs'
+import { sampleTracks } from './stream-sample.mjs'
 import { createServer } from 'vite'
 import { writeFileSync } from 'node:fs'
 const dev = await createServer({
   configFile: false,
-  server: { middlewareMode: true, watch: null },
+  server: { middlewareMode: true, watch: null, hmr: false, ws: false },
   appType: 'custom',
   optimizeDeps: { noDiscovery: true }
 })
 try {
   const { discover } = await dev.ssrLoadModule('/src/services/discover.ts')
-  const { search, stream, lyrics, deliveredSource } = await dev.ssrLoadModule('/src/services/online.ts')
+  const { playbackRestricted } = await dev.ssrLoadModule('/src/shared/access.ts')
+  const { qiVideo } = await dev.ssrLoadModule('/src/services/qiVideo.ts')
+  const online = await dev.ssrLoadModule('/src/services/online.ts')
+  const { search } = online
+  const javaResolvers = process.env.LIGHTMUSIC_CHECK_JAVA_RESOLVERS === '1'
   const cases = [
     'NC:search',
     'NC:programSearch',
@@ -41,6 +47,7 @@ try {
     'MG:hotSongs',
     'ME:search',
     'QI:search',
+    'QI:recommended',
     'QI:new',
     'QI:mvTop',
     'YY:mv',
@@ -63,14 +70,24 @@ try {
     'FS:new',
     'LZ:newAlbum',
     'LZ:mvTop',
-    'QS:recommended'
+    'QS:recommended',
+    'QQ:similar',
+    'HF:similar',
+    'GG:similar',
+    'BI:author',
+    'BI:partsId'
   ]
-  const jobs = process.argv.length > 2 ? process.argv.slice(2) : cases.slice()
+  const args = process.argv.slice(2)
+  const java = args.includes('--java')
+  const reference = []
+  const jobs = args.length ? args.filter((k) => k !== '--java') : cases.slice()
+  if (java && !jobs.length) throw Error('Select source:route samples after --java')
   const report = {}
   async function worker() {
     while (jobs.length) {
       const key = jobs.shift(),
-        [source, kind] = key.split(':')
+        [source, spec] = key.split(':'),
+        [kind, slot] = spec.split('@')
       const output = (report[key] = {})
       const time = () => AbortSignal.timeout(9500)
       let failed
@@ -81,11 +98,33 @@ try {
         (/^(schema( -?\d+)?|restricted|HTTP \d+)$/.test(e.message) ? e.message : e.constructor.name)
       try {
         let items
-        if (kind === 'search')
+        if (kind === 'saved')
+          items = savedSamples(source, (await dev.ssrLoadModule('/src/services/remote.ts')).remoteTrack)
+        else if (kind === 'search')
           items = await search('夜曲', source, 1, time(), (_, why) => {
             failed = why
           })
-        else {
+        else if (kind === 'similar' || kind === 'partsId') {
+          const entry = (await discover(kind === 'similar' ? 'new' : 'mvTop', '', 1, time(), source))
+            .songs[0]
+          const id = entry?.remote?.id
+          items = id
+            ? (
+                await discover(
+                  kind === 'similar' ? 'related' : 'partsId',
+                  kind === 'similar' ? 'song.' + id : String(id),
+                  1,
+                  time(),
+                  source
+                )
+              ).songs
+            : []
+        } else if (kind === 'author') {
+          const menu = (await discover('hot', '', 1, time(), source)).items[0]
+          const tracks = menu ? (await discover('playlistId', menu.id, 1, time(), source)).songs : []
+          const author = tracks.flatMap((t) => t.remote?.credits || []).find((c) => c.id)
+          items = author ? (await discover('userId', String(author.id), 1, time(), source)).songs : []
+        } else {
           const data = await discover(
             kind,
             kind === 'mv' ? '夜曲' : kind === 'programSearch' ? '音乐' : '',
@@ -114,50 +153,29 @@ try {
               : []
           } else items = data.songs
         }
-        output.count = items.length
-        if (items.some((t) => t.remote?.catalogueMatch))
-          output.scope = source === 'BI' ? 'chart excerpt only' : 'public catalogue only'
-        if (items.some((t) => t.remote?.suggestion)) output.scope = 'suggestions only'
-        for (const song of items.filter((t) => !t.remote?.onlyVipPlay).slice(0, source === 'QS' ? 6 : 3)) {
-          if (!song.video && !output.lyrics) {
-            try {
-              output.lyrics = !!(await lyrics(song, time()))?.lyric
-            } catch {
-              output.lyrics = false
-            }
-          }
-          for (const purpose of ['play', 'download']) {
-            if (output[purpose]?.bytes) continue
-            try {
-              const r = await stream(song, 'bytes=0-8191', time(), song.video ? 720 : 128000, purpose)
-              const reader = r.body.getReader()
-              try {
-                const { value } = await reader.read()
-                if (!value?.length) throw new Error('empty')
-                const signature = Buffer.from(value.slice(0, 12))
-                const media = signature.includes('ftyp')
-                  ? 'mp4'
-                  : signature.includes('fLaC')
-                    ? 'flac'
-                    : signature.includes('ID3') || signature[0] === 255
-                      ? 'mpeg'
-                      : 'unknown'
-                output[purpose] = {
-                  via: deliveredSource(song, r),
-                  status: r.status,
-                  mime: r.headers.get('content-type')?.split(';')[0],
-                  bytes: Math.min(8192, value.length),
-                  media
-                }
-              } finally {
-                await reader.cancel()
-              }
-            } catch (e) {
-              output[purpose] = reason(e)
-            }
-          }
-          if (output.play?.bytes && output.download?.bytes) break
+        if (slot != null) {
+          if (!/^[1-9]\d{0,3}$/.test(slot) || !items[Number(slot) - 1]) throw Error('schema')
+          items = items.slice(Number(slot) - 1, Number(slot))
         }
+        if (java) {
+          const song = items.find((t) => !playbackRestricted(t))
+          const info = song?.remote
+          if (info?.id && !info.suggestion && /^[a-z0-9_-]{1,120}$/i.test(info.id)) {
+            const hash = source === 'KG' && !song.video ? info.hash || info.id : ''
+            reference.push([source + (song.video ? '.mv' : '.song'), info.id, hash].join(' '))
+          }
+        }
+        await sampleTracks({
+          playbackRestricted,
+          qiVideo,
+          items,
+          source,
+          time,
+          reason,
+          output,
+          online,
+          javaResolvers
+        })
       } catch (e) {
         output.error = reason(e)
       }
@@ -165,12 +183,14 @@ try {
     }
   }
   await Promise.all(Array.from({ length: 3 }, worker))
+  if (java) await (await import('./media-reference.mjs')).compareJava(reference)
   if (process.argv.length === 2)
     writeFileSync(
       'docs/stream-check.json',
       JSON.stringify(
         {
           checked: new Date().toISOString(),
+          javaResolvers,
           sample: 'First 3 items without a known VIP playback flag (6 for QS), byte ranges only',
           results: outputSorted()
         },

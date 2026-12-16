@@ -8,6 +8,7 @@ export type TrayView = {
   mini: boolean
   desktop: boolean
   locked: boolean
+  uiFont?: string
   en: boolean
   reduce: boolean
   background: string

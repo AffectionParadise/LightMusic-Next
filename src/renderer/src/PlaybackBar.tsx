@@ -22,7 +22,7 @@ export function PlaybackBar({
     const motions = animations.current
     const groups = Array.from(
       bar.querySelectorAll<HTMLElement>(
-        '[data-group], .progress, .volume, .rate-button, .queue-trigger, .dock-card'
+        '[data-group], .progress, .volume, .rate-button, .quality-trigger, .cover-trigger, .queue-trigger, .dock-card'
       )
     )
     const old = bar.dataset.mode

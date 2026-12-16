@@ -144,8 +144,10 @@ it('maps MG category names, preserves large IDs and ignores non-song modules in 
   expect(recommendationTags('ALL', 'singers')).toContain('日韩组合')
 })
 
-it('filters aggregated charts to providers supporting the selected category and paginates new songs', async () => {
+it('keeps NC albums when KG fails for the shared Chinese category, then paginates new songs', async () => {
   const f = vi.fn(async (url: string) => {
+    const host = new URL(url).hostname
+    if (host.endsWith('.kugou.com')) return new Response(null, { status: 503 })
     if (url.includes('new/songs'))
       return Response.json({
         code: 200,
@@ -160,12 +162,24 @@ it('filters aggregated charts to providers supporting the selected category and 
   vi.stubGlobal('fetch', f)
   const albums = await discover('newAlbum', '华语', 1, sig(), 'ALL')
   expect(albums.items.map((x) => x.name)).toEqual(['新专辑'])
-  expect(f.mock.calls).toHaveLength(1)
-  expect(f.mock.calls[0][0]).toContain('area=ZH')
+  expect(albums.failed).toEqual(['KG'])
+  // DB may load its tag directory. It must not receive an album request
+  // when its directory supplied no matching category.
+  const queries = f.mock.calls
+    .map(([url]) => new URL(url))
+    .filter((u) => u.href !== 'https://music.douban.com/tag/')
+  expect(
+    new Set(queries.map((u) => (u.hostname.endsWith('.kugou.com') ? 'kugou.com' : u.hostname)))
+  ).toEqual(new Set(['music.163.com', 'kugou.com']))
+  expect(queries.some((u) => u.hostname === 'music.163.com' && u.searchParams.get('area') === 'ZH')).toBe(
+    true
+  )
+  f.mockClear()
   const hits = await discover('new', '日本', 2, sig(), 'NC')
   expect(hits.songs.map((t) => t.title)).toEqual(['歌曲30'])
   expect(hits.more).toBe(false)
-  expect(f.mock.calls[1][0]).toContain('areaId=8')
+  expect(f.mock.calls).toHaveLength(1)
+  expect(f.mock.calls[0][0]).toContain('areaId=8')
 })
 
 it('follows only the current YY search cursor with full precision', async () => {

@@ -1,0 +1,119 @@
+{
+  "checked": "2026-12-16T12:19:54.514Z",
+  "version": "0.14.0",
+  "javaResolvers": false,
+  "sample": "First station in each directory. Profiles and episode lists are checked separately. Up to three eligible candidates, opening bytes only.",
+  "results": {
+    "NC": {
+      "route": "hotRadio",
+      "stations": 21,
+      "info": {
+        "id": true,
+        "title": true,
+        "cover": true,
+        "description": true,
+        "count": 781,
+        "tags": 2
+      },
+      "total": 658,
+      "more": true,
+      "second": 30,
+      "repeats": false,
+      "count": 30,
+      "lyrics": false,
+      "play": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 1836,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 3285,
+        "media": "mpeg"
+      }
+    },
+    "QQ": {
+      "route": "newRadio",
+      "stations": 89,
+      "info": {
+        "id": true,
+        "title": true,
+        "cover": true,
+        "description": false,
+        "tags": 1
+      },
+      "total": 5,
+      "more": false,
+      "count": 5,
+      "lyrics": true,
+      "play": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "MG": {
+      "route": "hotRadio",
+      "stations": 62,
+      "info": {
+        "id": true,
+        "title": true,
+        "cover": true,
+        "description": false,
+        "tags": 0
+      },
+      "more": true,
+      "second": 5,
+      "repeats": false,
+      "count": 5,
+      "lyrics": true,
+      "play": {
+        "via": "MG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 2920,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "ME": {
+      "route": "hotRadio",
+      "stations": 30,
+      "info": {
+        "id": true,
+        "title": true,
+        "cover": true,
+        "description": true,
+        "count": 1,
+        "tags": 4
+      },
+      "related": 6,
+      "total": 1,
+      "more": false,
+      "count": 1,
+      "lyrics": false,
+      "play": "playlist",
+      "download": "playlist"
+    },
+    "XM": {
+      "route": "hotRadio",
+      "stations": 30,
+      "info": {
+        "id": true,
+        "title": true,
+        "cover": true,
+        "description": true,
+        "count": 532,
+        "tags": 5
+      },
+      "error": "restricted"
+    }
+  }
+}

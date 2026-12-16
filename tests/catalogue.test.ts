@@ -11,12 +11,14 @@ const signal = () => new AbortController().signal
 afterEach(() => vi.unstubAllGlobals())
 const item = { id: 123, name: '示例', title: '示例' }
 it('keeps NetEase voice search, recommendations, playback, comments and navigation IDs separate', async () => {
-  vi.stubGlobal('fetch', async (url: string) => {
+  vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
     const u = new URL(url)
     expect(u.pathname).toBe('/api/search/voice/get')
-    expect(u.searchParams.get('keyword')).toBe('音乐 & 旅行')
-    expect(u.searchParams.get('limit')).toBe('20')
-    expect(u.searchParams.get('offset')).toBe('20')
+    expect(options.method).toBe('POST')
+    const params = new URLSearchParams(String(options.body))
+    expect(params.get('keyword')).toBe('音乐 & 旅行')
+    expect(params.get('limit')).toBe('20')
+    expect(params.get('offset')).toBe('20')
     return Response.json({
       code: 200,
       data: {
@@ -178,7 +180,8 @@ const cases: [string, Kind, unknown][] = [
 ]
 it.each(cases)('preserves the source on %s tiles', async (source, kind, data) => {
   vi.stubGlobal('fetch', async () => (typeof data === 'string' ? new Response(data) : Response.json(data)))
-  const page = await discover(kind, '示例', 1, signal(), source)
+  // Queries take keywords. The default recommendation feed has no selected category.
+  const page = await discover(kind, kind === 'album' ? '示例' : '', 1, signal(), source)
   expect(page.items[0]).toMatchObject({ source, name: '示例', id: source === 'FS' ? '34_abc31' : '123' })
 })
 const songs: [string, Kind, unknown][] = [
@@ -201,7 +204,13 @@ const songs: [string, Kind, unknown][] = [
 ]
 it.each(songs)('maps %s recordings to source numbers', async (source, kind, data) => {
   vi.stubGlobal('fetch', async () => (typeof data === 'string' ? new Response(data) : Response.json(data)))
-  const { songs } = await discover(kind, '123', 1, signal(), source)
+  const { songs } = await discover(
+    kind,
+    kind.endsWith('Id') || kind === 'mv' ? '123' : '',
+    1,
+    signal(),
+    source
+  )
   expect(songs[0]).toMatchObject({ source, title: '示例', remote: { source: sourceIndex(source) } })
   if (source === 'KW') expect(songs[0].duration).toBe(180)
   if (source === 'KG') expect(songs[0].remote?.hash).toBe('a'.repeat(32))
@@ -266,6 +275,7 @@ it('isolates media hosts across providers and refuses credentials and private re
 it('separates public QQ playback from download permissions', async () => {
   const song = remoteTrack('QQ', 'abcd', 'test', 'artist')[0]
   song.remote!.payDown = 1
+  song.remote!.mediaMid = 'sampleMid'
   const fn = vi
     .fn()
     .mockResolvedValueOnce(
@@ -275,12 +285,15 @@ it('separates public QQ playback from download permissions', async () => {
       })
     )
     .mockResolvedValueOnce(
-      new Response('0000ftypdemo', { status: 206, headers: { 'content-type': 'application/octet-stream' } })
+      new Response('0000ftypdemo', {
+        status: 206,
+        headers: { 'content-type': 'application/octet-stream', 'content-range': 'bytes 0-11/1024' }
+      })
     )
   vi.stubGlobal('fetch', fn)
-  const response = await stream(song, 'bytes=0-3', signal())
+  const response = await stream(song, 'bytes=0-11', signal())
   expect(response.headers.get('content-type')).toBe('audio/mp4')
-  expect(fn.mock.calls[1][1].headers.Range).toBe('bytes=0-3')
+  expect(fn.mock.calls[1][1].headers.Range).toBe('bytes=0-11')
   await expect(stream(song, null, signal(), 128000, 'download')).rejects.toThrow(NotAvailable)
   expect(fn).toHaveBeenCalledTimes(2)
 })
@@ -363,6 +376,16 @@ it('selects a verified alternate video CDN without ever contacting the untrusted
     .mockResolvedValueOnce(
       Response.json({
         data: {
+          wbi_img: {
+            img_url: 'https://i0.hdslb.com/bfs/wbi/' + 'a'.repeat(32) + '.png',
+            sub_url: 'https://i0.hdslb.com/bfs/wbi/' + 'b'.repeat(32) + '.png'
+          }
+        }
+      })
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
           timelength: 200000,
           durl: [
             { url: 'https://invalid.example/video', backup_url: ['https://sample.bilivideo.com/clip1.mp4'] }
@@ -373,8 +396,9 @@ it('selects a verified alternate video CDN without ever contacting the untrusted
     .mockResolvedValueOnce(new Response('sample', { headers: { 'content-type': 'video/mp4' } }))
   vi.stubGlobal('fetch', fn)
   await stream(song, null, signal(), 720)
-  expect(fn).toHaveBeenCalledTimes(3)
-  expect(fn.mock.calls[2][0].hostname).toBe('sample.bilivideo.com')
+  expect(fn).toHaveBeenCalledTimes(4)
+  expect(new URL(fn.mock.calls[2][0]).searchParams.get('qn')).toBe('74')
+  expect(fn.mock.calls[3][0].hostname).toBe('sample.bilivideo.com')
 })
 it('loads public QQ and Migu radio songs with source-scoped identities', async () => {
   const req = vi

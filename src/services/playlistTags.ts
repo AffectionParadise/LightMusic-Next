@@ -1,14 +1,17 @@
 import { asRows, get, qqRequest, tiles, type Results } from './catalogue'
 import { clean, field, rowsOf, obj, body, json } from './remote'
-type Tag = { id: string; special?: boolean }
+type Tag = { id: string; special?: boolean; digest?: string }
 type Tags = Map<string, Tag>
 const cache = new Map<string, { expires: number; data: Tags }>()
-async function loadTags(source: string, signal: AbortSignal) {
+export function clearPlaylistTags() {
+  cache.clear()
+}
+export async function loadTags(source: string, signal: AbortSignal) {
   signal.throwIfAborted()
   const hit = cache.get(source)
   if (hit && hit.expires > Date.now()) return hit.data
   const tags: Tags = new Map()
-  const add = (name: unknown, id: unknown, special = false) => {
+  const add = (name: unknown, id: unknown, digest?: string) => {
     const label = clean(name)
     if (
       label &&
@@ -17,7 +20,7 @@ async function loadTags(source: string, signal: AbortSignal) {
       tags.size < 500 &&
       !tags.has(label)
     )
-      tags.set(label, { id: String(id), special })
+      tags.set(label, { id: String(id), digest, special: digest === '43' })
   }
   switch (source) {
     case 'KG': {
@@ -50,7 +53,7 @@ async function loadTags(source: string, signal: AbortSignal) {
         signal
       )
       for (const group of asRows(r.data))
-        for (const t of rowsOf(group.data)) add(t.name, t.id, String(t.digest) === '43')
+        for (const t of rowsOf(group.data)) add(t.name, t.id, String(t.digest ?? ''))
       break
     }
     default:
@@ -125,7 +128,11 @@ export async function playlistTags(
       t.front_cover || t.cover_image
     ])
   }
-  const rows = tag.special
+  return kwTagPlaylists(id, tag.special === true, page, signal)
+}
+export async function kwTagPlaylists(id: string, special: boolean, page: number, signal: AbortSignal) {
+  if (!/^\d+$/.test(id)) throw Error('schema')
+  const rows = special
     ? asRows(
         json(
           await body(

@@ -1,0 +1,103 @@
+import { randomUUID } from 'node:crypto'
+import { resolveMedia, NotAvailable } from './mediaSources'
+import { responseBytes } from './remote'
+import type { Local } from '../shared/model'
+
+const segments = new Map<string, { id: string; url: string }>()
+export function releaseVideos() {
+  segments.clear()
+}
+const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
+function checkURL(url: URL, host: string, extension: string) {
+  if (
+    url.protocol !== 'https:' ||
+    url.hostname !== host ||
+    url.username ||
+    url.password ||
+    url.port ||
+    url.hash ||
+    !url.pathname.endsWith(extension) ||
+    url.href.length > 4096
+  )
+    throw new NotAvailable()
+}
+// Only public on-demand MPEG-TS playlists. Rebuild allowed tags so keys,
+// nested playlists, adverts and signed remote links never reach hls.js.
+export function qiManifest(id: string, raw: string) {
+  if (raw.length > 1048576) throw new NotAvailable()
+  const lines = raw
+    .trim()
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (lines.shift() !== '#EXTM3U' || lines.pop() !== '#EXT-X-ENDLIST') throw new NotAvailable()
+  const pending = new Map<string, { id: string; url: string }>()
+  const safe = ['#EXTM3U']
+  let awaiting = false
+  for (const line of lines) {
+    if (!awaiting && /^#EXT-X-(?:VERSION|TARGETDURATION|MEDIA-SEQUENCE):\d{1,10}$/.test(line)) {
+      safe.push(line)
+    } else if (!awaiting && /^#EXTINF:\d{1,4}(?:\.\d+)?,\s*$/.test(line)) {
+      safe.push(line)
+      awaiting = true
+    } else {
+      if (!awaiting || pending.size >= 2000) throw new NotAvailable()
+      const u = URL.parse(line)
+      if (!u) throw new NotAvailable()
+      checkURL(u, 'video01.dmhmusic.com', '.ts')
+      const key = randomUUID()
+      pending.set(key, { id, url: u.href })
+      safe.push('light://hls/' + id + '/' + key)
+      awaiting = false
+    }
+  }
+  if (awaiting || !pending.size) throw new NotAvailable()
+  for (const [key, value] of pending) {
+    if (segments.size >= 6000) segments.delete(segments.keys().next().value!)
+    segments.set(key, value)
+  }
+  return [...safe, '#EXT-X-ENDLIST', ''].join('\n')
+}
+
+export async function qiVideo(
+  t: Local,
+  token: string,
+  quality: number,
+  signal: AbortSignal,
+  range: string | null = null
+) {
+  signal.throwIfAborted()
+  if (t.source !== 'QI' || !t.video || t.path || !/^QI-MV-[a-f0-9]{64}$/.test(t.id))
+    throw new NotAvailable()
+  if (token === 'index.m3u8') {
+    const url = new URL(await resolveMedia(t, signal, quality, 'play'))
+    if (url.pathname.endsWith('.mp4')) return new Response(null, { status: 415, headers })
+    checkURL(url, 'api-m3u8.dmhmusic.com', '.m3u8')
+    const response = await fetch(url, { signal, redirect: 'error' })
+    const raw = (await responseBytes(response)).toString('utf8')
+    signal.throwIfAborted()
+    return new Response(qiManifest(t.id, raw), {
+      headers: { ...headers, 'Content-Type': 'application/vnd.apple.mpegurl' }
+    })
+  }
+  const ref = segments.get(token)
+  if (!ref || ref.id !== t.id) throw new NotAvailable()
+  if (range && !/^bytes=\d+-\d*$/.test(range)) throw new NotAvailable()
+  const response = await fetch(ref.url, {
+    signal,
+    redirect: 'error',
+    headers: range ? { Range: range } : {}
+  })
+  if (
+    (response.status !== 200 && !(range && response.status === 206)) ||
+    !response.body ||
+    !/^(video\/mp2t|application\/octet-stream)(;|$)/i.test(response.headers.get('content-type') || '')
+  ) {
+    await response.body?.cancel()
+    throw new NotAvailable()
+  }
+  const result = new Headers({ ...headers, 'Content-Type': 'video/mp2t' })
+  for (const key of ['content-range', 'content-length', 'accept-ranges'])
+    if (response.headers.has(key)) result.set(key, response.headers.get(key)!)
+  return new Response(response.body, { status: response.status, headers: result })
+}

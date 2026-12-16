@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-16T14:37:57.813Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "NC:linked": {
+      "attempts": 1,
+      "entries": 10,
+      "play": {
+        "index": 1,
+        "seconds": 2.140635,
+        "peak": 10078,
+        "via": "NC",
+        "width": 640,
+        "height": 480,
+        "frames": 59
+      },
+      "download": {
+        "index": 1,
+        "bytes": 31033049,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.231981,
+          "peak": 11766,
+          "via": "local",
+          "width": 640,
+          "height": 480,
+          "frames": 61
+        }
+      }
+    },
+    "KG:linked": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.286927,
+        "peak": 1078,
+        "via": "KG",
+        "width": 1280,
+        "height": 720,
+        "frames": 61
+      },
+      "download": {
+        "index": 1,
+        "bytes": 80567372,
+        "format": "mp4",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.030476,
+          "peak": 984,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 54
+        }
+      }
+    },
+    "QQ:linked": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.187836,
+        "peak": 1266,
+        "via": "QQ",
+        "width": 720,
+        "height": 480,
+        "frames": 60
+      },
+      "download": {
+        "index": 1,
+        "bytes": 46781791,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.269333,
+          "peak": 1266,
+          "via": "local",
+          "width": 720,
+          "height": 480,
+          "frames": 61
+        }
+      }
+    },
+    "KW:linked": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.100272,
+        "peak": 1406,
+        "via": "KW",
+        "width": 648,
+        "height": 432,
+        "frames": 55
+      },
+      "download": {
+        "index": 1,
+        "bytes": 24907793,
+        "format": "mp4",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.278194,
+          "peak": 1266,
+          "via": "local",
+          "width": 648,
+          "height": 432,
+          "frames": 58
+        }
+      }
+    }
+  },
+  "version": "0.18.0"
+}

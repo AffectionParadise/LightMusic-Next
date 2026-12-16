@@ -1,0 +1,17 @@
+{
+  "checked": "2026-12-16T13:44:55.679Z",
+  "version": "0.16.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "First new album or first album search result for 夜曲 (KW and QS), up to six candidates.",
+  "results": {
+    "QS:album": {
+      "entries": 1,
+      "attempts": 0,
+      "error": "no decoded sample"
+    }
+  }
+}

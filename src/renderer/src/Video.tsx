@@ -1,3 +1,4 @@
+import { settingHelp } from './settingHelp'
 import { videoHeights } from '../../shared/sources'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Captions, Crop, LoaderCircle, Maximize, Minimize, PictureInPicture2, Scan, X } from 'lucide-react'
@@ -202,7 +203,7 @@ export function Video({ s, en, send, set, time, actions, progress, transport, op
             {t.source && (
               <select
                 aria-label="MV quality"
-                title={cn('画质上限', 'Resolution limit')}
+                title={cn('画质上限', 'Resolution limit') + ' · ' + settingHelp('mvQuality', en)}
                 value={p.mvQuality}
                 onChange={(e) => set({ mvQuality: +e.target.value })}
               >

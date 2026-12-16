@@ -8,6 +8,12 @@ only. The full text is in the accompanying `LICENSE`. The legacy Apache 2.0 text
 - [LightMusic releases and corresponding source](https://github.com/AffectionParadise/LightMusic/releases)
 - [GNU AGPL version 3](https://www.gnu.org/licenses/agpl-3.0.html)
 
+## Bundled fonts · 预置字体
+
+LightMusic Next uses HarmonyOS Sans SC Medium and MiSans Demibold under their respective vendor licenses. Source Han Sans CN Medium and Fusion Pixel 12px Mono zh_hans are licensed under SIL OFL 1.1. See [font credits and full license files](../fonts/README.md).
+
+本应用使用 HarmonyOS Sans 和 MiSans，保留原厂版权及许可。思源黑体、缝合像素采用 SIL OFL 1.1。随附的 [字体说明](../fonts/README.md) 列出各自的来源及许可。
+
 ## LightMusic Next
 
 [LightMusic Next source](https://github.com/AffectionParadise/LightMusic-Next) extends the Java application with Electron and React. The light and dark quality artwork under `resources/icon/quality` comes from the Java edition's `icon/quality` directory. This build uses a separate GStreamer process. The following notices describe the upstream distribution and its components.

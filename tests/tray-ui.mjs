@@ -50,11 +50,17 @@ export async function testTray({ app, w, send, read, snap }) {
   await open()
   await menu.waitForTimeout(270)
   assert.equal(await shown(), true)
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()
-      .find((b) => b.webContents.getURL().endsWith('#main'))
-      .focus()
-  )
+  await app.evaluate(({ BrowserWindow }) => {
+    const windows = BrowserWindow.getAllWindows()
+    const tray = windows.find((b) => b.webContents.getURL().endsWith('#tray'))
+    if (tray.isFocusable()) windows.find((b) => b.webContents.getURL().endsWith('#main')).focus()
+    else {
+      // Exercise dismissal without bringing the test player to the front.
+      if (tray.getOpacity() !== 0 || tray.isAlwaysOnTop() || tray.isFocused())
+        throw Error('visible test tray')
+      tray.emit('blur')
+    }
+  })
   await menu.waitForTimeout(300)
   assert.equal(await shown(), false)
   await settings({ theme: 'day', followOS: false })

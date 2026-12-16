@@ -1,3 +1,4 @@
+import { fontFamily } from '../../shared/fonts'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Check, Crosshair, Lock, LockOpen, PanelTop, Power } from 'lucide-react'
 import type { TrayView } from '../../shared/tray'
@@ -14,7 +15,13 @@ export function TrayMenu() {
   useLayoutEffect(() => {
     const off = window.light.onTray((next) => {
       close(!next)
-      if (next) update(next)
+      if (next) {
+        document.documentElement.style.setProperty(
+          '--ui-type',
+          fontFamily(next.uiFont || 'system') || 'Segoe UI'
+        )
+        update(next)
+      }
     })
     send('ready')
     return off

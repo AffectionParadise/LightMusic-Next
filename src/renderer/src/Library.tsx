@@ -1,23 +1,40 @@
+import { MvActions } from './TrackShortcuts'
 import { supportsSheets } from '../../shared/sheets'
-import { Compass, Music2, Search, Video } from 'lucide-react'
+import { LazyTail } from './LazyTail'
+import { appendPage } from '../../core/appendPage'
+import {
+  Compass,
+  Search,
+  ChartNoAxesColumn,
+  ListMusic,
+  Disc3,
+  MicVocal,
+  Radio,
+  Clapperboard,
+  Users
+} from 'lucide-react'
 import { compareTracks, sorts, type ListEdit } from '../../core/lists'
 import { moveRows } from '../../core/queueView'
 import { useRef, useState, useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { DownloadList, DownloadActions } from './DownloadList'
-import { Captions, Disc3 } from 'lucide-react'
 import { useSlidingSelection } from './Interactions'
 import { Layer, PopupMenu, Submenu } from './Popups'
 import { TrackBadges, PlayingMark, sourceIcon } from './TrackBadges'
+import { userInput } from '../../shared/user'
+import { radioInput } from '../../shared/radio'
+import { artistInput } from '../../shared/artist'
+import { albumInput } from '../../shared/album'
+import { playlistInput } from '../../shared/playlist'
 import { sourceName } from '../../shared/catalogue'
 import { active, duration, type Entity, type Track } from '../../shared/model'
 import { Icon } from './Controls'
 import { Tags } from './Tags'
-import { SearchPanel, programStation, searchSources, type CatalogueRequest } from './SearchPanel'
+import { SearchPanel, sourceMode, searchSources, type CatalogueRequest } from './SearchPanel'
 import { TrackLinks } from './TrackLinks'
 import { firstParty, lyricSources } from '../../shared/sources'
 import { Comments } from './Comments'
-import {relatedTerm,videoParent} from '../../shared/related'
+import { relatedTerm, songVideoTerm, videoParent } from '../../shared/related'
 import { canComment } from '../../shared/comments'
 import { canDownload } from '../../shared/download'
 import { Discover } from './Discover'
@@ -56,7 +73,7 @@ export function Library({
   const [editing, edit] = useState<Track[]>([])
   const initialSource = (s.prefs.rememberSources && s.sourceMemory.music) || s.prefs.defaultSource
   const [albumId, albumPage] = useState(''),
-    [kind, setKind] = useState(programStation(initialSource) ? 'programSearch' : 'music'),
+    [kind, setKind] = useState(sourceMode(initialSource)),
     [catalogue, setCatalogue] = useState<CatalogueRequest>(),
     [catalogSource, pickCatalog] = useState(initialSource),
     [comments, setComments] = useState<Track>()
@@ -64,15 +81,19 @@ export function Library({
     [favoriteTab, setFavoriteTab] = useState<FavoriteKind>('song'),
     [filter, find] = useState(''),
     [q, query] = useState(''),
-    [source, pick] = useState(programStation(initialSource) ? 'ALL' : initialSource),
-    [num, setPage] = useState(1)
+    [source, pick] = useState(sourceMode(initialSource) === 'music' ? initialSource : 'ALL'),
+    [num, setPage] = useState(1),
+    [hasMore, setMore] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [results, rows] = useState<Track[]>([]),
     [message, hint] = useState(''),
     [chosen, choose] = useState<number[]>([]),
     [menu, context] = useState<{ x: number; y: number; i: number } | null>(null)
-  const sidebar = useSlidingSelection(page)
+  const discovering = page === 'discover' || page.startsWith('discover:')
+  const selectedPage = page === 'search' && kind === 'user' && s.prefs.userTabEnabled ? 'find-user' : page
+  const sidebar = useSlidingSelection(selectedPage)
   const scroll = useRef<HTMLDivElement>(null),
+    newSearch = useRef(false),
     returnTo = useRef<{ y: number; index: number } | null>(null),
     input = useRef<HTMLInputElement>(null),
     request = useRef(0),
@@ -84,9 +105,17 @@ export function Library({
     ['history', cn('播放历史', 'History'), <Icon name="history" />],
     ['queue', cn('播放队列', 'Play queue'), <Icon name="queue" />],
     ['downloads', cn('下载管理', 'Downloads'), <Icon name="downloads" />],
-    ['search', cn('搜索', 'Search'), <Search />],
-    ['discover', cn('推荐', 'Discover'), <Compass />]
+    ['search', cn('搜索', 'Search'), <Search />]
   ]
+  const tabs = s.prefs
+  if (tabs.recommendTabEnabled) nav.push(['discover', cn('推荐', 'Discover'), <Compass />])
+  if (tabs.rankTabEnabled) nav.push(['discover:rank', cn('榜单', 'Charts'), <ChartNoAxesColumn />])
+  if (tabs.playlistTabEnabled) nav.push(['discover:hot', cn('歌单', 'Playlists'), <ListMusic />])
+  if (tabs.albumTabEnabled) nav.push(['discover:newAlbum', cn('专辑', 'Albums'), <Disc3 />])
+  if (tabs.artistTabEnabled) nav.push(['discover:singers', cn('歌手', 'Artists'), <MicVocal />])
+  if (tabs.radioTabEnabled) nav.push(['discover:hotRadio', cn('电台', 'Radio'), <Radio />])
+  if (tabs.mvTabEnabled) nav.push(['discover:mvTop', 'MV', <Clapperboard />])
+  if (tabs.userTabEnabled) nav.push(['find-user', cn('用户', 'Users'), <Users />])
   const list = s.lists.find((x) => x.id === page),
     title = nav.find((x) => x[0] === page)?.[1] || list?.title
   const queue = page === 'queue',
@@ -149,6 +178,13 @@ export function Library({
   useEffect(() => {
     v.measure()
   }, [p.compact, v])
+  // The virtualizer keeps the previous offset while the result list is unmounted.
+  // Reset only after the first batch has mounted, never when appending.
+  useLayoutEffect(() => {
+    if (!newSearch.current || !scroll.current || !online || catalogue || !results.length) return
+    newSearch.current = false
+    v.scrollToOffset(0)
+  }, [results, online, catalogue, v])
   useLayoutEffect(() => {
     if (!online || catalogue || !returnTo.current || !scroll.current) return
     const { y, index } = returnTo.current
@@ -161,12 +197,12 @@ export function Library({
     )
   }, [online, catalogue])
   useEffect(() => {
-    if (!title) change('local')
-  }, [title])
+    if (!title && !albumId) change('local')
+  }, [title, albumId])
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       if (
-        page === 'discover' ||
+        discovering ||
         document.querySelector('.popup-layer:not([inert]) > .backdrop,.popup-menu') ||
         document.querySelector('.library-wrap[hidden]')
       )
@@ -191,12 +227,12 @@ export function Library({
     return () => window.removeEventListener('keydown', handler)
   }, [tracks, chosen, menu, page, saved, showingDetail])
   useEffect(() => {
-    const program = programStation(initialSource)
-    if (!program) pick(initialSource)
+    const nextKind = sourceMode(initialSource)
+    const typed = nextKind !== 'music'
+    if (!typed) pick(initialSource)
     if (kind !== 'music' && kind !== 'programSearch') return
-    const nextKind = program ? 'programSearch' : 'music'
-    if (nextKind === kind && initialSource === (program ? catalogSource : source)) return
-    if (program) pickCatalog(initialSource)
+    if (nextKind === kind && initialSource === (typed ? catalogSource : source)) return
+    if (typed) pickCatalog(initialSource)
     setKind(nextKind)
     clearResults()
   }, [p.defaultSource, p.rememberSources])
@@ -233,6 +269,7 @@ export function Library({
     choose([])
     setCatalogue(undefined)
     setPage(1)
+    setMore(false)
     hint('')
     context(null)
   }
@@ -256,7 +293,7 @@ export function Library({
     if (quick && q.trim() && (catalogue || results.length || message)) void search(q.trim(), 1, next, key)
   }
   function changeSource(key: string) {
-    const mode = kind === 'music' && programStation(key) ? 'programSearch' : kind
+    const mode = kind === 'music' ? sourceMode(key) : kind
     clearResults()
     setKind(mode)
     if (mode === 'music') pick(key)
@@ -270,9 +307,11 @@ export function Library({
     setRetrying(true)
     hint(cn('正在重试 ', 'Retrying ') + site)
     try {
-      const restored = await api.search(q, site, num, true)
+      const page = s.partialPages?.[site]?.[0] ?? num
+      const restored = await api.search(q, site, page, true)
       if (token !== request.current) return
-      rows((current) => [...current, ...restored])
+      rows((current) => appendPage(current, restored, (t) => t.id))
+      if (restored.length && page === num) setMore(true)
       hint(restored.length ? '' : site + cn(' 没有匹配结果', ' returned no matches'))
     } catch {
       if (token === request.current)
@@ -281,10 +320,45 @@ export function Library({
       if (token === request.current) setRetrying(false)
     }
   }
+  async function moreSongs() {
+    const token = ++request.current
+    const next = num + 1
+    const items = await api.search(q.trim() || source, source, next)
+    if (token !== request.current) return
+    const merged = appendPage(results, items, (t) => t.id)
+    if (merged === results) {
+      setMore(false)
+      return
+    }
+    rows(merged)
+    setPage(next)
+  }
   async function search(term: string, n = 1, src = kind === 'music' ? source : catalogSource, mode = kind) {
     setRetrying(false)
     if (mode !== 'music') {
       if (term.trim()) {
+        if (
+          mode === 'playlistId' ||
+          mode === 'albumId' ||
+          mode === 'artistId' ||
+          mode === 'radioId' ||
+          mode === 'userId'
+        ) {
+          const match =
+            mode === 'userId'
+              ? userInput(term, src)
+              : mode === 'radioId'
+                ? radioInput(term, src)
+                : mode === 'artistId'
+                  ? artistInput(term, src)
+                  : mode === 'albumId'
+                    ? albumInput(term, src)
+                    : playlistInput(term, src)
+          if (!match) return
+          term = match.id
+          src = match.source
+          pickCatalog(src)
+        }
         query(term)
         setCatalogue({ kind: mode, term, source: src, id: ++request.current })
       }
@@ -295,6 +369,8 @@ export function Library({
     setCatalogue(undefined)
     const token = ++request.current
     setRetrying(true)
+    setMore(false)
+    rows([])
     hint(cn('搜索中…', 'Searching…'))
     query(term)
     choose([])
@@ -307,9 +383,10 @@ export function Library({
         return
       }
       hint('')
+      newSearch.current = n === 1
       rows(items)
       setPage(n)
-      scroll.current?.scrollTo(0, 0)
+      setMore(true)
     } catch (e) {
       if (token !== request.current) return
       if (n === 1) rows([])
@@ -389,28 +466,38 @@ export function Library({
   )
   return (
     <div className="library" data-import-list={songList ? page : undefined}>
-      <aside ref={sidebar} className="sliding">
+      <aside ref={sidebar} className={'sliding' + (p.showTabText ? '' : ' icons-only')}>
         <i className="slide-mark" aria-hidden="true" />
         <div className="caption">{cn('我的音乐', 'LIBRARY')}</div>
         {nav.map(([id, name, icon], i) => (
           <div key={id}>
             {i === 5 && <div className="caption">{cn('在线音乐', 'ONLINE')}</div>}
             <button
-              aria-current={id === page ? 'page' : undefined}
-              aria-label={id === 'liked' ? name : undefined}
-              className={'nav ' + (id === page ? 'selected' : '')}
-              onClick={() => change(id)}
+              aria-current={id === selectedPage ? 'page' : undefined}
+              aria-label={name}
+              data-tip={!p.showTabText ? name : undefined}
+              className={'nav ' + (id === selectedPage ? 'selected' : '')}
+              onClick={() => {
+                if (id === 'find-user') {
+                  change('search')
+                  changeKind('user')
+                  requestAnimationFrame(() => input.current?.focus())
+                } else {
+                  if (id === 'search' && selectedPage === 'find-user') changeKind('music')
+                  change(id)
+                }
+              }}
             >
               {icon}
-              {name}
-              {id === 'liked' && liked.size + s.favorites.length > 0 && (
+              {p.showTabText && name}
+              {p.showTabText && id === 'liked' && liked.size + s.favorites.length > 0 && (
                 <small>{liked.size + s.favorites.length}</small>
               )}
             </button>
           </div>
         ))}
         <div className="caption row">
-          {cn('我的歌单', 'PLAYLISTS')}
+          {p.showTabText && cn('我的歌单', 'PLAYLISTS')}
           <div className="grow" />
           <Btn title={cn('新建歌单', 'New playlist')} click={() => open('create')}>
             <Icon name="create" />
@@ -429,9 +516,15 @@ export function Library({
               aria-current={l.id === page ? 'page' : undefined}
               onClick={() => change(l.id)}
             >
-              <Icon name="collectionFolder" />
-              <span>{l.title}</span>
-              <small>{count}</small>
+              {p.showTabText ? (
+                <>
+                  <Icon name="collectionFolder" />
+                  <span>{l.title}</span>
+                  <small>{count}</small>
+                </>
+              ) : (
+                <span className="playlist-initial">{Array.from(l.title)[0]}</span>
+              )}
             </button>
           )
         })}
@@ -441,7 +534,7 @@ export function Library({
           'content' +
           (online
             ? ' search-page'
-            : page === 'discover'
+            : discovering
               ? ' discover-page'
               : page === 'liked'
                 ? ' favorites-page'
@@ -467,8 +560,10 @@ export function Library({
             submit={(text) => void search(text)}
           />
         )}
-        {page === 'discover' ? (
+        {discovering ? (
           <Discover
+            key={albumId || page}
+            initialSection={page.split(':')[1]}
             open={open}
             s={s}
             send={send}
@@ -647,7 +742,7 @@ export function Library({
                               )
                             }
                           >
-                            <Icon name="findTrack" />
+                            <Icon name="locatePlaying" />
                           </Btn>
                         )}
                         {queue && (
@@ -669,7 +764,7 @@ export function Library({
                               {cn('倒序', 'Reverse')}
                             </button>
                             <Btn title="Undo" disabled={!s.canUndo} click={() => send({ type: 'undo' })}>
-                              <Icon name="back" />
+                              <Icon name="undoOrder" />
                             </Btn>
                           </>
                         )}
@@ -749,21 +844,6 @@ export function Library({
                                 {cn('清空歌单', 'Clear playlist')}
                               </option>
                             </select>
-                          </>
-                        )}
-                        {online && (
-                          <>
-                            <Btn
-                              title="Previous"
-                              disabled={num === 1}
-                              click={() => void search(q, num - 1)}
-                            >
-                              <Icon name="pagePrevious" />
-                            </Btn>
-                            {num}
-                            <Btn title="Next" click={() => void search(q, num + 1)}>
-                              <Icon name="pageNext" />
-                            </Btn>
                           </>
                         )}
                       </>
@@ -981,6 +1061,7 @@ export function Library({
                                   <strong data-tip={t.title}>{t.title}</strong>
                                   <TrackBadges
                                     track={t}
+                                    playMv={() => send({ type: 'playMv', id: t.id })}
                                     quality={on ? s.actualQuality : undefined}
                                     en={en}
                                   />
@@ -1024,6 +1105,14 @@ export function Library({
                           )
                         })}
                       </div>
+                      {online && hasMore && !retrying && num < 500 && (
+                        <LazyTail
+                          key={num}
+                          en={en}
+                          load={moreSongs}
+                          auto={!filter && (source !== 'ALL' || !s.partial.length || tracks.length >= 8)}
+                        />
+                      )}
                     </div>
                   </>
                 )}
@@ -1062,7 +1151,7 @@ export function Library({
             {cn('切换收藏', 'Toggle favorite')}
           </button>
           {s.lists.length > 2 && (
-            <Submenu label={cn('添加到歌单', 'Add to playlist')}>
+            <Submenu icon="playlistAdd" label={cn('添加到歌单', 'Add to playlist')}>
               {s.lists.slice(2).map((l) => (
                 <button role="menuitem" key={l.id} title={l.title} onClick={() => action('addTo', l.id)}>
                   <Icon name="collectionFolder" />
@@ -1081,31 +1170,66 @@ export function Library({
               {cn('编辑文件标签', 'Edit file tags')}
             </button>
           )}
+          <MvActions track={tracks[menu.i].t} en={en} send={send} />
           {!tracks[menu.i].t.video && (
             <button role="menuitem" onClick={() => open('mv:' + tracks[menu.i].t.id)}>
-              <Video />
+              <Icon name="videoSearch" />
               {cn('查找 MV', 'Find music videos')}
             </button>
           )}
           {supportsSheets(tracks[menu.i].t) && (
             <button role="menuitem" onClick={() => open('sheets:' + tracks[menu.i].t.id)}>
-              <Music2 />
+              <Icon name="sheetMusic" />
               {cn('查看曲谱', 'Sheet music')}
             </button>
           )}
           {tracks[menu.i].t.source ? (
             <>
-              {online && (['related','partsId'] as const).map(kind=>{
-                const track=tracks[menu.i].t
-                const term=kind==='partsId'?videoParent(track):relatedTerm(track)
-                const name=kind==='partsId'?cn('视频分集','Video parts'):cn('相关推荐','Related')
-                return term&&track.source?<button role="menuitem" key={kind} onClick={()=>{
-                  returnTo.current={y:scroll.current?.scrollTop||0,index:menu.i}
-                  setCatalogue({kind,term,source:track.source!,name:name+' · '+track.title,id:++request.current})
-                  setRetrying(false)
-                  context(null)
-                }}><Icon name="append"/>{name}</button>:null
-              })}
+              {online &&
+                (['related', 'songVideosId', 'partsId'] as const).map((kind) => {
+                  const track = tracks[menu.i].t
+                  const term =
+                    kind === 'partsId'
+                      ? videoParent(track)
+                      : kind === 'songVideosId'
+                        ? songVideoTerm(track)
+                        : relatedTerm(track)
+                  const name =
+                    kind === 'partsId'
+                      ? cn('视频分集', 'Video parts')
+                      : kind === 'songVideosId'
+                        ? cn('相关视频', 'Related videos')
+                        : cn('相关推荐', 'Related')
+                  return term && track.source ? (
+                    <button
+                      role="menuitem"
+                      key={kind}
+                      onClick={() => {
+                        returnTo.current = { y: scroll.current?.scrollTop || 0, index: menu.i }
+                        setCatalogue({
+                          kind,
+                          term,
+                          source: track.source!,
+                          name: name + ' · ' + track.title,
+                          id: ++request.current
+                        })
+                        setRetrying(false)
+                        context(null)
+                      }}
+                    >
+                      <Icon
+                        name={
+                          kind === 'partsId'
+                            ? 'videoParts'
+                            : kind === 'songVideosId'
+                              ? 'relatedVideos'
+                              : 'related'
+                        }
+                      />
+                      <span>{name}</span>
+                    </button>
+                  ) : null
+                })}
               {canComment(tracks[menu.i].t) && (
                 <button role="menuitem" onClick={() => setComments(tracks[menu.i].t)}>
                   <Icon name="comment" />
@@ -1147,7 +1271,7 @@ export function Library({
                       .forEach((id) => send({ type: 'downloadLyric', id }))
                   }
                 >
-                  <Captions />
+                  <Icon name="lyricDownload" />
                   {cn('仅下载歌词', 'Lyrics only')}
                 </button>
               )}

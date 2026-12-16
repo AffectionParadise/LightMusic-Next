@@ -1,0 +1,236 @@
+{
+  "checked": "2026-12-16T11:15:08.415Z",
+  "version": "0.12.0",
+  "sample": "First new album per source or first album search hit for 夜曲 (KW and QS). Compare details and page boundaries, read the first bytes only of up to 3 eligible entries (6 for QS). No full media download.",
+  "results": {
+    "NC": {
+      "route": "newAlbum",
+      "entries": 40,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "artist": true,
+        "artistLink": true,
+        "description": true,
+        "published": true,
+        "company": true,
+        "language": false,
+        "tags": 2,
+        "tracks": 1
+      },
+      "total": 1,
+      "more": false,
+      "count": 1,
+      "lyrics": true,
+      "play": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "KG": {
+      "route": "newAlbum",
+      "entries": 33,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "artist": true,
+        "artistLink": true,
+        "description": true,
+        "published": true,
+        "company": false,
+        "language": false,
+        "tags": 0,
+        "tracks": 1
+      },
+      "total": 1,
+      "more": false,
+      "count": 1,
+      "lyrics": true,
+      "play": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 1460,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "QQ": {
+      "route": "newAlbum",
+      "entries": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "artist": true,
+        "artistLink": true,
+        "description": true,
+        "published": true,
+        "company": true,
+        "language": true,
+        "tags": 1,
+        "tracks": 1
+      },
+      "total": 1,
+      "more": false,
+      "count": 1,
+      "lyrics": true,
+      "play": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "KW": {
+      "route": "album",
+      "entries": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "artist": true,
+        "artistLink": true,
+        "description": false,
+        "published": true,
+        "company": true,
+        "language": true,
+        "tags": 0,
+        "tracks": 1
+      },
+      "total": 1,
+      "more": false,
+      "count": 1,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "MG": {
+      "route": "newAlbum",
+      "entries": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "artist": true,
+        "artistLink": true,
+        "description": true,
+        "published": true,
+        "company": true,
+        "language": true,
+        "tags": 2,
+        "tracks": 10
+      },
+      "total": 10,
+      "more": false,
+      "count": 10,
+      "lyrics": true,
+      "play": {
+        "via": "MG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "QI": {
+      "route": "newAlbum",
+      "entries": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "artist": true,
+        "artistLink": true,
+        "description": true,
+        "published": true,
+        "company": false,
+        "language": true,
+        "tags": 1,
+        "tracks": 1
+      },
+      "total": 1,
+      "more": false,
+      "count": 1,
+      "lyrics": false,
+      "play": {
+        "via": "QI",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "QS": {
+      "route": "album",
+      "entries": 1,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "artist": true,
+        "artistLink": false,
+        "description": false,
+        "published": false,
+        "company": false,
+        "language": false,
+        "tags": 0,
+        "tracks": 1
+      },
+      "total": 1,
+      "more": false,
+      "count": 1
+    },
+    "LZ": {
+      "route": "newAlbum",
+      "entries": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "artist": true,
+        "artistLink": false,
+        "description": true,
+        "published": true,
+        "company": false,
+        "language": false,
+        "tags": 1,
+        "tracks": 26
+      },
+      "total": 26,
+      "more": false,
+      "count": 26,
+      "lyrics": false,
+      "play": "HTTP 403",
+      "download": "unavailable"
+    }
+  }
+}

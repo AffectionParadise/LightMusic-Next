@@ -1,4 +1,6 @@
+import { settingHelp } from './settingHelp'
 import { supportsSheets } from '../../shared/sheets'
+import { ClosePrompt } from './ClosePrompt'
 import { TrackTools } from './TrackTools'
 import { TrackShortcuts } from './TrackShortcuts'
 import {
@@ -9,27 +11,28 @@ import {
   FolderInput,
   Headphones,
   Info,
+  LayoutGrid,
   LoaderCircle,
-  Music2,
   Rewind
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode, type CSSProperties } from 'react'
+import { fontFamily, lyricFamily } from '../../shared/fonts'
+import { useInsertionEffect, useEffect, useState, type ReactNode, type CSSProperties } from 'react'
 import { Icon } from './Controls'
 import { useScrollMotion } from './Interactions'
-import { Choice, MenuButton, Hints, Layer } from './Popups'
+import { Choice, MenuButton, Hints, Layer, Submenu } from './Popups'
 import { Queue } from './Queue'
 import { MiniPlayer } from './MiniPlayer'
 import { PlaybackBar } from './PlaybackBar'
 import { Folia } from './Folia'
 import { rangeStyle } from './Inputs'
 import { Progress } from './Progress'
+import { CoverBrowser } from './CoverBrowser'
+import { QuickQuality } from './QuickQuality'
 import { Cover, usePlaybackPage } from './Cover'
 import {
   active,
   empty,
   trackByline,
-  lyricSubtitle,
-  subtitlePrefs,
   type Prefs,
   type Command,
   type State,
@@ -88,7 +91,7 @@ const toastIcons = {
   source: ArrowLeftRight
 }
 type Toast =
-  | { message: string; kind: keyof typeof toastIcons }
+  | { message: string; kind: keyof typeof toastIcons; sourceId?: string }
   | { message: string; kind: 'mode'; icon: (typeof modes)[number] }
 function commandToast(type: Command['type'], message: string): Toast {
   switch (type) {
@@ -122,6 +125,7 @@ const labels = ['播完暂停', '单曲循环', '顺序播放', '列表循环', 
 const eng = ['Stop after track', 'Repeat one', 'Sequential', 'Repeat all', 'Shuffle']
 const silent: Clock = { bins: [], time: 0, duration: 0, peak: 0, session: -1 }
 export function App() {
+  const [closeTray, promptClose] = useState<boolean>()
   const [s, store] = useState(empty),
     [clock, tick] = useState(silent),
     [panel, open] = useState(''),
@@ -138,7 +142,18 @@ export function App() {
     mode = p.mode - 100
   const time = clock.session === s.session ? clock.time : s.time,
     total = (clock.session === s.session ? clock.duration : 0) || s.duration || t?.duration || 0
+  useInsertionEffect(() => {
+    const root = document.documentElement
+    root.style.setProperty('--ui-type', fontFamily(p.uiFont) || 'Segoe UI')
+    root.style.setProperty('--lyric-type', lyricFamily(p) || 'Segoe UI Variable Display')
+    root.lang = en ? 'en' : 'zh-CN'
+  }, [p.uiFont, p.lyricFont, en])
   const [full, expand] = usePlaybackPage(t?.id, p.reduce)
+  const [browse, setBrowse] = useState(false)
+  const picking = full && browse && !t?.video
+  useEffect(() => {
+    if (!full || t?.video) setBrowse(false)
+  }, [full, t?.video])
   const sampled = useCover(t, p.coverAccent || p.spectrumColor === 'cover' || p.foliaColor === 'cover')
   const tint = p.coverAccent ? sampled : ''
   const theme: Theme =
@@ -152,8 +167,14 @@ export function App() {
   }, [s.session, t?.video])
   const send: Send = (c) => {
     if (c.type === 'closeVideo') expand(false)
+    const target =
+      c.type === 'play'
+        ? s.tracks[c.ids[c.index || 0]]
+        : c.type === 'select'
+          ? s.tracks[s.queue.find((e) => e.key === c.id)?.id || '']
+          : undefined
     const loading: Toast | undefined =
-      c.type === 'play' && s.tracks[c.ids[c.index || 0]]?.video
+      c.type === 'playMv' || (c.type === 'play' && target?.video)
         ? { message: en ? 'Loading video…' : '正在载入视频…', kind: 'loading' }
         : undefined
     if (loading) note(loading)
@@ -161,7 +182,9 @@ export function App() {
     void api
       .send(c)
       .then((m) => {
-        if (m) note(commandToast(c.type, m))
+        if (m && target?.video && target.source === 'LZ')
+          note({ message: m, kind: 'error', sourceId: target.id })
+        else if (m) note(commandToast(c.type, m))
         else if (loading) note((current) => (current === loading ? undefined : current))
       })
       .catch(() => note({ message: en ? 'Action failed' : '操作失败', kind: 'error' }))
@@ -170,6 +193,7 @@ export function App() {
   useEffect(() => {
     const resize = () => stack((v) => innerWidth < (v ? 868 : 844))
     window.addEventListener('resize', resize)
+    const stopClose = api.onCloseRequest(promptClose)
     const tools = api.onTool((tool) => open(tool))
     const movement =
       role === 'main'
@@ -185,6 +209,7 @@ export function App() {
       setReady(true)
     })
     return () => {
+      stopClose()
       tools()
       movement?.()
       off()
@@ -199,7 +224,10 @@ export function App() {
   }, [s.error, s.session])
   useEffect(() => {
     if (!toast) return
-    const handle = setTimeout(() => note((current) => (current === toast ? undefined : current)), 3500)
+    const handle = setTimeout(
+      () => note((current) => (current === toast ? undefined : current)),
+      'sourceId' in toast && toast.sourceId ? 8000 : 3500
+    )
     return () => clearTimeout(handle)
   }, [toast])
   useEffect(() => {
@@ -207,7 +235,7 @@ export function App() {
   }, [panel])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing) return
+      if (e.defaultPrevented || e.isComposing || closeTray !== undefined) return
       if (
         (e.target as HTMLElement).matches('input:not([type=range]),select,textarea') &&
         e.key !== 'Escape'
@@ -218,6 +246,7 @@ export function App() {
         if (role === 'main') send({ type: 'cancelProbe' })
         if (panel) open('')
         else if (role === 'mini') send({ type: 'mini' })
+        else if (picking) setBrowse(false)
         else expand(false)
       } else {
         if (!p.shortcutsOn) return
@@ -252,7 +281,7 @@ export function App() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [panel, s.session, time, full, p])
+  }, [panel, s.session, time, full, picking, p, closeTray])
   useScrollMotion(p.wheelStep, p.reduce)
   if (!ready) return null
   const coverColor = sampled
@@ -379,101 +408,112 @@ export function App() {
     </div>
   )
   const names = en ? eng : labels
-  const modesBtn = (
-    <MenuButton
-      title={names[mode]}
-      content={modes.map((icon, i) => (
-        <Choice
-          key={icon}
-          icon={icon}
-          active={i === mode}
-          click={() => {
-            if (mode !== i) {
-              set({ mode: 100 + i })
-              note({ message: names[i], kind: 'mode', icon })
-            }
-          }}
-        >
-          {names[i]}
-        </Choice>
-      ))}
+  const modeItems = modes.map((icon, i) => (
+    <Choice
+      key={icon}
+      icon={icon}
+      hint={settingHelp('mode', en)}
+      active={i === mode}
+      click={() => {
+        if (mode !== i) {
+          set({ mode: 100 + i })
+          note({ message: names[i], kind: 'mode', icon })
+        }
+      }}
     >
+      {names[i]}
+    </Choice>
+  ))
+  const modesBtn = (
+    <MenuButton title={names[mode]} content={modeItems}>
       <Icon name={modes[mode] || 'repeat'} />
     </MenuButton>
   )
   const speed = t?.video ? p.videoSpeed : p.speed
-  const speeds = (
-    <MenuButton
-      title={cn('播放速度', 'Playback speed')}
-      cls="rate-button"
-      content={[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((n) => (
-        <Choice
-          key={n}
-          icon="speed"
-          active={speed === n}
-          click={() => set(t?.video ? { videoSpeed: n } : { speed: n })}
-        >
-          {n === 1 ? cn('正常速度', 'Normal') : n + '×'}
-        </Choice>
-      ))}
+  const speedItems = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((n) => (
+    <Choice
+      key={n}
+      icon="speed"
+      hint={settingHelp(t?.video ? 'videoSpeed' : 'speed', en)}
+      active={speed === n}
+      click={() => set(t?.video ? { videoSpeed: n } : { speed: n })}
     >
+      {n === 1 ? cn('正常速度', 'Normal') : n + '×'}
+    </Choice>
+  ))
+  const speeds = (
+    <MenuButton title={cn('播放速度', 'Playback speed')} cls="rate-button" content={speedItems}>
       {speed === 1 ? <Icon name="speed" /> : <small>{speed}×</small>}
     </MenuButton>
   )
-  const subtitle = lyricSubtitle(p)
-  const chooseSubtitle = (mode: string) => set(subtitlePrefs(subtitle === mode ? 'none' : mode))
   const lyricOptions = (
     <MenuButton
       title={cn('歌词选项', 'Lyric options')}
       content={
         <>
-          <Choice icon="style" click={() => open('style')}>
+          <Choice icon="style" hint={settingHelp('style', en)} click={() => open('style')}>
             {cn('歌词样式', 'Lyric style')}
           </Choice>
-          <Choice icon="desktop" toggle active={s.desktop} click={() => send({ type: 'desktop' })}>
+          <Choice
+            icon="desktop"
+            hint={settingHelp('desktop', en)}
+            toggle
+            active={s.desktop}
+            click={() => send({ type: 'desktop' })}
+          >
             {cn('桌面歌词', 'Desktop lyrics')}
           </Choice>
           {p.lock && (
-            <Choice icon="lock" click={() => send({ type: 'unlock' })}>
+            <Choice icon="unlock" click={() => send({ type: 'unlock' })}>
               {cn('解锁桌面歌词', 'Unlock desktop lyrics')}
             </Choice>
           )}
           {s.desktop && (
-            <Choice icon="desktop" click={() => send({ type: 'recenter' })}>
+            <Choice icon="recenter" click={() => send({ type: 'recenter' })}>
               {cn('移回桌面歌词', 'Recenter desktop lyrics')}
             </Choice>
           )}
           <Choice
             icon="translate"
             toggle
-            active={subtitle === 'translation'}
-            click={() => chooseSubtitle('translation')}
+            hint={settingHelp('translation', en)}
+            active={p.translation}
+            click={() => set({ translation: !p.translation })}
           >
             {cn('翻译', 'Translation')}
           </Choice>
-          <Choice icon="romaji" toggle active={subtitle === 'roman'} click={() => chooseSubtitle('roman')}>
+          <Choice
+            icon="romaji"
+            toggle
+            hint={settingHelp('romaji', en)}
+            active={p.romaji}
+            click={() => set({ romaji: !p.romaji })}
+          >
             {cn('罗马音', 'Romanization')}
           </Choice>
           <Choice
             icon="traditional"
             toggle
-            active={subtitle === 'traditional'}
-            click={() => chooseSubtitle('traditional')}
+            hint={settingHelp('traditionalLyric', en)}
+            active={p.traditionalLyric}
+            click={() => set({ traditionalLyric: !p.traditionalLyric })}
           >
             {cn('繁体歌词', 'Traditional Chinese')}
           </Choice>
           <hr />
           <Choice
-            icon="track"
+            icon="wordHighlight"
             toggle
+            hint={settingHelp('wordByWord', en)}
             active={p.wordByWord}
             click={() => set({ wordByWord: !p.wordByWord })}
           >
             {cn('逐字高亮', 'Word-by-word highlighting')}
           </Choice>
           <Choice
-            icon="speed"
+            icon="simulatedWords"
             toggle
+            hint={settingHelp('simulateLyrics', en)}
             active={p.simulateLyrics}
             click={() => set({ simulateLyrics: !p.simulateLyrics })}
           >
@@ -512,7 +552,7 @@ export function App() {
   const info = (
     <div className="song">
       <strong>{t?.title || cn('轻音', 'LightMusic')}</strong>
-      <span>
+      <span className={role === 'mini' && p.miniLyric && line?.text ? 'mini-lyric' : undefined}>
         {role === 'mini' && p.miniLyric && line?.text
           ? line.text
           : t
@@ -542,19 +582,20 @@ export function App() {
     )
   const animated =
     full &&
+    !picking &&
     p.style !== 'normal' &&
     (s.lines.some((l) => l.time >= 0) || p.style.includes('52hz')) &&
     !t?.video
-  const sidebar = full && !animated && !narrow && !watching
+  const sidebar = full && !animated && !narrow && !watching && !picking
   const [tool, ...idParts] = panel.split(':')
   const toolId = idParts.join(':')
   const toolTrack = toolId ? s.tracks[toolId] : t
   const trackActions = (
     <div className="end now-actions" role="group" aria-label={cn('曲目操作', 'Track actions')}>
-      {like}
-      {full && !watching && p.showSheetButton && (
+      {!animated && like}
+      {!animated && full && !watching && p.showSheetButton && (
         <Btn title={cn('曲谱', 'Sheet music')} disabled={!supportsSheets(t)} click={() => open('sheets')}>
-          <Music2 />
+          <Icon name="sheetMusic" />
         </Btn>
       )}
       <MenuButton
@@ -564,9 +605,34 @@ export function App() {
         disabled={!t}
         content={
           <>
+            {animated && (
+              <>
+                <Choice
+                  icon={liked ? 'favorited' : 'favorite'}
+                  click={() => t && send({ type: 'like', ids: [t.id] })}
+                >
+                  {liked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Like')}
+                </Choice>
+                {p.showSheetButton && supportsSheets(t) && (
+                  <Choice icon="sheetMusic" click={() => open('sheets')}>
+                    {cn('曲谱', 'Sheet music')}
+                  </Choice>
+                )}
+                <Submenu icon={modes[mode] || 'repeat'} label={cn('播放模式', 'Play mode')}>
+                  {modeItems}
+                </Submenu>
+                <Submenu icon="speed" label={cn('播放速度', 'Playback speed')}>
+                  {speedItems}
+                </Submenu>
+                <Choice icon="effects" click={() => open('effects')}>
+                  {cn('音效', 'Effects')}
+                </Choice>
+                <hr />
+              </>
+            )}
             <TrackShortcuts track={t} jobs={s.jobs} en={en} send={send} open={open} />
             <hr />
-            <Choice icon="track" click={() => open('info')}>
+            <Choice icon={t?.video ? 'videoInfo' : 'songInfo'} click={() => open('info')}>
               {t?.video ? cn('视频信息', 'Video details') : cn('歌曲信息', 'Track details')}
             </Choice>
           </>
@@ -700,7 +766,8 @@ export function App() {
           preview={!!drag}
         />
       )}
-      {full && !animated && (
+      {picking && <CoverBrowser {...shared} time={pos} actions={trackActions} />}
+      {full && !animated && !picking && (
         <section className={'playpage ' + (watching ? 'cinema' : narrow ? 'stack' : '')}>
           {sidebar && (
             <div className="album">
@@ -760,22 +827,38 @@ export function App() {
               {cover}
               {info}
             </button>
-            {!sidebar && trackActions}
+            {!sidebar && !picking && trackActions}
           </div>
           <div className="transport">
             <div className="center" data-group="transport">
-              {modesBtn}
+              {!animated && modesBtn}
               {skip}
-              {effects}
+              {!animated && effects}
             </div>
             {progress}
           </div>
           <div className="right">
-            {speeds}
+            <QuickQuality s={s} en={en} />
+            {!animated && speeds}
             {volume}
             <div className="bar-tools" data-group="lyrics">
               {lyricOptions}
             </div>
+            {!t?.video && (
+              <button
+                type="button"
+                className="btn cover-trigger"
+                aria-label={cn('选歌', 'Covers')}
+                aria-pressed={picking}
+                data-tip={picking ? cn('返回播放页', 'Back to player') : cn('按封面选歌', 'Browse covers')}
+                onClick={() => {
+                  if (!full) expand(true)
+                  setBrowse(!picking)
+                }}
+              >
+                <LayoutGrid size={18} />
+              </button>
+            )}
             {queue}
           </div>
         </PlaybackBar>
@@ -814,12 +897,29 @@ export function App() {
         )}
       </Layer>
       <Layer>
+        {closeTray !== undefined && (
+          <ClosePrompt en={en} tray={closeTray} send={send} cancel={() => promptClose(undefined)} />
+        )}
+      </Layer>
+      <Layer>
         {toast && (
           <div className="toast" data-kind={toast.kind} role="status" aria-atomic="true">
             <span className="toast-icon" aria-hidden="true">
               <ToastIcon toast={toast} />
             </span>
             <span>{toast.message}</span>
+            {'sourceId' in toast && toast.sourceId && (
+              <button
+                type="button"
+                className="toast-source"
+                onClick={() => {
+                  if (toast.sourceId) send({ type: 'sourcePage', id: toast.sourceId })
+                  note(undefined)
+                }}
+              >
+                {cn('打开官网', 'Open website')}
+              </button>
+            )}
           </div>
         )}
       </Layer>

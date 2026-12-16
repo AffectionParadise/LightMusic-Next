@@ -1,3 +1,4 @@
+import { backgroundTest, present } from './testWindow'
 import { screen, type BrowserWindow } from 'electron'
 
 // 0 = full player, 1 = mini. Both windows use the same clock; a reversal
@@ -11,7 +12,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     timer = undefined
   }
   const fade = (w: BrowserWindow, alpha: number) => {
-    if (process.platform !== 'linux' && !w.isDestroyed()) w.setOpacity(alpha)
+    if (!backgroundTest && process.platform !== 'linux' && !w.isDestroyed()) w.setOpacity(alpha)
   }
   function finish(toMini: boolean) {
     stop()
@@ -36,8 +37,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     const animate = !reduce && prev.isVisible() && !prev.isMinimized()
     if (next.isMinimized()) next.restore()
     if (!animate) {
-      next.show()
-      next.focus()
+      present(next, 'focus')
       finish(toMini)
       return
     }
@@ -49,8 +49,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     }
     stop()
     paint()
-    next.show()
-    next.focus()
+    present(next, 'focus')
     const start = performance.now(),
       from = phase,
       target = Number(toMini)

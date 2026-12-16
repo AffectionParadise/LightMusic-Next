@@ -1,3 +1,4 @@
+import { lyricFamily } from '../../shared/fonts'
 import { useEffect, useMemo, useState } from 'react'
 import { timeline } from '../../core/lyrics'
 import type { Theme } from '../../core/theme'
@@ -73,7 +74,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
               ? coverColor
               : theme.colors.accent,
           fontStyle: 'sans',
-          fontFamily: 'Microsoft YaHei',
+          fontFamily: lyricFamily(p) || 'Microsoft YaHei',
           animationIntensity: 'normal'
         },
         isDaylight: !original && theme.mode === 'LIGHT',
@@ -82,7 +83,21 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
         background: { transparent: true }
       }
     })
-  }, [port, p.style, p.language, p.foliaColor, coverColor, theme, song, lines, paused, duration, roman])
+  }, [
+    port,
+    p.style,
+    p.language,
+    p.uiFont,
+    p.lyricFont,
+    p.foliaColor,
+    coverColor,
+    theme,
+    song,
+    lines,
+    paused,
+    duration,
+    roman
+  ])
   useEffect(() => {
     if (!port) return
     const bins = clock.session === s.session ? Uint8Array.from(clock.bins) : new Uint8Array(0)

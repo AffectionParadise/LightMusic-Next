@@ -1,0 +1,238 @@
+{
+  "checked": "2026-12-16T12:20:01.487Z",
+  "version": "0.14.0",
+  "sample": "First recommended artist or first 周杰伦 result (QS). ME continues through the first drama. Compare details and page boundaries, read the first bytes only of up to 3 eligible entries (6 for QS). No full media download.",
+  "results": {
+    "NC": {
+      "route": "singers",
+      "entries": 37,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "description": true,
+        "partial": false,
+        "tracks": 605,
+        "albums": 86,
+        "videos": 203
+      },
+      "artistAlbumsId": {
+        "first": 30,
+        "second": 30,
+        "repeatsFirstPage": false
+      },
+      "artistVideosId": {
+        "first": 30,
+        "second": 30,
+        "repeatsFirstPage": false
+      },
+      "total": 602,
+      "more": true,
+      "first": 30,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "relatedError": "restricted",
+      "count": 30,
+      "lyrics": true,
+      "play": "unavailable",
+      "download": "unavailable"
+    },
+    "KG": {
+      "route": "singers",
+      "entries": 57,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "description": true,
+        "partial": false,
+        "tracks": 1905,
+        "albums": 49,
+        "videos": 2860
+      },
+      "artistAlbumsId": {
+        "total": 49,
+        "first": 30,
+        "second": 19,
+        "repeatsFirstPage": false
+      },
+      "artistVideosId": {
+        "total": 2860,
+        "first": 30,
+        "second": 30,
+        "repeatsFirstPage": false
+      },
+      "total": 1905,
+      "more": true,
+      "first": 30,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "similar": 30,
+      "relatedSongs": 30,
+      "count": 30,
+      "lyrics": true,
+      "play": "unavailable",
+      "download": "unavailable"
+    },
+    "QQ": {
+      "route": "singers",
+      "entries": 80,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "description": true,
+        "partial": false
+      },
+      "artistAlbumsId": {
+        "first": 30,
+        "second": 13,
+        "repeatsFirstPage": false
+      },
+      "artistVideosId": {
+        "first": 30,
+        "second": 30,
+        "repeatsFirstPage": false
+      },
+      "total": 1012,
+      "more": true,
+      "first": 30,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "similar": 10,
+      "relatedSongs": 30,
+      "count": 30
+    },
+    "KW": {
+      "route": "singers",
+      "entries": 60,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "description": true,
+        "partial": false,
+        "tracks": 1705,
+        "albums": 45,
+        "videos": 437
+      },
+      "artistAlbumsId": {
+        "total": 45,
+        "first": 30,
+        "second": 15,
+        "repeatsFirstPage": false
+      },
+      "artistVideosId": {
+        "total": 437,
+        "first": 30,
+        "second": 30,
+        "repeatsFirstPage": false
+      },
+      "total": 1705,
+      "more": true,
+      "first": 30,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "count": 30
+    },
+    "MG": {
+      "route": "singers",
+      "entries": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "description": false,
+        "partial": false,
+        "tracks": 407,
+        "albums": 41,
+        "videos": 2434
+      },
+      "artistAlbumsId": {
+        "first": 10,
+        "second": 10,
+        "repeatsFirstPage": false
+      },
+      "more": true,
+      "first": 50,
+      "second": 50,
+      "repeatsFirstPage": false,
+      "count": 50,
+      "lyrics": true,
+      "play": "unavailable",
+      "download": "unavailable"
+    },
+    "QI": {
+      "route": "singers",
+      "entries": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "description": true,
+        "partial": false,
+        "tracks": 93,
+        "albums": 43,
+        "videos": 17
+      },
+      "artistAlbumsId": {
+        "first": 30,
+        "second": 13,
+        "repeatsFirstPage": false
+      },
+      "total": 93,
+      "more": true,
+      "first": 30,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QI",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "QS": {
+      "route": "artist",
+      "entries": 1,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "description": false,
+        "partial": false
+      },
+      "artistAlbumsId": {
+        "first": 0
+      },
+      "more": false,
+      "first": 0,
+      "count": 0
+    },
+    "ME": {
+      "route": "singers",
+      "entries": 46,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "description": true,
+        "partial": false,
+        "dramas": 166
+      },
+      "total": 166,
+      "more": true,
+      "first": 30,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "count": 20,
+      "lyrics": false,
+      "play": "playlist",
+      "download": "unavailable"
+    }
+  }
+}

@@ -1,8 +1,14 @@
+import { withAlbum } from './collectionInfo'
+import { catalogueQuality } from './catalogueQuality'
 import {
+  playlistPage,
+  resultCount,
+  userStats,
   asRows,
   get,
   tiles,
   tracks,
+  lyricTracks,
   metadata,
   seconds,
   type Row,
@@ -10,27 +16,43 @@ import {
   type Results
 } from './catalogue'
 import { biliAudio } from './biliAudio'
+import { biliSearch, miguSearch } from './searchApi'
 import { recommendationParam } from '../shared/recommendations'
-import { remoteTrack, rowsOf, obj, field, clean, credits } from './remote'
+import { remoteTrack, rowsOf, obj, field, clean, credits, responseBytes } from './remote'
+import { lyricHit } from './lyricSearch'
 import type { Local } from '../shared/model'
 
 export function miguTrack(entry: Row) {
   const t = { ...entry, ...obj(entry.songItem) }
+  const art = t.img || t.img2 || t.img1 || rowsOf(t.albumImgs)[0]?.img
+  const artists = rowsOf(t.artists || t.singerList || t.singers)
+  const names = clean(t.singer).split('|')
+  const ids = clean(t.singerId).split('|')
   return metadata(
     remoteTrack(
       'MG',
       t.copyrightId,
       t.songName || t.txt,
-      t.singers || t.singer || t.singerList || clean(t.txt2).replace(/\|/g, ' / '),
+      artists.length ? artists : t.singers || clean(t.singer || t.txt2).replace(/\|/g, ' / '),
       t.album || t.txt3,
       seconds(t.length || t.duration)
     ),
-    t.img || t.img2 || t.img1 || rowsOf(t.albumImgs)[0]?.img,
+    typeof art === 'string' && art.startsWith('/data/oss/') ? 'https://d.musicapp.migu.cn' + art : art,
     {
+      qualityType: catalogueQuality('MG', t),
       contentId: t.contentId,
       vip: t.vip,
       releaseId: t.albumId,
-      credits: credits(t.singerList || t.singers, 'singerId'),
+      credits: credits(
+        artists.length
+          ? artists.map((a) => ({ ...a, id: a.singerId || a.id }))
+          : names.map((name, i) => ({ name, id: ids[i] }))
+      ),
+      canDownload: [t.canDownload, t.isDownload].some(
+        (flag) => flag != null && (Number(flag) === 0 || flag === 'false')
+      )
+        ? 0
+        : (t.canDownload ?? t.isDownload),
       mvId: t.mvId
     }
   )
@@ -140,6 +162,49 @@ export async function publicMiguResults(
   if (!result?.total) throw error
   return result
 }
+// Migu sometimes returns only title/artist credits in multiLyricStr.
+// Use the supplied LRC only for missing hits, with one budget for the page.
+async function miguLyricResults(raw: unknown, term: string, signal: AbortSignal) {
+  const links = new Map<string, string>()
+  const result = lyricTracks(
+    raw,
+    term,
+    (row) => [row.multiLyricStr, obj(row.songItem).multiLyricStr, row.lyric],
+    (row) => {
+      const songs = miguTrack(row)
+      const url = row.lrcUrl ?? obj(row.songItem).lrcUrl
+      if (
+        typeof url === 'string' &&
+        /^https:\/\/d\.musicapp\.migu\.cn\/(?:data\/oss\/resource|prod\/file-service)\/[\w./-]{1,512}$/.test(
+          url
+        ) &&
+        !url.includes('..')
+      )
+        for (const song of songs) links.set(song.id, url)
+      return songs
+    }
+  )
+  const missing = [...links].filter(([id]) => !result.lyricHits[id]).slice(0, 30)
+  if (!missing.length) return result
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(1200)])
+  let next = 0
+  async function worker() {
+    while (!deadline.aborted && next < missing.length) {
+      const [id, url] = missing[next++]
+      try {
+        const response = await fetch(url, { signal: deadline, redirect: 'error', credentials: 'omit' })
+        const lrc = (await responseBytes(response, 256 * 1024)).toString('utf8')
+        const hit = lyricHit(term, lrc)
+        if (hit) result.lyricHits[id] = hit
+      } catch {
+        // A missing lyric must not discard the track or other search results.
+        signal.throwIfAborted()
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, missing.length) }, worker))
+  return result
+}
 export async function migu(ctx: Context): Promise<Results> {
   try {
     const data = await miguPage(ctx)
@@ -149,6 +214,27 @@ export async function migu(ctx: Context): Promise<Results> {
   } catch (error) {
     if (!['artist', 'album', 'playlist'].includes(ctx.kind)) throw error
     return publicMiguResults(ctx.kind, ctx.term, ctx.page, ctx.signal, error)
+  }
+}
+export async function miguAlbum(id: string, signal: AbortSignal) {
+  if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
+  for (const type of ['2003', '5']) {
+    signal.throwIfAborted()
+    const r = await get(
+      'https://app.c.nf.migu.cn/v1.0/content/resourceinfo.do?needSimple=01&resourceType=' +
+        type +
+        '&resourceId=' +
+        id,
+      signal
+    )
+    if (String(r.code) !== '000000') throw Error('schema ' + r.code)
+    const albums = asRows(r.resource)
+    if (!albums.length) continue
+    const album =
+      albums.find((t) => String(t.albumId) === id) ||
+      (albums.length === 1 && albums[0].albumId == null ? albums[0] : undefined)
+    if (!album) throw Error('schema id')
+    return album
   }
 }
 const albumArtists = new Map<string, string[]>()
@@ -216,17 +302,18 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
         : Object.values(data).flatMap(rowsOf)
     return tiles('MG', 'radio', stations, (t) => [t.resId, t.txt, t.txt2, t.img])
   }
-  if (kind === 'radioId')
-    return tracks(
-      field(
-        await req(
-          'pc/column/music-radio/scene/song/v3.0?remain=0&actionId=1&radioId=' + term + '&pageNo=' + page
-        ),
-        'data',
-        'songItems'
-      ),
-      miguTrack
+  if (kind === 'radioId') {
+    const r = await req(
+      'pc/column/music-radio/scene/song/v3.0?remain=0&actionId=1&radioId=' + term + '&pageNo=' + page
     )
+    const data = obj(r.data)
+    const rows = asRows(data.songItems)
+    // This station refreshes its mix in short batches rather than ordinary 30-song pages.
+    return {
+      ...tracks(rows, miguTrack),
+      more: rows.length > 0 && (data.nextPageNo == null || Number(data.nextPageNo) > page)
+    }
+  }
   if (kind === 'artistId') {
     const data = await req('MIGUM3.0/bmw/singer/song/v1.0?singerId=' + term + '&pageNo=' + page + '&type=1')
     const rows = asRows(field(data, 'data', 'contents') || data.list).flatMap((t) =>
@@ -235,23 +322,21 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
     const result = tracks(rows, miguTrack)
     return { ...result, more: result.songs.length >= 50 }
   }
-  if (kind === 'artist' || kind === 'album' || kind === 'playlist') {
-    const category = kind === 'artist' ? 'singer' : kind === 'playlist' ? 'songlist' : 'album'
-    const searchSwitch = encodeURIComponent(JSON.stringify({ [category]: 1 }))
-    const data = await get(
-      'https://jadeite.migu.cn/music_search/v3/search/searchAll?text=' +
-        encodeURIComponent(term) +
-        slice +
-        '&isCopyright=1&searchSwitch=' +
-        searchSwitch,
-      signal
-    )
-    const list = obj(data[category + 'ResultData'] || data.songListResultData).resultList
+  if (kind === 'lyricSearch' || kind === 'artist' || kind === 'album' || kind === 'playlist') {
+    const data = await miguSearch(term, kind, page, signal)
+    if (kind === 'lyricSearch')
+      return miguLyricResults(field(data, 'lyricResultData', 'result'), term, signal)
+    const category = kind === 'artist' ? 'singer' : kind === 'playlist' ? 'songList' : 'album'
+    const group = obj(data[category + 'ResultData'] || data.songlistResultData)
+    const list = group.result || group.resultList
     return tiles('MG', kind, Array.isArray(list) ? list.flat() : list, (t) => [
       t.id || t.musicListId,
       t.name || t.musicListName,
-      t.singers || t.userName,
-      t.img || t.cover
+      t.singers || t.singer || t.userName,
+      t.musicListPicUrl ||
+        t.img ||
+        t.cover ||
+        rowsOf(t.imgItems || t.singerPicUrls).find((r) => r.imgSizeType === '03')?.img
     ])
   }
   if (kind === 'rank')
@@ -280,18 +365,38 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
     return { ...result, more: page * 30 < list.length, total: list.length }
   }
   if (kind === 'albumId') {
-    const album = asRows(
-      (await req('v1.0/content/resourceinfo.do?needSimple=01&resourceType=5&resourceId=' + term)).resource
-    )[0]
-    if (!album || !rowsOf(album.songItems).length) return indexedAlbum(term, signal)
-    if (album.albumId != null && String(album.albumId) !== term) throw Error('schema')
-    return tracks(album.songItems, miguTrack)
-  }
-  if (kind === 'playlistId')
-    return tracks(
-      (await req('MIGUM2.0/v1.0/user/queryMusicListSongs.do?musicListId=' + term + slice)).list,
-      miguTrack
+    // Migu v5 uses 2003 for regular albums. Only digital albums use 5.
+    const album = await miguAlbum(term, signal)
+    if (!album) return indexedAlbum(term, signal)
+    const all = rowsOf(album.songItems)
+    const entries = all.slice((page - 1) * 30, page * 30)
+    const result = tracks(entries, (t) =>
+      miguTrack({
+        ...t,
+        album: t.album || album.title,
+        albumId: term,
+        albumImgs: t.albumImgs || album.imgItems
+      })
     )
+    return withAlbum({ ...result, total: all.length, more: page * 30 < all.length }, 'MG', term, {
+      id: album.albumId,
+      name: album.title,
+      by: clean(album.singer).replace(/\|/g, ' / '),
+      owner: album.singerId,
+      tracks: album.totalCount,
+      image: rowsOf(album.imgItems)[0]?.img,
+      text: album.summary,
+      published: album.publishTime || album.publishDate,
+      company: album.publishCorp || album.publishCompany,
+      language: album.language,
+      tags: album.tags
+    })
+  }
+  if (kind === 'playlistId') {
+    const data = await req('MIGUM2.0/v1.0/user/queryMusicListSongs.do?musicListId=' + term + slice)
+    const entries = asRows(data.list)
+    return playlistPage(tracks(entries, miguTrack), page, data.totalCount, entries.length)
+  }
   if (kind === 'hot') {
     const list = asRows(
       field(
@@ -326,6 +431,16 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
   )
 }
 
+// Java MeRadioInfoReq orders the three episode collections explicitly.
+export function dramaEpisodes(info: Row, id: string) {
+  const drama = obj(info.drama)
+  if (drama.id != null && String(drama.id) !== id) throw Error('schema id')
+  const groups = obj(info.episodes)
+  const keys = ['episode', 'ft', 'music']
+  if (!keys.some((k) => Array.isArray(groups[k]))) throw Error('schema')
+  return keys.flatMap((k) => rowsOf(groups[k])).filter((t) => /^[1-9]\d*$/.test(String(t.sound_id)))
+}
+
 export function sound(t: Row) {
   return metadata(
     remoteTrack(
@@ -336,8 +451,14 @@ export function sound(t: Row) {
       t.albumTitle,
       Number(t.duration) / 1000
     ),
-    t.front_cover || t.cover_image,
-    { download: t.download, payType: t.pay_type, needPay: t.need_pay }
+    t.front_cover || t.cover_image || t.cover,
+    {
+      download: t.download,
+      payType: t.pay_type,
+      needPay: t.need_pay || t.episode_vip || t.vip,
+      releaseId: t.drama_id,
+      credits: t.username && t.user_id ? [{ id: t.user_id, name: clean(t.username) }] : undefined
+    }
   )
 }
 export async function missevan({ kind, term, page, signal }: Context): Promise<Results> {
@@ -361,10 +482,31 @@ export async function missevan({ kind, term, page, signal }: Context): Promise<R
   if (kind === 'hot')
     return tiles('ME', 'playlist', (await req('explore/tagalbum?order=hot&p=' + page + size)).albums, album)
   if (kind === 'program') return tracks(obj((await info('site/homepage')).sounds).day3, sound)
-  if (kind === 'playlistId' || kind === 'rankId')
-    return tracks((await info('sound/soundalllist?albumid=' + term)).sounds, sound)
-  if (kind === 'userId')
-    return tracks((await info('person/getusersound?user_id=' + term + '&p=' + page + size)).Datas, sound)
+  if (kind === 'playlistId' || kind === 'rankId') {
+    const data = await info('sound/soundalllist?albumid=' + term)
+    if (Number(obj(data.album).is_private)) throw Error('restricted')
+    const all = asRows(data.sounds)
+    const rows = all.slice((page - 1) * 30, page * 30)
+    return playlistPage(tracks(rows, sound), page, all.length, rows.length)
+  }
+  if (kind === 'userId' || kind === 'userHotId') {
+    const data = await info(
+      'person/getusersound?order=' +
+        (kind === 'userHotId' ? 1 : 0) +
+        '&user_id=' +
+        term +
+        '&p=' +
+        page +
+        size
+    )
+    const list = asRows(data.Datas)
+    return playlistPage(
+      tracks(list, (t) => sound({ ...t, user_id: t.user_id || term })),
+      page,
+      obj(data.pagination).count,
+      list.length
+    )
+  }
   if (kind === 'user' || kind === 'artist' || kind === 'singers') {
     const data = await info(
       kind === 'singers'
@@ -375,34 +517,64 @@ export async function missevan({ kind, term, page, signal }: Context): Promise<R
       t.id,
       t.username || t.name,
       t.userintro || t.profile,
-      t.avatar || t.icon
+      t.avatar2 || t.avatar || t.icon,
+      kind === 'user'
+        ? {
+            userStats: {
+              fans: resultCount(t.fansnum),
+              following: resultCount(t.follownum),
+              works: resultCount(t.soundnum)
+            }
+          }
+        : undefined
     ])
   }
   if (kind === 'radioId') {
     const data = await info('dramaapi/getdrama?drama_id=' + term)
-    return tracks(
-      Object.values(obj(data.episodes))
-        .flatMap(rowsOf)
-        .filter((t) => Number(t.sound_id) > 0),
-      (t) => sound({ ...t, albumTitle: obj(data.drama).name })
+    const all = dramaEpisodes(data, term)
+    const list = all.slice((page - 1) * 30, page * 30)
+    const drama = obj(data.drama)
+    return playlistPage(
+      tracks(list, (t) =>
+        sound({
+          ...t,
+          soundstr: t.name || t.soundstr,
+          cover: t.cover || drama.cover,
+          albumTitle: drama.name,
+          drama_id: term
+        })
+      ),
+      page,
+      all.length,
+      list.length
     )
   }
-  const list =
-    kind === 'artistId'
-      ? asRows(
-          obj((await info('dramaapi/cvinfo?cv_id=' + term + '&page=' + page + size)).dramas).Datas
-        ).map((t) => t.drama)
-      : (
-          await info(
-            (kind === 'radio'
-              ? 'dramaapi/search?s=' + query
-              : 'dramaapi/filter?order=' + (kind === 'newRadio' ? 2 : 1)) +
-              '&page=' +
-              page +
-              size
-          )
-        ).Datas
-  return tiles('ME', 'radio', list, (t) => [t.id, t.name, t.author || t.type_name, t.cover])
+  const actor = kind === 'artistId'
+  const response = actor
+    ? await info('dramaapi/cvinfo?cv_id=' + term + '&page=' + page + size)
+    : await info(
+        (kind === 'radio'
+          ? 'dramaapi/search?s=' + query
+          : 'dramaapi/filter?order=' + (kind === 'newRadio' ? 2 : 1)) +
+          '&page=' +
+          page +
+          size
+      )
+  if (actor && obj(response.cv).id != null && String(obj(response.cv).id) !== term) throw Error('schema id')
+  const group = actor ? obj(response.dramas) : response
+  const p = obj(group.pagination)
+  if (p.p != null && Number(p.p) !== page) throw Error('schema page')
+  const list = asRows(group.Datas)
+  const result = tiles('ME', 'radio', actor ? list.map((t) => t.drama || t) : list, (t) => [
+    t.id,
+    t.name,
+    t.author || t.type_name,
+    t.cover
+  ])
+  const total = resultCount(p.count)
+  const more =
+    typeof p.has_more === 'boolean' ? p.has_more : p.maxpage != null ? page < Number(p.maxpage) : undefined
+  return { ...result, more, total }
 }
 
 import { radioGroups, rankedRadio } from './radioGroups'
@@ -454,24 +626,51 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
       ).albums,
       (t) => [t.albumId, t.title, t.nickname, t.coverPath]
     )
-  if (kind === 'radioId' || kind === 'userId') {
+  const album = kind === 'radioId' || kind === 'radioDescId'
+  if (album || kind === 'userId' || kind === 'userDescId') {
     const data = await req(
-      (kind === 'radioId' ? 'album/v1/getTracksList?sort=0&albumId=' : 'user/track?uid=') +
-        term +
-        '&pageNum=' +
-        page +
-        '&pageSize=30'
+      album
+        ? 'album/v1/getTracksList?sort=' +
+            (kind === 'radioDescId' ? 1 : 0) +
+            '&albumId=' +
+            term +
+            '&pageNum=' +
+            page +
+            '&pageSize=30'
+        : 'user/track?uid=' +
+            term +
+            '&orderType=' +
+            (kind === 'userId' ? 1 : 2) +
+            '&page=' +
+            page +
+            '&pageSize=30&keyWord='
     )
-    return tracks(data.tracks || data.trackList || data.list, (t) =>
-      remoteTrack(
-        'XM',
-        t.trackId || t.id,
-        t.title || t.trackName,
-        t.nickname || t.anchorName,
-        t.albumTitle,
-        t.duration
+    if (!album && data.page != null && Number(data.page) !== page) throw Error('schema page')
+    const list = asRows(data.tracks || data.trackList || data.list)
+    if (album && list.some((t) => t.albumId != null && String(t.albumId) !== term)) throw Error('schema id')
+    if (!album && list.some((t) => t.anchorUid != null && String(t.anchorUid) !== term))
+      throw Error('schema id')
+    const result = tracks(list, (t) => {
+      const host = clean(t.nickname || t.anchorName)
+      return metadata(
+        remoteTrack(
+          'XM',
+          t.trackId || t.id,
+          t.title || t.trackName,
+          host,
+          t.albumTitle,
+          t.duration ?? t.length
+        ),
+        t.coverPath || t.cover || t.albumCoverPath || t.coverSmall || t.coverMiddle || t.coverLarge,
+        {
+          credits: host ? [{ id: t.anchorUid || t.anchorId || t.uid, name: host }] : undefined,
+          releaseId: t.albumId ?? (album ? term : undefined),
+          isPaid: t.isPaid,
+          canDownload: t.canDownload
+        }
       )
-    )
+    })
+    return playlistPage(result, page, data.trackTotalCount ?? data.totalCount, list.length)
   }
   const core = kind === 'radio' ? 'album' : 'user'
   const data = await req(
@@ -493,37 +692,70 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
 }
 
 export async function bilibili({ kind, term, page, signal }: Context): Promise<Results> {
-  if(kind==='partsId'){
-    if(!/^BV[a-zA-Z0-9]{1,40}$/.test(term))throw Error('id')
-    const r=await get('https://api.bilibili.com/x/player/pagelist?bvid='+term,signal)
-    if(r.code!==0)throw Error('schema '+r.code)
-    const rows=asRows(r.data).filter(t=>/^[1-9]\d{0,22}$/.test(String(t.cid))&&/^[1-9]\d{0,4}$/.test(String(t.page)))
-    const start=(page-1)*30
-    return {...tracks(rows.slice(start,start+30),t=>remoteTrack('BI',term+'_p'+t.page+'_'+t.cid,'P'+t.page+' · '+(clean(t.part)||term),'',term,seconds(t.duration),true)),total:rows.length,more:start+30<rows.length}
+  if (kind === 'partsId') {
+    if (!/^BV[a-zA-Z0-9]{1,40}$/.test(term)) throw Error('id')
+    const r = await get('https://api.bilibili.com/x/player/pagelist?bvid=' + term, signal)
+    if (r.code !== 0) throw Error('schema ' + r.code)
+    const rows = asRows(r.data).filter(
+      (t) => /^[1-9]\d{0,22}$/.test(String(t.cid)) && /^[1-9]\d{0,4}$/.test(String(t.page))
+    )
+    const start = (page - 1) * 30
+    return {
+      ...tracks(rows.slice(start, start + 30), (t) =>
+        remoteTrack(
+          'BI',
+          term + '_p' + t.page + '_' + t.cid,
+          'P' + t.page + ' · ' + (clean(t.part) || term),
+          '',
+          term,
+          seconds(t.duration),
+          true
+        )
+      ),
+      total: rows.length,
+      more: start + 30 < rows.length
+    }
   }
   if (['recommended', 'hot', 'allPlaylists', 'playlistId'].includes(kind))
     return biliAudio({ kind, term, page, signal, source: 'BI' })
   const region = recommendationParam('BI', kind, term)
-  const path =
+  const r =
     kind === 'mvTop'
-      ? region
-        ? 'ranking/v2?type=all&rid=' + region
-        : 'popular?ps=20&pn=' + page
-      : 'search/type?search_type=' +
-        (kind === 'mv' ? 'video' : 'bili_user') +
-        '&keyword=' +
-        encodeURIComponent(term) +
-        '&page=' +
-        page
-  const r = await get('https://api.bilibili.com/x/web-interface/' + path, signal)
+      ? await get(
+          'https://api.bilibili.com/x/web-interface/' +
+            (region ? 'ranking/v2?type=all&rid=' + region : 'popular?ps=20&pn=' + page),
+          signal
+        )
+      : await biliSearch(term, kind === 'user' ? 'user' : 'mv', page, signal)
   if (r.code !== 0) throw Error('schema ' + r.code)
   const data = obj(r.data)
-  if (kind === 'user') return tiles('BI', 'user', data.result, (t) => [t.mid, t.uname, t.usign, t.upic])
+  if (kind === 'user') {
+    const users = tiles('BI', 'user', data.result, (t) => [
+      t.mid,
+      t.uname,
+      t.usign,
+      t.upic,
+      { userStats: userStats('BI', t) }
+    ])
+    const pages = resultCount(data.numPages)
+    const total = resultCount(data.numResults)
+    return {
+      ...users,
+      total,
+      more:
+        pages != null
+          ? page < pages
+          : total != null
+            ? page * (resultCount(data.pagesize) || 20) < total
+            : undefined
+    }
+  }
   const videos = asRows(data.list || data.result)
   const result = tracks(region ? videos.slice((page - 1) * 30, page * 30) : videos, (t) =>
     metadata(
       remoteTrack('BI', t.bvid, t.title, t.author || obj(t.owner).name, 'MV', seconds(t.duration), true),
-      t.pic
+      t.pic,
+      { credits: [{ id: t.mid || obj(t.owner).mid, name: t.author || obj(t.owner).name }] }
     )
   )
   return region ? { ...result, total: videos.length, more: page * 30 < videos.length } : result
@@ -545,7 +777,9 @@ export async function lizhi({ kind, term, page, signal }: Context): Promise<Resu
     )
   }
   const data = await get(api + 'music/albums/' + term, signal)
-  return tracks(data.tracks, (t) =>
+  const album = obj(data.album),
+    list = asRows(data.tracks)
+  const result = tracks(list.slice((page - 1) * 30, page * 30), (t) =>
     metadata(
       remoteTrack(
         'LZ',
@@ -559,4 +793,14 @@ export async function lizhi({ kind, term, page, signal }: Context): Promise<Resu
       { slug: t.slug }
     )
   )
+  return withAlbum({ ...result, total: list.length, more: page * 30 < list.length }, 'LZ', term, {
+    id: album.slug === term || String(album.id) === term ? term : album.slug,
+    name: album.title,
+    by: album.artist || '李志',
+    published: album.year,
+    tracks: album.trackCount,
+    image: album.image,
+    text: album.description,
+    tags: album.categories
+  })
 }

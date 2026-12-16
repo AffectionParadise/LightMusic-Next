@@ -36,6 +36,8 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
     p.spectrumAlpha,
     p.spectrumMax,
     p.spectrumPeak,
+    p.spectrumResponse,
+    p.spectrumGradient,
     p.spectrumFps,
     p.powerSave,
     p.reduce
@@ -107,7 +109,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
           el.height = h
         }
         el.getContext('2d')!.setTransform(w / width, 0, 0, h / height, 0, 0)
-        paint = spectrumPainter(el, spectrumId(p.spectrumType), width, height)
+        paint = spectrumPainter(el, spectrumId(p.spectrumType), width, height, p.spectrumGradient)
         bands = filters(p.spectrumMax, source?.rate, source?.fftSize)
         const n = Math.max(2, Math.min(180, Math.floor(width / p.spectrumStep)))
         if (count !== n) {
@@ -134,7 +136,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
         for (let i = 0; i < count; i++) target[i] = example((i + 0.5) / count)
       } else target.fill(0)
       const keep = p.spectrumPeak && !p.reduce
-      const maximum = motion.advance(target, demo || p.reduce ? 2 : dt, keep)
+      const maximum = motion.advance(target, demo || p.reduce ? 2 : dt, keep, p.spectrumResponse)
       const strength = maximum < 0.006 ? 0 : Math.min(1, maximum * 12)
       paint(motion.bars, keep ? motion.peaks : undefined, (p.spectrumAlpha / 100) * strength)
       if (playing || (!demo && strength)) queue()

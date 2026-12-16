@@ -17,6 +17,15 @@ try {
     'MG:artist',
     'QS:artist',
     'QS:playlistArtist',
+    'NC:radio',
+    'ME:radio',
+    'BI:audioAuthor',
+    'BI:user',
+    'HK:user',
+    'FS:user',
+    'QI:artist',
+    'DB:radio',
+    'DB:artist',
     'NC:user',
     'ME:user',
     'QQ:user',
@@ -35,7 +44,16 @@ try {
       const query = (kind, id) => discover(kind, id, 1, AbortSignal.timeout(8500), source)
       try {
         let tile
-        if (target === 'playlistArtist') {
+        if (target === 'radio') tile = (await query('hotRadio', '')).items[0]
+        else if (target === 'audioAuthor') {
+          const item = (await query('hot', '')).items[0]
+          tile = item
+            ? (await query('playlistId', item.id)).songs
+                .flatMap((t) => t.remote?.credits || [])
+                .find((t) => t.id)
+            : undefined
+        } else if (target === 'artist' && source === 'DB') tile = (await query('artist', '周星驰')).items[0]
+        else if (target === 'playlistArtist') {
           const p = (await query('recommended', '')).items[0]
           const tracks = p ? (await query('playlistId', p.id)).songs : []
           tile = tracks.flatMap((t) => t.remote?.credits || []).find((c) => c.id)
@@ -49,10 +67,13 @@ try {
           report.error = 'empty'
           continue
         }
-        for (const kind of profileTabs(source, target === 'playlistArtist' ? 'artistId' : target + 'Id')) {
+        for (const kind of profileTabs(
+          source,
+          target === 'audioAuthor' ? 'userId' : target === 'playlistArtist' ? 'artistId' : target + 'Id'
+        )) {
           try {
             const d = await query(kind, tile.id)
-            report[kind] = d.items.length + d.songs.length
+            report[kind] = d.items.length + d.songs.length + (d.photos?.length || 0)
           } catch (e) {
             report[kind] = reason(e)
           }

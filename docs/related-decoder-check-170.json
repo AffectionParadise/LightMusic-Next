@@ -1,0 +1,75 @@
+{
+  "checked": "2026-12-16T14:08:40.207Z",
+  "version": "0.17.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "NC song 1330348068, official MV from song 1974443814, recommendations for MV 14688453 and playlist 2936255937. QQ song 000yg6pd41Ysc5. First ME organization and XM hot radio in reverse order. Up to six eligible entries.",
+  "results": {
+    "NC:songVideo": {
+      "entries": 1,
+      "attempts": 1,
+      "width": 960,
+      "height": 540,
+      "seconds": 2.388753,
+      "peak": 47,
+      "via": "NC"
+    },
+    "NC:official": {
+      "entries": 1,
+      "attempts": 1,
+      "width": 1366,
+      "height": 720,
+      "seconds": 2.479131,
+      "peak": 47,
+      "via": "NC"
+    },
+    "NC:similarMV": {
+      "entries": 5,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.452608,
+      "peak": 328,
+      "via": "NC"
+    },
+    "NC:similarList": {
+      "entries": 30,
+      "attempts": 4,
+      "seconds": 2.510658,
+      "peak": 47,
+      "via": "NC"
+    },
+    "QQ:songVideo": {
+      "entries": 1,
+      "attempts": 1,
+      "width": 640,
+      "height": 480,
+      "seconds": 2.461315,
+      "peak": 563,
+      "via": "QQ"
+    },
+    "ME:organization": {
+      "entries": 12,
+      "attempts": 1,
+      "protectedAttempts": 1,
+      "error": "no decoded sample"
+    },
+    "XM:radioDesc": {
+      "entries": 0,
+      "attempts": 0,
+      "error": "catalogue failed"
+    },
+    "HK:relatedVideo": {
+      "entries": 20,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.499048,
+      "peak": 94,
+      "via": "HK"
+    }
+  }
+}

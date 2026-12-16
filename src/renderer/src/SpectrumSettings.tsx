@@ -1,3 +1,5 @@
+import { SettingExplanation, SettingRow } from './SettingExplanation'
+import { Segments } from './Controls'
 import { memo } from 'react'
 import { Check } from 'lucide-react'
 import { mel, spectrumRates, spectrumTypes } from '../../core/spectrum'
@@ -73,6 +75,7 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
             ))}
           </div>
         </div>
+        <SettingExplanation pref="spectrumType" title={cn('频谱样式', 'Spectrum style')} en={en} />
         <div className="spectrum-modes" role="radiogroup" aria-label={cn('频谱样式', 'Spectrum style')}>
           {spectrumTypes.map((mode, i) => (
             <label key={mode}>
@@ -90,12 +93,10 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
         </div>
       </div>
       <div className="spectrum-tuning">
-        <label>
-          {cn('显示频谱', 'Show spectrum')}
+        <SettingRow pref="spectrum" title={cn('显示频谱', 'Show spectrum')} en={en}>
           <input type="checkbox" checked={p.spectrum} onChange={() => set({ spectrum: !p.spectrum })} />
-        </label>
-        <label>
-          {cn('刷新率上限', 'Frame rate limit')}
+        </SettingRow>
+        <SettingRow pref="spectrumFps" title={cn('刷新率上限', 'Frame rate limit')} en={en}>
           <select
             disabled={limit}
             value={limit ? 12 : p.spectrumFps}
@@ -112,45 +113,68 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
               </option>
             ))}
           </select>
-        </label>
-        <Slider
-          label={cn('不透明度', 'Opacity')}
-          value={p.spectrumAlpha}
-          min={10}
-          max={100}
-          unit="%"
-          change={(n) => set({ spectrumAlpha: n })}
-        />
-        <Slider
-          label={cn('频带间距', 'Band spacing')}
-          value={p.spectrumStep}
-          min={4}
-          max={12}
-          unit=" px"
-          change={(n) => set({ spectrumStep: n })}
-        />
-        <Slider
-          label={cn('频率上限', 'Upper frequency')}
-          value={p.spectrumMax / 1000}
-          min={4}
-          max={20}
-          step={0.5}
-          unit=" kHz"
-          change={(n) => set({ spectrumMax: n * 1000 })}
-        />
-        <label>
-          {cn('保留峰值', 'Peak hold')}
+        </SettingRow>
+        <SettingExplanation pref="spectrumResponse" title={cn('响应速度', 'Response')} en={en}>
+          <div className="segment-setting">
+            <span>{cn('响应速度', 'Response')}</span>
+            <Segments
+              label={cn('响应速度', 'Response')}
+              value={['smooth', 'balanced', 'fast'].indexOf(p.spectrumResponse)}
+              items={en ? ['Smooth', 'Normal', 'Fast'] : ['平缓', '标准', '敏捷']}
+              change={(i) => set({ spectrumResponse: ['smooth', 'balanced', 'fast'][i] })}
+            />
+          </div>
+        </SettingExplanation>
+        <SettingExplanation pref="spectrumAlpha" title={cn('不透明度', 'Opacity')} en={en}>
+          <Slider
+            label={cn('不透明度', 'Opacity')}
+            value={p.spectrumAlpha}
+            min={10}
+            max={100}
+            unit="%"
+            change={(n) => set({ spectrumAlpha: n })}
+          />
+        </SettingExplanation>
+        <SettingExplanation pref="spectrumStep" title={cn('频带间距', 'Band spacing')} en={en}>
+          <Slider
+            label={cn('频带间距', 'Band spacing')}
+            value={p.spectrumStep}
+            step={0.5}
+            min={4}
+            max={12}
+            unit=" px"
+            change={(n) => set({ spectrumStep: n })}
+          />
+        </SettingExplanation>
+        <SettingExplanation pref="spectrumMax" title={cn('频率上限', 'Upper frequency')} en={en}>
+          <Slider
+            label={cn('频率上限', 'Upper frequency')}
+            value={p.spectrumMax / 1000}
+            min={4}
+            max={20}
+            step={0.5}
+            unit=" kHz"
+            change={(n) => set({ spectrumMax: n * 1000 })}
+          />
+        </SettingExplanation>
+        <SettingRow pref="spectrumGradient" title={cn('透明渐变', 'Opacity gradient')} en={en}>
+          <input
+            type="checkbox"
+            checked={p.spectrumGradient}
+            onChange={() => set({ spectrumGradient: !p.spectrumGradient })}
+          />
+        </SettingRow>
+        <SettingRow pref="spectrumPeak" title={cn('保留峰值', 'Peak hold')} en={en}>
           <input
             type="checkbox"
             checked={p.spectrumPeak && !p.reduce}
             disabled={p.reduce}
             onChange={() => set({ spectrumPeak: !p.spectrumPeak })}
           />
-        </label>
-        <label>
-          {cn('节能模式', 'Power saving')}
+        </SettingRow>
+        <SettingRow pref="powerSave" title={cn('节能模式', 'Power saving')} en={en}>
           <input type="checkbox" checked={p.powerSave} onChange={() => set({ powerSave: !p.powerSave })} />
-        </label>
+        </SettingRow>
       </div>
     </div>
   )

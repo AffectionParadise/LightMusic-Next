@@ -85,14 +85,15 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await verifyRails('.progress input:visible', true)
   await verifyRails('.volume input:visible', true)
   await click('设置')
-  const radius = $('.pref-page select').first()
-  const toggle = $('.pref-page input[type=checkbox]').first()
+  const radius = w.getByRole('group', { name: '界面圆角', exact: true })
+  const sizes = $('[data-pref="windowSize"] select')
+  const toggle = $('.pref-page label').filter({ hasText: '紧凑列表' }).locator('input')
   const wheel = $('.pref-page .lm-slider').first()
   const open = async () => {
-    await radius.click()
+    await sizes.click()
     await w.waitForSelector('.pref-page select:open')
     assert.ok(
-      await radius.evaluate((el) => {
+      await sizes.evaluate((el) => {
         const button = getComputedStyle(el)
         const popup = getComputedStyle(el, '::picker(select)')
         return (
@@ -113,9 +114,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await w.keyboard.press('Escape')
   await w.waitForTimeout(220)
   assert.ok(await radius.isVisible(), 'Escape should dismiss only the dropdown')
-  assert.equal(await radius.inputValue(), 'normal')
-  await open()
-  await radius.locator('option[value=large]').click()
+  assert.equal(await radius.locator('[aria-pressed=true]').innerText(), '标准')
+  await radius.getByRole('button', { name: '大' }).click()
   await w.waitForSelector('.corners-large')
   await toggle.click()
   await w.mouse.move(12, 20)
@@ -137,8 +137,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await verifyRails('.pref-page .lm-slider')
   await open()
   await shot('light-picker')
-  await w.keyboard.press('ArrowDown')
-  await w.keyboard.press('Enter')
+  await w.keyboard.press('Escape')
+  await radius.getByRole('button', { name: '小' }).press('ArrowRight')
   await w.waitForSelector('.corners-normal')
   await w.keyboard.press('Escape')
   await $('.dialog').waitFor({ state: 'hidden' })

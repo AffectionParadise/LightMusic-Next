@@ -1,0 +1,492 @@
+{
+  "version": "0.17.0",
+  "at": "2026-12-16T14:09:18.851Z",
+  "checks": [
+    {
+      "kind": "music",
+      "source": "NC",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "KG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "QQ",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "KW",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "MG",
+      "count": 58,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "QI",
+      "count": 7,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "HF",
+      "count": 20,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "GG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "FS",
+      "count": 10,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "QS",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "NC",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "KG",
+      "count": 29,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "QQ",
+      "count": 12,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "KW",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "MG",
+      "count": 6,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "QI",
+      "count": 2,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "ME",
+      "count": 10,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "DB",
+      "count": 1,
+      "scope": "ok"
+    },
+    {
+      "kind": "artist",
+      "source": "QS",
+      "count": 2,
+      "scope": "suggestion"
+    },
+    {
+      "kind": "album",
+      "source": "NC",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "album",
+      "source": "KG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "album",
+      "source": "QQ",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "album",
+      "source": "KW",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "album",
+      "source": "MG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "album",
+      "source": "QI",
+      "count": 1,
+      "scope": "ok"
+    },
+    {
+      "kind": "album",
+      "source": "DB",
+      "count": 0,
+      "scope": "failed",
+      "error": "HTTP 403"
+    },
+    {
+      "kind": "album",
+      "source": "DT",
+      "count": 36,
+      "scope": "ok"
+    },
+    {
+      "kind": "album",
+      "source": "QS",
+      "count": 1,
+      "scope": "suggestion"
+    },
+    {
+      "kind": "album",
+      "source": "LZ",
+      "count": 4,
+      "scope": "ok"
+    },
+    {
+      "kind": "playlist",
+      "source": "NC",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "playlist",
+      "source": "KG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "playlist",
+      "source": "QQ",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "playlist",
+      "source": "KW",
+      "count": 0,
+      "scope": "empty"
+    },
+    {
+      "kind": "playlist",
+      "source": "MG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "playlist",
+      "source": "FS",
+      "count": 15,
+      "scope": "ok"
+    },
+    {
+      "kind": "playlist",
+      "source": "QS",
+      "count": 6,
+      "scope": "suggestion"
+    },
+    {
+      "kind": "lyricSearch",
+      "source": "NC",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "lyricSearch",
+      "source": "KG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "lyricSearch",
+      "source": "QQ",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "lyricSearch",
+      "source": "MG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "mv",
+      "source": "NC",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "mv",
+      "source": "KG",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "mv",
+      "source": "QQ",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "mv",
+      "source": "KW",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "mv",
+      "source": "HK",
+      "count": 0,
+      "scope": "failed",
+      "error": "restricted"
+    },
+    {
+      "kind": "mv",
+      "source": "BI",
+      "count": 17,
+      "scope": "ok"
+    },
+    {
+      "kind": "mv",
+      "source": "YY",
+      "count": 0,
+      "scope": "failed",
+      "error": "ENOTFOUND"
+    },
+    {
+      "kind": "programSearch",
+      "source": "NC",
+      "count": 20,
+      "scope": "ok"
+    },
+    {
+      "kind": "programSearch",
+      "source": "XM",
+      "count": 0,
+      "scope": "failed",
+      "error": "restricted"
+    },
+    {
+      "kind": "programSearch",
+      "source": "ME",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "user",
+      "source": "NC",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "user",
+      "source": "QQ",
+      "count": 12,
+      "scope": "ok"
+    },
+    {
+      "kind": "user",
+      "source": "XM",
+      "count": 0,
+      "scope": "failed",
+      "error": "restricted"
+    },
+    {
+      "kind": "user",
+      "source": "ME",
+      "count": 1,
+      "scope": "ok"
+    },
+    {
+      "kind": "user",
+      "source": "FS",
+      "count": 2,
+      "scope": "ok"
+    },
+    {
+      "kind": "user",
+      "source": "HK",
+      "count": 0,
+      "scope": "failed",
+      "error": "restricted"
+    },
+    {
+      "kind": "user",
+      "source": "DB",
+      "count": 0,
+      "scope": "failed",
+      "error": "HTTP 403"
+    },
+    {
+      "kind": "user",
+      "source": "DT",
+      "count": 29,
+      "scope": "ok"
+    },
+    {
+      "kind": "user",
+      "source": "BI",
+      "count": 0,
+      "scope": "failed",
+      "error": "HTTP 412"
+    },
+    {
+      "kind": "radio",
+      "source": "NC",
+      "count": 10,
+      "scope": "ok"
+    },
+    {
+      "kind": "radio",
+      "source": "XM",
+      "count": 0,
+      "scope": "failed",
+      "error": "restricted"
+    },
+    {
+      "kind": "radio",
+      "source": "ME",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "radio",
+      "source": "DB",
+      "count": 0,
+      "scope": "failed",
+      "error": "HTTP 403"
+    },
+    {
+      "kind": "suggest",
+      "source": "NC",
+      "count": 12,
+      "scope": "ok"
+    },
+    {
+      "kind": "suggest",
+      "source": "KG",
+      "count": 12,
+      "scope": "ok"
+    },
+    {
+      "kind": "suggest",
+      "source": "QQ",
+      "count": 9,
+      "scope": "ok"
+    },
+    {
+      "kind": "suggest",
+      "source": "KW",
+      "count": 10,
+      "scope": "ok"
+    },
+    {
+      "kind": "suggest",
+      "source": "MG",
+      "count": 2,
+      "scope": "ok"
+    },
+    {
+      "kind": "suggest",
+      "source": "QI",
+      "count": 1,
+      "scope": "ok"
+    },
+    {
+      "kind": "suggest",
+      "source": "QS",
+      "count": 10,
+      "scope": "ok"
+    },
+    {
+      "kind": "trends",
+      "source": "NC",
+      "count": 20,
+      "scope": "ok"
+    },
+    {
+      "kind": "trends",
+      "source": "KG",
+      "count": 3,
+      "scope": "ok"
+    },
+    {
+      "kind": "trends",
+      "source": "QQ",
+      "count": 12,
+      "scope": "ok"
+    },
+    {
+      "kind": "trends",
+      "source": "KW",
+      "count": 12,
+      "scope": "ok"
+    },
+    {
+      "kind": "trends",
+      "source": "MG",
+      "count": 12,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "FA",
+      "count": 30,
+      "scope": "ok"
+    },
+    {
+      "kind": "music",
+      "source": "LZ",
+      "count": 30,
+      "scope": "ok"
+    }
+  ],
+  "kuwo": [
+    {
+      "page": 1,
+      "matched": 30,
+      "expected": 30,
+      "actual": 30
+    },
+    {
+      "page": 2,
+      "matched": 30,
+      "expected": 30,
+      "actual": 30
+    }
+  ]
+}

@@ -5,22 +5,41 @@ import { recommendationParam } from '../shared/recommendations'
 import type { Local } from '../shared/model'
 
 const host = 'https://5sing.kugou.com/'
-export async function fiveSingDirectory({ kind, term, page, signal }: Context): Promise<Results> {
+export async function fiveSingDirectory(
+  { kind, term, page, signal }: Context,
+  filter?: { route?: string; tag: string }
+): Promise<Results> {
   const [uid, id] = term.split('_')
-  const route = recommendationParam('FS', kind, term)
+  const route = filter?.route ?? recommendationParam('FS', kind, term)
   let path: string
-  const channel=kind==='userId'?'yc':kind==='userCoversId'?'fc':kind==='userBackingId'?'bz':''
-  if(channel){
-    if(!/^\d{1,22}$/.test(term))throw Error('id')
-    path=term+'/'+channel+'/'+page+'.html'
-  }else if (kind === 'playlistId') {
+  const channel =
+    kind === 'userId' ? 'yc' : kind === 'userCoversId' ? 'fc' : kind === 'userBackingId' ? 'bz' : ''
+  if (channel) {
+    if (!/^\d{1,22}$/.test(term)) throw Error('id')
+    path = term + '/' + channel + '/' + page + '.html'
+  } else if (kind === 'playlistId') {
     if (!/^\d+_[\da-zA-Z]+$/.test(term)) throw Error('id')
     path = uid + '/dj/' + id + '.html'
   } else if (kind === 'recommended' || kind === 'hot') {
-    path = 'gd/gdList?page=' + page + '&type=' + (kind === 'hot' ? '0' : '1')
+    path =
+      'gd/gdList?page=' +
+      page +
+      '&type=' +
+      (kind === 'hot' ? '0' : '1') +
+      (filter ? '&tagName=' + encodeURIComponent(filter.tag) : '')
   } else if (kind === 'new' && route !== 'bz') {
     const [channel, sort] = route.split('/')
-    path = channel + '/list?t=' + sort + '&s=&l=&p=' + page
+    const [style, language] = (filter?.tag ?? ' ').split(' ')
+    path =
+      channel +
+      '/list?t=' +
+      sort +
+      '&s=' +
+      encodeURIComponent(style) +
+      '&l=' +
+      encodeURIComponent(language || '') +
+      '&p=' +
+      page
   } else {
     path = (kind === 'new' ? 'bz/bzsong' : route) + '/more_' + page + '.shtml'
   }
@@ -28,7 +47,9 @@ export async function fiveSingDirectory({ kind, term, page, signal }: Context): 
   const songs: Local[] = []
   const seen = new Set<string>()
   const lists = []
-  for (const el of $('a[href]').toArray()) {
+  const titles = kind === 'playlistId' ? $('li.p_rel .s_title a[href]') : null
+  const links = titles?.length ? titles : $('a[href]')
+  for (const el of links.toArray()) {
     const a = $(el)
     const url = URL.parse(a.attr('href')!, host)
     if (!url || url.hostname !== '5sing.kugou.com' || !['https:', 'http:'].includes(url.protocol)) continue
@@ -48,9 +69,9 @@ export async function fiveSingDirectory({ kind, term, page, signal }: Context): 
       continue
     }
     const match = url.pathname.match(/^\/(yc|fc|bz)\/(\d+)\.html$/)
-    if (!match||channel&&match[1]!==channel) continue
+    if (!match || (channel && match[1] !== channel)) continue
     const key = match[1] + '_' + match[2]
-    if (seen.has(key)) continue
+    if (!titles?.length && seen.has(key)) continue
     seen.add(key)
     const author = row
       .find('p.m_z a,td:nth-child(3) a,a[href*="5sing.kugou.com/"]')
@@ -63,7 +84,7 @@ export async function fiveSingDirectory({ kind, term, page, signal }: Context): 
         credits: artistId && artist ? [{ id: artistId, name: artist }] : undefined
       })
     )
-    if (songs.length >= 200) break
+    if (songs.length >= (kind === 'playlistId' ? 15000 : 200)) break
   }
   const result =
     kind === 'hot' || kind === 'recommended'
@@ -73,7 +94,13 @@ export async function fiveSingDirectory({ kind, term, page, signal }: Context): 
     .toArray()
     .map((t) => Number($(t).text().trim()))
     .filter((n) => Number.isInteger(n) && n > 0)
-  if (kind === 'playlistId') return { ...result, more: false }
+  if (kind === 'playlistId')
+    return {
+      items: [],
+      songs: songs.slice((page - 1) * 30, page * 30),
+      total: songs.length,
+      more: page * 30 < songs.length
+    }
   if (pages.length)
     return {
       ...result,

@@ -1,3 +1,4 @@
+import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { BrowserWindow, ipcMain, screen, type IpcMainEvent, type Tray } from 'electron'
 import { trayActions, type TrayAction, type TrayView } from '../shared/tray'
 
@@ -41,8 +42,7 @@ export function trayPanel(
   function show() {
     if (!panel || !ready || !open) return
     refresh()
-    panel.show()
-    panel.focus()
+    present(panel, 'focus')
   }
   function receive(event: IpcMainEvent, action: TrayAction) {
     if (
@@ -66,7 +66,7 @@ export function trayPanel(
     const wasOpen = open
     open = false
     panel?.destroy()
-    if (wasOpen) fallback()
+    if (wasOpen && !backgroundTest) fallback()
   }
   function popup() {
     if (open) return dismiss()
@@ -102,6 +102,7 @@ export function trayPanel(
         alwaysOnTop: true,
         thickFrame: false,
         hasShadow: false,
+        ...testWindowOptions,
         webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false }
       })
       panel = win

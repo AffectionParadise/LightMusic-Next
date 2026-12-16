@@ -1,0 +1,147 @@
+[
+  {
+    "page": 1,
+    "route": "FS.music",
+    "java": 10,
+    "electron": 10,
+    "sameRank": 10,
+    "overlap": 10
+  },
+  {
+    "page": 1,
+    "route": "FS.playlist",
+    "java": 15,
+    "electron": 15,
+    "sameRank": 15,
+    "overlap": 15
+  },
+  {
+    "page": 1,
+    "route": "FS.user",
+    "java": 2,
+    "electron": 2,
+    "sameRank": 2,
+    "overlap": 2
+  },
+  {
+    "page": 1,
+    "route": "QS.artist",
+    "java": 0,
+    "electron": 2,
+    "suggestion": true,
+    "sameRank": 0,
+    "overlap": 0
+  },
+  {
+    "page": 1,
+    "route": "BI.user",
+    "java": "JSONException",
+    "electron": "HTTP 412"
+  },
+  {
+    "page": 1,
+    "route": "DB.album",
+    "java": "JSONException",
+    "electron": "HTTP 403"
+  },
+  {
+    "page": 1,
+    "route": "QS.playlist",
+    "java": 0,
+    "electron": 6,
+    "suggestion": true,
+    "sameRank": 0,
+    "overlap": 0
+  },
+  {
+    "page": 1,
+    "route": "YY.mv",
+    "java": "UnknownHostException",
+    "electron": "ENOTFOUND"
+  },
+  {
+    "page": 1,
+    "route": "HK.mv",
+    "java": 0,
+    "electron": "restricted"
+  },
+  {
+    "page": 1,
+    "route": "QS.album",
+    "java": 0,
+    "electron": 1,
+    "suggestion": true,
+    "sameRank": 0,
+    "overlap": 0
+  },
+  {
+    "page": 1,
+    "route": "HK.user",
+    "java": 0,
+    "electron": "restricted"
+  },
+  {
+    "page": 1,
+    "route": "XM.programSearch",
+    "java": 0,
+    "electron": "restricted"
+  },
+  {
+    "page": 1,
+    "route": "XM.user",
+    "java": 0,
+    "electron": "restricted"
+  },
+  {
+    "page": 1,
+    "route": "DB.user",
+    "java": "IllegalStateException",
+    "electron": "HTTP 403"
+  },
+  {
+    "page": 1,
+    "route": "XM.radio",
+    "java": 0,
+    "electron": "restricted"
+  },
+  {
+    "page": 1,
+    "route": "DB.radio",
+    "java": "JSONException",
+    "electron": "HTTP 403",
+    "otherJavaResults": [
+      "JSONException",
+      "JSONException"
+    ]
+  },
+  {
+    "page": 2,
+    "route": "FS.music",
+    "java": 10,
+    "electron": 10,
+    "sameRank": 10,
+    "overlap": 10
+  },
+  {
+    "page": 2,
+    "route": "FS.playlist",
+    "java": 15,
+    "electron": 15,
+    "sameRank": 15,
+    "overlap": 15
+  },
+  {
+    "page": 2,
+    "route": "FS.user",
+    "java": 0,
+    "electron": 0,
+    "sameRank": 0,
+    "overlap": 0
+  },
+  {
+    "page": 2,
+    "route": "BI.user",
+    "java": 20,
+    "electron": "HTTP 412"
+  }
+]

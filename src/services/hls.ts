@@ -1,3 +1,5 @@
+import { releaseAudioLists } from './meAudio'
+import { releaseVideos } from './qiVideo'
 import { stat, realpath, readFile } from 'node:fs/promises'
 import { dirname, extname, resolve, relative, isAbsolute } from 'node:path'
 const segments = new Map<string, { id: string; file: string }>()
@@ -7,6 +9,8 @@ export function segment(id: string, token: string) {
 }
 export function releaseStreams() {
   segments.clear()
+  releaseVideos()
+  releaseAudioLists()
 }
 export async function manifest(id: string, file: string) {
   if (

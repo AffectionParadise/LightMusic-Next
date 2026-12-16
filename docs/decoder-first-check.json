@@ -1,0 +1,137 @@
+{
+  "checked": "2026-12-16T10:36:41.142Z",
+  "version": "0.11.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "Up to six candidates. Default uses new tracks, BI falls back to the chart excerpt, QS uses a selected playlist or the first recommendation. Search uses 夜曲. Similar uses the first new song. Author starts from a chart entry.",
+  "results": {
+    "BI": {
+      "entries": 3,
+      "attempts": 1,
+      "seconds": 2.44,
+      "peak": 141,
+      "via": "BI"
+    },
+    "KW": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.382948,
+      "peak": 234,
+      "via": "KW"
+    },
+    "HF": {
+      "entries": 44,
+      "attempts": 1,
+      "seconds": 2.173968,
+      "peak": 234,
+      "via": "KW"
+    },
+    "GG:search": {
+      "entries": 25,
+      "attempts": 2,
+      "seconds": 2.452608,
+      "peak": 281,
+      "via": "KW"
+    },
+    "MG": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.841542,
+      "peak": 94,
+      "via": "MG"
+    },
+    "NC": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.509333,
+      "peak": 234,
+      "via": "NC"
+    },
+    "KG": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "QQ": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.023039,
+      "peak": 188,
+      "via": "QQ"
+    },
+    "QS": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.403265,
+      "peak": 188,
+      "via": "QS"
+    },
+    "QS:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.133333,
+      "peak": 94,
+      "via": "QS"
+    },
+    "BI:author": {
+      "entries": 23,
+      "attempts": 1,
+      "seconds": 2.04,
+      "peak": 234,
+      "via": "BI"
+    },
+    "QQ:similar": {
+      "entries": 4,
+      "attempts": 1,
+      "seconds": 2.063673,
+      "peak": 94,
+      "via": "QQ"
+    },
+    "HF:search": {
+      "entries": 20,
+      "attempts": 2,
+      "seconds": 2.411973,
+      "peak": 375,
+      "via": "KW"
+    },
+    "NC:search": {
+      "entries": 30,
+      "attempts": 3,
+      "seconds": 2.052063,
+      "peak": 94,
+      "via": "NC"
+    },
+    "KW:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.464218,
+      "peak": 328,
+      "via": "KW"
+    },
+    "QI": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.032,
+      "peak": 375,
+      "via": "QI"
+    },
+    "QI:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.202993,
+      "peak": 516,
+      "via": "QI"
+    },
+    "QI:mvTop": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.52,
+      "peak": 188,
+      "via": "QI"
+    }
+  }
+}

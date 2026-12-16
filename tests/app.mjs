@@ -191,8 +191,15 @@ try {
   assert.equal(await nav.count(), 14)
   await w.locator('.pref-grid nav').getByText('关于', { exact: true }).click()
   assert.equal(await w.locator('.about-links button').count(), 6)
+  if (packaged) await app.evaluate(() => {
+    const fetch = globalThis.fetch
+    globalThis.fetch = async (url, ...args) => {
+      if (String(url).endsWith('/docs/latest-win-x64.json')) return new Response('invalid signature')
+      return fetch(url,...args)
+    }
+  })
   await w.getByText('检查更新', { exact: true }).click()
-  await w.getByText('此版本尚未配置签名发布源').waitFor()
+  await w.getByText(packaged ? '更新失败，当前安装未更改' : '仅支持便携版更新').waitFor()
   await nav.nth(2).click()
   const background = join(dir, '背景图片.png')
   await w.screenshot({ path: background })
@@ -261,6 +268,13 @@ try {
   if (process.argv.includes('--styles')) {
     const { styles } = (await import('../src/shared/catalog.json', { with: { type: 'json' } })).default
     const report = []
+    const hasStageContent = (r) =>
+      Boolean(
+        r.canvas.some(([w, h]) => w && h) ||
+        r.text ||
+        r.shadow ||
+        r.nested.some((x) => x && (x.canvas || x.nodes))
+      )
     let errors = []
     w.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text().split('\n')[0].slice(0, 160))
@@ -272,27 +286,38 @@ try {
       await w.waitForTimeout(style.id.includes('go-code') ? 2800 : 1250)
       const activeFrame = w.frames().find((x) => x.url() === 'light://folia/index.html')
       assert.ok(activeFrame)
-      const details = await activeFrame.evaluate(() => ({
-        canvas: [...document.querySelectorAll('canvas')].map((c) => [c.width, c.height]),
-        text: document.body.innerText.slice(0, 35),
-        shadow: [...document.body.querySelectorAll('*')].reduce(
-          (sum, x) => sum + (x.shadowRoot?.querySelectorAll('*').length || 0),
-          0
-        ),
-        nodes: document.body.querySelectorAll('*').length
-      }))
-      const nested = await Promise.all(
-        activeFrame.childFrames().map((child) =>
-          child
-            .evaluate(() => ({
-              canvas: document.querySelectorAll('canvas').length,
-              images: document.querySelectorAll('img,svg').length,
-              nodes: document.body?.querySelectorAll('*').length
-            }))
-            .catch(() => null)
+      // A lazy renderer may still be mounting on a cold start. Keep the same
+      // content and error assertions and give it a bounded number of frames.
+      const inspectStage = async () => {
+        const details = await activeFrame.evaluate(() => ({
+          canvas: [...document.querySelectorAll('canvas')].map((c) => [c.width, c.height]),
+          text: document.body.innerText.slice(0, 35),
+          shadow: [...document.body.querySelectorAll('*')].reduce(
+            (sum, x) => sum + (x.shadowRoot?.querySelectorAll('*').length || 0),
+            0
+          ),
+          nodes: document.body.querySelectorAll('*').length
+        }))
+        const nested = await Promise.all(
+          activeFrame.childFrames().map((child) =>
+            child
+              .evaluate(() => ({
+                canvas: document.querySelectorAll('canvas').length,
+                images: document.querySelectorAll('img,svg').length,
+                nodes: document.body?.querySelectorAll('*').length
+              }))
+              .catch(() => null)
+          )
         )
-      )
-      report.push({ id: style.id, ...details, nested, errors })
+        return { id: style.id, ...details, nested, errors }
+      }
+      let entry = await inspectStage()
+      const deadline = Date.now() + 5000
+      while (!hasStageContent(entry) && !errors.length && Date.now() < deadline) {
+        await w.waitForTimeout(150)
+        entry = await inspectStage()
+      }
+      report.push(entry)
       writeFileSync(
         process.env.LIGHTMUSIC_SHOTS ? join(shots, 'folia-check.json') : 'docs/folia-check.json',
         JSON.stringify(report, null, 2)
@@ -305,13 +330,7 @@ try {
     assert.deepEqual(external, [], 'Folia stages must load from the application')
     for (const r of report) {
       assert.equal(r.errors.length, 0, r.id)
-      assert.ok(
-        r.canvas.some(([w, h]) => w && h) ||
-          r.text ||
-          r.shadow ||
-          r.nested.some((x) => x && (x.canvas || x.nodes)),
-        r.id
-      )
+      assert.ok(hasStageContent(r), r.id)
     }
   }
   await send({ type: 'settings', patch: { style: 'normal' } })

@@ -1,0 +1,201 @@
+{
+  "checked": "2026-12-16T11:20:51.766Z",
+  "version": "0.12.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "Up to six candidates. Default uses new tracks, BI falls back to the chart excerpt, QS uses a selected playlist or the first recommendation. Search uses 夜曲. Similar uses the first new song. Author starts from a chart entry.",
+  "results": {
+    "BI": {
+      "entries": 3,
+      "attempts": 1,
+      "seconds": 2.472,
+      "peak": 3469,
+      "via": "BI"
+    },
+    "KW": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.340682,
+      "peak": 234,
+      "via": "KW"
+    },
+    "HF": {
+      "entries": 44,
+      "attempts": 1,
+      "seconds": 2.332051,
+      "peak": 375,
+      "via": "KW"
+    },
+    "GG:search": {
+      "entries": 25,
+      "attempts": 1,
+      "seconds": 2.104308,
+      "peak": 328,
+      "via": "KW"
+    },
+    "MG": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.914104,
+      "peak": 47,
+      "via": "MG"
+    },
+    "NC": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.472,
+      "peak": 234,
+      "via": "NC"
+    },
+    "KG": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.010292,
+      "peak": 188,
+      "via": "KG"
+    },
+    "QQ": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.001783,
+      "peak": 188,
+      "via": "QQ"
+    },
+    "QS": {
+      "entries": 15,
+      "attempts": 1,
+      "seconds": 2.011429,
+      "peak": 188,
+      "via": "QS"
+    },
+    "QS:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.133333,
+      "peak": 94,
+      "via": "QS"
+    },
+    "BI:author": {
+      "entries": 23,
+      "attempts": 1,
+      "seconds": 2.490667,
+      "peak": 188,
+      "via": "BI"
+    },
+    "QQ:similar": {
+      "entries": 4,
+      "attempts": 1,
+      "seconds": 2.552528,
+      "peak": 94,
+      "via": "QQ"
+    },
+    "HF:search": {
+      "entries": 20,
+      "attempts": 1,
+      "seconds": 2.202993,
+      "peak": 750,
+      "via": "KW"
+    },
+    "NC:search": {
+      "entries": 30,
+      "attempts": 2,
+      "seconds": 2.072381,
+      "peak": 94,
+      "via": "NC"
+    },
+    "KW:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.162358,
+      "peak": 422,
+      "via": "KW"
+    },
+    "QI": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.48,
+      "peak": 141,
+      "via": "QI"
+    },
+    "QI:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.103306,
+      "peak": 703,
+      "via": "QI"
+    },
+    "QI:mvTop": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.059691,
+      "peak": 188,
+      "via": "QI"
+    },
+    "FS:search": {
+      "entries": 10,
+      "attempts": 2,
+      "seconds": 2.342313,
+      "peak": 1031,
+      "via": "FS"
+    },
+    "QQ:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.403265,
+      "peak": 234,
+      "via": "QQ"
+    },
+    "MG:search": {
+      "entries": 32,
+      "attempts": 6,
+      "seconds": 2.214774,
+      "peak": 797,
+      "via": "MG"
+    },
+    "KG:search": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "BI:mvTop": {
+      "entries": 20,
+      "attempts": 1,
+      "width": 720,
+      "height": 1280,
+      "seconds": 2.472925,
+      "peak": 422,
+      "via": "BI"
+    },
+    "HK:mvTop": {
+      "entries": 17,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.411973,
+      "peak": 328,
+      "via": "HK"
+    },
+    "FS:mvTop": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 960,
+      "height": 540,
+      "seconds": 2.672,
+      "peak": 328,
+      "via": "FS"
+    },
+    "FA:mvTop": {
+      "entries": 176,
+      "attempts": 5,
+      "width": 1080,
+      "height": 1440,
+      "seconds": 2.440998,
+      "peak": 188,
+      "via": "FA"
+    }
+  }
+}

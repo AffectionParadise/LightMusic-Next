@@ -1,0 +1,129 @@
+{
+  "date": "2026-12-16T14:08:16.555Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "FA:hotSongs": {
+      "attempts": 3,
+      "entries": 30,
+      "play": {
+        "index": 3,
+        "error": "媒体缓冲超时"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 10485723,
+        "format": "mp3",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.191383,
+          "peak": 8484,
+          "via": "local"
+        }
+      }
+    },
+    "QS:recommended": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 27,
+        "seconds": 2.209262,
+        "peak": 609,
+        "via": "QS"
+      },
+      "download": {
+        "index": 27,
+        "bytes": 1545319,
+        "format": "m4a",
+        "via": "QS",
+        "reopened": {
+          "seconds": 2.272653,
+          "peak": 234,
+          "via": "local"
+        }
+      }
+    },
+    "KG:recommended": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.153651,
+        "peak": 656,
+        "via": "KG"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 3523637,
+        "format": "mp3",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.252336,
+          "peak": 656,
+          "via": "local"
+        }
+      }
+    },
+    "BI:mvTop": {
+      "attempts": 2,
+      "entries": 20,
+      "play": {
+        "index": 2,
+        "seconds": 2.229184,
+        "peak": 797,
+        "via": "BI",
+        "width": 720,
+        "height": 1280,
+        "frames": 73
+      },
+      "download": {
+        "index": 2,
+        "bytes": 27398479,
+        "format": "mp4",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.229116,
+          "peak": 797,
+          "via": "local",
+          "width": 720,
+          "height": 1280,
+          "frames": 72
+        }
+      }
+    },
+    "FA:mvTop": {
+      "attempts": 1,
+      "entries": 176,
+      "play": {
+        "index": 1,
+        "seconds": 2.284428,
+        "peak": 844,
+        "via": "FA",
+        "width": 1080,
+        "height": 1920,
+        "frames": 122
+      },
+      "download": {
+        "index": 1,
+        "bytes": 46089676,
+        "format": "mp4",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.194423,
+          "peak": 844,
+          "via": "local",
+          "width": 1080,
+          "height": 1920,
+          "frames": 116
+        }
+      }
+    }
+  },
+  "version": "0.17.0"
+}

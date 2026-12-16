@@ -52,7 +52,12 @@ export function DeskLine({
       edges = []
       if (line?.words.length && width > visible) {
         const words = text.querySelectorAll<HTMLElement>('.word')
-        const widths = Array.from(words, (w) => w.getBoundingClientRect().width)
+        const widths = Array.from(words).flatMap((w) => {
+          const width = w.getBoundingClientRect().width
+          if (!w.dataset.segments) return [width]
+          const ends = w.dataset.segments.split(',').map(Number)
+          return ends.map((n, i) => width * (n - (ends[i - 1] ?? 0)))
+        })
         const total = widths.reduce((a, b) => a + b, 0)
         if (total > 0) {
           edges = [0]

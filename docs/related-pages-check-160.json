@@ -1,0 +1,124 @@
+{
+  "checked": "2026-12-16T13:37:34.412Z",
+  "version": "0.16.0",
+  "selection": "First page. NC songs 1330348068 and 1974443814, playlist 2936255937, QQ song 000yg6pd41Ysc5. First ME group, XM station, BI video uploader. Additional keyword cases 起风 and 阿杰 are separate from the directory baseline.",
+  "results": {
+    "NC:mlog": {
+      "items": 0,
+      "tracks": 1,
+      "videos": 1,
+      "total": 1,
+      "more": false
+    },
+    "NC:mlogRelated": {
+      "items": 0,
+      "tracks": 0,
+      "videos": 0
+    },
+    "NC:official": {
+      "items": 0,
+      "tracks": 1,
+      "videos": 1,
+      "total": 1,
+      "more": false
+    },
+    "NC:officialRelated": {
+      "items": 0,
+      "tracks": 5,
+      "videos": 5
+    },
+    "QQ:official": {
+      "items": 0,
+      "tracks": 1,
+      "videos": 1,
+      "total": 1,
+      "more": false
+    },
+    "QQ:officialRelated": {
+      "items": 0,
+      "tracks": 0,
+      "videos": 0
+    },
+    "NC:playlistSubscribersId": {
+      "items": 30,
+      "tracks": 0,
+      "videos": 0,
+      "total": 30,
+      "more": false
+    },
+    "NC:similarPlaylists": {
+      "items": 5,
+      "tracks": 0,
+      "videos": 0
+    },
+    "NC:suggestAlternate": {
+      "items": 0,
+      "tracks": 0,
+      "videos": 0,
+      "notes": 7
+    },
+    "ME:artistAlternate": {
+      "items": 2,
+      "tracks": 0,
+      "videos": 0
+    },
+    "KW:playlistRetry": {
+      "items": 30,
+      "tracks": 0,
+      "videos": 0
+    },
+    "KW:playlistAlternate": {
+      "items": 30,
+      "tracks": 0,
+      "videos": 0
+    },
+    "ME:singers": {
+      "items": 60,
+      "tracks": 0,
+      "videos": 0,
+      "more": true,
+      "groups": 30
+    },
+    "ME:organization": {
+      "matches": true,
+      "image": true
+    },
+    "ME:artistId": {
+      "items": 8,
+      "tracks": 0,
+      "videos": 0,
+      "total": 8,
+      "more": false
+    },
+    "ME:artistPartnersId": {
+      "items": 15,
+      "tracks": 0,
+      "videos": 0,
+      "total": 15,
+      "more": false
+    },
+    "ME:artistFansId": {
+      "items": 0,
+      "tracks": 0,
+      "videos": 0,
+      "total": 0,
+      "more": false
+    },
+    "XM:hotRadio": {
+      "items": 30,
+      "tracks": 0,
+      "videos": 0
+    },
+    "XM:radioDescId": {
+      "error": "restricted"
+    },
+    "BI:mvTop": {
+      "items": 0,
+      "tracks": 20,
+      "videos": 20
+    },
+    "BI:userVideosId": {
+      "error": "restricted"
+    }
+  }
+}

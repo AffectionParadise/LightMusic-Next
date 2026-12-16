@@ -1,0 +1,65 @@
+{
+  "checked": "2026-12-16T13:40:13.880Z",
+  "version": "0.16.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "First result for 周杰伦 (5sing 音乐), BI authorHot from chart. Up to six eligible candidates.",
+  "results": {
+    "NC:userList": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.449705,
+      "peak": 984,
+      "via": "NC"
+    },
+    "NC:userWeek": {
+      "entries": 0,
+      "attempts": 0,
+      "error": "no decoded sample"
+    },
+    "NC:userAll": {
+      "entries": 30,
+      "attempts": 6,
+      "seconds": 2.472925,
+      "peak": 188,
+      "via": "NC"
+    },
+    "FS:user": {
+      "entries": 10,
+      "attempts": 1,
+      "seconds": 2.472925,
+      "peak": 609,
+      "via": "FS"
+    },
+    "BI:authorHot": {
+      "entries": 23,
+      "attempts": 1,
+      "seconds": 2.498667,
+      "peak": 3469,
+      "via": "BI"
+    },
+    "ME:user": {
+      "entries": 4,
+      "attempts": 4,
+      "error": "no decoded sample"
+    },
+    "ME:userHot": {
+      "entries": 4,
+      "attempts": 4,
+      "error": "no decoded sample"
+    },
+    "XM:user": {
+      "entries": 0,
+      "attempts": 0,
+      "error": "catalogue failed"
+    },
+    "XM:userDesc": {
+      "entries": 0,
+      "attempts": 0,
+      "error": "catalogue failed"
+    }
+  }
+}

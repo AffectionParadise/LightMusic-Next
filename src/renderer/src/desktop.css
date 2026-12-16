@@ -95,7 +95,7 @@
   margin: 0 10px;
   width: calc(100% - 20px);
   padding: 9px 0 11px;
-  font-family: 'Segoe UI Variable Display', 'Microsoft YaHei UI', sans-serif;
+  font-family: var(--lyric-type, 'Segoe UI Variable Display'), 'Microsoft YaHei UI', sans-serif;
   font-size: min(
     var(--desk-size),
     calc((100cqh - 24px - var(--meta-space, 0px)) / (var(--desk-rows) + var(--extra-rows, 0)))

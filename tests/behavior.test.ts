@@ -1,3 +1,4 @@
+import { mainBounds } from '../src/core/layout'
 import { nativeOptions } from '../src/shared/output'
 import { it, expect, vi, afterEach } from 'vitest'
 import { deflateSync } from 'node:zlib'
@@ -45,6 +46,9 @@ it('maps Java config, nested preferences and search histories independently', ()
     reduceListMotion: true,
     uiLanguage: 1,
     closeWindowOption: 1,
+    uiFont: 2,
+    windowSize: 6,
+    showTabText: false,
     desktopLyricX: 40,
     desktopLyricY: 60,
     desktopLyricView: {
@@ -159,6 +163,9 @@ it('maps Java config, nested preferences and search histories independently', ()
     skipFailed: false,
     suggest: false,
     videoVolume: 0.27,
+    uiFont: 'sourcehan',
+    windowSize: 'auto',
+    showTabText: false,
     close: 'hide'
   })
   startPreferences(p)
@@ -238,11 +245,16 @@ const cases: [string, Kind, unknown, string][] = [
   ['NC', 'userRadiosId', { code: 200, djRadios: [{ id: 8, name: 'radio' }] }, 'radio'],
   ['KG', 'artistAlbumsId', { data: { info: [{ albumid: 8, albumname: 'title' }] } }, 'album'],
   ['KG', 'artistVideosId', { data: [{ mkv_qhd_hash: 'a'.repeat(32), video_name: 'test' }] }, 'video'],
-  ['KW', 'artistAlbumsId', { albumlist: [{ artistid: '123', albumid: 8, name: 'title' }] }, 'album'],
+  [
+    'KW',
+    'artistAlbumsId',
+    { code: 200, data: { albumList: [{ artistid: '123', albumid: 8, album: 'title' }] } },
+    'album'
+  ],
   [
     'KW',
     'artistVideosId',
-    { abslist: [{ MUSICRID: 'MUSIC_8', SONGNAME: 'title', MVFLAG: '1', allartistid: '80,123' }] },
+    { code: 200, data: { mvlist: [{ id: 8, name: 'title', artistid: 80, artist: '甲&乙' }] } },
     'video'
   ],
   [
@@ -295,10 +307,7 @@ it('does not attribute an unrelated KW search hit to an artist', async () => {
     })
   )
   for (const kind of ['artistAlbumsId', 'artistVideosId'] as const)
-    expect(await discover(kind, '123', 1, AbortSignal.timeout(2000), 'KW')).toMatchObject({
-      items: [],
-      songs: []
-    })
+    await expect(discover(kind, '123', 1, AbortSignal.timeout(2000), 'KW')).rejects.toThrow('schema')
 })
 it('rejects unrelated IDs before dispatch and accepts a genuinely empty MG album', async () => {
   const fn = vi.fn(async () => Response.json({ code: '000000', resource: [] }))
@@ -307,4 +316,31 @@ it('rejects unrelated IDs before dispatch and accepts a genuinely empty MG album
   await expect(discover('userSavedId', '123', 1, AbortSignal.timeout(3000), 'NC')).rejects.toThrow()
   expect(fn).not.toHaveBeenCalled()
   expect((await discover('albumId', '128', 1, AbortSignal.timeout(3000), 'MG')).songs).toEqual([])
+})
+it('fits Java window presets inside the current monitor and ignores invalid UI options', () => {
+  const screen = { x: -1520, y: -40, width: 1520, height: 880 }
+  expect(mainBounds('1200', screen)).toEqual({ width: 1200, height: 750, x: -1360, y: 25 })
+  expect(mainBounds('1920', screen)).toMatchObject({ width: 1496, height: 856 })
+  const p = empty().prefs
+  update(p, {
+    uiFont: 'mi',
+    lyricFont: 'pixel',
+    close: 'mini',
+    windowSize: '1040',
+    deskReturnMotion: false
+  })
+  update(p, {
+    uiFont: 'inherit',
+    lyricFont: 'other',
+    close: 'invalid',
+    windowSize: '-1',
+    deskReturnMotion: 1
+  })
+  expect(p).toMatchObject({
+    uiFont: 'mi',
+    lyricFont: 'pixel',
+    close: 'mini',
+    windowSize: '1040',
+    deskReturnMotion: false
+  })
 })

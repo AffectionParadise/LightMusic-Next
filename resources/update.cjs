@@ -59,8 +59,35 @@ function authenticate(config, current, envelope) {
   )
   return version(m.version) > version(current) ? m : null
 }
-async function read(url, max, receive, ms) {
-  const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(ms) })
+function asset(config, m) {
+  if (!config.releaseRoot) return new URL(artifact, source(config))
+  const root = new URL(config.releaseRoot)
+  must(
+    root.origin === 'https://github.com' &&
+      !root.username &&
+      !root.password &&
+      /^\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+\/releases\/download\/$/.test(root.pathname),
+    '无效分发仓库'
+  )
+  return new URL('v' + m.version + '/' + artifact, root)
+}
+async function read(url, max, receive, ms, release = false) {
+  const signal = AbortSignal.timeout(ms)
+  let res = await fetch(url, { redirect: 'manual', signal })
+  if (release && [301, 302, 303, 307, 308].includes(res.status)) {
+    await res.body?.cancel()
+    const target = new URL(res.headers.get('location') || '', url)
+    must(
+      url.origin === 'https://github.com' &&
+        !target.username &&
+        !target.password &&
+        ['https://release-assets.githubusercontent.com', 'https://objects.githubusercontent.com'].includes(
+          target.origin
+        ),
+      '非法下载重定向'
+    )
+    res = await fetch(target, { redirect: 'error', signal })
+  }
   must(res.status === 200 && res.body, '更新服务器不可用')
   let bytes = 0
   for await (const buf of res.body) {
@@ -76,29 +103,40 @@ async function check(config, current) {
   const envelope = Buffer.concat(chunks).toString()
   return { envelope, m: authenticate(config, current, envelope) }
 }
-async function download(install, config, current, envelope) {
+async function download(install, config, current, envelope, progress = () => {}) {
   const m = authenticate(config, current, envelope)
   must(m, '已是最新版本')
   const stage = fs.mkdtempSync(join(dirname(install), '.lightmusic-'))
-  const file = await fs.promises.open(join(stage, artifact), 'wx')
+  const target = join(stage, artifact)
+  let saved = 0,
+    percent = -1
+  const file = await fs.promises.open(target, 'wx')
   const sum = createHash('sha256')
   try {
     const bytes = await read(
-      new URL(artifact, source(config)),
+      asset(config, m),
       m.size,
       async (b) => {
         sum.update(b)
         await file.writeFile(b)
+        saved += b.length
+        const next = Math.floor((saved * 100) / m.size)
+        if (next > percent) progress((percent = next))
       },
-      300000
+      600000,
+      Boolean(config.releaseRoot)
     )
     must(bytes === m.size && sum.digest('hex') === m.sha256, '更新包校验失败')
     await file.sync()
-  } finally {
     await file.close()
+    fs.writeFileSync(join(stage, 'manifest.json'), envelope, { flag: 'wx' })
+    return stage
+  } catch (error) {
+    await file.close().catch(() => {})
+    await fs.promises.unlink(target).catch(() => {})
+    await fs.promises.rmdir(stage).catch(() => {})
+    throw error
   }
-  fs.writeFileSync(join(stage, 'manifest.json'), envelope, { flag: 'wx' })
-  return stage
 }
 function layout(base) {
   must(
@@ -106,13 +144,27 @@ function layout(base) {
     '不完整的 Electron 安装'
   )
 }
-async function extract(stage, config, current) {
+async function verifyStage(stage, config, current, expected) {
   const zip = join(stage, artifact)
-  const m = authenticate(config, current, fs.readFileSync(join(stage, 'manifest.json'), 'utf8'))
-  must(m && fs.statSync(zip).size === m.size, '无效文件长度或版本')
+  const record = join(stage, 'manifest.json')
+  must(
+    fs.lstatSync(stage).isDirectory() &&
+      fs.lstatSync(record).isFile() &&
+      fs.lstatSync(record).size <= 32768,
+    '暂存目录无效'
+  )
+  const envelope = fs.readFileSync(record, 'utf8')
+  must(!expected || expected === envelope, '暂存版本已更改')
+  const m = authenticate(config, current, envelope)
+  must(m && fs.lstatSync(zip).isFile() && fs.statSync(zip).size === m.size, '无效文件长度或版本')
   const sum = createHash('sha256')
   for await (const b of fs.createReadStream(zip)) sum.update(b)
   must(sum.digest('hex') === m.sha256, '更新包校验失败')
+  return m
+}
+async function extract(stage, config, current, expected) {
+  const zip = join(stage, artifact)
+  await verifyStage(stage, config, current, expected)
   const tar = join(process.env.SystemRoot, 'System32', 'tar.exe')
   const run = (args) =>
     execFileSync(tar, args, {
@@ -223,9 +275,9 @@ async function confirm(install) {
   child.kill()
   return false
 }
-async function prepare(install, stage, config, current) {
+async function prepare(install, stage, config, current, expected) {
   validate(install, stage)
-  await extract(stage, config, current)
+  await extract(stage, config, current, expected)
   const broker = join(stage, 'broker')
   fs.mkdirSync(broker)
   for (const file of fs.readdirSync(install)) {
@@ -272,4 +324,4 @@ if (require.main === module)
     fs.writeFileSync(join(__dirname, 'failure.log'), String(e.message))
     process.exitCode = 1
   })
-module.exports = { authenticate, check, download, extract, replace, prepare }
+module.exports = { authenticate, check, download, verifyStage, extract, replace, prepare, asset }

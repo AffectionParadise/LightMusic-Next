@@ -43,4 +43,4 @@ export const firstParty = [
   'LZ',
   'QS'
 ]
-export const lyricSources = ['BI', 'NC', 'KG', 'KW', 'QQ', 'MG', 'LZ', 'QS', 'HF', 'GG']
+export const lyricSources = ['QI', 'BI', 'NC', 'KG', 'KW', 'QQ', 'MG', 'LZ', 'QS', 'HF', 'GG']

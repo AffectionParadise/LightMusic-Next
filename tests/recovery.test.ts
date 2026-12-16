@@ -1,4 +1,5 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readLyrics } from '../src/services/localLyrics'
 import { join } from 'node:path'
 import { mkdtempSync, realpathSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -48,6 +49,12 @@ beforeEach(() => {
       return Response.json({
         data: [{ code: 200, type: 'mp3', url: 'https://cdn.music.126.net/test.mp3', freeTrialInfo: null }]
       })
+    if (mode === 'multi' && String(url).includes('song/lyric'))
+      return Response.json({
+        yrc: { lyric: '[1000,300](1000,300,0)风' },
+        ytlrc: { lyric: '[00:01]Wind' },
+        yromalrc: { lyric: '[1000,300](1000,300,0)feng' }
+      })
     if (mode === 'yrc' && String(url).includes('song/lyric'))
       return Response.json({ lrc: { lyric: '[00:01]风' }, yrc: { lyric: '[1000,300](1000,300,0)风' } })
     if (String(url).includes('song/lyric'))
@@ -77,26 +84,52 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
 })
-it('saves timed LML before ordinary lyrics for sidecar and standalone downloads', async () => {
+it('keeps the original YRC payload for both downloads and can read the result back', async () => {
   mode = 'yrc'
   d.add('x')
   await done()
   d.add('x', 'lyrics')
   await done()
-  for (const name of [file + '.lml', file + ' (1).lml'])
-    expect(readFileSync(join(dir, name), 'utf8')).toBe('[00:01.000]<0,300>风')
+  for (const name of [file + '.yrc', file + ' (1).yrc']) {
+    expect(readFileSync(join(dir, name), 'utf8')).toBe('[1000,300](1000,300,0)风')
+    expect((await readLyrics(join(dir, name))).lyric).toBe('[00:01.000]<0,300>风')
+  }
+  expect(lib.s.jobs[0].format).toBe('yrc')
+  expect(lib.s.jobs[1].lyricFormat).toBe('yrc')
+  expect(await d.completed('lyric-x')).toBe(join(dir, file + ' (1).yrc'))
   expect(existsSync(join(dir, file + '.lrc'))).toBe(false)
 })
-it('can save just the line timestamps for both sidecar and standalone lyric downloads', async () => {
+it('keeps each independent lyric file in its own format and honors the auxiliary track switch', async () => {
+  mode = 'multi'
+  d.add('x')
+  await done()
+  expect(readFileSync(join(dir, file + '.trans.lrc'), 'utf8')).toBe('[00:01]Wind')
+  expect(readFileSync(join(dir, file + '.roma.yrc'), 'utf8')).toBe('[1000,300](1000,300,0)feng')
+  lib.s.prefs.downloadLyricTracks = false
+  d.add('x', 'lyrics')
+  await done()
+  expect(existsSync(join(dir, file + ' (1).yrc'))).toBe(true)
+  expect(readdirSync(dir).filter((name) => name.startsWith(file + ' (1).'))).toEqual([file + ' (1).yrc'])
+})
+it('does not overwrite a user-provided translation during an audio download', async () => {
+  mode = 'multi'
+  const translation = join(dir, file + '.trans.lrc')
+  writeFileSync(translation, '[00:01]Breeze')
+  d.add('x')
+  await done()
+  expect(readFileSync(translation, 'utf8')).toBe('[00:01]Breeze')
+  expect(existsSync(join(dir, file + '.roma.yrc'))).toBe(true)
+})
+it('can also save the line timestamps for both sidecar and standalone lyric downloads', async () => {
   mode = 'yrc'
-  lib.s.prefs.verbatimTimeline = false
+  lib.s.prefs.lyricLrcCopy = true
   d.add('x')
   await done()
   d.add('x', 'lyrics')
   await done()
   for (const name of [file + '.lrc', file + ' (1).lrc'])
     expect(readFileSync(join(dir, name), 'utf8')).toBe('[00:01.000]风')
-  expect(existsSync(join(dir, file + '.lml'))).toBe(false)
+  expect(existsSync(join(dir, file + '.yrc'))).toBe(true)
 })
 it('retries only interrupted or failed jobs and keeps active jobs when clearing history', async () => {
   mode = 'short'
@@ -125,6 +158,8 @@ it('selects a separate MV quality and stores an MP4 without sidecar lyrics', asy
   const urls: string[] = []
   vi.stubGlobal('fetch', async (url: string | URL) => {
     urls.push(String(url))
+    if (String(url).endsWith('/weapi/song/enhance/play/mv/url'))
+      return Response.json({ code: 200, data: { url: 'https://a.vod.126.net/480' } })
     if (String(url).includes('mv/detail'))
       return Response.json({
         data: {
@@ -149,9 +184,11 @@ it('separates media folders across restarts without publishing paths in renderer
   lib.setDownloadFolders(dir, mv)
   lib.data.x.video = true
   vi.stubGlobal('fetch', async (url: string) =>
-    String(url).includes('mv/detail')
-      ? Response.json({ data: { brs: { 480: 'https://a.vod.126.net/480' } } })
-      : new Response(bytes, { headers: { 'content-type': 'video/mp4' } })
+    String(url).endsWith('/weapi/song/enhance/play/mv/url')
+      ? Response.json({ code: 200, data: {} })
+      : String(url).includes('mv/detail')
+        ? Response.json({ data: { brs: { 480: 'https://a.vod.126.net/480' } } })
+        : new Response(bytes, { headers: { 'content-type': 'video/mp4' } })
   )
   d.add('x', 'lyrics')
   expect(lib.s.jobs).toHaveLength(0)
@@ -254,7 +291,7 @@ it('preserves existing music and lyrics and follows renamed audio', async () => 
   d.add('x', 'lyrics')
   await done()
   expect(lib.s.jobs.map((x) => x.kind)).toEqual(['lyrics', 'music'])
-  expect(readFileSync(join(dir, file + '.lml'), 'utf8')).toContain('<0,50>')
+  expect(readFileSync(join(dir, file + '.lrc'), 'utf8')).toContain('<0,50>')
 })
 it('aborts active and waiting transfers and restarts only when asked', async () => {
   mode = 'delay'
@@ -284,8 +321,10 @@ it('keeps the previous library when the destination cannot be written', async ()
   expect(() => lib.save()).toThrow()
   expect(readFileSync(f)).toEqual(before)
   lib.folder = f
+  lib.s.prefs.downloadSwitch = true
   d.add('x')
   await done()
+  expect(requests).toBe(0)
   expect(lib.s.jobs[0].state).toBe('失败')
   expect(existsSync(f)).toBe(true)
 })
@@ -326,6 +365,103 @@ it('restores negative coordinates and brings disconnected screens back into reac
     y: 636
   })
 })
+it.each(['empty', 'partial', 'drop', 'length', 'stall'])(
+  'restarts from byte zero on a %s failure and rejects a broken first candidate',
+  async (failure) => {
+    lib.s.prefs.downloadSwitch = true
+    lib.s.prefs.downloadLyrics = false
+    lib.s.prefs.javaResolvers = false
+    lib.s.prefs.mediaTimeout = failure === 'stall' ? 0.25 : 3
+    const started: string[] = []
+    const complete = new Uint8Array(Buffer.from('ID3-complete-second-recording'))
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const u = new URL(input)
+      if (u.pathname.endsWith('player/url/v1'))
+        return Response.json({
+          data: [
+            {
+              id: 13,
+              code: 200,
+              type: 'mp3',
+              freeTrialInfo: null,
+              url: failure === 'empty' ? null : 'https://cdn.music.126.net/test.mp3'
+            }
+          ]
+        })
+      if (u.hostname === 'cdn.music.126.net') {
+        const headers = { 'content-type': 'audio/mpeg', 'content-length': '99999' }
+        if (failure === 'partial') return new Response(bytes, { headers, status: 206 })
+        if (failure === 'length') return new Response(bytes, { headers })
+        return new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(bytes)
+              if (failure === 'drop') setTimeout(() => c.error(Error('terminated')), 15)
+            }
+          }),
+          { headers }
+        )
+      }
+      if (u.hostname === 'search.kuwo.cn')
+        return Response.json({
+          abslist: ['12', '13'].map((id) => ({
+            MUSICRID: 'MUSIC_' + id,
+            SONGNAME: title,
+            ARTIST: '测试',
+            DURATION: '4',
+            payInfo: { play: '0000', download: '0000' },
+            isdownload: '1'
+          }))
+        })
+      if (u.hostname === 'mobi.kuwo.cn')
+        return Response.json({
+          code: 200,
+          data: {
+            duration: 4,
+            bitrate: 128,
+            url: 'https://file.kuwo.cn/' + u.searchParams.get('rid') + '.mp3'
+          }
+        })
+      if (u.hostname === 'file.kuwo.cn') {
+        started.push(u.pathname)
+        if (u.pathname === '/12.mp3')
+          return new Response(bytes, {
+            headers: { 'content-type': 'audio/mpeg', 'content-length': '4096' }
+          })
+        return new Response(complete, {
+          headers: { 'content-type': 'audio/mpeg', 'content-length': String(complete.length) }
+        })
+      }
+      return new Response(null, { status: 503 })
+    })
+    d.add('x')
+    await done()
+    expect(started).toEqual(['/12.mp3', '/13.mp3'])
+    expect(lib.s.jobs[0]).toMatchObject({
+      state: '已完成',
+      actualSource: 'KW',
+      trackId: 'x',
+      bytes: complete.length,
+      total: complete.length
+    })
+    expect(lib.data.x.source).toBe('NC')
+    expect(readFileSync(join(dir, file + '.mp3'))).toEqual(Buffer.from(complete))
+    expect(readdirSync(dir).some((f) => f.endsWith('.part'))).toBe(false)
+  }
+)
+it('does not fall through to another recording on cancellation', async () => {
+  lib.s.prefs.downloadSwitch = true
+  lib.s.prefs.downloadLyrics = false
+  mode = 'stalled'
+  d.add('x')
+  await vi.waitFor(() => expect(requests).toBe(1))
+  d.stop('x')
+  await done()
+  expect(lib.s.jobs[0].state).toBe('中断')
+  expect(requests).toBe(1)
+  expect(readdirSync(dir)).toEqual([])
+})
+
 it('publishes an opted-in exact match without replacing the original track', async () => {
   lib.s.prefs.downloadSwitch = true
   lib.s.prefs.downloadLyrics = false

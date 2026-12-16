@@ -1,0 +1,272 @@
+{
+  "checked": "2026-12-16T11:08:09.991Z",
+  "version": "0.12.0",
+  "sample": "First recommended playlist per source. Compare details and page boundaries, read the first bytes only of up to 3 eligible entries (6 for QS). No full media download.",
+  "results": {
+    "NC": {
+      "recommendations": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": true,
+        "description": true,
+        "tags": 3,
+        "tracks": 590
+      },
+      "total": 590,
+      "more": true,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "KG": {
+      "recommendations": 50,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": true,
+        "description": true,
+        "tags": 4,
+        "tracks": 102
+      },
+      "total": 102,
+      "more": true,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "QQ": {
+      "recommendations": 42,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": false,
+        "description": true,
+        "tags": 0,
+        "tracks": 511
+      },
+      "total": 511,
+      "more": true,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "KW": {
+      "recommendations": 30,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": true,
+        "description": true,
+        "tags": 1,
+        "tracks": 261
+      },
+      "total": 261,
+      "more": true,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "MG": {
+      "recommendations": 12,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": true,
+        "description": true,
+        "tags": 4,
+        "tracks": 194
+      },
+      "total": 194,
+      "more": true,
+      "second": 30,
+      "repeatsFirstPage": false,
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "MG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "ME": {
+      "recommendations": 35,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": true,
+        "description": true,
+        "tags": 0,
+        "tracks": 18
+      },
+      "total": 18,
+      "more": false,
+      "count": 18,
+      "lyrics": false,
+      "play": "playlist",
+      "download": "playlist"
+    },
+    "BI": {
+      "recommendations": 11,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": true,
+        "description": true,
+        "tags": 0
+      },
+      "more": false,
+      "count": 3,
+      "scope": "chart excerpt only",
+      "lyrics": false,
+      "play": {
+        "via": "BI",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "FS": {
+      "recommendations": 16,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": true,
+        "description": true,
+        "tags": 1,
+        "tracks": 19
+      },
+      "total": 19,
+      "more": false,
+      "count": 19,
+      "lyrics": false,
+      "play": {
+        "via": "FS",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 4096,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "FS",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      }
+    },
+    "QS": {
+      "recommendations": 10,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": false,
+        "description": true,
+        "tags": 0,
+        "tracks": 35
+      },
+      "total": 35,
+      "more": true,
+      "second": 5,
+      "repeatsFirstPage": false,
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QS",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 520,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "QI": {
+      "recommendations": 8,
+      "details": {
+        "sameId": true,
+        "titleMatch": true,
+        "art": true,
+        "creator": false,
+        "description": true,
+        "tags": 2,
+        "tracks": 47
+      },
+      "total": 47,
+      "more": true,
+      "second": 17,
+      "repeatsFirstPage": false,
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QI",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    }
+  }
+}

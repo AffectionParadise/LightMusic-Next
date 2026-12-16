@@ -1,4 +1,5 @@
 // LightMusic host for the bundled Folia renderers (AGPL-3.0, see resources/folia/LICENSE).
+import '../shared/fonts.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { motionValue } from 'framer-motion'

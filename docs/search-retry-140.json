@@ -1,0 +1,26 @@
+{
+  "checked": "2026-12-16T12:21:20.606Z",
+  "results": {
+    "MG.lyricSearch.夜曲": {
+      "count": 30,
+      "ms": 1286
+    },
+    "MG.artist.周杰伦": {
+      "count": 6,
+      "ms": 132
+    },
+    "NC.suggest.周杰伦": {
+      "count": 12,
+      "ms": 137
+    },
+    "NC.suggest.夜曲": {
+      "count": 0,
+      "ms": 222
+    },
+    "BI.user.音乐": {
+      "count": 20,
+      "videos": 0,
+      "ms": 504
+    }
+  }
+}

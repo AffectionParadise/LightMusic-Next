@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-16T14:39:43.598Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "NC:songVideo": {
+      "attempts": 1,
+      "entries": 1,
+      "play": {
+        "index": 1,
+        "seconds": 2.118883,
+        "peak": 188,
+        "via": "NC",
+        "width": 960,
+        "height": 540,
+        "frames": 68
+      },
+      "download": {
+        "index": 1,
+        "bytes": 6052635,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.247974,
+          "peak": 188,
+          "via": "local",
+          "width": 960,
+          "height": 540,
+          "frames": 72
+        }
+      }
+    },
+    "QQ:songVideo": {
+      "attempts": 1,
+      "entries": 1,
+      "play": {
+        "index": 1,
+        "seconds": 2.191383,
+        "peak": 7031,
+        "via": "QQ",
+        "width": 640,
+        "height": 480,
+        "frames": 60
+      },
+      "download": {
+        "index": 1,
+        "bytes": 18299143,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.278498,
+          "peak": 4828,
+          "via": "local",
+          "width": 640,
+          "height": 480,
+          "frames": 62
+        }
+      }
+    },
+    "NC:official": {
+      "attempts": 1,
+      "entries": 1,
+      "play": {
+        "index": 1,
+        "seconds": 2.168163,
+        "peak": 94,
+        "via": "NC",
+        "width": 1366,
+        "height": 720,
+        "frames": 57
+      },
+      "download": {
+        "index": 1,
+        "bytes": 54852566,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.244167,
+          "peak": 47,
+          "via": "local",
+          "width": 1366,
+          "height": 720,
+          "frames": 58
+        }
+      }
+    },
+    "NC:similarMV": {
+      "attempts": 1,
+      "entries": 5,
+      "play": {
+        "index": 1,
+        "seconds": 2.220408,
+        "peak": 234,
+        "via": "NC",
+        "width": 1280,
+        "height": 720,
+        "frames": 61
+      },
+      "download": {
+        "index": 1,
+        "bytes": 85419609,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.260232,
+          "peak": 234,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 62
+        }
+      }
+    },
+    "NC:similarList@6": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 6,
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "index": 6,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    "HK:relatedVideo": {
+      "attempts": 3,
+      "entries": 20,
+      "play": {
+        "index": 1,
+        "seconds": 2.150748,
+        "peak": 375,
+        "via": "HK",
+        "width": 1280,
+        "height": 720,
+        "frames": 59
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    }
+  },
+  "version": "0.18.0"
+}

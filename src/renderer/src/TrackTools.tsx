@@ -1,5 +1,8 @@
-import { useState, useEffect } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Music2, Play, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { LazyTail } from './LazyTail'
+import { appendPage } from '../../core/appendPage'
+import { useState, useRef, useEffect } from 'react'
+import { Icon } from './Controls'
+import { ArrowLeft, ChevronRight, Play, X, ZoomIn, ZoomOut, ExternalLink, RefreshCw } from 'lucide-react'
 import { api } from './audio'
 import { Btn, type Send } from './App'
 import type { Track } from '../../shared/model'
@@ -31,19 +34,25 @@ function Browser({ track, en, tool, close, send }: Props) {
     [filter, find] = useState('')
   const [missing, unavailable] = useState<string[]>([])
   const [source, station] = useState('ALL')
+  const [hasMore, setMore] = useState(false)
+  const generation = useRef(0)
+  const scoreView = useRef<HTMLDivElement>(null)
   const video = tool === 'mv'
   const query = [track.title, track.artist].filter(Boolean).join(' ').slice(0, 200)
   useEffect(() => {
     let alive = true
+    setMore(false)
+    turn(1)
     busy(true)
     fail(false)
     async function load() {
       if (video) {
-        const data = await api.discover('mv', query, number, source)
+        const data = await api.discover('mv', query, 1, source, false, { tool: true })
         if (alive) {
           if (data.failed?.length && !data.songs.length) throw Error('No source available')
           unavailable(data.failed || [])
           results(data.songs.filter((t) => t.video))
+          setMore(data.more !== false && !!data.songs.length)
         }
       } else {
         const data = await api.sheets(track.id, selected?.id)
@@ -62,8 +71,24 @@ function Browser({ track, en, tool, close, send }: Props) {
       })
     return () => {
       alive = false
+      generation.current++
     }
-  }, [track.id, query, video, number, source, selected, revision])
+  }, [track.id, query, video, source, selected, revision])
+  async function moreVideos() {
+    const key = generation.current
+    const data = await api.discover('mv', query, number + 1, source, false, { tool: true })
+    if (key !== generation.current) return
+    if (data.failed?.length && !data.songs.length) throw Error('unavailable')
+    const merged = appendPage(
+      videos,
+      data.songs.filter((t) => t.video),
+      (t) => t.id
+    )
+    results(merged)
+    unavailable(data.failed || [])
+    setMore(merged !== videos && data.more !== false)
+    turn(number + 1)
+  }
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (!dialog.current || dialog.current.closest('[inert]')) return
@@ -73,12 +98,19 @@ function Browser({ track, en, tool, close, send }: Props) {
         else close()
       }
       if (!selected) return
-      if (e.key === 'ArrowLeft') page((i) => Math.max(0, i - 1))
-      if (e.key === 'ArrowRight') page((i) => Math.max(0, Math.min(images.length - 1, i + 1)))
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        const n = Math.max(0, Math.min(images.length - 1, index + (e.key === 'ArrowLeft' ? -1 : 1)))
+        const img = scoreView.current?.children[n] as HTMLElement | undefined
+        if (img && scoreView.current) {
+          scoreView.current.scrollTop = img.offsetTop
+          page(n)
+        }
+      }
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
-  }, [selected, close, images.length])
+  }, [selected, close, images.length, index])
   const filtered = rows.filter((t) =>
     [t.name, t.version, t.key, t.chords, t.difficulty, t.credit]
       .join(' ')
@@ -147,13 +179,14 @@ function Browser({ track, en, tool, close, send }: Props) {
             )
           )}
         </div>
-        <div className="body" key={selected?.id || number}>
+        <div className="body" key={selected?.id || source}>
           {loading ? (
             <p role="status">{cn('正在加载…', 'Loading…')}</p>
           ) : failed ? (
             <div role="alert">
               <p>{cn('暂时无法取得数据，请稍后重试。', 'Unable to load results.')}</p>
               <button className="pill" onClick={() => retry(revision + 1)}>
+                <RefreshCw size={16} aria-hidden />
                 {cn('重试', 'Retry')}
               </button>
             </div>
@@ -188,12 +221,29 @@ function Browser({ track, en, tool, close, send }: Props) {
             )
           ) : selected ? (
             images.length ? (
-              <div className="score-view" key={index}>
-                <img
-                  alt={selected.name + ' · ' + (index + 1)}
-                  src={images[index]}
-                  style={{ width: zoom * 100 + '%' }}
-                />
+              <div
+                className="score-view"
+                ref={scoreView}
+                onScroll={(e) => {
+                  const root = e.currentTarget,
+                    y = root.scrollTop + root.clientHeight / 2
+                  const i = Array.from(root.children).findIndex((t) => {
+                    const img = t as HTMLElement
+                    return img.offsetTop + img.offsetHeight > y
+                  })
+                  if (i >= 0) page(i)
+                }}
+              >
+                {images.map((src, i) => (
+                  <img
+                    key={src + i}
+                    loading="lazy"
+                    decoding="async"
+                    alt={selected.name + ' · ' + (i + 1)}
+                    src={src}
+                    style={{ width: zoom * 100 + '%' }}
+                  />
+                ))}
               </div>
             ) : (
               <p>{cn('来源未提供可公开预览的谱页。', 'No public preview pages are available.')}</p>
@@ -210,7 +260,7 @@ function Browser({ track, en, tool, close, send }: Props) {
                   select(t)
                 }}
               >
-                {t.cover ? <img src={t.cover} alt="" loading="lazy" /> : <Music2 />}
+                {t.cover ? <img src={t.cover} alt="" loading="lazy" /> : <Icon name="sheetMusic" />}
                 <span>
                   <strong>{t.name}</strong>
                   <small>
@@ -226,6 +276,9 @@ function Browser({ track, en, tool, close, send }: Props) {
           ) : (
             <p>{cn('没有匹配的曲谱', 'No sheet music found')}</p>
           )}
+          {video && hasMore && !loading && !failed && number < 500 && (
+            <LazyTail key={number} en={en} load={moreVideos} />
+          )}
         </div>
         <div className="row tool-footer">
           {video ? (
@@ -235,35 +288,10 @@ function Browser({ track, en, tool, close, send }: Props) {
                   {missing.length + cn(' 个来源暂不可用', ' sources unavailable')}
                 </small>
               )}
-              <Btn
-                disabled={number <= 1 || loading}
-                title={cn('上一页', 'Previous page')}
-                click={() => turn(number - 1)}
-              >
-                <ChevronLeft />
-              </Btn>
-              {number}
-              <Btn
-                title={cn('下一页', 'Next page')}
-                disabled={!videos.length || loading || number >= 500}
-                click={() => turn(number + 1)}
-              >
-                <ChevronRight />
-              </Btn>
             </>
           ) : selected && images.length > 0 && !loading ? (
             <>
-              <Btn title={cn('上一页', 'Previous page')} disabled={!index} click={() => next(index - 1)}>
-                <ChevronLeft />
-              </Btn>
               {index + 1} / {images.length}
-              <Btn
-                title={cn('下一页', 'Next page')}
-                disabled={index >= images.length - 1}
-                click={() => next(index + 1)}
-              >
-                <ChevronRight />
-              </Btn>
               <Btn title={cn('缩小', 'Zoom out')} disabled={zoom <= 0.5} click={() => scale(zoom - 0.25)}>
                 <ZoomOut />
               </Btn>
@@ -275,6 +303,7 @@ function Browser({ track, en, tool, close, send }: Props) {
           <div className="grow" />
           {!video && (
             <button className="pill" onClick={() => send({ type: 'sourcePage', id: track.id })}>
+              <ExternalLink size={16} aria-hidden />
               {cn('打开来源网页', 'Open source page')}
             </button>
           )}

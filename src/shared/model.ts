@@ -1,4 +1,4 @@
-import type { AudioLevel } from './quality'
+import type { AudioLevel, SourceProbe } from './quality'
 import { shortcuts } from './keys'
 import { sound } from './effects'
 import type { Picture, Scene } from './appearance'
@@ -8,6 +8,9 @@ export const entityKey = (t: Pick<Entity, 'kind' | 'id' | 'source'>) =>
   (t.source && t.source !== 'NC' ? t.source + '-' : '') + t.kind + '-' + t.id
 export type GalleryPhoto = { src: string; title: string }
 export type Entity = {
+  trackCount?: number
+  creatorId?: string
+  userStats?: { gender?: 'male' | 'female'; fans?: number; following?: number; works?: number }
   suggestion?: boolean
   catalogueMatch?: boolean
   source?: string
@@ -17,6 +20,9 @@ export type Entity = {
   by: string
   image?: string
 }
+// Search context only. Excerpts must never replace synced playback lyrics.
+export type LyricHit = { text: string; ranges: [number, number][] }
+export type CatalogueTrack = Track & { lyricHit?: LyricHit }
 export type Track = {
   filename?: string
   tagTitle?: string
@@ -35,6 +41,9 @@ export type Track = {
   source?: string
   video?: boolean
   resourceId?: string
+  mvId?: string
+  videoPublished?: string
+  videoPlays?: number
   commentId?: string
   programId?: string
   releaseId?: string
@@ -48,10 +57,14 @@ export type Track = {
   sampleRate?: number
   bitrate?: number
   bitDepth?: number
+  lossless?: boolean
+  qualityType?: number
+  lastQuality?: string
   channels?: number
 }
 export type Local = Track & {
   coverChecked?: boolean
+  qualityChecked?: boolean
   path?: string
   remote?: Record<string, unknown>
   lyric?: string
@@ -81,6 +94,8 @@ export const spectrumDefaults = {
   spectrumType: 'ground',
   spectrumMax: 10000,
   spectrumStep: 6,
+  spectrumResponse: 'balanced',
+  spectrumGradient: true,
   spectrumPeak: false,
   spectrumAlpha: 60,
   spectrumFps: 0,
@@ -106,6 +121,23 @@ export const defaults = {
   compact: false,
   reduce: false,
   language: 'zh',
+  autoCheckUpdates: true,
+  autoDownloadUpdates: false,
+  showTabText: true,
+  recommendTabEnabled: true,
+  rankTabEnabled: false,
+  playlistTabEnabled: false,
+  albumTabEnabled: false,
+  artistTabEnabled: false,
+  radioTabEnabled: false,
+  mvTabEnabled: false,
+  userTabEnabled: false,
+  smoothPause: false,
+  keepEffects: true,
+  windowSize: 'default',
+  uiFont: 'system',
+  lyricFont: 'inherit',
+  deskReturnMotion: true,
   fontSize: 28,
   follow: 5,
   remaining: false,
@@ -140,7 +172,7 @@ export const defaults = {
   coverAccent: false,
   proxy: '',
   cacheLimit: 512,
-  clearOnExit: false,
+  cachePolicy: 'trim',
   blur: 45,
   shade: 0,
   device: '',
@@ -153,7 +185,8 @@ export const defaults = {
   sort: '',
   desc: false,
   downloadLyrics: true,
-  verbatimTimeline: true,
+  downloadLyricTracks: true,
+  lyricLrcCopy: false,
   wordByWord: true,
   simulateLyrics: true,
   traditionalLyric: false,
@@ -166,7 +199,9 @@ export const defaults = {
   videoVolume: 0.6,
   subtitleOffset: 0,
   subtitleSize: 22,
+  javaResolvers: true,
   autoSwitch: true,
+  autoUpgrade: false,
   downloadSwitch: false,
   suggest: true,
   skipFailed: true,
@@ -208,17 +243,10 @@ export const defaults = {
   videoOnly: false
 }
 export type Prefs = typeof defaults
-export function lyricSubtitle(p: Prefs) {
-  return p.romaji ? 'roman' : !p.translation ? 'none' : p.traditionalLyric ? 'traditional' : 'translation'
-}
-export function subtitlePrefs(mode: string) {
-  return {
-    romaji: mode === 'roman',
-    translation: mode === 'translation' || mode === 'traditional',
-    traditionalLyric: mode === 'traditional'
-  }
-}
+export type LxPlayback = { name: string; used: boolean; httpStatus?: number }
 export type State = {
+  lyricFormat?: string
+  lxPlayback?: LxPlayback
   lxSource?: { name: string; version: string; providers: string[]; enabled: boolean }
   materialActive: boolean
   dark: boolean
@@ -231,9 +259,12 @@ export type State = {
   outputInfo?: string
   embeddedSource?: string
   actualSource?: string
+  handoff?: string
+  actualRecording?: Track
   actualQuality?: string
   cues: { start: number; end: number; text: string }[]
   partial: string[]
+  partialPages?: Record<string, number[]>
   favorites: Entity[]
   themeStars: string[]
   themeRecent: string[]
@@ -306,7 +337,10 @@ export const empty = (): State => ({
 })
 export type Clock = { session: number; time: number; duration: number; bins: number[]; peak: number }
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
+export type LxCommand =
+  { type: 'lxImport' | 'lxRemove' | 'lxToggle' } | { type: 'lxImportUrl'; url: string }
 export type Command =
+  | { type: 'closeChoice'; action: 'hide' | 'mini' | 'exit'; remember: boolean }
   | { type: 'aboutLink'; target: 'project' | 'issues' | 'java' | 'license' | 'notices' | 'guide' }
   | import('../core/lists').ListEdit
   | { type: 'files' | 'folder' | 'checkFiles'; list?: string }
@@ -375,14 +409,13 @@ export type Command =
         | 'relinkFolder'
         | 'retryJobs'
         | 'recenter'
-        | 'switchSource'
+        | 'cacheUsage'
         | 'clearCache'
-        | 'lxImport'
-        | 'lxRemove'
-        | 'lxToggle'
         | 'openLyrics'
         | 'updates'
     }
+  | LxCommand
+  | { type: 'switchSource'; session: number; token: string; id: string; quality?: AudioLevel }
   | { type: 'settings'; patch: Partial<Prefs> }
   | { type: 'seek'; time: number; session: number }
   | { type: 'lyricText'; session: number }
@@ -394,6 +427,8 @@ export type Command =
         | 'select'
         | 'reveal'
         | 'download'
+        | 'playMv'
+        | 'downloadMv'
         | 'downloadLyric'
         | 'sourcePage'
         | 'relinkDownload'
@@ -421,9 +456,15 @@ export type Bridge = {
   desk: (event: import('../core/desktop').DeskAction) => void
   onMiniLayout: (cb: (layout: import('../core/mini').MiniLayout) => void) => () => void
   onDeskSide: (cb: (underneath: boolean) => void) => () => void
+  onCloseRequest: (cb: (hasTray: boolean) => void) => () => void
   onTool: (cb: (tool: TrackTool | 'settings') => void) => () => void
   sheets: (id: string, sheet?: string) => Promise<import('./sheets').SheetResult>
   readTags: (ids: string[]) => Promise<import('./tags').TagDetails>
+  findSources: (session: number, token: string, currentOnly?: boolean) => Promise<Track[]>
+  inspectSource: (session: number, token: string, id: string) => Promise<SourceProbe | undefined>
+  onWarmAudio: (cb: (item: { id: string; session: number; cancel?: boolean }) => void) => () => void
+  audioWarmed: (id: string, ok: boolean) => void
+  cancelSources: (token: string) => void
   initial: () => Promise<State>
   endpoints: () => Promise<import('./output').Endpoint[]>
   send: (c: Command) => Promise<string>
@@ -437,16 +478,47 @@ export type Bridge = {
   probed: (id: number, ok: boolean) => void
   onSeek: (cb: (p: { session: number; time: number }) => void) => () => void
   report: (session: number, event: 'ended' | 'failed' | 'started', error?: string) => void
+  recommendationTags: (
+    kind: string,
+    source: string,
+    force?: boolean
+  ) => Promise<{ tags: string[]; failed: string[] }>
+  userInfo: (
+    source: string,
+    id: string,
+    force?: boolean
+  ) => Promise<import('./playlist').PlaylistInfo | undefined>
+  cancelUserInfo: (source: string, id: string) => void
+  radioInfo: (
+    source: string,
+    id: string,
+    force?: boolean
+  ) => Promise<import('./playlist').PlaylistInfo | undefined>
+  cancelRadioInfo: (source: string, id: string) => void
+  artistInfo: (
+    source: string,
+    id: string,
+    force?: boolean
+  ) => Promise<import('./playlist').PlaylistInfo | undefined>
+  cancelArtistInfo: (source: string, id: string) => void
+  playlistInfo: (
+    source: string,
+    id: string,
+    force?: boolean
+  ) => Promise<import('./playlist').PlaylistInfo | undefined>
+  cancelPlaylistInfo: (source: string, id: string) => void
   discover: (
     kind: string,
     term: string,
     page: number,
     source?: string,
-    retry?: boolean
+    retry?: boolean,
+    options?: { category?: string; tool?: boolean }
   ) => Promise<
     {
       items: Entity[]
-      songs: Track[]
+      songs: CatalogueTrack[]
+      album?: import('./playlist').PlaylistInfo
       failed?: string[]
       categories?: string[]
       photos?: GalleryPhoto[]
@@ -458,7 +530,9 @@ export type Bridge = {
 export const active = (s: State) => s.tracks[s.queue.find((e) => e.key === s.current)?.id ?? '']
 export const trackByline = (t: Track) =>
   [t.artist, t.video && t.album === 'MV' ? '' : t.album].filter(Boolean).join(' · ')
-export const duration = (t: number) =>
+// Zero is meaningful for an elapsed position, but providers also use it for an unknown length.
+export const duration = (t: number) => (t > 0 ? timestamp(t) : '--:--')
+export const timestamp = (t: number) =>
   Number.isFinite(t) && t >= 0
     ? Math.floor(t / 60)
         .toString()

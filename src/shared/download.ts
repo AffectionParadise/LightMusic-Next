@@ -1,3 +1,4 @@
+import { isLyricFormat, lyricExtensions } from './lyricFiles'
 import type { Job, Track } from './model'
 import { firstParty } from './sources'
 
@@ -22,7 +23,7 @@ export function describeBytes(n: number) {
   return n.toFixed(i && n < 100 ? 1 : 0) + ' ' + units[i]
 }
 export function extensions(kind: Job['kind']) {
-  if (kind === 'lyrics') return ['lrc', 'lml']
+  if (kind === 'lyrics') return [...lyricExtensions]
   if (kind === 'video') return ['mp4', 'm4v', 'webm', 'mkv', 'mov', 'flv']
   return ['mp3', 'flac', 'm4a', 'aac', 'wav', 'ogg', 'opus', 'aif', 'aiff']
 }
@@ -46,6 +47,6 @@ export function legacyDownload(dest: unknown, format: unknown, lyricFormat: unkn
   return {
     previousName: name && type && type !== ext ? downloadName(name + '.' + type) : name,
     format: type,
-    lyricFormat: !video && extensions('lyrics').includes(lyric) ? lyric : undefined
+    lyricFormat: !video && isLyricFormat(lyric) ? lyric : undefined
   }
 }

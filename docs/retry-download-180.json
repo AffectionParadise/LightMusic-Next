@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-16T14:40:52.667Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "NC:hotRadio@1": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.072381,
+        "peak": 375,
+        "via": "NC"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 17828511,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.272653,
+          "peak": 234,
+          "via": "local"
+        }
+      }
+    },
+    "NC:similarList": {
+      "attempts": 2,
+      "entries": 30,
+      "play": {
+        "index": 2,
+        "seconds": 2.232018,
+        "peak": 94,
+        "via": "NC"
+      },
+      "download": {
+        "index": 2,
+        "bytes": 2266218,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.260241,
+          "peak": 94,
+          "via": "local"
+        }
+      }
+    }
+  },
+  "version": "0.18.0"
+}

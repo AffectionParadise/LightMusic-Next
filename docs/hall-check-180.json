@@ -1,0 +1,323 @@
+{
+  "version": "0.18.0",
+  "at": "2026-12-16T14:37:52.958Z",
+  "results": {
+    "rank": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "ME",
+        "QI",
+        "QS"
+      ],
+      "ms": 270,
+      "bySource": {
+        "NC": 66,
+        "KG": 56,
+        "QQ": 30,
+        "KW": 31,
+        "MG": 9,
+        "ME": 11,
+        "QI": 7,
+        "QS": 4
+      },
+      "rows": 214,
+      "linked": 0,
+      "failed": [],
+      "more": false
+    },
+    "recommended": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "ME",
+        "BI",
+        "QI",
+        "FS",
+        "QS"
+      ],
+      "ms": 541,
+      "bySource": {
+        "NC": 30,
+        "KG": 50,
+        "QQ": 42,
+        "KW": 30,
+        "MG": 12,
+        "ME": 35,
+        "BI": 11,
+        "QI": 8,
+        "FS": 16,
+        "QS": 8
+      },
+      "rows": 242,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "hot": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "ME",
+        "BI",
+        "QI",
+        "FS",
+        "QS"
+      ],
+      "ms": 311,
+      "bySource": {
+        "NC": 60,
+        "KG": 79,
+        "QQ": 30,
+        "KW": 30,
+        "MG": 30,
+        "ME": 30,
+        "BI": 12,
+        "QI": 30,
+        "FS": 16,
+        "QS": 8
+      },
+      "rows": 325,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "rising": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW"
+      ],
+      "ms": 251,
+      "bySource": {
+        "NC": 30,
+        "KG": 30,
+        "QQ": 30,
+        "KW": 30
+      },
+      "rows": 120,
+      "linked": 54,
+      "failed": [],
+      "more": true
+    },
+    "hotSongs": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "FA",
+        "GG",
+        "HF",
+        "FS"
+      ],
+      "ms": 1691,
+      "bySource": {
+        "NC": 30,
+        "KG": 60,
+        "QQ": 30,
+        "KW": 30,
+        "MG": 30,
+        "FA": 30,
+        "GG": 20,
+        "HF": 36,
+        "FS": 50
+      },
+      "rows": 316,
+      "linked": 115,
+      "failed": [],
+      "more": true
+    },
+    "new": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "GG",
+        "HF",
+        "QI",
+        "FS"
+      ],
+      "ms": 790,
+      "bySource": {
+        "NC": 30,
+        "KG": 30,
+        "QQ": 30,
+        "KW": 30,
+        "MG": 9,
+        "GG": 20,
+        "HF": 45,
+        "QI": 9,
+        "FS": 116
+      },
+      "rows": 319,
+      "linked": 30,
+      "failed": [],
+      "more": true
+    },
+    "newAlbum": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "MG",
+        "LZ",
+        "DB",
+        "DT",
+        "QI"
+      ],
+      "ms": 796,
+      "bySource": {
+        "NC": 41,
+        "KG": 33,
+        "QQ": 30,
+        "MG": 30,
+        "LZ": 30,
+        "DB": 25,
+        "DT": 3,
+        "QI": 30
+      },
+      "rows": 222,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "singers": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "ME",
+        "QI"
+      ],
+      "ms": 288,
+      "bySource": {
+        "NC": 37,
+        "KG": 57,
+        "QQ": 80,
+        "KW": 60,
+        "MG": 30,
+        "ME": 60,
+        "QI": 30
+      },
+      "rows": 354,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "newRadio": {
+      "registered": [
+        "NC",
+        "QQ",
+        "MG",
+        "ME"
+      ],
+      "ms": 301,
+      "bySource": {
+        "NC": 22,
+        "QQ": 89,
+        "MG": 13,
+        "ME": 30
+      },
+      "rows": 154,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "hotRadio": {
+      "registered": [
+        "NC",
+        "MG",
+        "ME",
+        "DB",
+        "XM"
+      ],
+      "ms": 325,
+      "bySource": {
+        "NC": 21,
+        "MG": 62,
+        "ME": 30,
+        "DB": 45,
+        "XM": 30
+      },
+      "rows": 188,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "program": {
+      "registered": [
+        "NC",
+        "ME"
+      ],
+      "ms": 122,
+      "bySource": {
+        "NC": 30,
+        "ME": 6
+      },
+      "rows": 36,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "mvTop": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "BI",
+        "LZ",
+        "FA",
+        "QI",
+        "HK",
+        "FS"
+      ],
+      "ms": 1602,
+      "bySource": {
+        "NC": 60,
+        "KG": 22,
+        "QQ": 60,
+        "KW": 30,
+        "BI": 20,
+        "LZ": 24,
+        "FA": 176,
+        "QI": 30,
+        "HK": 17,
+        "FS": 30
+      },
+      "rows": 469,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "allPlaylists": {
+      "registered": [
+        "BI"
+      ],
+      "ms": 101,
+      "bySource": {
+        "BI": 9
+      },
+      "rows": 9,
+      "linked": 0,
+      "failed": [],
+      "more": false
+    }
+  }
+}

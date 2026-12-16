@@ -1,0 +1,67 @@
+const numeric = ['NC', 'KG', 'KW', 'MG', 'ME', 'QS', 'DB']
+export function validArtistId(source: string, id: string) {
+  if (source === 'ME' && /^org_[1-9]\d{0,23}$/.test(id)) return true
+  if (numeric.includes(source)) return /^[1-9]\d{0,23}$/.test(id)
+  return (source === 'QQ' || source === 'QI') && /^[a-zA-Z0-9_-]{1,80}$/.test(id)
+}
+export function artistLink(source: string, id: string) {
+  if (!validArtistId(source, id)) return
+  switch (source) {
+    case 'NC':
+      return 'https://music.163.com/#/artist?id=' + id
+    case 'KG':
+      return 'https://www.kugou.com/singer/' + id + '.html'
+    case 'KW':
+      return 'https://www.kuwo.cn/singer_detail/' + id
+    case 'QQ':
+      return 'https://y.qq.com/n/ryqq/singer/' + id
+    case 'QI':
+      return 'https://music.91q.com/artist/' + id
+    case 'ME':
+      return id.startsWith('org_') ? undefined : 'https://www.missevan.com/seiy/' + id
+    case 'DB':
+      return 'https://movie.douban.com/celebrity/' + id + '/'
+  }
+}
+export function artistInput(input: string, source: string) {
+  const raw = input.trim()
+  if (validArtistId(source, raw)) return { source, id: raw }
+  const url = URL.parse(raw)
+  if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return
+  const route = url.hash.startsWith('#/') ? URL.parse(url.hash.slice(1), url.origin) : url
+  if (!route || route.origin !== url.origin) return
+  const path = route.pathname.replace(/\/$/, '')
+  let site = '',
+    id: string | undefined
+  switch (url.hostname.replace(/^www\./, '')) {
+    case 'music.163.com':
+      site = 'NC'
+      if (path === '/artist' || path === '/m/artist') id = route.searchParams.get('id') || ''
+      break
+    case 'kugou.com':
+      site = 'KG'
+      id = path.match(/^\/singer\/(\d+)\.html$/)?.[1]
+      break
+    case 'kuwo.cn':
+      site = 'KW'
+      id = path.match(/^\/singer_detail\/(\d+)$/)?.[1]
+      break
+    case 'y.qq.com':
+      site = 'QQ'
+      id = path.match(/^\/n\/ryqq\/singer\/([\w-]+)$/)?.[1]
+      break
+    case 'music.91q.com':
+      site = 'QI'
+      id = path.match(/^\/artist\/([\w-]+)$/)?.[1]
+      break
+    case 'missevan.com':
+      site = 'ME'
+      id = path.match(/^\/seiy\/(\d+)$/)?.[1]
+      break
+    case 'movie.douban.com':
+      site = 'DB'
+      id = path.match(/^\/celebrity\/(\d+)$/)?.[1]
+      break
+  }
+  if (id && validArtistId(site, id)) return { source: site, id }
+}

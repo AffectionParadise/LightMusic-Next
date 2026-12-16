@@ -10,6 +10,22 @@ type Props = Pick<Shared, 'send' | 'open' | 'en'> & {
   jobs: Job[]
 }
 
+export function MvActions({ track, en, send }: Pick<Props, 'track' | 'en' | 'send'>) {
+  if (!track?.mvId || track.video) return null
+  return (
+    <>
+      <button role="menuitem" onClick={() => send({ type: 'playMv', id: track.id })}>
+        <Icon name="videoInfo" />
+        <span>{en ? 'Play linked MV' : '播放歌曲 MV'}</span>
+      </button>
+      <button role="menuitem" onClick={() => send({ type: 'downloadMv', id: track.id })}>
+        <Icon name="download" />
+        <span>{en ? 'Download linked MV' : '下载歌曲 MV'}</span>
+      </button>
+    </>
+  )
+}
+
 export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   // Lyric-only tasks for the same track have their own job ID.
@@ -76,6 +92,7 @@ export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
         <Icon name="comment" />
         <span>{comments}</span>
       </button>
+      <MvActions track={track} en={en} send={send} />
     </>
   )
 }

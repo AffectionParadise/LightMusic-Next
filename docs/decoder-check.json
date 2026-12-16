@@ -1,74 +1,137 @@
 {
-  "date": "2026-12-16",
-  "version": "0.9.0",
+  "checked": "2026-12-16T10:40:31.782Z",
+  "version": "0.11.0",
   "packaged": true,
   "autoSwitch": false,
   "muted": true,
   "playQuality": 128000,
-  "selection": "Up to six candidates. BI uses the first recommended playlist chart excerpt. QS uses playlist 7103425966566803470. Other sources use new songs.",
+  "selection": "Up to six candidates. Default uses new tracks, BI falls back to the chart excerpt, QS uses a selected playlist or the first recommendation. Search uses 夜曲. Similar uses the first new song. Author starts from a chart entry.",
   "results": {
     "BI": {
       "entries": 3,
       "attempts": 1,
-      "seconds": 2.448,
-      "peak": 3609,
+      "seconds": 2.421333,
+      "peak": 3469,
       "via": "BI"
     },
     "KW": {
       "entries": 30,
-      "attempts": 3,
-      "seconds": 2.360974,
+      "attempts": 1,
+      "seconds": 2.36263,
       "peak": 188,
       "via": "KW"
     },
     "HF": {
-      "entries": 46,
-      "attempts": 2,
-      "seconds": 2.3198,
-      "peak": 47,
+      "entries": 44,
+      "attempts": 1,
+      "seconds": 2.275556,
+      "peak": 234,
       "via": "KW"
     },
-    "GG": {
-      "entries": 20,
-      "attempts": 1,
-      "seconds": 2.36263,
-      "peak": 516,
+    "GG:search": {
+      "entries": 25,
+      "attempts": 2,
+      "seconds": 2.263946,
+      "peak": 281,
       "via": "KW"
     },
     "MG": {
       "entries": 9,
       "attempts": 1,
-      "seconds": 2.480677,
-      "peak": 1031,
+      "seconds": 2.391655,
+      "peak": 47,
       "via": "MG"
     },
     "NC": {
       "entries": 30,
       "attempts": 1,
-      "seconds": 2.096321,
+      "seconds": 2.489837,
       "peak": 234,
       "via": "NC"
     },
     "KG": {
       "entries": 30,
-      "attempts": 1,
-      "seconds": 2.149118,
-      "peak": 141,
-      "via": "KG"
+      "attempts": 6,
+      "error": "no decoded sample"
     },
     "QQ": {
-      "entries": 51,
+      "entries": 30,
       "attempts": 1,
-      "seconds": 2.110113,
+      "seconds": 2.554195,
       "peak": 188,
       "via": "QQ"
     },
     "QS": {
-      "entries": 46,
+      "entries": 30,
       "attempts": 1,
-      "seconds": 2.098503,
+      "seconds": 2.46712,
       "peak": 188,
       "via": "QS"
+    },
+    "QS:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.423583,
+      "peak": 141,
+      "via": "QS"
+    },
+    "BI:author": {
+      "entries": 23,
+      "attempts": 1,
+      "seconds": 2.56,
+      "peak": 141,
+      "via": "BI"
+    },
+    "QQ:similar": {
+      "entries": 4,
+      "attempts": 1,
+      "seconds": 2.087013,
+      "peak": 94,
+      "via": "QQ"
+    },
+    "HF:search": {
+      "entries": 20,
+      "attempts": 2,
+      "seconds": 2.419064,
+      "peak": 328,
+      "via": "KW"
+    },
+    "NC:search": {
+      "entries": 30,
+      "attempts": 2,
+      "seconds": 2.121723,
+      "peak": 47,
+      "via": "NC"
+    },
+    "KW:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.499179,
+      "peak": 375,
+      "via": "KW"
+    },
+    "QI": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.566248,
+      "peak": 141,
+      "via": "QI"
+    },
+    "QI:search": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.130431,
+      "peak": 656,
+      "via": "QI"
+    },
+    "QI:mvTop": {
+      "entries": 30,
+      "attempts": 1,
+      "width": 1280,
+      "height": 720,
+      "seconds": 2.568,
+      "peak": 188,
+      "via": "QI"
     }
   }
 }

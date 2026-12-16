@@ -1,1 +1,5 @@
-{"url":"","publicKey":""}
+{
+  "url": "https://raw.githubusercontent.com/AffectionParadise/LightMusic-Next/main/docs/latest-win-x64.json",
+  "releaseRoot": "https://github.com/AffectionParadise/LightMusic-Next/releases/download/",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA6oXcYi1EGe3la7WFVbP+BozkTSMP4VlUuVfxbcFzI94=\n-----END PUBLIC KEY-----\n"
+}

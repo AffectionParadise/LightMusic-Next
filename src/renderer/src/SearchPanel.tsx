@@ -17,6 +17,11 @@ import {
   Captions
 } from 'lucide-react'
 import { channels, songChannels, otherChannels, programOnly } from '../../shared/sources'
+import { userInput } from '../../shared/user'
+import { radioInput } from '../../shared/radio'
+import { artistInput } from '../../shared/artist'
+import { albumInput } from '../../shared/album'
+import { playlistInput } from '../../shared/playlist'
 import { sourcesFor, supports } from '../../shared/catalogue'
 import type { Shared } from './App'
 import { api } from './audio'
@@ -25,6 +30,12 @@ import { Segments } from './Controls'
 
 export type CatalogueRequest = { kind: string; term: string; source: string; id: number; name?: string }
 export const programStation = (source: string) => programOnly.some((key) => key === source)
+export function sourceMode(key: string): string {
+  if (programStation(key)) return 'programSearch'
+  if (['BI', 'YY', 'HK'].includes(key)) return 'mv'
+  if (['DB', 'DT'].includes(key)) return 'album'
+  return 'music'
+}
 export function searchSources(kind: string) {
   const keys = kind === 'music' ? [...songChannels, ...programOnly, ...otherChannels] : sourcesFor(kind)
   return kind.endsWith('Id') ? keys : ['ALL', ...keys]
@@ -118,7 +129,7 @@ export function SearchPanel({
     playlist: cn('歌单', 'Playlists'),
     lyricSearch: cn('歌词', 'Lyrics'),
     mv: 'MV',
-    radio: source === 'DB' ? cn('电影', 'Movies') : cn('电台', 'Radio'),
+    radio: source === 'DB' ? cn('电影、图书与游戏', 'Movies, books & games') : cn('电台', 'Radio'),
     user: cn('用户', 'Users'),
     playlistId: cn('歌单 ID', 'Playlist ID'),
     rankId: cn('榜单 ID', 'Chart ID'),
@@ -130,6 +141,9 @@ export function SearchPanel({
   const [tips, setTips] = useState<string[]>([])
   const music = kind === 'music',
     byId = kind.endsWith('Id')
+  useEffect(() => {
+    input.current?.setCustomValidity('')
+  }, [kind, source, input, q])
   const history = music ? s.searches : s.catalogSearches[kind] || []
   const inputTerm = q.trim()
   const suggestions = inputTerm ? s.prefs.suggest : s.prefs.hotSearch
@@ -140,8 +154,9 @@ export function SearchPanel({
     let alive = true
     const task = setTimeout(() => {
       const key = inputTerm ? 'suggest' : 'trends'
+      if (!supports(source, key)) return
       void api
-        .discover(key, inputTerm, 1, supports(source, key) ? source : 'NC')
+        .discover(key, inputTerm, 1, source)
         .then((r) => {
           if (alive) setTips([...new Set(r.notes)].filter(Boolean).slice(0, 10))
         })
@@ -202,6 +217,44 @@ export function SearchPanel({
         className="search-field"
         onSubmit={(e) => {
           e.preventDefault()
+          if (kind === 'userId' && !userInput(q, source)) {
+            input.current?.setCustomValidity(
+              cn('请输入当前音源的用户 ID 或完整主页链接', 'Enter a user ID or a full profile URL')
+            )
+            input.current?.reportValidity()
+            return
+          }
+          if (kind === 'radioId' && !radioInput(q, source)) {
+            input.current?.setCustomValidity(
+              cn('请输入当前音源的电台 ID 或完整电台链接', 'Enter a radio ID or a full station URL')
+            )
+            input.current?.reportValidity()
+            return
+          }
+          if (kind === 'artistId' && !artistInput(q, source)) {
+            input.current?.setCustomValidity(
+              cn('请输入当前音源的歌手 ID 或完整歌手链接', 'Enter an artist ID or a full artist URL')
+            )
+            input.current?.reportValidity()
+            return
+          }
+          if (kind === 'albumId' && !albumInput(q, source)) {
+            input.current?.setCustomValidity(
+              cn('请输入当前音源的专辑 ID 或完整专辑链接', 'Enter an album ID or a full album URL')
+            )
+            input.current?.reportValidity()
+            return
+          }
+          if (kind === 'playlistId' && !playlistInput(q, source)) {
+            input.current?.setCustomValidity(
+              cn(
+                '请输入当前音源的歌单 ID 或完整歌单链接',
+                'Enter a playlist ID for this provider or a full playlist URL'
+              )
+            )
+            input.current?.reportValidity()
+            return
+          }
           submit(q.trim())
         }}
       >
@@ -231,11 +284,36 @@ export function SearchPanel({
           </select>
         </label>
         <input
-          list={music ? undefined : 'catalog-history'}
+          type="text"
+          spellCheck={false}
           autoComplete="off"
-          maxLength={music ? 120 : 180}
+          maxLength={
+            kind === 'playlistId' ||
+            kind === 'albumId' ||
+            kind === 'artistId' ||
+            kind === 'radioId' ||
+            kind === 'userId'
+              ? 2000
+              : music
+                ? 120
+                : 180
+          }
           ref={input}
-          placeholder={text}
+          placeholder={
+            kind === 'playlistId'
+              ? cn('输入歌单 ID 或粘贴完整歌单链接', 'Playlist ID or full playlist URL')
+              : kind === 'userId'
+                ? cn('输入用户 ID 或粘贴完整主页链接', 'User ID or full profile URL')
+                : kind === 'radioId'
+                  ? cn('输入电台 ID 或粘贴完整电台链接', 'Radio ID or full station URL')
+                  : kind === 'artistId'
+                    ? cn('输入歌手 ID 或粘贴完整歌手链接', 'Artist ID or full artist URL')
+                    : kind === 'albumId'
+                      ? cn('输入专辑 ID 或粘贴完整专辑链接', 'Album ID or full album URL')
+                      : kind === 'lyricSearch'
+                        ? cn('输入记得的一句歌词', 'Enter a line you remember')
+                        : text
+          }
           aria-label={text}
           value={q}
           onChange={(e) => edit(e.target.value)}
@@ -247,13 +325,6 @@ export function SearchPanel({
             }
           }}
         />
-        {!music && (
-          <datalist id="catalog-history">
-            {history.map((x) => (
-              <option key={x} value={x} />
-            ))}
-          </datalist>
-        )}
         {q && (
           <button
             type="button"

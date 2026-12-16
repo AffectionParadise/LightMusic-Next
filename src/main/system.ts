@@ -1,5 +1,6 @@
 import { ProxyAgent, setGlobalDispatcher, getGlobalDispatcher } from 'undici'
 import { validProxy } from '../shared/keys'
+import { opendir, lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { unlinkSync, readdirSync, lstatSync } from 'node:fs'
 const direct = getGlobalDispatcher()
@@ -10,6 +11,22 @@ export function proxy(url: string) {
   current = url ? new ProxyAgent(url) : undefined
   setGlobalDispatcher(current || direct)
   void old?.close().catch(() => {})
+}
+// Do not follow links or count user files outside the app's managed cache.
+export async function cacheUsage(dir: string) {
+  const sizes = { pcm: 0, images: 0, other: 0 }
+  for await (const entry of await opendir(dir)) {
+    if (!entry.isFile()) continue
+    const file = await lstat(join(dir, entry.name)).catch(() => undefined)
+    if (!file?.isFile() || file.nlink !== 1) continue
+    const key = /^[a-f0-9]{64}\.wav$/.test(entry.name)
+      ? 'pcm'
+      : /\.(jpe?g|webp|png|gif|avif)$/i.test(entry.name)
+        ? 'images'
+        : 'other'
+    sizes[key] += file.size
+  }
+  return sizes
 }
 export function trimCache(dir: string, mib: number, keep = '') {
   const files = readdirSync(dir)

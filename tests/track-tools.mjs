@@ -28,22 +28,35 @@ try {
       const network = globalThis.fetch
       globalThis.fetch = async (input, init) => {
         const u = new URL(input)
-        if (u.pathname === '/api/search/get' && u.searchParams.get('type') === '1004') {
-          const offset = Number(u.searchParams.get('offset'))
-          if (!u.searchParams.get('s')?.includes('示例曲目')) throw Error('Missing search term')
-          return Response.json({
-            code: 200,
-            result: {
-              mvs: [{ id: 34 + offset, name: '示例视频 ' + offset, artistName: '测试', duration: 90000 }]
-            }
-          })
-        }
-        if (u.pathname === '/api/search/get')
+        if (u.pathname === '/eapi/cloudsearch/pc') {
+          const decipher = process
+            .getBuiltinModule('node:crypto')
+            .createDecipheriv('aes-128-ecb', 'e82ckenh8dichen8', null)
+          const { s, type, offset } = JSON.parse(
+            Buffer.concat([
+              decipher.update(Buffer.from(String(init?.body).slice(7), 'hex')),
+              decipher.final()
+            ])
+              .toString()
+              .split('-36cd479b6b5-')[1]
+          )
+          if (type === 1014) return Response.json({ code: 200, result: { videos: [] } })
+          if (type === 1004) {
+            if (!s.includes('示例曲目')) throw Error('Missing search term')
+            const mvs = Array.from({ length: offset === 0 ? 30 : offset === 30 ? 1 : 0 }, (_, i) => ({
+              id: 34 + offset + i,
+              name: '示例视频 ' + (offset + i),
+              artistName: '测试',
+              duration: 90000
+            }))
+            return Response.json({ code: 200, result: { mvs } })
+          }
           return Response.json({
             result: {
               songs: [{ id: 186016, name: '示例曲目', artists: [{ name: '测试' }], duration: 220000 }]
             }
           })
+        }
         if (live) return network(input, init)
         if (u.pathname === '/api/music/sheet/list/v1')
           return Response.json({
@@ -101,7 +114,13 @@ try {
     await list.first().click()
     await w.waitForFunction(() => document.querySelector('.score-view img')?.naturalWidth > 0)
     await w.getByRole('button', { name: '放大', exact: true }).last().click()
-    assert.equal(await w.locator('.score-view img').evaluate((el) => el.style.width), '125%')
+    assert.equal(
+      await w
+        .locator('.score-view img')
+        .first()
+        .evaluate((el) => el.style.width),
+      '125%'
+    )
     await w.keyboard.press('ArrowRight')
     await w.getByAltText('钢琴谱 · 2').waitFor()
     await w.keyboard.press('Escape')
@@ -117,8 +136,10 @@ try {
     const videos = w.getByRole('dialog', { name: 'MV', exact: true })
     await videos.getByText('示例视频 0', { exact: true }).waitFor()
     await videos.getByLabel('视频来源').selectOption('NC')
-    await videos.getByRole('button', { name: '下一页' }).click()
+    await videos.getByText('示例视频 29', { exact: true }).waitFor()
+    await videos.locator('.body').evaluate((el) => (el.scrollTop = el.scrollHeight))
     await videos.getByText('示例视频 30', { exact: true }).waitFor()
+    assert.equal(await videos.getByText('示例视频 0', { exact: true }).count(), 1)
     await videos.getByRole('button', { name: '关闭', exact: true }).click()
     console.log('PASS MV search from track, filter by source and paginate')
   }

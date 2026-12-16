@@ -1,0 +1,68 @@
+{
+  "checked": "2026-12-16T13:00:19.364Z",
+  "version": "0.15.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "First new album or first album search result for 夜曲 (KW and QS), up to six candidates.",
+  "results": {
+    "NC:album": {
+      "entries": 1,
+      "attempts": 1,
+      "seconds": 2.403265,
+      "peak": 609,
+      "via": "NC"
+    },
+    "KG:album": {
+      "entries": 1,
+      "attempts": 1,
+      "seconds": 2.493243,
+      "peak": 609,
+      "via": "KG"
+    },
+    "QQ:album": {
+      "entries": 4,
+      "attempts": 1,
+      "seconds": 2.333605,
+      "peak": 234,
+      "via": "QQ"
+    },
+    "KW:album": {
+      "entries": 1,
+      "attempts": 1,
+      "seconds": 2.870567,
+      "peak": 609,
+      "via": "KW"
+    },
+    "MG:album": {
+      "entries": 10,
+      "attempts": 1,
+      "seconds": 2.310385,
+      "peak": 234,
+      "via": "MG"
+    },
+    "QI:album": {
+      "entries": 1,
+      "attempts": 1,
+      "seconds": 2.36263,
+      "peak": 281,
+      "via": "QI"
+    },
+    "QS:album": {
+      "entries": 1,
+      "attempts": 1,
+      "seconds": 2.380045,
+      "peak": 703,
+      "via": "QS"
+    },
+    "LZ:album": {
+      "entries": 26,
+      "attempts": 1,
+      "seconds": 2.258667,
+      "peak": 375,
+      "via": "LZ"
+    }
+  }
+}

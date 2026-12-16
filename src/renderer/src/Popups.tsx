@@ -346,7 +346,15 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
 
 // Portal the second menu outside its scrollable parent. A brief grace period
 // lets the pointer cross the gap or move diagonally towards a distant item.
-export function Submenu({ label, children }: { label: string; children: ReactNode }) {
+export function Submenu({
+  label,
+  icon = 'add',
+  children
+}: {
+  label: string
+  icon?: IconName
+  children: ReactNode
+}) {
   const trigger = useRef<HTMLButtonElement>(null)
   const [visible, show] = useState(false)
   const timer = useRef(0)
@@ -387,7 +395,7 @@ export function Submenu({ label, children }: { label: string; children: ReactNod
           show(true)
         }}
       >
-        <Icon name="add" />
+        <Icon name={icon} />
         <span>{label}</span>
         <Icon name="pageNext" />
       </button>
@@ -405,12 +413,14 @@ export function Choice({
   children,
   active,
   click,
+  hint,
   toggle = false
 }: {
   icon: IconName
   children: ReactNode
   active?: boolean
   click: () => void
+  hint?: string
   toggle?: boolean
 }) {
   return (
@@ -419,6 +429,8 @@ export function Choice({
       aria-checked={active}
       onClick={click}
       data-keep={toggle || undefined}
+      data-tip={hint}
+      aria-description={hint}
     >
       <Icon name={icon} />
       <span>{children}</span>

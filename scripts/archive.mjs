@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream, writeFileSync, existsSync, readdirSync } from 'node:fs'
+import { createReadStream, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 const base = resolve('dist/win-unpacked'),
   name = 'LightMusic-Electron-win-x64.zip',
@@ -20,4 +20,6 @@ const hash = createHash('sha256')
 for await (const bytes of createReadStream(zip)) hash.update(bytes)
 const sum = hash.digest('hex')
 writeFileSync(zip + '.sha256', sum + '  ' + name + '\n')
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+writeFileSync(zip + '.version', version + ' ' + sum + '\n')
 console.log(zip, sum)

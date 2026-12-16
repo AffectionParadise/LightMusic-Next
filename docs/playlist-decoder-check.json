@@ -1,0 +1,65 @@
+{
+  "checked": "2026-12-16T10:40:59.159Z",
+  "version": "0.11.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "First recommended playlist per site, up to six candidates. BI can contain only a chart excerpt.",
+  "results": {
+    "NC:playlist": {
+      "entries": 30,
+      "attempts": 3,
+      "seconds": 2.411973,
+      "peak": 281,
+      "via": "NC"
+    },
+    "KG:playlist": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "QQ:playlist": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.011429,
+      "peak": 94,
+      "via": "QQ"
+    },
+    "KW:playlist": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.423442,
+      "peak": 141,
+      "via": "KW"
+    },
+    "MG:playlist": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.382948,
+      "peak": 328,
+      "via": "MG"
+    },
+    "BI:playlist": {
+      "entries": 3,
+      "attempts": 1,
+      "seconds": 2.530667,
+      "peak": 94,
+      "via": "BI"
+    },
+    "QI:playlist": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.410667,
+      "peak": 47,
+      "via": "QI"
+    },
+    "QS:playlist": {
+      "entries": 16,
+      "attempts": 1,
+      "seconds": 2.391141,
+      "peak": 328,
+      "via": "QS"
+    }
+  }
+}

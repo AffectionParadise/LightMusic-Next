@@ -1,0 +1,171 @@
+{
+  "date": "2026-12-16T12:20:27.976Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "KG:artistMV@1": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.04678,
+        "peak": 188,
+        "via": "KG",
+        "width": 1280,
+        "height": 720,
+        "frames": 56
+      },
+      "download": {
+        "index": 1,
+        "bytes": 15344860,
+        "format": "mp4",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.249836,
+          "peak": 94,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    },
+    "NC:hotRadio@1": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "error": "decode timeout"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 17828511,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.273275,
+          "peak": 422,
+          "via": "local"
+        }
+      }
+    },
+    "FS:search": {
+      "attempts": 1,
+      "entries": 10,
+      "play": {
+        "index": 1,
+        "seconds": 2.162358,
+        "peak": 469,
+        "via": "FS"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 788449,
+        "format": "mp3",
+        "via": "FS",
+        "reopened": {
+          "seconds": 2.273328,
+          "peak": 469,
+          "via": "local"
+        }
+      }
+    },
+    "KG:new@1": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.173504,
+        "peak": 188,
+        "via": "KG"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 3866320,
+        "format": "mp3",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.273177,
+          "peak": 188,
+          "via": "local"
+        }
+      }
+    },
+    "QQ:search": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 4,
+        "seconds": 2.110486,
+        "peak": 375,
+        "via": "QQ"
+      },
+      "download": {
+        "index": 4,
+        "bytes": 1738477,
+        "format": "mp3",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.274526,
+          "peak": 375,
+          "via": "local"
+        }
+      }
+    },
+    "KW:instrumental": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 10,
+        "seconds": 2.273464,
+        "peak": 844,
+        "via": "KW"
+      },
+      "download": {
+        "index": 10,
+        "bytes": 2664782,
+        "format": "m4a",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.310479,
+          "peak": 844,
+          "via": "local"
+        }
+      }
+    },
+    "QQ:mv@2": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 2,
+        "seconds": 2.16835,
+        "peak": 1125,
+        "via": "QQ",
+        "width": 1280,
+        "height": 720,
+        "frames": 60
+      },
+      "download": {
+        "index": 2,
+        "bytes": 42838903,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.272653,
+          "peak": 1031,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    }
+  },
+  "version": "0.14.0"
+}

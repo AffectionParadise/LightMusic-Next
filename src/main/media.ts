@@ -1,6 +1,9 @@
 import { lxStream } from './lx'
+import { fonts } from '../shared/fonts'
 import { preferredAudio } from '../shared/quality'
 import { join, extname, basename } from 'node:path'
+import { meHls } from '../services/meAudio'
+import { qiVideo } from '../services/qiVideo'
 import { manifest, segment } from '../services/hls'
 import { Worker } from 'node:worker_threads'
 import { createReadStream } from 'node:fs'
@@ -9,8 +12,8 @@ import { stat, rename, unlink } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { net, protocol } from 'electron'
-import type { Local, Prefs } from '../shared/model'
-import { deliveredSource, qualityLabel, stream } from '../services/online'
+import type { Local, Prefs, LxPlayback } from '../shared/model'
+import { deliveredSource, qualityLabel, stream, preferLosslessStream } from '../services/online'
 import catalog from '../shared/catalog.json'
 export function scan(roots: string[], prefs: Prefs, dir: string): Promise<Local[]> {
   return new Promise((resolve, reject) => {
@@ -24,13 +27,50 @@ export function scan(roots: string[], prefs: Prefs, dir: string): Promise<Local[
     })
   })
 }
+export async function playbackStream(
+  track: Local,
+  range: string | null,
+  signal: AbortSignal,
+  prefs: Prefs,
+  report?: (lx: LxPlayback) => void
+) {
+  const level = preferredAudio(prefs)
+  const native = async (probe: AbortSignal) => ({
+    response: await stream(
+      track,
+      range,
+      probe,
+      track.video ? prefs.mvQuality : level,
+      'play',
+      true,
+      prefs.javaResolvers
+    )
+  })
+  let lx: LxPlayback | undefined
+  const first = await lxStream(track, range, signal, level, prefs.mediaTimeout * 1000, (result) => {
+    lx = result
+  })
+  const { response } = first
+    ? await preferLosslessStream({ response: first }, level, signal, native)
+    : await native(signal)
+  if (lx) report?.({ ...lx, used: response === first })
+  return response
+}
+
 export function setupProtocol(
   root: string,
   cache: string,
   get: (id: string) => Local | undefined,
   art: (id: string) => string | undefined,
-  prefs: () => Prefs,
-  quality: (id: string, track: Local, label: string, via?: string) => void,
+  prefs: (mediaId?: string) => Prefs,
+  quality: (
+    id: string,
+    track: Local,
+    label: string,
+    via?: string,
+    lx?: LxPlayback,
+    session?: string | null
+  ) => void,
   watch?: (id: string, track: Local) => (e?: unknown, timeout?: boolean) => void
 ) {
   protocol.handle('light', async (req) => {
@@ -41,6 +81,19 @@ export function setupProtocol(
     if (range && /^bytes=\d*-\d*$/.test(range)) headers.set('Range', range)
     try {
       let file = ''
+      if (u.host === 'font') {
+        const font = fonts.find((item) => item.key === id)
+        if (!font || u.pathname !== '/' + font.key || req.method !== 'GET')
+          return new Response(null, { status: 404 })
+        const response = await net.fetch(pathToFileURL(join(root, 'fonts', font.file)).href)
+        return new Response(response.body, {
+          headers: {
+            'Content-Type': font.file.endsWith('.otf') ? 'font/otf' : 'font/ttf',
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'public,max-age=86400'
+          }
+        })
+      }
       // A separate local origin keeps Pixi and community scripts away from the
       // preload bridge. Only files emitted by the visualizer build are served.
       if (u.host === 'folia') {
@@ -57,7 +110,7 @@ export function setupProtocol(
         const policy = new Headers(response.headers)
         policy.set(
           'Content-Security-Policy',
-          "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: light://cover light://art; font-src 'self' data: blob:; connect-src 'self' data: blob: light://cover light://art; frame-src 'self' blob:; worker-src 'self' blob:; base-uri 'self' about:"
+          "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: light://cover light://art; font-src 'self' light://font data: blob:; connect-src 'self' data: blob: light://cover light://art; frame-src 'self' blob:; worker-src 'self' blob:; base-uri 'self' about:"
         )
         return new Response(response.body, { headers: policy })
       }
@@ -87,6 +140,30 @@ export function setupProtocol(
       if (u.host === 'cover' && /^[a-f0-9]{64}\.(png|jpeg|webp|bmp|gif|avif)$/.test(id))
         file = join(cache, id)
       const t = get(id)
+      if (u.host === 'hls' && t?.source === 'ME' && !t.path && !t.video && req.method === 'GET') {
+        const token = u.pathname.split('/')[2]
+        const settings = prefs(id)
+        const timeout = AbortSignal.timeout(settings.mediaTimeout * 1000)
+        const signal = AbortSignal.any([req.signal, timeout])
+        const level = preferredAudio(settings)
+        const report = watch?.(id, t)
+        try {
+          const result = await meHls(t, token, typeof level === 'number' ? level : 999000, signal)
+          if (result.ok && token === 'index.m3u8') {
+            report?.()
+            quality(id, t, 'HLS', undefined, undefined, u.searchParams.get('session'))
+          }
+          return result
+        } catch (e) {
+          if (!req.signal.aborted) report?.(e, timeout.aborted)
+          return new Response(null, { status: 422, headers: { 'Access-Control-Allow-Origin': '*' } })
+        }
+      }
+      if (u.host === 'hls' && t?.source === 'QI' && t.video && !t.path && req.method === 'GET') {
+        const token = u.pathname.split('/')[2]
+        const signal = AbortSignal.any([req.signal, AbortSignal.timeout(prefs().mediaTimeout * 1000)])
+        return await qiVideo(t, token, prefs().mvQuality, signal, headers.get('range'))
+      }
       if (u.host === 'hls' && t?.path && t.format === 'M3U8') {
         const token = u.pathname.split('/')[2]
         file = token === 'index.m3u8' ? t.path : segment(id, token) || ''
@@ -105,12 +182,10 @@ export function setupProtocol(
           // Stop timing after the first response. A healthy stream can last hours.
           const signal = AbortSignal.any([req.signal, deadline.signal])
           const range = headers.get('range')
-          const level = preferredAudio(prefs())
-          const r = await lxStream(t, range, signal, level, prefs().mediaTimeout * 1000)
-            .then(
-              (response) =>
-                response ?? stream(t, range, signal, t.video ? prefs().mvQuality : level, 'play', true)
-            )
+          let lx: LxPlayback | undefined
+          const r = await playbackStream(t, range, signal, prefs(id), (result) => {
+            lx = result
+          })
             .catch((e) => {
               if (!req.signal.aborted) report?.(e, deadline.signal.aborted)
               throw e
@@ -118,7 +193,14 @@ export function setupProtocol(
             .finally(() => clearTimeout(timer))
           report?.()
           const source = deliveredSource(t, r)
-          quality(id, t, qualityLabel(t, r), source === t.source ? undefined : source)
+          quality(
+            id,
+            t,
+            qualityLabel(t, r),
+            source === t.source ? undefined : source,
+            lx,
+            u.searchParams.get('session')
+          )
           const h = new Headers({
             'Access-Control-Allow-Origin': '*',
             'Content-Type': r.headers.get('content-type') || (t.video ? 'video/mp4' : 'audio/mpeg')

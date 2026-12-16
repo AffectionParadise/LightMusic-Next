@@ -258,12 +258,12 @@
   border-radius: 9px;
   text-align: left;
 }
-.mini-list img {
+.mini-list button > img {
   width: 32px;
   height: 32px;
   border-radius: 6px;
 }
-.mini-list span {
+.mini-list button > span:not([data-quality]) {
   flex: 1;
   min-width: 0;
 }
@@ -348,7 +348,8 @@
 .mini-flag svg,
 .mini-style-link svg,
 .mini-flag .control-icon,
-.mini-actions svg {
+.mini-actions svg,
+.mini-actions .control-icon {
   width: 15px;
   height: 15px;
   stroke-width: 1.85;
@@ -357,7 +358,7 @@
   margin-left: auto;
   color: var(--muted);
 }
-.mini-flag i {
+.mini-flag .mini-toggle {
   display: block;
   margin-left: auto;
   width: 26px;
@@ -367,7 +368,7 @@
   border-radius: 10px;
   transition: background 0.16s;
 }
-.mini-flag i::after {
+.mini-flag .mini-toggle::after {
   content: '';
   display: block;
   width: 9px;
@@ -376,10 +377,10 @@
   background: var(--fg);
   transition: translate 0.16s;
 }
-.mini-flag[aria-checked='true'] i {
+.mini-flag[aria-checked='true'] .mini-toggle {
   background: var(--accent);
 }
-.mini-flag[aria-checked='true'] i::after {
+.mini-flag[aria-checked='true'] .mini-toggle::after {
   background: var(--base);
   translate: 11px;
 }

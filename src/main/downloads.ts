@@ -1,14 +1,22 @@
 import { dialog, shell } from 'electron'
-import type { Job } from '../shared/model'
+import type { Job, Local, Prefs } from '../shared/model'
 import { acceptsJob, downloadName, extensions, type JobAction } from '../shared/download'
 import { fileStem } from '../core/naming'
-import { lyricDownload } from '../core/lyrics'
+import type { SourceLyrics, LyricAsset } from '../services/sourceLyrics'
+import { isLyricFormat } from '../shared/lyricFiles'
 import { constants, createWriteStream } from 'node:fs'
 import { mkdir, link, unlink, open, lstat, copyFile, realpath } from 'node:fs/promises'
 import { join, basename, extname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { NotAvailable } from '../services/mediaSources'
-import { deliveredSource, qualityLabel, stream, lyrics, alternatives, mediaIssue } from '../services/online'
+import { EmptyMediaLink, NotAvailable } from '../services/mediaSources'
+import {
+  deliveredSource,
+  qualityLabel,
+  stream,
+  lyrics,
+  alternativeBatches,
+  mediaIssue
+} from '../services/online'
 import type { Library } from './library'
 async function publish(temp: string, target: string) {
   try {
@@ -26,7 +34,7 @@ async function matchesFile(path: string, job: Job) {
   const size = job.total || job.bytes
   if (
     !downloadName(basename(path)) ||
-    !extensions(job.kind).includes(ext) ||
+    (job.kind === 'lyrics' ? !isLyricFormat(ext) : !extensions(job.kind).includes(ext)) ||
     (job.format && ext !== job.format)
   )
     return false
@@ -34,7 +42,7 @@ async function matchesFile(path: string, job: Job) {
     .then((s) => s.isFile() && s.size > 0 && (!size || s.size === size))
     .catch(() => false)
 }
-async function writeNew(path: string, text: string, signal: AbortSignal, owned: () => void) {
+async function writeNew(path: string, text: Buffer, signal: AbortSignal, owned: () => void) {
   const handle = await open(path, 'wx')
   owned()
   try {
@@ -43,6 +51,166 @@ async function writeNew(path: string, text: string, signal: AbortSignal, owned: 
     await handle.close()
   }
 }
+
+// Use the final audio/lyric stem, including automatic renames. Failure or
+// cancellation of a companion file must never replace an existing file.
+async function publishSidecar(dir: string, stem: string, asset: LyricAsset, signal: AbortSignal) {
+  const part = join(dir, crypto.randomUUID() + '.part')
+  let owned = false
+  try {
+    signal.throwIfAborted()
+    await writeNew(part, asset.bytes, signal, () => {
+      owned = true
+    })
+    signal.throwIfAborted()
+    await publish(part, stem + '.' + asset.format)
+    return true
+  } catch {
+    return false
+  } finally {
+    if (owned) await unlink(part).catch(() => {})
+  }
+}
+
+async function companions(
+  dir: string,
+  stem: string,
+  source: SourceLyrics,
+  prefs: Prefs,
+  signal: AbortSignal
+) {
+  if (prefs.downloadLyricTracks) {
+    for (const key of ['trans', 'roma'] as const) {
+      const asset = source.tracks[key]
+      if (asset) await publishSidecar(dir, stem + '.' + key, asset, signal)
+    }
+  }
+  if (prefs.lyricLrcCopy && source.native.format !== 'lrc' && /\[\d+:\d+/.test(source.lyric)) {
+    const bytes = Buffer.from(source.lyric.replace(/<-?\d+,-?\d+>/g, ''))
+    await publishSidecar(dir, stem, { format: 'lrc', bytes }, signal)
+  }
+}
+
+// The entire transfer belongs to a single recording. A 200 response by itself
+// cannot commit a source switch. Each attempt has an independent idle deadline.
+async function transfer(
+  recording: Local,
+  job: Job,
+  prefs: Prefs,
+  temp: string,
+  control: AbortSignal,
+  owned: () => void,
+  refresh: () => void
+) {
+  control.throwIfAborted()
+  job.bytes = job.total = 0
+  job.actualSource = recording.source
+  delete job.actualQuality
+  const stalled = new AbortController()
+  const idle = setTimeout(() => stalled.abort(), prefs.mediaTimeout * 1000)
+  const restartTimer = () => idle.refresh()
+  const signal = AbortSignal.any([control, stalled.signal])
+  try {
+    const r = await stream(
+      recording,
+      null,
+      signal,
+      recording.video ? prefs.mvDownloadQuality : prefs.downloadQuality,
+      'download',
+      false,
+      prefs.javaResolvers
+    )
+    job.actualSource = deliveredSource(recording, r)
+    job.actualQuality = qualityLabel(recording, r)
+    const mime = r.headers.get('content-type') || ''
+    const ext = recording.video
+      ? '.mp4'
+      : /flac/i.test(mime)
+        ? '.flac'
+        : /mp4/i.test(mime)
+          ? '.m4a'
+          : /aac/i.test(mime)
+            ? '.aac'
+            : '.mp3'
+    if (!r.body || r.status !== 200 || r.headers.has('content-range')) {
+      await r.body?.cancel()
+      throw Error(r.status === 206 || r.headers.has('content-range') ? 'incomplete' : 'HTTP ' + r.status)
+    }
+    restartTimer()
+    job.total = Number(r.headers.get('content-length')) || 0
+    const writer = createWriteStream(temp, { flags: 'wx' })
+    writer.once('open', owned)
+    let last = performance.now()
+    const timer = setInterval(() => {
+      const now = performance.now()
+      job.speed = Math.round(((writer.bytesWritten - job.bytes) * 1000) / Math.max(1, now - last))
+      last = now
+      job.bytes = writer.bytesWritten
+      refresh()
+    }, 500)
+    const reader = r.body.getReader()
+    const cancel = () => {
+      void reader.cancel().catch(() => {})
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    writer.once('error', cancel)
+    async function* chunks() {
+      // Some CDNs send login pages with a 200 response and an audio content type.
+      let prefix = Buffer.alloc(0)
+      try {
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) return
+          if (!value.length) continue
+          restartTimer()
+          if (prefix.length < 128) {
+            prefix = Buffer.concat([prefix, value.subarray(0, 128 - prefix.length)])
+            if (/^[\s\uFEFF]*(?:[<{\[]|#EXTM3U)/i.test(prefix.toString('utf8'))) throw new NotAvailable()
+          }
+          yield value
+        }
+      } finally {
+        await reader.cancel().catch(() => {})
+      }
+    }
+    try {
+      await pipeline(chunks(), writer, { signal })
+      signal.throwIfAborted()
+    } finally {
+      signal.removeEventListener('abort', cancel)
+      clearInterval(timer)
+      delete job.speed
+      // A rejected first chunk can race the file open. Close before unlinking on Windows.
+      if (!writer.closed) await new Promise<void>((resolve) => writer.once('close', resolve))
+    }
+    job.bytes = writer.bytesWritten
+    if (!job.bytes || (job.total && job.bytes !== job.total)) throw Error('incomplete')
+    if (!job.total) job.total = job.bytes
+    return ext
+  } catch (error) {
+    control.throwIfAborted()
+    if (stalled.signal.aborted) throw new DOMException('Download timed out', 'TimeoutError')
+    throw error
+  } finally {
+    clearTimeout(idle)
+  }
+}
+
+function retryDownload(error: unknown) {
+  if (error instanceof EmptyMediaLink) return true
+  if (error instanceof NotAvailable || !(error instanceof Error)) return false
+  if (/^(?:(?:HTTP|schema) (?:401|402|403|405|412|429|451)|restricted)$/.test(error.message)) return false
+  // Changing providers cannot recover a disk, filename or permission error.
+  const code = (error as NodeJS.ErrnoException).code
+  return (
+    error.name === 'TimeoutError' ||
+    !code ||
+    /^(?:ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|EHOSTUNREACH|EAI_AGAIN|ENOTFOUND|EPIPE|UND_ERR_.*|ERR_STREAM_PREMATURE_CLOSE)$/.test(
+      code
+    )
+  )
+}
+
 export class Downloads {
   running = new Map<string, AbortController>()
   constructor(
@@ -180,137 +348,76 @@ export class Downloads {
       dir = (job.kind === 'video' && this.lib.videoFolder) || this.lib.folder
     const temp = join(dir, crypto.randomUUID() + '.part')
     let ownTemp = false
-    let idle: NodeJS.Timeout | undefined
-    const stalled = new AbortController()
-    const restartTimer = () => {
-      if (idle) idle.refresh()
-      else idle = setTimeout(() => stalled.abort(), this.lib.s.prefs.mediaTimeout * 1000)
-    }
     const run = async () => {
       await mkdir(dir, { recursive: true })
       control.signal.throwIfAborted()
       let ext = '.mp3',
         recording = t
+      let source: SourceLyrics | undefined
       if (job.kind === 'lyrics') {
-        const file = lyricDownload(
-          (await lyrics(t, control.signal))?.lyric,
-          this.lib.s.prefs.verbatimTimeline
-        )
-        if (!file) throw Error()
-        const { text } = file
-        ext = file.ext
-        await writeNew(temp, text, control.signal, () => {
+        source = await lyrics(t, control.signal)
+        if (!source) throw Error()
+        const { bytes, format } = source.native
+        ext = '.' + format
+        await writeNew(temp, bytes, control.signal, () => {
           ownTemp = true
         })
-        job.bytes = job.total = Buffer.byteLength(text)
+        job.bytes = job.total = bytes.length
       } else {
         const prefs = this.lib.s.prefs
-        const signal = AbortSignal.any([control.signal, stalled.signal])
-        restartTimer()
-        const request = (song: typeof t) =>
-          stream(song, null, signal, t.video ? prefs.mvDownloadQuality : prefs.downloadQuality, 'download')
-        let r: Response
+        const attempt = async (track: Local) => {
+          control.signal.throwIfAborted()
+          if (ownTemp) {
+            // The previous writer has closed. Never append different recordings,
+            // or delete a .part file when exclusive creation failed.
+            await unlink(temp)
+            ownTemp = false
+          }
+          ext = await transfer(
+            track,
+            job,
+            prefs,
+            temp,
+            control.signal,
+            () => {
+              ownTemp = true
+            },
+            this.refresh
+          )
+          recording = track
+        }
         try {
-          r = await request(t)
+          await attempt(t)
         } catch (error) {
-          signal.throwIfAborted()
-          if (
-            !prefs.downloadSwitch ||
-            t.video ||
-            t.source === 'ME' ||
-            error instanceof NotAvailable ||
-            (error instanceof Error && /^(?:HTTP (?:401|402|403|451)|restricted)$/.test(error.message))
-          )
-            throw error
-          const choices = await alternatives(t, signal)
-          let next: Response | undefined
-          for (const candidate of choices) {
-            signal.throwIfAborted()
-            restartTimer()
-            const response = await request(candidate).catch(() => undefined)
-            if (response?.status === 200 && response.body && !response.headers.has('content-range')) {
-              next = response
-              recording = candidate
-              job.actualSource = candidate.source
-              break
-            }
-            await response?.body?.cancel()
-          }
-          if (!next) throw error
-          r = next
-        }
-        job.actualSource = deliveredSource(recording, r)
-        job.actualQuality = qualityLabel(recording, r)
-        const mime = r.headers.get('content-type') || ''
-        ext = t.video
-          ? '.mp4'
-          : /flac/i.test(mime)
-            ? '.flac'
-            : /mp4/i.test(mime)
-              ? '.m4a'
-              : /aac/i.test(mime)
-                ? '.aac'
-                : '.mp3'
-        if (!r.body || r.status !== 200 || r.headers.has('content-range')) {
-          await r.body?.cancel()
-          throw Error(
-            r.status === 206 || r.headers.has('content-range') ? 'incomplete' : 'HTTP ' + r.status
-          )
-        }
-        restartTimer()
-        job.total = Number(r.headers.get('content-length')) || 0
-        const writer = createWriteStream(temp, { flags: 'wx' })
-        writer.once('open', () => {
-          ownTemp = true
-        })
-        let last = performance.now()
-        const timer = setInterval(() => {
-          const now = performance.now()
-          job.speed = Math.round(((writer.bytesWritten - job.bytes) * 1000) / Math.max(1, now - last))
-          last = now
-          job.bytes = writer.bytesWritten
-          this.refresh()
-        }, 500)
-        const reader = r.body.getReader()
-        const cancel = () => {
-          void reader.cancel().catch(() => {})
-        }
-        signal.addEventListener('abort', cancel, { once: true })
-        writer.once('error', cancel)
-        async function* chunks() {
-          // Some CDNs send login pages with a 200 response and an audio content type.
-          let prefix = Buffer.alloc(0)
-          try {
-            for (;;) {
-              const { done, value } = await reader.read()
-              if (done) return
-              if (!value.length) continue
-              restartTimer()
-              if (prefix.length < 128) {
-                prefix = Buffer.concat([prefix, value.subarray(0, 128 - prefix.length)])
-                if (/^[\s\uFEFF]*(?:[<{\[]|#EXTM3U)/i.test(prefix.toString('utf8')))
-                  throw new NotAvailable()
+          control.signal.throwIfAborted()
+          if (!prefs.downloadSwitch || t.video || t.source === 'ME' || !retryDownload(error)) throw error
+          let recovered = false
+          for await (const batch of alternativeBatches(t, control.signal, 'download')) {
+            for (const candidate of batch) {
+              control.signal.throwIfAborted()
+              try {
+                await attempt(candidate)
+                recovered = true
+                break
+              } catch (failure) {
+                control.signal.throwIfAborted()
+                // A refusal from a candidate excludes that recording. A local
+                // write failure stops the job, regardless of the candidate.
+                if (
+                  !(failure instanceof NotAvailable) &&
+                  !retryDownload(failure) &&
+                  !(
+                    failure instanceof Error &&
+                    /^(?:HTTP (401|402|403|451)|restricted)$/.test(failure.message)
+                  )
+                )
+                  throw failure
               }
-              yield value
             }
-          } finally {
-            await reader.cancel().catch(() => {})
+            if (recovered) break
           }
+          if (!recovered) throw error
         }
-        try {
-          await pipeline(chunks(), writer, { signal })
-          signal.throwIfAborted()
-        } finally {
-          signal.removeEventListener('abort', cancel)
-          clearTimeout(idle)
-          clearInterval(timer)
-          delete job.speed
-          // A rejected first chunk can race the file open. Close before unlinking on Windows.
-          if (!writer.closed) await new Promise<void>((resolve) => writer.once('close', resolve))
-        }
-        job.bytes = writer.bytesWritten
-        if (!job.bytes || (job.total && job.bytes !== job.total)) throw Error('incomplete')
-        if (!job.total) job.total = job.bytes
       }
       const { downloadPattern, duplicate } = this.lib.s.prefs
       const base = fileStem(downloadPattern, {
@@ -348,29 +455,14 @@ export class Downloads {
         job.format = ext.slice(1)
         this.lib.published[job.id] = target + ext
         if (!t.video && job.kind !== 'lyrics' && this.lib.s.prefs.downloadLyrics) {
-          const file = lyricDownload(
-            (await lyrics(recording, control.signal).catch(() => null))?.lyric,
-            this.lib.s.prefs.verbatimTimeline
-          )
-          if (file && !control.signal.aborted) {
-            const { text } = file
-            const name = target + file.ext
-            const side = join(dir, crypto.randomUUID() + '.part')
-            let ownSide = false
-            try {
-              await writeNew(side, text, control.signal, () => {
-                ownSide = true
-              })
-              control.signal.throwIfAborted()
-              await publish(side, name)
-              job.lyricFormat = file.ext.slice(1)
-            } catch {
-              /* Keep the complete audio and any existing lyrics. */
-            } finally {
-              if (ownSide) await unlink(side).catch(() => {})
-            }
+          const side = await lyrics(recording, control.signal).catch(() => undefined)
+          if (side && (await publishSidecar(dir, target, side.native, control.signal))) {
+            job.lyricFormat = side.native.format
+            source = side
           }
         }
+        if (source && !control.signal.aborted)
+          await companions(dir, target, source, this.lib.s.prefs, control.signal)
         job.state = '已完成'
         return
       }
@@ -382,7 +474,7 @@ export class Downloads {
           const en = this.lib.s.prefs.language === 'en'
           const say = (zh: string, eng: string) => (en ? eng : zh)
           const problem = mediaIssue(e, en)
-          if (stalled.signal.aborted || e?.name === 'TimeoutError')
+          if (e?.name === 'TimeoutError')
             job.reason = say('下载超时，长时间没有收到数据', 'Download timed out waiting for data')
           else if (problem && !(e instanceof NotAvailable && e.detail === 'unavailable'))
             job.reason = problem
@@ -409,7 +501,6 @@ export class Downloads {
         job.state = control.signal.aborted ? '中断' : '失败'
       })
       .finally(async () => {
-        clearTimeout(idle)
         if (ownTemp) await unlink(temp).catch(() => {})
         this.running.delete(job.id)
         this.pump()

@@ -21,7 +21,8 @@ export async function testWidgets({ w, app, send, read, snap, click }) {
   await click('暂停')
   await w.waitForTimeout(550)
   const first = $('[data-track="晚风来信"]')
-  assert.equal(await first.locator('.track-mark img:visible').count(), 2)
+  assert.equal(await first.locator('.track-mark img:visible').count(), 3)
+  assert.ok(await first.locator('[data-quality="sq"] img:visible').isVisible())
   assert.ok(
     await first
       .locator('.track-mark img:visible')
@@ -148,6 +149,7 @@ export async function testWidgets({ w, app, send, read, snap, click }) {
     )
   )
   await wait(() => document.querySelectorAll('.queue-entry').length === 5)
+  await queue.locator('.queue-entry [data-quality="sq"] img:visible').first().waitFor()
   await queue.getByRole('button', { name: '定位当前曲目' }).click()
   await queue.getByRole('button', { name: '取消选择' }).click()
   await w.mouse.move(10, 20)

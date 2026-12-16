@@ -1,0 +1,705 @@
+{
+  "checked": "2026-12-16T11:08:44.945Z",
+  "sample": "First 3 items without a known VIP playback flag (6 for QS), byte ranges only",
+  "results": {
+    "NC:search": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "NC:programSearch": {
+      "count": 19,
+      "lyrics": false,
+      "play": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "XM:programSearch": {
+      "error": "restricted"
+    },
+    "ME:programSearch": {
+      "count": 30,
+      "lyrics": false,
+      "play": "playlist",
+      "download": "playlist"
+    },
+    "KG:hotSongs": {
+      "count": 60,
+      "lyrics": true,
+      "play": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "KW:hotSongs": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "QQ:hotSongs": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "MG:recommended": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "MG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "FS:recommended": {
+      "count": 19,
+      "lyrics": false,
+      "play": {
+        "via": "FS",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "FS",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      }
+    },
+    "QQ:recommended": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "KW:recommended": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "KG:recommended": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "NC:recommended": {
+      "count": 30,
+      "lyrics": true,
+      "play": "unavailable",
+      "download": "unavailable"
+    },
+    "NC:new": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "NC:hotSongs": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "NC",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "NC:mvTop": {
+      "count": 60,
+      "play": {
+        "via": "NC",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": {
+        "via": "NC",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 6073,
+        "media": "mp4"
+      }
+    },
+    "KG:new": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "KG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "KG:mvTop": {
+      "count": 22,
+      "play": "ERR_TLS_CERT_ALTNAME_INVALID",
+      "download": "ERR_TLS_CERT_ALTNAME_INVALID"
+    },
+    "QQ:new": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "QQ:mvTop": {
+      "count": 60,
+      "play": "unavailable",
+      "download": "unavailable"
+    },
+    "KW:new": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "KW:search": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "KG:search": {
+      "count": 30,
+      "lyrics": true,
+      "play": "HTTP 429",
+      "download": "HTTP 429"
+    },
+    "QQ:search": {
+      "count": 30,
+      "lyrics": false,
+      "play": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      }
+    },
+    "HK:mvTop": {
+      "count": 17,
+      "play": {
+        "via": "HK",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "MG:new": {
+      "count": 9,
+      "lyrics": true,
+      "play": {
+        "via": "MG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "MG:singers": {
+      "count": 50,
+      "lyrics": true,
+      "play": "unavailable",
+      "download": "unavailable"
+    },
+    "MG:search": {
+      "count": 32,
+      "lyrics": true,
+      "play": "unavailable",
+      "download": "unavailable"
+    },
+    "MG:hotSongs": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "MG",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "ME:search": {
+      "count": 30,
+      "lyrics": false,
+      "play": "playlist",
+      "download": "unavailable"
+    },
+    "QI:search": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QI",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "QI:recommended": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QI",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "QI:new": {
+      "count": 9,
+      "lyrics": true,
+      "play": {
+        "via": "QI",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "QI:mvTop": {
+      "count": 30,
+      "play": {
+        "via": "QI",
+        "status": 206,
+        "mime": "video/mp2t",
+        "bytes": 8192,
+        "media": "mpegts"
+      },
+      "download": "unavailable"
+    },
+    "YY:mv": {
+      "error": "ENOTFOUND"
+    },
+    "BI:mvTop": {
+      "count": 20,
+      "play": {
+        "via": "BI",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": {
+        "via": "BI",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      }
+    },
+    "BI:recommended": {
+      "count": 3,
+      "scope": "chart excerpt only",
+      "lyrics": false,
+      "play": {
+        "via": "BI",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "BI:hot": {
+      "count": 3,
+      "scope": "chart excerpt only",
+      "lyrics": false,
+      "play": {
+        "via": "BI",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "BI:allPlaylists": {
+      "count": 3,
+      "scope": "chart excerpt only",
+      "lyrics": true,
+      "play": {
+        "via": "BI",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8183,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "ME:program": {
+      "count": 6,
+      "lyrics": false,
+      "play": "playlist",
+      "download": "playlist"
+    },
+    "FA:hotSongs": {
+      "count": 30,
+      "lyrics": false,
+      "play": {
+        "via": "FA",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "FA",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 1360,
+        "media": "mpeg"
+      }
+    },
+    "FA:mvTop": {
+      "count": 176,
+      "play": {
+        "via": "FA",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": {
+        "via": "FA",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 1360,
+        "media": "mp4"
+      }
+    },
+    "GG:new": {
+      "count": 20,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "HF:hotSongs": {
+      "count": 40,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "GG:hotSongs": {
+      "count": 20,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "GG:search": {
+      "count": 25,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "HF:search": {
+      "count": 20,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "FS:search": {
+      "count": 10,
+      "lyrics": false,
+      "play": {
+        "via": "FS",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "FS",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      }
+    },
+    "QS:search": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "via": "QS",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "HF:new": {
+      "count": 44,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 4380,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "XM:search": {
+      "error": "restricted"
+    },
+    "FS:new": {
+      "count": 116,
+      "lyrics": false,
+      "play": {
+        "via": "FS",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 4096,
+        "media": "mpeg"
+      },
+      "download": {
+        "via": "FS",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      }
+    },
+    "LZ:newAlbum": {
+      "count": 26,
+      "lyrics": false,
+      "play": "HTTP 403",
+      "download": "unavailable"
+    },
+    "LZ:mvTop": {
+      "count": 24,
+      "play": "HTTP 403",
+      "download": "unavailable"
+    },
+    "QS:recommended": {
+      "count": 16
+    },
+    "QQ:similar": {
+      "count": 4,
+      "lyrics": true,
+      "play": {
+        "via": "QQ",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8183,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "HF:similar": {
+      "count": 0
+    },
+    "GG:similar": {
+      "count": 10,
+      "lyrics": true,
+      "play": {
+        "via": "KW",
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 4096,
+        "media": "mpeg"
+      },
+      "download": "unavailable"
+    },
+    "BI:author": {
+      "count": 23,
+      "lyrics": true,
+      "play": {
+        "via": "BI",
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "unavailable"
+    },
+    "BI:partsId": {
+      "count": 1,
+      "play": {
+        "via": "BI",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8183,
+        "media": "mp4"
+      },
+      "download": {
+        "via": "BI",
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8183,
+        "media": "mp4"
+      }
+    }
+  }
+}

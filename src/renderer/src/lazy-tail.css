@@ -1,0 +1,22 @@
+.lazy-tail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px auto 16px;
+  padding: 10px 20px;
+  border-radius: 18px;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+}
+.lazy-tail:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+.lazy-tail[data-state='busy'] svg {
+  animation: spin-loader 1s linear infinite;
+}
+.lazy-tail[data-state='failed'] {
+  color: var(--accent);
+}

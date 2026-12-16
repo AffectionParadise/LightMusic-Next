@@ -4,6 +4,9 @@ import { clean, rowsOf, obj } from './remote'
 const base = 'https://www.ximalaya.com/revision/'
 type RadioGroup = { category: string; sub: string; rank: boolean }
 let cache: { until: number; groups: Map<string, RadioGroup> } | undefined
+export function clearRadioGroups() {
+  cache = undefined
+}
 export async function radioGroups(signal: AbortSignal) {
   if (cache && cache.until > Date.now()) return cache.groups
   const groups = new Map<string, RadioGroup>()

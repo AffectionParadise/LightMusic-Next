@@ -1,7 +1,7 @@
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readdirSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { parseFile } from 'music-metadata'
 import { testWidgets } from './widgets.mjs'
@@ -10,6 +10,7 @@ import { testComponents } from './components.mjs'
 import { testMini } from './mini-ui.mjs'
 import { testForms } from './forms.mjs'
 import { spectrumTrack, testSpectrum } from './spectrum-ui.mjs'
+import { testVocalParts } from './lyric-vocals-ui.mjs'
 import { testLyrics } from './lyrics-ui.mjs'
 import { testSurfaces } from './surfaces.mjs'
 import { testGuide, testPlayerUi } from './player-ui.mjs'
@@ -66,10 +67,24 @@ function withCover(path, name) {
 }
 withCover(track, 'abstractLandscape')
 withCover(second, 'autumn')
+const covers = process.argv.includes('--cover-picker')
+const paths = [track + '.wav', second + '.wav']
+if (covers) {
+  const pictures = readdirSync('resources/theme/images').filter((f) => f.endsWith('.jpg'))
+  for (let i = 0; i < 16; i++) {
+    const song = join(dir, '四季 · ' + (i + 1))
+    withCover(song, pictures[(i * 7 + 3) % pictures.length].slice(0, -4))
+    paths.push(song + '.wav')
+  }
+}
 const lyricTest = process.argv.includes('--lyrics')
 if (lyricTest) writeFileSync(second + '.lrc', '这首歌没有时间轴\n可以手动阅读')
+if (lyricTest || process.argv.includes('--desktop')) {
+  writeFileSync(track + '.trans.lrc', '[00:04]云影随风')
+  writeFileSync(track + '.roman.lrc', '[00:04]yun de ying zi')
+}
 writeFileSync(
-  track + '.lml',
+  track + '.lrc',
   '[00:00.00]风把暮色送到窗前\n[00:04.00]云的影子落在海面\n[00:08.00]<0,600>等<600,550>到<1150,900>晚风<2050,1300>寄来<3350,2000>一封信\n[00:14.00]星光沿着指尖流动\n[00:18.00]我们在此刻相遇\n[00:22.00]顺着微光一直向前\n[00:30.00]清晨在山谷醒来' +
     (lyricTest ? '\n[00:40]Wi\n[00:44]春の空' : '')
 )
@@ -125,21 +140,18 @@ try {
     assert.equal(await hash(), saved)
     await send({ type: 'settings', patch: { powerSave: false } })
   }
-  await app.evaluate(
-    ({ dialog }, filePaths) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths })
-    },
-    [track + '.wav', second + '.wav']
-  )
+  await app.evaluate(({ dialog }, filePaths) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths })
+  }, paths)
   const playerUi = process.argv.includes('--player-ui')
   if (playerUi) await testGuide({ w, click, snap })
   else await click('添加歌曲文件')
-  if (playerUi) {
+  if (playerUi || covers) {
     await w.locator('[data-track="晚风来信"]').waitFor()
     await app.evaluate(({ dialog }) => {
       dialog.showMessageBox = async () => ({ response: 1 })
     })
-    const [id] = (await read()).lists[0].ids
+    const id = Object.values((await read()).tracks).find((t) => t.title === '晚风来信').id
     await send({ type: 'tags', ids: [id], patch: { artist: '林屿', album: '山海之间' } })
   }
   await w.locator('[data-track="晚风来信"]').dblclick()
@@ -149,7 +161,175 @@ try {
   await w.waitForTimeout(1100)
   await w.mouse.move(20, 24)
   await snap('library')
-  if (process.argv.includes('--settings-ui')) {
+  if (covers) {
+    const { queue, tracks } = await read()
+    const id = queue.find((t) => tracks[t.id].title === '晚风来信').id
+    const others = queue.filter((t) => t.id !== id).map((t) => t.id)
+    assert.equal(others.length, 17)
+    const ids = [
+      ...others.slice(0, 5),
+      id,
+      ...others.slice(5),
+      ...others,
+      ...others.slice().reverse(),
+      ...others
+    ]
+    await send({ type: 'play', ids, index: 5 })
+    await click('Now playing')
+    await click('选歌')
+    const wall = w.getByRole('listbox', { name: '按封面选歌' })
+    await wall.locator('.wall-tile[aria-selected=true] img').waitFor()
+    await w.locator('.browse-lyric b').waitFor()
+    await w.waitForTimeout(2300)
+    await snap('covers')
+    assert.equal((await read()).queue.length, ids.length)
+    const current = (await read()).queue
+    assert.equal(await w.locator('header .player-views').count(), 0)
+    assert.equal(await w.locator('footer .cover-trigger').getAttribute('aria-pressed'), 'true')
+    const search = w.getByLabel('搜索歌曲', { exact: true })
+    await w.keyboard.press('Control+f')
+    assert.ok(await search.evaluate((el) => el === document.activeElement))
+    await search.fill('不在歌单中')
+    await wall.locator('.wall-empty').waitFor()
+    await search.fill('林屿 山海 晚风')
+    await wall.locator('[aria-setsize="1"]').waitFor()
+    assert.equal(await wall.locator('.wall-tile').getAttribute('data-entry'), current[5].key)
+    await search.press('Escape')
+    await wall.locator('#cover-choice-5').waitFor()
+    assert.equal(await search.inputValue(), '')
+    const menu = w.getByRole('menu', { name: '歌曲操作' })
+    const chooseAction = (name) => menu.getByRole('menuitem', { name, exact: true }).click()
+    await w.locator('#cover-choice-4').click({ button: 'right' })
+    await menu.getByRole('menuitem', { name: '收藏歌曲' }).waitFor()
+    await w.waitForTimeout(220)
+    await snap('cover-menu')
+    await chooseAction('收藏歌曲')
+    assert.ok((await read()).lists.find((x) => x.id === 'liked').ids.includes(current[4].id))
+    assert.equal((await read()).current, current[5].key)
+    await w.locator('.browse-art').click({ button: 'right' })
+    await menu.getByRole('menuitem', { name: '歌曲信息' }).waitFor()
+    await w.keyboard.press('Escape')
+    await menu.waitFor({ state: 'hidden' })
+    await wall.focus()
+    await wall.press('ArrowRight')
+    await wall.press('Shift+F10')
+    await menu.getByRole('menuitem', { name: '暂停', exact: true }).waitFor()
+    await w.keyboard.press('Escape')
+    await menu.waitFor({ state: 'hidden' })
+    await wall.focus()
+    await wall.press('ArrowRight')
+    await wall.press('Enter')
+    await w.waitForFunction((key) => window.light.initial().then((s) => s.current === key), current[6].key)
+    await w.waitForFunction(
+      () =>
+        ['cover-arrive', 'cover-return', 'cover-pick'].every((id) =>
+          document.getAnimations().some((a) => a.id === id)
+        ),
+      null,
+      { timeout: 1600 }
+    )
+    assert.ok(
+      await w
+        .locator('.browse-art')
+        .evaluate((el) =>
+          el.getAnimations().some((a) => a.effect.getKeyframes()[0].transform.includes('scale('))
+        )
+    )
+    await snap('cover-transition')
+    await wall.press('End')
+    await wall.press('Enter')
+    await w.waitForFunction(
+      (key) => window.light.initial().then((s) => s.current === key),
+      current.at(-1).key
+    )
+    await w.locator('#cover-choice-' + (ids.length - 2)).click()
+    assert.equal((await read()).current, current.at(-2).key)
+    assert.deepEqual((await read()).queue, current)
+    // Drive playback independently of keyboard navigation and interrupt an active scroll.
+    await send({ type: 'select', id: current[0].key })
+    await w.waitForFunction(() => {
+      const el = document.querySelector('.cover-wall')
+      return el.dataset.following && el.scrollTop > 0 && el.scrollTop < el.scrollHeight - el.clientHeight
+    })
+    for (const i of [52, 3, 45, ids.length - 2]) {
+      await send({ type: 'select', id: current[i].key })
+      await w.waitForTimeout(42)
+      assert.ok((await w.locator('.cover-return').count()) <= 1)
+    }
+    await w.waitForTimeout(540)
+    assert.ok(
+      await wall.evaluate((el) => {
+        const selected = el.querySelector('[aria-selected="true"]').getBoundingClientRect()
+        const clip = el.getBoundingClientRect()
+        return selected.y >= clip.y && selected.bottom <= clip.bottom && !el.dataset.following
+      })
+    )
+    assert.equal(await w.locator('.cover-return').count(), 0)
+    assert.equal((await read()).current, current.at(-2).key)
+    await wall.evaluate((el) => (el.scrollTop = 0))
+    await click('定位当前歌曲')
+    await w.waitForFunction(() => {
+      const wall = document.querySelector('.cover-wall')
+      const tile = wall.querySelector('[aria-selected=true]')
+      return (
+        !wall.dataset.following &&
+        tile &&
+        tile.getBoundingClientRect().bottom <= wall.getBoundingClientRect().bottom
+      )
+    })
+    await search.fill('林屿')
+    await wall.locator('[aria-setsize="1"]').waitFor()
+    await click('定位当前歌曲')
+    assert.equal(await search.inputValue(), '')
+    await w.getByLabel('选择选歌范围').selectOption('liked')
+    await click('定位当前歌曲')
+    assert.equal(await w.getByLabel('选择选歌范围').inputValue(), '')
+    await wall.locator('[aria-selected="true"]').waitFor()
+    assert.equal(
+      await wall.locator('[aria-selected="true"]').getAttribute('data-entry'),
+      current.at(-2).key
+    )
+    assert.equal((await read()).current, current.at(-2).key)
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((x) => x.isVisible())
+        .setSize(705, 550)
+    )
+    await w.waitForTimeout(350)
+    await snap('covers-small')
+    assert.equal(await w.locator('.cover-return').count(), 0)
+    await w.locator('#cover-choice-' + (ids.length - 1)).click({ button: 'right' })
+    await chooseAction('移出队列')
+    assert.deepEqual((await read()).queue, current.slice(0, -1))
+    await send({ type: 'settings', patch: { reduce: true } })
+    await w.locator('#cover-choice-' + (ids.length - 3)).click()
+    await w.waitForTimeout(80)
+    assert.ok(!(await w.evaluate(() => document.getAnimations().some((a) => a.id === 'cover-arrive'))))
+    await w.getByLabel('选择选歌范围').selectOption('local')
+    await wall.locator('[aria-setsize="18"]').first().waitFor()
+    await search.fill('林屿')
+    await wall.locator('[aria-setsize="1"]').waitFor()
+    await search.press('Enter')
+    await w.waitForFunction(
+      (id) =>
+        window.light
+          .initial()
+          .then((s) => s.queue.length === 18 && s.queue.find((x) => x.key === s.current)?.id === id),
+      id
+    )
+    await w.keyboard.press('Escape')
+    await w.keyboard.press('Escape')
+    await w.locator('.playpage').waitFor()
+    await click('Back')
+    await w.locator('.library-wrap:not([hidden])').waitFor()
+    await click('选歌')
+    await wall.waitFor()
+    await click('选歌')
+    await w.locator('.playpage').waitFor()
+    console.log(
+      'Verified cover grid, keyboard and pointer playback of duplicate tracks, small view and library switch'
+    )
+  } else if (process.argv.includes('--settings-ui')) {
     await testSettings({ app, w, send, read, snap, click })
   } else if (process.argv.includes('--tray-ui')) {
     await testTray({ app, w, send, read, snap })
@@ -190,6 +370,7 @@ try {
     await snap('timed-lyrics')
     assert.equal(await dots.count(), 0)
     console.log('PASS manual TTML import, paused interlude, seek and timed words')
+    await testVocalParts({ w, app, send, read, snap })
   } else if (process.argv.includes('--mini')) {
     await testMini({ app, w, send, read, snap, click })
   } else if (process.argv.includes('--forms')) {
@@ -232,13 +413,14 @@ try {
     await w.waitForTimeout(650)
     const focus = await w.locator('.line.now').evaluate((row) => {
       const style = (el) => getComputedStyle(el.querySelector('.line-body'))
-      const word = getComputedStyle(row.querySelectorAll('.word')[3])
+      const token = row.querySelectorAll('.word')[3]
+      const word = getComputedStyle(token.querySelector('.lyric-glyph') ?? token)
       return {
         clear: style(row).filter === 'none',
         near: style(row.nextElementSibling).filter,
         far: style(row.nextElementSibling.nextElementSibling).filter,
         lift: word.translate,
-        glow: +word.getPropertyValue('--glow'),
+        glow: +getComputedStyle(token).getPropertyValue('--glow'),
         scale: +word.scale
       }
     })

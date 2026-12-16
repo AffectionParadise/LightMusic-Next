@@ -1,4 +1,4 @@
-// Timing from LightMusic 3.1 AlbumCoverLabel, LyricRowMotion and LyricWordMotion.
+// Cover timing follows LightMusic 3.1 AlbumCoverLabel. Lyric calibration: docs/lyrics-native.md.
 function spring(t: number, frequency: number) {
   const phase = t * frequency
   return t >= 1 ? 1 : 1 - Math.exp(-4.7 * t) * (Math.cos(phase) + (4.7 / frequency) * Math.sin(phase))
@@ -9,20 +9,22 @@ export function coverSpring(from: number, to: number) {
     return { scale: scale(12) + ' ' + scale(18) }
   })
 }
-// Integrate once at 120 Hz. The compositor interpolates this normalized offset
-// independently for each row in the cascade.
-export const rowSpring = (() => {
-  let y = 1,
-    velocity = 0
-  const values = [y]
-  for (let i = 0; i < 108; i++) {
-    velocity += (-135 * y - 17.5 * velocity) / 120
-    y += velocity / 120
-    values.push(y)
-  }
-  values[values.length - 1] = 0
-  return values
-})()
+// Normalized displacement, measured against native portrait playback. On
+// a duet handoff all lines move together instead of starting a second wave.
+export const rowDuration = 820
+export const rowDelay = (rank: number) => Math.min(192, Math.max(0, rank) * 48)
+function lyricSpring(frequency: number, damping: number) {
+  const damped = Math.sqrt(1 - damping * damping)
+  return Array.from({ length: 109 }, (_, i) => {
+    const phase = (((frequency * i) / 108) * rowDuration) / 1000
+    return i === 108
+      ? 0
+      : Math.exp(-damping * phase) *
+          (Math.cos(phase * damped) + (damping / damped) * Math.sin(phase * damped))
+  })
+}
+export const rowSpring = lyricSpring(11.5, 0.88)
+export const handoffSpring = lyricSpring(10.3, 0.92)
 function ease(t: number) {
   return t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (10 + t * (6 * t - 15))
 }
@@ -34,10 +36,12 @@ export function wordMotion(
 ) {
   if (duration <= 0 || elapsed <= -110 || elapsed >= duration + 350) return { offset: 0, glow: 0 }
   const sustain = ease((duration - 120) / 920)
-  const lead = timed ? 68 + 38 * sustain : 48
+  const list = surface === 'list'
+  const lead = list ? (timed ? 90 : 68) : timed ? 68 + 38 * sustain : 48
   const lift = (0.075 + 0.059 * sustain) * (timed ? 1 : 0.65)
-  const attack = Math.min(240, 106 + 0.22 * duration)
-  const release = Math.max(attack, duration - 50 - 65 * sustain)
+  // Let long notes grow gradually, with a shallower arc on fast syllables.
+  const attack = list ? Math.min(380, 110 + 0.26 * duration) : Math.min(240, 106 + 0.22 * duration)
+  const release = Math.max(attack, duration - (list ? 92 + 95 * sustain : 50 + 65 * sustain))
   const end = Math.max(attack + 210, duration + 270 + 76 * sustain)
   let rise = ease((elapsed + lead) / (attack + lead))
   if (release > attack) {
@@ -55,5 +59,43 @@ export function wordMotion(
   const attackLight = ease(elapsed / Math.min(320, 65 + duration * 0.22))
   const releaseLight = ease((duration + 230 - elapsed) / 300)
   const intensity = timed ? 0.45 + 0.55 * sustain : 0.36 + 0.25 * sustain
-  return { offset: -lift * 1.22 * height, glow: intensity * attackLight * releaseLight }
+  const amplitude = (timed ? 1 : 0.7) * (0.05 + 0.083 * sustain)
+  return { offset: -amplitude * height, glow: intensity * attackLight * releaseLight }
+}
+
+// The base lift persists until the line retires, independently of the
+// temporary halo. Never extend a timestamp to keep the text raised.
+export function sungLift(elapsedSeconds: number, durationSeconds: number, timed: boolean) {
+  if (!timed || elapsedSeconds <= 0 || durationSeconds <= 0) return 0
+  return -0.068 * ease(elapsedSeconds / Math.min(0.69, Math.max(0.23, durationSeconds * 0.8)))
+}
+
+// Keep the time fraction exact. Compensate only the optical edge of
+// expanded lettering, returning to the same endpoints at both ends.
+export function sustainedSweep(p: number) {
+  return p - 0.28 * p * p * p * (1 - p)
+}
+
+// A long word swells progressively across its glyphs. The luminance
+// frontier is separate, so the last letters never restart the sweep.
+export function sustainedGlyph(phase: number, index: number, count: number, tailMs = 0) {
+  const peak = 0.6 + (0.28 * index) / Math.max(1, count - 1)
+  const distance = (phase - peak) / (phase < peak ? 0.44 : 0.53)
+  const weight = Math.max(0, 1 - Math.abs(distance))
+  const swell = weight * weight * (3 - 2 * weight) * (1 - ease(tailMs / 310))
+  const base = 0.066 * ease((phase - (peak - 0.48)) / 0.48)
+  const halo = 0.8 * swell + 0.12 * ease(phase / 0.48) * (1 - ease(tailMs / 300))
+  return { offset: -base - 0.074 * swell, scale: 1 + 0.094 * swell, glow: halo }
+}
+
+// Transfer a little of the lift to the neighbouring syllables. Keep the
+// current glyph sharp, feather the leading edge, and let the trailing edge settle.
+type WordMotion = ReturnType<typeof wordMotion>
+export function wordFocus(self: WordMotion, previous?: WordMotion, next?: WordMotion) {
+  const lead = previous?.glow ?? 0,
+    trail = next?.glow ?? 0
+  const focus = 1 - ease(self.glow / 0.42)
+  const blur = Math.max(lead * 0.031, trail * 0.018) * focus
+  const shoulder = Math.min((previous?.offset ?? 0) * 0.24, (next?.offset ?? 0) * 0.16)
+  return { offset: Math.min(self.offset, shoulder), blur }
 }

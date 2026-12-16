@@ -89,8 +89,12 @@ try {
   await choose('ALL')
   await w.waitForTimeout(5000)
   await snap('multi-source')
-  await w.locator('.browse-nav .browse-more').click()
-  await w.getByRole('menuitemradio', { name: '已收藏', exact: true }).click()
+  const saved = w.locator('.browse-nav').getByRole('button', { name: '已收藏', exact: true })
+  if (await saved.count()) await saved.click()
+  else {
+    await w.locator('.browse-nav .browse-more').click()
+    await w.getByRole('menuitemradio', { name: '已收藏', exact: true }).click()
+  }
   await w.waitForFunction(() => document.querySelectorAll('.tile').length === 3)
   await w.locator('.tile>button').first().click()
   await w.locator('.resource-song').first().waitFor()

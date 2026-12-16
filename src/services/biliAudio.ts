@@ -80,10 +80,17 @@ export async function biliAudio({ kind, term, page, signal }: Context): Promise<
   }
 }
 
-export async function biliAuthor(id: string, page: number, signal: AbortSignal): Promise<Results> {
+export async function biliAuthor(
+  id: string,
+  page: number,
+  signal: AbortSignal,
+  popular = false
+): Promise<Results> {
   if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
   const r = await get(
-    'https://api.bilibili.com/audio/music-service/web/song/upper?order=1&uid=' +
+    'https://api.bilibili.com/audio/music-service/web/song/upper?order=' +
+      (popular ? 2 : 1) +
+      '&uid=' +
       id +
       '&pn=' +
       page +
@@ -93,6 +100,6 @@ export async function biliAuthor(id: string, page: number, signal: AbortSignal):
   if (Number(r.code) !== 0) throw Error('schema ' + r.code)
   const data = obj(r.data)
   const list = asRows(data.data)
-  const result = tracks(list, (t) => song({ ...t, uid: t.uid || id }))
+  const result = tracks(list, (t) => (t.uid && clean(t.uid) !== id ? [] : song({ ...t, uid: t.uid || id })))
   return { ...result, more: data.pageCount != null ? page < Number(data.pageCount) : list.length === 30 }
 }

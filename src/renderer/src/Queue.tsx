@@ -29,7 +29,11 @@ export function Queue({
   const keys = useMemo(() => queue.map((e) => e.key), [queue])
   const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
   const total = useMemo(
-    () => queue.reduce((sum, e) => sum + (tracks[e.id]?.duration || 0), 0),
+    () =>
+      queue.reduce((sum, e) => {
+        const seconds = tracks[e.id]?.duration
+        return seconds > 0 ? sum + seconds : NaN
+      }, 0),
     [queue, tracks]
   )
   const visibleSelection = useMemo(() => {
@@ -151,7 +155,7 @@ export function Queue({
               list.current?.focus()
             }}
           >
-            <Icon name="findTrack" />
+            <Icon name="locatePlaying" />
           </Btn>
           <Btn title={cn('打开完整队列', 'Open full queue')} click={expand}>
             <Icon name="open" />
@@ -210,7 +214,7 @@ export function Queue({
             disabled={!s.canUndo}
             click={() => send({ type: 'undo' })}
           >
-            <Icon name="back" />
+            <Icon name="undoOrder" />
           </Btn>
           <Btn
             title={cn('清空队列', 'Clear queue')}
@@ -370,9 +374,11 @@ export function Queue({
               {cn('已选 ', 'Selected ') + visibleSelection.length}
               <div className="grow" />
               <button className="pill" onClick={() => select([])}>
+                <Icon name="clearSelection" />
                 {cn('取消选择', 'Deselect')}
               </button>
               <button className="pill" onClick={() => remove(visibleSelection)}>
+                <Icon name="remove" />
                 {cn('移出队列', 'Remove')}
               </button>
             </>

@@ -56,6 +56,29 @@ main option {
     gap: 12px;
     justify-content: space-between;
   }
+  main select.audio-quality:not([multiple]) {
+    gap: 8px;
+    justify-content: flex-start;
+  }
+  main select.audio-quality::picker-icon {
+    margin-left: auto;
+  }
+  main select.audio-quality::before,
+  main select.audio-quality option.source-option::before {
+    content: '';
+    flex: none;
+    width: 42px;
+    height: 18px;
+    background: var(--source-icon) center / contain no-repeat;
+    pointer-events: none;
+  }
+  .light select.audio-quality::before,
+  .light select.audio-quality option.source-option::before {
+    background-image: var(--source-light);
+  }
+  main select.audio-quality::picker(select) {
+    min-width: max(190px, anchor-size(width));
+  }
   main select::picker-icon {
     content: '';
     flex: none;

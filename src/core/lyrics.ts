@@ -6,16 +6,18 @@ export type Line = {
   words: Word[]
   endTime?: number
   sub?: string
+  subWords?: Word[]
   roman?: string
+  romanWords?: Word[]
+  id?: string
+  agent?: string
+  side?: 'start' | 'end'
+  backing?: Line[]
+  kind?: 'instrumental'
 }
 const wordSegments = new Intl.Segmenter(undefined, { granularity: 'word' })
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const timing = /<(-?\d+),(-?\d+)>/g
-export function lyricDownload(raw: string | undefined, verbatim: boolean) {
-  const text = verbatim ? raw : raw?.replace(timing, '')
-  if (!text?.trim()) return
-  return { text, ext: /<-?\d+,-?\d+>/.test(text) ? '.lml' : '.lrc' }
-}
 
 // Timing markers refer to offsets in the unmarked string. A marker in a
 // combining sequence belongs to the next whole grapheme, as in HighlightLyric.
@@ -45,6 +47,23 @@ function timedWords(content: string, text: string): Word[] {
   }))
 }
 
+// A TTML part has an independent clock. Keep its actual end even if the next
+// singer starts before it finishes. The embedded markers are relative ms.
+export function timedPart(start: number, end: number, content: string): Line {
+  const text = content.replace(timing, '')
+  const words = timedWords(content, text).map((w) => ({
+    text: w.text,
+    startTime: Math.round(start + w.startTime * 1000) / 1000,
+    endTime: Math.round(start + w.endTime * 1000) / 1000
+  }))
+  return {
+    text,
+    time: start / 1000,
+    endTime: Number.isFinite(end) && end > start ? end / 1000 : undefined,
+    words
+  }
+}
+
 function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = false) {
   const timed: Line[] = [],
     plain: Line[] = []
@@ -52,14 +71,15 @@ function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = fals
   while (rows.length && !rows.at(-1)) rows.pop()
   let expanded = 0
   for (const source of rows) {
-    const row = (secondary ? source.replace(timing, '') : source).replace(/\t/g, '').trim()
+    const row = source.replace(/\t/g, '').trim()
     if (timed.length >= 50000 || plain.length >= 50000 || expanded > 4000000) break
     const off = row.match(/\[offset:([-+]?\d+)\]/i)
     if (off && Number.isSafeInteger(Number(off[1]))) {
       offset = Number(off[1]) / 1000
     }
     const times = [...row.matchAll(/\[(\d+):(\d+)(?:[.:](\d+))?]/g)]
-    const content = row.slice(row.lastIndexOf(']') + 1).trim()
+    const last = times.at(-1)
+    const content = row.slice(last ? last.index + last[0].length : 0).trim()
     if (!times.length) {
       if (row || secondary) plain.push({ time: -1, text: row.replace(timing, ''), words: [] })
       continue
@@ -86,8 +106,10 @@ function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = fals
   const timedTrack = timed.some((l) => l.text)
   return { offset, timed: timedTrack, lines: timedTrack ? timed.sort((a, b) => a.time - b.time) : plain }
 }
-export function parseLyric(raw: string, translation = '', roman = ''): Line[] {
-  const original = parseTrack(raw)
+export function parseLyric(raw: string, translation = '', roman = '', voices?: Line[]): Line[] {
+  const original = voices?.length
+    ? { timed: true, offset: 0, lines: voices.map((l) => ({ ...l })) }
+    : parseTrack(raw)
   const { lines } = original
   function attach(raw: string, key: 'sub' | 'roman') {
     if (!raw) return
@@ -98,24 +120,35 @@ export function parseLyric(raw: string, translation = '', roman = ''): Line[] {
         l[key] = secondary.lines[i].text
       })
   }
-  attach(translation, 'sub')
-  attach(roman, 'roman')
+  // Keyed TTML annotations were already attached before sorting. Only use
+  // time matching for a separately supplied, otherwise missing track.
+  if (!voices?.some((l) => l.sub)) attach(translation, 'sub')
+  if (!voices?.some((l) => l.roman)) attach(roman, 'roman')
   if (original.timed) for (const l of lines) if (l.time < 0) l.time = 0
-  if (lines[0]?.time >= 3) lines.unshift({ time: 0, text: '···', words: [] })
+  if (lines[0]?.time >= 3) {
+    let first = lines[0].time
+    for (const line of lines) for (const other of line.backing ?? []) first = Math.min(first, other.time)
+    if (first >= 3) lines.unshift({ time: 0, endTime: first, kind: 'instrumental', text: '···', words: [] })
+  }
   return lines
 }
 // Only the scrolling view needs instrumental cues. Keep export, translation
 // alignment and desktop lyric indices tied to the source rows.
 export function withInterludes(lines: Line[]) {
   const result: Line[] = []
+  let last = -Infinity
   for (const [i, line] of lines.entries()) {
     result.push(line)
     const next = lines[i + 1]
-    if (!next || line.time < 0 || line.text === '···' || next.text === '···') continue
-    const last = line.words.reduce((t, w) => Math.max(t, w.endTime), line.endTime ?? line.time)
-    // Avoid guessing the end of a held note in ordinary line-timed LRC.
-    if (last > line.time && next.time - last >= 4)
-      result.push({ time: last, text: '···', words: [], endTime: next.time })
+    if (!next || line.time < 0 || line.kind === 'instrumental' || next.kind === 'instrumental') continue
+    for (const voice of [line, ...(line.backing ?? [])]) {
+      last = Math.max(last, voice.endTime ?? voice.time)
+      for (const word of voice.words) last = Math.max(last, word.endTime)
+    }
+    let start = next.time
+    for (const voice of next.backing ?? []) start = Math.min(start, voice.time)
+    if (last > line.time && start - last >= 4)
+      result.push({ time: last, text: '···', words: [], endTime: start, kind: 'instrumental' })
   }
   return result
 }
@@ -132,13 +165,25 @@ export function currentLine(lines: Line[], seconds: number) {
   return lo - 1
 }
 export function lineEnd(lines: Line[], index: number, duration: number, offset: number) {
-  return lines[index]?.endTime ?? lines[index + 1]?.time ?? duration + offset
+  const line = lines[index]
+  if (line?.endTime != null) return line.endTime
+  let lo = index + 1,
+    hi = lines.length
+  if (line && lines[lo]?.time === line.time) {
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (lines[mid].time <= line.time) lo = mid + 1
+      else hi = mid
+    }
+  }
+  return lines[lo]?.time ?? duration + offset
 }
 
 export function introCountdown(lines: Line[], time: number) {
-  const first = lines[lines[0]?.text === '···' ? 1 : 0]
+  const first = lines[lines[0]?.kind === 'instrumental' ? 1 : 0]
   if (!first || first.time < 0) return
-  const remaining = Math.ceil(first.time - time)
+  const start = lines[0]?.kind === 'instrumental' ? (lines[0].endTime ?? first.time) : first.time
+  const remaining = Math.ceil(start - time)
   if (remaining >= 1 && remaining <= 3) return ['•', '• •', '• • •'][remaining - 1]
 }
 

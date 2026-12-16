@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-16T11:07:41.430Z",
+  "keyword": "夜曲",
+  "result": {
+    "KG": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "KW": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "QQ": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "NC": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "XM": {
+      "error": "restricted"
+    },
+    "MG": {
+      "rows": 32,
+      "lyrics": true
+    },
+    "HK": {
+      "error": "restricted"
+    },
+    "QI": {
+      "rows": 30,
+      "lyrics": false
+    },
+    "DB": {
+      "error": "HTTP 403"
+    },
+    "ME": {
+      "rows": 30
+    },
+    "HF": {
+      "rows": 20,
+      "lyrics": true
+    },
+    "DT": {
+      "rows": 30
+    },
+    "BI": {
+      "rows": 17,
+      "lyrics": false
+    },
+    "YY": {
+      "error": "ENOTFOUND"
+    },
+    "FS": {
+      "rows": 10
+    },
+    "GG": {
+      "rows": 25,
+      "lyrics": true
+    },
+    "LZ": {
+      "rows": 30,
+      "lyrics": false
+    },
+    "QS": {
+      "rows": 30,
+      "lyrics": false
+    },
+    "FA": {
+      "error": "TimeoutError"
+    }
+  }
+}

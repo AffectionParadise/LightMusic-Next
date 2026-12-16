@@ -1,0 +1,56 @@
+{
+  "checked": "2026-12-16T11:49:19.172Z",
+  "version": "0.13.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "First recommended artist (QS uses the first 周杰伦 result). ME continues into the first radio drama. Up to six tracks.",
+  "results": {
+    "NC:artist": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "KG:artist": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "QQ:artist": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "KW:artist": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.371338,
+      "peak": 328,
+      "via": "KW"
+    },
+    "MG:artist": {
+      "entries": 50,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "QI:artist": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.4,
+      "peak": 375,
+      "via": "QI"
+    },
+    "QS:artist": {
+      "entries": 0,
+      "attempts": 0,
+      "error": "no decoded sample"
+    },
+    "ME:artist": {
+      "entries": 20,
+      "attempts": 6,
+      "error": "no decoded sample"
+    }
+  }
+}

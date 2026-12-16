@@ -270,6 +270,49 @@ main.light {
   white-space: nowrap;
   overflow: hidden;
 }
+.track-badges .bound-mv {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 23px;
+  height: 15px;
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+}
+.track-badges .bound-mv:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  outline-offset: -2px;
+}
+.quality-unknown {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  line-height: 1.35;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.mini-list button > [data-quality] {
+  flex: none;
+}
+.mini-list [data-quality] img,
+.job-name [data-quality] img {
+  height: 16px;
+}
+.job-name .track-mark {
+  vertical-align: middle;
+}
 .track-mark {
   display: inline-flex;
   align-items: center;
@@ -454,10 +497,12 @@ main.light {
   .right .btn,
   .sidecontrols .row .btn {
     width: 31px;
+    height: 31px;
   }
 }
-@media (max-width: 980px) {
+@container dock (max-width: 1120px) {
   .playback-bar:not(.sidecontrols) .right .volume input {
+    display: none;
     transition:
       opacity 140ms,
       translate 140ms,

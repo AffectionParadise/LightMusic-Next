@@ -77,11 +77,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
   await click('暂停')
   await click('设置')
   await w.locator('.pref-grid nav button').nth(2).click()
-  await w
-    .locator('.pref-page label')
-    .filter({ hasText: '系统背景材质' })
-    .locator('select')
-    .selectOption('acrylic')
+  await w.getByRole('group', { name: '系统背景材质' }).getByRole('button', { name: 'Acrylic' }).click()
   const tint = w.getByRole('slider', { name: '材质底色浓度' })
   await tint.press('End')
   await w.waitForFunction(async () => (await window.light.initial()).prefs.glassTint === 800)
@@ -179,6 +175,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
   await shot('narrow')
   assert.ok(Math.abs((await mini.evaluate(() => innerHeight)) - base) <= 2)
   await btn('播放队列')
+  await mini.locator('.mini-list [data-quality="sq"] img:visible').first().waitFor()
   await shot('queue')
   const expected = (await read()).queue[1].key
   await mini.locator('.mini-list button').first().focus()

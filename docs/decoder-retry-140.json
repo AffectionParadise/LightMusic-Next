@@ -1,0 +1,24 @@
+{
+  "checked": "2026-12-16T12:25:18.112Z",
+  "version": "0.14.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "Up to six candidates. Default uses new tracks, BI falls back to the chart excerpt, QS uses a selected playlist or the first recommendation. Search uses 夜曲. Similar uses the first new song. Author starts from a chart entry.",
+  "results": {
+    "QQ:search": {
+      "entries": 30,
+      "attempts": 4,
+      "seconds": 2.403265,
+      "peak": 234,
+      "via": "QQ"
+    },
+    "QS:album": {
+      "entries": 1,
+      "attempts": 0,
+      "error": "no decoded sample"
+    }
+  }
+}

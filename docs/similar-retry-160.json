@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-16T13:44:51.281Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "NC:similarList@6": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 6,
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "index": 6,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    }
+  },
+  "version": "0.16.0"
+}

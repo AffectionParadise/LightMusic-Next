@@ -5,7 +5,41 @@ import { stamp } from '../core/neteaseLyrics'
 import { qrcBytes } from './qrc'
 import { field, rowsOf } from './remote'
 
-export type LyricsData = { lyric: string; translation?: string; roman?: string }
+// Li Zhi exposes decimal seconds rather than LRC tags. Keep empty timed
+// rows as end markers so long instrumental passages remain in sync.
+export function lizhiLyrics(data: Record<string, unknown>) {
+  const lines = rowsOf(data.lines ?? field(data, 'data', 'lines'))
+  const timed: string[] = []
+  let length = 0,
+    hasText = false
+  for (const line of lines) {
+    if (
+      typeof line.text !== 'string' ||
+      (typeof line.time !== 'number' && (typeof line.time !== 'string' || !line.time.trim()))
+    )
+      continue
+    const ms = Math.round(Number(line.time) * 1000)
+    if (!Number.isSafeInteger(ms) || ms < 0) continue
+    const text = line.text.replace(/[\r\n\u2028\u2029]+/g, ' ').trim()
+    const row = stamp(ms) + text
+    length += row.length + 1
+    if (length > 4000000 || timed.length >= 50000) break
+    if (text) hasText = true
+    timed.push(row)
+  }
+  if (hasText) return timed.join('\n')
+  const raw = data.lyrics || field(data, 'data', 'lyrics') || data.plain || field(data, 'data', 'plain')
+  return typeof raw === 'string' && raw.length <= 4000000 ? raw.trim() : ''
+}
+export type LyricsData = {
+  lyric: string
+  translation?: string
+  roman?: string
+  rawTtml?: string
+  sourceText?: string
+  format?: string
+  voices?: import('../core/lyrics').Line[]
+}
 const unpack = promisify(inflate)
 const decompress = async (data: Buffer) =>
   (await unpack(data, { maxOutputLength: 4000000 })).toString('utf8')
@@ -45,7 +79,10 @@ export async function kugouLyrics(content: string): Promise<LyricsData> {
       ? await decompress(xor(bytes.subarray(4), Buffer.from('404761775e3274475136312dced26e69', 'hex')))
       : bytes.toString('utf8')
   const language = raw.match(/\[language:([a-z0-9+/=]+)\]/i)
-  const data: LyricsData = { lyric: normalizeTimed(raw.replace(/^\[language:[^\]]*\]\r?$/gm, '')) }
+  const data: LyricsData = {
+    sourceText: raw,
+    lyric: normalizeTimed(raw.replace(/^\[language:[^\]]*\]\r?$/gm, ''))
+  }
   if (language) {
     try {
       const tracks = JSON.parse(Buffer.from(language[1], 'base64').toString('utf8'))
@@ -80,11 +117,16 @@ export async function kuwoLyrics(data: Buffer): Promise<LyricsData> {
   const raw = body.startsWith('[')
     ? body
     : xor(Buffer.from(body, 'base64'), Buffer.from('yeelion')).toString('utf8')
+  return { ...kuwoText(raw), sourceText: raw }
+}
+
+export function kuwoText(raw: string): LyricsData {
   const code = parseInt(raw.match(/\[kuwo:([0-7]+)\]/)?.[1] || '', 8)
   const a = Math.floor(code / 10) || 1,
     b = code % 10 || 1
   const rows = raw
     .trim()
+    .replace(/^\uFEFF/, '')
     .replace(/<(\d+),(-?\d+)>/g, (_, x, y) => {
       const start = Math.trunc(Math.abs((Number(x) + Number(y)) / (a * 2)))
       const length = Math.trunc(Math.abs((Number(x) - Number(y)) / (b * 2)))
@@ -104,26 +146,43 @@ export async function kuwoLyrics(data: Buffer): Promise<LyricsData> {
   return { lyric: original.join('\n'), translation: translation.join('\n') || undefined }
 }
 
+export async function qrcDocument(raw: string) {
+  const value = raw.trim()
+  return value.startsWith('<') || value.startsWith('[') ? value : decompress(qrcBytes(value))
+}
 export async function qrcText(hex: string) {
-  const xml = await decompress(qrcBytes(hex.trim()))
+  const xml = await qrcDocument(hex)
+  if (xml.startsWith('[')) return normalizeTimed(xml, true)
   const content = load(xml, { xml: true })('[LyricContent]').first().attr('LyricContent')
   return content ? normalizeTimed(content, true) : ''
 }
-export async function qqLyrics(response: string): Promise<LyricsData> {
+export async function qqDocuments(response: string) {
   const doc = load(response.replace(/<!--|-->/g, ''), { xml: true })
-  const lyric = await qrcText(doc('content').text())
-  const roman = doc('contentroma').text()
+  const optional = async (value: string) =>
+    value.trim() ? qrcDocument(value).catch(() => undefined) : undefined
+  const [main, translation, roman] = await Promise.all([
+    qrcDocument(doc('content').text()),
+    optional(doc('contentts').text()),
+    optional(doc('contentroma').text())
+  ])
+  return { main, translation, roman }
+}
+export async function qqLyrics(response: string): Promise<LyricsData> {
+  const { main, translation, roman } = await qqDocuments(response)
   return {
-    lyric,
-    translation: doc('contentts').text().trim() || undefined,
-    roman: roman ? await qrcText(roman).catch(() => undefined) : undefined
+    lyric: await qrcText(main),
+    translation: translation ? await qrcText(translation) : undefined,
+    roman: roman ? await qrcText(roman) : undefined
   }
 }
 
 // The Java MrcDecoder uses signed 64-bit shifts and UTF-16LE, including for its key.
 export function miguLyrics(raw: string) {
+  return normalizeTimed(miguDocument(raw), true)
+}
+export function miguDocument(raw: string) {
   const value = raw.trim()
-  if (value.startsWith('[')) return normalizeTimed(value, true)
+  if (value.startsWith('[')) return value
   if (value.length < 32 || value.length > 524288 || value.length % 16 || !/^[a-f0-9]+$/i.test(value))
     throw Error('Invalid MRC')
   const bytes = Buffer.from(value, 'hex')
@@ -145,5 +204,5 @@ export function miguLyrics(raw: string) {
   data.forEach((word, i) => bytes.writeBigInt64LE(word, i * 8))
   let length = bytes.length
   while (length && bytes[length - 1] === 48) length--
-  return normalizeTimed(bytes.toString('utf16le', 0, length).replace(/\0+$/, ''), true)
+  return bytes.toString('utf16le', 0, length).replace(/\0+$/, '')
 }

@@ -1,0 +1,20 @@
+@font-face {
+  font-family: 'LM Harmony';
+  src: url('light://font/harmony') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'LM MiSans';
+  src: url('light://font/mi') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'LM Source Han';
+  src: url('light://font/sourcehan') format('opentype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'LM Pixel';
+  src: url('light://font/pixel') format('truetype');
+  font-display: swap;
+}

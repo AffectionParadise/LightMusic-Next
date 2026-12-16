@@ -86,15 +86,53 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   await click('歌词选项')
   await w.getByText('解锁桌面歌词', { exact: true }).click()
   await $('.desktop:not(.locked)').waitFor()
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#desktop'))
+    globalThis.returnPath = [win.getBounds().x]
+    win.on('move', () => globalThis.returnPath.push(win.getBounds().x))
+  })
   await send({ type: 'recenter' })
-  await wait()
+  await wait(460)
+  const path = await app.evaluate(() => globalThis.returnPath)
+  assert.ok(
+    path.some((x) => x > path[0] && x < before.x),
+    'desktop must pass through intermediate positions'
+  )
   assert.ok(Math.abs((await bounds()).x - before.x) <= 1)
-  await set({ deskSize: 70, deskMode: 'dual', deskBackground: 'contrast', reduce: true })
+  await set({ deskMode: 'dual', translation: true, romaji: true, traditionalLyric: true, reduce: true })
+  await send({ type: 'seek', session: (await read()).session, time: 4.6 })
+  await desk.waitForFunction(() =>
+    document.querySelector('.desk-lines > .desktop-line')?.textContent.includes('雲')
+  )
+  const subs = $('.desk-sub.two-rows .desktop-line')
+  await subs.nth(1).waitFor()
+  assert.deepEqual(await subs.allTextContents(), ['yun de ying zi', '云影随风'])
+  await snap('desktop-bilingual', desk)
+  await set({ translation: false })
+  await desk.waitForFunction(() => document.querySelector('.desk-sub')?.textContent === 'yun de ying zi')
+  await send({ type: 'seek', session: (await read()).session, time: 10.75 })
+  await set({
+    deskSize: 70,
+    deskMode: 'dual',
+    deskBackground: 'contrast',
+    reduce: true,
+    romaji: false,
+    traditionalLyric: false
+  })
   await $('.desk-view.contrast.single').waitFor()
   await wait()
   assert.equal(await $('.desk-sub').count(), 0)
   assert.equal(await desk.evaluate(() => document.getAnimations().length), 0)
   await snap('desktop-contrast', desk)
+  await set({ lyricFont: 'mi' })
+  await desk.waitForFunction(() =>
+    getComputedStyle(document.querySelector('.desktop-line')).fontFamily.includes('LM MiSans')
+  )
+  assert.equal(
+    await desk.evaluate(async () => (await document.fonts.load('20px "LM MiSans"'))[0]?.status),
+    'loaded'
+  )
+  await set({ lyricFont: 'inherit' })
   await set({ deskSize: 40, deskMode: 'single', deskBackground: 'clear', deskTitle: false, reduce: false })
   await desk.addStyleTag({ content: 'body{background:#f5f6f8!important}' })
   await wait()

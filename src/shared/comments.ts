@@ -3,16 +3,21 @@ import type { Entity, Track } from './model'
 export type CommentMark = 'strong' | 'em' | 'u' | 's' | 'code' | 'quote' | 'mention' | 'topic'
 export type CommentRun = { text: string; marks?: CommentMark[]; link?: string; emoji?: string }
 export type CommentEntry = {
+  id?: string
   author: string
   avatar?: string
   text: string
   runs?: CommentRun[]
   likes: number
+  score?: number
+  userId?: string
   timestamp?: number
+  timeLabel?: string
   location?: string
   replies: CommentEntry[]
 }
 export type CommentPage = {
+  commentSource?: string
   threads?: CommentEntry[]
   cursor?: string
   total?: number
@@ -45,8 +50,8 @@ export function commentTimeFormatter(en: boolean) {
 
 export const commentKinds: Record<string, string[]> = {
   NC: ['song', 'video', 'playlist', 'rank', 'album', 'radio', 'program'],
-  KG: ['song'],
-  QQ: ['song', 'video', 'rank', 'playlist'],
+  KG: ['song', 'playlist', 'album'],
+  QQ: ['song', 'video', 'rank', 'playlist', 'album'],
   KW: ['song', 'video', 'rank', 'playlist'],
   MG: ['song'],
   ME: ['song', 'playlist'],
@@ -55,6 +60,7 @@ export const commentKinds: Record<string, string[]> = {
   HK: ['video'],
   DB: ['album', 'radio'],
   FS: ['song', 'playlist', 'video'],
+  LZ: ['song', 'album', 'video'],
   HF: ['song'],
   GG: ['song'],
   QS: ['song']
@@ -72,7 +78,7 @@ export function canComment(t: CommentTarget) {
 }
 export function canSortComments(source: string, kind: string) {
   return (
-    ['NC', 'KG', 'KW', 'QQ', 'ME', 'BI', 'QS', 'MG', 'DB'].includes(source) ||
+    ['NC', 'KG', 'KW', 'QQ', 'ME', 'BI', 'QS', 'MG', 'DB', 'HF'].includes(source) ||
     (source === 'XM' && kind === 'radio') ||
     (source === 'FS' && kind === 'video')
   )

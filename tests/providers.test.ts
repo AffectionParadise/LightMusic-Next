@@ -19,7 +19,7 @@ const fixtures: Record<string, unknown> = {
   HK: { data: { list: [row] } },
   DB: { items: ['<div class="result"><h3><a onclick="sid: 12">夜曲</a></h3></div>'] },
   DT: { data: { object_list: [row] } },
-  BI: { data: { result: [{ bvid: 'BV12', title: '<em>夜曲</em>' }] } },
+  BI: { code: 0, data: { result: [{ bvid: 'BV12', title: '<em>夜曲</em>' }] } },
   HF: '<a href="/music/12">原唱 - 夜曲</a>',
   GG: '<li class="thread"><a href="/thread-12.htm">原唱 - 夜曲</a></li>',
   FS: { list: [{ songId: 12, type: 'fc', songName: '夜曲' }] },
@@ -33,7 +33,19 @@ it.each(Object.keys(channels))(
   'decodes a public %s response with the original source number',
   async (key) => {
     const data = fixtures[key]
-    vi.stubGlobal('fetch', async () => new Response(typeof data === 'string' ? data : JSON.stringify(data)))
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (key === 'BI') {
+        const u = new URL(url)
+        if (u.pathname === '/x/web-interface/nav') {
+          const image = (c: string) => 'https://i0.hdslb.com/bfs/wbi/' + c.repeat(32) + '.png'
+          return Response.json({ data: { wbi_img: { img_url: image('a'), sub_url: image('b') } } })
+        }
+        expect(u.pathname).toBe('/x/web-interface/wbi/search/type')
+        expect(u.searchParams.get('w_rid')).toMatch(/^[a-f0-9]{32}$/)
+        expect(u.searchParams.get('keyword')).toBe('夜曲')
+      }
+      return new Response(typeof data === 'string' ? data : JSON.stringify(data))
+    })
     const result = await search('夜曲', key, 1, new AbortController().signal)
     expect(result).toHaveLength(1)
     expect(result[0].title).toBe('夜曲')

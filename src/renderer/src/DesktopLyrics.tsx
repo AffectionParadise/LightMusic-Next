@@ -1,3 +1,6 @@
+import { settingHelp } from './settingHelp'
+import { SettingExplanation } from './SettingExplanation'
+import { useLyricFont } from './useLyricFont'
 import { Layer } from './Popups'
 import {
   useEffect,
@@ -10,31 +13,46 @@ import {
 } from 'react'
 import { active, defaults, type Prefs } from '../../shared/model'
 import type { Shared } from './App'
-import { currentLine, introCountdown, lineEnd, type Line } from '../../core/lyrics'
+import { useLyricReduce, useVocalFrame } from './useVocalFrame'
+import { introCountdown, lineEnd, type Line } from '../../core/lyrics'
 import { deskHeight } from '../../core/desktop'
 import { api } from './audio'
 import './desktop.css'
 import { Icon, Segments } from './Controls'
 import { DeskLine } from './DeskLine'
 
-export function DesktopChoices({ en, p, set }: Pick<Shared, 'en' | 'set'> & { p: Prefs }) {
+export function DesktopChoices({
+  en,
+  p,
+  set,
+  explain
+}: Pick<Shared, 'en' | 'set'> & { p: Prefs; explain?: boolean }) {
   const cn = (a: string, b: string) => (en ? b : a)
   const choices = (
     key: 'deskMode' | 'deskAlign' | 'deskBackground',
     title: string,
     values: string[],
     items: string[]
-  ) => (
-    <div className="desk-choice">
-      <span>{title}</span>
-      <Segments
-        label={title}
-        items={items}
-        value={values.indexOf(p[key])}
-        change={(i) => set({ [key]: values[i] })}
-      />
-    </div>
-  )
+  ) => {
+    const control = (
+      <div className="desk-choice" title={explain ? undefined : settingHelp(key, en)}>
+        <span>{title}</span>
+        <Segments
+          label={title}
+          items={items}
+          value={values.indexOf(p[key])}
+          change={(i) => set({ [key]: values[i] })}
+        />
+      </div>
+    )
+    return explain ? (
+      <SettingExplanation pref={key} title={title} en={en}>
+        {control}
+      </SettingExplanation>
+    ) : (
+      control
+    )
+  }
   return (
     <>
       {choices(
@@ -188,27 +206,41 @@ type LiveProps = Pick<Shared, 's'> & { time: number; total: number }
 function LiveLyrics({ s, time, total }: LiveProps) {
   const p = s.prefs
   const song = active(s)
-  const clock = useDeskClock(time, s.session, p.speed, s.playing && s.desktop && !p.reduce)
+  const reduce = useLyricReduce(p.reduce)
+  const clock = useDeskClock(time, s.session, p.speed, s.playing && s.desktop && !reduce)
   const now = clock + p.offset
-  const index = currentLine(s.lines, now)
-  const line = s.lines[index]
+  const vocals = useVocalFrame(s.lines, now)
+  const index = vocals.anchor
+  const group = s.lines[index]
+  const line = group && vocals.active.has(group) ? group : (vocals.active.values().next().value ?? group)
+  const partner = s.lines[vocals.leads[1]] ?? [...vocals.active].find((v) => v !== line && !v.kind)
   const countdown = p.deskCountdown && s.playing ? introCountdown(s.lines, now) : undefined
   const bilingual = useMemo(
-    () => p.deskMode === 'dual' && s.lines.some((l) => l.roman || (p.translation && l.sub)),
+    () =>
+      p.deskMode === 'dual' &&
+      s.lines.some(
+        (l, i) =>
+          l.backing?.length ||
+          l.side ||
+          (l.endTime ?? 0) > s.lines[i + 1]?.time ||
+          l.roman ||
+          (p.translation && l.sub)
+      ),
     [s.lines, p.deskMode, p.translation]
   )
   return (
     <DesktopLyricView
-      p={p}
+      p={reduce === p.reduce ? p : { ...p, reduce }}
       session={s.session}
+      partner={partner}
       time={now}
       playing={s.playing}
       countdown={countdown}
-      line={line?.text && line.text !== '···' ? line : undefined}
+      line={line?.text && line.kind !== 'instrumental' ? line : undefined}
       next={s.lines[index + 1]}
       title={song?.title || 'LightMusic'}
       artist={song?.artist}
-      end={lineEnd(s.lines, index, total, p.offset)}
+      end={line?.endTime ?? lineEnd(s.lines, index, total, p.offset)}
       all={s.lines}
       bilingual={bilingual}
     />
@@ -373,6 +405,7 @@ export function DesktopLyrics({
 }
 
 type Frame = {
+  partner?: Line
   line?: Line
   next?: Line
   title: string
@@ -389,12 +422,16 @@ const wordBreaks = new Intl.Segmenter(undefined, { granularity: 'word' })
 function Subtitle({ frame, p }: { frame: Frame; p: Prefs }) {
   const { line, next, time, end } = frame
   const bilingual = p.deskMode === 'dual'
-  const text =
-    (bilingual ? line?.roman || (p.translation || frame.session === -1 ? line?.sub : '') : next?.text) || ''
+  const translation = bilingual && p.translation ? line?.sub : undefined
+  const roman = bilingual ? line?.roman : undefined
+  const both = !!(roman && translation)
+  const text = (bilingual ? roman || translation : next?.text) || ''
+  const timed = bilingual && text ? (roman ? line?.romanWords : line?.subWords) : undefined
   const container = useRef<HTMLDivElement>(null)
+  const typeface = useLyricFont(p)
   const [split, wrap] = useState(0)
   useLayoutEffect(() => {
-    if (!text || !bilingual) {
+    if (!text || !bilingual || both || timed?.length) {
       wrap(0)
       return
     }
@@ -427,18 +464,27 @@ function Subtitle({ frame, p }: { frame: Frame; p: Prefs }) {
     observer.observe(el)
     measure()
     return () => observer.disconnect()
-  }, [text, bilingual, p.deskSize])
+  }, [text, bilingual, both, p.deskSize, typeface, timed])
   const rows = useMemo(
     () =>
-      (split ? [text.slice(0, split).trimEnd(), text.slice(split).trimStart()] : [text]).map((part) => ({
-        text: part,
-        time: line?.time ?? time,
-        words: []
-      })),
-    [text, split, line?.time]
+      roman && translation
+        ? [
+            { text: roman, words: timed ?? [], time: line?.time ?? time },
+            { text: translation, words: line?.subWords ?? [], time: line?.time ?? time }
+          ]
+        : timed?.length
+          ? [{ text, words: timed, time: timed[0].startTime }]
+          : (split ? [text.slice(0, split).trimEnd(), text.slice(split).trimStart()] : [text]).map(
+              (part) => ({
+                text: part,
+                time: line?.time ?? time,
+                words: []
+              })
+            ),
+    [text, split, line?.time, timed, roman, translation, line?.subWords]
   )
   return (
-    <div className={'desk-sub' + (split ? ' two-rows' : '')} ref={container}>
+    <div className={'desk-sub' + (rows.length > 1 ? ' two-rows' : '')} ref={container}>
       {rows.map((row, i) => (
         <DeskLine
           key={i}
@@ -478,7 +524,7 @@ function Lines({ frame, p }: { frame: Frame; p: Prefs }) {
         </div>
       ) : (
         <DeskLine
-          align={p.deskAlign}
+          align={line?.side === 'end' ? 'right' : line?.side === 'start' ? 'left' : p.deskAlign}
           simulate={p.deskSimulate}
           line={line}
           time={time}
@@ -487,7 +533,21 @@ function Lines({ frame, p }: { frame: Frame; p: Prefs }) {
           reduce={p.reduce}
         />
       )}
-      {!line && !frame.countdown && frame.artist ? (
+      {p.deskMode !== 'single' && frame.partner ? (
+        <div className="desk-sub desk-partner" data-agent={frame.partner.agent}>
+          <DeskLine
+            align={
+              frame.partner.side === 'end' ? 'right' : frame.partner.side === 'start' ? 'left' : p.deskAlign
+            }
+            simulate={p.deskSimulate}
+            line={frame.partner}
+            time={time}
+            end={frame.partner.endTime ?? end}
+            title=""
+            reduce={p.reduce}
+          />
+        </div>
+      ) : !line && !frame.countdown && frame.artist ? (
         <div className="desk-sub idle-artist">{frame.artist}</div>
       ) : (
         p.deskMode !== 'single' && (line || p.deskMode === 'next') && <Subtitle frame={frame} p={p} />
@@ -511,14 +571,25 @@ export function DesktopLyricView({
   const { session, line, time } = frame
   const mode = p.deskMode === 'dual' && !bilingual ? 'single' : p.deskMode
   const prefs = mode === p.deskMode ? p : { ...p, deskMode: mode }
+  const typeface = useLyricFont(p)
+  const secondary = useMemo(
+    () => (all && mode === 'dual' ? all.flatMap((l) => [l, ...(l.backing ?? [])]) : []),
+    [mode, all]
+  )
   const translations = useMemo(
     () =>
-      all && mode === 'dual'
-        ? all.map((l) => l.roman || (p.translation ? l.sub : '')).filter((t): t is string => !!t)
-        : [],
-    [mode, all, p.translation]
+      secondary
+        .map((l) =>
+          l.roman ? (l.romanWords ? undefined : l.roman) : p.translation && !l.subWords ? l.sub : undefined
+        )
+        .filter((t): t is string => !!t),
+    [secondary, p.translation]
   )
   useLayoutEffect(() => {
+    if (p.translation && secondary.some((l) => l.roman && l.sub)) {
+      reserve(true)
+      return
+    }
     if (!translations.length) {
       reserve(false)
       return
@@ -534,7 +605,7 @@ export function DesktopLyricView({
     observer.observe(view)
     measure()
     return () => observer.disconnect()
-  }, [translations, p.deskSize])
+  }, [translations, p.deskSize, typeface, secondary, p.translation])
   useLayoutEffect(() => {
     const last = previous.current
     if (
@@ -585,6 +656,7 @@ export function DesktopLyricView({
     line?.sub,
     line?.roman,
     frame.next?.text,
+    frame.partner,
     frame.title,
     frame.artist,
     !!frame.countdown,
@@ -661,6 +733,23 @@ export function DesktopLyricPreview({ p, en, image }: { p: Prefs; en: boolean; i
   const position = useRef(3.3)
   const target = useRef<HTMLDivElement>(null)
   const [line, next] = samples[Number(en)]
+  const sampleLine = useMemo(
+    () =>
+      en
+        ? line
+        : {
+            ...line,
+            text: p.traditionalLyric ? '越過山丘，沿著閃爍的河岸，看星光慢慢落在遠方的窗前' : line.text,
+            roman: p.romaji
+              ? 'yuè guò shān qiū, yán zhe shǎn shuò de hé àn, kàn xīng guāng màn màn luò zài yuǎn fāng de chuāng qián'
+              : undefined
+          },
+    [en, line, p.traditionalLyric, p.romaji]
+  )
+  const preview = useMemo(
+    () => [sampleLine, p.traditionalLyric && !en ? { ...next, text: '天亮時，我們再出發' } : next],
+    [sampleLine, next, en, p.traditionalLyric]
+  )
   useEffect(() => {
     if (p.reduce || paused) return
     let timer = 0,
@@ -719,8 +808,10 @@ export function DesktopLyricPreview({ p, en, image }: { p: Prefs; en: boolean; i
         {scene === 2 && image && <img alt="" src={'light://theme/' + image} />}
         <DesktopLyricView
           p={p}
-          line={line}
-          next={next}
+          line={sampleLine}
+          all={preview}
+          bilingual={!!(sampleLine.roman || (p.translation && sampleLine.sub))}
+          next={preview[1]}
           time={p.reduce ? 4.5 : seconds}
           playing={!p.reduce && !paused}
           title={en ? 'LightMusic · Preview' : '轻音 · 预览'}

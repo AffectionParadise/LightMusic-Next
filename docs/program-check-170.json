@@ -1,0 +1,80 @@
+{
+  "version": "0.17.0",
+  "at": "2026-12-16T14:07:30.950Z",
+  "pages": [
+    {
+      "category": "ALL",
+      "page": 1,
+      "count": 49,
+      "bySource": {
+        "NC": 19,
+        "ME": 30
+      },
+      "categories": 32,
+      "failed": [
+        "XM"
+      ]
+    },
+    {
+      "category": "原创音乐",
+      "page": 1,
+      "count": 30,
+      "bySource": {
+        "ME": 30
+      },
+      "categories": 32,
+      "failed": []
+    },
+    {
+      "category": "原创音乐",
+      "page": 2,
+      "count": 30,
+      "bySource": {
+        "ME": 30
+      },
+      "categories": 32,
+      "failed": []
+    },
+    {
+      "category": "ALL",
+      "page": 1,
+      "count": 49,
+      "bySource": {
+        "NC": 19,
+        "ME": 30
+      },
+      "categories": 32,
+      "failed": [
+        "XM"
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "play-128000": "unavailable",
+      "play-320000": "unavailable",
+      "download-128000": "unavailable"
+    },
+    {
+      "play-128000": "protected",
+      "play-320000": "protected",
+      "download-128000": "protected"
+    },
+    {
+      "play-128000": "protected",
+      "play-320000": "protected",
+      "download-128000": "protected"
+    },
+    {
+      "play-128000": "protected",
+      "play-320000": "protected",
+      "download-128000": "protected"
+    },
+    {
+      "play-128000": "protected",
+      "play-320000": "protected",
+      "download-128000": "protected"
+    }
+  ],
+  "freshOnSecond": 30
+}

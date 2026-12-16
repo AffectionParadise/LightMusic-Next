@@ -1,0 +1,533 @@
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject
+} from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { ChevronDown, Disc3, Play, ListMusic, Search, X } from 'lucide-react'
+import { Icon } from './Controls'
+import { active, trackByline, type Track } from '../../shared/model'
+import { currentLine } from '../../core/lyrics'
+import type { Shared } from './App'
+import { Choice, PopupMenu, Submenu } from './Popups'
+import { TrackShortcuts } from './TrackShortcuts'
+import { useCoverFlight, useCoverFollow } from './useCoverFlight'
+import './coverBrowser.css'
+
+type CoverAction = { x: number; y: number; track: Track; entry?: string; play: () => void }
+function CoverMenu({
+  menu,
+  s,
+  en,
+  send,
+  open,
+  close
+}: Pick<Shared, 's' | 'en' | 'send' | 'open'> & { menu: CoverAction; close: () => void }) {
+  const { track, entry } = menu
+  const id = track.id
+  const current = entry ? entry === s.current : active(s)?.id === id
+  const playing = current && s.playing
+  const liked = s.lists.find((l) => l.id === 'liked')?.ids.includes(id)
+  const lists = s.lists.filter((l) => l.id !== 'local' && l.id !== 'liked')
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  return (
+    <PopupMenu anchor={menu} label={cn('歌曲操作', 'Track actions')} close={close} cls="track-menu">
+      <Choice icon={playing ? 'pause' : 'play'} click={menu.play}>
+        {playing ? cn('暂停', 'Pause') : cn('播放', 'Play')}
+      </Choice>
+      <Choice icon="playNext" click={() => send({ type: 'insert', ids: [id] })}>
+        {cn('下一首播放', 'Play next')}
+      </Choice>
+      <Choice icon="append" click={() => send({ type: 'append', ids: [id] })}>
+        {cn('追加到队尾', 'Append')}
+      </Choice>
+      <Choice icon={liked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: [id] })}>
+        {liked ? cn('取消收藏', 'Unfavorite') : cn('收藏歌曲', 'Favorite')}
+      </Choice>
+      {!!lists.length && (
+        <Submenu icon="playlistAdd" label={cn('添加到歌单', 'Add to playlist')}>
+          {lists.map((l) => (
+            <Choice
+              key={l.id}
+              icon="collectionFolder"
+              click={() => send({ type: 'addTo', ids: [id], list: l.id })}
+            >
+              {l.title}
+            </Choice>
+          ))}
+        </Submenu>
+      )}
+      <hr />
+      {track.source && <TrackShortcuts track={track} jobs={s.jobs} en={en} send={send} open={open} />}
+      <button role="menuitem" onClick={() => open('mv:' + id)}>
+        <Icon name="videoSearch" />
+        <span>{cn('查找 MV', 'Find music videos')}</span>
+      </button>
+      {current && (
+        <Choice icon="songInfo" click={() => open('info')}>
+          {cn('歌曲信息', 'Track details')}
+        </Choice>
+      )}
+      {current && track.source && (
+        <Choice icon="sourceSwitch" click={() => open('sourceChoice')}>
+          {cn('手动换源', 'Switch source')}
+        </Choice>
+      )}
+      {track.source ? (
+        <Choice icon="external" click={() => send({ type: 'sourcePage', id })}>
+          {cn('打开来源网页', 'Open source page')}
+        </Choice>
+      ) : (
+        <Choice icon="locateFile" click={() => send({ type: 'reveal', id })}>
+          {cn('打开所在位置', 'Show in folder')}
+        </Choice>
+      )}
+      {entry && (
+        <>
+          <hr />
+          <Choice icon="remove" click={() => send({ type: 'unqueue', ids: [entry] })}>
+            {cn('移出队列', 'Remove from queue')}
+          </Choice>
+        </>
+      )}
+    </PopupMenu>
+  )
+}
+
+type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { time: number; actions: ReactNode }
+function AlbumArt({ track }: { track: Track }) {
+  const [broken, failed] = useState('')
+  const image = track.cover
+  if (image && image !== broken)
+    return <img draggable={false} src={image} decoding="async" alt="" onError={() => failed(image)} />
+  // A recognizable tile even for files without artwork.
+  const tint = Array.from(track.album || track.title).reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 23)
+  return (
+    <span
+      className="cover-monogram"
+      style={{
+        background: 'linear-gradient(145deg,hsl(' + tint + ' 46% 52%),hsl(' + (tint + 42) + ' 45% 20%))'
+      }}
+    >
+      <Disc3 aria-hidden />
+      {Array.from(track.title.trim()).slice(0, 2).join('')}
+    </span>
+  )
+}
+
+function normalize(value: string) {
+  return value.normalize('NFKC').toLowerCase().trim()
+}
+
+type WallControls = { hasCurrent: boolean; first: (play: boolean) => void }
+
+const Wall = memo(function Wall({
+  locate,
+  controls,
+  s,
+  en,
+  send,
+  collection,
+  query,
+  context
+}: Pick<Shared, 's' | 'en' | 'send'> & {
+  locate: number
+  controls: RefObject<WallControls | null>
+  collection: string
+  query: string
+  context: (m: CoverAction) => void
+}) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const [width, resize] = useState(0)
+  const all = useMemo(() => {
+    const list = s.lists.find((x) => x.id === collection)
+    const entries = list ? list.ids.map((id, i) => ({ id, key: String(i) })) : s.queue
+    return entries.filter(({ id }) => s.tracks[id] && !s.tracks[id].video && !s.tracks[id].missing)
+  }, [s.lists, s.queue, s.tracks, collection])
+  const items = useMemo(() => {
+    if (!query) return all
+    const terms = query.split(/\s+/)
+    return all.filter(({ id }) => {
+      const track = s.tracks[id]
+      const text = normalize([track.title, track.artist, track.album, track.filename].join(' '))
+      return terms.every((term) => text.includes(term))
+    })
+  }, [all, query, s.tracks])
+  const current = active(s)?.id
+  const now = items.findIndex((t) => (collection ? t.id === current : t.key === s.current))
+  const [cursor, focus] = useState(Math.max(now, 0))
+  useLayoutEffect(() => {
+    const el = viewport.current!
+    const observer = new ResizeObserver(() => resize(el.clientWidth))
+    observer.observe(el)
+    resize(el.clientWidth)
+    return () => observer.disconnect()
+  }, [])
+  const gap = width < 820 ? 10 : 14
+  const columns = Math.max(3, Math.round((width - gap) / Math.min(160, Math.max(102, width / 10.9))))
+  const stride = Math.max(gap + 1, Math.floor((width - gap) / (columns + 0.5)))
+  const size = stride - gap
+  const rows = Math.ceil(items.length / columns)
+  const grid = useVirtualizer({
+    count: width ? rows : 0,
+    getScrollElement: () => viewport.current,
+    estimateSize: () => stride,
+    overscan: 2
+  })
+  useLayoutEffect(() => {
+    grid.measure()
+  }, [grid, stride])
+  useLayoutEffect(() => {
+    focus(Math.max(now, 0))
+  }, [now, query, items.length, locate])
+  const interrupt = useCoverFollow(
+    viewport,
+    width,
+    columns,
+    stride,
+    gap,
+    now,
+    query,
+    s.prefs.reduce,
+    locate
+  )
+  function choose(i: number) {
+    if (!items[i]) return
+    if (i === now) {
+      send({ type: 'toggle' })
+      return
+    }
+    if (collection) send({ type: 'play', ids: all.map((t) => t.id), index: all.indexOf(items[i]) })
+    else send({ type: 'select', id: items[i].key })
+  }
+  // The first search result may be outside the virtualized rows.
+  useImperativeHandle(controls, () => ({
+    hasCurrent: now >= 0,
+    first(play) {
+      if (!items.length) return
+      interrupt()
+      viewport.current?.focus({ preventScroll: true })
+      focus(0)
+      grid.scrollToIndex(0, { align: 'start' })
+      if (play) choose(0)
+    }
+  }))
+  function menuAt(i: number, x: number, y: number) {
+    const item = items[i]
+    if (!item) return
+    viewport.current?.focus({ preventScroll: true })
+    focus(i)
+    context({
+      x,
+      y,
+      track: s.tracks[item.id],
+      entry: collection ? undefined : item.key,
+      play: () => choose(i)
+    })
+  }
+  return (
+    <div
+      ref={viewport}
+      className="cover-wall scroll"
+      onWheel={interrupt}
+      onPointerDown={interrupt}
+      role="listbox"
+      tabIndex={0}
+      aria-label={en ? 'Choose by cover' : '按封面选歌'}
+      aria-activedescendant={items[cursor] ? 'cover-choice-' + cursor : undefined}
+      onKeyDown={(e) => {
+        if (e.altKey || e.metaKey || e.ctrlKey || !items.length) return
+        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+          e.preventDefault()
+          e.stopPropagation()
+          const rect = viewport.current?.querySelector('[data-cursor="true"]')?.getBoundingClientRect()
+          if (rect) menuAt(cursor, rect.x + rect.width / 2, rect.y + rect.height / 2)
+          return
+        }
+        const keys: Record<string, number> = {
+          ArrowLeft: cursor - 1,
+          ArrowRight: cursor + 1,
+          ArrowUp: cursor - columns,
+          ArrowDown: cursor + columns,
+          Home: 0,
+          End: items.length - 1
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (!e.repeat) choose(cursor)
+        } else if (Object.hasOwn(keys, e.key)) {
+          interrupt()
+          const i = Math.max(0, Math.min(items.length - 1, keys[e.key]))
+          focus(i)
+          grid.scrollToIndex(Math.floor(i / columns), { align: 'auto' })
+        } else return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
+      {!items.length && (
+        <div className="wall-empty">
+          <ListMusic />
+          {query
+            ? en
+              ? 'No matching songs in this collection'
+              : '当前范围内没有匹配的歌曲'
+            : en
+              ? 'No songs here. Choose another playlist.'
+              : '这里还没有歌曲，试试其他歌单'}
+        </div>
+      )}
+      <div className="wall-surface" style={{ height: grid.getTotalSize() + gap * 2 }}>
+        {grid.getVirtualItems().map((row) => {
+          const start = row.index * columns
+          const group = items.slice(start, start + columns)
+          const left =
+            rows === 1
+              ? (width - group.length * stride + gap) / 2
+              : (width - (columns + 0.5) * stride + gap) / 2 + (row.index % 2) * stride * 0.5
+          return (
+            <div
+              key={row.key}
+              className="wall-row"
+              role="presentation"
+              style={{ height: size, top: row.start + gap, left, gap }}
+            >
+              {group.map((t, j) => {
+                const i = start + j
+                const track = s.tracks[t.id]
+                const title = [track.title, trackByline(track)].filter(Boolean).join(' · ')
+                return (
+                  <button
+                    type="button"
+                    className="wall-tile"
+                    role="option"
+                    key={t.key}
+                    tabIndex={-1}
+                    aria-selected={i === now}
+                    aria-label={title}
+                    data-tip={title}
+                    aria-posinset={i + 1}
+                    aria-setsize={items.length}
+                    data-cursor={i === cursor}
+                    data-entry={collection ? undefined : t.key}
+                    data-recording={track.id}
+                    aria-haspopup="menu"
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      menuAt(i, e.clientX, e.clientY)
+                    }}
+                    id={'cover-choice-' + i}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      viewport.current?.focus({ preventScroll: true })
+                      focus(i)
+                      choose(i)
+                    }}
+                  >
+                    <AlbumArt track={track} />
+                    {i === now ? (
+                      <span className="wall-current" aria-hidden data-playing={s.playing}>
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    ) : (
+                      <span className="wall-play" aria-hidden>
+                        <Play size={19} fill="currentColor" />
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+})
+
+export function CoverBrowser({ s, en, send, open, time, actions }: Props) {
+  const t = active(s)
+  const [menu, context] = useState<CoverAction>()
+  const hero = useCoverFlight(s.current, t?.id, s.prefs.reduce)
+  useLayoutEffect(() => context(undefined), [s.current])
+  // The playback clock rerenders the lyric preview, not the cover grid.
+  const dispatch = useRef(send)
+  useLayoutEffect(() => {
+    dispatch.current = send
+  }, [send])
+  const chooseTrack = useCallback<Shared['send']>((c) => dispatch.current(c), [])
+  const [id, choose] = useState(t ? '' : 'local')
+  const [query, search] = useState('')
+  const [locate, follow] = useState(0)
+  const input = useRef<HTMLInputElement>(null)
+  const controls = useRef<WallControls>(null)
+  useEffect(() => {
+    function find(e: KeyboardEvent) {
+      if (
+        e.isComposing ||
+        e.defaultPrevented ||
+        document.querySelector('.popup-layer:not([inert]) > .backdrop,.popup-menu,[role="dialog"]')
+      )
+        return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        input.current?.select()
+      } else if (e.key === 'Escape' && query) {
+        e.preventDefault()
+        search('')
+      }
+    }
+    window.addEventListener('keydown', find, true)
+    return () => window.removeEventListener('keydown', find, true)
+  }, [query])
+  const list = s.lists.find((l) => l.id === id)
+  const at = Math.max(0, currentLine(s.lines, time + s.prefs.offset))
+  const line = s.lines[at]
+  const second =
+    [line?.roman, s.prefs.translation && line?.sub].filter(Boolean).join(' · ') || s.lines[at + 1]?.text
+  const titles: Record<string, string> = {
+    local: en ? 'Local music' : '本地音乐',
+    liked: en ? 'Favorites' : '我的收藏'
+  }
+  const queue = en ? 'Play queue' : '播放队列'
+  const label = list ? titles[list.id] || list.title : queue
+  return (
+    <section className="cover-browser" aria-label={en ? 'Cover browser' : '封面选歌'}>
+      {t?.cover && (
+        <div
+          className="wall-haze"
+          key={t.cover}
+          style={{ backgroundImage: 'url(' + JSON.stringify(t.cover) + ')' }}
+        />
+      )}
+      <div className="browse-hero">
+        {t && (
+          <div
+            className="browse-art"
+            ref={hero}
+            key={s.current}
+            aria-haspopup="menu"
+            onContextMenu={(e) => {
+              e.preventDefault()
+              context({
+                x: e.clientX,
+                y: e.clientY,
+                track: t,
+                entry: s.current,
+                play: () => send({ type: 'toggle' })
+              })
+            }}
+          >
+            <AlbumArt track={t} />
+          </div>
+        )}
+        <div className="browse-text">
+          <div className="browse-tools">
+            <label className="wall-collection">
+              <ListMusic size={16} />
+              <span>{label}</span>
+              <ChevronDown size={14} />
+              <select
+                value={list?.id || ''}
+                aria-label={en ? 'Browse collection' : '选择选歌范围'}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="">{queue}</option>
+                {s.lists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {titles[l.id] || l.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="wall-search">
+              <Search size={15} aria-hidden />
+              <input
+                ref={input}
+                aria-label={en ? 'Search songs' : '搜索歌曲'}
+                placeholder={en ? 'Song, artist or album' : '搜索歌曲、歌手、专辑'}
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.repeat || (e.key !== 'Enter' && e.key !== 'ArrowDown'))
+                    return
+                  e.preventDefault()
+                  controls.current?.first(e.key === 'Enter')
+                }}
+              />
+              {query && (
+                <button
+                  aria-label={en ? 'Clear search' : '清空搜索'}
+                  onClick={() => {
+                    search('')
+                    input.current?.focus()
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            {t && (
+              <button
+                className="wall-locate"
+                aria-label={en ? 'Locate current song' : '定位当前歌曲'}
+                data-tip={en ? 'Locate current song' : '定位当前歌曲'}
+                onClick={() => {
+                  if (!controls.current?.hasCurrent) {
+                    search('')
+                    if (list && !list.ids.includes(t.id)) choose('')
+                  }
+                  follow((n) => n + 1)
+                }}
+              >
+                <Icon name="locatePlaying" />
+              </button>
+            )}
+          </div>
+          {t ? (
+            <>
+              <div className="browse-title">
+                <strong data-tip={t.title}>{t.title}</strong>
+                {actions}
+              </div>
+              <div className="browse-meta" data-tip={trackByline(t)}>
+                {trackByline(t)}
+              </div>
+              {line?.text && (
+                <div className="browse-lyric" key={at}>
+                  <b>{line.text}</b>
+                  <span>{second}</span>
+                </div>
+              )}
+            </>
+          ) : (
+            <strong>{en ? 'Choose a song' : '选择一首歌曲'}</strong>
+          )}
+        </div>
+      </div>
+      <Wall
+        controls={controls}
+        locate={locate}
+        key={list?.id || ''}
+        query={normalize(query)}
+        collection={list?.id || ''}
+        s={s}
+        en={en}
+        send={chooseTrack}
+        context={context}
+      />
+      {menu && (
+        <CoverMenu menu={menu} s={s} send={send} en={en} open={open} close={() => context(undefined)} />
+      )}
+    </section>
+  )
+}

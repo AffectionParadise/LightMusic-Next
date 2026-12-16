@@ -1,12 +1,18 @@
 import { canSortComments, commentKinds, type CommentEntry } from '../shared/comments'
-import { body, field, obj, rowsOf, clean } from './remote'
-import { get, picture, qqRequest, type Results, type Row } from './catalogue'
+import { parseForum } from './forum'
+import { kgCatalogue } from './kgCatalogue'
+import { fiveSingComments } from './fiveSingApi'
+import { ncEapi, ncWeapi } from './neteaseApi'
+import { body, field, obj, rowsOf, clean, responseBytes, json } from './remote'
+import { avatarPicture } from '../shared/picture'
+import { get, qqRequest, type Results, type Row } from './catalogue'
 import { miguInfo } from './mediaSources'
 import { richComment } from './richComment'
 
 type Parts = [unknown, unknown, unknown?, unknown?]
 function timestamp(value: unknown) {
-  if (typeof value === 'string' && /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(value)) value = Date.parse(value)
+  if (typeof value === 'string' && /^\d{4}-\d{1,2}-\d{1,2}(?:[ T]\d\d:\d\d|$)/.test(value))
+    value = Date.parse(value)
   const n = Number(value)
   if (Number.isFinite(n) && n > 0 && n < 100000000000000) return n < 1e11 ? n * 1000 : n
 }
@@ -24,24 +30,62 @@ function entry(
   if (!msg.text) return
   budget.left--
   const user = obj(data.user)
+  const avatarUrls = obj(user.medium_avatar_url).urls
   const result: CommentEntry = {
     author: clean(name),
-    avatar: picture(
+    id: clean(data.commentId ?? data.commentid ?? data.rpid_str ?? data.rpid ?? data.id) || undefined,
+    userId:
+      clean(
+        user.ID ??
+          data.userId ??
+          user.userId ??
+          user.id ??
+          data.uid ??
+          data.userid ??
+          data.mid ??
+          data.encrypt_uin ??
+          data.third_id
+      ) || undefined,
+    score: totalCount(data.newAlbumScore),
+    avatar: avatarPicture(
       user.avatarUrl ||
         user.avatar ||
+        user.bigIcon ||
+        user.I ||
+        user.img ||
+        (Array.isArray(avatarUrls) ? avatarUrls[0] : undefined) ||
+        data.smallHeader ||
+        data.icon ||
+        data.avatar ||
         obj(data.member).avatar ||
         data.avatarurl ||
         data.user_pic ||
         data.headurl ||
-        data.u_pic
+        // The retired Kuwo CDN on port 81 has no valid HTTPS certificate.
+        // Kuwo's normal artwork host serves the same path over HTTPS.
+        (typeof data.u_pic === 'string'
+          ? data.u_pic.replace(/^http:\/\/img1\.kwcdn\.kuwo\.cn:81\//i, 'https://img1.kuwo.cn/')
+          : undefined)
     ),
     ...msg,
     likes: totalCount(likes) ?? 0,
     replies: [],
+    timeLabel: clean(data.timeLabel) || undefined,
     timestamp: timestamp(
-      data.time ?? data.ctime ?? data.create_time ?? data.createTime ?? data.createdAt ?? data.addtime
+      data.time ??
+        data.ctime ??
+        data.time_created ??
+        data.commentTime ??
+        data.replyTime ??
+        data.createAt ??
+        data.create_time ??
+        data.createTime ??
+        data.createdAt ??
+        data.addtime
     ),
-    location: clean(obj(data.ipLocation).location || data.ip_location) || undefined
+    location:
+      clean(obj(data.ipLocation).location || data.ip_location || data.location || data.ip_label) ||
+      undefined
   }
   if (depth < 5 && Array.isArray(replies)) {
     for (const raw of replies.slice(0, 100)) {
@@ -66,7 +110,13 @@ function entry(
             r.msg ||
             r.commentInfo ||
             r.subcommentcontent,
-          r.likedCount ?? r.like ?? r.like_num ?? r.like_count ?? r.praisenum ?? obj(r.opNumItem).thumbNum,
+          r.likedCount ??
+            r.likes ??
+            r.like ??
+            r.like_num ??
+            r.like_count ??
+            r.praisenum ??
+            obj(r.opNumItem).thumbNum,
           r.replies || r.subcomments || r.reply_list || r.replyComments || r.beReplied || r.replys
         ],
         r,
@@ -104,14 +154,15 @@ export async function comments(
   const [, order, kind = 'song', id, hash, cursor] = match,
     hot = order === 'hot'
   if (
-    (cursor && (source !== 'NC' || hot || page === 1)) ||
+    (cursor && (!['NC', 'MG', 'HF'].includes(source) || hot || page === 1)) ||
     (hash && source !== 'KG') ||
     !Object.hasOwn(commentKinds, source) ||
     !commentKinds[source].includes(kind) ||
     (hot && !canSortComments(source, kind))
   )
     throw Error('source')
-  const size = source === 'QQ' ? 25 : ['XM', 'BI', 'DB'].includes(source) ? 20 : 30
+  const size =
+    source === 'QQ' && !hot ? 25 : source === 'BI' ? 20 : source === 'FS' && kind === 'video' ? 10 : 30
   const offset = (page - 1) * size
   const query = (url: string) => get(url, signal)
   const finish = (threads: CommentEntry[], more: boolean, total?: number, cursor?: string): Results => ({
@@ -153,7 +204,13 @@ export async function comments(
         playlist: 'A_PL_0_',
         rank: 'A_PL_0_'
       }
-      const thread = prefix[kind] + numberId(id)
+      const mlog = kind === 'video' && id.startsWith('mlog_')
+      const clip = kind === 'video' && !/^\d+$/.test(id)
+      const videoId = mlog
+        ? String((await ncWeapi('mlog/video/convert/id', { mlogId: id.slice(5) }, signal)).data ?? '')
+        : id.replace(/^clip_/, '')
+      if (clip && !/^[\w-]{1,120}$/.test(videoId)) throw Error('id')
+      const thread = clip ? 'R_VI_62_' + videoId : prefix[kind] + numberId(id)
       const fields = (t: Row): Parts => [
         obj(t.user).nickname,
         t.content,
@@ -170,15 +227,18 @@ export async function comments(
       ]
       // v2 uses an offset cursor for top comments and a timestamp for the latest list.
       if (hot || page === 1 || cursor) {
-        const params = new URLSearchParams({
-          threadId: thread,
-          showInner: 'true',
-          pageNo: String(page),
-          pageSize: String(size),
-          sortType: hot ? '2' : '3',
-          cursor: hot ? 'normalHot#' + offset : cursor || '0'
-        })
-        const r = await query('https://music.163.com/api/v2/resource/comments?' + params)
+        const r = await ncEapi(
+          '/api/v2/resource/comments',
+          {
+            threadId: thread,
+            showInner: true,
+            pageNo: page,
+            pageSize: size,
+            cursor: hot ? 'normalHot#' + offset : cursor || '0',
+            sortType: hot ? 2 : 3
+          },
+          signal
+        )
         if (r.code !== 200) throw Error('restricted')
         const data = obj(r.data)
         if (Array.isArray(data.comments)) {
@@ -202,56 +262,95 @@ export async function comments(
     }
     case 'KW': {
       const digest = kind === 'song' ? 15 : kind === 'playlist' ? 8 : kind === 'video' ? 7 : 2
-      const r = await query(
+      const referer = { 15: 'play_detail', 7: 'mvplay', 8: 'playlist_detail', 2: 'rankList' }[digest]
+      const url =
         'https://comment.kuwo.cn/com.s?digest=' +
-          digest +
-          '&sid=' +
-          numberId(id) +
-          '&type=' +
-          (hot ? 'get_rec_comment' : 'get_comment') +
-          '&f=web&page=' +
-          page +
-          '&rows=' +
-          size +
-          '&uid=0&prod=newWeb&httpsStatus=1'
-      )
+        digest +
+        '&sid=' +
+        numberId(id) +
+        '&type=' +
+        (hot ? 'get_rec_comment' : 'get_comment') +
+        '&f=web&page=' +
+        page +
+        '&rows=' +
+        size +
+        '&uid=0&prod=newWeb&httpsStatus=1'
+      const response = await fetch(url, {
+        signal,
+        redirect: 'error',
+        credentials: 'omit',
+        headers: { Referer: 'https://kuwo.cn/' + referer + '/' + id }
+      })
+      const r = obj(json((await responseBytes(response)).toString('utf8')))
+      if ('data' in r || (r.rows == null && Number(r.total) === 0)) return finish([], false, 0)
       return result(r.rows, (t) => [t.u_name, t.msg, t.like_num, [t.reply]], undefined, r.total)
     }
     case 'KG': {
-      const ext = hash || id
-      if (!/^[a-f0-9]{32}$/i.test(ext)) throw Error('id')
-      const r = await query(
-        'https://m.comment.service.kugou.com/r/v1/rank/' +
-          (hot ? 'topliked' : 'newest') +
-          '?clienttoken=0&code=fc4be23b4e972707f36b8a828a93ba8a&kugouid=0&extdata=' +
-          ext +
-          '&mixsongid=' +
-          (/^\d+$/.test(id) ? id : 0) +
-          '&p=' +
-          page +
-          '&pagesize=' +
-          size +
-          '&uuid=0&ver=10'
+      let r: Row
+      const paging = { p: String(page), pagesize: String(size) }
+      if (kind === 'song') {
+        const ext = hash || id
+        if (!/^[a-f0-9]{32}$/i.test(ext)) throw Error('id')
+        r = await kgCatalogue(hot ? '/r/v1/rank/topliked' : '/r/v1/rank/newest', signal, {
+          ...paging,
+          clienttoken: '0',
+          code: 'fc4be23b4e972707f36b8a828a93ba8a',
+          kugouid: '0',
+          extdata: ext,
+          mixsongid: hash ? numberId(id) : '0',
+          ver: '10'
+        })
+      } else {
+        r = await kgCatalogue('/m.comment.service/v1/cmtlist', signal, {
+          ...paging,
+          childrenid: numberId(id),
+          need_show_image: '1',
+          show_classify: '1',
+          show_hotword_list: '1',
+          ...(kind === 'playlist'
+            ? { code: 'ca53b96fe5a1d9c22d71c8f522ef7c4f', content_type: '0', tag: '5' }
+            : { code: '94f1792ced1df89aa68a7939eaf2efca' })
+        })
+      }
+      const weighted = hot && kind !== 'song'
+      const list = weighted ? rowsOf(r.weightList) : r.list
+      return result(
+        weighted ? rowsOf(list).slice(offset, offset + size) : (list ?? []),
+        (t) => [t.user_name, t.content, obj(t.like).likenum],
+        undefined,
+        weighted ? rowsOf(list).length : r.count
       )
-      return result(r.list, (t) => [t.user_name, t.content, obj(t.like).likenum])
     }
     case 'QQ': {
-      const type = kind === 'song' ? 1 : kind === 'playlist' ? 3 : kind === 'video' ? 5 : 4
+      const type =
+        kind === 'song' ? 1 : kind === 'album' ? 2 : kind === 'playlist' ? 3 : kind === 'video' ? 5 : 4
       const key =
-        kind === 'song' && !/^\d+$/.test(id)
+        kind === 'album' && !/^\d+$/.test(id)
           ? numberId(
               field(
-                await qqRequest(
-                  'music.pf_song_detail_svr',
-                  'get_song_detail_yqq',
-                  { song_mid: id },
-                  signal
+                await query(
+                  'https://c.y.qq.com/v8/fcg-bin/musicmall.fcg?_=1689937314930&cv=4747474&ct=24&format=json&inCharset=utf-8&outCharset=utf-8&notice=0&platform=yqq.json&needNewCode=1&uin=0&g_tk_new_20200303=5381&g_tk=5381&cmd=get_album_buy_page&albummid=' +
+                    id +
+                    '&albumid=0'
                 ),
-                'track_info',
-                'id'
+                'data',
+                'album_id'
               )
             )
-          : id
+          : kind === 'song' && !/^\d+$/.test(id)
+            ? numberId(
+                field(
+                  await qqRequest(
+                    'music.pf_song_detail_svr',
+                    'get_song_detail_yqq',
+                    { song_mid: id },
+                    signal
+                  ),
+                  'track_info',
+                  'id'
+                )
+              )
+            : id
       const r = await query(
         'https://c.y.qq.com/base/fcgi-bin/fcg_global_comment_h5.fcg?format=json&biztype=' +
           type +
@@ -269,12 +368,17 @@ export async function comments(
         data.commentlist,
         (t) => [
           t.nick,
-          rowsOf(t.middlecommentcontent)[0]?.subcommentcontent || t.rootcommentcontent,
+          (rowsOf(t.middlecommentcontent).length
+            ? rowsOf(t.middlecommentcontent)[0].subcommentcontent
+            : t.rootcommentcontent) || '该评论已被删除',
           t.praisenum,
           rowsOf(t.middlecommentcontent).length
             ? [
-                { nick: clean(t.rootcommentnick).replace(/^@/, ''), content: t.rootcommentcontent },
-                ...rowsOf(t.middlecommentcontent).slice(1)
+                {
+                  nick: clean(t.rootcommentnick).replace(/^@/, ''),
+                  content: t.rootcommentcontent || '该评论已被删除',
+                  userId: rowsOf(t.middlecommentcontent)[0]?.encrypt_replyeduin
+                }
               ]
             : []
         ],
@@ -316,7 +420,7 @@ export async function comments(
           page +
           '&rn=' +
           size +
-          '&child_rn=10'
+          '&child_rn=1'
       )
       return result(
         field(r, 'data', 'list'),
@@ -365,7 +469,12 @@ export async function comments(
               size
       )
       const data = field(r, 'data', 'comments')
-      return result(radio ? obj(data).list : data, (t) => [t.nickname, t.content, t.likes, t.replies])
+      return result(
+        radio ? obj(data).list : data,
+        (t) => [t.nickname, t.content, t.likes, t.replies],
+        undefined,
+        radio ? obj(data).totalCount : obj(r.data).totalComment
+      )
     }
     case 'QS': {
       const r = await query(
@@ -378,7 +487,12 @@ export async function comments(
           '&group_type=0&image_strategy=2&sort_type=' +
           (hot ? 'hot' : 'time')
       )
-      return result(r.comments, (t) => [obj(t.user).nickname, t.content, t.digg_count])
+      return result(
+        r.comments,
+        (t) => [obj(t.user).nickname, t.content, t.count_digged ?? t.digg_count],
+        undefined,
+        r.count
+      )
     }
     case 'MG': {
       const song = await miguInfo(id, signal)
@@ -386,73 +500,211 @@ export async function comments(
         'https://app.c.nf.migu.cn/MIGUM3.0/user/comment/stack/v1.0?queryType=1&resourceId=' +
           numberId(song.songId) +
           '&resourceType=2&pageSize=' +
-          size
+          size +
+          (cursor ? '&commentId=' + cursor : '')
       )
+      const data = obj(r.data)
+      const all = rowsOf(hot ? data.hotComments : data.comments)
+      const list = hot ? all.slice(offset, offset + size) : all
+      const last = String(list.at(-1)?.commentId ?? '')
+      const next = !hot && /^\d{1,24}$/.test(last) && last !== cursor ? last : undefined
       return result(
-        field(r, 'data', hot ? 'hotComments' : 'comments'),
+        list,
         (t) => [obj(t.user).nickName, t.commentInfo, obj(t.opNumItem).thumbNum, t.replyComments],
-        false
+        !hot && !next ? false : undefined,
+        hot ? all.length : data.commentNums,
+        next
       )
     }
     case 'FS': {
-      const video = kind === 'video'
-      const path = kind === 'playlist' ? ['dynamicSongList', id] : id.split('_')
-      const url = video
-        ? 'mv/CommentList?mvId=' + numberId(id)
-        : path[0] + '/comments/list1?rootId=' + numberId(path[1]) + '&limit=' + size
-      const r = await query('https://service.5sing.kugou.com/' + url + '&page=' + page)
-      return result(field(r, 'data', hot ? 'hotList' : 'comments'), (t) => [
-        obj(t.user).NN || obj(t.user).nickname,
-        t.content,
-        t.likeCount,
-        t.replys
-      ])
+      const data = obj((await fiveSingComments(kind, id, page, signal)).data)
+      const list = hot ? data.hotList : data.comments
+      return result(
+        list,
+        (t) => [obj(t.user).NN || obj(t.user).nickname, t.content, t.like ?? t.likeCount, t.replys],
+        hot ? false : undefined,
+        hot ? rowsOf(list).length : kind === 'video' ? data.count : obj(data.page).totalCount
+      )
     }
-    case 'DB':
-    case 'GG':
-    case 'HF': {
-      numberId(id)
-      const db = source === 'DB'
-      const url = db
-        ? 'https://' +
-          (kind === 'album' ? 'music' : 'movie') +
+    case 'DB': {
+      const { load } = await import('cheerio')
+      const game = kind === 'radio' && id.startsWith('game_')
+      const book = kind === 'radio' && id.startsWith('book_')
+      const domain = kind === 'album' ? 'music' : book ? 'book' : 'movie'
+      const target = numberId(book || game ? id.slice(5) : id)
+      const url = game
+        ? 'https://www.douban.com/game/' +
+          target +
+          '/comments?sort=' +
+          (hot ? 'score' : 'time') +
+          '&start=' +
+          offset
+        : 'https://' +
+          domain +
           '.douban.com/subject/' +
-          id +
+          target +
           '/comments/?start=' +
           offset +
-          '&limit=20&sort=' +
+          '&limit=' +
+          size +
+          '&status=P&sort=' +
           (hot ? 'new_score' : 'time')
-        : 'https://www.' +
-          (source === 'GG' ? 'gggmusic.com' : 'hifiti.net') +
-          '/thread-' +
-          id +
-          '-' +
-          page +
-          '.htm?sort=desc'
-      const { load } = await import('cheerio')
       const $ = load(await body(url, signal))
-      const posts = $(db ? '.comment-item' : 'li.post')
-      if (!posts.length && !$('#comments,#postlist').length) throw Error('restricted')
+      const posts = $('.comment-item')
+      if (!posts.length && !$('#comments,#comments-list,.comment-list').length) throw Error('restricted')
+      const total = totalCount(
+        $(game ? '#content h1' : 'li.is-active')
+          .text()
+          .match(/[（(](\d+)[）)]/)?.[1]
+      )
       const threads = posts
         .toArray()
         .slice(0, 100)
-        .map((n) => {
-          const msg = $(n)
-            .find(db ? '.short' : '.message:not([isfirst="1"])')
-            .first()
-          return entry(
-            [
-              $(n)
-                .find(db ? '.comment-info a' : '.username')
-                .first()
-                .text(),
-              msg.html()
-            ],
-            {}
+        .flatMap((n) => {
+          const post = $(n)
+          const author = post.find(game ? '.user-info a' : '.comment-info a').first()
+          const rating = (
+            game ? post.find('.user-info span').eq(2) : post.find('[class*="allstar"]').first()
           )
+            .attr('class')
+            ?.match(/allstar(\d+)/)?.[1]
+          const time = post.find(game ? '.pubtime' : '.comment-time').first()
+          const message = post.find(game ? '.short' : 'p.comment-content').first()
+          const c = entry(
+            [
+              author.text(),
+              message.length ? message.text() : post.find('.short').text(),
+              post
+                .find(game ? '.digg span' : '.vote-count')
+                .first()
+                .text()
+                .trim()
+            ],
+            {
+              userId: author.attr('href')?.match(/\/people\/([^/]+)\//)?.[1],
+              avatar: post.find('.avatar img').attr('src'),
+              timeLabel: time.text().trim().slice(0, 40),
+              time: (time.attr('title') || time.text())
+                .trim()
+                .replace(/[年月]/g, '-')
+                .replace('日', ''),
+              newAlbumScore: rating ? Math.floor(Number(rating) / 10) * 2 : undefined
+            }
+          )
+          return c ? [c] : []
         })
-        .filter((v): v is CommentEntry => !!v)
-      return finish(threads, !!$('a.next,.next a,.pagination .active + li a').length)
+      return finish(
+        threads,
+        total != null ? page * size < total : !!$('a.next,.next a, .paginator a.next').length,
+        total
+      )
+    }
+    case 'LZ': {
+      const { load } = await import('cheerio')
+      const root = 'https://www.lizhinb.com/'
+      const html = await body(root + (kind === 'video' ? 'live/' : '') + id + '/', signal)
+      const post = load(html)('.comments.tabbar').attr('data-post_id')
+      if (!post) throw Error('schema')
+      const response = await fetch(root + 'wp-admin/admin-ajax.php', {
+        signal,
+        method: 'POST',
+        credentials: 'omit',
+        redirect: 'error',
+        body: new URLSearchParams({
+          action: 'zaxu_ajax_comment_rc',
+          post_id: numberId(post),
+          page: String(page)
+        })
+      })
+      const $ = load((await responseBytes(response)).toString('utf8'))
+      const threads = $('#comments-list li')
+        .toArray()
+        .slice(0, 100)
+        .flatMap((n) => {
+          const post = $(n)
+          const c = entry(
+            [post.find('.comment-title').first().text(), post.find('.comment-text p').first().text()],
+            {
+              avatar: post.find('.comment-avatar img').first().attr('srcset')?.split(' ')[0],
+              time: post.find('.comment-date').first().text().trim()
+            }
+          )
+          return c ? [c] : []
+        })
+      return finish(threads, !!$('a.next, .next a').length)
+    }
+    case 'GG':
+    case 'HF': {
+      numberId(id)
+      const { load } = await import('cheerio')
+      const hf = source === 'HF'
+      const host = hf ? 'https://www.hifiti.net/' : 'https://www.gggmusic.com/'
+      let $ = load('')
+      if (hf) {
+        const html = await body(host + 'music/' + id, signal)
+        $ = load(html)
+        if (!$('li.media.post').length) {
+          const player = parseForum(html, source).player
+          if (player) {
+            const suffix = cursor && player.source === 'NC' ? '.' + cursor : ''
+            const pageData = await comments(
+              player.source,
+              (hot ? 'hot' : 'new') + '.song.' + player.id + suffix,
+              page,
+              signal
+            )
+            return { ...pageData, commentSource: player.source }
+          }
+          if ($('.abc-thread-content').length) return finish([], false, 0)
+        }
+      }
+      if (!hf || page > 1 || !$('li.media.post').length)
+        $ = load(await body(host + 'thread-' + id + '-' + page + '.htm?sort=desc', signal))
+      const posts = $(hf ? 'li.media.post' : 'li.post')
+      if (
+        !posts.length &&
+        !$('#postlist').length &&
+        (hf || !$('.thread .message,.message[isfirst="1"]').length)
+      )
+        throw Error('restricted')
+      const threads = posts
+        .toArray()
+        .slice(0, 100)
+        .flatMap((n) => {
+          const post = $(n)
+          const msg = post.find(hf ? '.message' : '.message:not([isfirst="1"])').first()
+          if (!msg.length) return []
+          const quote = msg.find('blockquote').first()
+          msg.find('blockquote').remove()
+          function readPost(row: typeof post, text: string, sub = false) {
+            const author = row.find(sub ? 'a[href*="user-"]' : '.username a').first()
+            const pic = row.find('img').first().attr('src')
+            return entry([author.text() || row.find('.username').text(), text.trim()], {
+              userId: author.attr('href')?.match(/user-(\d+)\.htm/)?.[1],
+              avatar: pic ? URL.parse(pic, host)?.href : undefined,
+              time: row.find('.date').first().text().trim()
+            })
+          }
+          const c = readPost(post, msg.text())
+          if (!c) return []
+          if (quote.length) {
+            const child = readPost(
+              quote,
+              quote.clone().children().remove().end().text() || quote.find('p,.message').text(),
+              true
+            )
+            if (child) c.replies.push(child)
+          }
+          return [c]
+        })
+      const pages = Math.max(
+        page,
+        ...$('.pagination a')
+          .toArray()
+          .map((n) => Number($(n).text().trim()) || 0)
+      )
+      const more = pages > page || !!$('a.next,.next a,.pagination .active + li a').length
+      return finish(threads, more, more ? Math.max(pages, page + 1) * size : offset + threads.length)
     }
     default:
       throw Error('source')

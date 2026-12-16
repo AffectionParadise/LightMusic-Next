@@ -1,6 +1,20 @@
+import { dtProfile } from './dtProfile'
+import { ncEapi, ncWeapi } from './neteaseApi'
+import { qiDirectory } from './qiDirectory'
+import { forumAuthor } from './forumCatalogue'
 import { biliAuthor } from './biliAudio'
 import { load } from 'cheerio'
-import { get, asRows, tiles, tracks, metadata, seconds, type Results, type Row } from './catalogue'
+import {
+  get,
+  asRows,
+  tiles,
+  tracks,
+  metadata,
+  seconds,
+  resultCount,
+  type Results,
+  type Row
+} from './catalogue'
 import { obj, field, clean, body, remoteTrack } from './remote'
 import { fiveSingDirectory } from './fiveSing'
 import { filmPictures } from './gallery'
@@ -20,6 +34,7 @@ export function extendedProfile(
   page: number,
   signal: AbortSignal
 ): Promise<Results> | undefined {
+  if (kind === 'playlistSubscribersId' && source === 'NC') return subscribers(id, page, signal)
   if (kind === 'userFansId' || kind === 'userFollowsId')
     return connections(source, id, kind === 'userFansId', page, signal)
   if (source === 'FS' && (kind === 'userId' || kind === 'userCoversId' || kind === 'userBackingId'))
@@ -27,9 +42,26 @@ export function extendedProfile(
   if (source === 'DB' && ['artistId', 'artistFansId', 'artistPartnersId', 'radioArtistsId'].includes(kind))
     return filmPeople(kind, id, page, signal)
   if (kind === 'artistPhotosId' && source === 'DB') return filmPictures(id, page, 'artist', signal)
-  if (source === 'BI' && kind === 'userId') return biliAuthor(id, page, signal)
-  if ((kind === 'userVideosId' && source === 'BI') || (kind === 'userId' && source === 'HK'))
-    return videos(source, id, page, signal)
+  if ((source === 'HF' || source === 'GG') && kind === 'userId')
+    return forumAuthor(source, id, page, signal)
+  if (source === 'BI' && (kind === 'userId' || kind === 'userHotId'))
+    return biliAuthor(id, page, signal, kind === 'userHotId')
+  if (source === 'BI' && kind.startsWith('userVideos'))
+    return videos(
+      source,
+      id,
+      page,
+      signal,
+      kind === 'userVideosPlayedId' ? 'click' : kind === 'userVideosSavedId' ? 'stow' : 'pubdate'
+    )
+  if (kind === 'userId' && source === 'HK') return videos(source, id, page, signal)
+  if (
+    source === 'ME' &&
+    (kind === 'artistPartnersId' ||
+      kind === 'artistFansId' ||
+      (kind === 'artistId' && id.startsWith('org_')))
+  )
+    return organization(kind, id, page, signal)
   if (
     kind === 'radioSubscribersId' ||
     kind === 'radioArtistsId' ||
@@ -38,14 +70,73 @@ export function extendedProfile(
   )
     return credits(source, kind, id, page, signal)
 }
+async function organization(kind: string, id: string, page: number, signal: AbortSignal): Promise<Results> {
+  if (!/^org_[1-9]\d{0,23}$/.test(id)) throw Error('id')
+  const group = kind === 'artistPartnersId' ? 'cast' : kind === 'artistFansId' ? 'staff' : 'drama'
+  const r = await get(
+    'https://www.missevan.com/organization/' + group + '?organization_id=' + id.slice(4) + '&page=' + page,
+    signal
+  )
+  if (r.success === false) throw Error('restricted')
+  const data = obj(r.info),
+    pagination = obj(data.pagination)
+  if (pagination.page != null && Number(pagination.page) !== page) throw Error('schema page')
+  const list = asRows(data[group]).filter((t) => /^[1-9]\d{0,23}$/.test(String(t.id)))
+  const result =
+    group === 'drama'
+      ? tiles('ME', 'radio', list, (t) => [t.id, t.name, t.abstract, t.cover])
+      : tiles('ME', group === 'staff' ? 'user' : 'artist', list, (t) => [t.id, t.name, '', t.avatar])
+  const total = resultCount(pagination.count)
+  const size = resultCount(pagination.page_size) || 20
+  return {
+    ...result,
+    total,
+    more: list.length > 0 && (total === undefined ? list.length === size : page * size < total)
+  }
+}
+async function subscribers(id: string, page: number, signal: AbortSignal): Promise<Results> {
+  if (!/^[1-9]\d{0,19}$/.test(id)) throw Error('id')
+  const offset = (page - 1) * 30
+  const data = await ncWeapi('playlist/subscribers', { id, offset, limit: 30 }, signal)
+  const rows = asRows(data.subscribers)
+  const result = tiles(
+    'NC',
+    'user',
+    rows.filter((t) => /^[1-9]\d{0,19}$/.test(String(t.userId))),
+    (t) => [
+      t.userId,
+      t.nickname,
+      t.signature,
+      t.avatarUrl,
+      {
+        userStats: {
+          gender: Number(t.gender) === 1 ? 'male' : Number(t.gender) === 2 ? 'female' : undefined
+        }
+      }
+    ]
+  )
+  const count = Number(data.total)
+  const total = Number.isSafeInteger(count) && count >= offset + rows.length ? count : undefined
+  return {
+    ...result,
+    total,
+    more:
+      rows.length > 0 &&
+      (typeof data.more === 'boolean'
+        ? data.more
+        : total == null
+          ? rows.length === 30
+          : offset + rows.length < total)
+  }
+}
 async function credits(source: string, kind: string, id: string, page: number, signal: AbortSignal) {
   const start = (page - 1) * 30
   if (source === 'QI') {
-    const r = await get(
-      'https://music.91q.com/v1/artist/album?artistCode=' + id + '&pageNo=' + page + '&pageSize=30',
+    const r = await qiDirectory(
+      'artist/album',
+      { artistCode: id, pageNo: String(page), pageSize: '30' },
       signal
     )
-    if (Number(r.errno) !== 22000) throw Error('schema ' + r.errno)
     return paged(
       tiles(source, 'album', field(r, 'data', 'result'), (t) => [
         t.albumAssetCode,
@@ -97,14 +188,13 @@ async function connections(
   const start = (page - 1) * 30
   const pull = (url: string) => get(url, signal)
   if (source === 'NC') {
-    const r = await pull(
-      'https://music.163.com/api/user/' +
-        (fans ? 'getfolloweds/' : 'getfollows/') +
-        id +
-        '?offset=' +
-        start +
-        '&limit=30&order=true'
-    )
+    const r = fans
+      ? await ncEapi(
+          `/api/user/getfolloweds/${id}`,
+          { userId: id, time: 0, offset: start, limit: 30, getcounts: true },
+          signal
+        )
+      : await ncWeapi(`user/getfollows/${id}`, { offset: start, limit: 30, order: true }, signal)
     if (r.code !== 200) throw Error('schema ' + r.code)
     const result = tiles(source, 'user', fans ? r.followeds : r.follow, (t) => [
       t.userId,
@@ -146,6 +236,7 @@ async function connections(
         page +
         '&ps=30'
     )
+    if ([-403, -352, -412].includes(Number(r.code))) throw Error('restricted')
     if (r.code !== 0) throw Error('schema ' + r.code)
     return paged(
       tiles(source, 'user', field(r, 'data', 'list'), (t) => [t.mid, t.uname, t.sign, t.face]),
@@ -175,28 +266,7 @@ async function connections(
       page
     )
   }
-  if (source === 'DT') {
-    const r = await pull(
-      'https://www.duitang.com/napi/friendship/' +
-        (fans ? 'fans' : 'follows') +
-        '/?user_id=' +
-        id +
-        '&start=' +
-        start +
-        '&limit=30'
-    )
-    if (Number(r.status) !== 1) throw Error('restricted')
-    return paged(
-      tiles(source, 'user', field(r, 'data', 'object_list'), (t) => [
-        t.id,
-        t.username,
-        t.signature,
-        t.avatar
-      ]),
-      field(r, 'data', 'total'),
-      page
-    )
-  }
+  if (source === 'DT') return dtProfile(fans ? 'fans' : 'follows', id, page, signal)
   if (source === 'FS') {
     const host = 'https://5sing.kugou.com/'
     const $ = load(await body(host + id + '/' + (fans ? 'fans' : 'friend') + '/' + page + '.html', signal))
@@ -227,15 +297,32 @@ async function connections(
 }
 
 const videoCursors = new Map<string, { next: string; until: number }>()
-async function videos(source: string, id: string, page: number, signal: AbortSignal): Promise<Results> {
+async function videos(
+  source: string,
+  id: string,
+  page: number,
+  signal: AbortSignal,
+  order: 'pubdate' | 'click' | 'stow' = 'pubdate'
+): Promise<Results> {
   if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
   if (source === 'BI') {
     const r = await get(
-      'https://api.bilibili.com/x/space/wbi/arc/search?order=pubdate&mid=' + id + '&pn=' + page + '&ps=30',
+      'https://api.bilibili.com/x/space/wbi/arc/search?order=' +
+        order +
+        '&mid=' +
+        id +
+        '&pn=' +
+        page +
+        '&ps=30',
       signal
     )
+    if ([-403, -352, -412].includes(Number(r.code))) throw Error('restricted')
     if (r.code !== 0) throw Error('schema ' + r.code)
-    const list = tracks(field(r, 'data', 'list', 'vlist'), (t) =>
+    const current = field(r, 'data', 'page', 'pn')
+    if (current != null && Number(current) !== page) throw Error('schema page')
+    const rows = asRows(field(r, 'data', 'list', 'vlist'))
+    if (rows.some((t) => t.mid != null && String(t.mid) !== id)) throw Error('schema id')
+    const list = tracks(rows, (t) =>
       metadata(
         remoteTrack('BI', t.bvid, t.title, t.author, 'MV', seconds(t.length || t.duration), true),
         t.pic,

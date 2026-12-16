@@ -1,0 +1,774 @@
+{
+  "date": "2026-12-16",
+  "javaVersion": "5f2ce0fe",
+  "javaResolvers": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "requested": {
+    "audio": 128000,
+    "video": 720
+  },
+  "summary": {
+    "play": 23,
+    "downloadAndReopen": 14
+  },
+  "results": [
+    {
+      "test": "NC:search",
+      "started": "2026-12-16T11:41:26.649Z",
+      "attempts": 3,
+      "entries": 30,
+      "play": {
+        "index": 3,
+        "seconds": 2.131957,
+        "peak": 703,
+        "via": "NC"
+      },
+      "download": {
+        "index": 3,
+        "bytes": 3800546,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.260509,
+          "peak": 703,
+          "via": "local"
+        }
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "KG:new@1",
+      "started": "2026-12-16T11:43:12.217Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.208697,
+        "peak": 188,
+        "via": "KG"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 3866320,
+        "format": "mp3",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.271054,
+          "peak": 188,
+          "via": "local"
+        }
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "QQ:search",
+      "started": "2026-12-16T11:41:26.649Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 5,
+        "seconds": 2.178671,
+        "peak": 375,
+        "via": "QQ"
+      },
+      "download": {
+        "index": 5,
+        "bytes": 1738477,
+        "format": "mp3",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.300959,
+          "peak": 375,
+          "via": "local"
+        }
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "KW:instrumental",
+      "started": "2026-12-16T11:43:12.217Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 10,
+        "seconds": 2.23963,
+        "peak": 844,
+        "via": "KW"
+      },
+      "download": {
+        "index": 10,
+        "bytes": 2664782,
+        "format": "m4a",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.238866,
+          "peak": 844,
+          "via": "local"
+        }
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "MG:new",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 3,
+      "entries": 9,
+      "play": {
+        "index": 1,
+        "seconds": 2.348767,
+        "peak": 422,
+        "via": "MG"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "QI:search",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 3,
+      "entries": 30,
+      "play": {
+        "index": 3,
+        "seconds": 2.133333,
+        "peak": 703,
+        "via": "QI"
+      },
+      "download": {
+        "index": 7,
+        "error": "来源未提供可下载的完整媒体"
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "FS:search",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 1,
+      "entries": 10,
+      "play": {
+        "index": 1,
+        "seconds": 2.070277,
+        "peak": 469,
+        "via": "FS"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 788449,
+        "format": "mp3",
+        "via": "FS",
+        "reopened": {
+          "seconds": 2.279246,
+          "peak": 469,
+          "via": "local"
+        }
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "HF:search",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 3,
+      "entries": 20,
+      "play": {
+        "index": 1,
+        "seconds": 2.078915,
+        "peak": 1266,
+        "via": "KW"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "GG:search",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 3,
+      "entries": 25,
+      "play": {
+        "index": 1,
+        "seconds": 2.130925,
+        "peak": 375,
+        "via": "KW"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "FA:hotSongs",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.279146,
+        "peak": 8766,
+        "via": "FA"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 10485723,
+        "format": "mp3",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.260388,
+          "peak": 8438,
+          "via": "local"
+        }
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "LZ:newAlbum",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 1,
+      "entries": 26,
+      "play": {
+        "index": 1,
+        "seconds": 2.319504,
+        "peak": 609,
+        "via": "LZ"
+      },
+      "download": {
+        "index": 1,
+        "error": "download disabled"
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "BI:recommended",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 1,
+      "entries": 3,
+      "play": {
+        "index": 1,
+        "seconds": 2.178293,
+        "peak": 6047,
+        "via": "BI"
+      },
+      "download": {
+        "index": 1,
+        "error": "download disabled"
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "QS:instrumental",
+      "started": "2026-12-16T11:43:12.217Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 26,
+        "seconds": 2.018215,
+        "peak": 328,
+        "via": "QS"
+      },
+      "download": {
+        "index": 26,
+        "bytes": 829569,
+        "format": "m4a",
+        "via": "QS",
+        "reopened": {
+          "seconds": 4.310204,
+          "peak": 141,
+          "via": "local"
+        }
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "ME:programSearch",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 3,
+      "entries": 30,
+      "play": {
+        "index": 3,
+        "error": "来源仅提供分段播放列表，可在原站收听"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源仅提供分段播放列表，可在原站收听"
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "XM:saved",
+      "started": "2026-12-16T11:36:15.414Z",
+      "attempts": 2,
+      "entries": 2,
+      "play": {
+        "index": 2,
+        "error": "来源地址已失效"
+      },
+      "download": {
+        "index": 2,
+        "error": "来源地址已失效"
+      },
+      "kind": "audio"
+    },
+    {
+      "test": "NC:mvTop",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 1,
+      "entries": 60,
+      "play": {
+        "index": 1,
+        "seconds": 2.159456,
+        "peak": 94,
+        "via": "NC",
+        "width": 1280,
+        "height": 720,
+        "frames": 59
+      },
+      "download": {
+        "index": 1,
+        "bytes": 51559642,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.240726,
+          "peak": 188,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "KG:mvTop",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 1,
+      "entries": 22,
+      "play": {
+        "index": 1,
+        "seconds": 2.202993,
+        "peak": 656,
+        "via": "KG",
+        "width": 1280,
+        "height": 720,
+        "frames": 57
+      },
+      "download": {
+        "index": 1,
+        "bytes": 67468286,
+        "format": "mp4",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.261043,
+          "peak": 563,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 58
+        }
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "QQ:mv@2",
+      "started": "2026-12-16T11:43:12.217Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 2,
+        "seconds": 2.229116,
+        "peak": 1125,
+        "via": "QQ",
+        "width": 1280,
+        "height": 720,
+        "frames": 61
+      },
+      "download": {
+        "index": 2,
+        "bytes": 42838903,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.020136,
+          "peak": 1313,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 55
+        }
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "KW:mv",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.021333,
+        "peak": 844,
+        "via": "KW",
+        "width": 768,
+        "height": 432,
+        "frames": 66
+      },
+      "download": {
+        "index": 1,
+        "bytes": 18768479,
+        "format": "mp4",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.221333,
+          "peak": 891,
+          "via": "local",
+          "width": 768,
+          "height": 432,
+          "frames": 72
+        }
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "QI:mvTop",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 3,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.101333,
+        "peak": 3141,
+        "via": "QI",
+        "width": 1280,
+        "height": 720,
+        "frames": 53
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "FS:mvTop",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.319755,
+        "peak": 844,
+        "via": "FS",
+        "width": 960,
+        "height": 540,
+        "frames": 61
+      },
+      "download": {
+        "index": 1,
+        "bytes": 38381805,
+        "format": "mp4",
+        "via": "FS",
+        "reopened": {
+          "seconds": 2.050667,
+          "peak": 469,
+          "via": "local",
+          "width": 960,
+          "height": 540,
+          "frames": 54
+        }
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "HK:mvTop",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 3,
+      "entries": 17,
+      "play": {
+        "index": 1,
+        "seconds": 2.171066,
+        "peak": 516,
+        "via": "HK",
+        "width": 1280,
+        "height": 720,
+        "frames": 59
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "BI:mvTop",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 1,
+      "entries": 20,
+      "play": {
+        "index": 1,
+        "seconds": 2.292971,
+        "peak": 984,
+        "via": "BI",
+        "width": 720,
+        "height": 1280,
+        "frames": 74
+      },
+      "download": {
+        "index": 1,
+        "bytes": 27398479,
+        "format": "mp4",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.272653,
+          "peak": 797,
+          "via": "local",
+          "width": 720,
+          "height": 1280,
+          "frames": 73
+        }
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "YY:saved",
+      "started": "2026-12-16T11:36:15.414Z",
+      "attempts": 3,
+      "entries": 3,
+      "play": {
+        "index": 3,
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "FA:mvTop@101",
+      "started": "2026-12-16T11:39:13.983Z",
+      "attempts": 1,
+      "entries": 176,
+      "play": {
+        "index": 101,
+        "seconds": 2.069515,
+        "peak": 516,
+        "via": "FA",
+        "width": 1080,
+        "height": 1920,
+        "frames": 67
+      },
+      "download": {
+        "index": 101,
+        "bytes": 3595206,
+        "format": "mp4",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.030183,
+          "peak": 516,
+          "via": "local",
+          "width": 1080,
+          "height": 1920,
+          "frames": 66
+        }
+      },
+      "kind": "mv"
+    },
+    {
+      "test": "LZ:mvTop",
+      "started": "2026-12-16T11:37:24.129Z",
+      "attempts": 1,
+      "entries": 24,
+      "play": {
+        "index": 1,
+        "seconds": 2.260929,
+        "peak": 609,
+        "via": "LZ",
+        "width": 1280,
+        "height": 720,
+        "frames": 72
+      },
+      "download": {
+        "index": 1,
+        "error": "download disabled"
+      },
+      "kind": "mv"
+    }
+  ],
+  "additional": [
+    {
+      "test": "KW:search",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 3,
+        "seconds": 2.182676,
+        "peak": 422,
+        "via": "KW"
+      },
+      "download": {
+        "index": 3,
+        "error": "download disabled"
+      }
+    },
+    {
+      "test": "QS:search",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 3,
+        "seconds": 2.042614,
+        "peak": 516,
+        "via": "QS"
+      },
+      "download": {
+        "index": 3,
+        "error": "download disabled"
+      }
+    },
+    {
+      "test": "XM:programSearch",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 0,
+      "error": "catalog-restricted"
+    },
+    {
+      "test": "QQ:mvTop",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 3,
+      "entries": 60,
+      "play": {
+        "index": 3,
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "test": "YY:mv",
+      "started": "2026-12-16T11:31:50.699Z",
+      "attempts": 0,
+      "error": "catalog-network"
+    },
+    {
+      "test": "QQ:mvTop",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 3,
+      "entries": 60,
+      "play": {
+        "index": 3,
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "test": "YY:mv",
+      "started": "2026-12-16T11:34:17.049Z",
+      "attempts": 0,
+      "error": "catalog-network"
+    },
+    {
+      "test": "ME:program",
+      "started": "2026-12-16T11:41:26.649Z",
+      "attempts": 3,
+      "entries": 6,
+      "play": {
+        "index": 3,
+        "error": "来源仅提供分段播放列表，可在原站收听"
+      },
+      "download": {
+        "index": 1,
+        "error": "download disabled"
+      }
+    },
+    {
+      "test": "KG:search@1",
+      "started": "2026-12-16T11:43:12.217Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "index": 1,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "test": "HF:hotSongs",
+      "started": "2026-12-16T11:43:36.038Z",
+      "attempts": 3,
+      "entries": 38,
+      "play": {
+        "index": 1,
+        "seconds": 2.300628,
+        "peak": 1078,
+        "via": "KW"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "test": "GG:new",
+      "started": "2026-12-16T11:43:36.038Z",
+      "attempts": 3,
+      "entries": 20,
+      "play": {
+        "index": 1,
+        "seconds": 2.121723,
+        "peak": 422,
+        "via": "KW"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "test": "MG:hotSongs",
+      "started": "2026-12-16T11:43:36.038Z",
+      "attempts": 3,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.043356,
+        "peak": 469,
+        "via": "MG"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "test": "QI:new",
+      "started": "2026-12-16T11:43:36.038Z",
+      "attempts": 3,
+      "entries": 9,
+      "play": {
+        "index": 1,
+        "seconds": 2.078413,
+        "peak": 469,
+        "via": "QI"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    }
+  ]
+}

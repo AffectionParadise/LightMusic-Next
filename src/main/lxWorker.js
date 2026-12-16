@@ -1,5 +1,5 @@
 // This bootstrap and the imported file execute only in a sandboxed Chromium
-// worker. Network callbacks are relayed through the bounded HTTPS client.
+// worker. Network callbacks are relayed through the bounded HTTP(S) client.
 let handler
 let counter = 0
 const pending = new Map()
@@ -25,7 +25,7 @@ globalThis.onmessage = async ({ data }) => {
         env: 'desktop',
         EVENT_NAMES,
         currentScriptInfo: data.meta,
-        utils: { buffer: { from, bufToString } },
+        utils: { buffer: { from, bufToString }, crypto: { md5: globalThis.md5 } },
         on(event, callback) {
           if (event === EVENT_NAMES.request) handler = callback
         },
@@ -55,7 +55,7 @@ globalThis.onmessage = async ({ data }) => {
     } else if (data.kind === 'reply') {
       const cb = pending.get(data.id)
       pending.delete(data.id)
-      cb?.(data.error ? new Error('HTTPS request failed') : null, data.response, data.response?.body)
+      cb?.(data.error ? new Error('LX request failed') : null, data.response, data.response?.body)
     } else if (data.kind === 'resolve') {
       const url = await handler(data.query)
       sendMessage({ kind: 'url', url })

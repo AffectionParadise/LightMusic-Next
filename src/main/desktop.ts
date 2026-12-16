@@ -1,3 +1,4 @@
+import { backgroundTest } from './testWindow'
 import { screen, type BrowserWindow } from 'electron'
 import { resizeMotion } from './resize'
 import { z } from 'zod'
@@ -44,9 +45,21 @@ export function desktopWindow(
   let applying = false
   const remember = () => save({ ...reading, area: display.workArea, display: display.id })
   const resize = resizeMotion(win, draw)
-  function apply() {
+  let returning = false
+  function apply(center = false) {
     const { frame } = deskFrame(display.workArea, reading, mode === 'options')
-    resize.to(frame, !gesture && !prefs().reduce && frame.width === win.getBounds().width)
+    returning =
+      (center || (returning && resize.active())) &&
+      !gesture &&
+      prefs().deskReturnMotion &&
+      !prefs().reduce &&
+      win.isVisible()
+    resize.to(
+      frame,
+      !gesture && !prefs().reduce && (returning || frame.width === win.getBounds().width),
+      undefined,
+      returning
+    )
   }
   function draw(frame: typeof reading) {
     const { underneath } = deskFrame(display.workArea, reading, mode === 'options')
@@ -73,15 +86,15 @@ export function desktopWindow(
     // Transparent margins of a frameless window otherwise intercept clicks
     // intended for the application below. Keep a bridge across the hover gap.
     if (process.platform === 'win32' || process.platform === 'linux') {
-      const width = mode === 'idle' ? Math.min(reading.width, ink) : reading.width
-      const space = reading.width - width
+      const width = mode === 'idle' ? Math.min(frame.width, ink) : frame.width
+      const space = frame.width - width
       const x =
         prefs().deskAlign === 'left' ? 0 : prefs().deskAlign === 'right' ? space : Math.floor(space / 2)
       const hit = [{ x, y: underneath ? 0 : extra, width, height: reading.height }]
       if ((mode !== 'idle' || prefs().lock) && extra > 0) {
-        const width = Math.min(430, reading.width)
+        const width = Math.min(430, frame.width)
         hit.push({
-          x: Math.floor((reading.width - width) / 2),
+          x: Math.floor((frame.width - width) / 2),
           y: underneath ? reading.height : 0,
           width,
           height: extra
@@ -117,7 +130,7 @@ export function desktopWindow(
       }
     }
     reading = restoreDesk(display.workArea, deskHeight(prefs()), saved)
-    apply()
+    apply(center)
     remember()
   }
   function sync() {
@@ -126,8 +139,8 @@ export function desktopWindow(
       mode = 'idle'
       gesture = undefined
     }
-    win.setIgnoreMouseEvents(p.lock)
-    if (win.isAlwaysOnTop() !== p.deskTop) win.setAlwaysOnTop(p.deskTop)
+    win.setIgnoreMouseEvents(backgroundTest || p.lock)
+    if (!backgroundTest && win.isAlwaysOnTop() !== p.deskTop) win.setAlwaysOnTop(p.deskTop)
     const height = deskHeight(p)
     if (height !== reading.height) {
       reading = constrainDesk(display.workArea, {
@@ -161,6 +174,19 @@ export function desktopWindow(
     }
     if ('x' in a) {
       if (a.type !== 'drag') {
+        if (returning && resize.active()) {
+          resize.stop()
+          returning = false
+          const frame = win.getBounds()
+          display = screen.getDisplayMatching(frame)
+          reading = constrainDesk(display.workArea, {
+            ...reading,
+            x: frame.x,
+            width: frame.width,
+            y: frame.y + (side ? 0 : frame.height - reading.height)
+          })
+          remember()
+        }
         gesture = { kind: a.type, x: a.x, y: a.y, start: reading, moving: false }
         return
       }
@@ -186,7 +212,7 @@ export function desktopWindow(
     apply()
   })
   win.on('resize', () => {
-    if (applying || gesture || win.isDestroyed()) return
+    if (applying || gesture || resize.active() || win.isDestroyed()) return
     const width = win.getBounds().width
     if (width !== reading.width) {
       reading = constrainDesk(display.workArea, { ...reading, width })

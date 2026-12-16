@@ -1,3 +1,5 @@
+import { catalogueQuality } from '../services/catalogueQuality'
+import { canVerifyPlayback, playbackRestricted } from '../shared/access'
 import { audit } from './audit'
 import { entityKey } from '../shared/model'
 import fs from 'node:fs'
@@ -14,9 +16,11 @@ function linkId(value: unknown) {
   const id = String(value)
   if (/^[a-zA-Z0-9_][\w-]{0,119}$/.test(id) && id !== '0') return id
 }
-import {videoPart} from '../shared/related'
+import { videoPart } from '../shared/related'
+import { boundMv } from '../services/mvBinding'
 export function publicInfo(t: Local): Track {
   const { id, title, artist, album, duration, format, cover, missing, video, source } = t
+  const restricted = playbackRestricted(t)
   return {
     id,
     title,
@@ -29,19 +33,19 @@ export function publicInfo(t: Local): Track {
     artist,
     album,
     duration,
-    format,
+    format: source === 'QI' && video && !t.path ? 'M3U8' : format,
     cover,
     missing,
     video,
     source,
     suggestion: !!t.remote?.suggestion,
     catalogueMatch: !!t.remote?.catalogueMatch,
-    restricted:
-      (t.source === 'QS' && t.remote?.onlyVipPlay === true) ||
-      (['QI', 'YY'].includes(t.source || '') && Number(t.remote?.isVip) > 0),
+    restricted: restricted && !canVerifyPlayback(t),
     noDownload:
+      restricted ||
       t.source === 'LZ' ||
-      (['QI', 'YY'].includes(t.source || '') &&
+      ((t.source === 'NC' || t.source === 'XM') && Number(t.remote?.canDownload) === 0) ||
+      (['QI', 'YY', 'MG'].includes(t.source || '') &&
         (Number(t.remote?.isVip) > 0 || Number(t.remote?.canDownload) === 0)) ||
       (t.source === 'BI' && !t.video) ||
       (t.source === 'QS' && (t.remote?.onlyVipDownload === true || t.remote?.onlyVipPlay === true))
@@ -68,17 +72,37 @@ export function publicInfo(t: Local): Track {
         ? String(t.remote?.programId)
         : undefined,
     commentId:
-      source==='BI'&&video?videoPart(String(t.remote?.id))?.bvid:
-      source === 'KG' && /^[a-f0-9]{32}$/i.test(String(t.remote?.hash))
-        ? String(t.remote?.id) + '~' + t.remote?.hash
-        : source === 'QQ' && /^\d+$/.test(String(t.remote?.songId))
-          ? String(t.remote?.songId)
-          : undefined,
+      source === 'NC' && video && (t.remote?.mlogId || Number(t.remote?.videoType ?? t.remote?.type) === 2)
+        ? 'mlog_' + (t.remote?.mlogId || t.remote?.id)
+        : source === 'NC' && video && Number(t.remote?.videoType ?? t.remote?.type) === 1
+          ? 'clip_' + t.remote?.id
+          : source === 'BI' && video
+            ? videoPart(String(t.remote?.id))?.bvid
+            : source === 'KG' && /^[a-f0-9]{32}$/i.test(String(t.remote?.hash))
+              ? String(t.remote?.id) + '~' + t.remote?.hash
+              : source === 'QQ' && /^\d+$/.test(String(t.remote?.songId))
+                ? String(t.remote?.songId)
+                : undefined,
+    mvId: boundMv(t),
+    videoPublished:
+      video && typeof t.remote?.pubTime === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.remote.pubTime)
+        ? t.remote.pubTime
+        : undefined,
+    videoPlays:
+      video &&
+      typeof t.remote?.playCount === 'number' &&
+      Number.isSafeInteger(t.remote.playCount) &&
+      t.remote.playCount >= 0
+        ? t.remote.playCount
+        : undefined,
     resourceId: t.remote ? String(t.remote.id ?? '').slice(0, 120) : undefined,
     albumGain: t.albumGain,
     replayGain: t.replayGain,
     sampleRate: t.sampleRate,
     bitrate: t.bitrate,
+    lossless: t.lossless,
+    qualityType: t.source && t.remote && !video ? catalogueQuality(t.source, t.remote) : undefined,
+    lastQuality: t.lastQuality,
     bitDepth: t.bitDepth,
     channels: t.channels
   }
@@ -176,6 +200,18 @@ export class Library {
   }
   add(tracks: Local[]) {
     for (const t of tracks) {
+      const old = this.data[t.id]
+      if (old && t.remote && t.source && !t.video) {
+        t.lastQuality ??= old.lastQuality
+        if (t.source === old.source && old.remote?.id === t.remote.id && !boundMv(t)) {
+          const mvId = boundMv(old)
+          if (mvId) t.remote.mvId = mvId
+        }
+        if (catalogueQuality(t.source, t.remote) === undefined && old.remote) {
+          const known = catalogueQuality(t.source, old.remote)
+          if (known !== undefined) t.remote.qualityType = known
+        }
+      }
       this.data[t.id] = t
       this.s.tracks[t.id] = publicInfo(t)
     }

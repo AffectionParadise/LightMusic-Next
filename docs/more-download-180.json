@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-16T14:38:27.541Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "FA:hotSongs": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.290068,
+        "peak": 7125,
+        "via": "FA"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 10485723,
+        "format": "mp3",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.208798,
+          "peak": 7125,
+          "via": "local"
+        }
+      }
+    },
+    "QS:recommended": {
+      "attempts": 1,
+      "entries": 17,
+      "play": {
+        "index": 16,
+        "seconds": 2.136236,
+        "peak": 1969,
+        "via": "QS"
+      },
+      "download": {
+        "index": 16,
+        "bytes": 1728185,
+        "format": "m4a",
+        "via": "QS",
+        "reopened": {
+          "seconds": 2.281361,
+          "peak": 2953,
+          "via": "local"
+        }
+      }
+    },
+    "KG:recommended": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.208798,
+        "peak": 656,
+        "via": "KG"
+      },
+      "download": {
+        "index": 1,
+        "bytes": 3523637,
+        "format": "mp3",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.240726,
+          "peak": 516,
+          "via": "local"
+        }
+      }
+    },
+    "BI:mvTop": {
+      "attempts": 1,
+      "entries": 20,
+      "play": {
+        "index": 1,
+        "seconds": 2.136004,
+        "peak": 2203,
+        "via": "BI",
+        "width": 1280,
+        "height": 720,
+        "frames": 69
+      },
+      "download": {
+        "index": 1,
+        "bytes": 46214287,
+        "format": "mp4",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.258667,
+          "peak": 1453,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 74
+        }
+      }
+    },
+    "FA:mvTop": {
+      "attempts": 3,
+      "entries": 176,
+      "play": {
+        "index": 3,
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    }
+  },
+  "version": "0.18.0"
+}

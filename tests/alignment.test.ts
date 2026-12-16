@@ -50,10 +50,10 @@ it('matches nearby translations monotonically and never duplicates a subtitle', 
   expect(timeline(lines, 11).lines[1].translation).toBe('romaji\n近')
 })
 it('converts YRC word times and metadata, leaves normal LRC unchanged', () => {
-  const lml = netEaseLyric(
+  const timedText = netEaseLyric(
     '{"t":10,"c":[{"tx":"作曲"},{"tx":"者"}]}\n[61234,700](61234,200,0)甲(61434,500,0)乙'
   )
-  expect(lml).toBe('[00:00.010]作曲者\n[01:01.234]<0,200>甲<200,500>乙')
-  expect(parseLyric(lml)[1].words[1].endTime).toBeCloseTo(61.934)
+  expect(timedText).toBe('[00:00.010]作曲者\n[01:01.234]<0,200>甲<200,500>乙')
+  expect(parseLyric(timedText)[1].words[1].endTime).toBeCloseTo(61.934)
   expect(netEaseLyric('[00:01]原文')).toBe('[00:01]原文')
 })

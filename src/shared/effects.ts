@@ -31,6 +31,11 @@ export const sound = {
   mono: false,
   tape: false
 }
+// Changing recordings should not reset ReplayGain, routing, fade preferences or the effects master switch.
+export function resetTrackEffects(p: typeof sound) {
+  const { replay, albumGain, autoRate, rate, fade, effectsOn } = p
+  Object.assign(p, sound, { replay, albumGain, autoRate, rate, fade, effectsOn })
+}
 export const limits: Partial<Record<keyof typeof sound, [number, number]>> = {
   pitch: [-12, 12],
   echoDelay: [200, 900],

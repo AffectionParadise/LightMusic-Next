@@ -1,10 +1,11 @@
 {
-  "checked": "2026-12-15T17:02:04.794Z",
+  "checked": "2026-12-16T09:38:23.879Z",
   "results": {
     "NC:artist": {
       "artistId": 30,
       "artistAlbumsId": 30,
-      "artistVideosId": 30
+      "artistVideosId": 30,
+      "artistFansId": 3
     },
     "KG:artist": {
       "artistId": 30,
@@ -31,18 +32,59 @@
     },
     "QS:playlistArtist": {
       "artistId": 10,
-      "artistAlbumsId": 42
+      "artistAlbumsId": 44
+    },
+    "NC:radio": {
+      "radioId": 30,
+      "radioSubscribersId": 30
+    },
+    "ME:radio": {
+      "radioId": 1,
+      "radioArtistsId": 0
+    },
+    "BI:audioAuthor": {
+      "userId": 23,
+      "userVideosId": "HTTP 412",
+      "userFollowsId": "Error",
+      "userFansId": "Error"
+    },
+    "BI:user": {
+      "error": "HTTP 412"
+    },
+    "HK:user": {
+      "error": "schema"
+    },
+    "FS:user": {
+      "error": "ERR_TLS_CERT_ALTNAME_INVALID"
+    },
+    "QI:artist": {
+      "error": "schema 22001"
+    },
+    "DB:radio": {
+      "radioId": "restricted",
+      "radioPostersId": "restricted",
+      "radioArtistsId": "restricted"
+    },
+    "DB:artist": {
+      "artistId": "restricted",
+      "artistPartnersId": 10,
+      "artistPhotosId": "restricted",
+      "artistFansId": 35
     },
     "NC:user": {
       "userId": 1,
-      "userRadiosId": 0
+      "userRadiosId": 0,
+      "userFollowsId": "schema 400",
+      "userFansId": "schema 301"
     },
     "ME:user": {
       "userId": 30,
       "userCreatedId": 0,
       "userSavedId": 0,
       "userRadiosId": 1,
-      "userSubscriptionsId": 4
+      "userSubscriptionsId": 4,
+      "userFollowsId": 4,
+      "userFansId": 30
     },
     "QQ:user": {
       "userId": "restricted",
@@ -50,7 +92,9 @@
       "userAlbumsId": "restricted"
     },
     "DT:user": {
-      "userId": 1
+      "userId": 1,
+      "userFollowsId": 5,
+      "userFansId": 24
     },
     "DB:user": {
       "error": "HTTP 403"

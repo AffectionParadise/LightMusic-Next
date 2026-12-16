@@ -2,8 +2,10 @@ import { miniEdges } from './mini'
 import { sorts } from './lists'
 import { endpointId } from '../shared/output'
 import { allowedKey, type Binding } from '../shared/keys'
-import { subtitlePrefs, type Prefs } from '../shared/model'
+import type { Prefs } from '../shared/model'
 import catalog from '../shared/catalog.json'
+import { windowPresets } from './layout'
+import { fonts } from '../shared/fonts'
 import { channels } from '../shared/sources'
 type RecordData = Record<string, unknown>
 const record = (raw: unknown): RecordData =>
@@ -91,6 +93,7 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
       showSeekButtons: 'showFobButton',
       showSheetButton: 'showSheetButton',
       compact: 'compactLists',
+      showTabText: 'showTabText',
       reduce: 'reduceListMotion',
       shortcutsOn: 'keyEnabled',
       coverBounce: 'albumCoverJellyEnabled',
@@ -99,6 +102,24 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
     },
     'boolean'
   )
+  for (const key of [
+    'recommendTabEnabled',
+    'rankTabEnabled',
+    'playlistTabEnabled',
+    'albumTabEnabled',
+    'artistTabEnabled',
+    'radioTabEnabled',
+    'mvTabEnabled',
+    'userTabEnabled',
+    'spectrumGradient'
+  ] as const) {
+    if (typeof raw[key] === 'boolean') prefs[key] = raw[key]
+  }
+  choice('spectrumResponse', ['smooth', 'balanced', 'fast'], raw.spectrumResponse)
+  const range = indexed(['6000', '10000', '16000'], raw.spectrumRange)
+  const spacing = indexed(['9', '6', '4.5'], raw.spectrumDensity)
+  if (range) prefs.spectrumMax = Number(range)
+  if (spacing) prefs.spectrumStep = Number(spacing)
   put(raw, { videoSeek: 'videoFobTime', cacheLimit: 'maxCacheSize' }, 'number')
   if (typeof raw.videoTimeElapsedMode === 'boolean') prefs.videoRemaining = !raw.videoTimeElapsedMode
   const theme = record(raw.themeSettings)
@@ -114,6 +135,12 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   if (typeof raw.systemGlass === 'boolean') prefs.material = raw.systemGlass ? 'acrylic' : 'none'
   choice('miniEdge', [...miniEdges], raw.miniEdge)
   put(raw, { miniWidth: 'miniWidth', miniPosition: 'miniPosition' }, 'number')
+  choice(
+    'uiFont',
+    fonts.map((font) => font.key),
+    raw.uiFont
+  )
+  choice('windowSize', windowPresets, raw.windowSize)
   choice('close', ['ask', 'hide', 'exit'], raw.closeWindowOption)
   choice(
     'theme',
@@ -123,8 +150,12 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   choice('language', ['zh', 'en'], raw.uiLanguage)
   choice('lyricAlign', align, raw.lyricAlignment)
   const subtitle = indexed(['translation', 'roman', 'traditional'], raw.lyricType)
-  if (subtitle) Object.assign(prefs, subtitlePrefs(subtitle))
-  if (typeof raw.verbatimTimeline === 'boolean') prefs.verbatimTimeline = raw.verbatimTimeline
+  if (subtitle) {
+    prefs.translation = subtitle === 'translation'
+    prefs.romaji = subtitle === 'roman'
+    prefs.traditionalLyric = subtitle === 'traditional'
+  }
+  if (raw.verbatimTimeline === false) prefs.lyricLrcCopy = true
   choice('deskAlign', align, desk.alignment)
   choice('deskMode', ['single', 'dual', 'next'], desk.layout)
   choice('deskBackground', ['clear', 'soft', 'contrast'], desk.background)
@@ -173,6 +204,7 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   )
   const sort = sorts.find(([, code]) => code === behavior.sortMethod)
   if (sort) prefs.sort = sort[0]
+  choice('cachePolicy', ['exit', 'trim', 'manual'], behavior.cleanup)
   choice('startup', ['main', 'mini', 'tray'], behavior.startup)
   choice('volumeMode', ['last', 'fixed', 'muted'], behavior.volumeMode)
   choice('defaultSource', sourceIds, behavior.defaultSource)
@@ -188,7 +220,17 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
     !/[\\/]/.test(behavior.downloadTemplate)
   )
     prefs.downloadPattern = behavior.downloadTemplate
-  put(play, { savePosition: 'rememberPosition', preload: 'preload', autoResume: 'autoResume' }, 'boolean')
+  put(
+    play,
+    {
+      savePosition: 'rememberPosition',
+      preload: 'preload',
+      autoResume: 'autoResume',
+      smoothPause: 'smoothPause',
+      keepEffects: 'keepEffects'
+    },
+    'boolean'
+  )
   put(net, { connectionRetries: 'retries', mediaTimeout: 'timeout' }, 'number')
   if (typeof net.preferLossless === 'boolean') prefs.preferLossless = net.preferLossless
   if (audio.mode === 'WASAPI' || audio.mode === 'EXCLUSIVE' || audio.mode === 'AUTO')

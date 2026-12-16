@@ -3,7 +3,13 @@ import type { spectrumTypes } from '../../core/spectrum'
 type Style = (typeof spectrumTypes)[number]
 
 // Cache gradients with the backing store. All geometry below is in CSS pixels.
-export function spectrumPainter(el: HTMLCanvasElement, mode: Style, width: number, height: number) {
+export function spectrumPainter(
+  el: HTMLCanvasElement,
+  mode: Style,
+  width: number,
+  height: number,
+  fade = true
+) {
   const g = el.getContext('2d')!
   const css = getComputedStyle(el)
   const ink = css.color
@@ -80,7 +86,7 @@ export function spectrumPainter(el: HTMLCanvasElement, mode: Style, width: numbe
         g.scale(1, -1)
       }
       if (area) {
-        g.fillStyle = body
+        g.fillStyle = fade || gradient ? body : ink
         g.globalAlpha = alpha
         // Floating bars cross the axis. Clip the two halves to avoid doubling opacity.
         if (mode === 'above') {

@@ -1,8 +1,13 @@
-import {videoPart} from '../shared/related'
+import { fiveSingSearch } from './fiveSingApi'
+import { catalogueQuality } from './catalogueQuality'
+import { qiDirectory } from './qiDirectory'
+import { sodaCover } from './sodaCover'
+import { videoPart } from '../shared/related'
 import JSON5 from 'json5'
-import { createHash, randomInt, randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
+import { kuwoSongs, qqSearch, miguSearch, sodaSearchUrl } from './searchApi'
 import { qqSong, kwSong, metadata } from './catalogue'
-import { miguTrack } from './stations'
+import { miguTrack, bilibili } from './stations'
 import type { Local } from '../shared/model'
 import { body, clean, field, json, obj, remoteTrack, rowsOf, credits } from './remote'
 export { body, clean, field, json, names, obj, remoteTrack, rowsOf } from './remote'
@@ -44,15 +49,25 @@ export function providerResults(key: string, data: unknown): Local[] {
           return miguTrack(t)
         case 'XM':
           return metadata(
-            remoteTrack(key, t.id, t.title, t.nickname, t.albumTitle, t.duration),
-            t.coverPath,
+            remoteTrack(
+              key,
+              t.id || t.trackId,
+              t.title || t.trackName,
+              t.nickname || t.anchorName,
+              t.albumTitle,
+              t.duration
+            ),
+            t.coverPath || t.cover || t.albumCoverPath,
             {
-              credits: [{ id: t.uid || t.anchorId, name: clean(t.nickname) }],
+              isPaid: t.isPaid,
+              canDownload: t.canDownload,
+              credits: [{ id: t.uid || t.anchorId, name: clean(t.nickname || t.anchorName) }],
               releaseId: t.albumId
             }
           )
         case 'QI':
           return metadata(remoteTrack(key, t.TSID, t.title, t.artist, t.albumTitle, t.duration), t.pic, {
+            qualityType: catalogueQuality('QI', t),
             credits: credits(t.artist, 'artistCode'),
             releaseId: t.albumAssetCode,
             isVip: t.isVip,
@@ -60,15 +75,33 @@ export function providerResults(key: string, data: unknown): Local[] {
           })
         case 'ME':
           return metadata(
-            remoteTrack(key, t.id, t.soundstr, t.username, '', Number(t.duration) / 1000),
+            remoteTrack(key, t.id, t.soundstr, t.username, t.drama_name, Number(t.duration) / 1000),
             t.front_cover,
             {
+              releaseId: t.drama_id,
+              payType: t.pay_type,
+              needPay: t.need_pay || t.episode_vip,
+              download: t.download,
               credits: [{ id: t.user_id || t.userId, name: clean(t.username) }]
             }
           )
         case 'FS':
           return t.songId
-            ? remoteTrack(key, clean(t.songType || t.type) + '_' + t.songId, t.songName, t.singer)
+            ? metadata(
+                remoteTrack(
+                  key,
+                  clean(t.typeEname || t.songType || t.type) + '_' + t.songId,
+                  t.songName,
+                  t.singer
+                ),
+                undefined,
+                {
+                  credits: [{ id: t.singerId, name: clean(t.singer) }],
+                  canDownload: t.canDownload ?? t.can_download,
+                  allowDownload: t.allowDownload,
+                  downloadPage: t.status === 1 && !!t.downloadurl
+                }
+              )
             : []
         case 'QS': {
           const track = obj(field(t, 'entity', 'track'))
@@ -80,126 +113,121 @@ export function providerResults(key: string, data: unknown): Local[] {
             obj(track.album).name,
             Number(track.duration) / 1000
           )
-          for (const song of songs)
-            Object.assign(song.remote!, {
-              credits: credits(track.artists),
-              releaseId: obj(track.album).id,
-              onlyVipPlay: obj(track.label_info).only_vip_playable,
-              onlyVipDownload: obj(track.label_info).only_vip_download
-            })
-          return songs
+          return metadata(songs, sodaCover(track) || sodaCover(track.album), {
+            qualityType: catalogueQuality('QS', track),
+            credits: credits(track.artists),
+            releaseId: obj(track.album).id,
+            onlyVipPlay: obj(track.label_info).only_vip_playable,
+            onlyVipDownload: obj(track.label_info).only_vip_download
+          })
         }
         default:
           return []
       }
     })
 }
-// Same desktop request signature as QqCrypto.zzcSign in the Java client.
-function qqSearchSignature(payload: string) {
-  const digest = createHash('sha1').update(payload).digest()
-  const hex = digest.toString('hex')
-  const pick = (indices: number[]) => indices.map((i) => hex[i]).join('')
-  const salt = [
-    89, 39, 179, 150, 218, 82, 58, 252, 177, 52, 186, 123, 120, 64, 242, 133, 143, 161, 121, 179
-  ]
-  const mixed = Buffer.from(digest.map((byte, i) => byte ^ salt[i]))
-    .toString('base64')
-    .replace(/[+/=]/g, '')
-  return (
-    'zzc' +
-    pick([23, 14, 6, 36, 16, 7, 19]) +
-    mixed +
-    pick([16, 1, 32, 12, 19, 27, 8, 5])
-  ).toLowerCase()
-}
-async function qqSongs(query: string, page: number, signal: AbortSignal) {
-  const payload = {
-    comm: { ct: '19', cv: '2151', tmeAppID: 'qqmusic', uin: '0' },
-    req: {
-      module: 'music.search.SearchCgiService',
-      method: 'DoSearchForQQMusicDesktop',
-      param: {
-        searchid:
-          randomUUID().replaceAll('-', '').toUpperCase() + String(randomInt(100000)).padStart(5, '0'),
-        search_type: 0,
-        query,
-        page_num: page,
-        num_per_page: 30,
-        highlight: 0,
-        grp: 1,
-        remoteplace: 'txt.newclient.top'
-      }
+export async function querySource(
+  key: string,
+  q: string,
+  page: number,
+  signal: AbortSignal,
+  categoryId = ''
+) {
+  if (key === 'QQ') return providerResults('QQ', await qqSearch(q, 0, page, signal))
+  if (key === 'MG') {
+    try {
+      return providerResults('MG', await miguSearch(q, 'song', page, signal))
+    } catch (error) {
+      signal.throwIfAborted()
+      const { publicMiguResults } = await import('./stations')
+      return (await publicMiguResults('song', q, page, signal, error)).songs
     }
   }
-  const url = 'https://u.y.qq.com/cgi-bin/musics.fcg?sign=' + qqSearchSignature(JSON.stringify(payload))
-  return providerResults('QQ', json(await body(url, signal, payload)))
-}
-export async function querySource(key: string, q: string, page: number, signal: AbortSignal) {
-  if (key === 'QQ') return qqSongs(q, page, signal)
+  if (key === 'QI')
+    return providerResults(
+      key,
+      await qiDirectory('search', { type: '1', pageSize: '30', pageNo: String(page), word: q }, signal)
+    )
+  if (key === 'FS') {
+    try {
+      return providerResults(key, await fiveSingSearch(q, 'music', page, signal))
+    } catch (error) {
+      signal.throwIfAborted()
+      const { fiveSingMatches } = await import('./fiveSing')
+      return (await fiveSingMatches('song', q, page, signal, error)).songs
+    }
+  }
   const term = encodeURIComponent(q)
   const routes: Record<string, string> = {
-    KW:
-      'https://search.kuwo.cn/r.s?client=kt&ft=music&encoding=utf8&rformat=json&rn=30&pn=' +
-      (page - 1) +
-      '&all=' +
-      term,
-    MG:
-      'https://jadeite.migu.cn/music_search/v3/search/searchAll?text=' +
-      term +
-      '&pageNo=' +
-      page +
-      '&pageSize=30&searchSwitch=%7B%22song%22%3A1%7D&isCopyright=1',
+    KW: kuwoSongs(q, page),
     XM:
       'https://www.ximalaya.com/revision/search/main?kw=' +
       term +
       '&core=track&condition=relation&spellchecker=true&device=iPhone&fq=&paidFilter=false&rows=30&page=' +
       page,
-    QI: 'https://music.91q.com/v1/search?type=1&pageSize=30&pageNo=' + page + '&word=' + term,
-    ME: 'https://www.missevan.com/sound/getsearch?type=3&page_size=30&p=' + page + '&s=' + term,
+    ME:
+      'https://www.missevan.com/sound/getsearch?cid=' +
+      encodeURIComponent(categoryId) +
+      '&type=3&page_size=30&p=' +
+      page +
+      '&s=' +
+      term,
     HF: 'https://www.hifiti.net/search' + (page === 1 ? '?keyword=' + term : '/' + term + '/' + page),
     GG: 'https://www.gggmusic.com/search-' + term.replace(/-/g, '%2D').replace(/%/g, '_') + '.htm',
-    FS: 'https://search.5sing.kugou.com/home/json?keyword=' + term + '&sort=1&filter=0&type=0&page=' + page,
-    QS: 'https://api.qishui.com/luna/search/track?q=' + term + '&count=30&cursor=' + (page - 1) * 30
+    QS: key === 'QS' ? sodaSearchUrl('track', q, page) : ''
   }
   if (!Object.hasOwn(routes, key)) throw Error('source')
-  if (key === 'GG' && page > 1) return []
   let text: string
   try {
     text = await body(routes[key], signal)
   } catch (error) {
-    if (key === 'FS') {
-      const { fiveSingMatches } = await import('./fiveSing')
-      return (await fiveSingMatches('song', q, page, signal, error)).songs
-    }
-    if (key !== 'MG') throw error
-    const { publicMiguResults } = await import('./stations')
-    return (await publicMiguResults('song', q, page, signal, error)).songs
-  }
-  if (key === 'QS' && !text.trim()) {
-    const response = obj(
-      json(
-        await body(
-          'https://api-vehicle.volcengine.com/v2/search/type?keyword=' +
-            term +
-            '&search_type=music&real_offset=' +
-            (page - 1) * 30 +
-            '&limit=30&search_source=qishui',
-          signal
-        )
-      )
+    signal.throwIfAborted()
+    if (
+      key === 'QS' &&
+      error instanceof Error &&
+      /^(ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT)$/.test(String(obj(error.cause).code))
     )
-    const items = field(response, 'data', 'list')
-    if (!Array.isArray(items)) throw Error('schema')
-    return rowsOf(items).flatMap((t) =>
-      remoteTrack('QS', t.item_id, t.title, obj(t.author_info).name, t.collection_name, t.duration)
-    )
+      return sodaSearchFallback(term, page, signal)
+    throw error
   }
-  if (key === 'HF' || key === 'GG') return forumSongs(key, text)
+  if (key === 'QS' && !text.trim()) return sodaSearchFallback(term, page, signal)
+  if (key === 'HF') return forumSongs(key, text)
+  if (key === 'GG') {
+    const { forumListings } = await import('./forumCatalogue')
+    return forumListings(key, text, undefined, page * 30).slice((page - 1) * 30)
+  }
   return providerResults(key, key === 'KW' ? JSON5.parse(text) : json(text))
 }
+// The public backup ignores real_offset. Java requests one bounded result set and slices it locally.
+async function sodaSearchFallback(term: string, page: number, signal: AbortSignal) {
+  if (page > 7) return []
+  const response = json(
+    await body(
+      'https://api-vehicle.volcengine.com/v2/search/type?keyword=' +
+        term +
+        '&search_type=music&real_offset=0&limit=200&search_source=qishui',
+      signal
+    )
+  )
+  const list = field(response, 'data', 'list')
+  if (!Array.isArray(list)) throw Error('schema')
+  return rowsOf(list.slice((page - 1) * 30, Math.min(200, page * 30))).flatMap((t) => {
+    const author = obj(t.author_info),
+      flags = obj(t.qishui_label_info)
+    return metadata(
+      remoteTrack('QS', t.item_id, t.title, author.name, t.collection_name, t.duration),
+      sodaCover(t),
+      {
+        credits: credits([author], 'user_id'),
+        onlyVipPlay: flags.only_vip_playable,
+        onlyVipDownload: flags.only_vip_download
+      }
+    )
+  })
+}
 export async function forumSongs(key: string, text: string) {
-  const {forumListings}=await import('./forumCatalogue')
-  return forumListings(key,text)
+  const { forumListings } = await import('./forumCatalogue')
+  return forumListings(key, text)
 }
 
 // Unlike offset-based searches, the next page starts at the last returned video ID.
@@ -260,6 +288,7 @@ async function yyVideos(url: string, q: string, page: number, signal: AbortSigna
   return videos
 }
 export async function auxiliary(source: string, q: string, page: number, signal: AbortSignal) {
+  if (source === 'BI') return (await bilibili({ kind: 'mv', source, term: q, page, signal })).songs
   const t = encodeURIComponent(q)
   const routes: Record<string, string> = {
     HK:
@@ -267,17 +296,12 @@ export async function auxiliary(source: string, q: string, page: number, signal:
       t +
       '&type=video&rn=30&pn=' +
       page,
-    BI:
-      'https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=' +
-      t +
-      '&page=' +
-      page,
     DT:
       'https://www.duitang.com/napi/album/list/by_search/?kw=' +
       t +
       '&type=album&limit=30&start=' +
       (page - 1) * 30,
-    DB: 'https://www.douban.com/j/search?cat=1003&q=' + t + '&start=' + (page - 1) * 15,
+    DB: 'https://www.douban.com/j/search?cat=1003&q=' + t + '&start=' + (page - 1) * 20,
     YY: 'https://search-api.yinyuetai.com/search/get_search_result.json',
     LZ: 'https://www.lizhinb.com/api/v1/music/albums?per_page=30&page=' + page,
     FA: 'https://www.chatcyf.com/radio/'
@@ -343,9 +367,7 @@ export async function auxiliary(source: string, q: string, page: number, signal:
     })
   }
   const values =
-    source === 'LZ'
-      ? obj(data).items
-      : field(data, 'data', source === 'BI' ? 'result' : source === 'DT' ? 'object_list' : 'list')
+    source === 'LZ' ? obj(data).items : field(data, 'data', source === 'DT' ? 'object_list' : 'list')
   if (!Array.isArray(values)) throw Error('schema')
   return rowsOf(values)
     .slice(0, 60)
@@ -361,14 +383,34 @@ export async function auxiliary(source: string, q: string, page: number, signal:
       )
     )
 }
+export async function sourcePage(t: Local, signal: AbortSignal) {
+  if (t.source === 'NC' && t.video) {
+    const key =
+      t.remote?.mlogId || (Number(t.remote?.videoType ?? t.remote?.type) === 2 ? t.remote?.id : undefined)
+    if (key) {
+      const { ncWeapi } = await import('./neteaseApi')
+      if (!/^[\w-]{1,120}$/.test(String(key))) return
+      const result = await ncWeapi('mlog/video/convert/id', { mlogId: String(key) }, signal)
+      const id = String(result.data || '')
+      if (/^[\w-]{1,120}$/.test(id)) return 'https://music.163.com/#/video?id=' + id
+      return
+    }
+    if (
+      Number(t.remote?.videoType ?? t.remote?.type) === 1 &&
+      /^[\w-]{1,120}$/.test(String(t.remote?.id || ''))
+    )
+      return 'https://music.163.com/#/video?id=' + t.remote?.id
+  }
+  return pageFor(t)
+}
 export function pageFor(t: Local) {
   const id = String(t.remote?.id)
   if (!/^[a-z0-9_-]{1,120}$/i.test(id)) return
-  const part=t.video&&t.source==='BI'&&videoPart(id)
-  if(part)return 'https://www.bilibili.com/video/'+part.bvid+'?p='+part.page
+  const part = t.video && t.source === 'BI' && videoPart(id)
+  if (part) return 'https://www.bilibili.com/video/' + part.bvid + '?p=' + part.page
   const slug = String(t.remote?.slug || '')
   const pages: Record<string, string> = {
-    NC: 'https://music.163.com/#/' + (t.video ? 'mv' : 'song') + '?id=' + id,
+    NC: 'https://music.163.com/#/' + (t.video ? (/^\d+$/.test(id) ? 'mv' : 'video') : 'song') + '?id=' + id,
     KG: t.video
       ? 'https://www.kugou.com/mvweb/html/mv_' + id + '.html'
       : 'https://www.kugou.com/song/#hash=' +

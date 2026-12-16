@@ -52,7 +52,7 @@ try {
       duration: 163000 + 17000 * i,
       cover: image(i)
     }))
-    globalThis.fetch = async (url) => {
+    globalThis.fetch = async (url, init) => {
       const u = new URL(url)
       if (u.hostname === 'p1.music.126.net')
         return new Response(Buffer.from(images[Number(u.pathname.slice(1, -4))], 'base64'), {
@@ -63,7 +63,7 @@ try {
         return ok({ list: [{ name: '测试榜单', id: 8, coverImgUrl: image(3) }] })
       if (u.pathname === '/api/mv/first') return ok({ data: videos })
       if (u.pathname.endsWith('/artist/mvs')) return ok({ mvs: videos })
-      if (u.pathname === '/api/search/get') return ok({ result: { mvs: videos } })
+      if (u.pathname === '/eapi/cloudsearch/pc') return ok({ result: { mvs: videos } })
       if (u.pathname.endsWith('/playlist/detail'))
         return ok({ playlist: { tracks: [{ id: 42, name: '歌单曲目' }] } })
       if (u.pathname.endsWith('/playlist/catalogue')) return ok({ sub: [{ name: '落日分类' }] })
@@ -96,7 +96,12 @@ try {
         return ok({ songs: [{ id: 42, name: '乙的单曲' }] })
       if (u.pathname.endsWith('/album/19')) return ok({ songs: [{ id: 43, name: '合辑曲目' }] })
       if (u.pathname.endsWith('/v2/resource/comments')) {
-        const params = u.searchParams
+        const decipher = process
+          .getBuiltinModule('node:crypto')
+          .createDecipheriv('aes-128-ecb', 'e82ckenh8dichen8', null)
+        const encrypted = Buffer.from(new URLSearchParams(init.body).get('params'), 'hex')
+        const wire = Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8')
+        const params = new URLSearchParams(JSON.parse(wire.split('-36cd479b6b5-')[1]))
         const page = Number(params.get('pageNo')),
           hot = params.get('sortType') === '2'
         const cursor = hot ? 'normalHot#' + (page - 1) * 30 : page === 1 ? '0' : '1700000000111'
@@ -172,6 +177,8 @@ try {
   await w.getByText('晚风来信').first().waitFor()
   await w.getByTitle('查看歌手 · 夏至').click()
   await w.getByText('乙的单曲').first().waitFor()
+  assert.equal(await w.locator('.explore-heading').isVisible(), false)
+  await w.locator('.entity-detail').waitFor()
   await click('MV', w.locator('.profile-tabs'))
   await w.locator('.video-poster').first().waitFor()
   await click('Back')
@@ -195,6 +202,17 @@ try {
   const exact = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'medium' }).format(
     new Date(posted)
   )
+  // The portal animates after the first rows arrive. Wait until both the
+  // backdrop and dialog have settled before measuring a hover position.
+  await panel.evaluate((node) =>
+    Promise.allSettled(
+      node.parentElement
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getComputedTiming().iterations === 1)
+        .map((animation) => animation.finished)
+    )
+  )
+  await w.mouse.move(32, 34)
   await times.first().hover()
   await w.getByRole('tooltip').filter({ hasText: exact }).waitFor()
   await panel.locator('summary').first().click()
@@ -215,24 +233,24 @@ try {
   console.log('PASS relative comment and reply times, timestamp hint and live rollover')
   await click('展开全文', panel)
   await click('收起', panel)
-  await click('下一页', panel)
+  await panel.locator('.body').evaluate((el) => (el.scrollTop = el.scrollHeight))
   await panel.getByText('新评2').waitFor()
-  assert.equal(await panel.getByRole('button', { name: '下一页' }).isDisabled(), true)
-  await click('上一页', panel)
+  await panel.locator('.lazy-tail').waitFor({ state: 'detached' })
+  await panel.locator('.body').evaluate((el) => (el.scrollTop = 0))
   await panel.getByText('新评1').waitFor()
   await w.waitForFunction(() => document.querySelector('.comment-avatar img')?.naturalWidth > 0)
   await click('热门', panel)
   await panel.getByText('热评1').waitFor()
-  await click('下一页', panel)
+  await panel.locator('.body').evaluate((el) => (el.scrollTop = el.scrollHeight))
   await panel.getByText('热评2').waitFor()
   await click('最新', panel)
   await panel.getByText('新评1').waitFor()
-  await click('下一页', panel)
+  await panel.locator('.body').evaluate((el) => (el.scrollTop = el.scrollHeight))
   await panel.getByText('新评2').waitFor()
   await w.keyboard.press('Escape')
   await panel.waitFor({ state: 'hidden' })
   console.log(
-    'PASS category drill-down, nested quotes, exact cursor, hot offsets, previous, reset and Escape'
+    'PASS category drill-down, nested quotes, exact cursor, hot offsets, append, reset and Escape'
   )
   await chooseCategory('新 MV')
   const cards = w.locator('.video-card')
@@ -276,7 +294,11 @@ try {
   assert.equal(await w.locator('.tile').count(), 1)
   await w.locator('.tile>button').first().click()
   await w.getByText('歌单曲目').first().waitFor()
+  assert.equal(await nav.isVisible(), false)
+  assert.equal(await filter.isVisible(), false)
+  await w.locator('.entity-detail').waitFor()
   await click('Back')
+  await nav.waitFor()
   assert.equal(await filter.inputValue(), '落日')
   await click('收藏资源', w.locator('.tile').first())
   await w.getByText('没有匹配的内容').first().waitFor()

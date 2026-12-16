@@ -1,0 +1,159 @@
+{
+  "version": "0.18.0",
+  "at": "2026-12-16T14:42:53.093Z",
+  "results": {
+    "new": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "GG",
+        "HF",
+        "QI",
+        "FS"
+      ],
+      "term": "华语",
+      "ms": 1138,
+      "bySource": {
+        "NC": 30,
+        "KG": 30,
+        "QQ": 30,
+        "GG": 20,
+        "FS": 117
+      },
+      "rows": 227,
+      "linked": 28,
+      "failed": [],
+      "more": true
+    },
+    "newAlbum": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "MG",
+        "LZ",
+        "DB",
+        "DT",
+        "QI"
+      ],
+      "term": "欧美",
+      "ms": 497,
+      "bySource": {
+        "NC": 86,
+        "KG": 33,
+        "QQ": 30,
+        "DB": 20
+      },
+      "rows": 169,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "singers": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "ME",
+        "QI"
+      ],
+      "term": "欧美女",
+      "ms": 469,
+      "bySource": {
+        "NC": 30,
+        "KG": 31,
+        "QQ": 80,
+        "KW": 30,
+        "MG": 29,
+        "QI": 30
+      },
+      "rows": 230,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "mvTop": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "BI",
+        "LZ",
+        "FA",
+        "QI",
+        "HK",
+        "FS"
+      ],
+      "term": "欧美",
+      "ms": 2728,
+      "bySource": {
+        "NC": 82,
+        "KG": 58,
+        "QQ": 60,
+        "KW": 29
+      },
+      "rows": 229,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "hot": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "ME",
+        "BI",
+        "QI",
+        "FS",
+        "QS"
+      ],
+      "term": "流行",
+      "ms": 1789,
+      "bySource": {
+        "NC": 60,
+        "KG": 78,
+        "QQ": 30,
+        "KW": 30,
+        "MG": 30,
+        "QI": 30,
+        "FS": 16
+      },
+      "rows": 274,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    },
+    "recommended": {
+      "registered": [
+        "NC",
+        "KG",
+        "QQ",
+        "KW",
+        "MG",
+        "ME",
+        "BI",
+        "QI",
+        "FS",
+        "QS"
+      ],
+      "term": "华语",
+      "ms": 348,
+      "bySource": {
+        "FS": 16
+      },
+      "rows": 16,
+      "linked": 0,
+      "failed": [],
+      "more": true
+    }
+  }
+}

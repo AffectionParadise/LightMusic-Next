@@ -1,6 +1,8 @@
-import { AudioLines, ChevronDown, FolderOpen, Headphones, RefreshCw, RotateCcw } from 'lucide-react'
+import { settingHelp } from './settingHelp'
+import { AudioLines, ChevronDown, FolderOpen, Headphones, RotateCcw } from 'lucide-react'
+import { Icon } from './Controls'
 import { sourceName } from '../../shared/catalogue'
-import { active, duration, trackByline } from '../../shared/model'
+import { active, duration, timestamp, trackByline } from '../../shared/model'
 import type { Shared } from './App'
 import { engine } from './dsp'
 import { Slider } from './Inputs'
@@ -8,9 +10,9 @@ import { SourceBadge, QualityBadge } from './TrackBadges'
 import fallback from '../../../resources/icon/brand/cover.svg'
 import './trackInfo.css'
 
-type Props = Pick<Shared, 's' | 'en' | 'set' | 'send'> & { time: number }
+type Props = Pick<Shared, 's' | 'en' | 'set' | 'send' | 'open'> & { time: number }
 
-export function TrackInfo({ s, en, send, set, time }: Props) {
+export function TrackInfo({ s, en, send, set, time, open }: Props) {
   const t = active(s)
   const cn = (zh: string, english: string) => (en ? english : zh)
   if (!t) return <p>{cn('当前没有播放的曲目', 'No track selected')}</p>
@@ -32,6 +34,8 @@ export function TrackInfo({ s, en, send, set, time }: Props) {
         ? cn('WASAPI 共享', 'WASAPI shared')
         : cn('WASAPI 独占', 'WASAPI exclusive')
   const metrics = [
+    [cn('发行日期', 'Published'), t.videoPublished],
+    [cn('播放次数', 'Views'), t.videoPlays?.toLocaleString(en ? 'en-US' : 'zh-CN')],
     [cn('采样率', 'Sample rate'), t.sampleRate && t.sampleRate / 1000 + ' kHz'],
     [cn('位深', 'Bit depth'), t.bitDepth && t.bitDepth + ' bit'],
     [cn('码率', 'Bitrate'), rate],
@@ -70,13 +74,13 @@ export function TrackInfo({ s, en, send, set, time }: Props) {
           <h3 data-tip={t.title}>{t.title}</h3>
           {by && <p data-tip={by}>{by}</p>}
           <div className="info-time">
-            <time>{duration(time)}</time>
+            <time>{timestamp(time)}</time>
             <progress
               aria-label={cn('播放进度', 'Playback progress')}
               value={total > 0 ? time / total : 0}
               max={1}
             />
-            <time>{total ? duration(total) : '—'}</time>
+            <time>{duration(total)}</time>
           </div>
         </div>
       </div>
@@ -93,9 +97,9 @@ export function TrackInfo({ s, en, send, set, time }: Props) {
             </button>
           ) : (
             !t.video && (
-              <button onClick={() => send({ type: 'switchSource' })}>
-                <RefreshCw />
-                {s.actualSource ? cn('恢复原音源', 'Use original') : cn('手动换源', 'Switch source')}
+              <button onClick={() => open('sourceChoice')}>
+                <Icon name="sourceSwitch" />
+                {cn('手动换源', 'Switch source')}
               </button>
             )
           )}
@@ -123,6 +127,17 @@ export function TrackInfo({ s, en, send, set, time }: Props) {
             <div className="info-long">
               <dt>{cn('文件名', 'File name')}</dt>
               <dd>{t.filename}</dd>
+            </div>
+          )}
+          {s.lxPlayback && (
+            <div className="info-long">
+              <dt>{cn('LX 解析', 'LX resolution')}</dt>
+              <dd>
+                {s.lxPlayback.name} · {s.lxPlayback.httpStatus && 'HTTP ' + s.lxPlayback.httpStatus + ' · '}
+                {s.lxPlayback.used
+                  ? cn('正在使用此音源', 'Using this source')
+                  : cn('已回退至内置音源', 'Using built-in fallback')}
+              </dd>
             </div>
           )}
           {origin && origin !== source && (
@@ -165,7 +180,7 @@ export function TrackInfo({ s, en, send, set, time }: Props) {
           </div>
         </dl>
       </details>
-      <div className="info-sync">
+      <div className="info-sync" data-tip={settingHelp('offset', en)}>
         <AudioLines />
         <Slider
           label={cn('歌词偏移', 'Lyric offset')}

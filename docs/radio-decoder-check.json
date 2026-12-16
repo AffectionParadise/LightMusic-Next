@@ -1,0 +1,72 @@
+{
+  "checked": "2026-12-16T12:20:48.873Z",
+  "version": "0.14.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "javaResolvers": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "First hot station per site (newRadio for QQ), program recommendations or search for 音乐. Up to six candidates per route.",
+  "results": {
+    "NC:radio": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.409623,
+      "peak": 141,
+      "via": "NC"
+    },
+    "QQ:radio": {
+      "entries": 5,
+      "attempts": 1,
+      "seconds": 3.462676,
+      "peak": 47,
+      "via": "QQ"
+    },
+    "MG:radio": {
+      "entries": 5,
+      "attempts": 1,
+      "seconds": 2.014339,
+      "peak": 516,
+      "via": "MG"
+    },
+    "ME:radio": {
+      "entries": 1,
+      "attempts": 1,
+      "error": "no decoded sample"
+    },
+    "XM:radio": {
+      "entries": 0,
+      "attempts": 0,
+      "error": "catalogue failed"
+    },
+    "NC:program": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.252336,
+      "peak": 234,
+      "via": "NC"
+    },
+    "NC:programSearch": {
+      "entries": 19,
+      "attempts": 1,
+      "seconds": 2.490713,
+      "peak": 234,
+      "via": "NC"
+    },
+    "XM:programSearch": {
+      "entries": 0,
+      "attempts": 0,
+      "error": "catalogue failed"
+    },
+    "ME:program": {
+      "entries": 6,
+      "attempts": 6,
+      "error": "no decoded sample"
+    },
+    "ME:programSearch": {
+      "entries": 30,
+      "attempts": 6,
+      "error": "no decoded sample"
+    }
+  }
+}

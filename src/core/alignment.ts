@@ -52,7 +52,12 @@ function delayed(lines: Line[], subs: Line[]) {
     for (let i = 1; i < subs.length; i++) subs[i].time = lines[start + i - 1].time
 }
 export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman') {
-  delayed(lines, subtitles)
+  // Real word clocks belong to the secondary track. Only correct offsets on untimed text.
+  if (!subtitles.some((l) => l.words.length)) delayed(lines, subtitles)
+  function attach(line: Line, track: Line) {
+    line[key] = track.text
+    if (track.words.length) line[key === 'sub' ? 'subWords' : 'romanWords'] = track.words
+  }
   const rows = subtitles.filter((l) => l.text)
   const n = lines.length,
     m = rows.length
@@ -62,7 +67,7 @@ export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman') {
     let j = 0
     for (const l of lines) {
       while (j < m && rows[j].time < l.time - 2.5) j++
-      if (j < m && Math.abs(rows[j].time - l.time) <= 2.5) l[key] = rows[j++].text
+      if (j < m && Math.abs(rows[j].time - l.time) <= 2.5) attach(l, rows[j++])
     }
     return
   }
@@ -93,7 +98,7 @@ export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman') {
     j = m
   while (i && j) {
     const decision = decisions[(i - 1) * m + j - 1]
-    if (decision === 2) lines[--i][key] = rows[--j].text
+    if (decision === 2) attach(lines[--i], rows[--j])
     else if (decision === 1) j--
     else i--
   }

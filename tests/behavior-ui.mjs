@@ -166,7 +166,7 @@ try {
       const p = new URL(String(input)).pathname
       const fixtures = {
         '/api/toplist': { list: [{ id: 1, name: '本周榜单' }] },
-        '/api/search/get': { result: { artists: [{ id: 10, name: '测试乐团' }] } },
+        '/eapi/cloudsearch/pc': { result: { artists: [{ id: 10, name: '测试乐团' }] } },
         '/api/v1/artist/songs': { songs: [{ id: 6, name: '试音作品' }] },
         '/api/artist/albums/10': { hotAlbums: [{ id: 7, name: '雾中专辑' }] },
         '/api/artist/mvs': { mvs: [{ id: 8, name: '试音短片' }] }
@@ -183,8 +183,8 @@ try {
   await w.locator('.station').selectOption('NC')
   const section = w.getByLabel('搜索类型')
   await section.selectOption('artist')
-  await w.locator('[list="catalog-history"]').fill('测试')
-  await w.locator('[list="catalog-history"]').press('Enter')
+  await w.locator('.search-field input').fill('测试')
+  await w.locator('.search-field input').press('Enter')
   await w.locator('.tile').getByText('测试乐团').waitFor()
   await w.locator('.tile>button').first().click()
   await w.locator('.resource-song').getByText('试音作品').waitFor()
@@ -202,7 +202,7 @@ try {
   await section.selectOption('artist')
   await w.waitForFunction(() => document.querySelector('.station')?.value === 'NC')
   assert.equal(await section.inputValue(), 'artist')
-  assert.equal(await w.locator('[list="catalog-history"]').inputValue(), '测试')
+  assert.equal(await w.locator('.search-field input').inputValue(), '测试')
   console.log('Artist page, nested navigation, history and source recall OK (fixture)')
   await settings({ volumeMode: 'fixed', fixedVolume: 0.32, startup: 'main', autoResume: false })
   await app.close()

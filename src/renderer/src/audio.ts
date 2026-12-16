@@ -1,3 +1,4 @@
+import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
 import { sound } from '../../shared/effects'
 import { available, cancelProbe, attachStream, endStream } from './movie'
@@ -9,7 +10,7 @@ declare global {
 }
 export const api = window.light
 export const role = location.hash.slice(1) || 'main'
-export const media = document.createElement('video')
+export let media = document.createElement('video')
 media.crossOrigin = 'anonymous'
 media.preload = 'auto'
 media.playsInline = true
@@ -54,7 +55,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   } catch {
     ctx = new AudioContext()
   }
-  const source = ctx.createMediaElementSource(media),
+  const handoff = audioHandoff(ctx, media, api, () => session),
     eq = frequencies.map((freq) => {
       const b = ctx.createBiquadFilter()
       b.type = 'peaking'
@@ -77,13 +78,21 @@ export function attachAudio(notify: (c: Clock) => void) {
   analysis.smoothingTimeConstant = 0.65
   const dsp = setupSound(ctx, pan, comp, analysis, delay, echo)
   const fade = ctx.createGain()
-  let prev: AudioNode = source
+  let prev: AudioNode = handoff.output
   for (const node of [...eq, ...dsp.filters, low, high, pan, comp]) {
     prev.connect(node)
     prev = node
   }
   analysis.connect(amp)
-  amp.connect(fade)
+  const pauseGain = ctx.createGain()
+  amp.connect(pauseGain)
+  pauseGain.connect(fade)
+  let pauseTimer = 0
+  function finishPause() {
+    clearTimeout(pauseTimer)
+    pauseTimer = 0
+    media.pause()
+  }
   fade.connect(ctx.destination)
   pan.connect(delay)
   delay.connect(echo)
@@ -102,7 +111,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     waitingOutput = false
   spectrumBus = {
     source: analysis,
-    ready: (token) => token === session && playing && !media.paused && !media.seeking && media.readyState >= 2
+    ready: (token) =>
+      token === session && playing && !media.paused && !media.seeking && media.readyState >= 2
   }
   const routeTo = async (target: string) => {
     const key = ++route
@@ -186,10 +196,7 @@ export function attachAudio(notify: (c: Clock) => void) {
           report('failed', '媒体缓冲超时')
       }, timeout)
   }
-  media.onwaiting = () => {
-    engine.waiting = true
-    monitor()
-  }
+  let clockFloor = 0
   function tick() {
     if (!id || media.readyState < 1) return
     engine.buffered = media.buffered.length
@@ -210,7 +217,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const bins = Array.from(samples)
     const c = {
       session,
-      time: media.currentTime,
+      time: Math.max(clockFloor, media.currentTime),
       duration: Number.isFinite(media.duration) ? media.duration : 0,
       bins,
       peak: Math.round((bins.indexOf(Math.max(...bins)) * ctx.sampleRate) / 1024)
@@ -231,64 +238,76 @@ export function attachAudio(notify: (c: Clock) => void) {
         report('failed', '无法播放当前媒体')
     }
   }
-  media.onplaying = () => {
-    engine.waiting = false
-    clearTimeout(stall)
-    if (playing && !started) {
-      started = true
-      report('started')
+  function bindPlayback() {
+    media.onwaiting = () => {
+      engine.waiting = true
+      monitor()
     }
-  }
-  media.onpause = () => {
-    last = performance.now()
-  }
-  media.onended = () => {
-    if (playing && media.ended) report('ended')
-  }
-  media.onseeked = () => {
-    last = performance.now()
-    tick()
-  }
-  media.onloadedmetadata = () => {
-    if (desired > 0 && Number.isFinite(media.duration))
-      media.currentTime = Math.min(desired, media.duration)
-    tick()
-  }
-  media.onerror = async () => {
-    if (!id) return
-    const token = session
-    if (network && playing && media.error?.code === 2 && (reconnect || retryStream())) return
-    if (!fallback && /^[a-f0-9]{64}$/.test(id)) {
-      fallback = true
-      const err = await api.send({ type: 'convert', id })
-      if (token !== session) return
-      if (!err) {
-        media.src = 'light://pcm/' + id
-        if (playing) void play()
-        return
+    media.onplaying = () => {
+      engine.waiting = false
+      clearTimeout(stall)
+      if (playing && !started) {
+        started = true
+        report('started')
       }
     }
-    report('failed', '无法播放，请检查文件或音源可用性')
+    media.onpause = () => {
+      last = performance.now()
+    }
+    media.onended = () => {
+      if (playing && media.ended) report('ended')
+    }
+    media.onseeked = () => {
+      last = performance.now()
+      tick()
+    }
+    media.onloadedmetadata = () => {
+      if (desired > 0 && Number.isFinite(media.duration))
+        media.currentTime = Math.min(desired, media.duration)
+      tick()
+    }
+    media.onerror = async () => {
+      if (!id) return
+      const token = session
+      if (network && playing && media.error?.code === 2 && (reconnect || retryStream())) return
+      if (!fallback && /^[a-f0-9]{64}$/.test(id)) {
+        fallback = true
+        const err = await api.send({ type: 'convert', id })
+        if (token !== session) return
+        if (!err) {
+          media.src = 'light://pcm/' + id
+          if (playing) void play()
+          return
+        }
+      }
+      report('failed', '无法播放，请检查文件或音源可用性')
+    }
   }
+  bindPlayback()
+  let committed: string | undefined
   function apply(s: State) {
     const p = s.prefs,
       token = s.session
-    const changed = token !== session
+    const changed = token !== session || committed !== s.handoff
+    const next = changed && s.playing ? handoff.commit(s.handoff) : undefined
+    committed = s.handoff
     const resume = waitingOutput && (!!s.outputInfo || p.output === 'browser')
     waitingOutput = p.output !== 'browser' && s.playing && !s.outputInfo
     if (waitingOutput) {
       media.pause()
       void ctx.resume()
     }
+    const wasPlaying = playing
     const start = s.playing && (!playing || resume)
     playing = s.playing
     const track = active(s),
       fx = p.effectsOn ? p : sound
+    const hls = track?.format === 'M3U8' || (track?.source === 'ME' && !track.video && !s.actualSource)
     network = !!track?.source
     cap = p.connectionRetries
     timeout = p.mediaTimeout * 1000
     fadeDuration = track?.video ? 0 : p.fade / 1000
-    if (changed || !fadeDuration) fade.gain.value = fadeDuration && s.time === 0 ? 0 : 1
+    if ((changed && !next) || !fadeDuration) fade.gain.value = fadeDuration && s.time === 0 ? 0 : 1
     if (changed || !playing) {
       clearTimeout(stall)
       clearTimeout(reconnect)
@@ -296,17 +315,34 @@ export function attachAudio(notify: (c: Clock) => void) {
       engine.waiting = false
     }
     if (changed) engine.attempt = retry = 0
-    dsp.configure(p, track, changed)
+    dsp.configure(p, track, changed && !next)
     localStorage.setItem('rate', String(p.autoRate ? 0 : p.rate))
     if (changed) {
-      endStream()
-      media.pause()
+      if (!next) endStream()
+      clockFloor = 0
+      if (next) {
+        clockFloor = Math.max(media.currentTime, s.time)
+        media.onwaiting =
+          media.onplaying =
+          media.onpause =
+          media.onended =
+          media.onseeked =
+          media.onloadedmetadata =
+          media.onerror =
+            null
+        media = next
+        bindPlayback()
+      } else media.pause()
       session = token
       id = s.deferred ? '' : active(s)?.id || ''
       started = false
       fallback = false
       desired = s.time
-      if (id && track?.format === 'M3U8') {
+      if (next) {
+        started = true
+        engine.waiting = false
+        tick()
+      } else if (id && hls) {
         media.removeAttribute('src')
         media.load()
         void attachStream(
@@ -327,10 +363,26 @@ export function attachAudio(notify: (c: Clock) => void) {
     }
     const target = p.output === 'browser' ? p.device : 'native'
     if (target !== device) void routeTo(target)
-    else if (target === 'native' && tap && (changed || start || !playing))
+    else if (target === 'native' && tap && ((changed && !next) || start || !playing))
       tap.port.postMessage(playing ? session : -1)
-    if (!playing) media.pause()
-    else if (start || changed) {
+    // Keep pause ramps independent of track fades and gapless source swaps.
+    const smooth = p.smoothPause && !track?.video && target !== 'native' && !changed && !s.error
+    if (changed || start || !smooth) {
+      clearTimeout(pauseTimer)
+      pauseTimer = 0
+      pauseGain.gain.cancelScheduledValues(ctx.currentTime)
+      if (smooth && start) {
+        pauseGain.gain.setValueAtTime(media.paused ? 0 : pauseGain.gain.value, ctx.currentTime)
+        pauseGain.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.11)
+      } else pauseGain.gain.setValueAtTime(1, ctx.currentTime)
+    }
+    if (!playing) {
+      if (wasPlaying && smooth && !media.paused && !media.ended) {
+        pauseGain.gain.cancelAndHoldAtTime(ctx.currentTime)
+        pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.075)
+        pauseTimer = window.setTimeout(finishPause, 85)
+      } else if (!pauseTimer) media.pause()
+    } else if (!next && (start || changed)) {
       if (!changed && media.error && network) media.load()
       monitor()
     }
@@ -348,7 +400,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     pan.pan.value = fx.pan
     pan.channelCount = fx.mono ? 1 : 2
     pan.channelCountMode = 'explicit'
-    if (playing && (changed || start) && !(changed && track?.format === 'M3U8')) void play()
+    if (playing && !next && (changed || start) && !(changed && hls)) void play()
     if (!p.preload && preload.hasAttribute('src')) {
       preload.removeAttribute('src')
       preload.load()
@@ -379,7 +431,9 @@ export function attachAudio(notify: (c: Clock) => void) {
   })
   const stop = api.onSeek((c) => {
     if (c.session === session) {
+      if (pauseTimer) finishPause()
       dsp.flush()
+      clockFloor = 0
       desired = c.time
       if (media.readyState >= 1) media.currentTime = c.time
     }
@@ -391,11 +445,13 @@ export function attachAudio(notify: (c: Clock) => void) {
     clearTimeout(stall)
     clearTimeout(reconnect)
     probeOff()
+    handoff.close()
     cancelProbe()
     navigator.mediaDevices.removeEventListener('devicechange', changeDevice)
     tap?.disconnect()
     stop()
     clearTimeout(reconnect)
+    clearTimeout(pauseTimer)
     clearInterval(timer)
     spectrumBus = undefined
     void ctx.close()

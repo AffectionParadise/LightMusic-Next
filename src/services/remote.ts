@@ -30,6 +30,15 @@ export function credits(artists: unknown, field = 'id') {
     .map((a) => ({ id: clean(a[field]), name: clean(a.name || a.singerName || a.artistName) }))
     .filter((a) => a.name)
 }
+export function kugouAuthors(value: unknown) {
+  return rowsOf(value)
+    .slice(0, 30)
+    .map((a) => ({
+      name: clean(a.author_name || a.singername || a.name || a.Name),
+      id: clean(a.author_id || a.singerid || a.id || a.ID)
+    }))
+    .filter((a) => a.name)
+}
 export function remoteTrack(
   source: string,
   id: unknown,
@@ -99,7 +108,7 @@ export async function bodyBytes(url: string, signal: AbortSignal, post?: unknown
   }
   return responseBytes(r)
 }
-export async function responseBytes(r: Response) {
+export async function responseBytes(r: Response, limit = 8388608) {
   if (!r.ok || !r.body) {
     await r.body?.cancel()
     throw Error('HTTP ' + r.status)
@@ -112,7 +121,7 @@ export async function responseBytes(r: Response) {
       const { done, value } = await reader.read()
       if (done) break
       total += value.length
-      if (total > 8388608) throw Error('size')
+      if (total > limit) throw Error('size')
       chunks.push(value)
     }
   } finally {

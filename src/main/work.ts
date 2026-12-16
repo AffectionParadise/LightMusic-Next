@@ -102,19 +102,24 @@ export function lyricText() {
 export function displayLyrics(
   s: State,
   refresh: () => void,
-  source?: { lyric?: string; translation?: string; roman?: string }
+  source?: Partial<import('../services/lyricFormats').LyricsData>
 ) {
   if (source) {
-    sourceText = source.lyric || ''
-    raw = parseLyric(sourceText, source.translation, source.roman)
+    s.lyricFormat = source.format
+    sourceText = source.sourceText ?? source.rawTtml ?? source.lyric ?? ''
+    raw = parseLyric(source.lyric ?? '', source.translation, source.roman, source.voices)
   }
   conversion?.abort()
   const { romaji, script, traditionalLyric } = s.prefs
-  s.lines = raw.map((l) => ({
-    ...l,
-    roman: romaji ? l.roman : undefined,
-    sub: traditionalLyric ? undefined : l.sub
-  }))
+  function prepare(l: Line): Line {
+    return {
+      ...l,
+      ...(l.backing && { backing: l.backing.map(prepare) }),
+      romanWords: romaji ? l.romanWords : undefined,
+      roman: romaji ? l.roman : undefined
+    }
+  }
+  s.lines = raw.map(prepare)
   if (!raw.length || (!romaji && !traditionalLyric && script === 'original')) return
   const token = s.session,
     ctrl = (conversion = new AbortController())

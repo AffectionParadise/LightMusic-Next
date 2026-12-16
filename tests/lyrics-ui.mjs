@@ -32,6 +32,21 @@ export async function testLyrics({ w, send, read, snap, click }) {
       .locator('.word')
       .evaluateAll((words) => words.map((el) => parseFloat(el.style.getPropertyValue('--progress'))))
   assert.deepEqual((await progress()).map(Math.round), [100, 100, 100, 50, 0])
+  const effects = await row.locator('.word').evaluateAll((words) =>
+    words.map((word) => {
+      const style = getComputedStyle(word)
+      const glyph = word.querySelector('.lyric-glyph')
+      return {
+        filter: style.filter,
+        translate: glyph ? getComputedStyle(glyph).translate : style.translate
+      }
+    })
+  )
+  assert.equal(effects[3].filter, 'none')
+  assert.ok(effects[3].translate.includes('-'))
+  assert.match(effects[4].filter, /^blur\(/)
+  assert.equal(effects[0].filter, 'none')
+  await snap('focus')
   // Exercise actual text selection and pointer capture, even across a follow timeout.
   const rect = await row.locator('.line-body').boundingBox()
   const x = rect.x + 12,
@@ -99,9 +114,33 @@ export async function testLyrics({ w, send, read, snap, click }) {
   await row.locator('.word').first().waitFor()
   await click('歌词选项')
   await $('.popup-menu').getByText('繁体歌词').click()
-  await row.locator('p').waitFor()
-  assert.match(await row.locator('p').innerText(), /雲/)
-  assert.match(await row.locator('.line-body > div').innerText(), /云/)
+  await w.waitForFunction(() =>
+    document.querySelector('.line.now .line-body > div')?.textContent.includes('雲')
+  )
+  const secondary = (key) => row.locator('p[data-track="' + key + '"]')
+  assert.equal(await secondary('sub').textContent(), '云影随风')
+  const toggle = (title) => $('.popup-menu').getByText(title, { exact: true }).click()
+  await toggle('罗马音')
+  await secondary('roman').waitFor()
+  await w.waitForFunction(() =>
+    document.querySelector('.line.now .line-body > div')?.textContent.includes('雲')
+  )
+  assert.equal(await secondary('roman').textContent(), 'yun de ying zi')
+  assert.equal(await secondary('sub').textContent(), '云影随风')
+  const converted = (await read()).lines.find((l) => l.time === 8)
+  assert.equal(converted.words.map((w) => w.text).join(''), converted.text)
+  assert.match(converted.text, /風/)
+  await toggle('翻译')
+  await secondary('sub').waitFor({ state: 'hidden' })
+  assert.equal(await secondary('roman').textContent(), 'yun de ying zi')
+  assert.equal((await read()).prefs.traditionalLyric, true)
+  await toggle('罗马音')
+  await secondary('roman').waitFor({ state: 'hidden' })
+  await toggle('翻译')
+  await secondary('sub').waitFor()
+  await w.waitForFunction(() =>
+    document.querySelector('.line.now .line-body > div')?.textContent.includes('雲')
+  )
   await press('Escape')
   await w.mouse.move(12, 10)
   await w.waitForTimeout(600)

@@ -92,8 +92,24 @@
   margin: 14px 0;
   gap: 9px;
 }
-.lx-panel h3 {
-  margin: 0;
+.lx-panel .source-buttons {
+  gap: 8px;
+}
+.lx-panel .source-buttons [aria-expanded='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--hover));
+}
+.lx-url {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lx-url .clear-field {
+  flex: 1 1 180px;
+}
+.lx-panel [role='alert'] {
+  color: var(--danger);
 }
 .lx-current {
   justify-content: space-between;

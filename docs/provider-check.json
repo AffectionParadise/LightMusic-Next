@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-15T17:09:11.941Z",
+  "date": "2026-12-16T10:34:48.465Z",
   "keyword": "夜曲",
   "result": {
     "KG": {
@@ -10,46 +10,46 @@
       "rows": 30,
       "lyrics": true
     },
-    "QQ": {
+    "NC": {
       "rows": 30,
       "lyrics": true
     },
-    "NC": {
+    "QQ": {
       "rows": 30,
       "lyrics": true
     },
     "XM": {
       "error": "restricted"
     },
-    "HK": {
-      "error": "restricted"
-    },
     "QI": {
+      "rows": 30,
+      "lyrics": false
+    },
+    "MG": {
+      "rows": 32,
+      "lyrics": true
+    },
+    "HK": {
       "error": "restricted"
     },
     "DB": {
       "error": "HTTP 403"
     },
-    "BI": {
-      "error": "HTTP 412"
-    },
     "ME": {
       "rows": 30
+    },
+    "BI": {
+      "error": "HTTP 412"
     },
     "DT": {
       "rows": 30
     },
-    "MG": {
-      "rows": 1,
-      "scope": "public catalogue only",
-      "lyrics": true
+    "YY": {
+      "error": "ENOTFOUND"
     },
     "HF": {
       "rows": 20,
       "lyrics": true
-    },
-    "YY": {
-      "error": "ENOTFOUND"
     },
     "FS": {
       "error": "ERR_TLS_CERT_ALTNAME_INVALID"

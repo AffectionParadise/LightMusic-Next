@@ -1,3 +1,5 @@
+import { SettingExplanation, SettingRow } from './SettingExplanation'
+import { Save, Check, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { sound, validCurve } from '../../shared/effects'
 import type { Prefs } from '../../shared/model'
@@ -52,24 +54,26 @@ export function Advanced({ s, en, set, send }: Pick<Shared, 's' | 'en' | 'set' |
     .split(/[,，\s]+/)
     .map(Number)
   const range = (k: keyof Prefs, title: string, min: number, max: number, step = 1) => (
-    <Slider
-      label={title}
-      min={min}
-      max={max}
-      step={step}
-      value={Number(p[k])}
-      neutral={min < 0 && max > 0 ? 0 : undefined}
-      change={(n) => set({ [k]: n })}
-    />
+    <SettingExplanation pref={k} title={title} en={en}>
+      <Slider
+        label={title}
+        min={min}
+        max={max}
+        step={step}
+        value={Number(p[k])}
+        neutral={min < 0 && max > 0 ? 0 : undefined}
+        change={(n) => set({ [k]: n })}
+      />
+    </SettingExplanation>
   )
   const check = (k: keyof Prefs, title: string) => (
-    <label>
-      {title}
+    <SettingRow pref={k} title={title} en={en}>
       <input type="checkbox" checked={!!p[k]} onChange={() => set({ [k]: !p[k] })} />
-    </label>
+    </SettingRow>
   )
   return (
     <>
+      <SettingExplanation pref="effectPreset" title={cn('音效预设', 'Effect presets')} en={en} />
       <div className="row wrap">
         <ClearField
           className="pattern"
@@ -87,6 +91,7 @@ export function Advanced({ s, en, set, send }: Pick<Shared, 's' | 'en' | 'set' |
             input('')
           }}
         >
+          <Save size={16} aria-hidden />
           {cn('存为预设', 'Save preset')}
         </button>
       </div>
@@ -101,8 +106,12 @@ export function Advanced({ s, en, set, send }: Pick<Shared, 's' | 'en' | 'set' |
           >
             {x.name}
           </button>
-          <button className="pill" onClick={() => send({ type: 'dropEffect', id: x.name })}>
-            ×
+          <button
+            className="pill"
+            aria-label={cn('删除音效预设', 'Delete effect preset') + ' · ' + x.name}
+            onClick={() => send({ type: 'dropEffect', id: x.name })}
+          >
+            <Trash2 size={16} aria-hidden />
           </button>
         </div>
       ))}
@@ -123,7 +132,9 @@ export function Advanced({ s, en, set, send }: Pick<Shared, 's' | 'en' | 'set' |
       {check('fir', cn('启用 FIR 滤波', 'FIR filter'))}
       {p.fir && (
         <>
+          <SettingExplanation pref="taps" title={cn('FIR 系数', 'FIR coefficients')} en={en} />
           <textarea
+            aria-label={cn('FIR 系数', 'FIR coefficients')}
             className="name"
             rows={3}
             maxLength={5000}
@@ -135,6 +146,7 @@ export function Advanced({ s, en, set, send }: Pick<Shared, 's' | 'en' | 'set' |
             className="pill"
             onClick={() => set({ taps: values })}
           >
+            <Check size={16} aria-hidden />
             {cn('应用系数', 'Apply taps')} · {values.length}/257
           </button>
         </>
@@ -146,6 +158,7 @@ export function Advanced({ s, en, set, send }: Pick<Shared, 's' | 'en' | 'set' |
           write('1')
         }}
       >
+        <RotateCcw size={16} aria-hidden />
         {cn('恢复全部音效默认值', 'Reset all effects')}
       </button>
     </>

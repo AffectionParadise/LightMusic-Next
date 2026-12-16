@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { currentEntity, type DetailPage } from '../../shared/profiles'
 import { supports } from '../../shared/catalogue'
 import type { Track } from '../../shared/model'
 import { programOnly } from '../../shared/sources'
@@ -9,20 +10,26 @@ export function TrackLinks({
   track: t,
   en,
   columns,
+  page,
   navigate
 }: {
   track: Track
   en: boolean
   columns?: boolean
+  page?: DetailPage
   navigate: (target: Omit<CatalogueRequest, 'id'>) => void
 }) {
   const source = t.source || 'ALL'
   const program = !!t.programId || programOnly.some((key) => key === source)
+  const author =
+    ['BI', 'FS', 'HK'].includes(source) ||
+    (source === 'NC' && t.video && /^(clip|mlog)_/.test(t.commentId || ''))
   const labels = en
-    ? { artist: 'Artist', album: 'Album', user: 'Host', radio: 'Radio' }
-    : { artist: '歌手', album: '专辑', user: '主播', radio: '电台' }
+    ? { artist: 'Artist', album: 'Album', user: author ? 'Author' : 'Host', radio: 'Radio' }
+    : { artist: '歌手', album: '专辑', user: author ? '作者' : '主播', radio: '电台' }
   function link(type: keyof typeof labels, name: string, id?: string, menu = false) {
     if (!name || name === '—' || name === '-') return name
+    if (currentEntity(page, source, type, id, name)) return name
     const direct = id && source !== 'ALL' && supports(source, type + 'Id')
     const title = (en ? (direct ? '' : 'Find ') : direct ? '查看' : '搜索') + labels[type] + ' · ' + name
     return (
@@ -49,7 +56,7 @@ export function TrackLinks({
     : (program ? [t.artist] : (t.artist || '').split(/\s+\/\s+|、/))
         .filter(Boolean)
         .map((name) => ({ name }))
-  const artistType = program ? 'user' : 'artist'
+  const artistType = program || author ? 'user' : 'artist'
   const names = artists.map((artist, i) => (
     <Fragment key={i}>
       {i > 0 && <span className="credit-divider"> / </span>}

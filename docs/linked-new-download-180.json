@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-16T14:38:27.877Z",
+  "javaResolvers": false,
+  "packaged": true,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "NC:linkedNew": {
+      "attempts": 1,
+      "entries": 4,
+      "play": {
+        "index": 1,
+        "seconds": 2.153466,
+        "peak": 141,
+        "via": "NC",
+        "width": 1280,
+        "height": 720,
+        "frames": 58
+      },
+      "download": {
+        "index": 1,
+        "bytes": 46272537,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.231747,
+          "peak": 141,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    },
+    "KG:linkedNew": {
+      "attempts": 1,
+      "entries": 12,
+      "play": {
+        "index": 1,
+        "seconds": 2.275391,
+        "peak": 188,
+        "via": "KG",
+        "width": 1280,
+        "height": 720,
+        "frames": 62
+      },
+      "download": {
+        "index": 1,
+        "bytes": 8992941,
+        "format": "mp4",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.341861,
+          "peak": 281,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 63
+        }
+      }
+    },
+    "QQ:linkedNew": {
+      "attempts": 1,
+      "entries": 8,
+      "play": {
+        "index": 1,
+        "seconds": 2.130123,
+        "peak": 3047,
+        "via": "QQ",
+        "width": 1280,
+        "height": 720,
+        "frames": 58
+      },
+      "download": {
+        "index": 1,
+        "bytes": 26409168,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.231146,
+          "peak": 2953,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    },
+    "KW:linkedNew": {
+      "attempts": 3,
+      "entries": 6,
+      "play": {
+        "index": 3,
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可用的完整媒体"
+      }
+    }
+  },
+  "version": "0.18.0"
+}

@@ -189,8 +189,24 @@ export function alternateKeywords(ref: Track) {
     ? [alt.replace(/[~〜～∼\s]+/g, ' ').trim(), ref.artist.replaceAll('、', ' ')].join(' ').trim()
     : ''
 }
+// Only verify an ambiguous catalogue flag automatically for an exact recording.
+// Allow for providers rounding the same duration to different whole seconds.
+export function sameRecording(ref: Track, candidate: Track) {
+  const names = artists(ref.artist)
+  return !!(
+    key(ref.title) &&
+    key(ref.title) === key(candidate.title) &&
+    names.size &&
+    same(names, artists(candidate.artist)) &&
+    key(ref.album) &&
+    key(ref.album) === key(candidate.album) &&
+    ref.duration > 0 &&
+    candidate.duration > 0 &&
+    Math.abs(ref.duration - candidate.duration) <= 1
+  )
+}
 // Automatic switching requires evidence for both performer and duration or an exact album match.
-export function matchSources<T extends Track>(
+export function rankSources<T extends Track>(
   ref: Track,
   candidates: T[],
   options: { pending?: boolean; manual?: boolean } = {}
@@ -241,12 +257,18 @@ export function matchSources<T extends Track>(
       (exactTitle ? 4 : subtitleMatch ? 3.25 : 2 + ratio) +
       (exactArtists ? 2 : converted ? 1.5 : missing ? 0 : 1) +
       (known ? 0.5 * (1 - diff / 3) : 0) +
-      (sameAlbum ? 0.1 : 0)
+      (sameAlbum ? (exactTitle && exactArtists && diff <= 1 ? 0.25 : 0.1) : 0)
     )
   }
   return candidates
     .map((t) => ({ t, score: score(t) }))
     .filter((x) => x.score >= 0)
     .sort((x, y) => y.score - x.score)
-    .map((x) => x.t)
+}
+export function matchSources<T extends Track>(
+  ref: Track,
+  candidates: T[],
+  options: { pending?: boolean; manual?: boolean } = {}
+) {
+  return rankSources(ref, candidates, options).map(({ t }) => t)
 }

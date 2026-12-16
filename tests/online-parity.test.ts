@@ -1,9 +1,10 @@
+import { createDecipheriv } from 'node:crypto'
 import { it, expect, vi, afterEach } from 'vitest'
 import { mkdtempSync, realpathSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { backup, decode } from '../src/core/legacy'
-import { audioLevels, preferredAudio } from '../src/shared/quality'
+import { audioLevels, preferredAudio, qualityMark } from '../src/shared/quality'
 import { recommendationTags, recommendationParam } from '../src/shared/recommendations'
 import { defaults } from '../src/shared/model'
 import { update } from '../src/main/preferences'
@@ -12,7 +13,7 @@ import { Downloads } from '../src/main/downloads'
 import { discover } from '../src/services/discover'
 import { qqSong } from '../src/services/catalogue'
 import { remoteTrack } from '../src/services/remote'
-import { stream, lyrics } from '../src/services/online'
+import { stream, lyrics, qualityLabel } from '../src/services/online'
 import { NotAvailable, resolveMedia } from '../src/services/mediaSources'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 const signal = new AbortController().signal
@@ -45,14 +46,66 @@ it.each(audioLevels.map((v, i) => ({ v, i })))(
     })
   }
 )
+it.each([
+  ['lossless', 16, 44100, 'sq'],
+  ['lossless', 24, 96000, 'hr'],
+  ['hires', 24, 96000, 'hr'],
+  ['sky', 24, 96000, 'atmosphere'],
+  ['jymaster', 24, 96000, 'master']
+] as const)(
+  'badges follow the returned %s stream at %i bits and %i Hz',
+  async (level, depth, rate, tier) => {
+    const [t] = remoteTrack('NC', 441, 'sample', 'artist')
+    const flac = Buffer.alloc(42)
+    flac.write('fLaC')
+    flac[4] = 0x80
+    flac[7] = 34
+    flac.writeUInt32BE(rate * 4096 + (1 << 9) + (depth - 1) * 16, 18)
+    vi.stubGlobal('fetch', async (input: string) => {
+      if (new URL(input).pathname.includes('player/url'))
+        return Response.json({
+          data: [
+            {
+              id: 441,
+              type: 'flac',
+              code: 200,
+              url: 'https://cdn.music.126.net/mock.flac',
+              freeTrialInfo: null,
+              level
+            }
+          ]
+        })
+      const split = new ReadableStream({
+        start(controller) {
+          controller.enqueue(flac.subarray(0, 12))
+          controller.enqueue(flac.subarray(12))
+          controller.close()
+        }
+      })
+      return new Response(split, { headers: { 'content-type': 'audio/flac' } })
+    })
+    const res = await stream(t, null, signal, 'master', 'play', true)
+    expect(qualityMark(t, qualityLabel(t, res))).toBe(tier)
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(flac)
+  }
+)
 it('negotiates distinct enhanced tiers and never carries playback grants over to downloads', async () => {
   const [t] = remoteTrack('NC', 441, 'sample', 'artist')
   const levels: string[] = []
   let extra = {}
-  vi.stubGlobal('fetch', async (input: string) => {
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
     const url = new URL(input)
     if (!url.pathname.includes('player/url')) return file()
-    levels.push(url.searchParams.get('level') || url.searchParams.get('br') || '')
+    expect(url.pathname).toBe('/eapi/song/enhance/player/url/v1')
+    const decipher = createDecipheriv('aes-128-ecb', 'e82ckenh8dichen8', null)
+    const raw = Buffer.concat([
+      decipher.update(Buffer.from(String(init.body).slice(7), 'hex')),
+      decipher.final()
+    ]).toString()
+    const [path, payload] = raw.split('-36cd479b6b5-')
+    expect(path).toBe('/api/song/enhance/player/url/v1')
+    expect(JSON.parse(payload)).toMatchObject({ ids: "['441']", encodeType: 'flac', immerseType: 'c51' })
+    levels.push(JSON.parse(payload).level)
     return Response.json({
       data: [
         {
@@ -67,7 +120,7 @@ it('negotiates distinct enhanced tiers and never carries playback grants over to
     })
   })
   for (const q of audioLevels) for (let j = 0; j < 2; j++) await stream(t, null, signal, q, 'play', true)
-  expect(levels).toEqual(['128000', '320000', '320000', 'lossless', 'hires', 'sky', 'jymaster'])
+  expect(levels).toEqual(['standard', 'exhigh', 'exhigh', 'lossless', 'hires', 'sky', 'jymaster'])
   for (extra of [
     { canDownload: 0 },
     { id: 552 },
@@ -84,10 +137,11 @@ const qqPayload = (purl: string) => ({
 it('requests QQ music files by media_mid and Migu enhanced tone flag', async () => {
   const names: string[] = []
   const [t] = qqSong({ mid: 'songMid', file: { media_mid: 'fileMid' }, title: 'sample', singer: [] })
-  vi.stubGlobal('fetch', async (input: string) => {
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
     const url = new URL(input)
     if (url.host === 'u.y.qq.com') {
-      names.push(JSON.parse(url.searchParams.get('data')!).req.param.filename[0])
+      expect(init.method).toBe('POST')
+      names.push(JSON.parse(String(init.body)).req.param.filename[0])
       return Response.json(qqPayload('test.mp3'))
     }
     if (url.pathname.includes('resourceinfo'))
@@ -215,6 +269,15 @@ it.each(Object.entries(hosts))('publishes a complete synthetic download via %s',
     if (href === url) return file(movie)
     if (site === 'MG' && href.includes('resourceinfo'))
       return Response.json({ resource: [{ contentId: '123', vipType: 0, canDownload: 1 }] })
+    if (site === 'BI' && href.endsWith('/nav'))
+      return Response.json({
+        data: {
+          wbi_img: {
+            img_url: 'https://i0.hdslb.com/bfs/wbi/' + 'a'.repeat(32) + '.png',
+            sub_url: 'https://i0.hdslb.com/bfs/wbi/' + 'b'.repeat(32) + '.png'
+          }
+        }
+      })
     if (site === 'BI' && href.includes('/view?'))
       return Response.json({ data: { cid: 123, rights: { download: 1 } } })
     const payload: Record<string, unknown> = {
@@ -281,13 +344,15 @@ it('uses only the Java 5sing route and page, with one result per song and no act
     )
   })
   const x = await discover('new', '翻唱 - 候选推荐', 3, signal, 'FS')
-  expect(urls[0].pathname).toBe('/fc/list')
-  expect(urls[0].searchParams.get('t')).toBe('2')
-  expect(urls[0].searchParams.get('p')).toBe('3')
+  const pages = urls.filter((u) => u.href !== 'https://5sing.kugou.com/yc/list')
+  expect(pages).toHaveLength(1)
+  expect(pages[0].pathname).toBe('/fc/list')
+  expect(pages[0].searchParams.get('t')).toBe('2')
+  expect(pages[0].searchParams.get('p')).toBe('3')
   expect(x.songs).toHaveLength(1)
   expect(x.songs[0]).toMatchObject({ artist: '甲', title: '试唱样本', remote: { id: 'fc_19' } })
 })
-it('keeps the failed 5sing TLS request closed, labels exact catalogue hits and raises unmatched failures', async () => {
+it('handles 5sing transport failures, labels exact catalogue hits and raises unmatched failures', async () => {
   const { querySource } = await import('../src/services/providers')
   vi.stubGlobal('fetch', async (input: string) => {
     const url = new URL(input)

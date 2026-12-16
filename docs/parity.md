@@ -43,7 +43,7 @@
 | PlaybackQueuePanel、QueueToolBar | 在当前页展开、定位、收藏、移除、查找、重排和撤销 | src/renderer/src/Queue.tsx、src/core/queueView.ts | [浮窗](screenshots/widgets-queue.png)和重复项操作已验证，浮窗增加多选 |
 | PlayModeMenu、PopupMotion、SegmentedControl | 选中标识、键盘导航、分段切换、滑动高亮 | src/renderer/src/Popups.tsx、Controls.tsx、widgets.css | [菜单和分类](widgets.md)已验证，使用浏览器原生下拉列表 |
 | TimeSliderUI、PlaybackProgress | 悬停预览、缓冲范围、拖动与取消 | src/renderer/src/Progress.tsx | [真实窗口](screenshots/widgets-progress.png)已验证，迷你窗仅显示播放位置 |
-| TrackBadges | 区分来源和文件格式，适应明暗背景 | src/renderer/src/TrackBadges.tsx | 本地徽标和双主题已验证，未确认的在线音质档位不显示 |
+| TrackBadges | 区分来源和文件格式，适应明暗背景 | src/renderer/src/TrackBadges.tsx | 支持本地文件、在线音源标注和实际播放档位。无法确认时显示「音质 –」 |
 | 本地文件 | 列表移除与回收站分离，单独确认路径，复核文件身份 | src/main/recycle.ts | 模拟回收站通过，未操作用户文件 |
 | TrackScanner | 检查文件及重新可读后清除标记 | src/main/audit.ts | tests/recovery.test.ts 通过 |
 | DesktopLyricView、DesktopLyricPreview、DesktopLyricToolbar | 桌面歌词与独立预览、字宽定位、翻页、跟唱过渡、字号与布局工具栏 | src/renderer/src/DesktopLyrics.tsx、DeskLine.tsx | 已验证独立窗口、长句、两行译文、减少动画与窄窗 |
@@ -99,3 +99,101 @@
 | DtAlbumMenuReq、豆瓣电影图集 | services/gallery.ts、Gallery.tsx | 堆糖三页无重复，窗口测试包括代理、缩放、键盘、返回和手动刷新。豆瓣仅离线测试通过 |
 | 真实取流与文件保存 | tests/stream-live.mjs、tests/online-parity.test.ts、tests/download-ui.mjs | [分站记录](sources.md)区分取流和解码。额外 11 站通过模拟下载、文件发布和内容核对，未开展线上整首下载 |
 
+## 0.18.0 歌曲绑定 MV 与音乐馆聚合
+
+| Java 入口 | Electron 实现 | 验证与差距 |
+|---|---|---|
+| NetMusicInfo.mvId、VideoSource.fromSong、LibraryConfig | services/mvBinding.ts、online.ts、catalogue.ts、taggedKugou.ts、main/library.ts | 识别网易云 mv 和 mvid、酷狗视频哈希、QQ 音乐 mv.vid、酷我的 MVFLAG、hasmv 与 mp4sig1。兼容原版导入的 mvId。同一条目保留已知关联。拒绝音频哈希、封面推断、错误编号与外部 URL。见 tests/linked-video.test.ts |
+| MvInfoReq.fillMvDetail、NcMvInfoReq、KgMvInfoReq、QqMvInfoReq、KwMvInfoReq | services/mvDetails.ts、songVideos.ts、renderer/src/TrackInfo.tsx | 按原站视频编号查名称、创作者、封面、播放量、时长及日期，重新验证返回身份和权限。详情通过现有 HTTPS 接口读取。酷我按视频独立授权。四站搜索共 100 / 120 条有明确关联。见[关联抽样](linked-video-check-180.json) |
+| MvUrlReq、VideoDialog、下载管理 | main/commands.ts、main/index.ts、TrackBadges.tsx、TrackShortcuts.tsx、Library.tsx、Discover.tsx | 直接播放、单独下载、失败保留原会话、成功后从下载记录再次打开。原曲、视频、模糊检索和相关视频分开。视频使用原有画质及下载偏好。真实检索入口通过 4 / 4，新歌推荐通过 3 / 4。见[验收记录](verification.md) |
+| SdkRecommendations、音乐馆 | shared/recommendations.ts、services/discover.ts、main/index.ts | 聚合默认页和带分类的查询共用 15 秒。到期交付已完成站点，保留失败站点供重试，主动取消丢弃整批。对不响应取消的请求也有测试。[13 个栏目](hall-check-180.json)首屏均返回数据，不代表全部标签、后续页或全部内容可播放 |
+
+## 0.17.0 节目分类和跨页重试
+
+| Java 入口 | Electron 实现 | 证据与差距 |
+|---|---|---|
+| MusicSearchReq、MeMusicSearchReq | services/discover.ts、main/index.ts、Discover.tsx | 默认汇合网易云、喜马拉雅和猫耳。非默认分类只查猫耳。分类名经目录映射为编号，缓存包含分类，翻页及恢复默认均通过。线上喜马拉雅受限，见[节目实测](program-check-170.json) |
+| MultiCommonResultCallableExecutor.search | services/online.ts、discover.ts、main/index.ts | 歌曲、歌词、歌单、歌手、专辑、电台、节目、用户、视频的搜索时限为聚合 6 秒、单站 12 秒。部分超时保留已返回站点，主动取消丢弃整批。tests/program-aggregate.test.ts 覆盖 |
+| 多站失败后重新检索 | core/appendPage.ts、Library.tsx、Discover.tsx | 歌曲和资源列表按来源记录缺失页，依次补回，原有条目保持顺序。tests/search-lazy.mjs 先取第二页再补第一页的模拟喜马拉雅结果。tests/source-retry.mjs 覆盖歌曲与榜单 |
+| MeMusicUrlReq | services/meAudio.ts、online.ts、main/media.ts、renderer/src/audio.ts、movie.ts | 标准优先 soundurl_128，高音质优先 soundurl。支持直接地址和完整、非加密的点播清单。分片仅供对应曲目及会话读取。受保护时提示原站。合成 M4A 经定位、保存、断网后解码。真实抽样中未取得可解码的猫耳音轨 |
+| 下载完整性 | services/meAudio.ts、main/downloads.ts | 仅允许明确开放下载的音轨。分段可保存 AAC、MP3、带初始化片的 fMP4。TS 仅播放，无分段续传。拒绝受保护清单、截断、跨站、网页、缺少结束标记和已知试听片段。tests/me-audio.test.ts、tests/me-audio-ui.mjs |
+
+## 0.16.0 歌曲相关视频与推荐
+
+| Java 入口 | Electron 实现 | 核对结果 |
+|---|---|---|
+| NcMvMenuReq、NcMvUrlReq | services/songVideos.ts、related.ts、online.ts、providers.ts | 按歌曲 ID 获取最多 500 条 Mlog，去重后每页 30 条。区分 Mlog、普通视频与 MV，评论、相关视频和原页保留各自 ID。短视频用发布者用户页。实际解码并重放 960×540、1366×720 和 1280×720 样本 |
+| QqMvMenuReq | services/songVideos.ts、shared/related.ts、Discover.tsx、Library.tsx | 从歌曲 mid 取经校验的数字编号，再请求 10 条相关视频。抽查列表为空。两站都额外支持从原曲明确绑定的 MV 读取版本、时长和封面。QQ 绑定 MV 为 255 秒的 KTV 版，已下载并从本地解码 |
+| NcPlaylistMenuReq | shared/profiles.ts、services/extendedProfile.ts、PlaylistHeader.tsx | 收藏者、相似歌单、歌单歌曲切换和返回。样本 30 位收藏者、5 张相似歌单。服务端给出的收藏者数量只代表可见部分 |
+| MeArtistMenuReq、MeArtistInfoReq | services/taggedOther.ts、artistInfo.ts、extendedProfile.ts、shared/artist.ts | 社团保留独立编号，避免与数字相同的声优互相覆盖。按接口每页 20 条读取剧集、声优与职员，已验证社团资料和前两类列表。职员样本为空，未确认社团网页链接，剧集解码仍受限 |
+| HkMvMenuReq | services/related.ts、tests/haokan-related.test.ts | 校验原视频后传入标题和来源页。过滤重复和自身，保留作者编号。实测 20 项，便携版确认画面和时钟。站内搜索仍受限 |
+| XmRadioInfoReq、BiUserMenuReq | services/stations.ts、extendedProfile.ts、shared/profiles.ts | 喜马拉雅按 0 或 1 请求专辑排序。哔哩哔哩按 pubdate、click、stow 请求。测试覆盖页码、归属和次序参数。实网验证受限 |
+| 验收 | tests/related-pages.test.ts、related-ui.mjs、related-pages-live.mjs、recommendation-sample.mjs | [站点明细](sources.md#electron-0160-分站验收) · [实际下载与本地解码](verification.md)。只计入已验证样本，尚未实现所有来源与平台的完全等价 |
+
+## 0.15.0 用户与作品
+
+| Java 对照 | Electron 实现 | 验证与差异 |
+|---|---|---|
+| UserInfoReq、SdkResourceDetails | shared/user.ts、services/userInfo.ts、PlaylistHeader.tsx | 11 站编号和原站链接解析，仅将来源和编号传给主进程。可收藏、回退、分开刷新资料与作品。QQ 使用检索卡。缺少资料时保留可用的作品，验证见 [用户页](screenshots/user-info.png) |
+| ResourceOrderControl、NcUserInfoReq | shared/profiles.ts、services/discover.ts、neteaseApi.ts | 最近一周和所有时间分别使用 1 和 0。按原始顺序每页 30 条，保留歌曲编号、歌手、专辑、音质、权限。周榜空与详情受限分开处理 |
+| NcUserMenuReq、QqUserMenuReq | services/profiles.ts、extendedProfile.ts、qqUser.ts | 网易云公开歌单、电台、关注和粉丝。QQ 请求创建和收藏两类，过滤空编号，按来源合并，分栏可以单独重试。QQ 在线列表受限 |
+| BiUserInfoReq、MeUserInfoReq、XmUserInfoReq | biliAudio.ts、stations.ts | 音频最新和最多播放两档。喜马拉雅用户作品与电台分页参数分开，按作者和页码核对。猫耳清单和喜马拉雅验证仍受限 |
+| DtUserMenuReq、FsUserInfoReq | dtProfile.ts、fiveSing.ts | 堆糖按响应的下一页位置加载。5sing 原创、翻唱、伴奏分栏，原创已验证下载回放 |
+| HfUserInfoReq、GgUserInfoReq、DbUserInfoReq、HkUserInfoReq | forumCatalogue.ts、userInfo.ts | 原站 ID、作品页和资料解析。论坛歌手合集由固定响应验证，真实论坛账号的资料和作品覆盖不足。豆瓣和好看仍有限制 |
+| 下载与解码 | tests/user-pages.test.ts、user-ui.mjs、user-live.mjs、public-streams.mjs、media-end-to-end.mjs | [用户实测](user-check.json)、[便携包解码](user-decoder-check-150.json)、[完整文件](native-download-150.json)、[复测](native-retry-150.json) |
+
+## 0.14.0 电台、节目和下载
+
+| Java 对照 | Electron 实现 | 核验与边界 |
+|---|---|---|
+| SdkResourceDetails、各站 RadioInfoReq | shared/radio.ts、services/radioInfo.ts、main/index.ts、PlaylistHeader.tsx | [五站资料](radio-check.json)按编号校验，资料和节目分别加载、取消和重试。网易云、喜马拉雅、猫耳接受原站链接，QQ 音乐和咪咕按目录查编号。豆瓣影书游链接继续进入图集 |
+| NcRadioInfoReq、NcSearchSuggestionReq | neteaseApi.ts、discover.ts | 按原版 POST 查询电台资料、节目和两类联想。保留评论用节目编号、播放用歌曲编号、电台与主播编号。按节目 count 与 more 翻页。联想排除歌单 |
+| MeRadioInfoReq、MeRadioMenuReq | stations.ts、related.ts、Discover.tsx | 按正剧、访谈、音乐顺序每页 30 条，保留节目所属广播剧、封面和访问标记，支持相似广播剧。受保护的播放清单仍不可用 |
+| QqRadioInfoReq、MgRadioInfoReq、XmRadioInfoReq | catalogue.ts、stations.ts、providers.ts | QQ 音乐单批，咪咕短页续载，喜马拉雅将公开资料与受限的节目列表分开。节目来源未授权下载时禁用入口 |
+| KgMvUrlReq、DownloadTransfer | mediaSources.ts、online.ts、library.ts、downloads.ts | 酷狗仅对指定视频主机使用 HTTPS，校验 MP4 文件路径、禁用重定向。下载校验身份与授权，使用独立临时目录。测试见 tests/radio-pages.test.ts、tests/radio-ui.mjs、tests/media-end-to-end.mjs |
+
+[窗口截图](screenshots/radio-info.png) · [分站结果](sources.md#electron-0140-分站验收) · [完整文件和本地回放](native-download-140.json) · [测试记录](verification.md)
+
+## 0.13.0 歌手与相关推荐
+
+| Java 对照 | Electron 实现 | 核验与边界 |
+|---|---|---|
+| SdkResourceDetails、各站 ArtistInfoReq | services/artistInfo.ts、collectionInfo.ts、main/index.ts | [八站资料](artist-check.json)核对同站编号、姓名与头像。酷狗首选接口出现服务端故障时才从公开移动目录按编号复查。简介和各项统计按实际字段显示 |
+| 歌手检索、收藏和返回 | shared/artist.ts、SearchPanel.tsx、Library.tsx、Discover.tsx、PlaylistHeader.tsx | tests/artist-ui.mjs 检查跨站链接、收藏、回退、独立重试、滚动、切换及迟到响应。非法域名、端口、用户信息和错误编号在本机拒绝 |
+| KwArtistMenuReq、KgArtistMenuReq、MgArtistMenuReq | catalogue.ts、profiles.ts、kgCatalogue.ts | 酷我歌曲按编号从第 0 页开始，专辑及 MV 从第 1 页开始，保留联合作品。酷狗视频使用匿名目录客户端。咪咕只读取后续页标志，每次都自行构造下一页请求 |
+| NcArtistMenuReq、NcMusicMenuReq、NcMvMenuReq、KgArtistMenuReq、QqArtistMenuReq | related.ts、neteaseApi.ts、shared/related.ts | 网易云按原版方式分开查询歌曲、歌单和 MV，歌手相关推荐匿名请求仍受限。酷狗与 QQ 音乐可从相似歌手继续进入作品 |
+| MusicUrlReq、下载 | mediaSources.ts、javaResolvers.ts | 酷狗单曲明确拒绝时结束该候选，真正的限流仍触发等待。第三方下载仅接受明确且一致的许可。tests/artist-pages.test.ts、tests/java-media.test.ts 及 tests/recovery.test.ts 覆盖。公开实播关闭第三方服务和自动换源 |
+
+见[分站实测](sources.md#electron-0130-分站验收)、[便携包验收](verification.md)和[歌手页截图](screenshots/artist-info.png)。
+
+## 0.12.0 专辑与在线媒体
+
+| Java 行为 | Electron 实现 | 证据与边界 |
+|---|---|---|
+| SdkResourceDetails、各站 AlbumInfoReq | discover.ts、catalogue.ts、stations.ts、otherCatalogue.ts、collectionInfo.ts | [八站专辑](album-check.json)按同站编号载入资料、曲序、发行信息、收藏和歌手入口。酷狗和 QQ 音乐的资料服务异常时保留已取到的曲目。专辑曲目数兼顾独立查询的实时数量 |
+| MgAlbumInfoReq、QiAlbumInfoReq | stations.ts、otherCatalogue.ts、catalogueQuality.ts | 咪咕普通专辑优先，返回空集合后再查数字专辑，拒绝其他专辑的结果。千千音乐兼容 assetId 和 TSID，识别 rateFileInfo。tests/album-pages.test.ts 覆盖曲长、音质、曲序、越权和错误编号 |
+| 搜索与资源页 | shared/album.ts、SearchPanel.tsx、Discover.tsx、PlaylistHeader.tsx | tests/album-ui.mjs 覆盖跨站输入、去分享参数、收藏、跳转歌手、退回、分页和重复曲目。图集独立，汽水按数字 ID。豆瓣专辑仍受来源限制 |
+| 网易云搜索和地址、5sing 分类搜索 | neteaseApi.ts、fiveSingApi.ts | 网易云完整路径回归。5sing 仅对缺少列表且页码为 0 的异常响应重试一次，遵守取消和拒绝。另有 Java 搜索样本对照 |
+| MusicSource、DownloadTransfer | mediaResponse.ts、online.ts、mediaSources.ts、downloads.ts | 对同一媒体验证分段的起点、终点、总长和声明长度。探测时保留首段字节，取消传给上游。播放和下载独立解析。tests/media-response.test.ts、tests/recovery.test.ts 及下载窗口覆盖模拟异常与完整文件 |
+| 在线服务实测 | [分站清单](sources.md#electron-0120-分站验收) | 目录、媒体首段、解码和完整本地写盘分别记录。权限、加密、限流、域名、证书和站点返回差异仍然存在 |
+
+## 0.11.0 搜索、播放、下载与推荐
+
+| Java 入口 | Electron 实现 | 验收与差异 |
+|---|---|---|
+| PlaylistInfoReq、歌单资源页 | shared/playlist.ts、services/playlistInfo.ts、PlaylistHeader.tsx、Discover.tsx | 十站卡片与资料同名，资料、曲目独立失败重试。32 项滚动追加保留跨页重复项。哔哩哔哩只有节选，酷狗全局 ID 返回受限 |
+| QiMusicSearchReq、QiSearchSuggestionReq、QiNewMusicReq、QiPlaylistInfoReq | qiDirectory.ts、providers.ts、otherCatalogue.ts、extendedProfile.ts | 歌曲搜索 30 条，推荐歌单 8 张，首张 30 + 17 首。合约覆盖联想、专辑分页、歌单分页 |
+| QiMusicUrlReq、QiMusicInfoReq、QiMvUrlReq | mediaSources.ts、online.ts、qiVideo.ts、main/media.ts | 原源搜索、新歌、歌单实播及 1280×720 MV。歌词只接受同 ID 和限定来源。无下载许可时拒绝写盘 |
+| MusicSourceMatcher、歌曲和下载权限 | shared/access.ts、online.ts、mediaSources.ts、main/library.ts | 聚合搜索与换源并发上限 6。酷我标准音质与高音质分开。QQ 下载单独检查。酷狗 1002 进入一分钟退避 |
+| 搜索与列表交接 | Library.tsx、Discover.tsx、tests/playlist-ui.mjs、tests/source-retry.mjs | 来源及 ID 规范化，收藏、返回、滚动续页、末页和单源重试通过。见[逐站实测](sources.md#electron-0110-分站验收) |
+
+## 0.10.0 搜索、播放、下载与推荐
+
+| Java 行为 | Electron 实现 | 证据与边界 |
+|---|---|---|
+| QsMusicSearchReq、GgMusicSearchReq、TrackCover | providers.ts、sodaCover.ts | 汽水主接口按 20 条偏移，备用取至多 200 条后每页 30 条。咕咕对一次返回的列表本地分页。tests/source-pages.test.ts 验证了权限标记及封面模板 |
+| HfCatalog、GgMusicMenuReq | forumCatalogue.ts、related.ts | 按页面区分曲名歌手顺序，过滤公告、当前帖子与其他域名。相关推荐和原站歌手入口已测试 |
+| QQ 相似歌曲、相关歌单、相关视频 | services/related.ts、Library.tsx、Discover.tsx | 歌曲和歌单单独容错。在线相似歌曲已解码，歌单和视频非空结果待验 |
+| BiUserInfoReq、BiMvMenuReq | biliAudio.ts、stations.ts、shared/related.ts、mediaSources.ts | 作者音频与视频分开。分集身份包含 BV、页码和 CID，评论关联主视频。tests/source-retry.mjs 验证第二集、备用地址、MP4 写盘和离线解码 |
+| 多个媒体地址 | online.ts、mediaSources.ts | QQ、哔哩哔哩、汽水同档地址至多三个。仅网络中断或可重试状态切换节点，保留 Range。tests/source-navigation.test.ts 覆盖试听、取消、失效分集、权限拒绝及缓存 |
+| 用户、作者、电台与影人子页 | extendedProfile.ts、fiveSing.ts、gallery.ts、shared/profiles.ts | 6 站关注与粉丝，5sing 三类作品，网易云订阅者与歌手粉丝、猫耳配音、好看作者、豆瓣作品与合作影人、千千专辑。见[分站实测](sources.md#electron-0100-分站验收)和 tests/source-pages.test.ts |

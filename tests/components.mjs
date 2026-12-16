@@ -159,6 +159,15 @@ export async function testComponents({ app, w, send, read, snap, click }) {
   await w.mouse.up()
   assert.ok((await read()).prefs.centers[0] > 126)
   await shot('parametric')
+  for (const key of ['centers', 'widths', 'peaks', 'threshold', 'ratio', 'echoDelay', 'effectsOn']) {
+    const help = $('.dialog [data-pref="' + key + '"] .setting-info')
+    const before = (await read()).prefs[key]
+    await help.click()
+    assert.equal(await help.getAttribute('aria-expanded'), 'true')
+    assert.deepEqual((await read()).prefs[key], before)
+    if (key === 'threshold') await shot('effect-description')
+    await help.click()
+  }
   await close()
   console.log('PASS EQ graph, pointer capture and rollback, keyboard controls, stepper and hold')
 

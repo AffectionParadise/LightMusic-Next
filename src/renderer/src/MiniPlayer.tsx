@@ -1,14 +1,14 @@
+import { type SettingKey, settingHelp } from './settingHelp'
+import { QualityBadge } from './TrackBadges'
 import { Layer } from './Popups'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   AudioLines,
   Captions,
   ChevronRight,
-  Disc3,
   Download,
   Ellipsis,
   Heart,
-  Info,
   ListMusic,
   MessageCircle,
   MonitorUp,
@@ -18,7 +18,6 @@ import {
   Power,
   ScanLine,
   SlidersHorizontal,
-  SquarePlay,
   X
 } from 'lucide-react'
 import { miniEdges, miniPanels, type MiniLayout, type MiniPanel } from '../../core/mini'
@@ -121,6 +120,9 @@ function MiniQueue({ s, send, en }: Shared) {
                 <strong>{track?.title}</strong>
                 {track?.artist && <small>{track.artist}</small>}
               </span>
+              {track && (
+                <QualityBadge track={track} quality={current ? s.actualQuality : undefined} en={en} />
+              )}
               <time>{duration(track?.duration || 0)}</time>
             </button>
           )
@@ -135,12 +137,18 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
     p = s.prefs,
     t = active(s)
   const cn = (zh: string, english: string) => (en ? english : zh)
-  function flag(label: string, checked: boolean, click: () => void, icon: ReactNode) {
+  function flag(key: SettingKey, label: string, checked: boolean, click: () => void, icon: ReactNode) {
     return (
-      <button className="mini-flag" role="switch" aria-checked={checked} onClick={click}>
+      <button
+        title={settingHelp(key, en)}
+        className="mini-flag"
+        role="switch"
+        aria-checked={checked}
+        onClick={click}
+      >
         {icon}
         {label}
-        <i />
+        <i className="mini-toggle" aria-hidden />
       </button>
     )
   }
@@ -175,12 +183,17 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
         </div>
         <div className="mini-segments">
           {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
-            <button key={value} aria-pressed={p[speed] === value} onClick={() => set({ [speed]: value })}>
+            <button
+              key={value}
+              title={settingHelp(speed, en)}
+              aria-pressed={p[speed] === value}
+              onClick={() => set({ [speed]: value })}
+            >
               {value}×
             </button>
           ))}
         </div>
-        {flag(cn('静音', 'Mute'), p.mute, () => set({ mute: !p.mute }), <Icon name="mute" />)}
+        {flag('mute', cn('静音', 'Mute'), p.mute, () => set({ mute: !p.mute }), <Icon name="mute" />)}
       </div>
     )
   }
@@ -193,6 +206,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           {miniEdges.map((edge, i) => (
             <button
               key={edge}
+              title={settingHelp('miniEdge', en)}
               aria-pressed={p.miniEdge === edge}
               onClick={() => set({ miniEdge: edge, miniPosition: 500 })}
             >
@@ -208,6 +222,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           {[340, 400, 460, 540, 640].map((width) => (
             <button
               key={width}
+              title={settingHelp('miniWidth', en)}
               aria-pressed={width === p.miniWidth}
               onClick={() => set({ miniWidth: width })}
             >
@@ -215,8 +230,15 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
             </button>
           ))}
         </div>
-        {flag(cn('窗口置顶', 'Always on top'), p.miniTop, () => set({ miniTop: !p.miniTop }), <Pin />)}
         {flag(
+          'miniTop',
+          cn('窗口置顶', 'Always on top'),
+          p.miniTop,
+          () => set({ miniTop: !p.miniTop }),
+          <Pin />
+        )}
+        {flag(
+          'miniHide',
           cn('贴边自动收起', 'Auto-hide at edge'),
           p.miniHide,
           () => set({ miniHide: !p.miniHide }),
@@ -248,17 +270,25 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
       <div className="mini-options">
         <div className="mini-label">{cn('歌词选项', 'Lyric options')}</div>
         {flag(
+          'miniLyric',
           cn('显示歌词', 'Show lyrics'),
           p.miniLyric,
           () => set({ miniLyric: !p.miniLyric }),
           <Captions />
         )}
-        {flag(cn('桌面歌词', 'Desktop lyrics'), s.desktop, () => send({ type: 'desktop' }), <MonitorUp />)}
         {flag(
+          'desktop',
+          cn('桌面歌词', 'Desktop lyrics'),
+          s.desktop,
+          () => send({ type: 'desktop' }),
+          <MonitorUp />
+        )}
+        {flag(
+          'wordByWord',
           cn('逐字高亮', 'Word highlighting'),
           p.wordByWord,
           () => set({ wordByWord: !p.wordByWord }),
-          <AudioLines />
+          <Icon name="wordHighlight" />
         )}
         {action('style', cn('歌词样式', 'Lyric styles'), <SlidersHorizontal />)}
       </div>
@@ -273,10 +303,10 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
         <Heart fill={liked ? 'currentColor' : 'none'} />
         {liked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Favorite')}
       </button>
-      {action('info', cn('歌曲信息', 'Track details'), <Info />)}
-      {action('mv', cn('查找 MV', 'Find videos'), <SquarePlay />)}
+      {action('info', cn('歌曲信息', 'Track details'), <Icon name="songInfo" />)}
+      {action('mv', cn('查找 MV', 'Find videos'), <Icon name="videoSearch" />)}
       {action('comments', cn('评论', 'Comments'), <MessageCircle />)}
-      {action('sheets', cn('曲谱', 'Sheet music'), <Disc3 />)}
+      {action('sheets', cn('曲谱', 'Sheet music'), <Icon name="sheetMusic" />)}
       {action('download', cn('下载', 'Download'), <Download />)}
       <button onClick={() => send({ type: 'main' })}>
         <ScanLine />

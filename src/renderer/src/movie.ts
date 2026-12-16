@@ -21,7 +21,11 @@ export async function attachStream(
   loader.on(Hls.Events.ERROR, (_, err) => {
     if (err.fatal && current()) {
       endStream()
-      failed()
+      if ((id.startsWith('QI-MV-') || id.startsWith('ME-')) && err.response?.code === 415) {
+        el.src = 'light://media/' + id
+        el.load()
+        void el.play().catch(failed)
+      } else failed()
     }
   })
   loader.on(Hls.Events.MEDIA_ATTACHED, () => loader.loadSource('light://hls/' + id + '/index.m3u8'))
@@ -63,7 +67,11 @@ export async function available(t: Track) {
           if (!Hls.isSupported()) return finish(false)
           probe = new Hls({ enableWorker: false, maxBufferLength: 4 })
           probe.on(Hls.Events.ERROR, (_, err) => {
-            if (err.fatal) finish(false)
+            if (err.fatal && t.source === 'QI' && err.response?.code === 415) {
+              probe?.destroy()
+              probe = undefined
+              video.src = 'light://media/' + t.id + '?preview'
+            } else if (err.fatal) finish(false)
           })
           probe.on(Hls.Events.MEDIA_ATTACHED, () =>
             probe?.loadSource('light://hls/' + t.id + '/index.m3u8')

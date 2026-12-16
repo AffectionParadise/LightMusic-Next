@@ -1,6 +1,61 @@
-# 轻音 Electron 0.9.0 迁移进度
+# 轻音 Electron 0.18.0 迁移进度
 
-2026-12-16 · 对照 LightMusic Java 3.1（5f2ce0fe）与 [完整提示词](../CODEX-ELECTRON-REMAKE.md)。Windows x64 本地产物通过启动和主要流程验收。与 Java 的全量等价验收仍未通过。
+2026-12-16 · 对照 LightMusic Java 3.1（5f2ce0fe）与 [功能对照表](parity.md)。Windows x64 本地产物通过启动和主要流程验收。与 Java 的全量等价验收仍未通过。
+
+## 0.18.0 从歌曲播放和下载 MV
+
+- 网易云、酷狗、QQ 音乐、酷我保留明确的关联编号。搜索和推荐列表提供行内按钮，曲目菜单可以播放和单独下载。原歌与视频使用独立的资源和媒体身份。
+- 音乐馆聚合查询共用 15 秒。13 个栏目、87 个来源与栏目组合都有返回，另测 6 个分类。独立的 205 项目录检查有 188 项非空。
+- [四站检索和推荐](sources.md#electron-0180-分站验收)有 434 / 636 条记录包含绑定 MV，8 个端到端入口有 7 个完成在线和离线解码。常规在线解码通过 65 / 88，独立下载后重播按入口去重通过 26 / 29。[验收记录](verification.md)列出原站限制和复测条件。
+
+## 0.17.0 节目分类和跨页重试
+
+- 节目搜索可以从全部音源选择猫耳分类，翻页和恢复聚合。歌曲、节目、歌单、歌手、专辑、用户、电台、歌词和视频按原版时限汇总，重试按原始失败页补回。
+- 猫耳按偏好选择两个音质。支持直链、明文点播清单、播放定位和符合下载条件的 AAC、MP3、fMP4 分段。加密清单、缺失片段、未开放下载及 TS 保存仍不可用。公开抽查没有猫耳可播放样本。合成节目通过便携版下载、校验和离线解码。
+- [19 站实测](sources.md#electron-0170-分站验收)中目录 187 / 205 非空。便携版实播 65 / 88，完整下载后离线解码首轮 19 / 21，另取可用候选复查后按入口计 20 / 21。[版本验收](verification.md)保留首次失败、复测与外部限制。
+
+## 0.16.0 歌曲相关视频与推荐
+
+- 网易云和 QQ 音乐从歌曲切换到相关视频，可继续推荐、下载和本地回放。网易云增加歌单收藏者和相似歌单按钮。好看视频修正推荐参数。猫耳区分社团与声优，喜马拉雅节目和哔哩哔哩视频增加排序。
+- [功能核对](parity.md#0160-歌曲相关视频与推荐) · [19 站检查](sources.md#electron-0160-分站验收) · [完整验收与复测命令](verification.md)。实播抽查 64 / 88，完整保存并本地重放的独立入口为 19 / 21。电台、相似歌单的超时及权限变化另列。
+- 未完成项包括喜马拉雅和豆瓣等来源的验证限制、音悦台域名、猫耳分段内容、部分 QQ 视频、跨系统和设备等价测试。继续核对 `src/services/mediaSources.ts` 与 `src/services/online.ts` 的原站权限、完整文件和媒体类型判断。用 `node tests/related-pages-live.mjs` 和 `node tests/public-streams.mjs ME:organization XM:radioDesc QQ:artistMV` 分开重查目录与解码。旧版还未验证的其他项目见以下记录。
+
+## 0.15.0 用户、公开歌单与作品
+
+- 增加用户原站链接、资料、收藏和分栏。网易云支持周榜与全部时间，哔哩哔哩和猫耳支持最多播放，喜马拉雅按用户作品的页码和方向请求。堆糖三页核对 59 人。QQ 公开歌单请求合并并保留分栏，当前接口受限。
+- 新增完整保存和本地解码的样本来自网易云用户公开歌单、听歌总榜和 5sing 原创。总榜首轮前三首不可用，第 6 首单独复验通过。
+- [用户页截图](screenshots/user-info.png) · [功能对照](parity.md#0150-用户与作品) · [分站结果](sources.md#electron-0150-分站验收) · [完整验收与剩余限制](verification.md)
+
+## 0.14.0 电台与节目
+
+- 电台支持链接或编号读取、资料重试、收藏和回退。网易云按原版读取节目，猫耳按正剧、访谈和音乐分页。咪咕可续载，QQ 音乐避免把新随机结果追加到同一批。喜马拉雅资料可读，节目仍要求验证。
+- 酷狗歌手 MV 通过视频主机校验和实播，已验证原画质下载与本地回放。网易云、酷狗、5sing、QQ 音乐、酷我共 7 个下载样本均在关闭第三方解析和换源后走完保存和回放。不能推断其他作品的权限。
+- [电台窗口](screenshots/radio-info.png)、[功能对照](parity.md#0140-电台节目和下载)、[19 站实测](sources.md#electron-0140-分站验收)、[实播与剩余差距](verification.md)。本地交付包不含 Java 运行时。
+
+## 0.13.0 歌手、推荐与媒体
+
+- [歌手资料页](screenshots/artist-info.png)支持跨站链接识别、资料与作品分别重试、收藏、原站跳转、相似歌手及按站点能力切换作品。猫耳先展示参演广播剧。八站资料、专辑和视频分页详见[功能对照](parity.md#0130-歌手与相关推荐)。
+- 酷我歌手曲库、专辑、MV 使用独立目录。酷狗按编号查歌手、视频与相似歌手，区分单曲拒绝和整体限流。网易云相似歌曲、歌单、MV 和歌手使用 Java 版公开请求方式。咪咕支持十张一页的歌手专辑。
+- [19 站结果](sources.md#electron-0130-分站验收)和[窗口、解码及完整文件验证](verification.md)分别记录。播放、下载和第三方解析分别判断，未通过项保留原始统计。不能将受限内容、登录后能力、所有音质、真实多屏硬件和跨平台体验计为等价。
+
+## 0.12.0 专辑、搜索与传输
+
+- 八个音乐来源的专辑具备资料、曲目、收藏及可用的歌手入口。专辑 ID 支持跨站链接识别和历史参数清理。咪咕能读取普通发行及数字发行，千千音乐可按专辑曲目编号继续解析。见[窗口截图](screenshots/album-info.png)。
+- 修正网易云歌曲和检索请求路径。5sing 对异常的第 0 页按原分类重试一次。酷狗处理同一清晰度的单地址和备用列表，遇到明确限流暂停请求。播放器校验区间和响应开头，拒绝伪装成媒体的错误页。下载前重新判断权限，保留原有的整文件重试和完成后发布。
+- 见[分站清单](sources.md#electron-0120-分站验收)、[功能对照](parity.md#0120-专辑与在线媒体)及[打包和实播](verification.md)。Java 原版比对仅在开发验收时使用。保留 0.11.0 及更早版本作为历史记录。
+
+## 0.11.0 歌单、千千音乐和实播
+
+- Windows x64 的 0.11.0 便携包与源码使用同一构建副本。新增十站歌单资料、链接识别、独立重试、创建者跳转和分页。千千搜索、新歌、推荐歌单和 720p MV 在关闭换源时全部解码。详见[逐站核验](sources.md#electron-0110-分站验收)及[测试记录](verification.md)。
+- 最终包实播 18 个常用入口通过 17 个，8 个歌单入口通过 7 个，酷狗两项受频率限制。完整下载仅用合成 FLAC、LRC 及 MP4 测试。可用 `npm run test:playlist-ui` 重现歌单回归，用 `npm run check:playlists` 刷新十站在线抽查。
+- 后续优先核对 `src/services/mediaSources.ts` 的酷狗恢复窗口和 `src/services/catalogue.ts` 的旧全局歌单接口，待服务恢复后单独执行 `node tests/public-streams.mjs KG KG:playlist`。猫耳受保护清单、5sing 证书、哔哩哔哩完整歌单与其余服务限制见分站表。未完成的硬件、多屏、旧库和长时间播放验收仍保留。
+
+## 0.10.0 音源验收
+
+- 搜索和推荐都能打开相关推荐。增加 QQ 歌曲、歌单和视频关联，HiFiTi 和咕咕的相关帖子，以及用户、歌手、电台和影人子页。
+- 哔哩哔哩的榜单节选、作者音频和视频分别显示。视频分集可以单独选择、播放、收藏和按权限下载。播放前核对分集编号。
+- 汽水与咕咕修复重复页或提前结束。QQ、哔哩哔哩和汽水在部分临时网络错误下尝试同一档位的备用地址。明确拒绝、试听和取消不切换。
+- 17:44 构建副本的 361 项单测通过。15 个入口实测可解码，完整文件验证使用合成音频和视频。[功能对照](parity.md)和[分站说明](sources.md#electron-0100-分站验收)记录了限制。另见[歌词与自定义音源](lyrics-and-sources.md)。
 
 ## 0.9.0 更新
 
@@ -66,10 +121,10 @@
 
 ## 外部服务实测
 
-- [19 站搜索](provider-check.json)和[194 项目录抽查](catalog-check.json)覆盖不同入口。后者有 160 项非空、4 项为空、30 项报错或超时。歌手、用户和子页另见[资料页记录](profile-check.json)。
-- [54 组媒体首段](stream-check.json)中，30 组读到播放数据、12 组读到下载数据，在线测试不保存完整歌曲。[便携版解码](decoder-check.json)中 9 个来源均有样本通过，论坛按原帖声明委托酷我。
-- 下载自动换源默认关闭。明确拒绝或仅供试听时停止。完整下载写盘通过生成的 FLAC 和同步歌词验证，尚不能据抽样认定全部曲目、画质或地区可用。
-- 以前的专项记录包括[相关推荐](related-check.json)、[评论和热评](comments-check.json)、[标签](tags-check.json)及[评论翻页](threads-check.json)。这些记录保留原始日期。
+- [19 站默认入口](provider-check-120.json)及[204 项目录抽查](catalog-check-120.json)覆盖不同入口。185 项非空、4 项为空、15 项受限或异常。另有[十站歌单](playlist-check-120.json)、[八站专辑](album-check.json)和[Java 搜索对照](search-reference-120.json)。
+- [60 组媒体首段](stream-check-120.json)中，44 组读到播放数据、16 组读到下载数据、34 组取得歌词。另行检查便携版[26 个常用入口](decoder-check-120.json)、[九个推荐歌单](playlist-decoder-check-120.json)与[八张专辑](album-decoder-check.json)，均关闭自动换源。
+- 下载自动换源默认关闭。明确拒绝或仅供试听时停止。完整下载写盘通过生成的 FLAC、同步歌词和 MP4 验证，尚不能据抽样认定全部曲目、画质或地区可用。
+- 专项记录包括[相关推荐](related-check.json)、[评论和热评](comments-check.json)、[标签](tags-check.json)及[评论翻页](threads-check.json)。这些记录保留原始日期。
 
 ## 连续切歌与隐藏播放
 
@@ -77,7 +132,7 @@
 
 ## 剩余差异和复测入口
 
-1. 继续对照 `src/services/providers.ts`、`catalogue.ts`、`stations.ts`、`otherCatalogue.ts` 与 `mediaSources.ts`。需处理服务恢复后可访问的关键词接口、咪咕新碟缺失的曲目、哔哩哔哩完整歌单详情、失效域名、TLS、授权和媒体格式。用户公开歌单、子类电台、图文详情、标签、热评分页、回复层级、关联推荐、曲目版本匹配及高清质量尚未逐站对齐。可运行 `npm run test:tags`、`npm run test:threads`、`npm run test:comments-ui`、`npm run test:providers`、`npm run test:catalog`、`npm run test:related`、`npm run test:profiles`、`npm run test:online`、`npm run test:stations` 与 `npm run test:download`。
+1. 继续对照 `src/services/providers.ts`、`catalogue.ts`、`stations.ts`、`otherCatalogue.ts` 与 `mediaSources.ts`。需处理服务恢复后可访问的关键词接口、5sing 分页异常、汽水搜索建议与原搜索的差异、哔哩哔哩完整歌单详情、失效域名、TLS、授权和媒体格式。用户公开歌单、子类电台、图文详情、标签、热评分页、回复层级、关联推荐、曲目版本匹配及高清质量尚未逐站对齐。可运行 `npm run test:tags`、`npm run test:threads`、`npm run test:comments-ui`、`npm run test:providers`、`npm run test:catalog`、`npm run test:related`、`npm run test:profiles`、`npm run test:online`、`npm run test:stations` 与 `npm run test:download`。
 2. `src/services/wasapi.ts` 已支持选择设备，默认及指定端点的静音共享协商均通过。尚无独占硬件成功、拔插、多声卡切换、逐项声学对齐和长时间同步证据。浏览器设备选择与原生模式使用不同的设备体系。运行 `node tests/app.mjs --wasapi` 检查共享协商。硬件 DAC 未报告的字段显示未知。
 3. `src/renderer/src/movie.ts` 的 HLS 支持本地明文子目录分片。内嵌字幕、音轨、质量选择依赖解码器和媒体提供，已实测暂停后重建 480p 画面并保持 3 秒定位。工作区新增 `node tests/multitrack.mjs`，加 `--packaged` 可复测便携版。两版均通过本地明文 HLS 的双音轨频谱切换及暂停时中英文字幕切换、关闭。仍需其他容器多轨样本、网络重连、长时间播放及更复杂的混合队列交接和授权完整下载验收。标签回写还需对照更多容器、编码及异常磁盘。回收站操作已单独确认并用模拟系统接口验证，未移动真实用户文件。
 4. `src/core/legacy.ts` 和 `src/core/behavior.ts` 已映射 12 组快捷键、7 组历史、样式收藏、播放和桌面歌词等兼容配置。旧代理、路径和未支持的字段不会自动应用。六类收藏已按来源导入，未识别字段保留在备份中。真实个人库、旧下载路径与所有版本的主题未验。导入不会执行旧任务或写入旧目录。可用 `npm run test:legacy` 验证合成往返，`npm run test:behavior` 核对窗口行为。

@@ -56,6 +56,48 @@ const profile = () => readFileSync(join(install, 'LightMusic Data/library.json')
 try {
   const { m, envelope } = await update.check(config, version)
   assert.equal(m.version, '0.3.0')
+  const feed = JSON.parse(readFileSync(new URL('../resources/update.json', import.meta.url), 'utf8'))
+  assert.equal(
+    update.asset(feed, m).href,
+    'https://github.com/AffectionParadise/LightMusic-Next/releases/download/v0.3.0/' + m.file
+  )
+  assert.throws(() =>
+    update.asset({ releaseRoot: 'https://github.com.example.org/x/y/releases/download/' }, m)
+  )
+  const originalFetch = globalThis.fetch
+  try {
+    const seen = []
+    globalThis.fetch = async (url) => {
+      seen.push(new URL(url).origin)
+      return seen.length === 1
+        ? Response.redirect('https://release-assets.githubusercontent.com/test')
+        : new Response(archive)
+    }
+    let percent = 0
+    const local = await update.download(
+      install,
+      { ...config, releaseRoot: feed.releaseRoot },
+      version,
+      envelope,
+      (p) => (percent = p)
+    )
+    assert.equal(percent, 100)
+    assert.deepEqual(seen, ['https://github.com', 'https://release-assets.githubusercontent.com'])
+    assert.equal((await update.verifyStage(local, config, version, envelope)).version, m.version)
+    await assert.rejects(
+      update.verifyStage(local, config, version, manifest({ version: '0.4.0' })),
+      /暂存版本/
+    )
+    globalThis.fetch = async () => Response.redirect('https://example.org/?next=github.com')
+    await assert.rejects(
+      update.download(install, { ...config, releaseRoot: feed.releaseRoot }, version, envelope),
+      /重定向/
+    )
+    await assert.rejects(update.check(config, version), /不可用/)
+    console.log('PASS release URL, allowed GitHub redirect, rejected redirect, signed stage and progress')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
   assert.equal(update.authenticate(config, '1.0.0', envelope), null)
   for (const patch of [
     { kind: 'java' },

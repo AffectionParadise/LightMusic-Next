@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { qualityMark, qualityMarks, audioNames } from '../../shared/quality'
+import { audioLevels, audioNames, qualityInfo, qualityMarks, type AudioLevel } from '../../shared/quality'
 import { channels } from '../../shared/sources'
 import type { Track } from '../../shared/model'
 
@@ -34,7 +34,13 @@ function Mark({
   const dark = badges[dir + file]
   if (!dark) return <span className="unknown-mark">{label}</span>
   return (
-    <span className="track-mark" role="img" aria-label={label} data-tip={label}>
+    <span
+      className="track-mark"
+      data-quality={group === 'quality' ? name : undefined}
+      role="img"
+      aria-label={label}
+      data-tip={label}
+    >
       <img src={dark} alt="" />
       <img src={badges[dir + 'light/' + file] || dark} alt="" />
     </span>
@@ -54,19 +60,80 @@ export function SourceBadge({ source = 'local', en }: { source?: string; en: boo
   return <Mark group="source" name={source} label={label} />
 }
 
-export function QualityBadge({ track, quality, en }: { track: Track; quality?: string; en: boolean }) {
-  const tier = qualityMark(track, quality)
-  if (!tier) return null
+export function PreferredQuality({ level, en }: { level: AudioLevel; en: boolean }) {
+  const index = audioLevels.indexOf(level)
+  const name = audioNames[index][en ? 1 : 0]
   return (
-    <Mark
-      group="quality"
-      name={tier}
-      label={tier.toUpperCase() + ' · ' + audioNames[qualityMarks.indexOf(tier)][en ? 1 : 0]}
-    />
+    <>
+      <Mark group="quality" name={qualityMarks[index]} label={level === 'hires' ? 'Hi-Res' : name} />
+      {name}
+    </>
   )
 }
 
-export function TrackBadges({ track, quality, en }: { track: Track; quality?: string; en: boolean }) {
+export function QualityBadge({
+  track,
+  quality,
+  en,
+  probe = false,
+  download = false
+}: {
+  track: Partial<Track>
+  quality?: string
+  en: boolean
+  probe?: boolean
+  download?: boolean
+}) {
+  if (track.video) return null
+  const info = qualityInfo(track, quality)
+  if (!info) {
+    const label = en ? 'Audio quality unknown' : '音质未知'
+    return (
+      <span
+        className="quality-unknown"
+        data-quality="unknown"
+        data-tip={label}
+        role="img"
+        aria-label={label}
+      >
+        {en ? 'Quality –' : '音质 –'}
+      </span>
+    )
+  }
+  const { tier, origin } = info
+  const meaning = {
+    playing: probe
+      ? ['实际检测', 'Measured']
+      : download
+        ? ['下载音质', 'Download']
+        : ['当前播放', 'Playing'],
+    catalogue: ['音源标注的最高音质', 'Highest listed quality'],
+    previous: ['上次播放', 'Last playback'],
+    file: ['本地文件', 'Local file'],
+    estimated: ['根据文件大小和时长估算', 'Estimated from file size and duration']
+  }[origin][en ? 1 : 0]
+  const detail = origin === 'playing' ? quality : origin === 'previous' ? track.lastQuality : undefined
+  const name = audioNames[qualityMarks.indexOf(tier)][en ? 1 : 0]
+  const title =
+    tier === 'hr'
+      ? 'Hi-Res'
+      : tier === 'atmosphere' || tier === 'master'
+        ? name
+        : tier.toUpperCase() + ' · ' + name
+  return <Mark group="quality" name={tier} label={[title, meaning, detail].filter(Boolean).join(' · ')} />
+}
+
+export function TrackBadges({
+  track,
+  quality,
+  en,
+  playMv
+}: {
+  track: Track
+  quality?: string
+  en: boolean
+  playMv?: () => void
+}) {
   // Only show resolved formats for online tracks.
   const resolved = quality?.split(' · ')[0]
   const format = track.source
@@ -78,6 +145,21 @@ export function TrackBadges({ track, quality, en }: { track: Track; quality?: st
     <span className="track-badges">
       <SourceBadge source={track.source} en={en} />
       <QualityBadge track={track} quality={quality} en={en} />
+      {track.mvId && !track.video && playMv && (
+        <button
+          className="bound-mv"
+          title={en ? 'Play linked MV' : '播放歌曲 MV'}
+          aria-label={(en ? 'Play linked MV · ' : '播放歌曲 MV · ') + track.title}
+          onClick={(event) => {
+            event.stopPropagation()
+            playMv()
+          }}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          MV
+        </button>
+      )}
       {format && <Mark group="format" name={format} label={format} />}
       {track.missing && <span className="missing-mark">{en ? 'Missing' : '文件丢失'}</span>}
       {track.restricted && <span>{en ? 'Authorization required' : '需授权'}</span>}
