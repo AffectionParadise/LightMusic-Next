@@ -1,0 +1,120 @@
+name: Resume a release awaiting Apple Silicon
+on:
+  push:
+    branches: [main]
+    paths: ['.github/resume-release.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  checks: read
+concurrency:
+  group: resume-native-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.source.outputs.run }}
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: source
+        name: Require five successful native jobs on the same trusted main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(jq -er '.run | tostring | select(test("^[0-9]+$"))' .github/resume-release.json)
+          sha=$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' .github/resume-release.json)
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$run"
+          gh api "$api" | jq -e --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" '
+            .head_repository.full_name == $repo and .head_sha == $sha and
+            .path == ".github/workflows/release.yml" and .head_branch == "main" and
+            .event == "push" and .conclusion == "failure"'
+          gh api "$api/jobs" > "$RUNNER_TEMP/native.json"
+          jq -e '
+            ([.jobs[] | select(.conclusion == "success") | .name] | sort) ==
+              ["Test linux-arm64", "Test linux-x64", "Test mac-x64", "Test win-arm64", "Test win-x64"]
+            and any(.jobs[]; .name == "Test mac-arm64" and (.conclusion == "failure" or .conclusion == "cancelled") and
+              (.runner_id // 0) == 0 and (.steps | length) == 0)
+          ' "$RUNNER_TEMP/native.json"
+          job=$(jq -er '.jobs[] | select(.name == "Test mac-arm64") | .id' "$RUNNER_TEMP/native.json")
+          gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" |
+            jq -e 'any(.[]; .message | contains("not acquired by Runner"))'
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+  apple:
+    name: Test mac-arm64
+    needs: verify
+    runs-on: macos-latest
+    timeout-minutes: 35
+    env:
+      BUILD_TARGET: mac-arm64
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          architecture: arm64
+      - name: Build, test the archive and verify native playback
+        run: node scripts/ci-check.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lightmusic-mac-arm64
+          path: |
+            dist/LightMusic-Electron-mac-arm64.tar.gz
+            dist/LightMusic-Electron-mac-arm64.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  publish:
+    needs: [verify, apple]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.verify.outputs.run }}
+          pattern: lightmusic-*
+          merge-multiple: true
+          path: dist
+      - uses: actions/download-artifact@v7
+        with:
+          name: lightmusic-mac-arm64
+          path: dist
+      - name: Verify checksums and publish only tested native packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SHA"
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          grep -Fx "# LightMusic Next $version" docs/release.md
+          targets=(win-x64.zip win-arm64.zip linux-x64.tar.gz linux-arm64.tar.gz mac-x64.tar.gz mac-arm64.tar.gz source.zip)
+          cd dist
+          files=()
+          for target in "${targets[@]}"; do
+            file="LightMusic-Electron-$target"
+            test -s "$file"
+            test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
+            files+=("$file" "$file.sha256")
+          done
+          test "${#files[@]}" = 14
+          gh release create "$tag" --target "$SHA" --title "LightMusic Next $tag" --notes-file ../docs/release.md "${files[@]}"
