@@ -174,9 +174,10 @@ try {
       req.end = () => {
         const api =
           url.href === 'http://8.8.8.8/resolve' &&
-          options.headers.tag === 'test' &&
+          ['test', 'second', 'third'].includes(options.headers.tag) &&
           options.headers['source-ver'] === '1.2' &&
           options.headers.ver === '2.0.0'
+        if (api) (globalThis.seenSources ??= []).push([Date.now(), options.headers.tag])
         const music = url.href === 'http://1.1.1.1/tone.wav'
         if (!music && !api) return req.emit('error', Error('Unexpected LX request'))
         const data = music ? wave : Buffer.from(JSON.stringify({ url: 'http://1.1.1.1/tone.wav' }))
@@ -206,6 +207,73 @@ try {
     assert.equal(playing.queue.find((entry) => entry.key === playing.current)?.id, 'tone')
     assert.ok(playing.playing && !playing.error && !playing.actualSource)
     console.log('PASS HTTP IPv4 LX audio fixture', proof.clock, 's', proof.peak, 'Hz')
+    const other = join(dir, 'other.js')
+    const third = join(dir, 'third.js')
+    const source = readFileSync(script, 'utf8')
+    writeFileSync(other, source.replace('Test Music', 'Second').replace("tag:'test'", "tag:'second'"))
+    writeFileSync(third, source.replace('Test Music', 'Third').replace("tag:'test'", "tag:'third'"))
+    await app.evaluate(
+      ({ dialog }, files) => {
+        dialog.showOpenDialog = async () => ({ filePaths: files, canceled: false })
+      },
+      [other, third, other]
+    )
+    assert.equal(await send('lxImport'), '')
+    const st = await state()
+    assert.equal(st.lxSources.length, 3)
+    assert.equal(st.lxSource.name, 'Second')
+    async function expectPlaying(label, prev, tag) {
+      let records
+      const until = Date.now() + 8500
+      while (Date.now() < until) {
+        const s = await state()
+        const { session, clock, peak } = await w.evaluate(() => ({
+          ...document.querySelector('#audio-system').dataset
+        }))
+        records = await app.evaluate(() => globalThis.seenSources)
+        if (
+          records?.at(-1)?.[1] === tag &&
+          s.lxPlayback?.name === label &&
+          s.lxPlayback.used &&
+          s.session > prev &&
+          Number(session) === s.session &&
+          Number(clock) > 1.7 &&
+          Math.abs(Number(peak) - 440) < 55 &&
+          s.playing
+        )
+          break
+        await w.waitForTimeout(120)
+      }
+      console.log(
+        'requests',
+        records?.map((x) => x[1]),
+        (await state()).lxPlayback
+      )
+      assert.equal(records?.at(-1)?.[1], tag)
+      assert.ok(Date.now() < until)
+      const s = await state()
+      assert.equal(s.current, playing.current)
+      console.log('PASS live LX switch to', label, 'at', s.time, s.session)
+      return s.session
+    }
+    let last = await expectPlaying('Second', playing.session, 'second')
+    for (const [index, label, tag] of [
+      [2, 'Third', 'third'],
+      [0, 'Test Music', 'test']
+    ]) {
+      assert.equal(
+        await w.evaluate((id) => window.light.send({ type: 'lxSelect', id }), st.lxSources[index].id),
+        ''
+      )
+      last = await expectPlaying(label, last, tag)
+    }
+    for (const { id } of st.lxSources.slice(1))
+      assert.equal(await w.evaluate((id) => window.light.send({ type: 'lxDelete', id }), id), '')
+    assert.equal((await state()).lxSources.length, 1)
+    assert.equal((await state()).session, last)
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ filePaths: [path], canceled: false })
+    }, script)
     await send('toggle')
   } finally {
     await app.evaluate(() => globalThis.restoreLxHttp())
