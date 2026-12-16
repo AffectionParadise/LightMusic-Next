@@ -986,7 +986,7 @@ export function Options({
                           title={cn('导入与使用', 'Import and use')}
                           en={en}
                         />
-                        <LxSourceSettings source={s.lxSource} en={en} />
+                        <LxSourceSettings sources={s.lxSources} source={s.lxSource} en={en} />
                       </>
                     )
                   },
@@ -1028,11 +1028,12 @@ export function Options({
                     keywords: '设备 低延迟 重采样 独占 共享 wasapi latency 输出格式 输出设备 Devices',
                     body: (
                       <>
-                        {selectOne('output', cn('输出模式', 'Output mode'), [
-                          ['browser', cn('系统共享', 'Shared')],
-                          ['shared', cn('WASAPI 共享', 'WASAPI shared')],
-                          ['exclusive', cn('WASAPI 独占', 'WASAPI exclusive')]
-                        ])}
+                        {s.nativeOutput &&
+                          selectOne('output', cn('输出模式', 'Output mode'), [
+                            ['browser', cn('系统共享', 'Shared')],
+                            ['shared', cn('WASAPI 共享', 'WASAPI shared')],
+                            ['exclusive', cn('WASAPI 独占', 'WASAPI exclusive')]
+                          ])}
                         {p.output !== 'browser' ? (
                           <>
                             {selectOne('nativeDevice', cn('输出设备', 'Output'), [

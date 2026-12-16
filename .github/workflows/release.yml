@@ -1,73 +1,91 @@
-name: Publish portable release
+name: Publish native desktop packages
 on:
   push:
     tags: ['v*.*.*']
+    branches: [main]
+    paths: ['.github/release-request.txt']
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing stable tag to publish
-        required: true
-        type: string
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: native-release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  native:
+    name: Test ${{ matrix.os }}-${{ matrix.cpu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, os: win, cpu: x64 }
+          - { runner: windows-11-arm, os: win, cpu: arm64 }
+          - { runner: macos-15-intel, os: mac, cpu: x64 }
+          - { runner: macos-15, os: mac, cpu: arm64 }
+          - { runner: ubuntu-22.04, os: linux, cpu: x64 }
+          - { runner: ubuntu-22.04-arm, os: linux, cpu: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      BUILD_TARGET: ${{ matrix.os }}-${{ matrix.cpu }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
-      - name: Resolve the existing release tag
-        id: target
-        shell: pwsh
-        env:
-          MANUAL_TAG: ${{ inputs.tag }}
-        run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
-                 else { $env:MANUAL_TAG }
-          if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid stable tag' }
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
       - uses: actions/checkout@v6
         with:
-          ref: refs/tags/${{ steps.target.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '26'
-      - name: Verify release inputs
-        shell: pwsh
+          architecture: ${{ matrix.cpu }}
+      - if: runner.os == 'Linux'
         run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($version -notmatch '^\d+\.\d+\.\d+$' -or "v$version" -cne $env:RELEASE_TAG) { throw 'Tag and package version differ' }
-          if ((Get-Content docs/release.md -TotalCount 1) -ne "# LightMusic Next $version") { throw 'Missing release notes' }
-      - run: npm ci --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm test
-      - name: Test the updater and report failing assertions
-        shell: pwsh
-        run: |
-          $result = & node tests/updater.mjs 2>&1
-          $code = $LASTEXITCODE
-          $result
-          if ($code -ne 0) {
-            $reason = ($result | ForEach-Object { "$_" } | Select-Object -First 18) -join ' '
-            Write-Output "::error::Updater check failed $reason"
-            exit $code
-          }
-      - name: Verify distribution retention rules
-        shell: pwsh
-        run: ./tests/clean-dist.ps1
-      - run: npm run dist:win
-      - run: node scripts/source.mjs
-      - name: Publish matching archives and checksums
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth
+          fi
+      - name: Build, test the archive and verify native playback
+        run: node scripts/ci-check.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lightmusic-${{ env.BUILD_TARGET }}
+          path: |
+            dist/LightMusic-Electron-*.zip
+            dist/LightMusic-Electron-*.tar.gz
+            dist/LightMusic-Electron-*.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  publish:
+    name: Publish tested archives
+    needs: native
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: lightmusic-*
+          merge-multiple: true
+          path: dist
+      - name: Check seven archives and create one release
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          $files = foreach ($name in 'LightMusic-Electron-win-x64.zip','LightMusic-Electron-source.zip') {
-            $path = "dist/$name"
-            $sha = (Get-FileHash -LiteralPath $path).Hash
-            if ((Get-Content "$path.sha256" -Raw).Trim() -ne "$sha  $name") { throw "Invalid checksum $name" }
-            $path
-            "$path.sha256"
-          }
-          gh release create $env:RELEASE_TAG --verify-tag --title "LightMusic Next $env:RELEASE_TAG" --notes-file docs/release.md @files
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$tag" = "$GITHUB_REF_NAME"; fi
+          grep -Fx "# LightMusic Next $version" docs/release.md
+          cd dist
+          files=()
+          for target in win-x64.zip win-arm64.zip mac-x64.tar.gz mac-arm64.tar.gz linux-x64.tar.gz linux-arm64.tar.gz source.zip; do
+            file="LightMusic-Electron-$target"
+            test -s "$file"
+            test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
+            files+=("$file" "$file.sha256")
+          done
+          gh release create "$tag" --target "$GITHUB_SHA" --title "LightMusic Next $tag" --notes-file ../docs/release.md "${files[@]}"

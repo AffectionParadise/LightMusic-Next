@@ -1,7 +1,7 @@
 {
   "name": "lightmusic-electron",
   "productName": "LightMusic",
-  "version": "0.19.1",
+  "version": "0.20.0",
   "description": "轻音 LightMusic 桌面音乐播放器",
   "author": "LightMusic contributors",
   "license": "AGPL-3.0-only",
@@ -36,9 +36,13 @@
     "test:spectrum": "npm run build && node tests/appearance.mjs --spectrum",
     "clean:dist": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/clean-dist.ps1 -Apply",
     "clean:preview": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/clean-dist.ps1",
-    "postdist:win": "npm run clean:dist",
+    "postdist:win": "node scripts/retain.mjs",
     "predist:win": "node scripts/runtime.mjs && node scripts/notices.mjs",
-    "dist:win": "npm run build && electron-builder --win dir --x64 --publish never && node scripts/archive.mjs",
+    "dist:win": "node scripts/target.mjs win32 && npm run build && electron-builder --win dir --publish never && node scripts/archive.mjs",
+    "dist:mac": "node scripts/target.mjs darwin && npm run build && electron-builder --mac dir --publish never && node scripts/archive.mjs",
+    "dist:linux": "node scripts/target.mjs linux && npm run build && electron-builder --linux dir --publish never && node scripts/archive.mjs",
+    "test:lx": "npm run build && node tests/lx-ui.mjs",
+    "test:platform": "node tests/platform.mjs",
     "smoke:packaged": "node scripts/smoke.mjs",
     "test:styles": "npm run build && node tests/app.mjs --styles",
     "test:online": "npm run build && node tests/live.mjs",
@@ -88,11 +92,21 @@
     "extraResources": [
       {
         "from": "resources",
-        "to": "assets"
+        "to": "assets",
+        "filter": ["**/*", "!gstreamer/**"]
       }
     ],
     "electronDist": "node_modules/electron/dist",
+    "mac": {
+      "category": "public.app-category.music",
+      "hardenedRuntime": false
+    },
+    "linux": {
+      "executableName": "lightmusic",
+      "category": "AudioVideo"
+    },
     "win": {
+      "extraResources": [{ "from": "resources/gstreamer", "to": "assets/gstreamer" }],
       "signAndEditExecutable": false
     },
     "directories": {

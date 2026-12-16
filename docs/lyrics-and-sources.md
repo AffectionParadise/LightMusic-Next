@@ -52,7 +52,7 @@
 ## LX 自定义音源
 
 1. 在「设置 → 播放 → LX 音源」选择「导入脚本」打开本地文件，或选择「链接导入」粘贴 HTTPS 直链。请使用原始脚本地址，避开代码预览页。链接只在导入时下载一次，不会自动更新。仅使用可信、获授权的 UTF-8 `.js` 文件，最大 1 MiB。脚本在导入时会执行初始化，可访问外部服务。
-2. 初始化成功后显示名称、版本和平台。一次保存一份脚本。替换失败会保留上一份。可以停用、重新启用或移除。停用和移除会影响后续的播放请求。
+2. 初始化成功后显示名称、版本和平台。可一次选择多份本地脚本，也可以逐个添加 HTTPS 链接。内容相同的脚本去重，同名脚本用摘要区分。最后导入的脚本会启用。单击「切换使用」切换音源，当前在线歌曲会从原进度重新取流。移除当前脚本后其他脚本保持停用。导入失败时保留原列表。
 3. 支持 [LX 桌面端脚本协议](https://lxmusic.toside.cn/desktop/custom-source) 的 `inited`、`request`、`musicUrl`、`lx.utils.crypto.md5` 及部分缓冲区工具。已映射网易云 wy、QQ 音乐 tx、酷狗 kg、酷我 kw 和咪咕 mg。按声明的音质匹配 128k、320k、flac、flac24bit。脚本无法解析时回退内置音源。下载、本地文件和视频继续走原有路径。
 4. 脚本在隔离 Worker 中运行。匹配的在线歌曲名称、歌手、专辑、平台编号等会提供给脚本。脚本下载和初始化仅允许使用公网域名的 HTTPS 服务。播放解析和音频流支持公网域名或公网 IPv4，使用 HTTP 80 或 HTTPS 443。HTTP 流量未加密，请留意歌曲信息泄露和内容被篡改的风险。脚本可使用 GET、HEAD、POST 和有限请求头。若解析失败，播放器会尝试内置音源。在「音频信息 → 播放与输出 → LX 解析」可查看本次实际使用的脚本或回退状态。依赖私网、Node.js、其他加密辅助函数、更新接口或 `local` 扩展的脚本可能不兼容。仓库不附带第三方音源。
 5. 脚本存放在用户数据目录的 `lx-source.json`，其中可能包含密钥。请勿随问题报告或公开备份分享。
@@ -87,7 +87,7 @@ Open **More actions → Track details → Switch source**. The player samples al
 
 Each recording defaults to its highest verified tier. Choose another tier before switching, or use the [quality badge](screenshots/quick-quality.png) on the bottom bar to switch the current recording without searching other providers. You can also pick a tier when switching back to the original. This choice applies to the current playback only. A provider may deliver a lower tier. The top card shows the actual stream. The player buffers the new recording in silence, aligns the playheads and crossfades. Failed or cancelled switches leave playback unchanged. Switching while paused keeps playback paused. Download permissions are unchanged.
 
-**LX playback.** Under **Settings → Playback → LX source**, choose a trusted local UTF-8 `.js` file up to 1 MiB or select **Import from URL** and paste a direct HTTPS link. Use the raw script URL. Import downloads a single copy without automatic updates. Initialization executes code and can contact external services. Failed replacement keeps the previous script. Disable, re-enable or remove the script for subsequent playback requests.
+**LX playback.** Under **Settings → Playback → LX source**, choose a trusted local UTF-8 `.js` file up to 1 MiB or select **Import from URL** and paste a direct HTTPS link. Use the raw script URL. Keep several scripts and select one at a time. Repeating an import with identical content selects the existing copy. Removing the active script disables LX until you select another entry. Initialization executes code and can contact external services. Failed replacement keeps the previous script. Disable, re-enable or remove the script for subsequent playback requests.
 
 The [LX desktop interface](https://lxmusic.toside.cn/desktop/custom-source) subset covers `inited`, `request`, `musicUrl`, `lx.utils.crypto.md5` and basic buffer helpers for wy, tx, kg, kw and mg. The player chooses among the declared 128k, 320k, flac and flac24bit tiers. Failed resolution falls back to built-in playback. Local tracks, videos and downloads keep their existing paths.
 

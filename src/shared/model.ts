@@ -245,8 +245,17 @@ export const defaults = {
 export type Prefs = typeof defaults
 export type LxPlayback = { name: string; used: boolean; httpStatus?: number }
 export type State = {
+  nativeOutput?: boolean
   lyricFormat?: string
   lxPlayback?: LxPlayback
+  lxSources?: {
+    id: string
+    name: string
+    version: string
+    providers: string[]
+    selected: boolean
+    enabled: boolean
+  }[]
   lxSource?: { name: string; version: string; providers: string[]; enabled: boolean }
   materialActive: boolean
   dark: boolean
@@ -338,7 +347,9 @@ export const empty = (): State => ({
 export type Clock = { session: number; time: number; duration: number; bins: number[]; peak: number }
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
 export type LxCommand =
-  { type: 'lxImport' | 'lxRemove' | 'lxToggle' } | { type: 'lxImportUrl'; url: string }
+  | { type: 'lxSelect' | 'lxDelete'; id: string }
+  | { type: 'lxImport' | 'lxRemove' | 'lxToggle' }
+  | { type: 'lxImportUrl'; url: string }
 export type Command =
   | { type: 'closeChoice'; action: 'hide' | 'mini' | 'exit'; remember: boolean }
   | { type: 'aboutLink'; target: 'project' | 'issues' | 'java' | 'license' | 'notices' | 'guide' }

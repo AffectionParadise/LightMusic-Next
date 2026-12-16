@@ -122,11 +122,19 @@ import { loadThemeFolders, loadTheme, saveTheme } from './themes'
 import catalog from '../shared/catalog.json'
 
 const root = app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'resources')
-const icon = join(root, 'logo.ico'),
+const iconFile = fs.readFileSync(join(root, 'logo.ico'))
+const icon =
+    process.platform === 'win32'
+      ? join(root, 'logo.ico')
+      : nativeImage.createFromBuffer(iconFile.subarray(iconFile.readUInt32LE(18))),
   dir = dirname(fileURLToPath(import.meta.url))
 const portable = join(dirname(process.execPath), 'LightMusic Data')
 let profile = join(app.getPath('appData'), 'LightMusic-Electron')
-if (app.isPackaged && fs.existsSync(join(dirname(process.execPath), 'portable.flag'))) {
+if (
+  process.platform === 'win32' &&
+  app.isPackaged &&
+  fs.existsSync(join(dirname(process.execPath), 'portable.flag'))
+) {
   try {
     fs.mkdirSync(portable, { recursive: true })
     fs.accessSync(portable, fs.constants.W_OK)
@@ -467,6 +475,8 @@ function show(role: Role) {
   })
   if (main) w.webContents.on('render-process-gone', () => sink.stop())
   w.once('ready-to-show', () => {
+    if (desk && process.platform === 'darwin')
+      w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
     if (main) acknowledge(w)
     if (role === 'mini' && miniDock) {
       const player = windows.get('main')!
@@ -1372,6 +1382,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const oldOutput = routing()
         const previousSize = s.prefs.windowSize
         update(s.prefs, c.patch)
+        if (!s.nativeOutput) s.prefs.output = 'browser'
         if (s.prefs.windowSize !== previousSize) {
           const main = windows.get('main')
           if (main && !main.isDestroyed() && !main.isFullScreen()) {
@@ -1577,11 +1588,20 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         await shell.openExternal(links[c.target])
         return ''
       }
+      case 'lxSelect':
+      case 'lxDelete':
       case 'lxImportUrl':
       case 'lxImport':
       case 'lxRemove':
       case 'lxToggle': {
+        const before = s.lxSources?.find((x) => x.enabled)?.id
         const message = await configureLx(c, main, profile, s)
+        const after = s.lxSources?.find((x) => x.enabled)?.id
+        if (!message && before !== after) {
+          const track = active(s)
+          if (s.current && track?.source && !lib.data[track.id]?.path && !track.video)
+            select(s.current, s.playing, s.time)
+        }
         refresh()
         return message
       }
@@ -2275,6 +2295,17 @@ else {
     .then(async () => {
       lib = new Library(profile)
       s = lib.s
+      s.nativeOutput = process.platform === 'win32'
+      if (!s.nativeOutput) s.prefs.output = 'browser'
+      if (process.platform === 'darwin') {
+        app.dock?.setIcon(icon)
+        Menu.setApplicationMenu(
+          Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }])
+        )
+        app.on('activate', () => {
+          if (windows.size) bring()
+        })
+      }
       await restoreLx(profile, s)
       const legacyFiles = Object.values(lib.data).filter((t) => t.path && !t.filename)
       if (legacyFiles.length)
@@ -2368,7 +2399,14 @@ else {
       show('main')
       material()
       try {
-        tray = new Tray(icon)
+        tray = new Tray(
+          process.platform === 'darwin'
+            ? nativeImage
+                .createFromBuffer(iconFile.subarray(iconFile.readUInt32LE(18)))
+                .resize({ width: 18 })
+            : icon
+        )
+        if (process.platform !== 'win32') tray.on('click', bring)
         tray.on('double-click', bring)
         trayActions()
       } catch {

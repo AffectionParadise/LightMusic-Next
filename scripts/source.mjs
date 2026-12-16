@@ -287,7 +287,9 @@ const files = [
   'docs/media-check.json',
   'docs/updating.md'
 ]
-execFileSync('tar.exe', ['-a', '-cf', file, ...files], { stdio: 'inherit', windowsHide: true })
+if (process.platform === 'win32')
+  execFileSync('tar.exe', ['-a', '-cf', file, ...files], { stdio: 'inherit', windowsHide: true })
+else execFileSync('zip', ['-qr', file, ...files], { stdio: 'inherit' })
 const digest = createHash('sha256')
 for await (const chunk of createReadStream(file)) digest.update(chunk)
 writeFileSync(file + '.sha256', digest.digest('hex') + '  LightMusic-Electron-source.zip\n')

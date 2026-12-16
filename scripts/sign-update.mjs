@@ -55,36 +55,86 @@ if (process.argv[2] === '--init') {
 } else {
   const key = loadKey()
   if (createPublicKey(key).export(pem) !== config.publicKey) throw Error('Pinned public key does not match')
-  const file = 'LightMusic-Electron-win-x64.zip'
-  const path = join('dist', file)
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path)) hash.update(chunk)
-  const sha256 = hash.digest('hex')
-  if (readFileSync(path + '.sha256', 'utf8').trim() !== sha256 + '  ' + file)
-    throw Error('ZIP checksum mismatch')
   const notes = readFileSync('docs/release.md', 'utf8').replaceAll('\r\n', '\n').trim()
-  if (!notes.startsWith('# LightMusic Next ' + version + '\n'))
-    throw Error('Check release notes and version')
-  const body = Buffer.from(
-    JSON.stringify({
-      appId: build.appId,
-      kind: 'electron-portable',
-      platform: 'win32',
-      arch: 'x64',
-      version,
-      file,
-      size: statSync(path).size,
-      sha256,
-      notes
-    })
-  )
-  const envelope =
-    JSON.stringify({
-      payload: body.toString('base64'),
-      signature: sign(null, body, key).toString('base64')
-    }) + '\n'
-  if (!update.authenticate(config, '0.0.0', envelope) || update.authenticate(config, version, envelope))
-    throw Error('Invalid release')
-  writeFileSync('docs/latest-win-x64.json', envelope)
-  console.log('Verified signed Windows feed', version, sha256)
+  if (!notes.startsWith('# LightMusic Next ' + version + '\n')) throw Error('Wrong release notes')
+  const published = process.argv.includes('--published')
+  let release
+  if (published) {
+    const endpoint =
+      'https://api.github.com/repos/AffectionParadise/LightMusic-Next/releases/tags/v' + version
+    const res = await fetch(endpoint, { redirect: 'error', signal: AbortSignal.timeout(30000) })
+    if (!res.ok) throw Error('Cannot verify release metadata: ' + res.status)
+    release = await res.json()
+    if (
+      release.draft ||
+      release.prerelease ||
+      release.tag_name !== 'v' + version ||
+      release.html_url !== 'https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v' + version
+    )
+      throw Error('Unexpected release')
+  }
+  const signed = []
+  for (const platform of ['win32', 'darwin', 'linux'])
+    for (const arch of ['x64', 'arm64']) {
+      const { file, feed } = update.target(platform, arch)
+      let size, sha256
+      if (published) {
+        const asset = release.assets.find((a) => a.name === file)
+        const expected = new URL('v' + version + '/' + file, config.releaseRoot).href
+        if (
+          !asset ||
+          asset.state !== 'uploaded' ||
+          asset.browser_download_url !== expected ||
+          !/^sha256:[a-f0-9]{64}$/.test(asset.digest)
+        )
+          throw Error('Unverified GitHub asset ' + file)
+        const sidecar = release.assets.find((a) => a.name === file + '.sha256')
+        if (
+          !sidecar ||
+          sidecar.browser_download_url !== expected + '.sha256' ||
+          sidecar.digest !==
+            'sha256:' +
+              createHash('sha256')
+                .update(asset.digest.slice(7) + '  ' + file + '\n')
+                .digest('hex')
+        )
+          throw Error('Checksum file disagrees with GitHub ' + file)
+        size = asset.size
+        sha256 = asset.digest.slice(7)
+      } else {
+        const path = join('dist', file)
+        const hash = createHash('sha256')
+        for await (const chunk of createReadStream(path)) hash.update(chunk)
+        sha256 = hash.digest('hex')
+        size = statSync(path).size
+        if (readFileSync(path + '.sha256', 'utf8').trim() !== sha256 + '  ' + file)
+          throw Error('Checksum mismatch: ' + file)
+      }
+      const body = Buffer.from(
+        JSON.stringify({
+          appId: build.appId,
+          kind: 'electron-portable',
+          platform,
+          arch,
+          version,
+          file,
+          size,
+          sha256,
+          notes
+        })
+      )
+      const envelope =
+        JSON.stringify({
+          payload: body.toString('base64'),
+          signature: sign(null, body, key).toString('base64')
+        }) + '\n'
+      if (
+        !update.authenticate(config, '0.0.0', envelope, platform, arch) ||
+        update.authenticate(config, version, envelope, platform, arch)
+      )
+        throw Error('Invalid release')
+      signed.push({ feed, envelope })
+      console.log('Verified', file, size, sha256)
+    }
+  for (const { feed, envelope } of signed) writeFileSync(join('docs', feed), envelope)
 }

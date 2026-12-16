@@ -191,13 +191,15 @@ try {
   assert.equal(await nav.count(), 14)
   await w.locator('.pref-grid nav').getByText('关于', { exact: true }).click()
   assert.equal(await w.locator('.about-links button').count(), 6)
-  if (packaged) await app.evaluate(() => {
-    const fetch = globalThis.fetch
-    globalThis.fetch = async (url, ...args) => {
-      if (String(url).endsWith('/docs/latest-win-x64.json')) return new Response('invalid signature')
-      return fetch(url,...args)
-    }
-  })
+  if (packaged)
+    await app.evaluate(() => {
+      const fetch = globalThis.fetch
+      globalThis.fetch = async (url, ...args) => {
+        if (/\/docs\/latest-(win|mac|linux)-(x64|arm64)\.json$/.test(String(url)))
+          return new Response('invalid signature')
+        return fetch(url, ...args)
+      }
+    })
   await w.getByText('检查更新', { exact: true }).click()
   await w.getByText(packaged ? '更新失败，当前安装未更改' : '仅支持便携版更新').waitFor()
   await nav.nth(2).click()

@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog } from 'electron'
 import { readFile, writeFile, stat, rename, unlink } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { join, basename } from 'node:path'
 import { z } from 'zod'
 import type { Local, State, LxCommand, LxPlayback } from '../shared/model'
@@ -34,7 +35,11 @@ const stored = z.object({
   enabled: z.boolean()
 })
 type Script = z.infer<typeof stored>
+let list: Script[] = []
 let current: Script | undefined
+let damaged = false
+const limit = 64 * 1024 * 1024
+const id = (v: Script) => createHash('sha256').update(v.meta.rawScript).digest('hex')
 const recent = new WeakMap<Local, { script: Script; quality: AudioLevel; url: string; until: number }>()
 const message = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ready'), sources: z.unknown(), registered: z.literal(true) }),
@@ -159,21 +164,32 @@ function installWorker(source: string) {
 }
 
 function summary(s: State) {
-  s.lxSource = current
-    ? {
-        name: current.meta.name,
-        version: current.meta.version,
-        providers: Object.keys(current.sources),
-        enabled: current.enabled
-      }
-    : undefined
+  const describe = (x: Script) => ({
+    name: x.meta.name,
+    version: x.meta.version,
+    providers: Object.keys(x.sources),
+    enabled: x === current && x.enabled
+  })
+  s.lxSource = current ? describe(current) : undefined
+  s.lxSources = list.map((x) => ({ ...describe(x), id: id(x), selected: x === current }))
 }
 export async function restoreLx(profile: string, s: State) {
   const file = join(profile, 'lx-source.json')
+  damaged = false
   try {
-    if ((await stat(file)).size > 7000000) throw Error()
-    current = stored.parse(JSON.parse(await readFile(file, 'utf8')))
-  } catch {
+    if ((await stat(file)).size > limit) throw Error()
+    const raw = JSON.parse(await readFile(file, 'utf8'))
+    if (raw.version === 2) {
+      list = z.array(stored).parse(raw.scripts)
+      current = list.find((v) => id(v) === raw.selected)
+      if (!current || new Set(list.map(id)).size !== list.length) throw Error()
+    } else {
+      current = stored.parse(raw)
+      list = [current]
+    }
+  } catch (e) {
+    damaged = (e as NodeJS.ErrnoException).code !== 'ENOENT'
+    list = []
     current = undefined
   }
   summary(s)
@@ -201,15 +217,16 @@ function parseScript(bytes: Buffer, name: string) {
 
 async function pickScript(main: BrowserWindow) {
   const { filePaths, canceled } = await dialog.showOpenDialog(main, {
-    properties: ['openFile'],
+    properties: ['openFile', 'multiSelections'],
     filters: [{ name: 'LX Music', extensions: ['js'] }]
   })
-  const path = filePaths[0]
-  if (canceled || !path) return
-  const info = await stat(path)
-  if (!/\.js$/i.test(path) || !info.isFile()) throw new LxImportError('format')
-  if (info.size > lxMaxBytes) throw new LxImportError('size')
-  return { bytes: await readFile(path), name: basename(path) }
+  if (canceled) return []
+  return filePaths.map((path) => async () => {
+    const info = await stat(path)
+    if (!/\.js$/i.test(path) || !info.isFile()) throw new LxImportError('format')
+    if (info.size > lxMaxBytes) throw new LxImportError('size')
+    return { bytes: await readFile(path), name: basename(path) }
+  })
 }
 
 const failures = {
@@ -254,34 +271,57 @@ export async function configureLx(command: LxCommand, main: BrowserWindow, profi
   let next = current
   let stage: keyof typeof failures = 'storage'
   try {
+    if (damaged) throw Error('Invalid stored collection')
+    let entries = list.slice()
     if (command.type === 'lxImport' || command.type === 'lxImportUrl') {
-      const remote = command.type === 'lxImportUrl'
-      stage = remote ? 'download' : 'storage'
-      const input = remote
-        ? await downloadLxScript(command.url, AbortSignal.timeout(12000))
-        : await pickScript(main)
-      if (!input) return ''
-      stage = 'format'
-      const meta = parseScript(input.bytes, input.name)
-      stage = 'script'
-      const deadline = AbortSignal.timeout(6500)
-      const { sources } = await invoke(meta, deadline).catch((error) => {
-        if (deadline.aborted) throw new LxImportError('timeout')
-        throw error
-      })
-      if (!sources) throw new LxImportError('providers')
-      next = { meta, sources, enabled: true }
-    } else if (command.type === 'lxRemove') {
-      await unlink(file).catch((e: NodeJS.ErrnoException) => {
-        if (e.code !== 'ENOENT') throw e
-      })
-      next = undefined
+      const inputs =
+        command.type === 'lxImportUrl'
+          ? [() => downloadLxScript(command.url, AbortSignal.timeout(12000))]
+          : await pickScript(main)
+      if (!inputs.length) return ''
+      let bytes = entries.reduce((n, x) => n + Buffer.byteLength(x.meta.rawScript), 0)
+      for (const load of inputs) {
+        stage = command.type === 'lxImportUrl' ? 'download' : 'storage'
+        const input = await load()
+        stage = 'format'
+        const meta = parseScript(input.bytes, input.name)
+        stage = 'script'
+        const deadline = AbortSignal.timeout(6500)
+        const { sources } = await invoke(meta, deadline).catch((error) => {
+          if (deadline.aborted) throw new LxImportError('timeout')
+          throw error
+        })
+        if (!sources) throw new LxImportError('providers')
+        next = { meta, sources, enabled: true }
+        const index = entries.findIndex((x) => x.meta.rawScript === meta.rawScript)
+        if (index < 0) {
+          bytes += input.bytes.length
+          if (bytes > limit) throw new LxImportError('storage')
+          entries.push(next)
+        } else entries[index] = next
+      }
+    } else if (command.type === 'lxSelect' || command.type === 'lxDelete' || command.type === 'lxRemove') {
+      const target = 'id' in command ? entries.find((x) => id(x) === command.id) : current
+      if (!target) return en ? 'Source unavailable.' : '音源不存在，请重新选择'
+      if (command.type === 'lxSelect') next = { ...target, enabled: true }
+      else {
+        entries = entries.filter((x) => x !== target)
+        if (target === current) next = entries[0] ? { ...entries[0], enabled: false } : undefined
+      }
     } else if (current) next = { ...current, enabled: !current.enabled }
     stage = 'storage'
     if (next) {
-      await writeFile(file + '.tmp', JSON.stringify(next), { mode: 0o600 })
+      const selected = id(next)
+      entries = entries.map((x) => (id(x) === selected ? next! : x.enabled ? { ...x, enabled: false } : x))
+      const json = JSON.stringify({ version: 2, selected, scripts: entries })
+      if (Buffer.byteLength(json) > limit) throw Error('LX storage limit')
+      await writeFile(file + '.tmp', json, { mode: 0o600 })
       await rename(file + '.tmp', file)
-    }
+    } else
+      await unlink(file).catch((e: NodeJS.ErrnoException) => {
+        if (e.code !== 'ENOENT') throw e
+      })
+    list = entries
     current = next
     summary(s)
     return ''
@@ -319,6 +359,10 @@ export async function lxStream(
         : (await invoke(script.meta, deadline, query, diagnostic)).url
     if (!url || current !== script) return
     const response = await lxAudio(url, range, deadline)
+    if (current !== script) {
+      await response.body?.cancel().catch(() => {})
+      return
+    }
     report?.({ name: script.meta.name, used: true })
     recent.set(t, { url, quality, script, until: Date.now() + 45000 })
     return response

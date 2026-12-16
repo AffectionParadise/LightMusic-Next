@@ -6,7 +6,7 @@ import { meHls } from '../services/meAudio'
 import { qiVideo } from '../services/qiVideo'
 import { manifest, segment } from '../services/hls'
 import { Worker } from 'node:worker_threads'
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync } from 'node:fs'
 import { Readable } from 'node:stream'
 import { stat, rename, unlink } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
@@ -260,45 +260,83 @@ export function setupProtocol(
   })
 }
 export async function convert(root: string, cache: string, t: Local) {
-  if (!t?.path || t.format === 'M3U8' || !/^[a-f0-9]{64}$/.test(t.id) || process.platform !== 'win32')
-    throw Error('格式不可用')
+  if (!t?.path || t.format === 'M3U8' || !/^[a-f0-9]{64}$/.test(t.id)) throw Error('格式不可用')
   const file = join(cache, t.id + '.wav'),
     tmp = join(cache, crypto.randomUUID() + '.wav')
   const gst = join(root, 'gstreamer'),
     bin = join(gst, 'bin')
   const uri = pathToFileURL(t.path).href
+  const win = process.platform === 'win32'
+  const native = process.env.GSTREAMER_1_0_ROOT_MSVC_ARM64
+  const gstNative =
+    win && process.arch === 'arm64' && native && existsSync(join(native, 'bin', 'gst-launch-1.0.exe'))
+      ? join(native, 'bin', 'gst-launch-1.0.exe')
+      : undefined
+  const gstCommand = win
+    ? gstNative || join(bin, 'gst-launch-1.0.exe')
+    : [
+        '/usr/bin/gst-launch-1.0',
+        '/opt/homebrew/bin/gst-launch-1.0',
+        '/usr/local/bin/gst-launch-1.0',
+        '/Library/Frameworks/GStreamer.framework/Versions/1.0/bin/gst-launch-1.0'
+      ].find((path) => existsSync(path))
+  const ffmpeg = ['/usr/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find((path) =>
+    existsSync(path)
+  )
+  if (!gstCommand && !ffmpeg) throw Error('此格式需要安装 GStreamer 或 FFmpeg')
   const proc = spawn(
-    join(bin, 'gst-launch-1.0.exe'),
-    [
-      '-q',
-      'uridecodebin',
-      'uri=' + uri,
-      '!',
-      'audioconvert',
-      '!',
-      'audioresample',
-      '!',
-      'audio/x-raw,format=S16LE,channels=2,rate=44100',
-      '!',
-      'wavenc',
-      '!',
-      'filesink',
-      'location=' + basename(tmp)
-    ],
+    gstCommand || ffmpeg!,
+    !gstCommand
+      ? [
+          '-nostdin',
+          '-v',
+          'error',
+          '-protocol_whitelist',
+          'file,pipe',
+          '-i',
+          t.path,
+          '-vn',
+          '-ac',
+          '2',
+          '-ar',
+          '44100',
+          '-c:a',
+          'pcm_s16le',
+          basename(tmp)
+        ]
+      : [
+          '-q',
+          'uridecodebin',
+          'uri=' + uri,
+          '!',
+          'audioconvert',
+          '!',
+          'audioresample',
+          '!',
+          'audio/x-raw,format=S16LE,channels=2,rate=44100',
+          '!',
+          'wavenc',
+          '!',
+          'filesink',
+          'location=' + basename(tmp)
+        ],
     {
       cwd: cache,
       windowsHide: true,
       stdio: 'ignore',
       timeout: 60000,
-      env: {
-        ...process.env,
-        PATH: bin + ';' + process.env.PATH,
-        GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
-        GST_PLUGIN_PATH: '',
-        GST_REGISTRY_FORK: 'no',
-        GST_REGISTRY: join(cache, 'registry.bin'),
-        GST_PLUGIN_SCANNER: join(gst, 'libexec/gstreamer-1.0/gst-plugin-scanner.exe')
-      }
+      env:
+        !win || gstNative
+          ? process.env
+          : {
+              ...process.env,
+              PATH: bin + ';' + process.env.PATH,
+              GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
+              GST_PLUGIN_PATH: '',
+              GST_REGISTRY_FORK: 'no',
+              GST_REGISTRY: join(cache, 'registry.bin'),
+              GST_PLUGIN_SCANNER: join(gst, 'libexec/gstreamer-1.0/gst-plugin-scanner.exe')
+            }
     }
   )
   const stop = () => proc.kill()

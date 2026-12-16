@@ -3,7 +3,15 @@ import { FileCode2, Link2, Power, Trash2, FileDown } from 'lucide-react'
 import type { LxCommand, State } from '../../shared/model'
 import { ClearField } from './Inputs'
 
-export function LxSourceSettings({ source, en }: { source: State['lxSource']; en: boolean }) {
+export function LxSourceSettings({
+  source,
+  sources = [],
+  en
+}: {
+  source: State['lxSource']
+  sources?: State['lxSources']
+  en: boolean
+}) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   const [expanded, expand] = useState(false)
   const [url, setUrl] = useState('')
@@ -48,6 +56,36 @@ export function LxSourceSettings({ source, en }: { source: State['lxSource']; en
           </span>
         </div>
       )}
+      {sources.length > 0 && (
+        <div className="lx-list" aria-label={cn('已添加的 LX 音源', 'Saved LX sources')}>
+          {sources.map((item) => (
+            <div className="lx-entry" key={item.id}>
+              <button
+                disabled={!!busy}
+                aria-pressed={item.enabled}
+                className="lx-choose"
+                onClick={() => !item.enabled && void run({ type: 'lxSelect', id: item.id })}
+              >
+                <span dir="auto">
+                  {item.name} {item.version}
+                </span>
+                <small>
+                  {item.providers.join(' / ')} · {item.id.slice(0, 8)}
+                </small>
+                <b>{item.enabled ? cn('使用中', 'Active') : cn('切换使用', 'Use')}</b>
+              </button>
+              <button
+                disabled={!!busy}
+                className="pill"
+                aria-label={cn('移除 ', 'Remove ') + item.name}
+                onClick={() => void run({ type: 'lxDelete', id: item.id })}
+              >
+                <Trash2 size={16} aria-hidden />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       <p>
         {cn(
           '只导入可信的 JS 脚本。脚本会在导入时运行，播放时可以向公网域名或 IPv4 地址发送歌曲信息。HTTP 请求不加密，解析失败时自动回退到内置音源。',
@@ -57,7 +95,7 @@ export function LxSourceSettings({ source, en }: { source: State['lxSource']; en
       <div className="source-buttons">
         <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxImport' })}>
           <FileCode2 aria-hidden />
-          {source ? cn('替换脚本', 'Replace script') : cn('导入脚本', 'Import script')}
+          {source ? cn('添加脚本', 'Add scripts') : cn('导入脚本', 'Import script')}
         </button>
         <button
           className="pill"
@@ -80,10 +118,6 @@ export function LxSourceSettings({ source, en }: { source: State['lxSource']; en
             <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxToggle' })}>
               <Power size={16} aria-hidden />
               {source.enabled ? cn('停用', 'Disable') : cn('启用', 'Enable')}
-            </button>
-            <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxRemove' })}>
-              <Trash2 size={16} aria-hidden />
-              {cn('移除', 'Remove')}
             </button>
           </>
         )}
@@ -124,7 +158,7 @@ export function LxSourceSettings({ source, en }: { source: State['lxSource']; en
           />
           <button className="pill primary" type="submit" disabled={!!busy || !url.trim()}>
             <FileDown size={16} aria-hidden />
-            {source ? cn('导入并替换', 'Import and replace') : cn('导入', 'Import')}
+            {cn('导入并启用', 'Import and enable')}
           </button>
         </form>
       )}

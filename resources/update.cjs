@@ -4,16 +4,32 @@ const { join, dirname, basename, resolve } = require('node:path')
 const { execFileSync, spawn } = require('node:child_process')
 const { createHash, createPublicKey, verify, randomBytes } = require('node:crypto')
 const { setTimeout: delay } = require('node:timers/promises')
-const artifact = 'LightMusic-Electron-win-x64.zip'
+const windows = process.platform === 'win32'
+const mac = process.platform === 'darwin'
+function target(platform = process.platform, arch = process.arch) {
+  const system = { win32: 'win', linux: 'linux', darwin: 'mac' }[platform]
+  if (!system || !['arm64', 'x64'].includes(arch)) throw Error('Unsupported desktop target')
+  const key = system + '-' + arch
+  return {
+    key,
+    file: 'LightMusic-Electron-' + key + (platform === 'win32' ? '.zip' : '.tar.gz'),
+    feed: 'latest-' + key + '.json'
+  }
+}
+const artifact = target().file
 const data = 'LightMusic Data'
-const exe = 'LightMusic.exe'
+const bundle = mac ? 'LightMusic.app' : windows ? '' : 'LightMusic'
+const exe = mac ? 'Contents/MacOS/LightMusic' : windows ? 'LightMusic.exe' : 'lightmusic'
+const resources = mac ? 'Contents/Resources' : 'resources'
 const essential = [
   exe,
-  'portable.flag',
-  'resources/app.asar',
-  'resources/assets/folia/LICENSE',
-  'resources/assets/update.cjs'
+  ...(mac ? ['Contents/Info.plist'] : ['portable.flag']),
+  resources + '/app.asar',
+  resources + '/assets/folia/LICENSE',
+  resources + '/assets/update.cjs'
 ]
+const freshPath = (stage) => join(stage, 'fresh', bundle)
+const ack = (dir, nonce) => join(windows ? dir : dirname(dir), '.ready-' + nonce)
 const must = (ok, msg) => {
   if (!ok) throw Error(msg)
 }
@@ -31,7 +47,7 @@ function version(s) {
   must(typeof s === 'string' && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(s), '无效版本')
   return s.split('.').reduce((a, b) => a * 1000000n + BigInt(b), 0n)
 }
-function authenticate(config, current, envelope) {
+function authenticate(config, current, envelope, platform = process.platform, arch = process.arch) {
   const key = createPublicKey(config.publicKey)
   const { payload, signature } = JSON.parse(envelope)
   const body = Buffer.from(payload, 'base64')
@@ -43,9 +59,9 @@ function authenticate(config, current, envelope) {
   must(
     m.appId === 'org.lightmusic.desktop.electron' &&
       m.kind === 'electron-portable' &&
-      m.platform === process.platform &&
-      m.arch === process.arch &&
-      m.file === artifact,
+      m.platform === platform &&
+      m.arch === arch &&
+      m.file === target(platform, arch).file,
     '更新平台或类型不匹配'
   )
   must(
@@ -167,7 +183,7 @@ async function extract(stage, config, current, expected) {
   // Pass the Unicode directory through CreateProcess's working directory instead.
   const zip = artifact
   await verifyStage(stage, config, current, expected)
-  const tar = join(process.env.SystemRoot, 'System32', 'tar.exe')
+  const tar = windows ? join(process.env.SystemRoot, 'System32', 'tar.exe') : '/usr/bin/tar'
   const run = (args) =>
     execFileSync(tar, args, {
       cwd: stage,
@@ -179,31 +195,61 @@ async function extract(stage, config, current, expected) {
   const paths = new Set()
   for (let f of run(['-tf', zip]).split(/\r?\n/)) {
     f = f.replace(/^\.\//, '').replace(/\/$/, '')
-    if (!f) continue
+    if (!f || (bundle && f === bundle)) continue
+    if (bundle) {
+      must(f.startsWith(bundle + '/'), '无效应用目录')
+      f = f.slice(bundle.length + 1)
+    }
     must(
       !f.includes('\\') &&
         !f.includes(':') &&
         !f.split('/').some((x) => !x || /[. ]$/.test(x)) &&
         !/^LightMusic Data(\/|$)|\.jar$/i.test(f) &&
-        !paths.has(f.toLowerCase()),
+        !paths.has(windows ? f.toLowerCase() : f),
       '无效安装路径'
     )
-    paths.add(f.toLowerCase())
+    paths.add(windows ? f.toLowerCase() : f)
   }
   must(
-    essential.every((f) => paths.has(f.toLowerCase())),
+    essential.every((f) => paths.has(windows ? f.toLowerCase() : f)),
     '安装包缺少 Electron 文件'
   )
   must(
     run(['-tvf', zip])
       .split(/\r?\n/)
-      .every((l) => !l || /^[-d]/.test(l)),
+      .every((l) => {
+        if (!l || /^[-d]/.test(l)) return true
+        if (!mac || !l.startsWith('l')) return false
+        const start = l.indexOf('LightMusic.app/')
+        const [path, link] = l.slice(start).split(' -> ')
+        return (
+          start >= 0 &&
+          path.startsWith('LightMusic.app/Contents/Frameworks/') &&
+          !!link &&
+          !link.startsWith('/') &&
+          resolve(dirname('/' + path), link).startsWith('/LightMusic.app/Contents/Frameworks/')
+        )
+      }),
     '安装包含链接'
   )
-  const fresh = join(stage, 'fresh')
-  fs.mkdirSync(fresh)
+  const fresh = freshPath(stage)
+  fs.mkdirSync(join(stage, 'fresh'))
   run(['-xf', zip, '-C', 'fresh'])
   layout(fresh)
+  if (!windows) {
+    fs.accessSync(join(fresh, exe), fs.constants.X_OK)
+    const base = fs.realpathSync(fresh)
+    for (const item of fs.readdirSync(fresh, { withFileTypes: true, recursive: true })) {
+      if (item.isSymbolicLink())
+        must(
+          mac &&
+            fs.realpathSync(join(item.parentPath, item.name)).startsWith(base + '/Contents/Frameworks/'),
+          '无效应用链接'
+        )
+    }
+    if (mac)
+      execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', fresh], { timeout: 90000 })
+  }
   return fresh
 }
 function validate(install, stage) {
@@ -230,7 +276,7 @@ async function move(from, to) {
 }
 async function replace(install, stage, confirm) {
   validate(install, stage)
-  const fresh = join(stage, 'fresh'),
+  const fresh = freshPath(stage),
     old = join(stage, 'previous')
   layout(fresh)
   must(!fs.existsSync(join(fresh, data)), '安装包包含用户数据')
@@ -273,7 +319,13 @@ async function confirm(install) {
   for (let n = 0; n < 180; n++) {
     await delay(250)
     if (!child.pid || child.exitCode !== null) return false
-    if (fs.existsSync(join(install, '.ready-' + nonce))) return true
+    const marker = ack(install, nonce)
+    if (fs.existsSync(marker)) {
+      try {
+        fs.unlinkSync(marker)
+      } catch {}
+      return true
+    }
   }
   child.kill()
   return false
@@ -283,18 +335,23 @@ async function prepare(install, stage, config, current, expected) {
   await extract(stage, config, current, expected)
   const broker = join(stage, 'broker')
   fs.mkdirSync(broker)
-  for (const file of fs.readdirSync(install)) {
-    if (file === exe || /\.(dll|bin|dat)$/i.test(file))
-      fs.copyFileSync(join(install, file), join(broker, file), fs.constants.COPYFILE_EXCL)
-  }
+  if (windows)
+    for (const file of fs.readdirSync(install)) {
+      if (file === exe || /\.(dll|bin|dat)$/i.test(file))
+        fs.copyFileSync(join(install, file), join(broker, file), fs.constants.COPYFILE_EXCL)
+    }
   fs.copyFileSync(__filename, join(broker, 'update.cjs'), fs.constants.COPYFILE_EXCL)
-  const child = spawn(join(broker, exe), [join(broker, 'update.cjs'), install, String(process.pid)], {
-    cwd: broker,
-    windowsHide: true,
-    detached: true,
-    stdio: 'ignore',
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
-  })
+  const child = spawn(
+    windows ? join(broker, exe) : join(install, exe),
+    [join(broker, 'update.cjs'), install, String(process.pid)],
+    {
+      cwd: broker,
+      windowsHide: true,
+      detached: true,
+      stdio: 'ignore',
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
+    }
+  )
   await new Promise((ok, fail) => {
     child.once('spawn', ok)
     child.once('error', fail)
@@ -327,4 +384,20 @@ if (require.main === module)
     fs.writeFileSync(join(__dirname, 'failure.log'), String(e.message))
     process.exitCode = 1
   })
-module.exports = { authenticate, check, download, verifyStage, extract, replace, prepare, asset }
+module.exports = {
+  target,
+  artifact,
+  exe,
+  bundle,
+  essential,
+  freshPath,
+  ack,
+  authenticate,
+  check,
+  download,
+  verifyStage,
+  extract,
+  replace,
+  prepare,
+  asset
+}

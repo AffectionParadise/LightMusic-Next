@@ -1,10 +1,8 @@
-# LightMusic Next 0.19.1
+# LightMusic Next 0.20.0
 
-首个公开便携版，适用于 Windows x64。解压完整的 LightMusic-Electron-win-x64.zip，运行 LightMusic.exe。首次启动无需 Java。升级前请备份 LightMusic Data 和外部音乐文件。
+- Windows、macOS 和 Linux 分别提供 x64 与 ARM64 发布包。Windows 使用 ZIP，macOS 和 Linux 使用 tar.gz。
+- 「设置 → 播放 → LX 音源」支持添加多份脚本、批量选择本地文件、从 HTTPS 直链导入、切换、禁用和逐项移除。兼容旧版配置。
+- 更新按当前系统和处理器架构验签。支持启动检查、可选后台下载、重启前确认及启动失败回滚。
+- Windows 程序未做 Authenticode 签名。macOS 采用本地签名，未获 Apple 公证。Windows ARM64 的兼容音频组件需要 x64 应用兼容支持。Linux 验收使用 X11 虚拟显示。
 
-- 从本地曲库、在线搜索和推荐歌单开始播放，支持桌面歌词、迷你窗和逐字时间轴。
-- 可叠加原文、罗马音与翻译，切换音质，查看歌曲关联 MV。在线内容依赖各来源的可用性和授权。
-- 启动后自动检查签名更新，可选后台下载。安装前询问是否重启。
-- 附配套源码和 SHA-256。Windows 可执行文件没有 Authenticode 签名。暂未提供 macOS、Linux 或原生 ARM64 包。
-
-Windows x64 portable release. Extract the entire ZIP and run LightMusic.exe. No Java runtime is required. Back up LightMusic Data and external media before upgrading. The executable is unsigned. The source ZIP and SHA-256 files accompany the application.
+Choose the package matching your operating system and CPU. macOS builds are ad-hoc signed without Apple notarization. Back up your profile before upgrading. Only import LX scripts you trust.

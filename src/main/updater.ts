@@ -16,7 +16,9 @@ type Updater = {
   verifyStage(stage: string, c: Config, v: string, envelope: string): Promise<Info>
   prepare(dir: string, stage: string, c: Config, v: string, envelope: string): Promise<void>
 }
-const dir = dirname(process.execPath)
+const windows = process.platform === 'win32'
+const dir =
+  process.platform === 'darwin' ? dirname(dirname(dirname(process.execPath))) : dirname(process.execPath)
 let busy = false
 export function acknowledge(w: BrowserWindow) {
   const token = process.env.LIGHTMUSIC_CONFIRM
@@ -28,7 +30,9 @@ export function acknowledge(w: BrowserWindow) {
         !w.isDestroyed() &&
         (await w.webContents.executeJavaScript('Boolean(document.querySelector("main"))'))
       )
-        writeFileSync(join(dir, '.ready-' + token), app.getVersion(), { flag: 'wx' })
+        writeFileSync(join(windows ? dir : dirname(dir), '.ready-' + token), app.getVersion(), {
+          flag: 'wx'
+        })
     } catch {
       /* The broker rolls back if startup fails. */
     }
@@ -49,9 +53,19 @@ export async function checkUpdate(
     const config: Config = JSON.parse(readFileSync(join(root, 'update.json'), 'utf8'))
     if (!config.url || !config.publicKey)
       return progress(t('此版本尚未配置签名发布源', 'No signed release source configured'))
-    if (process.platform !== 'win32' || process.arch !== 'x64')
-      return progress(t('更新仅支持 Windows x64 便携版', 'Only the Windows x64 portable build can update'))
-    if (!app.isPackaged || !existsSync(join(dir, 'portable.flag')))
+    const platform = ({ darwin: 'mac', win32: 'win', linux: 'linux' } as Record<string, string>)[
+      process.platform
+    ]
+    if (!platform || !['x64', 'arm64'].includes(process.arch))
+      return progress(t('当前平台暂不支持升级', 'Unsupported update platform'))
+    config.url = config.url.replace(
+      /latest-win-x64\.json$/,
+      'latest-' + platform + '-' + process.arch + '.json'
+    )
+    if (
+      !app.isPackaged ||
+      (process.platform === 'darwin' ? !dir.endsWith('.app') : !existsSync(join(dir, 'portable.flag')))
+    )
       return progress(t('仅支持便携版更新', 'Portable releases only'))
     const api = createRequire(import.meta.url)(join(root, 'update.cjs')) as Updater
     const current = app.getVersion()

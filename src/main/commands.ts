@@ -61,6 +61,7 @@ export const commandSchema = z.union([
       id: id.min(1)
     })
     .strict(),
+  z.object({ type: z.enum(['lxSelect', 'lxDelete']), id: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
   z.object({ type: z.literal('lxImportUrl'), url: z.string().trim().min(1).max(8192) }).strict(),
   z
     .object({

@@ -43,9 +43,30 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
 delete env.ELECTRON_RUN_AS_NODE
 let app, w
 async function launch() {
-  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  const binary = process.env.PACKAGED_EXE
+  app = await electron.launch({
+    executablePath: binary || undefined,
+    args: [...(binary ? [] : [resolve('.')]), '--mute-audio', ...(process.env.CI ? ['--disable-gpu'] : [])],
+    env,
+    timeout: 45000
+  })
+  if (binary) {
+    const info = await app.evaluate(({ app }) => ({
+      packaged: app.isPackaged,
+      version: app.getVersion(),
+      arch: process.arch,
+      platform: process.platform
+    }))
+    assert.deepEqual(info, {
+      packaged: true,
+      version: process.env.EXPECTED_VERSION,
+      arch: process.arch,
+      platform: process.platform
+    })
+    delete env.LIGHTMUSIC_CONFIRM
+  }
   w = await app.firstWindow()
-  w.setDefaultTimeout(8000)
+  w.setDefaultTimeout(18000)
   await w.waitForSelector('main')
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({ filePaths: [path], canceled: false })
@@ -200,6 +221,10 @@ try {
   await send('lxToggle')
   assert.equal((await state()).lxSource.enabled, false)
   await app.close()
+  // Recreate a single-source 0.19.1 profile to exercise migration on startup.
+  const storage = join(profile, 'lx-source.json')
+  const first = JSON.parse(readFileSync(storage, 'utf8')).scripts[0]
+  writeFileSync(storage, JSON.stringify(first))
   await launch()
   assert.equal((await state()).lxSource.enabled, false)
   writeFileSync(script, 'throw Error("bad source")')
@@ -273,7 +298,7 @@ try {
   const panel = w.locator('.lx-panel')
   await panel.getByRole('button', { name: '链接导入' }).click()
   const field = panel.getByRole('textbox', { name: '音源链接' })
-  const submit = panel.getByRole('button', { name: '导入并替换' })
+  const submit = panel.getByRole('button', { name: '导入并启用' })
   assert.equal(await submit.isDisabled(), true)
   await field.fill('https://lx.example.org/page.js')
   await submit.click()
@@ -282,7 +307,10 @@ try {
   assert.equal((await state()).lxSource.enabled, false)
   await field.fill('https://lx.example.org/source.js?token=secret')
   await field.press('Enter')
-  await panel.getByText(/Mirror 🌾/).waitFor()
+  await panel
+    .locator('.lx-current')
+    .getByText(/Mirror 🌾/)
+    .waitFor()
   assert.deepEqual((await state()).lxSource, {
     name: 'Mirror 🌾',
     version: '1',
@@ -291,7 +319,24 @@ try {
   })
   const saved = readFileSync(join(profile, 'lx-source.json'), 'utf8')
   assert.ok(!saved.includes('token=secret'))
-  assert.equal(JSON.parse(saved).meta.rawScript, fixture)
+  assert.equal(JSON.parse(saved).scripts[1].meta.rawScript, fixture)
+  assert.equal((await state()).lxSources.length, 2)
+  assert.ok(!JSON.stringify((await state()).lxSources).includes('rawScript'))
+  await panel.getByRole('button', { name: /Test Music.*切换使用/ }).click()
+  await panel
+    .locator('.lx-current')
+    .getByText(/Test Music/)
+    .waitFor()
+  assert.equal((await state()).lxSource.enabled, true)
+  await app.close()
+  await launch()
+  assert.equal((await state()).lxSource.name, 'Test Music')
+  const second = (await state()).lxSources[1]
+  await w.evaluate((id) => window.light.send({ type: 'lxSelect', id }), second.id)
+  assert.equal((await state()).lxSource.name, 'Mirror 🌾')
+  await send('lxRemove')
+  assert.equal((await state()).lxSource.enabled, false)
+  assert.equal((await state()).lxSources.length, 1)
   await send('lxRemove')
   assert.equal((await state()).lxSource, undefined)
   assert.ok(!existsSync(join(profile, 'lx-source.json')))

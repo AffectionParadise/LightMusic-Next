@@ -9,9 +9,12 @@
 | 下载 | 用途 |
 | --- | --- |
 | [Windows x64 便携版](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-x64.zip) · [SHA-256](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-x64.zip.sha256) | 解压整个文件夹，启动 `LightMusic.exe` |
+| [Windows ARM64](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-arm64.zip) | 完整解压后运行 LightMusic.exe |
+| [macOS Intel](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-mac-x64.tar.gz) · [Apple Silicon](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-mac-arm64.tar.gz) | 解压得到 LightMusic.app，使用本地签名，未公证 |
+| [Linux x64](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-linux-x64.tar.gz) · [ARM64](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-linux-arm64.tar.gz) | 解压后运行 `./LightMusic/lightmusic` |
 | [配套源码与资源](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-source.zip) · [SHA-256](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-source.zip.sha256) | 复现构建或修改程序 |
 
-首次分发为 **0.19.1**。目前仅提供 Windows x64 便携版，程序未做 Windows 代码签名。macOS、Linux 和 Windows ARM64 的进度见[平台核查](docs/platforms.md)。旧版用户请先[备份曲库](#数据与恢复)，再把安装包解压到新的可写目录。
+**0.20.0 提供六个原生桌面包**。查看[各平台安装、音频与签名说明](docs/platforms.md)。旧版用户请先[备份曲库](#数据与恢复)，再把安装包解压到新的可写目录。
 
 ## 软件截图
 
@@ -43,7 +46,7 @@
 
 ## 版本记录
 
-[0.19.1 发布说明](docs/release.md) · [迁移进度](docs/progress.md) · [验收记录](docs/verification.md)
+[0.20.0 发布说明](docs/release.md) · [迁移进度](docs/progress.md) · [验收记录](docs/verification.md)
 
 <details>
 <summary>展开 0.10.0 至 0.18.0 功能记录</summary>
@@ -113,7 +116,7 @@
 ## 0.10.0 播放与歌词
 
 - 「换源与重试」中的第三方解析默认开启，可在设置中关闭。网易云、酷狗、QQ 音乐和酷我可能向第三方发送曲目 ID 或哈希值及音质。查看 [musicdl 备用接口与换源验证](docs/musicdl.md)和[各来源实播与下载验证](docs/media-playback-check.md)。
-- 在「设置 → 播放 → LX 音源」选择本地文件或粘贴 HTTPS 直链，导入可信的 UTF-8 `.js` 脚本，支持启用、停用、替换与移除。脚本会在导入时运行，播放时可通过 HTTP 或 HTTPS 将匹配的在线歌曲信息发送至公网域名或 IPv4 地址。使用前请阅读[兼容范围与隐私说明](docs/lyrics-and-sources.md)。
+- 在「设置 → 播放 → LX 音源」选择本地文件或粘贴 HTTPS 直链，导入可信的 UTF-8 `.js` 脚本，支持批量添加、切换、停用与单独移除。切换后当前在线播放将按原进度重新取流。脚本会在导入时运行，播放时可通过 HTTP 或 HTTPS 将匹配的在线歌曲信息发送至公网域名或 IPv4 地址。使用前请阅读[兼容范围与隐私说明](docs/lyrics-and-sources.md)。
 - 歌曲列表、队列和音频信息沿用 Java 版的五档音质图标。悬停可查看音源标注、实际播放或本地文件信息。未知音质显示为「音质 –」。
 - 预置 HarmonyOS Sans、MiSans、思源黑体和缝合像素，界面与歌词字体可以分别选择。详见[字体来源与许可](resources/fonts/README.md)。
 - 点击底栏播放队列旁的四格图标打开「[选歌](docs/screenshots/cover-browser.png)」。可切换播放队列、本地音乐、收藏和自建歌单。按 Ctrl+F 搜索歌名、歌手或专辑，回车播放第一项，方向键可在封面间移动。搜索保留原有播放顺序。点击搜索框旁的「定位当前歌曲」，可以让封面墙回到正在播放的那一项。当前歌单里没有这首歌时会切回播放队列。右键点击大封面或缩略图，可在[歌曲菜单](docs/screenshots/cover-menu.png)里收藏、加入歌单或安排下一首。按 Esc 先清空搜索，再返回播放页。
