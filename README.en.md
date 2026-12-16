@@ -8,7 +8,7 @@ LightMusic Next brings local libraries, online playlists and synchronized lyrics
 
 [Windows x64 portable ZIP](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-x64.zip) · [SHA-256](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-x64.zip.sha256) · [Matching source and assets](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-source.zip)
 
-Extract the entire ZIP to a writable folder and open **LightMusic.exe**. The first public build, **0.19.0**, is unsigned and targets Windows x64. macOS, Linux and native Windows ARM64 builds are pending. See the [platform audit](docs/platforms.md) and [release notes](docs/release.md).
+Extract the entire ZIP to a writable folder and open **LightMusic.exe**. The first public build, **0.19.1**, is unsigned and targets Windows x64. macOS, Linux and native Windows ARM64 builds are pending. See the [platform audit](docs/platforms.md) and [release notes](docs/release.md).
 
 ## Screenshot
 

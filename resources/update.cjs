@@ -163,11 +163,14 @@ async function verifyStage(stage, config, current, expected) {
   return m
 }
 async function extract(stage, config, current, expected) {
-  const zip = join(stage, artifact)
+  // Windows tar can lose non-ASCII characters in command-line arguments.
+  // Pass the Unicode directory through CreateProcess's working directory instead.
+  const zip = artifact
   await verifyStage(stage, config, current, expected)
   const tar = join(process.env.SystemRoot, 'System32', 'tar.exe')
   const run = (args) =>
     execFileSync(tar, args, {
+      cwd: stage,
       windowsHide: true,
       encoding: 'utf8',
       timeout: 180000,
@@ -199,7 +202,7 @@ async function extract(stage, config, current, expected) {
   )
   const fresh = join(stage, 'fresh')
   fs.mkdirSync(fresh)
-  run(['-xf', zip, '-C', fresh])
+  run(['-xf', zip, '-C', 'fresh'])
   layout(fresh)
   return fresh
 }

@@ -3,7 +3,7 @@ on:
   push:
     tags: ['v*.*.*']
     branches: [main]
-    paths: ['.github/release-tag.txt', '.github/workflows/release.yml']
+    paths: ['.github/release-tag.txt']
   workflow_dispatch:
     inputs:
       tag:

@@ -1,4 +1,4 @@
-# LightMusic Next 0.19.0
+# LightMusic Next 0.19.1
 
 首个公开便携版，适用于 Windows x64。解压完整的 LightMusic-Electron-win-x64.zip，运行 LightMusic.exe。首次启动无需 Java。升级前请备份 LightMusic Data 和外部音乐文件。
 

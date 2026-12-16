@@ -62,7 +62,7 @@ if (process.argv[2] === '--init') {
   const sha256 = hash.digest('hex')
   if (readFileSync(path + '.sha256', 'utf8').trim() !== sha256 + '  ' + file)
     throw Error('ZIP checksum mismatch')
-  const notes = readFileSync('docs/release.md', 'utf8').trim()
+  const notes = readFileSync('docs/release.md', 'utf8').replaceAll('\r\n', '\n').trim()
   if (!notes.startsWith('# LightMusic Next ' + version + '\n'))
     throw Error('Check release notes and version')
   const body = Buffer.from(

@@ -11,7 +11,7 @@
 | [Windows x64 便携版](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-x64.zip) · [SHA-256](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-x64.zip.sha256) | 解压整个文件夹，启动 `LightMusic.exe` |
 | [配套源码与资源](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-source.zip) · [SHA-256](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-source.zip.sha256) | 复现构建或修改程序 |
 
-首次分发为 **0.19.0**。目前仅提供 Windows x64 便携版，程序未做 Windows 代码签名。macOS、Linux 和 Windows ARM64 的进度见[平台核查](docs/platforms.md)。旧版用户请先[备份曲库](#数据与恢复)，再把安装包解压到新的可写目录。
+首次分发为 **0.19.1**。目前仅提供 Windows x64 便携版，程序未做 Windows 代码签名。macOS、Linux 和 Windows ARM64 的进度见[平台核查](docs/platforms.md)。旧版用户请先[备份曲库](#数据与恢复)，再把安装包解压到新的可写目录。
 
 ## 软件截图
 
@@ -43,7 +43,7 @@
 
 ## 版本记录
 
-[0.19.0 发布说明](docs/release.md) · [迁移进度](docs/progress.md) · [验收记录](docs/verification.md)
+[0.19.1 发布说明](docs/release.md) · [迁移进度](docs/progress.md) · [验收记录](docs/verification.md)
 
 <details>
 <summary>展开 0.10.0 至 0.18.0 功能记录</summary>
@@ -246,7 +246,7 @@ JSON 导出面向旧版列表，不包含音频、下载文件、主题图片和
 
 ## 便携版升级
 
-参阅[升级和回滚](docs/updating.md)。0.19.0 起内置 Ed25519 更新公钥。早期版本需手动升级。退出程序后，将完整的 `LightMusic Data` 复制到新版本的解压目录后再启动。保留原目录作备份。
+参阅[升级和回滚](docs/updating.md)。0.19.1 起内置 Ed25519 更新公钥。早期版本需手动升级。退出程序后，将完整的 `LightMusic Data` 复制到新版本的解压目录后再启动。保留原目录作备份。
 
 ## 许可与归属
 
