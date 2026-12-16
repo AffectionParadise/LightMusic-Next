@@ -1,0 +1,34 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "entries": 10000,
+  "launchToFirstRowMs": 926,
+  "jumpToLastRowMs": 355,
+  "visibleAndBufferedRows": 15,
+  "workingSetKiB": [
+    [
+      "Browser",
+      194228
+    ],
+    [
+      "GPU",
+      138288
+    ],
+    [
+      "Utility",
+      60480
+    ],
+    [
+      "Tab",
+      200968
+    ],
+    [
+      "Utility",
+      80760
+    ],
+    [
+      "Utility",
+      95400
+    ]
+  ]
+}

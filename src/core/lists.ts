@@ -1,0 +1,107 @@
+import type { Track } from '../shared/model'
+import { moveRows } from './queueView'
+export const sorts = [
+  ['name', 50, '歌曲名或文件名', 'Display name'],
+  ['title', 100, '歌曲名', 'Song title'],
+  ['artist', 200, '歌手', 'Artist'],
+  ['album', 300, '专辑', 'Album'],
+  ['filename', 400, '文件名', 'File name'],
+  ['duration', 500, '时长', 'Duration'],
+  ['created', 600, '创建时间', 'Created'],
+  ['modified', 700, '修改时间', 'Modified'],
+  ['accessed', 800, '访问时间', 'Last accessed'],
+  ['bytes', 900, '文件大小', 'File size']
+] as const
+const collator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
+export function compareTracks(key: string, desc: boolean) {
+  const field = sorts.find(([name]) => name === key)?.[0] || 'name'
+  function value(t: Track) {
+    switch (field) {
+      case 'name':
+        return t.title
+      case 'title':
+        return t.tagTitle ?? t.title
+      case 'filename':
+        return t.filename ?? t.title
+      default:
+        return t[field] ?? 0
+    }
+  }
+  return (a: Track, b: Track) => {
+    const x = value(a),
+      y = value(b)
+    return (
+      (desc ? -1 : 1) *
+      (typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y)))
+    )
+  }
+}
+export type ListEdit = {
+  type: 'listEdit'
+  id: string
+  snapshot: string[]
+  action: 'clear' | 'reverse' | 'dedupe' | 'remove' | 'move' | 'sort'
+  positions?: number[]
+  target?: number
+}
+export function editList(
+  ids: string[],
+  edit: ListEdit,
+  tracks: Record<string, Track>,
+  sort: string,
+  desc: boolean
+) {
+  const { snapshot } = edit
+  if (
+    ids.length !== snapshot.length ||
+    ids.some((id, i) => id !== snapshot[i] || !Object.hasOwn(tracks, id))
+  )
+    return
+  // Favorites share one persisted ID list, but the song tab only edits audio.
+  if (edit.id === 'liked') {
+    const songs = ids.filter((id) => !tracks[id].video)
+    const changed = editRows(songs, edit, tracks, sort, desc)
+    return changed?.concat(ids.filter((id) => tracks[id].video))
+  }
+  return editRows(ids, edit, tracks, sort, desc)
+}
+function editRows(
+  ids: string[],
+  edit: ListEdit,
+  tracks: Record<string, Track>,
+  sort: string,
+  desc: boolean
+) {
+  const { positions = [], target, action } = edit
+  const invalid = (i: number) => !Number.isInteger(i) || i < 0 || i >= ids.length
+  if (positions.some(invalid)) return
+  const selected = new Set(positions)
+  switch (action) {
+    case 'clear':
+      return []
+    case 'remove':
+      return ids.filter((_, i) => !selected.has(i))
+    case 'move':
+      if (sort || target === undefined || invalid(target)) return
+      return moveRows(
+        ids.map((_, i) => String(i)),
+        positions.map(String),
+        String(target)
+      ).map((i) => ids[Number(i)])
+    case 'dedupe':
+      return [...new Set(ids)]
+    case 'sort':
+    case 'reverse': {
+      const next = ids.slice()
+      if (sort) {
+        const compare = compareTracks(sort, desc)
+        next.sort((a, b) => compare(tracks[a], tracks[b]))
+      }
+      return action === 'reverse' ? next.reverse() : next
+    }
+  }
+}
+export function appendUnique(ids: string[], extra: string[]) {
+  const have = new Set(ids)
+  return ids.concat([...new Set(extra)].filter((id) => !have.has(id)))
+}

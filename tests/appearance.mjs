@@ -1,0 +1,372 @@
+import { _electron as electron } from 'playwright'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { parseFile } from 'music-metadata'
+import { testWidgets } from './widgets.mjs'
+import { testDesktop } from './desktop-ui.mjs'
+import { testComponents } from './components.mjs'
+import { testMini } from './mini-ui.mjs'
+import { testForms } from './forms.mjs'
+import { spectrumTrack, testSpectrum } from './spectrum-ui.mjs'
+import { testLyrics } from './lyrics-ui.mjs'
+import { testSurfaces } from './surfaces.mjs'
+import { testGuide, testPlayerUi } from './player-ui.mjs'
+import { testTray } from './tray-ui.mjs'
+import { testSettings } from './settings-ui.mjs'
+
+const dir = mkdtempSync(join(tmpdir(), '轻音动效-'))
+const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/appearance')
+mkdirSync(shots, { recursive: true })
+// Tracks with distinct embedded theme images and original timed test lyrics.
+const track = join(dir, '晚风来信')
+const second = join(dir, '秋日回声')
+const rate = 44100,
+  pcm = Buffer.alloc(rate * 2 * 60)
+let seed = 12
+for (let i = 0; i < pcm.length / 2; i++) {
+  seed = (Math.imul(seed, 1664525) + 1013904223) | 0
+  const wave = (i / rate) * 2 * Math.PI
+  pcm.writeInt16LE(
+    (Math.sin(wave * 110) + Math.sin(wave * 440) + seed / 2 ** 31) *
+      2700 *
+      (0.55 + 0.45 * Math.cos(wave * 2)),
+    i * 2
+  )
+}
+if (process.argv.includes('--spectrum')) spectrumTrack(pcm, rate)
+const header = Buffer.alloc(44)
+header.write('RIFF')
+header.write('WAVEfmt ', 8)
+header.writeUInt32LE(16, 16)
+header.writeUInt16LE(1, 20)
+header.writeUInt16LE(1, 22)
+header.writeUInt32LE(rate, 24)
+header.writeUInt32LE(rate * 2, 28)
+header.writeUInt16LE(2, 32)
+header.writeUInt16LE(16, 34)
+header.write('data', 36)
+header.writeUInt32LE(pcm.length, 40)
+function withCover(path, name) {
+  const image = readFileSync('resources/theme/images/' + name + '.jpg')
+  const apic = Buffer.concat([Buffer.from('\0image/jpeg\0\x03\0'), image])
+  const tag = Buffer.alloc(20)
+  tag.write('ID3')
+  tag[3] = 3
+  for (let i = 0; i < 4; i++) tag[9 - i] = ((10 + apic.length) >> (7 * i)) & 127
+  tag.write('APIC', 10)
+  tag.writeUInt32BE(apic.length, 14)
+  const chunk = Buffer.alloc(8)
+  chunk.write('id3 ')
+  chunk.writeUInt32LE(tag.length + apic.length, 4)
+  const file = Buffer.concat([header, pcm, chunk, tag, apic, Buffer.alloc(apic.length % 2)])
+  file.writeUInt32LE(file.length - 8, 4)
+  writeFileSync(path + '.wav', file)
+}
+withCover(track, 'abstractLandscape')
+withCover(second, 'autumn')
+const lyricTest = process.argv.includes('--lyrics')
+if (lyricTest) writeFileSync(second + '.lrc', '这首歌没有时间轴\n可以手动阅读')
+writeFileSync(
+  track + '.lml',
+  '[00:00.00]风把暮色送到窗前\n[00:04.00]云的影子落在海面\n[00:08.00]<0,600>等<600,550>到<1150,900>晚风<2050,1300>寄来<3350,2000>一封信\n[00:14.00]星光沿着指尖流动\n[00:18.00]我们在此刻相遇\n[00:22.00]顺着微光一直向前\n[00:30.00]清晨在山谷醒来' +
+    (lyricTest ? '\n[00:40]Wi\n[00:44]春の空' : '')
+)
+assert.ok((await parseFile(track + '.wav')).common.picture?.length)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: join(dir, 'profile') }
+delete env.ELECTRON_RUN_AS_NODE
+const scale =
+  process.argv.includes('--mini') ||
+  process.argv.includes('--desktop') ||
+  process.argv.includes('--forms') ||
+  process.argv.includes('--spectrum')
+    ? Number(process.env.LIGHTMUSIC_TEST_SCALE || 1)
+    : 1
+const app = await electron.launch({
+  args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=' + scale],
+  env
+})
+try {
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(7000)
+  const errors = []
+  w.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e)
+  })
+  w.on('console', (m) => {
+    if (m.type() === 'error') console.warn(m.text().slice(0, 200))
+  })
+  const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
+  const send = (c) => w.evaluate((c) => window.light.send(c), c)
+  const read = () => w.evaluate(() => window.light.initial())
+  const snap = (name, page = w) => page.screenshot({ path: join(shots, name + '.png') })
+  const surface = w.locator('main > canvas.ambient')
+  const hash = () =>
+    surface.evaluate((el) => {
+      const c = document.createElement('canvas')
+      c.width = 64
+      c.height = 36
+      const g = c.getContext('2d')
+      g.drawImage(el, 0, 0, 64, 36)
+      return g.getImageData(0, 0, 64, 36).data.reduce((v, x) => (Math.imul(v, 31) + x) | 0, 0)
+    })
+  await w.waitForSelector('main > .ambient[data-art]')
+  await snap('home')
+  if (process.argv.includes('--surfaces')) {
+    const start = await hash()
+    await w.waitForTimeout(800)
+    assert.notEqual(await hash(), start)
+    await send({ type: 'settings', patch: { powerSave: true } })
+    await w.waitForTimeout(300)
+    const saved = await hash()
+    await w.waitForTimeout(400)
+    assert.equal(await hash(), saved)
+    await send({ type: 'settings', patch: { powerSave: false } })
+  }
+  await app.evaluate(
+    ({ dialog }, filePaths) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths })
+    },
+    [track + '.wav', second + '.wav']
+  )
+  const playerUi = process.argv.includes('--player-ui')
+  if (playerUi) await testGuide({ w, click, snap })
+  else await click('添加歌曲文件')
+  if (playerUi) {
+    await w.locator('[data-track="晚风来信"]').waitFor()
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async () => ({ response: 1 })
+    })
+    const [id] = (await read()).lists[0].ids
+    await send({ type: 'tags', ids: [id], patch: { artist: '林屿', album: '山海之间' } })
+  }
+  await w.locator('[data-track="晚风来信"]').dblclick()
+  await w.waitForFunction(() =>
+    document.querySelector('main > .ambient').dataset.art.includes('light://cover')
+  )
+  await w.waitForTimeout(1100)
+  await w.mouse.move(20, 24)
+  await snap('library')
+  if (process.argv.includes('--settings-ui')) {
+    await testSettings({ app, w, send, read, snap, click })
+  } else if (process.argv.includes('--tray-ui')) {
+    await testTray({ app, w, send, read, snap })
+  } else if (playerUi) {
+    await testPlayerUi({ app, w, click, snap, send, read })
+  } else if (process.argv.includes('--surfaces')) {
+    await testSurfaces({ app, w, send, read, snap, click })
+  } else if (lyricTest) {
+    await testLyrics({ w, send, read, snap, click })
+  } else if (process.argv.includes('--mini')) {
+    await testMini({ app, w, send, read, snap, click })
+  } else if (process.argv.includes('--forms')) {
+    await testForms({ app, w, send, read, snap, click, scale })
+  } else if (process.argv.includes('--spectrum')) {
+    await testSpectrum({ app, w, send, read, snap, click })
+  } else if (process.argv.includes('--desktop')) {
+    await testDesktop({ app, w, send, read, snap, click })
+  } else if (process.argv.includes('--components')) {
+    await testComponents({ app, w, send, read, snap, click })
+  } else if (process.argv.includes('--widgets')) {
+    await testWidgets({ app, w, send, read, snap, click })
+  } else {
+    await click('Now playing')
+    await w.waitForSelector('.line.now .word')
+    const state = await read()
+    await send({ type: 'settings', patch: { coverAccent: true } })
+    await send({ type: 'seek', time: 9, session: state.session })
+    await w.waitForFunction(() => +document.querySelector('#audio-system').dataset.clock > 10)
+    await w.mouse.move(15, 24)
+    await snap('playback')
+    assert.ok(
+      await w
+        .locator('.line.now')
+        .evaluate(
+          (el) => getComputedStyle(el).color !== getComputedStyle(document.querySelector('main')).color
+        )
+    )
+    assert.ok(
+      await w
+        .locator('.play .control-icon')
+        .first()
+        .evaluate((el) => getComputedStyle(el).maskImage !== 'none')
+    )
+    await click('暂停')
+    await send({ type: 'seek', time: 10.7, session: state.session })
+    await w.waitForFunction(
+      () => Math.abs(+document.querySelector('#audio-system').dataset.clock - 10.7) < 0.02
+    )
+    await w.waitForTimeout(650)
+    const focus = await w.locator('.line.now').evaluate((row) => {
+      const style = (el) => getComputedStyle(el.querySelector('.line-body'))
+      const word = getComputedStyle(row.querySelectorAll('.word')[3])
+      return {
+        clear: style(row).filter === 'none',
+        near: style(row.nextElementSibling).filter,
+        far: style(row.nextElementSibling.nextElementSibling).filter,
+        lift: word.translate,
+        glow: +word.getPropertyValue('--glow'),
+        scale: +word.scale
+      }
+    })
+    assert.ok(focus.clear && focus.near.startsWith('blur(') && focus.far !== focus.near)
+    assert.ok(focus.lift.includes('-') && focus.glow > 0.9 && focus.scale > 1)
+    await w.locator('.lyric-scroll').hover()
+    await w.mouse.wheel(0, 180)
+    await w.waitForSelector('.words .follow')
+    await w.waitForFunction(() =>
+      [...document.querySelectorAll('.line-body')].every((el) => getComputedStyle(el).filter === 'none')
+    )
+    await w.keyboard.press('Home')
+    await w.waitForSelector('.words .follow', { state: 'hidden' })
+    await w.mouse.move(15, 24)
+    assert.ok(
+      await w
+        .locator('.album .cover')
+        .evaluate((el) => Math.abs(el.getBoundingClientRect().width / el.offsetWidth - 0.8) < 0.01)
+    )
+    await click('设置')
+    await w.locator('.pref-grid nav button').nth(2).click()
+    const presets = w.locator('.picture-recipes button')
+    await presets.first().scrollIntoViewIfNeeded()
+    await w.locator('.pref-page').evaluate((el) => {
+      el.scrollTop =
+        el.querySelector('.picture-preview').getBoundingClientRect().y -
+        el.getBoundingClientRect().y +
+        el.scrollTop -
+        5
+    })
+    await w.waitForTimeout(300)
+    await snap('editor')
+    const paints = new Set()
+    for (let i = 0; i < 8; i++) {
+      await presets.nth(i).click()
+      const texture = (await read()).scenes.home.texture
+      await w.waitForFunction(
+        (t) => JSON.parse(document.querySelector('main > .ambient').dataset.art)[1] === t,
+        texture
+      )
+      await w.waitForTimeout(900)
+      paints.add(await hash())
+    }
+    assert.equal(paints.size, 8)
+    await presets.nth(3).click()
+    await w.locator('.pref-grid nav button').first().click()
+    assert.equal(await w.getByRole('slider', { name: /背景模糊/ }).inputValue(), '10')
+    await w.keyboard.press('Escape')
+    await w.mouse.move(20, 24)
+    await w.waitForTimeout(1100)
+    await snap('aurora')
+    await click('播放')
+    await w.waitForTimeout(600)
+    const a = await hash()
+    await w.waitForTimeout(400)
+    assert.notEqual(await hash(), a)
+    await click('暂停')
+    await w.waitForTimeout(2200)
+    const b = await hash()
+    await w.waitForTimeout(450)
+    assert.equal(await hash(), b)
+    const settings = (await read()).scenes.home
+    for (const texture of ['linear', 'radial', 'cloud']) {
+      await send({ type: 'picture', key: 'player', value: { ...settings, fade: 0, texture } })
+      await w.waitForFunction(
+        (t) => JSON.parse(document.querySelector('main > .ambient').dataset.art)[1] === t,
+        texture
+      )
+      paints.add(await hash())
+    }
+    assert.equal(paints.size, 11)
+    await send({ type: 'settings', patch: { spectrum: false } })
+    await click('播放')
+    for (const motion of ['still', 'rotate', 'tide', 'drift', 'audio', 'parallax']) {
+      const value = {
+        ...settings,
+        texture: motion === 'audio' ? 'vinyl' : 'fluid',
+        blur: motion === 'audio' ? 0 : 10,
+        brightness: 100,
+        temperature: 0,
+        strength: 100,
+        fade: 0,
+        speed: 160,
+        motion
+      }
+      await send({ type: 'picture', key: 'player', value })
+      await w.waitForTimeout(420)
+      const before = await hash()
+      if (motion === 'parallax') await w.mouse.move(1100, 690)
+      await w.waitForTimeout(520)
+      const after = await hash()
+      if (motion === 'still') assert.equal(before, after, motion)
+      else assert.notEqual(before, after, motion)
+      if (motion === 'audio') await snap('vinyl')
+    }
+    await send({
+      type: 'picture',
+      key: 'player',
+      value: { ...settings, texture: 'mesh', motion: 'flow', fade: 0 }
+    })
+    await send({ type: 'settings', patch: { reduce: true } })
+    await w.waitForTimeout(400)
+    const frozen = await hash()
+    await w.waitForTimeout(420)
+    assert.equal(await hash(), frozen)
+    assert.equal(await w.locator('.album .cover').evaluate((el) => el.getAnimations().length), 0)
+    assert.ok(
+      await w
+        .locator('.line.now .word')
+        .evaluateAll(
+          (words) =>
+            words.length > 0 &&
+            words.every(
+              (word) => !word.style.translate && !word.style.scale && !word.style.getPropertyValue('--glow')
+            )
+        )
+    )
+    assert.ok(
+      await w
+        .locator('.line-body')
+        .evaluateAll((rows) => rows.every((el) => getComputedStyle(el).filter === 'none'))
+    )
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((b) => b.webContents.getURL().endsWith('#main'))
+        .setContentSize(800, 650)
+    )
+    await w.waitForSelector('.playpage.stack')
+    await snap('narrow')
+    // A still scene should change during the crossfade and settle on the new palette.
+    await send({
+      type: 'picture',
+      key: 'player',
+      value: { ...settings, texture: 'fluid', motion: 'still', fade: 800 }
+    })
+    await send({ type: 'settings', patch: { reduce: false } })
+    await w.waitForTimeout(1000)
+    const firstCover = await surface.getAttribute('data-art')
+    const oldFrame = await hash()
+    const accent = () => w.locator('main').evaluate((el) => el.style.getPropertyValue('--accent'))
+    const oldAccent = await accent()
+    await click('下一首')
+    await w.waitForFunction(
+      (old) => document.querySelector('main > .ambient').dataset.art !== old,
+      firstCover
+    )
+    await w.waitForTimeout(300)
+    const during = await hash()
+    await w.waitForTimeout(700)
+    const newFrame = await hash()
+    assert.equal(new Set([oldFrame, during, newFrame]).size, 3)
+    assert.notEqual(await accent(), oldAccent)
+    await w.waitForTimeout(250)
+    assert.equal(await hash(), newFrame)
+    console.log(
+      'PASS 11 backgrounds, 7 motion modes, cover palette and crossfade, lyrics, spring, suspension, reduced motion and narrow window'
+    )
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await app.close()
+}

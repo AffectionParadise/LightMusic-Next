@@ -1,0 +1,538 @@
+{
+  "themes": [
+    {
+      "id": "default",
+      "nameKey": "default",
+      "background": "#151A23",
+      "mode": "DARK",
+      "image": "default.png",
+      "colors": {
+        "textPrimary": "#EFF4FC",
+        "accent": "#83B9FF"
+      },
+      "zh": "默认",
+      "en": "Default"
+    },
+    {
+      "id": "day",
+      "nameKey": "day",
+      "background": "#F4F6FA",
+      "mode": "LIGHT",
+      "image": "day.jpg",
+      "colors": {
+        "textPrimary": "#222A36",
+        "accent": "#326FD1"
+      },
+      "zh": "白天",
+      "en": "Day"
+    },
+    {
+      "id": "night",
+      "nameKey": "night",
+      "background": "#101218",
+      "mode": "DARK",
+      "image": "night.jpg",
+      "colors": {
+        "textPrimary": "#F3F1EB",
+        "accent": "#E7C987"
+      },
+      "zh": "夜晚",
+      "en": "Night"
+    },
+    {
+      "id": "spring",
+      "nameKey": "spring",
+      "background": "#15251F",
+      "mode": "DARK",
+      "image": "spring.jpg",
+      "colors": {
+        "textPrimary": "#ECF7EF",
+        "accent": "#91DCAF"
+      },
+      "zh": "春",
+      "en": "Spring"
+    },
+    {
+      "id": "summer",
+      "nameKey": "summer",
+      "background": "#122331",
+      "mode": "DARK",
+      "image": "summer.jpg",
+      "colors": {
+        "textPrimary": "#EDF7FF",
+        "accent": "#68C9F5"
+      },
+      "zh": "夏",
+      "en": "Summer"
+    },
+    {
+      "id": "autumn",
+      "nameKey": "autumn",
+      "background": "#2A201B",
+      "mode": "DARK",
+      "image": "autumn.jpg",
+      "colors": {
+        "textPrimary": "#FAF1E8",
+        "accent": "#EAB17B"
+      },
+      "zh": "秋",
+      "en": "Autumn"
+    },
+    {
+      "id": "winter",
+      "nameKey": "winter",
+      "background": "#17202C",
+      "mode": "DARK",
+      "image": "winter.jpg",
+      "colors": {
+        "textPrimary": "#EFF5FC",
+        "accent": "#AECDF9"
+      },
+      "zh": "冬",
+      "en": "Winter"
+    },
+    {
+      "id": "pinkParadise",
+      "nameKey": "pinkParadise",
+      "background": "#30202B",
+      "mode": "DARK",
+      "image": "pinkParadise.jpg",
+      "colors": {
+        "textPrimary": "#FFF0F6",
+        "accent": "#F69ABB"
+      },
+      "zh": "粉红天堂",
+      "en": "Pink paradise"
+    },
+    {
+      "id": "minimalism",
+      "nameKey": "minimalism",
+      "background": "#F5F3F0",
+      "mode": "LIGHT",
+      "image": "minimalism.jpg",
+      "colors": {
+        "textPrimary": "#292824",
+        "accent": "#8D5949"
+      },
+      "zh": "极简主义",
+      "en": "Minimalism"
+    },
+    {
+      "id": "abstractLandscape",
+      "nameKey": "abstractLandscape",
+      "background": "#241D31",
+      "mode": "DARK",
+      "image": "abstractLandscape.jpg",
+      "colors": {
+        "textPrimary": "#F6EDFF",
+        "accent": "#C8A0F5"
+      },
+      "zh": "抽象风景",
+      "en": "Abstract landscape"
+    },
+    {
+      "id": "sunsetOcean",
+      "nameKey": "sunsetOcean",
+      "background": "#172A32",
+      "mode": "DARK",
+      "image": "sunsetOcean.jpg",
+      "colors": {
+        "textPrimary": "#F0F8FA",
+        "accent": "#F3B681"
+      },
+      "zh": "落日海洋",
+      "en": "Sunset ocean"
+    },
+    {
+      "id": "starrySunset",
+      "nameKey": "starrySunset",
+      "background": "#1B1C35",
+      "mode": "DARK",
+      "image": "starrySunset.jpg",
+      "colors": {
+        "textPrimary": "#F2F1FF",
+        "accent": "#BAA5FF"
+      },
+      "zh": "落日星空",
+      "en": "Starry sunset"
+    },
+    {
+      "id": "coniferousForest",
+      "nameKey": "coniferousForest",
+      "background": "#14251F",
+      "mode": "DARK",
+      "image": "coniferousForest.jpg",
+      "colors": {
+        "textPrimary": "#EBF4EE",
+        "accent": "#84C9A3"
+      },
+      "zh": "针叶林",
+      "en": "Coniferous forest"
+    },
+    {
+      "id": "she",
+      "nameKey": "she",
+      "background": "#2C2029",
+      "mode": "DARK",
+      "image": "she.jpg",
+      "colors": {
+        "textPrimary": "#F8EDF3",
+        "accent": "#E6A1B6"
+      },
+      "zh": "她",
+      "en": "She"
+    },
+    {
+      "id": "luming",
+      "nameKey": "luming",
+      "background": "#26251E",
+      "mode": "DARK",
+      "image": "luming.jpg",
+      "colors": {
+        "textPrimary": "#F4F1E5",
+        "accent": "#D2C38C"
+      },
+      "zh": "鹿鸣",
+      "en": "Lu ming"
+    },
+    {
+      "id": "yourName",
+      "nameKey": "yourName",
+      "background": "#172039",
+      "mode": "DARK",
+      "image": "yourName.jpg",
+      "colors": {
+        "textPrimary": "#EDF2FF",
+        "accent": "#91B1FC"
+      },
+      "zh": "你的名字",
+      "en": "Your name"
+    },
+    {
+      "id": "deepSea",
+      "nameKey": "deepSea",
+      "background": "#091D2A",
+      "mode": "DARK",
+      "image": "deepSea.jpg",
+      "colors": {
+        "textPrimary": "#E4F5FA",
+        "accent": "#52CCDA"
+      },
+      "zh": "深海",
+      "en": "Deep sea"
+    },
+    {
+      "id": "brook",
+      "nameKey": "brook",
+      "background": "#132925",
+      "mode": "DARK",
+      "image": "brook.jpg",
+      "colors": {
+        "textPrimary": "#E8F5F0",
+        "accent": "#76D9BF"
+      },
+      "zh": "林间小溪",
+      "en": "Brook"
+    },
+    {
+      "id": "happyNewYear",
+      "nameKey": "happyNewYear",
+      "background": "#321A21",
+      "mode": "DARK",
+      "image": "happyNewYear.jpg",
+      "colors": {
+        "textPrimary": "#FFF0E5",
+        "accent": "#F4C576"
+      },
+      "zh": "新年快乐",
+      "en": "Happy new year"
+    }
+  ],
+  "styles": [
+    {
+      "id": "normal",
+      "zh": "普通",
+      "en": "Normal"
+    },
+    {
+      "id": "sonnet",
+      "zh": "商籁",
+      "en": "Sonnet"
+    },
+    {
+      "id": "tempera",
+      "zh": "凝彩",
+      "en": "Tempera"
+    },
+    {
+      "id": "lumiere",
+      "zh": "绘光",
+      "en": "Lumiere"
+    },
+    {
+      "id": "hanabi",
+      "zh": "花火",
+      "en": "Hanabi"
+    },
+    {
+      "id": "machi",
+      "zh": "町景",
+      "en": "Machi"
+    },
+    {
+      "id": "nebbia",
+      "zh": "雾笺",
+      "en": "Nebbia"
+    },
+    {
+      "id": "metaphor",
+      "zh": "隐喻",
+      "en": "Metaphor"
+    },
+    {
+      "id": "classic",
+      "zh": "流光",
+      "en": "Luminous"
+    },
+    {
+      "id": "cadenza",
+      "zh": "心象",
+      "en": "Mindscape"
+    },
+    {
+      "id": "partita",
+      "zh": "云阶",
+      "en": "Partita"
+    },
+    {
+      "id": "fume",
+      "zh": "浮名",
+      "en": "Fume"
+    },
+    {
+      "id": "tilt",
+      "zh": "倾诉",
+      "en": "Tilt"
+    },
+    {
+      "id": "claddagh",
+      "zh": "回环",
+      "en": "Claddagh"
+    },
+    {
+      "id": "monet",
+      "zh": "莫奈",
+      "en": "Monet"
+    },
+    {
+      "id": "pendolo",
+      "zh": "时计",
+      "en": "Pendolo"
+    },
+    {
+      "id": "cappella",
+      "zh": "群唱",
+      "en": "Cappella"
+    },
+    {
+      "id": "diorama",
+      "zh": "镜台",
+      "en": "Diorama"
+    },
+    {
+      "id": "mod:visualizer52hz:rings",
+      "zh": "52Hz",
+      "en": "52Hz"
+    },
+    {
+      "id": "mod:iron-time:iron-time",
+      "zh": "IronTime",
+      "en": "IronTime"
+    },
+    {
+      "id": "mod:lizi-001-particles:stage",
+      "zh": "粒子歌词",
+      "en": "Particle Lyrics"
+    },
+    {
+      "id": "mod:lizi-002-starfield:stage",
+      "zh": "星际歌词",
+      "en": "Starfield"
+    },
+    {
+      "id": "mod:lizi-010-embers:stage",
+      "zh": "余烬",
+      "en": "Embers"
+    },
+    {
+      "id": "mod:lizi-031-cube:stage",
+      "zh": "CSS 立方体",
+      "en": "CSS Cube"
+    },
+    {
+      "id": "mod:lizi-067-etch:stage",
+      "zh": "电蚀刻痕",
+      "en": "Arc Etch"
+    },
+    {
+      "id": "mod:lizi-083-frost:stage",
+      "zh": "霜花结晶",
+      "en": "Frost"
+    },
+    {
+      "id": "mod:lizi-099-bioluma:stage",
+      "zh": "生物荧光",
+      "en": "Bioluminescence"
+    },
+    {
+      "id": "mod:lizi-510-blockwall:stage",
+      "zh": "积木字墙",
+      "en": "Block Wall"
+    },
+    {
+      "id": "mod:lizi-542-thunderhead:stage",
+      "zh": "雷暴云砧",
+      "en": "Thunderhead"
+    },
+    {
+      "id": "mod:lizi-552-rainpavilion:stage",
+      "zh": "烟雨江南",
+      "en": "Rain Pavilion"
+    },
+    {
+      "id": "mod:lizi-559-highway:stage",
+      "zh": "落日公路",
+      "en": "Sunset Highway"
+    },
+    {
+      "id": "mod:lizi-561-popart:stage",
+      "zh": "波普网点",
+      "en": "Halftone Pop"
+    },
+    {
+      "id": "mod:lizi-563-arcade:stage",
+      "zh": "体素街机",
+      "en": "Voxel Arcade"
+    },
+    {
+      "id": "mod:lizi-582-tunnel:stage",
+      "zh": "隧道远光",
+      "en": "Tunnel Headlight"
+    },
+    {
+      "id": "mod:lizi-604-noir:stage",
+      "zh": "黑色电影",
+      "en": "Noir Blinds"
+    },
+    {
+      "id": "mod:lizi-614-portal:stage",
+      "zh": "非欧传送门",
+      "en": "Portal Rooms"
+    },
+    {
+      "id": "mod:lizi-617-underwater:stage",
+      "zh": "水底教室",
+      "en": "Underwater Classroom"
+    },
+    {
+      "id": "mod:lizi-621-overpass:stage",
+      "zh": "末日高架",
+      "en": "Apocalyptic Overpass"
+    },
+    {
+      "id": "mod:lizi-628-paperflash:stage",
+      "zh": "纸页快闪",
+      "en": "Paper Flash"
+    },
+    {
+      "id": "mod:lizi-629-motionpath:stage",
+      "zh": "运动路径",
+      "en": "Motion Path"
+    },
+    {
+      "id": "mod:lizi-631-startrack:stage",
+      "zh": "星轨跟拍",
+      "en": "Stellar Tracking"
+    },
+    {
+      "id": "mod:go-code-lyrics:editor",
+      "zh": "代码编辑器",
+      "en": "Go Code"
+    },
+    {
+      "id": "mod:miside-drop:miside-drop",
+      "zh": "立体掉落",
+      "en": "3D Drop"
+    },
+    {
+      "id": "mod:wave-light:wave-light",
+      "zh": "动感波光",
+      "en": "Wave Light"
+    },
+    {
+      "id": "mod:zichao:zichao",
+      "zh": "字潮",
+      "en": "Word Tide"
+    },
+    {
+      "id": "mod:cinerama:cinerama-screen",
+      "zh": "巨幕",
+      "en": "Cinerama"
+    },
+    {
+      "id": "mod:lizi-imessage-504:delivered",
+      "zh": "已发送",
+      "en": "Delivered"
+    },
+    {
+      "id": "mod:room:room",
+      "zh": "房间",
+      "en": "Room"
+    },
+    {
+      "id": "mod:visualizer-prompt:prompt",
+      "zh": "提示词",
+      "en": "Prompt"
+    },
+    {
+      "id": "mod:visualizer-kinetic:kinetic",
+      "zh": "文字 PV",
+      "en": "Kinetic Text"
+    },
+    {
+      "id": "mod:wenflash:wenflash",
+      "zh": "文闪",
+      "en": "Wenflash"
+    },
+    {
+      "id": "mod:stardrift:stardrift",
+      "zh": "星潮·银河",
+      "en": "Stardrift"
+    },
+    {
+      "id": "mod:letterpress:letterpress",
+      "zh": "活字印刷",
+      "en": "Letterpress"
+    },
+    {
+      "id": "mod:sweet-lyrics:sweet-lyrics",
+      "zh": "甜甜歌词",
+      "en": "Sweet Lyrics"
+    },
+    {
+      "id": "mod:huajian:stage",
+      "zh": "花笺",
+      "en": "Huajian"
+    },
+    {
+      "id": "mod:vinyl-disc:disc",
+      "zh": "黑胶唱片",
+      "en": "Vinyl Disc"
+    },
+    {
+      "id": "mod:visualizer-jump:jump-course",
+      "zh": "跳一跳",
+      "en": "Hopscotch"
+    }
+  ]
+}

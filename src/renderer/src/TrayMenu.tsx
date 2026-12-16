@@ -1,0 +1,161 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { Check, Crosshair, Lock, LockOpen, PanelTop, Power } from 'lucide-react'
+import type { TrayView } from '../../shared/tray'
+import { Icon } from './Controls'
+import fallback from '../../../resources/icon/brand/cover.svg'
+import './tray.css'
+
+const send = window.light.tray
+
+export function TrayMenu() {
+  const [view, update] = useState<TrayView>()
+  const [closing, close] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const off = window.light.onTray((next) => {
+      close(!next)
+      if (next) update(next)
+    })
+    send('ready')
+    return off
+  }, [])
+  const visible = !!view && !closing
+  useLayoutEffect(() => {
+    if (visible) root.current?.querySelector<HTMLButtonElement>('.tray-play:enabled, .tray-open')?.focus()
+  }, [visible])
+  if (!view) return null
+  const { en, track, playing, liked, locked, desktop } = view
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const lock = locked ? cn('解锁桌面歌词', 'Unlock lyrics') : cn('锁定桌面歌词', 'Lock lyrics')
+  const reset = cn('移回桌面歌词', 'Recenter lyrics')
+  function navigate(e: KeyboardEvent) {
+    if (e.key === 'Escape') return send('dismiss')
+    const buttons = Array.from(root.current!.querySelectorAll('button:enabled')) as HTMLButtonElement[]
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const n = buttons.length
+    const next = (i + 1) % n
+    const prev = (i - 1 + n) % n
+    const index = new Map([
+      ['ArrowLeft', prev],
+      ['ArrowUp', prev],
+      ['ArrowRight', next],
+      ['ArrowDown', next],
+      ['Home', 0],
+      ['End', n - 1],
+      ['Tab', e.shiftKey ? prev : next]
+    ]).get(e.key)
+    if (index === undefined) return
+    e.preventDefault()
+    buttons[index].focus()
+  }
+  return (
+    <main
+      className={'tray-window' + (view.reduce ? ' reduce' : '') + (closing ? ' closing' : '')}
+      style={
+        { '--base': view.background, '--fg': view.foreground, '--accent': view.accent } as CSSProperties
+      }
+      onKeyDown={navigate}
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) send('dismiss')
+      }}
+    >
+      <div
+        className="tray-menu"
+        role="dialog"
+        aria-label={cn('轻音托盘菜单', 'LightMusic tray menu')}
+        ref={root}
+      >
+        <div className="tray-record">
+          <img
+            alt=""
+            src={track?.cover || fallback}
+            onError={(e) => {
+              e.currentTarget.src = fallback
+            }}
+          />
+          <div className="song">
+            <strong title={track?.title}>{track?.title || cn('轻音', 'LightMusic')}</strong>
+            <span>
+              {track
+                ? track.artist || (playing ? cn('正在播放', 'Playing') : cn('已暂停', 'Paused'))
+                : cn('尚未播放', 'Nothing playing')}
+            </span>
+          </div>
+          <button
+            disabled={!track}
+            aria-pressed={liked}
+            aria-label={liked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Like')}
+            onClick={() => send('like')}
+          >
+            <Icon name={liked ? 'favorited' : 'favorite'} />
+          </button>
+        </div>
+        <div className="tray-controls">
+          <button disabled={!track} aria-label={cn('上一首', 'Previous')} onClick={() => send('previous')}>
+            <Icon name="previous" />
+          </button>
+          <button
+            className="tray-play"
+            disabled={!view.available}
+            aria-label={playing ? cn('暂停', 'Pause') : cn('播放', 'Play')}
+            onClick={() => send('toggle')}
+          >
+            <Icon name={playing ? 'pauseSolid' : 'playSolid'} />
+          </button>
+          <button disabled={!track} aria-label={cn('下一首', 'Next')} onClick={() => send('next')}>
+            <Icon name="next" />
+          </button>
+        </div>
+        <div className="tray-list">
+          <button className="tray-open" onClick={() => send('main')}>
+            <PanelTop />
+            {cn('打开轻音', 'Open LightMusic')}
+          </button>
+          <button aria-pressed={view.mini} onClick={() => send('mini')}>
+            <Icon name="mini" />
+            {cn('迷你模式', 'Mini player')}
+            {view.mini && <Check className="tray-check" />}
+          </button>
+          <div className="tray-lyrics">
+            <button aria-pressed={desktop} onClick={() => send('desktop')}>
+              <Icon name="desktop" />
+              {cn('桌面歌词', 'Desktop lyrics')}
+              {desktop && <Check className="tray-check" />}
+            </button>
+            {desktop && (
+              <>
+                <button
+                  className="tray-tool"
+                  aria-label={lock}
+                  title={lock}
+                  aria-pressed={locked}
+                  onClick={() => send('lock')}
+                >
+                  {locked ? <Lock /> : <LockOpen />}
+                </button>
+                <button
+                  className="tray-tool"
+                  aria-label={reset}
+                  title={reset}
+                  onClick={() => send('recenter')}
+                >
+                  <Crosshair />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="tray-bottom">
+          <button onClick={() => send('settings')}>
+            <Icon name="settings" />
+            {cn('设置', 'Settings')}
+          </button>
+          <button className="tray-quit" onClick={() => send('quit')}>
+            <Power />
+            {cn('退出轻音', 'Quit LightMusic')}
+          </button>
+        </div>
+      </div>
+    </main>
+  )
+}

@@ -1,0 +1,100 @@
+import { app, dialog, type BrowserWindow } from 'electron'
+import { join, dirname, basename } from 'node:path'
+import { createRequire } from 'node:module'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+type Config = { publicKey: string; url: string }
+type Info = { notes: string; version: string }
+type Updater = {
+  check(c: Config, v: string): Promise<{ m: Info | null; envelope: string }>
+  download(dir: string, c: Config, v: string, envelope: string): Promise<string>
+  prepare(dir: string, stage: string, c: Config, v: string): Promise<void>
+}
+const dir = dirname(process.execPath)
+let busy = false
+export function acknowledge(w: BrowserWindow) {
+  const token = process.env.LIGHTMUSIC_CONFIRM
+  if (!app.isPackaged || !token || !/^[a-f0-9]{32}$/.test(token)) return
+  delete process.env.LIGHTMUSIC_CONFIRM
+  setTimeout(async () => {
+    try {
+      if (
+        !w.isDestroyed() &&
+        (await w.webContents.executeJavaScript('Boolean(document.querySelector("main"))'))
+      )
+        writeFileSync(join(dir, '.ready-' + token), app.getVersion(), { flag: 'wx' })
+    } catch {
+      /* The broker rolls back if startup fails. */
+    }
+  }, 3000)
+}
+export async function checkUpdate(
+  w: BrowserWindow,
+  root: string,
+  profile: string,
+  en: boolean,
+  progress: (m: string) => void
+) {
+  const t = (zh: string, english: string) => (en ? english : zh)
+  if (busy) return
+  busy = true
+  try {
+    const config: Config = JSON.parse(readFileSync(join(root, 'update.json'), 'utf8'))
+    if (!config.url || !config.publicKey)
+      return progress(t('此版本尚未配置签名发布源', 'No signed release source configured'))
+    if (!app.isPackaged || !existsSync(join(dir, 'portable.flag')))
+      return progress(t('仅支持便携版更新', 'Portable releases only'))
+    const api = createRequire(import.meta.url)(join(root, 'update.cjs')) as Updater
+    const current = app.getVersion()
+    progress(t('检查更新中…', 'Checking…'))
+    const { m, envelope } = await api.check(config, current)
+    if (!m) return progress(t('已经是最新版本', 'Up to date'))
+    const record = join(profile, 'pending-update.json')
+    let stage = ''
+    if (existsSync(record)) {
+      try {
+        const saved = JSON.parse(readFileSync(record, 'utf8'))
+        if (saved.envelope === envelope && /^\.lightmusic-[a-zA-Z0-9]{6}$/.test(saved.name)) {
+          const path = join(dirname(dir), saved.name)
+          if (existsSync(path) && !existsSync(join(path, 'fresh')) && !existsSync(join(path, 'broker')))
+            stage = path
+        }
+      } catch {
+        /* Ignore an incomplete pending record. */
+      }
+    }
+    if (!stage) {
+      const answer = await dialog.showMessageBox(w, {
+        message: 'LightMusic ' + m.version,
+        detail: m.notes,
+        buttons: [t('下载更新', 'Download'), t('稍后', 'Later')],
+        cancelId: 1
+      })
+      if (answer.response !== 0) return progress(t('可用版本 ', 'Available ') + m.version)
+      progress(t('正在下载并校验…', 'Downloading and verifying…'))
+      stage = await api.download(dir, config, current, envelope)
+      writeFileSync(record, JSON.stringify({ envelope, name: basename(stage) }))
+    }
+    progress(t('下次检查时可以继续安装 ', 'Ready to install on the next check ') + m.version)
+    if (
+      (
+        await dialog.showMessageBox(w, {
+          message: 'LightMusic ' + m.version,
+          detail: m.notes,
+          buttons: [t('重启并安装', 'Restart and install'), t('稍后安装', 'Later')],
+          cancelId: 1
+        })
+      ).response !== 0
+    )
+      return
+    progress(t('正在准备安装…', 'Preparing installation…'))
+    await api.prepare(dir, stage, config, current)
+    app.quit()
+  } catch (e) {
+    progress(
+      t('更新失败，当前安装未更改', 'Update failed. Installation unchanged') +
+        (e instanceof Error && /^[\u4e00-\u9fa5 ]+$/.test(e.message) ? ' · ' + e.message : '')
+    )
+  } finally {
+    busy = false
+  }
+}

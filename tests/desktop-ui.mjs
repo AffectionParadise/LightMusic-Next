@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict'
+
+export async function testDesktop({ app, w, send, read, snap, click }) {
+  const set = (patch) => send({ type: 'settings', patch })
+  const bounds = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((win) => win.webContents.getURL().endsWith('#desktop'))
+        .getBounds()
+    )
+  await click('暂停')
+  await set({
+    deskMode: 'next',
+    deskBackground: 'soft',
+    deskSize: 42,
+    deskTitle: true,
+    deskSimulate: true,
+    deskShade: 80
+  })
+  await send({ type: 'seek', session: (await read()).session, time: 10.75 })
+  const upcoming = app.waitForEvent('window')
+  await send({ type: 'desktop' })
+  const desk = await upcoming
+  const errors = []
+  desk.on('pageerror', (e) => errors.push(e.message))
+  desk.setDefaultTimeout(6000)
+  const $ = (sel) => desk.locator(sel)
+  await $('.desk-view .word').first().waitFor()
+  const wait = (ms = 320) => desk.waitForTimeout(ms)
+  await wait()
+  const row = $('.desk-lines > .desktop-line').first()
+  const progress = () =>
+    row.evaluate((el) =>
+      [...el.querySelectorAll('.word')].map((word) => parseFloat(word.style.getPropertyValue('--progress')))
+    )
+  const p = await progress()
+  assert.ok(p.some((value) => value > 0 && value < 100))
+  assert.equal(await row.evaluate((el) => getComputedStyle(el).userSelect), 'none')
+  assert.match(await $('.desk-sub').textContent(), /星光/)
+  await snap('desktop-follow', desk)
+  await wait()
+  assert.deepEqual(await progress(), p)
+  const actualY = async () => (await bounds()).y + (await row.boundingBox()).y
+  const originalY = await actualY()
+  await $('.desk-reading').hover()
+  await $('.desktop.editing').waitFor()
+  await desk.getByTitle('显示选项').click()
+  await $('.desk-choices').waitFor()
+  await wait()
+  assert.ok(Math.abs(originalY - (await actualY())) <= 2, 'opening toolbar must preserve screen baseline')
+  const panel = await $('.desk-choices').boundingBox()
+  const bar = await $('.desk-bar').boundingBox()
+  const lyric = await row.boundingBox()
+  assert.ok(panel.y >= 0 && panel.y + panel.height <= bar.y && bar.y + bar.height <= lyric.y)
+  await snap('desktop-edit', desk)
+  await desk.keyboard.press('Escape')
+  await $('.desk-choices').waitFor({ state: 'detached' })
+  await wait()
+  const before = await bounds()
+  const rect = await $('.desk-reading').boundingBox()
+  const x = rect.width / 2,
+    y = rect.y + rect.height / 2
+  await desk.mouse.move(x, y)
+  await desk.keyboard.down('Shift')
+  await desk.mouse.down()
+  await desk.mouse.move(x - 50, y - 20)
+  await desk.mouse.up()
+  await desk.keyboard.up('Shift')
+  await wait()
+  const after = await bounds()
+  assert.ok(
+    after.x < before.x && Math.abs(after.y - before.y) <= 1,
+    'Shift drag must only move horizontally'
+  )
+  const edge = await $('[data-edge=right]').boundingBox()
+  await desk.mouse.move(edge.x + edge.width / 2, y)
+  await desk.mouse.down()
+  await desk.mouse.move(edge.x - 60, y)
+  await desk.mouse.up()
+  await wait()
+  assert.ok((await bounds()).width < after.width, 'resize via right handle')
+  await desk.getByTitle('锁定', { exact: true }).click()
+  await $('.desktop.locked').waitFor()
+  assert.equal(await $('.desk-tools').count(), 0)
+  await $('.desk-lock-hint').waitFor()
+  await click('歌词选项')
+  await w.getByText('解锁桌面歌词', { exact: true }).click()
+  await $('.desktop:not(.locked)').waitFor()
+  await send({ type: 'recenter' })
+  await wait()
+  assert.ok(Math.abs((await bounds()).x - before.x) <= 1)
+  await set({ deskSize: 70, deskMode: 'dual', deskBackground: 'contrast', reduce: true })
+  await $('.desk-view.contrast.single').waitFor()
+  await wait()
+  assert.equal(await $('.desk-sub').count(), 0)
+  assert.equal(await desk.evaluate(() => document.getAnimations().length), 0)
+  await snap('desktop-contrast', desk)
+  await set({ deskSize: 40, deskMode: 'single', deskBackground: 'clear', deskTitle: false, reduce: false })
+  await desk.addStyleTag({ content: 'body{background:#f5f6f8!important}' })
+  await wait()
+  await snap('desktop-on-white', desk)
+  await send({ type: 'toggle' })
+  await desk.waitForFunction(() => document.querySelector('.desk-view.playing'))
+  await wait(700)
+  assert.notDeepEqual(await progress(), p)
+  await send({ type: 'desktop' })
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS desktop word clock, pause, anchored toolbar, move, resize, lock, recenter and subtitle fallback'
+  )
+}

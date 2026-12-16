@@ -1,0 +1,19 @@
+/LightMusic-Java/
+/node_modules/
+/out/
+/dist/
+/.electron-cache/
+/.scratch/
+/coverage/
+*.log
+.env*
+*.tsbuildinfo
+/x.includes*
+*.pem
+*.key
+*.pfx
+*.p12
+/release/
+/CODEX-ELECTRON-REMAKE.md
+/LightMusic Data/
+/lx-source.json

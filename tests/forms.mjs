@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict'
+
+// Run the same controls at actual Chromium device scale factors, including 125%.
+export async function testForms({ app, w, send, read, snap, click, scale }) {
+  const $ = (s) => w.locator(s)
+  const set = (patch) => send({ type: 'settings', patch })
+  const shot = async (name, page = w) => {
+    await page.waitForTimeout(320)
+    await snap('forms-' + scale + '-' + name, page)
+  }
+  // Both orientations share the same geometric bounds, including centered gains.
+  const verifyRails = async (selector, glow = false, page = w) => {
+    const rails = await page.locator(selector).evaluateAll((els) =>
+      els.map((el) => {
+        const css = getComputedStyle(el)
+        const knob = parseFloat(css.getPropertyValue('--knob'))
+        const vertical = el.getAttribute('aria-orientation') === 'vertical'
+        const size = vertical ? 'height' : 'width'
+        const travel = parseFloat(css[size]) - knob
+        const start = Number(css.getPropertyValue('--origin'))
+        const end = (+el.value - Number(el.min)) / (Number(el.max) - Number(el.min))
+        const track = getComputedStyle(el, '::before')
+        const fill = getComputedStyle(el, '::after')
+        return [
+          Math.abs(parseFloat(track[size]) - travel),
+          Math.abs(parseFloat(fill[size]) - travel * Math.abs(start - end)),
+          fill.backgroundImage === 'none' &&
+            fill.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+            track.boxShadow === 'none' &&
+            fill.boxShadow === 'none',
+          Boolean(css.getPropertyValue('--thumb-glow').trim())
+        ]
+      })
+    )
+    assert.ok(rails.length > 0)
+    for (const [total, filled, flat, lit] of rails) {
+      assert.ok(total < 1 && filled < 1, selector + ' alignment ' + [total, filled])
+      assert.ok(flat, selector + ' should have a solid fill and unlit track')
+      assert.equal(lit, glow, selector + ' thumb light')
+    }
+  }
+  const verifySwitches = async () => {
+    const states = await $('.pref-page input[type=checkbox]').evaluateAll((els) =>
+      els.map((el) => {
+        const knob = getComputedStyle(el, '::after')
+        const move = new DOMMatrix(knob.transform === 'none' ? undefined : knob.transform).m41
+        const x = parseFloat(knob.left) + move,
+          y = parseFloat(knob.top)
+        const width = parseFloat(knob.width),
+          height = parseFloat(knob.height)
+        return {
+          on: el.checked,
+          ok:
+            knob.maskImage === 'none' &&
+            knob.backgroundImage === 'none' &&
+            knob.boxShadow === 'none' &&
+            getComputedStyle(el).backgroundImage === 'none' &&
+            getComputedStyle(el).boxShadow === 'none' &&
+            knob.borderRadius === '50%' &&
+            width === height &&
+            Math.min(x, y, el.clientWidth - x - width, el.clientHeight - y - height) >= 2 &&
+            (el.checked ? x > el.clientWidth / 2 - 2 : x < 4)
+        }
+      })
+    )
+    assert.ok(states.every((s) => s.ok))
+    assert.equal(new Set(states.map((s) => s.on)).size, 2)
+  }
+  await click('暂停')
+  await w.waitForTimeout(350)
+  assert.equal(await w.evaluate(() => devicePixelRatio), scale)
+  await send({ type: 'seek', time: 25, session: (await read()).session })
+  await set({
+    followOS: false,
+    theme: 'default',
+    corners: 'normal',
+    reduce: false,
+    blur: 56,
+    shade: 42,
+    volume: 0.58,
+    hotSearch: false,
+    suggest: false
+  })
+  await shot('player')
+  await verifyRails('.progress input:visible', true)
+  await verifyRails('.volume input:visible', true)
+  await click('设置')
+  const radius = $('.pref-page select').first()
+  const toggle = $('.pref-page input[type=checkbox]').first()
+  const wheel = $('.pref-page .lm-slider').first()
+  const open = async () => {
+    await radius.click()
+    await w.waitForSelector('.pref-page select:open')
+    assert.ok(
+      await radius.evaluate((el) => {
+        const button = getComputedStyle(el)
+        const popup = getComputedStyle(el, '::picker(select)')
+        return (
+          button.backgroundImage === 'none' &&
+          button.boxShadow === 'none' &&
+          popup.backdropFilter === 'none' &&
+          popup.backgroundImage === 'none'
+        )
+      })
+    )
+  }
+  await wheel.hover()
+  await shot('settings')
+  await verifySwitches()
+  await verifyRails('.pref-page .lm-slider')
+  await open()
+  await shot('picker')
+  await w.keyboard.press('Escape')
+  await w.waitForTimeout(220)
+  assert.ok(await radius.isVisible(), 'Escape should dismiss only the dropdown')
+  assert.equal(await radius.inputValue(), 'normal')
+  await open()
+  await radius.locator('option[value=large]').click()
+  await w.waitForSelector('.corners-large')
+  await toggle.click()
+  await w.mouse.move(12, 20)
+  await shot('large')
+  await verifySwitches()
+  for (const [key, value] of [
+    ['End', '600'],
+    ['Home', '40']
+  ]) {
+    await wheel.press(key)
+    await w.waitForFunction((v) => document.querySelector('.pref-page .lm-slider').value === v, value)
+    await verifyRails('.pref-page .lm-slider')
+  }
+  await set({ wheelStep: 200 })
+  await set({ theme: 'day', reduce: true, corners: 'small' })
+  await w.waitForSelector('main.light.reduce.corners-small')
+  await shot('light')
+  await verifySwitches()
+  await verifyRails('.pref-page .lm-slider')
+  await open()
+  await shot('light-picker')
+  await w.keyboard.press('ArrowDown')
+  await w.keyboard.press('Enter')
+  await w.waitForSelector('.corners-normal')
+  await w.keyboard.press('Escape')
+  await $('.dialog').waitFor({ state: 'hidden' })
+  await shot('player-light')
+  await set({ theme: 'default', reduce: false, eq: [6, 3, 0, -3, -6, 1, 3, 5, 4, 2] })
+  await click('音效')
+  const band = $('.eq input').nth(4)
+  await band.hover()
+  await shot('sound')
+  await verifyRails('.eq input')
+  await w.keyboard.press('Escape')
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((x) => x.webContents.getURL().endsWith('#main'))
+      .setContentSize(740, 560)
+  )
+  await $('aside .nav').filter({ hasText: '搜索' }).click()
+  await $('.source-picker select').click()
+  await $('select:open').waitFor()
+  await shot('sources')
+  const icons = await $('.source-picker option').evaluateAll((options) =>
+    Object.fromEntries(
+      options.map((option) => {
+        const style = getComputedStyle(option, '::before')
+        return [option.value, option.value === 'ALL' ? style.maskImage : style.backgroundImage]
+      })
+    )
+  )
+  assert.equal(new Set(Object.values(icons)).size, 20)
+  for (const [id, icon] of Object.entries(icons)) assert.match(icon, /^url\(/, id)
+  await w.keyboard.press('Escape')
+  await $('.source-picker select').selectOption('NC')
+  assert.equal(
+    await $('.source-picker').evaluate((el) => getComputedStyle(el, '::before').backgroundImage),
+    icons.NC
+  )
+  await $('.source-picker select').selectOption('ALL')
+  await $('.search-type select').click()
+  await $('select:open').waitFor()
+  await shot('groups')
+  await w.keyboard.press('End')
+  await shot('last-group')
+  await w.keyboard.press('Escape')
+  assert.equal(await $('select:open').count(), 0)
+  const opened = app.waitForEvent('window', { timeout: 7000 })
+  await send({ type: 'mini' })
+  const mini = await opened
+  mini.setDefaultTimeout(6500)
+  await mini.getByRole('button', { name: '音量', exact: true }).click()
+  await mini.getByLabel('Mini volume').fill('0.38')
+  await w.waitForFunction(async () => (await window.light.initial()).prefs.volume === 0.38)
+  await verifyRails('.progress input:visible', true, mini)
+  await verifyRails('.grow input[type=range]', true, mini)
+  await mini.mouse.move(12, 15)
+  await mini.getByLabel('Mini volume').blur()
+  await shot('mini', mini)
+  await send({ type: 'mini' })
+  console.log('PASS switches, range alignment, theme, popup keys and grouped search at scale', scale)
+}

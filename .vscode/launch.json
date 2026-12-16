@@ -1,0 +1,78 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "快照主进程",
+      "presentation": { "hidden": true },
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "program": "${workspaceFolder}/scripts/debug-snapshot.mjs",
+      "args": ["--remote-debugging-port=9323", "--remote-debugging-address=127.0.0.1"],
+      "env": {
+        "ELECTRON_RUN_AS_NODE": null,
+        "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-snapshot-profile"
+      },
+      "autoAttachChildProcesses": true,
+      "outputCapture": "std",
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/.scratch/debug-snapshots/*/out/main/**/*.js"],
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      "name": "快照渲染进程",
+      "presentation": { "hidden": true },
+      "type": "chrome",
+      "request": "attach",
+      "port": 9323,
+      "webRoot": "${workspaceFolder}",
+      "urlFilter": "file://*/renderer/index.html#main",
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/.scratch/debug-snapshots/*/out/renderer/**/*.js"],
+      "resolveSourceMapLocations": ["**", "!**/node_modules/**"],
+      "timeout": 120000
+    },
+    {
+      "name": "LightMusic 主进程",
+      "presentation": { "hidden": true },
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--sourcemap", "--remoteDebuggingPort=9322"],
+      "env": {
+        "ELECTRON_RUN_AS_NODE": null,
+        "LIGHTMUSIC_PROFILE": "${workspaceFolder}/.scratch/vscode-profile"
+      },
+      "autoAttachChildProcesses": true,
+      "outputCapture": "std",
+      "outFiles": ["${workspaceFolder}/out/main/**/*.js"],
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      "name": "LightMusic 渲染进程",
+      "presentation": { "hidden": true },
+      "type": "chrome",
+      "request": "attach",
+      "port": 9322,
+      "webRoot": "${workspaceFolder}/src/renderer",
+      "urlFilter": "*#main",
+      "resolveSourceMapLocations": ["**", "!**/node_modules/**"],
+      "timeout": 60000
+    }
+  ],
+  "compounds": [
+    {
+      "name": "LightMusic（快照）",
+      "presentation": { "order": 1 },
+      "configurations": ["快照主进程", "快照渲染进程"],
+      "stopAll": true
+    },
+    {
+      "name": "LightMusic（热更新）",
+      "presentation": { "order": 2 },
+      "configurations": ["LightMusic 主进程", "LightMusic 渲染进程"],
+      "stopAll": true
+    }
+  ]
+}

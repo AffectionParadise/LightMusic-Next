@@ -1,0 +1,562 @@
+/* Keep the info button outside the label so explaining a switch never toggles it. */
+.explained-setting {
+  border-bottom: 1px solid var(--hover);
+}
+.pref-page > label,
+.setting-line {
+  min-height: 47px;
+  padding-block: 5px;
+}
+.setting-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.setting-line > label {
+  display: contents;
+}
+.setting-line > label > :not(span) {
+  order: 1;
+}
+.setting-line > label > span {
+  min-width: 0;
+  line-height: 1.45;
+}
+.setting-line > label > select {
+  flex-shrink: 0;
+}
+.setting-info {
+  flex: none;
+  margin-right: auto;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.setting-info svg {
+  width: 17px;
+  height: 17px;
+}
+.setting-info:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--accent);
+  background: var(--hover);
+}
+.setting-info[aria-expanded='true'] {
+  background: var(--selected);
+}
+.setting-description {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 210ms var(--ease-out),
+    opacity 170ms;
+}
+.setting-description[aria-hidden='false'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.setting-description > div {
+  overflow: hidden;
+  min-height: 0;
+}
+.setting-description p {
+  padding: 1px 8px 11px 0;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.pref-page > :is(.row, .pill, .download-folders),
+.pref-page > p:not(:empty) {
+  margin-block: 11px;
+}
+.pref-page > h3:not(:first-child) {
+  margin-top: 22px;
+}
+.pref-page > .link {
+  padding-block: 6px;
+  min-height: 46px;
+}
+.pref-page > .row > .link {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pref-page .row {
+  gap: 10px 12px;
+}
+.download-folders {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px;
+}
+.download-folders .row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.download-folders .pill:not(:first-child) {
+  grid-column: 2;
+  justify-self: start;
+}
+.folder-path {
+  min-width: 0;
+  min-height: 35px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 13px;
+  text-align: left;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.folder-path:hover {
+  background: var(--line);
+}
+.effects .body > .pill {
+  margin: 10px 10px 10px 0;
+}
+
+/* DesktopLyricView and its independent preview share a fixed reading area. */
+.desktop-options {
+  margin-top: 10px;
+}
+.desk-preview {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
+  backdrop-filter: blur(24px);
+  margin-bottom: 6px;
+}
+.desktop-options :is(input, select) {
+  scroll-margin-top: 220px;
+}
+.desk-preview .row {
+  margin-bottom: 8px;
+  padding-left: 4px;
+}
+.desk-preview .preview-toggle {
+  height: 26px;
+  width: 26px;
+  color: var(--accent);
+}
+.desk-preview .preview-toggle .control-icon {
+  width: 22px;
+  height: 22px;
+}
+.desk-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 4px;
+}
+.dialog .desk-actions-row label {
+  flex: 1;
+  border: none;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.desk-layouts {
+  padding: 6px 0 10px;
+  border-bottom: 1px solid var(--hover);
+}
+.desk-layouts .desk-choice {
+  min-height: 39px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.desk-layouts .segments {
+  width: min(74%, 305px);
+  height: 33px;
+}
+.desk-layouts .segments button {
+  font-size: 13px;
+  height: 27px;
+}
+.desk-toggles {
+  display: grid;
+  column-gap: 26px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+}
+.desk-help {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.desk-preview .segments button {
+  height: 25px;
+  min-width: 48px;
+}
+.desk-sample {
+  container-type: size;
+  position: relative;
+  isolation: isolate;
+  height: 148px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #20242d;
+  display: flex;
+  align-items: center;
+}
+.desk-sample.sample-0 {
+  background: #f2f4f6;
+}
+.desk-sample > img {
+  object-fit: cover;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -1;
+}
+@media (max-height: 610px) {
+  .desk-sample {
+    height: 126px;
+  }
+  .desktop-options :is(input, select) {
+    scroll-margin-top: 192px;
+  }
+}
+
+.dialog .slider-row .lm-slider {
+  height: 32px;
+  flex: none;
+}
+.slider-row output,
+.equalizer output,
+.lm-spinner input {
+  font-variant-numeric: tabular-nums;
+}
+.slider-row output {
+  font-size: 13px;
+  color: var(--muted);
+}
+.slider-row:focus-within output,
+.slider-row:hover output {
+  color: var(--accent);
+}
+.effects .dialog {
+  width: min(636px, 92vw);
+}
+.effects .dialog .body {
+  padding-right: 12px;
+}
+.equalizer {
+  background: color-mix(in srgb, var(--panel) 46%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 12px 12px 9px;
+  margin: 12px 0;
+}
+.eq-head {
+  padding-inline: 3px;
+}
+.eq-head .pill {
+  height: 31px;
+  border-radius: 10px;
+}
+.eq-graph {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  color: var(--muted);
+  overflow: visible;
+}
+.eq-graph line {
+  stroke: var(--panel-edge);
+  stroke-width: 0.65;
+}
+.eq-graph line.zero {
+  stroke: var(--muted);
+}
+.eq-graph polyline {
+  stroke: var(--accent);
+  stroke-width: 2;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.eq-graph text {
+  fill: currentColor;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.eq-graph circle {
+  fill: var(--panel);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  transition:
+    r 120ms,
+    fill 120ms;
+}
+.eq-graph circle.hot,
+.eq-graph .eq-legend {
+  fill: var(--accent);
+}
+.eq-graph .eq-legend {
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+}
+.eq-graph.bypass polyline,
+.eq-graph.bypass circle {
+  opacity: 0.5;
+}
+.equalizer .eq {
+  margin: 8px 0;
+  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+}
+.equalizer .eq > div {
+  padding: 4px 0;
+  gap: 3px;
+  color: var(--muted);
+  border-radius: 8px;
+  transition:
+    color 120ms,
+    background-color 120ms;
+}
+.equalizer .eq > div.hot,
+.param-grid:focus-within {
+  color: var(--accent);
+  background: var(--hover);
+}
+.equalizer .eq output {
+  font-size: 12px;
+  width: auto;
+  text-align: center;
+}
+.equalizer .eq input.lm-slider {
+  height: 116px;
+  width: 32px;
+}
+.eq-foot {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 5px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.param-grid {
+  display: grid;
+  grid-template-columns: 28px repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 3px 5px;
+  align-items: center;
+  text-align: center;
+  color: var(--muted);
+  border-radius: 9px;
+}
+.param-head {
+  font-size: 12px;
+}
+.lm-spinner {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  color: var(--fg);
+  border-radius: 9px;
+  background: var(--hover);
+  height: 34px;
+  overflow: hidden;
+}
+.lm-spinner input {
+  width: 100%;
+  min-width: 0;
+  text-align: right;
+  padding: 0 10px 0 4px;
+}
+.lm-spinner input::-webkit-inner-spin-button,
+.lm-spinner input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.lm-spinner > span {
+  display: grid;
+  flex: none;
+  width: 26px;
+  border-left: 1px solid var(--line);
+}
+.lm-spinner button {
+  height: 17px;
+  color: var(--muted);
+}
+.lm-spinner button:hover {
+  background: var(--hover);
+}
+.lm-spinner button:active {
+  background: var(--selected);
+  color: var(--accent);
+}
+.lm-spinner .control-icon {
+  width: 13px;
+  height: 13px;
+}
+.lm-spinner .spin-up {
+  rotate: 180deg;
+}
+.clear-field {
+  display: flex;
+  position: relative;
+  align-items: center;
+  min-width: 0;
+  width: 48%;
+}
+.clear-field .pattern {
+  width: 100%;
+  height: 35px;
+  padding: 0 32px 0 11px;
+  border-radius: 9px;
+}
+.style-tools .clear-field {
+  flex: 1;
+}
+.clear-field button {
+  position: absolute;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  opacity: 1;
+  color: var(--muted);
+  border-radius: 50%;
+  transition:
+    background-color 0.15s,
+    opacity 0.15s;
+}
+.clear-field button:hover {
+  background: var(--line);
+}
+.clear-field button:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.clear-field .control-icon {
+  width: 14px;
+  height: 14px;
+}
+.dialog .lm-spinner,
+.dialog .pattern,
+.dialog .name,
+.filter {
+  transition:
+    box-shadow 160ms ease-out,
+    background-color 160ms ease-out;
+}
+.lm-spinner input:focus,
+.dialog :is(.pattern, .name):focus {
+  outline: none;
+}
+.lm-spinner:focus-within,
+.dialog :is(.pattern, .name):focus,
+.filter:focus-within {
+  box-shadow:
+    inset 0 0 0 1.5px var(--accent),
+    0 0 0 2px var(--selected);
+}
+input,
+textarea {
+  caret-color: var(--accent);
+}
+input::selection,
+textarea::selection {
+  background: var(--accent);
+  color: var(--base);
+}
+.dialog :is(.pattern, .name)::placeholder {
+  color: var(--muted);
+}
+.dialog textarea.name {
+  height: auto;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 68px;
+}
+
+.sliding {
+  position: relative;
+  isolation: isolate;
+}
+/* VerticalEdgeFade follows the clipped distance even on virtualized lists. */
+@property --edge-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --edge-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes edge-top {
+  from {
+    --edge-top: 0px;
+  }
+  to {
+    --edge-top: 14px;
+  }
+}
+@keyframes edge-bottom {
+  from {
+    --edge-bottom: 14px;
+  }
+  to {
+    --edge-bottom: 0px;
+  }
+}
+@supports (animation-timeline: scroll(self)) {
+  :is(.library .scroll, .queue-list, .jobs, .sliding) {
+    mask-image: linear-gradient(
+      transparent,
+      black var(--edge-top),
+      black calc(100% - var(--edge-bottom)),
+      transparent
+    );
+    animation:
+      edge-top linear both,
+      edge-bottom linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range:
+      0px 14px,
+      calc(100% - 14px) 100%;
+  }
+}
+.slide-mark {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  background: var(--selected);
+  border-radius: 9px;
+  pointer-events: none;
+  transition:
+    transform 200ms var(--ease-out),
+    width 200ms var(--ease-out),
+    height 200ms var(--ease-out);
+}
+.sliding:not([data-placed]) .slide-mark {
+  display: none;
+}
+.sliding[data-placed] :is(.nav.selected, button.chosen) {
+  background: transparent !important;
+}
+.sliding[data-placed] .nav.selected::before {
+  display: none;
+}
+aside.sliding .slide-mark::before {
+  position: absolute;
+  content: '';
+  top: 12px;
+  bottom: 12px;
+  left: 3px;
+  border-radius: 6px;
+  width: 3px;
+  background: var(--accent);
+}

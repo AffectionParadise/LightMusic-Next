@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-16",
+  "version": "0.8.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "New songs, up to six candidates per source. QS uses public playlist 7103425966566803470.",
+  "results": {
+    "KW": {
+      "entries": 30,
+      "attempts": 3,
+      "seconds": 2.35102,
+      "peak": 141,
+      "via": "KW"
+    },
+    "HF": {
+      "entries": 46,
+      "attempts": 2,
+      "seconds": 2.35243,
+      "peak": 188,
+      "via": "KW"
+    },
+    "GG": {
+      "entries": 20,
+      "attempts": 1,
+      "seconds": 2.020876,
+      "peak": 703,
+      "via": "KW"
+    },
+    "MG": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.273997,
+      "peak": 1172,
+      "via": "MG"
+    },
+    "NC": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.013375,
+      "peak": 234,
+      "via": "NC"
+    },
+    "KG": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.520509,
+      "peak": 328,
+      "via": "KG"
+    },
+    "QQ": {
+      "entries": 51,
+      "attempts": 1,
+      "seconds": 2.511833,
+      "peak": 188,
+      "via": "QQ"
+    },
+    "QS": {
+      "entries": 46,
+      "attempts": 1,
+      "seconds": 2.472925,
+      "peak": 188,
+      "via": "QS"
+    }
+  }
+}

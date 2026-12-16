@@ -1,0 +1,77 @@
+import { fileInfo } from '../core/fileInfo'
+import { parentPort, workerData } from 'node:worker_threads'
+import { parseFile } from 'music-metadata'
+import { embeddedCover } from './embeddedCover'
+import { readdir, stat, realpath } from 'node:fs/promises'
+import { join, extname, basename } from 'node:path'
+import { createHash } from 'node:crypto'
+import type { Local } from '../shared/model'
+const { roots, recursive, minimum, dir } = workerData as {
+  roots: string[]
+  recursive: boolean
+  minimum: number
+  dir: string
+}
+const seen = new Set<string>(),
+  result: Local[] = []
+async function visit(path: string, root = false) {
+  try {
+    path = await realpath(path)
+    if (seen.has(path)) return
+    seen.add(path)
+    const info = await stat(path)
+    if (info.isDirectory()) {
+      if (!root && !recursive) return
+      for (const f of await readdir(path, { withFileTypes: true }))
+        if (f.isFile() || (recursive && f.isDirectory())) await visit(join(path, f.name))
+      return
+    }
+    if (!/\.(aiff?|m4[av]|mp[34]|wav|flac|ogg|opus|aac|webm|mkv|mov|flv|m3u8)$/i.test(path)) return
+    const id = createHash('sha256')
+      .update(process.platform === 'win32' ? path.toLowerCase() : path)
+      .digest('hex')
+    const t: Local = {
+      id,
+      path,
+      ...fileInfo(path, info),
+      tagTitle: '',
+      title: basename(path, extname(path)),
+      artist: '',
+      album: '',
+      format: extname(path).slice(1).toUpperCase(),
+      duration: 0,
+      video: /\.(mp4|m4v|webm|mkv|mov|flv|m3u8)$/i.test(path)
+    }
+    let pictures: Parameters<typeof embeddedCover>[2]
+    try {
+      const { format, common } = await parseFile(path, { duration: true })
+      t.sampleRate = format.sampleRate
+      t.bitDepth = format.bitsPerSample
+      t.bitrate = format.bitrate
+      t.channels = format.numberOfChannels
+      t.replayGain = common.replaygain_track_gain?.dB
+      t.albumGain = common.replaygain_album_gain?.dB
+      t.tagTitle = common.title || ''
+      t.title = common.title || t.title
+      t.artist = common.artist || common.albumartist || ''
+      t.album = common.album || ''
+      t.duration = Number.isFinite(format.duration) ? format.duration! : 0
+      if (t.duration < minimum) return
+      t.lyric = common.lyrics?.[0]?.text?.slice(0, 1000000)
+      pictures = common.picture
+    } catch {
+      if (minimum > 0) return
+    }
+    try {
+      t.cover = await embeddedCover(path, dir, pictures)
+      if (/\.m4a$/i.test(path)) t.coverChecked = true
+    } catch {
+      // Keep the track even when its cover cache cannot be written.
+    }
+    result.push(t)
+  } catch {
+    /* Unreadable files are skipped independently. */
+  }
+}
+for (const path of roots) await visit(path, true)
+parentPort!.postMessage(result)

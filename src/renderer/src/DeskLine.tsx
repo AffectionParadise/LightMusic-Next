@@ -1,0 +1,90 @@
+import { useLayoutEffect, useRef } from 'react'
+import type { Line } from '../../core/lyrics'
+import { lyricOffset, linePosition } from '../../core/componentMotion'
+import { TextLine } from './lyrics'
+
+export function DeskLine({
+  line,
+  time,
+  end,
+  title,
+  reduce,
+  align,
+  simulate
+}: {
+  line?: Line
+  time: number
+  end: number
+  title: string
+  reduce: boolean
+  align: string
+  simulate: boolean
+}) {
+  const box = useRef<HTMLDivElement>(null),
+    span = useRef<HTMLSpanElement>(null)
+  const update = useRef<(at: number) => void>(() => {})
+  useLayoutEffect(() => {
+    const el = box.current!,
+      text = span.current!
+    let left = 0,
+      last = NaN,
+      width = 0,
+      visible = 0,
+      rtl = false,
+      edges: number[] = []
+    const move = (at: number) => {
+      const ratio = (t: number) => (line ? linePosition(line, end, t, edges) : 0)
+      const pos = ratio(at)
+      left = lyricOffset(left, width, visible, pos, ratio(at + 0.12), at - last, reduce)
+      last = at
+      const x = rtl ? Math.max(0, width - visible) - left : left
+      text.style.translate = -x + 'px 0'
+      text.style.setProperty('--progress', pos * 100 + '%')
+      el.style.setProperty('--fade-left', Math.min(18, Math.max(0, x)) + 'px')
+      el.style.setProperty('--fade-right', Math.min(18, Math.max(0, width - visible - x)) + 'px')
+    }
+    update.current = move
+    function measure() {
+      visible = el.clientWidth
+      width = text.offsetWidth
+      rtl = getComputedStyle(text).direction === 'rtl'
+      el.style.textAlign = width > visible ? 'left' : align
+      edges = []
+      if (line?.words.length && width > visible) {
+        const words = text.querySelectorAll<HTMLElement>('.word')
+        const widths = Array.from(words, (w) => w.getBoundingClientRect().width)
+        const total = widths.reduce((a, b) => a + b, 0)
+        if (total > 0) {
+          edges = [0]
+          for (const w of widths) edges.push(edges[edges.length - 1] + w / total)
+        }
+      }
+      const at = Number.isFinite(last) ? last : time
+      last = NaN
+      move(at)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    observer.observe(text)
+    measure()
+    return () => observer.disconnect()
+  }, [line?.text, line?.time, line?.words, end, align, reduce, simulate, title])
+  useLayoutEffect(() => update.current(time), [time])
+  return (
+    <div ref={box} className="desktop-line">
+      <span ref={span} dir="auto" className="desk-text">
+        {!line ? (
+          title
+        ) : !line.words.length && simulate && line.time >= 0 && end > line.time ? (
+          <span className="word sweep" data-text={line.text}>
+            {line.text}
+          </span>
+        ) : !line.words.length ? (
+          line.text
+        ) : (
+          <TextLine line={line} desktopTime={time} reduce={reduce} />
+        )}
+      </span>
+    </div>
+  )
+}

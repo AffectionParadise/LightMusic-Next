@@ -1,0 +1,76 @@
+.dialog.song-tools {
+  width: min(720px, 90vw);
+  height: min(690px, 90vh);
+  gap: 12px;
+}
+.song-tools h2,
+.song-tools .tool-filter span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.song-tools .body {
+  flex: 1;
+  min-height: 0;
+  padding-right: 4px;
+}
+.tool-filter {
+  color: var(--muted);
+  justify-content: space-between;
+}
+.tool-filter input {
+  border-radius: 18px;
+  padding: 8px 14px;
+  background: var(--hover);
+  width: min(44%, 220px);
+}
+.song-tools .tool-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+}
+.tool-row:hover,
+.tool-row:focus-visible {
+  background: var(--hover);
+}
+.tool-row img {
+  width: 53px;
+  height: 67px;
+  object-fit: cover;
+  background: var(--hover);
+  border-radius: 6px;
+}
+.tool-row span {
+  flex: 1;
+  min-width: 0;
+}
+.tool-row span > * {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tool-row small {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.score-view {
+  height: 100%;
+  overflow: auto;
+  background: #0002;
+  border-radius: 10px;
+}
+.score-view img {
+  display: block;
+  margin: auto;
+  max-width: none;
+  height: auto;
+}
+.tool-footer {
+  min-height: 34px;
+}

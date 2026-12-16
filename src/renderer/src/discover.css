@@ -1,0 +1,129 @@
+.categories {
+  flex-wrap: wrap;
+}
+.categories button {
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+.discoveryTitle {
+  height: 55px;
+  flex: none;
+}
+.discoveryTitle strong,
+.tile strong,
+.tile small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+  gap: 22px 17px;
+  padding: 0 6px 12px;
+}
+.tile {
+  position: relative;
+  min-width: 0;
+}
+.tile > button:first-child {
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: left;
+}
+.tile img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 11px;
+  box-shadow: 0 5px 12px #0002;
+}
+.tile strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.tile small {
+  color: var(--muted);
+}
+.tile .btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: white;
+  background: #1117;
+  backdrop-filter: blur(9px);
+  width: 30px;
+  height: 30px;
+}
+.tile .btn.resource-more {
+  left: 8px;
+  right: auto;
+}
+.tile .btn svg {
+  width: 16px;
+}
+:is(.track-credits, .resource-song) .credit {
+  display: inline;
+  font: inherit;
+  vertical-align: baseline;
+  max-width: none;
+  cursor: pointer;
+}
+.credit-divider {
+  flex: none;
+  opacity: 0.52;
+}
+.item > .track-credits.artists {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.track-credits.artists .credit {
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.track-credits .more-credits {
+  height: 23px;
+  width: auto;
+  padding-inline: 6px;
+  color: var(--accent);
+  font-size: 12px;
+  background: var(--hover);
+  border-radius: 8px;
+}
+.track-credits .credit {
+  padding-block: 4px;
+  color: color-mix(in srgb, var(--fg) 77%, var(--accent));
+}
+:is(.track-credits, .resource-song) .credit:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.resource-song {
+  padding: 9px 5px;
+  border-radius: 10px;
+}
+.resource-song.selected {
+  background: color-mix(in srgb, var(--accent) 19%, transparent);
+}
+.resource-song:hover:not(.selected) {
+  background: var(--hover);
+}
+.heading .station {
+  font-weight: 600;
+  max-width: 180px;
+}
+.discoveryTitle .partial {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.tile img {
+  object-fit: cover;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 33%, transparent), var(--hover));
+}

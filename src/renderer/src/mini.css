@@ -1,0 +1,422 @@
+.mini {
+  flex-direction: column;
+  overflow: clip;
+  align-items: stretch;
+  gap: 0;
+  font-size: 13px;
+  box-shadow: inset 0 0 0 1px var(--hover);
+}
+.mini.above {
+  flex-direction: column-reverse;
+}
+.mini-strip {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px 23px;
+  -webkit-app-region: drag;
+  background: radial-gradient(
+    ellipse at left top,
+    color-mix(in srgb, var(--accent) 17%, transparent),
+    transparent 72%
+  );
+}
+.mini-strip .ambient {
+  z-index: -2;
+}
+.mini-strip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    108deg,
+    color-mix(in srgb, var(--base) 48%, transparent),
+    color-mix(in srgb, var(--base) 79%, transparent)
+  );
+}
+.mini-strip .mini-art {
+  flex: none;
+  margin: 0 9px 0 1px;
+  border-radius: 11px;
+}
+.mini-strip .cover {
+  width: 46px;
+  height: 46px;
+  border-radius: inherit;
+  box-shadow:
+    0 3px 9px #0003,
+    0 0 0 1px var(--line);
+}
+.mini-strip .grow {
+  margin-right: 7px;
+  -webkit-app-region: no-drag;
+}
+.mini-strip .song {
+  text-align: left;
+  cursor: pointer;
+}
+.mini-strip .song span {
+  margin-top: 2px;
+}
+.mini-strip .song,
+.mini-volume {
+  animation: popup-in 0.16s ease-out;
+}
+.mini-volume strong {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 500;
+}
+.mini-volume input {
+  display: block;
+  margin: 0;
+  height: 20px;
+}
+.mini-volume output {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.mini .btn {
+  width: 30px;
+  height: 30px;
+}
+.mini-strip .btn:is([aria-expanded='true'], [aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--selected);
+}
+.mini-strip .btn svg,
+.mini-strip .btn:not(.play) .control-icon {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.9;
+}
+.mini-transport {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 6px;
+}
+.mini-transport .btn.play {
+  width: 38px;
+  height: 38px;
+  color: var(--accent);
+  box-shadow: 0 3px 14px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.mini-transport .btn.play:hover {
+  background: transparent;
+  filter: brightness(1.12);
+}
+.mini .progress {
+  position: absolute;
+  bottom: 4px;
+  left: 14px;
+  width: calc(100% - 28px);
+  height: 20px;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+.mini .progress small,
+.mini .time {
+  color: var(--muted);
+  font-size: 11px;
+  min-width: 30px;
+  line-height: 20px;
+}
+.mini .progress .time:hover {
+  color: var(--accent);
+}
+.mini .tip {
+  max-width: calc(100vw - 100px);
+}
+@media (max-width: 499px) {
+  .mini-strip .heart-button {
+    display: none;
+  }
+}
+@media (max-width: 425px) {
+  .mini-strip {
+    padding-inline: 9px;
+    gap: 3px;
+  }
+  .mini-strip .cover {
+    width: 40px;
+    height: 40px;
+  }
+  .mini-strip .mini-art {
+    margin-right: 7px;
+  }
+  .mini-transport {
+    gap: 3px;
+    margin-inline: 3px;
+  }
+  .mini-transport .btn.play {
+    width: 34px;
+    height: 34px;
+  }
+  .mini-strip .btn {
+    width: 28px;
+    height: 30px;
+  }
+  .mini-strip .grow {
+    margin-right: 3px;
+  }
+  .mini-strip .mini-expand {
+    display: none;
+  }
+  .mini .progress {
+    left: 10px;
+    width: calc(100% - 20px);
+  }
+}
+.mini-drawer {
+  /* Lay out the full menu once. Only the window edge moves during reveal. */
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--hover), transparent 80%);
+  box-shadow: inset 0 1px var(--hover);
+}
+.above .mini-drawer {
+  box-shadow: inset 0 -1px var(--hover);
+}
+.mini-tabs {
+  display: flex;
+  flex: none;
+  height: 42px;
+  align-items: center;
+  padding: 0 12px;
+  gap: 5px;
+}
+.mini-tabs [role='tab'] {
+  flex: 1;
+  height: 27px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 550;
+  gap: 5px;
+  color: var(--muted);
+}
+.mini-tabs small {
+  font-size: 10px;
+  opacity: 0.8;
+}
+.mini-tabs .btn {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+}
+.mini-tabs .btn svg {
+  width: 15px;
+}
+.mini-tabs [aria-selected='true'],
+.mini-actions [aria-pressed='true'],
+.mini-segments [aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+}
+.mini-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  animation: mini-page 0.14s ease-out;
+}
+@keyframes mini-page {
+  from {
+    opacity: 0.3;
+  }
+}
+.mini-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+}
+.mini-empty button {
+  color: var(--accent);
+}
+.mini-list {
+  height: 100%;
+  overflow: auto;
+  padding: 0 10px 8px;
+}
+.mini-list button {
+  height: 44px;
+  width: 100%;
+  padding: 0 9px 0 6px;
+  gap: 10px;
+  border-radius: 9px;
+  text-align: left;
+}
+.mini-list img {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+.mini-list span {
+  flex: 1;
+  min-width: 0;
+}
+.mini-list > div > button > small {
+  width: 24px;
+  font-size: 11px;
+}
+.mini-list small,
+.mini-list strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mini-list small,
+.mini-list time {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.mini-list strong {
+  font-weight: 550;
+}
+.mini-list button[aria-current] {
+  color: var(--accent);
+  background: var(--selected);
+}
+.mini-list svg {
+  width: 15px;
+  color: var(--accent);
+}
+.mini-options {
+  display: grid;
+  margin: 0 14px;
+  padding-bottom: 7px;
+  gap: 4px;
+  font-size: 12px;
+}
+.mini-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 21px;
+  color: var(--muted);
+}
+.mini-label strong {
+  color: var(--accent);
+  font-weight: 550;
+}
+.mini-segments {
+  display: flex;
+  padding: 2px;
+  gap: 2px;
+  background: color-mix(in srgb, var(--base) 66%, transparent);
+  border: 1px solid var(--hover);
+  border-radius: 9px;
+  margin-bottom: 3px;
+}
+.mini-segments button {
+  flex: 1;
+  height: 26px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mini-segments .control-icon {
+  height: 16px;
+  width: 16px;
+}
+.mini-flag,
+.mini-style-link,
+.mini-actions button {
+  justify-content: flex-start;
+  height: 26px;
+  border-radius: 7px;
+  padding: 0 6px;
+}
+.mini-actions,
+.mini-flag {
+  font-size: 12px;
+}
+.mini-flag svg,
+.mini-style-link svg,
+.mini-flag .control-icon,
+.mini-actions svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.85;
+}
+.mini-style-link svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.mini-flag i {
+  display: block;
+  margin-left: auto;
+  width: 26px;
+  height: 15px;
+  padding: 3px;
+  background: var(--line);
+  border-radius: 10px;
+  transition: background 0.16s;
+}
+.mini-flag i::after {
+  content: '';
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--fg);
+  transition: translate 0.16s;
+}
+.mini-flag[aria-checked='true'] i {
+  background: var(--accent);
+}
+.mini-flag[aria-checked='true'] i::after {
+  background: var(--base);
+  translate: 11px;
+}
+.mini-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+  padding: 0 12px 9px;
+}
+.mini-actions button {
+  height: 29px;
+  padding-left: 10px;
+  gap: 10px;
+}
+.mini-actions button:nth-last-child(-n + 2) {
+  margin-top: 3px;
+}
+.mini-actions::before {
+  content: '';
+  position: absolute;
+  bottom: 42px;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: var(--hover);
+}
+.mini-actions {
+  position: relative;
+}
+.mini-actions .mini-quit:hover {
+  color: #ef7878;
+}
+.mini-drawer button:hover:not(:disabled, [aria-selected='true'], [aria-pressed='true'], [aria-current]) {
+  background: var(--hover);
+}
+.mini.reduce *,
+.mini.reduce *::after {
+  animation: none !important;
+  transition: none !important;
+}

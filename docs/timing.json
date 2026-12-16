@@ -1,0 +1,95 @@
+{
+  "packaged": false,
+  "platform": "win32",
+  "checked": "2026-12-15T17:12:34.227Z",
+  "sync": {
+    "samples": 222,
+    "frequencies": [
+      0,
+      375,
+      422,
+      891
+    ],
+    "framesMs": [
+      787,
+      1620,
+      2434,
+      3265,
+      4124,
+      4957
+    ],
+    "tonesMs": [
+      944,
+      1784,
+      2564,
+      3421,
+      4254,
+      5095
+    ],
+    "peakAfterFrameMs": [
+      157,
+      164,
+      130,
+      156,
+      130,
+      138
+    ]
+  },
+  "beforeSkips": {
+    "workingSetKiB": 861792,
+    "cpuPercent": 0
+  },
+  "skip20Ms": 2199,
+  "afterSkips": {
+    "workingSetKiB": 953584,
+    "cpuPercent": 6.09
+  },
+  "visible": {
+    "windowVisible": true,
+    "documentHidden": false,
+    "elapsedMs": 3045,
+    "advancedMs": 3042,
+    "samples": [
+      {
+        "workingSetKiB": 956356,
+        "cpuPercent": 3.99
+      },
+      {
+        "workingSetKiB": 964204,
+        "cpuPercent": 3.67
+      },
+      {
+        "workingSetKiB": 972900,
+        "cpuPercent": 3.63
+      },
+      {
+        "workingSetKiB": 960296,
+        "cpuPercent": 3.48
+      }
+    ]
+  },
+  "hidden": {
+    "windowVisible": false,
+    "documentHidden": false,
+    "elapsedMs": 3050,
+    "advancedMs": 3042,
+    "samples": [
+      {
+        "workingSetKiB": 971928,
+        "cpuPercent": 1.71
+      },
+      {
+        "workingSetKiB": 976676,
+        "cpuPercent": 1.84
+      },
+      {
+        "workingSetKiB": 950624,
+        "cpuPercent": 2.19
+      },
+      {
+        "workingSetKiB": 956544,
+        "cpuPercent": 1.91
+      }
+    ]
+  }
+}

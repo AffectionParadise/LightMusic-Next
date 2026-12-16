@@ -1,0 +1,582 @@
+/* The native window reserves a separate strip for controls. The lyric viewport
+   stays anchored to the same screen coordinates when the palette unfolds. */
+.desktop {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  height: 100vh;
+  width: 100vw;
+  color: white;
+  user-select: none;
+  -webkit-app-region: no-drag;
+  --tool-color: oklch(from var(--lyric, var(--accent)) 0.84 min(0.14, max(0.095, c)) h);
+}
+.desk-reading {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: min(100%, var(--reading-height));
+  display: flex;
+  align-items: center;
+  cursor: grab;
+  touch-action: none;
+  container-type: size;
+}
+.desktop.under .desk-reading {
+  top: 0;
+  bottom: auto;
+}
+.desktop.moving .desk-reading {
+  cursor: grabbing;
+}
+.desktop.locked .desk-reading {
+  pointer-events: none;
+  cursor: default;
+}
+.desk-reading::after {
+  content: '';
+  position: absolute;
+  inset: 4px 6px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--tool-color) 64%, transparent);
+  box-shadow:
+    inset 0 0 0 1px #060e2133,
+    0 1px 6px #060e2114;
+  opacity: 0;
+  transition: opacity 180ms;
+  pointer-events: none;
+}
+.desk-grip {
+  position: absolute;
+  width: 18px;
+  height: 100%;
+  z-index: 1;
+  cursor: ew-resize;
+  display: grid;
+  place-content: center;
+  opacity: 0;
+  transition: opacity 180ms;
+}
+.desk-grip[data-edge='left'] {
+  left: 0;
+}
+.desk-grip[data-edge='right'] {
+  right: 0;
+}
+.desk-grip::after {
+  content: '';
+  width: 4px;
+  height: 26px;
+  border-radius: 5px;
+  background: var(--tool-color);
+  box-shadow:
+    0 0 0 2px #101327a8,
+    0 2px 6px #0007;
+  transition: height 150ms;
+}
+.desk-grip:hover::after {
+  height: 36px;
+}
+.desktop.editing .desk-reading::after,
+.desktop.editing .desk-grip {
+  opacity: 1;
+}
+
+/* Preview and desktop use the same font metrics and colour treatment. */
+.desk-view {
+  --desk-ink: #f7f9ff;
+  --desk-accent: oklch(from var(--lyric, var(--accent)) 0.8 min(0.17, max(0.12, c)) h);
+  --desk-edge: #080d2080;
+  --desk-x: 50%;
+  --desk-margin: max(0.55em, 18px);
+  position: relative;
+  isolation: isolate;
+  margin: 0 10px;
+  width: calc(100% - 20px);
+  padding: 9px 0 11px;
+  font-family: 'Segoe UI Variable Display', 'Microsoft YaHei UI', sans-serif;
+  font-size: min(
+    var(--desk-size),
+    calc((100cqh - 24px - var(--meta-space, 0px)) / (var(--desk-rows) + var(--extra-rows, 0)))
+  );
+  color: var(--desk-ink);
+  font-weight: 700;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+.desk-view:has(.desk-title) {
+  --meta-space: 22px;
+}
+.desk-view[data-align='left'] {
+  --desk-x: 0%;
+}
+.desk-view[data-align='right'] {
+  --desk-x: 100%;
+}
+.desk-view::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  left: var(--desk-x);
+  translate: calc(-1 * var(--desk-x)) 0;
+  width: min(100%, max(150px, calc(var(--ink-width, 100%) + 2 * var(--desk-margin) + 6px)));
+  border-radius: clamp(14px, 0.58em, 24px);
+  transition:
+    width 260ms cubic-bezier(0.2, 0.72, 0.24, 1),
+    background-color 200ms,
+    opacity 180ms;
+}
+.desk-view.soft::before {
+  background:
+    radial-gradient(
+      85% 180% at 7% 0%,
+      color-mix(in srgb, var(--desk-accent) 23%, transparent),
+      transparent 80%
+    ),
+    linear-gradient(155deg, #20283b, #121622 78%);
+  box-shadow:
+    inset 0 0 0 1px #ffffff32,
+    inset 0 1px #ffffff15,
+    0 3px 12px #0205123d;
+  opacity: var(--desk-backing);
+}
+.desk-view.contrast::before {
+  background: rgb(0 0 0 / var(--desk-backing));
+  box-shadow: inset 0 0 0 1px #ffffff32;
+}
+.desk-view.contrast {
+  --desk-edge: #000;
+  --desk-ink: #fff;
+  --desk-accent: oklch(from var(--lyric, var(--accent)) 0.85 0.16 h);
+}
+.desktop.editing .desk-view.clear::before {
+  background: #14192e54;
+}
+.desk-lines {
+  opacity: var(--desk-opacity);
+  filter: drop-shadow(0 1px 1.6px #03071a99) drop-shadow(0 2px 5px #0004);
+}
+.soft .desk-lines {
+  filter: drop-shadow(0 1px 2px #0008);
+}
+.desk-outgoing {
+  position: absolute;
+  inset: 9px 0 11px;
+  animation: desk-depart 150ms ease-in both;
+}
+.desk-view.blending > .desk-lines {
+  animation: desk-arrive 190ms cubic-bezier(0.2, 0.74, 0.25, 1) both;
+}
+@keyframes desk-arrive {
+  from {
+    translate: 0 0.21em;
+    opacity: 0;
+  }
+  to {
+    translate: 0 0;
+    opacity: var(--desk-opacity);
+  }
+}
+@keyframes desk-depart {
+  to {
+    translate: 0 -0.17em;
+    opacity: 0;
+  }
+}
+.desktop-line {
+  margin: 0 var(--desk-margin);
+  line-height: 1.5;
+  white-space: pre;
+  overflow: hidden;
+  letter-spacing: 0.022em;
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    black var(--fade-left, 0px),
+    black calc(100% - var(--fade-right, 0px)),
+    transparent 100%
+  );
+}
+.desk-text,
+.desk-text .word {
+  display: inline-block;
+  vertical-align: top;
+}
+.desk-text {
+  width: max-content;
+  -webkit-text-stroke: 0.027em var(--desk-edge);
+  paint-order: stroke fill;
+  --sweep-angle: 90deg;
+}
+.desk-text:dir(rtl) {
+  --sweep-angle: 270deg;
+}
+.desk-view.soft .desk-text {
+  -webkit-text-stroke: 0;
+}
+.desk-view.contrast .desk-text {
+  -webkit-text-stroke: 0;
+}
+.desk-view.contrast .desk-lines {
+  filter: drop-shadow(0 1px 1px #000) drop-shadow(0 -1px 1px #000);
+}
+.reduce .desk-view::before,
+.reduce .desk-reading::after,
+.reduce .desk-grip::after {
+  transition: none;
+}
+.desk-text .word {
+  --lyric: var(--desk-accent);
+  background-image: linear-gradient(
+    var(--sweep-angle),
+    var(--desk-accent) calc(var(--progress) - 0.13em),
+    var(--desk-ink) calc(var(--progress) + 0.13em)
+  );
+  background-clip: text;
+  color: transparent;
+}
+.desk-view.contrast .word {
+  filter: none !important;
+}
+.desk-text .sweep {
+  position: relative;
+}
+.desk-view:not(.contrast) .sweep::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: var(--desk-accent);
+  -webkit-text-stroke: 0;
+  filter: blur(0.12em);
+  opacity: 0.62;
+  mask-image: linear-gradient(
+    var(--sweep-angle),
+    transparent calc(var(--progress) - 1.15em),
+    black var(--progress),
+    transparent calc(var(--progress) + 1.15em)
+  );
+}
+.reduce .desk-view .sweep::after {
+  display: none;
+}
+.desk-view:is(.reserve-two, :has(.two-rows)) {
+  --extra-rows: 0.72;
+}
+.desk-title,
+.desk-sub {
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #0008;
+}
+.desk-sub {
+  font-size: max(14px, var(--desk-sub-size));
+  line-height: 1.35;
+  margin-inline: 1em;
+  min-height: 1.35em;
+  color: #f2f6ff;
+  opacity: 0.89;
+}
+.desk-view.next .desk-sub {
+  font-weight: 500;
+  opacity: 0.72;
+}
+.desk-view.contrast .desk-sub {
+  opacity: 1;
+  color: #fff;
+}
+.desk-view.reserve-two .desk-sub {
+  min-height: 2.7em;
+}
+.desk-sub .desktop-line {
+  margin: 0;
+  line-height: 1.35;
+  letter-spacing: normal;
+  min-height: 1.35em;
+}
+.desk-sub .desk-text {
+  -webkit-text-stroke: 0;
+}
+.desk-title {
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 3em);
+  margin: 0 auto;
+  gap: 0.5em;
+  align-items: center;
+  font-size: clamp(12px, 0.39em, 18px);
+  height: max(21px, 1.32em);
+  color: #f3f6ff;
+  letter-spacing: 0.035em;
+  line-height: 1.32;
+}
+.desk-title span:not(.desk-meter) {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.desk-title span:nth-child(3) {
+  opacity: 0.74;
+}
+.desk-title span:nth-child(3)::before {
+  content: '·';
+  margin-right: 0.5em;
+}
+.desk-view[data-align='left'] .desk-title {
+  margin-left: 1.5em;
+}
+.desk-view[data-align='right'] .desk-title {
+  margin-right: 1.5em;
+}
+.desk-meter {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 1em;
+}
+.desk-meter i {
+  background: var(--desk-accent);
+  height: 0.8em;
+  width: 2px;
+  border-radius: 2px;
+  scale: 1 0.48;
+}
+.desk-meter i:nth-child(2) {
+  scale: 1 1;
+  animation-delay: -0.5s;
+}
+.desk-meter i:nth-child(3) {
+  scale: 1 0.68;
+  animation-delay: -0.18s;
+}
+.desk-meter i:nth-child(4) {
+  scale: 1 0.38;
+  animation-delay: -0.33s;
+}
+.desk-view.playing .desk-meter i {
+  animation-name: meter-beat;
+  animation-duration: 0.64s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+@keyframes meter-beat {
+  from {
+    scale: 1 0.32;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+.desk-dots {
+  display: inline-flex;
+  align-items: center;
+  height: 1.5em;
+  gap: 0.22em;
+  vertical-align: top;
+  margin-inline: var(--desk-margin);
+}
+.desk-dots i {
+  width: 0.28em;
+  height: 0.28em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+  transition:
+    opacity 0.2s,
+    scale 0.2s;
+}
+.desk-dots i.lit {
+  background: var(--desk-accent);
+  scale: 1.16;
+  opacity: 1;
+}
+
+/* Editing controls have a separate native hit area from the lyric canvas. */
+.desk-tools {
+  --base: #121724;
+  --accent: var(--tool-color);
+  --hover: #dce6ff19;
+  --fg: #f4f7ff;
+  --muted: #c6cfe3;
+  color: var(--fg);
+  position: absolute;
+  z-index: 3;
+  bottom: calc(var(--reading-height) + 6px);
+  left: 50%;
+  translate: -50% 5px;
+  width: max-content;
+  max-width: calc(100% - 8px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s,
+    translate 0.18s cubic-bezier(0.2, 0.8, 0.32, 1);
+}
+.desktop.under .desk-tools {
+  top: calc(var(--reading-height) + 6px);
+  bottom: auto;
+  translate: -50% -5px;
+}
+.desktop.editing .desk-tools,
+.desktop .desk-tools:has(:focus-visible) {
+  opacity: 1;
+  translate: -50% 0;
+  pointer-events: auto;
+}
+.desk-bar,
+.desk-choices {
+  background: linear-gradient(145deg, #202938fa, #121522f7);
+  border: 1px solid #ffffff2e;
+  box-shadow:
+    0 2px 7px #0004,
+    inset 0 1px #ffffff0d;
+}
+.desk-bar {
+  display: flex;
+  align-items: center;
+  padding: 4px 7px;
+  border-radius: 23px;
+  width: max-content;
+  max-width: 100%;
+}
+.desk-bar > div {
+  display: flex;
+  align-items: center;
+  gap: clamp(0px, calc(3cqw - 10px), 3px);
+}
+.desk-bar > div + div::before {
+  content: '';
+  background: #d6e3ff33;
+  width: 1px;
+  height: 17px;
+  margin-inline: clamp(4px, 1.1cqw, 7px);
+}
+.desk-bar .btn {
+  height: 34px;
+  width: clamp(23px, calc((100cqw - 62px) / 10), 32px);
+  padding: 0;
+  border-radius: 17px;
+  background: none;
+  color: #f3f6ff;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.desk-bar .btn .control-icon {
+  width: 17px;
+  height: 17px;
+}
+.desk-bar .desk-playback .btn.play {
+  width: 31px;
+  color: #0c1727;
+  background: var(--accent);
+  height: 31px;
+}
+.desk-bar .btn.play .control-icon {
+  width: 24px;
+  height: 24px;
+}
+.desk-bar .btn:is([aria-pressed='true'], [aria-expanded='true']) {
+  background: #c4d5ff17;
+  color: var(--accent);
+}
+.desk-bar .btn:hover:not(:disabled) {
+  background: #e5edff24;
+  color: white;
+}
+.desk-bar .btn.play:hover:not(:disabled) {
+  background: #eff4ff;
+  color: #121a29;
+}
+.desk-bar .desk-actions .btn:last-child:hover {
+  background: #d34159;
+}
+.desk-choices {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(348px, calc(100cqw - 14px));
+  max-height: calc(100vh - var(--reading-height) - 60px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 5px 10px;
+  border-radius: 16px;
+}
+.desktop.under .desk-choices {
+  top: calc(100% + 6px);
+  bottom: auto;
+  --slide: -5px;
+}
+.desk-choice {
+  font-size: 12px;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+}
+.desk-choice .segments {
+  width: 78%;
+  padding: 3px;
+  border-radius: 10px;
+}
+.desk-choice .segments button {
+  height: 22px;
+  padding: 0 3px;
+  font-size: 12px;
+}
+.desk-choice .segments::before {
+  border-radius: 7px;
+}
+@container (max-width:365px) {
+  .desk-bar {
+    padding-inline: 4px;
+  }
+  .desk-bar .btn {
+    height: 30px;
+  }
+  .desk-bar .desk-playback .btn.play {
+    height: 27px;
+    width: 27px;
+  }
+  .desk-bar .btn .control-icon {
+    width: 16px;
+    height: 16px;
+  }
+  .desk-bar .btn.play .control-icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+.desk-lock-hint {
+  display: flex;
+  position: absolute;
+  bottom: calc(var(--reading-height) + 7px);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 22px;
+  transform: translateX(-50%);
+  color: #f6f7ff;
+  background: #171c2aef;
+  border: 1px solid #ffffff35;
+  font-size: 13px;
+  animation: popup-in 180ms ease-out;
+}
+.desk-lock-hint .control-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--tool-color);
+}
+.under .desk-lock-hint {
+  top: calc(var(--reading-height) + 7px);
+  bottom: auto;
+}

@@ -1,0 +1,48 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { Bridge } from '../shared/model'
+function listen<T>(name: string, fn: (v: T) => void) {
+  const handler = (_: unknown, v: T) => fn(v)
+  ipcRenderer.on(name, handler)
+  return () => {
+    ipcRenderer.removeListener(name, handler)
+  }
+}
+let mainVisible = true
+listen<boolean>('main-visible', (visible) => {
+  mainVisible = visible
+})
+const bridge: Bridge = {
+  tray: (action) => ipcRenderer.send('tray-action', action),
+  onTray: (cb) => listen('tray-view', cb),
+  desk: (event) => ipcRenderer.send('desk-action', event),
+  onMiniLayout: (cb) => listen('mini-layout', cb),
+  onDeskSide: (cb) => listen('desk-side', cb),
+  onTool: (cb) => listen('track-tool', cb),
+  onPlayerOffset: (cb) => listen('player-offset', cb),
+  sheets: (id, sheet) => ipcRenderer.invoke('sheets', id, sheet),
+  readTags: (ids) => ipcRenderer.invoke('readTags', ids),
+  initial: () => ipcRenderer.invoke('initial'),
+  endpoints: () => ipcRenderer.invoke('endpoints'),
+  send: (cmd) => ipcRenderer.invoke('command', cmd),
+  pcm: (token, rate, bytes) => ipcRenderer.send('pcm', token, rate, bytes),
+  onState: (cb) => listen('state', cb),
+  onMainVisible: (cb) => {
+    cb(mainVisible)
+    return listen('main-visible', cb)
+  },
+  clock: (c) => ipcRenderer.send('clock', c),
+  onClock: (cb) => listen('clock', cb),
+  onProbe: (cb) => listen('probe', cb),
+  probed: (id, ok) => ipcRenderer.send('probed', id, ok),
+  onSeek: (cb) => listen('seek', cb),
+  report: (...args) => ipcRenderer.send('report', ...args),
+  discover: (...args) => ipcRenderer.invoke('discover', ...args),
+  search: (...args) => ipcRenderer.invoke('search', ...args),
+  drop: (files, list) =>
+    ipcRenderer.invoke(
+      'drop',
+      files.map((f) => webUtils.getPathForFile(f)),
+      list
+    )
+}
+contextBridge.exposeInMainWorld('light', bridge)

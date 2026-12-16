@@ -1,0 +1,65 @@
+{
+  "checked": "2026-12-15T13:28:57.542Z",
+  "results": {
+    "NC:new": {
+      "latest": 29,
+      "hot": 27
+    },
+    "NC:rank": {
+      "latest": 30,
+      "hot": 30
+    },
+    "NC:mvTop": {
+      "latest": 30,
+      "hot": 30
+    },
+    "KG:new": {
+      "latest": "ERR_TLS_CERT_ALTNAME_INVALID",
+      "hot": "ERR_TLS_CERT_ALTNAME_INVALID"
+    },
+    "QQ:new": {
+      "latest": 24,
+      "hot": 20
+    },
+    "KW:new": {
+      "latest": 30,
+      "hot": 1
+    },
+    "MG:new": {
+      "latest": 30,
+      "hot": 0
+    },
+    "ME:program": {
+      "latest": 30,
+      "hot": 30
+    },
+    "XM:hotRadio": {
+      "latest": 20,
+      "hot": 20
+    },
+    "BI:mvTop": {
+      "latest": 0,
+      "hot": 3
+    },
+    "HK:mvTop": {
+      "latest": 15
+    },
+    "QS:search": {
+      "latest": 2,
+      "hot": 2
+    },
+    "HF:new": {
+      "latest": 0
+    },
+    "GG:new": {
+      "latest": 0
+    },
+    "FS:new": {
+      "latest": "ERR_TLS_CERT_ALTNAME_INVALID"
+    },
+    "DB:hotRadio": {
+      "latest": "restricted",
+      "hot": "restricted"
+    }
+  }
+}

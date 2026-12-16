@@ -1,0 +1,370 @@
+/* Shared flat colors follow the theme and cover accent. */
+main,
+.mini {
+  --control-edge: color-mix(in srgb, var(--fg) 16%, transparent);
+  --control-well: color-mix(in srgb, var(--base) 87%, var(--fg));
+  --control-focus: color-mix(in srgb, var(--accent) 55%, var(--fg));
+}
+
+main select {
+  height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 10px 0 13px;
+  border: 1px solid var(--control-edge);
+  border-radius: 10px;
+  background: var(--control-well);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition:
+    background-color 0.16s,
+    border-color 0.16s;
+}
+.dialog select {
+  max-width: 55%;
+}
+.dialog label > select {
+  min-width: min(43%, 210px);
+}
+main select:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+main select:enabled:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--control-edge));
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--control-well));
+}
+main select:enabled:is(:focus-visible, :open) {
+  border-color: var(--accent);
+  outline: 2px solid var(--selected);
+  outline-offset: 0;
+}
+main option {
+  color: var(--fg);
+  background: var(--base);
+}
+@supports (appearance: base-select) {
+  main select:not([multiple]),
+  main select:not([multiple])::picker(select) {
+    appearance: base-select;
+  }
+  main select:not([multiple]) {
+    align-items: center;
+    gap: 12px;
+    justify-content: space-between;
+  }
+  main select::picker-icon {
+    content: '';
+    flex: none;
+    width: 15px;
+    height: 15px;
+    margin-left: 4px;
+    mask: url('../../../resources/icon/form/down.svg') center/contain no-repeat;
+    background: currentColor;
+    color: color-mix(in srgb, var(--fg) 78%, transparent);
+    transition:
+      rotate 0.19s var(--ease-out),
+      color 0.16s;
+  }
+  main select:enabled:hover::picker-icon,
+  main select:open::picker-icon {
+    color: var(--accent);
+  }
+  main select:open::picker-icon {
+    rotate: 180deg;
+  }
+  main select::picker(select) {
+    scrollbar-color: color-mix(in srgb, var(--fg) 34%, transparent) transparent;
+    scrollbar-width: thin;
+    min-width: max(156px, anchor-size(width));
+    max-width: min(420px, calc(100vw - 18px));
+    max-height: min(52vh, 402px);
+    margin-block: 6px;
+    padding: 5px;
+    border: 1px solid var(--control-edge);
+    border-radius: 14px;
+    background: var(--panel);
+    color: var(--fg);
+    font-size: 13px;
+    overscroll-behavior: contain;
+    opacity: 0;
+    translate: 0 -3px;
+    transition:
+      opacity 0.12s,
+      translate 0.12s var(--ease-out),
+      display 0.12s allow-discrete,
+      overlay 0.12s allow-discrete;
+  }
+  main select:open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 0.17s;
+    @starting-style {
+      opacity: 0;
+      translate: 0 -5px;
+    }
+  }
+  main optgroup {
+    background: transparent;
+    padding: 8px 0 0;
+    margin-top: 5px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+  main option {
+    position: relative;
+    font-weight: 400;
+    font-size: 13px;
+    margin-inline: 0;
+    display: flex;
+    align-items: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    background: transparent;
+    padding: 7px 34px 7px 11px;
+    line-height: 1.45;
+    min-height: 34px;
+    border-radius: 9px;
+    transition: background-color 0.11s;
+  }
+  main option + option {
+    margin-top: 2px;
+  }
+  main option::checkmark {
+    content: '';
+    position: absolute;
+    right: 12px;
+    width: 10px;
+    height: 6px;
+    border: solid var(--accent);
+    border-width: 0 0 2px 2px;
+    rotate: -45deg;
+    margin-top: -3px;
+  }
+  main option:checked {
+    background: var(--selected);
+    font-weight: 600;
+    color: var(--control-focus);
+  }
+  main option:enabled:not(:checked):is(:hover, :focus-visible) {
+    background-color: var(--hover);
+    outline: 0;
+  }
+  main option:enabled:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+  main option:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  main.reduce select::picker(select),
+  main.reduce select::picker-icon {
+    transition: none;
+  }
+}
+
+/* Use a real circle with a 3px gutter on every side. No SVG viewport or mask
+   touches the curved edges, including during fractional-DPI translations. */
+.dialog input[type='checkbox'] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  overflow: visible;
+  background: color-mix(in srgb, var(--fg) 28%, var(--base));
+  transition: background-color 0.18s;
+}
+.dialog input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--fg);
+  transition:
+    transform 0.21s cubic-bezier(0.22, 0.8, 0.23, 1),
+    background-color 0.18s,
+    scale 0.12s;
+}
+.dialog input[type='checkbox']:checked {
+  background-color: var(--accent);
+}
+.dialog input[type='checkbox']:checked::after {
+  background: var(--base);
+  transform: translateX(18px);
+}
+.dialog input[type='checkbox']:enabled:hover {
+  outline: 2px solid var(--control-edge);
+  outline-offset: 1px;
+}
+.dialog input[type='checkbox']:enabled:active::after {
+  scale: 0.92;
+}
+.dialog input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+.dialog input[type='checkbox']:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The native input retains its large hit area. The track and fill
+   use its logical inline axis so the same rail also works from bottom to top. */
+input[type='range'] {
+  --travel: calc(100% - var(--knob));
+  --cap: calc(var(--knob) / 2);
+  --thickness: 5px;
+  --start: min(var(--value), var(--origin));
+  --end: max(var(--value), var(--origin));
+  appearance: none;
+  isolation: isolate;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  height: 24px;
+  overflow: visible;
+  touch-action: none;
+  cursor: pointer;
+  outline: none;
+  border-radius: 999px;
+}
+input[type='range']::before,
+input[type='range']::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  block-size: var(--thickness);
+  inset-block: 0;
+  margin-block: auto;
+  border-radius: 999px;
+}
+input[type='range']::before {
+  inset-inline: var(--cap);
+  background: var(--buffered, none), var(--line);
+}
+input[type='range']::after {
+  inset-inline-start: calc(var(--cap) + var(--start) * var(--travel));
+  inset-inline-end: calc(var(--cap) + (1 - var(--end)) * var(--travel));
+  background: var(--accent);
+}
+input[type='range']::-webkit-slider-runnable-track {
+  position: relative;
+  z-index: 1;
+}
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 50%;
+  background: var(--thumb-color, var(--accent));
+  box-shadow: var(--thumb-glow, none);
+  transition: background-color 0.12s;
+}
+/* A clock tick, keyboard focus or pointer capture must never resize a thumb. */
+input[type='range']:enabled:hover::-webkit-slider-thumb {
+  background-color: color-mix(in srgb, var(--thumb-color, var(--accent)) 72%, var(--fg));
+}
+input[type='range']:enabled:is(:active, [data-dragging])::-webkit-slider-thumb {
+  background-color: var(--fg);
+}
+/* Both halos are centered on the native thumb, so they stay aligned during
+   seeks, volume changes and pointer capture, including at either end. */
+:is(.progress, .volume, .mini .grow) input[type='range']:enabled {
+  --thumb-color: color-mix(in srgb, var(--accent) 68%, white);
+  --thumb-glow: 0 0 4px var(--accent), 0 0 9px 1px color-mix(in srgb, var(--accent) 58%, transparent);
+}
+.light :is(.progress, .volume) input[type='range']:enabled {
+  --thumb-color: var(--accent);
+}
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+input[type='range']:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.reduce input[type='range']::-webkit-slider-thumb {
+  transition: none;
+}
+.slider-row input[data-neutral] {
+  background: linear-gradient(
+      90deg,
+      transparent calc(var(--origin) * 100% - 1px),
+      var(--muted) calc(var(--origin) * 100% - 1px) calc(var(--origin) * 100% + 1px),
+      transparent calc(var(--origin) * 100% + 1px)
+    )
+    center/var(--travel) 14px no-repeat;
+}
+.eq input[type='range'] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  background: linear-gradient(var(--muted), var(--muted)) center/18px 1px no-repeat;
+}
+.volume input[type='range'],
+.mini input[type='range'] {
+  --thickness: 4px;
+}
+.mini .progress input {
+  --thickness: 3px;
+}
+.mini .progress {
+  bottom: 4px;
+}
+.mini .grow:has(input[type='range']) {
+  overflow: visible;
+}
+
+/* Keep the scroll gutter quiet until a list is in use. */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--line);
+}
+:is(.scroll, .jobs, .body, .pref-page, .sliding, .popup-menu):is(
+    :hover,
+    :focus-within
+  )::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--fg) 32%, transparent);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--accent) !important;
+}
+@media (forced-colors: active) {
+  .dialog input[type='checkbox'],
+  input[type='range'],
+  main select:not([multiple]),
+  main select:not([multiple])::picker(select) {
+    appearance: auto;
+  }
+  .dialog input[type='checkbox']::after,
+  input[type='range']::before,
+  input[type='range']::after {
+    content: none;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    appearance: auto;
+  }
+  main select:focus-visible,
+  input[type='range']:focus-visible,
+  .dialog input[type='checkbox']:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

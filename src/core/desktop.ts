@@ -1,0 +1,104 @@
+import type { Prefs } from '../shared/model'
+import type { Rect } from './layout'
+
+export type DeskAction =
+  | { type: 'ink'; width: number }
+  | { type: 'idle' | 'tools' | 'options' | 'end' }
+  | { type: 'move' | 'left' | 'right' | 'drag'; x: number; y: number; horizontal?: boolean }
+
+export type DeskPlacement = Rect & { area?: Rect; display?: number }
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
+export const deskTools = 56
+export const deskPanel = 172
+
+// The stored rectangle is the reading area. Neither opening the toolbar nor
+// flipping it below the lyrics should change the saved lyric position.
+export function deskHeight(p: Pick<Prefs, 'deskSize' | 'deskMode' | 'deskTitle'>) {
+  const size = p.deskSize
+  const subtitle =
+    p.deskMode === 'dual'
+      ? Math.max(14, size * 0.53) * 2.7
+      : p.deskMode === 'next'
+        ? Math.max(14, size * 0.6) * 1.4
+        : 0
+  return Math.max(74, Math.ceil(34 + size * 1.5 + subtitle + (p.deskTitle ? Math.max(22, size * 0.52) : 0)))
+}
+
+function safe(area: Rect) {
+  const x = Math.min(16, Math.floor(area.width / 8))
+  const y = Math.min(16, Math.floor(area.height / 8))
+  return { x: area.x + x, y: area.y + y, width: area.width - 2 * x, height: area.height - 2 * y }
+}
+
+export function constrainDesk(area: Rect, rect: Rect, snap = false) {
+  const box = safe(area)
+  const width = clamp(rect.width, Math.min(320, box.width), box.width)
+  const height = Math.min(rect.height, box.height)
+  const edge = (x: number, lo: number, hi: number) => {
+    const gap = snap ? 12 : 0
+    return x <= lo + gap ? lo : x >= hi - gap ? hi : Math.round(x)
+  }
+  return {
+    x: edge(rect.x, box.x, box.x + box.width - width),
+    y: edge(rect.y, box.y, box.y + box.height - height),
+    width,
+    height
+  }
+}
+
+export function restoreDesk(area: Rect, height: number, saved?: DeskPlacement): Rect {
+  const box = safe(area)
+  if (
+    !saved ||
+    ![saved.x, saved.y, saved.width, saved.height].every(Number.isSafeInteger) ||
+    saved.width <= 0 ||
+    saved.height <= 0
+  ) {
+    const width = Math.min(box.width, Math.max(420, Math.min(1200, Math.round(area.width * 0.6))))
+    return constrainDesk(area, {
+      x: box.x + (box.width - width) / 2,
+      y: box.y + box.height - height - 18,
+      width,
+      height
+    })
+  }
+  const old = saved.area
+  if (
+    !old ||
+    ![old.x, old.y, old.width, old.height].every(Number.isSafeInteger) ||
+    old.width <= 0 ||
+    old.height <= 0
+  ) {
+    // Older profiles saved a 136px native window with vertically centred text.
+    return constrainDesk(area, { ...saved, height, y: saved.y + (saved.height - height) / 2 })
+  }
+  const prev = safe(old)
+  const fraction = (v: number, n: number) => (n > 0 ? clamp(v / n, 0, 1) : 0.5)
+  const x = box.x + (box.width - saved.width) * fraction(saved.x - prev.x, prev.width - saved.width)
+  const y = box.y + (box.height - height) * fraction(saved.y - prev.y, prev.height - saved.height)
+  return constrainDesk(area, { x, y, width: saved.width, height })
+}
+
+export function deskFrame(area: Rect, reading: Rect, expanded: boolean) {
+  const above = reading.y - area.y
+  const below = area.y + area.height - reading.y - reading.height
+  const underneath = above < deskPanel && below > above
+  const extra = Math.max(0, Math.min(expanded ? deskPanel : deskTools, underneath ? below : above))
+  return {
+    underneath,
+    extra,
+    frame: { ...reading, y: reading.y - (underneath ? 0 : extra), height: reading.height + extra }
+  }
+}
+
+export function dragDesk(start: Rect, area: Rect, kind: 'left' | 'right' | 'move', dx: number, dy: number) {
+  if (kind === 'move') return constrainDesk(area, { ...start, x: start.x + dx, y: start.y + dy }, true)
+  const box = safe(area)
+  const min = Math.min(320, box.width)
+  const right = start.x + start.width
+  if (kind === 'left') {
+    const x = clamp(start.x + dx, box.x, right - min)
+    return constrainDesk(area, { ...start, x, width: right - x })
+  }
+  return constrainDesk(area, { ...start, width: clamp(start.width + dx, min, box.x + box.width - start.x) })
+}

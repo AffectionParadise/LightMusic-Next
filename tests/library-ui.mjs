@@ -1,0 +1,202 @@
+import { _electron as electron } from 'playwright'
+import { resolve, join } from 'node:path'
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+const dir = mkdtempSync(join(tmpdir(), 'LightMusic 歌单 ')),
+  profile = join(dir, 'profile')
+function wav(name, freq) {
+  const path = join(dir, name),
+    n = 44100 * 18,
+    b = Buffer.alloc(n * 2 + 44)
+  b.write('RIFF')
+  b.writeUInt32LE(b.length - 8, 4)
+  b.write('WAVEfmt ', 8)
+  b.writeUInt32LE(16, 16)
+  b.writeUInt16LE(1, 20)
+  b.writeUInt16LE(1, 22)
+  b.writeUInt32LE(44100, 24)
+  b.writeUInt32LE(88200, 28)
+  b.writeUInt16LE(2, 32)
+  b.writeUInt16LE(16, 34)
+  b.write('data', 36)
+  b.writeUInt32LE(2 * n, 40)
+  for (let i = 0; i < n; i++)
+    b.writeInt16LE(Math.round(2400 * Math.sin((i * freq * 2 * Math.PI) / 44100)), 44 + i * 2)
+  writeFileSync(path + '.wav', b)
+  writeFileSync(
+    path + '.lrc',
+    '[00:00.00]海风穿过早晨的窗\n[00:01.00]听见熟悉的旋律\n[00:03.00]光落在远处的山岗\n[00:06.00]云朵缓缓向前\n[00:09.00]潮水轻轻回响\n[00:13.00]等一朵花开\n[00:16.00]沿着海岸线出发'
+  )
+  return path + '.wav'
+}
+
+const paths = [wav('第10首', 440), wav('第2首', 550), wav('第3首', 660)]
+const folder = join(dir, 'archive')
+mkdirSync(folder)
+mkdirSync(profile)
+wav('archive/旧时光', 330)
+const oldLists = [
+  { id: 'old-local', kind: 'local', title: '旧日清单', ids: ['remote'] },
+  { id: 'old-collection', kind: 'collection', title: '旧日收藏', ids: ['missing', 'remote'] }
+]
+const record = { artist: '乐队', album: '录音室', duration: 180, format: 'FLAC' }
+writeFileSync(
+  join(profile, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    lists: [
+      { id: 'local', kind: 'local', title: '本地音乐', ids: [] },
+      { id: 'liked', kind: 'collection', title: '我的收藏', ids: [] },
+      ...oldLists
+    ],
+    data: {
+      remote: { ...record, id: 'remote', title: '云端歌曲', source: 'NC', remote: { id: '12' } },
+      missing: { ...record, id: 'missing', title: '已移走的歌曲', path: join(dir, 'gone.flac') }
+    }
+  })
+)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
+delete env.ELECTRON_RUN_AS_NODE
+const packaged = process.argv.includes('--packaged')
+const app = await electron.launch({
+  env,
+  args: packaged ? ['--mute-audio'] : [resolve('.'), '--mute-audio'],
+  executablePath: packaged ? resolve('dist/win-unpacked/LightMusic.exe') : undefined
+})
+try {
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(8000)
+  const errors = []
+  w.on('pageerror', (e) => errors.push(e.message))
+  const read = () => w.evaluate(() => window.light.initial())
+  const send = (c) => w.evaluate((c) => window.light.send(c), c)
+  const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
+  await w.waitForSelector('main')
+  await app.evaluate(
+    ({ dialog }, { paths, folder }) => {
+      dialog.showOpenDialog = async (_, opts) => ({
+        canceled: false,
+        filePaths: opts.properties.includes('openDirectory') ? [folder] : paths
+      })
+      dialog.showMessageBox = async () => ({ response: 1 })
+    },
+    { paths, folder }
+  )
+  assert.deepEqual((await read()).lists.slice(2), oldLists)
+  for (const old of oldLists) {
+    await click(old.title)
+    assert.equal(await w.locator('.library').getAttribute('data-import-list'), old.id)
+    await click('添加文件夹')
+    await w.locator('[data-track="旧时光"]').waitFor()
+    await click('添加歌曲文件')
+    await w.locator('[data-track="第2首"]').waitFor()
+    const ids = (await read()).lists.find((l) => l.id === old.id).ids
+    assert.deepEqual(ids.slice(0, old.ids.length), old.ids)
+    assert.equal(ids.length, old.ids.length + 4)
+    await click('检查本地文件')
+    await w.waitForFunction(async () => {
+      const tracks = (await window.light.initial()).tracks
+      return Object.values(tracks).some((t) => t.title === '旧时光' && t.missing === false)
+    })
+  }
+  await w.locator('[data-track="已移走的歌曲"] .missing-mark').waitFor()
+  assert.equal((await read()).tracks.remote.missing, undefined)
+  const exportFile = join(dir, 'playlists.json')
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+  }, exportFile)
+  await send({ type: 'backup' })
+  const backup = JSON.parse(readFileSync(exportFile, 'utf8'))
+  for (const old of oldLists) {
+    const prefix = old.kind + 'Playlist'
+    const exported = backup[prefix + 's'].find((l) => l[prefix + 'Name'] === old.title)
+    const songs = exported[prefix + 'MusicList']
+    assert.equal(songs.length, old.ids.length + 4)
+    assert.equal(songs[old.ids.indexOf('remote')].id, '12')
+    assert.ok(songs.includes(paths[0]))
+  }
+  console.log(
+    'PASS existing local and collection playlists retain IDs, import files and folders, skip remote entries in audits'
+  )
+  await click('新建歌单')
+  await w.locator('.create input.name').waitFor()
+  assert.equal(await w.locator('.create [name=kind]').count(), 0)
+  assert.ok(await w.getByRole('button', { name: '保存', exact: true }).isDisabled())
+  await w.locator('.dialog input.name').fill('清晨')
+  await click('保存')
+  await click('清晨')
+  await click('管理歌单')
+  await click('删除')
+  await w.getByRole('dialog', { name: '移除该歌单？' }).waitFor()
+  await w.keyboard.press('Escape')
+  await w.locator('.confirm-delete').waitFor({ state: 'detached' })
+  assert.equal(await w.locator('.rename input.name').inputValue(), '清晨')
+  assert.equal(await w.evaluate(() => document.activeElement.innerText), '删除')
+  await w.keyboard.press('Escape')
+  await w.locator('.rename.backdrop').waitFor({ state: 'detached' })
+  await click('添加歌曲文件')
+  await w.waitForSelector('.track.item')
+  const s = await read(),
+    list = s.lists.at(-1)
+  assert.equal(s.lists[0].ids.length, 0)
+  assert.equal(list.ids.length, 3)
+  assert(s.tracks[list.ids[0]].bytes > 100000)
+  assert(!s.tracks[list.ids[0]].path)
+  const sort = w.getByLabel('歌曲排序'),
+    actions = w.getByLabel('歌单操作')
+  assert.equal(await sort.locator('option').count(), 11)
+  await sort.selectOption('filename')
+  const rows = w.locator('.track.item')
+  await w.waitForFunction(() => document.querySelector('.track.item')?.dataset.track === '第2首')
+  await actions.selectOption('sort')
+  await w.waitForFunction(() => document.querySelector('[aria-label=歌曲排序]').value === '')
+  const sorted = (await read()).lists.at(-1).ids
+  assert.deepEqual(sorted, [list.ids[1], list.ids[2], list.ids[0]])
+  await actions.selectOption('reverse')
+  await w.waitForFunction(() => document.querySelector('.track.item')?.dataset.track === '第10首')
+  await rows.first().dragTo(rows.nth(2))
+  await w.waitForFunction(() => document.querySelector('.track.item')?.dataset.track === '第3首')
+  await send({ type: 'listEdit', action: 'remove', id: list.id, positions: [1], snapshot: list.ids })
+  assert.equal((await read()).lists.at(-1).ids.length, 3)
+  console.log('PASS playlist selection, import, sort, reverse, drag and stale edit guard')
+  await rows.first().click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '编辑文件标签' }).click()
+  await w.locator('.tag-editor input[aria-label=title]').fill('倾听')
+  await w.locator('.tag-editor input[aria-label=rating]').fill('300')
+  assert(await w.getByRole('button', { name: '保存标签' }).isDisabled())
+  await w.locator('.tag-editor input[aria-label=rating]').fill('220')
+  await w
+    .locator('.tag-editor input[type=file]')
+    .setInputFiles(resolve('resources/theme/images/default.png'))
+  await w.locator('.tag-cover img').waitFor()
+  if (!packaged)
+    await w.screenshot({
+      path: resolve(process.env.LIGHTMUSIC_SHOTS || 'docs/screenshots', 'metadata.png')
+    })
+  await w.getByRole('tab', { name: '详细信息' }).click()
+  await w.getByLabel('lyricist', { exact: true }).fill('早安')
+  await w.getByRole('tab', { name: '歌词与注释' }).click()
+  await w.getByLabel('lyrics', { exact: true }).fill('[00:02.00]山与海')
+  await w.getByRole('tab', { name: '文件信息' }).click()
+  await w.getByText('第3首.wav', { exact: true }).waitFor()
+  await click('保存标签')
+  await w.waitForSelector('.track.item[data-track=倾听]')
+  const id = list.ids[2]
+  const details = await w.evaluate((id) => window.light.readTags([id]), id)
+  assert.equal(details.values.lyricist, '早安')
+  assert.equal(details.values.rating, '220')
+  assert.equal(details.values.lyrics, '[00:02.00]山与海')
+  assert((await read()).tracks[id].cover)
+  assert.equal(readdirSync(dir).filter((n) => n.endsWith('.bak')).length, 1)
+  await send({ type: 'tags', ids: [id], patch: { rating: '999' } })
+  assert.equal(readdirSync(dir).filter((n) => n.endsWith('.bak')).length, 1)
+  await w.keyboard.press('Escape')
+  await actions.selectOption('clear')
+  await w.waitForFunction(async () => !(await window.light.initial()).lists.at(-1).ids.length)
+  assert(readFileSync(paths[2]).length > 100000)
+  assert.deepEqual(errors, [])
+  console.log('PASS native file backup, all tag panels, cover, input validation and safe playlist clearing')
+} finally {
+  await app.close()
+}

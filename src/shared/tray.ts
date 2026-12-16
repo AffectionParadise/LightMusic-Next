@@ -1,0 +1,33 @@
+import type { Track } from './model'
+
+export type TrayView = {
+  track?: Pick<Track, 'id' | 'title' | 'artist' | 'cover'>
+  playing: boolean
+  available: boolean
+  liked: boolean
+  mini: boolean
+  desktop: boolean
+  locked: boolean
+  en: boolean
+  reduce: boolean
+  background: string
+  foreground: string
+  accent: string
+}
+
+export const trayActions = [
+  'ready',
+  'dismiss',
+  'main',
+  'toggle',
+  'previous',
+  'next',
+  'like',
+  'mini',
+  'desktop',
+  'lock',
+  'recenter',
+  'settings',
+  'quit'
+] as const
+export type TrayAction = (typeof trayActions)[number]

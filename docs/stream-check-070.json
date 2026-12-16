@@ -1,0 +1,216 @@
+{
+  "checked": "2026-12-15T15:23:23.438Z",
+  "sample": "First 3 items without a known VIP playback flag (6 for QS), byte ranges only",
+  "results": {
+    "NC:new": {
+      "count": 10,
+      "lyrics": true,
+      "play": {
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": {
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "NC:mvTop": {
+      "count": 30,
+      "play": {
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": {
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      }
+    },
+    "KG:new": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 4380,
+        "media": "mpeg"
+      },
+      "download": {
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      }
+    },
+    "KG:mvTop": {
+      "count": 30,
+      "play": "ERR_TLS_CERT_ALTNAME_INVALID",
+      "download": "ERR_TLS_CERT_ALTNAME_INVALID"
+    },
+    "QQ:new": {
+      "count": 58,
+      "lyrics": true,
+      "play": {
+        "status": 206,
+        "mime": "audio/mp4",
+        "bytes": 8183,
+        "media": "mp4"
+      },
+      "download": "NotAvailable"
+    },
+    "QQ:mvTop": {
+      "count": 50,
+      "play": "NotAvailable",
+      "download": "NotAvailable"
+    },
+    "KW:new": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "NotAvailable"
+    },
+    "KW:search": {
+      "count": 30,
+      "lyrics": true,
+      "play": {
+        "status": 206,
+        "mime": "audio/aac",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "NotAvailable"
+    },
+    "KG:search": {
+      "count": 30,
+      "lyrics": true,
+      "play": "NotAvailable",
+      "download": "NotAvailable"
+    },
+    "QQ:search": {
+      "count": 30,
+      "lyrics": true,
+      "play": "NotAvailable",
+      "download": "NotAvailable"
+    },
+    "HK:mvTop": {
+      "count": 17,
+      "play": {
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": "NotAvailable"
+    },
+    "MG:new": {
+      "count": 9,
+      "lyrics": true,
+      "play": {
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 8192,
+        "media": "mpeg"
+      },
+      "download": "NotAvailable"
+    },
+    "BI:mvTop": {
+      "count": 20,
+      "play": {
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      },
+      "download": {
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 8192,
+        "media": "mp4"
+      }
+    },
+    "ME:program": {
+      "count": 6,
+      "lyrics": false,
+      "play": "NotAvailable",
+      "download": "NotAvailable"
+    },
+    "FA:hotSongs": {
+      "count": 30,
+      "lyrics": false,
+      "play": {
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 4098,
+        "media": "mpeg"
+      },
+      "download": {
+        "status": 206,
+        "mime": "audio/mpeg",
+        "bytes": 2729,
+        "media": "mpeg"
+      }
+    },
+    "FA:mvTop": {
+      "count": 88,
+      "play": {
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 2729,
+        "media": "mp4"
+      },
+      "download": {
+        "status": 206,
+        "mime": "video/mp4",
+        "bytes": 1360,
+        "media": "mp4"
+      }
+    },
+    "GG:new": {
+      "count": 20,
+      "lyrics": false,
+      "play": "NotAvailable",
+      "download": "NotAvailable"
+    },
+    "HF:new": {
+      "count": 46,
+      "lyrics": false,
+      "play": "NotAvailable",
+      "download": "NotAvailable"
+    },
+    "XM:search": {
+      "error": "Error"
+    },
+    "FS:new": {
+      "count": 40,
+      "lyrics": false,
+      "play": "ERR_TLS_CERT_ALTNAME_INVALID",
+      "download": "ERR_TLS_CERT_ALTNAME_INVALID"
+    },
+    "LZ:newAlbum": {
+      "count": 26,
+      "lyrics": false,
+      "play": "HTTP 403",
+      "download": "NotAvailable"
+    },
+    "LZ:mvTop": {
+      "count": 24,
+      "play": "HTTP 403",
+      "download": "NotAvailable"
+    },
+    "QS:recommended": {
+      "count": 16
+    }
+  }
+}

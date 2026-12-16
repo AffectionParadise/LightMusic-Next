@@ -1,0 +1,51 @@
+import type { Job, Track } from './model'
+import { firstParty } from './sources'
+
+export function canDownload(track?: Track) {
+  return !!track?.source && firstParty.includes(track.source) && !track.noDownload
+}
+
+export type JobAction = 'cancel' | 'retry' | 'remove'
+export function acceptsJob(job: Job, action: JobAction) {
+  const active = job.state === '等待中' || job.state === '下载中'
+  if (action === 'cancel') return active
+  if (action === 'retry') return job.state === '失败' || job.state === '中断'
+  return !active
+}
+export function describeBytes(n: number) {
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+  let i = 0
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024
+    i++
+  }
+  return n.toFixed(i && n < 100 ? 1 : 0) + ' ' + units[i]
+}
+export function extensions(kind: Job['kind']) {
+  if (kind === 'lyrics') return ['lrc', 'lml']
+  if (kind === 'video') return ['mp4', 'm4v', 'webm', 'mkv', 'mov', 'flv']
+  return ['mp3', 'flac', 'm4a', 'aac', 'wav', 'ogg', 'opus', 'aif', 'aiff']
+}
+export function downloadName(value: string) {
+  return value &&
+    value.length <= 255 &&
+    !/[<>:"/\\|?*]/.test(value) &&
+    !/[\s.]$/.test(value) &&
+    !/^(?:\.{1,2}|con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(?:\.|$)/i.test(value) &&
+    !Array.from(value).some((ch) => ch.charCodeAt(0) < 32)
+    ? value
+    : undefined
+}
+export function legacyDownload(dest: unknown, format: unknown, lyricFormat: unknown, video: boolean) {
+  const allowed = extensions(video ? 'video' : 'music')
+  const name = typeof dest === 'string' ? downloadName(dest.split(/[\\/]/).at(-1) || '') : undefined
+  const clean = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase().replace(/^\./, '') : '')
+  const ext = name?.includes('.') ? clean(name.split('.').at(-1)) : ''
+  const type = allowed.includes(ext) ? ext : allowed.includes(clean(format)) ? clean(format) : undefined
+  const lyric = clean(lyricFormat)
+  return {
+    previousName: name && type && type !== ext ? downloadName(name + '.' + type) : name,
+    format: type,
+    lyricFormat: !video && extensions('lyrics').includes(lyric) ? lyric : undefined
+  }
+}

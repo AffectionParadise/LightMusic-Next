@@ -1,0 +1,113 @@
+{
+  "checked": "2026-12-15T13:34:01.542Z",
+  "results": {
+    "NC:new": {
+      "latest": {
+        "first": 29,
+        "quotes": 0,
+        "dated": 29,
+        "second": 30,
+        "fresh": 30
+      },
+      "hot": {
+        "first": 27,
+        "quotes": 0,
+        "dated": 27,
+        "second": 21,
+        "fresh": 20
+      }
+    },
+    "NC:hotRadio": {
+      "latest": {
+        "first": 30,
+        "quotes": 0,
+        "dated": 30,
+        "second": 19,
+        "fresh": 19
+      },
+      "hot": {
+        "first": 30,
+        "quotes": 0,
+        "dated": 30,
+        "second": 19,
+        "fresh": 19
+      }
+    },
+    "NC:program": {
+      "latest": {
+        "first": 0,
+        "quotes": 0,
+        "dated": 0
+      },
+      "hot": {
+        "first": 0,
+        "quotes": 0,
+        "dated": 0
+      }
+    },
+    "NC:rank": {
+      "latest": {
+        "first": 30,
+        "quotes": 0,
+        "dated": 30,
+        "second": 30,
+        "fresh": 27
+      },
+      "hot": {
+        "first": 30,
+        "quotes": 1,
+        "dated": 30,
+        "second": 30,
+        "fresh": 30
+      }
+    },
+    "KG:new": {
+      "latest": {
+        "error": "ERR_TLS_CERT_ALTNAME_INVALID"
+      },
+      "hot": {
+        "error": "ERR_TLS_CERT_ALTNAME_INVALID"
+      }
+    },
+    "KW:new": {
+      "latest": {
+        "first": 30,
+        "quotes": 2,
+        "dated": 30,
+        "second": 30,
+        "fresh": 30
+      },
+      "hot": {
+        "first": 1,
+        "quotes": 0,
+        "dated": 1
+      }
+    },
+    "QQ:new": {
+      "latest": {
+        "first": 24,
+        "quotes": 8,
+        "dated": 24
+      },
+      "hot": {
+        "first": 20,
+        "quotes": 0,
+        "dated": 20
+      }
+    },
+    "BI:mvTop": {
+      "latest": {
+        "first": 0,
+        "quotes": 0,
+        "dated": 0
+      },
+      "hot": {
+        "first": 3,
+        "quotes": 3,
+        "dated": 3,
+        "second": 0,
+        "fresh": 0
+      }
+    }
+  }
+}

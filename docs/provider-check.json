@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-15T17:09:11.941Z",
+  "keyword": "夜曲",
+  "result": {
+    "KG": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "KW": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "QQ": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "NC": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "XM": {
+      "error": "restricted"
+    },
+    "HK": {
+      "error": "restricted"
+    },
+    "QI": {
+      "error": "restricted"
+    },
+    "DB": {
+      "error": "HTTP 403"
+    },
+    "BI": {
+      "error": "HTTP 412"
+    },
+    "ME": {
+      "rows": 30
+    },
+    "DT": {
+      "rows": 30
+    },
+    "MG": {
+      "rows": 1,
+      "scope": "public catalogue only",
+      "lyrics": true
+    },
+    "HF": {
+      "rows": 20,
+      "lyrics": true
+    },
+    "YY": {
+      "error": "ENOTFOUND"
+    },
+    "FS": {
+      "error": "ERR_TLS_CERT_ALTNAME_INVALID"
+    },
+    "GG": {
+      "rows": 25,
+      "lyrics": true
+    },
+    "LZ": {
+      "rows": 30,
+      "lyrics": false
+    },
+    "QS": {
+      "rows": 30,
+      "lyrics": true
+    },
+    "FA": {
+      "rows": 30
+    }
+  }
+}

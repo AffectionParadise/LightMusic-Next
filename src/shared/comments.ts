@@ -1,0 +1,86 @@
+import type { Entity, Track } from './model'
+
+export type CommentMark = 'strong' | 'em' | 'u' | 's' | 'code' | 'quote' | 'mention' | 'topic'
+export type CommentRun = { text: string; marks?: CommentMark[]; link?: string; emoji?: string }
+export type CommentEntry = {
+  author: string
+  avatar?: string
+  text: string
+  runs?: CommentRun[]
+  likes: number
+  timestamp?: number
+  location?: string
+  replies: CommentEntry[]
+}
+export type CommentPage = {
+  threads?: CommentEntry[]
+  cursor?: string
+  total?: number
+  notes?: string[]
+  more?: boolean
+}
+export type CommentTarget = Track | Entity
+
+export function commentTimeFormatter(en: boolean) {
+  const locale = en ? 'en' : 'zh-CN'
+  const relative = new Intl.RelativeTimeFormat(locale)
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
+  const full = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' })
+  const minute = 60_000,
+    hour = 60 * minute,
+    day = 24 * hour
+  return (timestamp: number, now: number) => {
+    const age = now - timestamp
+    const exact = full.format(timestamp)
+    // Allow a small clock skew, but never describe a future date as a past event.
+    if (age < -minute) return { label: exact, exact }
+    if (age >= 7 * day) return { label: date.format(timestamp), exact }
+    if (age < minute) return { label: en ? 'Just now' : '刚刚', exact, next: timestamp + minute }
+    const unit = age < hour ? 'minute' : age < day ? 'hour' : 'day'
+    const step = unit === 'minute' ? minute : unit === 'hour' ? hour : day
+    const count = Math.floor(age / step)
+    return { label: relative.format(-count, unit), exact, next: timestamp + (count + 1) * step }
+  }
+}
+
+export const commentKinds: Record<string, string[]> = {
+  NC: ['song', 'video', 'playlist', 'rank', 'album', 'radio', 'program'],
+  KG: ['song'],
+  QQ: ['song', 'video', 'rank', 'playlist'],
+  KW: ['song', 'video', 'rank', 'playlist'],
+  MG: ['song'],
+  ME: ['song', 'playlist'],
+  BI: ['song', 'video'],
+  XM: ['song', 'radio'],
+  HK: ['video'],
+  DB: ['album', 'radio'],
+  FS: ['song', 'playlist', 'video'],
+  HF: ['song'],
+  GG: ['song'],
+  QS: ['song']
+}
+export const commentKind = (t: CommentTarget) =>
+  'kind' in t ? t.kind : t.video ? 'video' : t.source === 'NC' && t.programId ? 'program' : 'song'
+export const commentSource = (t: CommentTarget) => t.source || ('kind' in t ? 'NC' : '')
+export function canComment(t: CommentTarget) {
+  const source = commentSource(t)
+  return (
+    Object.hasOwn(commentKinds, source) &&
+    commentKinds[source].includes(commentKind(t)) &&
+    ('kind' in t || !!t.resourceId)
+  )
+}
+export function canSortComments(source: string, kind: string) {
+  return (
+    ['NC', 'KG', 'KW', 'QQ', 'ME', 'BI', 'QS', 'MG', 'DB'].includes(source) ||
+    (source === 'XM' && kind === 'radio') ||
+    (source === 'FS' && kind === 'video')
+  )
+}
+export function commentTerm(t: CommentTarget, hot: boolean) {
+  return [
+    hot ? 'hot' : 'new',
+    commentKind(t),
+    'kind' in t ? t.id : t.programId || t.commentId || t.resourceId
+  ].join('.')
+}

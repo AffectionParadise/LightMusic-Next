@@ -1,0 +1,151 @@
+.spectrum .dialog {
+  width: min(812px, 94vw);
+  max-height: 91vh;
+}
+.spectrum .body {
+  padding: 16px 2px 3px;
+}
+.spectrum-layout {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: clamp(18px, 3vw, 32px);
+}
+.spectrum-monitor {
+  padding: 14px 18px 12px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--base) 82%, transparent);
+  border: 1px solid var(--line);
+}
+.spectrum-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.spectrum-caption strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--fg);
+}
+.spectrum-caption strong::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.spectrum-caption strong[data-live]::before {
+  background: var(--spectrum);
+}
+.spectrum-preview {
+  display: block;
+  width: 100%;
+  height: clamp(68px, 14vh, 120px);
+  margin: 10px 0 4px;
+  color: var(--spectrum);
+  background: repeating-linear-gradient(to top, var(--hover) 0 1px, transparent 1px 25%);
+}
+.spectrum-axis {
+  height: 16px;
+  position: relative;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.spectrum-axis span {
+  position: absolute;
+  translate: -50% 0;
+}
+.spectrum-axis span:first-child {
+  translate: 0;
+}
+.spectrum-axis span:last-child {
+  translate: -100% 0;
+}
+.spectrum-modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.spectrum-modes label {
+  cursor: pointer;
+  position: relative;
+  border-radius: 11px;
+  height: clamp(60px, 9vh, 76px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--hover);
+  border: 1px solid transparent;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  transition:
+    background-color 140ms,
+    color 140ms;
+}
+.spectrum-modes label:hover {
+  color: var(--fg);
+  border-color: var(--line);
+}
+.spectrum-modes label:has(:checked) {
+  color: var(--accent);
+  border-color: currentColor;
+  background-color: var(--selected);
+}
+.spectrum-modes label:has(:focus-visible) {
+  outline: 2px solid var(--fg);
+}
+.spectrum-modes input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  margin: 0;
+  opacity: 0;
+}
+.spectrum-modes svg {
+  width: 40px;
+  height: 21px;
+  pointer-events: none;
+}
+.spectrum-modes .spectrum-check {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.spectrum-tuning {
+  display: grid;
+  font-size: 13px;
+}
+.spectrum-tuning label {
+  gap: 6px;
+}
+.spectrum-tuning label:last-child {
+  border-bottom: 0;
+}
+.spectrum-tuning label > select {
+  min-width: min(156px, 54%);
+}
+.spectrum-tuning label > output {
+  width: 61px;
+}
+.spectrum-tuning .slider-row > span {
+  flex-shrink: 0;
+}
+.spectrum-tuning .slider-row input.lm-slider {
+  flex: 1;
+  max-width: 52%;
+}
+@media (max-width: 700px) {
+  .spectrum-layout {
+    grid-template-columns: 1fr;
+  }
+}

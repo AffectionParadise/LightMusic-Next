@@ -1,0 +1,46 @@
+{
+  "checked": "2026-12-15T12:31:07.948Z",
+  "results": {
+    "NC:new": {
+      "items": 3,
+      "songs": 5
+    },
+    "NC:recommended": {
+      "items": 5,
+      "songs": 0
+    },
+    "NC:mvTop": {
+      "items": 0,
+      "songs": 5
+    },
+    "NC:singers": {
+      "error": "restricted"
+    },
+    "QQ:singers": {
+      "items": 10,
+      "songs": 0
+    },
+    "ME:program": {
+      "items": 3,
+      "songs": 4
+    },
+    "ME:hotRadio": {
+      "items": 6,
+      "songs": 0
+    },
+    "BI:mvTop": {
+      "items": 0,
+      "songs": 40
+    },
+    "HK:mvTop": {
+      "error": "SyntaxError"
+    },
+    "DB:newAlbum": {
+      "items": 10,
+      "songs": 0
+    },
+    "DB:hotRadio": {
+      "error": "restricted"
+    }
+  }
+}

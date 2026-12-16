@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-15T13:43:19.046Z",
+  "result": {
+    "NC": {
+      "tried": 2,
+      "mime": "audio/mpeg; charset=UTF-8",
+      "status": 206,
+      "bytes": 8192
+    },
+    "KG": {
+      "tried": 3
+    },
+    "ME": {
+      "tried": 3
+    },
+    "FA": {
+      "tried": 1,
+      "mime": "audio/mpeg",
+      "status": 206,
+      "bytes": 5467
+    },
+    "mvTop": {
+      "tried": 1,
+      "mime": "video/mp4",
+      "status": 206,
+      "bytes": 8192
+    }
+  }
+}

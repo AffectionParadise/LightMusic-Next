@@ -1,0 +1,190 @@
+import { AudioLines, ChevronDown, FolderOpen, Headphones, RefreshCw, RotateCcw } from 'lucide-react'
+import { sourceName } from '../../shared/catalogue'
+import { active, duration, trackByline } from '../../shared/model'
+import type { Shared } from './App'
+import { engine } from './dsp'
+import { Slider } from './Inputs'
+import { SourceBadge } from './TrackBadges'
+import fallback from '../../../resources/icon/brand/cover.svg'
+import './trackInfo.css'
+
+type Props = Pick<Shared, 's' | 'en' | 'set' | 'send'> & { time: number }
+
+export function TrackInfo({ s, en, send, set, time }: Props) {
+  const t = active(s)
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  if (!t) return <p>{cn('当前没有播放的曲目', 'No track selected')}</p>
+  const total = s.duration || t.duration
+  const origin = t.source
+  const source = s.embeddedSource || s.actualSource || origin
+  const quality = s.actualQuality?.split(' · ') || []
+  // A provider code in an online track's format field is not a codec.
+  const format = origin
+    ? quality.find((part) => !part.includes('kbps'))
+    : t.format.replace(/^\./, '').toUpperCase()
+  const rate =
+    quality.find((part) => part.includes('kbps')) ||
+    (t.bitrate ? Math.round(t.bitrate / 1000) + ' kbps' : '')
+  const mode =
+    s.prefs.output === 'browser'
+      ? cn('系统共享', 'Shared')
+      : s.prefs.output === 'shared'
+        ? cn('WASAPI 共享', 'WASAPI shared')
+        : cn('WASAPI 独占', 'WASAPI exclusive')
+  const metrics = [
+    [cn('采样率', 'Sample rate'), t.sampleRate && t.sampleRate / 1000 + ' kHz'],
+    [cn('位深', 'Bit depth'), t.bitDepth && t.bitDepth + ' bit'],
+    [cn('码率', 'Bitrate'), rate],
+    [
+      cn('声道', 'Channels'),
+      t.channels === 2
+        ? cn('立体声', 'Stereo')
+        : t.channels === 1
+          ? cn('单声道', 'Mono')
+          : t.channels && t.channels + ' ch'
+    ],
+    [
+      cn('文件大小', 'File size'),
+      t.bytes &&
+        (t.bytes < 1048576 ? Math.ceil(t.bytes / 1024) + ' KiB' : (t.bytes / 1048576).toFixed(1) + ' MiB')
+    ]
+  ].filter(([, value]) => value)
+  const by = trackByline(t)
+  const states: Record<string, string> = {
+    active: '运行中',
+    loading: '加载中',
+    failed: '启动失败',
+    unavailable: '不可用'
+  }
+  return (
+    <div className="track-info">
+      <div className="info-record">
+        <img
+          src={t.cover || fallback}
+          alt=""
+          onError={(e) => {
+            if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
+          }}
+        />
+        <div>
+          <h3 data-tip={t.title}>{t.title}</h3>
+          {by && <p data-tip={by}>{by}</p>}
+          <div className="info-time">
+            <time>{duration(time)}</time>
+            <progress
+              aria-label={cn('播放进度', 'Playback progress')}
+              value={total > 0 ? time / total : 0}
+              max={1}
+            />
+            <time>{total ? duration(total) : '—'}</time>
+          </div>
+        </div>
+      </div>
+      <section className="info-media" aria-label={cn('媒体参数', 'Media properties')}>
+        <div className="info-origin">
+          <SourceBadge source={source} en={en} />
+          <strong>{source ? sourceName(source) : cn('本地文件', 'Local file')}</strong>
+          {format && <b>{format}</b>}
+          {!origin ? (
+            <button onClick={() => send({ type: 'reveal', id: t.id })}>
+              <FolderOpen />
+              {cn('打开所在位置', 'Show in folder')}
+            </button>
+          ) : (
+            !t.video && (
+              <button onClick={() => send({ type: 'switchSource' })}>
+                <RefreshCw />
+                {s.actualSource ? cn('恢复原音源', 'Use original') : cn('手动换源', 'Switch source')}
+              </button>
+            )
+          )}
+        </div>
+        {!!metrics.length && (
+          <dl className="info-specs">
+            {metrics.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+      <details className="info-output">
+        <summary>
+          <Headphones />
+          {cn('播放与输出', 'Playback and output')}
+          <span>{mode}</span>
+          <ChevronDown />
+        </summary>
+        <dl>
+          {t.filename && (
+            <div className="info-long">
+              <dt>{cn('文件名', 'File name')}</dt>
+              <dd>{t.filename}</dd>
+            </div>
+          )}
+          {origin && origin !== source && (
+            <div>
+              <dt>{cn('原音源', 'Original source')}</dt>
+              <dd>{sourceName(origin)}</dd>
+            </div>
+          )}
+          {s.outputInfo && (
+            <div className="info-long">
+              <dt>{cn('协商流格式', 'Negotiated stream')}</dt>
+              <dd>{s.outputInfo}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Web Audio</dt>
+            <dd>{engine.sampleRate ? engine.sampleRate / 1000 + ' kHz' : '—'}</dd>
+          </div>
+          <div>
+            <dt>{cn('基础延迟', 'Base latency')}</dt>
+            <dd>{engine.latency ? Math.round(1000 * engine.latency) + ' ms' : '—'}</dd>
+          </div>
+          <div>
+            <dt>DSP</dt>
+            <dd>{en ? engine.state : states[engine.state] || engine.state}</dd>
+          </div>
+          {t.replayGain != null && (
+            <div>
+              <dt>ReplayGain</dt>
+              <dd>{t.replayGain} dB</dd>
+            </div>
+          )}
+          <div>
+            <dt>{cn('已缓冲', 'Buffered')}</dt>
+            <dd>{engine.buffered.toFixed(1)} s</dd>
+          </div>
+          <div>
+            <dt>{cn('重试次数', 'Retries')}</dt>
+            <dd>{engine.attempt}</dd>
+          </div>
+        </dl>
+      </details>
+      <div className="info-sync">
+        <AudioLines />
+        <Slider
+          label={cn('歌词偏移', 'Lyric offset')}
+          min={-10}
+          max={10}
+          step={0.1}
+          neutral={0}
+          unit=" s"
+          value={s.prefs.offset}
+          change={(offset) => set({ offset })}
+        />
+        <button
+          title={cn('重置偏移', 'Reset offset')}
+          aria-label={cn('重置偏移', 'Reset offset')}
+          disabled={!s.prefs.offset}
+          onClick={() => set({ offset: 0 })}
+        >
+          <RotateCcw />
+        </button>
+      </div>
+    </div>
+  )
+}

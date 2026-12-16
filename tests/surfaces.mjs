@@ -1,0 +1,420 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+export async function testSurfaces({ app, w, send, read, snap, click }) {
+  const $ = (s) => w.locator(s)
+  const wait = (ms) => w.waitForTimeout(ms)
+  const resize = async (width, height) => {
+    await app.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()
+          .find((win) => win.webContents.getURL().endsWith('#main'))
+          .setContentSize(...size),
+      [width, height]
+    )
+    await wait(420)
+  }
+  const settings = (patch) => send({ type: 'settings', patch })
+  const dock = $('.playback-bar')
+  const settle = async (mode) => {
+    await $('footer[data-mode="' + mode + '"]:not([data-moving])').waitFor()
+    await wait(150)
+    assert.equal(await $('.dock-card .openSong').isVisible(), mode !== 'sidebar')
+    assert.equal(await $('.now-actions').count(), 1)
+    const card = mode === 'sidebar' ? $('.album-meta') : $('.dock-card')
+    assert.equal(await card.locator('.track-download,.track-comments').count(), 0)
+    assert.ok(await card.locator('.track-more').isVisible())
+    assert.ok(
+      await card.evaluate((el) => {
+        const title = el.querySelector('.song').getBoundingClientRect()
+        const actions = el.querySelector('.now-actions').getBoundingClientRect()
+        return (
+          title.width >= 48 &&
+          title.right <= actions.left &&
+          actions.right <= el.getBoundingClientRect().right + 1
+        )
+      })
+    )
+    const bad = await dock.evaluate((bar) => {
+      const r = bar.getBoundingClientRect()
+      return [...bar.querySelectorAll('button, input')]
+        .filter((el) => {
+          const b = el.getBoundingClientRect()
+          return (
+            b.width && (b.x < r.x - 1 || b.right > r.right + 1 || b.y < r.y - 1 || b.bottom > r.bottom + 1)
+          )
+        })
+        .map((el) => el.getAttribute('aria-label'))
+    })
+    assert.deepEqual(bad, [])
+  }
+  await settle('full')
+  const frame = () =>
+    $('main > .ambient').evaluate((el) => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.drawImage(el, 0, 0, 30, 20)
+      return Array.from(ctx.getImageData(0, 0, 30, 20).data)
+    })
+  const first = await frame()
+  await wait(1200)
+  const next = await frame()
+  const delta = first.reduce((n, x, i) => n + Math.abs(x - next[i]), 0) / 1800
+  console.log('Average fluid frame change in 1.2 seconds', delta)
+  assert.ok(delta > 1)
+  assert.match(await $('.bar-glass').evaluate((el) => getComputedStyle(el).backdropFilter), /blur/)
+  const seek = await $('.progress input').elementHandle()
+  await click('Now playing')
+  await settle('sidebar')
+  await snap('sidebar')
+  const slot = await $('.bar-slot').boundingBox(),
+    side = await dock.boundingBox()
+  assert.ok(Math.abs(slot.x - side.x) < 1 && Math.abs(slot.y - side.y) < 1)
+  assert.equal(await seek.evaluate((el) => el === document.querySelector('.progress input')), true)
+  await settings({ style: 'sonnet' })
+  await w.frameLocator('iframe.folia').locator('canvas').first().waitFor({ timeout: 15000 })
+  assert.equal(await $('iframe.folia').getAttribute('src'), 'light://folia/index.html')
+  assert.equal(
+    await w
+      .frameLocator('iframe.folia')
+      .locator('body')
+      .evaluate(() => typeof window.light),
+    'undefined'
+  )
+  await settle('compact')
+  assert.ok(
+    await $('iframe.folia').evaluate((el) => {
+      const b = el.getBoundingClientRect()
+      return !b.x && !b.y && b.width === innerWidth && b.height === innerHeight
+    })
+  )
+  await wait(1100)
+  await snap('folia')
+  await settings({ showSheetButton: true, showSeekButtons: true })
+  await resize(844, 520)
+  await settle('compact')
+  await snap('folia-tools')
+  await resize(690, 490)
+  await settle('compact')
+  await snap('folia-small')
+  const slider = $('footer .volume input')
+  await $('footer .volume').hover()
+  await slider.waitFor()
+  assert.ok((await slider.boundingBox()).width >= 90)
+  await w.mouse.move(10, 10)
+  await settings({ style: 'normal' })
+  await settle('full')
+  await snap('stack')
+  await $('.dock-card .track-more').click()
+  await w.getByRole('menuitem', { name: '歌曲信息', exact: true }).waitFor()
+  await w.keyboard.press('Escape')
+  await resize(761, 520)
+  await settle('full')
+  await resize(875, 590)
+  await settle('sidebar')
+  await snap('sidebar-tools')
+  const before = await slider.boundingBox()
+  await $('footer .volume').hover()
+  assert.deepEqual(await slider.boundingBox(), before)
+  await w.mouse.move(10, 10)
+  await settings({ showSheetButton: false, showSeekButtons: false })
+  await resize(1190, 770)
+  await settle('sidebar')
+  await click('Back')
+  await settle('full')
+  await click('Now playing')
+  await $('footer[data-mode="sidebar"][data-moving]').waitFor()
+  await click('Back')
+  await settle('full')
+  assert.equal(await seek.evaluate((el) => el === document.querySelector('.progress input')), true)
+  await resize(981, 640)
+  await settle('full')
+  await resize(1190, 770)
+  console.log('PASS full-window Folia, floating dock bounds, sidebar alignment and shared controls')
+  const images = [
+    'abstractLandscape',
+    'day',
+    'autumn',
+    'night',
+    'pinkParadise',
+    'brook',
+    'deepSea',
+    'spring',
+    'coniferousForest',
+    'luming'
+  ].map((name) => readFileSync('resources/theme/images/' + name + '.jpg').toString('base64'))
+  await app.evaluate((_, covers) => {
+    const names = [
+      '流行新声',
+      '云端漫游',
+      '独立音乐榜',
+      '午夜电台',
+      '微风和弦',
+      '山海之间',
+      '蓝调时分',
+      '飞行日记',
+      '遇见春天',
+      '晴朗午后'
+    ]
+    const songs = names.map((name, i) => ({
+      name,
+      id: 500 + i,
+      artists:
+        i === 1
+          ? [{ name: '试音乐队' }]
+          : i === 2
+            ? [
+                { name: '试音乐队', id: 42 },
+                { name: '冬青', id: 44 },
+                { name: '夏至', id: 43 }
+              ]
+            : [
+                { name: '试音乐队', id: 42 },
+                { name: '夏至', id: 43 }
+              ],
+      album: { name: '星空来信', id: 88 },
+      duration: 180000
+    }))
+    globalThis.fetch = async (input) => {
+      const u = new URL(String(input))
+      if (u.hostname === 'p1.music.126.net')
+        return new Response(
+          Buffer.from(covers[Number(u.pathname.slice(1, -4)) % covers.length], 'base64'),
+          { headers: { 'content-type': 'image/jpeg' } }
+        )
+      const fixtures = {
+        '/api/v1/music/albums': { items: [{ slug: 'test-album', title: '录音室合辑' }] },
+        '/api/v1/music/albums/test-album': { tracks: [{ id: 719, title: '录音室序曲' }] },
+        '/api/toplist': {
+          list: Array.from({ length: 18 }, (_, i) => ({
+            id: i + 1,
+            name: names[i % 10],
+            updateFrequency: '每日更新',
+            coverImgUrl: 'https://p1.music.126.net/' + i + '.jpg'
+          }))
+        },
+        '/api/discovery/new/songs': { data: songs },
+        '/api/v6/playlist/detail': { playlist: { tracks: songs } },
+        '/api/search/chart/detail': { data: { itemList: names.map((searchWord) => ({ searchWord })) } },
+        '/api/search/get': { result: { songs, artists: [{ name: '试音乐队', id: 42 }] } },
+        '/api/v1/artist/songs': {
+          songs: u.searchParams.get('id') === '43' ? [{ id: 333, name: '夏至独唱' }] : songs
+        },
+        '/api/v1/album/88': { songs: [{ id: 444, name: '专辑序曲' }] },
+        '/api/search/voice/get': {
+          data: {
+            totalCount: 1,
+            resources: [
+              {
+                baseInfo: {
+                  id: 707,
+                  name: u.searchParams.get('keyword') + '访谈',
+                  mainSong: { id: 567, duration: 120000 },
+                  dj: { userId: 702, nickname: '夜话主播' },
+                  radio: { id: 703, name: '音乐晚间谈' }
+                }
+              }
+            ]
+          }
+        },
+        '/api/v1/dj/program/byradio': {
+          programs: [{ id: 708, mainSong: { id: 568, name: '晚间谈第二期' } }]
+        },
+        '/api/playlist/catalogue': { sub: [{ name: '民谣' }] }
+      }
+      return fixtures[u.pathname]
+        ? Response.json({ code: 200, ...fixtures[u.pathname] })
+        : new Response(null, { status: 404 })
+    }
+  }, images)
+  await click('搜索')
+  await $('.station').selectOption('NC')
+  const input = $('.search-field input')
+  await input.fill('试音乐队')
+  await input.press('Enter')
+  await $('[data-track]').first().waitFor()
+  await wait(320)
+  await snap('song-results')
+  const current = (await read()).current
+  const list = $('.search-page .scroll:has(.track.item)')
+  await list.evaluate((el) => {
+    el.scrollTop = 158
+  })
+  await wait(200)
+  const offset = await list.evaluate((el) => el.scrollTop)
+  assert.ok(offset > 0)
+  await $('[data-row="4"]').getByTitle('查看歌手 · 夏至').click()
+  await $('.resource-song').getByText('夏至独唱').waitFor()
+  await w.keyboard.press('Alt+ArrowLeft')
+  await list.waitFor()
+  await wait(220)
+  assert.equal(await list.evaluate((el) => el.scrollTop), offset)
+  await $('[data-row="4"]').getByTitle('查看专辑 · 星空来信').press('Enter')
+  await $('.resource-song').getByText('专辑序曲').waitFor()
+  await click('Back')
+  await $('[data-row="1"]').getByTitle('搜索歌手 · 试音乐队').click()
+  await $('.tile').getByText('试音乐队').waitFor()
+  await click('Back')
+  assert.equal((await read()).current, current)
+  assert.equal(await $('.track.selected').count(), 0)
+  const modes = $('.explore-heading .segments')
+  await modes.getByText('节目').click()
+  await $('.resource-song').getByText('试音乐队访谈').waitFor()
+  assert.equal(await $('.station').inputValue(), 'NC')
+  assert.equal(await input.inputValue(), '试音乐队')
+  assert.equal(await w.getByLabel('搜索类型').inputValue(), 'programSearch')
+  assert.deepEqual((await read()).catalogSearches.programSearch, ['试音乐队'])
+  await wait(250)
+  await snap('program-results')
+  await w.getByTitle('查看电台 · 音乐晚间谈').click()
+  await $('.resource-song').getByText('晚间谈第二期').waitFor()
+  await click('Back')
+  await modes.getByText('歌曲').click()
+  await list.waitFor()
+  await resize(690, 490)
+  await snap('song-results-small')
+  const pair = $('[data-row="0"] .artists .credit')
+  assert.equal(await pair.count(), 2)
+  assert.equal(
+    await pair.evaluateAll((buttons) => buttons.every((b) => b.scrollWidth <= b.clientWidth)),
+    true
+  )
+  await $('[data-row="2"] .more-credits').click()
+  await $('.popup-menu').getByTitle('查看歌手 · 夏至').click()
+  await $('.resource-song').getByText('夏至独唱').waitFor()
+  await click('Back')
+  await list.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await $('[data-row="0"]').getByTitle('查看专辑 · 星空来信').click()
+  await $('.resource-song').getByText('专辑序曲').waitFor()
+  await click('Back')
+  await modes.getByText('节目').click()
+  await $('.resource-song').getByText('试音乐队访谈').waitFor()
+  await wait(300)
+  await snap('program-results-small')
+  await $('.station').selectOption('ALL')
+  await $('.discoveryTitle select.partial').waitFor()
+  await $('.discoveryTitle .page-filter button').click()
+  await wait(300)
+  await snap('program-filter-small')
+  assert.ok(
+    await $('.discoveryTitle').evaluate((el) => {
+      const retry = el.querySelector('.failed-sources')
+      const filter = el.querySelector('.page-filter')
+      return (
+        el.scrollWidth <= el.clientWidth + 1 &&
+        retry.scrollWidth <= retry.clientWidth + 1 &&
+        retry.getBoundingClientRect().right + 4 <= filter.getBoundingClientRect().left
+      )
+    })
+  )
+  await $('.station').selectOption('NC')
+  await $('.resource-song').getByText('试音乐队访谈').waitFor()
+  await modes.getByText('歌曲').click()
+  await list.waitFor()
+  await resize(1190, 770)
+  await $('.station').selectOption('LZ')
+  await w.getByTitle('查看专辑 · 录音室合辑').click()
+  await $('.resource-song').getByText('录音室序曲').waitFor()
+  await click('Back')
+  await click('清除输入')
+  await $('.station').selectOption('XM')
+  assert.equal(await w.getByLabel('搜索类型').inputValue(), 'programSearch')
+  assert.equal(await $('.station').inputValue(), 'XM')
+  await $('.station').selectOption('NC')
+  await modes.getByText('歌曲').click()
+  await $('.trending-terms button').first().waitFor()
+  await wait(250)
+  await snap('search')
+  await w.getByLabel('搜索类型').selectOption('artist')
+  await input.fill('试音乐队')
+  await input.press('Enter')
+  await $('.tile > button').first().click()
+  await $('.resource-song').first().waitFor()
+  await click('Back')
+  await $('.tile').first().waitFor()
+  await click('推荐')
+  assert.equal(await $('.search-field').count(), 0)
+  await $('.chart-feature').first().waitFor()
+  await wait(700)
+  await snap('discover')
+  const sourcePicker = w.getByLabel('推荐音源', { exact: true })
+  await sourcePicker.click()
+  await wait(240)
+  await snap('recommend-sources')
+  assert.ok(
+    await sourcePicker.evaluate((el) =>
+      [...el.options].every((option) => {
+        const icon = getComputedStyle(option, '::before')
+        return icon.backgroundImage !== 'none' || icon.maskImage !== 'none'
+      })
+    )
+  )
+  await w.keyboard.press('Escape')
+  await $('.chart-feature > button').first().click()
+  await $('.resource-song').first().waitFor()
+  await click('新歌')
+  await w.waitForFunction(() => document.querySelector('.discoveryTitle strong')?.textContent === '新歌')
+  await click('榜单')
+  await $('.resource-song').first().waitFor()
+  await click('Back')
+  await $('.chart-feature').first().waitFor()
+  await click('新碟')
+  await $('.discoveryTitle').getByText('重试').waitFor({ timeout: 4000 })
+  assert.equal(await $('.chart-feature').count(), 0)
+  await click('榜单')
+  await $('.chart-feature').first().waitFor()
+  await click('更多分类')
+  await $('.popup-menu').getByText('分类', { exact: true }).click()
+  await $('.tiles .pill').getByText('民谣').waitFor()
+  await click('榜单')
+  await $('.chart-feature').first().waitFor()
+  const filter = $('.page-filter input')
+  await filter.evaluate((el) => {
+    window.filterTransitions = []
+    el.addEventListener('transitionend', (e) => {
+      if (e.propertyName === 'width') window.filterTransitions.push(el.clientWidth)
+    })
+  })
+  await w.keyboard.press('Control+f')
+  await w.waitForFunction(() => window.filterTransitions[0] >= 100)
+  await $('.page-filter input').fill('电台')
+  assert.equal(await $('.tile').count(), 2)
+  await w.keyboard.press('Escape')
+  await w.waitForFunction(() => window.filterTransitions.at(-1) === 0)
+  await click('页内筛选')
+  await wait(330)
+  await snap('recommend-filter')
+  await click('页内筛选')
+  await wait(280)
+  assert.equal(await filter.isDisabled(), true)
+  await settings({ theme: 'day', reduce: true, followOS: false })
+  await resize(690, 490)
+  await settle('full')
+  const selected = await $('aside .nav.selected').boundingBox()
+  assert.ok(selected.y + selected.height <= (await dock.boundingBox()).y)
+  await snap('discover-small')
+  await click('页内筛选')
+  await wait(100)
+  assert.ok(
+    await filter.evaluate((el) => {
+      const css = getComputedStyle(el)
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.font = css.font
+      const needed = ctx.measureText(el.placeholder).width + parseFloat(css.paddingRight)
+      const heading = el.closest('.explore-heading')
+      return el.clientWidth >= needed && heading.scrollWidth <= heading.clientWidth
+    })
+  )
+  await snap('recommend-filter-small')
+  await w.keyboard.press('Escape')
+  await click('搜索')
+  assert.equal(await input.inputValue(), '试音乐队')
+  await click('清除输入')
+  await $('.trending-terms button').first().waitFor()
+  await snap('search-small')
+  assert.equal((await read()).prefs.reduce, true)
+  console.log(
+    'PASS dedicated song and artist searches, suggestions, chart drilldown, history, filters and category overflow'
+  )
+}

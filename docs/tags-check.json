@@ -1,0 +1,40 @@
+{
+  "checked": "2026-12-15T13:38:27.276Z",
+  "results": {
+    "NC": {
+      "tags": 70,
+      "playlists": 30,
+      "page2": 30,
+      "fresh": 29,
+      "songs": 10
+    },
+    "KG": {
+      "tags": 3,
+      "playlists": 30,
+      "page2": 30,
+      "fresh": 30,
+      "songs": 30
+    },
+    "QQ": {
+      "tags": 73,
+      "playlists": 30,
+      "page2": 30,
+      "fresh": 30,
+      "songs": 30
+    },
+    "KW": {
+      "tags": 85,
+      "playlists": 30,
+      "page2": 30,
+      "fresh": 30,
+      "songs": 30
+    },
+    "ME": {
+      "tags": 13,
+      "playlists": 30,
+      "page2": 30,
+      "fresh": 30,
+      "songs": 97
+    }
+  }
+}

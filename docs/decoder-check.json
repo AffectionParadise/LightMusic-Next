@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-16",
+  "version": "0.9.0",
+  "packaged": true,
+  "autoSwitch": false,
+  "muted": true,
+  "playQuality": 128000,
+  "selection": "Up to six candidates. BI uses the first recommended playlist chart excerpt. QS uses playlist 7103425966566803470. Other sources use new songs.",
+  "results": {
+    "BI": {
+      "entries": 3,
+      "attempts": 1,
+      "seconds": 2.448,
+      "peak": 3609,
+      "via": "BI"
+    },
+    "KW": {
+      "entries": 30,
+      "attempts": 3,
+      "seconds": 2.360974,
+      "peak": 188,
+      "via": "KW"
+    },
+    "HF": {
+      "entries": 46,
+      "attempts": 2,
+      "seconds": 2.3198,
+      "peak": 47,
+      "via": "KW"
+    },
+    "GG": {
+      "entries": 20,
+      "attempts": 1,
+      "seconds": 2.36263,
+      "peak": 516,
+      "via": "KW"
+    },
+    "MG": {
+      "entries": 9,
+      "attempts": 1,
+      "seconds": 2.480677,
+      "peak": 1031,
+      "via": "MG"
+    },
+    "NC": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.096321,
+      "peak": 234,
+      "via": "NC"
+    },
+    "KG": {
+      "entries": 30,
+      "attempts": 1,
+      "seconds": 2.149118,
+      "peak": 141,
+      "via": "KG"
+    },
+    "QQ": {
+      "entries": 51,
+      "attempts": 1,
+      "seconds": 2.110113,
+      "peak": 188,
+      "via": "QQ"
+    },
+    "QS": {
+      "entries": 46,
+      "attempts": 1,
+      "seconds": 2.098503,
+      "peak": 188,
+      "via": "QS"
+    }
+  }
+}

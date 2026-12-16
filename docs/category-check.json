@@ -1,0 +1,99 @@
+{
+  "checked": "2026-12-15T17:10:15.282Z",
+  "results": {
+    "MG/newAlbum/": {
+      "count": 30,
+      "albums": [
+        {
+          "id": "1146722336",
+          "count": 0,
+          "directory": false,
+          "unmatched": 0
+        },
+        {
+          "id": "1146001851",
+          "count": 2,
+          "directory": true,
+          "unmatched": 0
+        }
+      ]
+    },
+    "FS/new/": {
+      "count": 20,
+      "second": 20,
+      "overlap": 0,
+      "search": true,
+      "directory": true
+    },
+    "NC/mvTop/欧美": {
+      "count": 30
+    },
+    "QQ/mvTop/内地": {
+      "count": 50
+    },
+    "HK/mvTop/音乐": {
+      "count": 30
+    },
+    "BI/mvTop/音乐": {
+      "error": "schema -352"
+    },
+    "GG/hotSongs/日榜": {
+      "count": 20
+    },
+    "GG/hotSongs/纯音乐": {
+      "count": 20
+    },
+    "GG/new/华语": {
+      "count": 20
+    },
+    "HF/hotSongs/周下载榜": {
+      "count": 38
+    },
+    "FS/new/翻唱 - 网站推荐": {
+      "count": 18
+    },
+    "FS/new/所有伴奏": {
+      "count": 50
+    },
+    "FS/hotSongs/翻唱 - 分享": {
+      "count": 50
+    },
+    "QI/singers/女": {
+      "error": "schema 22001"
+    },
+    "XM/hotRadio/音乐": {
+      "count": 30,
+      "dynamic": 747,
+      "新品榜 - 有声书": {
+        "count": 30,
+        "total": 94
+      },
+      "音乐 - 流行": {
+        "count": 30
+      }
+    },
+    "DT/newAlbum/家居生活 - 客厅": {
+      "count": 15,
+      "pages": [
+        {
+          "count": 31,
+          "duplicates": 0
+        },
+        {
+          "count": 28,
+          "duplicates": 0
+        },
+        {
+          "count": 24,
+          "duplicates": 0
+        }
+      ]
+    },
+    "DB/radioId/1292052": {
+      "error": "restricted"
+    },
+    "DB/radioPostersId/1292052": {
+      "error": "restricted"
+    }
+  }
+}

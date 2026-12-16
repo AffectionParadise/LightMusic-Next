@@ -1,0 +1,107 @@
+// Import only the upstream files recorded in the reference Git tree.
+import fs from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import crypto from 'node:crypto'
+const root = 'LightMusic-Java/',
+  r = 'src/main/resources/'
+const read = (file) => fs.readFileSync(root + file, 'utf8')
+const files = execFileSync(
+  'git',
+  [
+    '-C',
+    root,
+    'ls-files',
+    '-z',
+    '--',
+    'third-party/folia/folia-v0.8.2.tar.gz',
+    'third-party/folia/mods',
+    'theme',
+    r + 'gstreamer',
+    r + 'folia/LICENSE',
+    r + 'META-INF/lightmusic',
+    'icon/brand',
+    'LICENSE'
+  ],
+  { encoding: 'utf8' }
+)
+  .split('\0')
+  .filter((file) => file && file !== r + 'META-INF/lightmusic/NOTICE.md')
+for (const file of files) {
+  const dest = file.startsWith(r)
+    ? 'resources/' + file.slice(r.length).replace('META-INF/lightmusic', 'legal')
+    : file.startsWith('theme/') || file.startsWith('icon/')
+      ? 'resources/' + file
+      : file
+  fs.mkdirSync(dest.split('/').slice(0, -1).join('/') || '.', { recursive: true })
+  fs.copyFileSync(root + file, dest)
+}
+for (const line of read(r + 'gstreamer/runtime.sha256')
+  .trim()
+  .split(/\r?\n/)) {
+  if (!line || line.startsWith('#')) continue
+  const [sum, file] = line.split('  ')
+  if (
+    crypto
+      .createHash('sha256')
+      .update(fs.readFileSync('resources/gstreamer/' + file))
+      .digest('hex') !== sum
+  )
+    throw Error(file)
+}
+const lang = (code) =>
+  Object.fromEntries(
+    read(r + 'i18n/messages_' + code + '.properties')
+      .split(/\r?\n/)
+      .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])
+  )
+const cn = lang('zh_CN'),
+  en = lang('en')
+const pkg = 'src/main/java/net/doge/'
+const styles = Array.from(
+  read(pkg + 'ui/lyrics/LyricListStyle.java').matchAll(/\("([^"]+)",\s*"([^"]+)"\)/g),
+  ([, id, k]) => ({ id, zh: cn[k], en: en[k] })
+)
+const themes = JSON.parse(read('theme/presets.json')).presets.map((t) => ({
+  ...t,
+  zh: cn['theme.builtin.' + t.nameKey],
+  en: en['theme.builtin.' + t.nameKey],
+  image: files
+    .find((x) => x.startsWith('theme/images/' + t.image + '.'))
+    .split('/')
+    .pop()
+}))
+if (styles.length !== 57 || themes.length !== 19 || styles.some((x) => !x.zh))
+  throw Error(JSON.stringify(styles))
+fs.mkdirSync('src/shared', { recursive: true })
+fs.writeFileSync('src/shared/catalog.json', JSON.stringify({ themes, styles }, null, 2))
+fs.mkdirSync('docs', { recursive: true })
+const groups = Array.from(
+  read(pkg + 'catalog/source/SourceSupported.java').matchAll(/int\[\] (\w+)\s*=\s*\{([^}]+)\}/g),
+  ([, key, group]) => [key, Array.from(group.matchAll(/NetResourceSource\.(\w+)/g), (m) => m[1])]
+)
+const sources = Array.from(
+  read(pkg + 'catalog/source/NetResourceSource.java').matchAll(/int (\w+) = (\d+);/g),
+  ([, key, i]) => [key, i]
+)
+fs.writeFileSync(
+  'docs/sources.md',
+  '# 原版来源与能力索引\n\n来自 SourceSupported 与 NetResourceSource。此表只表示 Java 版声明的能力，Electron 接入和实测状态见 progress.md。\n\n| ID | 来源 | 原版能力 |\n|---|---|---|\n' +
+    sources
+      .map(
+        ([k, i]) =>
+          '| ' +
+          i +
+          ' | ' +
+          k +
+          ' ' +
+          (cn['source.' + k] || '全部') +
+          ' | ' +
+          groups
+            .filter(([, g]) => g.includes(k))
+            .map(([name]) => name)
+            .join('、') +
+          ' |'
+      )
+      .join('\n')
+)
+console.log(files.length, styles.length, themes.length, sources.length)
