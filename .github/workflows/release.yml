@@ -2,6 +2,14 @@ name: Publish portable release
 on:
   push:
     tags: ['v*.*.*']
+    branches: [main]
+    paths: ['.github/release-tag.txt']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable tag to publish
+        required: true
+        type: string
 permissions:
   contents: write
 jobs:
@@ -12,6 +20,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Resolve the existing release tag
+        id: target
+        shell: pwsh
+        env:
+          MANUAL_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+                 elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:MANUAL_TAG }
+                 else { (Get-Content -LiteralPath '.github/release-tag.txt' -Raw).Trim() }
+          if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid stable tag' }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.target.outputs.tag }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
@@ -19,7 +43,7 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($version -notmatch '^\d+\.\d+\.\d+$' -or "v$version" -cne $env:GITHUB_REF_NAME) { throw 'Tag and package version differ' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or "v$version" -cne $env:RELEASE_TAG) { throw 'Tag and package version differ' }
           if ((Get-Content docs/release.md -TotalCount 1) -ne "# LightMusic Next $version") { throw 'Missing release notes' }
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
@@ -39,4 +63,4 @@ jobs:
             $path
             "$path.sha256"
           }
-          gh release create $env:GITHUB_REF_NAME --verify-tag --title "LightMusic Next $env:GITHUB_REF_NAME" --notes-file docs/release.md @files
+          gh release create $env:RELEASE_TAG --verify-tag --title "LightMusic Next $env:RELEASE_TAG" --notes-file docs/release.md @files
