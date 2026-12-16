@@ -8,6 +8,10 @@ only. The full text is in the accompanying `LICENSE`. The legacy Apache 2.0 text
 - [LightMusic releases and corresponding source](https://github.com/AffectionParadise/LightMusic/releases)
 - [GNU AGPL version 3](https://www.gnu.org/licenses/agpl-3.0.html)
 
+## LightMusic Next
+
+[LightMusic Next source](https://github.com/AffectionParadise/LightMusic-Next) extends the Java application with Electron and React. The light and dark quality artwork under `resources/icon/quality` comes from the Java edition's `icon/quality` directory. This build uses a separate GStreamer process. The following notices describe the upstream distribution and its components.
+
 ## Media playback
 
 LightMusic uses the GStreamer runtime through the gst1-java-core binding. Windows x64 binaries and plugins are

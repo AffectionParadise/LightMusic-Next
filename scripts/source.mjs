@@ -19,8 +19,11 @@ const files = [
   'vitest.config.ts',
   'LICENSE',
   '.gitignore',
+  '.gitattributes',
   '.prettierrc.json',
   'README.md',
+  'README.en.md',
+  'docs/lyrics-and-sources.md',
   'docs/architecture.md',
   'docs/appearance.md',
   'docs/widgets.md',
@@ -30,6 +33,9 @@ const files = [
   'docs/verification.md',
   ...[
     'home',
+    'about',
+    'interlude',
+    'timed-lyrics',
     'metadata',
     'widgets-play-mode',
     'widgets-progress',
@@ -114,10 +120,11 @@ const files = [
   'docs/decoder-check.json',
   'docs/decoder-check-080.json',
   'docs/stream-check-080.json',
+  'docs/stream-check-090.json',
+  'docs/decoder-check-090.json',
   'docs/category-check.json',
   'docs/media-check.json',
-  'docs/updating.md',
-  'CODEX-ELECTRON-REMAKE.md'
+  'docs/updating.md'
 ]
 execFileSync('tar.exe', ['-a', '-cf', file, ...files], { stdio: 'inherit', windowsHide: true })
 const digest = createHash('sha256')

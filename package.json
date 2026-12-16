@@ -1,7 +1,7 @@
 {
   "name": "lightmusic-electron",
   "productName": "LightMusic",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "轻音 LightMusic 桌面音乐播放器",
   "author": "LightMusic contributors",
   "license": "AGPL-3.0-only",

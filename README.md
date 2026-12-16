@@ -1,8 +1,19 @@
-# 轻音 LightMusic · Electron 0.9.0
+# 轻音 LightMusic Next
+
+简体中文 · [English](README.en.md) · [歌词与 LX 音源指南](docs/lyrics-and-sources.md)
+
+![逐字歌词与翻译](docs/screenshots/timed-lyrics.png)
 
 这是基于 LightMusic 3.1（`5f2ce0fe`）的 Electron 迁移版本。Windows x64 本地便携包可以单独运行。当前功能、平台限制和未完成部分见 [迁移状态](docs/progress.md) 与 [测试记录](docs/verification.md)。
 
-## 0.9.0 在线音乐
+## 0.10.0 播放与歌词
+
+- 在「设置 → 播放 → LX 自定义音源」导入可信的 UTF-8 `.js` 文件，支持启用、停用、替换与移除。脚本会在导入时运行，可访问公网 HTTPS 服务并处理匹配的在线歌曲信息。使用前请阅读[兼容范围与隐私说明](docs/lyrics-and-sources.md)。
+- 歌曲列表、队列和音频信息沿用 Java 版的五档深浅色音质图标。播放偏好和实际返回的音频质量分开显示。
+- 点击封面进入播放页。滚动歌词在前奏和有明确时间边界的间奏显示[等待呼吸点](docs/screenshots/interlude.png)，暂停和拖动进度时跟随播放时钟。
+- 「设置 → [关于](docs/screenshots/about.png)」展示应用版本、使用指南、项目源码、Java 原版、更新状态、许可和反馈入口。
+
+## 在线音乐
 
 - 「推荐」支持按来源切换分类。喜马拉雅加载分区和榜单，5sing 可选原唱、翻唱与伴奏，堆糖图册支持翻页、左右键切换和缩放。手动刷新会重新请求当前页。
 - 哔哩哔哩的「榜单节选」表示只拿到了对应歌单在榜单里展示的曲目。咪咕新碟可能只列出歌手作品中能核对专辑编号的部分。
@@ -21,7 +32,7 @@
 
 右键歌曲可按曲名、歌手查找 MV，再按视频来源筛选。网易云歌曲可打开「查看曲谱」，按调式、难度或版本筛选。来源提供预览图时可缩放和翻页。预览只有来源公开的页面。设置中可单独启用快进快退和曲谱按钮。
 
-播放页优先读取音频旁同名的 LML、LRC，然后尝试内嵌歌词。打开「歌词选项」可切换逐字高亮、普通歌词模拟逐字和副歌词（翻译、罗马音、繁体中文）。有逐字时间轴时按原始时间高亮，只有行时间时按字宽模拟。关闭「普通歌词模拟逐字」仍会保留真实逐字高亮。在「设置」的下载选项中可选择保留逐字时间轴（LML）或只保存行时间（LRC）。
+播放页优先读取音频旁同名的 LML、LRC，再尝试 TTML、YRC、QRC、KRC、LRCX、MRC、LYS、ELRC、KSC、TRC、SRT、VTT、WEBVTT、SBV、SMI、SAMI、ASS、SSA、DFXP、XML、JSON、TXT，最后回退到内嵌歌词。也可以在歌词右键菜单或暂无歌词时选择「打开歌词文件」，为本次播放临时加载。各格式的支持范围见[歌词文件说明](docs/lyrics-and-sources.md)。打开「歌词选项」可切换逐字高亮、普通歌词模拟逐字和副歌词（翻译、罗马音、繁体中文）。有逐字时间轴时按原始时间高亮，只有行时间时按字宽模拟。关闭「普通歌词模拟逐字」仍会保留真实逐字高亮。在「设置」的下载选项中可选择保留逐字时间轴（LML）或只保存行时间（LRC）。
 
 长按或拖动歌词不会选中文字。滚轮、上下拖动或 Page Up / Page Down 可浏览歌词，Home 恢复跟随。双击歌词、按 Enter 或点击时间戳可定位。右键打开歌词菜单，支持复制、查看歌词文件、微调时间偏移，以及从支持的在线音源下载歌词。也可单击一行后按 Ctrl+C 复制。没有时间轴的歌词仅供手动阅读。
 
@@ -81,6 +92,7 @@ npm run test:appearance
 npm run test:surfaces
 npm run test:tray
 npm run test:lyrics
+node tests/lx-ui.mjs
 npm run test:widgets
 npm run test:components
 npm run test:forms
@@ -119,8 +131,8 @@ JSON 导出面向旧版列表，不包含音频、下载文件、主题图片和
 
 ## 便携版升级
 
-参阅[升级和回滚](docs/updating.md)。随包没有正式更新源或发布公钥。已安装的 0.1.0 至 0.7.0 可以在退出后复制完整 LightMusic Data 到解压后的 0.7.0 新目录再启动。保留原目录作备份。
+参阅[升级和回滚](docs/updating.md)。随包没有正式更新源或发布公钥。退出程序后，将完整的 `LightMusic Data` 复制到新版本的解压目录后再启动。保留原目录作备份。
 
 ## 许可与归属
 
-保留 [AGPL-3.0-only](LICENSE) 和 [上游说明](resources/legal/NOTICE.md)。新工程未包含 Java 运行时。原版 GStreamer 说明中的 Java 绑定由独立的 Windows 解码进程替代，Folia 由 Electron 内置 Chromium 加载。依赖许可见 [JS-NOTICES](resources/legal/JS-NOTICES.txt)，由 scripts/notices.mjs 汇集。Folia、GStreamer、字典、图标、主题和社区模组保留随附许可与归属。二次发布前需逐项核对社区资源、字体、主题图片及编解码组件的再分发条件。这里生成的是本地测试构建，没有发布到外部。
+保留 [AGPL-3.0-only](LICENSE) 和 [上游说明](resources/legal/NOTICE.md)。新工程未包含 Java 运行时。原版 GStreamer 说明中的 Java 绑定由独立的 Windows 解码进程替代，Folia 由 Electron 内置 Chromium 加载。依赖许可见 [JS-NOTICES](resources/legal/JS-NOTICES.txt)，由 scripts/notices.mjs 汇集。Folia、GStreamer、字典、图标、主题和社区模组保留随附许可与归属。二次发布前需逐项核对社区资源、字体、主题图片及编解码组件的再分发条件。源码托管在 [GitHub](https://github.com/AffectionParadise/LightMusic-Next)。提交[问题反馈](https://github.com/AffectionParadise/LightMusic-Next/issues)时，请附应用和系统版本与复现步骤，移除个人路径、签名链接、密钥和音源脚本。
