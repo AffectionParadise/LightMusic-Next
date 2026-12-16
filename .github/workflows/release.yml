@@ -3,7 +3,7 @@ on:
   push:
     tags: ['v*.*.*']
     branches: [main]
-    paths: ['.github/release-tag.txt']
+    paths: ['.github/release-tag.txt', '.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       tag:
@@ -17,7 +17,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Resolve the existing release tag
@@ -32,11 +32,11 @@ jobs:
           if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid stable tag' }
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: refs/tags/${{ steps.target.outputs.tag }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '26'
       - name: Verify release inputs
@@ -48,7 +48,17 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
-      - run: npm run test:updater
+      - name: Test the updater and report failing assertions
+        shell: pwsh
+        run: |
+          $result = & node tests/updater.mjs 2>&1
+          $code = $LASTEXITCODE
+          $result
+          if ($code -ne 0) {
+            $reason = ($result | ForEach-Object { "$_" } | Select-Object -First 18) -join ' '
+            Write-Output "::error::Updater check failed $reason"
+            exit $code
+          }
       - run: npm run dist:win
       - run: node scripts/source.mjs
       - name: Publish matching archives and checksums
