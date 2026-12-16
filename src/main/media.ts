@@ -1,10 +1,11 @@
+import { lxStream } from './lx'
 import { preferredAudio } from '../shared/quality'
-import { join, extname, basename, dirname } from 'node:path'
+import { join, extname, basename } from 'node:path'
 import { manifest, segment } from '../services/hls'
 import { Worker } from 'node:worker_threads'
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
-import { stat, readFile, rename, unlink } from 'node:fs/promises'
+import { stat, rename, unlink } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { net, protocol } from 'electron'
@@ -22,25 +23,6 @@ export function scan(roots: string[], prefs: Prefs, dir: string): Promise<Local[
       if (code) reject(Error('导入失败'))
     })
   })
-}
-export async function sidecar(path: string) {
-  const stem = join(dirname(path), basename(path, extname(path)))
-  for (const ext of ['.lml', '.lrc']) {
-    try {
-      const file = stem + ext
-      if ((await stat(file)).size > 4000000) continue
-      const buf = await readFile(file)
-      if (buf[0] === 255 && buf[1] === 254) return new TextDecoder('utf-16le').decode(buf)
-      if (buf[0] === 254 && buf[1] === 255) return new TextDecoder('utf-16be').decode(buf)
-      try {
-        return new TextDecoder('utf-8', { fatal: true }).decode(buf)
-      } catch {
-        return new TextDecoder('gb18030').decode(buf)
-      }
-    } catch {
-      continue
-    }
-  }
 }
 export function setupProtocol(
   root: string,
@@ -121,14 +103,14 @@ export function setupProtocol(
           const deadline = new AbortController()
           const timer = setTimeout(() => deadline.abort(), prefs().mediaTimeout * 1000)
           // Stop timing after the first response. A healthy stream can last hours.
-          const r = await stream(
-            t,
-            headers.get('range'),
-            AbortSignal.any([req.signal, deadline.signal]),
-            t.video ? prefs().mvQuality : preferredAudio(prefs()),
-            'play',
-            true
-          )
+          const signal = AbortSignal.any([req.signal, deadline.signal])
+          const range = headers.get('range')
+          const level = preferredAudio(prefs())
+          const r = await lxStream(t, range, signal, level, prefs().mediaTimeout * 1000)
+            .then(
+              (response) =>
+                response ?? stream(t, range, signal, t.video ? prefs().mvQuality : level, 'play', true)
+            )
             .catch((e) => {
               if (!req.signal.aborted) report?.(e, deadline.signal.aborted)
               throw e

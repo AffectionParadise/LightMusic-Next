@@ -69,9 +69,9 @@ try {
   await snap('home')
   await w.getByText('首次使用指南', { exact: true }).click()
   await w.getByText('添加和播放', { exact: true }).waitFor()
-  await w.locator('.guide .dialog').evaluate((el) =>
-    Promise.all(el.getAnimations().map((animation) => animation.finished))
-  )
+  await w
+    .locator('.guide .dialog')
+    .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
   await snap('guide')
   await w.keyboard.press('Escape')
   await app.evaluate(({ dialog }, files) => {
@@ -188,8 +188,9 @@ try {
   await click('设置')
   await snap('settings')
   const nav = w.locator('.pref-grid nav button')
-  assert.equal(await nav.count(), 13)
-  await nav.nth(8).click()
+  assert.equal(await nav.count(), 14)
+  await w.locator('.pref-grid nav').getByText('关于', { exact: true }).click()
+  assert.equal(await w.locator('.about-links button').count(), 6)
   await w.getByText('检查更新', { exact: true }).click()
   await w.getByText('此版本尚未配置签名发布源').waitFor()
   await nav.nth(2).click()
@@ -225,7 +226,7 @@ try {
     }
   })
   await w.getByText('完成', { exact: true }).last().click()
-  console.log('PASS 13 preference groups, update status, wallpaper load & reset')
+  console.log('PASS 14 preference groups, update status, wallpaper load & reset')
   await click('歌词选项')
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
   assert.equal(await w.locator('[data-style]').count(), 57)

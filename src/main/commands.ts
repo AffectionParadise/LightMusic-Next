@@ -43,10 +43,18 @@ const unit = z.enum([
   'recenter',
   'switchSource',
   'clearCache',
+  'lxImport',
+  'lxRemove',
+  'lxToggle',
+  'openLyrics',
   'updates'
 ])
 export const commandSchema = z.union([
   z.object({ type: unit }),
+  z.object({
+    type: z.literal('aboutLink'),
+    target: z.enum(['project', 'issues', 'java', 'license', 'notices', 'guide'])
+  }),
   z.object({ type: z.literal('miniMenu'), panel: z.enum(miniPanels).nullable() }),
   z.object({
     type: z.literal('miniAction'),

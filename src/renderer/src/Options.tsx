@@ -1,4 +1,5 @@
-import { audioLevels, audioNames } from '../../shared/quality'
+import { sourceIcon } from './TrackBadges'
+import { audioLevels, audioNames, qualityMarks } from '../../shared/quality'
 import { videoHeights } from '../../shared/sources'
 import { supportsSheets } from '../../shared/sheets'
 import type { Theme } from '../../core/theme'
@@ -145,6 +146,7 @@ export function Options({
         'Search',
         'Network & cache',
         'Engine',
+        'About',
         'Shortcuts'
       ]
     : [
@@ -160,6 +162,7 @@ export function Options({
         '搜索与推荐',
         '网络与缓存',
         '播放引擎',
+        '关于',
         '快捷键'
       ]
   const close = () => open('')
@@ -224,7 +227,12 @@ export function Options({
               </option>
             ))
           : audioLevels.map((v, i) => (
-              <option key={v} value={v}>
+              <option
+                key={v}
+                value={v}
+                className={qualityMarks[i] ? 'source-option' : undefined}
+                style={qualityMarks[i] ? sourceIcon(qualityMarks[i], 'quality') : undefined}
+              >
                 {cn(audioNames[i][0], audioNames[i][1])}
               </option>
             ))}
@@ -763,6 +771,41 @@ export function Options({
                     {range('subtitleSize', cn('字幕字号', 'Subtitle size'), 12, 56)}
 
                     {quality('playQuality', cn('播放音质偏好', 'Playback quality'))}
+                    <section className="lx-panel">
+                      <h3>{cn('LX 自定义音源', 'LX custom source')}</h3>
+                      {s.lxSource && (
+                        <div className="lx-current">
+                          <strong>
+                            {s.lxSource.name} {s.lxSource.version}
+                          </strong>
+                          <span>
+                            {s.lxSource.enabled ? cn('已启用', 'Enabled') : cn('已停用', 'Disabled')} ·{' '}
+                            {s.lxSource.providers.join(' / ')}
+                          </span>
+                        </div>
+                      )}
+                      <p>
+                        {cn(
+                          '只导入可信的 .js 脚本。脚本可访问公网 HTTPS 服务，并收到匹配的在线歌曲信息。解析失败时自动使用内置音源。',
+                          'Only import trusted .js files. Scripts can contact public HTTPS services and receive matching online track details. Built-in sources handle failures.'
+                        )}
+                      </p>
+                      <div className="source-buttons">
+                        <button className="pill" onClick={() => send({ type: 'lxImport' })}>
+                          {s.lxSource ? cn('替换脚本', 'Replace script') : cn('导入脚本', 'Import script')}
+                        </button>
+                        {s.lxSource && (
+                          <>
+                            <button className="pill" onClick={() => send({ type: 'lxToggle' })}>
+                              {s.lxSource.enabled ? cn('停用', 'Disable') : cn('启用', 'Enable')}
+                            </button>
+                            <button className="pill" onClick={() => send({ type: 'lxRemove' })}>
+                              {cn('移除', 'Remove')}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </section>
                     {check('preferLossless', cn('播放时优先无损', 'Prefer lossless playback'))}
 
                     {quality('mvQuality', cn('MV 播放画质上限', 'MV resolution limit'))}
@@ -927,7 +970,9 @@ export function Options({
                       ['hide', cn('隐藏到托盘', 'Hide')],
                       ['exit', cn('退出', 'Quit')]
                     ])}
-                    <About {...sharedParts} />
+                    <button className="pill" onClick={() => changeTab(12)}>
+                      {cn('关于与更新', 'About and updates')}
+                    </button>
                   </>
                 )}
                 {tab === 9 && (
@@ -973,7 +1018,8 @@ export function Options({
                     )}
                   </>
                 )}
-                {tab === 12 && (
+                {tab === 12 && <About {...sharedParts} />}
+                {tab === 13 && (
                   <>
                     {check('shortcutsOn', cn('启用应用内快捷键', 'Enable shortcuts'))}
                     <Shortcuts {...sharedParts} />

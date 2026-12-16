@@ -4,7 +4,7 @@ import { active, duration, trackByline } from '../../shared/model'
 import type { Shared } from './App'
 import { engine } from './dsp'
 import { Slider } from './Inputs'
-import { SourceBadge } from './TrackBadges'
+import { SourceBadge, QualityBadge } from './TrackBadges'
 import fallback from '../../../resources/icon/brand/cover.svg'
 import './trackInfo.css'
 
@@ -83,6 +83,7 @@ export function TrackInfo({ s, en, send, set, time }: Props) {
       <section className="info-media" aria-label={cn('媒体参数', 'Media properties')}>
         <div className="info-origin">
           <SourceBadge source={source} en={en} />
+          <QualityBadge track={t} quality={s.actualQuality} en={en} />
           <strong>{source ? sourceName(source) : cn('本地文件', 'Local file')}</strong>
           {format && <b>{format}</b>}
           {!origin ? (

@@ -1,3 +1,16 @@
+import { version, devDependencies } from '../../../package.json'
+import mark from '../../../resources/icon/brand/mark.svg?inline'
+import {
+  ArrowUpRight,
+  BookOpen,
+  Code2,
+  MessageCircle,
+  Scale,
+  Heart,
+  GitBranch,
+  RefreshCw
+} from 'lucide-react'
+import './about.css'
 import { useEffect, useState } from 'react'
 import {
   scenes,
@@ -354,19 +367,63 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
   )
 }
 export function About({ s, send, en }: Part) {
+  const tr = (zh: string, english: string) => (en ? english : zh)
+  const links = [
+    ['guide', BookOpen, tr('使用指南', 'User guide')],
+    ['project', Code2, tr('项目源码', 'Source code')],
+    ['issues', MessageCircle, tr('反馈问题', 'Report an issue')],
+    ['java', GitBranch, tr('Java 原版', 'Java edition')],
+    ['license', Scale, tr('开源协议', 'License')],
+    ['notices', Heart, tr('第三方致谢', 'Credits')]
+  ] as const
   return (
-    <>
-      <h3>轻音 LightMusic · Electron 0.9.0</h3>
-      <p>AGPL-3.0-only · Folia · GStreamer</p>
+    <section className="about-music">
+      <div className="about-heading">
+        <img src={mark} alt="" />
+        <div>
+          <strong>
+            LightMusic <span>Next</span>
+          </strong>
+          <p>
+            v{version} · Electron {devDependencies.electron}
+          </p>
+        </div>
+        <button className="pill" onClick={() => send({ type: 'updates' })}>
+          <RefreshCw size={15} />
+          {tr('检查更新', 'Check for updates')}
+        </button>
+      </div>
+      {s.updateMessage && <p role="status">{s.updateMessage}</p>}
       <p>
-        {en
-          ? 'Add music in Local music. Double-click to play. Click the cover to open lyrics. Right-click a line for lyric options or click it and press Ctrl+C to copy. Use the tray menu to unlock desktop lyrics.'
-          : '首次使用可从「本地音乐」导入文件或文件夹，双击播放。点击封面查看歌词，右键打开歌词菜单，或单击一行后按 Ctrl+C 复制。桌面歌词可从托盘解锁。'}
+        {tr(
+          '轻音是一款桌面音乐播放器，延续 Java 版的本地曲库、多音源搜索和逐字歌词体验。',
+          'A desktop music player that brings the local library, multi-source search and synchronized lyrics of LightMusic for Java to Electron.'
+        )}
       </p>
-      <button className="pill" onClick={() => send({ type: 'updates' })}>
-        {en ? 'Check for updates' : '检查更新'}
-      </button>
-      <p>{s.updateMessage}</p>
-    </>
+      <div className="about-links">
+        {links.map(([target, Icon, label]) => (
+          <button key={target} onClick={() => send({ type: 'aboutLink', target })}>
+            <Icon size={18} />
+            {label}
+            <ArrowUpRight size={14} />
+          </button>
+        ))}
+      </div>
+      <div className="about-credits">
+        <strong>LightMusic contributors · AGPL-3.0-only</strong>
+        <p>
+          {tr(
+            '感谢 Java 版及社区贡献者提供图标、主题和歌词设计。Folia 提供歌词动效，GStreamer 参与本地媒体解码。',
+            'Thanks to the Java edition and community for the icons, themes and lyric design. Folia powers lyric scenes and GStreamer helps decode local media.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '音乐、歌词与封面的权利归各自权利人所有。请仅使用获授权的内容。',
+            'Music, lyrics and artwork belong to their respective owners. Only use content you are authorized to access.'
+          )}
+        </p>
+      </div>
+    </section>
   )
 }

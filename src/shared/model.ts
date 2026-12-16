@@ -219,6 +219,7 @@ export function subtitlePrefs(mode: string) {
   }
 }
 export type State = {
+  lxSource?: { name: string; version: string; providers: string[]; enabled: boolean }
   materialActive: boolean
   dark: boolean
   updateMessage: string
@@ -306,6 +307,7 @@ export const empty = (): State => ({
 export type Clock = { session: number; time: number; duration: number; bins: number[]; peak: number }
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
 export type Command =
+  | { type: 'aboutLink'; target: 'project' | 'issues' | 'java' | 'license' | 'notices' | 'guide' }
   | import('../core/lists').ListEdit
   | { type: 'files' | 'folder' | 'checkFiles'; list?: string }
   | { type: 'refreshTracks'; items: string[] }
@@ -375,6 +377,10 @@ export type Command =
         | 'recenter'
         | 'switchSource'
         | 'clearCache'
+        | 'lxImport'
+        | 'lxRemove'
+        | 'lxToggle'
+        | 'openLyrics'
         | 'updates'
     }
   | { type: 'settings'; patch: Partial<Prefs> }

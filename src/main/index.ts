@@ -50,7 +50,9 @@ import { sections, startPreferences } from '../core/behavior'
 import { Order, entries, chooseQueue } from '../core/queue'
 import { Library, publicInfo } from './library'
 import { update } from './preferences'
-import { scan, sidecar, setupProtocol, convert } from './media'
+import { configureLx, restoreLx } from './lx'
+import { sidecar, readLyrics, lyricExtensions } from '../services/localLyrics'
+import { scan, setupProtocol, convert } from './media'
 import { alternatives, lyrics, search, stream, serviceError, mediaIssue } from '../services/online'
 import { discover, kinds, artwork } from '../services/discover'
 import type { CommentEntry } from '../shared/comments'
@@ -687,6 +689,7 @@ function playbackFailure(reason: string) {
     refresh()
   }, 2000)
 }
+let manualLyricSession = -1
 function select(key: string, play = true, time = 0, afterFailure = false) {
   sink.stop()
   s.outputInfo = ''
@@ -717,11 +720,11 @@ function select(key: string, play = true, time = 0, afterFailure = false) {
   void (async () => {
     const raw = t.path ? await sidecar(t.path) : undefined
     const l = t.remote ? await lyrics(t).catch(() => null) : undefined
-    if (session !== s.session) return
+    if (session !== s.session || session === manualLyricSession) return
     displayLyrics(s, refresh, {
-      lyric: raw || l?.lyric || t.lyric,
-      translation: l?.translation || t.translation,
-      roman: l?.roman
+      lyric: raw?.lyric || l?.lyric || t.lyric,
+      translation: raw?.translation || l?.translation || t.translation,
+      roman: raw?.roman || l?.roman
     })
     refresh()
   })()
@@ -905,7 +908,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
     if (t?.path && t !== before && c.patch.lyrics !== undefined) {
       const raw = await sidecar(t.path)
       if (active(s)?.id === playing)
-        displayLyrics(s, refresh, { lyric: raw || t.lyric, translation: t.translation })
+        displayLyrics(s, refresh, raw || { lyric: t.lyric, translation: t.translation })
     }
     refresh()
     return message
@@ -1236,6 +1239,42 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         browseCache.clear()
         const freed = trimCache(cache, 0, active(s)?.id)
         return (s.prefs.language === 'en' ? 'Cleared ' : '已清理 ') + (freed / 1048576).toFixed(1) + ' MiB'
+      }
+      case 'aboutLink': {
+        const project = 'https://github.com/AffectionParadise/LightMusic-Next'
+        const links = {
+          project,
+          issues: project + '/issues',
+          java: 'https://github.com/AffectionParadise/LightMusic',
+          license: project + '/blob/main/LICENSE',
+          notices: project + '/blob/main/resources/legal/NOTICE.md',
+          guide: project + '/blob/main/' + (s.prefs.language === 'en' ? 'README.en.md' : 'README.md')
+        }
+        await shell.openExternal(links[c.target])
+        return ''
+      }
+      case 'lxImport':
+      case 'lxRemove':
+      case 'lxToggle': {
+        const message = await configureLx(c.type, main, profile, s)
+        refresh()
+        return message
+      }
+      case 'openLyrics': {
+        const session = s.session
+        if (!active(s)) return ''
+        const pick = await dialog.showOpenDialog(main, {
+          properties: ['openFile'],
+          filters: [{ name: 'Lyrics', extensions: lyricExtensions }]
+        })
+        if (!pick.filePaths[0] || session !== s.session) return ''
+        const data = await readLyrics(pick.filePaths[0]).catch(() => null)
+        if (session !== s.session) return ''
+        if (!data) return s.prefs.language === 'en' ? 'Cannot read this lyrics file' : '无法读取此歌词文件'
+        manualLyricSession = session
+        displayLyrics(s, refresh, data)
+        refresh()
+        return ''
       }
       case 'updates':
         await checkUpdate(main, root, profile, s.prefs.language === 'en', (message) => {
@@ -1776,6 +1815,7 @@ else {
     .then(async () => {
       lib = new Library(profile)
       s = lib.s
+      await restoreLx(profile, s)
       const legacyFiles = Object.values(lib.data).filter((t) => t.path && !t.filename)
       if (legacyFiles.length)
         void audit(legacyFiles).then(() => {

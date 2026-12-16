@@ -104,7 +104,7 @@ export async function kuwoLyrics(data: Buffer): Promise<LyricsData> {
   return { lyric: original.join('\n'), translation: translation.join('\n') || undefined }
 }
 
-async function qrcText(hex: string) {
+export async function qrcText(hex: string) {
   const xml = await decompress(qrcBytes(hex.trim()))
   const content = load(xml, { xml: true })('[LyricContent]').first().attr('LyricContent')
   return content ? normalizeTimed(content, true) : ''

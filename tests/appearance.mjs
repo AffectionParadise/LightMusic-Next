@@ -159,6 +159,37 @@ try {
     await testSurfaces({ app, w, send, read, snap, click })
   } else if (lyricTest) {
     await testLyrics({ w, send, read, snap, click })
+    const lyricFile = join(dir, 'scene.ttml')
+    writeFileSync(
+      lyricFile,
+      '<tt><body><div><p begin="3s" end="6s">天空正慢慢变亮</p><p begin="6s" end="9s">风吹过雨后的街</p><p begin="16s" end="19s"><span begin="16s" end="17.5s">听远处</span><span begin="17.5s" end="19s">的回声</span><span ttm:role="x-translation">Hear the echoes in the distance</span></p><p begin="20s" end="23s">浪花在岸边盛开</p><p begin="24s" end="27s">又一个清晨</p></div></body></tt>'
+    )
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ filePaths: [path], canceled: false })
+    }, lyricFile)
+    await w.locator('.lyric-menu').getByText('打开歌词文件', { exact: true }).click()
+    await w.getByText('天空正慢慢变亮', { exact: true }).waitFor()
+    if ((await read()).playing) await send({ type: 'toggle' })
+    await send({ type: 'settings', patch: { wordByWord: false, romaji: false, translation: true } })
+    const session = (await read()).session
+    await send({ type: 'seek', session, time: 13.6 })
+    const dots = w.locator('.line.now .lyric-count span')
+    await dots.first().waitFor()
+    await w.mouse.move(12, 10)
+    await w.locator('.lyric-scroll').focus()
+    await w.keyboard.press('Home')
+    const style = await dots.first().getAttribute('style')
+    await w.waitForTimeout(1100)
+    assert.equal(await dots.count(), 3)
+    assert.equal(await dots.first().getAttribute('style'), style)
+    await snap('interlude')
+    await send({ type: 'settings', patch: { wordByWord: true } })
+    await send({ type: 'seek', session, time: 17.3 })
+    await w.locator('.line.now .word').first().waitFor()
+    await w.waitForTimeout(1100)
+    await snap('timed-lyrics')
+    assert.equal(await dots.count(), 0)
+    console.log('PASS manual TTML import, paused interlude, seek and timed words')
   } else if (process.argv.includes('--mini')) {
     await testMini({ app, w, send, read, snap, click })
   } else if (process.argv.includes('--forms')) {

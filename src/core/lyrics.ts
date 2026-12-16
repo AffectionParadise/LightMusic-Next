@@ -104,6 +104,22 @@ export function parseLyric(raw: string, translation = '', roman = ''): Line[] {
   if (lines[0]?.time >= 3) lines.unshift({ time: 0, text: '···', words: [] })
   return lines
 }
+// Only the scrolling view needs instrumental cues. Keep export, translation
+// alignment and desktop lyric indices tied to the source rows.
+export function withInterludes(lines: Line[]) {
+  const result: Line[] = []
+  for (const [i, line] of lines.entries()) {
+    result.push(line)
+    const next = lines[i + 1]
+    if (!next || line.time < 0 || line.text === '···' || next.text === '···') continue
+    const last = line.words.reduce((t, w) => Math.max(t, w.endTime), line.endTime ?? line.time)
+    // Avoid guessing the end of a held note in ordinary line-timed LRC.
+    if (last > line.time && next.time - last >= 4)
+      result.push({ time: last, text: '···', words: [], endTime: next.time })
+  }
+  return result
+}
+
 export function currentLine(lines: Line[], seconds: number) {
   if (lines[0]?.time < 0) return -1
   let lo = 0,

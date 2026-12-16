@@ -11,7 +11,14 @@ import {
   type PointerEvent
 } from 'react'
 import { CornerDownLeft, Copy } from 'lucide-react'
-import { currentLine, lineEnd, lyricWords, wordProgress, type Line } from '../../core/lyrics'
+import {
+  currentLine,
+  withInterludes,
+  lineEnd,
+  lyricWords,
+  wordProgress,
+  type Line
+} from '../../core/lyrics'
 import { active, duration, type State } from '../../shared/model'
 import { lyricSources } from '../../shared/sources'
 import { api, media } from './audio'
@@ -72,18 +79,6 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize }: TextLineP
     return result
   }, [words, timed])
   if (!words.length) return <>{line.text}</>
-  if (!desktop && line.text === '···' && !timed && !reduce) {
-    const beat = (3 * (clock - line.time)) / (end - line.time)
-    return (
-      <span className="lyric-count">
-        {[0, 1, 2].map((i) => (
-          <span key={i} style={{ '--beat': Math.min(1, Math.max(0, beat - i)) } as CSSProperties}>
-            ·
-          </span>
-        ))}
-      </span>
-    )
-  }
   const entrance = Math.min(1, Math.max(0, (clock - line.time) / 0.07))
   const motion = words.map((w) =>
     reduce
@@ -138,6 +133,42 @@ export function TextLine({ line, desktopTime, end, reduce, fontSize }: TextLineP
   )
 }
 
+function WaitingDots({
+  start,
+  end,
+  reduce,
+  en
+}: {
+  start: number
+  end: number
+  reduce: boolean
+  en: boolean
+}) {
+  const time = useLyricTime()
+  const elapsed = Math.max(0, time - start),
+    remaining = Math.max(0, end - time)
+  const fill = 3 * Math.min(1, elapsed / Math.max(0.1, end - start - 0.38))
+  const fade = reduce ? 1 : Math.min(1, remaining / 0.38)
+  return (
+    <span
+      className="lyric-count"
+      role="img"
+      aria-label={en ? 'Instrumental' : '等待演唱'}
+      style={{ opacity: fade, scale: 0.72 + 0.28 * fade }}
+    >
+      {[0, 1, 2].map((i) => {
+        const beat = Math.min(1, Math.max(0, fill - i))
+        const pulse = reduce ? 0 : 0.5 - 0.5 * Math.cos(elapsed * 3.4 - i * 0.78)
+        return (
+          <span key={i} style={{ '--beat': beat, '--pulse': pulse } as CSSProperties}>
+            ·
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
 function seek(s: State, line: Line) {
   if (line.time >= 0)
     void api.send({ type: 'seek', time: Math.max(0, line.time - s.prefs.offset), session: s.session })
@@ -174,6 +205,7 @@ const LyricRows = memo(function LyricRows({
       role="button"
       tabIndex={0}
       data-index={i}
+      data-wait={(l.text === '···' && !l.words.length && l.time >= 0) || undefined}
       aria-current={i === index || undefined}
       className={i === index ? 'line now' : 'line'}
       data-distance={index >= 0 ? Math.min(4, Math.abs(i - index)) : undefined}
@@ -195,7 +227,14 @@ const LyricRows = memo(function LyricRows({
       )}
       <div className="line-body">
         <div dir="auto">
-          {index === i && p.wordByWord && (l.words.length || p.simulateLyrics || l.text === '···') ? (
+          {index === i && l.text === '···' && !l.words.length ? (
+            <WaitingDots
+              start={l.time}
+              end={lineEnd(s.lines, i, total, p.offset)}
+              reduce={p.reduce}
+              en={en}
+            />
+          ) : index === i && p.wordByWord && (l.words.length || p.simulateLyrics) ? (
             <TextLine
               line={l}
               fontSize={p.fontSize}
@@ -217,7 +256,7 @@ type Target = { index: number; x: number; y: number; session: number }
 type Drag = { id: number; y: number; active: boolean }
 
 export function Lyrics({
-  s,
+  s: state,
   time,
   en,
   total,
@@ -226,6 +265,8 @@ export function Lyrics({
   set,
   preview
 }: Shared & { time: number; total: number; preview: boolean }) {
+  const lines = useMemo(() => withInterludes(state.lines), [state.lines])
+  const s = useMemo(() => ({ ...state, lines }), [state, lines])
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const suppressClick = useRef(false)
@@ -324,7 +365,17 @@ export function Lyrics({
     s.lines.length,
     s.session
   ])
-  if (!s.lines.length) return <div className="no-lyrics">{en ? 'No lyrics available' : '暂无歌词'}</div>
+  if (!s.lines.length)
+    return (
+      <div className="no-lyrics">
+        <span>{en ? 'No lyrics available' : '暂无歌词'}</span>
+        {track && (
+          <button className="pill" onClick={() => send({ type: 'openLyrics' })}>
+            {cn('打开歌词文件', 'Open lyrics file')}
+          </button>
+        )}
+      </div>
+    )
   return (
     <section className="words">
       <div
@@ -453,6 +504,9 @@ export function Lyrics({
             <span>{cn('复制歌词', 'Copy lyrics')}</span>
             <small>Ctrl+C</small>
           </button>
+          <Choice icon="file" click={() => send({ type: 'openLyrics' })}>
+            {cn('打开歌词文件', 'Open lyrics file')}
+          </Choice>
           <Choice icon="file" click={() => open('lyricFile')}>
             {cn('查看歌词文件', 'View lyrics file')}
           </Choice>

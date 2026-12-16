@@ -1,17 +1,18 @@
 import type { CSSProperties } from 'react'
+import { qualityMark, qualityMarks, audioNames } from '../../shared/quality'
 import { channels } from '../../shared/sources'
 import type { Track } from '../../shared/model'
 
 // Keep the paths and original colors of TrackBadges, including the light variants.
-const badges = import.meta.glob<string>('../../../resources/icon/{source,format}/**/*.svg', {
+const badges = import.meta.glob<string>('../../../resources/icon/{source,format,quality}/**/*.svg', {
   eager: true,
   import: 'default',
   query: '?inline'
 })
 // Pseudo-elements keep the native option text intact for keyboard search.
-export function sourceIcon(source: string) {
+export function sourceIcon(source: string, group: 'source' | 'quality' = 'source') {
   const file = source.toLowerCase() + '.svg'
-  const dir = '../../../resources/icon/source/'
+  const dir = '../../../resources/icon/' + group + '/'
   const icon = badges[dir + file]
   if (!icon) return
   return {
@@ -19,7 +20,15 @@ export function sourceIcon(source: string) {
     '--source-light': 'url("' + (badges[dir + 'light/' + file] || icon) + '")'
   } as CSSProperties
 }
-function Mark({ group, name, label }: { group: 'source' | 'format'; name: string; label: string }) {
+function Mark({
+  group,
+  name,
+  label
+}: {
+  group: 'source' | 'format' | 'quality'
+  name: string
+  label: string
+}) {
   const dir = '../../../resources/icon/' + group + '/'
   const file = name.toLowerCase().replace(/^\./, '') + '.svg'
   const dark = badges[dir + file]
@@ -45,8 +54,20 @@ export function SourceBadge({ source = 'local', en }: { source?: string; en: boo
   return <Mark group="source" name={source} label={label} />
 }
 
+export function QualityBadge({ track, quality, en }: { track: Track; quality?: string; en: boolean }) {
+  const tier = qualityMark(track, quality)
+  if (!tier) return null
+  return (
+    <Mark
+      group="quality"
+      name={tier}
+      label={tier.toUpperCase() + ' · ' + audioNames[qualityMarks.indexOf(tier)][en ? 1 : 0]}
+    />
+  )
+}
+
 export function TrackBadges({ track, quality, en }: { track: Track; quality?: string; en: boolean }) {
-  // Never infer quality from the extension or display an unresolved online format.
+  // Only show resolved formats for online tracks.
   const resolved = quality?.split(' · ')[0]
   const format = track.source
     ? resolved && /^[a-z0-9]{2,5}$/i.test(resolved)
@@ -56,6 +77,7 @@ export function TrackBadges({ track, quality, en }: { track: Track; quality?: st
   return (
     <span className="track-badges">
       <SourceBadge source={track.source} en={en} />
+      <QualityBadge track={track} quality={quality} en={en} />
       {format && <Mark group="format" name={format} label={format} />}
       {track.missing && <span className="missing-mark">{en ? 'Missing' : '文件丢失'}</span>}
       {track.restricted && <span>{en ? 'Authorization required' : '需授权'}</span>}
