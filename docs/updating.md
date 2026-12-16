@@ -12,8 +12,8 @@
 
 ### 发布者操作
 
-1. 同步 package.json、package-lock.json 和 [发布说明](release.md)，完成类型检查、单元测试、更新器测试和便携包验收。在通过验证的提交上创建对应的 v 主版本.次版本.修订号 标签。
-2. 推送标签后，[工作流](../.github/workflows/release.yml) 在 Windows 上构建并发布应用 ZIP、配套源码和校验文件。不要覆盖已发布的同版本包。
+1. 同步 package.json、package-lock.json 和 [发布说明](release.md)，完成类型检查、单元测试、更新器测试和便携包验收。在通过验证的提交上创建对应标签，例如 `v0.19.1`。
+2. 推送标签后，[工作流](../.github/workflows/release.yml) 在 Windows 上构建并发布应用 ZIP、配套源码和校验文件。如果标签已推送但尚未生成 Release，可以在 Actions 页手动运行 Publish portable release，输入该标签进行重试。不要覆盖已发布的同版本包。
 3. 在可信的发布电脑上将正式 Windows ZIP 和同名 .sha256 下载到独立的同版本源码目录 dist 下，核对 GitHub 的文件散列、版本、内容与启动效果。运行 `npm run update:sign`，仅将生成的 `docs/latest-win-x64.json` 提交到 main。确认线上清单可验签并且版本与下载哈希一致。签名前旧用户继续读取上一个已审核版本。
 4. 发布私钥由 Windows DPAPI 绑定到发布账户，存放于 `%LOCALAPPDATA%\LightMusic-Next\publisher\update-ed25519.dpapi`。请妥善备份发布账户及其密钥恢复环境。单独复制密文不能保证异机恢复。不要把私钥文件放进仓库、工作流或安装包。更换公钥需要由旧密钥签发过渡版本。若丢失旧密钥，已有客户端需手动迁移。
 

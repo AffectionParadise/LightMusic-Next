@@ -1,3 +1,15 @@
+# 0.19.1 首次公开分发
+
+- [GitHub Release](https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v0.19.1) 对应提交 `8c39369`。Windows x64 [发布任务](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/49832345569) 通过。早期候选 v0.19.0 只保留源码标签。该候选在英文 Windows 的中文路径上解压失败，已改用暂存目录和相对文件名。
+- 独立源码构建通过类型检查、ESLint、723 项测试及更新签名和回滚测试。另 1 项需 Java 源码，在带 Java 参考目录的工作区通过。本地便携版验证了实际解压、重启、便携数据、歌词、音频转换和标签回写。
+- 从 GitHub 下载并核对了两个 ZIP。配套源码共 1226 个文件，忽略文本换行差异后与本地验收快照逐项一致。正式便携包通过实际解压、重启和测试数据保留验证。
+- Windows 可执行文件未做 Authenticode 签名。在线更新由 Ed25519 清单约束。首发无法证明从旧的正式发布版升级的完整体验。其他系统的进度见[平台支持](platforms.md)。
+
+| GitHub 附件 | SHA-256 |
+| --- | --- |
+| LightMusic-Electron-win-x64.zip | `139e473e8c5325b38ad429177b82d1d17edd3ed24d20ca89ba4ad7afd7da2d5c` |
+| LightMusic-Electron-source.zip | `f0a72b5f7de30235190b682215fbe671ea47d4c95fec2de22195b1d4ade5f59f` |
+
 # 0.18.0 歌曲绑定 MV 与音乐馆实测
 
 2026-12-16 · Windows x64 · Node 26.15.0 · Electron 45.7.0 · Java 3.1 基准 `5f2ce0fe`。见[功能对照](parity.md#0180-歌曲绑定-mv-与音乐馆聚合)、[19 站明细](sources.md#electron-0180-分站验收)、[迁移进度与剩余差异](progress.md)。

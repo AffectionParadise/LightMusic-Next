@@ -19,6 +19,7 @@
 
 在 Windows x64 上执行 `npm ci`，随后执行 `npm run dist:win`、`npm run smoke:packaged` 和 `node scripts/source.mjs`。输出位于 dist 根目录。构建用的 win-unpacked 目录不适合存储个人曲库，请将应用解压到独立目录使用。
 
+- 用 PowerShell 7 运行 `./tests/clean-dist.ps1`，可以在临时项目验证版本、预览、校验、用户数据与目录链接保护。
 - `npm run clean:preview` 只列出可清理版本和大小。`npm run clean:dist` 执行清理。每次成功打包后会自动运行一次。
 - 当前包必须匹配版本标记和 SHA-256。仅检查 dist 直接子目录下严格形如 0.18.0、低于当前版本的旧分发。校验 ZIP 和同名校验文件，并逐个比对解压文件。
 - 包含用户数据、额外文件、变化的解压内容、重解析点或无效校验的版本会被跳过。遇到占用或权限错误会报告，退出正在运行的旧程序后可重试。不会清理用户安装目录或更新回滚备份。

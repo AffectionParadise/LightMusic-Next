@@ -2,8 +2,6 @@ name: Publish portable release
 on:
   push:
     tags: ['v*.*.*']
-    branches: [main]
-    paths: ['.github/release-tag.txt']
   workflow_dispatch:
     inputs:
       tag:
@@ -17,9 +15,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
       - name: Resolve the existing release tag
         id: target
         shell: pwsh
@@ -27,8 +22,7 @@ jobs:
           MANUAL_TAG: ${{ inputs.tag }}
         run: |
           $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
-                 elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:MANUAL_TAG }
-                 else { (Get-Content -LiteralPath '.github/release-tag.txt' -Raw).Trim() }
+                 else { $env:MANUAL_TAG }
           if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid stable tag' }
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
@@ -59,6 +53,9 @@ jobs:
             Write-Output "::error::Updater check failed $reason"
             exit $code
           }
+      - name: Verify distribution retention rules
+        shell: pwsh
+        run: ./tests/clean-dist.ps1
       - run: npm run dist:win
       - run: node scripts/source.mjs
       - name: Publish matching archives and checksums

@@ -1,4 +1,6 @@
-# 轻音 Electron 0.18.0 迁移进度
+# 轻音 Electron 0.19.1 迁移进度
+
+[首个 Windows x64 便携版](https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v0.19.1) 已发布。新增[签名更新](updating.md)、旧包自动清理与[平台核查](platforms.md)。各音源仍按对应版本的实测结果列出。
 
 2026-12-16 · 对照 LightMusic Java 3.1（5f2ce0fe）与 [功能对照表](parity.md)。Windows x64 本地产物通过启动和主要流程验收。与 Java 的全量等价验收仍未通过。
 
