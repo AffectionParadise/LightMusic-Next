@@ -58,19 +58,21 @@ export async function albumPictures(id: string, page: number, signal: AbortSigna
 export async function filmPictures(
   id: string,
   page: number,
-  poster: boolean,
+  poster: boolean | 'artist',
   signal: AbortSignal
 ): Promise<Results> {
   if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
   const start = (page - 1) * 30
   const html = await body(
-    'https://movie.douban.com/subject/' +
-      id +
-      '/photos?type=' +
-      (poster ? 'R' : 'S') +
-      '&start=' +
-      start +
-      '&sortby=like&size=a&subtype=a',
+    poster === 'artist'
+      ? 'https://movie.douban.com/celebrity/' + id + '/photos/?start=' + start
+      : 'https://movie.douban.com/subject/' +
+          id +
+          '/photos?type=' +
+          (poster ? 'R' : 'S') +
+          '&start=' +
+          start +
+          '&sortby=like&size=a&subtype=a',
     signal
   )
   if (/captcha|access denied|安全验证/i.test(html)) throw Error('restricted')

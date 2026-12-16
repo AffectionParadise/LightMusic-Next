@@ -113,8 +113,8 @@ export async function discover(
   if (source === 'DT' && kind === 'albumId') return albumPictures(term, page, signal)
   if (source === 'DB' && (kind === 'radioId' || kind === 'radioPostersId'))
     return filmPictures(term, page, kind === 'radioPostersId', signal)
-  const extra=extendedProfile(source,kind,term,page,signal)
-  if(extra)return extra
+  const extra = extendedProfile(source, kind, term, page, signal)
+  if (extra) return extra
   if (subPages.some((k) => kind === k) || (kind === 'userId' && ['DB', 'DT', 'QQ'].includes(source)))
     return profile(source, kind, term, page, signal)
   if (kind === 'related') return related(source, term, signal)

@@ -11,10 +11,14 @@ async function pageData(path: string, signal: AbortSignal) {
 function song(t: Row, excerpt = false) {
   const id = clean(t.id)
   if (!/^[1-9]\d{0,22}$/.test(id) || Number(t.limit) > 0 || Number(t.is_paid) > 0) return []
-  return metadata(remoteTrack('BI', id, t.title, t.author || t.uname, t.album, t.duration), t.cover, {
-    catalogueMatch: excerpt,
-    credits: t.uid && t.uname ? [{ id: clean(t.uid), name: clean(t.uname) }] : undefined
-  })
+  return metadata(
+    remoteTrack('BI', id, t.title, t.author || t.uname, t.album, t.duration),
+    t.cover || t.pic,
+    {
+      catalogueMatch: excerpt,
+      credits: t.uid && t.uname ? [{ id: clean(t.uid), name: clean(t.uname) }] : undefined
+    }
+  )
 }
 // The chart embeds a small selection. Never claim that this is the full playlist.
 async function chartSelection(id: string, signal: AbortSignal) {
@@ -74,4 +78,21 @@ export async function biliAudio({ kind, term, page, signal }: Context): Promise<
     ...result,
     more: data.pageCount != null ? page < Number(data.pageCount) : result.items.length === 30
   }
+}
+
+export async function biliAuthor(id: string, page: number, signal: AbortSignal): Promise<Results> {
+  if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
+  const r = await get(
+    'https://api.bilibili.com/audio/music-service/web/song/upper?order=1&uid=' +
+      id +
+      '&pn=' +
+      page +
+      '&ps=30',
+    signal
+  )
+  if (Number(r.code) !== 0) throw Error('schema ' + r.code)
+  const data = obj(r.data)
+  const list = asRows(data.data)
+  const result = tracks(list, (t) => song({ ...t, uid: t.uid || id }))
+  return { ...result, more: data.pageCount != null ? page < Number(data.pageCount) : list.length === 30 }
 }

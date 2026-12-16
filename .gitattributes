@@ -1,0 +1,8 @@
+# Folia applies exact multiline transforms to the upstream renderer.
+third-party/folia/** text=auto eol=lf
+*.tar.gz -text
+*.png -text
+*.jpg -text
+*.dll -text
+*.exe -text
+*.ico -text
