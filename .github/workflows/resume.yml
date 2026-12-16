@@ -27,7 +27,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          jq -e '.approvedFiveAfterRun == 49845738516' .github/resume-release.json
           run=$(jq -er '.run | tostring | select(test("^[0-9]+$"))' .github/resume-release.json)
           sha=$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' .github/resume-release.json)
           api="repos/$GITHUB_REPOSITORY/actions/runs/$run"
@@ -35,6 +34,11 @@ jobs:
             .head_repository.full_name == $repo and .head_sha == $sha and
             .path == ".github/workflows/release.yml" and .head_branch == "main" and
             .event == "push" and .conclusion == "failure"'
+          version=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq .content | base64 -d | jq -er .version)
+          if gh release view "v$version" --json url --jq '.url'; then
+            echo "This version has already been published."
+            exit 0
+          fi
           gh api "$api/jobs" > "$RUNNER_TEMP/native.json"
           jq -e '
             ([.jobs[] | select(.conclusion == "success") | .name] | sort) ==
@@ -47,71 +51,10 @@ jobs:
             jq -e 'any(.[]; .message | contains("not acquired by Runner"))'
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-  publish_verified:
-    name: Publish the five approved native builds and source
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-      checks: read
-    steps:
-      - name: Require the authorized revision and a third unassigned ARM runner
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ needs.verify.outputs.sha }}
-        run: |
-          set -euo pipefail
-          test "$SHA" = "5ce7aafcdf5ce7d17cd79b2d058749b4938f79e2"
-          run="repos/$GITHUB_REPOSITORY/actions/runs/49845738516"
-          gh api "$run" | jq -e --arg repo "$GITHUB_REPOSITORY" '
-            .head_repository.full_name == $repo and .path == ".github/workflows/resume.yml" and
-            .head_sha == "6adb73b9c22f8630738f16761a0f24556d3205eb" and .event == "push" and
-            .head_branch == "main" and .status == "completed" and .conclusion != "success"'
-          gh api "$run/jobs" | jq -e 'any(.jobs[]; .id == 153591289925 and
-            .name == "Test mac-arm64" and (.runner_id // 0) == 0 and (.steps | length) == 0)'
-          gh api "repos/$GITHUB_REPOSITORY/check-runs/153591289925/annotations" |
-            jq -e 'any(.[]; .message | contains("not acquired by Runner"))'
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.verify.outputs.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@v7
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.verify.outputs.run }}
-          pattern: lightmusic-*
-          merge-multiple: true
-          path: dist
-      - name: Check the five native packages, source and all six checksums
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ needs.verify.outputs.sha }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SHA"
-          test "$(node -p "require('./package.json').version")" = 0.20.0
-          grep -Fx '# LightMusic Next 0.20.0' docs/release.md
-          sed -i 's/Windows、macOS 和 Linux 分别提供 x64 与 ARM64 发布包。/Windows 和 Linux 提供 x64 与 ARM64 包。macOS 先提供 Intel 包，Apple Silicon 待原生验收通过后补发。/' docs/release.md
-          echo >> docs/release.md
-          echo 'The Apple Silicon build is pending native testing. The current macOS download is for Intel.' >> docs/release.md
-          cd dist
-          files=()
-          for target in win-x64.zip win-arm64.zip linux-x64.tar.gz linux-arm64.tar.gz mac-x64.tar.gz source.zip; do
-            file="LightMusic-Electron-$target"
-            test -s "$file"
-            test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
-            files+=("$file" "$file.sha256")
-          done
-          test "${#files[@]}" = 12
-          if gh release view v0.20.0 --json url --jq '.url'; then
-            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.20.0" --jq .sha)" = "$SHA"
-            exit 0
-          fi
-          gh release create v0.20.0 --target "$SHA" --title 'LightMusic Next v0.20.0' --notes-file ../docs/release.md "${files[@]}"
   apple:
     name: Test mac-arm64
     needs: verify
+    if: needs.verify.outputs.sha != ''
     runs-on: xcode-27
     timeout-minutes: 35
     env:
@@ -138,8 +81,7 @@ jobs:
           compression-level: 0
           retention-days: 1
   publish:
-    name: Add Apple Silicon only after its native test passes
-    needs: [verify, publish_verified, apple]
+    needs: [verify, apple]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -151,19 +93,34 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.verify.outputs.run }}
+          pattern: lightmusic-*
+          merge-multiple: true
+          path: dist
+      - uses: actions/download-artifact@v7
+        with:
           name: lightmusic-mac-arm64
           path: dist
-      - name: Verify and append the native pair without replacing existing assets
+      - name: Verify checksums and publish only tested native packages
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.verify.outputs.sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SHA"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v0.20.0" --jq .sha)" = "$SHA"
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          grep -Fx "# LightMusic Next $version" docs/release.md
+          targets=(win-x64.zip win-arm64.zip linux-x64.tar.gz linux-arm64.tar.gz mac-x64.tar.gz mac-arm64.tar.gz source.zip)
           cd dist
-          file=LightMusic-Electron-mac-arm64.tar.gz
-          test -s "$file"
-          test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
-          gh release upload v0.20.0 "$file" "$file.sha256"
-          gh release edit v0.20.0 --notes-file ../docs/release.md
+          files=()
+          for target in "${targets[@]}"; do
+            file="LightMusic-Electron-$target"
+            test -s "$file"
+            test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
+            files+=("$file" "$file.sha256")
+          done
+          test "${#files[@]}" = 14
+          gh release create "$tag" --target "$SHA" --title "LightMusic Next $tag" --notes-file ../docs/release.md "${files[@]}"

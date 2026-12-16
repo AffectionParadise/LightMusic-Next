@@ -1,4 +1,10 @@
-# 轻音 Electron 0.19.1 迁移进度
+# 轻音 Electron 0.20.0 迁移进度
+
+[v0.20.0 已发布](https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v0.20.0)。六种系统与架构组合的原生验收均通过。详见[发行验收](verification.md)、[平台适配](platforms.md)和[签名更新](updating.md)。
+
+「设置 → 播放 → LX 音源」支持本地多选、HTTPS 直链追加、切换使用、停用和移除。切换时当前在线歌曲从原进度重新请求音频。
+
+## 0.19.1 历史记录
 
 [首个 Windows x64 便携版](https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v0.19.1) 已发布。新增[签名更新](updating.md)、旧包自动清理与[平台核查](platforms.md)。各音源仍按对应版本的实测结果列出。
 

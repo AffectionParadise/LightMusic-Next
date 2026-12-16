@@ -13,7 +13,7 @@
 ### 发布者操作
 
 1. 同步 package.json、package-lock.json 和 [发布说明](release.md)，完成类型检查、单元测试、更新器测试和便携包验收。正式版本号应未被使用，例如 `v0.20.0`。
-2. 推送发行标签或在 main 更新 `.github/release-request.txt` 触发[发布工作流](../.github/workflows/release.yml)。每种平台执行原生编译、签名与回滚演练、实际启动和 LX 播放测试。六项任务全部成功后发布六个应用归档、源码归档及校验文件。从 main 发布时由工作流在验收后创建标签。若 macOS 26 执行机不足，可在 Actions 重新运行失败任务，重试时改用 macOS 15 的同架构执行机。
+2. 推送发行标签或在 main 更新 `.github/release-request.txt` 触发[发布工作流](../.github/workflows/release.yml)。每种平台执行原生编译、签名与回滚演练、实际启动和 LX 播放测试。六项任务全部成功后发布六个应用归档、源码归档及校验文件。从 main 发布时由工作流在验收后创建标签。macOS Intel 使用 macOS 26，Apple Silicon 使用 xcode-27。若执行机不足，在 Actions 重新运行失败任务时分别切换到 macOS 15 和 macOS 26 的同架构镜像。
 3. 验证 Release 和运行记录后，发布者可在保存私钥的电脑执行 `npm run update:sign -- --published`。它读取官方 API 的文件大小和 SHA-256，并验证配套散列文件的摘要。也可将全部正式应用归档与散列文件放到同版本源码目录的 dist 后执行 `npm run update:sign`。将六个已验签的 `docs/latest-*.json` 一次提交到 main。不向 Actions 提供发布密钥。
 4. 发布私钥由 Windows DPAPI 绑定到发布账户，存放于 `%LOCALAPPDATA%\LightMusic-Next\publisher\update-ed25519.dpapi`。请妥善备份发布账户及其密钥恢复环境。单独复制密文不能保证异机恢复。不要把私钥文件放进仓库、工作流或安装包。更换公钥需要由旧密钥签发过渡版本。若丢失旧密钥，已有客户端需手动迁移。
 

@@ -58,9 +58,6 @@ if (process.argv[2] === '--init') {
   const notes = readFileSync('docs/release.md', 'utf8').replaceAll('\r\n', '\n').trim()
   if (!notes.startsWith('# LightMusic Next ' + version + '\n')) throw Error('Wrong release notes')
   const published = process.argv.includes('--published')
-  const pendingApple = process.argv.includes('--pending-apple-silicon')
-  if (pendingApple && (!published || version !== '0.20.0'))
-    throw Error('Only the approved staged release can omit Apple Silicon')
   let release
   if (published) {
     const endpoint =
@@ -75,16 +72,10 @@ if (process.argv[2] === '--init') {
       release.html_url !== 'https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v' + version
     )
       throw Error('Unexpected release')
-    if (pendingApple) {
-      const { file } = update.target('darwin', 'arm64')
-      if (release.assets.length !== 12 || release.assets.some((a) => a.name.startsWith(file)))
-        throw Error('Recheck the published platforms before signing')
-    }
   }
   const signed = []
   for (const platform of ['win32', 'darwin', 'linux'])
     for (const arch of ['x64', 'arm64']) {
-      if (pendingApple && platform === 'darwin' && arch === 'arm64') continue
       const { file, feed } = update.target(platform, arch)
       let size, sha256
       if (published) {

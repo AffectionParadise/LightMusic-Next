@@ -1,3 +1,14 @@
+# 0.20.0 原生发行验收
+
+[v0.20.0 已发布](https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v0.20.0)。六种系统与架构组合的原生验收均通过。
+
+- [原生构建记录](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/49842302391)与[Apple Silicon 验收及补发](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/49849219808)使用提交 `5ce7aaf`。前三次 GitHub 未分配到 Apple Silicon 执行机。先发布五个已验收的包和源码，再用 xcode-27 镜像完成同一提交的 Apple Silicon 原生测试并补发。
+- Windows x64、Windows ARM64、Linux x64、Linux ARM64、macOS Intel 和 Apple Silicon 分别执行依赖安装、类型检查、单元测试、原生打包、解压和 Electron 实际启动。Windows x64 还通过 ESLint、更新器和旧包清理测试。
+- 解压测试使用临时签名密钥，验证 SHA-256、版本、系统与架构，模拟启动失败并检查回滚，再检查成功启动确认与测试数据保留。macOS 另校验应用本地签名。Linux 使用 Xvfb。
+- LX 测试通过模拟的网络响应播放 440 Hz 测试音，检查音频解码与脚本请求，连续切换三个脚本，验证同一队列项、重复导入去重、删除未启用项、旧格式配置迁移、重启恢复和无效脚本处理。未请求真实第三方脚本服务。
+- 核查范围不含物理声卡独占、所有 Wayland 桌面、Windows 发行证书和 Apple 公证。Windows ARM64 的兼容音频组件依赖 x64 应用兼容能力。参见[平台差异](platforms.md)。
+- 已核对 GitHub Release 的 14 个附件和六个签名更新清单，从 GitHub 下载 Windows x64 正式包和源码并验证 SHA-256。使用正式版 0.19.1 的更新模块在中文临时目录验签、解压并替换到 0.20.0，保留测试数据，实际启动后通过版本确认与 LX 播放验证。未接管用户日常使用的安装目录。
+
 # 0.19.1 首次公开分发
 
 - [GitHub Release](https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v0.19.1) 对应提交 `8c39369`。Windows x64 [发布任务](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/49832345569) 通过。早期候选 v0.19.0 只保留源码标签。该候选在英文 Windows 的中文路径上解压失败，已改用暂存目录和相对文件名。
