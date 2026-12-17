@@ -1,0 +1,126 @@
+// Run only on disposable GitHub-hosted machines. Startup checks require a real packaged profile.
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { _electron as electron } from 'playwright'
+import update from '../../resources/update.cjs'
+
+process.on('uncaughtExceptionMonitor', (error) => {
+  const reason = error.message
+    .replace(/https?:\/\/\S+/g, '[URL]')
+    .replace(/\s+/g, ' ')
+    .slice(0, 550)
+  console.error('::error::' + reason.replaceAll('%', '%25'))
+})
+
+assert.equal(process.env.GITHUB_ACTIONS, 'true')
+assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted')
+const require = createRequire(import.meta.url)
+const { version } = require('../../package.json')
+const { feed, key } = update.target()
+assert.equal(key, process.env.BUILD_TARGET)
+const config = { ...require('../../resources/update.json') }
+config.url = new URL(feed, config.url).href
+const expected = readFileSync(join('docs', feed), 'utf8').trim()
+const current = update.authenticate(config, '0.0.0', expected)
+assert.equal(current.version, version)
+const ref = process.env.PREVIOUS_SHA
+assert.match(ref, /^[a-f0-9]{40}$/)
+const response = await fetch(config.url.replace('/main/', '/' + ref + '/'), {
+  redirect: 'error',
+  signal: AbortSignal.timeout(30000)
+})
+assert.equal(response.status, 200)
+const previous = await response.text()
+const before = update.authenticate(config, '0.0.0', previous)
+assert.ok(update.authenticate(config, before.version, expected))
+console.log(key, 'upgrading', before.version, 'to', version)
+
+const root = mkdtempSync(join(process.env.RUNNER_TEMP, 'lightmusic-'))
+const install = join(root, update.bundle || 'LightMusic')
+const assets = join(install, process.platform === 'darwin' ? 'Contents/Resources' : 'resources', 'assets')
+const initial = await update.download(install, config, '0.0.0', previous)
+renameSync(await update.extract(initial, config, '0.0.0', previous), install)
+const legacy = require(join(assets, 'update.cjs'))
+const pinned = JSON.parse(readFileSync(join(assets, 'update.json'), 'utf8'))
+pinned.url = new URL(feed, pinned.url).href
+assert.deepEqual(pinned, config)
+assert.deepEqual(legacy.authenticate(pinned, before.version, expected), current)
+
+// Let the unmodified public URL catch up with main before testing the app's startup timer.
+for (let attempt = 0; ; attempt++) {
+  const live = await legacy.check(pinned, before.version)
+  if (live.envelope.trim() === expected) break
+  if (attempt >= 20) throw Error('The public update feed has not refreshed')
+  await delay(15000)
+}
+const token = randomBytes(16).toString('hex')
+const binary = join(install, update.exe)
+async function launch(release, env, test) {
+  const app = await electron.launch({
+    executablePath: binary,
+    args: ['--mute-audio', '--disable-gpu'],
+    env: { ...process.env, ...env },
+    timeout: 45000
+  })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForSelector('main')
+    const info = await app.evaluate(({ app, BrowserWindow }) => {
+      for (const window of BrowserWindow.getAllWindows()) window.hide()
+      return [app.getVersion(), app.getPath('userData'), process.platform, process.arch]
+    })
+    assert.deepEqual([info[0], ...info.slice(2)], [release, process.platform, process.arch])
+    await test(page, info[1])
+  } finally {
+    await app.close()
+  }
+}
+
+let profile, stage, envelope
+await launch(before.version, {}, async (page, dir) => {
+  profile = dir
+  writeFileSync(join(profile, 'upgrade-proof'), token, { flag: 'wx' })
+  const enabled = await page.evaluate(async () => {
+    await window.light.send({ type: 'settings', patch: { autoDownloadUpdates: true } })
+    const { prefs } = await window.light.initial()
+    return prefs.autoCheckUpdates && prefs.autoDownloadUpdates
+  })
+  assert.equal(enabled, true)
+  const record = join(profile, 'pending-update.json')
+  for (let i = 0; !existsSync(record); i++) {
+    const message = await page.evaluate(async () => (await window.light.initial()).updateMessage)
+    if (i % 10 === 0) console.log('Startup check', message)
+    if (i > 660 || /失败|failed/i.test(message)) throw Error('No verified download: ' + message)
+    await delay(1000)
+  }
+  const pending = JSON.parse(readFileSync(record, 'utf8'))
+  assert.match(pending.name, /^\.lightmusic-[a-zA-Z0-9]{6}$/)
+  stage = join(root, pending.name)
+  envelope = pending.envelope
+  assert.equal(envelope.trim(), expected)
+  assert.deepEqual(await legacy.verifyStage(stage, pinned, before.version, envelope), current)
+})
+console.log('Startup discovery, signature, real download and SHA-256 passed', current.sha256)
+await legacy.extract(stage, pinned, before.version, envelope)
+await legacy.replace(install, stage, async () => {
+  await launch(version, { LIGHTMUSIC_CONFIRM: token }, async (page, dir) => {
+    assert.equal(resolve(dir), resolve(profile))
+    assert.equal(readFileSync(join(dir, 'upgrade-proof'), 'utf8'), token)
+    const state = await page.evaluate(() => window.light.initial())
+    assert.equal(state.prefs.autoDownloadUpdates, true)
+    await page.waitForFunction(
+      async (v) => (await window.light.initial()).updateMessage.includes(v),
+      version,
+      { polling: 500, timeout: 45000 }
+    )
+    const message = await page.evaluate(async () => (await window.light.initial()).updateMessage)
+    assert.match(message, /已经是最新版本|Up to date/)
+    console.log(message)
+  })
+  return readFileSync(legacy.ack(install, token), 'utf8') === version
+})
+console.log('PASS', key, 'startup update, replacement, data, acknowledgement and second check')

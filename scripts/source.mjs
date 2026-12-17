@@ -70,6 +70,7 @@ const files = [
   'docs/reports/search-check.md',
   'docs/reports/recommendation-check.md',
   '.github/workflows/release.yml',
+  '.github/workflows/verify-updates.yml',
   'docs/guides/lyrics-and-sources.md',
   'docs/guides/lyrics-subtitle-formats.md',
   'docs/guides/subtitle-format-index.md',

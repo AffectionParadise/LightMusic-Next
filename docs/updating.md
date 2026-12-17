@@ -16,7 +16,7 @@
 
 1. 同步 package.json、package-lock.json 和 [发布说明](release.md)，完成类型检查、单元测试、更新器测试和便携包验收。正式版本号应未被使用，例如 `v0.21.0`。
 2. 推送发行标签或在 main 更新 `.github/release-request.txt` 触发[发布工作流](../.github/workflows/release.yml)。每种平台执行原生编译、签名与回滚演练、实际启动和 LX 播放测试。六项任务全部成功后发布六个应用归档、源码归档及校验文件。从 main 发布时由工作流在验收后创建标签。macOS Intel 使用 macOS 26，Apple Silicon 使用 xcode-27。若执行机不足，在 Actions 重新运行失败任务时分别切换到 macOS 15 和 macOS 26 的同架构镜像。
-3. 验证 Release 和运行记录后，发布者可在保存私钥的电脑执行 `npm run update:sign -- --published`。它读取官方 API 的文件大小和 SHA-256，并验证配套散列文件的摘要。也可将全部正式应用归档与散列文件放到同版本源码目录的 dist 后执行 `npm run update:sign`。将六个已验签的 `docs/latest-*.json` 一次提交到 main。不向 Actions 提供发布密钥。
+3. 验证 Release 和运行记录后，发布者可在保存私钥的电脑执行 `npm run update:sign -- --published`。它读取官方 API 的文件大小和 SHA-256，并验证配套散列文件的摘要。也可将全部正式应用归档与散列文件放到同版本源码目录的 dist 后执行 `npm run update:sign`。将六个已验签的 `docs/latest-*.json` 一次提交到 main。推送会触发[正式包升级实测](../.github/workflows/verify-updates.yml)。不向 Actions 提供发布密钥。
 4. 发布私钥由 Windows DPAPI 绑定到发布账户，存放于 `%LOCALAPPDATA%\LightMusic-Next\publisher\update-ed25519.dpapi`。请妥善备份发布账户及其密钥恢复环境。单独复制密文不能保证异机恢复。不要把私钥文件放进仓库、工作流或安装包。更换公钥需要由旧密钥签发过渡版本。若丢失旧密钥，已有客户端需手动迁移。
 
 如果仅 Apple Silicon 因 GitHub 无可用执行机而失败，可在原任务的产物过期前，将该次 main 推送的工作流 ID 和完整提交 SHA 写入 [.github/resume-release.json](../.github/resume-release.json) 并推送，或在配置未变时手动运行[定向重试](../.github/workflows/resume.yml)。工作流核对仓库、分支、提交、其他五项成功记录、零执行步骤和 GitHub 的机器分配失败注释，随后在同一提交重测 Apple Silicon。六项均通过、14 个文件完整且校验一致后才创建 Release。编译、签名或播放测试失败需要先修复，再走完整构建流程。
@@ -48,3 +48,4 @@
 - `npm run test:updater` 使用内存临时密钥和仅本机测试服务，覆盖版本、签名、格式、架构、路径、损坏、保留数据、失败回滚和成功替换。
 - `npm run smoke:packaged` 在新建的临时目录中用本地产物和一次性密钥执行归档验证与替换，再启动真实应用并检查版本确认标记。原安装位置使用测试目录。
 - `npm run test:platform` 在六种目标上分别解压真实产物、拒绝其他架构的清单、验证失败回滚和重启确认，并测试 LX 选择与播放。测试使用临时配置，未对用户真实安装执行进程接管，也未模拟断电。
+- [正式包升级实测](../tests/integration/release-update.mjs) 只在一次性 GitHub 托管环境运行。它用推送前的签名清单安装上一正式版，通过原程序开启自动下载，等启动检查读取公开地址，再用旧版更新模块校验、解压和替换。测试启动新版，验证原配置、启动确认和再次检查的结果。测试脚本负责关闭、重启应用，不操作用户的安装确认弹窗。单独重测时传入包含上一版已签名清单的提交 SHA。

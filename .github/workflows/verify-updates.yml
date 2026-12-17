@@ -1,0 +1,48 @@
+name: Verify published desktop updates
+on:
+  push:
+    branches: [main]
+    paths: ['docs/latest-*.json']
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Commit SHA containing the previous signed feeds
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    name: Upgrade ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, target: win-x64, cpu: x64 }
+          - { runner: windows-11-arm, target: win-arm64, cpu: arm64 }
+          - { runner: macos-26-intel, target: mac-x64, cpu: x64 }
+          - { runner: xcode-27, target: mac-arm64, cpu: arm64 }
+          - { runner: ubuntu-22.04, target: linux-x64, cpu: x64 }
+          - { runner: ubuntu-22.04-arm, target: linux-arm64, cpu: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      PREVIOUS_SHA: ${{ inputs.previous || github.event.before }}
+      BUILD_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          architecture: ${{ matrix.cpu }}
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: runner.os == 'Linux'
+        run: |
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth
+          fi
+      - name: Verify automatic download, replacement and restart on the public feed
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node tests/integration/release-update.mjs
