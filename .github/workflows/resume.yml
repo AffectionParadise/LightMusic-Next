@@ -116,14 +116,7 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tag="v$version"
           grep -Fx "# LightMusic-Next $version" docs/release.md
-          targets=(win-x64.zip win-arm64.zip linux-x64.tar.gz linux-arm64.tar.gz mac-x64.tar.gz mac-arm64.tar.gz source.zip)
-          cd dist
-          files=()
-          for target in "${targets[@]}"; do
-            file="LightMusic-Next-$target"
-            test -s "$file"
-            test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
-            files+=("$file" "$file.sha256")
-          done
+          node scripts/release-assets.mjs
+          files=(dist/release/*)
           test "${#files[@]}" = 14
-          gh release create "$tag" --target "$SHA" --title "LightMusic-Next $tag" --notes-file ../docs/release.md "${files[@]}"
+          gh release create "$tag" --target "$SHA" --title "LightMusic-Next $tag" --notes-file docs/release.md "${files[@]}"

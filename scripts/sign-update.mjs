@@ -83,7 +83,7 @@ if (process.argv[2] === '--init') {
   const signed = []
   for (const platform of ['win32', 'darwin', 'linux'])
     for (const arch of ['x64', 'arm64']) {
-      const { file, feed } = update.target(platform, arch)
+      const { file: localFile, releaseFile: file, feed } = update.target(platform, arch)
       let size, sha256
       if (published) {
         const asset = release.assets.find((a) => a.name === file)
@@ -98,6 +98,7 @@ if (process.argv[2] === '--init') {
         const sidecar = release.assets.find((a) => a.name === file + '.sha256')
         if (
           !sidecar ||
+          sidecar.state !== 'uploaded' ||
           sidecar.browser_download_url !== expected + '.sha256' ||
           sidecar.digest !==
             'sha256:' +
@@ -109,12 +110,13 @@ if (process.argv[2] === '--init') {
         size = asset.size
         sha256 = asset.digest.slice(7)
       } else {
-        const path = join('dist', file)
+        const name = existsSync(join('dist', file)) ? file : localFile
+        const path = join('dist', name)
         const hash = createHash('sha256')
         for await (const chunk of createReadStream(path)) hash.update(chunk)
         sha256 = hash.digest('hex')
         size = statSync(path).size
-        if (readFileSync(path + '.sha256', 'utf8').trim() !== sha256 + '  ' + file)
+        if (readFileSync(path + '.sha256', 'utf8').trim() !== sha256 + '  ' + name)
           throw Error('Checksum mismatch: ' + file)
       }
       const body = Buffer.from(

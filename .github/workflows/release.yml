@@ -87,12 +87,7 @@ jobs:
             echo "Release already exists. Leaving published files unchanged."
             exit 0
           fi
-          cd dist
-          files=()
-          for target in win-x64.zip win-arm64.zip mac-x64.tar.gz mac-arm64.tar.gz linux-x64.tar.gz linux-arm64.tar.gz source.zip; do
-            file="LightMusic-Next-$target"
-            test -s "$file"
-            test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
-            files+=("$file" "$file.sha256")
-          done
-          gh release create "$tag" --target "$GITHUB_SHA" --title "LightMusic-Next $tag" --notes-file ../docs/release.md "${files[@]}"
+          node scripts/release-assets.mjs
+          files=(dist/release/*)
+          test "${#files[@]}" = 14
+          gh release create "$tag" --target "$GITHUB_SHA" --title "LightMusic-Next $tag" --notes-file docs/release.md "${files[@]}"

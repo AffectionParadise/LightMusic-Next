@@ -7,7 +7,7 @@ import update from '../../resources/update.cjs'
 
 const { platform, arch } = process
 const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'))
-const { key, file } = update.target()
+const { key, file, releaseFile } = update.target()
 if (process.env.BUILD_TARGET) assert.equal(key, process.env.BUILD_TARGET)
 const zip = resolve('dist', file)
 const sha = createHash('sha256')
@@ -38,14 +38,16 @@ function envelope(platform, arch, name) {
     signature: sign(null, body, privateKey).toString('base64')
   })
 }
-const prev = '0.19.1'
-const signed = envelope(platform, arch, file)
+const prev = '0.20.0'
+assert.equal(releaseFile, 'LightMusic-Electron-' + key + (platform === 'win32' ? '.zip' : '.tar.gz'))
+assert.equal(update.authenticate(config, prev, envelope(platform, arch, file)).file, file)
+const signed = envelope(platform, arch, releaseFile)
 const manifest = update.authenticate(config, prev, signed)
 assert.equal(manifest.version, version)
 assert.equal(update.authenticate(config, version, signed), null)
 assert.equal(
   update.asset(config, manifest).pathname,
-  '/AffectionParadise/LightMusic-Next/releases/download/v' + version + '/' + file
+  '/AffectionParadise/LightMusic-Next/releases/download/v' + version + '/' + releaseFile
 )
 for (const os of ['win32', 'darwin', 'linux'])
   for (const cpu of ['x64', 'arm64']) {

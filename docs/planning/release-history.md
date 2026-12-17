@@ -6,6 +6,14 @@ For current instructions, see the [English guide](../../README.en.md#user-guide)
 
 ## 中文
 
+### 0.21.0 曲库迁移、节目播放与评论
+
+Java 曲库支持预览、合并和完整恢复。改进跨曲缓冲、歌词与字幕、视频统计和列表续载。新增喜马拉雅公开订阅、猫耳授权播放控制、评论作者资料与头像预览。详见[迁移实测](../parity/java-next-implementation.md)、[节目说明](../parity/java-next-spoken.md)和[评论说明](../parity/comments-parity.md)。
+
+### 0.20.0 六个平台与多份 LX 音源
+
+Windows、macOS、Linux 分别提供 x64 和 ARM64 包。更新按平台和处理器验签，支持后台下载、安装前确认和启动失败回滚。LX 支持批量导入文件、从 HTTPS 链接添加、切换、禁用和移除脚本。
+
 ### 0.18.0 从歌曲播放和下载 MV
 
 网易云、酷狗、QQ 音乐与酷我提供关联编号的歌曲，在搜索结果和推荐列表中会显示 **MV**。单击标记即可播放。右键歌曲，或打开曲目更多菜单，选择「播放歌曲 MV」或「下载歌曲 MV」。在视频信息中可查看原站返回的发行日期和播放次数。视频与歌曲分别保留收藏、下载记录和资源编号。没有绑定编号时仍可使用「查找 MV」。
@@ -80,6 +88,14 @@ For current instructions, see the [English guide](../../README.en.md#user-guide)
 - 「设置 → [关于](../screenshots/about.png)」展示应用版本、使用指南、项目源码、Java 原版、更新状态、许可和反馈入口。
 
 ## English
+
+### 0.21.0 Library migration, podcasts and comments
+
+Preview, merge or restore a Java library. This version improves transitions, subtitle handling and list loading, and adds video statistics, public Ximalaya feeds, authorized Missevan playback controls, comment profiles and avatar previews.
+
+### 0.20.0 Six desktop targets and multiple LX sources
+
+Windows, macOS and Linux each gained x64 and ARM64 builds. Signed updates select the matching target, support background downloads and roll back failed starts. LX supports multiple local files, HTTPS imports and switching or disabling scripts.
 
 ### Linked music videos in 0.18.0
 

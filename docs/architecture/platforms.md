@@ -10,7 +10,7 @@
 | macOS | `mac-x64.tar.gz` | `mac-arm64.tar.gz` | Intel 选 x64，Apple Silicon 选 ARM64。解压后将 `LightMusic.app` 放入可写的应用目录。资料在 `~/Library/Application Support/LightMusic-Next`。 |
 | Linux | `linux-x64.tar.gz` | `linux-arm64.tar.gz` | 用 `tar -xzf` 解压后运行 `./LightMusic/lightmusic`。资料在 `$XDG_CONFIG_HOME/LightMusic-Next`，默认 `~/.config/LightMusic-Next`。 |
 
-表中列出文件名末尾的系统与架构。以所选版本在 **Assets** 中的完整文件名为准。只需下载一个匹配的程序包和校验文件。源码压缩包供构建或审阅使用。
+表中列出文件名末尾的系统与架构。0.21.0 的应用包保留 `LightMusic-Electron-` 前缀，以便旧客户端直接升级。本地构建文件和源码包使用 `LightMusic-Next-` 前缀。以所选版本在 **Assets** 中的完整文件名为准。只需下载一个匹配的程序包和校验文件。源码压缩包供构建或审阅使用。
 
 ## 系统差异
 
@@ -21,7 +21,7 @@
 
 ## 生成与验证
 
-在对应 CPU 架构上安装 Node.js 26，执行 `npm ci` 后在 Windows 运行 `npm run dist:win`、macOS 运行 `npm run dist:mac`、Linux 运行 `npm run dist:linux`。运行 `npm run test:platform` 从发布归档验证目标架构、签名、回滚、用户数据保留、音频播放、LX 脚本导入和切换。Linux 自动验收使用 Xvfb。该测试不覆盖物理声卡独占、每种窗口管理器或厂商签名验证。
+在对应 CPU 架构上安装 Node.js 26 和 .NET 10 SDK，执行 `npm ci` 后在 Windows 运行 `npm run dist:win`、macOS 运行 `npm run dist:mac`、Linux 运行 `npm run dist:linux`。运行 `npm run test:platform` 从发布归档验证目标架构、签名、回滚、用户数据保留、音频播放、LX 脚本导入和切换。Linux 自动验收使用 Xvfb。该测试不覆盖物理声卡独占、每种窗口管理器或厂商签名验证。
 
 Windows 使用 `Get-FileHash`，macOS 使用 `shasum -a 256`，Linux 使用 `sha256sum` 比对同一 Release 的摘要。
 
@@ -36,4 +36,4 @@ Windows 使用 `Get-FileHash`，macOS 使用 `shasum -a 256`，Linux 使用 `sha
 
 ## 复核发行版
 
-在下载目录中运行 `Get-FileHash .\LightMusic-Next-win-x64.zip -Algorithm SHA256`，和同一 Release 的 .sha256 文件比较。GitHub 构建与本机构建可能因文件时间和压缩工具不同而产生不同哈希。更新签名只对应发布的那一份 ZIP。
+在下载目录中运行 `Get-FileHash .\LightMusic-Electron-win-x64.zip -Algorithm SHA256`，和同一 Release 的 .sha256 文件比较。GitHub 构建与本机构建可能因文件时间和压缩工具不同而产生不同哈希。更新签名只对应发布的那一份 ZIP。

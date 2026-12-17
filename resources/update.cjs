@@ -10,9 +10,12 @@ function target(platform = process.platform, arch = process.arch) {
   const system = { win32: 'win', linux: 'linux', darwin: 'mac' }[platform]
   if (!system || !['arm64', 'x64'].includes(arch)) throw Error('Unsupported desktop target')
   const key = system + '-' + arch
+  const suffix = key + (platform === 'win32' ? '.zip' : '.tar.gz')
   return {
     key,
-    file: 'LightMusic-Next-' + key + (platform === 'win32' ? '.zip' : '.tar.gz'),
+    file: 'LightMusic-Next-' + suffix,
+    // 0.19.1 and 0.20.0 pin this name in both the signed manifest and the download URL.
+    releaseFile: 'LightMusic-Electron-' + suffix,
     feed: 'latest-' + key + '.json'
   }
 }
@@ -56,14 +59,13 @@ function authenticate(config, current, envelope, platform = process.platform, ar
     '发布签名无效'
   )
   const m = JSON.parse(body)
+  const { file, releaseFile } = target(platform, arch)
   must(
     m.appId === 'org.lightmusic.desktop.electron' &&
       m.kind === 'electron-portable' &&
       m.platform === platform &&
       m.arch === arch &&
-      [target(platform, arch).file, target(platform, arch).file.replace('-Next-', '-Electron-')].includes(
-        m.file
-      ),
+      [file, releaseFile].includes(m.file),
     '更新平台或类型不匹配'
   )
   must(
@@ -78,8 +80,7 @@ function authenticate(config, current, envelope, platform = process.platform, ar
   return version(m.version) > version(current) ? m : null
 }
 function asset(config, m) {
-  // Signed feeds published before the rename still point to their original files.
-  const filename = m.file === artifact.replace('-Next-', '-Electron-') ? m.file : artifact
+  const filename = m.file === target().releaseFile ? m.file : artifact
   if (!config.releaseRoot) return new URL(filename, source(config))
   const root = new URL(config.releaseRoot)
   must(
