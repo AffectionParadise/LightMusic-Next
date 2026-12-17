@@ -66,9 +66,27 @@ $sound.dash.audio | Select-Object id, base_url
 
 这次桌面端官网实际请求了 BiliDRM 授权服务，并从 CDN 取得 `.m4s` 字节范围响应（HTTP 206）。播放器在获准后处理受保护的样本，再解码输出。地址签名负责媒体访问，播放许可负责受保护内容的使用。仅凭这些网络响应无法判定 BiliDRM 内部使用的具体算法，也不能认定官网实际使用了 HLS 中声明的某一种系统。
 
+### 公开接口能否直接连接本地引擎
+
+2026-12-18 复核了 17 个节目编号，其中 8259033 有收听限制，停止检查。其余 16 个节目的 29 份 HLS 清单头都声明了 `SAMPLE-AES`，29 条 DASH 音轨都有 `bilidrm_uri`。样本中没有可供原引擎直接解码的完整音轨。结果仅代表这批节目。
+
+《三年三天》两档 DASH 均为 AAC。单独请求两档初始化段的前 984 字节都得到 HTTP 403，未获得可解码样本。官方播放器请求授权时得到 HTTP 200，媒体分片请求得到 HTTP 206。这些状态码只反映各次请求结果，不能据此推断授权接口向第三方开放。
+
+在本机 Windows 的 Electron 主界面中，[只读检测脚本](../../tests/live/me-capabilities.mjs)确认 MSE 支持 `audio/mp4; codecs="mp4a.40.2"`。Widevine 的 `cenc`、`cbcs` 和 FairPlay 的 `sinf`、`skd` 初始化配置在临时会话检测中均返回 `NotSupportedError`。Clear Key 可用，但未在公开响应中发现对应许可。脚本不创建授权会话，不下载音频分片，不输出签名地址。
+
+要把受保护的节目送进本地音效和独占输出，还需要平台允许客户端取得解码后的 PCM。即使客户端支持某种内容保护系统，也要确认平台如何发放许可、是否允许音频处理。[Google 的 Widevine 说明](https://developers.google.com/widevine/drm/overview)描述了服务方代理如何验证授权请求。[W3C EME 第 7.4 节](https://www.w3.org/TR/encrypted-media-1/#media-element-restrictions)允许受保护的媒体数据对 Web Audio 不可用。本次未找到猫耳公开提供的第三方解码与 PCM 输出接口。
+
+### 未加密 DASH 如何播放
+
+[音轨解析器](../../src/services/media/meAudio.ts)优先使用可播放的直链或 HLS。若同一节目响应还提供独立的未加密 AAC 音轨，[DASH 解析器](../../src/services/media/meDash.ts)检查节目编号、收听资格、音轨标记、来源及字节范围，读取初始化段和单层 `sidx` 索引，核对总时长。遇到授权拒绝会停止请求。只允许播放，不因此开放下载。
+
+主进程将索引转换成临时的本地播放清单。渲染进程用临时标识按需读取[分段 MP4](https://www.w3.org/TR/mse-byte-stream-format-isobmff/)，复用现有解码、均衡器、频谱与输出设备设置。带签名的媒体地址留在主进程。
+
+[隔离测试](../../tests/e2e/me-audio-ui.mjs)使用 GStreamer 合成 587 Hz 测试音，无需加载猫耳页面。主播放器识别为 DASH，拖动后继续播放。多次测试的峰值落在测试音两侧相邻的 FFT 频点，分别约为 563 Hz 和 609 Hz。独占模式协商到 WASAPI 48 kHz、16 位。将均衡器各频段调至 −9 dB 后，送往输出端的浮点样本均方根值从约 0.00434 降至 0.00112。测试在测量后将数据置零，设备接收静音。这些结果验证合成音轨的处理流程，未验证《三年三天》能使用本地音效。
+
 ### 主播放栏如何控制受保护的音轨
 
-1. [音轨解析器](../../src/services/media/meAudio.ts)检查来源、收听资格与 HLS 清单。只有当前猫耳音轨返回 `protected` 时，才进入授权播放。付费限制、网络错误以及后台预加载不会触发这一过程。
+1. [音轨解析器](../../src/services/media/meAudio.ts)检查来源、收听资格与可用音轨。只有当前猫耳音轨返回 `protected` 时，才进入授权播放。付费限制、网络错误以及后台预加载不会触发这一过程。
 2. [主进程](../../src/main/playback/mePlayer.ts)使用未挂载到窗口的 [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view)，按节目编号加载官方播放页，独立内存会话禁用弹窗、下载和应用接口。原站完成授权、解密和解码。LightMusic 只传递播放控制参数，读取时间、时长和播放状态。
 3. 官方播放器使用未插入文档的媒体元素。[专用预加载脚本](../../src/preload/meTransport.ts)在首次播放时绑定该元素，立即恢复标准播放方法。确认页面当前节目编号后，主播放栏接管播放、暂停、定位、音量和倍速。主进程同步进度、播放历史与队列，切歌和停止时销毁播放组件。猫耳页面结构变化可能需要更新适配。
 4. 此模式走系统输出。应用不读取内容密钥或解密后的音频数据，因此本地音效、频谱、独占输出、交叉淡化和离线下载不可用。原站仍决定是否允许收听。
@@ -100,14 +118,17 @@ $sound.dash.audio | Select-Object id, base_url
 
 ```powershell
 npm run build
-npm test -- tests/unit/spoken.test.ts tests/unit/me-audio.test.ts tests/unit/radio-pages.test.ts
+npm test -- tests/unit/spoken.test.ts tests/unit/me-audio.test.ts tests/unit/me-dash.test.ts tests/unit/radio-pages.test.ts
 node tests/e2e/radio-ui.mjs
 node tests/e2e/search-lazy.mjs
 node tests/e2e/me-audio-ui.mjs
+node tests/live/me-capabilities.mjs 5883161 984899 3326856 1032953 144796 11326256 4010182 80180 224805 5911789 6733589 6733630 1310094 13548539 11415699 1689161 8259033
 node tests/live/me-official.mjs
 node tests/e2e/public-streams.mjs ME:programSearch
 node tests/live/spoken-live.mjs
 node tests/live/program-live.mjs --samples
 ```
+
+Windows 下可另行运行 `node tests/e2e/me-audio-ui.mjs --exclusive`。此项会短暂独占默认设备，其他应用的声音可能中断。
 
 [播放实测](../../tests/live/spoken-live.mjs) 会检查两个公开电台、单期定位、声学峰值、拖动续播、保护和授权提示。[节目抽样](../../tests/live/program-live.mjs) 将分类计数与状态写入本机 `.scratch/runs/reports/program-check.json`。固定样本按标准档调用，只有两条候选均无可用音频且已识别保护时，才按保护结束检测。

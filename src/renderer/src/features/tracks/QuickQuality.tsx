@@ -16,8 +16,8 @@ export function QuickQuality({ s, en }: { s: State; en: boolean }) {
         ? 'Connecting to Missevan…'
         : '正在连接猫耳授权播放…'
       : en
-        ? 'Missevan handles audio quality and output. Local effects are unavailable.'
-        : '猫耳授权播放 · 音质由原站控制，使用系统音频输出，暂不支持本地音效'
+        ? 'Missevan controls quality and uses system audio. Local effects, spectrum and exclusive output are unavailable.'
+        : '猫耳授权播放 · 原站控制音质，使用系统输出。本地音效、频谱和独占输出不可用。'
     return (
       <span className="quality-trigger me-playback" role="status" aria-label={label} data-tip={label}>
         {loading ? <LoaderCircle size={17} /> : <ShieldCheck size={17} />}

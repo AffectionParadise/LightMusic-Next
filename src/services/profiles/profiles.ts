@@ -25,7 +25,11 @@ export async function profile(
   page: number,
   signal: AbortSignal
 ): Promise<Results> {
-  if (!profileTabs(source, kind).length || (kind.startsWith('user') ? !validUserId(source,id) : !/^[\w-]{1,120}$/.test(id))) throw Error('source')
+  if (
+    !profileTabs(source, kind).length ||
+    (kind.startsWith('user') ? !validUserId(source, id) : !/^[\w-]{1,120}$/.test(id))
+  )
+    throw Error('source')
   const size = 30,
     offset = (page - 1) * size,
     slice = '&limit=30&offset=' + offset

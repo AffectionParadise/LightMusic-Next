@@ -56,49 +56,87 @@ type Props = Pick<Shared, 's' | 'send' | 'en'> & {
   related?: () => void
   owner?: (id: string, name: string) => void
 }
-function ProfileAvatar({artKey,src,backup,name,en}: {artKey?:string; src?:string; backup?:string;name:string;en:boolean}) {
-  const [failed,fail] = useState<string[]>([])
-  const [avatar,view] = useState<Avatar>()
+function ProfileAvatar({
+  artKey,
+  src,
+  backup,
+  name,
+  en
+}: {
+  artKey?: string
+  src?: string
+  backup?: string
+  name: string
+  en: boolean
+}) {
+  const [failed, fail] = useState<string[]>([])
+  const [avatar, view] = useState<Avatar>()
   const image = src && !failed.includes(src) ? src : backup && !failed.includes(backup) ? backup : undefined
-  const open = () => {if(image)view({src:image,name})}
+  const open = () => {
+    if (image) view({ src: image, name })
+  }
   return (
     <>
-      <img className="playlist-cover" data-entity-key={artKey} src={image || fallback} alt=""
-        role={image ? 'button' : undefined} tabIndex={image ? 0 : undefined}
+      <img
+        className="playlist-cover"
+        data-entity-key={artKey}
+        src={image || fallback}
+        alt=""
+        role={image ? 'button' : undefined}
+        tabIndex={image ? 0 : undefined}
         aria-label={image ? (en ? 'View avatar · ' : '查看头像 · ') + name : undefined}
         aria-haspopup={image ? 'dialog' : undefined}
         draggable={false}
-        onError={()=>{if(image)fail(list=>[...list,image])}}
-        onClick={open} onKeyDown={e=>{
-          if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open()}
+        onError={() => {
+          if (image) fail((list) => [...list, image])
+        }}
+        onClick={open}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            e.stopPropagation()
+            open()
+          }
         }}
       />
-      <AvatarViewer avatar={avatar} en={en} close={()=>view(undefined)}/>
+      <AvatarViewer avatar={avatar} en={en} close={() => view(undefined)} />
     </>
   )
 }
 
-export function CommentProfile({author,en}: {author:CommentAuthor;en:boolean}) {
-  const {source,name,avatar,local}=author
-  if(!local)return null
-  const when=local.timestamp ? new Date(local.timestamp).toLocaleString(en?'en-US':'zh-CN') : local.timeLabel
+export function CommentProfile({ author, en }: { author: CommentAuthor; en: boolean }) {
+  const { source, name, avatar, local } = author
+  if (!local) return null
+  const when = local.timestamp
+    ? new Date(local.timestamp).toLocaleString(en ? 'en-US' : 'zh-CN')
+    : local.timeLabel
   return (
-    <section className="playlist-summary artist-summary" aria-label={en?'User details':'用户资料'}>
+    <section className="playlist-summary artist-summary" aria-label={en ? 'User details' : '用户资料'}>
       <div className="playlist-data">
-        <ProfileAvatar src={avatar} name={name} en={en}/>
+        <ProfileAvatar src={avatar} name={name} en={en} />
         <div className="playlist-caption">
-          <span className="playlist-kind">{en?'User':'用户'}</span>
-          <span className="playlist-origin" style={sourceIcon(source)}>{sourceName(source)}</span>
+          <span className="playlist-kind">{en ? 'User' : '用户'}</span>
+          <span className="playlist-origin" style={sourceIcon(source)}>
+            {sourceName(source)}
+          </span>
           <span className="playlist-id">ID {author.id}</span>
         </div>
-        <div className="playlist-name"><h2 title={name}>{name}</h2></div>
+        <div className="playlist-name">
+          <h2 title={name}>{name}</h2>
+        </div>
         <div className="playlist-meta">
-          {en?'Only public information from this comment is available.':'仅展示本条评论提供的公开资料。'}
+          {en
+            ? 'Only public information from this comment is available.'
+            : '仅展示本条评论提供的公开资料。'}
         </div>
       </div>
       <article className="profile-comment">
-        <h3>{en?'Comment':'评论'}</h3>
-        <span>{[when,local.location,local.likes ? local.likes + (en?' likes':' 人赞同') : ''].filter(Boolean).join(' · ')}</span>
+        <h3>{en ? 'Comment' : '评论'}</h3>
+        <span>
+          {[when, local.location, local.likes ? local.likes + (en ? ' likes' : ' 人赞同') : '']
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
         <p dir="auto">{local.text}</p>
       </article>
     </section>
@@ -208,13 +246,24 @@ export function CollectionHeader({
       aria-busy={loading}
     >
       <div className="playlist-data">
-        {user ? <ProfileAvatar key={key} artKey={key} en={en} name={item?.name || name} src={item?.image ? 'light://art/tile-' + key : undefined} backup={commentAvatar}/> : <img
-          data-entity-key={key}
-          className="playlist-cover"
-          alt=""
-          src={item?.image && !missing ? 'light://art/tile-' + key : fallback}
-          onError={() => markMissing(true)}
-        />}
+        {user ? (
+          <ProfileAvatar
+            key={key}
+            artKey={key}
+            en={en}
+            name={item?.name || name}
+            src={item?.image ? 'light://art/tile-' + key : undefined}
+            backup={commentAvatar}
+          />
+        ) : (
+          <img
+            data-entity-key={key}
+            className="playlist-cover"
+            alt=""
+            src={item?.image && !missing ? 'light://art/tile-' + key : fallback}
+            onError={() => markMissing(true)}
+          />
+        )}
         <div className="playlist-caption">
           <span className="playlist-kind">{kindLabel}</span>
           <span className="playlist-origin" style={sourceIcon(source)}>

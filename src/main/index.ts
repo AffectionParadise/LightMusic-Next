@@ -224,12 +224,19 @@ function galleryPages(photos?: import('../shared/model').GalleryPhoto[]) {
     return { title, src: 'light://art/' + key }
   })
 }
-const avatars = new Map<string, string>()
+const avatars = new Map<string, { src: string; original?: string }>()
 const commentAuthors = new Map<string, Entity>()
 function prepareAvatars(rows: CommentEntry[], source: string): CommentEntry[] {
   return rows.map((row) => {
     if (row.author && row.userId && validUserId(source, row.userId)) {
-      const user: Entity = { kind: 'user', source, id: row.userId, name: row.author, by: '', image: row.avatar }
+      const user: Entity = {
+        kind: 'user',
+        source,
+        id: row.userId,
+        name: row.author,
+        by: '',
+        image: row.avatarOriginal || row.avatar
+      }
       const key = entityKey(user)
       commentAuthors.delete(key)
       if (commentAuthors.size >= 1024) commentAuthors.delete(commentAuthors.keys().next().value!)
@@ -237,13 +244,17 @@ function prepareAvatars(rows: CommentEntry[], source: string): CommentEntry[] {
     }
     let avatar: string | undefined
     if (row.avatar) {
-      const key = 'avatar-' + createHash('sha256').update(row.avatar).digest('hex')
+      const key =
+        'avatar-' +
+        createHash('sha256')
+          .update(JSON.stringify([row.avatar, row.avatarOriginal]))
+          .digest('hex')
       avatars.delete(key)
       if (avatars.size >= 1024) avatars.delete(avatars.keys().next().value!)
-      avatars.set(key, row.avatar)
+      avatars.set(key, { src: row.avatar, original: row.avatarOriginal })
       avatar = 'light://art/' + key
     }
-    return { ...row, avatar, replies: prepareAvatars(row.replies, source) }
+    return { ...row, avatar, avatarOriginal: undefined, replies: prepareAvatars(row.replies, source) }
   })
 }
 function recentSummary(key: string) {
@@ -2732,7 +2743,8 @@ function connect() {
         throw Error('invalid ' + detailKind)
       const key = entityKey({ kind: detailKind, source, id })
       summaryTask?.control.abort()
-      const previous = entities.get(key) || s.favorites.find((item) => entityKey(item) === key) || commentAuthors.get(key)
+      const previous =
+        entities.get(key) || s.favorites.find((item) => entityKey(item) === key) || commentAuthors.get(key)
       const hit = !force && recentSummary(key)
       if (hit) return catalogueSummary(hit, previous)
       const control = new AbortController()

@@ -5,7 +5,8 @@ import { body, json, clean, names, credits, obj, field, remoteTrack, rowsOf } fr
 import type { Entity, Local, LyricHit } from '../../shared/model'
 import { lyricHit } from '../lyrics/lyricSearch'
 import type { BrowseKind } from '../../shared/catalogue'
-import { picture } from '../../shared/picture'
+import { validUserId } from '../../shared/user'
+import { picture, avatarPicture } from '../../shared/picture'
 export { picture }
 
 export type Results = import('../../shared/comments').CommentPage & {
@@ -47,7 +48,8 @@ export function tiles(source: string, kind: Entity['kind'], data: unknown, map: 
     const [key, title, by, art, details] = map(t)
     const id = clean(key),
       name = clean(title)
-    if (!/^[\w-]{1,120}$/.test(id) || !name || unique.has(id)) continue
+    const valid = kind === 'user' && source === 'QQ' ? validUserId(source, id) : /^[\w-]{1,120}$/.test(id)
+    if (!valid || !name || unique.has(id)) continue
     unique.add(id)
     const image =
       source === 'ME' && typeof art === 'string' && /^\/?(?:covers|sound|avatars|album|fm)\//.test(art)
@@ -60,7 +62,7 @@ export function tiles(source: string, kind: Entity['kind'], data: unknown, map: 
       id,
       name,
       by: names(by),
-      image: picture(image),
+      image: kind === 'user' ? avatarPicture(image) : picture(image),
       ...(plays == null ? {} : { plays }),
       ...details
     })

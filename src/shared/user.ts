@@ -14,7 +14,8 @@ const paths: Record<string, string> = {
 export function validUserId(source: string, id: string) {
   if (!Object.hasOwn(paths, source)) return false
   if (source === 'HF' && /^singer_[1-9]\d{0,19}$/.test(id)) return true
-  if (source === 'QQ') return /^(?=.{1,100}$)[\w-]+\*{0,2}$/.test(id) && !/^0+\**$/.test(id)
+  // QQ Music encrypted UINs may have one or two trailing padding characters.
+  if (source === 'QQ') return id.length <= 100 && /^[\w-]+\*{0,2}$/.test(id) && !/^0+\*{0,2}$/.test(id)
   if (['HK', 'DB'].includes(source)) return /^[a-zA-Z0-9_-]{1,100}$/.test(id) && !/^0+$/.test(id)
   return /^[1-9]\d{0,19}$/.test(id)
 }

@@ -41,10 +41,7 @@ function RichText({ text, runs, en }: { text: string; runs?: CommentRun[]; en: b
   }, [text])
   return (
     <>
-      <div
-        ref={ref}
-        className={'comment-text foldable-text' + (expanded ? ' expanded' : ' folded')}
-      >
+      <div ref={ref} className={'comment-text foldable-text' + (expanded ? ' expanded' : ' folded')}>
         {runs
           ? runs.map((run, i) => (
               <span key={i} className={run.marks?.map((m) => 'rich-' + m).join(' ')}>
@@ -66,7 +63,11 @@ function RichText({ text, runs, en }: { text: string; runs?: CommentRun[]; en: b
       </div>
       {long && (
         <button className="comment-expand" aria-expanded={expanded} onClick={() => expand(!expanded)}>
-          <DisclosureLabel expanded={expanded} more={en ? 'Read more' : '展开全文'} less={en ? 'Show less' : '收起'} />
+          <DisclosureLabel
+            expanded={expanded}
+            more={en ? 'Read more' : '展开全文'}
+            less={en ? 'Show less' : '收起'}
+          />
           <ChevronDown aria-hidden />
         </button>
       )}
@@ -141,7 +142,14 @@ function CommentAvatar({
   )
 }
 
-type RowProps = { item: CommentEntry; en: boolean; dates: Dates; view: ViewAvatar; source:string; onAuthor: OpenAuthor }
+type RowProps = {
+  item: CommentEntry
+  en: boolean
+  dates: Dates
+  view: ViewAvatar
+  source: string
+  onAuthor: OpenAuthor
+}
 const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }: RowProps) {
   const author = commentAuthor(source, item)
   const name = item.author || (en ? 'Anonymous' : '匿名')
@@ -152,12 +160,20 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
       <div className="comment-content">
         <div className="comment-meta">
           {author ? (
-            <button type="button" className="comment-author" title={(en ? 'View user · ' : '查看用户 · ') + name}
+            <button
+              type="button"
+              className="comment-author"
+              title={(en ? 'View user · ' : '查看用户 · ') + name}
               onMouseDown={selectLinkText}
-              onClick={(e)=>{if (!selectedTextIn(e)) onAuthor(author)}}>
+              onClick={(e) => {
+                if (!selectedTextIn(e)) onAuthor(author)
+              }}
+            >
               {name}
             </button>
-          ) : <strong>{name}</strong>}
+          ) : (
+            <strong>{name}</strong>
+          )}
           {item.timestamp ? (
             <CommentTime timestamp={item.timestamp} dates={dates} />
           ) : (
@@ -192,7 +208,15 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
               {opened && (
                 <div className="comment-replies">
                   {item.replies.map((r, i) => (
-                    <Row key={i} source={source} onAuthor={onAuthor} item={r} en={en} dates={dates} view={view} />
+                    <Row
+                      key={i}
+                      source={source}
+                      onAuthor={onAuthor}
+                      item={r}
+                      en={en}
+                      dates={dates}
+                      view={view}
+                    />
                   ))}
                 </div>
               )}
@@ -204,7 +228,13 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
   )
 })
 
-type Props = { onAuthor: OpenAuthor; pageSize: number; track: CommentTarget; en: boolean; close: () => void }
+type Props = {
+  onAuthor: OpenAuthor
+  pageSize: number
+  track: CommentTarget
+  en: boolean
+  close: () => void
+}
 export function Comments(props: Props) {
   return <ThreadList key={commentSource(props.track) + ':' + commentTerm(props.track, false)} {...props} />
 }
@@ -359,7 +389,17 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
           ) : data.threads?.length ? (
             data.threads
               .slice(0, batch.limit)
-              .map((r, i) => <CommentRow key={i} source={data.commentSource || source} onAuthor={onAuthor} item={r} en={en} dates={dates} view={view} />)
+              .map((r, i) => (
+                <CommentRow
+                  key={i}
+                  source={data.commentSource || source}
+                  onAuthor={onAuthor}
+                  item={r}
+                  en={en}
+                  dates={dates}
+                  view={view}
+                />
+              ))
           ) : data.notes?.length ? (
             data.notes.slice(0, batch.limit).map((n, i) => <RichText key={i} text={n} en={en} />)
           ) : (

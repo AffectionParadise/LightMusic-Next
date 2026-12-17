@@ -2,7 +2,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import type { Local } from '../../shared/model'
 import { catalogueHint, offFlag, playbackRestricted } from '../../shared/access'
-import { body, field, json, obj, responseBytes } from './remote'
+import { body, field, json, obj, responseBytes, rowsOf } from './remote'
+import { checkDashAccess, dashHeader, dashList } from './meDash'
 import {
   checkCatalogue,
   checkAccess,
@@ -13,10 +14,10 @@ import {
 } from './mediaSources'
 
 type Kind = 'aac' | 'mp3' | 'ts' | 'init' | 'm4s'
-type ByteRange = { start: number; end: number }
+type ByteRange = { start: number; end: number; total?: number }
 type Part = { url: string; kind: Kind; duration: number; range?: ByteRange }
 export type AudioList = { parts: Part[]; sequence: number; target: number }
-type Choice = { url: string; format: string; playlist?: AudioList; backups?: string[] }
+type Choice = { url: string; format: string; playlist?: AudioList; backups?: string[]; dash?: boolean }
 const mime = { mp3: 'audio/mpeg', aac: 'audio/aac', ts: 'video/mp2t', init: 'audio/mp4', m4s: 'audio/mp4' }
 const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
 
@@ -192,6 +193,11 @@ export async function meAudio(
   checkAccess(data, purpose)
   const options = quality > 128000 ? [data.soundurl, data.soundurl_128] : [data.soundurl_128, data.soundurl]
   let failure: unknown
+  function failed(error: unknown) {
+    signal.throwIfAborted()
+    if (error instanceof Error && /^HTTP (401|402|403|429|451)$/.test(error.message)) throw error
+    if (!(failure instanceof NotAvailable && failure.detail === 'protected')) failure = error
+  }
   let direct: Choice | undefined
   for (const raw of new Set(options)) {
     if (!raw || typeof raw !== 'string') continue
@@ -213,12 +219,35 @@ export async function meAudio(
       if (download && playlist.parts[0].kind === 'ts') throw new NotAvailable('playlist')
       return { url: u.href, format: 'm3u8', playlist }
     } catch (e) {
-      signal.throwIfAborted()
-      if (e instanceof Error && /^HTTP (401|402|403|429|451)$/.test(e.message)) throw e
-      if (!(failure instanceof NotAvailable && failure.detail === 'protected')) failure = e
+      failed(e)
     }
   }
   if (direct) return direct
+  // Some responses also describe standalone fMP4 renditions. Only a validated
+  // clear audio track is eligible for the mixer; never use this for downloads.
+  const dash = obj(data.dash)
+  const tracks = rowsOf(dash.audio).slice(0, 8)
+  if (!download && tracks.length && String(data.id ?? data.sound_id) === id) {
+    checkDashAccess(data)
+    checkDashAccess(dash)
+    const prefer = quality < 128000 ? 64 : 128
+    tracks.sort((a, b) => Number(Number(b.id) === prefer) - Number(Number(a.id) === prefer))
+    for (const audio of tracks) {
+      try {
+        const header = dashHeader(audio)
+        const range = { start: 0, end: header.end, total: header.size }
+        const bytes = await readPart({ url: header.url, kind: 'init', range, duration: 0 }, signal)
+        const playlist = dashList(
+          header,
+          bytes,
+          data.duration == null ? t.duration : Number(data.duration) / 1000
+        )
+        return { url: header.url, format: 'm3u8', playlist, dash: true }
+      } catch (e) {
+        failed(e)
+      }
+    }
+  }
   throw failure || new NotAvailable()
 }
 
@@ -242,6 +271,7 @@ async function readPart(part: Part, signal: AbortSignal, limit = 16 * 1024 * 102
       Number(returned[2]) === range.end &&
       Number.isSafeInteger(Number(returned[3])) &&
       Number(returned[3]) > range.end &&
+      (range.total == null || Number(returned[3]) === range.total) &&
       (!r.headers.has('content-encoding') || r.headers.get('content-encoding') === 'identity')
     : r.status === 200 && !r.headers.has('content-range')
   if (!valid) {
@@ -270,7 +300,7 @@ async function readPart(part: Part, signal: AbortSignal, limit = 16 * 1024 * 102
   if (!ok) throw new NotAvailable('playlist')
   if (
     (part.kind === 'init' || part.kind === 'm4s') &&
-    ['pssh', 'senc', 'encv', 'enca'].some((tag) => bytes.includes(tag))
+    ['pssh', 'senc', 'encv', 'enca', 'tenc'].some((tag) => bytes.includes(tag))
   )
     throw new NotAvailable('protected')
   return bytes
@@ -474,6 +504,10 @@ async function servePart(
     else lines.push('#EXTINF:' + part.duration + ',', url)
   }
   return new Response([...lines, '#EXT-X-ENDLIST', ''].join('\n'), {
-    headers: { ...headers, 'Content-Type': 'application/vnd.apple.mpegurl' }
+    headers: {
+      ...headers,
+      'Content-Type': 'application/vnd.apple.mpegurl',
+      'X-LightMusic-Transport': choice.dash ? 'DASH' : 'HLS'
+    }
   })
 }

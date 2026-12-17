@@ -567,7 +567,18 @@ function Station({
   }
   useEffect(() => {
     if (saved) void load('saved')
-    else if (request) void load(request.kind, request.term, 1, request.name || request.term, false, request.source, false, '', request.author)
+    else if (request)
+      void load(
+        request.kind,
+        request.term,
+        1,
+        request.name || request.term,
+        false,
+        request.source,
+        false,
+        '',
+        request.author
+      )
     else if (album && source === 'LZ') void load('lzId', album, 1, album)
     else void load(startSection)
     return () => {

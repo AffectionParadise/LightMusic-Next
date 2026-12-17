@@ -1,15 +1,7 @@
 import { ResourceButton } from '../../ui/ResourceTools'
 import { Layer, useDialogFocus } from '../../ui/Popups'
 import { useState } from 'react'
-import {
-  RotateCw,
-  RotateCcw,
-  ChevronLeft,
-  ChevronRight,
-  Minus,
-  Plus,
-  X
-} from 'lucide-react'
+import { RotateCw, RotateCcw, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
 import type { GalleryPhoto } from '../../../../shared/model'
 import './gallery.css'
 
@@ -40,7 +32,13 @@ export function Gallery({
       </div>
       <Layer portal fullscreen>
         {index !== undefined && visible[index] && (
-          <PhotoViewer photos={visible} initial={index} name={name} en={en} close={() => select(undefined)} />
+          <PhotoViewer
+            photos={visible}
+            initial={index}
+            name={name}
+            en={en}
+            close={() => select(undefined)}
+          />
         )}
       </Layer>
     </>
@@ -49,16 +47,25 @@ export function Gallery({
 
 export type Avatar = { src: string; name: string }
 
-export function AvatarViewer({avatar, en, close}: {avatar?: Avatar; en: boolean; close: () => void}) {
-  const title = avatar ? en ? avatar.name + '’s avatar' : avatar.name + '的头像' : ''
+export function AvatarViewer({ avatar, en, close }: { avatar?: Avatar; en: boolean; close: () => void }) {
+  const title = avatar ? (en ? avatar.name + '’s avatar' : avatar.name + '的头像') : ''
   return (
     <Layer portal fullscreen>
-      {avatar && <PhotoViewer avatar photos={[{src: avatar.src, title}]} name={title} en={en} close={close} />}
+      {avatar && (
+        <PhotoViewer avatar photos={[{ src: avatar.src, title }]} name={title} en={en} close={close} />
+      )}
     </Layer>
   )
 }
 
-function PhotoViewer({photos, initial=0, avatar, name, en, close}: {
+function PhotoViewer({
+  photos,
+  initial = 0,
+  avatar,
+  name,
+  en,
+  close
+}: {
   photos: GalleryPhoto[]
   initial?: number
   avatar?: boolean
@@ -72,7 +79,7 @@ function PhotoViewer({photos, initial=0, avatar, name, en, close}: {
   const [zoom, magnify] = useState(100)
   const [failed, fail] = useState(false)
   const [retry, fallback] = useState(false)
-  const [size, measure] = useState<{w: number; h: number}>()
+  const [size, measure] = useState<{ w: number; h: number }>()
   const photo = photos[index]
   const src = photo?.src
   const large = avatar && src?.startsWith('light://art/') && !src.includes('?') ? src + '?large' : src
@@ -91,9 +98,15 @@ function PhotoViewer({photos, initial=0, avatar, name, en, close}: {
   const h = size && (turned ? size.w : size.h)
   // Fit both orientations inside the stage. A small portrait opens at its
   // actual resolution. Only explicit zoom may enlarge it beyond that.
-  const width = w && h ? `min(${zoom}cqw, ${zoom * w / h}cqh${avatar ? ', ' + w * zoom / 100 + 'px' : ''})` : '100%'
+  const width =
+    w && h ? `min(${zoom}cqw, ${(zoom * w) / h}cqh${avatar ? ', ' + (w * zoom) / 100 + 'px' : ''})` : '100%'
   return (
-    <div className="backdrop photo-backdrop" onClick={e=>{if(e.target === e.currentTarget)close()}}>
+    <div
+      className="backdrop photo-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
       <section
         ref={dialog}
         role="dialog"
@@ -118,21 +131,24 @@ function PhotoViewer({photos, initial=0, avatar, name, en, close}: {
       >
         <header>
           <span>{photo?.title || name}</span>
-          <button type="button" aria-label={cn('关闭图片','Close image')} onClick={close}><X /></button>
+          <button type="button" aria-label={cn('关闭图片', 'Close image')} onClick={close}>
+            <X />
+          </button>
         </header>
-        <div className="photo-stage" key={src}>
+        <div className="photo-stage" key={src} aria-busy={!failed && !size}>
           {failed ? (
             <p role="status">{cn('图片加载失败', 'Image unavailable')}</p>
           ) : (
-            <div className="photo-frame" style={{width, aspectRatio: w && h ? w / h : 1}}>
+            <div className="photo-frame" style={{ width, aspectRatio: w && h ? w / h : 1 }}>
               <img
+                hidden={!size}
                 src={retry ? src : large}
                 alt={photo?.title || name}
                 draggable={false}
-                onLoad={({currentTarget: img})=>measure({w:img.naturalWidth,h:img.naturalHeight})}
-                onError={()=> !retry && large !== src ? fallback(true) : fail(true)}
+                onLoad={({ currentTarget: img }) => measure({ w: img.naturalWidth, h: img.naturalHeight })}
+                onError={() => (!retry && large !== src ? fallback(true) : fail(true))}
                 style={{
-                  width: turned && w && h ? h / w * 100 + '%' : '100%',
+                  width: turned && w && h ? (h / w) * 100 + '%' : '100%',
                   height: 'auto',
                   rotate: rotation + 'deg'
                 }}
@@ -142,11 +158,29 @@ function PhotoViewer({photos, initial=0, avatar, name, en, close}: {
           )}
         </div>
         <footer>
-          {!avatar && <>
-            <button type="button" aria-label={cn('上一张','Previous image')} disabled={index === 0} onClick={() => open(index-1)}><ChevronLeft /></button>
-            <span aria-live="polite">{index + 1} / {photos.length}</span>
-            <button type="button" aria-label={cn('下一张','Next image')} disabled={index+1 >= photos.length} onClick={() => open(index+1)}><ChevronRight /></button>
-          </>}
+          {!avatar && (
+            <>
+              <button
+                type="button"
+                aria-label={cn('上一张', 'Previous image')}
+                disabled={index === 0}
+                onClick={() => open(index - 1)}
+              >
+                <ChevronLeft />
+              </button>
+              <span aria-live="polite">
+                {index + 1} / {photos.length}
+              </span>
+              <button
+                type="button"
+                aria-label={cn('下一张', 'Next image')}
+                disabled={index + 1 >= photos.length}
+                onClick={() => open(index + 1)}
+              >
+                <ChevronRight />
+              </button>
+            </>
+          )}
           <button
             type="button"
             aria-label={cn('向左旋转', 'Rotate left')}

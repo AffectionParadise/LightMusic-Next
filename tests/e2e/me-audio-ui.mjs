@@ -17,6 +17,8 @@ function fixture(dir) {
       'audiotestsrc',
       'num-buffers=300',
       'freq=587',
+      // Below the analyser's -30 dB ceiling, so adjacent FFT bins do not clip.
+      'volume=0.03',
       '!',
       'audioconvert',
       '!',
@@ -64,6 +66,7 @@ const profile = mkdtempSync(join(tmpdir(), 'LightMusic-ME-'))
 const target = join(profile, '音频')
 mkdirSync(target)
 const { bytes, parts } = fixture(profile)
+const exclusive = process.argv.includes('--exclusive')
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
 delete env.ELECTRON_RUN_AS_NODE
 const packaged = process.argv.includes('--packaged')
@@ -74,16 +77,45 @@ const app = await electron.launch({
     ? resolve(process.env.PACKAGED_EXE || 'dist/win-unpacked/LightMusic.exe')
     : undefined
 })
+const errors = []
 try {
   const w = await app.firstWindow()
-  await w.waitForSelector('main')
-  const errors = []
   w.on('pageerror', (e) => errors.push(e.message))
+  await w.waitForSelector('main')
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
   await app.evaluate(
     ({ dialog }, [folder, parts]) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
       globalThis.requested = []
+      // One clear audio/mp4 SegmentBase presentation, with real AAC fragments
+      // and a flat SIDX. The 6.4 s synthetic signal has a known 587 Hz peak.
+      const [init, ...chunks] = parts.map((p) => Buffer.from(p, 'base64'))
+      const index = Buffer.alloc(32 + 12 * chunks.length)
+      index.writeUInt32BE(index.length, 0)
+      index.write('sidx', 4)
+      index.writeUInt32BE(1, 12)
+      index.writeUInt32BE(1000, 16)
+      index.writeUInt16BE(chunks.length, 30)
+      chunks.forEach((chunk, i) => {
+        index.writeUInt32BE(chunk.length, 32 + i * 12)
+        index.writeUInt32BE(i === chunks.length - 1 ? 6400 - i * 1000 : 1000, 36 + i * 12)
+      })
+      const dashFile = Buffer.concat([init, index, ...chunks])
+      const dash = {
+        audio: [
+          {
+            id: 128,
+            mime_type: 'audio/mp4',
+            codecs: 'mp4a.40.2',
+            base_url: 'https://www.missevan.com/dash.m4s?temporary=example',
+            size: dashFile.length,
+            segment_base: {
+              initialization: '0-' + (init.length - 1),
+              index_range: init.length + '-' + (init.length + index.length - 1)
+            }
+          }
+        ]
+      }
       globalThis.fetch = async (input, init) => {
         const u = new URL(input.url || input)
         if (u.host !== 'www.missevan.com') return new Response(null, { status: 404 })
@@ -92,7 +124,7 @@ try {
           return Response.json({
             success: true,
             info: {
-              Datas: [1, 2, 3, 4].map((id) => ({
+              Datas: [1, 2, 3, 4, 5].map((id) => ({
                 id,
                 soundstr: '合成节目' + id,
                 username: '测试台',
@@ -103,14 +135,14 @@ try {
           })
         if (u.pathname === '/sound/getdm') {
           return new Response(
-            u.search === '?soundid=1'
-              ? '<i><d p="4.25,1,25">重逢</d><d p="0.5,1,25">初见</d></i>'
-              : '<i/>',
+            u.search === '?soundid=1' ? '<i><d p="4.25,1,25">重逢</d><d p="0.5,1,25">初见</d></i>' : '<i/>',
             { headers: { 'content-type': 'text/html; charset=UTF-8' } }
           )
         }
         if (u.pathname === '/sound/getsound') {
           const id = u.searchParams.get('soundid')
+          if (id === '5')
+            return Response.json({ success: true, info: { sound: { id, download: 0, dash } } })
           const url = 'https://www.missevan.com/' + id
           return Response.json({
             success: true,
@@ -146,8 +178,11 @@ try {
             ].join('\n')
           )
         }
-        if (u.pathname === '/whole.mp4') {
-          const file = Buffer.concat(parts.map((p) => Buffer.from(p, 'base64')))
+        if (u.pathname === '/whole.mp4' || u.pathname === '/dash.m4s') {
+          const file =
+            u.pathname === '/dash.m4s'
+              ? dashFile
+              : Buffer.concat(parts.map((p) => Buffer.from(p, 'base64')))
           const [a, b] = new Headers(init.headers).get('range').slice(6).split('-').map(Number)
           return new Response(file.subarray(a, b + 1), {
             status: 206,
@@ -187,7 +222,7 @@ try {
   })
   await send({ type: 'chooseFolder' })
   const rows = await w.evaluate(async () => window.light.search('合成节目', 'ME', 1))
-  assert.equal(rows.length, 4)
+  assert.equal(rows.length, 5)
   const read = () => w.evaluate(() => window.light.initial())
   const playing = async () => {
     const session = (await read()).session
@@ -201,14 +236,70 @@ try {
     )
   }
   const checkLyrics = async () => {
-    await w.waitForFunction(async () => {
-      const s = await window.light.initial()
-      return s.lyricFormat === 'lrc' && s.lines.length === 2 &&
-        s.lines[0].time === 0.5 && s.lines[0].text === '初见' &&
-        s.lines[1].time === 4.25 && s.lines[1].text === '重逢'
-    }, null, { timeout: 5000 })
+    await w.waitForFunction(
+      async () => {
+        const s = await window.light.initial()
+        return (
+          s.lyricFormat === 'lrc' &&
+          s.lines.length === 2 &&
+          s.lines[0].time === 0.5 &&
+          s.lines[0].text === '初见' &&
+          s.lines[1].time === 4.25 &&
+          s.lines[1].text === '重逢'
+        )
+      },
+      null,
+      { timeout: 5000 }
+    )
   }
   const play = async (n) => send({ type: 'play', ids: [rows[n].id] })
+  if (exclusive) {
+    // Inspect signal energy before writing silence to the real WASAPI sink.
+    await app.evaluate(({ ipcMain }) => {
+      globalThis.energy = []
+      ipcMain.prependListener('pcm', (_event, token, rate, bytes) => {
+        const samples = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
+        let sum = 0
+        for (const sample of samples) sum += sample * sample
+        globalThis.energy.push(Math.sqrt(sum / samples.length))
+        bytes.fill(0)
+      })
+    })
+    await send({ type: 'settings', patch: { output: 'exclusive', volume: 0.2, effectsOn: true } })
+  }
+  await play(4)
+  await playing()
+  const native = await read()
+  assert.equal(native.actualQuality, 'DASH')
+  assert.equal(native.mePlayback, undefined)
+  assert.ok(!JSON.stringify(native).includes('temporary=example'))
+  const peak = await w.evaluate(() => Number(document.querySelector('#audio-system').dataset.peak))
+  assert.ok(Math.abs(peak - 587) < 30, 'Unexpected peak ' + peak)
+  const noPage = () =>
+    app.evaluate(({ webContents }) =>
+      webContents.getAllWebContents().every((w) => !w.getURL().startsWith('https://www.missevan.com/'))
+    )
+  assert.ok(await noPage())
+  if (exclusive) {
+    assert.equal(native.prefs.output, 'exclusive')
+    assert.ok(!native.outputFallback)
+    assert.match(native.outputInfo, /WASAPI/)
+    const energy = () => app.evaluate(() => globalThis.energy.slice(-15).reduce((a, b) => a + b, 0) / 15)
+    const before = await energy()
+    await send({ type: 'settings', patch: { eq: Array(10).fill(-9) } })
+    await w.waitForTimeout(650)
+    const after = await energy()
+    assert.ok(before > 0.001 && after > 0 && after < before * 0.7, JSON.stringify({ before, after }))
+    console.log('PASS DASH exclusive', native.outputInfo, { peak, before, after })
+  }
+  await send({ type: 'seek', time: 4.2, session: native.session })
+  await w.waitForFunction(() => Number(document.querySelector('#audio-system').dataset.clock) > 4.3, null, {
+    timeout: 2300
+  })
+  assert.ok(await noPage())
+  await send({ type: 'stop' })
+  await send({ type: 'settings', patch: { output: 'browser', eq: Array(10).fill(0) } })
+  console.log('PASS clear DASH, main engine, seek and spectrum', peak)
   await play(0)
   await playing()
   assert.equal((await read()).actualQuality, 'HLS')
@@ -273,6 +364,7 @@ try {
   const ready = () => waitForState((s) => s.mePlayback === 'ready' && s.time > 0.35)
   await play(1)
   await ready()
+  assert.match(await w.locator('.me-playback').getAttribute('aria-label'), /独占输出|exclusive output/)
   assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), before)
   assert.ok(!(await app.evaluate(() => globalThis.requested)).some((p) => p.includes('never')))
   assert.equal((await transport()).bridge, 'undefined')
@@ -350,6 +442,7 @@ try {
     bytes.length
   )
 } catch (error) {
+  if (errors.length) console.log('Renderer errors', errors)
   const w = app.windows()[0]
   if (w)
     console.log(

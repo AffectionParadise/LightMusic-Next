@@ -62,14 +62,19 @@ try {
         u.hostname === 'thirdqq.qlogo.cn' &&
         u.pathname === '/g' &&
         u.searchParams.get('k') === 'avatar-key'
-      )
-        if(u.searchParams.get('s')==='640'){
-          globalThis.hdChecked=true
-          return new Response(null,{status:404})
+      ) {
+        if (u.searchParams.get('s') === '640') {
+          globalThis.hdChecked = true
+          return new Response(null, { status: 404 })
         }
-        else return new Response(Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'), {
+        return new Response(Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'), {
           headers: { 'content-type': 'image/gif' }
         })
+      }
+      if (u.hostname === 'p1.music.126.net' && u.pathname === '/83.jpg') {
+        globalThis.replyHd = true
+        return new Response(Buffer.from(images[3], 'base64'), { headers: { 'content-type': 'image/jpeg' } })
+      }
       if (u.hostname === 'p1.music.126.net' && u.pathname === '/99.jpg')
         return new Response(null, { status: 404 })
       if (u.hostname === 'p1.music.126.net')
@@ -78,10 +83,25 @@ try {
         })
       const ok = (data) => Response.json({ code: 200, ...data })
       if (u.pathname.endsWith('/detail/99') || u.pathname.endsWith('/detail/88')) {
-        const top=u.pathname.endsWith('/99')
-        return ok({profile:{userId:top?99:88,nickname:top?'晚风吹过海面':'夏至',avatarUrl:image(3),signature:'评论用户签名'}})
+        const top = u.pathname.endsWith('/99')
+        return ok({
+          profile: {
+            userId: top ? 99 : 88,
+            nickname: top ? '晚风吹过海面' : '夏至',
+            avatarUrl: image(3),
+            signature: '评论用户签名'
+          }
+        })
       }
-      if (u.pathname.endsWith('/user/playlist')) return ok({more:false,playlist:[{id:21,name:'来自评论用户的歌单',trackCount:12}]})
+      if (u.pathname.endsWith('/user/playlist'))
+        return ok({ more: false, playlist: [{ id: 21, name: '来自评论用户的歌单', trackCount: 12 }] })
+      if (u.hostname === 'kbangserver.kuwo.cn')
+        return ok({ musiclist: [{ id: 7291, name: '暮色中的鼓点', artist: '青空' }] })
+      if (u.hostname === 'comment.kuwo.cn')
+        return ok({
+          total: 1,
+          rows: [{ u_id: 80, u_name: '小树', msg: '鼓点好听', like_num: 3, u_pic: image(2) }]
+        })
       if (u.pathname === '/api/toplist')
         return ok({ list: [{ name: '测试榜单', id: 8, coverImgUrl: image(3) }] })
       if (u.pathname === '/api/mv/first') return ok({ data: videos })
@@ -136,7 +156,8 @@ try {
             comments: [
               {
                 user: {
-                  userId: 99, nickname: '晚风吹过海面',
+                  userId: 99,
+                  nickname: '晚风吹过海面',
                   avatarUrl: 'https://thirdqq.qlogo.cn/g?b=qq&k=avatar-key&s=100'
                 },
                 content:
@@ -147,10 +168,12 @@ try {
                 ipLocation: { location: '杭州' },
                 beReplied: [
                   {
-                    user: {userId:88, nickname: '夏至', avatarUrl: image(3) },
+                    user: { userId: 88, nickname: '夏至', avatarUrl: image(3), bigIcon: image(83) },
                     ctime: Math.floor(postedAt / 1000) - 6 * 60,
                     content: '那一秒能听到观众在跟着唱，循环了好多次。',
-                    beReplied: [{ user: { nickname: '小满', avatarUrl: image(4) }, content: '耳机里特别清楚。[鼓掌]' }]
+                    beReplied: [
+                      { user: { nickname: '小满', avatarUrl: image(4) }, content: '耳机里特别清楚。[鼓掌]' }
+                    ]
                   }
                 ]
               },
@@ -253,14 +276,20 @@ try {
   assert.equal(await panel.locator('script').count(), 0)
   assert.equal(await panel.locator('.comment-link-copy, [aria-label^="复制"]').count(), 0)
   assert.match(await panel.locator('.comment-link').innerText(), /https?:\/\//)
-  assert.equal(await panel.locator('.comment-text').first().evaluate((el) => getComputedStyle(el).userSelect), 'text')
+  assert.equal(
+    await panel
+      .locator('.comment-text')
+      .first()
+      .evaluate((el) => getComputedStyle(el).userSelect),
+    'text'
+  )
   assert.doesNotMatch(await panel.locator('.comment-text').first().innerText(), /<script|ignored\(\)/)
   assert.equal(await panel.getByRole('button', { name: '导出头像' }).count(), 0)
   assert.equal(await panel.locator('.comment-meta .resource-action').count(), 0)
   const preview = w.locator('.photo-view')
-  assert.equal(await panel.locator('.comment-author').count(),2)
-  assert.equal(await panel.getByRole('button',{name:'橙子',exact:true}).count(),0)
-  await dragAndCopy(w,panel.locator('.comment-author').first(),'晚风吹过海面')
+  assert.equal(await panel.locator('.comment-author').count(), 2)
+  assert.equal(await panel.getByRole('button', { name: '橙子', exact: true }).count(), 0)
+  await dragAndCopy(w, panel.locator('.comment-author').first(), '晚风吹过海面')
   const avatar = (name) => panel.getByRole('button', { name: '查看头像 · ' + name, exact: true })
   const primary = avatar('晚风吹过海面')
   const list = panel.locator('.body')
@@ -271,15 +300,15 @@ try {
   assert.equal(await preview.locator('img').getAttribute('src'), src + '?large')
   await w.waitForFunction(() => document.querySelector('.photo-view img')?.naturalWidth === 1)
   assert.equal(await preview.getAttribute('aria-label'), '晚风吹过海面的头像')
-  assert.equal(await app.evaluate(()=>globalThis.hdChecked),true)
-  assert.equal((await preview.locator('img').boundingBox()).width,1)
+  assert.equal(await app.evaluate(() => globalThis.hdChecked), true)
+  assert.equal((await preview.locator('img').boundingBox()).width, 1)
   await w.keyboard.press('r')
-  assert.equal(await preview.locator('img').evaluate(img=>img.style.rotate),'90deg')
+  assert.equal(await preview.locator('img').evaluate((img) => img.style.rotate), '90deg')
   await click('放大图片', preview)
   await preview.getByText('125%').waitFor()
-  await click('适应窗口',preview)
+  await click('适应窗口', preview)
   await preview.getByText('100%').waitFor()
-  assert.equal(await preview.getByLabel('导出图片').count(),0)
+  assert.equal(await preview.getByLabel('导出图片').count(), 0)
   await w.keyboard.press('Tab')
   assert.ok(await preview.evaluate((el) => el.contains(document.activeElement)))
   await w.keyboard.press('Escape')
@@ -287,10 +316,15 @@ try {
   assert.ok(await primary.evaluate((el) => el === document.activeElement))
   assert.equal(await list.evaluate((el) => el.scrollTop), top)
   const reply = avatar('夏至')
+  assert.equal(await app.evaluate(() => !!globalThis.replyHd), false)
   await reply.press('Enter')
   await preview.getByText('夏至的头像', { exact: true }).waitFor()
   await preview.locator('img').evaluate((img) => img.decode())
-  assert.equal(await preview.locator('img').getAttribute('src'), (await reply.locator('img').getAttribute('src')) + '?large')
+  assert.equal(
+    await preview.locator('img').getAttribute('src'),
+    (await reply.locator('img').getAttribute('src')) + '?large'
+  )
+  assert.equal(await app.evaluate(() => globalThis.replyHd), true)
   await snap('comment-avatar')
   await w.locator('.photo-backdrop').click({ position: { x: 10, y: 74 } })
   await preview.waitFor({ state: 'detached' })
@@ -314,7 +348,11 @@ try {
   await panel.locator('time:text-is("1分钟前")').first().waitFor()
   assert.equal(await times.first().getAttribute('datetime'), posted)
   console.log('PASS relative comment and reply times, timestamp hint and live rollover')
-  await checkDisclosure(panel.locator('.comment-content:has(> .comment-expand)').first(), '.comment-expand', '.comment-text')
+  await checkDisclosure(
+    panel.locator('.comment-content:has(> .comment-expand)').first(),
+    '.comment-expand',
+    '.comment-text'
+  )
   await click('展开全文', panel)
   await click('收起', panel)
   await panel.locator('.body').evaluate((el) => (el.scrollTop = el.scrollHeight))
@@ -336,20 +374,20 @@ try {
   console.log(
     'PASS category drill-down, nested quotes, exact cursor, hot offsets, append, reset and Escape'
   )
-  for(const name of ['晚风吹过海面','夏至']){
-    await click('更多操作',w.locator('.resource-song').first())
-    await w.getByRole('menuitem',{name:'歌曲评论'}).click()
-    if(name==='夏至')await panel.locator('summary').first().click()
-    await click(name,panel)
-    await panel.waitFor({state:'detached'})
+  for (const name of ['晚风吹过海面', '夏至']) {
+    await click('更多操作', w.locator('.resource-song').first())
+    await w.getByRole('menuitem', { name: '歌曲评论' }).click()
+    if (name === '夏至') await panel.locator('summary').first().click()
+    await click(name, panel)
+    await panel.waitFor({ state: 'detached' })
     await w.locator('.entity-detail').waitFor()
-    await w.locator('.playlist-name h2').filter({hasText:name}).waitFor()
+    await w.locator('.playlist-name h2').filter({ hasText: name }).waitFor()
     await w.getByText('评论用户签名').first().waitFor()
     await w.getByText('来自评论用户的歌单').first().waitFor()
-    await click('查看头像 · '+name)
-    await preview.getByText(name+'的头像',{exact:true}).waitFor()
+    await click('查看头像 · ' + name)
+    await preview.getByText(name + '的头像', { exact: true }).waitFor()
     await w.keyboard.press('Escape')
-    await preview.waitFor({state:'detached'})
+    await preview.waitFor({ state: 'detached' })
     await click('Back')
     await w.getByText('晚风来信').first().waitFor()
   }
@@ -435,6 +473,27 @@ try {
   await cards.first().waitFor()
   await w.waitForFunction(() => document.querySelector('.video-poster img')?.naturalWidth > 100)
   await snap('search')
+  await click('推荐')
+  await w.getByLabel('推荐音源', { exact: true }).selectOption('KW')
+  await chooseCategory('新歌')
+  await w.getByText('暮色中的鼓点').first().waitFor()
+  await click('更多操作', w.locator('.resource-song').first())
+  await w.getByRole('menuitem', { name: '歌曲评论' }).click()
+  await click('小树', panel)
+  await panel.waitFor({ state: 'detached' })
+  await w.locator('.playlist-name h2').filter({ hasText: '小树' }).waitFor()
+  await w.getByText('仅展示本条评论提供的公开资料。').waitFor()
+  await w.locator('.profile-comment').getByText('鼓点好听').waitFor()
+  assert.equal(await w.locator('.profile-tabs').count(), 0)
+  assert.equal(await w.getByText('没有匹配的内容').count(), 0)
+  await snap('comment-user')
+  await click('查看头像 · 小树')
+  await preview.getByText('小树的头像').waitFor()
+  await w.keyboard.press('Escape')
+  await preview.waitFor({ state: 'detached' })
+  await click('Back')
+  await w.getByText('暮色中的鼓点').first().waitFor()
+  console.log('PASS Kuwo comment-only profile, avatar and Back at narrow width')
   assert.deepEqual(errors, [])
   console.log('PASS MV posters, selection, library favorite tabs, filtering, history and removal')
 } finally {

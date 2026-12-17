@@ -855,7 +855,10 @@ export function App() {
         <Btn title={cn('最小化', 'Minimize')} click={() => send({ type: 'min' })}>
           <Icon name="minimize" />
         </Btn>
-        <Btn title={s.maximized ? cn('还原窗口', 'Restore window') : cn('最大化', 'Maximize')} click={() => send({ type: 'max' })}>
+        <Btn
+          title={s.maximized ? cn('还原窗口', 'Restore window') : cn('最大化', 'Maximize')}
+          click={() => send({ type: 'max' })}
+        >
           <Icon name={s.maximized ? 'restoreWindow' : 'maximize'} />
         </Btn>
         <Btn title={cn('关闭', 'Close')} cls="close" click={() => send({ type: 'close' })}>
@@ -863,7 +866,8 @@ export function App() {
         </Btn>
       </header>
       <div hidden={full} className="library-wrap">
-        <Library key={s.libraryRevision||0}
+        <Library
+          key={s.libraryRevision || 0}
           {...shared}
           queueRequest={queueRequest}
           creditRequest={creditRequest}
@@ -885,7 +889,12 @@ export function App() {
       )}
       {picking && <CoverBrowser {...shared} credits={credits} time={pos} actions={trackActions} />}
       {full && !animated && !picking && (
-        <section className={'playpage ' + (watching ? 'cinema' + (p.videoFocus ? ' video-focus' : '') : narrow ? 'stack' : '')}>
+        <section
+          className={
+            'playpage ' +
+            (watching ? 'cinema' + (p.videoFocus ? ' video-focus' : '') : narrow ? 'stack' : '')
+          }
+        >
           {sidebar && (
             <div className="album">
               {cover}
@@ -998,9 +1007,9 @@ export function App() {
             key={tool + toolTrack.id}
             pageSize={s.prefs.commentPageSize}
             track={toolTrack}
-            onAuthor={(a)=>{
-              if(document.fullscreenElement) void document.exitFullscreen().catch(()=>{})
-              requestCredit({kind:'userId',term:a.id,name:a.name,source:a.source,author:a})
+            onAuthor={(a) => {
+              if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+              requestCredit({ kind: 'userId', term: a.id, name: a.name, source: a.source, author: a })
               setBrowse(false)
               expand(false)
               open('')

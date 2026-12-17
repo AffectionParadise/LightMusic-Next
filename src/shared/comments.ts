@@ -7,6 +7,8 @@ export type CommentEntry = {
   id?: string
   author: string
   avatar?: string
+  // Provider field consumed by the main process before sending rows to the UI.
+  avatarOriginal?: string
   text: string
   runs?: CommentRun[]
   likes: number
@@ -31,11 +33,14 @@ export function commentAuthor(source: string, entry: CommentEntry): CommentAutho
   const name = entry.author.trim()
   if (!id || !name || /^(?:0+|null|undefined|anonymous|-1)$/i.test(id)) return
   const { avatar, text, location, timestamp, timeLabel, likes } = entry
-  if (Object.hasOwn(commentKinds, source) && validUserId(source, id))
-    return { source, id, name, avatar }
+  if (Object.hasOwn(commentKinds, source) && validUserId(source, id)) return { source, id, name, avatar }
   // No public user catalogue on these services. Keep the original comment
   // available without fabricating a profile URL or a list of works.
-  if (source === 'MG' ? /^[\w-]{1,64}$/.test(id) : ['KG', 'KW', 'QS'].includes(source) && /^[1-9]\d{0,22}$/.test(id))
+  if (
+    source === 'MG'
+      ? /^[\w-]{1,64}$/.test(id)
+      : ['KG', 'KW', 'QS'].includes(source) && /^[1-9]\d{0,22}$/.test(id)
+  )
     return { source, id, name, avatar, local: { text, location, timestamp, timeLabel, likes } }
 }
 

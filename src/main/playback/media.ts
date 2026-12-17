@@ -1,6 +1,6 @@
 import { sourceManifest } from '../../shared/sources'
 import { responseBytes } from '../../services/media/remote'
-import { artworkCandidates, avatarCandidates, rasterMime } from '../../shared/picture'
+import { artworkCandidates, avatarCandidates, avatarHeaders, rasterMime } from '../../shared/picture'
 import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
 import { lxStream } from '../integrations/lx'
 import { fontPath } from '../preferences/fontLibrary'
@@ -72,7 +72,7 @@ export function setupProtocol(
   root: string,
   cache: string,
   get: (id: string) => Local | undefined,
-  art: (id: string) => string | undefined,
+  art: (id: string) => string | { src: string; original?: string } | undefined,
   prefs: (mediaId?: string) => Prefs,
   quality: (
     id: string,
@@ -137,14 +137,17 @@ export function setupProtocol(
         return new Response(response.body, { headers: policy })
       }
       if (u.host === 'art') {
-        const url = art(id)
-        if (!url) throw Error()
+        const resource = art(id)
+        if (!resource) throw Error()
+        const url = typeof resource === 'string' ? resource : resource.src
+        const original = typeof resource === 'string' ? undefined : resource.original
         const avatar = id.startsWith('avatar-') || /^tile-(?:[A-Z]{2}-)?user-/.test(id)
         const large = u.searchParams.has('large')
-        const candidates = avatar && large ? avatarCandidates(url) : artworkCandidates(url, large)
+        const candidates = avatar ? avatarCandidates(url, original, large) : artworkCandidates(url, large)
         for (const candidate of candidates) {
           req.signal.throwIfAborted()
           const r = await fetch(candidate, {
+            headers: avatar ? avatarHeaders(candidate) : undefined,
             redirect: 'error',
             signal: AbortSignal.any([req.signal, AbortSignal.timeout(candidate === url ? 6000 : 3000)])
           }).catch(() => undefined)
@@ -211,7 +214,8 @@ export function setupProtocol(
           )
           if (result.ok && token === 'index.m3u8') {
             report?.()
-            quality(id, t, 'HLS', undefined, undefined, u.searchParams.get('session'))
+            const transport = result.headers.get('X-LightMusic-Transport') === 'DASH' ? 'DASH' : 'HLS'
+            quality(id, t, transport, undefined, undefined, u.searchParams.get('session'))
           }
           return result
         } catch (e) {

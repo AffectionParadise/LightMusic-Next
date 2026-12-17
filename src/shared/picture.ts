@@ -19,24 +19,44 @@ export function artworkCandidates(src: string, large: boolean) {
     src
   ]
 }
+// Some portrait CDNs only serve requests from their own public pages.
+// Use a fixed origin, never a full profile URL or a caller-supplied value.
+export function avatarHeaders(src: string) {
+  const host = URL.parse(src)?.hostname
+  if (host?.endsWith('.doubanio.com')) return { Referer: 'https://music.douban.com/' }
+  if (host === 'www.gggmusic.com' || host === 'www.hifiti.net') return { Referer: 'https://' + host + '/' }
+}
+
 // Resolve larger images only when opening a portrait. Leave unknown and
 // signed paths untouched and keep the original as the final fallback.
-export function avatarCandidates(src: string) {
+export function avatarCandidates(src: string, original?: string, large = true) {
+  const preferred = avatarPicture(original)
+  if (!large) return preferred && preferred !== src ? [src, preferred] : [src]
+  return [...new Set([...(preferred ? portraitSizes(preferred) : []), ...portraitSizes(src)])]
+}
+
+function portraitSizes(src: string) {
   const u = URL.parse(src)
   if (!u || avatarPicture(src) !== src) return [src]
   const { hostname: host, pathname: path } = u
-  if (host === 'thirdqq.qlogo.cn' && path === '/g' && Number(u.searchParams.get('s')) < 640 && Number(u.searchParams.get('s')) > 0)
+  if (
+    host === 'thirdqq.qlogo.cn' &&
+    path === '/g' &&
+    Number(u.searchParams.get('s')) < 640 &&
+    Number(u.searchParams.get('s')) > 0
+  )
     u.searchParams.set('s', '640')
   else if (/^pic\d*\.y\.qq\.com$/.test(host) && path.startsWith('/qqmusic/avatar/'))
     u.pathname = path.replace(/\/(?:40|64|90|100|140|300)$/, '/640')
   else if (/^(?:thirdwx|wx|thirdqq)\.qlogo\.cn$/.test(host))
     u.pathname = path.replace(/\/(?:46|64|96|100|132)$/, '/0')
   else if (host.endsWith('.kugou.com') || host.endsWith('.kgimg.com'))
-    u.pathname = path.replace(/^\/kugouicon\/[1-9]\d*\//, '/kugouicon/0/').replace(/(\.(?:jpe?g|png))_\d+x\d+\.(?:jpe?g|png)$/i, '$1')
-  else if (host.endsWith('.xmcdn.com'))
-    u.pathname = path.replace(/!op_type=.*$/, '')
-  else if (host.endsWith('.hdslb.com'))
-    u.pathname = path.replace(/@[^/]+$/, '')
+    u.pathname = path
+      .replace(/^\/kugouicon\/[1-9]\d*\//, '/kugouicon/0/')
+      .replace(/(\.(?:jpe?g|png))_\d+x\d+\.(?:jpe?g|png)$/i, '$1')
+  else if (host.endsWith('.doubanio.com')) u.pathname = path.replace(/^\/icon\/u(?=\d)/, '/icon/up')
+  else if (host.endsWith('.xmcdn.com')) u.pathname = path.replace(/!op_type=.*$/, '')
+  else if (host.endsWith('.hdslb.com')) u.pathname = path.replace(/@[^/]+$/, '')
   if (u.href === src || avatarPicture(u.href) !== u.href) return [src]
   return [u.href, src]
 }
@@ -77,8 +97,12 @@ function providerImage(value: unknown, avatar: boolean) {
     u.username ||
     u.password ||
     u.port ||
-    (!(avatar && (avatarHosts.has(u.hostname) ||
-        (['www.hifiti.net', 'www.gggmusic.com'].includes(u.hostname) && u.pathname.startsWith('/upload/avatar/')))) &&
+    (!(
+      avatar &&
+      (avatarHosts.has(u.hostname) ||
+        (['www.hifiti.net', 'www.gggmusic.com'].includes(u.hostname) &&
+          u.pathname.startsWith('/upload/avatar/')))
+    ) &&
       !/(^|\.)(music\.126\.net|kgimg\.com|kugou\.com|gtimg\.cn|y\.qq\.com|kuwo\.cn|migu\.cn|missevan\.com|static\.maoercdn\.com|hdslb\.com|xmcdn\.com|lizhinb\.com|doubanio\.com|duitang\.com|dtstatic\.com|91q\.com|img\d{2}\.dmhmusic\.com|yinyuetai\.com|bdstatic\.com|douyinpic\.com)$/i.test(
         u.hostname
       ))

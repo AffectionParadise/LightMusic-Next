@@ -144,7 +144,9 @@ button.comment-avatar:disabled {
   cursor: default;
 }
 button.comment-avatar:is(:enabled:hover, :focus-visible) {
-  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--accent);
 }
 .comment-meta {
   min-height: 21px;
@@ -153,7 +155,8 @@ button.comment-avatar:is(:enabled:hover, :focus-visible) {
   font-size: 12px;
   color: var(--muted);
 }
-.comment-meta strong, .comment-author {
+.comment-meta strong,
+.comment-author {
   user-select: text;
   font-weight: 650;
   padding: 0;
@@ -165,7 +168,8 @@ button.comment-avatar:is(:enabled:hover, :focus-visible) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.comment-author:hover, .comment-author:focus-visible {
+.comment-author:hover,
+.comment-author:focus-visible {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;

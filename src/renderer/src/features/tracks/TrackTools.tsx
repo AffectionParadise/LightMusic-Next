@@ -12,10 +12,21 @@ import { Comments, type OpenAuthor } from '../comments/Comments'
 import { useDialogFocus } from '../../ui/Popups'
 import '../player/tools.css'
 
-type Props = { onAuthor: OpenAuthor; pageSize: number; track: Track; en: boolean; tool: string; close: () => void; send: Send }
+type Props = {
+  onAuthor: OpenAuthor
+  pageSize: number
+  track: Track
+  en: boolean
+  tool: string
+  close: () => void
+  send: Send
+}
 export function TrackTools(props: Props) {
   const { track, en, tool, close } = props
-  if (tool === 'comments') return <Comments onAuthor={props.onAuthor} pageSize={props.pageSize} track={track} en={en} close={close} />
+  if (tool === 'comments')
+    return (
+      <Comments onAuthor={props.onAuthor} pageSize={props.pageSize} track={track} en={en} close={close} />
+    )
   return <Browser {...props} />
 }
 function Browser({ track, en, tool, close, send }: Props) {

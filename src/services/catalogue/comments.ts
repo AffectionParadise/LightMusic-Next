@@ -30,21 +30,53 @@ function entry(
   if (!msg.text) return
   budget.left--
   const user = obj(data.user)
-  const large = obj(user.large_avatar_url).urls
-  const medium = obj(user.medium_avatar_url).urls
+  const urls = (value: unknown) => {
+    const list = obj(value).urls
+    return Array.isArray(list) ? list.slice(0, 5) : []
+  }
+  const original = [
+    ...urls(user.large_avatar_url),
+    user.bigIcon,
+    data.largeHeader,
+    ...urls(user.medium_avatar_url),
+    data.middleHeader
+  ]
+    .map(avatarPicture)
+    .find(Boolean)
+  const avatar =
+    [
+      user.avatarUrl,
+      user.avatar,
+      user.I,
+      user.img,
+      ...urls(user.thumb_avatar_url),
+      data.smallHeader,
+      data.icon,
+      data.avatar,
+      obj(data.member).avatar,
+      data.avatarurl,
+      data.user_pic,
+      data.headurl,
+      // The retired Kuwo CDN on port 81 has no valid HTTPS certificate.
+      typeof data.u_pic === 'string'
+        ? data.u_pic.replace(/^http:\/\/img1\.kwcdn\.kuwo\.cn:81\//i, 'https://img1.kuwo.cn/')
+        : undefined
+    ]
+      .map(avatarPicture)
+      .find(Boolean) || original
   const result: CommentEntry = {
     author: clean(name),
     id: clean(data.commentId ?? data.commentid ?? data.rpid_str ?? data.rpid ?? data.id) || undefined,
     userId:
       clean(
-        user.ID ??
+        data.encrypt_uin ??
+          data.third_id ??
+          user.ID ??
           data.userId ??
           user.userId ??
           user.id ??
           data.uid ??
           data.userid ??
-          data.encrypt_uin ??
-          data.third_id ??
           data.mid_str ??
           data.mid ??
           obj(data.member).mid ??
@@ -53,15 +85,8 @@ function entry(
           data.u_id
       ) || undefined,
     score: totalCount(data.newAlbumScore),
-    avatar: [
-      Array.isArray(large) && large[0], user.bigIcon, data.largeHeader, data.middleHeader,
-      user.avatarUrl, user.avatar, user.I, user.img, Array.isArray(medium) && medium[0],
-      data.smallHeader, data.icon, data.avatar, obj(data.member).avatar, data.avatarurl, data.user_pic, data.headurl,
-      // The retired Kuwo CDN on port 81 has no valid HTTPS certificate.
-      typeof data.u_pic === 'string'
-        ? data.u_pic.replace(/^http:\/\/img1\.kwcdn\.kuwo\.cn:81\//i, 'https://img1.kuwo.cn/')
-        : undefined
-    ].map(avatarPicture).find(Boolean),
+    avatar,
+    avatarOriginal: original !== avatar ? original : undefined,
     ...msg,
     likes: totalCount(likes) ?? 0,
     replies: [],

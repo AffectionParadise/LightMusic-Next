@@ -1,0 +1,148 @@
+{
+  "checked": "2026-12-17T16:22:20.485Z",
+  "results": {
+    "NC": {
+      "provider": "NC",
+      "comments": 30,
+      "links": 30,
+      "profile": "matched",
+      "items": 1,
+      "widths": [
+        1536
+      ]
+    },
+    "KG": {
+      "provider": "KG",
+      "comments": 30,
+      "links": 30,
+      "profile": "comment only",
+      "widths": [
+        800,
+        165
+      ]
+    },
+    "QQ": {
+      "provider": "QQ",
+      "comments": 25,
+      "links": 25,
+      "profile": "comment card",
+      "items": "restricted",
+      "widths": [
+        940,
+        132
+      ]
+    },
+    "KW": {
+      "provider": "KW",
+      "comments": 30,
+      "links": 30,
+      "profile": "comment only",
+      "widths": [
+        70
+      ]
+    },
+    "MG": {
+      "provider": "MG",
+      "comments": 30,
+      "links": 30,
+      "profile": "comment only",
+      "widths": [
+        216
+      ]
+    },
+    "ME": {
+      "provider": "ME",
+      "comments": 30,
+      "links": 30,
+      "profile": "matched",
+      "items": 0,
+      "widths": [
+        500
+      ]
+    },
+    "BI": {
+      "provider": "BI",
+      "comments": 3,
+      "links": 3,
+      "profile": "matched",
+      "items": 0,
+      "widths": [
+        180
+      ]
+    },
+    "XM": {
+      "provider": "XM",
+      "comments": 20,
+      "links": 20,
+      "profile": "matched",
+      "items": 0,
+      "widths": [
+        630,
+        86
+      ]
+    },
+    "HK": {
+      "provider": "HK",
+      "comments": 15,
+      "links": 15,
+      "profile": "matched",
+      "items": 0,
+      "widths": [
+        100
+      ]
+    },
+    "DB": {
+      "provider": "DB",
+      "comments": 20,
+      "links": 20,
+      "profile": "matched",
+      "items": 15,
+      "widths": [
+        160
+      ]
+    },
+    "FS": {
+      "provider": "FS",
+      "comments": 30,
+      "links": 30,
+      "profile": "matched",
+      "items": 10,
+      "widths": [
+        132,
+        48
+      ]
+    },
+    "LZ": {
+      "error": "HTTP 404"
+    },
+    "HF": {
+      "provider": "KW",
+      "comments": 30,
+      "links": 30,
+      "profile": "comment only",
+      "widths": [
+        70
+      ]
+    },
+    "GG": {
+      "provider": "GG",
+      "comments": 9,
+      "links": 9,
+      "profile": "restricted",
+      "items": "restricted",
+      "widths": [
+        128
+      ]
+    },
+    "QS": {
+      "provider": "QS",
+      "comments": 30,
+      "links": 30,
+      "profile": "comment only",
+      "widths": [
+        720,
+        100
+      ]
+    }
+  }
+}
