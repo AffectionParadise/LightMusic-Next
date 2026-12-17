@@ -2,7 +2,7 @@ name: Verify published desktop updates
 on:
   push:
     branches: [main]
-    paths: ['docs/latest-*.json']
+    paths: ['docs/latest-*.json', 'tests/integration/release-update.mjs']
   workflow_dispatch:
     inputs:
       previous:
@@ -27,7 +27,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
-      PREVIOUS_SHA: ${{ inputs.previous || github.event.before }}
+      PREVIOUS_SHA: ${{ inputs.previous }}
       BUILD_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v6

@@ -27,8 +27,9 @@ config.url = new URL(feed, config.url).href
 const expected = readFileSync(join('docs', feed), 'utf8').trim()
 const current = update.authenticate(config, '0.0.0', expected)
 assert.equal(current.version, version)
-const ref = process.env.PREVIOUS_SHA
-assert.match(ref, /^[a-f0-9]{40}$/)
+if (process.env.PREVIOUS_SHA) assert.match(process.env.PREVIOUS_SHA, /^[a-f0-9]{40}$/)
+// The release tag precedes feed publication and contains the last signed stable feeds.
+const ref = process.env.PREVIOUS_SHA || 'v' + version
 const response = await fetch(config.url.replace('/main/', '/' + ref + '/'), {
   redirect: 'error',
   signal: AbortSignal.timeout(30000)
@@ -112,14 +113,17 @@ await legacy.replace(install, stage, async () => {
     assert.equal(readFileSync(join(dir, 'upgrade-proof'), 'utf8'), token)
     const state = await page.evaluate(() => window.light.initial())
     assert.equal(state.prefs.autoDownloadUpdates, true)
-    await page.waitForFunction(
-      async (v) => (await window.light.initial()).updateMessage.includes(v),
-      version,
-      { polling: 500, timeout: 45000 }
-    )
-    const message = await page.evaluate(async () => (await window.light.initial()).updateMessage)
-    assert.match(message, /已经是最新版本|Up to date/)
-    console.log(message)
+    // Await the IPC result on every poll. A Promise itself is truthy in waitForFunction.
+    for (let attempt = 0; ; attempt++) {
+      const message = await page.evaluate(async () => (await window.light.initial()).updateMessage)
+      if (message.includes(version) || /失败|failed/i.test(message) || attempt >= 90) {
+        assert.match(message, /已经是最新版本|Up to date/)
+        assert.ok(message.includes(version))
+        console.log(message)
+        break
+      }
+      await delay(500)
+    }
   })
   return readFileSync(legacy.ack(install, token), 'utf8') === version
 })
