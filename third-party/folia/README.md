@@ -1,10 +1,18 @@
 # Folia 歌词渲染器
 
-本目录附带 [Folia v0.8.2 完整源码快照](folia-v0.8.2.tar.gz)，对应提交 `2ac1f6262d2f9f342217ea7a0b3df5bf63c9f72b`。
+本目录附带 [Folia v0.8.4 完整源码快照](folia-v0.8.4.tar.gz)，对应提交 `72aba91dc2cb727eead2769a7adc7b8bb4021517`。
 Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可证位于源码包和应用资源目录中。
-[Folia 上游源码](https://github.com/chthollyphile/folia-major) · [对应提交](https://github.com/chthollyphile/folia-major/tree/2ac1f6262d2f9f342217ea7a0b3df5bf63c9f72b) · [随包许可证](../../resources/folia/LICENSE)
+[Folia 上游源码](https://github.com/chthollyphile/folia-major) · [对应提交](https://github.com/chthollyphile/folia-major/tree/72aba91dc2cb727eead2769a7adc7b8bb4021517) · [随包许可证](../../resources/folia/LICENSE)
 
-[播放器组件](../../src/renderer/src/Folia.tsx) 把播放时钟、歌词、子歌词和频谱直接传给[本地渲染入口](../../src/folia/stage.jsx)。56 种动效从工程源码编译，按需加载并与播放器背景合成。独立沙箱隔离社区模组，内容安全策略禁止从外部获取脚本和字体。商籁、凝彩和绘光保留透明背景适配。
+[播放器组件](../../src/renderer/src/Folia.tsx) 把播放时钟、歌词、子歌词和频谱直接传给[本地渲染入口](../../src/folia/stage.jsx)。57 种动效从工程源码编译，按需加载并与播放器背景合成。独立沙箱隔离社区模组，内容安全策略禁止从外部获取脚本和字体。商籁、凝彩和绘光保留透明背景适配。
+
+## 调谐 / Tune
+
+**设置 → 歌词 → 调谐** 可启用效果，选择 8 个陪听角色之一、自动场景或固定的飞行、山丘、屋里、雪地场景。像素歌词的着色词用逗号或顿号隔开。播放器向渲染器发送歌词、播放时间和 Web Audio 频谱，调谐使用上游的低频起音估拍逻辑，无需额外的节拍分析服务。见[实机画面](../../docs/screenshots/folia-tune.png)。
+
+The stage uses Folia's bass-onset fallback for beat animation. The local bitmap subset is based on Fusion Pixel Font 10px. See the [four OFL notices](../../resources/folia/tune/) and the conversion notes under `src/components/visualizer/tune/fonts/README.md` in the snapshot.
+
+[固定提交源码包](https://codeload.github.com/chthollyphile/folia-major/tar.gz/72aba91dc2cb727eead2769a7adc7b8bb4021517)的 SHA-256 为 `31e0837a6bede1436548a5d048279a4e393274ff9c77f2c6cb978ce86dc225c4`。更新版本时同步调整 [构建脚本](../../scripts/folia.mjs) 的文件名、解包前缀和校验值。
 
 ## 模组目录
 
@@ -13,7 +21,7 @@ Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可�
 | [mods/community/](mods/community/) | 16 个独立社区模组 | 按 [sources.json](mods/community/sources.json) 固定版本、舞台和来源，许可随模组保存 |
 | [mods/iron-time/](mods/iron-time/) | IronTime          | 独立入口与 MIT 许可                                                                 |
 | [mods/lizi/](mods/lizi/)           | 21 个 LIZI 模组   | 每个子目录有自己的清单和舞台，共用根目录的许可                                      |
-| [Folia 快照](folia-v0.8.2.tar.gz)  | 52Hz 和内置动画   | 官方模组位于 [mods/visualizer52hz/](mods/visualizer52hz/)                              |
+| [Folia 快照](folia-v0.8.4.tar.gz)  | 52Hz 和内置动画   | 官方模组位于 [mods/visualizer52hz/](mods/visualizer52hz/)                              |
 
 [visualizers.mjs](visualizers.mjs) 统一校验模组 ID、入口、版本和许可证，将 39 个模组的舞台、版本与许可路径写入
 `out/folia/licenses/folium/catalog.json`。[build-renderer.mjs](build-renderer.mjs) 按清单生成懒加载入口。
@@ -21,14 +29,15 @@ Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可�
 
 ## 歌词样式一览
 
-播放页底部的 **切换歌词样式** 按钮和 **设置 → 歌词 → 歌词列表样式** 提供同一组选项。下列 57 个名称与应用界面一致。
-Use **Switch lyric style** at the bottom of the playback view or **Settings → Lyrics → Lyrics style**.
+从底栏 **歌词选项 → 歌词样式** 选择效果。下列 58 个名称与应用界面一致。
+Use **Lyric options → Lyric style** in the player. Open **Settings → Lyrics → Tune** to configure the new stage.
 
 ### 普通、Folia 与 Folium 模组
 
 | 中文     | English   | 效果 / Effect                                                                                         |
 |----------|-----------|-------------------------------------------------------------------------------------------------------|
 | 普通     | Normal    | 弹簧滚动、逐字高亮与渐隐光辉 / Spring scrolling, timed highlighting, and a fading glow                |
+| 调谐     | Tune      | 字符画场景、像素歌词和陪听角色 / ASCII scenes, pixel lyrics and a reactive companion                  |
 | 商籁     | Sonnet    | 动态排版、镂空文字与镜头转场 / Animated typography, outlined text, and camera transitions             |
 | 凝彩     | Tempera   | 色块、网点与文字反色 / Color blocks, halftones, and inverted lyric colors                             |
 | 绘光     | Lumiere   | 光束扫亮文字，烟雾与浮尘衬托光场 / Beams reveal the text through haze and dust                        |
@@ -109,14 +118,14 @@ LIZI 场景的预览和原始说明见模组仓库。 [lizi-mods](https://github
 
 - **提示词**和**文字 PV** 的渲染脚本随包加载，使用可用的本地字体。文字 PV 只包含播放视图，不包含编辑器。
 - **花笺**使用本地编排，不启用 AI 服务。**黑胶唱片**、**动感波光**等在有专辑图时使用当前封面。
-- **跳一跳**上游声明适配 Folia 0.7.21 至 0.8.0 之前的版本。本项目在内置 0.8.2 中直接接入其渲染入口，已验证加载与跳转。
+- **跳一跳**上游声明适配 Folia 0.7.21 至 0.8.0 之前的版本。本项目在内置 0.8.4 中直接接入其渲染入口，已验证加载与跳转。
 - [适配代码](visualizers.mjs)处理旧播放时钟接口、暂停跳转、缺失下一句和离线脚本。构建产物的
   `out/folia/licenses/folium/` 包含来源清单及各模组的许可文件。
 
 These stages run on the player’s timeline. Prompt and Kinetic load their scripts locally. Kinetic provides playback
 only,
 and Huajian uses local choreography. Hopscotch targets an earlier Folia version upstream. LightMusic loads its stage
-directly and has tested rendering and seeking on the embedded 0.8.2 build.
+directly and has tested rendering and seeking on the embedded 0.8.4 build.
 
 ## 模组来源
 

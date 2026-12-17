@@ -1,4 +1,4 @@
-# LightMusic Next 0.20.0
+# LightMusic-Next 0.20.0
 
 - Windows、macOS 和 Linux 分别提供 x64 与 ARM64 发布包。Windows 使用 ZIP，macOS 和 Linux 使用 tar.gz。
 - 「设置 → 播放 → LX 音源」支持添加多份脚本、批量选择本地文件、从 HTTPS 直链导入、切换、禁用和逐项移除。兼容旧版配置。

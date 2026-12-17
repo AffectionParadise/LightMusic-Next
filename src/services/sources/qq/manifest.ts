@@ -1,0 +1,37 @@
+import type { SourceManifest } from '../../../shared/sources'
+export default {
+  group: 'song',
+  playable: true,
+  lyrics: true,
+  video: true,
+  order: 2,
+  hotChart: '26',
+  browse: [
+    'songVideosId',
+    'trends',
+    'tags',
+    'byTag',
+    'hotSongs',
+    'hot',
+    'newRadio',
+    'radioId',
+    'lyricSearch',
+    'suggest',
+    'rank',
+    'recommended',
+    'new',
+    'rising',
+    'newAlbum',
+    'singers',
+    'mvTop',
+    'playlist',
+    'artist',
+    'album',
+    'mv',
+    'user',
+    'rankId',
+    'playlistId',
+    'albumId',
+    'artistId'
+  ]
+} satisfies SourceManifest

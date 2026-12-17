@@ -1,0 +1,56 @@
+import type { Local } from '../../shared/model'
+import type { MediaQuality } from '../../shared/quality'
+import type { Context, Results } from '../catalogue/catalogue'
+import type { AudioList } from '../media/meAudio'
+import type { Purpose } from '../media/mediaPolicy'
+import type { SourceLyrics } from '../lyrics/sourceLyrics'
+export type EnhancedAudio = 'Hi-Res' | 'Atmosphere' | 'Master'
+export type Link = {
+  playlist?: AudioList
+  url: string
+  format: string
+  via?: string
+  backups?: string[]
+  musicdl?: boolean
+  netEaseFileId?: string
+  recording?: { source: string; id: string; seconds: number }
+  enhancement?: Exclude<EnhancedAudio, 'Hi-Res'>
+}
+export type PlaybackRequest = {
+  song: Local
+  id: string
+  signal: AbortSignal
+  requested: MediaQuality
+  quality: number
+  enhanced: boolean
+  purpose: Purpose
+  backups: string[]
+  // Only the transfer-aware stream path can check the finished file as well.
+  confirmRecording?: (seconds: number, ...decisions: Record<string, unknown>[]) => void
+}
+export interface SourceAdapter {
+  search(q: string, page: number, signal: AbortSignal, categoryId?: string): Promise<Local[]>
+  program?(id: string, signal: AbortSignal): Promise<Local[]>
+  decode?(data: unknown): Local[]
+  enrich?(tracks: Local[], signal: AbortSignal): Promise<void>
+  hints?(kind: 'trends' | 'suggest', term: string, signal: AbortSignal): Promise<string[]>
+  albumFields?(
+    term: string,
+    signal: AbortSignal
+  ): Promise<import('../catalogue/collectionInfo').AlbumFields | undefined>
+  // Pages the provider implements in place of a generic profile or search handler.
+  directBrowse?: readonly Context['kind'][]
+  resolvePage?(t: Local, signal: AbortSignal, page: string | undefined): Promise<string | undefined>
+  lyricTimeout?: number
+  playbackTarget?(
+    t: Local,
+    signal: AbortSignal,
+    purpose: Purpose
+  ): Promise<{ track: Local; direct?: string }>
+  browse(ctx: Context): Promise<Results>
+  page(t: Local, id: string): string
+  lyrics?(t: Local, signal: AbortSignal): Promise<SourceLyrics | undefined>
+  media?(request: PlaybackRequest): Promise<string>
+  // Streams with a playlist, explicit delivery information or a pre-resolved URL.
+  link?(request: PlaybackRequest): Promise<Link | undefined>
+}

@@ -1,0 +1,1958 @@
+{
+  "date": "2026-12-17",
+  "original": [
+    {
+      "name": "咪咕 · 王菲《尘埃》",
+      "entry": "MG:new@1",
+      "id": "69098400002",
+      "fingerprint": "b4afd8d6a1ea",
+      "sample": "MG:direct"
+    },
+    {
+      "name": "HiFiTi · 周杰伦《夜曲(Live)》",
+      "entry": "HF:search@1",
+      "id": "23336",
+      "fingerprint": "92aad099bf93",
+      "sample": "HF:direct"
+    },
+    {
+      "name": "咕咕音乐 · 李健《蓝色夜曲》",
+      "entry": "GG:search@1",
+      "id": "47649",
+      "fingerprint": "489827400632",
+      "sample": "GG:direct"
+    },
+    {
+      "name": "汽水音乐 · 静心禅音《集中注意力》",
+      "entry": "QS:instrumental@15",
+      "id": "7391704304577103873",
+      "fingerprint": "2cb4bb2e4913",
+      "sample": "QS:direct"
+    }
+  ],
+  "runs": {
+    "direct-std": {
+      "date": "2026-12-17T14:58:54.713Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 128000,
+      "downloadLyrics": false,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "MG:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "b4afd8d6a1ea",
+              "java": "https",
+              "play": {
+                "seconds": 2.201503,
+                "peak": 94,
+                "via": "MG"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 4506033,
+                  "seconds": 281.5216326530612,
+                  "bitrate": 128000,
+                  "audio": "345e55a0e2cdceb16d1a379b5664e4cd3bdf99475caa92540cf429a831dc93bb",
+                  "sha256": "2cabba3d4fb9bdd36b6d8676b0cda2e2a40e37ee32c7408bfc4b6fa78cb61ffb"
+                },
+                "bytes": 4506033,
+                "format": "mp3",
+                "via": "MG",
+                "reopened": {
+                  "seconds": 2.299934,
+                  "peak": 141,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 4504975,
+                "seconds": 281.5216326530612,
+                "bitrate": 128000,
+                "audio": "345e55a0e2cdceb16d1a379b5664e4cd3bdf99475caa92540cf429a831dc93bb",
+                "sha256": "caf5872f9c6966a5b12193556ceea3808260033b1262b64cfe567e0f6684205d"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "HF:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "92aad099bf93",
+              "java": "http",
+              "play": {
+                "seconds": 2.01887,
+                "peak": 1266,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 2717507,
+                  "seconds": 223.12054421768707,
+                  "bitrate": 95916.08013971277,
+                  "audio": "eef4b36ef0964832f912ba4ae3af77b1ab05124281c0d485759bef77bcc12164",
+                  "sha256": "0ec91cb7f7f4abcfac1e9a18452d38ca967183deaaca33f1406102a1ff23ed79"
+                },
+                "bytes": 2717507,
+                "format": "m4a",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.259433,
+                  "peak": 422,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 2717507,
+                "seconds": 223.12054421768707,
+                "bitrate": 95916.08013971277,
+                "audio": "eef4b36ef0964832f912ba4ae3af77b1ab05124281c0d485759bef77bcc12164",
+                "sha256": "20b97d6e7f8df1ebf579363c539e07f5843aaa4c387fd9436029b147999cf605"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "GG:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "489827400632",
+              "java": "https",
+              "play": {
+                "seconds": 2.201871,
+                "peak": 375,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 10890122,
+                  "seconds": 272.2220408163265,
+                  "bitrate": 320000,
+                  "audio": "be20d9808819149ee6ade963d7b8c86ab14929cd2b9d8b63f6179a21527a552e",
+                  "sha256": "1570852da8b2aa7ab135b715b6aa583ef7cf98501be8df5f2a75407f5bf102c0"
+                },
+                "bytes": 10890122,
+                "format": "mp3",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.293448,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 10890122,
+                "seconds": 272.2220408163265,
+                "bitrate": 320000,
+                "audio": "be20d9808819149ee6ade963d7b8c86ab14929cd2b9d8b63f6179a21527a552e",
+                "sha256": "d3993a0497cc5291e587c04c2a2bedbedefdbadd9316da8d3f0719c55a407021"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "QS:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "2cb4bb2e4913",
+              "java": "https",
+              "play": {
+                "seconds": 2.259389,
+                "peak": 563,
+                "via": "QS"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 1848877,
+                  "seconds": 225.74439909297053,
+                  "bitrate": 64040.53459614791,
+                  "audio": "836009ad275627ca36c6a5a3649416700ec3f1ef32494c4d014a93ff4b097241",
+                  "sha256": "abe6e93668f6f4507cf6ef3ef81ccaa15593b923c151ca2d4f8e884845e73494"
+                },
+                "bytes": 1848877,
+                "format": "m4a",
+                "via": "QS",
+                "reopened": {
+                  "seconds": 2.05867,
+                  "peak": 563,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 1846753,
+                "seconds": 225.74439909297053,
+                "bitrate": 64040.53459614791,
+                "audio": "836009ad275627ca36c6a5a3649416700ec3f1ef32494c4d014a93ff4b097241",
+                "sha256": "3f65fc517b869e076e22e77584e2802d009e0b3a74ef25b2cb3f06fd91f3ff37"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "direct-high": {
+      "date": "2026-12-17T14:59:33.277Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 320000,
+      "downloadLyrics": true,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "MG:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "b4afd8d6a1ea",
+              "java": "https",
+              "play": {
+                "seconds": 2.179773,
+                "peak": 94,
+                "via": "MG"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 4506033,
+                  "seconds": 281.5216326530612,
+                  "bitrate": 128000,
+                  "audio": "345e55a0e2cdceb16d1a379b5664e4cd3bdf99475caa92540cf429a831dc93bb",
+                  "sha256": "2cabba3d4fb9bdd36b6d8676b0cda2e2a40e37ee32c7408bfc4b6fa78cb61ffb"
+                },
+                "bytes": 4506033,
+                "format": "mp3",
+                "lyrics": "mrc",
+                "via": "MG",
+                "reopened": {
+                  "seconds": 2.000906,
+                  "peak": 141,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "resolver"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "HF:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "92aad099bf93",
+              "java": "http",
+              "play": {
+                "seconds": 2.240726,
+                "peak": 422,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 8924354,
+                  "seconds": 223.0857142857143,
+                  "bitrate": 320000,
+                  "audio": "c1d7e31b0d4ade557e227fc82eea3e8f0fdf4c43dce680cac07a286b564887c4",
+                  "sha256": "09e68de00cd921dd0967e30c15f8b3a64879cf617cde3c2bb84899233c04be68"
+                },
+                "bytes": 8924354,
+                "format": "mp3",
+                "lyrics": "lrcx",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.239053,
+                  "peak": 422,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 8924354,
+                "seconds": 223.0857142857143,
+                "bitrate": 320000,
+                "audio": "c1d7e31b0d4ade557e227fc82eea3e8f0fdf4c43dce680cac07a286b564887c4",
+                "sha256": "41171714e99e1b72fec8cabaafa04d5d7eede7c82a636a08a7b392989521b96a"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "GG:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "489827400632",
+              "java": "https",
+              "play": {
+                "seconds": 2.201323,
+                "peak": 375,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 10890122,
+                  "seconds": 272.2220408163265,
+                  "bitrate": 320000,
+                  "audio": "be20d9808819149ee6ade963d7b8c86ab14929cd2b9d8b63f6179a21527a552e",
+                  "sha256": "1570852da8b2aa7ab135b715b6aa583ef7cf98501be8df5f2a75407f5bf102c0"
+                },
+                "bytes": 10890122,
+                "format": "mp3",
+                "lyrics": "lrcx",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.320018,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 10890122,
+                "seconds": 272.2220408163265,
+                "bitrate": 320000,
+                "audio": "be20d9808819149ee6ade963d7b8c86ab14929cd2b9d8b63f6179a21527a552e",
+                "sha256": "d3993a0497cc5291e587c04c2a2bedbedefdbadd9316da8d3f0719c55a407021"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "QS:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "2cb4bb2e4913",
+              "java": "https",
+              "play": {
+                "seconds": 2.279077,
+                "peak": 563,
+                "via": "QS"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 7267105,
+                  "seconds": 225.74439909297053,
+                  "bitrate": 256052.66944494445,
+                  "audio": "49eae2fcebabb8781639812123557da867fec0e0aca08e77bd655a33869c2c95",
+                  "sha256": "64654ff4de7ad9ad8eef52865daa41376994cb96eaaf11f0cb1b01d1a812521d"
+                },
+                "bytes": 7267105,
+                "format": "m4a",
+                "via": "QS",
+                "reopened": {
+                  "seconds": 2.302321,
+                  "peak": 563,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 7264981,
+                "seconds": 225.74439909297053,
+                "bitrate": 256052.66944494445,
+                "audio": "49eae2fcebabb8781639812123557da867fec0e0aca08e77bd655a33869c2c95",
+                "sha256": "394084c1486d269a77bfc0efac8aa4a74b1f6cb50bb9e1de11d2039ede9e3db2"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "direct-cold": {
+      "date": "2026-12-17T15:01:35.223Z",
+      "downloadFirst": true,
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 128000,
+      "downloadLyrics": false,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "MG:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "b4afd8d6a1ea",
+              "java": "https",
+              "download": {
+                "fingerprint": {
+                  "bytes": 4506033,
+                  "seconds": 281.5216326530612,
+                  "bitrate": 128000,
+                  "audio": "345e55a0e2cdceb16d1a379b5664e4cd3bdf99475caa92540cf429a831dc93bb",
+                  "sha256": "2cabba3d4fb9bdd36b6d8676b0cda2e2a40e37ee32c7408bfc4b6fa78cb61ffb"
+                },
+                "bytes": 4506033,
+                "format": "mp3",
+                "via": "MG",
+                "reopened": {
+                  "seconds": 2.220408,
+                  "peak": 94,
+                  "via": "local"
+                }
+              },
+              "play": {
+                "seconds": 2.060771,
+                "peak": 94,
+                "via": "MG"
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "transfer"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "HF:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "92aad099bf93",
+              "java": "http",
+              "download": {
+                "fingerprint": {
+                  "bytes": 2717507,
+                  "seconds": 223.12054421768707,
+                  "bitrate": 95916.08013971277,
+                  "audio": "eef4b36ef0964832f912ba4ae3af77b1ab05124281c0d485759bef77bcc12164",
+                  "sha256": "0ec91cb7f7f4abcfac1e9a18452d38ca967183deaaca33f1406102a1ff23ed79"
+                },
+                "bytes": 2717507,
+                "format": "m4a",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.302109,
+                  "peak": 422,
+                  "via": "local"
+                }
+              },
+              "play": {
+                "seconds": 2.121723,
+                "peak": 1266,
+                "via": "KW"
+              },
+              "javaDownload": {
+                "bytes": 2717507,
+                "seconds": 223.12054421768707,
+                "bitrate": 95916.08013971277,
+                "audio": "eef4b36ef0964832f912ba4ae3af77b1ab05124281c0d485759bef77bcc12164",
+                "sha256": "20b97d6e7f8df1ebf579363c539e07f5843aaa4c387fd9436029b147999cf605"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "GG:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "489827400632",
+              "java": "https",
+              "download": {
+                "fingerprint": {
+                  "bytes": 4356166,
+                  "seconds": 272.2220408163265,
+                  "bitrate": 128000,
+                  "audio": "848c3f7ba5310df442043986084bc2292c3b5e70e5332bf199c632caa1deb89d",
+                  "sha256": "09fc8e63255421d32022cd49751fe8b495bffb47c939a786ef823fa3175477ea"
+                },
+                "bytes": 4356166,
+                "format": "mp3",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.261043,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "play": {
+                "seconds": 2.043356,
+                "peak": 375,
+                "via": "KW"
+              },
+              "javaDownload": {
+                "bytes": 10890122,
+                "seconds": 272.2220408163265,
+                "bitrate": 320000,
+                "audio": "be20d9808819149ee6ade963d7b8c86ab14929cd2b9d8b63f6179a21527a552e",
+                "sha256": "d3993a0497cc5291e587c04c2a2bedbedefdbadd9316da8d3f0719c55a407021"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "QS:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "2cb4bb2e4913",
+              "java": "https",
+              "download": {
+                "fingerprint": {
+                  "bytes": 1848877,
+                  "seconds": 225.74439909297053,
+                  "bitrate": 64040.53459614791,
+                  "audio": "836009ad275627ca36c6a5a3649416700ec3f1ef32494c4d014a93ff4b097241",
+                  "sha256": "abe6e93668f6f4507cf6ef3ef81ccaa15593b923c151ca2d4f8e884845e73494"
+                },
+                "bytes": 1848877,
+                "format": "m4a",
+                "via": "QS",
+                "reopened": {
+                  "seconds": 2.281361,
+                  "peak": 563,
+                  "via": "local"
+                }
+              },
+              "play": {
+                "seconds": 2.081088,
+                "peak": 563,
+                "via": "QS"
+              },
+              "javaDownload": {
+                "bytes": 1846753,
+                "seconds": 225.74439909297053,
+                "bitrate": 64040.53459614791,
+                "audio": "836009ad275627ca36c6a5a3649416700ec3f1ef32494c4d014a93ff4b097241",
+                "sha256": "3f65fc517b869e076e22e77584e2802d009e0b3a74ef25b2cb3f06fd91f3ff37"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "direct-classic": {
+      "date": "2026-12-17T14:58:26.616Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 128000,
+      "downloadLyrics": false,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "KG:new@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": true,
+              "fingerprint": "0c252e5ec8c2",
+              "java": "http",
+              "play": {
+                "seconds": 2.142041,
+                "peak": 188,
+                "via": "KG"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 4259165,
+                  "seconds": 253.85795918367347,
+                  "bitrate": 128000,
+                  "audio": "d70088bde1d3f0b0d112c057be0c2f670d4b4f54ffd3b751904dd39e0df5a529",
+                  "sha256": "e0aee7be4d2b2bb87142fd692ff89ccd1ed03357c3f9835ac90aa7d4879cb397"
+                },
+                "bytes": 4259165,
+                "format": "mp3",
+                "via": "KG",
+                "reopened": {
+                  "seconds": 2.281361,
+                  "peak": 94,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 4062353,
+                "seconds": 253.85795918367347,
+                "bitrate": 128000,
+                "audio": "d70088bde1d3f0b0d112c057be0c2f670d4b4f54ffd3b751904dd39e0df5a529",
+                "sha256": "b5b6798e0e260ec7b4767c79907488739ec2a9841da5c9a287544573db7ae96e"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "QQ:search@5": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 5,
+              "flag": false,
+              "fingerprint": "f112a45c1d1b",
+              "java": "http",
+              "play": {
+                "seconds": 2.136236,
+                "peak": 375,
+                "via": "QQ"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 1739501,
+                  "seconds": 108.61714285714285,
+                  "bitrate": 128000,
+                  "audio": "9f0bb04c5e4b47c975c17e6761abd3ae174824642530c8b7eb628e88019ac54e",
+                  "sha256": "89e55127edbb12b332d222ee1cde73cc0ea7d5e4d15976e178089bf3012a34e8"
+                },
+                "bytes": 1739501,
+                "format": "mp3",
+                "via": "QQ",
+                "reopened": {
+                  "seconds": 2.30458,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "transfer"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "KW:instrumental@10": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 10,
+              "flag": false,
+              "fingerprint": "c995e0979e7a",
+              "java": "http",
+              "play": {
+                "seconds": 2.142041,
+                "peak": 844,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 3332878,
+                  "seconds": 220.4734693877551,
+                  "bitrate": 95172.0860485782,
+                  "audio": "f66510399ef11e3df7846fb476784636533f836a059ca5ef9101de5ade19e476",
+                  "sha256": "8b25a2a40f7adc21ddafd6d3c068963ba50bd3c568ef90316034510ae4652b92"
+                },
+                "bytes": 3332878,
+                "format": "m4a",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.263946,
+                  "peak": 844,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 2664782,
+                "seconds": 220.4734693877551,
+                "bitrate": 95172.0860485782,
+                "audio": "f66510399ef11e3df7846fb476784636533f836a059ca5ef9101de5ade19e476",
+                "sha256": "2058cec8059019cb3d7127c4939708edc614bd42099c0e700fb3da97b089d8d6"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "QI:search@2": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 2,
+              "flag": false,
+              "fingerprint": "7697cf444a76",
+              "java": "https",
+              "play": {
+                "seconds": 2.142041,
+                "peak": 703,
+                "via": "QI"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 7304822,
+                  "seconds": 338.0244897959184,
+                  "bitrate": 128000,
+                  "audio": "49348e9321a21a4e6bf058b0660dd426e86b284fe6865f66f29acc473046e6a8",
+                  "sha256": "7c7016ac17d3a2c594051580f3899602aa324d9d6b73502926df355a47e91708"
+                },
+                "bytes": 7304822,
+                "format": "mp3",
+                "via": "QI",
+                "reopened": {
+                  "seconds": 2.240726,
+                  "peak": 703,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 5408978,
+                "seconds": 338.0244897959184,
+                "bitrate": 128000,
+                "audio": "49348e9321a21a4e6bf058b0660dd426e86b284fe6865f66f29acc473046e6a8",
+                "sha256": "ffc67edaeec98b6859a1f855bbfe3a81c46bf96f4a5ca3379ba41f6aec420b6e"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "direct-extra": {
+      "date": "2026-12-17T14:59:26.083Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 128000,
+      "downloadLyrics": false,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "FS:search@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "97f186006466",
+              "java": "http",
+              "play": {
+                "seconds": 2.119941,
+                "peak": 469,
+                "via": "FS"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 789622,
+                  "seconds": 49.24081632653061,
+                  "bitrate": 128000,
+                  "audio": "52aab59785882506ef402ecb81139a1e42e1d478f57617a6f0bc318d3b5c7ca3",
+                  "sha256": "fa793eac3c07cd0fab1d480aa3d68dfeae926d11454c0735cce56b77930f160b"
+                },
+                "bytes": 789622,
+                "format": "mp3",
+                "via": "FS",
+                "reopened": {
+                  "seconds": 2.279637,
+                  "peak": 469,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 788449,
+                "seconds": 49.24081632653061,
+                "bitrate": 128000,
+                "audio": "52aab59785882506ef402ecb81139a1e42e1d478f57617a6f0bc318d3b5c7ca3",
+                "sha256": "40a6c378e48251a1d2848ae667c9731e7da637ad3222ab8fd7320a3a56b40bdc"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "LZ:newAlbum@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "86b700fab5db",
+              "java": "https",
+              "play": {
+                "seconds": 2.25994,
+                "peak": 375,
+                "via": "LZ"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 2602034,
+                  "seconds": 317.31333333333333,
+                  "bitrate": 64026.707565602876,
+                  "audio": "5239dafd12507b239b658ad7fc7acf208e5c6d2e89330b8656de55b4d7c58904",
+                  "sha256": "37d56c161a1ded5e0fbaaf4c41c03bf0eec3b0b21fa7a8a6005914ed40d33fa0"
+                },
+                "bytes": 2602034,
+                "format": "m4a",
+                "via": "LZ",
+                "reopened": {
+                  "seconds": 2.261333,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "transfer"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "BI:recommended@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "5992807e8501",
+              "java": "https",
+              "play": {
+                "seconds": 2.139609,
+                "peak": 6047,
+                "via": "BI"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 3990670,
+                  "seconds": 112.7699375,
+                  "bitrate": 192033.09392629575,
+                  "audio": "d7b18097dfc701762fd89b8822092acdc3200fb3c75f76e064609727ae3fd827",
+                  "sha256": "c2aaadaa52c77247ab15e6a3467a37761994bdfead2c137d3ed2bdfd3eeb1f72"
+                },
+                "bytes": 3990670,
+                "format": "m4a",
+                "via": "BI",
+                "reopened": {
+                  "seconds": 2.28,
+                  "peak": 6703,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 2728871,
+                "seconds": 112.7699375,
+                "bitrate": 192033.09392629575,
+                "audio": "d7b18097dfc701762fd89b8822092acdc3200fb3c75f76e064609727ae3fd827",
+                "sha256": "6ef8639166d02cd94f2167ab8752813cae9bb3811e55ad4fa3f3916feafff4e3"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "FA:hotSongs@1": {
+          "attempts": 0,
+          "samples": [],
+          "error": "no catalogue sample"
+        }
+      },
+      "version": "0.20.0"
+    },
+    "direct-retry": {
+      "date": "2026-12-17T15:01:17.148Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 128000,
+      "downloadLyrics": false,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "FA:hotSongs@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "872261620421",
+              "java": "https",
+              "play": {
+                "seconds": 2.121723,
+                "peak": 8203,
+                "via": "FA"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 10485723,
+                  "seconds": 257.9591836734694,
+                  "bitrate": 320000,
+                  "audio": "278519c4680f69ef209684ce12b8d4c18727a3d846a662be029b7dfeb86a5608",
+                  "sha256": "6951492be4ceb09fa754a9fcde19b89b820d45126e07becf9a95bff585eb1189"
+                },
+                "bytes": 10485723,
+                "format": "mp3",
+                "via": "FA",
+                "reopened": {
+                  "seconds": 2.261043,
+                  "peak": 8438,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "metadata"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "QQ:search@5": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 5,
+              "flag": false,
+              "fingerprint": "f112a45c1d1b",
+              "java": "http",
+              "play": {
+                "seconds": 2.060771,
+                "peak": 4547,
+                "via": "QQ"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 1739501,
+                  "seconds": 108.61714285714285,
+                  "bitrate": 128000,
+                  "audio": "9f0bb04c5e4b47c975c17e6761abd3ae174824642530c8b7eb628e88019ac54e",
+                  "sha256": "89e55127edbb12b332d222ee1cde73cc0ea7d5e4d15976e178089bf3012a34e8"
+                },
+                "bytes": 1739501,
+                "format": "mp3",
+                "via": "QQ",
+                "reopened": {
+                  "seconds": 2.240801,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "transfer"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "LZ:newAlbum@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "86b700fab5db",
+              "java": "https",
+              "play": {
+                "seconds": 2.058667,
+                "peak": 375,
+                "via": "LZ"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 2602034,
+                  "seconds": 317.31333333333333,
+                  "bitrate": 64026.707565602876,
+                  "audio": "5239dafd12507b239b658ad7fc7acf208e5c6d2e89330b8656de55b4d7c58904",
+                  "sha256": "37d56c161a1ded5e0fbaaf4c41c03bf0eec3b0b21fa7a8a6005914ed40d33fa0"
+                },
+                "bytes": 2602034,
+                "format": "m4a",
+                "via": "LZ",
+                "reopened": {
+                  "seconds": 2.24,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "transfer"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "direct-nc": {
+      "date": "2026-12-17T15:00:24.923Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 320000,
+      "downloadLyrics": true,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "NC:orange": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": true,
+              "fingerprint": "957151d7080d",
+              "java": "http",
+              "play": {
+                "seconds": 2.301333,
+                "peak": 984,
+                "via": "NC"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 7071452,
+                  "seconds": 171.696,
+                  "bitrate": 320000,
+                  "audio": "0c1c305906aaf0dc3f18516f288fff736d0d0990184caf80a85d471a4665bac0",
+                  "sha256": "b37932422fbf8efdeb976aaf2c4b1ae3272f920afa44cb72c0d1f98ef05fa1e0"
+                },
+                "bytes": 7071452,
+                "format": "mp3",
+                "lyrics": "lrc",
+                "via": "NC",
+                "reopened": {
+                  "seconds": 2.261333,
+                  "peak": 984,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 6868845,
+                "seconds": 171.696,
+                "bitrate": 320000,
+                "audio": "0c1c305906aaf0dc3f18516f288fff736d0d0990184caf80a85d471a4665bac0",
+                "sha256": "1646c3cd537eac20758967421f555717d8429ec2ccfac3c6c1dc64345f095b01"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "NC:nocturne": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": true,
+              "fingerprint": "1e0e5a99c3ae",
+              "java": "http",
+              "play": {
+                "seconds": 2.240726,
+                "peak": 797,
+                "via": "NC"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 10009733,
+                  "seconds": 248.47673469387755,
+                  "bitrate": 320000,
+                  "audio": "979ffe92f743c42885ebdef326a691dbbfb0594a7aac341f91623d6ceedf5380",
+                  "sha256": "b70cc9b605a35df8c1cc82989fd20b78a7c3668a8eea7c020a2ad39e20863af6"
+                },
+                "bytes": 10009733,
+                "format": "mp3",
+                "lyrics": "lrc",
+                "via": "NC",
+                "reopened": {
+                  "seconds": 2.275556,
+                  "peak": 797,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 9940158,
+                "seconds": 248.47673469387755,
+                "bitrate": 320000,
+                "audio": "979ffe92f743c42885ebdef326a691dbbfb0594a7aac341f91623d6ceedf5380",
+                "sha256": "9e259a7f72e70ce550f6143c8bebb1f70e321fef81703a74336d453e0665fb98"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "direct-hot": {
+      "date": "2026-12-17T15:05:46.844Z",
+      "downloadFirst": false,
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 128000,
+      "downloadLyrics": false,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "MG:new@3": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 3,
+              "flag": false,
+              "fingerprint": "ed130f260a7e",
+              "java": "https",
+              "play": {
+                "seconds": 2.281361,
+                "peak": 844,
+                "via": "MG"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 3434459,
+                  "seconds": 214.54367346938776,
+                  "bitrate": 128000,
+                  "audio": "25ab4c986db422759b181b481691aa7a774cab4269a0fe301b16952f8992ad3c",
+                  "sha256": "6f9a0efc0f88250c32f0131577863ebcbcd378120cf899c33b31714f12d08b29"
+                },
+                "bytes": 3434459,
+                "format": "mp3",
+                "via": "MG",
+                "reopened": {
+                  "seconds": 2.281361,
+                  "peak": 563,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "transfer"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "HF:hotSongs@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "5f8b9227a220",
+              "java": "http",
+              "play": {
+                "seconds": 2.223311,
+                "peak": 656,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 2238789,
+                  "seconds": 139.88571428571427,
+                  "bitrate": 128000,
+                  "audio": "4fd4fa51a02cf6d73902c1d59c5c8a3590460fa35f4659b8ca0df30a0c29ac61",
+                  "sha256": "35a55a843bc1c24b80cb814534f089514338e8fd33faa78956fb8a6e51e67cab"
+                },
+                "bytes": 2238789,
+                "format": "mp3",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.281361,
+                  "peak": 656,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 2238789,
+                "seconds": 139.88571428571427,
+                "bitrate": 128000,
+                "audio": "4fd4fa51a02cf6d73902c1d59c5c8a3590460fa35f4659b8ca0df30a0c29ac61",
+                "sha256": "d88d4fb83f1882c66ec1b948841d9ff345c94b209d49107e4d1608d096ea8712"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "GG:hotSongs@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "4fc77024233d",
+              "java": "https",
+              "play": {
+                "seconds": 2.020136,
+                "peak": 656,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 9219324,
+                  "seconds": 230.4522448979592,
+                  "bitrate": 320000,
+                  "audio": "0b00ae7ec696ce8389bbe47940a428f8c42442aab37350ef4184515ac3f95dd8",
+                  "sha256": "c5d4deb5193499fc6e00865d7b73ec9e8cef49cd1d357ff6c70a6ffcdd94d9f7"
+                },
+                "bytes": 9219324,
+                "format": "mp3",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.263946,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 76979,
+                "seconds": 12.773877551020409,
+                "bitrate": 48000,
+                "audio": "25d5097ca9b0f009d59d988a6422e59d103b6474df31d609ba3fce0e9a24f67b",
+                "sha256": "539528d9414a0edc49badafec1ce2f62426d22599295e0c5643c460582b67764"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "direct-control": {
+      "date": "2026-12-17T15:06:30.868Z",
+      "downloadFirst": false,
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 320000,
+      "downloadLyrics": true,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "NC:nightSong": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": true,
+              "fingerprint": "57130112386d",
+              "java": "http",
+              "play": {
+                "seconds": 2.281361,
+                "peak": 703,
+                "via": "NC"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 9641173,
+                  "seconds": 237.50530612244899,
+                  "bitrate": 320000,
+                  "audio": "f7cf2b8aea71ad0a3df4e9d6a07efb9f5b7d6071f5fa6b7d96be8cb05fff97b5",
+                  "sha256": "9af92c49f2910c4678777a97a07b653c6fc723047778303140f45c96dda1b33d"
+                },
+                "bytes": 9641173,
+                "format": "mp3",
+                "lyrics": "lrc",
+                "via": "NC",
+                "reopened": {
+                  "seconds": 2.281361,
+                  "peak": 703,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 9501301,
+                "seconds": 237.50530612244899,
+                "bitrate": 320000,
+                "audio": "f7cf2b8aea71ad0a3df4e9d6a07efb9f5b7d6071f5fa6b7d96be8cb05fff97b5",
+                "sha256": "579c063d6de7a3f2f799561a7bd7b0c960557868c6f2215ae975054a4c45db4a"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "NC:programSearch@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "0b53a7576734",
+              "java": "http",
+              "play": {
+                "seconds": 2.220408,
+                "peak": 375,
+                "via": "NC"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 5353238,
+                  "seconds": 130.6122448979592,
+                  "bitrate": 320000,
+                  "audio": "95c8f0bf60b96becb437ec26e44759c1efbfd609213e192b5a3f23b5116aece3",
+                  "sha256": "a440ffdcbb6d90c350e3d73350f682d9d1c6a6f6d6ad7ca7b06c77c783258759"
+                },
+                "bytes": 5353238,
+                "format": "mp3",
+                "via": "NC",
+                "reopened": {
+                  "seconds": 2.281361,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 5225578,
+                "seconds": 130.6122448979592,
+                "bitrate": 320000,
+                "audio": "95c8f0bf60b96becb437ec26e44759c1efbfd609213e192b5a3f23b5116aece3",
+                "sha256": "25bab0020005d207d76f8821002b0a054f083bb0680df2e98475bfce97ba64a5"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "org-voice": {
+      "date": "2026-12-17T14:48:56.262Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 320000,
+      "downloadLyrics": true,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "ME:programSearch@3": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 3,
+              "flag": false,
+              "fingerprint": "d4f31b74cc30",
+              "java": "InvalidResourceException",
+              "play": {
+                "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+              },
+              "download": {
+                "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "resolver"
+              },
+              "sameFile": false
+            }
+          ]
+        },
+        "XM:saved@2": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 2,
+              "flag": false,
+              "fingerprint": "8d23e5b1f98b",
+              "java": "empty",
+              "play": {
+                "error": "来源地址已失效"
+              },
+              "download": {
+                "error": "来源地址已失效"
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "resolver"
+              },
+              "sameFile": false
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "org-classic": {
+      "date": "2026-12-17T14:45:11.490Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 320000,
+      "downloadLyrics": true,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "KG:new@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": true,
+              "fingerprint": "0c252e5ec8c2",
+              "java": "http",
+              "play": {
+                "seconds": 2.281361,
+                "peak": 94,
+                "via": "KG"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 4062353,
+                  "seconds": 253.85795918367347,
+                  "bitrate": 128000,
+                  "sha256": "b5b6798e0e260ec7b4767c79907488739ec2a9841da5c9a287544573db7ae96e"
+                },
+                "bytes": 4062353,
+                "format": "mp3",
+                "lyrics": "krc",
+                "via": "KG",
+                "reopened": {
+                  "seconds": 2.220408,
+                  "peak": 94,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed"
+              },
+              "sameFile": false
+            }
+          ]
+        },
+        "QQ:search@5": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 5,
+              "flag": false,
+              "fingerprint": "f112a45c1d1b",
+              "java": "http",
+              "play": {
+                "seconds": 2.020136,
+                "peak": 375,
+                "via": "QQ"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 1328994,
+                  "seconds": 108.64616780045351,
+                  "bitrate": 96279.14368054071,
+                  "sha256": "edc98af91aa8ebb5eeaf32d9906c26ae8a0d38600bc403e5dc50486fdb54d585"
+                },
+                "bytes": 1328994,
+                "format": "m4a",
+                "via": "QQ",
+                "reopened": {
+                  "seconds": 2.243634,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed"
+              },
+              "sameFile": false
+            }
+          ]
+        },
+        "KW:instrumental@10": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 10,
+              "flag": false,
+              "fingerprint": "c995e0979e7a",
+              "java": "http",
+              "play": {
+                "seconds": 2.179773,
+                "peak": 844,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 8819182,
+                  "seconds": 220.4473469387755,
+                  "bitrate": 320000,
+                  "sha256": "c59227b04c365ff6dc1ee4f71117855e1c370648b20fd25aee2ea9f1fbdf9bf9"
+                },
+                "bytes": 8819182,
+                "format": "mp3",
+                "lyrics": "lrcx",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.240726,
+                  "peak": 844,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 8819182,
+                "seconds": 220.4473469387755,
+                "bitrate": 320000,
+                "sha256": "c59227b04c365ff6dc1ee4f71117855e1c370648b20fd25aee2ea9f1fbdf9bf9"
+              },
+              "sameFile": true
+            }
+          ]
+        },
+        "QI:search@2": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 2,
+              "flag": false,
+              "fingerprint": "7697cf444a76",
+              "java": "https",
+              "play": {
+                "seconds": 2.240726,
+                "peak": 703,
+                "via": "QI"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 13522193,
+                  "seconds": 338.0244897959184,
+                  "bitrate": 320000,
+                  "sha256": "a06b92921fc654844a602721893cb49871b52ab6d5eefd53495be50ef86fdb81"
+                },
+                "bytes": 13522193,
+                "format": "mp3",
+                "lyrics": "lrc",
+                "via": "QI",
+                "reopened": {
+                  "seconds": 2.261043,
+                  "peak": 703,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 5408978,
+                "seconds": 338.0244897959184,
+                "bitrate": 128000,
+                "sha256": "ffc67edaeec98b6859a1f855bbfe3a81c46bf96f4a5ca3379ba41f6aec420b6e"
+              },
+              "sameFile": false
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "org-extra": {
+      "date": "2026-12-17T14:47:09.245Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 320000,
+      "downloadLyrics": true,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "FS:search@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "97f186006466",
+              "java": "http",
+              "play": {
+                "seconds": 2.263946,
+                "peak": 469,
+                "via": "FS"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 788449,
+                  "seconds": 49.24081632653061,
+                  "bitrate": 128000,
+                  "sha256": "40a6c378e48251a1d2848ae667c9731e7da637ad3222ab8fd7320a3a56b40bdc"
+                },
+                "bytes": 788449,
+                "format": "mp3",
+                "via": "FS",
+                "reopened": {
+                  "seconds": 2.281361,
+                  "peak": 469,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 788449,
+                "seconds": 49.24081632653061,
+                "bitrate": 128000,
+                "sha256": "40a6c378e48251a1d2848ae667c9731e7da637ad3222ab8fd7320a3a56b40bdc"
+              },
+              "sameFile": true
+            }
+          ]
+        },
+        "FA:hotSongs@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "872261620421",
+              "java": "https",
+              "play": {
+                "seconds": 2.220408,
+                "peak": 3797,
+                "via": "FA"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 10485723,
+                  "seconds": 257.9591836734694,
+                  "bitrate": 320000,
+                  "sha256": "7309ff5d62440e02585c8fdb847c449b21bb743819abd0ab1abf683f4a494acc"
+                },
+                "bytes": 10485723,
+                "format": "mp3",
+                "via": "FA",
+                "reopened": {
+                  "seconds": 2.223311,
+                  "peak": 8484,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 10485723,
+                "seconds": 257.9591836734694,
+                "bitrate": 320000,
+                "sha256": "7309ff5d62440e02585c8fdb847c449b21bb743819abd0ab1abf683f4a494acc"
+              },
+              "sameFile": true
+            }
+          ]
+        },
+        "LZ:newAlbum@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "86b700fab5db",
+              "java": "https",
+              "play": {
+                "seconds": 2.257333,
+                "peak": 375,
+                "via": "LZ"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 2599873,
+                  "seconds": 317.31333333333333,
+                  "bitrate": 64026.707565602876,
+                  "sha256": "5c9310646308fdcb1543d6faabbf321f544324a087036349e74901d34dd2b166"
+                },
+                "bytes": 2599873,
+                "format": "m4a",
+                "lyrics": "json",
+                "via": "LZ",
+                "reopened": {
+                  "seconds": 2.258667,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed"
+              },
+              "sameFile": false
+            }
+          ]
+        },
+        "BI:recommended@1": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "5992807e8501",
+              "java": "https",
+              "play": {
+                "seconds": 2.16,
+                "peak": 8438,
+                "via": "BI"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 2728871,
+                  "seconds": 112.7699375,
+                  "bitrate": 192033.09392629575,
+                  "sha256": "6ef8639166d02cd94f2167ab8752813cae9bb3811e55ad4fa3f3916feafff4e3"
+                },
+                "bytes": 2728871,
+                "format": "m4a",
+                "via": "BI",
+                "reopened": {
+                  "seconds": 2.28,
+                  "peak": 6703,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 2728871,
+                "seconds": 112.7699375,
+                "bitrate": 192033.09392629575,
+                "sha256": "6ef8639166d02cd94f2167ab8752813cae9bb3811e55ad4fa3f3916feafff4e3"
+              },
+              "sameFile": true
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    },
+    "matched-core": {
+      "date": "2026-12-17T14:56:52.378Z",
+      "javaResolvers": true,
+      "packaged": false,
+      "autoSwitch": false,
+      "downloadSwitch": false,
+      "playQuality": 128000,
+      "downloadQuality": 320000,
+      "downloadLyrics": true,
+      "mvQuality": 720,
+      "mvDownloadQuality": 720,
+      "results": {
+        "MG:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "b4afd8d6a1ea",
+              "java": "https",
+              "play": {
+                "seconds": 2.240726,
+                "peak": 94,
+                "via": "MG"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 4506033,
+                  "seconds": 281.5216326530612,
+                  "bitrate": 128000,
+                  "audio": "345e55a0e2cdceb16d1a379b5664e4cd3bdf99475caa92540cf429a831dc93bb",
+                  "sha256": "2cabba3d4fb9bdd36b6d8676b0cda2e2a40e37ee32c7408bfc4b6fa78cb61ffb"
+                },
+                "bytes": 4506033,
+                "format": "mp3",
+                "lyrics": "mrc",
+                "via": "MG",
+                "reopened": {
+                  "seconds": 2.281361,
+                  "peak": 188,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "error": "Java direct download failed",
+                "stage": "resolver"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "HF:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "92aad099bf93",
+              "java": "http",
+              "play": {
+                "seconds": 2.220408,
+                "peak": 422,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 8924354,
+                  "seconds": 223.0857142857143,
+                  "bitrate": 320000,
+                  "audio": "c1d7e31b0d4ade557e227fc82eea3e8f0fdf4c43dce680cac07a286b564887c4",
+                  "sha256": "09e68de00cd921dd0967e30c15f8b3a64879cf617cde3c2bb84899233c04be68"
+                },
+                "bytes": 8924354,
+                "format": "mp3",
+                "lyrics": "lrcx",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.261043,
+                  "peak": 422,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 8924354,
+                "seconds": 223.0857142857143,
+                "bitrate": 320000,
+                "audio": "c1d7e31b0d4ade557e227fc82eea3e8f0fdf4c43dce680cac07a286b564887c4",
+                "sha256": "41171714e99e1b72fec8cabaafa04d5d7eede7c82a636a08a7b392989521b96a"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        },
+        "GG:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "489827400632",
+              "java": "https",
+              "play": {
+                "seconds": 2.202993,
+                "peak": 375,
+                "via": "KW"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 10890122,
+                  "seconds": 272.2220408163265,
+                  "bitrate": 320000,
+                  "audio": "be20d9808819149ee6ade963d7b8c86ab14929cd2b9d8b63f6179a21527a552e",
+                  "sha256": "1570852da8b2aa7ab135b715b6aa583ef7cf98501be8df5f2a75407f5bf102c0"
+                },
+                "bytes": 10890122,
+                "format": "mp3",
+                "lyrics": "lrcx",
+                "via": "KW",
+                "reopened": {
+                  "seconds": 2.263946,
+                  "peak": 375,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 76979,
+                "seconds": 12.773877551020409,
+                "bitrate": 48000,
+                "audio": "25d5097ca9b0f009d59d988a6422e59d103b6474df31d609ba3fce0e9a24f67b",
+                "sha256": "539528d9414a0edc49badafec1ce2f62426d22599295e0c5643c460582b67764",
+                "error": "invalid duration"
+              },
+              "sameFile": false,
+              "sameAudio": false
+            }
+          ]
+        },
+        "QS:direct": {
+          "attempts": 1,
+          "samples": [
+            {
+              "index": 1,
+              "flag": false,
+              "fingerprint": "2cb4bb2e4913",
+              "java": "https",
+              "play": {
+                "seconds": 2.002721,
+                "peak": 563,
+                "via": "QS"
+              },
+              "download": {
+                "fingerprint": {
+                  "bytes": 7267105,
+                  "seconds": 225.74439909297053,
+                  "bitrate": 256052.66944494445,
+                  "audio": "49eae2fcebabb8781639812123557da867fec0e0aca08e77bd655a33869c2c95",
+                  "sha256": "64654ff4de7ad9ad8eef52865daa41376994cb96eaaf11f0cb1b01d1a812521d"
+                },
+                "bytes": 7267105,
+                "format": "m4a",
+                "via": "QS",
+                "reopened": {
+                  "seconds": 2.240726,
+                  "peak": 563,
+                  "via": "local"
+                }
+              },
+              "javaDownload": {
+                "bytes": 7264981,
+                "seconds": 225.74439909297053,
+                "bitrate": 256052.66944494445,
+                "audio": "49eae2fcebabb8781639812123557da867fec0e0aca08e77bd655a33869c2c95",
+                "sha256": "394084c1486d269a77bfc0efac8aa4a74b1f6cb50bb9e1de11d2039ede9e3db2"
+              },
+              "sameFile": false,
+              "sameAudio": true
+            }
+          ]
+        }
+      },
+      "version": "0.20.0"
+    }
+  }
+}

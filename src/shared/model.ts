@@ -8,6 +8,7 @@ export const entityKey = (t: Pick<Entity, 'kind' | 'id' | 'source'>) =>
   (t.source && t.source !== 'NC' ? t.source + '-' : '') + t.kind + '-' + t.id
 export type GalleryPhoto = { src: string; title: string }
 export type Entity = {
+  plays?: number
   trackCount?: number
   creatorId?: string
   userStats?: { gender?: 'male' | 'female'; fans?: number; following?: number; works?: number }
@@ -43,6 +44,7 @@ export type Track = {
   resourceId?: string
   mvId?: string
   videoPublished?: string
+  plays?: number
   videoPlays?: number
   commentId?: string
   programId?: string
@@ -54,6 +56,12 @@ export type Track = {
   catalogueMatch?: boolean
   replayGain?: number
   albumGain?: number
+  trackPeak?: number
+  albumPeak?: number
+  bpm?: number
+  musicalKey?: string
+  genre?: string
+  energy?: number
   sampleRate?: number
   bitrate?: number
   bitDepth?: number
@@ -63,6 +71,10 @@ export type Track = {
   channels?: number
 }
 export type Local = Track & {
+  fingerprint?: {sample:string;volume?:string}
+  episodeReceipt?:{sha256:string;finished?:number}
+  playbackNotes?: import('./playbackTools').PlaybackNotes
+  chapters?: import('./playbackTools').Mark[]
   coverChecked?: boolean
   qualityChecked?: boolean
   path?: string
@@ -74,6 +86,7 @@ export type Local = Track & {
 export type List = { id: string; title: string; ids: string[]; kind: 'local' | 'collection' }
 export type Job = {
   id: string
+  matchOnly?: boolean
   actualSource?: string
   speed?: number
   actualQuality?: string
@@ -84,6 +97,8 @@ export type Job = {
   previousName?: string
   format?: string
   lyricFormat?: string
+  // Only companion files actually published by this job, relative to its final stem.
+  lyricFiles?: { suffix: string; bytes: number; sha256: string }[]
   title: string
   state: string
   bytes: number
@@ -120,6 +135,7 @@ export const defaults = {
   minimum: 0,
   compact: false,
   reduce: false,
+  reduceListMotion: false,
   language: 'zh',
   autoCheckUpdates: true,
   autoDownloadUpdates: false,
@@ -133,6 +149,7 @@ export const defaults = {
   mvTabEnabled: false,
   userTabEnabled: false,
   smoothPause: false,
+  fadeStop: false,
   keepEffects: true,
   windowSize: 'default',
   uiFont: 'system',
@@ -165,9 +182,15 @@ export const defaults = {
   readable: true,
   spectrumColor: 'follow',
   foliaColor: 'theme',
+  tuneCharacter: 'original',
+  tuneScene: 'auto',
+  tuneKeywordColors: true,
+  tuneKeywords: '爱，梦，星，光，海，love，dream，star，light，sea',
   desktopIndependent: false,
   desktopText: '#f2f5fa',
   desktopAccent: '#83b9ff',
+  appearanceMode: 'theme',
+  blendCover: false,
   followOS: false,
   coverAccent: false,
   proxy: '',
@@ -186,14 +209,18 @@ export const defaults = {
   desc: false,
   downloadLyrics: true,
   downloadLyricTracks: true,
+  verbatimTimeline: true,
   lyricLrcCopy: false,
   wordByWord: true,
   simulateLyrics: true,
   traditionalLyric: false,
   translation: true,
   romaji: false,
+  furigana: false,
+  onlineLyrics: true,
   script: 'original',
   downloadPattern: '{artist} - {title}',
+  customTemplate: '{title} [{id}]',
   duplicate: 'rename',
   concurrency: 2,
   videoVolume: 0.6,
@@ -201,7 +228,7 @@ export const defaults = {
   subtitleSize: 22,
   javaResolvers: true,
   autoSwitch: true,
-  autoUpgrade: false,
+  autoUpgrade: true,
   downloadSwitch: false,
   suggest: true,
   skipFailed: true,
@@ -222,6 +249,8 @@ export const defaults = {
   volumeMode: 'last',
   fixedVolume: 0.9,
   rememberWindow: true,
+  rememberLibraryPage: false,
+  showMotto: false,
   rememberSort: true,
   rememberSources: false,
   defaultSource: 'ALL',
@@ -240,38 +269,74 @@ export const defaults = {
   corners: 'normal',
   wheelStep: 200,
   mediaTimeout: 15,
+  bufferMiB: 4,
+  bufferSeconds: 0,
+  preloadSeconds: 30,
+  restoreOutput: true,
+  pauseOnDisconnect: false,
+  rememberLongMedia: true,
+  privateControls: false,
+  highContrastCaptions: false,
+  diskCache: false,
+  pageSize: 50,
+  commentPageSize: 30,
+  transition: 'normal',
+  crossfadeSeconds: 5,
+  crossfadeCurve: 'power',
+  videoFocus: false,
   videoOnly: false
 }
 export type Prefs = typeof defaults
 export type LxPlayback = { name: string; used: boolean; httpStatus?: number }
 export type State = {
+  home?:import('./home').HomeView
+  podcasts?: import('./podcast').PodcastView
+  stopping?: boolean
+  loadingLyrics?: boolean
+  nextKey?: string
+  transitionFrom?: number
+  // May span several songs when the same WASAPI graph is still running.
+  pcmSession?: number
+  readingDictionary?: string
+  songReadings?: import('../core/japanese').SongReadings
   nativeOutput?: boolean
   lyricFormat?: string
+  lyricGraphic?: number
   lxPlayback?: LxPlayback
   lxSources?: {
     id: string
     name: string
     version: string
     providers: string[]
+    author: string
+    description: string
+    qualities: Record<string, string[]>
     selected: boolean
     enabled: boolean
   }[]
   lxSource?: { name: string; version: string; providers: string[]; enabled: boolean }
+  maximized?: boolean
   materialActive: boolean
   dark: boolean
   updateMessage: string
   wallpaper: string
   scenes: Partial<Record<Scene, Picture>>
   designs: { name: string; value: Picture }[]
-  presets: { name: string; values: typeof sound }[]
+  navigation?: import("../core/libraryPage").LibraryPage
+  libraryRevision?: number
+  catalogRoots: { id: string; name: string }[]
+  presets: { name: string; values: typeof sound; eqOnly?: boolean; legacyName?: string }[]
   deferred?: boolean
+  mePlayback?: 'loading' | 'ready'
   outputInfo?: string
+  outputFallback?: boolean
+  deviceMissing?: boolean
   embeddedSource?: string
   actualSource?: string
   handoff?: string
   actualRecording?: Track
   actualQuality?: string
-  cues: { start: number; end: number; text: string }[]
+  tools?: import('./playbackTools').PlaybackTools
   partial: string[]
   partialPages?: Record<string, number[]>
   favorites: Entity[]
@@ -291,6 +356,7 @@ export type State = {
   time: number
   duration: number
   error: string
+  playbackErrorId?: string
   canUndo: boolean
   desktop: boolean
   mini: boolean
@@ -312,7 +378,7 @@ export const empty = (): State => ({
   scenes: {},
   designs: [],
   presets: [],
-  cues: [],
+  catalogRoots: [],
   partial: [],
   favorites: [],
   themeStars: [],
@@ -347,10 +413,22 @@ export const empty = (): State => ({
 export type Clock = { session: number; time: number; duration: number; bins: number[]; peak: number }
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
 export type LxCommand =
-  | { type: 'lxSelect' | 'lxDelete'; id: string }
-  | { type: 'lxImport' | 'lxRemove' | 'lxToggle' }
-  | { type: 'lxImportUrl'; url: string }
+  | { type: 'lxSelect' | 'lxDelete' | 'lxVerify'; id: string }
+  | { type: 'lxRemove' | 'lxToggle' }
+  | { type: 'lxImport'; feedback?: boolean; activate?: boolean }
+  | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
+  | { type: 'lxExport'; feedback?: boolean; id?: string }
 export type Command =
+  | { type:'libraryPage'; navigation: import('../core/libraryPage').LibraryPage }
+  | { type:'motto' }
+  | { type: 'saveImage'; src: string }
+  | { type: 'catalogRoots'; action: 'add'|'remove'|'scan'; id?: string }
+  | import('./home').HomeCommand
+  | import('./podcast').PodcastCommand
+ | import('./playbackTools').CaptionCorrection
+ | {type:'measurement';session:number;lufs:number;peak:number;wave:number[];bpm?:number;musicalKey?:string}
+ | {type:'albumMeasurement';session:number;lufs:number;peak:number;members:string[]}
+  | import('./playbackTools').ToolCommand
   | { type: 'closeChoice'; action: 'hide' | 'mini' | 'exit'; remember: boolean }
   | { type: 'aboutLink'; target: 'project' | 'issues' | 'java' | 'license' | 'notices' | 'guide' }
   | import('../core/lists').ListEdit
@@ -385,6 +463,7 @@ export type Command =
   | {
       type:
         | 'toggle'
+        | 'stop'
         | 'next'
         | 'previous'
         | 'undo'
@@ -420,17 +499,33 @@ export type Command =
         | 'relinkFolder'
         | 'retryJobs'
         | 'recenter'
+        | 'streamMetrics'
+        | 'importReadings'
         | 'cacheUsage'
+        | 'cacheLocation'
+        | 'chooseCacheFolder'
+        | 'defaultCacheFolder'
         | 'clearCache'
         | 'openLyrics'
         | 'updates'
     }
+  | { type: 'fontList' | 'fontImport' | 'fontSystem' }
+  | { type: 'fontDelete'; id: string }
   | LxCommand
   | { type: 'switchSource'; session: number; token: string; id: string; quality?: AudioLevel }
   | { type: 'settings'; patch: Partial<Prefs> }
   | { type: 'seek'; time: number; session: number }
+  | {
+      type: 'saveReadings'
+      track: string
+      dictionary: string
+      mode: import('../core/japanese').ReadingMode
+      corrections: string
+    }
+  | { type: 'exportReadings'; dictionary: string }
+  | { type: 'lyricGraphic'; session: number; revision: number }
   | { type: 'lyricText'; session: number }
-  | { type: 'create'; name: string }
+  | { type: 'create'; name: string; fromQueue?: boolean }
   | {
       type:
         | 'delete'
@@ -438,6 +533,7 @@ export type Command =
         | 'select'
         | 'reveal'
         | 'download'
+        | 'downloadAlternative'
         | 'playMv'
         | 'downloadMv'
         | 'downloadLyric'
@@ -462,7 +558,9 @@ export type Command =
     }
 export type TrackTool = 'comments' | 'sheets' | 'mv' | 'info' | 'style'
 export type Bridge = {
-  tray: (action: import('./tray').TrayAction) => void
+  onDecision: (cb: (request: import('./decision').DecisionRequest) => void) => () => void
+  answerDecision: (token: string, answer: import('./decision').DecisionAnswer) => void
+  tray: (action: import('./tray').TrayAction, value?: number) => void
   onTray: (cb: (view: import('./tray').TrayView | null) => void) => () => void
   desk: (event: import('../core/desktop').DeskAction) => void
   onMiniLayout: (cb: (layout: import('../core/mini').MiniLayout) => void) => () => void
@@ -476,7 +574,9 @@ export type Bridge = {
   onWarmAudio: (cb: (item: { id: string; session: number; cancel?: boolean }) => void) => () => void
   audioWarmed: (id: string, ok: boolean) => void
   cancelSources: (token: string) => void
+  captions: (revision:number) => Promise<import('./playbackTools').SubtitleRow[][]>
   initial: () => Promise<State>
+  outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
   endpoints: () => Promise<import('./output').Endpoint[]>
   send: (c: Command) => Promise<string>
   onState: (cb: (state: State) => void) => () => void
@@ -488,7 +588,7 @@ export type Bridge = {
   onProbe: (cb: (probe: { id: number; track?: Track }) => void) => () => void
   probed: (id: number, ok: boolean) => void
   onSeek: (cb: (p: { session: number; time: number }) => void) => () => void
-  report: (session: number, event: 'ended' | 'failed' | 'started', error?: string) => void
+  report: (session: number, event: 'ended' | 'failed' | 'started' | 'advance', error?: string) => void
   recommendationTags: (
     kind: string,
     source: string,
@@ -524,7 +624,7 @@ export type Bridge = {
     page: number,
     source?: string,
     retry?: boolean,
-    options?: { category?: string; tool?: boolean }
+    options?: { category?: string; tool?: boolean; fromPlayer?: boolean }
   ) => Promise<
     {
       items: Entity[]

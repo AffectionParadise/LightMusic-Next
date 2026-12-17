@@ -22,7 +22,10 @@ export const fonts = [
     file: 'fusion-pixel-12px-monospaced-zh_hans.ttf'
   }
 ] as const
+export type FontItem = { key: string; name: string }
 export function fontFamily(key: string) {
+  if (/^local:[\p{L}\p{M}\p{N} ._&()+,'@!#™®·-]{1,180}$/u.test(key)) return key.slice(6).trim() || undefined
+  if (/^file:[a-f0-9]{64}$/.test(key)) return 'LM File ' + key.slice(5)
   return fonts.find((font) => font.key === key)?.family
 }
 export function lyricFamily(p: { uiFont: string; lyricFont: string }) {

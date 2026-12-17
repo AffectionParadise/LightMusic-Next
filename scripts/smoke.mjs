@@ -10,16 +10,19 @@ import {
   readFileSync,
   createReadStream,
   mkdtempSync,
-  mkdirSync
+  mkdirSync,
+  realpathSync,
+  rmSync
 } from 'node:fs'
 import { resolve, join, dirname, basename } from 'node:path'
-const zip = resolve('dist/LightMusic-Electron-win-x64.zip')
+const zip = resolve('dist/LightMusic-Next-win-x64.zip')
 const sha = createHash('sha256')
 for await (const piece of createReadStream(zip)) sha.update(piece)
 const sum = sha.digest('hex')
 if (sum !== readFileSync(zip + '.sha256', 'utf8').split(' ')[0]) throw Error('包校验失败')
-mkdirSync('.scratch', { recursive: true })
-const workspace = mkdtempSync(resolve('.scratch/解压 验收-'))
+mkdirSync('.scratch/runs', { recursive: true })
+const runs = realpathSync('.scratch/runs')
+const workspace = mkdtempSync(join(runs, '解压 验收-'))
 const target = join(workspace, '轻音')
 for (const file of [
   'portable.flag',
@@ -67,11 +70,15 @@ await update.replace(target, stage, async () => {
   for (const file of ['/out/folia/index.html', '/out/folia/licenses/folium/catalog.json']) {
     if (!bundled.includes(file)) throw Error('缺少内置动效文件 ' + file)
   }
+  if (!bundled.some((file) => /^\/out\/folia\/assets\/fusion-pixel-10px-[\w-]+\.fpx$/.test(file)))
+    throw Error('Missing Tune pixel font')
+  for (const font of ['ark-pixel', 'boutique-bitmap-9x9', 'fusion-pixel', 'galmuri'])
+    statSync(join(target, 'resources/assets/folia/tune', font + '-OFL.txt'))
   console.log('Verified SHA-256 and unpacked into', target)
   execFileSync(
     process.execPath,
     [
-      'tests/app.mjs',
+      'tests/e2e/app.mjs',
       '--packaged',
       ...process.argv.slice(2).filter((x) => ['--layout', '--styles', '--wasapi'].includes(x))
     ],
@@ -84,3 +91,7 @@ await update.replace(target, stage, async () => {
   return existsSync(ack) && readFileSync(ack, 'utf8') === version
 })
 console.log('PASS actual ZIP verified, started, acknowledged and retained original portable data')
+// Failures retain their artifacts. Only remove the successful test's own temporary tree.
+if (dirname(workspace) === runs && realpathSync(workspace) === workspace) {
+  rmSync(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
+}

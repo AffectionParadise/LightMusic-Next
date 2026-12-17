@@ -51,12 +51,12 @@ function delayed(lines: Line[], subs: Line[]) {
   if (match || repeats(start) >= repeats(start + 1) + 2)
     for (let i = 1; i < subs.length; i++) subs[i].time = lines[start + i - 1].time
 }
-export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman') {
+export function align(lines: Line[], subtitles: Line[], key: 'sub' | 'roman' | 'kana') {
   // Real word clocks belong to the secondary track. Only correct offsets on untimed text.
   if (!subtitles.some((l) => l.words.length)) delayed(lines, subtitles)
   function attach(line: Line, track: Line) {
     line[key] = track.text
-    if (track.words.length) line[key === 'sub' ? 'subWords' : 'romanWords'] = track.words
+    if (key !== 'kana' && track.words.length) line[key === 'sub' ? 'subWords' : 'romanWords'] = track.words
   }
   const rows = subtitles.filter((l) => l.text)
   const n = lines.length,

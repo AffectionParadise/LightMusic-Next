@@ -1,0 +1,283 @@
+import { expect, it, vi } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { defaults, type Prefs } from '../../src/shared/model'
+import { update } from '../../src/main/preferences/preferences'
+import { Library } from '../../src/main/library/library'
+import { startPreferences, readBehavior } from '../../src/core/behavior'
+import { resolvePalette } from '../../src/core/palette'
+import { settingHelp } from '../../src/renderer/src/features/settings/settingHelp'
+import { trimCache } from '../../src/main/system'
+import { cacheLocation } from '../../src/main/preferences/cacheLocation'
+import { AudioCache, MiB } from '../../src/main/playback/mediaBuffer'
+import { timeline } from '../../src/core/lyrics'
+import { furiganaFor, needsFurigana } from '../../src/core/furigana'
+import catalog from '../../src/shared/catalog.json'
+vi.mock('electron', () => ({ dialog: {}, shell: {} }))
+
+const alternate: Partial<Prefs> = {
+  volume: 0.6,
+  playQuality: 128000,
+  downloadQuality: 'hires',
+  mvQuality: 1080,
+  mvDownloadQuality: 720,
+  mode: 101,
+  theme: 'day',
+  style: 'sonnet',
+  language: 'en',
+  windowSize: '1200',
+  uiFont: 'sourcehan',
+  lyricFont: 'system',
+  deskMode: 'dual',
+  miniEdge: 'left',
+  close: 'mini',
+  material: 'mica',
+  spectrumColor: 'mono',
+  foliaColor: 'cover',
+  tuneCharacter: 'folia',
+  tuneScene: 'snow',
+  tuneKeywords: '冬，雪，snow',
+  desktopText: '#00ff00',
+  desktopAccent: '#0000ff',
+  appearanceMode: 'light',
+  proxy: 'http://127.0.0.1:8081',
+  cachePolicy: 'manual',
+  device: 'test-device',
+  nativeDevice: '{0.0.0.00000000}.{00000001-1000-0001-0001-000000000001}',
+  output: 'shared',
+  depth: 'S16LE',
+  sort: 'album',
+  script: 'cn',
+  downloadPattern: '{title}',
+  customTemplate: '{id} {title}',
+  duplicate: 'skip',
+  videoMode: 'next',
+  doubleClick: 'next',
+  startup: 'main',
+  volumeMode: 'fixed',
+  defaultSource: 'NC',
+  lyricAlign: 'center',
+  deskAlign: 'left',
+  deskBackground: 'contrast',
+  corners: 'large',
+  transition: 'crossfade',
+  crossfadeCurve: 'linear',
+  spectrumType: 'wave',
+  spectrumResponse: 'fast',
+  pageSize: 20,
+  commentPageSize: 20,
+  spectrumFps: 60,
+  rate: 48000,
+  videoVolume: 0.2,
+  fixedVolume: 0.3,
+  echo: 0.3,
+  low: 16000,
+  centers: [200, 600, 800, 1200, 3000],
+  widths: [100, 250, 600, 800, 1000],
+  eq: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  peaks: [1, 2, 3, 4, 5],
+  taps: [1, 0.5],
+  speed: 1.25,
+  videoSpeed: 1.25,
+  offset: 0.2,
+  subtitleOffset: -0.5
+}
+const keys = Object.keys(defaults) as (keyof Prefs)[]
+function alternative(key: keyof Prefs) {
+  const initial = defaults[key]
+  if (key.startsWith('key')) return 'Ctrl+Shift+F12'
+  if (typeof initial === 'boolean') return !initial
+  return alternate[key] ?? (typeof initial === 'number' ? initial + 1 : undefined)
+}
+it.each(keys)('accepts and restores %s, with Chinese and English help', (key) => {
+  const prefs = structuredClone(defaults)
+  if (key === 'firLatency') prefs.taps = [0,1]
+  const value = alternative(key)
+  expect(value).toBeDefined()
+  expect(value).not.toEqual(defaults[key])
+  update(prefs, { [key]: value })
+  expect(prefs[key]).toEqual(value)
+  const restored = structuredClone(defaults)
+  update(restored, JSON.parse(JSON.stringify(prefs)))
+  expect(restored[key]).toEqual(value)
+  expect(settingHelp(key, false)).toMatch(/[一-龥]/)
+  expect(settingHelp(key, true)).toMatch(/[a-z]/i)
+})
+it('persists all preferences through the real library serializer together', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'prefs-'))
+  const lib = new Library(dir)
+  for (const k of keys) if (!k.startsWith('key')) update(lib.s.prefs, { [k]: alternative(k) })
+  update(lib.s.prefs, { keyNext: 'Ctrl+Shift+F12' })
+  lib.save()
+  const restored = new Library(dir).s.prefs
+  for (const k of keys) expect(restored[k], k).toEqual(lib.s.prefs[k])
+  startPreferences(restored)
+  expect(restored).toMatchObject({ sort: '', desc: false, volume: 0.3, mute: false })
+})
+
+it('migrates the former traditional script value into a separate switch', () => {
+  const p = structuredClone(defaults)
+  update(p, { script: 'tw' })
+  expect(p).toMatchObject({ script: 'original', traditionalLyric: true })
+})
+it('applies history limits immediately and keeps more than 100 category searches on restart', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'history-'))
+  const lib = new Library(dir)
+  const names = Array.from({ length: 150 }, (_, i) => 'track ' + i)
+  lib.s.history = names
+  lib.s.searches = names
+  lib.s.catalogSearches.album = names
+  update(lib.s.prefs, { historyLimit: 10, searchLimit: 125 })
+  lib.limitHistory()
+  expect(lib.s.history).toEqual(names.slice(0, 10))
+  expect(lib.s.searches).toEqual(names.slice(0, 125))
+  lib.save()
+  expect(new Library(dir).s.catalogSearches.album).toEqual(names.slice(0, 125))
+})
+
+it('maps Java theme mode, source, list animation, template and timed lyrics independently', () => {
+  const p = structuredClone(defaults)
+  readBehavior(
+    {
+      themeSettings: { mode: 'AUTO', source: 2, reduceMotion: false },
+      reduceListMotion: true,
+      sortOrder: 1,
+      verbatimTimeline: false,
+      behavior: {
+        downloadTemplate: '{title} - {artist}',
+        customTemplate: '{title} [{id}]',
+        sortMethod: 300
+      }
+    },
+    p
+  )
+  expect(p).toMatchObject({
+    appearanceMode: 'auto',
+    blendCover: true,
+    coverAccent: true,
+    reduce: false,
+    reduceListMotion: true,
+    verbatimTimeline: false,
+    downloadPattern: '{title} - {artist}',
+    customTemplate: '{title} [{id}]',
+    sort: 'album',
+    desc: true
+  })
+})
+it('applies light, dark, system and automatic modes and distinguishes cover from blend', () => {
+  const t = catalog.themes[0]
+  const p = { ...defaults }
+  expect(resolvePalette(t, p, false)).toBe(t)
+  expect(resolvePalette(t, { ...p, appearanceMode: 'light' }, true).mode).toBe('LIGHT')
+  expect(resolvePalette(t, { ...p, appearanceMode: 'dark' }, false).mode).toBe('DARK')
+  expect(resolvePalette(t, { ...p, followOS: true }, false).mode).toBe('LIGHT')
+  expect(resolvePalette(t, { ...p, followOS: true }, true).mode).toBe('DARK')
+  expect(resolvePalette(t, { ...p, appearanceMode: 'auto' }, true, '', true).mode).toBe('LIGHT')
+  expect(resolvePalette(t, { ...p, appearanceMode: 'auto' }, false, '', false).mode).toBe('DARK')
+  p.coverAccent = true
+  expect(resolvePalette(t, p, true)).toBe(t)
+  const cover = resolvePalette(t, p, true, '#ff0000')
+  const blend = resolvePalette(t, { ...p, blendCover: true }, true, '#ff0000')
+  expect(cover.background).not.toBe(t.background)
+  expect(blend.background).toBe(t.background)
+  expect(blend.colors.accent).not.toBe(cover.colors.accent)
+  expect(blend.colors.accent).not.toBe(t.colors.accent)
+})
+it('preserves zero limits, arbitrary MiB values and Java overflow-only cleanup', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'clear-if-over-'))
+  const p = structuredClone(defaults)
+  update(p, { cacheLimit: 50, historyLimit: 0, searchLimit: 0 })
+  expect(p).toMatchObject({ cacheLimit: 50, historyLimit: 0, searchLimit: 0 })
+  update(p, { cacheLimit: 0 })
+  update(p, { cacheLimit: -1 })
+  expect(p.cacheLimit).toBe(0)
+  const a = join(dir, 'a'.repeat(64) + '.wav')
+  const b = join(dir, 'b'.repeat(64) + '.wav')
+  writeFileSync(a, Buffer.alloc(MiB))
+  expect(trimCache(dir, 1, '', true)).toBe(0)
+  writeFileSync(b, Buffer.alloc(MiB))
+  expect(trimCache(dir, 1, '', true)).toBe(2 * MiB)
+  expect(existsSync(a) || existsSync(b)).toBe(false)
+})
+
+it('keeps the cache local and falls back safely when a chosen folder is missing', () => {
+  const profile = mkdtempSync(join(tmpdir(), 'cache-location-'))
+  const folder = join(profile, 'external')
+  mkdirSync(folder)
+  const location = cacheLocation(profile)
+  expect(() => location.choose('../missing')).toThrow()
+  location.choose(folder)
+  expect(location.info().active).not.toBe(location.info().next)
+  expect(cacheLocation(profile).info().active).toBe(join(folder, 'LightMusic Media Cache'))
+  location.choose('')
+  expect(cacheLocation(profile).info().active).toBe(join(profile, 'media-cache'))
+  writeFileSync(join(profile, 'media-directory.json'), JSON.stringify(join(profile, 'missing')))
+  expect(cacheLocation(profile).info()).toMatchObject({ unavailable: true, custom: false })
+  expect(existsSync(join(profile, 'missing'))).toBe(false)
+})
+it('evicts the oldest unused stream on limit reduction and rejects oversize writes', async () => {
+  const cache = new AudioCache(mkdtempSync(join(tmpdir(), 'cache-size-')))
+  const response = () => new Response(null, { headers: { 'content-length': String(MiB) } })
+  for (const k of ['one', 'two']) {
+    const w = await cache.begin(k, response(), k)
+    expect(w).toBeDefined()
+    await w!.write(new Uint8Array(MiB))
+    await w!.finish(true)
+  }
+  cache.setLimit(1)
+  expect(await cache.hit('one', null)).toBeUndefined()
+  const hit = await cache.hit('two', null)
+  expect((await hit?.response.arrayBuffer())?.byteLength).toBe(MiB)
+  expect(
+    await cache.begin(
+      'oversize',
+      new Response(null, { headers: { 'content-length': String(2 * MiB) } }),
+      ''
+    )
+  ).toBeUndefined()
+})
+
+it('keeps Folia clocks and original text while adding kana to the subtitle group', () => {
+  const line = {
+    time: 0,
+    text: '空を見る',
+    words: [{ text: '空を見る', startTime: 0, endTime: 2 }],
+    roman: 'sora o miru',
+    sub: '看天空',
+    furigana: [
+      { start: 0, end: 1, reading: 'そら' },
+      { start: 2, end: 3, reading: 'み' }
+    ]
+  }
+  const [shown] = timeline([line], 3).lines
+  expect(shown.fullText).toBe(line.text)
+  expect(shown.words).toEqual(line.words)
+  expect(shown.translation).toBe('そらをみる\nsora o miru\n看天空')
+})
+
+it('aligns Japanese dictionary readings to kanji while keeping kana, emoji, unknowns and translations intact', () => {
+  const text = '🎵食べ物を今日の夜に／今天天气很好'
+  const spans = furiganaFor(
+    text,
+    () => [
+      { surface_form: '食べ物', reading: 'タベモノ' },
+      { surface_form: '今日', reading: 'キョウ' },
+      { surface_form: '夜' }
+    ],
+    false
+  )
+  expect(spans.map((s) => [text.slice(s.start, s.end), s.reading])).toEqual([
+    ['食', 'た'],
+    ['物', 'もの'],
+    ['今日', 'きょう']
+  ])
+  expect(furiganaFor('作詞：君の歌', () => [{ surface_form: '君', reading: 'キミ' }], true)).toEqual([])
+  expect(furiganaFor('我的家', () => [{ surface_form: '家', reading: 'イエ' }], true)).toEqual([])
+  expect(furiganaFor('食べる', () => [{ surface_form: '食べる', reading: 'タベル' }], false)).toEqual([
+    { start: 0, end: 1, reading: 'た' }
+  ])
+  const line = { time: 1, words: [], text: 'こんにちは', roman: 'supplied' }
+  expect(needsFurigana(line, false)).toBe(false)
+  expect(needsFurigana({ ...line, backing: [{ ...line, text: '春の空' }] }, false)).toBe(true)
+})

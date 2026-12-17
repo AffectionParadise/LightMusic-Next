@@ -2,6 +2,8 @@ import type { Track } from './model'
 
 export type TrayView = {
   track?: Pick<Track, 'id' | 'title' | 'artist' | 'cover'>
+  volume: number
+  mute: boolean
   playing: boolean
   available: boolean
   liked: boolean
@@ -20,6 +22,8 @@ export const trayActions = [
   'ready',
   'dismiss',
   'main',
+  'mute',
+  'volume',
   'toggle',
   'previous',
   'next',

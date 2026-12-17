@@ -1,0 +1,118 @@
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  padding: 10px 2px;
+}
+.photo-grid button {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  padding: 0;
+  background: var(--hover);
+}
+.photo-grid img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.photo-grid button:focus-visible,
+.photo-view button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.photo-view {
+  position: relative;
+  cursor: default;
+  outline: none;
+  margin: auto;
+  width: 94vw;
+  height: 92vh;
+  background: #141519;
+  color: #f9fafb;
+  border: 1px solid #ffffff20;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 0;
+
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.backdrop.photo-backdrop {
+  z-index: 12;
+  cursor: zoom-out;
+  backdrop-filter: blur(10px);
+  background: #090a0cbd;
+}
+.photo-view header,
+.photo-view footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  justify-content: center;
+}
+.photo-view header span {
+  margin-right: auto;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.photo-view button {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  padding: 0 6px;
+}
+.photo-view button:not(:disabled):hover {
+  background: #ffffff20;
+}
+.photo-view button:disabled {
+  opacity: 0.35;
+}
+.photo-view button svg {
+  width: 18px;
+  height: 18px;
+}
+.photo-stage {
+  container-type: size;
+  display: flex;
+  overflow: auto;
+  background: #090a0c;
+}
+.photo-frame {
+  flex: none;
+  margin: auto;
+  overflow: hidden;
+  position: relative;
+}
+.photo-stage img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  cursor: zoom-in;
+  display: block;
+  object-fit: contain;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+}
+.photo-stage p {
+  margin:auto;
+  padding: 20px;
+  text-align: center;
+}
+.discoveryTitle .recommendation-category {
+  field-sizing: content;
+  min-width: 96px;
+  max-width: clamp(145px, 26vw, 340px);
+  text-overflow: ellipsis;
+}
+
+.photo-view footer {flex-wrap:wrap}

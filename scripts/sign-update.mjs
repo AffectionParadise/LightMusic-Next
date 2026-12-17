@@ -7,7 +7,14 @@ import update from '../resources/update.cjs'
 // Only encrypted PKCS#8 leaves memory. The private key never goes into the checkout or CI.
 if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 publisher required')
 const home = join(process.env.LOCALAPPDATA, 'LightMusic-Next', 'publisher')
-const keyPath = join(home, 'update-ed25519.dpapi')
+const nextKey = join(home, 'update-ed25519.dpapi')
+const oldKey = join(
+  process.env.LOCALAPPDATA,
+  ['LightMusic', 'Electron'].join('-'),
+  'publisher',
+  'update-ed25519.dpapi'
+)
+const keyPath = !existsSync(nextKey) && existsSync(oldKey) ? oldKey : nextKey
 const configFile = 'resources/update.json'
 const config = JSON.parse(readFileSync(configFile, 'utf8'))
 const { version, build } = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -56,7 +63,7 @@ if (process.argv[2] === '--init') {
   const key = loadKey()
   if (createPublicKey(key).export(pem) !== config.publicKey) throw Error('Pinned public key does not match')
   const notes = readFileSync('docs/release.md', 'utf8').replaceAll('\r\n', '\n').trim()
-  if (!notes.startsWith('# LightMusic Next ' + version + '\n')) throw Error('Wrong release notes')
+  if (!notes.startsWith('# LightMusic-Next ' + version + '\n')) throw Error('Wrong release notes')
   const published = process.argv.includes('--published')
   let release
   if (published) {

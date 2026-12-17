@@ -1,4 +1,4 @@
-import { readFields, writeFields, verifyFields } from './tagValues'
+import { readFields, writeFields, verifyFields } from './catalogue/tagValues'
 import { tagFields, type TagDetails } from '../shared/tags'
 import { workerData, parentPort } from 'node:worker_threads'
 import { constants } from 'node:fs'
@@ -7,7 +7,42 @@ import { dirname, extname, join } from 'node:path'
 import { File } from 'node-taglib-sharp'
 import { parseFile } from 'music-metadata'
 import type { TagPatch } from '../shared/model'
-const { files, patch } = workerData as { files: string[]; patch?: TagPatch }
+async function saveAndVerify(path: string, patch: TagPatch, download = false) {
+  const file = File.createFromPath(path)
+  // TagLib reads sample entries that music-metadata can miss on some M4A files.
+  let rate = 0,
+    channels = 0
+  try {
+    if (download) {
+      rate = file.properties.audioSampleRate
+      channels = file.properties.audioChannels
+      if (!(rate > 0 && channels > 0)) throw Error('Missing audio stream')
+    }
+    writeFields(file, path, patch)
+    file.save()
+  } finally {
+    file.dispose()
+  }
+  const check = File.createFromPath(path)
+  try {
+    if (
+      download &&
+      (check.properties.audioSampleRate !== rate || check.properties.audioChannels !== channels)
+    )
+      throw Error('Audio parameters changed')
+    verifyFields(check, path, patch)
+  } finally {
+    check.dispose()
+  }
+  const { common } = await parseFile(path)
+  for (const k of ['title', 'album', 'artist'] as const)
+    if (patch[k] !== undefined && (common[k] || '') !== patch[k]) throw Error('Mismatch: ' + k)
+}
+const { files, patch, download } = workerData as {
+  files: string[]
+  patch?: TagPatch
+  download?: boolean
+}
 const results: string[] = []
 const details: TagDetails = { values: {}, read: 0, total: files.length }
 for (const path of files) {
@@ -30,24 +65,16 @@ for (const path of files) {
       continue
     }
     if (before.nlink !== 1) throw Error()
+    // Only the download manager's disposable copy can bypass manual edit backups.
+    if (download) {
+      if (!/\.part\.[^.]+$/i.test(path)) throw Error()
+      await saveAndVerify(path, patch, true)
+      results.push(path)
+      continue
+    }
     await copyFile(path, tmp, constants.COPYFILE_EXCL)
     owned = true
-    const file = File.createFromPath(tmp)
-    try {
-      writeFields(file, path, patch)
-      file.save()
-    } finally {
-      file.dispose()
-    }
-    const check = File.createFromPath(tmp)
-    try {
-      verifyFields(check, path, patch)
-    } finally {
-      check.dispose()
-    }
-    const { common } = await parseFile(tmp)
-    for (const k of ['title', 'album', 'artist'] as const)
-      if (patch[k] !== undefined && (common[k] || '') !== patch[k]) throw Error('Mismatch: ' + k)
+    await saveAndVerify(tmp, patch)
     const now = await lstat(path)
     if (now.mtimeMs !== before.mtimeMs || now.ino !== before.ino || now.size !== before.size) throw Error()
     await copyFile(path, path + '.lightmusic-' + crypto.randomUUID() + '.bak', constants.COPYFILE_EXCL)

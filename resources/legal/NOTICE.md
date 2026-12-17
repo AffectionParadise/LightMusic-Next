@@ -10,13 +10,13 @@ only. The full text is in the accompanying `LICENSE`. The legacy Apache 2.0 text
 
 ## Bundled fonts · 预置字体
 
-LightMusic Next uses HarmonyOS Sans SC Medium and MiSans Demibold under their respective vendor licenses. Source Han Sans CN Medium and Fusion Pixel 12px Mono zh_hans are licensed under SIL OFL 1.1. See [font credits and full license files](../fonts/README.md).
+LightMusic-Next uses HarmonyOS Sans SC Medium and MiSans Demibold under their respective vendor licenses. Source Han Sans CN Medium and Fusion Pixel 12px Mono zh_hans are licensed under SIL OFL 1.1. See [font credits and full license files](../fonts/README.md).
 
 本应用使用 HarmonyOS Sans 和 MiSans，保留原厂版权及许可。思源黑体、缝合像素采用 SIL OFL 1.1。随附的 [字体说明](../fonts/README.md) 列出各自的来源及许可。
 
-## LightMusic Next
+## LightMusic-Next
 
-[LightMusic Next source](https://github.com/AffectionParadise/LightMusic-Next) extends the Java application with Electron and React. The light and dark quality artwork under `resources/icon/quality` comes from the Java edition's `icon/quality` directory. This build uses a separate GStreamer process. The following notices describe the upstream distribution and its components.
+[LightMusic-Next source](https://github.com/AffectionParadise/LightMusic-Next) extends the Java application with Electron and React. The light and dark quality artwork under `resources/icon/quality` comes from the Java edition's `icon/quality` directory. This build uses a separate GStreamer process. The following notices describe the upstream distribution and its components.
 
 ## Media playback
 
@@ -41,12 +41,18 @@ See `curl-impersonate/LICENSE` and `curl-impersonate/runtime.sha256` in this JAR
 
 ## Bundled lyric styles
 
-This build includes Folia v0.8.2 at `2ac1f6262d2f9f342217ea7a0b3df5bf63c9f72b` and the official 52Hz v1.0.1 visualizer
+This build includes Folia v0.8.4 at `72aba91dc2cb727eead2769a7adc7b8bb4021517` and the official 52Hz v1.0.1 visualizer
 by Folia Mod Samples. Folia and the 52Hz mod are distributed under the upstream AGPL license in `folia/LICENSE`.
 LightMusic modified the renderer for its embedded playback, font and audio interfaces, transparency, subtitle timing,
 and 52Hz registration on 2026-12-08. The corresponding source contains the upstream snapshot and the build-time changes
-in `third-party/folia/`. On 2026-12-15 LightMusic Electron integrated the visualizers directly, with a local stage,
+in `third-party/folia/`. On 2026-12-15 LightMusic-Next integrated the visualizers directly, with a local stage,
 playback channel and offline fonts. See `src/folia/`, `src/renderer/src/Folia.tsx` and `scripts/folia.mjs`.
+
+On 2026-12-17 LightMusic-Next integrated Tune, its local bitmap loader, scene and character controls,
+and keyword colours. The modified bitmap subset in `fusion-pixel-10px.fpx` is based on Fusion Pixel Font 10px
+(proportional zh_Hans, release 2026.11.10). It includes material from Ark Pixel, Galmuri and BoutiqueBitmap9x9.
+All four SIL Open Font License 1.1 notices accompany the application in [folia/tune](../folia/tune/).
+The conversion notes are in the upstream source archive under `src/components/visualizer/tune/fonts/`.
 
 - [Folia upstream source](https://github.com/chthollyphile/folia-major)
 - [52Hz official mod listing](https://folium-compound.cielaniska.top/?c=visualizer)

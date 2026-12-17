@@ -1,8 +1,8 @@
 # 预置字体与许可 · Bundled fonts and licenses
 
-LightMusic Next 使用下列字体。保留原始字库、版权声明及各自许可。字体不适用应用代码的 AGPL 许可。HarmonyOS Sans 和 MiSans 只随应用提供，不单独发布字体包。
+LightMusic-Next 使用下列字体。保留原始字库、版权声明及各自许可。字体不适用应用代码的 AGPL 许可。HarmonyOS Sans 和 MiSans 只随应用提供，不单独发布字体包。
 
-LightMusic Next uses the fonts below. Keep the original files, copyright notices and licenses together. The code license does not relicense any font. Distribute HarmonyOS Sans and MiSans with this application only, never as standalone fonts.
+LightMusic-Next uses the fonts below. Keep the original files, copyright notices and licenses together. The code license does not relicense any font. Distribute HarmonyOS Sans and MiSans with this application only, never as standalone fonts.
 
 | 字体 · Font | 来源与版权 · Source and copyright | 许可原文 · License |
 | --- | --- | --- |

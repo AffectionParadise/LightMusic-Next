@@ -1,0 +1,1226 @@
+{
+  "version": "0.20.0",
+  "mvQuality": 720,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "javaResolvers": false,
+  "rangeChecks": {
+    "version": "0.20.0",
+    "at": "2026-12-17T13:20:37.126Z",
+    "results": {
+      "NC": {
+        "search": {
+          "rows": 30,
+          "linked": 8,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 31033049,
+                "seconds": 292.39,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 31033049
+              }
+            },
+            {
+              "index": 2,
+              "play": {
+                "status": 206,
+                "bytes": 32942808,
+                "seconds": 191.77,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 32942808
+              }
+            },
+            {
+              "index": 3,
+              "play": {
+                "status": 206,
+                "bytes": 28000676,
+                "seconds": 258.031,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 28000676
+              }
+            }
+          ]
+        },
+        "hotSongs": {
+          "rows": 30,
+          "linked": 12,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 43511295,
+                "seconds": 270,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 43511295
+              }
+            }
+          ]
+        },
+        "new": {
+          "rows": 30,
+          "linked": 4,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 46272537,
+                "seconds": 285,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 46272537
+              }
+            },
+            {
+              "index": 2,
+              "play": {
+                "status": 206,
+                "bytes": 9226018,
+                "seconds": 159,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 9226018
+              }
+            },
+            {
+              "index": 3,
+              "play": {
+                "status": 206,
+                "bytes": 9681050,
+                "seconds": 123,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 9681050
+              }
+            }
+          ]
+        },
+        "recommended": {
+          "rows": 30,
+          "linked": 0,
+          "samples": []
+        },
+        "newAlbum": {
+          "rows": 1,
+          "linked": 0,
+          "samples": []
+        },
+        "singers": {
+          "rows": 30,
+          "linked": 22,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 43511295,
+                "seconds": 270,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 43511295
+              }
+            }
+          ]
+        }
+      },
+      "KG": {
+        "search": {
+          "rows": 30,
+          "linked": 30,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 80567372,
+                "seconds": 300.699,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 80567372
+              }
+            },
+            {
+              "index": 2,
+              "play": {
+                "status": 206,
+                "bytes": 84999924,
+                "seconds": 317.4,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 84999924
+              }
+            },
+            {
+              "index": 3,
+              "play": {
+                "status": 206,
+                "bytes": 61979881,
+                "seconds": 231.732,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 61979881
+              }
+            }
+          ]
+        },
+        "hotSongs": {
+          "rows": 60,
+          "linked": 59,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 10739515,
+                "seconds": 40.103,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 10739515
+              }
+            }
+          ]
+        },
+        "new": {
+          "rows": 30,
+          "linked": 13,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 8992941,
+                "seconds": 33.72,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 8992941
+              }
+            },
+            {
+              "index": 2,
+              "play": {
+                "status": 206,
+                "bytes": 21459576,
+                "seconds": 193,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 21459576
+              }
+            },
+            {
+              "index": 3,
+              "play": {
+                "status": 206,
+                "bytes": 5796248,
+                "seconds": 51.72,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 5796248
+              }
+            }
+          ]
+        },
+        "recommended": {
+          "rows": 30,
+          "linked": 28,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 58944320,
+                "seconds": 220.567,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 58944320
+              }
+            }
+          ]
+        },
+        "newAlbum": {
+          "rows": 1,
+          "linked": 1,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 80044264,
+                "seconds": 303.5,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 80044264
+              }
+            }
+          ]
+        },
+        "singers": {
+          "rows": 30,
+          "linked": 30,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 80567372,
+                "seconds": 300.699,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 80567372
+              }
+            }
+          ]
+        }
+      },
+      "QQ": {
+        "search": {
+          "rows": 30,
+          "linked": 30,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 46781791,
+                "seconds": 298,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 46781791
+              }
+            },
+            {
+              "index": 2,
+              "play": {
+                "stage": "media",
+                "error": "video-address"
+              },
+              "download": {
+                "stage": "media",
+                "error": "video-address"
+              }
+            },
+            {
+              "index": 3,
+              "play": {
+                "stage": "media",
+                "error": "video-address"
+              },
+              "download": {
+                "stage": "media",
+                "error": "video-address"
+              }
+            }
+          ]
+        },
+        "hotSongs": {
+          "rows": 30,
+          "linked": 25,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 18299143,
+                "seconds": 255,
+                "cover": true,
+                "creator": true,
+                "published": false,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 18299143
+              }
+            }
+          ]
+        },
+        "new": {
+          "rows": 30,
+          "linked": 8,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "stage": "media",
+                "error": "video-address"
+              },
+              "download": {
+                "stage": "media",
+                "error": "video-address"
+              }
+            },
+            {
+              "index": 2,
+              "play": {
+                "status": 206,
+                "bytes": 11316380,
+                "seconds": 76,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 11316380
+              }
+            },
+            {
+              "index": 3,
+              "play": {
+                "stage": "media",
+                "error": "video-address"
+              },
+              "download": {
+                "stage": "media",
+                "error": "video-address"
+              }
+            }
+          ]
+        },
+        "recommended": {
+          "rows": 30,
+          "linked": 25,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "stage": "media",
+                "error": "video-address"
+              },
+              "download": {
+                "stage": "media",
+                "error": "video-address"
+              }
+            }
+          ]
+        },
+        "newAlbum": {
+          "rows": 4,
+          "linked": 0,
+          "samples": []
+        },
+        "singers": {
+          "rows": 30,
+          "linked": 30,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 46781791,
+                "seconds": 298,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 46781791
+              }
+            }
+          ]
+        }
+      },
+      "KW": {
+        "search": {
+          "rows": 30,
+          "linked": 30,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 14983646,
+                "seconds": 299,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "status": 206,
+                "bytes": 14983646
+              }
+            },
+            {
+              "index": 2,
+              "play": {
+                "status": 206,
+                "bytes": 25391739,
+                "seconds": 269,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "stage": "detail",
+                "error": "video-download"
+              }
+            },
+            {
+              "index": 3,
+              "play": {
+                "status": 206,
+                "bytes": 18768479,
+                "seconds": 226,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "stage": "detail",
+                "error": "video-download"
+              }
+            }
+          ]
+        },
+        "hotSongs": {
+          "rows": 30,
+          "linked": 19,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 28895585,
+                "seconds": 189,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "stage": "detail",
+                "error": "video-download"
+              }
+            }
+          ]
+        },
+        "new": {
+          "rows": 30,
+          "linked": 6,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 20207445,
+                "seconds": 210,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "stage": "detail",
+                "error": "video-download"
+              }
+            },
+            {
+              "index": 2,
+              "play": {
+                "status": 206,
+                "bytes": 8343368,
+                "seconds": 172,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "stage": "detail",
+                "error": "video-download"
+              }
+            },
+            {
+              "index": 3,
+              "play": {
+                "status": 206,
+                "bytes": 13317786,
+                "seconds": 270,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "stage": "detail",
+                "error": "video-download"
+              }
+            }
+          ]
+        },
+        "recommended": {
+          "rows": 30,
+          "linked": 21,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 7237131,
+                "seconds": 190,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "stage": "detail",
+                "error": "video-download"
+              }
+            }
+          ]
+        },
+        "singers": {
+          "rows": 30,
+          "linked": 29,
+          "samples": [
+            {
+              "index": 1,
+              "play": {
+                "status": 206,
+                "bytes": 25391739,
+                "seconds": 269,
+                "cover": true,
+                "creator": true,
+                "published": true,
+                "views": true
+              },
+              "download": {
+                "stage": "detail",
+                "error": "video-download"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "player": {
+    "QI:mvTop": {
+      "at": "2026-12-17T13:24:48.229Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.099691,
+        "peak": 516,
+        "via": "QI",
+        "width": 1280,
+        "height": 720,
+        "frames": 52
+      },
+      "download": {
+        "index": 1,
+        "bytes": 66597882,
+        "format": "mp4",
+        "via": "QI",
+        "reopened": {
+          "seconds": 2.27765,
+          "peak": 703,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 59
+        }
+      }
+    },
+    "FS:mvTop": {
+      "at": "2026-12-17T13:24:48.229Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.299428,
+        "peak": 844,
+        "via": "FS",
+        "width": 960,
+        "height": 540,
+        "frames": 60
+      },
+      "download": {
+        "index": 1,
+        "bytes": 38381805,
+        "format": "mp4",
+        "via": "FS",
+        "reopened": {
+          "seconds": 2.04,
+          "peak": 516,
+          "via": "local",
+          "width": 960,
+          "height": 540,
+          "frames": 54
+        }
+      }
+    },
+    "HK:mvTop": {
+      "at": "2026-12-17T13:24:48.229Z",
+      "attempts": 1,
+      "entries": 17,
+      "play": {
+        "index": 1,
+        "seconds": 2.16034,
+        "peak": 4125,
+        "via": "HK",
+        "width": 1280,
+        "height": 720,
+        "frames": 59
+      },
+      "download": {
+        "index": 1,
+        "bytes": 7786057,
+        "format": "mp4",
+        "via": "HK",
+        "reopened": {
+          "seconds": 2.258547,
+          "peak": 469,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 62
+        }
+      }
+    },
+    "BI:mvTop": {
+      "at": "2026-12-17T13:13:16.338Z",
+      "attempts": 1,
+      "entries": 20,
+      "play": {
+        "index": 1,
+        "seconds": 2.061132,
+        "peak": 563,
+        "via": "BI",
+        "width": 1280,
+        "height": 720,
+        "frames": 68
+      },
+      "download": {
+        "index": 1,
+        "bytes": 26588522,
+        "format": "mp4",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.261333,
+          "peak": 563,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 73
+        }
+      }
+    },
+    "YY:mv": {
+      "at": "2026-12-17T13:13:16.338Z",
+      "attempts": 0,
+      "error": "page.evaluate: Error: Error invoking remote method 'discover': Error: catalog-network"
+    },
+    "FA:mvTop": {
+      "at": "2026-12-17T13:13:16.338Z",
+      "attempts": 1,
+      "entries": 176,
+      "play": {
+        "index": 1,
+        "seconds": 2.345085,
+        "peak": 797,
+        "via": "FA",
+        "width": 1080,
+        "height": 1920,
+        "frames": 125
+      },
+      "download": {
+        "index": 1,
+        "bytes": 46089676,
+        "format": "mp4",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.142041,
+          "peak": 797,
+          "via": "local",
+          "width": 1080,
+          "height": 1920,
+          "frames": 113
+        }
+      }
+    },
+    "LZ:mvTop": {
+      "at": "2026-12-17T13:13:16.338Z",
+      "attempts": 1,
+      "entries": 24,
+      "play": {
+        "index": 1,
+        "seconds": 2.24,
+        "peak": 609,
+        "via": "LZ",
+        "width": 1280,
+        "height": 720,
+        "frames": 73
+      },
+      "download": {
+        "index": 1,
+        "bytes": 523083478,
+        "format": "mp4",
+        "via": "LZ",
+        "reopened": {
+          "seconds": 2.28,
+          "peak": 609,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 74
+        }
+      }
+    },
+    "NC:linked@1": {
+      "at": "2026-12-17T13:21:32.004Z",
+      "attempts": 1,
+      "entries": 8,
+      "play": {
+        "index": 1,
+        "seconds": 2.136236,
+        "peak": 11766,
+        "via": "NC",
+        "width": 640,
+        "height": 480,
+        "frames": 58
+      },
+      "download": {
+        "index": 1,
+        "bytes": 31033049,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.258141,
+          "peak": 11766,
+          "via": "local",
+          "width": 640,
+          "height": 480,
+          "frames": 61
+        }
+      }
+    },
+    "KG:linked@1": {
+      "at": "2026-12-17T13:21:32.004Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.300408,
+        "peak": 1547,
+        "via": "KG",
+        "width": 1280,
+        "height": 720,
+        "frames": 61
+      },
+      "download": {
+        "index": 1,
+        "bytes": 80567372,
+        "format": "mp4",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.038292,
+          "peak": 1406,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 54
+        }
+      }
+    },
+    "QQ:linked@1": {
+      "at": "2026-12-17T13:21:32.004Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.218667,
+        "peak": 1125,
+        "via": "QQ",
+        "width": 720,
+        "height": 480,
+        "frames": 61
+      },
+      "download": {
+        "index": 1,
+        "bytes": 46781791,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.28,
+          "peak": 1266,
+          "via": "local",
+          "width": 720,
+          "height": 480,
+          "frames": 63
+        }
+      }
+    },
+    "KW:linked@1": {
+      "at": "2026-12-17T13:21:32.004Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.2,
+        "peak": 1453,
+        "via": "KW",
+        "width": 480,
+        "height": 320,
+        "frames": 56
+      },
+      "download": {
+        "index": 1,
+        "bytes": 14983646,
+        "format": "mp4",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.36,
+          "peak": 2953,
+          "via": "local",
+          "width": 480,
+          "height": 320,
+          "frames": 60
+        }
+      }
+    },
+    "KW:linked@2": {
+      "at": "2026-12-17T13:25:51.004Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 2,
+        "seconds": 2.16,
+        "peak": 1313,
+        "via": "KW",
+        "width": 768,
+        "height": 432,
+        "frames": 70
+      },
+      "download": {
+        "index": 2,
+        "error": "来源不提供该 MV 的下载权限"
+      }
+    },
+    "QQ:linked@2": {
+      "at": "2026-12-17T13:25:51.004Z",
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 2,
+        "error": "来源未返回该 MV 的 MP4 地址"
+      },
+      "download": {
+        "index": 2,
+        "error": "来源未返回该 MV 的 MP4 地址"
+      }
+    },
+    "YY:saved": {
+      "at": "2026-12-17T13:21:32.004Z",
+      "attempts": 3,
+      "entries": 3,
+      "play": {
+        "index": 3,
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "index": 3,
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    "QQ:linkedNew@1": {
+      "at": "2026-12-17T13:24:48.229Z",
+      "attempts": 1,
+      "entries": 8,
+      "play": {
+        "index": 1,
+        "error": "来源未返回该 MV 的 MP4 地址"
+      },
+      "download": {
+        "index": 1,
+        "error": "来源未返回该 MV 的 MP4 地址"
+      }
+    },
+    "QQ:linkedNew@2": {
+      "at": "2026-12-17T13:24:48.229Z",
+      "attempts": 1,
+      "entries": 8,
+      "play": {
+        "index": 2,
+        "seconds": 2.177988,
+        "peak": 1031,
+        "via": "QQ",
+        "width": 1280,
+        "height": 720,
+        "frames": 59
+      },
+      "download": {
+        "index": 2,
+        "bytes": 11316380,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.259366,
+          "peak": 1031,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    },
+    "KW:linkedNew@2": {
+      "at": "2026-12-17T13:24:48.229Z",
+      "attempts": 1,
+      "entries": 6,
+      "play": {
+        "index": 2,
+        "seconds": 2.158244,
+        "peak": 703,
+        "via": "KW",
+        "width": 569,
+        "height": 320,
+        "frames": 59
+      },
+      "download": {
+        "index": 2,
+        "error": "来源不提供该 MV 的下载权限"
+      }
+    },
+    "NC:linkedNew@1": {
+      "at": "2026-12-17T13:24:48.229Z",
+      "attempts": 1,
+      "entries": 4,
+      "play": {
+        "index": 1,
+        "seconds": 2.18062,
+        "peak": 375,
+        "via": "NC",
+        "width": 1280,
+        "height": 720,
+        "frames": 59
+      },
+      "download": {
+        "index": 1,
+        "bytes": 46272537,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.218487,
+          "peak": 141,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    },
+    "KG:linkedNew@1": {
+      "at": "2026-12-17T13:24:48.229Z",
+      "attempts": 1,
+      "entries": 13,
+      "play": {
+        "index": 1,
+        "seconds": 2.238854,
+        "peak": 516,
+        "via": "KG",
+        "width": 1280,
+        "height": 720,
+        "frames": 61
+      },
+      "download": {
+        "index": 1,
+        "bytes": 8992941,
+        "format": "mp4",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.240726,
+          "peak": 281,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    }
+  },
+  "flagAudit": {
+    "NC": {
+      "rows": 30,
+      "marked": 26,
+      "verifiable": 0,
+      "stage": "provider",
+      "problem": "unavailable"
+    },
+    "KG": {
+      "rows": 30,
+      "marked": 30,
+      "verifiable": 0,
+      "stage": "provider",
+      "problem": "unavailable"
+    },
+    "QQ": {
+      "rows": 30,
+      "marked": 30,
+      "verifiable": 30,
+      "stage": "provider",
+      "problem": "unavailable"
+    },
+    "KW": {
+      "rows": 30,
+      "marked": 30,
+      "verifiable": 30,
+      "stage": "stream",
+      "status": 206,
+      "kind": "audio/mpeg"
+    },
+    "MG": {
+      "rows": 58,
+      "marked": 0,
+      "verifiable": 0
+    },
+    "XM": {
+      "problem": "restricted"
+    },
+    "QI": {
+      "rows": 7,
+      "marked": 7,
+      "verifiable": 7,
+      "stage": "provider",
+      "problem": "unavailable"
+    },
+    "ME": {
+      "rows": 30,
+      "marked": 0,
+      "verifiable": 0
+    },
+    "HF": {
+      "rows": 20,
+      "marked": 0,
+      "verifiable": 0
+    },
+    "GG": {
+      "rows": 30,
+      "marked": 0,
+      "verifiable": 0
+    },
+    "FS": {
+      "rows": 10,
+      "marked": 0,
+      "verifiable": 0
+    },
+    "QS": {
+      "rows": 30,
+      "marked": 4,
+      "verifiable": 4,
+      "stage": "provider",
+      "problem": "unavailable"
+    }
+  }
+}

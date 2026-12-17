@@ -1,7 +1,11 @@
+import { embeddedLyrics } from './lyrics/embeddedLyrics'
+import { localHlsInfo } from './media/localHlsInfo'
 import { fileInfo } from '../core/fileInfo'
 import { parentPort, workerData } from 'node:worker_threads'
+import {fingerprint} from './library/fileMatch'
+import { embeddedChapters } from './media/chapters'
 import { parseFile } from 'music-metadata'
-import { embeddedCover } from './embeddedCover'
+import { embeddedCover } from './media/embeddedCover'
 import { readdir, stat, realpath } from 'node:fs/promises'
 import { join, extname, basename } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -42,9 +46,18 @@ async function visit(path: string, root = false) {
       duration: 0,
       video: /\.(mp4|m4v|webm|mkv|mov|flv|m3u8)$/i.test(path)
     }
+    if (t.format === 'M3U8') {
+      const info = await localHlsInfo(path).catch(() => undefined)
+      if (info) Object.assign(t, info)
+      if (t.duration >= minimum) result.push(t)
+      return
+    }
+    t.fingerprint=await fingerprint(path).catch(()=>undefined)
     let pictures: Parameters<typeof embeddedCover>[2]
     try {
-      const { format, common } = await parseFile(path, { duration: true })
+      const { format, common } = await parseFile(path, { duration: true, includeChapters:true })
+      const chapters=await embeddedChapters(path,format).catch(()=>[])
+      if(chapters.length)t.chapters=chapters
       t.sampleRate = format.sampleRate
       t.bitDepth = format.bitsPerSample
       t.lossless = format.lossless
@@ -53,13 +66,18 @@ async function visit(path: string, root = false) {
       t.channels = format.numberOfChannels
       t.replayGain = common.replaygain_track_gain?.dB
       t.albumGain = common.replaygain_album_gain?.dB
+      t.trackPeak = common.replaygain_track_peak?.ratio ?? common.replaygain_track_peak_ratio
+      t.albumPeak = common.replaygain_album_peak?.ratio
+      t.bpm = common.bpm
+      t.musicalKey = common.key
+      t.genre = common.genre?.[0]
       t.tagTitle = common.title || ''
       t.title = common.title || t.title
       t.artist = common.artist || common.albumartist || ''
       t.album = common.album || ''
       t.duration = Number.isFinite(format.duration) ? format.duration! : 0
       if (t.duration < minimum) return
-      t.lyric = common.lyrics?.[0]?.text?.slice(0, 1000000)
+      t.lyric = embeddedLyrics(common.lyrics, format.sampleRate, format.codec)
       pictures = common.picture
     } catch {
       if (minimum > 0) return

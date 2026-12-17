@@ -31,7 +31,7 @@ function reclaimSnapshots(parent) {
     if (!item.isDirectory() || !/^session-[a-zA-Z0-9]{6}$/.test(item.name)) continue
     const dir = join(parent, item.name)
     try {
-      const pid = Number(readFileSync(join(dir, '.lightmusic-electron.pid'), 'utf8'))
+      const pid = Number(readFileSync(join(dir, '.lightmusic-next.pid'), 'utf8'))
       if (!Number.isSafeInteger(pid) || pid < 1) continue
       try {
         process.kill(pid, 0)
@@ -82,7 +82,7 @@ if (import.meta.main) {
     const child = spawn(electron, [dir, ...process.argv.slice(2)], { env, stdio: 'inherit' })
     if (child.pid) {
       try {
-        writeFileSync(join(dir, '.lightmusic-electron.pid'), String(child.pid))
+        writeFileSync(join(dir, '.lightmusic-next.pid'), String(child.pid))
       } catch (err) {
         console.warn('无法记录快照进程', err.message)
       }

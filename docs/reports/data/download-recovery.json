@@ -1,0 +1,1842 @@
+{
+  "baseline": {
+    "date": "2026-12-17T13:56:47.487Z",
+    "javaResolvers": true,
+    "packaged": false,
+    "autoSwitch": false,
+    "downloadSwitch": false,
+    "playQuality": 128000,
+    "downloadQuality": 128000,
+    "mvQuality": 720,
+    "mvDownloadQuality": 720,
+    "results": {
+      "NC:orange": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "957151d7080d",
+            "java": "http",
+            "play": {
+              "seconds": 2.141333,
+              "peak": 984,
+              "via": "NC"
+            },
+            "download": {
+              "error": "来源未提供可下载的完整媒体"
+            }
+          }
+        ]
+      },
+      "MG:new@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "b4afd8d6a1ea",
+            "java": "https",
+            "play": {
+              "seconds": 2.281361,
+              "peak": 188,
+              "via": "MG"
+            },
+            "download": {
+              "error": "来源未提供可下载的完整媒体"
+            }
+          }
+        ]
+      },
+      "HF:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "92aad099bf93",
+            "java": "http",
+            "play": {
+              "seconds": 2.104308,
+              "peak": 1266,
+              "via": "KW"
+            },
+            "download": {
+              "error": "来源未提供可下载的完整媒体"
+            }
+          }
+        ]
+      },
+      "GG:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "489827400632",
+            "java": "https",
+            "play": {
+              "seconds": 2.121723,
+              "peak": 375,
+              "via": "KW"
+            },
+            "download": {
+              "error": "来源未提供可下载的完整媒体"
+            }
+          }
+        ]
+      },
+      "KW:instrumental@10": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 10,
+            "flag": false,
+            "fingerprint": "c995e0979e7a",
+            "java": "http",
+            "play": {
+              "seconds": 2.081088,
+              "peak": 844,
+              "via": "KW"
+            },
+            "download": {
+              "bytes": 2664782,
+              "format": "m4a",
+              "via": "KW",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 844,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "NC:search@3": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 3,
+            "flag": true,
+            "fingerprint": "57130112386d",
+            "java": "http",
+            "play": {
+              "seconds": 2.30458,
+              "peak": 703,
+              "via": "NC"
+            },
+            "download": {
+              "bytes": 3800546,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "version": "0.20.0"
+  },
+  "matrix": {
+    "date": "2026-12-17T14:05:52.738Z",
+    "javaResolvers": true,
+    "packaged": false,
+    "autoSwitch": false,
+    "downloadSwitch": false,
+    "playQuality": 128000,
+    "downloadQuality": 128000,
+    "mvQuality": 720,
+    "mvDownloadQuality": 720,
+    "results": {
+      "NC:orange": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "957151d7080d",
+            "java": "http",
+            "play": {
+              "seconds": 2.2,
+              "peak": 984,
+              "via": "NC"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "error": "未找到可下载的同版录音"
+            }
+          }
+        ]
+      },
+      "MG:new@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "b4afd8d6a1ea",
+            "java": "https",
+            "play": {
+              "seconds": 2.263946,
+              "peak": 188,
+              "via": "MG"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 4504749,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.261333,
+                "peak": 188,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "HF:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "92aad099bf93",
+            "java": "http",
+            "play": {
+              "seconds": 2.30458,
+              "peak": 422,
+              "via": "KW"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 3614137,
+              "format": "mp3",
+              "via": "KG",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 656,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "GG:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "489827400632",
+            "java": "https",
+            "play": {
+              "seconds": 2.162358,
+              "peak": 375,
+              "via": "KW"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 4356141,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.261333,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "NC:search@3": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 3,
+            "flag": true,
+            "fingerprint": "57130112386d",
+            "java": "http",
+            "play": {
+              "seconds": 2.202993,
+              "peak": 703,
+              "via": "NC"
+            },
+            "download": {
+              "bytes": 3800546,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "KG:new@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "0c252e5ec8c2",
+            "java": "http",
+            "play": {
+              "seconds": 2.338508,
+              "peak": 141,
+              "via": "KG"
+            },
+            "download": {
+              "bytes": 4062353,
+              "format": "mp3",
+              "via": "KG",
+              "reopened": {
+                "seconds": 2.30458,
+                "peak": 94,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QQ:search@5": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 5,
+            "flag": false,
+            "fingerprint": "f112a45c1d1b",
+            "java": "http",
+            "play": {
+              "seconds": 2.162358,
+              "peak": 375,
+              "via": "QQ"
+            },
+            "download": {
+              "bytes": 1738477,
+              "format": "mp3",
+              "via": "QQ",
+              "reopened": {
+                "seconds": 2.281361,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "KW:instrumental@10": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 10,
+            "flag": false,
+            "fingerprint": "c995e0979e7a",
+            "java": "http",
+            "play": {
+              "seconds": 2.223311,
+              "peak": 844,
+              "via": "KW"
+            },
+            "download": {
+              "bytes": 2664782,
+              "format": "m4a",
+              "via": "KW",
+              "reopened": {
+                "seconds": 2.281361,
+                "peak": 844,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QI:search@3": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 3,
+            "flag": true,
+            "fingerprint": "4bb383b6a39a",
+            "java": "empty",
+            "play": {
+              "error": "来源未提供可用的完整媒体"
+            },
+            "download": {
+              "error": "download disabled"
+            }
+          }
+        ]
+      },
+      "FS:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "97f186006466",
+            "java": "http",
+            "play": {
+              "seconds": 2.104308,
+              "peak": 469,
+              "via": "FS"
+            },
+            "download": {
+              "bytes": 788449,
+              "format": "mp3",
+              "via": "FS",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 469,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "FA:hotSongs@1": {
+        "attempts": 0,
+        "samples": [],
+        "error": "no catalogue sample"
+      },
+      "LZ:newAlbum@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "86b700fab5db",
+            "java": "https",
+            "play": {
+              "seconds": 2.181333,
+              "peak": 375,
+              "via": "LZ"
+            },
+            "download": {
+              "bytes": 2599873,
+              "format": "m4a",
+              "via": "LZ",
+              "reopened": {
+                "seconds": 2.301333,
+                "peak": 563,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "BI:recommended@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "5992807e8501",
+            "java": "https",
+            "play": {
+              "seconds": 2.037333,
+              "peak": 6000,
+              "via": "BI"
+            },
+            "download": {
+              "bytes": 2728871,
+              "format": "m4a",
+              "via": "BI",
+              "reopened": {
+                "seconds": 2.24,
+                "peak": 6703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QS:instrumental@15": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 15,
+            "flag": false,
+            "fingerprint": "1e4cb073adfd",
+            "java": "https",
+            "play": {
+              "seconds": 2.182676,
+              "peak": 1359,
+              "via": "QS"
+            },
+            "download": {
+              "error": "download disabled"
+            },
+            "alternative": {
+              "bytes": 3456813,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.261333,
+                "peak": 4500,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "ME:programSearch@3": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 3,
+            "flag": false,
+            "fingerprint": "d4f31b74cc30",
+            "java": "InvalidResourceException",
+            "play": {
+              "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+            },
+            "download": {
+              "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+            }
+          }
+        ]
+      },
+      "XM:saved@2": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 2,
+            "flag": false,
+            "fingerprint": "8d23e5b1f98b",
+            "java": "empty",
+            "play": {
+              "error": "来源地址已失效"
+            },
+            "download": {
+              "error": "来源地址已失效"
+            }
+          }
+        ]
+      },
+      "NC:programSearch@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "0b53a7576734",
+            "java": "http",
+            "play": {
+              "seconds": 2.202993,
+              "peak": 516,
+              "via": "NC"
+            },
+            "download": {
+              "bytes": 2090257,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.30458,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "version": "0.20.0"
+  },
+  "default": {
+    "date": "2026-12-17T14:10:02.708Z",
+    "javaResolvers": true,
+    "packaged": false,
+    "autoSwitch": false,
+    "downloadSwitch": false,
+    "playQuality": 128000,
+    "downloadQuality": 320000,
+    "downloadLyrics": true,
+    "mvQuality": 720,
+    "mvDownloadQuality": 720,
+    "results": {
+      "FA:hotSongs@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "872261620421",
+            "java": "https",
+            "play": {
+              "seconds": 2.023039,
+              "peak": 8578,
+              "via": "FA"
+            },
+            "download": {
+              "bytes": 10485723,
+              "format": "mp3",
+              "via": "FA",
+              "reopened": {
+                "seconds": 2.223311,
+                "peak": 8484,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QI:search@2": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 2,
+            "flag": false,
+            "fingerprint": "7697cf444a76",
+            "java": "https",
+            "play": {
+              "seconds": 2.023039,
+              "peak": 703,
+              "via": "QI"
+            },
+            "download": {
+              "bytes": 13522193,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "QI",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QI:search@6": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 6,
+            "flag": false,
+            "fingerprint": "ccd90d63bfa0",
+            "java": "https",
+            "play": {
+              "seconds": 2.040871,
+              "peak": 563,
+              "via": "QI"
+            },
+            "download": {
+              "bytes": 21889611,
+              "format": "mp3",
+              "via": "QI",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 422,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "NC:orange": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "957151d7080d",
+            "java": "http",
+            "play": {
+              "seconds": 2.24,
+              "peak": 984,
+              "via": "NC"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "error": "未找到可下载的同版录音"
+            }
+          }
+        ]
+      },
+      "MG:new@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "b4afd8d6a1ea",
+            "java": "https",
+            "play": {
+              "seconds": 2.202993,
+              "peak": 141,
+              "via": "MG"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 11261805,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.261333,
+                "peak": 188,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "HF:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "92aad099bf93",
+            "java": "http",
+            "play": {
+              "seconds": 2.063673,
+              "peak": 1266,
+              "via": "KW"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 3614137,
+              "format": "mp3",
+              "lyrics": "krc",
+              "via": "KG",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 328,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "GG:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "489827400632",
+            "java": "https",
+            "play": {
+              "seconds": 2.023039,
+              "peak": 375,
+              "via": "KW"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 10890285,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.28,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QS:instrumental@15": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 15,
+            "flag": false,
+            "fingerprint": "dcaa51165c0f",
+            "java": "https",
+            "play": {
+              "seconds": 2.202993,
+              "peak": 797,
+              "via": "QS"
+            },
+            "download": {
+              "error": "download disabled"
+            },
+            "alternative": {
+              "bytes": 5531565,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.261333,
+                "peak": 797,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "NC:search@3": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 3,
+            "flag": true,
+            "fingerprint": "1e0e5a99c3ae",
+            "java": "http",
+            "play": {
+              "seconds": 2.162358,
+              "peak": 797,
+              "via": "NC"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "error": "未找到可下载的同版录音"
+            }
+          }
+        ]
+      },
+      "KG:new@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "0c252e5ec8c2",
+            "java": "http",
+            "play": {
+              "seconds": 2.142041,
+              "peak": 188,
+              "via": "KG"
+            },
+            "download": {
+              "error": "来源未提供可下载的完整媒体"
+            },
+            "alternative": {
+              "error": "未找到可下载的同版录音"
+            }
+          }
+        ]
+      },
+      "QQ:search@5": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 5,
+            "flag": false,
+            "fingerprint": "f112a45c1d1b",
+            "java": "http",
+            "play": {
+              "seconds": 2.162358,
+              "peak": 375,
+              "via": "QQ"
+            },
+            "download": {
+              "bytes": 1328994,
+              "format": "m4a",
+              "via": "QQ",
+              "reopened": {
+                "seconds": 2.260304,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "KW:instrumental@10": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 10,
+            "flag": false,
+            "fingerprint": "c995e0979e7a",
+            "java": "http",
+            "play": {
+              "seconds": 2.240726,
+              "peak": 844,
+              "via": "KW"
+            },
+            "download": {
+              "bytes": 8819182,
+              "format": "mp3",
+              "lyrics": "lrcx",
+              "via": "KW",
+              "reopened": {
+                "seconds": 2.240726,
+                "peak": 844,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "FS:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "97f186006466",
+            "java": "http",
+            "play": {
+              "seconds": 2.104308,
+              "peak": 469,
+              "via": "FS"
+            },
+            "download": {
+              "bytes": 788449,
+              "format": "mp3",
+              "via": "FS",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 469,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "LZ:newAlbum@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "86b700fab5db",
+            "java": "https",
+            "play": {
+              "seconds": 2.16,
+              "peak": 375,
+              "via": "LZ"
+            },
+            "download": {
+              "bytes": 2599873,
+              "format": "m4a",
+              "lyrics": "json",
+              "via": "LZ",
+              "reopened": {
+                "seconds": 2.278085,
+                "peak": 609,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "BI:recommended@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "5992807e8501",
+            "java": "https",
+            "play": {
+              "seconds": 2.04,
+              "peak": 9188,
+              "via": "BI"
+            },
+            "download": {
+              "bytes": 2728871,
+              "format": "m4a",
+              "via": "BI",
+              "reopened": {
+                "seconds": 2.24,
+                "peak": 6703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "NC:programSearch@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "0b53a7576734",
+            "java": "http",
+            "play": {
+              "seconds": 2.162358,
+              "peak": 375,
+              "via": "NC"
+            },
+            "download": {
+              "bytes": 5225578,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.28007,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "version": "0.20.0"
+  },
+  "tier": {
+    "date": "2026-12-17T14:14:27.234Z",
+    "javaResolvers": true,
+    "packaged": false,
+    "autoSwitch": false,
+    "downloadSwitch": false,
+    "playQuality": 128000,
+    "downloadQuality": 320000,
+    "downloadLyrics": true,
+    "mvQuality": 720,
+    "mvDownloadQuality": 720,
+    "results": {
+      "KG:new@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "0c252e5ec8c2",
+            "java": "http",
+            "play": {
+              "seconds": 2.202993,
+              "peak": 94,
+              "via": "KG"
+            },
+            "download": {
+              "bytes": 4062353,
+              "format": "mp3",
+              "lyrics": "krc",
+              "via": "KG",
+              "reopened": {
+                "seconds": 2.240726,
+                "peak": 94,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "NC:nightSong": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "57130112386d",
+            "java": "http",
+            "play": {
+              "seconds": 2.279886,
+              "peak": 703,
+              "via": "NC"
+            },
+            "download": {
+              "bytes": 9501301,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.240726,
+                "peak": 703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "NC:nocturne": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "1e0e5a99c3ae",
+            "java": "http",
+            "play": {
+              "seconds": 2.261043,
+              "peak": 797,
+              "via": "NC"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "error": "未找到可下载的同版录音"
+            }
+          }
+        ]
+      },
+      "NC:orange": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "957151d7080d",
+            "java": "http",
+            "play": {
+              "seconds": 2.08,
+              "peak": 750,
+              "via": "NC"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "error": "未找到可下载的同版录音"
+            }
+          }
+        ]
+      }
+    },
+    "version": "0.20.0"
+  },
+  "final": {
+    "date": "2026-12-17T14:17:23.362Z",
+    "javaResolvers": true,
+    "packaged": false,
+    "autoSwitch": false,
+    "downloadSwitch": false,
+    "playQuality": 128000,
+    "downloadQuality": 320000,
+    "downloadLyrics": true,
+    "mvQuality": 720,
+    "mvDownloadQuality": 720,
+    "results": {
+      "NC:orange": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "957151d7080d",
+            "java": "http",
+            "play": {
+              "seconds": 2.181333,
+              "peak": 984,
+              "via": "NC"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "error": "未找到可下载的同版录音"
+            }
+          }
+        ]
+      },
+      "NC:nocturne": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "1e0e5a99c3ae",
+            "java": "http",
+            "play": {
+              "seconds": 2.063673,
+              "peak": 938,
+              "via": "NC"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "error": "未找到可下载的同版录音"
+            }
+          }
+        ]
+      },
+      "NC:nightSong": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "57130112386d",
+            "java": "http",
+            "play": {
+              "seconds": 2.081088,
+              "peak": 703,
+              "via": "NC"
+            },
+            "download": {
+              "bytes": 9501301,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.30458,
+                "peak": 703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "KG:new@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "0c252e5ec8c2",
+            "java": "http",
+            "play": {
+              "seconds": 2.162358,
+              "peak": 141,
+              "via": "KG"
+            },
+            "download": {
+              "bytes": 4062353,
+              "format": "mp3",
+              "lyrics": "krc",
+              "via": "KG",
+              "reopened": {
+                "seconds": 2.30458,
+                "peak": 94,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "MG:new@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "b4afd8d6a1ea",
+            "java": "https",
+            "play": {
+              "seconds": 2.223311,
+              "peak": 94,
+              "via": "MG"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 11261805,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.28,
+                "peak": 188,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "HF:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "92aad099bf93",
+            "java": "http",
+            "play": {
+              "seconds": 2.162358,
+              "peak": 422,
+              "via": "KW"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 3614137,
+              "format": "mp3",
+              "lyrics": "krc",
+              "via": "KG",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 328,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "GG:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "489827400632",
+            "java": "https",
+            "play": {
+              "seconds": 2.063673,
+              "peak": 375,
+              "via": "KW"
+            },
+            "download": {
+              "error": "当前来源未开放完整歌曲下载"
+            },
+            "alternative": {
+              "bytes": 10890285,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.28,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QS:instrumental@15": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 15,
+            "flag": false,
+            "fingerprint": "2cb4bb2e4913",
+            "java": "https",
+            "play": {
+              "seconds": 2.162358,
+              "peak": 563,
+              "via": "QS"
+            },
+            "download": {
+              "error": "download disabled"
+            },
+            "alternative": {
+              "bytes": 3613063,
+              "format": "mp3",
+              "lyrics": "krc",
+              "via": "KG",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 563,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QQ:search@5": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 5,
+            "flag": false,
+            "fingerprint": "f112a45c1d1b",
+            "java": "http",
+            "play": {
+              "seconds": 2.182676,
+              "peak": 516,
+              "via": "QQ"
+            },
+            "download": {
+              "bytes": 1328994,
+              "format": "m4a",
+              "via": "QQ",
+              "reopened": {
+                "seconds": 2.281361,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "KW:instrumental@10": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 10,
+            "flag": false,
+            "fingerprint": "c995e0979e7a",
+            "java": "http",
+            "play": {
+              "seconds": 2.30458,
+              "peak": 844,
+              "via": "KW"
+            },
+            "download": {
+              "bytes": 8819182,
+              "format": "mp3",
+              "lyrics": "lrcx",
+              "via": "KW",
+              "reopened": {
+                "seconds": 2.30458,
+                "peak": 844,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "QI:search@2": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 2,
+            "flag": false,
+            "fingerprint": "7697cf444a76",
+            "java": "https",
+            "play": {
+              "seconds": 2.104308,
+              "peak": 703,
+              "via": "QI"
+            },
+            "download": {
+              "bytes": 13522193,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "QI",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "FS:search@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "97f186006466",
+            "java": "http",
+            "play": {
+              "seconds": 2.142041,
+              "peak": 469,
+              "via": "FS"
+            },
+            "download": {
+              "bytes": 788449,
+              "format": "mp3",
+              "via": "FS",
+              "reopened": {
+                "seconds": 2.281361,
+                "peak": 469,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "FA:hotSongs@1": {
+        "attempts": 0,
+        "samples": [],
+        "error": "no catalogue sample"
+      },
+      "LZ:newAlbum@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "86b700fab5db",
+            "java": "https",
+            "play": {
+              "seconds": 2.101333,
+              "peak": 375,
+              "via": "LZ"
+            },
+            "download": {
+              "bytes": 2599873,
+              "format": "m4a",
+              "lyrics": "json",
+              "via": "LZ",
+              "reopened": {
+                "seconds": 2.261333,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "BI:recommended@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "5992807e8501",
+            "java": "https",
+            "play": {
+              "seconds": 2.12,
+              "peak": 8438,
+              "via": "BI"
+            },
+            "download": {
+              "bytes": 2728871,
+              "format": "m4a",
+              "via": "BI",
+              "reopened": {
+                "seconds": 2.28,
+                "peak": 6703,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      },
+      "NC:programSearch@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "0b53a7576734",
+            "java": "http",
+            "play": {
+              "seconds": 2.023039,
+              "peak": 375,
+              "via": "NC"
+            },
+            "download": {
+              "bytes": 5225578,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.281361,
+                "peak": 375,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "version": "0.20.0"
+  },
+  "retry": {
+    "date": "2026-12-17T14:19:10.612Z",
+    "javaResolvers": true,
+    "packaged": false,
+    "autoSwitch": false,
+    "downloadSwitch": false,
+    "playQuality": 128000,
+    "downloadQuality": 320000,
+    "downloadLyrics": true,
+    "mvQuality": 720,
+    "mvDownloadQuality": 720,
+    "results": {
+      "FA:hotSongs@1": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": false,
+            "fingerprint": "872261620421",
+            "java": "https",
+            "play": {
+              "seconds": 2.240726,
+              "peak": 7172,
+              "via": "FA"
+            },
+            "download": {
+              "bytes": 10485723,
+              "format": "mp3",
+              "via": "FA",
+              "reopened": {
+                "seconds": 2.240726,
+                "peak": 7172,
+                "via": "local"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "version": "0.20.0"
+  },
+  "nc128": {
+    "date": "2026-12-17T14:37:09.922Z",
+    "javaResolvers": true,
+    "packaged": false,
+    "autoSwitch": false,
+    "downloadSwitch": false,
+    "playQuality": 128000,
+    "downloadQuality": 128000,
+    "downloadLyrics": false,
+    "mvQuality": 720,
+    "mvDownloadQuality": 720,
+    "results": {
+      "NC:orange": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "957151d7080d",
+            "java": "http",
+            "play": {
+              "seconds": 2.24,
+              "peak": 984,
+              "via": "NC"
+            },
+            "download": {
+              "fingerprint": {
+                "bytes": 2747565,
+                "seconds": 171.696,
+                "bitrate": 128000,
+                "sha256": "bc55a92742cc1d7d9789598701f950f56322597fec29b3bc1c065fe5952bb88b"
+              },
+              "bytes": 2747565,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.261333,
+                "peak": 984,
+                "via": "local"
+              }
+            },
+            "javaDownload": {
+              "bytes": 2747565,
+              "seconds": 171.696,
+              "bitrate": 128000,
+              "sha256": "bc55a92742cc1d7d9789598701f950f56322597fec29b3bc1c065fe5952bb88b"
+            },
+            "sameFile": true
+          }
+        ]
+      },
+      "NC:nocturne": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "1e0e5a99c3ae",
+            "java": "http",
+            "play": {
+              "seconds": 2.223311,
+              "peak": 797,
+              "via": "NC"
+            },
+            "download": {
+              "fingerprint": {
+                "bytes": 3976089,
+                "seconds": 248.47673469387755,
+                "bitrate": 128000,
+                "sha256": "df8c1c63ac49b7ece9b7c3f3fe874ff5f765f377a65afaa6b9d4942e4f0c1e23"
+              },
+              "bytes": 3976089,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.263946,
+                "peak": 797,
+                "via": "local"
+              }
+            },
+            "javaDownload": {
+              "bytes": 3976089,
+              "seconds": 248.47673469387755,
+              "bitrate": 128000,
+              "sha256": "df8c1c63ac49b7ece9b7c3f3fe874ff5f765f377a65afaa6b9d4942e4f0c1e23"
+            },
+            "sameFile": true
+          }
+        ]
+      },
+      "NC:nightSong": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "57130112386d",
+            "java": "http",
+            "play": {
+              "seconds": 2.202993,
+              "peak": 703,
+              "via": "NC"
+            },
+            "download": {
+              "fingerprint": {
+                "bytes": 3800546,
+                "seconds": 237.50530612244899,
+                "bitrate": 128000,
+                "sha256": "28527e004bc4e376ba38c00f5005ce6525fe22f01ea93007e1efb72881779192"
+              },
+              "bytes": 3800546,
+              "format": "mp3",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.281361,
+                "peak": 703,
+                "via": "local"
+              }
+            },
+            "javaDownload": {
+              "bytes": 3800546,
+              "seconds": 237.50530612244899,
+              "bitrate": 128000,
+              "sha256": "28527e004bc4e376ba38c00f5005ce6525fe22f01ea93007e1efb72881779192"
+            },
+            "sameFile": true
+          }
+        ]
+      }
+    },
+    "version": "0.20.0"
+  },
+  "nc320": {
+    "date": "2026-12-17T14:36:14.053Z",
+    "javaResolvers": true,
+    "packaged": false,
+    "autoSwitch": false,
+    "downloadSwitch": false,
+    "playQuality": 128000,
+    "downloadQuality": 320000,
+    "downloadLyrics": true,
+    "mvQuality": 720,
+    "mvDownloadQuality": 720,
+    "results": {
+      "NC:orange": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "957151d7080d",
+            "java": "http",
+            "play": {
+              "seconds": 2.16,
+              "peak": 750,
+              "via": "NC"
+            },
+            "download": {
+              "fingerprint": {
+                "bytes": 6868845,
+                "seconds": 171.696,
+                "bitrate": 320000,
+                "sha256": "1646c3cd537eac20758967421f555717d8429ec2ccfac3c6c1dc64345f095b01"
+              },
+              "bytes": 6868845,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.24,
+                "peak": 984,
+                "via": "local"
+              }
+            },
+            "javaDownload": {
+              "bytes": 6868845,
+              "seconds": 171.696,
+              "bitrate": 320000,
+              "sha256": "1646c3cd537eac20758967421f555717d8429ec2ccfac3c6c1dc64345f095b01"
+            },
+            "sameFile": true
+          }
+        ]
+      },
+      "NC:nocturne": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "1e0e5a99c3ae",
+            "java": "http",
+            "play": {
+              "seconds": 2.261043,
+              "peak": 797,
+              "via": "NC"
+            },
+            "download": {
+              "fingerprint": {
+                "bytes": 9940158,
+                "seconds": 248.47673469387755,
+                "bitrate": 320000,
+                "sha256": "9e259a7f72e70ce550f6143c8bebb1f70e321fef81703a74336d453e0665fb98"
+              },
+              "bytes": 9940158,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.243628,
+                "peak": 797,
+                "via": "local"
+              }
+            },
+            "javaDownload": {
+              "bytes": 9940158,
+              "seconds": 248.47673469387755,
+              "bitrate": 320000,
+              "sha256": "9e259a7f72e70ce550f6143c8bebb1f70e321fef81703a74336d453e0665fb98"
+            },
+            "sameFile": true
+          }
+        ]
+      },
+      "NC:nightSong": {
+        "attempts": 1,
+        "samples": [
+          {
+            "index": 1,
+            "flag": true,
+            "fingerprint": "57130112386d",
+            "java": "http",
+            "play": {
+              "seconds": 2.020136,
+              "peak": 703,
+              "via": "NC"
+            },
+            "download": {
+              "fingerprint": {
+                "bytes": 9501301,
+                "seconds": 237.50530612244899,
+                "bitrate": 320000,
+                "sha256": "579c063d6de7a3f2f799561a7bd7b0c960557868c6f2215ae975054a4c45db4a"
+              },
+              "bytes": 9501301,
+              "format": "mp3",
+              "lyrics": "lrc",
+              "via": "NC",
+              "reopened": {
+                "seconds": 2.281361,
+                "peak": 703,
+                "via": "local"
+              }
+            },
+            "javaDownload": {
+              "bytes": 9501301,
+              "seconds": 237.50530612244899,
+              "bitrate": 320000,
+              "sha256": "579c063d6de7a3f2f799561a7bd7b0c960557868c6f2215ae975054a4c45db4a"
+            },
+            "sameFile": true
+          }
+        ]
+      }
+    },
+    "version": "0.20.0"
+  }
+}

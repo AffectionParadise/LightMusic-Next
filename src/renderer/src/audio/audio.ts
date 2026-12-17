@@ -1,0 +1,633 @@
+import { systemMedia } from './systemMedia'
+import { deviceRoute } from './deviceRoute'
+import { audioHandoff } from './audioHandoff'
+import { setupSound, engine } from './dsp'
+import { sound } from '../../../shared/effects'
+import { available, cancelProbe, attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
+import { active, frequencies, type State, type Bridge, type Clock } from '../../../shared/model'
+declare global {
+  interface Window {
+    light: Bridge
+  }
+}
+export const api = window.light
+export const role = location.hash.slice(1) || 'main'
+export let media = document.createElement('video')
+media.crossOrigin = 'anonymous'
+media.preload = 'auto'
+media.playsInline = true
+const preload = new Audio()
+preload.crossOrigin = 'anonymous'
+preload.preload = 'metadata'
+
+// Tap the post-effects signal only while a spectrum is visible. Reading the
+// clock's analyser on every refresh would change its smoothing and peak reports.
+let spectrumBus: { source: AnalyserNode; ready: (token: number) => boolean } | undefined
+export function connectSpectrum(token: number) {
+  if (!spectrumBus) return
+  const { source, ready } = spectrumBus
+  const rate = source.context.sampleRate
+  const node = source.context.createAnalyser()
+  node.fftSize = rate > 96000 ? 8192 : rate > 48000 ? 4096 : 2048
+  node.smoothingTimeConstant = 0
+  node.maxDecibels = -16
+  node.minDecibels = -80
+  const bins = new Uint8Array(node.frequencyBinCount)
+  source.connect(node)
+  return {
+    rate,
+    fftSize: node.fftSize,
+    read() {
+      if (!ready(token)) return
+      node.getByteFrequencyData(bins)
+      return bins
+    },
+    close: () => source.disconnect(node)
+  }
+}
+
+export function attachAudio(notify: (c: Clock) => void) {
+  if (role !== 'main') return api.onClock(notify)
+  const initial = Number(localStorage.getItem('rate'))
+  let ctx: AudioContext
+  try {
+    ctx = new AudioContext({
+      // A silent Web Audio sink clocks the WASAPI worklet. The default
+      // 10 ms callback can fall behind when Windows coalesces timer wakes.
+      latencyHint: navigator.userAgent.includes('Windows') ? 'playback' : 'interactive',
+      ...([44100, 48000, 88200, 96000, 192000].includes(initial) ? { sampleRate: initial } : {})
+    })
+  } catch {
+    ctx = new AudioContext()
+  }
+  const handoff = audioHandoff(
+      ctx,
+      media,
+      api,
+      () => session,
+      () => playing && !waitingOutput
+    ),
+    eq = frequencies.map((freq) => {
+      const b = ctx.createBiquadFilter()
+      b.type = 'peaking'
+      b.frequency.value = freq
+      b.Q.value = 1.4
+      return b
+    })
+  const low = ctx.createBiquadFilter(),
+    high = ctx.createBiquadFilter()
+  high.type = 'highpass'
+  low.type = 'lowpass'
+  const pan = ctx.createStereoPanner(),
+    analysis = ctx.createAnalyser(),
+    amp = ctx.createGain(),
+    comp = ctx.createDynamicsCompressor()
+  const echo = ctx.createGain(),
+    delay = ctx.createDelay()
+  delay.delayTime.value = 0.29
+  analysis.fftSize = 1024
+  analysis.smoothingTimeConstant = 0.65
+  const dsp = setupSound(ctx, pan, comp, analysis, delay, echo)
+  const fade = ctx.createGain()
+  let prev: AudioNode = handoff.output
+  for (const node of [...eq, ...dsp.filters, low, high, pan, comp]) {
+    prev.connect(node)
+    prev = node
+  }
+  analysis.connect(amp)
+  const pauseGain = ctx.createGain()
+  amp.connect(pauseGain)
+  pauseGain.connect(fade)
+  let pauseTimer = 0
+  function finishPause() {
+    clearTimeout(pauseTimer)
+    pauseTimer = 0
+    media.pause()
+  }
+  fade.connect(ctx.destination)
+  pan.connect(delay)
+  delay.connect(echo)
+  echo.connect(comp)
+  const samples = new Uint8Array(512)
+  let session = -1,
+    pcmSession = -1,
+    id = '',
+    playing = false,
+    fallback = false,
+    last = -1000,
+    started = false,
+    desired = 0,
+    device = ''
+  let tap: AudioWorkletNode | undefined,
+    route = 0,
+    waitingOutput = false
+  spectrumBus = {
+    source: analysis,
+    ready: (token) =>
+      token === session && playing && !media.paused && !media.seeking && media.readyState >= 2
+  }
+  const outputs = deviceRoute(api)
+  const routeTo = async (target: string) => {
+    const key = ++route
+    device = target
+    tap?.port.postMessage(-1)
+    try {
+      const output = ctx as AudioContext & { setSinkId: (s: string | { type: 'none' }) => Promise<void> }
+      if (target === 'native') {
+        if (![44100, 48000, 88200, 96000, 192000].includes(ctx.sampleRate)) throw Error()
+        await dsp.ready
+        if (key !== route) return
+        if (!tap) {
+          tap = new AudioWorkletNode(ctx, 'light-tap', {
+            channelCount: 2,
+            channelCountMode: 'explicit',
+            outputChannelCount: [2]
+          })
+          fade.connect(tap)
+          tap.connect(ctx.destination)
+          tap.port.onmessage = ({ data }) => {
+            if (playing && device === 'native' && data.token === pcmSession)
+              api.pcm(pcmSession, ctx.sampleRate, data.bytes)
+          }
+          tap.onprocessorerror = () => {
+            console.error('PCM processing failed')
+            tap?.disconnect()
+            if (tap) fade.disconnect(tap)
+            tap = undefined
+            if (device === 'native') outputs.failed(true)
+          }
+        }
+        fade.disconnect(ctx.destination)
+        if ('setSinkId' in ctx) await output.setSinkId({ type: 'none' }).catch(() => {})
+
+        if (route === key) tap.port.postMessage(playing ? pcmSession : -1)
+      } else {
+        fade.connect(ctx.destination)
+        if ('setSinkId' in ctx) await output.setSinkId(target)
+        if (key === route && target) outputs.connected()
+      }
+    } catch (e) {
+      console.error('Output failed', e instanceof Error ? e.name : 'invalid')
+      if (key === route && target) outputs.failed(target === 'native')
+    }
+  }
+  const report = (event: 'failed' | 'started' | 'ended', msg?: string) => {
+    engine.record(event)
+    return api.report(session, event, msg)
+  }
+  let retry = 0,
+    cap = 2,
+    fadeDuration = 0,
+    network = false
+  let reconnect = 0,
+    stall = 0,
+    startupUntil = 0,
+    timeout = 15000
+  function retryStream() {
+    if (!network || !playing || retry >= cap || reconnect) return false
+    const token = session
+    engine.record('retry')
+    engine.attempt = ++retry
+    desired = media.currentTime || desired
+    clearTimeout(stall)
+    reconnect = window.setTimeout(() => {
+      reconnect = 0
+      if (token !== session || !playing) return
+      const loader = streamInfo(media)
+      // load() would detach the MediaSource and invalidate its blob URL.
+      if (loader) {
+        loader.stopLoad()
+        loader.startLoad(desired)
+      } else media.load()
+      monitor(true)
+      void play()
+    }, retry * 600)
+    return true
+  }
+  function monitor(startup = false) {
+    // A large ID3 block can take longer than one idle interval to stream.
+    // Bound the extension even when a server drip-feeds undecodable data.
+    if (startup) startupUntil = performance.now() + Math.min(timeout * 4, 120000)
+    clearTimeout(stall)
+    if (network && playing && !reconnect)
+      stall = window.setTimeout(() => {
+        if (playing && media.readyState < 3 && !media.ended && !retryStream())
+          report('failed', '媒体缓冲超时')
+      }, started ? timeout : Math.min(timeout, Math.max(0, startupUntil - performance.now())))
+  }
+  const system = systemMedia(api,()=>media)
+  let practice:State['tools']
+  let clockFloor = 0
+  function wrapLoop(){
+    if(!practice||practice.a==null||practice.b==null||!playing||media.seeking||media.currentTime<practice.b-.012)return false
+    clockFloor=0
+    desired=practice.a
+    dsp.flush()
+    media.currentTime=desired
+    if(media.paused)void play()
+    return true
+  }
+  let advance:
+    | {
+        key: string
+        id: string
+        mode: string
+        seconds: number
+        remote: boolean
+        hls: boolean
+        settings: State['prefs']
+      }
+    | undefined
+  function planNext() {
+    const plan = advance
+    if (!plan || !playing || waitingOutput || media.paused || !Number.isFinite(media.duration)) return
+    const left = (media.duration - media.currentTime) / media.playbackRate
+    if (
+      plan.remote &&
+      (media.readyState < 3 ||
+        left > Math.max(plan.settings.preloadSeconds, plan.mode === 'crossfade' ? plan.seconds + 5 : 0))
+    )
+      return
+    if (liveStream(media) || media.seeking) return
+    // After a remote seek, let the current decoder build a short reserve
+    // before competing for bandwidth. Always leave time for the next deck.
+    const lead = plan.mode === 'crossfade' ? plan.seconds : 0
+    if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25)
+      return
+    handoff.prepare(plan.key, plan.id, plan.hls, plan.settings)
+    handoff.consider(plan.mode, plan.seconds)
+  }
+  let firLag = 0
+  let advanceTimer = 0
+  function scheduleBoundary() {
+    clearTimeout(advanceTimer)
+    const remaining = (media.duration - media.currentTime) / media.playbackRate
+    if (!advance || !playing || media.paused || !Number.isFinite(remaining)) return
+    planNext()
+    const boundary = advance.mode === 'crossfade' ? advance.seconds : 0
+    if ((remaining < 0.15 || (remaining > boundary && remaining - boundary < 0.15)) && remaining > 0)
+      advanceTimer = window.setTimeout(scheduleBoundary, 6)
+  }
+  function tick() {
+    if (!id || media.readyState < 1) return
+    if(wrapLoop())return
+    system.clock()
+    engine.buffered = 0
+    for (let i = 0; i < media.buffered.length; i++) {
+      if (media.buffered.start(i) <= media.currentTime && media.buffered.end(i) > media.currentTime) {
+        engine.buffered = media.buffered.end(i) - media.currentTime
+        break
+      }
+    }
+    if (advance) scheduleBoundary()
+    if (fadeDuration > 0 && Number.isFinite(media.duration))
+      fade.gain.setTargetAtTime(
+        Math.min(
+          1,
+          media.currentTime / fadeDuration,
+          Math.max(0, media.duration - media.currentTime) / fadeDuration
+        ),
+        ctx.currentTime,
+        0.015
+      )
+    if ((media.paused && performance.now() - last > 330) || media.seeking) samples.fill(0)
+    else analysis.getByteFrequencyData(samples)
+    const bins = Array.from(samples)
+    const c = {
+      session,
+      time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : firLag * media.playbackRate)),
+      duration: Number.isFinite(media.duration) ? media.duration : 0,
+      bins,
+      peak: Math.round((bins.indexOf(Math.max(...bins)) * ctx.sampleRate) / 1024)
+    }
+    notify(c)
+    api.clock(c)
+  }
+  const timer = setInterval(() => {
+    if (!media.paused || performance.now() - last < 450) tick()
+  }, 40)
+  const play = async () => {
+    const token = session
+    try {
+      await ctx.resume()
+      if (token === session && playing && !waitingOutput) await media.play()
+    } catch (e) {
+      if (token === session && playing && !media.error && (e as Error).name !== 'AbortError')
+        report('failed', '无法播放当前媒体')
+    }
+  }
+  // Chromium can pause a pending play() when React detaches its video.
+  // A pause event isn't guaranteed while loading. Reconcile on canplay,
+  // scoped to the current request and only before the first playing event.
+  function resumeDetached() {
+    if (playing && !started && !waitingOutput && !media.isConnected && media.paused &&
+        media.readyState >= 3 && !media.error && !media.ended && id) void play()
+  }
+  function bindPlayback() {
+    media.onprogress = () => {
+      if (network && playing && !started && !reconnect && !media.error && media.readyState < 3)
+        monitor()
+    }
+    media.onwaiting = () => {
+      engine.record('waiting')
+      engine.waiting = true
+      monitor()
+    }
+    media.onplaying = () => {
+      engine.waiting = false
+      clearTimeout(stall)
+      if (playing && !started) {
+        started = true
+        report('started')
+      }
+    }
+    media.onpause = () => {
+      last = performance.now()
+      resumeDetached()
+    }
+    media.oncanplay = resumeDetached
+    media.onended = () => {
+      if (playing && media.ended) {
+        if(wrapLoop())return
+        if(practice?.stopAt!=null){tick();return}
+        if (advance) engine.lastTransition = handoff.reason()
+        report('ended', advance ? handoff.finish() : undefined)
+      }
+    }
+    media.onseeked = () => {
+      last = performance.now()
+      tick()
+    }
+    media.onloadedmetadata = () => {
+      if (desired > 0 && Number.isFinite(media.duration))
+        media.currentTime = Math.min(desired, media.duration)
+      tick()
+    }
+    media.onerror = async () => {
+      if (!id) return
+      const token = session
+      if (network && playing && media.error?.code === 2 && (reconnect || retryStream())) return
+      if (!fallback && /^[a-f0-9]{64}$/.test(id)) {
+        fallback = true
+        const err = await api.send({ type: 'convert', id })
+        if (token !== session) return
+        if (!err) {
+          media.src = 'light://pcm/' + id
+          if (playing) void play()
+          return
+        }
+      }
+      report('failed', '无法播放，请检查文件或音源可用性')
+    }
+  }
+  bindPlayback()
+  let committed: string | undefined,
+    stopping = false
+  function apply(s: State) {
+    system.update(s)
+    // Keep the browser decoder dormant while the main process owns the clock.
+    if (s.mePlayback) s = { ...s, playing: false, deferred: true }
+    practice=s.tools
+    const p = s.prefs,
+      token = s.session
+    pcmSession = s.pcmSession ?? token
+    const changed = token !== session || committed !== s.handoff
+    const promoted =
+      changed && s.playing && s.transitionFrom === session
+        ? handoff.promote(session, s.current, p.transition, p.crossfadeSeconds, p.crossfadeCurve)
+        : undefined
+    if (changed && s.transitionFrom === session)
+      engine.lastTransition = !promoted ? 'stale' : media.ended ? 'buffer' : p.transition
+    if (changed && !promoted) {
+      handoff.stopOverlap()
+      handoff.clearPrepared()
+    }
+    const next = promoted || (changed && s.playing ? handoff.commit(s.handoff) : undefined)
+    committed = s.handoff
+    outputs.update(s)
+    const native = p.output !== 'browser' && !s.outputFallback && !s.mePlayback
+    const resume = waitingOutput && (!!s.outputInfo || !native)
+    waitingOutput = native && s.playing && !s.outputInfo
+    if (waitingOutput) {
+      handoff.stopOverlap()
+      media.pause()
+      void ctx.resume()
+    }
+    const wasPlaying = playing
+    const start = s.playing && (!playing || resume)
+    playing = s.playing
+    const track = active(s),
+      fx = p.effectsOn ? p : sound
+    const hls = track?.format === 'M3U8' || (track?.source === 'ME' && !track.video && !s.actualSource)
+    network = !!track?.source
+    cap = p.connectionRetries
+    timeout = p.mediaTimeout * 1000
+    const mixing = p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
+    const upcoming = s.next && s.tracks[s.next]
+    advance =
+      mixing &&
+      !s.stopping &&
+      s.playing &&
+      s.nextKey &&
+      upcoming &&
+      !upcoming.video &&
+      !upcoming.missing &&
+      !s.error &&
+      !(s.next === track.id && (s.actualSource || s.handoff))
+        ? {
+            key: s.nextKey,
+            id: upcoming.id,
+            mode: p.transition,
+            seconds: p.crossfadeSeconds,
+            remote: !!upcoming.source,
+            hls: upcoming.format === 'M3U8' || upcoming.source === 'ME',
+            settings: p
+          }
+        : undefined
+    if (!advance) handoff.clearPrepared()
+    if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
+    fadeDuration = track?.video || mixing ? 0 : p.fade / 1000
+    if (!fadeDuration) fade.gain.cancelScheduledValues(ctx.currentTime)
+    if ((changed && !next) || !fadeDuration) fade.gain.value = fadeDuration && s.time === 0 ? 0 : 1
+    if (changed || !playing) {
+      clearTimeout(stall)
+      clearTimeout(reconnect)
+      reconnect = 0
+      engine.waiting = false
+    }
+    if (changed) engine.attempt = retry = 0
+    dsp.configure(p, track, changed && !next,practice?.notes)
+    localStorage.setItem('rate', String(p.autoRate ? 0 : p.rate))
+    if (changed) {
+      if (!next) endStream(media)
+      clockFloor = 0
+      if (next) {
+        clockFloor = promoted ? 0 : Math.max(media.currentTime, s.time)
+        media.onprogress =
+          media.onwaiting =
+          media.onplaying =
+          media.oncanplay =
+          media.onpause =
+          media.onended =
+          media.onseeked =
+          media.onloadedmetadata =
+          media.onerror =
+            null
+        media = next
+        bindPlayback()
+      } else media.pause()
+      session = token
+      id = s.deferred ? '' : active(s)?.id || ''
+      started = false
+      fallback = false
+      desired = s.time
+      if (next) {
+        started = !promoted
+        if (promoted && media.readyState < 3) monitor(true)
+        engine.waiting = false
+        tick()
+      } else if (id && hls) {
+        media.removeAttribute('src')
+        media.load()
+        void attachStream(
+          media,
+          id,
+          () => session === token && playing && !waitingOutput,
+          () => {
+            if (session === token) report('failed', 'HLS 播放失败')
+          },
+          p,
+          String(token)
+        ).then(() => {
+          if (session === token && playing) void play()
+        })
+      } else if (id) {
+        media.src = 'light://media/' + id + '?session=' + session
+        media.load()
+      } else {
+        media.removeAttribute('src')
+        media.load()
+      }
+    }
+    const target = native ? 'native' : s.deviceMissing || s.outputFallback ? '' : p.device
+    if (target !== device) void routeTo(target)
+    else if (target === 'native' && tap && ((changed && !next) || start || !playing))
+      tap.port.postMessage(playing ? pcmSession : -1)
+    // Keep pause ramps independent of track fades and gapless source swaps.
+    const smooth =
+      p.smoothPause &&
+      !s.deviceMissing &&
+      !s.outputFallback &&
+      !track?.video &&
+      target !== 'native' &&
+      !changed &&
+      !s.error
+    if (changed || start || (!smooth && !s.stopping)) {
+      clearTimeout(pauseTimer)
+      pauseTimer = 0
+      pauseGain.gain.cancelScheduledValues(ctx.currentTime)
+      if (smooth && start) {
+        pauseGain.gain.setValueAtTime(media.paused ? 0 : pauseGain.gain.value, ctx.currentTime)
+        pauseGain.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.11)
+      } else pauseGain.gain.setValueAtTime(1, ctx.currentTime)
+    }
+    if (s.stopping && !stopping) {
+      pauseGain.gain.cancelAndHoldAtTime(ctx.currentTime)
+      pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.2)
+    } else if (!s.stopping && stopping) {
+      pauseGain.gain.cancelScheduledValues(ctx.currentTime)
+      pauseGain.gain.setValueAtTime(1, ctx.currentTime)
+    }
+    stopping = !!s.stopping
+    if (!playing) {
+      if (wasPlaying && smooth && !media.paused && !media.ended) {
+        pauseGain.gain.cancelAndHoldAtTime(ctx.currentTime)
+        pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.075)
+        pauseTimer = window.setTimeout(finishPause, 85)
+      } else if (!pauseTimer) media.pause()
+    } else if (!next && (start || changed)) {
+      if (!changed && media.error && network) media.load()
+      monitor(true)
+    }
+    media.defaultPlaybackRate = practice?.notes.speed || (track?.video ? p.videoSpeed : p.speed)
+    media.playbackRate = media.defaultPlaybackRate
+    firLag = fx.fir ? fx.firLatency / ctx.sampleRate : 0
+    media.preservesPitch = !fx.tape
+    amp.gain.setTargetAtTime(
+      p.mute ? 0 : active(s)?.video && p.separateVideoVolume ? p.videoVolume : p.volume,
+      ctx.currentTime,
+      0.018
+    )
+    eq.forEach((b, i) => b.gain.setTargetAtTime(fx.parametric ? 0 : fx.eq[i], ctx.currentTime, 0.015))
+    high.frequency.value = fx.high
+    low.frequency.value = fx.low
+    pan.pan.value = fx.pan
+    pan.channelCount = fx.mono ? 1 : 2
+    pan.channelCountMode = 'explicit'
+    if (playing && (!next || promoted) && (changed || start) && !(changed && hls && !promoted)) void play()
+    if ((!p.preload || mixing || !s.next || s.next === id) && preload.hasAttribute('src')) {
+      preload.removeAttribute('src')
+      preload.load()
+    }
+    if (
+      !mixing &&
+      p.preload &&
+      !s.deferred &&
+      (!s.next || s.tracks[s.next]?.format !== 'M3U8') &&
+      s.next &&
+      s.next !== id &&
+      preload.src !== 'light://media/' + s.next &&
+      /^[0-9a-f]{64}$/.test(s.next)
+    )
+      preload.src = 'light://media/' + s.next
+  }
+  const probeOff = api.onProbe(({ id, track }) => {
+    if (!track) {
+      cancelProbe()
+      return
+    }
+    void available(track)
+      .then((ok) => api.probed(id, ok))
+      .catch(() => api.probed(id, false))
+  })
+  const off = api.onState(apply)
+  const offClock = api.onClock((c) => {
+    if (c.session !== session) return
+    system.clock(c)
+    notify(c)
+  })
+  void api.initial().then((x) => {
+    if (session < 0) apply(x)
+  })
+  const stop = api.onSeek((c) => {
+    if (c.session === session) {
+      handoff.stopOverlap()
+      if (pauseTimer) finishPause()
+      dsp.flush()
+      clockFloor = 0
+      desired = c.time
+      if (media.readyState >= 1) media.currentTime = c.time
+    }
+  })
+  return () => {
+    endStream(media)
+    off()
+    offClock()
+    route++
+    clearTimeout(stall)
+    clearTimeout(reconnect)
+    probeOff()
+    handoff.close()
+    cancelProbe()
+    system.dispose()
+    outputs.dispose()
+    tap?.disconnect()
+    stop()
+    clearTimeout(reconnect)
+    clearTimeout(pauseTimer)
+    clearTimeout(advanceTimer)
+    clearInterval(timer)
+    spectrumBus = undefined
+    void ctx.close()
+  }
+}

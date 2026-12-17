@@ -1,0 +1,554 @@
+.download-center {
+  container: downloads / inline-size;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  --dl-ok: color-mix(in srgb, #49dab0 78%, var(--fg));
+}
+.light .download-center {
+  --dl-ok: #147957;
+}
+.download-tools,
+.dl-tabs,
+.dl-batch,
+.dl-meta,
+.dl-track,
+.dl-controls,
+.job-status > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.download-tools {
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 6px 14px;
+}
+.dl-tabs {
+  gap: 4px;
+}
+.dl-tabs button {
+  height: 34px;
+  padding: 0 12px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  border-radius: 10px;
+  white-space: nowrap;
+  transition:
+    background-color 170ms,
+    color 170ms;
+}
+.dl-tabs button:hover {
+  background: var(--hover);
+}
+.dl-tabs small {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  opacity: 0.82;
+}
+.dl-tabs button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+.download-tools select {
+  display: none;
+}
+.dl-search.filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: clamp(148px, 24cqw, 252px);
+  height: 34px;
+  margin: 0;
+  border-radius: 11px;
+  min-width: 0;
+}
+.dl-search.filter input {
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+  padding: 0;
+}
+.dl-search.filter svg {
+  width: 16px;
+  height: 16px;
+}
+.dl-search button {
+  padding: 0;
+  color: var(--muted);
+}
+.download-center .dl-grid {
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  grid-template-columns: 28px minmax(0, 1fr) clamp(94px, 12cqw, 132px) clamp(148px, 19cqw, 205px) 110px;
+  padding-inline: 9px;
+}
+.download-center .jobs {
+  scroll-padding-top: 44px;
+}
+.dl-labels {
+  height: 40px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 63%, transparent);
+  backdrop-filter: blur(28px);
+  color: var(--muted);
+  font-size: 12px;
+}
+.dl-order {
+  padding: 0;
+  justify-content: flex-start;
+  height: 100%;
+  font-size: inherit;
+  gap: 4px;
+  width: fit-content;
+}
+.dl-labels > span:last-child {
+  text-align: right;
+  padding-right: 10px;
+}
+.dl-order svg {
+  height: 14px;
+  width: 14px;
+}
+.dl-labels[data-batch='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--fg);
+}
+.dl-batch {
+  grid-column: 2/-1;
+  gap: 8px;
+  animation: enter-view 180ms ease-out;
+}
+.dl-batch b {
+  font-size: 13px;
+  color: var(--accent);
+  margin-right: auto;
+}
+.dl-batch button {
+  font-size: 12px;
+  height: 29px;
+  border-radius: 8px;
+  padding: 0 9px;
+  gap: 5px;
+  background: var(--hover);
+}
+.dl-batch button:last-child {
+  background: none;
+}
+.dl-batch button :is(svg, .control-icon) {
+  width: 15px;
+  height: 15px;
+}
+.dl-check {
+  width: 28px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: pointer;
+}
+.dl-check input {
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  margin: 0;
+  background: color-mix(in srgb, var(--base) 14%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--fg) 42%, transparent);
+  border-radius: 5px;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+.dl-check svg {
+  position: absolute;
+  pointer-events: none;
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+  color: var(--base);
+  transform: scale(0.65);
+  opacity: 0;
+  transition:
+    opacity 120ms,
+    transform 160ms var(--ease-out);
+}
+.dl-check:hover input:enabled {
+  border-color: var(--accent);
+}
+.dl-check input:is(:checked, :indeterminate) {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.dl-check input:is(:checked, :indeterminate) + svg {
+  opacity: 1;
+  transform: scale(1);
+}
+.dl-check input:focus-visible {
+  outline-offset: 3px;
+}
+.dl-check input:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dl-slot {
+  position: absolute;
+  inset: 0 0 auto;
+  padding-top: 4px;
+}
+.job.dl-grid {
+  padding-block: 0;
+  height: 72px;
+  border: 0;
+  border-radius: 12px;
+  transition: background-color 160ms;
+}
+.job:is(:hover, :focus-within) {
+  background: var(--hover);
+}
+.job[data-menu='true'] {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.job .dl-more[aria-expanded='true'] {
+  background: var(--selected);
+  color: var(--accent);
+}
+:is(.popup-menu, .menu-exit).dl-menu {
+  width: min(288px, calc(100vw - 16px));
+  max-height: calc(100vh - 24px);
+  padding: 7px;
+  border-radius: 17px;
+}
+.dl-menu .dl-menu-info {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 11px;
+  row-gap: 9px;
+  padding: 9px 10px 8px;
+}
+.dl-menu-info > i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--accent);
+  background: var(--selected);
+  border-radius: 11px;
+}
+.dl-menu-info[data-state='retry'] > i {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.dl-menu-info strong,
+.dl-menu-info small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dl-menu-info strong {
+  font-weight: 650;
+  font-size: 13.5px;
+}
+.dl-menu-info small {
+  color: var(--muted);
+  font-size: 11.5px;
+  margin-top: 4px;
+}
+.dl-menu-info p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dl-menu-info progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 4px;
+  accent-color: var(--accent);
+}
+.dl-menu .dl-menu-count {
+  margin-left: auto;
+  font-weight: 600;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  min-width: 24px;
+  padding: 2px 6px;
+  text-align: center;
+  border-radius: 7px;
+  background: var(--hover);
+}
+.context.dl-menu button {
+  align-items: center;
+  gap: 11px;
+  min-height: 35px;
+  white-space: normal;
+  height: auto;
+  line-height: 1.3;
+  padding: 8px 11px;
+}
+.context.dl-menu button svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.job[data-selected='true'] {
+  background: var(--selected);
+}
+.dl-track {
+  gap: 13px;
+}
+.dl-track .dl-art {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--hover);
+  flex: none;
+}
+.dl-track button.dl-art {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.dl-track button.dl-art:hover {
+  background: var(--accent);
+  color: var(--base);
+}
+.dl-track button.dl-art svg {
+  width: 16px;
+  height: 16px;
+}
+.dl-art svg {
+  width: 20px;
+  height: 20px;
+}
+.job .job-name {
+  min-width: 0;
+  flex: 1;
+}
+.job .job-name strong,
+.dl-meta > span:not(.track-mark) {
+  display: block;
+  white-space: nowrap;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.job .job-name strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.dl-meta {
+  font-size: 12px;
+  margin-top: 4px;
+  gap: 7px;
+  color: var(--muted);
+  line-height: 18px;
+}
+.dl-meta .track-mark {
+  flex: none;
+}
+.dl-meta > span.dl-small-size:not(.track-mark) {
+  display: none;
+}
+.dl-size,
+.job-status {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dl-size {
+  white-space: nowrap;
+}
+.job-status {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.job-status > div {
+  gap: 6px;
+}
+.job-status b {
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: auto;
+}
+.job-status svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.dl-size small,
+.job-status small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.dl-size small {
+  margin-top: 5px;
+}
+.job[data-state='done'] .job-status svg {
+  color: var(--dl-ok);
+}
+.job[data-state='retry'] .job-status {
+  color: var(--danger);
+}
+.job[data-state='active'] .job-status,
+.job .dl-retry {
+  color: var(--accent);
+}
+.job .job-status progress {
+  width: 100%;
+  height: 5px;
+  border: 0;
+  appearance: none;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.job-status progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.job-status progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 4px;
+  transition: width 260ms linear;
+}
+.job-status progress:indeterminate::-webkit-progress-bar {
+  background: linear-gradient(90deg, var(--line) 30%, var(--accent), var(--line) 70%);
+  background-size: 240% 100%;
+  animation: transfer 1.6s infinite linear;
+}
+@keyframes transfer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.dl-controls {
+  gap: 5px;
+  justify-content: flex-end;
+}
+.dl-controls .btn {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+.dl-controls .btn:hover {
+  background: var(--hover);
+}
+.dl-controls .btn :is(svg, .control-icon) {
+  width: 17px;
+  height: 17px;
+}
+.dl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 44px 0;
+  gap: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+.dl-empty h2 {
+  color: var(--fg);
+  font-size: 19px;
+}
+.dl-empty p {
+  font-size: 13px;
+}
+.dl-empty > svg {
+  color: var(--accent);
+}
+@container downloads (max-width:720px) {
+  .dl-tabs {
+    display: none;
+  }
+  .download-tools select {
+    display: inline-flex;
+    width: min(48%, 198px);
+    max-width: 50%;
+  }
+  .download-center .dl-grid {
+    grid-template-columns: 26px minmax(0, 1fr) 130px 100px;
+    gap: 9px;
+    padding-inline: 6px;
+  }
+  .dl-size,
+  .dl-size-order {
+    display: none;
+  }
+  .dl-controls {
+    gap: 2px;
+  }
+  .dl-meta > span.dl-small-size:not(.track-mark) {
+    display: block;
+    flex: none;
+  }
+  .dl-batch span {
+    display: none;
+  }
+  .dl-search.filter {
+    width: min(47%, 236px);
+  }
+}
+@container downloads (max-width:530px) {
+  .download-center .dl-grid {
+    grid-template-columns: 24px minmax(0, 1fr) 98px 86px;
+    gap: 5px;
+    padding-inline: 3px;
+  }
+  .dl-track {
+    gap: 6px;
+  }
+  .dl-track .dl-art {
+    width: 29px;
+    height: 32px;
+    border-radius: 9px;
+  }
+  .dl-controls .btn {
+    width: 27px;
+    height: 30px;
+  }
+  .dl-meta > span.dl-small-size:not(.track-mark) {
+    display: none;
+  }
+  .job-status > div {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .job-status svg {
+    display: none;
+  }
+  .dl-controls .btn :is(svg, .control-icon) {
+    width: 15px;
+    height: 15px;
+  }
+  .dl-batch {
+    gap: 2px;
+  }
+}

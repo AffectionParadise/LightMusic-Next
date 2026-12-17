@@ -1,0 +1,307 @@
+import { projectJson } from '../projectJson'
+import { productionText } from './productionText'
+import { load } from 'cheerio'
+import { stamp } from '../../core/neteaseLyrics'
+import type { LyricsData } from './lyricFormats'
+export type Caption = import('../../shared/playbackTools').SubtitleRow
+export function asLyrics(rows: Caption[]): LyricsData {
+  const lyric = rows
+    .filter((r) => r.text && r.start >= 0 && Number.isFinite(r.start))
+    .sort((a, b) => a.start - b.start)
+    .map(
+      (r) =>
+        stamp(Math.round(r.start * 1000)) +
+        r.text.replace(/\s*\n\s*/g, ' ') +
+        (r.end > r.start ? '\n' + stamp(Math.round(r.end * 1000)) : '')
+    )
+    .join('\n')
+  if (!lyric) throw Error('No text')
+  return { lyric }
+}
+const seconds = (s: string) =>
+  s
+    .trim()
+    .replace(',', '.')
+    .split(':')
+    .reduce((t, x) => t * 60 + Number(x), 0)
+function clean(text: string) {
+  return text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^<>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim()
+}
+
+// MIDI lyric/text events are in ticks. Sort tracks before applying the tempo map.
+export function midiLyrics(buf: Buffer) {
+  if (buf.toString('ascii', 0, 4) !== 'MThd' || buf.length < 14 || buf.readUInt16BE(8) > 1)
+    throw Error('Unsupported MIDI')
+  const ppq = buf.readUInt16BE(12)
+  const smpte = ppq & 0x8000 ? -buf.readInt8(12) : 0
+  if (!ppq || (smpte && (![24, 25, 29, 30].includes(smpte) || !buf[13])))
+    throw Error('Unsupported time division')
+  const events: { tick: number; tempo?: number; type?: number; text?: string }[] = []
+  let pos = 8 + buf.readUInt32BE(4)
+  for (let tr = 0; tr < buf.readUInt16BE(10); tr++) {
+    if (buf.toString('ascii', pos, pos + 4) !== 'MTrk') throw Error('MTrk')
+    const end = pos + 8 + buf.readUInt32BE(pos + 4)
+    if (end > buf.length) throw Error('Truncated MIDI')
+    pos += 8
+    let tick = 0,
+      status = 0
+    function vlq() {
+      let n = 0
+      for (let i = 0; i < 4 && pos < end; i++) {
+        const v = buf[pos++]
+        n = n * 128 + (v & 127)
+        if (v < 128) return n
+      }
+      throw Error('Bad MIDI length')
+    }
+    while (pos < end) {
+      tick += vlq()
+      if (buf[pos] >= 128) status = buf[pos++]
+      if (status === 255 || status === 240 || status === 247) {
+        const type = status === 255 ? buf[pos++] : 0,
+          length = vlq()
+        if (pos + length > end || events.length > 100000) throw Error('Invalid MIDI')
+        if (type === 81 && length === 3) events.push({ tick, tempo: buf.readUIntBE(pos, 3) })
+        if ((type === 5 || type === 1) && length) {
+          const b = buf.subarray(pos, pos + length)
+          let text = b.toString()
+          if (text.includes('\ufffd')) text = new TextDecoder('gb18030').decode(b)
+          if (!text.startsWith('@')) events.push({ tick, type, text })
+        }
+        pos += length
+        status = 0
+      } else if (status >= 128 && status < 240) pos += (status & 224) === 192 ? 1 : 2
+      else throw Error('MIDI status')
+    }
+    if (pos !== end) throw Error('Truncated event')
+  }
+  const kind = events.some((e) => e.type === 5) ? 5 : 1
+  const notes: { start: number; text: string }[] = []
+  let tempo = 500000,
+    prev = 0,
+    time = 0
+  for (const e of events.sort((a, b) => a.tick - b.tick)) {
+    time += (e.tick - prev) * (smpte ? 1 / ((smpte === 29 ? 29.97 : smpte) * buf[13]) : tempo / (ppq * 1e6))
+    prev = e.tick
+    if (e.tempo) tempo = e.tempo
+    if (e.type === kind && e.text) notes.push({ start: time, text: e.text })
+  }
+  const out: Caption[] = []
+  for (const [i, n] of notes.entries()) {
+    const next = notes[i + 1]?.start ?? n.start + 2
+    const text = n.text.replace(/^[/\\\r\n]+/, '')
+    const prior = out.at(-1)
+    if (!prior || text !== n.text || n.start - prior.start > 8)
+      out.push({ start: n.start, end: next, text: '' })
+    const line = out.at(-1)!
+    line.end = next
+    if (text)
+      line.text +=
+        '<' +
+        Math.round((n.start - line.start) * 1000) +
+        ',' +
+        Math.round((next - n.start) * 1000) +
+        '>' +
+        text
+  }
+  return asLyrics(out)
+}
+
+export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false): Caption[] {
+  const production = productionText(raw, ext, fps)
+  if (production.length || ext === 'csv' || ext === 'tsv') return production
+  const rows: Caption[] = []
+  const put = (a: number, b: number, text: unknown) => {
+    if (
+      typeof text !== 'string' ||
+      !text.trim() ||
+      !Number.isFinite(a) ||
+      a < 0 ||
+      a > 604800 ||
+      rows.length >= 50000
+    )
+      return
+    rows.push({ start: a, end: Number.isFinite(b) && b > a ? b : a + 3, text: text.trim() })
+  }
+  if (['json3', 'json', 'jsonl', 'atpj', 'clqtt'].includes(ext)) {
+    const data =
+      ext === 'jsonl'
+        ? raw
+            .split('\n')
+            .filter(Boolean)
+            .map((l) => JSON.parse(l))
+        : JSON.parse(raw)
+    const project = projectJson(data, fps)
+    if (project.length) return project
+    const parts = Array.isArray(data)
+      ? data
+      : (data?.segments ?? data?.events ?? data?.words ?? data?.transcription ?? data?.cues)
+    if (Array.isArray(parts))
+      for (const v of parts) {
+        if (!v || typeof v !== 'object') continue
+        if (Array.isArray(v.segs))
+          put(
+            v.tStartMs / 1000,
+            (+v.tStartMs + +v.dDurationMs) / 1000,
+            v.segs.map((x: { utf8?: string }) => x?.utf8 || '').join('')
+          )
+        else if (v.offsets) put(v.offsets.from / 1000, v.offsets.to / 1000, v.text)
+        else
+          put(
+            Number(v.start ?? v.startTime ?? v.time ?? (v.startMs ?? v.timeMs) / 1000),
+            Number(v.end ?? v.endTime ?? v.endMs / 1000),
+            v.text ?? v.word
+          )
+      }
+    return rows
+  }
+  if (
+    [
+      'xml',
+      'srv1',
+      'srv2',
+      'srv3',
+      'ytt',
+      'eaf',
+      'smil',
+      'ttxt',
+      'trs',
+      'usf',
+      'tt',
+      'itt',
+      'dfxp',
+      'ttml',
+      'isma',
+      'ismt'
+    ].includes(ext)
+  ) {
+    if (/<!DOCTYPE|<!ENTITY/i.test(raw)) throw Error('Unsupported entity')
+    const $ = load(raw, { xml: true })
+    $('transcript text,timedtext p').each((_, el) => {
+      const t = $(el),
+        ms = t.attr('t') != null
+      const a = ms ? Number(t.attr('t')) / 1000 : Number(t.attr('start'))
+      put(a, a + (ms ? Number(t.attr('d')) / 1000 : Number(t.attr('dur'))), t.text())
+    })
+    const slots = new Map<string, number>()
+    $('TIME_SLOT').each((_, el) => {
+      slots.set($(el).attr('TIME_SLOT_ID') || '', Number($(el).attr('TIME_VALUE')) / 1000)
+    })
+    $('ALIGNABLE_ANNOTATION').each((_, el) => {
+      const t = $(el),
+        at = (n: number) => slots.get(t.attr('TIME_SLOT_REF' + n) || '') ?? NaN
+      put(at(1), at(2), t.find('ANNOTATION_VALUE').text())
+    })
+    $('subtitle[start][stop],textstream[begin],text[begin],TextSample[sampleTime]').each((_, el) => {
+      const t = $(el),
+        a = seconds((t.attr('start') || t.attr('sampleTime') || t.attr('begin') || '').replace(/s$/, ''))
+      put(a, seconds(t.attr('stop') || t.attr('end') || ''), t.attr('text') || t.text())
+    })
+    return rows
+  }
+  if (ext === 'textgrid') {
+    for (const m of raw.matchAll(
+      /intervals\s*\[\d+\]\s*:\s*xmin\s*=\s*([\d.]+)\s*xmax\s*=\s*([\d.]+)\s*text\s*=\s*"((?:[^"]|"")*)"/g
+    ))
+      put(+m[1], +m[2], m[3].replace(/""/g, '"'))
+    return rows
+  }
+  const bpm = Number(raw.match(/^#BPM:([\d.,]+)/im)?.[1].replace(',', '.'))
+  let beat = 15 / bpm,
+    base = Number(raw.match(/^#GAP:([-\d.,]+)/im)?.[1].replace(',', '.')) / 1000 || 0
+  let phrase: Caption | undefined
+  const mpRate = Number(raw.match(/^FORMAT=(\d+(?:\.\d+)?)\s*$/im)?.[1]) || 1
+  let relative = 0
+  const lines = raw.split('\n')
+  for (const line of lines) {
+    if (line.length > 32768) continue
+    const m = line.trim().match(/^\{(\d+)\}\{(\d+)\}(.*)$/)
+    if (m) {
+      if (m[1] === m[2] && +m[1] <= 1 && +m[3] >= 1 && +m[3] <= 240) fps = +m[3]
+      else put(+m[1] / fps, +m[2] / fps, m[3].replace(/\{[^}]*\}/g, '').replace(/\|/g, '\n'))
+      continue
+    }
+    const mpl = line.match(/^\[(\d+)\]\[(\d+)\]\s*(.+)/)
+    if (mpl) {
+      put(+mpl[1] / 10, +mpl[2] / 10, mpl[3].replace(/(^|\|)\//g, '$1').replace(/\|/g, '\n'))
+      continue
+    }
+    if (bpm > 0) {
+      const fields = line.match(/^([:*FRGB])\s+(-?\d+)\s+(\d+)(?:\s+-?\d+\s(.*))?$/)
+      if (/^(?:-|E|P\d)/.test(line)) phrase = undefined
+      if (!fields) continue
+      const [, type, pos, len] = fields
+      if (type === 'B' && +len > 0) {
+        const next = 15 / +len
+        base += +pos * (beat - next)
+        beat = next
+        continue
+      }
+      const a = base + beat * +pos,
+        b = a + beat * +len
+      if (!phrase) {
+        phrase = { start: Math.max(0, a), end: b, text: '' }
+        rows.push(phrase)
+      }
+      phrase.text +=
+        '<' +
+        Math.round((a - phrase.start) * 1000) +
+        ',' +
+        Math.round((b - a) * 1000) +
+        '>' +
+        (fields[4] || '')
+      phrase.end = b
+      continue
+    }
+    const cols = line.trim().split(/\s+/)
+    if (ext === 'ctm') {
+      put(
+        +cols[2],
+        +cols[2] + +cols[3],
+        cols
+          .slice(4, cols.length > 5 && /^(?:0|1)(?:\.\d+)?$/.test(cols.at(-1)!) ? -1 : undefined)
+          .join(' ')
+      )
+      continue
+    }
+    if (ext === 'stm') {
+      put(+cols[3], +cols[4], cols.slice(6).join(' '))
+      continue
+    }
+    if (ext === 'rttm' && cols[0] === 'SPEAKER') {
+      put(+cols[3], +cols[3] + +cols[4], cols[7])
+      continue
+    }
+    if (ext === 'pjs') {
+      const f = line.match(/^(\d+),(\d+),"(.*)"$/)
+      if (f) put(+f[1] / (pjsFrames ? fps : 10), +f[2] / (pjsFrames ? fps : 10), f[3])
+      continue
+    }
+    if (ext === 'mpsub') {
+      if (/^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?$/.test(line)) {
+        relative += +cols[0] / mpRate
+        phrase = { start: relative, end: relative + +cols[1] / mpRate, text: '' }
+        relative = phrase.end
+        rows.push(phrase)
+      } else if (phrase && line.trim()) phrase.text += line + '\n'
+      continue
+    }
+    const csv = line.match(/^"?([\d.:]+)"?[\t,;]"?([\d.:]+)"?[\t,;]"?(.+?)"?$/)
+    if (csv) {
+      const unit = ext === 'tsv' && /^start\tend\ttext/i.test(raw) ? 1000 : 1
+      put(seconds(csv[1]) / unit, seconds(csv[2]) / unit, csv[3])
+      continue
+    }
+    const v = line.match(/^(\d+:\d+:\d+)(?:[= ]|:(?!\d\d(?:\s|$)))(.+)/)
+    if (v) put(seconds(v[1]), 0, clean(v[2]).replace(/\|/g, '\n'))
+  }
+  return rows.filter((x) => x.text.trim()).map((x) => ({ ...x, text: x.text.trim() }))
+}

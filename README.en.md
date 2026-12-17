@@ -1,146 +1,210 @@
-# LightMusic Next
+<p align="center">
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img src="resources/logo.png" width="128" height="128" alt="LightMusic" /></a>
+</p>
 
-[简体中文](README.md) · English · [Releases](https://github.com/AffectionParadise/LightMusic-Next/releases/latest) · [Report an issue](https://github.com/AffectionParadise/LightMusic-Next/issues)
+<h1 align="center">LightMusic-Next</h1>
 
-LightMusic Next brings local libraries, online playlists and synchronized lyrics together in a desktop player. It builds on [LightMusic for Java](https://github.com/AffectionParadise/LightMusic) using Electron, React and TypeScript. No JRE is required.
+<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
 
-## Download and run
+<p align="center">
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/AffectionParadise/LightMusic-Next?style=flat-square" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/AffectionParadise/LightMusic-Next/total?style=flat-square" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AffectionParadise/LightMusic-Next?style=flat-square" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/forks"><img alt="Forks" src="https://img.shields.io/github/forks/AffectionParadise/LightMusic-Next?style=flat-square" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/issues"><img alt="Issues" src="https://img.shields.io/github/issues/AffectionParadise/LightMusic-Next?style=flat-square" /></a>
+  <a href="LICENSE"><img alt="AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-3575ba?style=flat-square" /></a>
+</p>
 
-[Windows x64 portable ZIP](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-x64.zip) · [SHA-256](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-x64.zip.sha256) · [Matching source and assets](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-source.zip)
+<p align="center">LightMusic (轻音) brings your local library, online playlists and word-synced lyrics into one desktop player.</p>
 
-Get the [Windows ARM64](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-win-arm64.zip), [macOS Intel](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-mac-x64.tar.gz), [Apple Silicon](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-mac-arm64.tar.gz), [Linux x64](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-linux-x64.tar.gz) or [Linux ARM64](https://github.com/AffectionParadise/LightMusic-Next/releases/latest/download/LightMusic-Electron-linux-arm64.tar.gz) archive. Extract the entire folder. Start LightMusic.exe, LightMusic.app or ./LightMusic/lightmusic. Windows builds are unsigned. macOS uses ad-hoc signing without notarization. See the [platform audit](docs/platforms.md) and [release notes](docs/release.md).
+<p align="center">
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest">Download</a> ·
+  <a href="#user-guide">User guide</a> ·
+  <a href="#settings-reference">Settings</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#building-from-source">Build</a> ·
+  <a href="docs/README.md#english">Documentation</a>
+</p>
+
+This repository is the Electron, React and TypeScript edition of [LightMusic for Java](https://github.com/AffectionParadise/LightMusic). The app and executable are named **LightMusic**. The repository and new release archives use **LightMusic-Next**. The player includes its runtime. You can use it without installing Node.js or Java.
+
+## Download and launch
+
+1. Open [Releases](https://github.com/AffectionParadise/LightMusic-Next/releases/latest) and expand **Assets**. Match the end of the filename to your system and CPU.
+2. Download the matching `.sha256` file. Compare the digest with `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux. Back up your profile before upgrading.
+3. Extract the whole archive to a new writable directory. Launch the player, then drop in a local track to test playback before configuring online sources.
+
+| System | x64 | ARM64 | Launch |
+| --- | --- | --- | --- |
+| Windows | `win-x64.zip` | `win-arm64.zip` | Run `LightMusic.exe`. Keep `portable.flag` and `resources` next to it. |
+| macOS | `mac-x64.tar.gz` | `mac-arm64.tar.gz` | Open `LightMusic.app`. Choose x64 for Intel, ARM64 for Apple Silicon. |
+| Linux | `linux-x64.tar.gz` | `linux-arm64.tar.gz` | Preserve executable permissions. Run `./LightMusic/lightmusic`. |
+
+Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without notarization. Some Windows ARM64 audio components need x64 compatibility. Linux tray, click-through and always-on-top support varies by desktop. See [release notes](docs/release.md) and [earlier versions](docs/planning/release-history.md#english).
 
 ## Screenshot
 
-![Bad Apple!! playing with a spectrum, Japanese lyrics, romanization and Chinese translation](docs/screenshots/bad-apple.png)
+![Album art and playback controls on the left, with synchronized Japanese lyrics, romanization and translation on the right](docs/screenshots/bad-apple.png)
 
-[Library](docs/screenshots/library.png) · [Discover](docs/screenshots/discover.png) · [Desktop lyrics](docs/screenshots/desktop.png) · [Mini player](docs/screenshots/mini.png) · [Downloads](docs/screenshots/downloads.png)
+[Library](docs/screenshots/library.png) · [Search](docs/screenshots/search-sources.png) · [Discover](docs/screenshots/recommend-sources.png) · [Desktop lyrics](docs/screenshots/desktop-follow.png) · [Mini player](docs/screenshots/mini-tools.png) · [Downloads](docs/screenshots/download-center.png)
 
-## Quick guide
+Screenshots show sample content across several builds and themes. Track availability, lyrics, quality and download rights vary by provider.
 
-- Drop a file into **Local music**, double-click to play and select the cover to open lyrics. Double-click a line to seek. Press Home to follow playback again.
-- Search by title or artist. Explore a playlist or album, or download permitted tracks from the track menu. Availability varies by provider, region and quality.
-- For multilingual lyrics, enable translation and romanization in **Settings → Lyrics**. See [lyrics and LX sources](docs/lyrics-and-sources.md#english).
-- In **Settings → About**, check for updates manually. Startup checks are on by default. Background downloads are optional and restarts require confirmation.
-- Back up the complete **LightMusic Data** folder before migrating from an older portable build. Back up downloads separately.
+## Features
 
-<details>
-<summary>Changes in 0.11.0–0.18.0</summary>
+| Task | Tools |
+| --- | --- |
+| Organize a library | Folder scans, tag and cover editing, missing-file checks, relinking and playlists with both local and online tracks |
+| Explore music | Category search and recommendations across 19 built-in sources. Available sections include charts, playlists, albums, artists, radio, programs, music videos and profiles |
+| Listen and practice | Queue management, gapless playback or crossfade, independent pitch and speed, EQ presets, lyric loops and A–B practice |
+| Read along | Word highlighting, glow and lift, spring scrolling, duet and backing parts, translations, romanization, Japanese readings and dual subtitles |
+| Personalize | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
+| Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, task filters, retries and local playback |
+| Listen elsewhere | Desktop lyrics, mini player, tray controls, public podcasts, Jellyfin and system media controls |
 
-## Linked music videos in 0.18.0
+## User guide
 
-When NetEase, KuGou, QQ Music or Kuwo identifies a music video for a song, select **MV** in the results to watch it. Open the track menu to play or download the linked video. Videos keep their own media ID, permissions and download history. If a song has no video reference, use Find music videos to search by title.
+### Import local music
 
-Aggregated recommendations retain results received within a shared 15-second deadline. Run `npm run test:linked-video` for the desktop test with generated media. See the [provider results](docs/sources.md#electron-0180-分站验收) and [verification notes](docs/verification.md).
+Open **Local music** and add files or a folder. Dragging files into the window also works. Folder scans start at the top level. Enable subfolders under **Settings → Local music → Scanning** to include nested albums. A minimum duration of zero keeps short clips.
 
-## Programme categories and page retries in 0.17.0
+Double-click a track to play it. Click the cover in the playback bar to open the player. Use `Ctrl` to select individual tracks, `Shift` for a range and `Ctrl+A` for the current list. Right-click the selection to queue tracks, edit tags or add them to a playlist. Removing a list entry keeps its file. Check the paths carefully when sending local files to the trash.
 
-Search for shows across NetEase, Ximalaya and MissEvan. Selecting a MissEvan category starts at page one. Restore All categories to search the three services again. A site retry fetches its earliest missing page, even after scrolling.
+For an external drive, scan the library while the drive is available. If paths change, check local files, pick the new folder and review the proposed matches. Relinking updates library references and leaves the files in place.
 
-MissEvan supports seeking in clear on-demand HLS. Saving requires explicit permission and compatible audio segments. Protected streams require the original service. Run `npm run test:me-audio` to check playback, seeking and offline file integrity with generated audio. See the [per-site results](docs/sources.md#electron-0170-分站验收) and [verification report](docs/verification.md).
+### Search and save online playlists
 
-## Related videos and recommendations in 0.16.0
+- **Search** works best for known titles. Choose the category before the provider. NetEase songs and programs have separate searches. Lyric results highlight the matching words. Artist, album and host links open their pages or search by name when an ID is missing.
+- **Discover** groups charts and recommendations by provider. Change the source in the upper right, then open the filter to pick tags. Scroll near the end to request more items where available.
+- To open a public playlist, choose **Playlist ID** and paste a supported URL, or choose its provider and enter the ID. You can also browse public playlists from a profile. Save the playlist itself or copy selected tracks into one of your own lists. `Alt+←` takes you back.
 
-Open **More actions → Related videos** on a NetEase or QQ Music song. An empty feed can still lead to an official video linked by the provider. NetEase playlists now include subscribers and similar playlists. The Haokan video menu loads recommendations for the current video.
+### Playback, lyrics and downloads
 
-Explore MissEvan groups, cast and staff separately from individual voice actors. Switch episode order on Ximalaya and video order on Bilibili. Provider restrictions can limit playback, downloads and public lists.
+**Find a track.** Open the queue from the playback bar. The four-square button opens the cover browser. Use `Ctrl+F` within either view. Hover over the timeline to preview time and lyrics, release a drag to seek or press `Esc` to cancel. The effects panel has 23 graphic EQ presets. Adjust pitch separately or use tape mode to link pitch and speed. Use the track menu's playback tools to loop a phrase or a chapter.
 
-See the [19 providers](docs/sources.md#electron-0160-分站验收), [parity notes](docs/parity.md#0160-歌曲相关视频与推荐) and [test results](docs/verification.md). Run `npm run test:related-ui` for the desktop flow or `node tests/related-pages-live.mjs` for public catalogue checks.
+**Add lyrics.** Put `Rain.ttml` or `Rain.lrc` next to `Rain.flac`. The reader favors word timing over line timing and plain text. At equal precision a matching sidecar wins. Extra tracks can use `Rain.trans.lrc`, `Rain.roma.lrc` and `Rain.kana.lrc`. Japanese readings from QRC or TTML take priority over local inference. [Lyrics, quality and LX guide](docs/guides/lyrics-and-sources.md#english)
 
-## Profiles and public tracks in 0.15.0
+**Read and seek.** Scroll, drag or use `Page Up` and `Page Down`. Double-click a line or click its timestamp to seek. Press `Home` to follow the current line again. The default return delay is five seconds. Adjust the offset for a consistent timing error. Word highlighting, translation, romanization and furigana have separate controls.
 
-Select User ID in Search and paste a supported profile link, or choose a service and enter the ID. Only the ID and service are kept in search history. NetEase has weekly and all-time listening charts. Bilibili and MissEvan offer a most-played view. 5sing separates originals, covers and backing tracks. Use Back to return to the search field. QQ Music uses its search card and currently restricts public lists.
+**Choose a view.** The lyrics menu offers regular lyrics and full-window Folia scenes. Try 52Hz for expanding rings, IronTime for timed sparks or Tune for pixel art. Electron renders the bundled stages locally. Desktop lyrics offer one line, a bilingual layout and a sing-along view with a preview of the following line. Hold `Shift` while dragging for horizontal movement. Unlock a click-through window from the tray or the lyrics menu. [Visualizer credits](third-party/folia/mods/community/sources.json)
 
-See the [profile window](docs/screenshots/user-info.png), [provider results](docs/sources.md#electron-0150-分站验收) and [packaged tests](docs/verification.md). Run `npm run test:user-ui` for the window test or `npm run check:users` for public services.
+**Check a recording.** The audio badge shows the actual playback quality when known. To compare versions, open track information and select manual source switching. Check the artist, album, duration and live or studio version. Playback recovery and automatic quality upgrades have separate switches. The player verifies a replacement before handing over.
 
-## Radio and episodes in 0.14.0
+**Save a file.** The track menu groups comments, downloads and linked videos. In Downloads, filter by status, search by name or artist, sort by column, then select the jobs to retry, cancel or remove. `Shift` selects a range, `Ctrl+A` selects the filtered results and `Esc` clears selection. Double-click a completed, linked audio or video file for local playback. Removing records keeps files by default. Check the confirmation before choosing the trash option. [Batch selection](docs/screenshots/download-center-batch.png) · [Playback and download results](docs/reports/resolver-parity.md)
 
-Open Radio ID search and paste a NetEase station, Ximalaya album or MissEvan drama link. QQ Music and Migu accept numeric station IDs. Station information loads independently, so you can still see the title and description when a provider restricts the episode list. Select a host when available, save a station or explore related dramas. MissEvan lists episodes, interviews and music in that order.
+### Themes and colors
 
-KuGou artist videos now support the new MP4 filenames served by the provider. See the [radio window](docs/screenshots/radio-info.png), [provider results](docs/sources.md#electron-0140-分站验收) and [download and local replay checks](docs/native-download-140.json). Run `npm run test:radio-ui` for the window test and `npm run check:radios` for live catalogue checks.
+Open the palette and click a theme to apply and save it. Double-click to also close the window. Choose **Edit a copy** to preview HEX, RGB or HSV adjustments, then select **Save and apply** to use the copy. Use Themes to adjust color mode, cover accents, contrast and the playback bar. You can exchange `.lmt` themes and import Java custom theme folders. Under Appearance, refresh system fonts, preview a family and set different fonts for the interface and lyrics. Importing a font creates an application copy.
 
-## Artists in 0.13.0
+### Background effects
 
-Open a recommended artist or paste a supported link into the artist ID search. NetEase, Kugou, QQ Music, Kuwo, Qianqian and MissEvan accept artist links. Migu and Soda Music accept numeric IDs. Douban celebrity links open a separate filmography view. Search history keeps the provider and ID without sharing parameters.
+In **Settings → Themes**, open the background editor. Pick the target scene before choosing an image, cover or color. For smooth color motion, select the fluid style and flowing motion, then set grain to zero. The main window, regular player and Folia can have separate scenes. Dialogs and the mini player use static backgrounds. An active system material hides the application background until you turn it off. Click the spectrum to compare styles and adjust response, colors and frame rate.
 
-Artist details and works load independently. Save a favorite, view available albums or videos, or open a related artist. MissEvan lists dramas before episodes. See the [artist window](docs/screenshots/artist-info.png) and [per-provider results](docs/sources.md#electron-0130-分站验收).
+### Settings reference
 
-The third-party resolver option in recovery settings defaults to on. For NetEase, Kugou and QQ Music it can send the track ID or hash and requested quality to external services. Our direct playback checks turn this option and automatic provider switching off.
+Search Settings by label and select a result to jump to it. Use the information button for an explanation.
 
-## Albums in 0.12.0
+| Page | Look here for |
+| --- | --- |
+| Appearance | Fonts, window, list density, motion and sidebar shortcuts |
+| Lyrics | Word timing, furigana, Tune, offsets and desktop lyrics |
+| Themes | Theme library, backgrounds, colors and materials |
+| Mini player | Lyrics, always on top, docking and controls |
+| Playback | Queue, recovery, transitions, quality, LX scripts and video |
+| Audio output | Device, output path, sample rate, bit depth and resampling |
+| Local music | Scanning, sort order, history, import and backup |
+| Downloads | Folders, naming, concurrency, duplicates, quality and lyrics |
+| General | Startup, initial volume, close action, language and updates |
+| Search | Default source, source memory, suggestions and trends |
+| Network & cache | Timeouts, proxy, cache folder and cleanup |
+| Engine | Buffer history, negotiated output, codecs, events and track tools |
+| About | Project links and manual updates |
+| Shortcuts | Enable, remap or reset in-app bindings |
 
-Select **Album ID** in Search, then enter the ID or paste an album URL from NetEase, Kugou, QQ Music, Kuwo, Migu, Qianqian or the Li Zhi archive. Use a numeric ID for Qishui. Duitang links open photo albums. Search history stores only the source and identifier. From an [album page](docs/screenshots/album-info.png) you can save the release, read the credits, open supported artist profiles and scroll through the track list. Availability varies by provider and release. See the [source checks](docs/sources.md#electron-0120-分站验收).
+### Default keyboard shortcuts
 
-## Playlists in 0.11.0
+These are in-app shortcuts. Text fields, menus and dialogs can take precedence. Use the tray to restore a hidden main window.
 
-Choose **Playlist ID** in Search and enter the provider's ID or paste a supported playlist link. The app keeps just the provider and ID. Open a playlist from Search, Discover or Favorites to see its description, tags and creator where available. Scroll to load more songs. You can retry details and songs independently.
+| Action | Default key |
+| --- | --- |
+| Play or pause | `Ctrl+F5` |
+| Previous / next | `Ctrl+←` / `Ctrl+→` |
+| Seek back / forward | `Ctrl+Alt+←` / `Ctrl+Alt+→` |
+| Volume up / down | `Ctrl+↑` / `Ctrl+↓` |
+| Mute | `Ctrl+M` |
+| Desktop lyrics | `Ctrl+L` |
+| Mini player | `Ctrl+Shift+M` |
+| Show main window | `Ctrl+Shift+H` |
+| Video fullscreen | `F11` |
 
-Qianqian now supports search, lyrics, public audio and unencrypted on-demand videos. Playback and download permissions are checked separately. See the [provider results](docs/sources.md#electron-0110-分站验收).
+## Data, backups and updates
 
-</details>
+| Platform | Default profile location |
+| --- | --- |
+| Windows portable | Writable `LightMusic Data` beside the executable. Development and fallback profiles use `%APPDATA%\LightMusic-Next` |
+| macOS | `~/Library/Application Support/LightMusic-Next` |
+| Linux | `$XDG_CONFIG_HOME/LightMusic-Next` or `~/.config/LightMusic-Next` |
 
-## Finding related music
+An existing profile from an earlier Electron build may still be in its original folder. Quit the player completely before copying the active profile. Back up local media, download folders and external artwork separately. A playlist JSON export does not contain those files.
 
-Right-click an online search result or use the actions menu in Discover to see recommendations from supported providers. On Bilibili, open the creator credit for separate audio and video lists. The video menu also lets you choose a part. Playback and downloads depend on the permissions returned for that item. See the [provider tests](docs/sources.md#electron-0110-分站验收).
+**Java migration.** Open **Settings → Local music → Import & backup**. Choose a trusted Java folder, LMD or BAK. Select lists and favorites only to keep your playback session, or choose full import to replace the queue and history and restore compatible settings. JSON merges lists and favorites only. Review missing files before confirming. You can restore either of the two latest pre-import snapshots. Keep a separate backup of your media files. [Migration checks in Chinese](docs/parity/java-next-implementation.md)
 
-## Start listening
+**Updates.** Check manually in About. Startup checks are on by default. Background downloads are optional and installation needs confirmation. For manual upgrades, extract into a new directory, copy the Windows portable profile before starting and keep the old installation until verification is complete.
 
-1. Open the entire portable folder and run `LightMusic.exe`. If you cloned the repository, follow the build instructions below.
-2. In **Local music**, add files or folders, or drop files into the window. Double-click a track to play it. Select the cover in the bottom bar to open the player. Use the [Covers](docs/screenshots/cover-browser.png) grid button next to the queue in the bottom bar to browse local tracks, the queue, favorites or a playlist. Press Ctrl+F to search by title, artist or album. Press Enter to play the first result or use the arrow keys to choose a cover. Filtering keeps the original play order. Select **Locate current song** next to the search box to return to the exact playing entry. If it is missing from this collection, the player switches to the queue. Escape clears the search before returning to the player. Right-click the large cover or a thumbnail to [open track actions](docs/screenshots/cover-menu.png) such as saving a favorite, adding to a playlist or playing next.
-3. Scroll or drag through lyrics. Double-click a line or select its timestamp to seek. Press **Home** to resume following playback. Right-click a line to open another lyrics file or adjust timing.
-4. Use **Settings → About** to check the app version, read credits or report an issue. The updater verifies a signed manifest and the exact Windows archive before installation.
+**Network choices.** Third-party resolvers, playback recovery and online lookup for missing lyrics are enabled by default. Download recovery across providers is initially off. External resolvers may receive a track ID or hash and requested quality. Online lyric matching can use song and artist names. LX scripts initialize during import and may make network requests. Only import trusted scripts and keep LX backups private.
 
-For online songs, use the [quality badge](docs/screenshots/quick-quality.png) in the bottom bar to switch between verified tiers for the current recording. Your default playback preference stays unchanged.
+## Troubleshooting
 
-Select ⓘ in Settings, Effects or Spectrum to read about an option, or focus it and press Enter or Space.
+| Symptom | First check |
+| --- | --- |
+| Missing assets or failed launch | Extract the complete archive for your CPU. Check write access. For a source checkout, run `npm ci` and `npm run build:folia`. |
+| Search works but playback fails | Check another public sample, inspect track information and try an available quality. A search match alone does not guarantee a stream. |
+| Playback works but the download fails | Check the job reason, destination and free space. Choose **Download from another source** on a failed track to look for a downloadable copy of the same recording. |
+| Lyrics drift or stop moving | Press `Home`. Check the recording version, sidecar name, timing precision and offset. Compare with regular lyrics. |
+| A visualizer stays blank | Try a track with timed lyrics and switch to regular lyrics. Include the style name, timestamp and playback state in a report. |
+| Silence, stalls or distortion | Test a known local file on the default device, reset speed and bypass effects. Inspect **Engine → Codecs & events**. Check the bundled Windows GStreamer directory or compatible local decoders on other systems. |
+| A file picker or cache fails | Check the desktop session, access to the selected path and available space. Manage generated files under **Network & cache**. Keep your media and profile backed up. |
 
-In **Lyric options**, you can toggle translation, romanization and Traditional Chinese independently. Traditional Chinese replaces the main lyric line and leaves translations intact. Choose **Bilingual** for desktop lyrics to see both secondary lines.
+## Building from source
 
-The mini player, desktop lyrics, spectrum and Folia scenes have separate controls. Folia uses a [single-row bar](docs/screenshots/folia-controls.png). Open **More actions** beside the title for playback mode, speed, effects and favorites. Hover over the volume button to adjust the level. The tray menu can unlock or recenter desktop lyrics. The default shortcuts include **Ctrl+F5** for play/pause and **Ctrl+Left/Right** to change tracks.
+Use Node.js 26 and npm. Building the extended caption engine and packaging releases also requires the .NET 10 SDK. Only Java reference checks need a compiled Java checkout and the matching JDK.
 
-## Library and online music
-
-- Create playlists, import folders, check local files and edit tags. The tag editor writes a temporary copy and retains a backup of the original after successful verification.
-- Search across enabled providers or retry a single provider. Browse albums, artists, playlists, videos and comments. Availability depends on the provider, region and access rights. See the [provider checks](docs/sources.md) for dated results.
-- Playback and download quality preferences are independent. Hover over a badge to check whether it reflects the playing stream, a catalogue entry or the local file. Unknown quality appears as “Quality –”.
-- Select separate interface and lyric fonts from HarmonyOS Sans, MiSans, Source Han Sans and Fusion Pixel. See [font credits and licenses](resources/fonts/README.md).
-- Third-party resolvers are enabled by default. You can disable them in **Recovery**. NetEase, KuGou, QQ Music and Kuwo requests may share a track ID or hash and the requested quality with a resolver. See [musicdl fallback APIs and source switching](docs/musicdl.md) and [playback and download results](docs/media-playback-check.md).
-- In **Settings → Playback → LX source**, import a trusted UTF-8 JavaScript file from disk or a direct HTTPS link. During playback the script can send matching online track metadata to public domains or IPv4 addresses over HTTP or HTTPS. You can import multiple files, switch the active script, disable it or remove individual entries. No third-party source is included. See [compatibility and privacy](docs/lyrics-and-sources.md#english).
-- Save a lyrics file beside the track with the same base name, such as `Rain.ttml` next to `Rain.flac`. LML and LRC retain priority. TTML, enhanced LRC, YRC, QRC, KRC, LRCX, MRC, LYS, subtitles, structured JSON and plain text are supported within the [documented limits](docs/lyrics-and-sources.md#english). Downloads use LML or LRC.
-
-## Develop on Windows x64
-
-Use Node.js 26, npm and PowerShell. The initial dependency and Electron runtime downloads require network access.
-
-```powershell
+```shell
 git clone https://github.com/AffectionParadise/LightMusic-Next.git
 cd LightMusic-Next
 npm ci
 npm run dev:snapshot
 ```
 
-In VS Code, select **LightMusic（快照）** and press **F5** to debug both processes. Each launch builds a separate snapshot so editing files does not interrupt playback. Restart to pick up changes. For live updates use **LightMusic（热更新）** or `npm run dev`. VS Code uses separate test profiles in `.scratch` and attaches to renderer ports 9323 and 9322 respectively.
+The snapshot keeps playing while you edit or run a normal build. Restart it to load changes. Use `npm run dev` for hot reload. The VS Code launch profiles keep separate libraries. Do not reinstall shared dependencies while a snapshot is in use.
 
-```powershell
-npm run typecheck
-npm run lint
-npm test
-npm run build
-node tests/lx-ui.mjs
-node tests/appearance.mjs --lyrics
-node tests/appearance.mjs --settings-ui
-```
+Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` before testing affected workflows. Use `npm run dist:win`, `npm run dist:mac` or `npm run dist:linux` on the target platform and CPU. Archives are written to `dist/`. Keep personal files outside this build directory. Run `node scripts/source.mjs` for the matching source archive.
 
-Run `npm run dist:win` to build `dist/LightMusic-Electron-win-x64.zip`. Extract the entire unsigned package to a writable folder and keep `portable.flag` beside the executable. Packaging prunes verified older builds. Use `npm run clean:preview` to see which versions qualify. Run `npm run smoke:packaged` to check the packaged build. To archive the source, use `node scripts/source.mjs`. The checked-in Folia snapshot and GStreamer runtime are part of the build.
+The app and tray share [cover.svg](resources/icon/brand/cover.svg). Run `npm run icons` after changing it. Keep stable theme IDs when editing [theme presets](resources/theme/presets.json). See the [developer guide](docs/development.md) for generation and verification.
 
-## Backups and migration
+## Project layout
 
-The portable build uses `LightMusic Data` beside the executable when writable. Development and fallback profiles use `%APPDATA%/LightMusic-Electron`. Close the player before backing up the whole data directory. Keep music, downloads and external artwork separately. Imported LX scripts can contain confidential keys. Keep `lx-source.json` private.
+| Entry | Responsibility |
+| --- | --- |
+| [Main process](src/main/index.ts) · [Preload](src/preload/index.ts) | Windows, tray, sessions, persistence and a constrained IPC bridge |
+| [React views](src/renderer/src/features/) · [Web Audio](src/renderer/src/audio/) | Controls, playback, effects and spectrum |
+| [Services](src/services/) · [Providers](src/services/sources/) | Scanning, catalogues, playback URLs, lyrics and online metadata |
+| [Core](src/core/) · [Shared](src/shared/) | Queue, matching, timing, preferences and message types |
+| [Folia stage](src/folia/) · [Upstream snapshot](third-party/folia/) | Local visualizer build and modules |
+| [Assets](resources/) · [Scripts](scripts/) · [Tests](tests/) | Themes, fonts, runtimes, packaging and verification |
 
-In **Settings → Local music**, import a trusted Java profile folder or LMD/JSON backup. Review missing paths and conflicts. Audio files stay in place. The most recent pre-import library is kept as `library.json.before-import`. Playlist JSON exports do not contain your complete settings or media. See [Java migration notes](docs/lyrics-and-sources.md#english) and [upgrade guidance](docs/updating.md).
+[Developer notes](docs/project-layout.md#development-layout) · [Provider modules](docs/architecture/source-modules.md#english-summary) · [Documentation index](docs/README.md#english)
 
-## License and feedback
+## Reporting issues and contributing
 
-LightMusic Next is distributed under [AGPL-3.0-only](LICENSE). See [upstream notices](resources/legal/NOTICE.md), [JavaScript dependencies](resources/legal/JS-NOTICES.txt) and [Folia](third-party/folia) for component licenses. Media and artwork belong to their respective owners. Use authorized sources and review redistribution terms before distributing a build.
+In an [issue](https://github.com/AffectionParadise/LightMusic-Next/issues), include the app version, OS, CPU, steps, expected result and observed behavior. For online tracks, include the source, category, title, artist and failing stage. For lyrics, include a shareable timing sample and the failing timestamp. Remove cookies, keys, signed URLs, personal paths and private scripts. In a [pull request](https://github.com/AffectionParadise/LightMusic-Next/pulls), explain the change, scope and verification. Include before and after screenshots for UI changes.
 
-When [reporting an issue](https://github.com/AffectionParadise/LightMusic-Next/issues), include the app version, Windows version and steps to reproduce. Remove private file paths, account details, scripts and signed URLs.
+## Acknowledgments
+
+Thanks to the Java player contributors, the projects documenting provider APIs and the artists and developers behind the lyric visualizers. [Credits and resource origins](docs/credits.md)
+
+[Folia](https://github.com/chthollyphile/folia-major) · [Folium Compound](https://github.com/chthollyphile/folium-compound) · [IronTime](https://github.com/voidkio/iron-time) · [LIZI Mods](https://github.com/furry-maimai-fork/lizi-mods) · [liziair](https://github.com/woshi32s/liziair) · [Community visualizers](third-party/folia/mods/community/sources.json)
+
+## License and corresponding source
+
+LightMusic-Next uses [GNU AGPL v3 only](LICENSE). See the [repository](https://github.com/AffectionParadise/LightMusic-Next) and the matching `LightMusic-Next-source.zip` in the same release as your build. See the [upstream notice](resources/legal/NOTICE.md), [historical license](resources/legal/APACHE-2.0.txt) and [JavaScript notices](resources/legal/JS-NOTICES.txt). Fonts, themes, codecs and community modules carry their own notices.

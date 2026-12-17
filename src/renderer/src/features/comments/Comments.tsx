@@ -1,0 +1,379 @@
+import { batchWindow } from '../../../../core/batches'
+import { LazyTail } from '../../ui/LazyTail'
+import { appendPage } from '../../../../core/appendPage'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, Heart, MapPin, MessageSquareText, RefreshCw, X } from 'lucide-react'
+import {
+  commentAuthor,
+  type CommentAuthor,
+  commentTerm,
+  commentTimeFormatter,
+  commentSource,
+  canSortComments,
+  commentKind,
+  type CommentEntry,
+  type CommentPage,
+  type CommentRun,
+  type CommentTarget
+} from '../../../../shared/comments'
+import { entityKey } from '../../../../shared/model'
+import { sourceName } from '../../../../shared/catalogue'
+import { api } from '../../audio/audio'
+import { Btn } from '../../App'
+import { Segments } from '../../ui/Controls'
+import { AvatarViewer, type Avatar } from '../catalogue/Gallery'
+import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
+import { useDialogFocus } from '../../ui/Popups'
+import { Disclosure, DisclosureLabel } from '../../ui/Disclosure'
+import fallback from '../../../../../resources/icon/brand/cover.svg'
+
+function RichText({ text, runs, en }: { text: string; runs?: CommentRun[]; en: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [long, canExpand] = useState(false)
+  const [expanded, expand] = useState(false)
+  useEffect(() => {
+    const el = ref.current!
+    const resize = new ResizeObserver(() => {
+      canExpand(el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 5 + 2)
+    })
+    resize.observe(el)
+    return () => resize.disconnect()
+  }, [text])
+  return (
+    <>
+      <div
+        ref={ref}
+        className={'comment-text foldable-text' + (expanded ? ' expanded' : ' folded')}
+      >
+        {runs
+          ? runs.map((run, i) => (
+              <span key={i} className={run.marks?.map((m) => 'rich-' + m).join(' ')}>
+                {run.link ? (
+                  <span className="comment-link">
+                    {run.text}
+                    {run.text !== run.link && <span> ({run.link})</span>}
+                  </span>
+                ) : run.emoji ? (
+                  <span className="comment-emoji" aria-label={run.text} role="img" title={run.text}>
+                    {run.emoji}
+                  </span>
+                ) : (
+                  run.text
+                )}
+              </span>
+            ))
+          : text}
+      </div>
+      {long && (
+        <button className="comment-expand" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+          <DisclosureLabel expanded={expanded} more={en ? 'Read more' : '展开全文'} less={en ? 'Show less' : '收起'} />
+          <ChevronDown aria-hidden />
+        </button>
+      )}
+    </>
+  )
+}
+
+type Dates = ReturnType<typeof commentTimeFormatter>
+
+function CommentTime({ timestamp, dates }: { timestamp: number; dates: Dates }) {
+  const [now, setNow] = useState(Date.now)
+  const { label, exact, next } = dates(timestamp, now)
+  useEffect(() => {
+    if (!next) return
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [next, now])
+  return (
+    <time
+      dateTime={new Date(timestamp).toISOString()}
+      data-tip={exact}
+      aria-description={exact}
+      aria-live="off"
+    >
+      {label}
+    </time>
+  )
+}
+
+export type OpenAuthor = (author: CommentAuthor) => void
+type ViewAvatar = (avatar: Avatar) => void
+
+function CommentAvatar({
+  src,
+  name,
+  en,
+  view
+}: {
+  src?: string
+  name: string
+  en: boolean
+  view: ViewAvatar
+}) {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const tone = name.codePointAt(0)! % 4
+  if (!src || status === 'failed')
+    return (
+      <div className="comment-avatar" aria-hidden="true" data-tone={tone}>
+        {Array.from(name)[0]}
+      </div>
+    )
+  return (
+    <button
+      type="button"
+      className="comment-avatar"
+      data-tone={tone}
+      disabled={status !== 'ready'}
+      aria-label={en ? 'View avatar · ' + name : '查看头像 · ' + name}
+      aria-haspopup="dialog"
+      onClick={() => view({ src, name })}
+    >
+      {status === 'loading' && Array.from(name)[0]}
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        draggable={false}
+        onLoad={() => setStatus('ready')}
+        onError={() => setStatus('failed')}
+      />
+    </button>
+  )
+}
+
+type RowProps = { item: CommentEntry; en: boolean; dates: Dates; view: ViewAvatar; source:string; onAuthor: OpenAuthor }
+const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }: RowProps) {
+  const author = commentAuthor(source, item)
+  const name = item.author || (en ? 'Anonymous' : '匿名')
+  const [opened, toggle] = useState(false)
+  return (
+    <article className="comment-row">
+      <CommentAvatar key={item.avatar} src={item.avatar} name={name} en={en} view={view} />
+      <div className="comment-content">
+        <div className="comment-meta">
+          {author ? (
+            <button type="button" className="comment-author" title={(en ? 'View user · ' : '查看用户 · ') + name}
+              onMouseDown={selectLinkText}
+              onClick={(e)=>{if (!selectedTextIn(e)) onAuthor(author)}}>
+              {name}
+            </button>
+          ) : <strong>{name}</strong>}
+          {item.timestamp ? (
+            <CommentTime timestamp={item.timestamp} dates={dates} />
+          ) : (
+            item.timeLabel && <time>{item.timeLabel}</time>
+          )}
+          {item.location && (
+            <span className="comment-place">
+              <MapPin size={12} />
+              {item.location}
+            </span>
+          )}
+          {item.score != null && <span className="comment-place">{item.score} / 10</span>}
+          {item.likes > 0 && (
+            <span
+              className="comment-likes"
+              aria-label={en ? item.likes + ' likes' : item.likes + ' 人赞同'}
+            >
+              <Heart size={14} />
+              {item.likes.toLocaleString(en ? 'en' : 'zh-CN')}
+            </span>
+          )}
+        </div>
+        <RichText text={item.text} runs={item.runs} en={en} />
+        {!!item.replies.length && (
+          <details className="comment-thread" onToggle={(e) => toggle(e.currentTarget.open)}>
+            <summary>
+              <MessageSquareText size={14} />
+              {en ? 'Replies and quotes' : '回复与引用'} · {item.replies.length}
+              <ChevronDown size={14} />
+            </summary>
+            <Disclosure>
+              {opened && (
+                <div className="comment-replies">
+                  {item.replies.map((r, i) => (
+                    <Row key={i} source={source} onAuthor={onAuthor} item={r} en={en} dates={dates} view={view} />
+                  ))}
+                </div>
+              )}
+            </Disclosure>
+          </details>
+        )}
+      </div>
+    </article>
+  )
+})
+
+type Props = { onAuthor: OpenAuthor; pageSize: number; track: CommentTarget; en: boolean; close: () => void }
+export function Comments(props: Props) {
+  return <ThreadList key={commentSource(props.track) + ':' + commentTerm(props.track, false)} {...props} />
+}
+
+function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
+  const [avatar, view] = useState<Avatar>()
+  const [page, move] = useState(1),
+    [hot, sort] = useState(false),
+    [retry, refresh] = useState(0)
+  const [data, set] = useState<CommentPage>(),
+    [failed, fail] = useState(false)
+  const source = commentSource(track),
+    term = commentTerm(track, hot)
+  const [batches, reveal] = useState(1)
+  const batch = batchWindow(pageSize, batches, data?.threads?.length || data?.notes?.length || 0)
+  const epoch = useRef(0)
+  async function moreComments() {
+    if (!data) return
+    if (batch.pending) {
+      reveal(batch.next)
+      return
+    }
+    const key = epoch.current
+    const next = await api.discover(
+      'comments',
+      term + (data.cursor ? '.' + data.cursor : ''),
+      page + 1,
+      source
+    )
+    if (key !== epoch.current) return
+    const prev = data.threads || []
+    const threads = appendPage(
+      prev,
+      next.threads || [],
+      (r) => r.id || JSON.stringify([r.author, r.timestamp, r.text])
+    )
+    const before = data.notes || [],
+      notes = appendPage(before, next.notes || [], (n) => n)
+    set({
+      ...next,
+      threads,
+      notes,
+      total: next.total ?? data.total,
+      more:
+        !!next.more &&
+        (threads !== prev || notes !== before) &&
+        (!next.cursor || next.cursor !== data.cursor)
+    })
+    reveal(batch.next)
+    move(page + 1)
+  }
+  const dates = useMemo(() => commentTimeFormatter(en), [en])
+  const cn = (a: string, b: string) => (en ? b : a)
+  const dialog = useDialogFocus<HTMLElement>('comments')
+  const title = 'kind' in track ? track.name : track.title
+  const by = 'kind' in track ? track.by : track.artist
+  const cover =
+    'kind' in track ? (track.image ? 'light://art/tile-' + entityKey(track) : undefined) : track.cover
+  useEffect(() => {
+    let active = true
+    move(1)
+    reveal(1)
+    fail(false)
+    set(undefined)
+    void api
+      .discover('comments', term, 1, source)
+      .then((r) => {
+        if (active) set(r)
+      })
+      .catch(() => {
+        if (active) fail(true)
+      })
+    return () => {
+      active = false
+      epoch.current++
+    }
+  }, [term, source, retry])
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault()
+        if (avatar) view(undefined)
+        else if (!e.repeat) close()
+      }
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [avatar, close])
+  return (
+    <div
+      className="backdrop comment-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <section
+        ref={dialog}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={cn('评论', 'Comments')}
+        className="dialog comment-panel"
+      >
+        <div className="comment-title">
+          <img
+            alt=""
+            src={cover || fallback}
+            onError={(e) => {
+              if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
+            }}
+          />
+          <div className="grow">
+            <h2 title={title}>{title}</h2>
+            <p>
+              {[by, sourceName(source), data?.commentSource && sourceName(data.commentSource)]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
+          <Btn title={cn('关闭', 'Close')} click={close}>
+            <X />
+          </Btn>
+        </div>
+        <div className="comment-toolbar">
+          <strong>{cn('评论', 'Comments')}</strong>
+          {typeof data?.total === 'number' && <span>{data.total.toLocaleString(en ? 'en' : 'zh-CN')}</span>}
+          <div className="grow" />
+          {canSortComments(source, commentKind(track)) && (
+            <Segments
+              label={cn('评论排序', 'Sort comments')}
+              value={Number(hot)}
+              items={en ? ['Latest', 'Top'] : ['最新', '热门']}
+              change={(i) => {
+                if (hot === !!i) return
+                set(undefined)
+                sort(!!i)
+              }}
+            />
+          )}
+        </div>
+        <div className="body" key={term} aria-live="polite" aria-busy={!data && !failed}>
+          {failed ? (
+            <div className="comment-state">
+              {cn('评论暂时无法加载', 'Comments unavailable')}
+              <button className="pill" onClick={() => refresh((i) => i + 1)}>
+                <RefreshCw size={15} />
+                {cn('重试', 'Retry')}
+              </button>
+            </div>
+          ) : !data ? (
+            <div className="comment-state">{cn('正在加载评论…', 'Loading comments…')}</div>
+          ) : data.threads?.length ? (
+            data.threads
+              .slice(0, batch.limit)
+              .map((r, i) => <CommentRow key={i} source={data.commentSource || source} onAuthor={onAuthor} item={r} en={en} dates={dates} view={view} />)
+          ) : data.notes?.length ? (
+            data.notes.slice(0, batch.limit).map((n, i) => <RichText key={i} text={n} en={en} />)
+          ) : (
+            <div className="comment-state">
+              <MessageSquareText size={30} />
+              {cn('暂无评论', 'No comments yet')}
+            </div>
+          )}
+          {(batch.pending || (data?.more && page < 500)) && (
+            <LazyTail key={page + ':' + batches} fill={batch.short} en={en} load={moreComments} />
+          )}
+        </div>
+      </section>
+      <AvatarViewer avatar={avatar} en={en} close={() => view(undefined)} />
+    </div>
+  )
+}

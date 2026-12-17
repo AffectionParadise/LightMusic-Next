@@ -14,7 +14,8 @@ const paths: Record<string, string> = {
 export function validUserId(source: string, id: string) {
   if (!Object.hasOwn(paths, source)) return false
   if (source === 'HF' && /^singer_[1-9]\d{0,19}$/.test(id)) return true
-  if (['QQ', 'HK', 'DB'].includes(source)) return /^[a-zA-Z0-9_-]{1,100}$/.test(id) && !/^0+$/.test(id)
+  if (source === 'QQ') return /^(?=.{1,100}$)[\w-]+\*{0,2}$/.test(id) && !/^0+\**$/.test(id)
+  if (['HK', 'DB'].includes(source)) return /^[a-zA-Z0-9_-]{1,100}$/.test(id) && !/^0+$/.test(id)
   return /^[1-9]\d{0,19}$/.test(id)
 }
 export function userLink(source: string, id: string) {
@@ -56,7 +57,7 @@ export function userInput(input: string, source: string) {
   const patterns: [string, RegExp][] = [
     ['BI', /^space\.bilibili\.com\/(\d+)(?:\/(?:video|audio))?\/?$/],
     ['FS', /^5sing\.kugou\.com\/(\d+)(?:\/default\.html|\/)?$/],
-    ['QQ', /^y\.qq\.com\/n\/ryqq\/profile\/([\w-]+)\/?$/],
+    ['QQ', /^y\.qq\.com\/n\/ryqq\/profile\/([\w-]+\*{0,2})\/?$/],
     ['ME', /^www\.missevan\.com\/(\d+)\/?$/],
     ['XM', /^www\.ximalaya\.com\/zhubo\/(\d+)\/?$/],
     ['DB', /^(?:www|music|movie)\.douban\.com\/people\/([\w-]+)\/?$/],

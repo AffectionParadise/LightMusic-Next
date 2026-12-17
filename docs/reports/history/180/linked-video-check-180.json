@@ -1,0 +1,270 @@
+{
+  "version": "0.18.0",
+  "at": "2026-12-16T14:34:15.116Z",
+  "results": {
+    "NC": {
+      "search": {
+        "rows": 30,
+        "linked": 10,
+        "samples": [
+          {
+            "seconds": 292.39,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 191.77,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 258.031,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          }
+        ]
+      },
+      "hotSongs": {
+        "rows": 30,
+        "linked": 15
+      },
+      "new": {
+        "rows": 30,
+        "linked": 4,
+        "samples": [
+          {
+            "seconds": 285,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 159,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 123,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          }
+        ]
+      },
+      "recommended": {
+        "rows": 30,
+        "linked": 10
+      },
+      "newAlbum": {
+        "rows": 1,
+        "linked": 0
+      },
+      "singers": {
+        "rows": 30,
+        "linked": 22
+      }
+    },
+    "KG": {
+      "search": {
+        "rows": 30,
+        "linked": 30,
+        "samples": [
+          {
+            "seconds": 300.699,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 317.4,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 231.732,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          }
+        ]
+      },
+      "hotSongs": {
+        "rows": 60,
+        "linked": 59
+      },
+      "new": {
+        "rows": 30,
+        "linked": 12,
+        "samples": [
+          {
+            "seconds": 33.72,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 193,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 51.72,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          }
+        ]
+      },
+      "recommended": {
+        "rows": 30,
+        "linked": 29
+      },
+      "newAlbum": {
+        "rows": 1,
+        "linked": 1
+      },
+      "singers": {
+        "rows": 30,
+        "linked": 30
+      }
+    },
+    "QQ": {
+      "search": {
+        "rows": 30,
+        "linked": 30,
+        "samples": [
+          {
+            "seconds": 317,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 298,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 256,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          }
+        ]
+      },
+      "hotSongs": {
+        "rows": 30,
+        "linked": 23
+      },
+      "new": {
+        "rows": 30,
+        "linked": 8,
+        "samples": [
+          {
+            "seconds": 214,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 269,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "seconds": 76,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          }
+        ]
+      },
+      "recommended": {
+        "rows": 30,
+        "linked": 25
+      },
+      "newAlbum": {
+        "rows": 4,
+        "linked": 0
+      },
+      "singers": {
+        "rows": 30,
+        "linked": 30
+      }
+    },
+    "KW": {
+      "search": {
+        "rows": 30,
+        "linked": 30,
+        "samples": [
+          {
+            "seconds": 299,
+            "cover": true,
+            "creator": true,
+            "published": true,
+            "views": true
+          },
+          {
+            "error": "unavailable"
+          },
+          {
+            "error": "unavailable"
+          }
+        ]
+      },
+      "hotSongs": {
+        "rows": 30,
+        "linked": 18
+      },
+      "new": {
+        "rows": 30,
+        "linked": 6,
+        "samples": [
+          {
+            "error": "unavailable"
+          },
+          {
+            "error": "unavailable"
+          },
+          {
+            "error": "unavailable"
+          }
+        ]
+      },
+      "recommended": {
+        "rows": 30,
+        "linked": 13
+      },
+      "singers": {
+        "rows": 30,
+        "linked": 29
+      }
+    }
+  }
+}

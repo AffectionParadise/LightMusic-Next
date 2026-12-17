@@ -1,0 +1,122 @@
+import { body, field, json, obj, rowsOf } from './remote'
+import { kgCatalogue } from '../catalogue/kgCatalogue'
+import type { MediaQuality } from '../../shared/quality'
+
+// The Android tracker selects the requested rendition using the recording's original hash.
+export async function kgTracker(hash: string, quality: MediaQuality, signal: AbortSignal) {
+  const tier =
+    typeof quality === 'string'
+      ? { hires: 'high', atmosphere: 'viper_atmos', master: 'viper_clear' }[quality]
+      : quality >= 999000
+        ? 'flac'
+        : quality >= 192000
+          ? '320'
+          : '128'
+  return kgCatalogue(
+    '/v5/url',
+    signal,
+    {
+      album_audio_id: '0',
+      area_code: '1',
+      hash,
+      vipType: '0',
+      vipToken: '0',
+      behavior: 'play',
+      pid: '2',
+      cmd: '26',
+      version: '11709',
+      pidversion: '3001',
+      IsFreePart: '0',
+      album_id: '0',
+      ssa_flag: 'is_fromtrack',
+      page_id: '151369488',
+      quality: tier,
+      ppage_id: '463467626,350369493,788954147',
+      cdnBackup: '1',
+      kcard: '0',
+      module: 'collection'
+    },
+    undefined,
+    'trackercdn.kugou.com'
+  )
+}
+
+async function qqMedia(payload: Record<string, unknown>, signal: AbortSignal, key = 'req') {
+  const r = obj(json(await body('https://u.y.qq.com/cgi-bin/musicu.fcg', signal, payload)))
+  const part = obj(r[key])
+  if (Number(r.code) || Number(part.code)) throw Error('schema ' + (r.code || part.code))
+  return obj(part.data)
+}
+
+export async function qqVideo(id: string, signal: AbortSignal) {
+  return qqMedia(
+    {
+      getMvUrl: {
+        module: 'gosrf.Stream.MvUrlProxy',
+        method: 'GetMvUrls',
+        param: { vids: [id], request_typet: 10001 }
+      }
+    },
+    signal,
+    'getMvUrl'
+  )
+}
+export async function qqMediaId(mid: string, signal: AbortSignal) {
+  const data = await qqMedia(
+    {
+      comm: { ct: '19', cv: '1859', uin: '0' },
+      req: {
+        module: 'music.pf_song_detail_svr',
+        method: 'get_song_detail_yqq',
+        param: { song_type: 0, song_mid: mid }
+      }
+    },
+    signal
+  )
+  const id = String(field(data, 'track_info', 'file', 'media_mid') || '')
+  return /^[a-zA-Z0-9]{1,64}$/.test(id) ? id : ''
+}
+
+export function qqFile(mid: string, quality: MediaQuality) {
+  if (!/^[a-zA-Z0-9]{1,64}$/.test(mid)) return ''
+  const prefix =
+    typeof quality === 'string'
+      ? { hires: 'RS01', atmosphere: 'Q000', master: 'AI00' }[quality]
+      : quality >= 999000
+        ? 'F000'
+        : quality >= 192000
+          ? 'M800'
+          : 'M500'
+  return prefix + mid + (prefix.startsWith('M') ? '.mp3' : '.flac')
+}
+export async function qqVkey(id: string, name: string, signal: AbortSignal) {
+  const param = {
+    ...(name ? { filename: [name] } : {}),
+    guid: '0',
+    songmid: [id],
+    songtype: [0],
+    uin: '0',
+    loginflag: 0,
+    platform: '20'
+  }
+  return qqMedia(
+    {
+      req: { module: 'vkey.GetVkeyServer', method: 'CgiGetVkey', param },
+      comm: { ct: '26', cv: '2010101', v: '2010101' }
+    },
+    signal
+  )
+}
+
+// Saved tracks may contain only the stable recording ID, or an expired link.
+export async function radioTrack(id: string, signal: AbortSignal) {
+  const { load } = await import('cheerio')
+  const $ = load(await body('https://www.chatcyf.com/radio/', signal))
+  const player = $('#aplayer1'),
+    musicset = player.attr('data-songs'),
+    nonce = player.attr('data-_nonce')
+  if (!musicset || !nonce) return
+  const params = new URLSearchParams({ action: 'hermit', musicset, _nonce: nonce })
+  const catalog = json(await body('https://www.chatcyf.com/wp-admin/admin-ajax.php?' + params, signal))
+  return rowsOf(field(catalog, 'msg', 'songs')).find((t) => String(t.id) === id)
+}

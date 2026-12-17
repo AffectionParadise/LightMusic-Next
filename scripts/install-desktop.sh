@@ -12,10 +12,10 @@ cat > "$apps/org.lightmusic.desktop.electron.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=LightMusic
-Name[zh_CN]=轻音
+Name[zh_CN]=LightMusic
 Exec="$dir/lightmusic"
 Icon=$dir/lightmusic.png
-StartupWMClass=lightmusic-electron
+StartupWMClass=lightmusic-next
 Terminal=false
 Categories=AudioVideo;Audio;Player;
 EOF

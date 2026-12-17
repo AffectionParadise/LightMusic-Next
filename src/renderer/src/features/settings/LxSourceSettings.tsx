@@ -1,0 +1,338 @@
+import { askUser } from '../../ui/DecisionDialog'
+import { useLayoutEffect, useRef, useState } from 'react'
+import {
+  FileCode2,
+  Link2,
+  Power,
+  Trash2,
+  FileDown,
+  FileOutput,
+  ShieldCheck,
+  ChevronDown,
+  Radio,
+  Library
+} from 'lucide-react'
+import type { LxCommand, State } from '../../../../shared/model'
+import { ClearField } from '../../ui/Inputs'
+import { Disclosure } from '../../ui/Disclosure'
+
+export function LxSourceSettings({
+  source,
+  sources = [],
+  en
+}: {
+  source: State['lxSource']
+  sources?: State['lxSources']
+  en: boolean
+}) {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const [expanded, expand] = useState(false)
+  const [url, setUrl] = useState('')
+  const [busy, setBusy] = useState<LxCommand['type']>()
+  const [feedback, report] = useState('')
+  const [error, setError] = useState('')
+  const [search, filter] = useState('')
+  const [activate, selectAfter] = useState(true)
+  const [details, inspect] = useState('')
+
+  const names: Record<string, string> = {
+    wy: cn('网易云', 'NetEase'),
+    tx: cn('QQ 音乐', 'QQ Music'),
+    kg: cn('酷狗', 'Kugou'),
+    kw: cn('酷我', 'Kuwo'),
+    mg: cn('咪咕', 'Migu')
+  }
+  const providers = (keys: string[]) => keys.map((k) => names[k] || k).join(' · ')
+  const items = sources.filter((x) =>
+    [x.name, x.author, x.version, x.id, providers(x.providers), ...x.providers]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase())
+  )
+  const link = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (error || feedback) {
+      panel.current
+        ?.querySelector(error ? '[role=alert]' : '.lx-message')
+        ?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [error, feedback])
+  function closeLink() {
+    expand(false)
+    setUrl('')
+    setError('')
+    requestAnimationFrame(() => link.current?.focus({ preventScroll: true }))
+  }
+  async function run(command: LxCommand) {
+    if (busy) return
+    setBusy(command.type)
+    report('')
+    setError('')
+    try {
+      const importing = command.type === 'lxImportUrl' || command.type === 'lxImport'
+      const notify = importing || command.type === 'lxExport'
+      const message = await window.light.send(notify ? { ...command, feedback: true } : command)
+      if (notify && !message) return
+      if (message.startsWith('{"saved":')) {
+        const { saved, error } = JSON.parse(message)
+        report(
+          importing
+            ? cn(
+                '已校验并保存 ' + saved + ' 个音源，重复脚本已合并。',
+                saved + ' sources saved. Duplicates merged.'
+              )
+            : cn('已导出 ' + saved + ' 个音源。', saved + ' sources exported.')
+        )
+        if (error) setError(error)
+      } else if (message) {
+        setError(message)
+        return
+      }
+      if (command.type === 'lxVerify')
+        report(
+          cn(
+            '初始化成功，已刷新支持的平台和音质。实际可用性取决于歌曲和服务状态。',
+            'Initialized. Platforms and qualities refreshed. Availability depends on the track and service.'
+          )
+        )
+      if (command.type !== 'lxVerify') {
+        if (command.type === 'lxImportUrl') closeLink()
+        if (command.type === 'lxImport' || command.type === 'lxImportUrl' || command.type === 'lxDelete')
+          filter('')
+      }
+    } catch {
+      setError(cn('音源操作失败，请重试。', 'Source operation failed. Try again.'))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  return (
+    <section ref={panel} className="lx-panel" aria-busy={!!busy}>
+      <div className="lx-current" role="status" data-active={!!source?.enabled}>
+        <Radio size={23} aria-hidden />
+        <div>
+          <small>
+            {source?.enabled
+              ? cn('正在使用 LX', 'LX enabled')
+              : source
+                ? cn('已停用 · 当前使用内置解析', 'Disabled · built-in resolver')
+                : cn('内置解析', 'Built-in resolver')}
+          </small>
+          <strong dir="auto">
+            {source ? [source.name, source.version].join(' ') : cn('还没有添加音源', 'No sources yet')}
+          </strong>
+          {source && <p>{providers(source.providers)}</p>}
+        </div>
+        {source && (
+          <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxToggle' })}>
+            <Power size={15} aria-hidden />
+            {source.enabled ? cn('停用', 'Disable') : cn('启用', 'Enable')}
+          </button>
+        )}
+      </div>
+      <div className="source-buttons">
+        <button
+          className="pill primary"
+          disabled={!!busy}
+          onClick={() => void run({ type: 'lxImport', activate })}
+        >
+          <FileCode2 size={16} aria-hidden />
+          {cn('导入文件', 'Import files')}
+        </button>
+        <button
+          className="pill"
+          ref={link}
+          aria-expanded={expanded}
+          disabled={!!busy}
+          onClick={() => {
+            if (expanded) closeLink()
+            else {
+              setError('')
+              expand(true)
+            }
+          }}
+        >
+          <Link2 size={16} aria-hidden />
+          {cn('链接导入', 'Import from URL')}
+        </button>
+        {!!sources.length && (
+          <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxExport' })}>
+            <FileOutput size={16} aria-hidden />
+            {cn('导出全部', 'Export all')}
+          </button>
+        )}
+      </div>
+      <label className="lx-auto">
+        {cn('导入后启用最后一个有效音源', 'Enable the last valid source after import')}
+        <input
+          type="checkbox"
+          checked={activate}
+          disabled={!!busy}
+          onChange={(e) => selectAfter(e.target.checked)}
+        />
+      </label>
+      <Disclosure>
+        {expanded && (
+          <form
+            className="lx-url"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (url.trim()) void run({ type: 'lxImportUrl', url: url.trim(), activate })
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !busy && !e.nativeEvent.isComposing) {
+                e.stopPropagation()
+                e.preventDefault()
+                closeLink()
+              }
+            }}
+          >
+            <ClearField
+              autoFocus
+              className="pattern"
+              aria-label={cn('音源链接', 'Source URL')}
+              placeholder={cn('粘贴 HTTPS 脚本直链', 'Paste a direct HTTPS script URL')}
+              clearLabel={cn('清空链接', 'Clear URL')}
+              autoComplete="off"
+              spellCheck={false}
+              inputMode="url"
+              maxLength={8192}
+              disabled={!!busy}
+              value={url}
+              change={(value) => {
+                if (!busy) {
+                  setUrl(value)
+                  setError('')
+                }
+              }}
+            />
+            <button className="pill primary" type="submit" disabled={!!busy || !url.trim()}>
+              <FileDown size={16} aria-hidden />
+              {activate ? cn('导入并启用', 'Import and enable') : cn('仅导入', 'Import only')}
+            </button>
+          </form>
+        )}
+      </Disclosure>
+      {busy === 'lxImportUrl' && (
+        <p role="status">{cn('正在下载并校验脚本…', 'Downloading and checking script…')}</p>
+      )}
+      {busy === 'lxImport' && <p role="status">{cn('正在导入脚本…', 'Importing script…')}</p>}
+      {busy === 'lxVerify' && <p role="status">{cn('正在重新初始化脚本…', 'Reinitializing source…')}</p>}
+      {feedback && (
+        <p role="status" className="lx-message">
+          {feedback}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {sources.length > 0 && (
+        <>
+          <div className="lx-tools">
+            <strong>
+              <Library size={16} aria-hidden />
+              {cn('音源库', 'Library')} · {sources.length}
+            </strong>
+            <ClearField
+              className="pattern"
+              aria-label={cn('搜索音源', 'Find sources')}
+              placeholder={cn('名称、作者或平台', 'Name, author or platform')}
+              value={search}
+              change={filter}
+              clearLabel={cn('清空', 'Clear')}
+            />
+          </div>
+          <div className="lx-list" aria-label={cn('已添加的 LX 音源', 'Saved LX sources')}>
+            {!items.length && <p>{cn('没有匹配的音源', 'No matching sources')}</p>}
+            {items.map((x) => (
+              <div className="lx-record" key={x.id} data-selected={x.selected}>
+                <div className="lx-entry">
+                  <button
+                    className="lx-choose"
+                    disabled={!!busy}
+                    aria-pressed={x.enabled}
+                    onClick={() => !x.enabled && void run({ type: 'lxSelect', id: x.id })}
+                  >
+                    <span dir="auto">
+                      {x.name} {x.version}
+                    </span>
+                    <small>{providers(x.providers)}</small>
+                    <b>{x.enabled ? cn('使用中', 'Active') : cn('切换使用', 'Use')}</b>
+                  </button>
+                  <button
+                    className="pill"
+                    aria-label={cn('管理 ', 'Manage ') + x.name}
+                    aria-expanded={details === x.id}
+                    onClick={() => {
+                      inspect(details === x.id ? '' : x.id)
+                    }}
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                </div>
+                <Disclosure>
+                  {details === x.id && (
+                    <div className="lx-detail">
+                      <p dir="auto">
+                        {x.author || cn('作者未知', 'Unknown author')} · SHA-256 {x.id.slice(0, 12)}
+                      </p>
+                      {x.description && <p dir="auto">{x.description}</p>}
+                      {Object.entries(x.qualities).map(([k, levels]) => (
+                        <div className="lx-tiers" key={k}>
+                          <b>{names[k] || k}</b>
+                          {levels.map((q) => (
+                            <small key={q}>{q === 'flac24bit' ? 'FLAC 24-bit' : q.toUpperCase()}</small>
+                          ))}
+                        </div>
+                      ))}
+                      <div className="source-buttons">
+                        <button
+                          className="pill"
+                          disabled={!!busy}
+                          onClick={() => void run({ type: 'lxVerify', id: x.id })}
+                        >
+                          <ShieldCheck size={15} />
+                          {cn('重新校验', 'Revalidate')}
+                        </button>
+                        <button
+                          className="pill"
+                          disabled={!!busy}
+                          onClick={() => void run({ type: 'lxExport', id: x.id })}
+                        >
+                          <FileOutput size={15} />
+                          {cn('导出脚本', 'Export JS')}
+                        </button>
+                        <button className="pill" disabled={!!busy} onClick={async () => {
+                          const answer = await askUser({
+                            kind: 'audio',
+                            title: cn('移除 LX 音源？', 'Remove LX source?'),
+                            description: x.enabled
+                              ? cn('正在使用此音源。移除后将回到内置解析。', 'This is the active source. Removing it switches to built-in resolution.')
+                              : cn('从音源库中移除此脚本，不影响其他音源。', 'Remove this script from the library. Other sources are kept.'),
+                            items: [{ title: x.name, badge: x.version }],
+                            danger: true,
+                            confirm: cn('确认移除', 'Remove source')
+                          })
+                          if (answer === 'confirm') void run({ type: 'lxDelete', id: x.id })
+                        }}>
+                          <Trash2 size={15} />
+                          {cn('移除', 'Remove')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </Disclosure>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <p>
+        {cn(
+          '支持多选 JS 或导入本应用的 JSON 备份。脚本在校验时运行，播放时可将歌曲信息发送至公网，HTTP 请求不加密。解析失败会回退到内置音源。',
+          'Select JS files or a JSON backup from this app. Scripts run during validation and can send song details to public servers during playback. HTTP is unencrypted. Built-in sources handle failures.'
+        )}
+      </p>
+    </section>
+  )
+}

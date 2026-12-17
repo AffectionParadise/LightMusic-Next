@@ -1,0 +1,289 @@
+import { transitionDuration, transitionGains } from '../../../core/transition'
+import { attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
+import type { Bridge, Prefs } from '../../../shared/model'
+
+// Both decks enter the same effects chain. The spare deck stays silent until
+// it has actually decoded, buffered and caught up with the advancing clock.
+export function audioHandoff(
+  ctx: AudioContext,
+  initial: HTMLVideoElement,
+  api: Bridge,
+  session: () => number,
+  playing: () => boolean
+) {
+  const output = ctx.createGain()
+  function deck(el: HTMLVideoElement, gain: number) {
+    const volume = ctx.createGain()
+    volume.gain.value = gain
+    ctx.createMediaElementSource(el).connect(volume).connect(output)
+    return { el, volume }
+  }
+  const other = document.createElement('video')
+  other.crossOrigin = 'anonymous'
+  other.playsInline = true
+  other.preload = 'auto'
+  let live = deck(initial, 1),
+    spare = deck(other, 0)
+  let pending = '',
+    poll = 0,
+    retire = 0
+  function release() {
+    clearTimeout(retire)
+    retire = 0
+    const el = spare.el
+    el.pause()
+    endStream(el)
+    if (el.hasAttribute('src')) {
+      el.removeAttribute('src')
+      el.load()
+    }
+  }
+  function cancel() {
+    clearInterval(poll)
+    if (pending) release()
+    pending = ''
+  }
+  let prepared:
+    { key: string; session: number; id: string; requested: boolean; failed?: boolean } | undefined
+  function clearPrepared() {
+    if (!prepared) return
+    prepared = undefined
+    release()
+  }
+  function stopOverlap() {
+    if (!retire) return
+    live.volume.gain.cancelScheduledValues(ctx.currentTime)
+    live.volume.gain.setValueAtTime(1, ctx.currentTime)
+    release()
+  }
+  function prepare(key: string, id: string, hls: boolean, settings: Prefs) {
+    if (prepared && (prepared.key !== key || prepared.session !== session() || prepared.id !== id))
+      clearPrepared()
+    if (!key || !id || pending || prepared || retire) return
+    prepared = { key, id, session: session(), requested: false }
+    const { el, volume } = spare
+    volume.gain.cancelScheduledValues(ctx.currentTime)
+    volume.gain.setValueAtTime(0, ctx.currentTime)
+    const token = 'next-' + session()
+    if (hls) {
+      const plan = prepared
+      void attachStream(
+        el,
+        id,
+        () => live.el === el && playing(),
+        () => {
+          if (prepared === plan) plan.failed = true
+          else if (live.el === el) api.report(session(), 'failed', 'HLS 播放失败')
+        },
+        settings,
+        token
+      )
+    } else {
+      el.src = 'light://media/' + id + '?session=' + token
+      el.load()
+    }
+  }
+  function consider(mode: string, seconds: number) {
+    const now = live.el,
+      next = spare.el
+    if (
+      !prepared ||
+      prepared.requested ||
+      prepared.failed ||
+      liveStream(now) ||
+      liveStream(next) ||
+      pending ||
+      now.paused ||
+      now.seeking ||
+      now.ended ||
+      next.error ||
+      next.readyState < 3 ||
+      !Number.isFinite(now.duration) ||
+      !Number.isFinite(next.duration)
+    )
+      return
+    const left = (now.duration - now.currentTime) / now.playbackRate
+    const overlap = transitionDuration(mode, seconds, now.duration, next.duration, now.playbackRate)
+    // MSE needs time to start the first decoded fragment. Let it run under the
+    // tail, but keep the final complementary ramp short.
+    const lead = streamInfo(next) ? 0.044 : 0.022
+    if (left > Math.max(lead, overlap) || left < 0) return
+    const buffered = next.buffered
+    if (
+      !buffered.length ||
+      buffered.start(0) > 0.05 ||
+      // If the network cannot sustain the full fade, shorten it instead of
+      // fading away the audible track into an empty buffer.
+      buffered.end(0) <
+        Math.min(Math.max(0.5, Math.min(left, overlap) * now.playbackRate), next.duration * 0.8)
+    )
+      return
+    prepared.requested = true
+    api.report(prepared.session, 'advance', prepared.key)
+  }
+  // At natural end, reuse an in-flight request instead of starting over.
+  // It is still a buffered fallback, not a successful fade.
+  function finish() {
+    if (
+      !prepared ||
+      prepared.session !== session() ||
+      prepared.failed ||
+      !live.el.ended ||
+      spare.el.error ||
+      liveStream(live.el) ||
+      liveStream(spare.el) ||
+      pending
+    )
+      return
+    prepared.requested = true
+    return prepared.key
+  }
+  function promote(from: number, key: string, mode: string, seconds: number, curve: string) {
+    if (
+      !prepared?.requested ||
+      prepared.key !== key ||
+      prepared.session !== from ||
+      (spare.el.readyState < 3 && !live.el.ended) ||
+      spare.el.error
+    )
+      return
+    const old = live.el
+    const overlap = transitionDuration(mode, seconds, old.duration, spare.el.duration, old.playbackRate)
+    const left = Math.max(0, (old.duration - old.currentTime) / old.playbackRate)
+    const preroll = !overlap && streamInfo(spare.el) ? Math.max(0, left - 0.014) : 0
+    const duration = Math.min(overlap || 0.014, left - preroll)
+    const at = ctx.currentTime + preroll
+    const out = live.volume.gain,
+      into = spare.volume.gain
+    out.cancelScheduledValues(at)
+    into.cancelScheduledValues(at)
+    if (duration > 0.005) {
+      out.setValueAtTime(1, at)
+      into.setValueAtTime(0, at)
+      // Equal-power law for unrelated recordings. Use short complementary
+      // ramps at a gapless boundary to avoid boosting correlated samples.
+      for (let i = 1; i <= 32; i++) {
+        const x = i / 32
+        const [a, b] = transitionGains(x, !!overlap && curve === 'power')
+        out.linearRampToValueAtTime(a, at + duration * x)
+        into.linearRampToValueAtTime(b, at + duration * x)
+      }
+    } else {
+      into.setValueAtTime(1, at)
+      out.setValueAtTime(0, at)
+    }
+    prepared = undefined
+    const prior = live
+    live = spare
+    spare = prior
+    retire = window.setTimeout(release, (duration + preroll) * 1000 + 50)
+    return live.el
+  }
+  const off = api.onWarmAudio(({ id, session: token, cancel: stop }) => {
+    if (stop) {
+      if (id === pending) cancel()
+      return
+    }
+    if (token !== session()) return api.audioWarmed(id, false)
+    cancel()
+    clearPrepared()
+    stopOverlap()
+    release()
+    const original = live.el,
+      next = spare.el
+    pending = id
+    const volume = spare.volume.gain
+    volume.cancelScheduledValues(ctx.currentTime)
+    volume.setValueAtTime(0, ctx.currentTime)
+    next.src = 'light://media/' + id
+    next.preservesPitch = original.preservesPitch
+    next.playbackRate = original.playbackRate
+    let positioned = false,
+      starting = false
+    function reject() {
+      if (pending !== id) return
+      cancel()
+      api.audioWarmed(id, false)
+    }
+    poll = window.setInterval(() => {
+      if (token !== session() || original.ended || original.paused || next.error) return reject()
+      if (original.seeking || next.seeking || next.readyState < 1 || starting) return
+      const now = original.currentTime
+      if (!Number.isFinite(next.duration) || next.duration - now < 0.65) return reject()
+      const speed = original.playbackRate
+      if (positioned && next.readyState < 3) return
+      if (!positioned || Math.abs(next.currentTime - now) > 0.22) {
+        positioned = true
+        next.currentTime = now + 0.065 * speed
+        return
+      }
+      if (next.paused) {
+        starting = true
+        void next.play().then(() => {
+          starting = false
+        }, reject)
+        return
+      }
+      const drift = next.currentTime - now
+      if (Math.abs(drift) > 0.014) {
+        const adjusted = speed * Math.max(0.8, Math.min(1.2, 1 - drift * 3))
+        if (Math.abs(next.playbackRate - adjusted) > 0.01) next.playbackRate = adjusted
+        return
+      }
+      next.playbackRate = speed
+      for (let i = 0; i < next.buffered.length; i++) {
+        if (
+          next.buffered.start(i) <= next.currentTime &&
+          next.buffered.end(i) > next.currentTime + 0.45 * speed
+        ) {
+          clearInterval(poll)
+          api.audioWarmed(id, true)
+          break
+        }
+      }
+    }, 24)
+  })
+  function commit(id?: string) {
+    if (!pending || pending !== id || spare.el.paused || spare.el.error) {
+      cancel()
+      return
+    }
+    pending = ''
+    clearInterval(poll)
+    const at = ctx.currentTime
+    // Short, complementary gain ramps avoid an audible gap or a double attack.
+    for (const [gain, start] of [
+      [live.volume.gain, 1],
+      [spare.volume.gain, 0]
+    ] as const) {
+      gain.cancelScheduledValues(at)
+      gain.setValueAtTime(start, at)
+      gain.linearRampToValueAtTime(1 - start, at + 0.085)
+    }
+    const old = live
+    live = spare
+    spare = old
+    retire = window.setTimeout(release, 125)
+    return live.el
+  }
+  return {
+    output,
+    commit,
+    prepare,
+    consider,
+    reason() {
+      if (liveStream(live.el) || liveStream(spare.el)) return 'live'
+      if (prepared?.failed || spare.el.error) return 'decode'
+      return prepared ? 'buffer' : 'unavailable'
+    },
+    promote,
+    finish,
+    stopOverlap,
+    clearPrepared,
+    close() {
+      off()
+      cancel()
+      release()
+    }
+  }
+}

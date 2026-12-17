@@ -1,3 +1,5 @@
+import {homeActions,remoteKeys} from '../shared/home'
+import { mediaActions } from '../shared/playbackTools'
 import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../core/mini'
@@ -8,6 +10,7 @@ const color = z.string().regex(/^#[a-f0-9]{6}$/i)
 const unit = z.enum([
   'toggle',
   'next',
+  'stop',
   'previous',
   'undo',
   'reverse',
@@ -42,15 +45,38 @@ const unit = z.enum([
   'relinkFolder',
   'retryJobs',
   'recenter',
+  'streamMetrics',
+  'importReadings',
   'cacheUsage',
+  'cacheLocation',
+  'chooseCacheFolder',
+  'defaultCacheFolder',
   'clearCache',
-  'lxImport',
+  'fontList',
+  'fontImport',
+  'fontSystem',
   'lxRemove',
   'lxToggle',
   'openLyrics',
   'updates'
 ])
 export const commandSchema = z.union([
+  z.object({type:z.literal('libraryPage'),navigation:z.object({page:id,favorite:id,section:id.optional()})}),
+  z.object({type:z.literal('motto')}),
+  z.object({type:z.literal('saveImage'),src:z.string().max(650).regex(/^light:\/\/(cover|theme|art)\/[^/?#\\\s]+$/)}).strict(),
+  z.object({type:z.literal('catalogRoots'),action:z.enum(['add','scan','remove']),id:z.string().regex(/^[0-9a-f]{64}$/).optional()}).strict(),
+  z.object({type:z.literal('home'),action:z.enum(homeActions),value:z.string().max(240).optional(),page:z.number().int().min(0).max(100000).optional(),key:z.enum(remoteKeys).optional(),address:z.string().max(2048).optional(),token:z.string().max(512).optional(),save:z.boolean().optional()}),
+  z.object({type:z.literal('podcast'),action:z.enum(['add','open','remove','get','cancel','cleanup']),id:z.string().max(2048)}),
+ z.object({type:z.literal('captionCorrection'),revision:z.number().int(),index:z.number().int().nonnegative(),secondary:z.boolean(),start:z.number().min(0).max(604800),end:z.number().min(0).max(604800),text:z.string().trim().min(1).max(2048)}),
+ z.object({type:z.literal('measurement'),session:z.number().int(),lufs:z.number().min(-100).max(30),peak:z.number().min(-100).max(30),wave:z.array(z.number().min(0).max(100)).length(240),bpm:z.number().int().min(30).max(300).optional(),musicalKey:z.string().regex(/^[A-G][#b]?m?$/).optional()}),
+ z.object({type:z.literal('albumMeasurement'),session:z.number().int(),lufs:z.number().min(-100).max(30),peak:z.number().min(-100).max(30),members:z.array(id).min(2).max(100)}),
+  z.object({
+    type: z.literal('playbackTools'),
+    session: z.number().int(),
+    action: z.enum(mediaActions),
+    value: z.number().finite().optional(),
+    label: z.string().max(160).optional()
+  }),
   z.object({ type: unit }),
   z
     .object({
@@ -61,8 +87,37 @@ export const commandSchema = z.union([
       id: id.min(1)
     })
     .strict(),
-  z.object({ type: z.enum(['lxSelect', 'lxDelete']), id: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
-  z.object({ type: z.literal('lxImportUrl'), url: z.string().trim().min(1).max(8192) }).strict(),
+  z
+    .object({
+      type: z.enum(['lxSelect', 'lxDelete', 'lxVerify', 'fontDelete']),
+      id: z.string().regex(/^[a-f0-9]{64}$/)
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('lxImportUrl'),
+      url: z.string().trim().min(1).max(8192),
+      feedback: z.boolean().optional(),
+      activate: z.boolean().optional()
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('lxImport'),
+      feedback: z.boolean().optional(),
+      activate: z.boolean().optional()
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('lxExport'),
+      feedback: z.boolean().optional(),
+      id: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional()
+    })
+    .strict(),
   z
     .object({
       type: z.literal('closeChoice'),
@@ -171,7 +226,7 @@ export const commandSchema = z.union([
     )
   }),
   z.object({ type: z.literal('favorite'), key: id }),
-  z.object({ type: z.literal('create'), name: z.string().max(200) }),
+  z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional() }),
   z.object({
     type: z.enum([
       'delete',
@@ -179,6 +234,7 @@ export const commandSchema = z.union([
       'select',
       'reveal',
       'download',
+      'downloadAlternative',
       'playMv',
       'downloadMv',
       'downloadLyric',
@@ -209,6 +265,21 @@ export const commandSchema = z.union([
     index: z.number().int().min(0).optional(),
     doubleClick: z.boolean().optional(),
     session: z.number().int().optional()
+  }),
+  z
+    .object({
+      type: z.literal('saveReadings'),
+      track: id,
+      mode: z.enum(['auto', 'japanese', 'provided']),
+      corrections: z.string().max(4096),
+      dictionary: z.string().max(4096)
+    })
+    .strict(),
+  z.object({ type: z.literal('exportReadings'), dictionary: z.string().min(1).max(4096) }).strict(),
+  z.object({
+    type: z.literal('lyricGraphic'),
+    session: z.number().int(),
+    revision: z.number().int().positive()
   }),
   z.object({ type: z.literal('lyricText'), session: z.number().int() }),
   z.object({ type: z.literal('seek'), time: z.number(), session: z.number().int() })

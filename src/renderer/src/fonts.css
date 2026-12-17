@@ -9,3 +9,82 @@ body {
 .mini-lyric {
   font-family: var(--lyric-type, 'Segoe UI'), 'Microsoft YaHei UI', 'Segoe UI Emoji', sans-serif;
 }
+.type-library {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.type-toolbar,
+.type-toolbar > div[role='group'],
+.type-toolbar .pill,
+.type-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.type-toolbar {
+  justify-content: space-between;
+}
+.type-toolbar .clear-field {
+  flex: 1 1 120px;
+}
+.type-toolbar > div[role='group'] {
+  background: var(--hover);
+  border-radius: 13px;
+  padding: 3px;
+  gap: 1px;
+}
+.type-toolbar > div[role='group'] button,
+.type-item button {
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+}
+.type-item button:hover,
+.type-toolbar button:hover {
+  background: var(--hover);
+}
+.type-library [aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.type-library p,
+.font-selected {
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  margin: 0;
+}
+.type-list {
+  overflow: auto;
+  max-height: min(300px, 37vh);
+  padding-right: 5px;
+  overscroll-behavior: contain;
+}
+.type-item {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+  row-gap: 0;
+}
+.type-item .type-name {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+  flex: 1 1 80px;
+  overflow-wrap: anywhere;
+}
+.type-item .disclosure {
+  width: 100%;
+}
+.type-preview {
+  margin-top: 7px;
+  padding: 10px;
+  background: var(--hover);
+  border-radius: 12px;
+  font-size: 18px;
+}

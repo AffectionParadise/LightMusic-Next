@@ -1,7 +1,7 @@
 import type { Track } from './model'
 import { canComment } from './comments'
 import { supportsSheets } from './sheets'
-import { canDownload } from './download'
+import { canDownload, canMatchDownload } from './download'
 
 export function miniActions(t: Track | undefined) {
   return {
@@ -9,7 +9,7 @@ export function miniActions(t: Track | undefined) {
     mv: !!t && !t.video,
     comments: !!t && canComment(t),
     sheets: supportsSheets(t),
-    download: canDownload(t),
+    download: canDownload(t) || canMatchDownload(t),
     style: true
   }
 }

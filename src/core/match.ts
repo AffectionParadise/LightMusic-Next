@@ -191,7 +191,7 @@ export function alternateKeywords(ref: Track) {
 }
 // Only verify an ambiguous catalogue flag automatically for an exact recording.
 // Allow for providers rounding the same duration to different whole seconds.
-export function sameRecording(ref: Track, candidate: Track) {
+export function sameRecordingCredits(ref: Track, candidate: Track) {
   const names = artists(ref.artist)
   return !!(
     key(ref.title) &&
@@ -199,7 +199,12 @@ export function sameRecording(ref: Track, candidate: Track) {
     names.size &&
     same(names, artists(candidate.artist)) &&
     key(ref.album) &&
-    key(ref.album) === key(candidate.album) &&
+    key(ref.album) === key(candidate.album)
+  )
+}
+export function sameRecording(ref: Track, candidate: Track) {
+  return (
+    sameRecordingCredits(ref, candidate) &&
     ref.duration > 0 &&
     candidate.duration > 0 &&
     Math.abs(ref.duration - candidate.duration) <= 1

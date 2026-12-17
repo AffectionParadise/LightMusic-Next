@@ -1,0 +1,19 @@
+{
+  "git.ignoredRepositories": [
+    "LightMusic-Java"
+  ],
+  "files.watcherExclude": {
+    "**/LightMusic-Java/**": true,
+    "**/.scratch/cache/**": true,
+    "**/.scratch/build/**": true,
+    "**/.scratch/tools/**": true,
+    "**/.scratch/runs/**": true,
+    "**/dist/**": true
+  },
+  "search.exclude": {
+    "**/LightMusic-Java/**": true,
+    "**/.scratch/**": true,
+    "**/dist/**": true,
+    "**/out/**": true
+  }
+}

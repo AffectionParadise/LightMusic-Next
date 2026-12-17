@@ -19,28 +19,45 @@ export const channels = {
   LZ: '李志',
   QS: '汽水音乐'
 }
-export const songChannels = ['NC', 'KG', 'QQ', 'KW', 'MG', 'QI', 'HF', 'GG', 'FS', 'QS'] as const
-export const programOnly = ['XM', 'ME'] as const
-export const otherChannels = ['HK', 'DB', 'DT', 'BI', 'YY', 'FA', 'LZ'] as const
-export const sourceIndex = (id: string) => Object.keys(channels).indexOf(id)
+
+// Persisted Java IDs use this order even in builds with a subset of providers.
+export type SourceId = keyof typeof channels
+export type SourceManifest = {
+  group: 'song' | 'program' | 'other'
+  playable: boolean
+  lyrics: boolean
+  video: boolean
+  order: number
+  browse: readonly import('./catalogue').BrowseKind[]
+  hotChart?: string
+}
+const stableIds = Object.keys(channels) as SourceId[]
+export const sourceIndex = (id: string) => stableIds.indexOf(id as SourceId)
+// Only plain data may enter the renderer. Network code remains in the main process.
+const manifests = import.meta.glob<SourceManifest>('../services/sources/*/manifest.ts', {
+  eager: true,
+  import: 'default'
+})
+export function sourceManifest(source?: string) {
+  return source && Object.hasOwn(channels, source)
+    ? manifests['../services/sources/' + source.toLowerCase() + '/manifest.ts']
+    : undefined
+}
+export const installedSources = stableIds.filter((id) => sourceManifest(id))
+const group = (name: SourceManifest['group']) =>
+  installedSources.filter((id) => sourceManifest(id)?.group === name)
+export const songChannels = group('song')
+export const programOnly = group('program')
+export const otherChannels = group('other')
 export const videoHeights = [240, 480, 720, 1080, 1440]
-export const firstParty = [
-  'QI',
-  'YY',
-  'NC',
-  'KG',
-  'QQ',
-  'KW',
-  'MG',
-  'XM',
-  'ME',
-  'FS',
-  'FA',
-  'HK',
-  'BI',
-  'HF',
-  'GG',
-  'LZ',
-  'QS'
-]
-export const lyricSources = ['QI', 'BI', 'NC', 'KG', 'KW', 'QQ', 'MG', 'LZ', 'QS', 'HF', 'GG']
+export const firstParty: string[] = installedSources.filter((id) => sourceManifest(id)?.playable)
+// Catalogue hints affect downloads and labels. The player itself must be able to
+// ask the original service for a current decision and try independent matches.
+export function canAttemptPlayback(track?: Pick<import('./model').Track, 'source' | 'album'>) {
+  return (
+    !!track &&
+    !(track.source === 'LZ' && track.album === '专辑') &&
+    (!track.source || firstParty.includes(track.source))
+  )
+}
+export const lyricSources: string[] = installedSources.filter((id) => sourceManifest(id)?.lyrics)

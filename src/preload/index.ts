@@ -12,7 +12,13 @@ listen<boolean>('main-visible', (visible) => {
   mainVisible = visible
 })
 const bridge: Bridge = {
-  tray: (action) => ipcRenderer.send('tray-action', action),
+  onDecision: (cb) => {
+    const stop = listen('decision', cb)
+    ipcRenderer.send('decision-ready')
+    return stop
+  },
+  answerDecision: (token, answer) => ipcRenderer.send('decision-answer', token, answer),
+  tray: (action, value) => ipcRenderer.send('tray-action', action, value),
   onTray: (cb) => listen('tray-view', cb),
   desk: (event) => ipcRenderer.send('desk-action', event),
   onMiniLayout: (cb) => listen('mini-layout', cb),
@@ -28,7 +34,9 @@ const bridge: Bridge = {
   onWarmAudio: (cb) => listen('warm-audio', cb),
   audioWarmed: (id, ok) => ipcRenderer.send('audio-warmed', id, ok),
   cancelSources: (token) => ipcRenderer.send('cancel-sources', token),
+  captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
+  outputEvent: (event, preference) => ipcRenderer.send('outputEvent', event, preference),
   endpoints: () => ipcRenderer.invoke('endpoints'),
   send: (cmd) => ipcRenderer.invoke('command', cmd),
   pcm: (token, rate, bytes) => ipcRenderer.send('pcm', token, rate, bytes),

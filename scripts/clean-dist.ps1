@@ -7,8 +7,8 @@ $project = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $dist = Join-Path $project 'dist'
 if (!(Test-Path -LiteralPath $dist -PathType Container)) { return }
 $current = [version](Get-Content -Raw -LiteralPath (Join-Path $project 'package.json') -Encoding UTF8 | ConvertFrom-Json).version
-$win = 'LightMusic-Electron-win-x64.zip'
-$source = 'LightMusic-Electron-source.zip'
+$win = 'LightMusic-Next-win-x64.zip'
+$source = 'LightMusic-Next-source.zip'
 function Assert-LocalEntry($item, $parent) {
   if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
       [IO.Path]::GetDirectoryName($item.FullName) -ne $parent) { throw "Unexpected path or link: $($item.Name)" }

@@ -6,7 +6,28 @@ export type DeskAction =
   | { type: 'idle' | 'tools' | 'options' | 'end' }
   | { type: 'move' | 'left' | 'right' | 'drag'; x: number; y: number; horizontal?: boolean }
 
-export type DeskPlacement = Rect & { area?: Rect; display?: number }
+type JavaAnchor = { x: number; y: number; automatic: boolean; owner: boolean }
+export type DeskPlacement = Rect & { area?: Rect; display?: number; javaAnchor?: JavaAnchor }
+
+const ratio = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 10000
+
+// Java saves the fraction of free space, not a point on the full monitor.
+// Use its legacy rectangle only to choose a display. AWT device IDs are not Electron display IDs.
+export function javaDeskPlacement(input: unknown, legacy?: Rect): DeskPlacement | undefined {
+  if (legacy?.x === -1 && legacy.y === -1) legacy = undefined
+  if (!input || typeof input !== 'object') return legacy
+  const { x, y, screen, width } = input as Record<string, unknown>
+  if (!ratio(x) || !ratio(y) || (screen === '' && legacy)) return legacy
+  const manual = typeof width === 'number' && Number.isInteger(width) && width > 0 && width <= 32768
+  return {
+    x: legacy?.x ?? 0,
+    y: legacy?.y ?? 0,
+    width: manual ? Math.max(420, width) : 420,
+    height: 136,
+    javaAnchor: { x, y, automatic: !manual, owner: !legacy }
+  }
+}
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 export const deskTools = 56
 export const deskPanel = 172
@@ -58,6 +79,17 @@ export function restoreDesk(area: Rect, height: number, saved?: DeskPlacement): 
     return constrainDesk(area, {
       x: box.x + (box.width - width) / 2,
       y: box.y + box.height - height - 18,
+      width,
+      height
+    })
+  }
+  const anchor = saved.javaAnchor
+  if (anchor && ratio(anchor.x) && ratio(anchor.y)) {
+    const w = anchor.automatic ? Math.max(420, Math.min(1200, Math.round(area.width * 0.6))) : saved.width
+    const width = Math.min(box.width, w)
+    return constrainDesk(area, {
+      x: box.x + ((box.width - width) * anchor.x) / 10000,
+      y: box.y + ((box.height - height) * anchor.y) / 10000,
       width,
       height
     })

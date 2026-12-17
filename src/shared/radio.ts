@@ -35,7 +35,7 @@ export function radioInput(input: string, source: string) {
     return
   }
   const routes: [string, RegExp, string?][] = [
-    ['XM', /^(?:www\.)?ximalaya\.com\/album\/(\d+)\/?$/],
+    ['XM', /^(?:www\.)?ximalaya\.com\/album\/(\d+)(?:\.xml)?\/?$/],
     ['ME', /^(?:www\.)?missevan\.com\/mdrama\/(\d+)\/?$/],
     ['DB', /^movie\.douban\.com\/subject\/(\d+)\/?$/],
     ['DB', /^book\.douban\.com\/subject\/(\d+)\/?$/, 'book_'],
@@ -45,4 +45,32 @@ export function radioInput(input: string, source: string) {
     const match = route.exec(u.hostname + u.pathname)
     if (match && validRadioId(site, prefix + match[1])) return { source: site, id: prefix + match[1] }
   }
+}
+
+// Bare numbers can be programme titles. Use an explicit ID prefix for direct lookup.
+export function programInput(input: string, source: string) {
+  const raw = input.trim()
+  const key = /^id:([1-9]\d{0,19})$/i.exec(raw)
+  if (key && (source === 'XM' || source === 'ME')) return { source, id: key[1] }
+  const u = URL.parse(raw)
+  if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.port) return
+  if (/^(?:www\.|m\.)?ximalaya\.com$/.test(u.hostname)) {
+    const match = /^\/sound\/([1-9]\d{0,19})\/?$/.exec(u.pathname)
+    if (match) return { source: 'XM', id: match[1] }
+  }
+  if (/^(?:www\.|m\.)?missevan\.com$/.test(u.hostname)) {
+    const ids = u.searchParams.getAll('id')
+    const id =
+      /^\/sound\/player\/?$/.test(u.pathname) && ids.length === 1
+        ? ids[0]
+        : /^\/sound\/(\d+)\/?$/.exec(u.pathname)?.[1]
+    if (id && /^[1-9]\d{0,19}$/.test(id)) return { source: 'ME', id }
+  }
+}
+
+// A history entry keeps the provider, but never a shared URL's query parameters.
+export function programLink({ source, id }: { source: string; id: string }) {
+  return source === 'XM'
+    ? 'https://www.ximalaya.com/sound/' + id
+    : 'https://www.missevan.com/sound/player?id=' + id
 }

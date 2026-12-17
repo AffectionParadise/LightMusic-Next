@@ -90,15 +90,16 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   put(
     raw,
     {
+      autoCheckUpdates: 'autoUpdate',
       showSeekButtons: 'showFobButton',
       showSheetButton: 'showSheetButton',
       compact: 'compactLists',
       showTabText: 'showTabText',
-      reduce: 'reduceListMotion',
+      reduceListMotion: 'reduceListMotion',
       shortcutsOn: 'keyEnabled',
       coverBounce: 'albumCoverJellyEnabled',
       coverTilt: 'albumCoverTiltEnabled',
-      videoOnly: 'videoOnly'
+      videoFocus: 'videoOnly'
     },
     'boolean'
   )
@@ -129,9 +130,15 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   put(theme, { desktopText: 'desktopText', desktopAccent: 'desktopAccent' }, 'string')
   choice('spectrumColor', ['theme', 'cover', 'gradient', 'mono'], theme.spectrum)
   choice('foliaColor', ['original', 'theme', 'cover'], theme.folia)
-  if (typeof theme.mode === 'string') prefs.followOS = theme.mode === 'SYSTEM'
-  if (theme.source === 1 || theme.source === 0) prefs.coverAccent = theme.source === 1
-  if (theme.reduceMotion === true) prefs.reduce = true
+  if (typeof theme.mode === 'string' && ['SYSTEM', 'THEME', 'AUTO', 'LIGHT', 'DARK'].includes(theme.mode)) {
+    prefs.followOS = theme.mode === 'SYSTEM'
+    prefs.appearanceMode = prefs.followOS ? 'theme' : theme.mode.toLowerCase()
+  }
+  if (theme.source === 0 || theme.source === 1 || theme.source === 2) {
+    prefs.coverAccent = theme.source !== 0
+    prefs.blendCover = theme.source === 2
+  }
+  if (typeof theme.reduceMotion === 'boolean') prefs.reduce = theme.reduceMotion
   if (typeof raw.systemGlass === 'boolean') prefs.material = raw.systemGlass ? 'acrylic' : 'none'
   choice('miniEdge', [...miniEdges], raw.miniEdge)
   put(raw, { miniWidth: 'miniWidth', miniPosition: 'miniPosition' }, 'number')
@@ -155,6 +162,7 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
     prefs.romaji = subtitle === 'roman'
     prefs.traditionalLyric = subtitle === 'traditional'
   }
+  if (typeof raw.verbatimTimeline === 'boolean') prefs.verbatimTimeline = raw.verbatimTimeline
   if (raw.verbatimTimeline === false) prefs.lyricLrcCopy = true
   choice('deskAlign', align, desk.alignment)
   choice('deskMode', ['single', 'dual', 'next'], desk.layout)
@@ -204,7 +212,8 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   )
   const sort = sorts.find(([, code]) => code === behavior.sortMethod)
   if (sort) prefs.sort = sort[0]
-  choice('cachePolicy', ['exit', 'trim', 'manual'], behavior.cleanup)
+  if (raw.sortOrder === 0 || raw.sortOrder === 1) prefs.desc = raw.sortOrder === 1
+  choice('cachePolicy', ['overflow', 'trim', 'manual'], behavior.cleanup)
   choice('startup', ['main', 'mini', 'tray'], behavior.startup)
   choice('volumeMode', ['last', 'fixed', 'muted'], behavior.volumeMode)
   choice('defaultSource', sourceIds, behavior.defaultSource)
@@ -220,6 +229,13 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
     !/[\\/]/.test(behavior.downloadTemplate)
   )
     prefs.downloadPattern = behavior.downloadTemplate
+  if (
+    typeof behavior.customTemplate === 'string' &&
+    behavior.customTemplate.includes('{title}') &&
+    behavior.customTemplate.length <= 100 &&
+    !/[\\/]/.test(behavior.customTemplate)
+  )
+    prefs.customTemplate = behavior.customTemplate
   put(
     play,
     {
@@ -227,11 +243,26 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
       preload: 'preload',
       autoResume: 'autoResume',
       smoothPause: 'smoothPause',
+      fadeStop: 'fadeStop',
       keepEffects: 'keepEffects'
     },
     'boolean'
   )
-  put(net, { connectionRetries: 'retries', mediaTimeout: 'timeout' }, 'number')
+  if (typeof play.transition === 'string' && ['NORMAL', 'GAPLESS', 'CROSSFADE'].includes(play.transition))
+    prefs.transition = play.transition.toLowerCase()
+  put(play, { crossfadeSeconds: 'fadeSeconds' }, 'number')
+  put(behavior, { pageSize: 'pageSize', commentPageSize: 'comments' }, 'number')
+  put(
+    net,
+    {
+      connectionRetries: 'retries',
+      mediaTimeout: 'timeout',
+      bufferMiB: 'bufferMiB',
+      bufferSeconds: 'bufferSeconds'
+    },
+    'number'
+  )
+  put(net, { diskCache: 'diskCache' }, 'boolean')
   if (typeof net.preferLossless === 'boolean') prefs.preferLossless = net.preferLossless
   if (audio.mode === 'WASAPI' || audio.mode === 'EXCLUSIVE' || audio.mode === 'AUTO')
     prefs.output = audio.mode === 'AUTO' ? 'browser' : audio.mode === 'WASAPI' ? 'shared' : 'exclusive'

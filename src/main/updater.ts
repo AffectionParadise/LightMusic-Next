@@ -1,4 +1,5 @@
-import { app, dialog, type BrowserWindow } from 'electron'
+import { ask } from './decision'
+import { app, type BrowserWindow } from 'electron'
 import { join, dirname, basename } from 'node:path'
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -94,13 +95,14 @@ export async function checkUpdate(
     if (!stage) {
       if (!startup?.download) {
         if (hidden()) return progress(available)
-        const answer = await dialog.showMessageBox(w, {
-          message: 'LightMusic ' + current + ' → ' + m.version,
-          detail: m.notes,
-          buttons: [t('下载更新', 'Download'), t('稍后', 'Later')],
-          cancelId: 1
+        const answer = await ask({
+          kind: 'update',
+          title: 'LightMusic ' + current + ' → ' + m.version,
+          description: m.notes,
+          confirm: t('下载更新', 'Download'),
+          cancel: t('稍后', 'Later')
         })
-        if (answer.response !== 0) return progress(available)
+        if (answer !== 'confirm') return progress(available)
       }
       progress(t('正在下载并校验…', 'Downloading and verifying…'))
       stage = await api.download(dir, config, current, envelope, (percent) => {
@@ -110,17 +112,14 @@ export async function checkUpdate(
     }
     progress(t('已验证，下次检查时可以继续安装 ', 'Verified. Ready on the next check ') + m.version)
     if (hidden()) return
-    if (
-      (
-        await dialog.showMessageBox(w, {
-          message: 'LightMusic ' + current + ' → ' + m.version,
-          detail: m.notes,
-          buttons: [t('重启并安装', 'Restart and install'), t('稍后安装', 'Later')],
-          cancelId: 1
-        })
-      ).response !== 0
-    )
-      return
+    const install = await ask({
+      kind: 'update',
+      title: t('重启并安装 LightMusic ', 'Restart and install LightMusic ') + m.version + '?',
+      description: m.notes,
+      confirm: t('重启并安装', 'Restart and install'),
+      cancel: t('稍后安装', 'Later')
+    })
+    if (install !== 'confirm') return
     progress(t('正在准备安装…', 'Preparing installation…'))
     await api.prepare(dir, stage, config, current, envelope)
     app.quit()

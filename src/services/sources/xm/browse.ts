@@ -1,0 +1,146 @@
+import { hasPodcastPage, podcastPage } from './podcast'
+import { radioGroups, rankedRadio } from '../../catalogue/radioGroups'
+import {
+  playlistPage,
+  asRows,
+  get,
+  tiles,
+  tracks,
+  metadata,
+  type Context,
+  type Results
+} from '../../catalogue/catalogue'
+import { recommendationParam } from '../../../shared/recommendations'
+import { remoteTrack, obj, clean } from '../../media/remote'
+
+export async function browse(ctx: Context): Promise<Results> {
+  if (ctx.kind !== 'hotRadio') return xmPage(ctx)
+  const dynamic = await radioGroups(ctx.signal)
+  if (dynamic.has(ctx.term)) {
+    const row = dynamic.get(ctx.term)!
+    const result = await rankedRadio(row, ctx.page, ctx.signal)
+    return { ...result, categories: [...dynamic.keys()] }
+  }
+  return { ...(await xmPage(ctx)), categories: [...dynamic.keys()] }
+}
+async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
+  const req = async (path: string) => {
+    const r = await get('https://www.ximalaya.com/revision/' + path, signal)
+    if (r.ret === 407 && path.startsWith('album/v1/getTracksList?')) throw Error('restricted album list')
+    if (r.ret !== 200 || obj(r.data).riskLevel) throw Error('restricted')
+    return obj(r.data)
+  }
+  const group = recommendationParam('XM', kind, term)
+  if (kind === 'hotRadio' && group) {
+    const data = await req(
+      'metadata/v2/channel/albums?groupId=' + group + '&pageNum=' + page + '&pageSize=30&sort=1&metadata='
+    )
+    const result = tiles('XM', 'radio', data.albums, (t) => {
+      const cover = clean(t.albumCoverPath)
+      return [
+        t.albumId,
+        t.albumTitle,
+        t.albumUserNickName,
+        cover && !/^https?:/i.test(cover) ? 'https://imagev2.xmcdn.com/' + cover.replace(/^\/+/, '') : cover
+      ]
+    })
+    return {
+      ...result,
+      more: typeof data.hasMore === 'boolean' ? data.hasMore : result.items.length === 30
+    }
+  }
+  if (kind === 'hotRadio')
+    return tiles(
+      'XM',
+      'radio',
+      (
+        await req(
+          'category/queryCategoryPageAlbums?category=yinyue&subcategory=&meta=&sort=0&page=' +
+            page +
+            '&perPage=30&useCache=false'
+        )
+      ).albums,
+      (t) => [t.albumId, t.title, t.nickname, t.coverPath]
+    )
+  const album = kind === 'radioId' || kind === 'radioDescId'
+  if (album || kind === 'userId' || kind === 'userDescId') {
+    if (album && (page > 1 || kind === 'radioDescId') && hasPodcastPage(term))
+      return podcastPage(term, page, kind === 'radioDescId', signal)
+    let data
+    try {
+      data = await req(
+        album
+          ? 'album/v1/getTracksList?sort=' +
+              (kind === 'radioDescId' ? 1 : 0) +
+              '&albumId=' +
+              term +
+              '&pageNum=' +
+              page +
+              '&pageSize=30'
+          : 'user/track?uid=' +
+              term +
+              '&orderType=' +
+              (kind === 'userId' ? 1 : 2) +
+              '&page=' +
+              page +
+              '&pageSize=30&keyWord='
+      )
+    } catch (error) {
+      signal.throwIfAborted()
+      if (
+        !album ||
+        !(error instanceof Error && /^(restricted album list|HTTP 404|HTTP 410)$/.test(error.message))
+      )
+        throw error
+      try {
+        return await podcastPage(term, page, kind === 'radioDescId', signal)
+      } catch {
+        signal.throwIfAborted()
+        throw error
+      }
+    }
+    if (!album && data.page != null && Number(data.page) !== page) throw Error('schema page')
+    const list = asRows(data.tracks || data.trackList || data.list)
+    if (album && list.some((t) => t.albumId != null && String(t.albumId) !== term)) throw Error('schema id')
+    if (!album && list.some((t) => t.anchorUid != null && String(t.anchorUid) !== term))
+      throw Error('schema id')
+    const result = tracks(list, (t) => {
+      const host = clean(t.nickname || t.anchorName)
+      return metadata(
+        remoteTrack(
+          'XM',
+          t.trackId || t.id,
+          t.title || t.trackName,
+          host,
+          t.albumTitle,
+          t.duration ?? t.length
+        ),
+        t.coverPath || t.cover || t.albumCoverPath || t.coverSmall || t.coverMiddle || t.coverLarge,
+        {
+          credits: host ? [{ id: t.anchorUid || t.anchorId || t.uid, name: host }] : undefined,
+          releaseId: t.albumId ?? (album ? term : undefined),
+          isPaid: t.isPaid,
+          canDownload: t.canDownload
+        }
+      )
+    })
+    return playlistPage(result, page, data.trackTotalCount ?? data.totalCount, list.length)
+  }
+  const core = kind === 'radio' ? 'album' : 'user'
+  const data = await req(
+    'search/main?kw=' +
+      encodeURIComponent(term) +
+      '&core=' +
+      core +
+      '&condition=relation&spellchecker=true&device=iPhone&rows=30' +
+      (core === 'album' ? '&fq=&paidFilter=false' : '') +
+      '&page=' +
+      page
+  )
+  return tiles('XM', kind === 'radio' ? 'radio' : 'user', obj(data[core]).docs, (t) => [
+    t.id || t.uid,
+    t.title || t.nickname,
+    t.intro,
+    t.coverPath || t.avatarPath
+  ])
+}

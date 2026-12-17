@@ -14,21 +14,23 @@ export function proxy(url: string) {
 }
 // Do not follow links or count user files outside the app's managed cache.
 export async function cacheUsage(dir: string) {
-  const sizes = { pcm: 0, images: 0, other: 0 }
+  const sizes = { pcm: 0, images: 0, other: 0, streams: 0 }
   for await (const entry of await opendir(dir)) {
     if (!entry.isFile()) continue
     const file = await lstat(join(dir, entry.name)).catch(() => undefined)
     if (!file?.isFile() || file.nlink !== 1) continue
-    const key = /^[a-f0-9]{64}\.wav$/.test(entry.name)
-      ? 'pcm'
-      : /\.(jpe?g|webp|png|gif|avif)$/i.test(entry.name)
-        ? 'images'
-        : 'other'
+    const key = /^stream-[a-f0-9-]{36}\.tmp$/.test(entry.name)
+      ? 'streams'
+      : /^[a-f0-9]{64}\.wav$/.test(entry.name)
+        ? 'pcm'
+        : /\.(jpe?g|webp|png|gif|avif)$/i.test(entry.name)
+          ? 'images'
+          : 'other'
     sizes[key] += file.size
   }
   return sizes
 }
-export function trimCache(dir: string, mib: number, keep = '') {
+export function trimCache(dir: string, mib: number, keep = '', clearIfOver = false) {
   const files = readdirSync(dir)
     .filter((f) => /^[0-9a-f]{64}\.wav$/.test(f) && f !== keep + '.wav')
     .flatMap((name) => {
@@ -43,8 +45,10 @@ export function trimCache(dir: string, mib: number, keep = '') {
     .sort((a, b) => a.time - b.time)
   let bytes = files.reduce((sum, f) => sum + f.size, 0),
     freed = 0
+  const limit = mib * 1048576
+  const target = clearIfOver && bytes > limit ? 0 : limit
   for (const f of files) {
-    if (bytes <= mib * 1048576) break
+    if (bytes <= target) break
     try {
       unlinkSync(f.path)
       bytes -= f.size

@@ -19,11 +19,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const vendor = join(root, 'third-party/folia')
 const entry = join(root, 'src/folia')
-const archive = join(vendor, 'folia-v0.8.2.tar.gz')
+const archive = join(vendor, 'folia-v0.8.4.tar.gz')
+const upstream = 'folia-major-72aba91dc2cb727eead2769a7adc7b8bb4021517'
 
 // Compile only the visualizers, using the same React and Vite already installed
 // for the player. No upstream Electron entry, server, PWA or online services.
 async function compile(work, outDir) {
+  const digest = createHash('sha256').update(readFileSync(archive)).digest('hex')
+  if (digest !== '31e0837a6bede1436548a5d048279a4e393274ff9c77f2c6cb978ce86dc225c4')
+    throw Error('Folia v0.8.4 archive checksum mismatch')
   execFileSync(
     'tar',
     [
@@ -33,9 +37,9 @@ async function compile(work, outDir) {
       work,
       '--strip-components',
       '1',
-      'folia-v0.8.2/src',
-      'folia-v0.8.2/packages/folium-source-kit',
-      'folia-v0.8.2/dev/icuFolia'
+      upstream + '/src',
+      upstream + '/packages/folium-source-kit',
+      upstream + '/dev/icuFolia'
     ],
     { windowsHide: true }
   )
@@ -112,6 +116,8 @@ export async function buildFolia(output) {
   for (const path of [
     entry,
     join(root, 'src/shared/fonts.css'),
+    join(root, 'src/shared/fonts.ts'),
+    join(root, 'src/shared/registerFont.ts'),
     archive,
     join(vendor, 'mods'),
     join(vendor, 'build-renderer.mjs'),
@@ -120,7 +126,7 @@ export async function buildFolia(output) {
     fileURLToPath(import.meta.url)
   ])
     include(path)
-  const cache = join(root, '.scratch/folia-build')
+  const cache = join(root, '.scratch/cache/folia')
   const ready = join(cache, hash.digest('hex').slice(0, 20))
   if (!existsSync(ready)) {
     console.log('正在从本地源码编译 Folia 动效…')
@@ -145,7 +151,7 @@ export async function buildFolia(output) {
   cpSync(join(ready, 'index.html'), index)
   for (const name of readdirSync(assets)) {
     if (
-      /^[\w.-]+-[\w-]{8}\.(?:js|css|woff2?|png|svg)$/.test(name) &&
+      /^[\w.-]+-[\w-]{8}\.(?:js|css|woff2?|png|svg|fpx)$/.test(name) &&
       !existsSync(join(ready, 'assets', name))
     )
       rmSync(join(assets, name))

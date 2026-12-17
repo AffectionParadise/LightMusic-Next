@@ -29,3 +29,14 @@ export const lyricExtensions: string[] = [...lyricFormats]
 // Read-only compatibility for old sidecars and completed jobs. Never advertise or write this extension.
 export const legacyLyric = 'lml'
 export const isLyricFormat = (ext: string) => lyricExtensions.includes(ext) || ext === legacyLyric
+
+// Reading a sidecar and accepting a download suffix are separate allowlists.
+// Never let a provider choose an executable or a configuration path.
+export const interchange = ('890 aqt asc atpj ats aya bcc c cac cap caption chk cin cip clqtt cmft crk csv ctm dat detx dost dtc dv dvbttx edl elr ezt eztxml fcpxml ffmeta flc fpc fte g608 gst htm html imscr imtpro ini inqscr ismt itt jss mcc mvt pac pjs pns psl pst rt rtf scc sdb sif spc spt sptx stl stp sub subtitle ted tek titl tmm tmx trs tsv tt tts ttxt uld ult usf utx vid w32 wsb wsrt xif xmp xsubtitle ytt zeg ' +
+  'srv1 srv2 srv3 json3 jsonl smil mpl mpl2 mpsub dks eaf textgrid exb cha chat tei stm rttm mid midi kar cho chordpro chopro abc musicxml mei').split(' ')
+export const bitmapFormats = ['sup', 'idx']
+export const containers = ['mkv','mka','webm','mp4','m4v','mov','3gp']
+export const readableLyrics = [...new Set([...lyricExtensions,...interchange])]
+export const subtitleExtensions = [...readableLyrics,...bitmapFormats]
+export const sidecarExtensions = readableLyrics.filter(e => !['ini','dat','c','htm','html','dv','xmp','mid','midi','kar','abc'].includes(e))
+export const captionEncodings = ['auto','utf-8','utf-16le','utf-16be','gb18030','big5','shift_jis','euc-kr','windows-1252','windows-1251','windows-1256','iso-8859-8']

@@ -1,0 +1,431 @@
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+const dir = mkdtempSync(join(tmpdir(), 'lightmusic-settings-'))
+const id = 'a'.repeat(64)
+const path = join(dir, id + '.wav')
+const rate = 44100
+const data = Buffer.alloc(rate * 2 * 30 + 44)
+data.write('RIFF')
+data.writeUInt32LE(data.length - 8, 4)
+data.write('WAVEfmt ', 8)
+data.writeUInt32LE(16, 16)
+data.writeUInt16LE(1, 20)
+data.writeUInt16LE(1, 22)
+data.writeUInt32LE(rate, 24)
+data.writeUInt32LE(rate * 2, 28)
+data.writeUInt16LE(2, 32)
+data.writeUInt16LE(16, 34)
+data.write('data', 36)
+data.writeUInt32LE(data.length - 44, 40)
+writeFileSync(path, data)
+writeFileSync(
+  join(dir, id + '.lrc'),
+  '[00:00]<0,900>今<900,900>日<1800,600>は<2400,1000>青い<3400,700>空\n[00:05]夜空を見上げる\n[00:10]東京\n[00:15]今天天气很好\n[00:20]ありがとう'
+)
+writeFileSync(join(dir, id + '.roma.lrc'), '[00:00]supplied')
+writeFileSync(join(dir, id + '.trans.lrc'), '[00:00]今天的蓝天')
+writeFileSync(
+  join(dir, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    data: {
+      [id]: {
+        id,
+        path,
+        filename: id + '.wav',
+        format: 'WAV',
+        title: 'Test',
+        artist: 'Test',
+        duration: 30,
+        qualityChecked: true
+      }
+    },
+    lists: [
+      { id: 'local', kind: 'local', title: '本地音乐', ids: [id] },
+      { id: 'liked', kind: 'collection', title: '我喜欢', ids: [] }
+    ],
+    queue: [{ key: 'entry', id }],
+    current: 'entry',
+    time: 1.3,
+    prefs: {
+      hotSearch: false,
+      suggest: false,
+      autoResume: false,
+      reduce: true,
+      wordByWord: true,
+      translation: false,
+      romaji: false
+    }
+  })
+)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const launch = () => electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+const shots = resolve('.scratch/runs/settings-audit')
+mkdirSync(shots, { recursive: true })
+// Drive rendered controls through their keyboard / pointer handlers, then ask
+// the main process for the applied value. A controlled React input alone is
+// insufficient evidence because the IPC validator may ignore an update.
+async function exerciseSettings(w) {
+  const read = () => w.evaluate(() => window.light.initial())
+  const set = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
+  const initial = (await read()).prefs
+  const keys = new Set()
+  const failures = []
+  await w.getByRole('button', { name: '设置', exact: true }).first().click()
+  const tabs = w.locator('.pref-grid nav button')
+  for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 1, 2, 4, 5, 7, 8, 'spectrum', 'effects']) {
+    if (n === 1 && keys.has('fontSize')) {
+      await set({
+        deskBackground: 'soft',
+        desktopIndependent: true,
+        verbatimTimeline: true,
+        transition: 'crossfade',
+        autoRate: false,
+        volumeMode: 'fixed',
+        material: 'mica',
+        output: 'shared'
+      })
+    }
+    const nested = typeof n === 'string'
+    if (nested) {
+      if (n === 'effects') {
+        await w.keyboard.press('Escape')
+        await w.locator('.backdrop.spectrum').waitFor({ state: 'hidden' })
+        if (!(await tabs.first().isVisible()))
+          await w.getByRole('button', { name: '设置', exact: true }).first().click()
+      }
+      await tabs.nth(2).click()
+      await w
+        .locator('.pref-page button.link')
+        .filter({ hasText: n === 'effects' ? '音效' : '频谱设置' })
+        .first()
+        .click()
+    } else await tabs.nth(n).click()
+    const page = w.locator(nested ? '.backdrop.' + n : '.pref-page')
+    await page.locator('[data-pref]').first().waitFor()
+    const baseline = (await read()).prefs
+    if (n === 'spectrum') {
+      await set({ reduce: false, powerSave: false })
+      await page.locator('[data-pref="spectrumFps"] select:enabled').waitFor()
+      await page.locator('.spectrum-modes input').nth(1).click()
+      await w.waitForFunction(() => document.querySelectorAll('.spectrum-modes input')[1]?.checked)
+      assert.equal((await read()).prefs.spectrumType, 'above')
+      keys.add('spectrumType')
+    }
+    if (n === 'effects') {
+      await page.locator('.eq input').first().press('ArrowRight')
+      assert.equal((await read()).prefs.eq[0], 1)
+      keys.add('eq')
+      await page.getByRole('button', { name: '参数均衡器', exact: true }).click()
+      assert.equal((await read()).prefs.parametric, true)
+      keys.add('parametric')
+      for (const [i, k] of ['centers', 'widths', 'peaks'].entries()) {
+        const field = page.locator('.param-grid input').nth(i)
+        const next = baseline[k][0] + 1
+        await field.fill(String(next))
+        await field.press('Enter')
+        assert.equal((await read()).prefs[k][0], next, k)
+        keys.add(k)
+      }
+      await page.locator('.studio-tabs [data-page=dynamics]').click()
+      await set({ fir: true })
+      await page.locator('textarea').fill('1,0.25')
+      await page.getByRole('button', { name: /应用系数/ }).click()
+      assert.deepEqual((await read()).prefs.taps, [1, 0.25])
+      keys.add('taps')
+    }
+    for (const panel of n === 'effects' ? ['equalizer', 'space', 'dynamics'] : [null]) {
+      if (panel) await page.locator('.studio-tabs [data-page="' + panel + '"]').click()
+      const items = await page.locator('[data-pref]').evaluateAll((els) => els.map((el) => el.dataset.pref))
+      for (const key of new Set(items)) {
+        if (!(key in initial) || keys.has(key)) continue
+        // Probe listed devices only. Output modes and OS materials have separate integration tests.
+        if (
+          [
+            'output',
+            'material',
+            'language',
+            'coverAccent',
+            'customTemplate',
+            'appearanceMode',
+            'theme'
+          ].includes(key)
+        )
+          continue
+        const row = page.locator('[data-pref="' + key + '"]').first()
+        const input = row
+          .locator(
+          'input.hotkey,button[data-color],input[type=checkbox]:enabled,input[type=range]:enabled, select:enabled, .segments button[aria-pressed=false]'
+          )
+          .first()
+        if (!(await input.isVisible())) continue
+        const before = (await read()).prefs[key]
+        const changed = await input.evaluate((el) => {
+          if (el.type === 'number') {
+            el.focus()
+            el.stepUp()
+            el.blur()
+          } else if (el.matches('input.hotkey')) {
+            el.dispatchEvent(
+              new KeyboardEvent('keydown', { bubbles: true, ctrlKey: true, shiftKey: true, key: 'F12' })
+            )
+        } else if (el.matches('button[data-color]')) {
+          el.click()
+          return 'color'
+          } else if (el instanceof HTMLSelectElement) {
+            const to = [...el.options].find((option) => !option.disabled && option.value !== el.value)
+            if (!to) return false
+            el.value = to.value
+            el.dispatchEvent(new Event('change', { bubbles: true }))
+          } else if (el.type === 'range') {
+            el.dispatchEvent(
+              new KeyboardEvent('keydown', {
+                bubbles: true,
+                key: +el.value >= +el.max ? 'ArrowLeft' : 'ArrowRight'
+              })
+            )
+          } else el.click()
+          return true
+        })
+        if (!changed) continue
+      if (changed === 'color') {
+        const hex = w.getByLabel('HEX', { exact: true })
+        await hex.fill('#11cc77')
+        await hex.press('Enter')
+      }
+        let value = (await read()).prefs[key]
+        if (value === before) {
+          await w.waitForTimeout(100)
+          value = (await read()).prefs[key]
+        }
+        if (value === before) failures.push(key)
+        else keys.add(key)
+        const restore = { [key]: before }
+        if (key === 'rememberSort') Object.assign(restore, { sort: baseline.sort, desc: baseline.desc })
+        await set(restore)
+        assert.equal((await read()).prefs[key], before, key)
+      }
+    }
+  }
+  const results = [...keys].sort()
+  writeFileSync(join(shots, 'controls.json'), JSON.stringify(results, null, 2))
+  console.log('Live controls checked', results.length, 'unchanged', failures)
+  assert.deepEqual(failures, [])
+  assert(keys.size >= 180)
+}
+
+const app = await launch()
+const errors = []
+try {
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(9500)
+  w.on('pageerror', (e) => errors.push(e.message))
+  const state = () => w.evaluate(() => window.light.initial())
+  const send = (c) => w.evaluate((c) => window.light.send(c), c)
+  const set = (patch) => send({ type: 'settings', patch })
+  const page = w.locator('.pref-page')
+  const tabs = w.locator('.pref-grid nav button')
+  const row = (key) => page.locator('[data-pref="' + key + '"]')
+  const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
+  const option = (key, name) => row(key).getByRole('button', { name, exact: true }).click()
+  async function toggle(key, checked) {
+    const box = row(key).locator('input')
+    if ((await box.isChecked()) !== checked) await box.click()
+    await w.waitForFunction(
+      ([key, value]) => window.light.initial().then((s) => s.prefs[key] === value),
+      [key, checked]
+    )
+    assert.equal(await box.isChecked(), checked, key)
+  }
+  const expectPref = async (k, v) => assert.deepEqual((await state()).prefs[k], v, k)
+  await w.locator('main').waitFor()
+  await click('设置')
+  await toggle('reduceListMotion', true)
+  await w.locator('main.still-lists').waitFor()
+  await toggle('reduceListMotion', false)
+  await tabs.nth(2).click()
+  const mode = row('appearanceMode').locator('select')
+  for (const value of ['light', 'dark', 'auto', 'system', 'theme']) {
+    await mode.selectOption(value)
+    await expectPref('followOS', value === 'system')
+    if (value !== 'system') await expectPref('appearanceMode', value)
+    if (value === 'light' || value === 'dark') await w.locator('main.' + value).waitFor()
+  }
+  for (const value of ['封面', '融合', '主题']) {
+    await option('coverAccent', value)
+    await expectPref('coverAccent', value !== '主题')
+    await expectPref('blendCover', value === '融合')
+  }
+  await tabs.nth(1).click()
+  await expectPref('furigana', false)
+  await toggle('furigana', true)
+  await expectPref('furigana', true)
+  await tabs.nth(5).click()
+  await toggle('effectsOn', false)
+  await expectPref('effectsOn', false)
+  await tabs.nth(6).click()
+  const select = row('sort').locator('select')
+  for (const v of [
+    'name',
+    'title',
+    'artist',
+    'album',
+    'filename',
+    'duration',
+    'created',
+    'modified',
+    'accessed',
+    'bytes'
+  ]) {
+    await select.selectOption(v)
+    await expectPref('sort', v)
+  }
+  await option('desc', '降序')
+  await expectPref('desc', true)
+  await toggle('rememberSort', false)
+  await expectPref('desc', false)
+  await expectPref('sort', '')
+  await toggle('rememberSort', true)
+  await select.selectOption('artist')
+  await option('desc', '降序')
+  await tabs.nth(7).click()
+  await option('customTemplate', '自定义')
+  const pattern = row('downloadPattern').locator('input')
+  await pattern.fill('{title} · {id}')
+  await pattern.press('Enter')
+  await expectPref('downloadPattern', '{title} · {id}')
+  await option('customTemplate', '标题在前')
+  await expectPref('downloadPattern', '{title} - {artist}')
+  await option('customTemplate', '歌手在前')
+  await expectPref('downloadPattern', '{artist} - {title}')
+  await option('customTemplate', '自定义')
+  await expectPref('downloadPattern', '{title} · {id}')
+  await toggle('verbatimTimeline', false)
+  await row('lyricLrcCopy').waitFor({ state: 'hidden' })
+  await expectPref('verbatimTimeline', false)
+  await tabs.nth(10).click()
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
+  }, dir)
+  await row('cacheLocation').getByText('选择目录', { exact: true }).click()
+  await page.getByText(/重启后使用/).waitFor()
+  const location = JSON.parse(await send({ type: 'cacheLocation' }))
+  assert.equal(location.next, join(dir, 'LightMusic Media Cache'))
+  assert.notEqual(location.active, location.next)
+  await toggle('diskCache', true)
+  await option('cachePolicy', '仅手动')
+  await row('cacheLimit').locator('input').fill('128')
+  await row('cacheLimit').locator('input').press('Enter')
+  await expectPref('cacheLimit', 128)
+  console.log('PASS settings UI, sorting, template restore, timing, cache location and audio bypass')
+  await tabs.nth(11).click()
+  await page.locator('.engine-trend').waitFor()
+  assert.equal(await page.locator('.engine-flow > div').count(), 3)
+  assert.equal(await page.evaluate((el) => el.scrollWidth > el.clientWidth), false)
+  await option('decoderCheck', '检测')
+  assert.equal(await page.locator('.engine-report li').count(), 9)
+  assert.equal(await page.getByText('复制诊断').count(), 0)
+  await page.getByText('诊断详情', { exact: true }).click()
+  const text = page.getByLabel('诊断报告', { exact: true })
+  await w.waitForFunction(() => document.querySelector('.engine-diagnostics textarea')?.value)
+  await text.press('Control+a')
+  assert(await text.evaluate((el) => el.selectionEnd === el.value.length && el.readOnly))
+  const report = await text.inputValue()
+  assert.match(report, /Chromium.*Web Audio/)
+  assert.match(report, /已旁路/)
+  assert.match(report, /FLAC/)
+  assert(!report.includes(dir))
+  assert.match(report, /Buffered · /)
+  assert.match(report, /Cache hits · /)
+  await tabs.nth(1).click()
+  await row('tuneScene').locator('select').selectOption('snow')
+  await row('tuneCharacter').locator('select').selectOption('folia')
+  const words = row('tuneKeywords').locator('input')
+  await words.fill('夜空，海，光')
+  await words.press('Enter')
+  await expectPref('tuneScene', 'snow')
+  await expectPref('tuneCharacter', 'folia')
+  await expectPref('tuneKeywords', '夜空，海，光')
+  console.log(
+    'PASS five brightness modes, three color sources, independent list motion, codec query and private diagnostic report'
+  )
+  await w.keyboard.press('Escape')
+  await click('Now playing')
+  await send({ type: 'seek', session: (await state()).session, time: 1.3 })
+  const lead = w.locator('.line.now .line-body').first()
+  await lead.locator('.word ruby rt').first().waitFor()
+  const notes = () => lead.locator('rt').allTextContents()
+  const original = await state()
+  assert.equal(original.lines[1].furigana.map((x) => x.reading).join(''), 'よぞらみあ')
+  assert.equal((await notes()).join(''), 'きょうあおそら')
+  assert.equal(original.lines[0].roman, undefined)
+  assert.equal(original.lines[2].furigana[0].reading, 'とうきょう')
+  assert.equal(original.lines[3].furigana, undefined)
+  assert.equal(original.lines[4].furigana, undefined)
+  assert.equal(await lead.locator('.word').count(), 5)
+  assert.equal(await lead.locator('[data-track]').count(), 0)
+  await w.waitForTimeout(450)
+  const snap = (window, name) => window.screenshot({ path: join(shots, name + '.png') })
+  await snap(w, 'timed')
+  await set({ romaji: true, translation: true })
+  await lead.locator('rt').first().waitFor()
+  assert.equal(await lead.locator('[data-track=roman]').textContent(), 'supplied')
+  assert.equal(await lead.locator('[data-track=sub]').textContent(), '今天的蓝天')
+  await snap(w, 'bilingual')
+  const next = app.waitForEvent('window', { timeout: 8500 })
+  await send({ type: 'desktop' })
+  const desk = await next
+  await desk.locator('.desk-lines rt').first().waitFor({ timeout: 8000 })
+  await desk.waitForTimeout(400)
+  await snap(desk, 'desktop')
+  await send({ type: 'desktop' })
+  await set({ wordByWord: false })
+  await lead.locator('.word').first().waitFor({ state: 'hidden' })
+  assert.equal((await notes()).join(''), 'きょうあおそら')
+  await click('歌词选项')
+  await w.locator('.popup-menu').getByText('日语假名注音', { exact: true }).click()
+  await w.locator('.line rt').first().waitFor({ state: 'hidden' })
+  await expectPref('furigana', false)
+  await expectPref('romaji', true)
+  assert.equal((await state()).lines[0].text, '今日は青い空')
+  await set({ furigana: true })
+  await set({ furigana: false })
+  await w.waitForTimeout(650)
+  assert.equal(await w.locator('.line rt').count(), 0)
+  await set({ furigana: true, romaji: false })
+  await lead.locator('rt').first().waitFor()
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS live Japanese ruby, timed / plain, independent romanization and translation, desktop, cancelled work and lyric menu'
+  )
+} finally {
+  await app.close()
+}
+const again = await launch()
+try {
+  const w = await again.firstWindow()
+  await w.locator('main').waitFor({ timeout: 10000 })
+  const { prefs } = await w.evaluate(() => window.light.initial())
+  for (const [k, v] of Object.entries({
+    furigana: true,
+    romaji: false,
+    sort: 'artist',
+    desc: true,
+    downloadPattern: '{title} · {id}',
+    verbatimTimeline: false,
+    effectsOn: false,
+    cacheLimit: 128
+  }))
+    assert.equal(prefs[k], v, k)
+  const folder = JSON.parse(await w.evaluate(() => window.light.send({ type: 'cacheLocation' })))
+  assert.equal(folder.active, join(dir, 'LightMusic Media Cache'))
+  console.log('PASS restart and active cache location')
+  w.setDefaultTimeout(7000)
+  await exerciseSettings(w)
+} finally {
+  await again.close()
+}

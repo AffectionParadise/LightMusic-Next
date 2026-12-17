@@ -32,6 +32,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
       - uses: actions/setup-node@v6
         with:
           node-version: '26'
@@ -48,9 +51,9 @@ jobs:
         with:
           name: lightmusic-${{ env.BUILD_TARGET }}
           path: |
-            dist/LightMusic-Electron-*.zip
-            dist/LightMusic-Electron-*.tar.gz
-            dist/LightMusic-Electron-*.sha256
+            dist/LightMusic-Next-*.zip
+            dist/LightMusic-Next-*.tar.gz
+            dist/LightMusic-Next-*.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -79,7 +82,7 @@ jobs:
           tag="v$version"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$tag" = "$GITHUB_REF_NAME"; fi
-          grep -Fx "# LightMusic Next $version" docs/release.md
+          grep -Fx "# LightMusic-Next $version" docs/release.md
           if gh release view "$tag" --json url --jq '.url'; then
             echo "Release already exists. Leaving published files unchanged."
             exit 0
@@ -87,9 +90,9 @@ jobs:
           cd dist
           files=()
           for target in win-x64.zip win-arm64.zip mac-x64.tar.gz mac-arm64.tar.gz linux-x64.tar.gz linux-arm64.tar.gz source.zip; do
-            file="LightMusic-Electron-$target"
+            file="LightMusic-Next-$target"
             test -s "$file"
             test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
             files+=("$file" "$file.sha256")
           done
-          gh release create "$tag" --target "$GITHUB_SHA" --title "LightMusic Next $tag" --notes-file ../docs/release.md "${files[@]}"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "LightMusic-Next $tag" --notes-file ../docs/release.md "${files[@]}"

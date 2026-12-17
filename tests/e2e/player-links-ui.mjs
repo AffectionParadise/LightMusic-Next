@@ -1,0 +1,124 @@
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import assert from 'node:assert/strict'
+
+const profile = mkdtempSync(join(tmpdir(), 'lm-player-links-'))
+const id = 'c'.repeat(64)
+const t = {
+  id,
+  title: '陌上',
+  artist: '夏至',
+  album: '星空来信',
+  format: 'NC',
+  source: 'NC',
+  duration: 235,
+  remote: { id: '88', releaseId: '91', credits: [{ id: '90', name: '夏至' }] }
+}
+writeFileSync(
+  join(profile, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    data: { [id]: t },
+    current: 'item',
+    queue: [{ key: 'item', id }],
+    lists: [
+      { id: 'local', kind: 'local', title: '本地音乐', ids: [id] },
+      { id: 'liked', kind: 'collection', title: '我喜欢', ids: [] }
+    ],
+    prefs: {
+      reduce: true,
+      onlineLyrics: false,
+      hotSearch: false,
+      suggest: false,
+      autoResume: false,
+      style: 'normal'
+    }
+  })
+)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+const w = await app.firstWindow()
+w.setDefaultTimeout(6000)
+const $ = (selector) => w.locator(selector)
+const errors = []
+w.on('pageerror', (e) => errors.push(e.message))
+try {
+  await $('main').waitFor()
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().endsWith('#main'))
+      .setContentSize(1140, 720)
+    globalThis.fetch = async (input) => {
+      const url = new URL(input.url || input)
+      const songs = [{ id: 89, name: '新歌', ar: [{ name: '夏至' }], dt: 235000 }]
+      if (url.pathname.endsWith('/artist/songs')) return Response.json({ code: 200, songs })
+      if (url.pathname.endsWith('/album/91'))
+        return Response.json({ code: 200, songs, album: { id: 91, name: '星空来信' } })
+      return new Response('', { status: 404 })
+    }
+  })
+  const menu = $('.popup-menu')
+  const opacity = () => menu.locator('.menu-highlight').evaluate((el) => getComputedStyle(el).opacity)
+  const leave = async () => {
+    await w.mouse.move(8, 8)
+    await w.waitForTimeout(150)
+    assert.equal(await opacity(), '0')
+  }
+  await $('.track.item').first().click({ button: 'right' })
+  await menu.waitFor()
+  assert.equal(await opacity(), '0')
+  await menu.getByRole('menuitem').first().hover()
+  assert.equal(await opacity(), '1')
+  await leave()
+  await w.keyboard.press('ArrowDown')
+  assert.equal(await opacity(), '1')
+  await w.keyboard.press('Escape')
+  await $('aside .nav[aria-label="搜索"]').click()
+  const kind = w.getByLabel('搜索类型', { exact: true })
+  await kind.selectOption('lyricSearch')
+  const source = w.getByLabel('搜索音源', { exact: true })
+  await source.selectOption('QQ')
+  const input = $('.search-field input')
+  await input.fill('未提交的歌词搜索')
+  const snapshot = () =>
+    w.evaluate(async () => {
+      const s = await window.light.initial()
+      return [s.catalogSearches, s.sourceMemory]
+    })
+  const before = await snapshot()
+  for (const title of ['查看歌手 · 夏至', '查看专辑 · 星空来信']) {
+    assert.equal(await $('footer .openSong .credit').count(), 0)
+    assert.equal(await $('footer .openSong .song span').innerText(), '夏至 · 星空来信')
+    await $('footer .open-cover').click()
+    const more = $('.album-meta .track-more')
+    await more.click()
+    await menu.waitFor()
+    assert.equal(await opacity(), '0')
+    await menu.locator('.track-comments').hover()
+    assert.equal(await opacity(), '1')
+    await leave()
+    await w.keyboard.press('Escape')
+    await more.press('Enter')
+    await menu.waitFor()
+    assert.equal(await opacity(), '1')
+    await w.keyboard.press('Escape')
+    await $('.album-meta').getByTitle(title).click()
+    await $('.player-credit-page .resource-song').first().waitFor()
+    await $('.player-credit-page').getByRole('button', { name: 'Back', exact: true }).click()
+    await input.waitFor()
+    assert.equal(await kind.inputValue(), 'lyricSearch')
+    assert.equal(await source.inputValue(), 'QQ')
+    assert.equal(await input.inputValue(), '未提交的歌词搜索')
+    assert.deepEqual(await snapshot(), before)
+  }
+  assert.deepEqual(errors, [])
+  console.log('Pointer and keyboard menus, static footer and independent player credits passed')
+} catch (e) {
+  console.error((await $('body').innerText()).slice(0, 400), errors)
+  throw e
+} finally {
+  await app.close()
+}

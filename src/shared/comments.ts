@@ -1,3 +1,4 @@
+import { validUserId } from './user'
 import type { Entity, Track } from './model'
 
 export type CommentMark = 'strong' | 'em' | 'u' | 's' | 'code' | 'quote' | 'mention' | 'topic'
@@ -16,6 +17,28 @@ export type CommentEntry = {
   location?: string
   replies: CommentEntry[]
 }
+export type CommentAuthor = {
+  source: string
+  id: string
+  name: string
+  avatar?: string
+  local?: Pick<CommentEntry, 'text' | 'location' | 'timestamp' | 'timeLabel' | 'likes'>
+}
+
+// An embedded thread belongs to its comment provider, not the song's provider.
+export function commentAuthor(source: string, entry: CommentEntry): CommentAuthor | undefined {
+  const id = entry.userId?.trim()
+  const name = entry.author.trim()
+  if (!id || !name || /^(?:0+|null|undefined|anonymous|-1)$/i.test(id)) return
+  const { avatar, text, location, timestamp, timeLabel, likes } = entry
+  if (Object.hasOwn(commentKinds, source) && validUserId(source, id))
+    return { source, id, name, avatar }
+  // No public user catalogue on these services. Keep the original comment
+  // available without fabricating a profile URL or a list of works.
+  if (source === 'MG' ? /^[\w-]{1,64}$/.test(id) : ['KG', 'KW', 'QS'].includes(source) && /^[1-9]\d{0,22}$/.test(id))
+    return { source, id, name, avatar, local: { text, location, timestamp, timeLabel, likes } }
+}
+
 export type CommentPage = {
   commentSource?: string
   threads?: CommentEntry[]

@@ -1,7 +1,7 @@
 import { profileTabs, subPages } from './profiles'
 import { relatedKinds } from './related'
 import { commentKinds } from './comments'
-import { channels } from './sources'
+import { channels, sourceManifest, installedSources } from './sources'
 import { presetTags } from './recommendations'
 
 export const browseKinds = [
@@ -46,167 +46,13 @@ export const browseKinds = [
 export type BrowseKind = (typeof browseKinds)[number]
 export const cataloguePageSize = (source: string, kind: string) =>
   source === 'NC' && kind === 'programSearch' ? 20 : 30
-export const directory: Partial<Record<keyof typeof channels, readonly BrowseKind[]>> = {
-  NC: browseKinds.filter(
-    (x) => x !== 'allPlaylists' && x !== 'partsId' && x !== 'lzId' && !subPages.some((k) => k === x)
-  ),
-  KG: [
-    'lyricSearch',
-    'tags',
-    'byTag',
-    'hotSongs',
-    'trends',
-    'suggest',
-    'rank',
-    'recommended',
-    'hot',
-    'rising',
-    'new',
-    'singers',
-    'newAlbum',
-    'mvTop',
-    'playlist',
-    'artist',
-    'album',
-    'mv',
-    'rankId',
-    'playlistId',
-    'albumId',
-    'artistId'
-  ],
-  QQ: [
-    'songVideosId',
-    'trends',
-    'tags',
-    'byTag',
-    'hotSongs',
-    'hot',
-    'newRadio',
-    'radioId',
-    'lyricSearch',
-    'suggest',
-    'rank',
-    'recommended',
-    'new',
-    'rising',
-    'newAlbum',
-    'singers',
-    'mvTop',
-    'playlist',
-    'artist',
-    'album',
-    'mv',
-    'user',
-    'rankId',
-    'playlistId',
-    'albumId',
-    'artistId'
-  ],
-  KW: [
-    'trends',
-    'tags',
-    'byTag',
-    'hotSongs',
-    'singers',
-    'mvTop',
-    'suggest',
-    'rank',
-    'recommended',
-    'hot',
-    'rising',
-    'new',
-    'playlist',
-    'artist',
-    'album',
-    'mv',
-    'rankId',
-    'playlistId',
-    'artistId',
-    'albumId'
-  ],
-  MG: [
-    'trends',
-    'lyricSearch',
-    'suggest',
-    'hotSongs',
-    'singers',
-    'newRadio',
-    'hotRadio',
-    'radioId',
-    'artist',
-    'album',
-    'playlist',
-    'artistId',
-    'rank',
-    'recommended',
-    'hot',
-    'new',
-    'newAlbum',
-    'rankId',
-    'playlistId',
-    'albumId'
-  ],
-  ME: [
-    'programSearch',
-    'tags',
-    'byTag',
-    'rank',
-    'rankId',
-    'recommended',
-    'hot',
-    'program',
-    'singers',
-    'hotRadio',
-    'newRadio',
-    'radio',
-    'artist',
-    'user',
-    'userId',
-    'radioId',
-    'playlistId',
-    'artistId'
-  ],
-  BI: ['partsId', 'recommended', 'hot', 'allPlaylists', 'mvTop', 'playlistId', 'mv', 'user'],
-  LZ: ['newAlbum', 'album', 'albumId', 'lzId', 'mvTop'],
-  FA: ['hotSongs', 'mvTop'],
-  GG: ['new', 'hotSongs'],
-  HF: ['new', 'hotSongs'],
-  DB: ['radio', 'hotRadio', 'newAlbum', 'album', 'artist', 'user', 'radioId'],
-  DT: ['newAlbum', 'album', 'user', 'albumId'],
-  XM: ['programSearch', 'radio', 'user', 'hotRadio', 'radioId', 'userId'],
-  QI: [
-    'suggest',
-    'hot',
-    'rank',
-    'rankId',
-    'newAlbum',
-    'singers',
-    'album',
-    'artist',
-    'new',
-    'mvTop',
-    'recommended',
-    'playlistId',
-    'albumId',
-    'artistId'
-  ],
-  HK: ['mv', 'mvTop', 'user'],
-  YY: ['mv'],
-  FS: ['hot', 'mvTop', 'playlist', 'playlistId', 'user', 'hotSongs', 'new', 'recommended'],
-  QS: [
-    'suggest',
-    'hot',
-    'playlist',
-    'album',
-    'artist',
-    'rank',
-    'recommended',
-    'playlistId',
-    'rankId',
-    'albumId',
-    'artistId'
-  ]
-}
+
+export const directory: Partial<Record<keyof typeof channels, readonly BrowseKind[]>> = Object.fromEntries(
+  installedSources
+    .map((id) => [id, sourceManifest(id)!] as const)
+    .sort((a, b) => a[1].order - b[1].order)
+    .map(([id, manifest]) => [id, manifest.browse])
+)
 // Search result interleaving follows the order of the Java search tasks.
 // Keep extension sources after those tasks, without reordering recommendation tabs.
 const searchOrder: Partial<Record<BrowseKind, string[]>> = {
@@ -227,16 +73,18 @@ export function sourcesFor(kind: string) {
   return keys.sort((a, b) => rank(a) - rank(b))
 }
 export function supports(source: string, kind: string) {
+  if (kind === 'saved') return true
+  if (source !== 'ALL' && !sourceManifest(source)) return false
   if (profileTabs(source, kind).length) return true
   if (kind === 'related') return Object.hasOwn(relatedKinds, source)
   if (kind === 'comments') return Object.hasOwn(commentKinds, source)
-  if (kind === 'saved') return true
   const keys = sourcesFor(kind)
   return source === 'ALL' ? keys.length > 0 : keys.includes(source)
 }
 export const sourceName = (source?: string) =>
   channels[source as keyof typeof channels] || source || channels.NC
 export function pageable(source: string, kind: string): boolean {
+  if (source !== 'ALL' && !sourceManifest(source)) return false
   if (source === 'ALL') return !kind.endsWith('Id') && sourcesFor(kind).some((s) => pageable(s, kind))
   if (profileTabs(source, kind).length)
     return !((source === 'NC' && kind === 'userRadiosId') || kind === 'radioArtistsId')

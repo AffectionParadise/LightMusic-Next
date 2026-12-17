@@ -1,0 +1,166 @@
+.play-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.34em;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--fg) 36%, var(--muted));
+}
+.play-count > svg {
+  flex: none;
+  width: 1.19em;
+  height: 1.19em;
+  stroke-width: 2;
+}
+
+/* A single lower edge for the count and the running time, clear of hover controls. */
+.cover-stats {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: inherit;
+  padding: 32px 11px 9px;
+  background: linear-gradient(to top, #040918c2, #04091891 36%, transparent);
+  color: #fff;
+  text-shadow: 0 1px 3px #0009;
+  pointer-events: none;
+}
+.cover-stats:empty {
+  display: none;
+}
+.cover-stats .play-count {
+  color: inherit;
+  font-weight: 650;
+  pointer-events: auto;
+}
+.cover-stats .play-count svg {
+  filter: drop-shadow(0 1px 2px #0006);
+  stroke-width: 2.3;
+}
+.cover-stats small {
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Give the two numeric columns stable edges, even with sparse results. */
+.track[data-plays] {
+  --timing-width: 128px;
+}
+.titles[data-plays],
+.titles[data-plays] + .scroll {
+  scrollbar-gutter: stable;
+}
+.titles[data-plays] {
+  overflow: hidden;
+}
+.track-numbers {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.track-numbers > span {
+  margin-inline-end: auto;
+}
+.track-numbers > small {
+  font-size: 12px;
+}
+@media (max-width: 890px) {
+  .track[data-plays] {
+    --timing-width: 72px;
+  }
+  .track[data-plays] .track-numbers {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .track .track-numbers > .play-count {
+    margin: 0;
+    font-size: 11px;
+  }
+  .titles .track-numbers > span {
+    display: none;
+  }
+}
+.queue-text:has(> .play-count) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+.queue-text > .play-count {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  min-width: 62px;
+  font-size: 11px;
+}
+.queue-text:has(> .play-count) > div {
+  overflow: hidden;
+}
+.song-stats {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.song-results:has(.song-stats .play-count) .song-stats {
+  min-width: 126px;
+  justify-content: space-between;
+}
+.song-stats small {
+  margin-inline-start: auto;
+  min-width: 4.6ch;
+  text-align: end;
+}
+@container (max-width: 655px) {
+  .song-results:has(.song-stats .play-count) .song-stats {
+    min-width: 64px;
+  }
+  .song-stats {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .song-stats .play-count {
+    font-size: 11px;
+  }
+  .lyric-result .song-stats:not(:has(.play-count)) {
+    display: none;
+  }
+}
+
+/* Keep audience metrics with the identity of the recording, separate from codec specs. */
+.playlist-meta,
+.info-audience {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 16px;
+}
+.playlist-meta {
+  justify-content: space-between;
+}
+.info-audience {
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.play-count.exact {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+  gap: 6px;
+}
+.play-count.exact svg {
+  color: color-mix(in srgb, var(--accent) 80%, var(--fg));
+}

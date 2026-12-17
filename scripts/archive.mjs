@@ -41,8 +41,7 @@ if (mac) {
   )
   if (win) run(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-cf', zip, '-C', base, '.'])
   else {
-    const icon = readFileSync('resources/logo.ico')
-    writeFileSync(join(base, 'lightmusic.png'), icon.subarray(icon.readUInt32LE(18)))
+    writeFileSync(join(base, 'lightmusic.png'), readFileSync('resources/logo.png'))
     writeFileSync(
       join(base, 'install-desktop.sh'),
       readFileSync('scripts/install-desktop.sh', 'utf8').replaceAll('\r\n', '\n'),

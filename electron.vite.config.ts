@@ -16,8 +16,16 @@ export default defineConfig({
       }
     }
   },
-  preload: { build: { rollupOptions: { output: { format: 'cjs', entryFileNames: '[name].cjs' } } } },
+  preload: {
+    build: {
+      rollupOptions: {
+        input: { index: 'src/preload/index.ts', meTransport: 'src/preload/meTransport.ts' },
+        output: { format: 'cjs', entryFileNames: '[name].cjs' }
+      }
+    }
+  },
   renderer: {
+    worker: {format:'es'},
     plugins: [
       react(),
       {

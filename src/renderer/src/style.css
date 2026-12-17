@@ -9,6 +9,30 @@ body {
   overflow: hidden;
   user-select: none;
 }
+/* Only content is selectable. Keep controls, drag surfaces and synced lyrics inert. */
+.playlist-name h2,
+.playlist-caption,
+.playlist-owner,
+.playlist-owner button,
+.playlist-tags,
+.playlist-description p,
+.sidebar-motto > div:first-child,
+.tile > button :is(strong, small),
+.trackTitle strong,
+.track > span[data-tip],
+.track-credits,
+.track-credits .credit,
+.resource-song .song :is(strong, span, .credit),
+.lyric-excerpt,
+.photo-view header span {
+  user-select: text;
+  cursor: text;
+}
+:is(.playlist-owner button, .credit, .tile > button) :is(strong, small):hover,
+.playlist-owner button:hover,
+.credit:hover {
+  cursor: pointer;
+}
 button,
 input,
 select {
@@ -258,12 +282,7 @@ header .brand {
 }
 .brand b {
   font-size: 17px;
-  letter-spacing: 1px;
-}
-.brand span {
-  font-size: 14px;
-  opacity: 0.65;
-  font-weight: 600;
+  letter-spacing: -0.4px;
 }
 .collapse {
   position: absolute;
@@ -458,7 +477,7 @@ aside {
 }
 .track {
   display: grid;
-  grid-template-columns: 38px minmax(116px, 1.6fr) 1fr 1fr 30px 50px;
+  grid-template-columns: 38px minmax(116px, 1.6fr) 1fr 1fr 30px var(--timing-width, 50px);
   align-items: center;
   gap: 13px;
   padding: 0 10px;
@@ -768,7 +787,16 @@ footer {
   color: var(--muted);
   pointer-events: none;
 }
-.lyricFile pre {
+.lyricFile textarea {
+  display: block;
+  width: 100%;
+  height: min(56vh, 560px);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  resize: none;
+  user-select: text;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 14px;
@@ -819,6 +847,21 @@ footer {
 }
 .line.now {
   color: var(--sung);
+}
+.lyric-ruby {
+  ruby-position: over;
+  ruby-align: center;
+}
+.lyric-ruby rt {
+  color: inherit;
+  font-family: inherit;
+  font-weight: 550;
+  letter-spacing: normal;
+  line-height: 1;
+  -webkit-text-stroke: 0;
+}
+.line-body > div:has(.lyric-ruby) {
+  line-height: 1.68;
 }
 .line-body > div {
   letter-spacing: -0.012em;
@@ -1182,12 +1225,6 @@ footer {
   color: var(--base);
   background: var(--accent);
 }
-.theme input[type='color'] {
-  width: 64px;
-  height: 28px;
-  background: none;
-  cursor: pointer;
-}
 .theme .dialog,
 .style .dialog {
   width: min(760px, 90vw);
@@ -1197,6 +1234,21 @@ footer {
   place-items: center end;
   padding-right: 4vw;
 }
+.theme .dialog {
+  height: min(680px, 90vh);
+  max-height: 90vh;
+}
+.theme .dialog > .ambient {
+  opacity: 0.15;
+}
+.theme .body {
+  flex: 1;
+  min-height: 0;
+  scrollbar-gutter: stable;
+}
+.theme .theme-actions {
+  justify-content: flex-start;
+}
 .themes,
 .styles {
   display: grid;
@@ -1205,6 +1257,7 @@ footer {
   margin-top: 8px;
 }
 .themes button {
+  min-width: 0;
   padding: 5px;
   display: flex;
   flex-direction: column;
@@ -1219,30 +1272,27 @@ footer {
   aspect-ratio: 1.8;
   border-radius: 8px;
 }
-.themes span {
+.themes button > span {
   display: flex;
   align-items: center;
+  max-width: 100%;
+  gap: 4px;
   height: 21px;
   font-size: 13px;
+}
+.themes button > span:first-child {
+  border-radius: 8px;
+}
+.themes span > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .styles button {
   padding: 10px 3px;
   border-radius: 8px;
   background: var(--hover);
   font-size: 13px;
-}
-.eq {
-  display: flex;
-  justify-content: space-around;
-  margin-top: 15px;
-}
-.eq div {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-}
-.eq small {
-  font-size: 11px;
 }
 .mini .song strong {
   font-size: 14px;
@@ -1302,7 +1352,7 @@ footer {
     padding: 0 10px;
   }
   .track {
-    grid-template-columns: 28px minmax(95px, 1.5fr) 1fr 30px 44px;
+    grid-template-columns: 28px minmax(95px, 1.5fr) 1fr 30px var(--timing-width, 44px);
     gap: 8px;
   }
   .track > :nth-child(4) {
@@ -1397,10 +1447,9 @@ footer {
   color: inherit;
   border: 0;
 }
-.metrics {
-  background: var(--hover);
-  border-radius: 12px;
-  padding: 4px 16px;
+.still-lists .library :is(.track, .playlist-nav, .playlist-cover, .catalogue-scroll, .entity-detail),
+.still-lists .library :is(.track, .playlist-nav, .catalogue-scroll, .entity-detail) * {
+  transition-duration: 0s !important;
 }
 .categories {
   max-height: 85px;
@@ -1612,10 +1661,10 @@ main.system-material {
 .style-star[aria-pressed='true'] {
   color: var(--accent);
 }
-.corners-small :is(.tile img, .dialog, .resource-song, .btn, .pill, .filter, .album .cover) {
+.corners-small :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .filter, .album .cover) {
   border-radius: 4px;
 }
-.corners-large :is(.tile img, .dialog, .resource-song, .btn, .pill, .filter, .album .cover) {
+.corners-large :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .filter, .album .cover) {
   border-radius: 22px;
 }
 .mini .grow {

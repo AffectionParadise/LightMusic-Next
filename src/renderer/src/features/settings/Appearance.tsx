@@ -1,0 +1,567 @@
+import { helpTip } from './settingHelp'
+import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
+import { version, devDependencies } from '../../../../../package.json'
+import mark from '../../../../../resources/icon/brand/mark.svg?inline'
+import {
+  ArrowUpRight,
+  Trash2,
+  BookOpen,
+  Code2,
+  MessageCircle,
+  Scale,
+  Heart,
+  GitBranch,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Layers
+} from 'lucide-react'
+import './about.css'
+import { useEffect, useState } from 'react'
+import {
+  scenes,
+  advanced,
+  motions,
+  textures,
+  textureNames,
+  motionNames,
+  scenePicture,
+  recipes,
+  recipe,
+  pictureNames,
+  designs,
+  type Picture,
+  type Scene
+} from '../../../../shared/appearance'
+import { Ambient } from '../../ui/Ambient'
+import { SegmentSetting } from '../../ui/Controls'
+import { Slider, ClearField } from '../../ui/Inputs'
+import { sample } from '../../lib/artwork'
+import { brightness } from '../../../../core/palette'
+import type { Shared } from '../../App'
+import type { Track } from '../../../../shared/model'
+import type { Theme } from '../../../../core/theme'
+type Part = Pick<Shared, 's' | 'send' | 'set' | 'en'>
+export function useCover(track: Track | undefined, on: boolean) {
+  const [color, change] = useState('')
+  useEffect(() => {
+    change('')
+    if (!on || !track?.cover) return
+    let current = true
+    void sample(track.cover)
+      .then((art) => {
+        if (current)
+          change('#' + art.colors[0].map((n) => Math.round(n).toString(16).padStart(2, '0')).join(''))
+      })
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [track?.cover, on])
+  return color
+}
+export function useAutoLight(src: string) {
+  const [light, change] = useState<boolean>()
+  useEffect(() => {
+    if (!src) {
+      change(undefined)
+      return
+    }
+    let current = true
+    void sample(src)
+      .then(({ image }) => {
+        if (!current || !image) return
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 16
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+        ctx.drawImage(image, 0, 0, 16, 16)
+        const pixels = ctx.getImageData(0, 0, 16, 16).data
+        let total = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          total += brightness(
+            '#' + ((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]).toString(16).padStart(6, '0')
+          )
+        }
+        const mean = total / 256
+        if (mean < 0.27 || mean > 0.39) change(mean > 0.39)
+      })
+      .catch(() => {
+        if (current) change(undefined)
+      })
+    return () => {
+      current = false
+    }
+  }, [src])
+  return src ? light : undefined
+}
+
+export function backgroundFields(en: boolean) {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  return {
+    appearanceMode: cn('明暗模式', 'Appearance'),
+    coverAccent: cn('配色来源', 'Color source'),
+    material: cn('系统背景材质', 'Window material'),
+    glassTint: cn('材质底色浓度', 'Material tint'),
+    barGlass: cn('播放底栏遮罩', 'Player bar tint'),
+    readable: cn('背景可读性保护', 'Background contrast protection'),
+    spectrumColor: cn('频谱配色', 'Spectrum colors'),
+    foliaColor: cn('Folia 歌词配色', 'Folia lyric colors'),
+    editor: cn('背景编辑器', 'Background editor'),
+    scene: cn('应用到', 'Scene'),
+    recipes: cn('背景预设', 'Presets'),
+    designs: cn('个人背景预设', 'Saved backgrounds'),
+    source: cn('背景来源', 'Source'),
+    choosePicture: cn('从电脑选择图片', 'Choose a local picture'),
+    texture: cn('渲染样式', 'Texture'),
+    motion: cn('运动方式', 'Motion'),
+    adaptive: cn('自动调整对比度', 'Adaptive contrast'),
+    blur: cn('模糊', 'Blur'),
+    shade: cn('遮罩', 'Shade'),
+    color: cn('色彩与质感', 'Color and finish'),
+    saturation: cn('饱和度', 'Saturation'),
+    hue: cn('色相', 'Hue'),
+    brightness: cn('亮度', 'Brightness'),
+    contrast: cn('对比度', 'Contrast'),
+    temperature: cn('色温', 'Temperature'),
+    vignette: cn('暗角', 'Vignette'),
+    grain: cn('颗粒', 'Grain'),
+    zoom: cn('缩放', 'Zoom'),
+    performance: cn('动画与节能', 'Motion and performance'),
+    speed: cn('动画速度', 'Speed'),
+    strength: cn('动态强度', 'Strength'),
+    fade: cn('过渡时长（毫秒）', 'Fade (ms)'),
+    fps: cn('帧率上限', 'Frame rate limit'),
+    classic: cn('经典预设', 'Classic presets')
+  }
+}
+
+export function Background({ s, set, en, send, theme, bins }: Part & { theme: Theme; bins: number[] }) {
+  const fields = backgroundFields(en)
+  const [key, choose] = useState<Scene>('home'),
+    [name, label] = useState('')
+  const style = scenePicture(s, key)
+  const isStatic = key === 'mini' || key === 'dialog'
+  const textureLabel = (i: number) =>
+    en
+      ? [
+          'Original',
+          'Dominant',
+          'Linear',
+          'Radial',
+          'Soft light',
+          'Fluid',
+          'Cloud',
+          'Fractal',
+          'Aurora',
+          'Mesh',
+          'Vinyl'
+        ][i]
+      : textureNames[i]
+  const motionLabel = (i: number) =>
+    en ? ['Still', 'Rotate', 'Breathe', 'Drift', 'Flow', 'Audio', 'Parallax'][i] : motionNames[i]
+  const cn = (a: string, b: string) => (en ? b : a)
+  function apply(value: Partial<Picture>) {
+    send({ type: 'picture', key, value: { ...style, ...value } })
+  }
+  const range = (
+    k:
+      | 'hue'
+      | 'shade'
+      | 'blur'
+      | 'saturation'
+      | 'brightness'
+      | 'contrast'
+      | 'temperature'
+      | 'vignette'
+      | 'grain'
+      | 'zoom'
+      | 'speed'
+      | 'strength'
+      | 'fade'
+      | 'fps',
+    label: string,
+    min: number,
+    max: number
+  ) => (
+    <SettingExplanation
+      pref={k === 'speed' ? 'motionSpeed' : k === 'fade' ? 'motionFade' : k}
+      title={label}
+      en={en}
+    >
+      <Slider
+        label={label}
+        value={style[k]}
+        min={min}
+        max={max}
+        neutral={min < 0 ? 0 : ['brightness', 'saturation', 'speed'].includes(k) ? 100 : undefined}
+        change={(n) => apply({ [k]: n })}
+      />
+    </SettingExplanation>
+  )
+  return (
+    <>
+      <SettingRow pref="appearanceMode" title={fields.appearanceMode} en={en}>
+        <select
+          value={s.prefs.followOS ? 'system' : s.prefs.appearanceMode}
+          onChange={(e) =>
+            set(
+              e.target.value === 'system'
+                ? { followOS: true }
+                : { followOS: false, appearanceMode: e.target.value }
+            )
+          }
+        >
+          <option value="theme">{cn('跟随主题', 'Theme default')}</option>
+          <option value="auto">{cn('自动', 'Automatic')}</option>
+          <option value="light">{cn('浅色', 'Light')}</option>
+          <option value="dark">{cn('深色', 'Dark')}</option>
+          <option value="system">{cn('跟随系统', 'System')}</option>
+        </select>
+      </SettingRow>
+      <SettingExplanation pref="coverAccent" title={fields.coverAccent} en={en}>
+        <SegmentSetting
+          title={fields.coverAccent}
+          value={!s.prefs.coverAccent ? 'theme' : s.prefs.blendCover ? 'blend' : 'cover'}
+          options={[
+            ['theme', cn('主题', 'Theme')],
+            ['cover', cn('封面', 'Cover')],
+            ['blend', cn('融合', 'Blend')]
+          ]}
+          change={(v) => set({ coverAccent: v !== 'theme', blendCover: v === 'blend' })}
+        />
+      </SettingExplanation>
+      <SettingExplanation pref="material" title={fields.material} en={en}>
+        <SegmentSetting
+          title={fields.material}
+          value={s.prefs.material}
+          change={(material) => set({ material })}
+          options={[
+            ['none', cn('关闭', 'Off')],
+            ['mica', 'Mica'],
+            ['acrylic', 'Acrylic']
+          ]}
+        />
+      </SettingExplanation>
+      {s.prefs.material !== 'none' && !s.materialActive && (
+        <p>{cn('当前环境不支持，使用应用背景', 'Unavailable on this system. Using app background.')}</p>
+      )}
+      {s.prefs.material !== 'none' && (
+        <>
+          <SettingExplanation pref="glassTint" title={fields.glassTint} en={en}>
+            <Slider
+              label={fields.glassTint}
+              min={0}
+              max={80}
+              step={0.1}
+              unit="%"
+              neutral={12.5}
+              value={s.prefs.glassTint / 10}
+              change={(value) => set({ glassTint: Math.round(value * 10) })}
+            />
+          </SettingExplanation>
+          <div className="material-sample" title={cn('主题底色叠加示意', 'Theme tint preview')} />
+          <div className="material-note">
+            <small>
+              {cn(
+                '上方为底色叠加示意。数值越高，主题底色越浓。模糊由系统控制。',
+                'Preview of the theme tint. Higher values deepen the tint. Windows controls blur.'
+              )}
+            </small>
+            <button disabled={s.prefs.glassTint === 125} onClick={() => set({ glassTint: 125 })}>
+              <RotateCcw size={16} aria-hidden />
+              {cn('恢复默认', 'Reset')}
+            </button>
+          </div>
+        </>
+      )}
+      <SettingExplanation pref="barGlass" title={fields.barGlass} en={en}>
+        <SegmentSetting
+          title={fields.barGlass}
+          value={String(s.prefs.barGlass)}
+          change={(v) => set({ barGlass: Number(v) })}
+          options={[
+            ['0', cn('轻透', 'Light')],
+            ['1', cn('均衡', 'Balanced')],
+            ['2', cn('浓郁', 'Dense')]
+          ]}
+        />
+      </SettingExplanation>
+      <SettingRow pref="readable" title={fields.readable} en={en}>
+        <input
+          type="checkbox"
+          checked={s.prefs.readable}
+          onChange={(e) => set({ readable: e.target.checked })}
+        />
+      </SettingRow>
+      <SettingRow pref="spectrumColor" title={fields.spectrumColor} en={en}>
+        <select value={s.prefs.spectrumColor} onChange={(e) => set({ spectrumColor: e.target.value })}>
+          <option value="follow">{cn('跟随强调色设置', 'Follow accent settings')}</option>
+          <option value="theme">{cn('主题', 'Theme')}</option>
+          <option value="cover">{cn('封面取色', 'From cover')}</option>
+          <option value="gradient">{cn('渐变', 'Gradient')}</option>
+          <option value="mono">{cn('单色', 'Monochrome')}</option>
+        </select>
+      </SettingRow>
+      <SettingExplanation pref="foliaColor" title={fields.foliaColor} en={en}>
+        <SegmentSetting
+          title={fields.foliaColor}
+          value={s.prefs.foliaColor}
+          change={(foliaColor) => set({ foliaColor })}
+          options={[
+            ['original', cn('原版', 'Original')],
+            ['theme', cn('主题', 'Theme')],
+            ['cover', cn('封面取色', 'From cover')]
+          ]}
+        />
+      </SettingExplanation>
+      <h3>{fields.editor}</h3>
+      <SettingRow pref="scene" title={fields.scene} en={en}>
+        <select value={key} onChange={(e) => choose(e.target.value as Scene)}>
+          {scenes.map((id, i) => (
+            <option key={id} value={id}>
+              {
+                (en
+                  ? ['Home', 'Playback', 'Folia', 'Dialogs', 'Mini player']
+                  : ['主界面', '普通播放页', 'Folia', '对话框', '迷你模式'])[i]
+              }
+            </option>
+          ))}
+        </select>
+      </SettingRow>
+      <div className="picture-preview">
+        <Ambient s={s} theme={theme} scene={key} preview bins={bins} />
+        <span>{cn('实时预览', 'Live preview')}</span>
+        <strong>{textureLabel(textures.indexOf(style.texture))}</strong>
+        <small>{motionLabel(isStatic || s.prefs.reduce ? 0 : motions.indexOf(style.motion))}</small>
+      </div>
+      <SettingExplanation pref="recipes" title={fields.recipes} en={en} />
+      <div className="picture-recipes" aria-label={fields.recipes}>
+        {recipes.map(([zh, english], i) => {
+          const preset = recipe(style, i)
+          return (
+            <button
+              key={zh}
+              className={'preset-' + i}
+              aria-pressed={Object.entries(preset).every(([k, v]) => style[k as keyof Picture] === v)}
+              onClick={() => apply(preset)}
+            >
+              {cn(zh, english)}
+            </button>
+          )
+        })}
+      </div>
+      <SettingRow pref="source" title={fields.source} en={en}>
+        <select value={style.source} onChange={(e) => apply({ source: e.target.value })}>
+          {['theme', 'solid', 'cover', 'gradient', 'custom'].map((x, i) => (
+            <option key={x} value={x} disabled={x === 'custom' && !s.wallpaper && !style.image}>
+              {en
+                ? ['Theme', 'Color', 'Album cover', 'Theme gradient', 'Local image'][i]
+                : ['主题图片', '颜色', '当前封面', '主题渐变', '本地图片'][i]}
+            </option>
+          ))}
+        </select>
+      </SettingRow>
+      {style.source === 'solid' && (
+        <ColorSetting
+          pref="color"
+          title={cn('背景颜色', 'Background color')}
+          en={en}
+          value={style.color}
+          change={(color) => apply({ color })}
+        />
+      )}
+      <button
+        className="pill"
+        {...helpTip('wallpaper', en)}
+        onClick={() => send({ type: 'wallpaper', id: key })}
+      >
+        {fields.choosePicture}
+      </button>
+      <SettingRow pref="texture" title={fields.texture} en={en}>
+        <select
+          value={style.texture}
+          onChange={(e) => apply({ texture: e.target.value as typeof style.texture })}
+        >
+          {textures.map((k, i) => (
+            <option value={k} key={k}>
+              {textureLabel(i)}
+            </option>
+          ))}
+        </select>
+      </SettingRow>
+      {!isStatic && (
+        <SettingRow pref="motion" title={fields.motion} en={en}>
+          <select
+            value={style.motion}
+            onChange={(e) => apply({ motion: e.target.value as Picture['motion'] })}
+          >
+            {motions.map((k, i) => (
+              <option key={k} value={k}>
+                {motionLabel(i)}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+      )}
+      {s.materialActive ? (
+        <p>{cn('系统材质已启用，关闭后显示背景。', 'Turn off window material to show this background.')}</p>
+      ) : isStatic ? (
+        <p>{cn('此场景只使用静态画面。', 'This scene uses a still frame.')}</p>
+      ) : s.prefs.reduce ? (
+        <p>{cn('减少动画已开启。', 'Reduced motion is enabled.')}</p>
+      ) : null}
+      <SettingRow pref="adaptive" title={fields.adaptive} en={en}>
+        <input
+          type="checkbox"
+          disabled={!s.prefs.readable}
+          checked={s.prefs.readable && style.adaptive}
+          onChange={(e) => apply({ adaptive: e.target.checked })}
+        />
+      </SettingRow>
+      {range('blur', fields.blur, 0, 100)}
+      {range('shade', fields.shade, 0, 95)}
+      <details className="picture-settings">
+        <summary>{fields.color}</summary>
+        {range('saturation', fields.saturation, 0, 200)}
+        {range('hue', fields.hue, 0, 360)}
+        {range('brightness', fields.brightness, 0, 200)}
+        {range('contrast', fields.contrast, -100, 100)}
+        {range('temperature', fields.temperature, -100, 100)}
+        {range('vignette', fields.vignette, 0, 100)}
+        {range('grain', fields.grain, 0, 20)}
+        {range('zoom', fields.zoom, 100, 150)}
+      </details>
+      {!isStatic && (
+        <details className="picture-settings">
+          <summary>{fields.performance}</summary>
+          {range('speed', fields.speed, 10, 200)}
+          {range('strength', fields.strength, 0, 100)}
+          {range('fade', fields.fade, 0, 2000)}
+          {range('fps', fields.fps, 10, 60)}
+        </details>
+      )}
+      <details className="picture-settings">
+        <summary>{fields.classic}</summary>
+        <div className="theme-tools">
+          {designs.map((d, i) => (
+            <button key={i} onClick={() => apply({ ...advanced, ...d })}>
+              {pictureNames[en ? 1 : 0][i]}
+            </button>
+          ))}
+        </div>
+      </details>
+      <SettingExplanation pref="designs" title={fields.designs} en={en} />
+      <div className="row">
+        <ClearField
+          className="pattern"
+          clearLabel={cn('清除预设名称', 'Clear preset name')}
+          maxLength={40}
+          placeholder={cn('预设名称', 'Name')}
+          value={name}
+          change={label}
+        />
+        <button
+          className="pill"
+          disabled={!name.trim()}
+          onClick={() => {
+            send({ type: 'picture', key, value: style, name: name.trim() })
+            label('')
+          }}
+        >
+          <Save size={16} aria-hidden />
+          {cn('保存预设', 'Save')}
+        </button>
+      </div>
+      {s.designs.map((d) => (
+        <div className="row" key={d.name}>
+          <button className="link" onClick={() => send({ type: 'picture', key, value: d.value })}>
+            {d.name}
+          </button>
+          <button
+            className="pill"
+            aria-label={cn('删除背景预设', 'Delete background preset') + ' · ' + d.name}
+            onClick={() => send({ type: 'picture', key, name: d.name })}
+          >
+            <Trash2 size={16} aria-hidden />
+          </button>
+        </div>
+      ))}
+      <button
+        className="pill"
+        {...helpTip(key === 'home' ? 'resetScene' : 'inheritScene', en)}
+        onClick={() => send({ type: 'picture', key })}
+      >
+        {key === 'home' ? <RotateCcw size={16} /> : <Layers size={16} />}
+        {key === 'home' ? cn('恢复默认', 'Reset') : cn('继承主界面', 'Use home settings')}
+      </button>
+    </>
+  )
+}
+export function About({ s, send, en }: Part) {
+  const tr = (zh: string, english: string) => (en ? english : zh)
+  const links = [
+    ['guide', BookOpen, tr('使用指南', 'User guide')],
+    ['project', Code2, tr('项目源码', 'Source code')],
+    ['issues', MessageCircle, tr('反馈问题', 'Report an issue')],
+    ['java', GitBranch, tr('Java 原版', 'Java edition')],
+    ['license', Scale, tr('开源协议', 'License')],
+    ['notices', Heart, tr('第三方致谢', 'Credits')]
+  ] as const
+  return (
+    <section className="about-music">
+      <div className="about-heading">
+        <img src={mark} alt="" />
+        <div>
+          <strong>
+            LightMusic <span>Next</span>
+          </strong>
+          <p>
+            v{version} · Electron {devDependencies.electron}
+          </p>
+        </div>
+        <button className="pill" onClick={() => send({ type: 'updates' })}>
+          <RefreshCw size={15} />
+          {tr('检查更新', 'Check for updates')}
+        </button>
+      </div>
+      {s.updateMessage && <p role="status">{s.updateMessage}</p>}
+      <p>
+        {tr(
+          'LightMusic 是一款桌面音乐播放器，延续 Java 版的本地曲库、多音源搜索和逐字歌词体验。',
+          'A desktop music player that brings the local library, multi-source search and synchronized lyrics of LightMusic for Java to Electron.'
+        )}
+      </p>
+      <div className="about-links">
+        {links.map(([target, Icon, label]) => (
+          <button key={target} onClick={() => send({ type: 'aboutLink', target })}>
+            <Icon size={18} />
+            {label}
+            <ArrowUpRight size={14} />
+          </button>
+        ))}
+      </div>
+      <div className="about-credits">
+        <strong>LightMusic contributors · AGPL-3.0-only</strong>
+        <p>
+          {tr(
+            '本应用使用 HarmonyOS Sans 和 MiSans，均按原厂许可随应用提供。思源黑体和缝合像素采用 SIL OFL 1.1。完整许可位于安装目录 resources/assets/fonts。',
+            'This application uses HarmonyOS Sans and MiSans under their respective licenses. Source Han Sans and Fusion Pixel use SIL OFL 1.1. See resources/assets/fonts in the installation directory for the full terms.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '感谢 Java 版及社区贡献者提供图标、主题和歌词设计。Folia 提供歌词动效，GStreamer 参与本地媒体解码。',
+            'Thanks to the Java edition and community for the icons, themes and lyric design. Folia powers lyric scenes and GStreamer helps decode local media.'
+          )}
+        </p>
+        <p>
+          {tr(
+            '音乐、歌词与封面的权利归各自权利人所有。请仅使用获授权的内容。',
+            'Music, lyrics and artwork belong to their respective owners. Only use content you are authorized to access.'
+          )}
+        </p>
+      </div>
+    </section>
+  )
+}

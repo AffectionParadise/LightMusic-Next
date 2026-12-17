@@ -1,0 +1,157 @@
+/* Only the inner content reflows when explanations animate. Keep both
+   the dialog's resize observer and its action row out of that transition. */
+.theme .dialog.editing-theme {
+  height: min(538px, 90vh);
+}
+.editing-theme > .body {
+  margin: 14px -10px 0 0;
+  padding-top: 0;
+}
+.theme-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 30px;
+  padding: 2px 0;
+}
+.theme-sample {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  padding: 21px 16px 16px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+.theme-sample img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  opacity: 0.55;
+}
+.theme-sample strong {
+  font-size: 16px;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.theme-sample .center {
+  gap: 24px;
+}
+.theme-sample .center span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.sample-wave {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 90%;
+  gap: 3px;
+  min-height: 36px;
+}
+.sample-wave i {
+  flex: 1;
+  max-width: 4px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.editing-theme label.theme-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 16px 0 0;
+  padding-bottom: 8px;
+}
+.editing-theme .theme-name .name {
+  margin: 0;
+  height: 37px;
+  padding: 8px 10px;
+}
+.theme-editor .segment-setting .segments {
+  min-width: 0;
+}
+.theme-editor .explained-setting:last-child {
+  border-bottom: 0;
+}
+.theme-colors > strong {
+  display: block;
+  margin: 3px 0 8px;
+  font-size: 15px;
+}
+.theme-colors .setting-line {
+  min-height: 53px;
+}
+.theme-contrast {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  padding-top: 16px;
+}
+.theme-contrast b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.theme-contrast .low {
+  color: var(--danger);
+}
+.editing-theme > .end {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+@media (max-height: 565px) {
+  .theme .dialog.editing-theme {
+    padding: 12px 20px 15px;
+  }
+  .editing-theme > .body {
+    margin-top: 6px;
+  }
+  .theme-sample {
+    padding-block: 8px;
+    gap: 4px;
+  }
+  .sample-wave {
+    min-height: 29px;
+  }
+  .theme-editor .setting-line {
+    min-height: 42px;
+  }
+  .editing-theme label.theme-name {
+    margin-top: 9px;
+  }
+  .theme-colors .setting-line {
+    min-height: 47px;
+  }
+  .theme-contrast {
+    padding-top: 10px;
+  }
+  .editing-theme > .end {
+    margin-top: 6px;
+    padding-top: 10px;
+  }
+}
+@media (max-width: 780px) {
+  .theme-editor {
+    gap: 16px;
+  }
+  .theme-editor .setting-line {
+    gap: 4px;
+  }
+  .theme .theme-actions .pill {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 630px) {
+  .theme-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

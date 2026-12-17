@@ -1,0 +1,191 @@
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+
+const env = { ...process.env, LIGHTMUSIC_PROFILE: mkdtempSync(join(tmpdir(), 'lm-theme-')) }
+delete env.ELECTRON_RUN_AS_NODE
+const directory = resolve('.scratch/runs/theme')
+mkdirSync(directory, { recursive: true })
+const app = await electron.launch({
+  args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=1'],
+  env
+})
+const w = await app.firstWindow()
+const shot = (name) => w.screenshot({ path: join(directory, name + '.png') })
+try {
+  w.setDefaultTimeout(7000)
+  const errors = []
+  w.on('pageerror', (err) => errors.push(err.message))
+  await w.waitForSelector('main')
+  const read = () => w.evaluate(() => window.light.initial())
+  const send = (command) => w.evaluate((c) => window.light.send(c), command)
+  const set = (patch) => send({ type: 'settings', patch })
+  const button = (name) => w.getByRole('button', { name, exact: true }).first()
+  const trigger = (field) => w.locator('[data-color="' + field + '"]')
+  const picker = w.locator('dialog.color-picker[open]')
+  const hex = picker.getByLabel('HEX', { exact: true })
+  const applyColor = async (field, value) => {
+    await trigger(field).click()
+    await hex.fill(value)
+    await hex.press('Enter')
+    await picker.waitFor({ state: 'detached' })
+    await w.waitForFunction(
+      ({ field, value }) =>
+        document.querySelector('[data-color="' + field + '"]')?.textContent.includes(value.toUpperCase()),
+      { field, value }
+    )
+  }
+  const escape = () => w.keyboard.press('Escape')
+  await set({ followOS: false, appearanceMode: 'theme', reduce: false })
+  await button('主题与配色').click()
+  await w.locator('.themes button').nth(1).click()
+  await w.waitForSelector('.themes button:nth-child(2)[aria-pressed=true]')
+  assert.equal((await read()).prefs.theme, 'day')
+  assert.equal(await button('应用主题').count(), 0)
+  await w.waitForTimeout(600)
+  await shot('themes')
+  await escape()
+  await w.locator('.theme .dialog').waitFor({ state: 'detached' })
+  assert.equal((await read()).prefs.theme, 'day')
+  await button('主题与配色').click()
+  await button('复制并编辑').click()
+  const editor = w.locator('.editing-theme')
+  await editor.waitFor()
+  await w.waitForTimeout(400)
+  await shot('editor')
+  const frames = await editor.evaluate(async (el) => {
+    const sizes = new Set()
+    const controls = [...el.querySelectorAll('.setting-info')]
+    for (const button of controls) {
+      for (const expanded of ['true', 'false']) {
+        button.focus({ preventScroll: true })
+        button.click()
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        if (button.getAttribute('aria-expanded') !== expanded) throw Error('Help did not toggle')
+        const desc = el.querySelector('#' + CSS.escape(button.getAttribute('aria-controls')))
+        do {
+          const { x, y, width, height } = el.getBoundingClientRect()
+          sizes.add([x, y, width, height].join('/'))
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        } while (desc.getAnimations().length)
+      }
+    }
+    return { count: controls.length, sizes: [...sizes] }
+  })
+  console.log('Help animation', frames)
+  assert.equal(frames.count, 7)
+  assert.equal(frames.sizes.length, 1)
+  const before = await trigger('accent').textContent()
+  await trigger('accent').click()
+  await picker.locator('.color-plane').click({ position: { x: 163, y: 50 } })
+  await shot('picker')
+  const currentHex = await hex.inputValue()
+  await picker.locator('.color-plane').press('Shift+ArrowUp')
+  assert.notEqual(await hex.inputValue(), currentHex)
+  await picker.locator('.color-hue').press('End')
+  assert.equal(await picker.locator('.color-hue').inputValue(), '360')
+  if (await w.evaluate(() => typeof window.EyeDropper === 'function')) {
+    // Exercise the integration without sampling outside the isolated test window.
+    await w.evaluate(() => {
+      window.EyeDropper.prototype.open = async () => ({ sRGBHex: '#348fff' })
+    })
+    await button('屏幕取色').click()
+    assert.equal(await hex.inputValue(), '#348FFF')
+    await w.evaluate(() => {
+      window.EyeDropper.prototype.open = async () => {
+        throw new DOMException('Cancelled', 'AbortError')
+      }
+    })
+    await button('屏幕取色').click()
+    assert.equal(await hex.inputValue(), '#348FFF')
+    assert.equal(await picker.locator('[role=status]').textContent(), '')
+  }
+  await hex.fill('12xx')
+  assert(await picker.locator('.color-confirm').isDisabled())
+  await hex.press('Enter')
+  assert(await picker.isVisible())
+  await hex.fill('#8cf')
+  assert.equal(await picker.getByLabel('红', { exact: true }).inputValue(), '136')
+  await picker.getByLabel('红', { exact: true }).press('ArrowUp')
+  assert.equal(await hex.inputValue(), '#89CCFF')
+  await button('HSV').click()
+  await picker.getByLabel('色相', { exact: true }).fill('361')
+  assert(await picker.locator('.color-confirm').isDisabled())
+  await button('还原').click()
+  assert.equal(await hex.inputValue(), before)
+  await picker.locator('.color-presets button').nth(4).click()
+  await escape()
+  await picker.waitFor({ state: 'detached' })
+  assert.equal(await trigger('accent').textContent(), before)
+  assert(await trigger('accent').evaluate((el) => el === document.activeElement))
+  await button('深色').click()
+  for (const [name, value] of Object.entries({
+    background: '#162136',
+    textPrimary: '#dce6f0',
+    accent: '#9ec9ff',
+    lyricHighlight: '#72dec5',
+    themeSpectrum: '#f8be66'
+  })) {
+    await applyColor(name, value)
+  }
+  await w.getByLabel('主题名称', { exact: true }).fill('暮色海岸')
+  await shot('editor-dark')
+  assert.equal((await read()).prefs.theme, 'day')
+  await button('保存并应用').click()
+  await w.waitForFunction(async () => (await window.light.initial()).themes.length === 1)
+  const theme = (await read()).themes[0]
+  assert.equal(theme.background, '#162136')
+  assert.equal(theme.colors.spectrum, '#f8be66')
+  assert.equal((await read()).prefs.theme, theme.id)
+  await button('主题与配色').click()
+  await button('归档').click()
+  await button('主题与配色').click()
+  await button('已归档').click()
+  await button('暮色海岸').click()
+  await button('恢复主题').waitFor()
+  assert.equal((await read()).prefs.theme, 'default')
+  await button('恢复主题').click()
+  await button('设置').click()
+  const tabs = w.locator('.pref-grid nav button')
+  await tabs.nth(1).click()
+  await set({ desktopIndependent: true })
+  await applyColor('desktopText', '#fac038')
+  await applyColor('desktopAccent', '#952fc5')
+  assert.equal((await read()).prefs.desktopText, '#fac038')
+  assert.equal((await read()).prefs.desktopAccent, '#952fc5')
+  await tabs.nth(2).click()
+  await w.locator('[data-pref=source] select').selectOption('solid')
+  const key = await w.locator('[data-pref=scene] select').inputValue()
+  await applyColor('color', '#1c354d')
+  assert.equal((await read()).scenes[key].color, '#1c354d')
+  await escape()
+  await set({ language: 'en', reduce: true })
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().endsWith('#main'))
+      .setContentSize(690, 490)
+  )
+  await button('Themes').click()
+  await button('Edit a copy').click()
+  await w.getByLabel('Theme name', { exact: true }).fill('X'.repeat(80))
+  await shot('compact')
+  assert(await editor.locator('.body').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await trigger('themeSpectrum').click()
+  await button('HSV').click()
+  await shot('compact-picker')
+  assert(
+    await picker.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)
+  )
+  await escape()
+  await button('Cancel').click()
+  assert.equal((await read()).themes.length, 1)
+  assert.deepEqual(errors, [])
+  console.log('PASS immediate themes, archive, draft, all eight color settings and compact layout')
+} catch (error) {
+  await shot('failure')
+  throw error
+} finally {
+  await app.close()
+}

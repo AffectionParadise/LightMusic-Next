@@ -1,0 +1,100 @@
+/* The app setting and the system preference also apply to ::details-content,
+   which isn't covered by the global ".reduce *" rule. */
+:root {
+  --disclosure-time: 220ms;
+  --disclosure-fade: 160ms;
+}
+.reduce {
+  --disclosure-time: 0s;
+  --disclosure-fade: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --disclosure-time: 0s;
+    --disclosure-fade: 0s;
+  }
+}
+
+details::details-content,
+.setting-description,
+.disclosure {
+  display: flow-root;
+  overflow: clip;
+  interpolate-size: allow-keywords;
+  block-size: 0;
+  opacity: 0;
+  transition:
+    block-size var(--disclosure-time) var(--ease-out),
+    opacity var(--disclosure-fade) ease-out,
+    content-visibility var(--disclosure-time) allow-discrete;
+}
+details[open]::details-content,
+.setting-description[aria-hidden='false'],
+.disclosure:not([inert]) {
+  block-size: auto;
+  opacity: 1;
+}
+@starting-style {
+  .disclosure:not([inert]) {
+    block-size: 0;
+    opacity: 0;
+  }
+}
+
+/* Only reveal the extra lines. The part already being read stays visible. */
+.foldable-text {
+  interpolate-size: allow-keywords;
+  max-height: max-content;
+  overflow: clip;
+  transition: max-height var(--disclosure-time) var(--ease-out);
+}
+.foldable-text.folded {
+  max-height: var(--preview-height);
+}
+
+/* Reserve enough room for either label, including the longer translations. */
+.disclosure-label {
+  display: inline-grid;
+  overflow: clip;
+}
+.disclosure-label > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  transition:
+    translate var(--disclosure-time) var(--ease-out),
+    opacity var(--disclosure-fade);
+}
+.disclosure-label > [aria-hidden='true'] {
+  opacity: 0;
+  translate: 0 -55%;
+}
+.disclosure-label > :last-child[aria-hidden='true'] {
+  translate: 0 55%;
+}
+:is(.picture-settings, .reading-fields, .playback-tools details) > summary {
+  list-style: none;
+}
+:is(.picture-settings, .reading-fields, .playback-tools details) > summary::before {
+  content: '';
+  display: inline-block;
+  width: 0.43em;
+  height: 0.43em;
+  margin: 0 0.8em 0.1em 0.2em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: -45deg;
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+:is(.picture-settings, .reading-fields, .playback-tools details)[open] > summary::before {
+  rotate: 45deg;
+}
+:is(.comment-expand, .playlist-description [aria-expanded], .lx-entry [aria-expanded]) svg,
+.comment-panel summary svg:last-child,
+.info-output summary svg:last-child {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+:is(.comment-expand, .playlist-description button, .lx-entry button)[aria-expanded='true'] svg,
+.comment-panel details[open] > summary svg:last-child,
+.info-output[open] summary svg:last-child {
+  rotate: 180deg;
+}

@@ -1,3 +1,6 @@
+export function outputPreference(p: { output: string; device: string; nativeDevice: string }) {
+  return p.output + ':' + (p.output === 'browser' ? p.device : p.nativeDevice)
+}
 export type Endpoint = { id: string; label: string }
 export const endpointId = (value: unknown): value is string =>
   typeof value === 'string' &&

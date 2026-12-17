@@ -1,0 +1,2324 @@
+{
+  "java": "5f2ce0fe",
+  "javaResolvers": true,
+  "packaged": false,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "version": "0.20.0",
+  "primary": [
+    {
+      "route": "NC:search@3",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 3,
+      "flag": true,
+      "fingerprint": "57130112386d",
+      "java": "http",
+      "play": {
+        "seconds": 2.240726,
+        "peak": 703,
+        "via": "NC"
+      },
+      "download": {
+        "bytes": 3800546,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.263946,
+          "peak": 703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "KG:new@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "0c252e5ec8c2",
+      "java": "http",
+      "play": {
+        "seconds": 2.162358,
+        "peak": 94,
+        "via": "KG"
+      },
+      "download": {
+        "bytes": 4062353,
+        "format": "mp3",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.30458,
+          "peak": 94,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "QQ:search@5",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 5,
+      "flag": false,
+      "fingerprint": "f112a45c1d1b",
+      "java": "http",
+      "play": {
+        "seconds": 2.263946,
+        "peak": 375,
+        "via": "QQ"
+      },
+      "download": {
+        "bytes": 1738477,
+        "format": "mp3",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.30458,
+          "peak": 375,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "KW:instrumental@10",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 10,
+      "flag": false,
+      "fingerprint": "c995e0979e7a",
+      "java": "http",
+      "play": {
+        "seconds": 2.263946,
+        "peak": 844,
+        "via": "KW"
+      },
+      "download": {
+        "bytes": 2664782,
+        "format": "m4a",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.30458,
+          "peak": 844,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "MG:new@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "b4afd8d6a1ea",
+      "java": "https",
+      "play": {
+        "seconds": 2.142041,
+        "peak": 609,
+        "via": "MG"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "QI:search@3",
+      "date": "2026-12-17T13:20:41.213Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "7697cf444a76",
+      "java": "https",
+      "play": {
+        "seconds": 2.281361,
+        "peak": 703,
+        "via": "QI"
+      },
+      "download": {
+        "bytes": 5408978,
+        "format": "mp3",
+        "via": "QI",
+        "reopened": {
+          "seconds": 2.023039,
+          "peak": 703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "FS:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "97f186006466",
+      "java": "http",
+      "play": {
+        "seconds": 2.121723,
+        "peak": 516,
+        "via": "FS"
+      },
+      "download": {
+        "bytes": 788449,
+        "format": "mp3",
+        "via": "FS",
+        "reopened": {
+          "seconds": 2.281361,
+          "peak": 469,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "HF:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "92aad099bf93",
+      "java": "http",
+      "play": {
+        "seconds": 2.142041,
+        "peak": 422,
+        "via": "KW"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "GG:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "489827400632",
+      "java": "https",
+      "play": {
+        "seconds": 2.342313,
+        "peak": 375,
+        "via": "KW"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "FA:hotSongs@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "872261620421",
+      "java": "https",
+      "play": {
+        "seconds": 2.121723,
+        "peak": 7219,
+        "via": "FA"
+      },
+      "download": {
+        "bytes": 10485723,
+        "format": "mp3",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.202993,
+          "peak": 8484,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "LZ:newAlbum@1",
+      "date": "2026-12-17T12:57:34.604Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "86b700fab5db",
+      "java": "https",
+      "play": {
+        "seconds": 2.098667,
+        "peak": 375,
+        "via": "LZ"
+      },
+      "download": {
+        "bytes": 2599873,
+        "format": "m4a",
+        "via": "LZ",
+        "reopened": {
+          "seconds": 2.298667,
+          "peak": 563,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "BI:recommended@1",
+      "date": "2026-12-17T13:20:41.213Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "java": "https",
+      "play": {
+        "seconds": 2.058512,
+        "peak": 6047,
+        "via": "BI"
+      },
+      "download": {
+        "bytes": 2728871,
+        "format": "m4a",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.34404,
+          "peak": 6703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "QS:instrumental",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 15,
+      "flag": false,
+      "fingerprint": "fe8e5d17495b",
+      "java": "https",
+      "play": {
+        "seconds": 2.30458,
+        "peak": 234,
+        "via": "QS"
+      },
+      "download": {
+        "bytes": 1698744,
+        "format": "m4a",
+        "via": "QS",
+        "reopened": {
+          "seconds": 2.263946,
+          "peak": 141,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "ME:programSearch@3",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "d4f31b74cc30",
+      "java": "InvalidResourceException",
+      "play": {
+        "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      },
+      "download": {
+        "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      }
+    },
+    {
+      "route": "XM:saved@2",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 2,
+      "flag": false,
+      "fingerprint": "8d23e5b1f98b",
+      "java": "empty",
+      "play": {
+        "error": "来源地址已失效"
+      },
+      "download": {
+        "error": "来源地址已失效"
+      }
+    },
+    {
+      "route": "NC:mvTop@1",
+      "date": "2026-12-17T13:09:06.569Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "da22c7b324c8",
+      "java": "http",
+      "play": {
+        "seconds": 2.240726,
+        "peak": 188,
+        "via": "NC",
+        "width": 1280,
+        "height": 720,
+        "frames": 61
+      },
+      "download": {
+        "bytes": 51559642,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.263946,
+          "peak": 188,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    },
+    {
+      "route": "KG:mvTop@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "17a80c3ee8fa",
+      "java": "http",
+      "play": {
+        "seconds": 2.159456,
+        "peak": 94,
+        "via": "KG",
+        "width": 1280,
+        "height": 720,
+        "frames": 70
+      },
+      "download": {
+        "bytes": 88908368,
+        "format": "mp4",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.256057,
+          "peak": 0,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 73
+        }
+      }
+    },
+    {
+      "route": "QQ:mv@2",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 2,
+      "flag": false,
+      "fingerprint": "9c25c1a72478",
+      "java": "http",
+      "play": {
+        "seconds": 2.238954,
+        "peak": 1219,
+        "via": "QQ",
+        "width": 1280,
+        "height": 720,
+        "frames": 61
+      },
+      "download": {
+        "bytes": 42838903,
+        "format": "mp4",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.280163,
+          "peak": 1031,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    },
+    {
+      "route": "KW:mv@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "3c99403cf3e8",
+      "java": "https",
+      "play": {
+        "seconds": 2.2,
+        "peak": 1266,
+        "via": "KW",
+        "width": 768,
+        "height": 432,
+        "frames": 71
+      },
+      "download": {
+        "bytes": 18768479,
+        "format": "mp4",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.239625,
+          "peak": 891,
+          "via": "local",
+          "width": 768,
+          "height": 432,
+          "frames": 72
+        }
+      }
+    },
+    {
+      "route": "QI:mvTop@27",
+      "date": "2026-12-17T13:20:41.213Z",
+      "index": 27,
+      "flag": false,
+      "fingerprint": "8dace9be1cb4",
+      "java": "http",
+      "play": {
+        "seconds": 2.298784,
+        "peak": 375,
+        "via": "QI",
+        "width": 1280,
+        "height": 720,
+        "frames": 119
+      },
+      "download": {
+        "bytes": 43668088,
+        "format": "mp4",
+        "via": "QI",
+        "reopened": {
+          "seconds": 2.30458,
+          "peak": 609,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 119
+        }
+      }
+    },
+    {
+      "route": "FS:mvTop@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "e0b9ec377a6e",
+      "java": "https",
+      "play": {
+        "seconds": 2.296703,
+        "peak": 844,
+        "via": "FS",
+        "width": 960,
+        "height": 540,
+        "frames": 60
+      },
+      "download": {
+        "bytes": 38381805,
+        "format": "mp4",
+        "via": "FS",
+        "reopened": {
+          "seconds": 2,
+          "peak": 516,
+          "via": "local",
+          "width": 960,
+          "height": 540,
+          "frames": 53
+        }
+      }
+    },
+    {
+      "route": "HK:mvTop@1",
+      "date": "2026-12-17T13:20:41.213Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "a7e1525dde12",
+      "java": "https",
+      "play": {
+        "seconds": 2.165263,
+        "peak": 4078,
+        "via": "HK",
+        "width": 1280,
+        "height": 720,
+        "frames": 60
+      },
+      "download": {
+        "bytes": 7786057,
+        "format": "mp4",
+        "via": "HK",
+        "reopened": {
+          "seconds": 2.321995,
+          "peak": 422,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 63
+        }
+      }
+    },
+    {
+      "route": "BI:mvTop@1",
+      "date": "2026-12-17T13:20:41.213Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "13e955e6ae41",
+      "java": "https",
+      "play": {
+        "seconds": 2.221022,
+        "peak": 2672,
+        "via": "BI",
+        "width": 1280,
+        "height": 720,
+        "frames": 71
+      },
+      "download": {
+        "bytes": 26588522,
+        "format": "mp4",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2,
+          "peak": 563,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 65
+        }
+      }
+    },
+    {
+      "route": "YY:saved@3",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "f2a52e5b3883",
+      "java": "NullPointerException",
+      "play": {
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "FA:mvTop@101",
+      "date": "2026-12-17T12:57:34.604Z",
+      "index": 101,
+      "flag": false,
+      "fingerprint": "ea3593c21508",
+      "java": "https",
+      "play": {
+        "seconds": 2.040454,
+        "peak": 516,
+        "via": "FA",
+        "width": 1080,
+        "height": 1920,
+        "frames": 67
+      },
+      "download": {
+        "bytes": 3595206,
+        "format": "mp4",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.240726,
+          "peak": 516,
+          "via": "local",
+          "width": 1080,
+          "height": 1920,
+          "frames": 73
+        }
+      }
+    },
+    {
+      "route": "LZ:mvTop@1",
+      "date": "2026-12-17T13:00:07.060Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5064a00ccbc5",
+      "java": "https",
+      "play": {
+        "seconds": 2.2,
+        "peak": 703,
+        "via": "LZ",
+        "width": 1280,
+        "height": 720,
+        "frames": 71
+      },
+      "download": {
+        "bytes": 523083478,
+        "format": "mp4",
+        "via": "LZ",
+        "reopened": {
+          "seconds": 2.218667,
+          "peak": 609,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 73
+        }
+      }
+    }
+  ],
+  "supplementary": [
+    {
+      "route": "NC:orange",
+      "date": "2026-12-17T13:20:41.213Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "957151d7080d",
+      "java": "http",
+      "play": {
+        "seconds": 2,
+        "peak": 750,
+        "via": "NC"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "QS:instrumental@26",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 26,
+      "flag": false,
+      "fingerprint": "3b2335442e14",
+      "java": "https",
+      "play": {
+        "seconds": 2.063673,
+        "peak": 656,
+        "via": "QS"
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "QI:mvTop@1",
+      "date": "2026-12-17T13:06:02.383Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "99a3d02e7145",
+      "java": "http",
+      "play": {
+        "seconds": 2.078862,
+        "peak": 703,
+        "via": "QI",
+        "width": 1280,
+        "height": 720,
+        "frames": 53
+      },
+      "download": {
+        "bytes": 66597882,
+        "format": "mp4",
+        "via": "QI",
+        "reopened": {
+          "seconds": 2.278731,
+          "peak": 703,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 58
+        }
+      }
+    },
+    {
+      "route": "QS:instrumental@8",
+      "date": "2026-12-17T12:57:34.604Z",
+      "index": 8,
+      "flag": false,
+      "fingerprint": "f82121fd522e",
+      "java": "https",
+      "play": {
+        "seconds": 2.121723,
+        "peak": 656,
+        "via": "QS"
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "LZ:mvTop@3",
+      "date": "2026-12-17T12:57:34.604Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "7f638a18bb38",
+      "java": "empty",
+      "play": {
+        "error": "该视频需在李志官网登录后观看，原播放状态已保留"
+      },
+      "download": {
+        "error": "该视频需在李志官网登录后观看，原播放状态已保留"
+      }
+    },
+    {
+      "route": "NC:programSearch@1",
+      "date": "2026-12-17T13:10:50.214Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "0b53a7576734",
+      "java": "http",
+      "play": {
+        "seconds": 2.240726,
+        "peak": 375,
+        "via": "NC"
+      },
+      "download": {
+        "bytes": 2090257,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.002721,
+          "peak": 375,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "KW:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "3c99403cf3e8",
+      "java": "http",
+      "play": {
+        "seconds": 2.081088,
+        "peak": 1313,
+        "via": "KW"
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "QI:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "70f1a88d8314",
+      "java": "empty",
+      "play": {
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "QQ:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "2a4a891e3cf9",
+      "java": "empty",
+      "play": {
+        "error": "Vkeys 返回 110001，QQ 音乐也未提供完整音频"
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "KG:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "7a13bbf0434d",
+      "java": "empty",
+      "play": {
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "MG:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "c185fb307933",
+      "java": "empty",
+      "play": {
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "QS:search@1",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "7c6ed1a4a322",
+      "java": "empty",
+      "play": {
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "XM:saved@1",
+      "date": "2026-12-17T13:14:36.479Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "d5a8ea465e4f",
+      "java": "empty",
+      "play": {
+        "error": "来源地址已失效"
+      },
+      "download": {
+        "error": "来源地址已失效"
+      }
+    },
+    {
+      "route": "YY:saved@1",
+      "date": "2026-12-17T13:14:36.479Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "edb86eba4dfa",
+      "java": "NullPointerException",
+      "play": {
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "YY:saved@2",
+      "date": "2026-12-17T13:14:36.479Z",
+      "index": 2,
+      "flag": false,
+      "fingerprint": "c918353a3956",
+      "java": "NullPointerException",
+      "play": {
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "ME:programSearch@1",
+      "date": "2026-12-17T13:14:36.479Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "780235009093",
+      "java": "InvalidResourceException",
+      "play": {
+        "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      },
+      "download": {
+        "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      }
+    },
+    {
+      "route": "ME:programSearch@6",
+      "date": "2026-12-17T13:14:36.479Z",
+      "index": 6,
+      "flag": false,
+      "fingerprint": "e7759752b990",
+      "java": "InvalidResourceException",
+      "play": {
+        "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      },
+      "download": {
+        "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      }
+    },
+    {
+      "route": "HF:hotSongs@1",
+      "date": "2026-12-17T13:14:36.479Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5f8b9227a220",
+      "java": "http",
+      "play": {
+        "seconds": 2.240726,
+        "peak": 656,
+        "via": "KW"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "GG:hotSongs@1",
+      "date": "2026-12-17T13:14:36.479Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "8282fb0dc032",
+      "java": "https",
+      "play": {
+        "seconds": 2.263212,
+        "peak": 2813,
+        "via": "KW"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "MG:new@3",
+      "date": "2026-12-17T13:14:36.479Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "ed130f260a7e",
+      "java": "https",
+      "play": {
+        "seconds": 2.261043,
+        "peak": 563,
+        "via": "MG"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    }
+  ],
+  "earlierAttempts": [
+    {
+      "route": "QI:search@3",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "7697cf444a76",
+      "java": "https",
+      "play": {
+        "seconds": 2.081088,
+        "peak": 703,
+        "via": "QI"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "HK:mvTop@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "a7e1525dde12",
+      "java": "https",
+      "play": {
+        "seconds": 2.178262,
+        "peak": 422,
+        "via": "HK",
+        "width": 1280,
+        "height": 720,
+        "frames": 59
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "BI:recommended@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "java": "https",
+      "play": {
+        "seconds": 2.021333,
+        "peak": 4688,
+        "via": "BI"
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "LZ:newAlbum@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "86b700fab5db",
+      "java": "https",
+      "play": {
+        "seconds": 2.08,
+        "peak": 375,
+        "via": "LZ"
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "FA:mvTop@101",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 101,
+      "flag": false,
+      "fingerprint": "ea3593c21508",
+      "java": "https",
+      "play": {
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "bytes": 3595206,
+        "format": "mp4",
+        "via": "FA",
+        "reopened": {
+          "seconds": 2.279175,
+          "peak": 516,
+          "via": "local",
+          "width": 1080,
+          "height": 1920,
+          "frames": 73
+        }
+      }
+    },
+    {
+      "route": "BI:recommended@1",
+      "date": "2026-12-17T12:57:34.604Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "java": "https",
+      "play": {
+        "error": "decode timeout"
+      },
+      "download": {
+        "bytes": 2728871,
+        "format": "m4a",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.28,
+          "peak": 9656,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "QQ:search@5",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 5,
+      "flag": false,
+      "fingerprint": "f112a45c1d1b",
+      "java": "http",
+      "play": {
+        "seconds": 2.104308,
+        "peak": 375,
+        "via": "QQ"
+      },
+      "download": {
+        "bytes": 1738477,
+        "format": "mp3",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.281361,
+          "peak": 375,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "KG:new@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "0c252e5ec8c2",
+      "java": "http",
+      "play": {
+        "seconds": 2.142041,
+        "peak": 188,
+        "via": "KG"
+      },
+      "download": {
+        "bytes": 4062353,
+        "format": "mp3",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.263946,
+          "peak": 94,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "MG:new@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "b4afd8d6a1ea",
+      "java": "https",
+      "play": {
+        "seconds": 2.269751,
+        "peak": 328,
+        "via": "MG"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "KW:instrumental@10",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 10,
+      "flag": false,
+      "fingerprint": "c995e0979e7a",
+      "java": "http",
+      "play": {
+        "seconds": 2.223311,
+        "peak": 844,
+        "via": "KW"
+      },
+      "download": {
+        "bytes": 2664782,
+        "format": "m4a",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.240726,
+          "peak": 844,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "NC:orange",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "957151d7080d",
+      "java": "http",
+      "play": {
+        "seconds": 2.221333,
+        "peak": 984,
+        "via": "NC"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "LZ:mvTop@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5064a00ccbc5",
+      "java": "https",
+      "play": {
+        "seconds": 2.261333,
+        "peak": 609,
+        "via": "LZ",
+        "width": 1280,
+        "height": 720,
+        "frames": 73
+      },
+      "download": {
+        "error": "download disabled"
+      }
+    },
+    {
+      "route": "MG:new@1",
+      "date": "2026-12-17T12:59:45.788Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "b4afd8d6a1ea",
+      "java": "https",
+      "play": {
+        "error": "来源未提供可用的完整媒体"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "BI:recommended@1",
+      "date": "2026-12-17T12:59:45.788Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "java": "https",
+      "play": {
+        "error": "decode timeout"
+      },
+      "download": {
+        "bytes": 2728871,
+        "format": "m4a",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.261333,
+          "peak": 6047,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "QI:mvTop@27",
+      "date": "2026-12-17T12:59:45.788Z",
+      "index": 27,
+      "flag": false,
+      "fingerprint": "8dace9be1cb4",
+      "java": "http",
+      "play": {
+        "seconds": 2.023039,
+        "peak": 703,
+        "via": "QI",
+        "width": 1280,
+        "height": 720,
+        "frames": 104
+      },
+      "download": {
+        "error": "媒体数据不完整，请重试"
+      }
+    },
+    {
+      "route": "QI:mvTop@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "99a3d02e7145",
+      "java": "http",
+      "play": {
+        "seconds": 2.101333,
+        "peak": 516,
+        "via": "QI",
+        "width": 1280,
+        "height": 720,
+        "frames": 53
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "BI:recommended@1",
+      "date": "2026-12-17T13:03:38.541Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "java": "https",
+      "play": {
+        "seconds": 2.12,
+        "peak": 8438,
+        "via": "BI"
+      },
+      "download": {
+        "bytes": 2728871,
+        "format": "m4a",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.28,
+          "peak": 6703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "NC:programSearch@1",
+      "date": "2026-12-17T13:03:38.541Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "0b53a7576734",
+      "java": "http",
+      "play": {
+        "error": "decode timeout"
+      },
+      "download": {
+        "bytes": 2090257,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.261043,
+          "peak": 375,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "NC:mvTop@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "da22c7b324c8",
+      "java": "http",
+      "play": {
+        "seconds": 2.139138,
+        "peak": 656,
+        "via": "NC",
+        "width": 1280,
+        "height": 720,
+        "frames": 59
+      },
+      "download": {
+        "bytes": 51559642,
+        "format": "mp4",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.220408,
+          "peak": 94,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 61
+        }
+      }
+    },
+    {
+      "route": "BI:recommended@1",
+      "date": "2026-12-17T13:06:02.383Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "java": "https",
+      "play": {
+        "error": "decode timeout"
+      },
+      "download": {
+        "bytes": 2728871,
+        "format": "m4a",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.260218,
+          "peak": 6047,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "HK:mvTop@1",
+      "date": "2026-12-17T12:57:34.604Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "a7e1525dde12",
+      "java": "https",
+      "play": {
+        "seconds": 2.118821,
+        "peak": 469,
+        "via": "HK",
+        "width": 1280,
+        "height": 720,
+        "frames": 58
+      },
+      "download": {
+        "bytes": 7786057,
+        "format": "mp4",
+        "via": "HK",
+        "reopened": {
+          "seconds": 2.281361,
+          "peak": 469,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 62
+        }
+      }
+    },
+    {
+      "route": "BI:recommended@1",
+      "date": "2026-12-17T13:09:06.569Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "java": "https",
+      "play": {
+        "error": "decode timeout"
+      },
+      "download": {
+        "bytes": 2728871,
+        "format": "m4a",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.24,
+          "peak": 6703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "QI:mvTop@27",
+      "date": "2026-12-17T13:03:38.541Z",
+      "index": 27,
+      "flag": false,
+      "fingerprint": "8dace9be1cb4",
+      "java": "http",
+      "play": {
+        "seconds": 2.081088,
+        "peak": 469,
+        "via": "QI",
+        "width": 1280,
+        "height": 720,
+        "frames": 107
+      },
+      "download": {
+        "bytes": 43668088,
+        "format": "mp4",
+        "via": "QI",
+        "reopened": {
+          "seconds": 2.281361,
+          "peak": 375,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 118
+        }
+      }
+    },
+    {
+      "route": "NC:programSearch@1",
+      "date": "2026-12-17T13:06:02.383Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "0b53a7576734",
+      "java": "http",
+      "play": {
+        "seconds": 2.079819,
+        "peak": 375,
+        "via": "NC"
+      },
+      "download": {
+        "bytes": 2090257,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.263946,
+          "peak": 375,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "NC:orange",
+      "date": "2026-12-17T12:59:45.788Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "957151d7080d",
+      "java": "http",
+      "play": {
+        "seconds": 2.221333,
+        "peak": 984,
+        "via": "NC"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "NC:orange",
+      "date": "2026-12-17T13:10:50.214Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "957151d7080d",
+      "java": "http",
+      "play": {
+        "seconds": 2,
+        "peak": 984,
+        "via": "NC"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "NC:search@3",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 3,
+      "flag": true,
+      "fingerprint": "57130112386d",
+      "java": "http",
+      "play": {
+        "seconds": 2.223311,
+        "peak": 703,
+        "via": "NC"
+      },
+      "download": {
+        "bytes": 3800546,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.240726,
+          "peak": 703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "KG:new@1",
+      "date": "2026-12-17T12:59:45.788Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "0c252e5ec8c2",
+      "java": "http",
+      "play": {
+        "seconds": 2.162358,
+        "peak": 375,
+        "via": "KG"
+      },
+      "download": {
+        "bytes": 4062353,
+        "format": "mp3",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.30458,
+          "peak": 94,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "QQ:search@5",
+      "date": "2026-12-17T12:59:45.788Z",
+      "index": 5,
+      "flag": false,
+      "fingerprint": "f112a45c1d1b",
+      "java": "http",
+      "play": {
+        "seconds": 2.182676,
+        "peak": 375,
+        "via": "QQ"
+      },
+      "download": {
+        "bytes": 1738477,
+        "format": "mp3",
+        "via": "QQ",
+        "reopened": {
+          "seconds": 2.281361,
+          "peak": 375,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "KW:instrumental@10",
+      "date": "2026-12-17T12:59:45.788Z",
+      "index": 10,
+      "flag": false,
+      "fingerprint": "c995e0979e7a",
+      "java": "http",
+      "play": {
+        "seconds": 2.281361,
+        "peak": 844,
+        "via": "KW"
+      },
+      "download": {
+        "bytes": 2664782,
+        "format": "m4a",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.30458,
+          "peak": 844,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "MG:new@1",
+      "date": "2026-12-17T13:03:38.541Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "b4afd8d6a1ea",
+      "java": "https",
+      "play": {
+        "seconds": 2.261043,
+        "peak": 141,
+        "via": "MG"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "QI:search@3",
+      "date": "2026-12-17T12:57:34.604Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "7697cf444a76",
+      "java": "https",
+      "play": {
+        "seconds": 2.261043,
+        "peak": 703,
+        "via": "QI"
+      },
+      "download": {
+        "bytes": 5408978,
+        "format": "mp3",
+        "via": "QI",
+        "reopened": {
+          "seconds": 2.240726,
+          "peak": 703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "FS:search@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "97f186006466",
+      "java": "http",
+      "play": {
+        "seconds": 2.162358,
+        "peak": 469,
+        "via": "FS"
+      },
+      "download": {
+        "bytes": 788449,
+        "format": "mp3",
+        "via": "FS",
+        "reopened": {
+          "seconds": 2.281361,
+          "peak": 469,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "HF:search@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "92aad099bf93",
+      "java": "http",
+      "play": {
+        "seconds": 2.104308,
+        "peak": 422,
+        "via": "KW"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "GG:search@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "489827400632",
+      "java": "https",
+      "play": {
+        "seconds": 2.202993,
+        "peak": 375,
+        "via": "KW"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "QS:instrumental",
+      "date": "2026-12-17T13:00:07.060Z",
+      "index": 2,
+      "flag": false,
+      "fingerprint": "e6d656473647",
+      "java": "https",
+      "play": {
+        "seconds": 2.142041,
+        "peak": 1313,
+        "via": "QS"
+      },
+      "download": {
+        "bytes": 627190,
+        "format": "m4a",
+        "via": "QS",
+        "reopened": {
+          "seconds": 2.261043,
+          "peak": 2203,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "ME:programSearch@3",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "d4f31b74cc30",
+      "java": "InvalidResourceException",
+      "play": {
+        "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      },
+      "download": {
+        "error": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      }
+    },
+    {
+      "route": "XM:saved@2",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 2,
+      "flag": false,
+      "fingerprint": "8d23e5b1f98b",
+      "java": "empty",
+      "play": {
+        "error": "来源地址已失效"
+      },
+      "download": {
+        "error": "来源地址已失效"
+      }
+    },
+    {
+      "route": "YY:saved@3",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "f2a52e5b3883",
+      "java": "NullPointerException",
+      "play": {
+        "error": "视频不可用，原播放状态已保留"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    },
+    {
+      "route": "QI:mvTop@27",
+      "date": "2026-12-17T13:10:50.214Z",
+      "index": 27,
+      "flag": false,
+      "fingerprint": "8dace9be1cb4",
+      "java": "http",
+      "play": {
+        "seconds": 2.040454,
+        "peak": 469,
+        "via": "QI",
+        "width": 1280,
+        "height": 720,
+        "frames": 106
+      },
+      "download": {
+        "bytes": 43668088,
+        "format": "mp4",
+        "via": "QI",
+        "reopened": {
+          "seconds": 2.261043,
+          "peak": 609,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 118
+        }
+      }
+    },
+    {
+      "route": "BI:recommended@1",
+      "date": "2026-12-17T13:10:50.214Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "java": "https",
+      "play": {
+        "seconds": 2.018667,
+        "peak": 4688,
+        "via": "BI"
+      },
+      "download": {
+        "bytes": 2728871,
+        "format": "m4a",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.28,
+          "peak": 6703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "HK:mvTop@1",
+      "date": "2026-12-17T13:10:50.214Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "a7e1525dde12",
+      "java": "https",
+      "play": {
+        "seconds": 2.118821,
+        "peak": 656,
+        "via": "HK",
+        "width": 1280,
+        "height": 720,
+        "frames": 58
+      },
+      "download": {
+        "bytes": 7786057,
+        "format": "mp4",
+        "via": "HK",
+        "reopened": {
+          "seconds": 2.258141,
+          "peak": 469,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 62
+        }
+      }
+    },
+    {
+      "route": "QI:search@3",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "7697cf444a76",
+      "java": "https",
+      "play": {
+        "seconds": 2.121723,
+        "peak": 703,
+        "via": "QI"
+      },
+      "download": {
+        "bytes": 5408978,
+        "format": "mp3",
+        "via": "QI",
+        "reopened": {
+          "seconds": 2.263946,
+          "peak": 703,
+          "via": "local"
+        }
+      }
+    },
+    {
+      "route": "BI:mvTop@1",
+      "date": "2026-12-17T12:51:23.493Z",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "86e0693c30a9",
+      "java": "https",
+      "play": {
+        "seconds": 2.31802,
+        "peak": 703,
+        "via": "BI",
+        "width": 1280,
+        "height": 720,
+        "frames": 75
+      },
+      "download": {
+        "bytes": 29594979,
+        "format": "mp4",
+        "via": "BI",
+        "reopened": {
+          "seconds": 2.237817,
+          "peak": 0,
+          "via": "local",
+          "width": 1280,
+          "height": 720,
+          "frames": 72
+        }
+      }
+    },
+    {
+      "route": "NC:orange",
+      "date": "2026-12-17T13:13:07.416Z",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "957151d7080d",
+      "java": "http",
+      "play": {
+        "seconds": 2.261333,
+        "peak": 984,
+        "via": "NC"
+      },
+      "download": {
+        "error": "来源未提供可下载的完整媒体"
+      }
+    }
+  ],
+  "initialBytes": [
+    {
+      "key": "QQ:search",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "2a4a891e3cf9",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "empty"
+    },
+    {
+      "key": "QQ:search",
+      "index": 5,
+      "flag": false,
+      "fingerprint": "f112a45c1d1b",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "KW:instrumental",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "3d7f41f29bbc",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "http"
+    },
+    {
+      "key": "KW:instrumental",
+      "index": 10,
+      "flag": false,
+      "fingerprint": "c995e0979e7a",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "KG:new",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "0c252e5ec8c2",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "KG:new",
+      "index": 18,
+      "flag": false,
+      "fingerprint": "8594f17283d8",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "QI:search",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "70f1a88d8314",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "empty"
+    },
+    {
+      "key": "QI:search",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "7697cf444a76",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "NC:orange",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "957151d7080d",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "http"
+    },
+    {
+      "key": "MG:new",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "b4afd8d6a1ea",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "https"
+    },
+    {
+      "key": "FS:search",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "97f186006466",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "HF:search",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "92aad099bf93",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "http"
+    },
+    {
+      "key": "GG:search",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "489827400632",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "https"
+    },
+    {
+      "key": "BI:recommended",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5992807e8501",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "QS:instrumental",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "9437675cca96",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "https"
+    },
+    {
+      "key": "QS:instrumental",
+      "index": 18,
+      "flag": true,
+      "fingerprint": "c393b537cc62",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "empty"
+    },
+    {
+      "key": "FA:hotSongs",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "872261620421",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "SocketTimeoutException"
+    },
+    {
+      "key": "XM:saved",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "d5a8ea465e4f",
+      "play": "offline",
+      "download": "offline",
+      "java": "empty"
+    },
+    {
+      "key": "ME:programSearch",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "780235009093",
+      "play": "protected",
+      "download": "protected",
+      "java": "InvalidResourceException"
+    },
+    {
+      "key": "NC:mvTop",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "da22c7b324c8",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "LZ:newAlbum",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "86b700fab5db",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "KG:mvTop",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "17a80c3ee8fa",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "KW:mv",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "3c99403cf3e8",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "QQ:mv@2",
+      "index": 2,
+      "flag": false,
+      "fingerprint": "9c25c1a72478",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "FS:mvTop",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "e0b9ec377a6e",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "HK:mvTop",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "a7e1525dde12",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "BI:mvTop",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "86e0693c30a9",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "YY:saved",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "edb86eba4dfa",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "NullPointerException"
+    },
+    {
+      "key": "QI:mvTop",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "99a3d02e7145",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "LZ:mvTop",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "5064a00ccbc5",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "KW:search",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "3c99403cf3e8",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "http"
+    },
+    {
+      "key": "KW:search",
+      "index": 9,
+      "flag": false,
+      "fingerprint": "0fa16b0f1d4c",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "http"
+    },
+    {
+      "key": "NC:search",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "f8bf8dc2decb",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "http"
+    },
+    {
+      "key": "NC:search",
+      "index": 4,
+      "flag": false,
+      "fingerprint": "ac20ef1e0baa",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "KG:search",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "7a13bbf0434d",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "empty"
+    },
+    {
+      "key": "KG:search",
+      "index": 4,
+      "flag": false,
+      "fingerprint": "d17a79669276",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "FA:mvTop@101",
+      "index": 101,
+      "flag": false,
+      "fingerprint": "ea3593c21508",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "QQ:mvTop",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "76c55b056e4f",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "empty"
+    },
+    {
+      "key": "MG:search",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "c185fb307933",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "empty"
+    },
+    {
+      "key": "QS:search",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "7c6ed1a4a322",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "empty"
+    },
+    {
+      "key": "QS:search",
+      "index": 2,
+      "flag": false,
+      "fingerprint": "deef29ab73a6",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "https"
+    },
+    {
+      "key": "NC:programSearch",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "0b53a7576734",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    }
+  ],
+  "repeatBytes": [
+    {
+      "key": "BI:mvTop@1",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "13e955e6ae41",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "HK:mvTop@1",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "a7e1525dde12",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "QI:search@3",
+      "index": 3,
+      "flag": false,
+      "fingerprint": "7697cf444a76",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "https"
+    },
+    {
+      "key": "YY:saved@2",
+      "index": 2,
+      "flag": false,
+      "fingerprint": "c918353a3956",
+      "play": "unavailable",
+      "download": "unavailable",
+      "java": "NullPointerException"
+    },
+    {
+      "key": "XM:saved@1",
+      "index": 1,
+      "flag": false,
+      "fingerprint": "d5a8ea465e4f",
+      "play": "offline",
+      "download": "offline",
+      "java": "empty"
+    },
+    {
+      "key": "QI:mvTop@27",
+      "index": 27,
+      "flag": false,
+      "fingerprint": "8dace9be1cb4",
+      "play": "bytes",
+      "download": "bytes",
+      "java": "http"
+    },
+    {
+      "key": "NC:orange",
+      "index": 1,
+      "flag": true,
+      "fingerprint": "957151d7080d",
+      "play": "bytes",
+      "download": "unavailable",
+      "java": "http"
+    }
+  ]
+}

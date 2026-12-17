@@ -30,6 +30,7 @@ const roots = [
   'fflate',
   'music-metadata',
   'hls.js',
+  'jassub',
   'opencc-js',
   'wanakana',
   'zod',

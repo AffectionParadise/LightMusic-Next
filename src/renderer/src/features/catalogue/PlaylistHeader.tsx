@@ -1,0 +1,399 @@
+import { AvatarViewer, type Avatar } from './Gallery'
+import type { CommentAuthor } from '../../../../shared/comments'
+import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
+import { PlayCount } from '../tracks/PlayCount'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { Heart, ExternalLink, RotateCw, ChevronDown, LoaderCircle } from 'lucide-react'
+import { DisclosureLabel } from '../../ui/Disclosure'
+import { entityKey } from '../../../../shared/model'
+import { userLink } from '../../../../shared/user'
+import { radioLink } from '../../../../shared/radio'
+import { artistLink } from '../../../../shared/artist'
+import { albumLink } from '../../../../shared/album'
+import { playlistLink, type PlaylistInfo } from '../../../../shared/playlist'
+import { sourceName, supports } from '../../../../shared/catalogue'
+import { api } from '../../audio/audio'
+import type { Shared } from '../../App'
+import { Icon } from '../../ui/Controls'
+import { sourceIcon } from '../tracks/TrackBadges'
+import fallback from '../../../../../resources/icon/brand/cover.svg'
+import './playlistHeader.css'
+
+function entityLabel(kind: string, source: string, id: string, en: boolean) {
+  if (kind.startsWith('user')) return en ? 'User' : '用户'
+  if (kind.startsWith('artist')) {
+    if (source !== 'ME') return en ? 'Artist' : '歌手'
+    if (id.startsWith('org_')) return en ? 'Studio' : '社团'
+    return en ? 'Voice actor' : '声优'
+  }
+  if (kind.startsWith('radio')) {
+    if (source === 'DB') return en ? 'Film' : '电影'
+    if (source === 'ME') return en ? 'Drama' : '广播剧'
+    return en ? 'Station' : '电台'
+  }
+  if (kind.startsWith('playlist')) return en ? 'Playlist' : '歌单'
+  if (kind === 'album' || kind === 'albumId') return en ? 'Album' : '专辑'
+  return ''
+}
+
+export function entityPageTitle(kind: string, source: string, id: string, en: boolean) {
+  if (kind.startsWith('user')) return en ? 'User profile' : '用户主页'
+  if (kind.startsWith('artist') && source === 'DB') return en ? 'Filmography' : '影人作品'
+  const label = entityLabel(kind, source, id, en)
+  return label && label + (en ? ' details' : '详情')
+}
+
+type Props = Pick<Shared, 's' | 'send' | 'en'> & {
+  source: string
+  id: string
+  name: string
+  preview?: import('../../../../shared/model').Entity
+  onInfo?: (info: PlaylistInfo) => void
+  artist?: boolean
+  radio?: boolean
+  user?: boolean
+  commentAvatar?: string
+  related?: () => void
+  owner?: (id: string, name: string) => void
+}
+function ProfileAvatar({artKey,src,backup,name,en}: {artKey?:string; src?:string; backup?:string;name:string;en:boolean}) {
+  const [failed,fail] = useState<string[]>([])
+  const [avatar,view] = useState<Avatar>()
+  const image = src && !failed.includes(src) ? src : backup && !failed.includes(backup) ? backup : undefined
+  const open = () => {if(image)view({src:image,name})}
+  return (
+    <>
+      <img className="playlist-cover" data-entity-key={artKey} src={image || fallback} alt=""
+        role={image ? 'button' : undefined} tabIndex={image ? 0 : undefined}
+        aria-label={image ? (en ? 'View avatar · ' : '查看头像 · ') + name : undefined}
+        aria-haspopup={image ? 'dialog' : undefined}
+        draggable={false}
+        onError={()=>{if(image)fail(list=>[...list,image])}}
+        onClick={open} onKeyDown={e=>{
+          if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open()}
+        }}
+      />
+      <AvatarViewer avatar={avatar} en={en} close={()=>view(undefined)}/>
+    </>
+  )
+}
+
+export function CommentProfile({author,en}: {author:CommentAuthor;en:boolean}) {
+  const {source,name,avatar,local}=author
+  if(!local)return null
+  const when=local.timestamp ? new Date(local.timestamp).toLocaleString(en?'en-US':'zh-CN') : local.timeLabel
+  return (
+    <section className="playlist-summary artist-summary" aria-label={en?'User details':'用户资料'}>
+      <div className="playlist-data">
+        <ProfileAvatar src={avatar} name={name} en={en}/>
+        <div className="playlist-caption">
+          <span className="playlist-kind">{en?'User':'用户'}</span>
+          <span className="playlist-origin" style={sourceIcon(source)}>{sourceName(source)}</span>
+          <span className="playlist-id">ID {author.id}</span>
+        </div>
+        <div className="playlist-name"><h2 title={name}>{name}</h2></div>
+        <div className="playlist-meta">
+          {en?'Only public information from this comment is available.':'仅展示本条评论提供的公开资料。'}
+        </div>
+      </div>
+      <article className="profile-comment">
+        <h3>{en?'Comment':'评论'}</h3>
+        <span>{[when,local.location,local.likes ? local.likes + (en?' likes':' 人赞同') : ''].filter(Boolean).join(' · ')}</span>
+        <p dir="auto">{local.text}</p>
+      </article>
+    </section>
+  )
+}
+
+export function PlaylistHeader(props: Props) {
+  const { source, id, artist, radio, user, onInfo } = props
+  const [info, setInfo] = useState<PlaylistInfo>()
+  const [loading, setLoading] = useState(true)
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    let current = true
+    setLoading(true)
+    const request = user ? api.userInfo : radio ? api.radioInfo : artist ? api.artistInfo : api.playlistInfo
+    void request(source, id, attempt > 0)
+      .catch(() => undefined)
+      .then((value) => {
+        if (!current) return
+        if (value) onInfo?.(value)
+        setInfo(value)
+        setLoading(false)
+      })
+    return () => {
+      current = false
+      if (user) api.cancelUserInfo(source, id)
+      else if (radio) api.cancelRadioInfo(source, id)
+      else if (artist) api.cancelArtistInfo(source, id)
+      else api.cancelPlaylistInfo(source, id)
+    }
+  }, [source, id, artist, radio, user, attempt, onInfo])
+  return (
+    <CollectionHeader
+      {...props}
+      info={info || (props.preview ? { item: props.preview, tags: [] } : undefined)}
+      loading={loading}
+      refresh={() => retry((a) => a + 1)}
+    />
+  )
+}
+export function CollectionHeader({
+  s,
+  send,
+  en,
+  source,
+  id,
+  name,
+  artist,
+  radio,
+  user,
+  commentAvatar,
+  related,
+  owner,
+  info,
+  loading,
+  refresh
+}: Props & { info?: PlaylistInfo; loading: boolean; refresh: () => void }) {
+  const album = info?.item.kind === 'album'
+  const [expanded, setExpanded] = useState(false)
+  const [missing, markMissing] = useState(false)
+  const cn = (a: string, b: string) => (en ? b : a)
+  useEffect(() => markMissing(false), [info])
+  const kind = user ? 'user' : radio ? 'radio' : artist ? 'artist' : album ? 'album' : 'playlist'
+  const key = entityKey({ source, kind, id })
+  const saved = s.favorites.some((t) => entityKey(t) === key)
+  const item = info?.item
+  const author = user || artist ? undefined : item?.by
+  const canOpen = user
+    ? userLink(source, id)
+    : radio
+      ? radioLink(source, id)
+      : artist
+        ? artistLink(source, id)
+        : album
+          ? albumLink(source, id)
+          : playlistLink(source, id)
+  const ownerId = info?.ownerId
+  const details = info?.description || (user ? item?.by : undefined)
+  const stats = user ? item?.userStats : undefined
+  const kindLabel = entityLabel(kind, source, id, en)
+  const noun = kindLabel.toLowerCase()
+  const description = useRef<HTMLParagraphElement>(null)
+  const [previewLines, setPreviewLines] = useState(0)
+  useLayoutEffect(() => {
+    const paragraph = description.current
+    if (!paragraph || !details) return
+    // A short two-paragraph bio still needs something to reveal. Let short
+    // prose that wraps naturally fit in two lines without showing a toggle.
+    const measure = () => {
+      const line = parseFloat(getComputedStyle(paragraph).lineHeight)
+      const lines = Math.round(paragraph.scrollHeight / line)
+      const preview = lines > 2 ? 2 : lines === 2 && details.includes('\n') ? 1 : 0
+      setPreviewLines(preview)
+      if (!preview) setExpanded(false)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(paragraph)
+    return () => observer.disconnect()
+  }, [details])
+  const formatted = (n: number) => n.toLocaleString(en ? 'en-US' : 'zh-CN')
+  return (
+    <section
+      data-expanded={expanded}
+      className={artist || user ? 'playlist-summary artist-summary' : 'playlist-summary'}
+      aria-label={kindLabel + cn('资料', ' details')}
+      aria-busy={loading}
+    >
+      <div className="playlist-data">
+        {user ? <ProfileAvatar key={key} artKey={key} en={en} name={item?.name || name} src={item?.image ? 'light://art/tile-' + key : undefined} backup={commentAvatar}/> : <img
+          data-entity-key={key}
+          className="playlist-cover"
+          alt=""
+          src={item?.image && !missing ? 'light://art/tile-' + key : fallback}
+          onError={() => markMissing(true)}
+        />}
+        <div className="playlist-caption">
+          <span className="playlist-kind">{kindLabel}</span>
+          <span className="playlist-origin" style={sourceIcon(source)}>
+            {sourceName(source)}
+          </span>
+          <span className="playlist-id">ID {id}</span>
+          {user && info?.level != null && <span>Lv.{info.level}</span>}
+        </div>
+        <div className="playlist-name">
+          <h2 title={item?.name || name}>{item?.name || name}</h2>
+        </div>
+        <div className="playlist-meta">
+          {author && (
+            <div className="playlist-owner">
+              {album
+                ? cn('歌手', 'Artist')
+                : radio
+                  ? source === 'ME'
+                    ? cn('原著', 'Author')
+                    : cn('主播', 'Host')
+                  : cn('创建者', 'By')}{' '}
+              {owner && ownerId && supports(source, album ? 'artistId' : 'userId') ? (
+                <button
+                  title={
+                    album
+                      ? cn('查看歌手', 'View artist')
+                      : radio
+                        ? cn('查看主播', 'View host')
+                        : cn('查看创建者', 'View creator')
+                  }
+                  onMouseDown={selectLinkText}
+                  onClick={(e) => {
+                    if (!selectedTextIn(e)) owner(ownerId, author)
+                  }}
+                >
+                  {author}
+                </button>
+              ) : (
+                author
+              )}
+            </div>
+          )}
+          {stats?.fans != null && (
+            <span>
+              {formatted(stats.fans)}
+              {cn(' 粉丝', ' followers')}
+            </span>
+          )}
+          {stats?.following != null && (
+            <span>
+              {cn('关注 ', 'Following ')}
+              {formatted(stats.following)}
+            </span>
+          )}
+          {stats?.works != null && (
+            <span>
+              {formatted(stats.works)}
+              {cn(' 作品', ' works')}
+            </span>
+          )}
+          {user && info?.playlists != null && (
+            <span>
+              {formatted(info.playlists)}
+              {cn(' 个歌单', ' playlists')}
+            </span>
+          )}
+          {user && info?.radios != null && (
+            <span>
+              {formatted(info.radios)}
+              {cn(' 个电台', ' stations')}
+            </span>
+          )}
+          {info?.published && <span>{info.published}</span>}
+          {info?.tracks !== undefined && (
+            <span>
+              {formatted(info.tracks)}
+              {radio ? cn(' 期', ' episodes') : cn(' 首', ' tracks')}
+            </span>
+          )}
+          {artist && info?.albums != null && (
+            <span>
+              {formatted(info.albums)}
+              {cn(' 张专辑', ' albums')}
+            </span>
+          )}
+          {artist && info?.videos != null && <span>{formatted(info.videos)} MV</span>}
+          {artist && info?.dramas != null && (
+            <span>
+              {formatted(info.dramas)}
+              {cn(' 部广播剧', ' dramas')}
+            </span>
+          )}
+          {artist && info?.fans != null && (
+            <span>
+              {formatted(info.fans)}
+              {cn(' 位粉丝', ' followers')}
+            </span>
+          )}
+          {album && (info?.company || info?.language) && (
+            <span>{[info.language, info.company].filter(Boolean).join(' · ')}</span>
+          )}
+          <PlayCount value={info?.plays ?? item?.plays} en={en} exact />
+        </div>
+        <div className="playlist-controls">
+          {loading ? (
+            <LoaderCircle className="playlist-busy" size={17} />
+          ) : (
+            <div className="playlist-actions">
+              {item && (
+                <button
+                  className="playlist-save"
+                  aria-pressed={saved}
+                  onClick={() => send({ type: 'favorite', key })}
+                >
+                  <Heart size={15} fill={saved ? 'currentColor' : 'none'} />
+                  {saved ? cn('已收藏', 'Saved') : cn('收藏' + noun, 'Save ' + noun)}
+                </button>
+              )}
+              {related && (
+                <button className="artist-related" onClick={related}>
+                  <Icon name="related" />
+                  {radio
+                    ? cn('相似广播剧', 'Related dramas')
+                    : artist
+                      ? cn('相似歌手', 'Similar artists')
+                      : cn('相似歌单', 'Similar playlists')}
+                </button>
+              )}
+              {item && canOpen && (
+                <button
+                  title={cn('打开' + noun + '原页', 'Open original ' + noun)}
+                  onClick={() => send({ type: 'sourcePage', id: key })}
+                >
+                  <ExternalLink size={16} />
+                </button>
+              )}
+              <button
+                title={cn('刷新' + noun + (album ? '' : '资料'), 'Refresh ' + noun + ' details')}
+                onClick={refresh}
+              >
+                <RotateCw size={15} />
+              </button>
+            </div>
+          )}
+        </div>
+        {!loading && (!info || info.partial) && (
+          <button className="playlist-retry" onClick={refresh}>
+            {cn('未能获取完整资料，点击重试', 'Details unavailable. Retry')}
+          </button>
+        )}
+        {info?.tags.length ? (
+          <div className="playlist-tags">
+            {info.tags.map((tag) => (
+              <span key={tag}>{tag}</span>
+            ))}
+          </div>
+        ) : null}
+        {details && (
+          <div className="playlist-description">
+            <p
+              ref={description}
+              data-preview={previewLines}
+              className={previewLines ? 'foldable-text' + (expanded ? '' : ' folded') : ''}
+            >
+              {details}
+            </p>
+            {previewLines > 0 && (
+              <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                <ChevronDown size={14} aria-hidden />
+                <DisclosureLabel
+                  expanded={expanded}
+                  more={cn('展开简介', 'More')}
+                  less={cn('收起简介', 'Less')}
+                />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

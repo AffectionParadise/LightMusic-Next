@@ -4,6 +4,7 @@ import {
   qualityMark,
   qualityMarks,
   qualityType,
+  sourceLevels,
   streamTier,
   type AudioLevel
 } from '../shared/quality'
@@ -33,7 +34,8 @@ export async function choosePlayback(
   level: AudioLevel,
   signal: AbortSignal,
   probe: (candidate: Local, signal: AbortSignal) => Promise<string>,
-  requirePreferred = false
+  requirePreferred = false,
+  graceMs = 2500
 ) {
   const target = audioLevels.indexOf(level)
   const order = group
@@ -58,13 +60,13 @@ export async function choosePlayback(
       const actual = streamTier(label)
       const diff = actual ? qualityMarks.indexOf(actual) - target : Infinity
       if (requirePreferred && (!actual || diff < 0)) continue
-      // Prefer the requested tier, then the closest one. Break an equal distance
-      // in favour of the higher tier. Unknown streams remain usable as a last resort.
-      const distance = 2 * Math.abs(diff) + Number(diff < 0)
+      // A verified higher tier beats every downgrade. Use an unmeasured
+      // stream only when none of the measured alternatives are playable.
+      const distance = diff < 0 ? audioLevels.length - diff : diff
       if (!best || distance < best.distance || (distance === best.distance && index < best.index))
         best = { track, distance, index }
       if (!distance) done.abort()
-      else grace ??= setTimeout(() => done.abort(), 2500)
+      else grace ??= setTimeout(() => done.abort(), graceMs)
     }
   }
   try {
@@ -73,4 +75,47 @@ export async function choosePlayback(
   } finally {
     clearTimeout(grace)
   }
+}
+
+// A provider may deliver SQ only when asked for a higher rendition. Retry
+// distinct higher requests only after all peers missed the requested tier.
+// The returned request must follow the recording through warm-up and seeks.
+export async function chooseRendition(
+  group: Local[],
+  preferred: AudioLevel,
+  signal: AbortSignal,
+  probe: (track: Local, signal: AbortSignal, request: AudioLevel) => Promise<string>,
+  upgrade: boolean
+) {
+  const target = audioLevels.indexOf(preferred)
+  const lossless = target >= audioLevels.indexOf(999000)
+  const downgraded = new Set<Local>()
+  const first = await choosePlayback(
+    group,
+    preferred,
+    signal,
+    async (item, attempt) => {
+      const label = await probe(item, attempt, preferred)
+      if (!streamTier(label) || belowPreference(label, preferred)) downgraded.add(item)
+      return label
+    },
+    upgrade,
+    lossless ? 6500 : 2500
+  )
+  const fallback = first && { track: first, request: preferred }
+  if (!lossless || (first && !downgraded.has(first))) return fallback
+  for (const level of audioLevels.slice(target + 1)) {
+    if (signal.aborted) break
+    const eligible = group.filter((t) => downgraded.has(t) && sourceLevels(t.source).includes(level))
+    if (!eligible.length) continue
+    const better = await choosePlayback(
+      eligible,
+      preferred,
+      signal,
+      (t, attempt) => probe(t, attempt, level),
+      true
+    )
+    if (better) return { track: better, request: level }
+  }
+  return fallback
 }

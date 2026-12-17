@@ -1,3 +1,4 @@
+import { fingerprint } from '../services/library/fileMatch'
 import { fileInfo } from '../core/fileInfo'
 import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
@@ -13,6 +14,12 @@ export async function audit(items: Local[]) {
         const info = await stat(t.path)
         if (!info.isFile()) throw Error()
         await access(t.path, constants.R_OK)
+        if (
+          !t.remote &&
+          t.format !== 'M3U8' &&
+          (!t.fingerprint || t.modified !== info.mtimeMs || t.bytes !== info.size)
+        )
+          t.fingerprint = await fingerprint(t.path).catch(() => undefined)
         Object.assign(t, fileInfo(t.path, info))
         t.missing = false
       } catch {

@@ -1,12 +1,16 @@
+import { attachQrcKana } from './qrcKana'
 import { align } from './alignment'
 export type Word = { text: string; startTime: number; endTime: number }
+export type Furigana = { start: number; end: number; reading: string }
 export type Line = {
+  furigana?: Furigana[]
   time: number
   text: string
   words: Word[]
   endTime?: number
   sub?: string
   subWords?: Word[]
+  kana?: string
   roman?: string
   romanWords?: Word[]
   id?: string
@@ -106,12 +110,12 @@ function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = fals
   const timedTrack = timed.some((l) => l.text)
   return { offset, timed: timedTrack, lines: timedTrack ? timed.sort((a, b) => a.time - b.time) : plain }
 }
-export function parseLyric(raw: string, translation = '', roman = '', voices?: Line[]): Line[] {
+export function parseLyric(raw: string, translation = '', roman = '', voices?: Line[], kana = ''): Line[] {
   const original = voices?.length
     ? { timed: true, offset: 0, lines: voices.map((l) => ({ ...l })) }
     : parseTrack(raw)
   const { lines } = original
-  function attach(raw: string, key: 'sub' | 'roman') {
+  function attach(raw: string, key: 'sub' | 'roman' | 'kana') {
     if (!raw) return
     const secondary = parseTrack(raw, true, original.offset, original.timed)
     if (original.timed && secondary.timed) align(lines, secondary.lines, key)
@@ -124,6 +128,8 @@ export function parseLyric(raw: string, translation = '', roman = '', voices?: L
   // time matching for a separately supplied, otherwise missing track.
   if (!voices?.some((l) => l.sub)) attach(translation, 'sub')
   if (!voices?.some((l) => l.roman)) attach(roman, 'roman')
+  if (kana) attach(kana, 'kana')
+  if (!voices && original.timed) attachQrcKana(raw, lines)
   if (original.timed) for (const l of lines) if (l.time < 0) l.time = 0
   if (lines[0]?.time >= 3) {
     let first = lines[0].time
@@ -223,6 +229,19 @@ export function lyricWords(line: Line, end: number, measure?: (text: string) => 
     endTime: line.time + endTime * step
   }))
 }
+// Canvas-based Folia styles accept text subtitles, not DOM ruby. Preserve
+// original glyphs and word clocks, and send the readings on the subtitle track.
+function kanaSubtitle(line: Line) {
+  if (!line.furigana?.length) return
+  let text = '',
+    from = 0
+  for (const note of line.furigana) {
+    text += line.text.slice(from, note.start) + note.reading
+    from = note.end
+  }
+  return text + line.text.slice(from)
+}
+
 export function timeline(lines: Line[], duration: number, translate = true, romanization = false) {
   return {
     isWordByWord: lines.some((l) => l.words.length > 0),
@@ -239,7 +258,8 @@ export function timeline(lines: Line[], duration: number, translate = true, roma
           endTime,
           fullText: l.text,
           translation:
-            [!romanization && l.roman, translate && l.sub].filter(Boolean).join('\n') || undefined,
+            [kanaSubtitle(l), !romanization && l.roman, translate && l.sub].filter(Boolean).join('\n') ||
+            undefined,
           romanization: romanization ? l.roman : undefined,
           words: l.words.length
             ? l.words

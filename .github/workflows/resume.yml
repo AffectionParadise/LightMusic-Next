@@ -65,6 +65,9 @@ jobs:
         with:
           ref: ${{ needs.verify.outputs.sha }}
           persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
       - uses: actions/setup-node@v6
         with:
           node-version: '26'
@@ -75,8 +78,8 @@ jobs:
         with:
           name: lightmusic-mac-arm64
           path: |
-            dist/LightMusic-Electron-mac-arm64.tar.gz
-            dist/LightMusic-Electron-mac-arm64.tar.gz.sha256
+            dist/LightMusic-Next-mac-arm64.tar.gz
+            dist/LightMusic-Next-mac-arm64.tar.gz.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -112,15 +115,15 @@ jobs:
           version=$(node -p "require('./package.json').version")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tag="v$version"
-          grep -Fx "# LightMusic Next $version" docs/release.md
+          grep -Fx "# LightMusic-Next $version" docs/release.md
           targets=(win-x64.zip win-arm64.zip linux-x64.tar.gz linux-arm64.tar.gz mac-x64.tar.gz mac-arm64.tar.gz source.zip)
           cd dist
           files=()
           for target in "${targets[@]}"; do
-            file="LightMusic-Electron-$target"
+            file="LightMusic-Next-$target"
             test -s "$file"
             test "$(sha256sum "$file")" = "$(tr -d '\r' < "$file.sha256")"
             files+=("$file" "$file.sha256")
           done
           test "${#files[@]}" = 14
-          gh release create "$tag" --target "$SHA" --title "LightMusic Next $tag" --notes-file ../docs/release.md "${files[@]}"
+          gh release create "$tag" --target "$SHA" --title "LightMusic-Next $tag" --notes-file ../docs/release.md "${files[@]}"

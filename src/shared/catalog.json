@@ -255,6 +255,11 @@
       "en": "Normal"
     },
     {
+      "id": "tune",
+      "zh": "调谐",
+      "en": "Tune"
+    },
+    {
       "id": "sonnet",
       "zh": "商籁",
       "en": "Sonnet"

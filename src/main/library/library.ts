@@ -1,0 +1,613 @@
+import { libraryPage } from '../../core/libraryPage'
+import { mergeJavaDesigns } from '../../core/javaDesigns'
+import { catalogs, setCatalogs } from './catalogs'
+import { ask } from '../decision'
+import { providerPlays } from '../../shared/playCount'
+import { parseReadings, type SongReadings } from '../../core/japanese'
+import { catalogueQuality } from '../../services/catalogue/catalogueQuality'
+import { canVerifyPlayback, playbackRestricted, deniesTrackDownload, offFlag } from '../../shared/access'
+import { audit } from '../audit'
+import { entityKey } from '../../shared/model'
+import fs from 'node:fs'
+import { join, basename, isAbsolute } from 'node:path'
+import { stat, readFile, writeFile, copyFile } from 'node:fs/promises'
+import { dialog } from 'electron'
+import { type Local, type Track, empty } from '../../shared/model'
+import { backup, decode, resourceFavorites } from '../../core/legacy'
+import { update } from '../preferences/preferences'
+import { sections, styleIds } from '../../core/behavior'
+import { sourceManifest } from '../../shared/sources'
+function linkId(value: unknown) {
+  if (typeof value !== 'number' && typeof value !== 'string') return
+  const id = String(value)
+  if (/^[a-zA-Z0-9_][\w-]{0,119}$/.test(id) && id !== '0') return id
+}
+import { videoPart } from '../../shared/related'
+import { boundMv } from '../../services/media/mvBinding'
+export function publicInfo(t: Local): Track {
+  const { id, title, artist, album, duration, format, cover, missing, video, source } = t
+  const restricted = playbackRestricted(t)
+  return {
+    id,
+    title,
+    filename: t.filename,
+    tagTitle: t.tagTitle,
+    bytes: t.bytes,
+    created: t.created,
+    modified: t.modified,
+    accessed: t.accessed,
+    artist,
+    album,
+    duration,
+    format: source === 'QI' && video && !t.path ? 'M3U8' : format,
+    cover,
+    missing,
+    video,
+    source,
+    suggestion: !!t.remote?.suggestion,
+    catalogueMatch: !!t.remote?.catalogueMatch,
+    restricted: restricted && !canVerifyPlayback(t),
+    noDownload:
+      restricted ||
+      deniesTrackDownload(t) ||
+      ((t.source === 'NC' || t.source === 'XM') && Number(t.remote?.canDownload) === 0) ||
+      (['QI', 'YY', 'MG'].includes(t.source || '') &&
+        (Number(t.remote?.isVip) > 0 || Number(t.remote?.canDownload) === 0)) ||
+      (t.source === 'QS' && t.remote?.onlyVipPlay === true)
+        ? true
+        : t.source === 'KW'
+          ? offFlag(t.remote?.download)
+          : t.source === 'QQ'
+            ? !!Number(t.remote?.payDown) || !!t.remote?.suggestion
+            : t.source === 'ME'
+              ? !!Number(t.remote?.needPay) ||
+                !!Number(t.remote?.payType) ||
+                Number(t.remote?.download) === 0
+              : undefined,
+    releaseId: t.album ? linkId(t.remote?.releaseId) : undefined,
+    credits: Array.isArray(t.remote?.credits)
+      ? t.remote.credits
+          .slice(0, 30)
+          .flatMap((c) =>
+            typeof c?.name === 'string' && c.name ? [{ id: linkId(c.id), name: c.name.slice(0, 512) }] : []
+          )
+      : undefined,
+    programId:
+      source === 'NC' && /^\d+$/.test(String(t.remote?.programId))
+        ? String(t.remote?.programId)
+        : undefined,
+    commentId:
+      source === 'NC' && video && (t.remote?.mlogId || Number(t.remote?.videoType ?? t.remote?.type) === 2)
+        ? 'mlog_' + (t.remote?.mlogId || t.remote?.id)
+        : source === 'NC' && video && Number(t.remote?.videoType ?? t.remote?.type) === 1
+          ? 'clip_' + t.remote?.id
+          : source === 'BI' && video
+            ? videoPart(String(t.remote?.id))?.bvid
+            : source === 'KG' && /^[a-f0-9]{32}$/i.test(String(t.remote?.hash))
+              ? String(t.remote?.id) + '~' + t.remote?.hash
+              : source === 'QQ' && /^\d+$/.test(String(t.remote?.songId))
+                ? String(t.remote?.songId)
+                : undefined,
+    mvId: boundMv(t),
+    videoPublished:
+      video && typeof t.remote?.pubTime === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.remote.pubTime)
+        ? t.remote.pubTime
+        : undefined,
+    plays: t.remote ? providerPlays(t.remote, video) : undefined,
+    videoPlays: video && t.remote ? providerPlays(t.remote, true) : undefined,
+    resourceId: t.remote ? String(t.remote.id ?? '').slice(0, 120) : undefined,
+    albumGain: t.albumGain,
+    trackPeak: t.trackPeak,
+    albumPeak: t.albumPeak,
+    bpm: t.bpm??t.playbackNotes?.measurement?.bpm,
+    musicalKey: t.musicalKey||t.playbackNotes?.measurement?.musicalKey,
+    genre: t.genre,
+    energy: t.playbackNotes?.measurement?.lufs,
+    replayGain: t.replayGain,
+    sampleRate: t.sampleRate,
+    bitrate: t.bitrate,
+    lossless: t.lossless,
+    qualityType: t.source && t.remote && !video ? catalogueQuality(t.source, t.remote) : undefined,
+    lastQuality: t.lastQuality,
+    bitDepth: t.bitDepth,
+    channels: t.channels
+  }
+}
+export class Library {
+  catalogs = new Map<string,string>()
+  s = empty()
+  readings = new Map<string, SongReadings>()
+  data: Record<string, Local> = {}
+  extra: Record<string, unknown> = {}
+  folder = ''
+  videoFolder = ''
+  setDownloadFolders(folder: string, videoFolder: string) {
+    this.folder = folder
+    this.videoFolder = videoFolder
+    this.s.downloadDestination = basename(folder) || undefined
+    this.s.videoDestination = videoFolder ? basename(videoFolder) || '…' : undefined
+  }
+  published: Record<string, string> = {}
+  bounds: Partial<Record<'main' | 'mini' | 'desktop', import('../../core/layout').Rect>> = {}
+  private timer?: NodeJS.Timeout
+  readonly resumeDir:string
+  private file: string
+  constructor(dir: string) {
+    this.resumeDir=join(dir,'transfer-resume')
+    this.file = join(dir, 'library.json')
+    for (const file of [this.file, this.file + '.bak']) {
+      if (!fs.existsSync(file)) continue
+      try {
+        const save = JSON.parse(fs.readFileSync(file, 'utf8'))
+        if (save.version !== 1 || !save.data || !Array.isArray(save.lists)) throw Error()
+        setCatalogs(this,save.catalogs)
+        this.data = save.data
+        this.extra = save.extra || {}
+        this.s.readingDictionary = parseReadings(save.readingDictionary) ? save.readingDictionary : ''
+        this.readings.clear()
+        for (const [id, rules] of Object.entries<SongReadings>(save.readings || {})) {
+          if (
+            id.length <= 512 &&
+            rules &&
+            ['auto', 'japanese', 'provided'].includes(rules.mode) &&
+            parseReadings(rules.corrections)
+          )
+            this.readings.set(id, rules)
+        }
+        const path = (v: unknown) => (typeof v === 'string' && isAbsolute(v) && !v.includes('\0') ? v : '')
+        this.setDownloadFolders(path(save.folder), path(save.videoFolder))
+        if (save.published && typeof save.published === 'object') this.published = save.published
+        if (save.bounds && typeof save.bounds === 'object' && !Array.isArray(save.bounds))
+          this.bounds = save.bounds
+        const s = this.s
+        for (const k of [
+          'lists',
+          'current',
+          'time',
+          'history',
+          'queue',
+          'searches',
+          'jobs',
+          'scenes',
+          'designs',
+          'wallpaper',
+          'presets',
+          'themes',
+          'themeStars',
+          'themeRecent',
+          'themeArchive',
+          'favorites'
+        ] as const)
+          if (save[k] !== undefined) Object.assign(s, { [k]: save[k] })
+        s.styleStars = styleIds(save.styleStars)
+        s.styleRecent = styleIds(save.styleRecent).slice(0, 4)
+        update(s.prefs, save.prefs)
+        if(s.prefs.rememberLibraryPage)s.navigation=libraryPage(save.navigation,s.lists)
+        for (const key of ['music', 'discover', ...sections]) {
+          const id = save.sourceMemory?.[key]
+          if (typeof id === 'string' && (id === 'ALL' || sourceManifest(id)))
+            s.sourceMemory[key] = id
+          const words = save.catalogSearches?.[key]
+          if (sections.includes(key) && Array.isArray(words))
+            s.catalogSearches[key] = words
+              .filter((v) => typeof v === 'string' && !!v.trim() && v.length <= 200)
+              .slice(0, s.prefs.searchLimit)
+        }
+        if (!save.multiSourceFavorites || s.favorites.some((t) => !t.image)) {
+          // Fill missing Java artwork without restoring favorites the user removed.
+          const saved = new Map(s.favorites.map((t) => [entityKey(t), t]))
+          for (const t of resourceFavorites(this.extra)) {
+            const item = saved.get(entityKey(t))
+            if (item) item.image ||= t.image
+            else if (!save.multiSourceFavorites && t.source !== 'NC') {
+              saved.set(entityKey(t), t)
+              s.favorites.push(t)
+            }
+          }
+        }
+        for (const j of s.jobs) {
+          delete j.speed
+          if (['下载中', '等待中'].includes(j.state)) j.state = '中断'
+        }
+        s.desktop = save.desktop === true
+        s.mini = save.mini === true
+        this.limitHistory()
+        if (this.bounds.mini && save.prefs?.miniWidth === undefined)
+          update(s.prefs, { miniWidth: this.bounds.mini.width })
+        for (const t of Object.values(this.data)) s.tracks[t.id] = publicInfo(t)
+        if (file !== this.file) fs.copyFileSync(file, this.file)
+        return
+      } catch {
+        this.s.error = '曲库文件损坏，正在尝试恢复备份'
+      }
+    }
+  }
+  limitHistory() {
+    const s = this.s
+    s.history = s.history.slice(0, s.prefs.historyLimit)
+    s.searches = s.searches.slice(0, s.prefs.searchLimit)
+    for (const key of sections)
+      if (s.catalogSearches[key])
+        s.catalogSearches[key] = s.catalogSearches[key].slice(0, s.prefs.searchLimit)
+  }
+  add(tracks: Local[]) {
+    for (const t of tracks) {
+      const old = this.data[t.id]
+      t.playbackNotes ??= old?.playbackNotes
+      t.chapters ??= old?.chapters
+      // The track list of a playlist may omit a count supplied by search.
+      if (
+        t.remote?.id != null &&
+        t.source &&
+        t.source === old?.source &&
+        t.remote.id === old.remote?.id &&
+        !!t.video === !!old.video &&
+        providerPlays(t.remote, t.video) == null
+      ) {
+        const previous = providerPlays(old.remote, old.video)
+        if (previous != null) t.remote.playCount = previous
+      }
+      if (old && t.remote && t.source && !t.video) {
+        t.lastQuality ??= old.lastQuality
+        if (t.source === old.source && old.remote?.id === t.remote.id && !boundMv(t)) {
+          const mvId = boundMv(old)
+          if (mvId) t.remote.mvId = mvId
+        }
+        if (catalogueQuality(t.source, t.remote) === undefined && old.remote) {
+          const known = catalogueQuality(t.source, old.remote)
+          if (known !== undefined) t.remote.qualityType = known
+        }
+      }
+      this.data[t.id] = t
+      this.s.tracks[t.id] = publicInfo(t)
+    }
+  }
+  save = () => {
+    clearTimeout(this.timer)
+    const { lists, history, current, queue, prefs, time, jobs, searches } = this.s
+    const file = this.file
+    const retained = new Set([
+      ...lists.flatMap((l) => l.ids),
+      ...history,
+      ...queue.map((e) => e.id),
+      ...jobs.map((j) => j.trackId || j.id)
+    ])
+    const data = Object.fromEntries(Object.entries(this.data).filter(([id]) => retained.has(id)))
+    const raw = JSON.stringify({
+      version: 1,
+      catalogs: [...this.catalogs.values()],
+      navigation:this.s.prefs.rememberLibraryPage?this.s.navigation:undefined,
+      readings: Object.fromEntries(this.readings),
+      readingDictionary: this.s.readingDictionary,
+      bounds: this.bounds,
+      published: Object.fromEntries(
+        jobs.filter((j) => j.fileName).map((j) => [j.id, this.published[j.id]])
+      ),
+      favorites: this.s.favorites,
+      multiSourceFavorites: true,
+      desktop: this.s.desktop,
+      mini: this.s.mini,
+      scenes: this.s.scenes,
+      designs: this.s.designs,
+      wallpaper: this.s.wallpaper,
+      presets: this.s.presets,
+      themes: this.s.themes,
+      themeStars: this.s.themeStars,
+      catalogSearches: this.s.catalogSearches,
+      sourceMemory: this.s.sourceMemory,
+      styleStars: this.s.styleStars,
+      styleRecent: this.s.styleRecent,
+      themeRecent: this.s.themeRecent,
+      themeArchive: this.s.themeArchive,
+      lists,
+      history,
+      current,
+      queue,
+      prefs,
+      time: prefs.savePosition ? time : 0,
+      jobs,
+      searches,
+      folder: this.folder,
+      videoFolder: this.videoFolder,
+      data,
+      extra: this.extra
+    })
+    fs.writeFileSync(file + '.new', raw, { flush: true })
+    if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak')
+    fs.renameSync(file + '.new', file)
+  }
+  later() {
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => {
+      try {
+        this.save()
+      } catch {
+        this.s.error = '无法写入曲库，请检查可用空间'
+      }
+    }, 400)
+  }
+  async export() {
+    const save = await dialog.showSaveDialog({
+      defaultPath: 'LightMusic.json',
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (save.filePath)
+      await writeFile(
+        save.filePath,
+        backup(this.s.lists, this.data, this.extra, this.s.favorites, this.s.prefs)
+      )
+  }
+  private migrating = false
+  async import(directory = false) {
+    if (this.migrating) return ''
+    this.migrating = true
+    try {
+      return await this.readLegacy(directory)
+    } finally {
+      this.migrating = false
+    }
+  }
+  private async readLegacy(directory: boolean) {
+    const en = this.s.prefs.language === 'en'
+    const tr = (zh: string, english: string) => (en ? english : zh)
+    const { filePaths } = await dialog.showOpenDialog({
+      title: directory
+        ? tr('选择包含 config.lmd 的 Java 版目录', 'Choose a Java folder containing config.lmd')
+        : tr('选择 LightMusic 曲库或列表备份', 'Choose a LightMusic library or playlist backup'),
+      properties: [directory ? 'openDirectory' : 'openFile'],
+      filters: [{ name: 'LightMusic', extensions: ['json', 'lmd', 'bak'] }]
+    })
+    if (!filePaths[0]) return ''
+    const file = directory ? join(filePaths[0], 'config.lmd') : filePaths[0]
+    if (directory && !fs.existsSync(file))
+      return fs.existsSync(file + '.bak')
+        ? tr(
+            '未找到 config.lmd，请用「导入 LMD / JSON」选择 config.lmd.bak',
+            'No config.lmd found. Choose config.lmd.bak via Import LMD / JSON.'
+          )
+        : tr(
+            '所选目录缺少 config.lmd，未导入任何数据',
+            'No config.lmd found in this folder. Nothing was imported.'
+          )
+    let packed = !file.toLowerCase().endsWith('.json')
+    async function load(f: string) {
+      if ((await stat(f)).size > 33554432) throw Error('文件过大')
+      return decode(await readFile(f), packed)
+    }
+    let value
+    let source = file
+    try {
+      value = await load(file)
+    } catch (e) {
+      if (!packed || !fs.existsSync(file) || !fs.existsSync(file + '.bak')) throw e
+      source = file + '.bak'
+      value = await load(source)
+    }
+    const tracks = Object.values(value.tracks)
+    const missing = (await audit(tracks)).length
+    const conflicts = value.lists.filter((x) => this.s.lists.some((y) => x.id === y.id)).length
+    const listed = new Set(value.lists.flatMap((l) => l.ids))
+    const added = tracks.filter((t) => listed.has(t.id) && !this.data[t.id]).length
+    const favorites = new Set(this.s.favorites.map(entityKey))
+    const newFavorites = new Set(value.favorites.map(entityKey).filter((key) => !favorites.has(key))).size
+    const details = [
+      source === file
+        ? basename(source)
+        : tr('主文件无法读取，改用 ', 'Could not read the main file. Using ') + basename(source),
+      tr(
+        `${tracks.length} 首曲目，${value.lists.length} 个列表 · 合并 ${conflicts} 个 · 缺失 ${missing} 个文件 · 跳过 ${value.skipped} 项`,
+        `Tracks ${tracks.length} · Playlists ${value.lists.length} · To merge ${conflicts} · Missing files ${missing} · Skipped ${value.skipped}`
+      ),
+      tr(
+        `列表新增曲目 ${added} 首、歌单 ${value.lists.length - conflicts} 个、实体收藏 ${newFavorites} 项。`,
+        `New in lists · ${added} tracks, ${value.lists.length - conflicts} playlists, ${newFavorites} favorites.`
+      ),
+      packed
+        ? tr(
+            `完整导入替换队列（${this.s.queue.length} → ${value.queue.length}）和历史（${this.s.history.length} → ${value.history.length}），并应用设置。\n仅合并列表与收藏会保留当前播放和设置。`,
+            `Full import replaces the current queue (${this.s.queue.length} → ${value.queue.length}) and playback history (${this.s.history.length} → ${value.history.length}) and applies compatible settings. Choose lists only to keep playback and settings.`
+          )
+        : tr(
+            '将合并歌单和收藏，保留当前队列、历史和设置。',
+            'Playlists and favorites will merge. Your queue, history and settings will stay the same.'
+          )
+    ]
+    if (packed && value.navigation)
+      details.push(
+        tr(
+          '将恢复旧页面并开启页面记忆。在线栏目打开时会联网。',
+          'Restore and remember the previous page. Opening online sections will contact the provider.'
+        )
+      )
+    if (packed && (value.designs.presets.length || value.designs.themes.length))
+      details.push(
+        tr('检测到均衡器预设 ', 'EQ presets ') +
+          value.designs.presets.length +
+          tr(' 个，自定义主题 ', ' · custom themes ') +
+          value.designs.themes.length +
+          tr(
+            ' 个。同名项目保留本机版本，副本改名。图片需重新选择。',
+            ' · Conflicting copies are renamed. Choose images again.'
+          )
+      )
+    if (packed && value.catalogs.length) {
+      const roots = catalogs(value.catalogs)
+      details.push(
+        tr('登记本机目录（仅在手动确认时扫描）', 'Folders (scan only after confirmation)') +
+          ' · ' +
+          roots.size +
+          ' / ' +
+          value.catalogs.length
+      )
+    }
+    if (packed && value.queue.length && !value.current)
+      details.push(
+        tr(
+          '无法定位旧版当前曲目，完整导入后将暂停并清零进度。',
+          'Current track unavailable. Full import clears the position and pauses playback.'
+        )
+      )
+    if (packed && value.jobs.length)
+      details.push(
+        tr(
+          `将导入 ${value.jobs.length} 条下载记录。未完成任务保持中断，已下载文件可在下载管理中重新关联。`,
+          `Download records to import · ${value.jobs.length}. Unfinished jobs remain interrupted. Relink existing files in Downloads.`
+        )
+      )
+    if (packed && (Object.keys(value.backgrounds.scenes).length || value.backgrounds.designs.length))
+      details.push(
+        tr(
+          '将迁移背景参数，保留本地同名预设。自选图片需重新选择。',
+          'Backgrounds will transfer. Local presets with matching names are kept. Choose custom images again.'
+        )
+      )
+    details.push(
+      tr(
+        '请仅导入可信文件。保留最近两次导入前快照，原文件保持不变。',
+        'Only import trusted files. The last two pre-import snapshots are retained. The source file stays unchanged.'
+      )
+    )
+    const answer = await ask({
+      kind: 'backup',
+      title: packed
+        ? tr('导入旧版曲库？', 'Import a previous library?')
+        : tr('合并列表备份？', 'Merge playlist backup?'),
+      includeDesigns: packed && !!(value.designs.presets.length || value.designs.themes.length),
+      description: details.join('\n'),
+      alternate:
+        packed && (value.lists.length || value.favorites.length)
+          ? tr('仅合并列表与收藏', 'Lists and favorites only')
+          : undefined,
+      confirm: packed ? tr('完整导入', 'Full import') : tr('备份并导入', 'Back up and import')
+    })
+    if (answer === 'alternate') packed = false
+    else if (answer !== 'confirm' && answer !== 'skipDesigns') return ''
+    const incoming = packed ? tracks : tracks.filter((t) => listed.has(t.id))
+    this.save()
+    // Rotate only complete snapshots. No await between snapshot and commit.
+    const snapshot = this.file + '.before-import'
+    if (fs.existsSync(snapshot)) {
+      fs.copyFileSync(snapshot, snapshot + '.previous.new')
+      fs.renameSync(snapshot + '.previous.new', snapshot + '.previous')
+    }
+    fs.copyFileSync(this.file, snapshot + '.new')
+    fs.renameSync(snapshot + '.new', snapshot)
+    const old = structuredClone({
+      catalogs: this.catalogs,
+      s: this.s,
+      data: this.data,
+      extra: this.extra,
+      bounds: this.bounds
+    })
+    try {
+      this.add(incoming.filter((t) => !this.data[t.id]))
+      for (const list of value.lists) {
+        const existing = this.s.lists.find((l) => l.id === list.id)
+        if (!existing) this.s.lists.push(list)
+        else {
+          const counts = new Map<string, number>()
+          for (const id of existing.ids) counts.set(id, (counts.get(id) || 0) + 1)
+          for (const id of list.ids) {
+            const n = counts.get(id) || 0
+            if (n) counts.set(id, n - 1)
+            else existing.ids.push(id)
+          }
+        }
+      }
+      for (const [k, rows] of Object.entries(value.other)) {
+        const existing = Array.isArray(this.extra[k]) ? this.extra[k] : []
+        if (Array.isArray(rows))
+          this.extra[k] = Array.from(
+            new Map([...existing, ...rows].map((v) => [JSON.stringify(v), v])).values()
+          )
+      }
+      for (const item of value.favorites) {
+        const key=entityKey(item)
+        if (!favorites.has(key)) {
+          this.s.favorites.push(item)
+          favorites.add(key)
+        }
+      }
+      if (packed) {
+        setCatalogs(this, [...this.catalogs.values(), ...value.catalogs])
+        Object.assign(this.bounds, value.bounds)
+        update(this.s.prefs, value.prefs)
+        if (answer !== 'skipDesigns') mergeJavaDesigns(this.s, value.designs)
+        if (value.navigation) {
+          this.s.prefs.rememberLibraryPage = true
+          this.s.navigation = value.navigation
+          this.s.libraryRevision = (this.s.libraryRevision || 0) + 1
+        }
+        Object.assign(this.s.scenes, value.backgrounds.scenes)
+        for (const design of value.backgrounds.designs) {
+          if (this.s.designs.length >= 48) break
+          if (!this.s.designs.some((item) => item.name === design.name)) this.s.designs.push(design)
+        }
+        const merge = (a: string[], b: string[], n = this.s.prefs.searchLimit) =>
+          [...new Set([...a, ...b])].slice(0, n)
+        this.s.searches = merge(this.s.searches, value.searches)
+        for (const [section, words] of Object.entries(value.catalogSearches))
+          this.s.catalogSearches[section] = merge(this.s.catalogSearches[section] || [], words)
+        Object.assign(this.s.sourceMemory, value.sourceMemory)
+        this.s.styleStars = styleIds([...this.s.styleStars, ...value.styleStars])
+        this.s.styleRecent = merge(this.s.styleRecent, value.styleRecent, 4)
+        if (typeof value.desktop === 'boolean') this.s.desktop = value.desktop
+        for (const j of value.jobs) if (!this.s.jobs.some((x) => x.id === j.id)) this.s.jobs.push(j)
+        const { history, queue, current, time } = value
+        Object.assign(this.s, { history, queue, current, time, playing: false, lines: [] })
+        this.limitHistory()
+      }
+      this.save()
+      return {
+        packed,
+        message: tr('已导入 ' + incoming.length + ' 首曲目', 'Tracks imported · ' + incoming.length)
+      }
+    } catch (e) {
+      this.s.navigation=old.s.navigation
+      this.s.libraryRevision=old.s.libraryRevision
+      Object.assign(this.s, old.s)
+      this.catalogs=old.catalogs
+      this.data = old.data
+      this.extra = old.extra
+      this.bounds = old.bounds
+      throw e
+    }
+  }
+  async restore() {
+    if (this.migrating) return ''
+    this.migrating = true
+    try {
+      return await this.restoreSnapshot()
+    } finally {
+      this.migrating = false
+    }
+  }
+  private async restoreSnapshot() {
+    const en = this.s.prefs.language === 'en'
+    if (!fs.existsSync(this.file + '.before-import'))
+      return en ? 'No pre-import backup yet.' : '尚无导入前备份'
+    const answer = await ask({
+      kind: 'backup',
+      danger: true,
+      title: en ? 'Restore a pre-import snapshot and restart?' : '恢复导入前的曲库和设置并重启？',
+      description: en
+        ? 'This replaces the current library and settings. Changes made since the last import will be lost. Back up new playlists first. Music files on disk are kept.'
+        : '回滚会替换当前曲库和设置，导入后所做的改动会丢失。请先备份需要保留的列表。磁盘上的音乐文件会保留。',
+      alternate: fs.existsSync(this.file + '.before-import.previous')
+        ? en
+          ? 'Two imports back'
+          : '恢复到上上次导入前'
+        : undefined,
+      confirm: en ? 'Restore most recent' : '恢复到上次导入前'
+    })
+    if (answer !== 'confirm' && answer !== 'alternate') return ''
+    const snapshot = this.file + '.before-import' + (answer === 'alternate' ? '.previous' : '')
+    const check = JSON.parse(await readFile(snapshot, 'utf8'))
+    if (check.version !== 1 || !check.data || !Array.isArray(check.lists))
+      throw Error(en ? 'Invalid snapshot' : '快照损坏')
+    await copyFile(snapshot, this.file + '.rollback')
+    clearTimeout(this.timer)
+    fs.renameSync(this.file + '.rollback', this.file)
+    return 'restart'
+  }
+}

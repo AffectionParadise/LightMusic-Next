@@ -1,0 +1,446 @@
+import { verifyRouting } from './audio-route.mjs'
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+const dir = mkdtempSync(join(tmpdir(), 'lightmusic-audio-'))
+const ids = ['a', 'b', 'c', 'd'].map((c) => c.repeat(64))
+const weak = process.argv.includes('--weak')
+const fixtures = {}
+const routing = process.argv.includes('--devices')
+const duration = routing ? 30 : weak ? 6 : 4,
+  rate = 48000
+function tone(id, frequency) {
+  const path = join(dir, id + '.wav')
+  const data = Buffer.alloc(rate * 2 * duration + 44)
+  data.write('RIFF')
+  data.writeUInt32LE(data.length - 8, 4)
+  data.write('WAVEfmt ', 8)
+  data.writeUInt32LE(16, 16)
+  data.writeUInt16LE(1, 20)
+  data.writeUInt16LE(1, 22)
+  data.writeUInt32LE(rate, 24)
+  data.writeUInt32LE(rate * 2, 28)
+  data.writeUInt16LE(2, 32)
+  data.writeUInt16LE(16, 34)
+  data.write('data', 36)
+  data.writeUInt32LE(data.length - 44, 40)
+  for (let i = 0; i < rate * duration; i++)
+    data.writeInt16LE(Math.round(10000 * Math.sin((i * 2 * Math.PI * frequency) / rate)), 44 + i * 2)
+  writeFileSync(path, data)
+  return {
+    id,
+    path,
+    filename: id + '.wav',
+    title: 'Test ' + frequency,
+    artist: 'Test',
+    album: 'Tones',
+    format: 'WAV',
+    duration,
+    qualityChecked: true
+  }
+}
+import { execFileSync } from 'node:child_process'
+const output = process.argv[2] || 'browser'
+assert.ok(['browser', 'shared', 'exclusive'].includes(output))
+const segmented = process.argv[3] !== 'wav'
+function playlist(id, hz, sampleRate) {
+  const gst = resolve('resources/gstreamer')
+  const bin = join(gst, 'bin')
+  const filename = hz + '.mp4'
+  execFileSync(
+    join(bin, 'gst-launch-1.0.exe'),
+    [
+      '-q',
+      'audiotestsrc',
+      'wave=sine',
+      'volume=0.3',
+      'freq=' + hz,
+      'samplesperbuffer=1024',
+      'num-buffers=' + Math.round((duration * sampleRate) / 1024),
+      '!',
+      'audio/x-raw,format=F32LE,channels=1,rate=' + sampleRate,
+      '!',
+      'avenc_aac',
+      '!',
+      'aacparse',
+      '!',
+      'mp4mux',
+      'fragment-duration=500',
+      '!',
+      'filesink',
+      'location=' + filename
+    ],
+    {
+      cwd: dir,
+      windowsHide: true,
+      timeout: 15000,
+      env: {
+        ...process.env,
+        PATH: bin + ';' + process.env.PATH,
+        GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
+        GST_PLUGIN_PATH: '',
+        GST_REGISTRY_FORK: 'no',
+        GST_REGISTRY: join(dir, 'g.bin')
+      }
+    }
+  )
+  const data = readFileSync(join(dir, filename))
+  const cuts = []
+  for (let offset = 0; offset + 8 <= data.length;) {
+    const size = data.readUInt32BE(offset)
+    assert.ok(size >= 8)
+    if (data.toString('ascii', offset + 4, offset + 8) === 'moof') cuts.push(offset)
+    offset += size
+  }
+  assert.ok(cuts.length >= 6)
+  writeFileSync(join(dir, 'init' + hz + '.mp4'), data.subarray(0, cuts[0]))
+  const path = join(dir, id + '.m3u8')
+  const list = [
+    '#EXTM3U',
+    '#EXT-X-VERSION:7',
+    '#EXT-X-TARGETDURATION:1',
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    '#EXT-X-MAP:URI="init' + hz + '.mp4"'
+  ]
+  const part = (Math.floor((0.5 * sampleRate) / 1024) * 1024) / sampleRate
+  for (const [index, start] of cuts.entries()) {
+    const name = hz + '-' + index + '.m4s'
+    writeFileSync(join(dir, name), data.subarray(start, cuts[index + 1]))
+    list.push(
+      '#EXTINF:' +
+        (index === cuts.length - 1
+          ? ((Math.round((duration * sampleRate) / 1024) + 1) * 1024) / sampleRate - part * index
+          : part
+        ).toFixed(8) +
+        ',',
+      name
+    )
+  }
+  writeFileSync(path, [...list, '#EXT-X-ENDLIST', ''].join('\n'))
+  if (weak) {
+    fixtures[hz + '.m3u8'] = readFileSync(path, 'utf8')
+    for (const name of ['init' + hz + '.mp4', ...cuts.map((_, i) => hz + '-' + i + '.m4s')])
+      fixtures[name] = readFileSync(join(dir, name), 'base64')
+    return {
+      id,
+      source: 'ME',
+      remote: { id: hz },
+      title: 'Network ' + hz,
+      artist: 'Test',
+      album: '',
+      format: 'ME',
+      duration
+    }
+  }
+  return {
+    id,
+    path,
+    filename: id + '.m3u8',
+    video: true,
+    title: 'Segmented ' + hz,
+    artist: 'test',
+    album: '',
+    format: 'M3U8',
+    duration: 0
+  }
+}
+const tracks = ids.map((id, i) =>
+  !segmented || !i || i === 3
+    ? tone(id, 440 * (i + 1))
+    : playlist(id, 440 * (i + 1), i === 1 ? 44100 : 48000)
+)
+const queue = ids.map((id, i) => ({ id, key: 'song-' + i }))
+writeFileSync(
+  join(dir, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    data: Object.fromEntries(tracks.map((t) => [t.id, t])),
+    queue,
+    lists: [
+      { id: 'local', kind: 'local', title: '本地音乐', ids },
+      { id: 'liked', kind: 'collection', title: '我喜欢', ids: [] }
+    ],
+    prefs: {
+      output,
+      mode: 102,
+      volume: 0.35,
+      autoResume: false,
+      bufferSeconds: weak ? 8 : 1,
+      skipFailed: false,
+      autoSwitch: false,
+      javaResolvers: false,
+      connectionRetries: 2,
+      transition: 'gapless',
+      reduce: true,
+      hotSearch: false,
+      suggest: false
+    }
+  })
+)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_OUTPUT: '1' }
+delete env.ELECTRON_RUN_AS_NODE
+const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+try {
+  app.process().stderr.on('data', (c) => {
+    if (/WASAPI/.test(String(c))) console.log(String(c).slice(0, 240))
+  })
+  if (weak)
+    await app.evaluate((_, parts) => {
+      globalThis.failures = 0
+      globalThis.segments = 0
+      const seen = new Map()
+      globalThis.fetch = async (input) => {
+        const u = new URL(input.url || input),
+          name = u.pathname.slice(1)
+        if (u.host !== 'www.missevan.com') return new Response(null, { status: 404 })
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+        await wait(100 + (globalThis.segments % 4) * 27)
+        if (name === 'sound/getsound') {
+          const id = u.searchParams.get('soundid')
+          return Response.json({
+            success: true,
+            info: { sound: { id, soundurl: u.origin + '/' + id + '.m3u8' } }
+          })
+        }
+        if (!Object.hasOwn(parts, name)) return new Response(null, { status: 404 })
+        if (name.endsWith('.m3u8')) return new Response(parts[name])
+        globalThis.segments++
+        const n = seen.get(name) || 0
+        seen.set(name, n + 1)
+        if (name.endsWith('-2.m4s') && n % 2 === 0) {
+          globalThis.failures++
+          return new Response(null, { status: 503 })
+        }
+        const bytes = Buffer.from(parts[name], 'base64')
+        await wait(bytes.length / 48)
+        return new Response(bytes, { headers: { 'Content-Type': 'audio/mp4' } })
+      }
+    }, fixtures)
+  const w = await app.firstWindow()
+  // Record AudioParam scheduling as well as the mixed PCM. Relative signal
+  // thresholds alone are sensitive to peaks in a compressed test tone.
+  const recordRamps = () => {
+    const original = AudioParam.prototype.linearRampToValueAtTime
+    window.ramps = []
+    AudioParam.prototype.linearRampToValueAtTime = function (value, end) {
+      window.ramps.push([value, end])
+      return original.call(this, value, end)
+    }
+  }
+  const send = (c) => w.evaluate((c) => window.light.send(c), c)
+  const state = () => w.evaluate(() => window.light.initial())
+  const wait = async (fn) => {
+    const deadline = Date.now() + 19000
+    do {
+      const s = await state()
+      if (s.error || s.outputFallback || s.prefs.output !== output)
+        throw Error(JSON.stringify([s.error, s.outputInfo, s.prefs.output, s.time]))
+      if (fn(s)) return s
+      await w.waitForTimeout(55)
+    } while (Date.now() < deadline)
+    const s = await state()
+    throw Error(
+      'time out ' +
+        JSON.stringify([
+          s.outputInfo,
+          s.current,
+          s.session,
+          s.time,
+          s.duration,
+          s.transitionFrom,
+          s.playing,
+          s.error
+        ])
+    )
+  }
+  await w.waitForSelector('main')
+  if (output === 'browser') {
+    await w.addInitScript(() => {
+      window.framesAudio = []
+      const original = AudioNode.prototype.connect
+      AudioNode.prototype.connect = function (dest, ...args) {
+        if (dest instanceof AudioDestinationNode && this instanceof GainNode) {
+          const context = this.context
+          const probe = context.createScriptProcessor(512, 1, 1)
+          window.testProbe = probe
+          probe.onaudioprocess = (e) => {
+            const samples = e.inputBuffer.getChannelData(0)
+            function energy(hz) {
+              let a = 0,
+                b = 0
+              for (let j = 0; j < samples.length; j++) {
+                const r = (2 * Math.PI * j * hz) / context.sampleRate
+                a += samples[j] * (1 - Math.cos((2 * Math.PI * j) / (samples.length - 1))) * Math.sin(r)
+                b += samples[j] * (1 - Math.cos((2 * Math.PI * j) / (samples.length - 1))) * Math.cos(r)
+              }
+              return Math.hypot(a, b) / samples.length
+            }
+            window.framesAudio.push([e.playbackTime, energy(440), energy(880), energy(1320), energy(1760)])
+          }
+          original.call(this, probe)
+          original.call(probe, dest)
+        }
+        return original.call(this, dest, ...args)
+      }
+    })
+    await w.reload()
+    await w.waitForSelector('main')
+  } else {
+    // Inspect actual mixed samples then silence the payload before the real
+    // WASAPI subprocess. No mock output or changes to the system volume.
+    await app.evaluate(({ ipcMain }) => {
+      globalThis.blocks = []
+      ipcMain.prependListener('pcm', (e, token, rate, bytes) => {
+        const x = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)
+        const energy = (hz) => {
+          let a = 0,
+            b = 0
+          for (let j = 0; j < 512; j++) {
+            const r = (2 * Math.PI * j * hz) / rate
+            a += x[j * 2] * (1 - Math.cos((2 * Math.PI * j) / 511)) * Math.sin(r)
+            b += x[j * 2] * (1 - Math.cos((2 * Math.PI * j) / 511)) * Math.cos(r)
+          }
+          return Math.hypot(a, b) / 512
+        }
+        globalThis.blocks.push([
+          (globalThis.blocks.length * 512) / rate,
+          energy(440),
+          energy(880),
+          energy(1320),
+          energy(1760),
+          token,
+          performance.now()
+        ])
+        bytes.fill(0)
+      })
+    })
+  }
+  await w.evaluate(recordRamps)
+  await wait((s) => ids.every((id) => s.tracks[id] && !s.tracks[id].video))
+  if (routing) await verifyRouting({ w, app, send, state, id: ids[0], output })
+  else
+    for (const transition of ['gapless', 'crossfade']) {
+      await send({ type: 'settings', patch: { transition, crossfadeSeconds: 1 } })
+      await w.evaluate(() => {
+        window.ramps = []
+      })
+      if (output === 'browser')
+        await w.evaluate(() => {
+          window.framesAudio = []
+        })
+      else
+        await app.evaluate(() => {
+          globalThis.blocks = []
+        })
+      await send({ type: 'play', ids, index: 0 })
+      const metrics = async () => JSON.parse(await send({ type: 'streamMetrics' }))
+      const first = await wait((s) => s.time > 0.35 && s.queue[0].key === s.current)
+      const before = await metrics()
+      if (output !== 'browser') {
+        assert.match(first.outputInfo, /WASAPI/)
+        assert.ok(before.outputOpenings > 0)
+      }
+      for (let i = 1; i < 4; i++) {
+        const s = await wait((s) => s.current === s.queue[i].key && s.time > (weak ? 2 : 1.1))
+        assert.equal(s.transitionFrom, s.session - 1, 'preloaded decoder was not promoted, index ' + i)
+        assert.equal(s.pcmSession, first.session)
+        assert.equal(s.outputInfo, first.outputInfo)
+      }
+      assert.equal((await metrics()).outputOpenings, before.outputOpenings, 'native endpoint reopened')
+      const frames =
+        output === 'browser'
+          ? await w.evaluate(() => window.framesAudio)
+          : await app.evaluate(() => globalThis.blocks)
+      if (output !== 'browser') assert.deepEqual([...new Set(frames.map((f) => f[5]))], [first.session])
+      if (weak) {
+        const alive = frames.map((f) => Math.max(...f.slice(1, 5)) > 0.001)
+        const gaps = alive.slice(alive.indexOf(true), alive.lastIndexOf(true)).filter((v) => !v).length
+        console.log('Total quiet blocks', gaps)
+        assert.ok(gaps <= 3, 'unexpected quiet audio during playback')
+      }
+      const durations = await w.evaluate(() => {
+        const durations = []
+        for (let i = 0; i < window.ramps.length; i++) {
+          const ramps = window.ramps.slice(i, i + 64)
+          if (
+            ramps.length === 64 &&
+            ramps[63][0] === 1 &&
+            ramps[0][1] === ramps[1][1] &&
+            ramps[62][0] < 1e-6
+          ) {
+            durations.push(Math.round(((ramps[63][1] - ramps[0][1]) * 1000 * 32) / 31))
+            i += 63
+          }
+        }
+        return durations
+      })
+      console.log('scheduled ramps ms', durations)
+      if (output !== 'browser') {
+        const wall = frames.at(-1)[6] - frames[0][6]
+        const span = (frames.at(-1)[0] - frames[0][0]) * 1000
+        const intervals = frames.slice(1).map((f, i) => f[6] - frames[i][6])
+        const maxGap = Math.max(...intervals)
+        console.log(
+          'native PCM span / elapsed ms',
+          Math.round(span),
+          Math.round(wall),
+          'longest IPC gap ms',
+          Math.round(maxGap),
+          'at',
+          frames[intervals.indexOf(maxGap)][0].toFixed(2)
+        )
+        assert.ok(Math.abs(span - wall) < 250, 'native audio clock drift')
+      }
+      if (transition === 'crossfade') {
+        assert.equal(durations.length, 3)
+        assert.ok(durations.every((ms) => ms >= 900 && ms <= 1001))
+      }
+      for (const i of [1, 2, 3]) {
+        // One isolated AAC transient can be louder than an entire steady tone.
+        // Use a high percentile of the recording for each tone's reference level.
+        const steady = (n) => {
+          const levels = frames.map((f) => f[n]).sort((a, b) => a - b)
+          return levels[Math.floor(levels.length * 0.94)]
+        }
+        const l = steady(i),
+          r = steady(i + 1)
+        assert.ok(l > 0.003 && r > 0.003, 'missing tone ' + [l, r])
+        // AAC transients can excite an unrelated bin in a single 512-sample
+        // block. Measure sustained tone edges, preserving the actual start and
+        // end indices. The quiet-block check above still inspects every block.
+        const edge = (n, level, step) => (_, j) =>
+          [0, 1, 2].every((offset) => frames[j + step * offset]?.[n] > level * 0.15)
+        const a = frames.findLastIndex(edge(i, l, -1))
+        const b = frames.findIndex(edge(i + 1, r, 1))
+        assert.ok(a >= 0 && b >= 0, 'no sustained tone ' + i)
+        const raw =
+          frames.findLastIndex((t) => t[i] > l * 0.15) - frames.findIndex((t) => t[i + 1] > r * 0.15)
+        if (raw !== a - b)
+          console.log('isolated spectral crossings outside sustained boundaries (blocks)', raw - (a - b))
+        const silent = frames
+          .slice(Math.min(a, b) - 10, Math.max(a, b) + 10)
+          .filter((t) => t[i] < l * 0.02 && t[i + 1] < r * 0.02).length
+        const delta = Math.round((frames[b][0] - frames[a][0]) * 1000)
+        console.log(
+          output,
+          first.outputInfo,
+          segmented ? ['', 'WAV→HLS', 'HLS→HLS', 'HLS→WAV'][i] : 'WAV→WAV',
+          transition,
+          { delta, silent }
+        )
+        assert.ok(silent <= 1, 'silent blocks ' + silent)
+        assert.ok(transition === 'gapless' ? Math.abs(delta) < 70 : delta < -640 && delta > -1100)
+      }
+      if (weak) {
+        const stats = await app.evaluate(() => [globalThis.failures, globalThis.segments])
+        console.log('Injected 503 / fragment requests', stats)
+        assert.equal(stats[0], transition === 'gapless' ? 2 : 4)
+      }
+      await send({ type: 'stop' })
+      await w.waitForTimeout(250)
+    }
+} finally {
+  await app.close()
+}

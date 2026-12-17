@@ -1,0 +1,1577 @@
+import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
+import { ResourceMenu } from '../../ui/ResourceTools'
+import { localizedCount } from '../../../../shared/playCount'
+import { PlayCount } from '../tracks/PlayCount'
+import { Gallery } from './Gallery'
+import { RecommendationChoices } from './RecommendationChoices'
+import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
+import { supportsSheets } from '../../../../shared/sheets'
+import { Icon } from '../../ui/Controls'
+import { MessageSquareText } from 'lucide-react'
+import { batchWindow } from '../../../../core/batches'
+import { LazyTail } from '../../ui/LazyTail'
+import { appendPage, missedPages, restoredPage, type MissingPages } from '../../../../core/appendPage'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  Heart,
+  ArrowUpRight,
+  ListFilter,
+  LayoutGrid,
+  RefreshCw,
+  Play,
+  ListPlus,
+  Download,
+  ExternalLink,
+  Ellipsis,
+  LoaderCircle
+} from 'lucide-react'
+import type { PlaylistInfo } from '../../../../shared/playlist'
+import type { CatalogueTrack, Entity, LyricHit, Track } from '../../../../shared/model'
+import { TrackBadges, sourceIcon } from '../tracks/TrackBadges'
+import { currentEntity, profileTabs, detailTitle } from '../../../../shared/profiles'
+import { installedSources, canAttemptPlayback, sourceManifest } from '../../../../shared/sources'
+import { canDownload } from '../../../../shared/download'
+import { supports, sourceName, sourcesFor, pageable } from '../../../../shared/catalogue'
+import { active as activeTrack, duration, entityKey } from '../../../../shared/model'
+import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
+import { canComment, type CommentTarget, type CommentAuthor } from '../../../../shared/comments'
+import { Comments } from '../comments/Comments'
+import { api } from '../../audio/audio'
+import { SourcePicker, type CatalogueRequest } from './SearchPanel'
+import { useEntityMotion } from '../../lib/entityMotion'
+import { PlaylistHeader, CollectionHeader, CommentProfile, entityPageTitle } from './PlaylistHeader'
+import { TrackShortcuts } from '../tracks/TrackShortcuts'
+import { TrackLinks } from '../tracks/TrackLinks'
+import { Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
+import { Btn, type Shared } from '../../App'
+import fallback from '../../../../../resources/icon/brand/cover.svg'
+function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
+  if (!hit)
+    return <p className="lyric-excerpt muted">{en ? 'No matching line available' : '暂无匹配的歌词片段'}</p>
+  const { text, ranges } = hit
+  const part = (start: number, end?: number) => text.slice(start, end).replaceAll('\n', '　')
+  return (
+    <p className="lyric-excerpt" dir="auto">
+      {ranges.map(([start, end], i) => (
+        <Fragment key={start}>
+          {part(ranges[i - 1]?.[1] ?? 0, start)}
+          <mark>{part(start, end)}</mark>
+        </Fragment>
+      ))}
+      {part(ranges.at(-1)?.[1] ?? 0)}
+    </p>
+  )
+}
+
+type Result = {
+  author?: CommentAuthor
+  album?: PlaylistInfo
+  items: Entity[]
+  songs: CatalogueTrack[]
+  name: string
+  kind: string
+  term: string
+  page: number
+  categories?: string[]
+  programCategory?: string
+  batches?: number
+  emptyPages?: number
+  photos?: import('../../../../shared/model').GalleryPhoto[]
+  notes?: string[]
+  filter?: string
+  source: string
+  failed?: string[]
+  pending?: MissingPages
+  more?: boolean
+  total?: number
+  y: number
+}
+type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
+  album?: string
+  onSection?: (id:string)=>void
+  initialSection?: string
+  playingPage: () => void
+  request?: CatalogueRequest
+  saved?: { kind: Entity['kind'] | 'mv'; filter: string; find: (value: string) => void }
+  back: () => void
+}
+export function Discover(props: DiscoverProps) {
+  const [source, switchTo] = useState(() => {
+    if (props.request?.source) return props.request.source
+    if (props.album) return 'LZ'
+    const previous = (props.s.prefs.rememberSources && props.s.sourceMemory.discover) || 'NC'
+    if (props.initialSection && !supports(previous, props.initialSection))
+      return sourcesFor(props.initialSection)[0] || 'ALL'
+    return previous === 'ALL' || sourceManifest(previous) ? previous : installedSources[0] || 'ALL'
+  })
+  function changeSource(id: string) {
+    if (props.s.prefs.rememberSources) props.send({ type: 'rememberSource', id: 'discover', name: id })
+    switchTo(id)
+  }
+  return <Station key={source} {...props} source={source} changeSource={changeSource} />
+}
+
+function BrowseNav({
+  available,
+  active,
+  choose,
+  en
+}: {
+  available: string[][]
+  active: string
+  choose: (key: string) => void
+  en: boolean
+}) {
+  const order = ['rank', 'hotSongs', 'new', 'recommended', 'newAlbum', 'mvTop']
+  const sorted = order.flatMap((key) => available.filter(([id]) => key === id))
+  for (const entry of available) if (!order.includes(entry[0])) sorted.push(entry)
+  return (
+    <RecommendationChoices
+      sections
+      label={en ? 'Discover sections' : '推荐分类'}
+      items={sorted.map(([id, name]) => [id, name])}
+      value={active}
+      onChange={choose}
+      en={en}
+    />
+  )
+}
+function Station({
+  source,
+  request,
+  saved,
+  changeSource,
+  s,
+  send,
+  en,
+  back,
+  playingPage,
+  open,
+  album,
+  initialSection, onSection
+}: DiscoverProps & { source: string; changeSource: (id: string) => void }) {
+  const cn = (a: string, b: string) => (en ? b : a)
+  const kinds: Record<string, string> = {
+    rank: cn('榜单', 'Charts'),
+    hotSongs: cn('热门歌曲', 'Popular tracks'),
+    new: cn('新歌', 'New songs'),
+    hot: cn('精选歌单', 'Playlists'),
+    newAlbum: cn('新碟', 'Albums'),
+    singers: cn('热门歌手', 'Artists'),
+    recommended: cn('推荐歌单', 'For you'),
+    allPlaylists: cn('全部歌单', 'All playlists'),
+    rising: cn('飙升', 'Rising'),
+    hotRadio: source === 'DB' ? cn('电影与游戏', 'Movies & games') : cn('热门电台', 'Radio'),
+    newRadio: cn('新晋电台', 'New radio'),
+    program: cn('节目', 'Programs'),
+    mvTop: cn('新 MV', 'New videos'),
+    tags: cn('分类', 'Categories'),
+    saved: cn('已收藏', 'Saved')
+  }
+  const available = Object.entries(kinds).filter(([key]) => supports(source, key))
+  const [filterOpen, toggleFilter] = useState(false)
+  const [comments, setComments] = useState<CommentTarget>()
+  const [localFilter, setLocalFilter] = useState('')
+  const filter = saved?.filter ?? localFilter
+  const filterBy = saved?.find ?? setLocalFilter
+  const [selected, selectRows] = useState<number[]>([])
+  const [context, showContext] = useState<{ index: number; id: string; x: number; y: number }>()
+  const anchor = useRef(0),
+    filterInput = useRef<HTMLInputElement>(null)
+  const tabs = useRef(new Map<string, { current: Result; trail: Result[] }>())
+  // Back and tab switching restore serialized cards without another IPC call.
+  // Keep the detail count for those snapshots until a fresh result replaces it.
+  const detailCounts = useRef(new Map<string, number>())
+  const rememberCount = useCallback((info: PlaylistInfo) => {
+    const count = info.plays ?? info.item.plays
+    if (info.partial || count == null) return
+    const key = entityKey(info.item)
+    const counts = detailCounts.current
+    counts.delete(key)
+    if (counts.size >= 96) counts.delete(counts.keys().next().value!)
+    counts.set(key, count)
+  }, [])
+  const startSection = available.find(([key]) => key === initialSection)?.[0] ?? available[0][0]
+  const tab = useRef(saved ? 'saved' : startSection)
+  function remember() {
+    if (result)
+      tabs.current.set(tab.current, {
+        current: { ...result, filter, y: view.current?.scrollTop || 0 },
+        trail: history.current
+      })
+  }
+  function choose(id: string) {
+    onSection?.(id)
+    if (id === tab.current && !history.current.length && result?.kind === id) {
+      void load(id)
+      return
+    }
+    remember()
+    tab.current = id
+    const page = tabs.current.get(id)
+    if (!page) {
+      history.current = []
+      show(undefined)
+      filterBy('')
+      void load(id)
+      return
+    }
+    token.current++
+    status('')
+    wait(false)
+    error('')
+    history.current = page.trail
+    show({ ...page.current })
+    filterBy(page.current.filter || '')
+  }
+  const [retryStatus, status] = useState('')
+  const [result, show] = useState<Result>(),
+    [msg, error] = useState(''),
+    [loading, wait] = useState(false)
+  const history = useRef<Result[]>([]),
+    token = useRef(0),
+    view = useRef<HTMLDivElement>(null)
+  const captureCover = useEntityMotion(view, result, s.prefs.reduce || s.prefs.reduceListMotion)
+  const matches = (text: string) => text.toLowerCase().includes(filter.toLowerCase())
+  const liked = s.lists.find((l) => l.id === 'liked')!
+  const savedVideos =
+    result?.kind === 'saved' && (!saved || saved.kind === 'mv')
+      ? liked.ids.map((id) => s.tracks[id]).filter((t) => t?.video)
+      : []
+  const section = result?.kind ?? tab.current
+  const station = result?.source ?? source
+  const [feed, setFeed] = useState<{ kind: string; source: string; tags: string[]; failed: string[] }>()
+  const [tagRefresh, reloadTags] = useState(0)
+  const lastRefresh = useRef(0)
+  useEffect(() => {
+    if (!isRecommendation(section) || saved || request) return
+    let disposed = false
+    const force = lastRefresh.current !== tagRefresh
+    lastRefresh.current = tagRefresh
+    const update = () =>
+      void api
+        .recommendationTags(section, station, force)
+        .then((data) => {
+          if (!disposed) setFeed({ kind: section, source: station, ...data })
+        })
+        .catch(() => {
+          if (!disposed) setFeed({ kind: section, source: station, tags: [], failed: [station] })
+        })
+    update()
+    return () => {
+      disposed = true
+    }
+  }, [station, section, tagRefresh, !!saved, !!request])
+  const currentFeed = feed?.kind === section && feed.source === station ? feed : undefined
+  const categories = useMemo(
+    () =>
+      !isRecommendation(section)
+        ? []
+        : [
+            ...new Set([
+              ...recommendationTags(station, section),
+              ...(currentFeed?.tags || []),
+              ...(result?.categories || []).filter(
+                (t) => section !== 'hotRadio' || !t.startsWith('分类 - ')
+              ),
+              ...(result?.term ? [result.term] : [])
+            ])
+          ],
+    [section, station, currentFeed, result?.categories, result?.term]
+  )
+  const categoryOptions = useMemo(
+    () => [['', en ? 'Default' : '默认分类'] as const, ...categories.map((tag) => [tag, tag] as const)],
+    [categories, en]
+  )
+  const canPage =
+    !!result && (pageable(result.source, result.kind) || !!(result.term && isRecommendation(result.kind)))
+  const lyricSearch = result?.kind === 'lyricSearch'
+  const batched =
+    !!result && !filter && result.kind !== 'saved' && !result.kind.endsWith('Id') && result.kind !== 'tags'
+  const portions = batchWindow(
+    s.prefs.pageSize,
+    result?.batches ?? 1,
+    Math.max(result?.items.length ?? 0, result?.songs.length ?? 0)
+  )
+  const resultSongs: CatalogueTrack[] | undefined =
+    result?.kind === 'saved' ? savedVideos : batched ? result.songs.slice(0, portions.limit) : result?.songs
+  const songsVisible = filter
+    ? resultSongs?.filter((t) =>
+        matches([t.title, t.artist, t.album, t.source, sourceName(t.source), t.lyricHit?.text].join(' '))
+      )
+    : resultSongs
+  const ids = songsVisible?.map((t) => t.id) || []
+  const batch = selected.length
+    ? [...selected]
+        .sort((a, b) => a - b)
+        .map((i) => ids[i])
+        .filter(Boolean)
+    : ids
+  const favorites = useMemo(() => new Set(liked.ids), [liked.ids])
+  const allLiked = batch.length > 0 && batch.every((id) => favorites.has(id))
+  const appended = useRef<Result | undefined>(undefined)
+  async function moreResults(current: Result) {
+    if (batched && portions.pending) {
+      const next = { ...current, batches: portions.next, y: view.current?.scrollTop || 0 }
+      appended.current = next
+      show(next)
+      return
+    }
+    const key = ++token.current
+    const { kind, term, source } = current
+    const page = current.page + 1
+    const r = await api.discover(kind, term, page, source, false, {
+      category: current.programCategory,
+      fromPlayer: request?.fromPlayer
+    })
+    if (key !== token.current) return
+    if (r.failed?.length && !r.items.length && !r.songs.length && !r.photos?.length && !r.notes?.length)
+      throw Error('unavailable')
+    const items = appendPage(current.items, r.items, entityKey)
+    // A playlist is an ordered sequence. Identical IDs on two consecutive
+    // pages can represent two distinct positions in the same list.
+    const songs =
+      (kind === 'albumId' || kind === 'playlistId') &&
+      r.songs.length &&
+      (r.total != null || current.total != null)
+        ? [...current.songs, ...r.songs]
+        : appendPage(current.songs, r.songs, (t) => t.id)
+    const photos = r.photos ? appendPage(current.photos || [], r.photos, (t) => t.src) : current.photos
+    const notes = r.notes ? appendPage(current.notes || [], r.notes, (t) => t) : current.notes
+    const added =
+      items !== current.items ||
+      songs !== current.songs ||
+      (photos?.length || 0) > (current.photos?.length || 0) ||
+      (notes?.length || 0) > (current.notes?.length || 0)
+    const pending = missedPages(current.pending, page, r.failed)
+    const merged: Result = {
+      ...current,
+      batches: batched ? portions.next : current.batches,
+      items,
+      songs,
+      photos,
+      notes,
+      emptyPages: added ? 0 : (current.emptyPages || 0) + 1,
+      more:
+        r.more !== false &&
+        (added ||
+          !!(
+            r.more &&
+            !current.emptyPages &&
+            !r.items.length &&
+            !r.songs.length &&
+            !r.photos?.length &&
+            !r.notes?.length
+          )),
+      total: r.total ?? current.total,
+      pending,
+      failed: Object.keys(pending),
+      categories: r.categories?.length ? r.categories : current.categories,
+      page,
+      y: view.current?.scrollTop || 0
+    }
+    appended.current = merged
+    show(merged)
+  }
+  const [attempt, setAttempt] = useState<() => void>()
+  useEffect(() => {
+    if (result && appended.current === result) {
+      appended.current = undefined
+      return
+    }
+    selectRows([])
+    showContext(undefined)
+    anchor.current = 0
+  }, [result, filter, savedVideos.length])
+  async function retrySite(site: string) {
+    if (!result || loading || !result.failed?.includes(site)) return
+    const key = ++token.current
+    wait(true)
+    status('')
+    try {
+      const page = result.pending?.[site]?.[0] ?? result.page
+      const data = await api.discover(result.kind, result.term, page, site, true, {
+        fromPlayer: request?.fromPlayer,
+        category: result.programCategory
+      })
+      if (token.current !== key) return
+      if (data.failed?.includes(site)) throw Error('unavailable')
+      const pending = restoredPage(result.pending, site, page)
+      show({
+        ...result,
+        categories: data.categories?.length ? data.categories : result.categories,
+        items: appendPage(result.items, data.items, entityKey),
+        songs: appendPage(result.songs, data.songs, (t) => t.id),
+        notes: Array.from(new Set([...(result.notes || []), ...(data.notes || [])])),
+        failed: Object.keys(pending),
+        pending,
+        more:
+          result.more ||
+          (page === result.page &&
+            pageable(site, result.kind) &&
+            data.more !== false &&
+            !!(data.songs.length || data.items.length)),
+        y: view.current?.scrollTop || 0
+      })
+      if (!data.items.length && !data.songs.length && !data.notes?.length)
+        status(sourceName(site) + cn(' 没有匹配结果', ' returned no matches'))
+    } catch {
+      if (token.current === key)
+        status(sourceName(site) + cn(' 仍不可用，可再次重试', ' remains unavailable. Try again.'))
+    } finally {
+      if (token.current === key) wait(false)
+    }
+  }
+  async function load(
+    kind: string,
+    term = '',
+    page = 1,
+    name = kinds[kind],
+    push = false,
+    target = source,
+    force = false,
+    programCategory = '',
+    author?: CommentAuthor
+  ) {
+    if (push && kind.endsWith('Id') && currentEntity(result, target, kind.slice(0, -2), term)) return
+    const key = ++token.current
+    if (force && isRecommendation(kind)) reloadTags((n) => n + 1)
+    status('')
+    wait(true)
+    // Give the destination the whole pane before its request resolves. This
+    // also leaves a working Back action while loading, retrying or offline.
+    if (page === 1 && (push || (!result && (kind.endsWith('Id') || request?.name)))) {
+      if (push && result)
+        history.current = [
+          ...history.current.slice(-23),
+          { ...result, filter, y: view.current?.scrollTop || 0 }
+        ]
+      filterBy('')
+      show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false, author })
+      toggleFilter(false)
+    }
+    if (author?.local) {
+      wait(false)
+      error('')
+      return
+    }
+    setAttempt(() => () => void load(kind, term, page, name, false, target, true, programCategory, author))
+    error('')
+    try {
+      const { items, songs, notes, failed, more, total, photos, categories, album } =
+        kind === 'saved'
+          ? {
+              items: s.favorites,
+              album: undefined,
+              songs: [],
+              notes: undefined,
+              failed: undefined,
+              photos: undefined,
+              categories: undefined,
+              more: undefined,
+              total: undefined
+            }
+          : await api.discover(kind, term, page, target, force, {
+              category: programCategory,
+              fromPlayer: request?.fromPlayer
+            })
+      if (key !== token.current) return
+      if (
+        !songs.length &&
+        !items.length &&
+        !notes?.length &&
+        !photos?.length &&
+        !album &&
+        kind !== 'saved' &&
+        !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop'))) &&
+        !profileTabs(target, kind, term).length
+      ) {
+        error(
+          failed?.length
+            ? cn('未能加载 ', 'Unavailable ') + failed.map(sourceName).join(' · ')
+            : cn('没有可用内容', 'No results')
+        )
+        if (page === 1 && (isRecommendation(kind) || categories?.length))
+          show({
+            items: [],
+            songs: [],
+            kind,
+            term,
+            name,
+            page,
+            source: target,
+            y: 0,
+            more: false,
+            failed,
+            pending: missedPages(undefined, page, failed),
+            categories,
+            programCategory
+          })
+        return
+      }
+      if (kind !== 'saved') for (const item of items) detailCounts.current.delete(entityKey(item))
+      if (album) rememberCount(album)
+      filterBy('')
+      show({
+        items,
+        songs,
+        album,
+        notes,
+        failed,
+        pending: missedPages(undefined, page, failed),
+        more,
+        total,
+        photos,
+        categories,
+        programCategory,
+        author,
+        kind,
+        term,
+        page,
+        name,
+        source: target,
+        y: 0
+      })
+    } catch (e) {
+      if (key === token.current) {
+        if (page === 1 && isRecommendation(kind))
+          show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false })
+        const reason = /catalog-(\w+)/.exec(String(e))?.[1]
+        error(
+          (
+            {
+              certificate: cn('来源证书验证失败，连接已停止', 'Source certificate validation failed'),
+              restricted: cn('来源限制访问', 'Access restricted'),
+              limited: cn('请求过于频繁', 'Rate limited'),
+              timeout: cn('请求超时', 'Request timed out'),
+              offline: cn('来源地址失效', 'Endpoint unavailable'),
+              format: cn('无法解析来源数据', 'Unexpected response')
+            } as Record<string, string>
+          )[reason || ''] || cn('暂时无法加载，请重试', 'Unavailable. Try again.')
+        )
+      }
+    } finally {
+      if (key === token.current) wait(false)
+    }
+  }
+  function pop() {
+    token.current++
+    wait(false)
+    error('')
+    captureCover(view.current?.querySelector<HTMLImageElement>('.playlist-cover'))
+    const r = history.current.pop()
+    filterBy(r?.filter || '')
+    if (r) show(r)
+    else back()
+  }
+  useEffect(() => {
+    if (saved) void load('saved')
+    else if (request) void load(request.kind, request.term, 1, request.name || request.term, false, request.source, false, '', request.author)
+    else if (album && source === 'LZ') void load('lzId', album, 1, album)
+    else void load(startSection)
+    return () => {
+      token.current++
+    }
+  }, [])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        view.current?.closest('[hidden]') ||
+        document.querySelector('.popup-layer:not([inert]) > .backdrop')
+      )
+        return
+      if ((history.current.length || request || album) && e.altKey && e.key === 'ArrowLeft') {
+        e.preventDefault()
+        pop()
+      }
+      if ((entityPage || (!saved && !request)) && e.ctrlKey && e.key.toLowerCase() === 'f') {
+        toggleFilter(true)
+        e.preventDefault()
+        requestAnimationFrame(() => filterInput.current?.focus())
+      }
+      if (e.target instanceof HTMLInputElement) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+        e.preventDefault()
+        const picked=new Set(selected)
+        selectRows(ids.map((_,i)=>i).filter(i=>!picked.has(i)))
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault()
+        selectRows(ids.map((_, i) => i))
+      }
+      if (e.key === 'Escape') selectRows([])
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  function favorite(t: Entity) {
+    return s.favorites.some((x) => entityKey(x) === entityKey(t))
+  }
+  const playable = (id: string) => {
+    const t = s.tracks[id]
+    return canAttemptPlayback(t)
+  }
+  const readyIds = ids.filter(playable)
+  const playableBatch = batch.filter(playable)
+  function play(index: number, doubleClick = false) {
+    const song = songsVisible?.[index]
+    if (song?.source && !canAttemptPlayback(song)) {
+      send({ type: 'sourcePage', id: song.id })
+      return
+    }
+    if (song && playable(song.id))
+      send({ type: 'play', doubleClick, ids: readyIds, index: ids.slice(0, index).filter(playable).length })
+    if (songsVisible?.[index]?.video) playingPage()
+  }
+  const canPlay = !!playableBatch.length
+  const downloadable = batch.filter((id) => canDownload(s.tracks[id]))
+  function openTile(t: Entity, card: HTMLButtonElement) {
+    const station = t.source || 'NC',
+      kind = t.kind + 'Id'
+    if ((station === 'DB' && /^(?:book|game)_/.test(t.id)) || !supports(station, kind))
+      return send({ type: 'sourcePage', id: entityKey(t) })
+    captureCover(card.querySelector<HTMLImageElement>('img'))
+    void load(kind, t.id, 1, t.name, true, station)
+  }
+  function rowMenu(index: number, x: number, y: number) {
+    if (!selected.includes(index)) {
+      selectRows([index])
+      anchor.current = index
+    }
+    showContext({ index, id: ids[index], x, y })
+  }
+  const playingId = activeTrack(s)?.id
+  const currentRow = context && songsVisible?.[context.index]
+  function resourceMenu(t: Entity | Track) {
+    const content = resourceActions(t)
+    return (
+      content && (
+        <MenuButton title={cn('更多操作', 'More actions')} cls="resource-more" content={content}>
+          <Ellipsis />
+        </MenuButton>
+      )
+    )
+  }
+  function resourceActions(t: Entity | Track) {
+    const term = relatedTerm(t)
+    const title = cn('相关推荐', 'Related')
+    const tile = 'kind' in t
+    const videoSong = !tile && songVideoTerm(t)
+    if (tile && !t.image && !term && !canComment(t)) return null
+
+    return (
+      <>
+        {tile ? (
+          canComment(t) && (
+            <Choice icon="comment" click={() => setComments(t)}>
+              {cn('查看评论', 'Comments')}
+            </Choice>
+          )
+        ) : (
+          <TrackShortcuts track={t} jobs={s.jobs} en={en} send={send} open={open} />
+        )}
+        {!tile && videoSong && (
+          <button
+            role="menuitem"
+            onClick={() =>
+              void load(
+                'songVideosId',
+                videoSong,
+                1,
+                cn('相关视频', 'Related videos') + ' · ' + t.title,
+                true,
+                t.source
+              )
+            }
+          >
+            <Icon name="relatedVideos" />
+            <span>{cn('相关视频', 'Related videos')}</span>
+          </button>
+        )}
+        {!tile && videoParent(t) && (
+          <button
+            role="menuitem"
+            onClick={() =>
+              void load(
+                'partsId',
+                videoParent(t),
+                1,
+                cn('视频分集', 'Video parts') + ' · ' + t.title,
+                true,
+                'BI'
+              )
+            }
+          >
+            <Icon name="videoParts" />
+            <span>{cn('视频分集', 'Video parts')}</span>
+          </button>
+        )}
+        {term && (
+          <button
+            role="menuitem"
+            onClick={() =>
+              void load(
+                'related',
+                term,
+                1,
+                title + ' · ' + (tile ? t.name : t.title),
+                true,
+                t.source || 'NC'
+              )
+            }
+          >
+            <Icon name="related" />
+            <span>{title}</span>
+          </button>
+        )}
+        <ResourceMenu item={t} en={en}/>
+        {!tile && supportsSheets(t) && (
+          <button role="menuitem" onClick={() => open('sheets:' + t.id)}>
+            <Icon name="sheetMusic" />
+            <span>{cn('查看曲谱', 'Sheet music')}</span>
+          </button>
+        )}
+        {!tile && playable(t.id) && t.source && (
+          <Choice icon="external" click={() => send({ type: 'sourcePage', id: t.id })}>
+            {cn('打开来源网页', 'Open source page')}
+          </Choice>
+        )}
+      </>
+    )
+  }
+  const list =
+    result?.kind === 'saved'
+      ? s.favorites.filter((t) => !saved || saved.kind === t.kind)
+      : batched
+        ? result.items.slice(0, portions.limit)
+        : result?.items
+  const cards =
+    list?.filter(
+      (t) =>
+        !currentEntity(result, t.source || 'NC', t.kind, t.id) &&
+        matches(t.name + ' ' + t.by + ' ' + (t.source || 'NC') + ' ' + sourceName(t.source))
+    ) || []
+  const feature = result?.kind === 'rank' && !filter && cards.length >= 6
+  const detail = !!(history.current.length || request || album)
+  const entityPage = !!(
+    (history.current.length && result?.kind !== 'byTag') ||
+    album ||
+    request?.name ||
+    request?.kind.endsWith('Id')
+  )
+  const cardPreview = result?.kind.endsWith('Id')
+    ? history.current
+        .at(-1)
+        ?.items.find(
+          (item) =>
+            item.kind + 'Id' === result.kind &&
+            item.id === result.term &&
+            (item.source || 'NC') === result.source
+        )
+    : undefined
+  const previewCount = cardPreview && detailCounts.current.get(entityKey(cardPreview))
+  const preview = cardPreview && previewCount != null ? { ...cardPreview, plays: previewCount } : cardPreview
+  const albumInfo =
+    result?.album || (loading && preview?.kind === 'album' ? { item: preview, tags: [] } : undefined)
+  const pageTitle =
+    result?.kind.endsWith('Id') && (!result.name || result.name === result.term)
+      ? entityPageTitle(result.kind, result.source, result.term, en)
+      : ''
+  const playLabel = selected.length ? cn('播放选中', 'Play selected') : cn('播放全部', 'Play all')
+  const entityKind = result?.kind.match(/^(playlist|album|rank|radio)Id$/)?.[1] as
+    Entity['kind'] | undefined
+  const entity: Entity | undefined =
+    result && entityKind
+      ? (result.album?.item ?? {
+          kind: entityKind,
+          id: result.term,
+          source: result.source,
+          name: result.name || result.term,
+          by: ''
+        })
+      : undefined
+  const tools =
+    detail ||
+    msg ||
+    loading ||
+    !!result?.failed?.length ||
+    !!ids.length ||
+    canPage ||
+    !!categories.length ||
+    !!currentFeed?.failed.length
+  const active = tab.current
+  const expanded = filterOpen || !!filter
+  const closeFilter = () => {
+    filterBy('')
+    toggleFilter(false)
+  }
+  const quickFilter = (
+    <div className={'page-filter' + (expanded ? ' open' : '')}>
+      <button
+        aria-label={cn('页内筛选', 'Filter page')}
+        aria-expanded={expanded}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          if (expanded) closeFilter()
+          else {
+            toggleFilter(true)
+            requestAnimationFrame(() => filterInput.current?.focus())
+          }
+        }}
+      >
+        <ListFilter size={17} />
+      </button>
+      <input
+        ref={filterInput}
+        className="pattern"
+        aria-label={cn('筛选当前页', 'Filter current page')}
+        disabled={!expanded}
+        value={filter}
+        placeholder={cn('页内筛选', 'Filter page')}
+        onChange={(e) => filterBy(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            e.currentTarget.parentElement?.querySelector('button')?.focus()
+            closeFilter()
+          }
+        }}
+        onBlur={() => {
+          if (!filter) toggleFilter(false)
+        }}
+      />
+    </div>
+  )
+  return (
+    <>
+      <Layer portal>
+        {comments && (
+          <Comments
+            pageSize={s.prefs.commentPageSize}
+            track={comments}
+            onAuthor={(a)=>{
+              setComments(undefined)
+              void load('userId', a.id, 1, a.name, true, a.source, false, '', a)
+            }}
+            close={() => setComments(undefined)}
+            en={en}
+          />
+        )}
+      </Layer>
+      {!entityPage && !request && !saved && (
+        <>
+          <div className="explore-heading">
+            <h1>{cn('推荐', 'Discover')}</h1>
+            <div className="grow" />
+            {quickFilter}
+            <Btn
+              title={cn('刷新推荐', 'Refresh')}
+              disabled={loading}
+              click={() =>
+                result
+                  ? void load(result.kind, result.term, 1, result.name, false, result.source, true)
+                  : void load(active)
+              }
+            >
+              <RefreshCw size={16} />
+            </Btn>
+            <SourcePicker
+              value={source}
+              options={['ALL', ...installedSources]}
+              label={cn('推荐音源', 'Discover source')}
+              en={en}
+              onChange={changeSource}
+            />
+          </div>
+          <BrowseNav active={active} available={available} choose={choose} en={en} />
+        </>
+      )}
+      {result && !result.author?.local && profileTabs(result.source, result.kind, result.term).length > 0 && (
+        <div className="row categories profile-tabs">
+          {profileTabs(result.source, result.kind, result.term).map((kind) => (
+            <button
+              key={kind}
+              aria-pressed={result.kind === kind}
+              className={result.kind === kind ? 'selected' : ''}
+              onClick={() => void load(kind, result.term, 1, result.name, false, result.source)}
+            >
+              {detailTitle(kind, result.source, en, result.term)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
+      >
+        {detail && (
+          <Btn title="Back" click={pop}>
+            <ArrowLeft />
+          </Btn>
+        )}
+        {loading && <LoaderCircle size={16} />}
+        <strong
+          className={
+            !entityPage && request && result?.kind === request.kind && !msg && !retryStatus && !request.name
+              ? 'query-label'
+              : undefined
+          }
+        >
+          {msg ||
+            retryStatus ||
+            ((saved && result?.kind === 'saved') ||
+            (!detail && categories.length > 0 && result?.kind === active)
+              ? ''
+              : (result?.source && result.source !== source ? sourceName(result.source) + ' · ' : '') +
+                (pageTitle || result?.name || ''))}
+        </strong>
+        {result?.kind === 'programSearch' && !!result.categories?.length && (
+          <select
+            className="partial recommendation-category"
+            aria-label={cn('筛选节目分类', 'Filter shows')}
+            disabled={loading}
+            value={result.programCategory || ''}
+            onChange={(e) =>
+              void load(
+                result.kind,
+                result.term,
+                1,
+                result.name,
+                false,
+                result.source,
+                false,
+                e.target.value
+              )
+            }
+          >
+            <option value="">{cn('全部分类', 'All categories')}</option>
+            {result.categories.map((tag) => (
+              <option key={tag} value={tag}>
+                {result.source === 'ALL' ? sourceName('ME') + ' · ' + tag : tag}
+              </option>
+            ))}
+          </select>
+        )}
+        {categories.length > 0 && (
+          <RecommendationChoices
+            label={cn('筛选推荐分类', 'Filter recommendations')}
+            en={en}
+            items={categoryOptions}
+            value={result?.term || ''}
+            disabled={loading}
+            onChange={(term) => void load(section, term, 1, result?.name, false, station)}
+          />
+        )}
+        {!!currentFeed?.failed.length && (
+          <Btn
+            cls="retry-tags"
+            title={
+              cn('重试未加载的分类 · ', 'Retry missing categories · ') +
+              currentFeed.failed.map(sourceName).join('、')
+            }
+            click={() => reloadTags((n) => n + 1)}
+          >
+            <RefreshCw size={15} />
+          </Btn>
+        )}
+        {result &&
+          ((result.source === 'DT' && result.kind === 'albumId') ||
+            (result.source === 'DB' && ['radioId', 'radioPostersId'].includes(result.kind))) && (
+            <Btn
+              title={cn('打开来源网页', 'Open source page')}
+              click={() =>
+                send({
+                  type: 'sourcePage',
+                  id: entityKey({
+                    source: result.source,
+                    kind: result.source === 'DT' ? 'album' : 'radio',
+                    id: result.term
+                  })
+                })
+              }
+            >
+              <ArrowUpRight />
+            </Btn>
+          )}
+        {!msg && !!result?.failed?.length && (
+          <select
+            className="partial failed-sources"
+            title={
+              result.failed.length + cn(' 个来源失败 · 单独重试', ' failed sources · Retry individually')
+            }
+            disabled={loading}
+            aria-label={cn('单独重试', 'Retry source')}
+            value=""
+            onChange={(e) => {
+              const key = e.target.value
+              if (key) void retrySite(key)
+            }}
+          >
+            <option disabled value="">
+              {cn('重试', 'Retry')} · {result.failed.length}
+            </option>
+            {result.failed.map((key) => (
+              <option value={key} key={key} className="source-option" style={sourceIcon(key)}>
+                {sourceName(key)}
+              </option>
+            ))}
+          </select>
+        )}
+        {msg && (
+          <button className="pill" onClick={attempt}>
+            {cn('重试', 'Retry')}
+          </button>
+        )}
+        {entity && canComment(entity) && (
+          <Btn title={cn('查看评论', 'Comments')} click={() => setComments(entity)}>
+            <MessageSquareText size={17} />
+          </Btn>
+        )}
+        {(request || entityPage) && result && !result.author?.local && quickFilter}
+        <div className="grow" />
+        {!!ids.length && canPlay && (
+          <>
+            {selected.length > 0 && <small>{selected.length}</small>}
+            <Btn
+              cls={entityPage ? 'entity-play' : ''}
+              title={playLabel}
+              click={() => send({ type: 'play', ids: playableBatch, index: 0 })}
+            >
+              <Icon name="playList" />
+              {entityPage && <span>{playLabel}</span>}
+            </Btn>
+            <Btn
+              title={selected.length ? cn('选中项入队', 'Append selected') : cn('全部入队', 'Append')}
+              click={() => send({ type: 'append', ids: playableBatch })}
+            >
+              <ListPlus />
+            </Btn>
+            {!!selected.length && (
+              <MenuButton
+                title={cn('选中项操作', 'Selection actions')}
+                content={
+                  <>
+                    <Choice icon={allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
+                      {allLiked ? cn('取消收藏选中项', 'Unfavorite selection') : cn('收藏选中项', 'Favorite selection')}
+                    </Choice>
+                    <button
+                      role="menuitem"
+                      disabled={!downloadable.length}
+                      onClick={() => downloadable.forEach((id) => send({ type: 'download', id }))}
+                    >
+                      <Download />
+                      <span>{cn('下载选中项', 'Download selection')}</span>
+                    </button>
+                  </>
+                }
+              >
+                <Ellipsis />
+              </MenuButton>
+            )}
+          </>
+        )}
+      </div>
+      <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}>
+        {result &&
+          result.kind.startsWith('artist') &&
+          result.kind.endsWith('Id') &&
+          result.source !== 'DB' && (
+            <PlaylistHeader
+              preview={preview}
+              onInfo={rememberCount}
+              artist
+              key={'artist-' + result.source + '-' + result.term}
+              s={s}
+              send={send}
+              en={en}
+              source={result.source}
+              id={result.term}
+              name={result.name || result.term}
+              related={
+                ['NC', 'KG', 'QQ'].includes(result.source)
+                  ? () =>
+                      void load(
+                        'related',
+                        'artist.' + result.term,
+                        1,
+                        cn('相似歌手', 'Similar artists') + ' · ' + result.name,
+                        true,
+                        result.source
+                      )
+                  : undefined
+              }
+            />
+          )}
+        {result?.kind === 'albumId' && albumInfo && (
+          <CollectionHeader
+            key={'album-' + result.source + '-' + result.term}
+            s={s}
+            send={send}
+            en={en}
+            source={result.source}
+            id={result.term}
+            name={result.name || result.term}
+            info={albumInfo}
+            loading={loading}
+            owner={(id, name) => void load('artistId', id, 1, name, true, result.source)}
+            refresh={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}
+          />
+        )}
+        {result &&
+          result.kind.startsWith('radio') &&
+          result.kind.endsWith('Id') &&
+          result.source !== 'DB' && (
+            <PlaylistHeader
+              preview={preview}
+              onInfo={rememberCount}
+              radio
+              key={'radio-' + result.source + '-' + result.term}
+              s={s}
+              send={send}
+              en={en}
+              source={result.source}
+              id={result.term}
+              name={result.name || result.term}
+              related={
+                result.source === 'ME'
+                  ? () =>
+                      void load(
+                        'related',
+                        'radio.' + result.term,
+                        1,
+                        cn('相似广播剧', 'Related dramas') + ' · ' + result.name,
+                        true,
+                        result.source
+                      )
+                  : undefined
+              }
+              owner={(id, name) => void load('userId', id, 1, name, true, result.source)}
+            />
+          )}
+        {result?.author?.local && <CommentProfile author={result.author} en={en}/>}
+        {result && !result.author?.local && result.kind.startsWith('user') && result.kind.endsWith('Id') && (
+          <PlaylistHeader
+            preview={preview}
+            onInfo={rememberCount}
+            user
+            commentAvatar={result.author?.avatar}
+            key={'user-' + result.source + '-' + result.term}
+            s={s}
+            send={send}
+            en={en}
+            source={result.source}
+            id={result.term}
+            name={result.name || result.term}
+          />
+        )}
+        {(result?.kind === 'playlistId' || result?.kind === 'playlistSubscribersId') && (
+          <PlaylistHeader
+            preview={preview}
+            onInfo={rememberCount}
+            key={result.source + '-' + result.term}
+            related={
+              result.source === 'NC'
+                ? () =>
+                    void load(
+                      'related',
+                      'playlist.' + result.term,
+                      1,
+                      cn('相似歌单', 'Similar playlists') + ' · ' + result.name,
+                      true,
+                      result.source
+                    )
+                : undefined
+            }
+            s={s}
+            send={send}
+            en={en}
+            source={result.source}
+            id={result.term}
+            name={result.name || result.term}
+            owner={(id, name) => void load('userId', id, 1, name, true, result.source)}
+          />
+        )}
+        {result?.photos && (
+          <Gallery
+            key={result.source + result.kind + result.term}
+            photos={result.photos}
+            name={result.name}
+            en={en}
+            filter={filter}
+          />
+        )}
+        {!result && loading && (
+          <div aria-hidden className="album-skeletons">
+            {Array.from({ length: 8 }, (_, i) => (
+              <i key={i} />
+            ))}
+          </div>
+        )}
+        <div className={'tiles' + (feature ? ' featured-grid' : '')}>
+          {result?.notes?.filter(matches).map((tag) => (
+            <button
+              className="pill"
+              key={tag}
+              onClick={() => void load('byTag', tag, 1, tag, true, result.source)}
+            >
+              {tag}
+            </button>
+          ))}
+          {cards.map((t, index) => {
+            const hero = feature && index < 3
+            const url = t.image ? 'light://art/tile-' + entityKey(t) : fallback
+            const number = (n: number) => localizedCount(n, en)
+            const subtitle = [
+              (saved || source === 'ALL' || t.source !== source || !t.by) && sourceName(t.source),
+              t.catalogueMatch && cn('目录匹配', 'Catalogue match'),
+              t.suggestion && cn('搜索建议', 'Suggestion'),
+              t.trackCount != null && cn(number(t.trackCount) + ' 首', number(t.trackCount) + ' tracks'),
+              t.userStats?.fans != null &&
+                cn(number(t.userStats.fans) + ' 粉丝', number(t.userStats.fans) + ' followers'),
+              t.userStats?.works != null &&
+                cn(number(t.userStats.works) + ' 作品', number(t.userStats.works) + ' works'),
+              t.by
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            return (
+              <Fragment key={entityKey(t)}>
+                {feature && index === 3 && (
+                  <h2 className="other-charts">
+                    <LayoutGrid size={17} />
+                    {cn('更多榜单', 'More charts')}
+                  </h2>
+                )}
+                <div className={'tile' + (hero ? ' chart-feature' : '')}>
+                  <button
+                    onMouseDown={selectLinkText}
+                    onClick={(e) => {
+                      if (!selectedTextIn(e)) openTile(t, e.currentTarget)
+                    }}
+                    title={
+                      t.userStats || t.trackCount != null
+                        ? [
+                            t.name,
+                            subtitle,
+                            t.userStats?.following != null &&
+                              cn('关注 ' + t.userStats.following, 'Following ' + t.userStats.following),
+                            t.userStats?.gender === 'male'
+                              ? cn('男', 'Male')
+                              : t.userStats?.gender === 'female'
+                                ? cn('女', 'Female')
+                                : undefined
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : undefined
+                    }
+                  >
+                    {hero && (
+                      <span
+                        className="chart-wash"
+                        aria-hidden
+                        style={{ backgroundImage: 'url(' + JSON.stringify(url) + ')' }}
+                      />
+                    )}
+                    <span className="tile-art">
+                      <img
+                        loading="lazy"
+                        data-entity-key={entityKey(t)}
+                        src={url}
+                        alt=""
+                        onError={(e) => {
+                          if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
+                        }}
+                      />
+                      <span className="cover-stats">
+                        <PlayCount value={detailCounts.current.get(entityKey(t)) ?? t.plays} en={en} />
+                      </span>
+                    </span>
+                    <strong>{t.name}</strong>
+                    <small>{subtitle}</small>
+                    {hero && <ArrowUpRight size={18} aria-hidden />}
+                  </button>
+                  {resourceMenu(t)}
+                  <Btn
+                    title={cn('收藏资源', 'Favorite')}
+                    click={() => send({ type: 'favorite', key: entityKey(t) })}
+                  >
+                    <Heart fill={favorite(t) ? 'currentColor' : 'none'} />
+                  </Btn>
+                </div>
+              </Fragment>
+            )
+          })}
+        </div>
+        {!!result &&
+          !loading &&
+          !msg &&
+          !songsVisible?.length &&
+          !cards.length &&
+          !result.author?.local &&
+          !result.notes?.some(matches) &&
+          !result.photos?.length &&
+          (result.kind === 'saved' && !filter ? (
+            <div className="empty saved-empty">
+              <Heart size={34} />
+              <h2>{cn('还没有收藏', 'No favorites yet')}</h2>
+              <p>
+                {cn(
+                  '在推荐页或搜索结果中点击心形图标，即可在这里查看。',
+                  'Use the heart in Discover or Search to save favorites here.'
+                )}
+              </p>
+            </div>
+          ) : (
+            <p>{cn('没有匹配的内容', 'No matching items')}</p>
+          ))}
+        {context && currentRow && currentRow.id === context.id && (
+          <PopupMenu
+            cls="discovery-context"
+            label={cn('曲目操作', 'Track actions')}
+            anchor={context}
+            close={() => showContext(undefined)}
+          >
+            {playable(currentRow.id) && (
+              <Choice icon="play" click={() => play(context.index)}>
+                {cn('播放', 'Play')}
+              </Choice>
+            )}
+            {!!playableBatch.length && (
+              <>
+                <Choice icon="playNext" click={() => send({ type: 'insert', ids: playableBatch })}>
+                  {cn('下一首播放', 'Play next')}
+                </Choice>
+                <Choice icon="append" click={() => send({ type: 'append', ids: playableBatch })}>
+                  {cn('追加到队尾', 'Append')}
+                </Choice>
+              </>
+            )}
+            <Choice icon={allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
+              {cn('切换收藏', 'Toggle favorite')}
+            </Choice>
+            {s.lists.length > 2 && (
+              <Submenu icon="addToPlaylist" label={cn('添加到歌单', 'Add to playlist')}>
+                {s.lists.slice(2).map((list) => (
+                  <button
+                    role="menuitem"
+                    key={list.id}
+                    onClick={() => send({ type: 'addTo', ids: batch, list: list.id })}
+                  >
+                    <Icon name="playlistFolder" />
+                    <span>{list.title}</span>
+                  </button>
+                ))}
+              </Submenu>
+            )}
+            <hr />
+            {batch.length === 1 ? (
+              <><button role="menuitem" onClick={()=>{
+                const picked=new Set(selected)
+                selectRows(ids.map((_,i)=>i).filter(i=>!picked.has(i)))
+              }}><Icon name="reverse"/>{cn('反选当前列表','Invert selection')}</button>{resourceActions(currentRow)}</>
+            ) : (
+              <button
+                role="menuitem"
+                disabled={!downloadable.length}
+                onClick={() => downloadable.forEach((id) => send({ type: 'download', id }))}
+              >
+                <Download />
+                {cn('下载选中曲目', 'Download selection')} · {downloadable.length}
+              </button>
+            )}
+          </PopupMenu>
+        )}
+        <div className={songsVisible?.some((t) => t.video) ? 'video-grid' : 'song-results'}>
+          {songsVisible?.map((t, i) => (
+            <div
+              key={t.id + i}
+              tabIndex={0}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                e.currentTarget.focus({ preventScroll: true })
+                rowMenu(i, e.clientX, e.clientY)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+                  e.preventDefault()
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  rowMenu(i, rect.left + 32, rect.top + rect.height / 2)
+                }
+              }}
+              className={
+                'resource-song' +
+                (t.video ? ' video-card' : lyricSearch ? ' row lyric-result' : ' row') +
+                (selected.includes(i) ? ' selected' : '')
+              }
+              onMouseDown={(e) => {
+                if (e.shiftKey && e.button === 0) e.preventDefault()
+              }}
+              onClick={(e) => {
+                if (selectedTextIn(e)) return
+                const button = (e.target as Element).closest('button')
+                if (button && !(button.classList.contains('video-poster') && (e.ctrlKey || e.shiftKey)))
+                  return
+                if (e.shiftKey)
+                  selectRows(
+                    ids
+                      .map((_, j) => j)
+                      .filter((j) => j >= Math.min(anchor.current, i) && j <= Math.max(anchor.current, i))
+                  )
+                else {
+                  anchor.current = i
+                  selectRows(
+                    e.ctrlKey
+                      ? selected.includes(i)
+                        ? selected.filter((j) => j !== i)
+                        : [...selected, i]
+                      : [i]
+                  )
+                }
+              }}
+              onDoubleClick={(e) => {
+                if (!(e.target as Element).closest('button')) play(i, true)
+              }}
+            >
+              {t.video ? (
+                <button
+                  className="video-poster"
+                  title={playable(t.id) ? 'Play' : cn('在来源网站打开', 'Open source page')}
+                  aria-label={
+                    (playable(t.id) ? cn('播放', 'Play') : cn('在来源网站打开', 'Open source page')) +
+                    ' · ' +
+                    t.title
+                  }
+                  onClick={(e) => {
+                    if (!e.ctrlKey && !e.shiftKey && e.detail < 2) play(i)
+                  }}
+                >
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    alt=""
+                    src={t.cover || fallback}
+                    onError={(e) => {
+                      if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
+                    }}
+                  />
+                  <span className="video-launch">
+                    {playable(t.id) ? <Play fill="currentColor" /> : <ExternalLink />}
+                  </span>
+                  <span className="cover-stats">
+                    <PlayCount value={s.tracks[t.id]?.plays ?? t.plays ?? t.videoPlays} en={en} video />
+                    <small>{duration(t.duration)}</small>
+                  </span>
+                </button>
+              ) : lyricSearch ? (
+                <button
+                  className="lyric-cover"
+                  aria-label={
+                    (playable(t.id) ? cn('播放', 'Play') : cn('在来源网站打开', 'Open source page')) +
+                    ' · ' +
+                    t.title
+                  }
+                  onClick={(e) => {
+                    if (e.detail < 2) play(i)
+                  }}
+                >
+                  {t.cover && (
+                    <img
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      src={t.cover}
+                      onError={(e) => {
+                        e.currentTarget.hidden = true
+                      }}
+                    />
+                  )}
+                  {playable(t.id) ? <Play fill="currentColor" /> : <ExternalLink />}
+                </button>
+              ) : (
+                <Btn
+                  title={playable(t.id) ? 'Play' : cn('在来源网站打开', 'Open source page')}
+                  click={() => play(i)}
+                >
+                  {playable(t.id) ? <Play /> : <ExternalLink />}
+                </Btn>
+              )}
+
+              <div className="song grow">
+                <strong data-tip={t.title}>{t.title}</strong>
+                <span>
+                  <TrackLinks
+                    page={result}
+                    track={t}
+                    en={en}
+                    navigate={(target) =>
+                      void load(target.kind, target.term, 1, target.name, true, target.source)
+                    }
+                  />
+                </span>
+              </div>
+              {!t.video && (
+                <TrackBadges
+                  track={s.tracks[t.id] ?? t}
+                  playMv={() => send({ type: 'playMv', id: t.id })}
+                  quality={t.id === playingId ? s.actualQuality : undefined}
+                  en={en}
+                />
+              )}
+              <div className={t.video ? 'video-actions' : 'song-actions'}>
+                {!t.video && (
+                  <span className="song-stats">
+                    <PlayCount value={s.tracks[t.id]?.plays ?? t.plays} en={en} />
+                    <small>{duration(t.duration)}</small>
+                  </span>
+                )}
+                <Btn
+                  cls="save-resource"
+                  title={
+                    favorites.has(t.id) ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')
+                  }
+                  click={() => send({ type: 'like', ids: [t.id] })}
+                >
+                  <Heart fill={favorites.has(t.id) ? 'currentColor' : 'none'} />
+                </Btn>
+                {playable(t.id) && (
+                  <Btn
+                    title={cn('添加到播放队列', 'Append')}
+                    click={() => send({ type: 'append', ids: [t.id] })}
+                  >
+                    <ListPlus />
+                  </Btn>
+                )}
+                {resourceMenu(t)}
+              </div>
+              {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} />}
+            </div>
+          ))}
+        </div>
+        {result &&
+          !loading &&
+          !msg &&
+          ((batched && portions.pending) ||
+            (canPage &&
+              result.more !== false &&
+              result.page < 500 &&
+              !(result.items.length && result.items.every((t) => t.suggestion)))) && (
+            <LazyTail
+              key={JSON.stringify([result.kind, result.source, result.term, result.page, result.batches])}
+              fill={batched && portions.short && result.more === true && !result.failed?.length}
+              en={en}
+              auto={
+                !filter &&
+                (result.more === true ||
+                  !result.failed?.length ||
+                  result.items.length + result.songs.length >= 8)
+              }
+              load={() => moreResults(result)}
+            />
+          )}
+      </div>
+    </>
+  )
+}

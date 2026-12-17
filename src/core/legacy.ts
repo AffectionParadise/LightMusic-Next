@@ -1,3 +1,5 @@
+import { javaDeskPlacement } from './desktop'
+import { entityPlays } from '../shared/playCount'
 import { audioLevels } from '../shared/quality'
 import { videoHeights } from '../shared/sources'
 import { legacyDownload } from '../shared/download'
@@ -5,6 +7,9 @@ import { inflateSync } from 'node:zlib'
 import { basename, extname, isAbsolute } from 'node:path'
 import { createHash } from 'node:crypto'
 import { readBehavior } from './behavior'
+import { javaPage } from './libraryPage'
+import { javaDesigns } from './javaDesigns'
+import { javaBackground } from './javaBackground'
 import { spectrumId } from './spectrum'
 import { legacyEffects } from '../shared/effects'
 import { picture } from '../shared/picture'
@@ -41,6 +46,7 @@ export function resourceFavorites(raw: RecordData) {
         kind,
         id: String(record.id),
         name: String(record.name || record.nickname || record.id),
+        plays: entityPlays(sources[Number(record.source)], kind, record),
         by: String(record.artist || record.creator || ''),
         image:
           picture(record.coverImgUrl) ||
@@ -185,9 +191,19 @@ export function decode(file: Buffer, packed: boolean) {
     }
     liked.ids.push(...mvIds)
   }
-  const queue = entries(convert(raw.playQueue)),
-    history = convert(raw.history)
-  const current = queue[Number(raw.currSong)]?.key ?? ''
+  // Java stores an occurrence index, including records which may fail conversion.
+  const selected =
+    typeof raw.currSong === 'number' || (typeof raw.currSong === 'string' && /^\d+$/.test(raw.currSong))
+      ? Number(raw.currSong)
+      : -1
+  let current = ''
+  const queue = array(raw.playQueue).flatMap((item, index) => {
+    const row = entries(convert([item]))
+    if (index === selected && row.length) current = row[0].key
+    return row
+  })
+  const history = convert(raw.history)
+  const position = Number(raw.playbackPosition)
   const prefs: Partial<Prefs> = {}
   if (typeof raw.volume === 'number') prefs.volume = raw.volume / 100
   if (typeof raw.isMute === 'boolean') prefs.mute = raw.isMute
@@ -199,7 +215,15 @@ export function decode(file: Buffer, packed: boolean) {
   if (typeof raw.showSpectrum === 'boolean') prefs.spectrum = raw.showSpectrum
   const jobs: Job[] = []
   const favorites: Entity[] = []
-  if (obj(raw.audioEffects)) legacyEffects(raw.audioEffects, prefs)
+  const designs = javaDesigns(raw)
+  if (obj(raw.audioEffects)) {
+    legacyEffects(raw.audioEffects, prefs)
+    const preset = designs.presets.find((p) => p.name === designs.active)
+    if (preset && !obj(raw.audioEffects.equalizer)) {
+      const { parametric, eq, peaks, centers, widths } = preset.values
+      Object.assign(prefs, { parametric, eq, peaks, centers, widths })
+    }
+  }
   const flags = {
     miniPin: 'miniTop',
     miniHide: 'miniHide',
@@ -264,6 +288,11 @@ export function decode(file: Buffer, packed: boolean) {
     (v): v is string => typeof v === 'string' && v.length <= 200
   )
   const behavior = readBehavior(raw, prefs)
+  const backgrounds = javaBackground(raw)
+  if (backgrounds.scenes.home) {
+    prefs.blur = backgrounds.scenes.home.blur
+    prefs.shade = backgrounds.scenes.home.shade
+  }
   const bounds: Partial<Record<'mini' | 'desktop', import('./layout').Rect>> = {}
   for (const key of ['mini', 'desktop'] as const) {
     const prefix = key === 'mini' ? 'mini' : 'desktopLyric',
@@ -280,6 +309,9 @@ export function decode(file: Buffer, packed: boolean) {
         height: key === 'mini' ? 88 : 136
       }
   }
+  const deskPosition = javaDeskPlacement(raw.desktopLyricView, bounds.desktop)
+  if (deskPosition) bounds.desktop = deskPosition
+  else delete bounds.desktop
   favorites.push(...resourceFavorites(raw))
   const other = Object.fromEntries(
     Object.entries(raw).filter(
@@ -288,6 +320,10 @@ export function decode(file: Buffer, packed: boolean) {
   )
   return {
     ...behavior,
+    navigation: javaPage(raw,lists),
+    catalogs: array(raw.catalogs),
+    designs,
+    backgrounds,
     tracks,
     jobs,
     bounds,
@@ -297,7 +333,7 @@ export function decode(file: Buffer, packed: boolean) {
     queue,
     current,
     history,
-    time: Math.max(0, Number(raw.playbackPosition) || 0),
+    time: current && Number.isFinite(position) ? Math.max(0, position) : 0,
     prefs,
     skipped,
     other
@@ -316,8 +352,29 @@ export function backup(
     out.audioDownQuality = audioLevels.indexOf(prefs.downloadQuality)
     out.videoPlayQuality = videoHeights.indexOf(prefs.mvQuality)
     out.videoDownQuality = videoHeights.indexOf(prefs.mvDownloadQuality)
+    out.playbackPreferences = {
+      ...(obj(extra.playbackPreferences) ? extra.playbackPreferences : {}),
+      transition: prefs.transition.toUpperCase(),
+      fadeSeconds: prefs.crossfadeSeconds,
+      preload: prefs.preload,
+      smoothPause: prefs.smoothPause,
+      fadeStop: prefs.fadeStop,
+      rememberPosition: prefs.savePosition,
+      autoResume: prefs.autoResume,
+      keepEffects: prefs.keepEffects
+    }
+    out.behavior = {
+      ...(obj(extra.behavior) ? extra.behavior : {}),
+      pageSize: prefs.pageSize,
+      comments: prefs.commentPageSize
+    }
     out.mediaNetwork = {
       ...(obj(extra.mediaNetwork) ? extra.mediaNetwork : {}),
+      retries: prefs.connectionRetries,
+      timeout: prefs.mediaTimeout,
+      bufferMiB: prefs.bufferMiB,
+      bufferSeconds: prefs.bufferSeconds,
+      diskCache: prefs.diskCache,
       preferLossless: prefs.preferLossless
     }
   }
@@ -331,7 +388,15 @@ export function backup(
           const source = sources.indexOf(f.source || 'NC')
           const old = records.find((v) => Number(v.source) === source && String(v.id) === f.id)
           return (
-            old || { source, id: f.id, name: f.name, artist: f.by, creator: f.by, coverImgUrl: f.image }
+            old || {
+              source,
+              id: f.id,
+              name: f.name,
+              artist: f.by,
+              creator: f.by,
+              coverImgUrl: f.image,
+              playCount: f.plays
+            }
           )
         })
       out[key] = [...visible, ...records.filter((r) => !visibleResource(r))]

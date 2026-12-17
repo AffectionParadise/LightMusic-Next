@@ -1,8 +1,9 @@
+import { javaRoot } from './java-root.mjs'
 // Import only the upstream files recorded in the reference Git tree.
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
-const root = 'LightMusic-Java/',
+const root = javaRoot() + '/',
   r = 'src/main/resources/'
 const read = (file) => fs.readFileSync(root + file, 'utf8')
 const files = execFileSync(
@@ -13,11 +14,9 @@ const files = execFileSync(
     'ls-files',
     '-z',
     '--',
-    'third-party/folia/folia-v0.8.2.tar.gz',
     'third-party/folia/mods',
     'theme',
     r + 'gstreamer',
-    r + 'folia/LICENSE',
     r + 'META-INF/lightmusic',
     'icon/brand',
     'LICENSE'
@@ -70,7 +69,9 @@ const themes = JSON.parse(read('theme/presets.json')).presets.map((t) => ({
     .split('/')
     .pop()
 }))
-if (styles.length !== 57 || themes.length !== 19 || styles.some((x) => !x.zh))
+// Electron tracks the Folia snapshot independently of the Java resource bundle.
+if (!styles.some((style) => style.id === 'tune')) styles.splice(1, 0, { id: 'tune', zh: '调谐', en: 'Tune' })
+if (styles.length !== 58 || themes.length !== 19 || styles.some((x) => !x.zh))
   throw Error(JSON.stringify(styles))
 fs.mkdirSync('src/shared', { recursive: true })
 fs.writeFileSync('src/shared/catalog.json', JSON.stringify({ themes, styles }, null, 2))
@@ -83,8 +84,9 @@ const sources = Array.from(
   read(pkg + 'catalog/source/NetResourceSource.java').matchAll(/int (\w+) = (\d+);/g),
   ([, key, i]) => [key, i]
 )
+fs.mkdirSync('docs/architecture', { recursive: true })
 fs.writeFileSync(
-  'docs/sources.md',
+  'docs/architecture/sources.md',
   '# 原版来源与能力索引\n\n来自 SourceSupported 与 NetResourceSource。此表只表示 Java 版声明的能力，Electron 接入和实测状态见 progress.md。\n\n| ID | 来源 | 原版能力 |\n|---|---|---|\n' +
     sources
       .map(

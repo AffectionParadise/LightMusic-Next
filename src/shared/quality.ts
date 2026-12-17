@@ -4,7 +4,13 @@ export const audioLevels = [128000, 192000, 320000, 999000, 'hires', 'atmosphere
 export type AudioLevel = (typeof audioLevels)[number]
 // "level" is the request to replay. "tier" is the rendition it actually delivered.
 export type VerifiedQuality = { level: AudioLevel; tier: AudioLevel; label: string }
-export type SourceProbe = { label: string; level: AudioLevel; verified: VerifiedQuality[] }
+export type SourceProbe = {
+  label: string
+  level: AudioLevel
+  verified: VerifiedQuality[]
+  via?: string
+  duration?: number
+}
 
 export function qualityName(tier: AudioLevel, en: boolean) {
   if (typeof tier === 'number' && tier < 999000) return tier / 1000 + ' kbps'
@@ -36,6 +42,9 @@ export function sourceLevels(source?: string): readonly AudioLevel[] {
       return ['hires', 999000, 320000, 128000]
     case 'QS':
       return ['hires', 999000, 320000, 192000, 128000]
+    case 'BI':
+    case 'FA':
+    case 'XM':
     case 'LZ':
       return [128000]
     default:
@@ -87,6 +96,7 @@ export function qualityInfo(track: Input, delivered?: string) {
   if (track.source) {
     const current = streamTier(delivered)
     if (current) return { tier: current, origin: 'playing' as const }
+    if (delivered) return // An unmeasured live stream must not inherit a catalogue or historical badge.
     const advertised = qualityType(track.qualityType)
     if (advertised !== undefined) return { tier: catalogueMarks[advertised], origin: 'catalogue' as const }
     const last = streamTier(track.lastQuality)

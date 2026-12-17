@@ -18,6 +18,7 @@ export const sound = {
   centers: [80, 250, 1000, 4000, 12000],
   widths: [80, 200, 800, 2500, 6000],
   fir: false,
+  firLatency: 0,
   taps: [1],
   fade: 0,
   autoRate: true,
@@ -37,6 +38,7 @@ export function resetTrackEffects(p: typeof sound) {
   Object.assign(p, sound, { replay, albumGain, autoRate, rate, fade, effectsOn })
 }
 export const limits: Partial<Record<keyof typeof sound, [number, number]>> = {
+  firLatency: [0, 256],
   pitch: [-12, 12],
   echoDelay: [200, 900],
   echoFeedback: [0, 65],
@@ -56,7 +58,7 @@ export const curves = {
   taps: [0, -8, 8]
 }
 export type CurveName = keyof typeof curves
-export function validCurve(k: CurveName, a: unknown) {
+export function validCurve(k: CurveName, a: unknown): a is number[] {
   const [length, min, max] = curves[k]
   return (
     Array.isArray(a) &&
@@ -116,5 +118,9 @@ export function legacyEffects(saved: Record<string, unknown>, target: Record<str
       if (validCurve(k as CurveName, eq[field])) target[k] = eq[field]
     }
   }
-  if (validCurve('taps', saved.fir)) target.taps = saved.fir
+  if (validCurve('taps', saved.fir)) {
+    target.taps = saved.fir
+    const n=Number(saved.firLatency)
+    target.firLatency=Number.isInteger(n) && n>=0 && n<saved.fir.length ? n : 0
+  }
 }

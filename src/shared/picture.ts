@@ -1,3 +1,53 @@
+// Only the large player artwork opts in. Never rewrite a signed URL, an
+// artist portrait, an MV still or a host that was not already registered.
+export function largeCover(src?: string) {
+  return src?.startsWith('light://art/KW-') && !src.includes('?') ? src + '?large' : src
+}
+// Some Kuwo catalogue URLs still use an HTTP-only alias. The same image
+// path is served over TLS by the matching numbered Kuwo image host.
+function secureArtwork(src: string) {
+  return src.replace(/^(https:\/\/img[1-4])\.kwcdn\.kuwo\.cn(\/star\/)/i, '$1.kuwo.cn$2')
+}
+export function artworkCandidates(src: string, large: boolean) {
+  src = secureArtwork(src)
+  const size = /^https:\/\/img\d*\.kuwo\.cn\/star\/albumcover\/(\d+)\/[\w./-]+$/i.exec(src)?.[1]
+  if (!large || !size || Number(size) >= 1000) return [src]
+  return [
+    ...[1000, 500]
+      .filter((n) => n > Number(size))
+      .map((n) => src.replace('/albumcover/' + size + '/', '/albumcover/' + n + '/')),
+    src
+  ]
+}
+// Resolve larger images only when opening a portrait. Leave unknown and
+// signed paths untouched and keep the original as the final fallback.
+export function avatarCandidates(src: string) {
+  const u = URL.parse(src)
+  if (!u || avatarPicture(src) !== src) return [src]
+  const { hostname: host, pathname: path } = u
+  if (host === 'thirdqq.qlogo.cn' && path === '/g' && Number(u.searchParams.get('s')) < 640 && Number(u.searchParams.get('s')) > 0)
+    u.searchParams.set('s', '640')
+  else if (/^pic\d*\.y\.qq\.com$/.test(host) && path.startsWith('/qqmusic/avatar/'))
+    u.pathname = path.replace(/\/(?:40|64|90|100|140|300)$/, '/640')
+  else if (/^(?:thirdwx|wx|thirdqq)\.qlogo\.cn$/.test(host))
+    u.pathname = path.replace(/\/(?:46|64|96|100|132)$/, '/0')
+  else if (host.endsWith('.kugou.com') || host.endsWith('.kgimg.com'))
+    u.pathname = path.replace(/^\/kugouicon\/[1-9]\d*\//, '/kugouicon/0/').replace(/(\.(?:jpe?g|png))_\d+x\d+\.(?:jpe?g|png)$/i, '$1')
+  else if (host.endsWith('.xmcdn.com'))
+    u.pathname = path.replace(/!op_type=.*$/, '')
+  else if (host.endsWith('.hdslb.com'))
+    u.pathname = path.replace(/@[^/]+$/, '')
+  if (u.href === src || avatarPicture(u.href) !== u.href) return [src]
+  return [u.href, src]
+}
+// Only classify known raster signatures. Some chart CDNs return PNG or JPEG
+// with a generic download MIME type. Never pass arbitrary content through.
+export function rasterMime(data: Uint8Array) {
+  const matches = (bytes: number[], offset = 0) => bytes.every((b, i) => data[offset + i] === b)
+  if (matches([137, 80, 78, 71, 13, 10, 26, 10])) return 'image/png'
+  if (matches([255, 216, 255])) return 'image/jpeg'
+  if (matches([82, 73, 70, 70]) && matches([87, 69, 66, 80], 8)) return 'image/webp'
+}
 // Imported Java collections and live results use the same provider allowlist.
 export function picture(value: unknown) {
   return providerImage(value, false)
@@ -27,11 +77,23 @@ function providerImage(value: unknown, avatar: boolean) {
     u.username ||
     u.password ||
     u.port ||
-    (!(avatar && avatarHosts.has(u.hostname)) &&
+    (!(avatar && (avatarHosts.has(u.hostname) ||
+        (['www.hifiti.net', 'www.gggmusic.com'].includes(u.hostname) && u.pathname.startsWith('/upload/avatar/')))) &&
       !/(^|\.)(music\.126\.net|kgimg\.com|kugou\.com|gtimg\.cn|y\.qq\.com|kuwo\.cn|migu\.cn|missevan\.com|static\.maoercdn\.com|hdslb\.com|xmcdn\.com|lizhinb\.com|doubanio\.com|duitang\.com|dtstatic\.com|91q\.com|img\d{2}\.dmhmusic\.com|yinyuetai\.com|bdstatic\.com|douyinpic\.com)$/i.test(
         u.hostname
       ))
   )
     return
-  return u.origin + u.pathname
+  // QQ uses /g as a lookup endpoint. Its parameters identify the picture.
+  // Keep them on this host and route only, never for generic cover URLs.
+  if (avatar && u.hostname === 'thirdqq.qlogo.cn' && u.pathname === '/g') {
+    const query = new URLSearchParams()
+    for (const key of ['b', 'k', 'kti', 's', 't']) {
+      const value = u.searchParams.get(key)
+      if (value) query.set(key, value)
+    }
+    if (!query.has('k')) return
+    return u.origin + u.pathname + '?' + query
+  }
+  return secureArtwork(u.origin + u.pathname)
 }

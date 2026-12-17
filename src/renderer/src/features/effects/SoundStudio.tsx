@@ -1,0 +1,146 @@
+import { useRef, useState, type RefObject } from 'react'
+import { RotateCcw, Save } from 'lucide-react'
+import { sound } from '../../../../shared/effects'
+import type { Shared } from '../../App'
+import { Icon, type IconName } from '../../ui/Controls'
+import { engine } from '../../audio/dsp'
+import { SettingRow } from '../settings/SettingExplanation'
+import { helpTip } from '../settings/settingHelp'
+import { ToneControls, speedControl } from '../settings/ToneControls'
+import { Advanced, Channels } from './Effects'
+import { Equalizer } from './Equalizer'
+import './studio.css'
+
+type Props = Pick<Shared, 's' | 'en' | 'set' | 'send'> & {
+  dialog: RefObject<HTMLElement | null>
+  bins: number[]
+  close: () => void
+}
+export type StudioPage = 'equalizer' | 'space' | 'dynamics' | 'saved'
+
+export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
+  const { s, en, set } = shared
+  const p = s.prefs
+  const tr = (zh: string, english: string) => (en ? english : zh)
+  const [page, select] = useState<StudioPage>('equalizer')
+  const [spectrum, display] = useState(true)
+  const [taps, write] = useState(p.taps.join(', '))
+  const area = useRef<HTMLDivElement>(null)
+  const tabs: [StudioPage, IconName, string][] = [
+    ['equalizer', p.parametric ? 'eqParametric' : 'eqGraphic', tr('均衡与音调', 'EQ & pitch')],
+    ['space', 'spatial', tr('声场与空间', 'Space')],
+    ['dynamics', 'dynamics', tr('动态与滤波', 'Dynamics & filters')],
+    ['saved', 'fxPreset', tr('我的预设', 'My presets')]
+  ]
+  const go = (id: StudioPage) => {
+    select(id)
+    area.current?.scrollTo(0, 0)
+  }
+  const title = tr('音效', 'Effects')
+  const reset = tr('恢复全部音效默认值', 'Reset all effects')
+  const rate = engine.sampleRate
+  return (
+    <div
+      className="backdrop effects"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <section
+        className="dialog studio"
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        data-bypass={!p.effectsOn}
+      >
+        <div className="studio-head">
+          <span className="studio-logo">
+            <Icon name="effects" />
+          </span>
+          <h2>{title}</h2>
+          {!!rate && (
+            <span className="studio-sample" title={tr('音频处理采样率', 'Processing sample rate')}>
+              {rate / 1000} kHz
+            </span>
+          )}
+          <div className="effects-power">
+            <SettingRow pref="effectsOn" en={en} title={tr('启用音效', 'Enable effects')}>
+              <input
+                type="checkbox"
+                checked={p.effectsOn}
+                onChange={() => set({ effectsOn: !p.effectsOn })}
+              />
+            </SettingRow>
+          </div>
+          <button
+            type="button"
+            className="btn studio-close"
+            aria-label={tr('关闭', 'Close')}
+            onClick={close}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        <nav className="studio-tabs" aria-label={tr('音效分组', 'Effects sections')}>
+          {tabs.map(([id, icon, label]) => (
+            <button key={id} data-page={id} aria-pressed={page === id} onClick={() => go(id)}>
+              <Icon name={icon} />
+              {label}
+              {id === 'saved' && !!s.presets.length && <small>{s.presets.length}</small>}
+            </button>
+          ))}
+        </nav>
+        <div className="body studio-body" ref={area}>
+          {page === 'equalizer' && (
+            <div className="studio-mix">
+              <Equalizer
+                p={p}
+                en={en}
+                set={set}
+                saved={s.presets}
+                spectrum={spectrum}
+                display={display}
+                bins={s.playing && !p.reduce && !p.powerSave ? bins : undefined}
+              />
+              <div className="studio-side">
+                <ToneControls {...shared} />
+                <Channels {...shared} />
+              </div>
+            </div>
+          )}
+          <Advanced {...shared} page={page} taps={taps} write={write} loaded={() => go('equalizer')} />
+        </div>
+        <div className="studio-footer">
+          <button
+            className="studio-reset"
+            aria-label={reset}
+            {...helpTip('resetEffects', en)}
+            onClick={() => {
+              speedControl(shared).resetWith(sound)
+              write(sound.taps.join(', '))
+            }}
+          >
+            <RotateCcw size={15} />
+            {tr('全部重置', 'Reset all')}
+          </button>
+          <span className="studio-status" role="status">
+            {p.effectsOn
+              ? tr('调整即时生效', 'Changes apply live')
+              : tr('音效已关闭，速度仍生效', 'Bypassed · Speed stays active')}
+          </span>
+          {page !== 'saved' && (
+            <button className="studio-save" onClick={() => go('saved')}>
+              <Save size={16} />
+              {tr('存为预设', 'Save preset')}
+            </button>
+          )}
+          <button className="studio-done" onClick={close}>
+            {tr('完成', 'Done')}
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}

@@ -12,7 +12,7 @@ function target(platform = process.platform, arch = process.arch) {
   const key = system + '-' + arch
   return {
     key,
-    file: 'LightMusic-Electron-' + key + (platform === 'win32' ? '.zip' : '.tar.gz'),
+    file: 'LightMusic-Next-' + key + (platform === 'win32' ? '.zip' : '.tar.gz'),
     feed: 'latest-' + key + '.json'
   }
 }
@@ -61,7 +61,9 @@ function authenticate(config, current, envelope, platform = process.platform, ar
       m.kind === 'electron-portable' &&
       m.platform === platform &&
       m.arch === arch &&
-      m.file === target(platform, arch).file,
+      [target(platform, arch).file, target(platform, arch).file.replace('-Next-', '-Electron-')].includes(
+        m.file
+      ),
     '更新平台或类型不匹配'
   )
   must(
@@ -76,7 +78,9 @@ function authenticate(config, current, envelope, platform = process.platform, ar
   return version(m.version) > version(current) ? m : null
 }
 function asset(config, m) {
-  if (!config.releaseRoot) return new URL(artifact, source(config))
+  // Signed feeds published before the rename still point to their original files.
+  const filename = m.file === artifact.replace('-Next-', '-Electron-') ? m.file : artifact
+  if (!config.releaseRoot) return new URL(filename, source(config))
   const root = new URL(config.releaseRoot)
   must(
     root.origin === 'https://github.com' &&
@@ -85,7 +89,7 @@ function asset(config, m) {
       /^\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+\/releases\/download\/$/.test(root.pathname),
     '无效分发仓库'
   )
-  return new URL('v' + m.version + '/' + artifact, root)
+  return new URL('v' + m.version + '/' + filename, root)
 }
 async function read(url, max, receive, ms, release = false) {
   const signal = AbortSignal.timeout(ms)

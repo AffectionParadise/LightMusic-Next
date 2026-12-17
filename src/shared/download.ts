@@ -6,6 +6,20 @@ export function canDownload(track?: Track) {
   return !!track?.source && firstParty.includes(track.source) && !track.noDownload
 }
 
+// An explicit request to search other providers never requests the original
+// stream or passes a playback URL to the transfer manager.
+export function canMatchDownload(track?: Track) {
+  return (
+    !!track?.source &&
+    firstParty.includes(track.source) &&
+    !track.video &&
+    !['ME', 'XM'].includes(track.source) &&
+    !track.suggestion &&
+    !!track.title &&
+    !!track.artist
+  )
+}
+
 export type JobAction = 'cancel' | 'retry' | 'remove'
 export function acceptsJob(job: Job, action: JobAction) {
   const active = job.state === '等待中' || job.state === '下载中'

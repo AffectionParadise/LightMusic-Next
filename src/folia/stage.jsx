@@ -1,4 +1,5 @@
 // LightMusic host for the bundled Folia renderers (AGPL-3.0, see resources/folia/LICENSE).
+import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -84,7 +85,8 @@ function Stage({ port }) {
     }
     port.onmessage = ({ data }) => {
       if (data.config) {
-        const { language, ...props } = data.config
+        const { language, fontKey, ...props } = data.config
+        bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
         lines = props.lines
         configure(props)

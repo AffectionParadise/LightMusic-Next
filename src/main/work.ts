@@ -1,27 +1,14 @@
-import { Worker } from 'node:worker_threads'
+import { needsFurigana, sourceFurigana } from '../core/furigana'
+import { needsReading, allowHanReadings, parseReadings } from '../core/japanese'
+import { task, metadataTask } from './worker'
 import { maxArt, type TagDetails } from '../shared/tags'
-import { dialog, app, nativeImage } from 'electron'
+import { ask } from './decision'
+import { app, nativeImage } from 'electron'
 import { join } from 'node:path'
-import { scan } from './media'
-import type { Library } from './library'
+import { scan } from './playback/media'
+import type { Library } from './library/library'
 import type { TagPatch, State } from '../shared/model'
 import { parseLyric, type Line } from '../core/lyrics'
-function task<T>(path: URL, workerData: unknown, signal?: AbortSignal) {
-  return new Promise<T>((resolve, reject) => {
-    signal?.throwIfAborted()
-    const worker = new Worker(path, { workerData })
-    const abort = () => {
-      void worker.terminate()
-    }
-    signal?.addEventListener('abort', abort, { once: true })
-    worker.once('message', resolve)
-    worker.once('error', reject)
-    worker.once('exit', () => {
-      signal?.removeEventListener('abort', abort)
-      reject(Error('任务已结束'))
-    })
-  })
-}
 function tagFiles(lib: Library, ids: string[]) {
   return [...new Set(ids)].flatMap((id) => {
     const t = lib.data[id]
@@ -29,7 +16,7 @@ function tagFiles(lib: Library, ids: string[]) {
   })
 }
 export function readTags(lib: Library, ids: string[]) {
-  return task<TagDetails>(new URL('./metadata.js', import.meta.url), { files: tagFiles(lib, ids) })
+  return metadataTask<TagDetails>({ files: tagFiles(lib, ids) })
 }
 let busy = false
 export async function editTags(lib: Library, ids: string[], patch: TagPatch, cache: string) {
@@ -52,38 +39,25 @@ export async function editTags(lib: Library, ids: string[], patch: TagPatch, cac
   }
   busy = true
   try {
-    const { response } = await dialog.showMessageBox({
-      type: 'question',
-      buttons: en ? ['Cancel', 'Back up and save'] : ['取消', '备份并写入'],
-      defaultId: 0,
-      cancelId: 0,
-      message: en
-        ? 'Change tags in ' + files.length + ' files?'
-        : '修改 ' + files.length + ' 个原始音乐文件的标签？',
-      detail:
-        (en
-          ? 'A .bak copy will be kept beside each original.\n'
-          : '将在原文件旁保留带 .bak 后缀的备份。\n') +
-        files.slice(0, 8).join('\n') +
-        (files.length > 8 ? '\n…' : '')
+    const answer = await ask({
+      kind: 'edit',
+      title: en ? 'Change tags in ' + files.length + ' files?' : '修改 ' + files.length + ' 个原始音乐文件的标签？',
+      description: en ? 'A .bak copy will be kept beside each original.' : '将在原文件旁保留带 .bak 后缀的备份。',
+      items: files.map((title) => ({ title })),
+      confirm: en ? 'Back up and save' : '备份并写入'
     })
-    if (response !== 1) return ''
-    const written = await task<string[]>(new URL('./metadata.js', import.meta.url), { files, patch })
+    if (answer !== 'confirm') return ''
+    const written = await metadataTask<string[]>({ files, patch })
     if (written.length) lib.add(await scan(written, { ...lib.s.prefs, minimum: 0 }, cache))
     if (written.length !== files.length) {
       const saved = new Set(written),
         failed = files.filter((path) => !saved.has(path))
-      await dialog.showMessageBox({
-        type: 'warning',
-        message: en ? 'Skipped ' + failed.length + ' files' : '有 ' + failed.length + ' 个文件未写入',
-        detail:
-          (en
-            ? 'Check file access, format and tag support. Original files are kept.'
-            : '请检查文件权限、格式及字段兼容性。未写入的原始文件已保留。') +
-          '\n' +
-          failed.slice(0, 20).join('\n') +
-          (failed.length > 20 ? '\n…' : ''),
-        buttons: [en ? 'OK' : '知道了']
+      await ask({
+        kind: 'warning',
+        title: en ? 'Skipped ' + failed.length + ' files' : '有 ' + failed.length + ' 个文件未写入',
+        description: en ? 'Check file access, format and tag support. Original files are kept.'
+          : '请检查文件权限、格式及字段兼容性。未写入的原始文件已保留。',
+        items: failed.map((title) => ({ title }))
       })
     }
     return en
@@ -96,47 +70,79 @@ export async function editTags(lib: Library, ids: string[], patch: TagPatch, cac
 let conversion: AbortController | undefined
 let raw: Line[] = []
 let sourceText = ''
+let graphic: Buffer | undefined
+let graphicRevision = 0
+export function lyricGraphic() {
+  return graphic?.toString('base64') ?? ''
+}
 export function lyricText() {
   return sourceText
 }
 export function displayLyrics(
   s: State,
   refresh: () => void,
-  source?: Partial<import('../services/lyricFormats').LyricsData>
+  source?: Partial<import('../services/lyrics/lyricFormats').LyricsData>
 ) {
   if (source) {
+    s.loadingLyrics = false
     s.lyricFormat = source.format
+    graphic = source.graphic
+    s.lyricGraphic = graphic ? ++graphicRevision : undefined
     sourceText = source.sourceText ?? source.rawTtml ?? source.lyric ?? ''
-    raw = parseLyric(source.lyric ?? '', source.translation, source.roman, source.voices)
+    raw = parseLyric(source.lyric ?? '', source.translation, source.roman, source.voices, source.kana)
   }
   conversion?.abort()
-  const { romaji, script, traditionalLyric } = s.prefs
+  const { romaji, furigana, script, traditionalLyric } = s.prefs
+  const mode = s.songReadings?.mode || 'auto'
+  const generate = romaji && mode !== 'provided'
+  const allowHan = (generate || furigana) && allowHanReadings(raw, mode === 'provided' ? 'auto' : mode)
+  const overrides =
+    generate && s.songReadings?.corrections ? parseReadings(s.songReadings.corrections) : undefined
   function prepare(l: Line): Line {
     return {
       ...l,
       ...(l.backing && { backing: l.backing.map(prepare) }),
+      furigana: furigana ? sourceFurigana(l, allowHan) : undefined,
+      kana: undefined,
       romanWords: romaji ? l.romanWords : undefined,
-      roman: romaji ? l.roman : undefined
+      roman: romaji
+        ? l.roman?.trim()
+          ? l.roman
+          : overrides?.get(l.text.trim().normalize('NFKC'))
+        : undefined
     }
   }
   s.lines = raw.map(prepare)
-  if (!raw.length || (!romaji && !traditionalLyric && script === 'original')) return
-  const token = s.session,
-    ctrl = (conversion = new AbortController())
+  const needsJapanese = s.lines.some(
+    (l) => (generate && needsReading(l, allowHan)) || (furigana && needsFurigana(l, allowHan))
+  )
+  if (!raw.length || (!traditionalLyric && script === 'original' && !needsJapanese)) return
+  // A deferred stream can start while the same lyric document is converting.
+  // Changing the document or the language settings aborts this exact job.
+  const ctrl = (conversion = new AbortController())
   const dict = join(app.getAppPath(), 'node_modules/kuromoji/dict')
   void task<Line[]>(
     new URL('./language.js', import.meta.url),
-    { lines: s.lines, script, romaji, traditionalLyric, dict },
+    {
+      lines: s.lines,
+      script,
+      romaji: generate,
+      furigana,
+      traditionalLyric,
+      dict,
+      allowHan,
+      dictionary: s.readingDictionary
+    },
     ctrl.signal
   )
     .then((lines) => {
-      if (!ctrl.signal.aborted && s.session === token) {
+      if (!ctrl.signal.aborted) {
         s.lines = lines
         refresh()
       }
     })
     .catch(() => {
-      if (!ctrl.signal.aborted && s.session === token) {
+      if (!ctrl.signal.aborted) {
         s.error = '歌词转换失败，已保留原文'
         refresh()
       }

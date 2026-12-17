@@ -1,0 +1,190 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { discover } from '../../src/services/catalogue/discover'
+import { programInput, radioInput } from '../../src/shared/radio'
+import { stream } from '../../src/services/online'
+import { remoteTrack } from '../../src/services/media/remote'
+import { parsePodcast, publicEpisode } from '../../src/services/sources/xm/podcast'
+import { meAudio } from '../../src/services/media/meAudio'
+import { NotAvailable } from '../../src/services/media/mediaPolicy'
+
+const signal = () => AbortSignal.timeout(4000)
+const track = () => remoteTrack('XM', 832, 'episode', 'author', 'title', 490)[0]
+const xml = (album: string, count = 1) =>
+  '<rss><channel><link>https://www.ximalaya.com/album/' +
+  album +
+  '</link><title>台</title><itunes:author>主播</itunes:author>' +
+  Array.from(
+    { length: count },
+    (_, n) =>
+      '<item><link>https://www.ximalaya.com/sound/' +
+      (832 + n) +
+      '</link><guid>xmly_track_' +
+      (832 + n) +
+      '</guid><title>节目' +
+      n +
+      '</title><itunes:duration>08:10</itunes:duration><enclosure url="https://jt.ximalaya.com/audio' +
+      n +
+      '.m4a?secret=tmp"/></item>'
+  ).join('') +
+  '</channel></rss>'
+const detail = (track = {}, album = {}) =>
+  Response.json({
+    ret: 200,
+    data: {
+      trackInfo: {
+        trackId: 832,
+        title: '节目0',
+        isPaid: false,
+        isAuthorized: true,
+        duration: 490,
+        ...track
+      },
+      albumInfo: { albumId: 7461, isPaid: false, title: '台', ...album }
+    }
+  })
+afterEach(() => vi.unstubAllGlobals())
+it('matches only canonical episode links, preserves numeric keywords and drops pasted parameters', () => {
+  expect(radioInput('https://www.ximalaya.com/album/7461.xml?share=private', 'ME')).toEqual({
+    source: 'XM',
+    id: '7461'
+  })
+  expect(programInput('https://www.ximalaya.com/sound/832?token=private', 'ALL')).toEqual({
+    source: 'XM',
+    id: '832'
+  })
+  expect(programInput('https://www.missevan.com/sound/player?id=832&share=private', 'NC')).toEqual({
+    source: 'ME',
+    id: '832'
+  })
+  expect(programInput('id:832', 'ME')).toEqual({ source: 'ME', id: '832' })
+  for (const raw of [
+    '832',
+    'https://www.ximalaya.com@evil.test/sound/832',
+    'https://ximalaya.com/sound/832/test',
+    'https://www.missevan.com/sound/player?id=2&id=3',
+    'https://user@missevan.com/sound/123',
+    'https://missevan.com:8443/sound/123',
+    'https://ximalaya.com.invalid/sound/123'
+  ])
+    expect(programInput(raw, 'ME')).toBeUndefined()
+})
+it('resolves links via only the named adapter and never leaks parameters or reads a second page', async () => {
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    calls.push(url)
+    return url.includes('ximalaya')
+      ? detail()
+      : Response.json({
+          success: true,
+          info: {
+            sound: {
+              id: 832,
+              soundstr: '节目',
+              username: '主播',
+              duration: 490000,
+              episode_vip: 1,
+              need_pay: '0'
+            }
+          }
+        })
+  })
+  for (const [link, source] of [
+    ['https://www.ximalaya.com/sound/832?secret=tmp', 'XM'],
+    ['https://www.missevan.com/sound/player?id=832&secret=tmp', 'ME']
+  ]) {
+    const r = await discover('programSearch', link, 1, signal(), 'ALL')
+    expect(r.songs[0]).toMatchObject({ source, duration: 490, remote: { id: '832' } })
+    if (source === 'ME') expect(r.songs[0].remote?.needPay).toBe(1)
+    expect((await discover('programSearch', link, 2, signal(), 'ALL')).songs).toEqual([])
+  }
+  await expect(
+    discover('programSearch', 'https://unknown.invalid/secret', 1, signal(), 'ALL')
+  ).rejects.toThrow('id')
+  expect(calls).toHaveLength(2)
+  expect(calls.join()).not.toContain('secret')
+})
+it('pages a public feed in both directions without persisting enclosure URLs', async () => {
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    calls.push(url)
+    return url.endsWith('.xml') ? new Response(xml('7413', 64)) : Response.json({ ret: 407 })
+  })
+  const first = await discover('radioId', '7413', 1, signal(), 'XM')
+  const last = await discover('radioId', '7413', 3, signal(), 'XM')
+  const reversed = await discover('radioDescId', '7413', 1, signal(), 'XM')
+  expect(first.songs).toHaveLength(30)
+  expect(first.songs[0]).toMatchObject({
+    artist: '主播',
+    album: '台',
+    duration: 490,
+    remote: { canDownload: 0, releaseId: '7413' }
+  })
+  expect(last.songs).toHaveLength(4)
+  expect(last.total).toBe(64)
+  expect(last.more).toBe(false)
+  expect(last.songs.at(-1)?.id).toBe(reversed.songs[0].id)
+  expect(JSON.stringify(first.songs)).not.toContain('secret')
+  await expect(stream(first.songs[0], null, signal(), 128000, 'download')).rejects.toThrow(NotAvailable)
+  expect(calls.length).toBe(2)
+})
+it('rejects malformed, ambiguous, cross-station, preview and off-host podcast enclosures', () => {
+  const safe = xml('7461')
+  for (const broken of [
+    safe.replace('/album/7461', '/album/123'),
+    safe.replace('track_832', 'track_12'),
+    safe.replace('08:10', '0'),
+    safe.replace('audio0', 'preview'),
+    safe.replace('jt.ximalaya.com', 'jt.ximalaya.com.invalid'),
+    safe.replace('jt.ximalaya.com', 'john@jt.ximalaya.com'),
+    safe.replace('<rss>', '<rss><!DOCTYPE rss>'),
+    safe.replace('<item>', '<item>' + safe.split('<item>')[1].split('</item>')[0] + '</item><item>')
+  ])
+    expect(() => parsePodcast(broken, '7461')).toThrow(NotAvailable)
+})
+it('requires a fresh matching free episode even after the legacy endpoint disappears', async () => {
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    url = String(url)
+    calls.push(url)
+    if (url.endsWith('.xml')) return new Response(xml('7461'))
+    if (url.includes('/track/simple')) return detail()
+    if (url.includes('/revision/play/')) return new Response(null, { status: 404 })
+    throw Error('requested verified enclosure')
+  })
+  await expect(stream(track(), null, signal())).rejects.toThrow('requested verified enclosure')
+  expect(calls.at(-1)).toContain('jt.ximalaya.com/audio0')
+  expect((await publicEpisode(track(), '832', signal())).url).toContain('audio0')
+  for (const flags of [
+    { isPaid: true },
+    { isPaid: null },
+    { isAuthorized: false },
+    { trackId: 333 },
+    { trial: true },
+    { vipType: 1 },
+    { duration: 410 },
+    { duration: 900 },
+    { isDrm: 1 }
+  ]) {
+    vi.stubGlobal('fetch', async () => detail(flags))
+    await expect(publicEpisode(track(), '832', signal())).rejects.toThrow(NotAvailable)
+  }
+  vi.stubGlobal('fetch', async () => detail({}, { isPaid: true }))
+  await expect(publicEpisode(track(), '832', signal())).rejects.toThrow(NotAvailable)
+  const denied = vi.fn(async () => new Response(null, { status: 403 }))
+  vi.stubGlobal('fetch', denied)
+  await expect(stream(track(), null, signal())).rejects.toThrow()
+  expect(denied).toHaveBeenCalledTimes(1)
+})
+it('keeps same-episode backup links, honors standard quality and excludes unauthorized hosts', async () => {
+  const me = remoteTrack('ME', 832, 'episode', 'author')[0]
+  const low = 'https://static.missevan.com/standard.mp3',
+    high = 'https://static.missevan.com/original.m4a'
+  let other = low
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ success: true, info: { sound: { id: 832, soundurl: high, soundurl_128: other } } })
+  )
+  expect(await meAudio(me, 128000, 'play', signal())).toMatchObject({ url: low, backups: [high] })
+  expect(await meAudio(me, 320000, 'play', signal())).toMatchObject({ url: high, backups: [low] })
+  other = 'https://invalid.test/clip.mp3'
+  expect((await meAudio(me, 320000, 'play', signal())).backups).toBeUndefined()
+})

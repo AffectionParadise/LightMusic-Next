@@ -1,0 +1,310 @@
+.color-trigger {
+  flex: none;
+  gap: 9px;
+  min-height: 36px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--hover);
+  font:
+    13px Consolas,
+    monospace;
+  letter-spacing: 0.3px;
+}
+.color-trigger > span {
+  width: 29px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+.color-trigger > svg {
+  width: 15px;
+  color: var(--muted);
+}
+.color-trigger:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* Keep controls legible even when the draft's text and background match. */
+:is(.color-picker, .theme .dialog) {
+  --base: #1b202b;
+  --fg: #f1f4fa;
+  --accent: #9dc5ff;
+  --muted: #acb5c7;
+  --line: #ffffff21;
+  --hover: #ffffff0f;
+  --selected: #9dc5ff29;
+  --control-focus: var(--accent);
+  --panel-edge: var(--line);
+  color: var(--fg);
+  background: var(--base);
+}
+.light :is(.color-picker, .theme .dialog) {
+  --base: #fcfdff;
+  --fg: #1d2737;
+  --accent: #225dbc;
+  --muted: #56667b;
+  --line: #25396524;
+  --hover: #223c6d0c;
+  --selected: #225dbc1c;
+}
+dialog.color-picker {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow:
+    0 24px 80px #04081957,
+    0 3px 15px #04081920;
+  width: min(548px, 95vw);
+  max-height: 95vh;
+  overflow: auto;
+  -webkit-app-region: no-drag;
+}
+.color-picker::backdrop {
+  background: #04081969;
+}
+.color-content {
+  padding: 17px 24px 20px;
+}
+.color-heading {
+  margin: 0 -6px 16px 0;
+}
+.color-heading > svg {
+  color: var(--accent);
+}
+.color-heading h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+.color-pipette {
+  color: var(--muted);
+  padding: 6px 10px;
+  gap: 6px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.color-pipette:hover {
+  background: var(--hover);
+}
+.color-pipette svg {
+  width: 16px;
+  height: 16px;
+}
+.color-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 178px;
+  gap: 24px;
+}
+.color-map,
+.color-values {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.color-map {
+  gap: 14px;
+}
+.color-plane {
+  position: relative;
+  flex: 1;
+  min-height: 150px;
+  background-image: linear-gradient(transparent, #000), linear-gradient(to right, #fff, transparent);
+  border-radius: 10px;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.color-plane:focus-visible {
+  outline-offset: 3px;
+}
+.color-plane > span {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px #0004,
+    0 1px 4px #0007;
+  pointer-events: none;
+}
+.color-map input.color-hue {
+  --thickness: 12px;
+  --knob: 17px;
+  --thumb-color: transparent;
+  --thumb-glow: 0 0 0 1px #0003, 0 1px 4px #0006;
+}
+.color-map input.color-hue::before {
+  inset-inline: 0;
+  background: linear-gradient(
+    to right,
+    red var(--cap),
+    #ff0,
+    lime,
+    cyan,
+    blue,
+    magenta,
+    red calc(100% - var(--cap))
+  );
+}
+.color-map input.color-hue::after {
+  content: none;
+}
+.color-picker .color-map input.color-hue:enabled::-webkit-slider-thumb {
+  border: 3px solid white;
+  background: transparent;
+}
+.color-presets,
+.color-compare,
+.color-model,
+.color-channel,
+.color-hex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.color-presets button {
+  width: 7.6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #80808038;
+}
+.color-presets button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  outline: 1.5px solid var(--fg);
+  outline-offset: 2px;
+}
+.color-presets svg {
+  width: 70%;
+  stroke-width: 2.6;
+}
+.color-values {
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.color-compare {
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 4px;
+  border: 1px solid var(--line);
+}
+.color-compare span {
+  flex: 1;
+  padding-block: 17px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 12px;
+}
+.color-hex,
+.color-channel {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.color-hex input,
+.color-channel .lm-spinner {
+  width: 128px;
+  padding: 0;
+  height: 34px;
+  font-size: 14px;
+  font-weight: 400;
+  background: var(--hover);
+  color: var(--fg);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.color-hex input {
+  font:
+    14px Consolas,
+    monospace;
+  letter-spacing: 0.6px;
+  text-align: center;
+}
+.color-channel .lm-spinner:focus-within,
+.color-hex input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.color-hex input[aria-invalid='true'],
+.color-channel .lm-spinner:has(input:invalid) {
+  outline: 1.5px solid var(--danger);
+  outline-offset: -1.5px;
+}
+.color-model {
+  background: var(--hover);
+  padding: 3px;
+  border-radius: 9px;
+  margin: 3px 0;
+}
+.color-model button {
+  flex: 1;
+  height: 25px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.color-model button[aria-pressed='true'] {
+  color: var(--accent);
+  box-shadow: 0 1px 4px #0001;
+  background: var(--base);
+}
+.color-actions {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.color-actions button {
+  border-radius: 20px;
+  padding: 0 18px;
+  height: 35px;
+  background: var(--hover);
+}
+.color-actions .color-reset {
+  color: var(--muted);
+  padding: 0 4px;
+  background: none;
+}
+.color-reset svg {
+  width: 15px;
+}
+.color-actions .grow {
+  font-size: 12px;
+  color: var(--danger);
+  text-align: center;
+}
+.color-actions .color-confirm {
+  background: var(--accent);
+  color: var(--base);
+  font-weight: 600;
+}
+.color-actions .color-confirm:hover:enabled {
+  color: var(--base);
+  background: color-mix(in srgb, var(--accent) 85%, var(--fg));
+}
+.color-actions .color-confirm:focus-visible {
+  outline-offset: 2px;
+}
+@media (max-width: 510px) {
+  .color-content {
+    padding: 14px;
+  }
+  .color-grid {
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) 152px;
+  }
+  .color-hex input,
+  .color-channel .lm-spinner {
+    width: 110px;
+  }
+  .color-actions button {
+    padding: 0 10px;
+  }
+  .color-presets {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .color-presets button {
+    width: 100%;
+  }
+}
