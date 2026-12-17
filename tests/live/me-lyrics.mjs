@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { delimiter, join, resolve } from 'node:path'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createServer } from 'vite'
 import { javaRoot } from '../../scripts/java-root.mjs'
@@ -33,32 +33,37 @@ try {
   }
   if (process.argv.includes('--java')) {
     const classpath = ['classes', 'runtime-lib/*'].map((p) => join(javaRoot(), 'target', p)).join(delimiter)
-    const run = spawnSync(
-      process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'java') : 'java',
-      [
-        '-Djava.awt.headless=true',
-        '-Dfile.encoding=UTF-8',
-        '-cp',
-        classpath,
-        resolve('tests/reference/MeLyricsReference.java'),
-        ...ids
-      ],
-      {
-        cwd: mkdtempSync(join(tmpdir(), 'lm-me-lyrics-')),
-        windowsHide: true,
-        timeout: 35000,
-        encoding: 'utf8'
-      }
-    )
-    if (run.error) throw run.error
-    assert.equal(run.status, 0, 'Java MeMusicInfoReq failed')
-    const reference = [...run.stdout.matchAll(/^LRC ([0-9a-f]{64})/gm)].map((m) => m[1])
-    assert.deepEqual(
-      results,
-      reference,
-      'Different LRC bytes. Check whether public comments changed between requests.'
-    )
-    console.log('PASS ME LRC bytes match Java MeMusicInfoReq.fillLyric')
+    const cwd = mkdtempSync(join(tmpdir(), 'lm-me-lyrics-'))
+    try {
+      const run = spawnSync(
+        process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'java') : 'java',
+        [
+          '-Djava.awt.headless=true',
+          '-Dfile.encoding=UTF-8',
+          '-cp',
+          classpath,
+          resolve('tests/reference/MeLyricsReference.java'),
+          ...ids
+        ],
+        {
+          cwd,
+          windowsHide: true,
+          timeout: 35000,
+          encoding: 'utf8'
+        }
+      )
+      if (run.error) throw run.error
+      assert.equal(run.status, 0, 'Java MeMusicInfoReq failed')
+      const reference = [...run.stdout.matchAll(/^LRC ([0-9a-f]{64})/gm)].map((m) => m[1])
+      assert.deepEqual(
+        results,
+        reference,
+        'Different LRC bytes. Check whether public comments changed between requests.'
+      )
+      console.log('PASS ME LRC bytes match Java MeMusicInfoReq.fillLyric')
+    } finally {
+      rmSync(cwd, { recursive: true, force: true, maxRetries: 3 })
+    }
   }
 } finally {
   await dev.close()

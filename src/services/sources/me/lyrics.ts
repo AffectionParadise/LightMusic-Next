@@ -6,7 +6,7 @@ import { body } from '../../media/remote'
 // DurationUtil.formatToLyricTime uses total minutes and at least two decimal
 // places. Keep the original fraction to avoid rounding across a second boundary.
 function timestamp(value: string) {
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return
+  if (value.length > 40 || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return
   const seconds = Math.max(0, Number(value))
   const whole = Math.floor(seconds)
   if (!Number.isSafeInteger(whole)) return
@@ -18,8 +18,11 @@ function timestamp(value: string) {
 
 export async function lyrics(t: Local, signal: AbortSignal) {
   const id = String(t.remote?.id || '')
-  if (t.video || !/^[1-9]\d{0,23}$/.test(id)) return
+  if (t.video) return
   signal.throwIfAborted()
+  // Java leaves an already populated lyric on the recording untouched.
+  if (t.lyric?.trim()) return sourceLyrics(t.lyric, undefined, t.translation)
+  if (!/^[1-9]\d{0,23}$/.test(id)) return
   const raw = await body('https://www.missevan.com/sound/getdm?soundid=' + id, signal)
   signal.throwIfAborted()
   // The provider sends XML as text/html. Read only timed comments, never page text.

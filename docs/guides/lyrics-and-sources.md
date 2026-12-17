@@ -99,7 +99,7 @@ Place a matching file such as `Rain.ttml` next to `Rain.flac`. Manual selections
 
 **Find missing local lyrics online** is enabled by default. When local files and audio tags have no usable lyrics, the player tries the linked provider or searches by title and artist. It checks recording versions and duration and keeps the match in memory. Disable this option for offline local lyric lookup.
 
-For MissEvan, the player converts the first 300 timed comments in response order to LRC, as in the Java version. These are listener comments, not a transcript. They can be saved with the audio or downloaded separately.
+For MissEvan, the player converts the first 300 timed comments in response order to LRC, as in the Java version. The text comes from listeners and may differ from the dialogue. Comments can be saved with the audio or downloaded separately.
 
 | Formats | What the reader accepts |
 | --- | --- |

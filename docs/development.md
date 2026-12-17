@@ -93,6 +93,8 @@ npm run test:legacy
 npm run build
 # Windows 离线对照，使用项目内的 GStreamer 生成临时音频
 node tests/e2e/metadata.mjs --java
+# 联网对照猫耳弹幕生成的 LRC，两个版本分别请求公开节目并比较文件哈希
+node tests/live/me-lyrics.mjs --java
 node tests/e2e/media-end-to-end.mjs --java
 node tests/live/resolver-parity.mjs
 ```

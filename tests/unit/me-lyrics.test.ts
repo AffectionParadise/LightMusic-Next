@@ -83,6 +83,15 @@ it('skips empty or invalid entries and never downloads a web page as lyrics', as
   }
 })
 
+it('keeps existing lyric text and translation without requesting comments', async () => {
+  const fetch = serve('<i/>')
+  const original = { ...track, lyric: '[00:01.00]风', translation: '[00:01.00]Wind' }
+  const result = await lyrics(original, signal)
+  expect(result?.lyric).toBe(original.lyric)
+  expect(result?.translation).toBe(original.translation)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('does not request an invalid sound ID, a video or an aborted session', async () => {
   const fetch = serve('<i/>')
   for (const id of [undefined, 0, '1&other=2', '../1', '1234567890123456789012345'])

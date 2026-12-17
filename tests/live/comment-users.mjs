@@ -9,7 +9,7 @@ const samples = {
   QQ: 'new.song.0016hfoy28wyTn', KW: 'new.song.1496071', MG: 'new.song.60054701947',
   XM: 'new.radio.291718', FS: 'new.song.yc_2392440', ME:'new.song.13716314',
   HK: 'new.video.12238153933739930181', QS:'new.song.7503756613871863809',
-  BI: 'hot.video.117789796932523', HF:'new.song.26795', GG:'new.song.54686',
+  BI: 'hot.video.117789796932523', HF:'new.song.26795', GG:'new.song.47571',
   DB: 'new.album.1401853', LZ:'new.song.486'
 }
 const dev = await createServer({configFile:false,server:{middlewareMode:true,watch:null,hmr:false},appType:'custom',optimizeDeps:{noDiscovery:true}})
