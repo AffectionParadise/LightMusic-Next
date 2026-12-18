@@ -157,6 +157,7 @@ Search Settings by label and select a result to jump to it. Use the information 
 | Engine | Buffer history, negotiated output, codecs, events and track tools |
 | About | Project links and manual updates |
 | Shortcuts | Enable, remap or reset in-app bindings |
+| Motion & performance | Quality presets, Folia stage comparison, per-area motion controls, background throttling and GPU preference |
 | Developer | Inspect the runtime, check key resource files, copy diagnostics or open DevTools and engine diagnostics |
 
 ### Default keyboard shortcuts
