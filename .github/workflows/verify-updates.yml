@@ -21,7 +21,7 @@ jobs:
           - { runner: windows-latest, target: win-x64, cpu: x64 }
           - { runner: windows-11-arm, target: win-arm64, cpu: arm64 }
           - { runner: macos-26-intel, target: mac-x64, cpu: x64 }
-          - { runner: xcode-27, target: mac-arm64, cpu: arm64 }
+          - { runner: macos-15, target: mac-arm64, cpu: arm64 }
           - { runner: ubuntu-22.04, target: linux-x64, cpu: x64 }
           - { runner: ubuntu-22.04-arm, target: linux-arm64, cpu: arm64 }
     runs-on: ${{ matrix.runner }}
