@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { active, defaults, type Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
-import { useLyricReduce, useVocalFrame } from './useVocalFrame'
+import { useMotion, useVocalFrame } from './useVocalFrame'
 import { introCountdown, lineEnd, type Line } from '../../../../core/lyrics'
 import { deskHeight } from '../../../../core/desktop'
 import { api } from '../../audio/audio'
@@ -207,7 +207,7 @@ type LiveProps = Pick<Shared, 's'> & { time: number; total: number }
 function LiveLyrics({ s, time, total }: LiveProps) {
   const p = s.prefs
   const song = active(s)
-  const reduce = useLyricReduce(p.reduce)
+  const reduce = useMotion(p).lyrics
   const clock = useDeskClock(time, s.session, p.speed, s.playing && s.desktop && !reduce)
   const now = clock + p.offset
   const vocals = useVocalFrame(s.lines, now)

@@ -1,3 +1,4 @@
+import {validGraphics} from '../../shared/graphics'
 import {effectProfiles} from '../../shared/effectProfiles'
 import { tuneCharacters, tuneScenes } from '../../shared/tune'
 import { audioLevels } from '../../shared/quality'
@@ -54,6 +55,7 @@ export function update(prefs: Prefs, data: unknown) {
     spectrumStep: [4, 12],
     spectrumAlpha: [10, 100],
     spectrumFps: [0, 240],
+    visualizerFps: [0, 120],
     deskShade: [0, 100],
     speed: [0.5, 2],
     mode: [100, 104],
@@ -78,6 +80,7 @@ export function update(prefs: Prefs, data: unknown) {
     bindings.forEach((k, i) => (prefs[k] = shortcuts[i]))
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     const raw = Reflect.get(data, k)
+    if (!validGraphics(k,raw)) continue
     if(k==='foliaProfiles') {
       if(raw && typeof raw==='object' && !Array.isArray(raw)) prefs.foliaProfiles=effectProfiles(raw)
       continue

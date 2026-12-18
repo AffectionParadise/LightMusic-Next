@@ -1,3 +1,4 @@
+import { graphicsDefaults } from './graphics'
 import type { AudioLevel, SourceProbe } from './quality'
 import { shortcuts } from './keys'
 import { sound } from './effects'
@@ -132,6 +133,7 @@ export const defaults = {
   style: 'normal',
   offset: 0,
   ...spectrumDefaults,
+  ...graphicsDefaults,
   deskShade: 0,
   recursive: false,
   minimum: 0,
@@ -305,6 +307,8 @@ export type State = {
   readingDictionary?: string
   songReadings?: import('../core/japanese').SongReadings
   nativeOutput?: boolean
+  startupGpu?: string
+  gpuSaveFailed?: boolean
   lyricFormat?: string
   lyricGraphic?: number
   lxPlayback?: LxPlayback

@@ -27,6 +27,7 @@ import {
 import { fontFamily, lyricFamily } from '../../shared/fonts'
 import { useInsertionEffect, useEffect, useMemo, useState, type ReactNode, type CSSProperties } from 'react'
 import { Icon } from './ui/Controls'
+import { useMotion } from './lib/useMotion'
 import { useScrollMotion } from './lib/Interactions'
 import { speedControl } from './features/settings/ToneControls'
 import { Choice, MenuButton, Hints, Layer, Submenu } from './ui/Popups'
@@ -177,7 +178,8 @@ export function App() {
     root.style.setProperty('--lyric-type', cssFont(lyricFamily(p) || 'Segoe UI Variable Display'))
     root.lang = en ? 'en' : 'zh-CN'
   }, [p.uiFont, p.lyricFont, en])
-  const [full, expand] = usePlaybackPage(t?.id, p.reduce || p.powerSave)
+  const motion = useMotion(p)
+  const [full, expand] = usePlaybackPage(t?.id, motion.overlays || p.powerSave)
   const [browse, setBrowse] = useState(false)
   const [showLyrics, setShowLyrics] = useState(false)
   const picking = full && browse && !t?.video
@@ -361,7 +363,7 @@ export function App() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [panel, s.session, time, full, picking, p, closeTray])
-  useScrollMotion(p.wheelStep, p.reduce)
+  useScrollMotion(p.wheelStep, motion.reduce)
   if (!ready) return null
   const coverColor = sampled
     ? 'oklch(from ' +
@@ -644,7 +646,7 @@ export function App() {
       src={largeCover(t?.cover)}
       paused={!!(!immersive && p.coverBounce && t && !s.playing)}
       tilt={p.coverTilt && full}
-      reduce={immersive || p.reduce || p.powerSave}
+      reduce={immersive || motion.feedback || p.powerSave}
     />
   )
   const index = currentLine(s.lines, time + p.offset),
@@ -781,9 +783,12 @@ export function App() {
         'corners-' +
         p.corners +
         ' ' +
-        (p.reduce ? 'reduce ' : '') +
+        (motion.reduce ? 'reduce ' : '') +
+        (motion.overlays ? 'still-overlays ' : '') +
+        (motion.feedback ? 'still-feedback ' : '') +
+        (motion.collections ? 'still-collections ' : '') +
         (p.compact ? 'compact ' : '') +
-        (p.reduceListMotion ? 'still-lists ' : '') +
+        (motion.lists ? 'still-lists ' : '') +
         (full ? 'full ' : '') +
         (animated ? 'visual-page ' : '') +
         (theme.mode === 'LIGHT' ? 'light' : 'dark') +
@@ -992,7 +997,7 @@ export function App() {
         </section>
       )}
       {!watching && (
-        <PlaybackBar mode={sidebar ? 'sidebar' : animated ? 'compact' : 'full'} reduce={p.reduce}>
+        <PlaybackBar mode={sidebar ? 'sidebar' : animated ? 'compact' : 'full'} reduce={motion.feedback}>
           <div className="dock-card">
             <div className="openSong">
               <button className="open-cover" aria-label="Now playing" onClick={() => expand(!full)}>

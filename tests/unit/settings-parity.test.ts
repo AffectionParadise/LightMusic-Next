@@ -17,6 +17,11 @@ import catalog from '../../src/shared/catalog.json'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
 const alternate: Partial<Prefs> = {
+  visualizerFps: 60,
+  lyricRenderScale: 1.5,
+  lyricAntialias: 'off',
+  glowQuantize: 'on',
+  gpuPreference: 'low-power',
   volume: 0.6,
   playQuality: 128000,
   downloadQuality: 'hires',

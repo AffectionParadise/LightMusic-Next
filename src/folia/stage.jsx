@@ -3,6 +3,9 @@ import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { LyricRenderQualityGlobalContext } from '@/components/visualizer/renderQuality/lyricRenderQualityPin'
+import { setGlobalVisualizerFrameRate } from '@/utils/frameRateLimiter'
+import { setGlowBlurQuantized } from '@/utils/glowBlurQuantize'
 import { motionValue } from 'framer-motion'
 import { hydrateFoliumParamsForExport, createFoliumParamAccess } from '@/mods/params/paramStore'
 import { sanitizeFoliumParams } from '@/mods/params/params'
@@ -88,11 +91,13 @@ function Stage({ port }) {
   useEffect(() => {
     let clock,
       frame,
+      still = false,
       lastIndex = -1,
       lines = []
     function tick() {
       if (!clock) return
-      const elapsed = clock.paused ? 0 : Math.max(0, Math.min(0.35, (Date.now() - clock.sent) / 1000))
+      const elapsed =
+        still || clock.paused ? 0 : Math.max(0, Math.min(0.35, (Date.now() - clock.sent) / 1000))
       const time = clock.time + elapsed * clock.speed
       currentTime.set(time)
       const next = findLatestActiveLineIndex(lines, time)
@@ -100,11 +105,25 @@ function Stage({ port }) {
         lastIndex = next
         setIndex(next)
       }
-      if (elapsed < 0.35 && !clock.paused) frame = requestAnimationFrame(tick)
+      if (!still && elapsed < 0.35 && !clock.paused) frame = requestAnimationFrame(tick)
     }
     port.onmessage = ({ data }) => {
       if (data.config) {
-        const { language, fontKey, profile = {}, ...props } = data.config
+        const {
+          language,
+          fontKey,
+          profile = {},
+          frameLimit,
+          quantize,
+          renderScale,
+          antialias,
+          ...props
+        } = data.config
+        // The limiter is scoped to this sandbox, never the host UI or the audio clock.
+        still = !!props.staticMode
+        setGlobalVisualizerFrameRate(frameLimit || 'off')
+        setGlowBlurQuantized(!!quantize)
+        props.quality = { scale: renderScale ?? 1, antialias: antialias ?? 'auto' }
         const mode = props.mode
         if (mode.startsWith('mod:')) hydrate(mode, profile)
         const adapter = getVisualizerTuning(mode)
@@ -136,31 +155,35 @@ function Stage({ port }) {
     }
     return () => {
       cancelAnimationFrame(frame)
+      setGlobalVisualizerFrameRate('off')
       port.close()
     }
   }, [port])
   const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
+  const { quality, ...visualProps } = settings
   const Visualizer = stages.get(settings.mode) || Renderer
   return (
-    <Suspense fallback={null}>
-      <Visualizer
-        {...settings}
-        {...assets}
-        currentTime={currentTime}
-        currentLineIndex={index}
-        audioPower={audioPower}
-        audioBands={audioBands}
-        showText
-        isPlayerChromeHidden
-        showHarmonySubtitle
-        harmonySubtitleBackground
-        showSubtitleTranslation
-        subtitleOverlayBackground
-        subtitleUpcomingLyricsBlur
-        staticMode={false}
-      />
-    </Suspense>
+    <LyricRenderQualityGlobalContext.Provider value={quality}>
+      <Suspense fallback={null}>
+        <Visualizer
+          {...visualProps}
+          {...assets}
+          currentTime={currentTime}
+          currentLineIndex={index}
+          audioPower={audioPower}
+          audioBands={audioBands}
+          showText
+          isPlayerChromeHidden
+          showHarmonySubtitle
+          harmonySubtitleBackground
+          showSubtitleTranslation
+          subtitleOverlayBackground
+          subtitleUpcomingLyricsBlur
+          staticLineIndex={settings.staticMode ? index : undefined}
+        />
+      </Suspense>
+    </LyricRenderQualityGlobalContext.Provider>
   )
 }
 

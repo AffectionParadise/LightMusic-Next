@@ -79,7 +79,7 @@ export function Layer({
       setMounted(false)
     }
     const surface = shell.current?.firstElementChild
-    if (!surface || surface.closest('.reduce')) return finish()
+    if (!surface || surface.closest('.reduce,.still-overlays')) return finish()
     const panel = surface.querySelector(':scope > [role="dialog"]')
     const comments = surface.matches('.comment-backdrop')
     const timing: KeyframeAnimationOptions = {
@@ -141,8 +141,7 @@ function watchSize(el: HTMLElement, place?: () => void) {
       !old.height ||
       old.vw !== innerWidth ||
       old.vh !== innerHeight ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      el.closest('.reduce,[inert]')
+      el.closest('.reduce,.still-overlays,[inert]')
     )
       return
     if (Math.abs(old.width - width) + Math.abs(old.height - height) < 3) return
@@ -229,7 +228,7 @@ export function useDialogFocus<T extends HTMLElement>(key: string) {
 
 // Leave only an inert visual copy while focus and event handlers return immediately.
 function fadeMenu(el: HTMLElement) {
-  if (!el.isConnected || el.closest('.reduce')) return
+  if (!el.isConnected || el.closest('.reduce,.still-overlays')) return
   const copy = el.cloneNode(true) as HTMLElement
   copy.classList.replace('popup-menu', 'menu-exit')
   copy.inert = true

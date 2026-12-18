@@ -1,9 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
-function reduced(reduce: boolean) {
-  return reduce || matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
 // Rows have fixed heights. Follow the live scroll position, including any
 // unfinished travel to the previous selection, and yield to manual navigation.
 export function useCoverFollow(
@@ -46,7 +42,7 @@ export function useCoverFollow(
     }
     const center = gap + Math.floor(now / columns) * stride + (stride - gap) / 2
     const end = Math.max(0, Math.min(center - el.clientHeight / 2, el.scrollHeight - el.clientHeight))
-    if (!old || old.width !== width || old.query !== query || reduced(reduce)) {
+    if (!old || old.width !== width || old.query !== query || reduce) {
       el.scrollTop = end
       return
     }
@@ -84,7 +80,7 @@ export function useCoverFlight(entry: string, id: string | undefined, reduce: bo
     const wall = root?.querySelector<HTMLElement>('.cover-wall')
     const old = previous.current
     previous.current = art && id ? { entry, id, node: art } : null
-    if (!art || !root || !wall || !old || old.entry === entry || reduced(reduce)) return
+    if (!art || !root || !wall || !old || old.entry === entry || reduce) return
 
     // Lay the outgoing art over the new one while the virtual wall scrolls
     // the selected entry into view. Keep the real controls interactive.

@@ -149,6 +149,7 @@ import { loadThemeFolders, loadTheme, saveTheme } from './preferences/themes'
 import {HomeLibrary} from './library/homeLibrary'
 import {expireEpisodes} from '../services/library/episodeRetention'
 import { Podcasts } from '../services/catalogue/podcast'
+import { gpuStartup } from './preferences/graphics'
 import { defaultProfile } from './preferences/profile'
 import catalog from '../shared/catalog.json'
 
@@ -177,6 +178,7 @@ if (
   }
 }
 if (process.env.LIGHTMUSIC_PROFILE) profile = process.env.LIGHTMUSIC_PROFILE
+const renderGpu = gpuStartup(profile,app.commandLine)
 const location = cacheLocation(profile)
 const cache = location.info().active
 const podcasts = new Podcasts(profile)
@@ -420,6 +422,12 @@ function closeMePlayer() {
   s.mePlayback = undefined
 }
 function refresh() {
+  if (s.startupGpu !== undefined) {
+    s.gpuSaveFailed = renderGpu.sync(s.prefs.gpuPreference) === false
+    const main = windows.get('main')?.webContents
+    if(main && !main.isDestroyed() && main.getBackgroundThrottling() !== s.prefs.backgroundThrottling)
+      main.setBackgroundThrottling(s.prefs.backgroundThrottling)
+  }
   if (!s.playing || s.deferred || s.error) lib.listening.resetClock()
   if (mePlayer && mePlayer.token !== s.session) closeMePlayer()
   mePlayer?.sync(s)
@@ -474,6 +482,13 @@ function material() {
   const w = windows.get('main')
   if (!w) return
   s.materialActive = false
+  if (process.platform === 'darwin') {
+    const enabled = s.prefs.material === 'acrylic'
+    w.setVibrancy(enabled ? 'under-window' : null)
+    w.setBackgroundColor(enabled ? '#00000000' : '#101927')
+    s.materialActive = enabled
+    return
+  }
   if (process.platform !== 'win32') return
   try {
     const kind = s.prefs.material === 'mica' ? 'mica' : s.prefs.material === 'acrylic' ? 'acrylic' : 'none'
@@ -526,7 +541,7 @@ function show(role: Role) {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
-      backgroundThrottling: !main
+      backgroundThrottling: !main || s.prefs.backgroundThrottling
     }
   })
   windows.set(role, w)
@@ -3231,6 +3246,7 @@ else {
       audioCache.clear()
       lib = new Library(profile)
       s = lib.s
+      s.startupGpu = renderGpu.active
       s.home=home.view
       await podcasts.init()
       s.podcasts = podcasts.view()

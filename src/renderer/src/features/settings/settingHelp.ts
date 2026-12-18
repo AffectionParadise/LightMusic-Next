@@ -229,6 +229,20 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '单曲和批量下载都生效，无需先播放。原源没有可下载版本或未达到下载偏好时，查找其他来源允许下载的同版录音。若原文件可用，只替换为实测档位更高的版本。地址失效或传输失败时也会尝试换源。取消或磁盘错误时停止。',
     'Works for individual and batch downloads without prior playback. If a download is unavailable or below your target, check other sources for the same recording. Replace a usable file only with a verified quality improvement. Also try another source on transfer failure. Stop on cancellation or disk errors.'
   ],
+  followSystemMotion: ["系统要求减少动态效果时，暂停各区域的装饰动画。原有开关保留，系统恢复后继续使用。","Respect the system’s reduced motion preference without overwriting individual choices."],
+  staticLyrics: ["歌词仍随歌曲逐行切换。简化逐字上浮、弹簧滚动及 Folia 场景，播放速度不变。","Keep lyrics in sync while simplifying word motion, scrolling and Folia scenes."],
+  stillHome: ["曲库、搜索和推荐保留背景图，停止流动、视差和音乐律动。播放页仍可使用动态背景。","Freeze library, search and discovery backgrounds independently of Now Playing."],
+  reduceBackground: ["停止各场景的背景运动和换图淡入。保留已选图片、颜色和纹理。","Freeze motion and artwork fades across scenes. Images, colors and textures are kept."],
+  reduceOverlays: ["立即打开和收起播放页、菜单和对话框，取消缩放与进出场过渡。","Skip entrance, resizing and exit animations for Now Playing, menus and dialogs."],
+  reduceCollections: ["关闭详情封面的移动过渡及封面浏览器跟随动画，跳转目标不变。减少列表动画也会关闭这些过渡。","Skip artwork transitions and cover browser movement. Reduce list motion also disables them."],
+  reduceFeedback: ["按钮、选项卡和底栏直接切换状态。仍会显示悬停、选中和键盘焦点。","Switch buttons, tabs and the player bar immediately. Hover, selection and focus remain visible."],
+  reduceSettingsScroll: ["切换设置分区或搜索定位时直接跳到目标，不平滑滚动或闪烁提示。","Jump to a setting immediately without smooth scrolling or a highlight pulse."],
+  visualizerFps: ["限制 Folia 舞台每秒请求的画面数。实际帧率还取决于屏幕和样式。节能模式最多 30 FPS，背景与频谱另行设置。","Limit Folia frames. Display refresh and style also matter. Power saving caps at 30 FPS. Backgrounds and spectrum have separate limits."],
+  lyricRenderScale: ["调整支持该选项的 Folia 画布像素密度，不改变字号。2× 的目标像素数约为 1× 的四倍。样式的单独设置优先。","Set pixel density, not font size, on compatible Folia canvases. 2× targets four times as many pixels. Per-style overrides take priority."],
+  lyricAntialias: ["自动沿用各样式默认值。开启可平滑部分 WebGL 图形边缘，可能增加显存占用。单个样式的覆盖优先。","Auto uses each style’s default. Smoothing WebGL edges can use more graphics memory. Style overrides take priority."],
+  glowQuantize: ["限制发光半径的变化，减轻部分系统长时间播放时的字形缓存压力。自动仅在 Linux 开启，边缘可能略有变化。","Limit changes to glow radii to reduce glyph cache pressure during long sessions. Auto enables this on Linux. Glow edges can change slightly."],
+  backgroundThrottling: ["允许系统在主窗口隐藏或最小化时降低页面计时器和绘制频率。若后台播放或歌词更新不稳定，请关闭。","Allow timers and rendering to slow down while the main window is hidden or minimized. Turn off if background playback or lyrics are interrupted."],
+  gpuPreference: ["选择下次启动时向 Windows 请求的图形处理器。请从托盘退出后重开。系统指定的显卡和启动参数可能优先。","Request a GPU on the next Windows launch. Quit from the tray and reopen. System graphics settings or launch flags can take priority."],
   reduceListMotion: [
     '跳过列表行和详情封面的过渡，保留歌词、背景及其他界面的动画。全局「减少动画」仍优先。',
     'Skip row and detail cover transitions without changing lyrics or backgrounds. Global Reduce motion takes priority.'

@@ -44,6 +44,7 @@ import { canComment, type CommentTarget, type CommentAuthor } from '../../../../
 import { Comments } from '../comments/Comments'
 import { api } from '../../audio/audio'
 import { SourcePicker, type CatalogueRequest } from './SearchPanel'
+import { useMotion } from '../../lib/useMotion'
 import { useEntityMotion } from '../../lib/entityMotion'
 import { PlaylistHeader, CollectionHeader, CommentProfile, entityPageTitle } from './PlaylistHeader'
 import { TrackShortcuts } from '../tracks/TrackShortcuts'
@@ -261,7 +262,7 @@ function Station({
   const history = useRef<Result[]>([]),
     token = useRef(0),
     view = useRef<HTMLDivElement>(null)
-  const captureCover = useEntityMotion(view, result, s.prefs.reduce || s.prefs.reduceListMotion)
+  const captureCover = useEntityMotion(view, result, useMotion(s.prefs).collections)
   const matches = (text: string) => text.toLowerCase().includes(filter.toLowerCase())
   const liked = s.lists.find((l) => l.id === 'liked')
   const savedVideos =

@@ -31,7 +31,7 @@ import {
 } from '../../../../core/motion'
 import { rubyText } from './RubyText'
 import { Choice, PopupMenu } from '../../ui/Popups'
-import { useVocalFrame, useLyricReduce } from './useVocalFrame'
+import { useVocalFrame, useMotion } from './useVocalFrame'
 import type { VocalFrame } from '../../../../core/vocals'
 import { useLyricFont } from './useLyricFont'
 import type { Shared } from '../../App'
@@ -484,7 +484,7 @@ export function Lyrics({
   const [menu, showMenu] = useState<Target | null>(null)
   const [reading, setReading] = useState(false)
   const [activity, touched] = useState(0)
-  const reduce = useLyricReduce(s.prefs.reduce)
+  const reduce = useMotion(s.prefs).lyrics
   const playing = s.playing && !preview && !reduce
   const now = usePlaybackClock(time, playing, s.session) + s.prefs.offset
   const frame = useVocalFrame(s.lines, now)

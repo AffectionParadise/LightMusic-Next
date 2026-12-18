@@ -23,6 +23,7 @@ import { currentLine } from '../../../../core/lyrics'
 import type { Shared } from '../../App'
 import { Choice, PopupMenu, Submenu } from '../../ui/Popups'
 import { TrackShortcuts } from '../tracks/TrackShortcuts'
+import { useMotion } from '../../lib/useMotion'
 import { useCoverFlight, useCoverFollow } from './useCoverFlight'
 import './coverBrowser.css'
 
@@ -198,6 +199,7 @@ const Wall = memo(function Wall({
   useLayoutEffect(() => {
     focus(Math.max(now, 0))
   }, [now, query, items.length, locate])
+  const reduce = useMotion(s.prefs).collections
   const interrupt = useCoverFollow(
     viewport,
     width,
@@ -206,7 +208,7 @@ const Wall = memo(function Wall({
     gap,
     now,
     query,
-    s.prefs.reduce || s.prefs.reduceListMotion,
+    reduce,
     locate
   )
   function choose(i: number) {
@@ -371,7 +373,7 @@ const Wall = memo(function Wall({
 export function CoverBrowser({ s, en, send, open, time, actions, credits }: Props) {
   const t = active(s)
   const [menu, context] = useState<CoverAction>()
-  const hero = useCoverFlight(s.current, t?.id, s.prefs.reduce)
+  const hero = useCoverFlight(s.current, t?.id, useMotion(s.prefs).collections)
   useLayoutEffect(() => context(undefined), [s.current])
   // The playback clock rerenders the lyric preview, not the cover grid.
   const dispatch = useRef(send)

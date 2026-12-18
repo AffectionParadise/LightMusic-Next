@@ -1,3 +1,4 @@
+import { useMotion } from '../lib/useMotion'
 import { useEffect, useRef } from 'react'
 import { type Scene, scenePicture } from '../../../shared/appearance'
 import { active, type State } from '../../../shared/model'
@@ -36,7 +37,7 @@ export function Ambient({ s, theme, scene, bins, preview = false }: Props) {
   const fallback = theme.image ? 'light://theme/' + theme.image : ''
   const custom = p.source === 'custom' && (p.image || s.wallpaper)
   const url = custom ? 'light://theme/' + custom : cover || fallback
-  const reduce = s.prefs.reduce,
+  const reduce = useMotion(s.prefs).backdrop || (scene === 'home' && s.prefs.stillHome),
     save = s.prefs.powerSave
   // Give the empty library a slow current without keeping paused tracks moving.
   const idle =
@@ -48,11 +49,11 @@ export function Ambient({ s, theme, scene, bins, preview = false }: Props) {
     wake.current()
   }, [playing])
   useEffect(() => {
-    if (p.motion === 'audio' && bins) {
+    if (!reduce && p.motion === 'audio' && bins) {
       current.current.levels = levels(bins)
       current.current.at = performance.now()
     }
-  }, [bins, p.motion])
+  }, [bins, p.motion, reduce])
   useEffect(() => {
     const el = canvas.current!
     const g = el.getContext('2d')!

@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { tuneColors } from '../../../../shared/tune'
 import { largeCover } from '../../../../shared/picture'
 import { lyricFamily } from '../../../../shared/fonts'
@@ -41,6 +42,7 @@ type Props = {
 export function Folia({ s, coverColor, theme, clock, time, duration, preview }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const p = s.prefs
+  const { lyrics: still, fps } = useMotion(p)
   const song = active(s)
   const paused = !s.playing || preview
   const roman = p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))
@@ -60,6 +62,12 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
       config: {
         fontKey: p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont,
         mode: p.style,
+        staticMode: still,
+        frameLimit: fps,
+        renderScale: p.lyricRenderScale,
+        antialias: p.lyricAntialias,
+        quantize:
+          p.glowQuantize === 'on' || (p.glowQuantize === 'auto' && /linux/i.test(navigator.userAgent)),
         profile: p.foliaProfiles?.[p.style],
         visualizerTunings: {
           tune: { character: p.tuneCharacter, scene: p.tuneScene, keywordColors: p.tuneKeywordColors }
@@ -98,6 +106,11 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
   }, [
     port,
     p.style,
+    still,
+    fps,
+    p.lyricRenderScale,
+    p.lyricAntialias,
+    p.glowQuantize,
     p.language,
     p.uiFont,
     p.lyricFont,
@@ -117,12 +130,12 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
   ])
   useEffect(() => {
     if (!port) return
-    const bins = clock.session === s.session ? Uint8Array.from(clock.bins) : new Uint8Array(0)
+    const bins = !still && clock.session === s.session ? Uint8Array.from(clock.bins) : new Uint8Array(0)
     port.postMessage(
       { time: time + p.offset, speed: p.speed, paused, sent: Date.now(), bins, bands: levels(bins) },
       [bins.buffer]
     )
-  }, [port, clock, s.session, time, p.offset, p.speed, paused])
+  }, [port, clock, s.session, time, p.offset, p.speed, paused, still])
   return (
     <iframe
       className="folia"
