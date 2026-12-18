@@ -68,6 +68,7 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
 import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
+  loadingKey?: number
   focusAt?:number
   ended?:string[]
   responded?:number
@@ -476,13 +477,24 @@ function Station({
     error('')
     try {
       let previewed=false
-      const interactive=!push&&!request?.fromPlayer&&request?.kind===kind&&isLookup(kind)
+      const interactive=!push&&!request?.fromPlayer&&!request?.name&&request?.kind===kind&&isLookup(kind)
       const data=interactive?await api.lookup({kind,term,page,source:target,category:programCategory,retry:force,originalOrder},partial=>{
         if (key !== token.current) return
         previewed=true
         filterBy('')
-        show({...partial,kind,term,page,name,source:target,programCategory,originalOrder,y:0,more:false})
+        show({...partial,loadingKey:key,kind,term,page,name,source:target,programCategory,originalOrder,y:0,more:false})
       }):undefined
+      // A preview is already interactive. If a detail was opened, complete only
+      // the matching history entry, including when Back beat the final batch.
+      if (data && previewed && key !== token.current) {
+        const complete = (entry: Result): Result =>
+          entry.loadingKey === key
+            ? { ...entry, ...data, pending: missedPages(undefined, page, data.failed), loadingKey: undefined }
+            : entry
+        history.current = history.current.map(complete)
+        show((entry) => entry && complete(entry))
+        return
+      }
       const { items, songs, notes, failed, more, total, photos, categories, album } =
         kind === 'saved'
           ? {
@@ -622,7 +634,7 @@ function Station({
     else void load(startSection)
     return () => {
       token.current++
-      if(request && isLookup(request.kind)&&!request.fromPlayer)api.cancelLookup()
+      if(request && isLookup(request.kind)&&!request.fromPlayer&&!request.name)api.cancelLookup()
     }
   }, [])
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
+import { ArrowDownWideNarrow, RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
 import { RefreshCw as ReloadMotto } from 'lucide-react'
 import { ResourceMenu } from '../../ui/ResourceTools'
@@ -396,6 +396,7 @@ export function Library({
     if(token!==request.current)return
     if(!data.responded&&data.failed.length)throw Error('unavailable')
     const items=data.songs
+    summary(old=>old&&({...old,issues:{...old.issues,...data.issues}}))
     ended.current=repeatedSites(results,data)
     setMore(anotherPage(data,ended.current))
     if (token !== request.current) return
@@ -990,7 +991,7 @@ export function Library({
                     {retrying&&<span>{cn('正在查询…','Searching…')}</span>}
                     {source==='ALL'&&<button className="link" aria-pressed={originalOrder} onClick={()=>{
                       keepOrder(!originalOrder);void search(submitted.current,1,source,kind,!originalOrder)
-                    }}><Icon name="search"/>{originalOrder?cn('原始顺序','Original order'):cn('综合排序','Relevance')}</button>}
+                    }}><ArrowDownWideNarrow size={15} aria-hidden="true"/>{originalOrder?cn('原始顺序','Original order'):cn('综合排序','Relevance')}</button>}
                   </div>
                 )}
                 {online && source === 'ALL' && !!report && !!s.partial.length && (
@@ -1014,7 +1015,7 @@ export function Library({
                 {online && message && (
                   <span className="search-status" role="status">
                     {message}
-                    {!retrying && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
+                    {!retrying && (!!report?.failed.length || !report) && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
                   </span>
                 )}
                 {!tracks.length ? (

@@ -37,7 +37,7 @@ try {
       notes: kind === 'suggest' ? [term + ' 建议一', term + ' 建议二'] : ['详情'],
       more: false
     }))
-    ipcMain.handle('lookup', async (_, id, { source, kind, term, page }) => {
+    ipcMain.handle('lookup', async (event, id, { source, kind, term, page }) => {
       if (term.startsWith('更换'))
         await new Promise((resolve) => setTimeout(resolve, term === '更换20' ? 2 : 180))
       const label = term + ' ' + source + ' ' + kind + ' '
@@ -60,7 +60,7 @@ try {
             }
           : { ...base, kind, by: '艺人', name: label + n, image: kind === 'user' ? 'cover' : undefined }
       })
-      return {
+      const result = {
         songs: tracks ? rows : [],
         items: tracks ? [] : rows,
         responded: 1,
@@ -69,6 +69,11 @@ try {
         issues: {},
         more: page === 1
       }
+      if (term === '早到' && page === 1) {
+        event.sender.send('lookup-ready', {id, page:{...result, items:rows.slice(0,2)}})
+        await new Promise(resolve=>{globalThis.finishBatch=resolve})
+      }
+      return result
     })
   })
   await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
@@ -103,6 +108,15 @@ try {
   await input.press('Enter')
   await w.locator('.entity-detail').waitFor()
   await w.keyboard.press('Alt+ArrowLeft')
+  await input.fill('')
+  await type.selectOption('album')
+  await picker.selectOption('NC')
+  await search('早到')
+  await w.locator('.tile>button').first().press('Enter')
+  await w.locator('.entity-detail').waitFor()
+  await app.evaluate(()=>globalThis.finishBatch())
+  await w.keyboard.press('Alt+ArrowLeft')
+  await w.getByText('早到 NC album 30',{exact:true}).waitFor({state:'attached'})
   await input.fill('')
   const keys = await type
     .locator('option')
