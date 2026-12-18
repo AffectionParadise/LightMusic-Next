@@ -3005,10 +3005,11 @@ function connect() {
   ipcMain.on('cancel-lookup',(e,id)=>{
     if(trusted(e,true)&&activeLookup && id===activeLookup.id)activeLookup.task.abort()
   })
-  ipcMain.handle('lookup',async(e,rawId,input)=>{
+  ipcMain.handle('lookup',async(e,rawId,input,rawPreview)=>{
     if(!trusted(e,true))throw Error('window')
     const id=z.number().int().positive().safe().parse(rawId)
     const request=lookupSchema.parse(input)
+    const wantsPreview=z.boolean().optional().parse(rawPreview)
     const {kind,source,page}=request
     const episode=kind==='programSearch'?programInput(request.term,source):undefined
     if(episode){request.term=programLink(episode);request.source=z.enum(installedSources).parse(episode.source)}
@@ -3020,12 +3021,12 @@ function connect() {
       const data=await searchLookup(request,task.signal,{
         item:catalogueCard,
         songs:tracks=>{putSongs(tracks);return tracks.map(publicInfo)}
-      },partial=>{
+      },wantsPreview ? partial=>{
         if(!task.signal.aborted && !e.sender.isDestroyed()){
           e.sender.send('lookup-ready',{id,page:partial})
           refresh()
         }
-      })
+      } : undefined)
       task.signal.throwIfAborted()
       if(page===1&&!request.retry&&data.responded&&(episode||!/^https?:/i.test(term))){
         if(s.prefs.rememberSources)s.sourceMemory[kind]=source

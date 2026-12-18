@@ -59,7 +59,7 @@ const bridge: Bridge = {
     const stop=listen<{id:number; page:import('../shared/lookup').SearchPage}>('lookup-ready',data=>{
       if(data.id===id && id===lookupId)preview?.(data.page)
     })
-    try {return await ipcRenderer.invoke('lookup',id,request)}
+    try {return await ipcRenderer.invoke('lookup',id,request,!!preview)}
     finally {
       if (id === lookupId) lookupKind = undefined
       stop()

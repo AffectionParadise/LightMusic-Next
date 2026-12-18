@@ -65,22 +65,29 @@ it.each(['伴奏', '现场', '翻唱', 'Remix'])(
     ).toEqual([other, regular, catalogue, hint])
   }
 )
-it('publishes a bounded stable first screen, then updates metadata and isolates provider failures', async () => {
+it('legacy control publishes a bounded stable first screen, then updates metadata and isolates provider failures', async () => {
   vi.useFakeTimers()
   const preview = vi.fn()
-  const result = lookup(request, task().signal, publish, preview, async (_, key, signal) => {
-    if (key === 'QQ') throw Error('HTTP 403')
-    if (key === 'NC') {
-      const items = Array.from({ length: 14 }, (_, i) => card(key, String(i), '晴天现场'))
-      await supplement(items.slice(0, 1), signal, async (item) => {
-        await new Promise((r) => setTimeout(r, 270))
-        item.image = 'updated'
-      })
-      return { items, songs: [] }
-    }
-    await new Promise((r) => setTimeout(r, 160))
-    return { items: [card(key, '1')], songs: [] }
-  })
+  const result = lookup(
+    request,
+    task().signal,
+    publish,
+    preview,
+    async (_, key, signal) => {
+      if (key === 'QQ') throw Error('HTTP 403')
+      if (key === 'NC') {
+        const items = Array.from({ length: 14 }, (_, i) => card(key, String(i), '晴天现场'))
+        await supplement(items.slice(0, 1), signal, async (item) => {
+          await new Promise((r) => setTimeout(r, 270))
+          item.image = 'updated'
+        })
+        return { items, songs: [] }
+      }
+      await new Promise((r) => setTimeout(r, 160))
+      return { items: [card(key, '1')], songs: [] }
+    },
+    { legacy: true, legacyPreview: true }
+  )
   await vi.advanceTimersByTimeAsync(101)
   expect(preview).toHaveBeenCalledOnce()
   const partial: SearchPage = preview.mock.calls[0][0]

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { searchKinds, type SearchRequest, type SearchPage } from '../../shared/lookup'
 import { sourcesFor, pageable, type BrowseKind } from '../../shared/catalogue'
 import { installedSources, songChannels, sourceManifest } from '../../shared/sources'
-import { orderResults } from '../../core/searchOrder'
+import { createRanker, type Hit, type Ranked, type RankOptions } from '../../core/searchOrder'
 import type { Local, Entity, CatalogueTrack } from '../../shared/model'
 import { querySource } from '../providers'
 import { discover } from '../catalogue/discover'
@@ -49,8 +49,9 @@ export async function lookup(
   req: SearchRequest,
   signal: AbortSignal,
   publish: Publish,
-  preview: (page: SearchPage) => void,
-  readOne = read
+  preview?: (page: SearchPage) => void,
+  readOne = read,
+  policy: RankOptions & { legacyPreview?: boolean } = {}
 ) {
   const sites = lookupSources(req)
   const aggregate = req.source === 'ALL'
@@ -61,12 +62,39 @@ export async function lookup(
   let cursor = 0,
     first: SearchPage | undefined,
     timer: ReturnType<typeof setTimeout> | undefined
-  function batch(): SearchPage {
+  const rank = createRanker(req.term, aggregate, !!req.originalOrder, { ...policy, kind: req.kind })
+  const canPreview =
+    preview &&
+    (!aggregate || (!req.originalOrder && (policy.legacyPreview || (req.page === 1 && !req.retry))))
+  type Mode = 'final' | 'exact' | 'fallback' | 'legacy' | 'single'
+  function select<T extends Hit>(entries: Ranked<T>[], mode: Mode) {
+    if (mode === 'single' || mode === 'final') return entries.map((e) => e.item)
+    return entries
+      .filter((e) => e.scope === 0 && (mode !== 'exact' || e.match.grade === 0))
+      .slice(0, mode === 'exact' ? 3 : mode === 'legacy' ? 8 : 1)
+      .map((e) => e.item)
+  }
+  function batch(mode: Mode = 'final'): SearchPage {
     const available = sites.flatMap((k) => (groups.has(k) ? [groups.get(k)!] : []))
-    const items = available.map((g) => g.items.map((item) => publish.item({ ...item })))
+    const items = available.map((g) => g.items)
+    // Match lyric excerpts without persisting them or exposing private Local fields.
+    const originals = new Map<CatalogueTrack, Local>()
     const songs = available.map((g) =>
-      publish.songs(g.songs).map((t) => (g.lyricHits?.[t.id] ? { ...t, lyricHit: g.lyricHits[t.id] } : t))
+      g.songs.map((t) => {
+        const lyricHit = g.lyricHits?.[t.id]
+        const row = lyricHit ? { ...t, lyricHit } : t
+        originals.set(row, t)
+        return row
+      })
     )
+    const selected = select(rank<CatalogueTrack>(songs, first?.songs), mode)
+    const selectedItems = select(rank(items, first?.items), mode)
+    const published = selected.length
+      ? publish.songs(selected.map((t) => originals.get(t)!)).map((row, i) => {
+          const { lyricHit } = selected[i]
+          return lyricHit ? { ...row, lyricHit } : row
+        })
+      : []
     const ended = new Set(req.ended)
     for (const [site, data] of groups)
       if (
@@ -76,8 +104,8 @@ export async function lookup(
       )
         ended.add(site)
     return {
-      songs: orderResults(songs, req.term, aggregate, req.originalOrder, first?.songs),
-      items: orderResults(items, req.term, aggregate, req.originalOrder, first?.items),
+      songs: published,
+      items: selectedItems.map((item) => publish.item({ ...item })),
       categories: [...new Set(available.flatMap((g) => g.categories || []))],
       notes: [...new Set(available.flatMap((g) => g.notes || []))],
       failed: Object.keys(issues),
@@ -88,6 +116,44 @@ export async function lookup(
       more: req.page < 500 && sites.some((key) => !ended.has(key) && (!issues[key] || groups.size > 0))
     }
   }
+  let waitingForExact = false
+  function send(mode: Mode) {
+    if (!preview || signal.aborted || budget.aborted || first) return
+    const ready = batch(mode)
+    if (!ready.items.length && !ready.songs.length) return
+    first = ready
+    clearTimeout(timer)
+    preview(ready)
+  }
+  function arrived(data: Results) {
+    if (!canPreview || first || (!data.songs.length && !data.items.length)) return
+    if (!aggregate || policy.legacyPreview) {
+      if (!timer)
+        timer = setTimeout(
+          () => {
+            timer = undefined
+            send(aggregate ? 'legacy' : 'single')
+          },
+          aggregate ? 100 : 0
+        )
+      return
+    }
+    const formal = (t: Hit) => !t.suggestion && !t.catalogueMatch
+    if (!data.songs.some(formal) && !data.items.some(formal)) return
+    if (waitingForExact) {
+      send('exact')
+      return
+    }
+    if (timer) return
+    timer = setTimeout(() => {
+      if (signal.aborted || budget.aborted) return
+      waitingForExact = true
+      timer = setTimeout(() => send('fallback'), 120)
+      send('exact')
+    }, 100)
+  }
+  const clear = () => clearTimeout(timer)
+  signal.addEventListener('abort', clear, { once: true })
   async function worker() {
     while (cursor < sites.length && !signal.aborted) {
       const key = sites[cursor++]
@@ -96,33 +162,7 @@ export async function lookup(
         const data = await pageRepairs.run(covers, () => readOne(req, key, budget))
         budget.throwIfAborted()
         groups.set(key, data)
-        if (
-          !timer &&
-          !first &&
-          !(aggregate && req.originalOrder) &&
-          (data.songs.length || data.items.length)
-        )
-          timer = setTimeout(
-            () => {
-              if (!signal.aborted) {
-                const ready = batch()
-                const formal = (item: Entity | CatalogueTrack) => !item.suggestion && !item.catalogueMatch
-                if (aggregate && ![...ready.songs, ...ready.items].some(formal)) {
-                  timer = undefined
-                  return
-                }
-                first = aggregate
-                  ? {
-                      ...ready,
-                      songs: ready.songs.filter(formal).slice(0, 8),
-                      items: ready.items.filter(formal).slice(0, 8)
-                    }
-                  : ready
-                preview(first)
-              }
-            },
-            aggregate ? 100 : 0
-          )
+        arrived(data)
         const enrich = req.kind === 'music' && sourceAdapter(key)?.enrich
         if (enrich && data.songs.length) covers.push(enrich(data.songs, budget).catch(() => {}))
       } catch (e) {
@@ -136,6 +176,7 @@ export async function lookup(
     signal.throwIfAborted()
     return batch()
   } finally {
-    clearTimeout(timer)
+    signal.removeEventListener('abort', clear)
+    clear()
   }
 }
