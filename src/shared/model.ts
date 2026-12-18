@@ -430,6 +430,7 @@ export type Command =
  | {type:'albumMeasurement';session:number;lufs:number;peak:number;members:string[]}
   | import('./playbackTools').ToolCommand
   | { type: 'closeChoice'; action: 'hide' | 'mini' | 'exit'; remember: boolean }
+  | { type: 'searchWebsite'; source: 'HK' | 'YY'; term: string }
   | { type: 'aboutLink'; target: 'project' | 'issues' | 'java' | 'license' | 'notices' | 'guide' }
   | import('../core/lists').ListEdit
   | { type: 'files' | 'folder' | 'checkFiles'; list?: string }

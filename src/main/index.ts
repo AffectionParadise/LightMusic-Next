@@ -2138,6 +2138,13 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const freed = audioCache.clear() + trimCache(cache, 0, active(s)?.id)
         return (s.prefs.language === 'en' ? 'Cleared ' : '已清理 ') + (freed / 1048576).toFixed(1) + ' MiB'
       }
+      case 'searchWebsite': {
+        const target = c.source === 'HK'
+          ? 'https://haokan.baidu.com/web/search/page?query='
+          : 'https://www.yinyuetai.com/search?keyword='
+        await shell.openExternal(target + encodeURIComponent(c.term))
+        return ''
+      }
       case 'aboutLink': {
         const project = 'https://github.com/AffectionParadise/LightMusic-Next'
         const links = {

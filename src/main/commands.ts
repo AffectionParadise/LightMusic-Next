@@ -127,6 +127,11 @@ export const commandSchema = z.union([
     })
     .strict(),
   z.object({
+    type: z.literal('searchWebsite'),
+    source: z.enum(['HK', 'YY']),
+    term: z.string().trim().min(1).max(200)
+  }).strict(),
+  z.object({
     type: z.literal('aboutLink'),
     target: z.enum(['project', 'issues', 'java', 'license', 'notices', 'guide'])
   }),

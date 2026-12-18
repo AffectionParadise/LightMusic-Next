@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { commandSchema } from '../../src/main/commands'
 import { discover } from '../../src/services/catalogue/discover'
 import { entityPage } from '../../src/services/catalogue/otherCatalogue'
 import { dbPage } from '../../src/services/sources/db/search'
@@ -25,6 +26,18 @@ const xm = {
 }
 const doc = (cat: number, id: number) =>
   `<div class="result"><h3><a onclick="moreurl(this,{sid: ${id}, qcat: '${cat}'})">例${id}</a></h3><div class="info">介绍</div></div>`
+
+it('only accepts a short query and a known site for manual browser searches', () => {
+  const cmd = { type: 'searchWebsite', source: 'HK', term: '歌&曲' }
+  expect(commandSchema.parse(cmd)).toEqual(cmd)
+  for (const patch of [
+    { source: 'DB' },
+    { term: ' ' },
+    { term: 'a'.repeat(201) },
+    { url: 'https://example.com' }
+  ])
+    expect(commandSchema.safeParse({ ...cmd, ...patch }).success).toBe(false)
+})
 
 it.each(['programSearch', 'radio', 'user'] as const)(
   'maps the public XM %s page with distinct resource IDs',
@@ -173,7 +186,8 @@ it('requires a matching Haokan author ID and keeps name searches separate', asyn
   )
   const go = (q: string) => discover('user', q, 1, signal(), 'HK')
   expect((await go('https://haokan.baidu.com/author/12345678901')).items[0].name).toBe('测试')
-  await expect(go('12345678902')).rejects.toThrow('schema id')
+  await expect(go('id:12345678902')).rejects.toThrow('schema id')
+  await expect(go('12345678901')).rejects.toThrow('restricted')
   await expect(go('名字')).rejects.toThrow('restricted')
 })
 it('uses YY sortId across pages without losing digits', async () => {

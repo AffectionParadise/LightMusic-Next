@@ -40,8 +40,10 @@ export async function browse({ source, kind, term, page, signal }: Context): Pro
     )
   }
   if (kind === 'user') {
-    const direct = userInput(term, source)
-    if (direct?.source === 'HK' && (/^\d{10,22}$/.test(term) || /^https?:\/\//i.test(term))) {
+    const direct = /^(?:id:|https?:\/\/)/i.test(term)
+      ? userInput(term.replace(/^id:\s*/i, ''), source)
+      : undefined
+    if (direct?.source === 'HK') {
       if (page !== 1) return { items: [], songs: [], more: false }
       const { item } = await userInfo('HK', direct.id, signal)
       return { items: [item], songs: [], more: false }

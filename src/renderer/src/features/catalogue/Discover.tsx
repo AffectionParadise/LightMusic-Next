@@ -583,6 +583,17 @@ function Station({
         if (page === 1 && isRecommendation(kind))
           show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false })
         const reason = /catalog-(\w+)/.exec(String(e))?.[1]
+        if (target === 'DB' && page === 1 && kind === 'radioId' && reason === 'restricted') {
+          const film = history.current.at(-1)?.items.find(
+            (t) => t.source === 'DB' && t.kind === 'radio' && t.id === term
+          )
+          if (film?.image) {
+            show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false,
+              photos: [{ src: 'light://art/tile-' + entityKey(film), title: film.name }] })
+            status(cn('图集受限，仅显示搜索海报', 'Gallery restricted. Showing the search poster.'))
+            return
+          }
+        }
         error(
           (
             {
@@ -1061,6 +1072,20 @@ function Station({
               <ArrowUpRight />
             </Btn>
           )}
+        {!loading && result && (result.source === 'HK' || result.source === 'YY') &&
+          result.failed?.includes(result.source) && !result.items.length && !result.songs.length && (
+            <button
+              className="link search-website"
+              title={sourceName(result.source) + ' · ' + result.term}
+              onClick={() => {
+                if (result.source === 'HK' || result.source === 'YY')
+                  send({ type: 'searchWebsite', source: result.source, term: result.term })
+              }}
+            >
+              <ArrowUpRight size={15} aria-hidden="true" className="action-symbol" />
+              {cn('去官网搜索', 'Search website')}
+            </button>
+          )}
         {!msg && !!result?.failed?.length && (
           <select
             className="partial failed-sources"
@@ -1141,6 +1166,15 @@ function Station({
       </div>
       <AvatarViewer avatar={avatar} en={en} close={()=>viewAvatar(undefined)}/>
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}>
+        {!loading && result?.source === 'HK' && result.kind === 'user' &&
+          result.failed?.includes('HK') && !result.items.length && (
+            <p className="empty">
+              {cn('可输入 id: 加作者编号，或粘贴好看视频作者主页链接。', 'Enter id: followed by the author ID, or paste a Haokan profile link.')}
+            </p>
+          )}
+        {result?.source === 'XM' && result.kind === 'radioId' && result.songs[0]?.catalogueMatch && (
+          <p role="status">{cn('完整节目单暂不可用，仅显示同一主播在该专辑中公开收录的节目。', 'Only indexed episodes from this album and host are available.')}</p>
+        )}
         {result &&
           result.kind.startsWith('artist') &&
           result.kind.endsWith('Id') &&
