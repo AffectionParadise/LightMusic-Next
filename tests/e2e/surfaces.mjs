@@ -254,6 +254,17 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await $('[data-track]').first().waitFor()
   await wait(320)
   await snap('song-results')
+  const history = $('.lookup-history')
+  await history.press('ArrowDown')
+  await $('.lookup-recent .lookup-chip button:first-child:focus').waitFor()
+  assert.equal(await $('.lookup-recent .lookup-chip button:first-child').first().innerText(), '试音乐队')
+  assert.ok(await $('.lookup-recent').evaluate(el =>
+    el.getBoundingClientRect().top >= document.querySelector('.lookup-field').getBoundingClientRect().bottom &&
+    el.getBoundingClientRect().right <= document.querySelector('.search-page').getBoundingClientRect().right))
+  await $('.lookup-recent').evaluate(panel => Promise.all(panel.getAnimations().map(anim => anim.finished)))
+  await snap('search-history')
+  await w.keyboard.press('Escape')
+  assert.ok(await history.evaluate(el=>el===document.activeElement))
   const current = (await read()).current
   const list = $('.search-page .scroll:has(.track.item)')
   await list.evaluate((el) => {

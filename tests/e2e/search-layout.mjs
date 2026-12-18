@@ -188,6 +188,24 @@ try {
           )
           const track = by('.track.item')
           const issues = []
+          for (const button of bar.querySelectorAll('button[data-kind]')) {
+            const glyph = button.querySelector('.category-icon')
+            if (!glyph || rect(glyph).width < 12 || getComputedStyle(glyph).visibility !== 'visible')
+              issues.push('icon ' + button.dataset.kind)
+          }
+          for (const selector of [
+            '.number',
+            '.trackTitle>img',
+            '.artists',
+            '.track-credits:not(.artists)',
+            '.favorite',
+            '.search-row-more',
+            '.track-numbers small'
+          ]) {
+            const cell = track.querySelector(selector)
+            if (!cell || !rect(cell).width || rect(cell).right > rect(track).right + 1)
+              issues.push(selector)
+          }
           const controls = el.querySelectorAll(
             '.lookup-heading,.lookup-field,.lookup-tabs button,.lookup-more,.lookup-state,.track.item .search-row-more,.track.item .track-numbers'
           )

@@ -169,8 +169,7 @@ function SearchTypes({
   const [slots, setSlots] = useState(7)
   const byId = kind.endsWith('Id')
   const options = Object.keys(labels).filter((k) => searchSources(k).some((s) => s !== 'ALL'))
-  const main = options.filter((k) => !k.endsWith('Id')).slice(0, 7)
-  const candidates = main.includes(kind) ? main : [...main.slice(0, 6), kind]
+  const candidates = options.filter((k) => !k.endsWith('Id'))
   const visible = byId ? [kind] : candidates.slice(0, slots)
   if (!visible.includes(kind)) visible[visible.length - 1] = kind
   const measureKey = candidates.map((k) => labels[k]).join('|')
@@ -318,6 +317,11 @@ export function SearchPanel({
   }
   const [recent, showRecent] = useState(false)
   const [problem, setProblem] = useState('')
+  // Keep the native validity state available to assistive technology. The
+  // inline alert supplies the explanation without Chromium's validation popup.
+  useLayoutEffect(() => {
+    input.current?.setCustomValidity(problem)
+  }, [input, problem])
   const historyButton = useRef<HTMLButtonElement>(null)
   const [tips, setTips] = useState<string[]>([])
   const [active, setActive] = useState(-1)
@@ -341,10 +345,21 @@ export function SearchPanel({
   }, [kind, source, hasResults])
   useEffect(() => {
     if (!showHistory) return
-    function dismiss(e: PointerEvent) {
+    function dismiss(e: Event) {
       if (!(e.target as Element).closest('.lookup-recent, .lookup-history')) showRecent(false)
     }
     function escape(e: KeyboardEvent) {
+      if (!(e.target instanceof Element) || !e.target.closest('.lookup-history, .lookup-recent')) return
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        const items = Array.from(
+          document.querySelectorAll<HTMLButtonElement>('.lookup-recent .lookup-chip button:first-child')
+        )
+        const index = items.findIndex((item) => item === e.target)
+        const next = e.key === 'ArrowDown' ? index + 1 : index <= 0 ? items.length - 1 : index - 1
+        items[next % items.length]?.focus()
+        return
+      }
       if (e.key !== 'Escape') return
       e.stopPropagation()
       e.preventDefault()
@@ -352,9 +367,11 @@ export function SearchPanel({
       historyButton.current?.focus()
     }
     document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
     document.addEventListener('keydown', escape, true)
     return () => {
       document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
       document.removeEventListener('keydown', escape, true)
     }
   }, [showHistory])
@@ -406,12 +423,16 @@ export function SearchPanel({
   }
   const historyList = !!history.length && (
     <section
+      id={showHistory ? 'lookup-history-panel' : undefined}
       className={showHistory ? 'lookup-recent' : undefined}
       aria-label={cn('最近搜索', 'Recent searches')}
     >
       <div className="search-caption">
         <History aria-hidden="true" />
         {cn('最近搜索', 'Recent searches')}
+        <small>
+          {kinds[kind]} · {history.length}
+        </small>
         <button
           type="button"
           className="btn"
@@ -423,15 +444,26 @@ export function SearchPanel({
         </button>
       </div>
       <div className="history-chips">
-        {history.slice(0, 10).map((term) => (
+        {history.map((term) => (
           <span key={term} className="lookup-chip">
             <button type="button" title={term} onClick={() => pick(term)}>
-              {term}
+              {showHistory && <ArrowUpLeft size={15} aria-hidden="true" />}
+              <span>{term}</span>
             </button>
             <button
               type="button"
               aria-label={cn('删除搜索记录 ', 'Remove search ') + term}
-              onClick={() => send({ type: 'forgetSearch', kind, term })}
+              onClick={(e) => {
+                const row = e.currentTarget.parentElement!
+                const adjacent = row.nextElementSibling || row.previousElementSibling
+                const next = adjacent?.querySelector<HTMLButtonElement>('button:last-child')
+                if (next) next.focus({ preventScroll: true })
+                else {
+                  showRecent(false)
+                  input.current?.focus()
+                }
+                send({ type: 'forgetSearch', kind, term })
+              }}
             >
               <X size={13} />
             </button>
@@ -458,19 +490,33 @@ export function SearchPanel({
           {hasResults && !!history.length && (
             <button
               type="button"
-              className="btn lookup-history"
+              className="lookup-history"
               ref={historyButton}
               title={cn('最近搜索', 'Recent searches')}
               aria-label={cn('最近搜索', 'Recent searches')}
               aria-expanded={showHistory}
+              aria-controls={showHistory ? 'lookup-history-panel' : undefined}
+              onKeyDown={(e) => {
+                if (showHistory || e.key !== 'ArrowDown') return
+                e.preventDefault()
+                setEditing(false)
+                showRecent(true)
+                requestAnimationFrame(() =>
+                  document.querySelector<HTMLButtonElement>('.lookup-recent .lookup-chip button')?.focus()
+                )
+              }}
               onClick={() => {
                 setEditing(false)
                 showRecent(!showHistory)
               }}
             >
-              <History size={17} />
+              <History size={16} aria-hidden="true" />
+              <span>{cn('历史', 'History')}</span>
+              <small>{history.length}</small>
+              <ChevronDown size={14} aria-hidden="true" />
             </button>
           )}
+          <Layer fadeOnly>{showHistory && historyList}</Layer>
           <SourcePicker
             value={source}
             options={searchSources(kind)}
@@ -485,6 +531,7 @@ export function SearchPanel({
         </div>
         <form
           role="search"
+          noValidate
           className="search-field lookup-field"
           onSubmit={(e) => {
             e.preventDefault()
@@ -601,7 +648,6 @@ export function SearchPanel({
             <span>{byId || deep ? cn('打开', 'Open') : cn('搜索', 'Search')}</span>
             <ArrowRight size={17} />
           </button>
-          <Layer fadeOnly>{showHistory && historyList}</Layer>
           <Layer fadeOnly>
             {visible && (
               <div

@@ -6,9 +6,7 @@ import { matchIndex, moveRows, selectRows } from '../../../../core/queueView'
 import { Btn, type Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { useDialogFocus } from '../../ui/Popups'
-import { PlayCount } from '../tracks/PlayCount'
-import { PlayingMark, TrackBadges } from '../tracks/TrackBadges'
-import fallback from '../../../../../resources/icon/brand/cover.svg'
+import { TrackCells, trackHeight, visiblePlays } from '../tracks/TrackRow'
 
 export function Queue({
   s,
@@ -57,7 +55,8 @@ export function Queue({
   )
   const index = keys.indexOf(cursor),
     now = keys.indexOf(current),
-    size = prefs.compact ? 48 : 62
+    size = trackHeight(prefs.compact)
+  const showPlays = useMemo(() => queue.some(({id}) => tracks[id] && visiblePlays(tracks[id], prefs) != null), [queue, tracks, prefs])
   const itemKey = useCallback((i: number) => keys[i], [keys])
   const v = useVirtualizer({
     count: queue.length,
@@ -305,8 +304,10 @@ export function Queue({
                   id={'queue-row-' + i}
                   aria-selected={picked}
                   aria-current={on}
+                  data-extra
+                  data-plays={showPlays || undefined}
                   className={
-                    'queue-entry item' +
+                    'queue-entry track track-line item' +
                     (picked ? ' selected' : '') +
                     (on ? ' current' : '') +
                     (target === key ? ' drop-here' : '')
@@ -355,44 +356,12 @@ export function Queue({
                     over('')
                   }}
                 >
-                  <button
-                    className="number"
-                    aria-label={cn('播放 ', 'Play ') + track.title}
-                    onClick={() => send({ type: 'select', id: key })}
-                  >
-                    {on ? <PlayingMark playing={s.playing} /> : <span>{i + 1}</span>}
-                    <Icon name="play" cls="hoverPlay" />
-                  </button>
-                  <img
-                    src={track.cover || fallback}
-                    alt=""
-                    draggable={false}
-                    onError={(e) => {
-                      if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
-                    }}
+                  <TrackCells
+                    s={s} send={send} en={en} track={track} index={i}
+                    current={on} liked={favorite} selected={picked}
+                    play={() => send({ type: 'select', id: key })}
+                    remove={() => remove([key])}
                   />
-                  <div className="queue-text">
-                    <strong data-tip={track.title}>{track.title}</strong>
-                    <PlayCount value={track.plays ?? track.videoPlays} video={track.video} en={en} />
-                    <div>
-                      <TrackBadges track={track} quality={on ? s.actualQuality : undefined} en={en} />
-                      <small>{track.artist || track.album}</small>
-                    </div>
-                  </div>
-                  <Btn
-                    title={favorite ? cn('取消收藏', 'Unlike') : cn('收藏', 'Favorite')}
-                    click={() => send({ type: 'like', ids: [id] })}
-                  >
-                    <Icon name={favorite ? 'favorited' : 'favorite'} cls={favorite ? 'on' : ''} />
-                  </Btn>
-                  <small className="queue-length">{duration(track.duration)}</small>
-                  <Btn
-                    title={cn('移出队列', 'Remove from queue')}
-                    cls="queue-remove"
-                    click={() => remove([key])}
-                  >
-                    <Icon name="listRemove" />
-                  </Btn>
                 </div>
               )
             })}

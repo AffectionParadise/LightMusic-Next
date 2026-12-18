@@ -1,0 +1,287 @@
+/* Use one column model for virtual library rows and ordinary, flowing catalogue rows. */
+.content:has(> .track-line),
+.song-results,
+.video-grid,
+.queue-list {
+  container: track-list / inline-size;
+}
+.track-line.track {
+  --action-width: 32px;
+  --art-size: 42px;
+  grid-template-columns: 38px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) var(--action-width) var(
+      --timing-width,
+      50px
+    );
+  align-items: center;
+  padding: 0 10px;
+  gap: 0 13px;
+  min-width: 0;
+}
+.track-line.track[data-extra] {
+  --action-width: 68px;
+}
+.track-line.track[data-plays] {
+  --timing-width: 128px;
+}
+.track-line.track.titles {
+  font-size: 12px;
+}
+.content > .track-line.titles {
+  scrollbar-gutter: stable;
+  overflow: hidden;
+}
+.content > .track-line.titles + .scroll {
+  scrollbar-gutter: stable;
+}
+.track-line.track.item {
+  font-size: 13px;
+  border-radius: 9px;
+}
+.track-line.resource-song {
+  position: relative;
+  min-height: 64px;
+  grid-column: 1/-1;
+  grid-template-rows: 64px;
+}
+.compact .track-line.track {
+  --art-size: 31px;
+}
+.compact .track-line.resource-song {
+  min-height: 46px;
+  grid-template-rows: 46px;
+}
+.track-line .trackTitle {
+  gap: 12px;
+  min-width: 0;
+}
+.track-line .trackTitle > img {
+  flex: none;
+  width: var(--art-size);
+  height: var(--art-size);
+  object-fit: cover;
+}
+.track-line .trackTitle > div {
+  min-width: 0;
+}
+.track-line .track-credits:not(.artists) .credit {
+  display: block;
+  max-width: 100%;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track-line .track-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.track-line .track-actions button,
+.track-line .number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.track-line .track-actions button:is(:hover, :focus-visible) {
+  color: var(--fg);
+  background: var(--hover);
+}
+.track-line .track-actions .control-icon {
+  height: 16px;
+  width: 16px;
+}
+.track-line .track-actions .on,
+.track-line.current .number,
+.track-line .number:is(:focus-visible, :hover) {
+  color: var(--accent);
+}
+.track-line .number:focus-visible > :not(.hoverPlay) {
+  display: none;
+}
+.track-line .number:focus-visible .hoverPlay {
+  display: block;
+}
+.track-line.track .track-numbers {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-direction: row;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.track-line .track-numbers small {
+  text-align: end;
+  font-size: 12px;
+  margin-inline-start: auto;
+}
+.track-line.lyric-result .lyric-excerpt {
+  grid-column: 2/-1;
+  grid-row: 2;
+  margin: 0 0 12px;
+  padding-inline-start: calc(var(--art-size) + 12px);
+}
+.track-line .track-badges {
+  max-width: 100%;
+}
+@container track-list (max-width:930px) {
+  .track-line.track {
+    grid-template-columns: 32px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) var(--action-width) var(
+        --timing-width,
+        46px
+      );
+    column-gap: 8px;
+    padding-inline: 6px;
+  }
+  .track-line.track > :nth-child(4) {
+    display: block;
+  }
+  .track-line .trackTitle {
+    gap: 8px;
+  }
+  .track-line.lyric-result .lyric-excerpt {
+    padding-inline-start: calc(var(--art-size) + 8px);
+  }
+}
+@container track-list (max-width:740px) {
+  .track-line.track[data-plays] {
+    --timing-width: 74px;
+  }
+  .track-line.track[data-plays] .track-numbers {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+  }
+  .track-line.track[data-plays] .track-numbers .play-count {
+    margin: 0;
+    font-size: 11px;
+  }
+
+  .track-line.track.titles {
+    display: none;
+  }
+  .track-line.track.item {
+    --art-size: 38px;
+    --gutter: calc(var(--art-size) + 8px);
+    --row-half: 32px;
+    grid-template-columns: 32px minmax(0, 1.4fr) minmax(0, 1fr) var(--action-width) var(
+        --timing-width,
+        44px
+      );
+    grid-template-rows: var(--row-half) var(--row-half);
+    padding-inline: 4px;
+    column-gap: 6px;
+  }
+  .compact .track-line.track.item {
+    --art-size: 31px;
+    --row-half: 23px;
+  }
+  .track-line.track.item > .number {
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  .track-line.track.item .trackTitle {
+    grid-column: 2/4;
+    grid-row: 1;
+    align-self: end;
+    position: relative;
+    gap: 0;
+  }
+  .track-line .trackTitle > img {
+    position: absolute;
+    top: 100%;
+    transform: translateY(-50%);
+    left: 0;
+  }
+  .track-line .trackTitle > div {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    margin-left: var(--gutter);
+  }
+  .track-line .trackTitle strong {
+    min-width: 0;
+    line-height: 21px;
+  }
+  .track-line .trackTitle .track-badges {
+    margin: 0;
+    max-width: 50%;
+    flex-shrink: 0;
+  }
+  .track-line.track.item > :is(.track-credits, .track-by, .track-record) {
+    grid-row: 2;
+    align-self: start;
+    max-width: 100%;
+    font-size: 12px;
+    line-height: 21px;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .track-line.track.item > :is(.track-by, .artists) {
+    grid-column: 2;
+    padding-inline-start: var(--gutter);
+    gap: 3px;
+  }
+  .track-line.track.item > :is(.track-record, .track-credits:not(.artists)) {
+    grid-column: 3;
+    display: block;
+  }
+  .track-line.track.item .track-credits .credit {
+    padding-block: 0;
+    line-height: 21px;
+    max-width: 100%;
+  }
+  .track-line.track.item .track-actions {
+    grid-column: 4;
+    grid-row: 1/3;
+  }
+  .track-line.track.item .track-numbers {
+    grid-column: 5;
+    grid-row: 1/3;
+  }
+  .track-line.lyric-result .lyric-excerpt {
+    grid-column: 2/-1;
+    grid-row: 3;
+    padding: 0;
+  }
+}
+@container track-list (max-width:510px) {
+  .track-line.track.item {
+    --art-size: 32px;
+    column-gap: 4px;
+    padding-inline: 0;
+  }
+  .track-line.track.item[data-plays] {
+    --timing-width: 66px;
+  }
+  .track-line.track.item .track-actions {
+    gap: 2px;
+  }
+  .track-line.track.item[data-extra] {
+    --action-width: 66px;
+  }
+  .track-line.lyric-result .lyric-excerpt {
+    grid-column: 1/-1;
+    padding-inline: 6px;
+  }
+}
+@container track-list (max-width:405px) {
+  .track-line.track.item[data-plays] {
+    --timing-width: 44px;
+  }
+  .track-line.track.item .track-numbers .play-count {
+    display: none;
+  }
+  .track-line .trackTitle .quality-unknown {
+    display: none;
+  }
+}

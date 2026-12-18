@@ -31,7 +31,8 @@ import {
 } from 'lucide-react'
 import type { PlaylistInfo } from '../../../../shared/playlist'
 import type { CatalogueTrack, Entity, LyricHit, Track } from '../../../../shared/model'
-import { TrackBadges, sourceIcon } from '../tracks/TrackBadges'
+import { sourceIcon } from '../tracks/TrackBadges'
+import { TrackCells, TrackHeading, visiblePlays } from '../tracks/TrackRow'
 import { currentEntity, profileTabs, detailTitle } from '../../../../shared/profiles'
 import { installedSources, canAttemptPlayback, sourceManifest } from '../../../../shared/sources'
 import { canDownload } from '../../../../shared/download'
@@ -326,6 +327,8 @@ function Station({
         matches([t.title, t.artist, t.album, t.source, sourceName(t.source), t.lyricHit?.text].join(' '))
       )
     : resultSongs
+  const hasVideo = !!songsVisible?.some(t => t.video)
+  const showPlays = !!songsVisible?.some(t => !t.video && visiblePlays(s.tracks[t.id] ?? t, s.prefs) != null)
   const ids = songsVisible?.map((t) => t.id) || []
   const batch = selected.length
     ? [...selected]
@@ -1544,11 +1547,15 @@ function Station({
             )}
           </PopupMenu>
         )}
-        <div className={songsVisible?.some((t) => t.video) ? 'video-grid' : 'song-results'}>
+        <div className={hasVideo ? 'video-grid' : 'song-results'}>
+          {!hasVideo && !!songsVisible?.length && <TrackHeading en={en} showPlays={showPlays} extra />}
           {songsVisible?.map((t, i) => (
             <div
               key={t.id + i}
               data-result-id={t.id}
+              data-plays={!t.video && showPlays || undefined}
+              data-extra={!t.video || undefined}
+              aria-current={t.id === playingId || undefined}
               tabIndex={0}
               onContextMenu={(e) => {
                 e.preventDefault()
@@ -1557,6 +1564,7 @@ function Station({
                 rowMenu(i, e.clientX, e.clientY)
               }}
               onKeyDown={(e) => {
+                if (e.target === e.currentTarget && e.key === 'Enter') play(i)
                 if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
                   e.preventDefault()
                   const rect = e.currentTarget.getBoundingClientRect()
@@ -1565,7 +1573,8 @@ function Station({
               }}
               className={
                 'resource-song' +
-                (t.video ? ' video-card' : lyricSearch ? ' row lyric-result' : ' row') +
+                (t.video ? ' video-card' : ' track item track-line' + (lyricSearch ? ' lyric-result' : '')) +
+                (t.id === playingId ? ' current' : '') +
                 (selected.includes(i) ? ' selected' : '')
               }
               onMouseDown={(e) => {
@@ -1597,7 +1606,19 @@ function Station({
                 if (!(e.target as Element).closest('button')) play(i, true)
               }}
             >
-              {t.video ? (
+              {!t.video ? (
+                <TrackCells
+                  s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={i}
+                  current={playingId === t.id} selected={selected.includes(i)} liked={favorites.has(t.id)}
+                  play={() => play(i)} external={!playable(t.id)}
+                  page={result}
+                  navigate={target => void load(target.kind, target.term, 1, target.name, true, target.source)}
+                  more={(x, y) => rowMenu(i, x, y)}
+                >
+                  {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} />}
+                </TrackCells>
+              ) : (
+                <>
                 <button
                   className="video-poster"
                   title={playable(t.id) ? 'Play' : cn('在来源网站打开', 'Open source page')}
@@ -1633,40 +1654,6 @@ function Station({
                     <small>{duration(t.duration)}</small>
                   </span>
                 </button>
-              ) : lyricSearch ? (
-                <button
-                  className="lyric-cover"
-                  aria-label={
-                    (playable(t.id) ? cn('播放', 'Play') : cn('在来源网站打开', 'Open source page')) +
-                    ' · ' +
-                    t.title
-                  }
-                  onClick={(e) => {
-                    if (e.detail < 2) play(i)
-                  }}
-                >
-                  {t.cover && (
-                    <img
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      src={t.cover}
-                      onError={(e) => {
-                        e.currentTarget.hidden = true
-                      }}
-                    />
-                  )}
-                  {playable(t.id) ? <Play fill="currentColor" /> : <ExternalLink />}
-                </button>
-              ) : (
-                <Btn
-                  title={playable(t.id) ? 'Play' : cn('在来源网站打开', 'Open source page')}
-                  click={() => play(i)}
-                >
-                  {playable(t.id) ? <Play /> : <ExternalLink />}
-                </Btn>
-              )}
-
               <div className="song grow">
                 <strong data-tip={t.title}>{t.title}</strong>
                 <span>
@@ -1680,23 +1667,9 @@ function Station({
                   />
                 </span>
               </div>
-              {!t.video && (
-                <TrackBadges
-                  track={s.tracks[t.id] ?? t}
-                  playMv={() => send({ type: 'playMv', id: t.id })}
-                  quality={t.id === playingId ? s.actualQuality : undefined}
-                  en={en}
-                />
-              )}
-              <div className={t.video ? 'video-actions' : 'song-actions'}>
-                {!t.video && (
-                  <span className="song-stats">
-                    <PlayCount value={s.tracks[t.id]?.plays ?? t.plays} en={en} />
-                    <small>{duration(t.duration)}</small>
-                  </span>
-                )}
+              <div className="video-actions">
                 {result?.ended ? (
-                  <button className="search-row-more"
+                  <button className="search-row-more resource-more"
                     aria-label={cn('更多操作 · ', 'More actions · ') + t.title}
                     aria-haspopup="menu"
                     onClick={(e) => {
@@ -1726,7 +1699,8 @@ function Station({
                 {resourceMenu(t)}
                 </>}
               </div>
-              {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} />}
+                </>
+              )}
             </div>
           ))}
         </div>

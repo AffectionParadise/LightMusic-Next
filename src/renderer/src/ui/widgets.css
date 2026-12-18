@@ -659,65 +659,14 @@ main:has(.popup-layer .backdrop) .toast {
   height: 44px;
 }
 .queue-entry {
-  position: absolute;
-  inset: 0 0 auto;
-  display: grid;
-  grid-template-columns: 28px 40px minmax(0, 1fr) 30px 46px;
-  align-items: center;
-  gap: 9px;
-  padding: 0 9px 0 4px;
+  position:absolute;
+  inset:0 0 auto;
 }
 .queue-list:focus-visible .queue-entry.selected {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.queue-entry > img {
-  width: 40px;
-  height: 40px;
-  border-radius: 7px;
-}
-.compact .queue-entry > img {
-  width: 34px;
-  height: 34px;
-}
 .queue-entry.drop-here {
   box-shadow: inset 0 -2px var(--accent);
-}
-.queue-text {
-  min-width: 0;
-  font-size: 13px;
-}
-.queue-text strong,
-.queue-text small {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.queue-text > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 3px;
-}
-.queue-text .track-badges {
-  margin: 0;
-  flex-shrink: 0;
-}
-.queue-text .track-mark img {
-  height: 16px;
-}
-.queue-length {
-  text-align: center;
-}
-.queue-entry .queue-remove {
-  display: none;
-  justify-self: center;
-}
-.queue-entry:is(:hover, :focus-within) .queue-length {
-  display: none;
-}
-.queue-entry:is(:hover, :focus-within) .queue-remove {
-  display: flex;
 }
 .queue-foot {
   padding: 8px 9px 0;

@@ -1,5 +1,5 @@
 import { LookupSummary } from '../catalogue/LookupSummary'
-import { Ellipsis, RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
+import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
 import { RefreshCw as ReloadMotto } from 'lucide-react'
 import { ResourceMenu } from '../../ui/ResourceTools'
@@ -28,20 +28,17 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { DownloadList, DownloadActions } from './DownloadList'
 import { useSlidingSelection } from '../../lib/Interactions'
 import { Layer, PopupMenu, Submenu } from '../../ui/Popups'
-import { PlayCount } from '../tracks/PlayCount'
-import { TrackBadges, PlayingMark } from '../tracks/TrackBadges'
+import { TrackCells, TrackHeading, trackHeight, visiblePlays } from '../tracks/TrackRow'
 import { userInput } from '../../../../shared/user'
 import { programInput, programLink, radioInput } from '../../../../shared/radio'
 import { artistInput } from '../../../../shared/artist'
 import { albumInput } from '../../../../shared/album'
 import { playlistInput } from '../../../../shared/playlist'
-import { sourceName } from '../../../../shared/catalogue'
-import { active, duration, type Entity, type Track } from '../../../../shared/model'
+import { active, type Entity, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { Tags } from '../catalogue/Tags'
 import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
 import { SearchPanel, sourceMode, searchSources, type CatalogueRequest } from '../catalogue/SearchPanel'
-import { TrackLinks } from '../tracks/TrackLinks'
 import { canAttemptPlayback as canPlay, lyricSources } from '../../../../shared/sources'
 import { Comments } from '../comments/Comments'
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
@@ -51,7 +48,6 @@ import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
 import { api } from '../../audio/audio'
 import { Btn, type Shared } from '../../App'
-import fallback from '../../../../../resources/icon/brand/cover.svg'
 type FavoriteKind = 'song' | 'mv' | Entity['kind']
 const favoriteIcons = {
   song: Music2, mv: Clapperboard, playlist: ListMusic, album: Disc3,
@@ -238,12 +234,12 @@ export function Library({
     filter,
     online
   ])
-  const showPlays = useMemo(() => tracks.some(({ t }) => (t.plays ?? t.videoPlays) != null), [tracks])
+  const showPlays = useMemo(() => tracks.some(({ t }) => visiblePlays(t, p) != null), [tracks, p])
   const v = useVirtualizer({
     count: tracks.length,
     scrollPaddingEnd: 135,
     getScrollElement: () => scroll.current,
-    estimateSize: () => (p.compact ? 46 : 64),
+    estimateSize: () => trackHeight(p.compact),
     overscan: 8
   })
   useEffect(() => {
@@ -268,7 +264,7 @@ export function Library({
     returnTo.current = null
     const found = tracks.findIndex(({ t }) => t.id === saved.id)
     const index = found < 0 ? saved.index : found
-    const y = saved.y + (index - saved.index) * (p.compact ? 46 : 64)
+    const y = saved.y + (index - saved.index) * trackHeight(p.compact)
     scrollMark.current = y
     condense(saved.compact)
     scroll.current.scrollTop = y
@@ -1109,18 +1105,7 @@ export function Library({
                   )
                 ) : (
                   <>
-                    <div className="track titles" data-plays={showPlays || undefined}>
-                      <span>#</span>
-                      <span>{cn('歌曲', 'Track')}</span>
-                      <span>{cn('歌手', 'Artist')}</span>
-                      <span>{cn('专辑', 'Album')}</span>
-                      {online && <span className="lookup-source">{cn('音源', 'Source')}</span>}
-                      <span />
-                      <div className="track-numbers">
-                        {showPlays && <span>{cn('播放量', 'Plays')}</span>}
-                        {cn('时长', 'Time')}
-                      </div>
-                    </div>
+                    <TrackHeading en={en} showPlays={showPlays} extra={online} />
                     <div className="scroll" ref={scroll}>
                       <div style={{ height: v.getTotalSize(), position: 'relative' }}>
                         {v.getVirtualItems().map((item) => {
@@ -1131,10 +1116,11 @@ export function Library({
                             <div
                               key={item.key}
                               className={
-                                'track item ' +
+                                'track item track-line ' +
                                 (on ? 'current ' : '') +
                                 (chosen.includes(i) ? 'selected' : '')
                               }
+                              data-extra={online || undefined}
                               data-plays={showPlays || undefined}
                               data-track={t.title}
                               data-row={i}
@@ -1249,96 +1235,21 @@ export function Library({
                                 context({ x: e.clientX, y: e.clientY, i })
                               }}
                             >
-                              <button
-                                className="number"
-                                aria-label={cn('播放 ', 'Play ') + t.title}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  play(i)
-                                }}
-                              >
-                                {on ? (
-                                  <PlayingMark playing={s.playing} />
-                                ) : (
-                                  <span>{chosen.includes(i) ? <Icon name="apply" /> : i + 1}</span>
-                                )}
-                                <Icon name="play" cls="hoverPlay" />
-                              </button>
-                              <div className="trackTitle">
-                                <img
-                                  src={t.cover || fallback}
-                                  onError={(e) => {
-                                    if (e.currentTarget.getAttribute('src') !== fallback)
-                                      e.currentTarget.src = fallback
-                                  }}
-                                />
-                                <div>
-                                  <strong data-tip={t.title}>{t.title}</strong>
-                                  <TrackBadges
-                                    track={t}
-                                    playMv={() => send({ type: 'playMv', id: t.id })}
-                                    quality={on ? s.actualQuality : undefined}
-                                    en={en}
-                                  />
-                                </div>
-                              </div>
-                              {online ? (
-                                <TrackLinks
-                                  track={t}
-                                  en={en}
-                                  columns
-                                  navigate={(target) => {
-                                    rememberRow(i)
-                                    setCatalogue({ ...target, id: ++creditSequence.current })
-                                    setRetrying(false)
-                                    context(null)
-                                  }}
-                                />
-                              ) : (
-                                <>
-                                  <span data-tip={t.artist}>{t.artist || '—'}</span>
-                                  <span data-tip={t.album}>{t.album || '—'}</span>
-                                </>
-                              )}
-                              {online && <span className="lookup-source" data-tip={sourceName(t.source)}>
-                                {sourceName(t.source)}
-                              </span>}
-                              {online ? (
-                                <button
-                                  className="search-row-more"
-                                  aria-label={cn('更多操作 · ', 'More actions · ') + t.title}
-                                  aria-haspopup="menu"
-                                  onClick={(e) => {
-                                    const r = e.currentTarget.getBoundingClientRect()
-                                    if (!chosen.includes(i)) choose([i])
-                                    context({ x: r.right, y: r.bottom, i })
-                                  }}
-                                >
-                                  <Ellipsis size={18} />
-                                </button>
-                              ) : (
-                              <button
-                                className="favorite"
-                                aria-label="Favorite"
-                                aria-pressed={liked.has(t.id)}
-                                data-tip={liked.has(t.id) ? cn('取消收藏', 'Unlike') : cn('收藏', 'Like')}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  send({ type: 'like', ids: [t.id] })
-                                }}
-                              >
-                                <Icon
-                                  name={liked.has(t.id) ? 'favorited' : 'favorite'}
-                                  cls={liked.has(t.id) ? 'on' : ''}
-                                />
-                              </button>
-                              )}
-                              <div className="track-numbers">
-                                {showPlays && (
-                                  <PlayCount value={t.plays ?? t.videoPlays} video={t.video} en={en} />
-                                )}
-                                <small>{duration(t.duration)}</small>
-                              </div>
+                              <TrackCells
+                                s={s} send={send} en={en} track={t} index={i}
+                                current={on} selected={chosen.includes(i)} liked={liked.has(t.id)}
+                                play={() => play(i)} external={online && !canPlay(t)}
+                                navigate={online ? (target) => {
+                                  rememberRow(i)
+                                  setCatalogue({ ...target, id: ++creditSequence.current })
+                                  setRetrying(false)
+                                  context(null)
+                                } : undefined}
+                                more={online ? (x, y) => {
+                                  if (!chosen.includes(i)) choose([i])
+                                  context({ x, y, i })
+                                } : undefined}
+                              />
                             </div>
                           )
                         })}
