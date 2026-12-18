@@ -1945,7 +1945,14 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       case 'clearSection': {
         if (!sections.includes(c.id)) return ''
         const old = new Set(s.catalogSearches[c.id])
-        if (!(await confirmClear(s.prefs.language === 'en' ? 'search history' : '搜索历史', old.size))) return ''
+        const labels: Record<string, [string, string]> = {
+          playlist: ['歌单', 'playlist'], artist: ['歌手', 'artist'], album: ['专辑', 'album'],
+          radio: ['电台', 'radio'], user: ['用户', 'user'], mv: ['MV', 'MV'],
+          lyricSearch: ['歌词', 'lyric'], programSearch: ['节目', 'show']
+        }
+        const name = labels[c.id]
+        if (!name || !(await confirmClear(s.prefs.language === 'en'
+          ? name[1] + ' search history' : name[0] + '搜索历史', old.size))) return ''
         s.catalogSearches[c.id] = (s.catalogSearches[c.id] || []).filter((q) => !old.has(q))
         break
       }
@@ -1965,7 +1972,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         break
       case 'clearSearch': {
         const old = new Set(s.searches)
-        if (!(await confirmClear(s.prefs.language === 'en' ? 'search history' : '搜索历史', old.size))) return ''
+        if (!(await confirmClear(s.prefs.language === 'en' ? 'song search history' : '歌曲搜索历史', old.size))) return ''
         s.searches = s.searches.filter((q) => !old.has(q))
         break
       }

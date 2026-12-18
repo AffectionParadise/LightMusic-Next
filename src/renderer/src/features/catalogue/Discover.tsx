@@ -1,4 +1,5 @@
-import { ListFilter as ActionListFilter, RefreshCw as ActionRefreshCw } from 'lucide-react'
+import { LookupSummary } from './LookupSummary'
+import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { localizedCount } from '../../../../shared/playCount'
@@ -70,7 +71,9 @@ import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
   loadingKey?: number
-  focusAt?:number
+  focusAt?: number
+  focused?: { key: string; part: number; offset: number }
+  issues?: Record<string, string>
   ended?:string[]
   responded?:number
   originalOrder?:boolean
@@ -203,10 +206,22 @@ function Station({
   }, [])
   const startSection = available.find(([key]) => key === initialSection)?.[0] ?? available[0][0]
   const tab = useRef(saved ? 'saved' : startSection)
+  function position(result: Result): Result {
+    const active = document.activeElement
+    const row = active?.closest<HTMLElement>('[data-result-id]')
+    const y = view.current?.scrollTop || 0
+    const focusAt = Array.from(view.current?.querySelectorAll(focusTargets) ?? []).findIndex(el => el === active)
+    if (!row || !view.current?.contains(row)) return { ...result, filter, y, focusAt, focused: undefined }
+    return { ...result, filter, y, focusAt, focused: {
+      key: row.dataset.resultId!,
+      part: Array.from(row.querySelectorAll(focusTargets)).findIndex(el => el === active),
+      offset: row.getBoundingClientRect().top - view.current.getBoundingClientRect().top
+    }}
+  }
   function remember() {
     if (result)
       tabs.current.set(tab.current, {
-        current: { ...result, filter, focusAt:Array.from(view.current?.querySelectorAll(focusTargets)??[]).findIndex(el=>el===document.activeElement), y: view.current?.scrollTop || 0 },
+        current: position(result),
         trail: history.current
       })
   }
@@ -359,6 +374,7 @@ function Station({
     const pending = missedPages(current.pending, page, r.failed)
     const merged: Result = {
       ...current,
+      issues: data ? { ...current.issues, ...data.issues } : current.issues,
       ended,
       batches: batched ? portions.next : current.batches,
       items,
@@ -463,7 +479,7 @@ function Station({
       if (push && result)
         history.current = [
           ...history.current.slice(-23),
-          { ...result, filter, focusAt:Array.from(view.current?.querySelectorAll(focusTargets)??[]).findIndex(el=>el===document.activeElement), y: view.current?.scrollTop || 0 }
+          position(result)
         ]
       filterBy('')
       show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false, author })
@@ -525,13 +541,17 @@ function Station({
         !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop'))) &&
         !profileTabs(target, kind, term).length
       ) {
-        error(
+        if (!data) error(
           failed?.length
             ? cn('未能加载 ', 'Unavailable ') + failed.map(sourceName).join(' · ')
-            : data?cn('没有匹配结果，试试缩短关键词或切换音源','No results. Shorten your query or change sources.'):cn('没有可用内容', 'No results')
+            : cn('没有可用内容', 'No results')
         )
         if (page === 1 && (data || isRecommendation(kind) || categories?.length))
           show({
+            ended: data?.ended,
+            responded: data?.responded,
+            issues: data?.issues,
+            originalOrder,
             items: [],
             songs: [],
             kind,
@@ -552,7 +572,7 @@ function Station({
       if (album) rememberCount(album)
       if(!previewed)filterBy('')
       const next:Result={
-        ended:data?.ended, responded:data?.responded, originalOrder,
+        ended:data?.ended, responded:data?.responded, issues:data?.issues, originalOrder,
         items,
         songs,
         album,
@@ -614,6 +634,7 @@ function Station({
   }
   function pop() {
     token.current++
+    status('')
     wait(false)
     error('')
     captureCover(view.current?.querySelector<HTMLImageElement>('.playlist-cover'))
@@ -623,7 +644,16 @@ function Station({
       show(r)
       requestAnimationFrame(()=>{
         if(!view.current)return
-        view.current.scrollTop=r.y
+        const node = view.current
+        node.scrollTop = r.y
+        const point = r.focused
+        const row = point && node.querySelector<HTMLElement>('[data-result-id="' + CSS.escape(point.key) + '"]')
+        if (point && row) {
+          node.scrollTop += row.getBoundingClientRect().top - node.getBoundingClientRect().top - point.offset
+          const target = row.querySelectorAll<HTMLElement>(focusTargets)[point.part] ?? row
+          target.focus({ preventScroll: true })
+          return
+        }
         if(r.focusAt!=null&&r.focusAt>=0)view.current.querySelectorAll<HTMLElement>(focusTargets)[r.focusAt]?.focus({preventScroll:true})
       })
     } else back()
@@ -987,25 +1017,23 @@ function Station({
           </Btn>
         )}
         {loading && <LoaderCircle size={16} />}
-        <strong
-          className={
-            !entityPage && request && result?.kind === request.kind && !msg && !retryStatus && !request.name
-              ? 'query-label'
-              : undefined
-          }
-        >
-          {msg ||
-            retryStatus ||
-            ((saved && result?.kind === 'saved') ||
-            (!detail && categories.length > 0 && result?.kind === active)
-              ? ''
-              : (result?.source && result.source !== source ? sourceName(result.source) + ' · ' : '') +
-                (pageTitle || result?.name || ''))}
-        </strong>
-        {result?.ended&&<>
-        <span role="status" className="lookup-count">{cn('已加载 ','Loaded ')}{result.items.length+result.songs.length}{result.source==='ALL'&&' · '+result.responded+cn(' 源',' sources')}</span>
-        {result.source==='ALL'&&<button className="link" aria-pressed={!!result.originalOrder} disabled={loading} onClick={()=>void load(result.kind,result.term,1,result.name,false,result.source,false,result.programCategory,undefined,!result.originalOrder)}><ActionListFilter size={15} aria-hidden="true" className="action-symbol" />{result.originalOrder?cn('原顺序','Original'):cn('相关度','Relevance')}</button>}
-        </>}
+        {result?.ended && !entityPage ? (
+          <LookupSummary term={result.term} kind={result.kind} source={result.source}
+            count={result.items.length + result.songs.length} en={en}
+            loading={loading} original={result.originalOrder} pending={result.pending}
+            issues={result.issues} failures={result.failed} retry={retrySite}
+            sort={() => void load(result.kind, result.term, 1, result.name, false, result.source,
+              false, result.programCategory, undefined, !result.originalOrder)} />
+        ) : (
+          <strong>
+            {msg || retryStatus ||
+              ((saved && result?.kind === 'saved') ||
+              (!detail && categories.length > 0 && result?.kind === active)
+                ? ''
+                : (result?.source && result.source !== source ? sourceName(result.source) + ' · ' : '') +
+                  (pageTitle || result?.name || ''))}
+          </strong>
+        )}
         {result?.kind === 'programSearch' && !!result.categories?.length && (
           <select
             className="partial recommendation-category"
@@ -1085,10 +1113,10 @@ function Station({
               }}
             >
               <ArrowUpRight size={15} aria-hidden="true" className="action-symbol" />
-              {cn('去官网搜索', 'Search website')}
+              {cn('前往' + sourceName(result.source) + '搜索', 'Search on ' + sourceName(result.source))}
             </button>
           )}
-        {!msg && !!result?.failed?.length && (
+        {!result?.ended && !msg && !!result?.failed?.length && (
           <select
             className="partial failed-sources"
             title={
@@ -1167,7 +1195,11 @@ function Station({
         )}
       </div>
       <AvatarViewer avatar={avatar} en={en} close={()=>viewAvatar(undefined)}/>
-      <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}>
+      <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
+        data-lookup={result?.ended && !entityPage ? result.kind : undefined}>
+        {result?.ended && (msg || retryStatus) && !entityPage && (
+          <p className="lookup-notice" role="status">{msg || retryStatus}</p>
+        )}
         {!loading && result?.source === 'HK' && result.kind === 'user' &&
           result.failed?.includes('HK') && !result.items.length && (
             <p className="empty">
@@ -1326,11 +1358,20 @@ function Station({
             const hero = feature && index < 3
             const url = t.image ? 'light://art/tile-' + entityKey(t) : fallback
             const number = (n: number) => localizedCount(n, en)
+            const external = (t.source === 'DB' && /^(?:book|game)_/.test(t.id)) ||
+              !supports(t.source || 'NC', t.kind + 'Id')
+            const medium = t.kind === 'radio' && t.source === 'DB'
+              ? t.id.startsWith('book_') ? cn('图书', 'Book')
+                : t.id.startsWith('game_') ? cn('游戏', 'Game') : cn('电影', 'Movie')
+              : ''
             const subtitle = [
-              (saved || source === 'ALL' || t.source !== source || !t.by) && sourceName(t.source),
+              medium,
+              (saved || source === 'ALL' || t.source !== source || !t.by || t.kind === 'user' || t.kind === 'artist') && sourceName(t.source),
               t.catalogueMatch && cn('目录匹配', 'Catalogue match'),
               t.suggestion && cn('搜索建议', 'Suggestion'),
-              t.trackCount != null && cn(number(t.trackCount) + ' 首', number(t.trackCount) + ' tracks'),
+              t.trackCount != null && (t.kind === 'radio'
+                ? cn(number(t.trackCount) + ' 集', number(t.trackCount) + ' episodes')
+                : cn(number(t.trackCount) + ' 首', number(t.trackCount) + ' tracks')),
               t.userStats?.fans != null &&
                 cn(number(t.userStats.fans) + ' 粉丝', number(t.userStats.fans) + ' followers'),
               t.userStats?.works != null &&
@@ -1347,7 +1388,7 @@ function Station({
                     {cn('更多榜单', 'More charts')}
                   </h2>
                 )}
-                <div className={'tile' + (hero ? ' chart-feature' : '')}>
+                <div className={'tile' + (hero ? ' chart-feature' : '')} data-result-id={entityKey(t)}>
                   <button
                     onMouseDown={selectLinkText}
                     onClick={(e) => {
@@ -1388,9 +1429,15 @@ function Station({
                           if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
                         }}
                       />
-                      <span className="cover-stats">
-                        <PlayCount value={detailCounts.current.get(entityKey(t)) ?? t.plays} en={en} />
-                      </span>
+                      {result?.ended && external && <span className="lookup-external"
+                        title={cn('在来源网站打开', 'Open source website')}>
+                        <ArrowUpRight size={16} aria-label={cn('外部链接', 'External link')} />
+                      </span>}
+                      {(!result?.ended || !('showSongPlays' in s.prefs) || s.prefs.showSongPlays !== false) && (
+                        <span className="cover-stats">
+                          <PlayCount value={detailCounts.current.get(entityKey(t)) ?? t.plays} en={en} />
+                        </span>
+                      )}
                     </span>
                     <strong>{t.name}</strong>
                     <small>{subtitle}</small>
@@ -1429,7 +1476,14 @@ function Station({
               </p>
             </div>
           ) : (
-            <p>{cn('没有匹配的内容', 'No matching items')}</p>
+            result.ended && !filter ? (
+              <p className="lookup-notice" role="status">
+                {cn('没有找到「' + result.term + '」，试试缩短关键词或切换音源。',
+                  'No matches for “' + result.term + '”. Shorten your query or change sources.')}
+              </p>
+            ) : <p>{result.kind === 'userId' && !filter
+                ? cn('该用户暂无公开作品', 'No public works to display')
+                : cn('没有匹配的内容', 'No matching items')}</p>
           ))}
         {context && currentRow && currentRow.id === context.id && (
           <PopupMenu
@@ -1492,6 +1546,7 @@ function Station({
           {songsVisible?.map((t, i) => (
             <div
               key={t.id + i}
+              data-result-id={t.id}
               tabIndex={0}
               onContextMenu={(e) => {
                 e.preventDefault()
@@ -1632,6 +1687,17 @@ function Station({
                     <small>{duration(t.duration)}</small>
                   </span>
                 )}
+                {result?.ended ? (
+                  <button className="search-row-more"
+                    aria-label={cn('更多操作 · ', 'More actions · ') + t.title}
+                    aria-haspopup="menu"
+                    onClick={(e) => {
+                      const bounds = e.currentTarget.getBoundingClientRect()
+                      rowMenu(i, bounds.right, bounds.bottom)
+                    }}>
+                    <Ellipsis size={18} />
+                  </button>
+                ) : <>
                 <Btn
                   cls="save-resource"
                   title={
@@ -1650,6 +1716,7 @@ function Station({
                   </Btn>
                 )}
                 {resourceMenu(t)}
+                </>}
               </div>
               {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} />}
             </div>
@@ -1664,6 +1731,7 @@ function Station({
               result.page < 500 &&
               !(result.items.length && result.items.every((t) => t.suggestion)))) && (
             <LazyTail
+              batch={result.ended ? result.page + 1 : undefined}
               key={JSON.stringify([result.kind, result.source, result.term, result.page, result.batches])}
               fill={batched && portions.short && result.more === true && !result.failed?.length}
               en={en}

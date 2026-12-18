@@ -1,6 +1,9 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   ArrowRight,
+  ArrowLeft,
+  ChevronDown,
+  Hash,
   ArrowUpLeft,
   Search,
   Link2,
@@ -148,6 +151,121 @@ export function SourcePicker({
   )
 }
 
+function SearchTypes({
+  kind,
+  labels,
+  en,
+  change,
+  restore
+}: {
+  kind: string
+  labels: Record<string, string>
+  en: boolean
+  change: (key: string, quick?: boolean) => void
+  restore: () => void
+}) {
+  const bar = useRef<HTMLDivElement>(null)
+  const [slots, setSlots] = useState(7)
+  const byId = kind.endsWith('Id')
+  const options = Object.keys(labels).filter((k) => searchSources(k).some((s) => s !== 'ALL'))
+  const main = options.filter((k) => !k.endsWith('Id')).slice(0, 7)
+  const candidates = main.includes(kind) ? main : [...main.slice(0, 6), kind]
+  const visible = byId ? [kind] : candidates.slice(0, slots)
+  if (!visible.includes(kind)) visible[visible.length - 1] = kind
+  const measureKey = candidates.map((k) => labels[k]).join('|')
+  useLayoutEffect(() => {
+    const node = bar.current
+    if (!node || byId) return
+    const measure = node.querySelector<HTMLElement>('.lookup-measure')!
+    const fit = () => {
+      if (!node.clientWidth) return
+      const gap = parseFloat(getComputedStyle(node).columnGap) || 0
+      const widths = Array.from(measure.children, (el) => el.getBoundingClientRect().width)
+      const room = node.clientWidth - node.querySelector('.lookup-more')!.getBoundingClientRect().width - 6
+      const selected = Number(measure.dataset.selected)
+      let n = widths.length
+      while (n > 1) {
+        const size =
+          widths.slice(0, n - 1).reduce((a, b) => a + b, 0) + widths[selected >= n ? selected : n - 1]
+        if (size + gap * n <= room) break
+        n--
+      }
+      setSlots(n)
+    }
+    const obs = new ResizeObserver(fit)
+    obs.observe(node)
+    obs.observe(measure)
+    fit()
+    return () => obs.disconnect()
+  }, [kind, byId, measureKey])
+  const openId = options.find((k) => k.endsWith('Id'))
+  const label = (key: string) =>
+    key === 'radio' && labels[key].length > 6 ? (en ? 'Media' : '电影·图书·游戏') : labels[key]
+  return (
+    <div
+      className="lookup-tabs"
+      ref={bar}
+      role="group"
+      aria-label={en ? 'Source search modes' : '音源搜索方式'}
+    >
+      {byId && (
+        <button className="lookup-return" onClick={restore}>
+          <ArrowLeft size={16} />
+          {en ? 'Back to search' : '返回搜索'}
+        </button>
+      )}
+      {visible.map((key) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={key === kind}
+          data-kind={key}
+          title={labels[key]}
+          onClick={() => {
+            if (byId) bar.current?.querySelector('select')?.showPicker()
+            else change(key, true)
+          }}
+        >
+          <CategoryIcon kind={key} />
+          {label(key)}
+        </button>
+      ))}
+      <label className="search-type lookup-more">
+        <span>
+          {byId ? <ChevronDown size={16} /> : <Ellipsis size={16} />}
+          {byId ? (en ? 'Type' : '类型') : en ? 'More' : '更多'}
+        </span>
+        <select
+          aria-label={en ? 'Search type' : '搜索类型'}
+          value={kind}
+          onChange={(e) => change(e.target.value, !e.target.value.endsWith('Id'))}
+        >
+          {options.map((k) => {
+            const gateway = !byId && k === openId
+            const hidden = byId ? !k.endsWith('Id') : !gateway && (k.endsWith('Id') || visible.includes(k))
+            return (
+              <option key={k} value={k} hidden={hidden} className={gateway ? 'id-entry' : undefined}>
+                {gateway ? <Hash size={16} className="category-icon" /> : <CategoryIcon kind={k} />}
+                {gateway ? (en ? 'Open by ID…' : '按 ID 打开…') : labels[k]}
+              </option>
+            )
+          })}
+        </select>
+      </label>
+      {!byId && (
+        <div className="lookup-measure" aria-hidden="true" data-selected={candidates.indexOf(kind)}>
+          {candidates.map((k) => (
+            <span key={k} data-active={k === kind}>
+              <CategoryIcon kind={k} />
+              {label(k)}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function SearchPanel({
   s,
   en,
@@ -159,6 +277,7 @@ export function SearchPanel({
   input,
   changeKind,
   changeSource,
+  restore,
   edit,
   open,
   submit
@@ -170,6 +289,7 @@ export function SearchPanel({
   input: RefObject<HTMLInputElement | null>
   changeKind: (key: string, quick?: boolean) => void
   changeSource: (key: string) => void
+  restore: () => void
   edit: (text: string) => void
   open: (kind: string, source: string, id: string) => void
   submit: (text: string) => void
@@ -192,6 +312,9 @@ export function SearchPanel({
     radioId: cn('电台 ID', 'Radio ID'),
     userId: cn('用户 ID', 'User ID')
   }
+  const [recent, showRecent] = useState(false)
+  const [problem, setProblem] = useState('')
+  const historyButton = useRef<HTMLButtonElement>(null)
   const [tips, setTips] = useState<string[]>([])
   const [active, setActive] = useState(-1)
   const [editing, setEditing] = useState(false)
@@ -207,19 +330,44 @@ export function SearchPanel({
     ? cn('清除搜索历史', 'Clear search history')
     : cn('清除此分类的搜索历史', 'Clear section history')
   const clearHistory = () => send(music ? { type: 'clearSearch' } : { type: 'clearSection', id: kind })
+  const showHistory = recent && hasResults && !!history.length
+  useEffect(() => {
+    showRecent(false)
+    setProblem('')
+  }, [kind, source, hasResults])
+  useEffect(() => {
+    if (!showHistory) return
+    function dismiss(e: PointerEvent) {
+      if (!(e.target as Element).closest('.lookup-recent, .lookup-history')) showRecent(false)
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      e.preventDefault()
+      showRecent(false)
+      historyButton.current?.focus()
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape, true)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', escape, true)
+    }
+  }, [showHistory])
   const offer =
     !byId &&
     !direct &&
     !link &&
     !composing &&
-    (inputTerm ? editing && s.prefs.suggest : !hasResults && s.prefs.hotSearch && s.prefs.suggest)
+    s.prefs.suggest &&
+    !showHistory &&
+    (inputTerm ? editing : !hasResults && s.prefs.hotSearch)
   const text = music
     ? cn('搜索在线歌曲', 'Search songs')
     : cn(byId ? '输入' : '搜索', 'Find ') + kinds[kind]
   useEffect(() => {
     setTips([])
     setActive(-1)
-    input.current?.setCustomValidity('')
     if (!offer) return
     const key = inputTerm ? 'suggest' : 'trends'
     if (!supports(source, key)) return
@@ -239,6 +387,8 @@ export function SearchPanel({
   }, [source, kind, inputTerm, offer, input])
   const visible = !!(editing && inputTerm && tips.length && offer)
   const pick = (value: string) => {
+    showRecent(false)
+    setProblem('')
     setEditing(false)
     setActive(-1)
     input.current?.focus()
@@ -250,11 +400,42 @@ export function SearchPanel({
       open(deep.kind, deep.source, deep.id)
     }
   }
-  const options = Object.keys(kinds).filter((k) => searchSources(k).some((s) => s !== 'ALL'))
-  const main = ['music', 'programSearch', 'artist', 'album', 'playlist', 'lyricSearch', 'mv'].filter((k) =>
-    options.includes(k)
+  const historyList = !!history.length && (
+    <section
+      className={showHistory ? 'lookup-recent' : undefined}
+      aria-label={cn('最近搜索', 'Recent searches')}
+    >
+      <div className="search-caption">
+        <History aria-hidden="true" />
+        {cn('最近搜索', 'Recent searches')}
+        <button
+          type="button"
+          className="btn"
+          aria-label={clearTitle + ' · ' + kinds[kind]}
+          title={clearTitle}
+          onClick={clearHistory}
+        >
+          <Trash2 size={16} />
+        </button>
+      </div>
+      <div className="history-chips">
+        {history.slice(0, 10).map((term) => (
+          <span key={term} className="lookup-chip">
+            <button type="button" title={term} onClick={() => pick(term)}>
+              {term}
+            </button>
+            <button
+              type="button"
+              aria-label={cn('删除搜索记录 ', 'Remove search ') + term}
+              onClick={() => send({ type: 'forgetSearch', kind, term })}
+            >
+              <X size={13} />
+            </button>
+          </span>
+        ))}
+      </div>
+    </section>
   )
-  const selected = main.includes(kind) ? main : [...main.slice(0, 6), kind]
   const textHint = byId
     ? cn('输入' + kinds[kind] + ' 或粘贴完整链接', kinds[kind] + ' or full URL')
     : kind === 'lyricSearch'
@@ -266,257 +447,218 @@ export function SearchPanel({
           : text
   return (
     <>
-      <div className="explore-heading lookup-heading">
-        <h1>{cn('搜索', 'Search')}</h1>
-        <div className="grow" />
-        {hasResults && !!history.length && (
-          <button
-            className="btn clear-category"
-            title={clearTitle}
-            aria-label={clearTitle}
-            onClick={clearHistory}
-          >
-            <Trash2 size={16} />
-          </button>
-        )}
-        <SourcePicker
-          value={source}
-          options={searchSources(kind)}
-          label={cn('搜索音源', 'Search source')}
-          en={en}
-          onChange={(k) => {
-            setEditing(false)
-            changeSource(k)
-          }}
-          music={music}
-        />
-      </div>
-      <form
-        role="search"
-        className="search-field lookup-field"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (composing) return
-          if (!link && inputTerm.length > 200) {
-            input.current?.setCustomValidity(cn('请输入不超过 200 个字符', 'Use up to 200 characters'))
-            input.current?.reportValidity()
-            return
-          }
-          if (visible && active >= 0) {
-            pick(tips[active])
-            return
-          }
-          if (link && !byId) {
-            if (deep) {
-              openLink()
+      <div className="lookup-chrome">
+        <div className="explore-heading lookup-heading">
+          <h1>{cn('搜索', 'Search')}</h1>
+          <div className="grow" />
+          {hasResults && !!history.length && (
+            <button
+              type="button"
+              className="btn lookup-history"
+              ref={historyButton}
+              title={cn('最近搜索', 'Recent searches')}
+              aria-label={cn('最近搜索', 'Recent searches')}
+              aria-expanded={showHistory}
+              onClick={() => {
+                setEditing(false)
+                showRecent(!showHistory)
+              }}
+            >
+              <History size={17} />
+            </button>
+          )}
+          <SourcePicker
+            value={source}
+            options={searchSources(kind)}
+            label={cn('搜索音源', 'Search source')}
+            en={en}
+            onChange={(k) => {
+              setEditing(false)
+              changeSource(k)
+            }}
+            music={music}
+          />
+        </div>
+        <form
+          role="search"
+          className="search-field lookup-field"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (composing) return
+            if (!link && inputTerm.length > 200) {
+              setProblem(cn('请输入不超过 200 个字符', 'Use up to 200 characters'))
               return
             }
-            input.current?.setCustomValidity(
-              cn('无法识别此分享链接，请检查来源与类型', 'Unknown link. Check the provider and type.')
-            )
-            input.current?.reportValidity()
-            return
-          }
-          if (
-            (byId && !validTarget(kind, inputTerm, source)) ||
-            (direct && !programInput(inputTerm, source))
-          ) {
-            input.current?.setCustomValidity(
-              cn('请检查当前音源的 ID 或完整链接', 'Check the ID or full URL for this provider')
-            )
-            input.current?.reportValidity()
-            return
-          }
-          pick(inputTerm)
-        }}
-      >
-        <Search size={20} aria-hidden="true" />
-        <input
-          type="text"
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={2000}
-          ref={input}
-          placeholder={textHint}
-          aria-label={text}
-          value={q}
-          aria-autocomplete="list"
-          aria-controls={visible ? 'lookup-suggestions' : undefined}
-          aria-activedescendant={visible && active >= 0 ? 'lookup-tip-' + active : undefined}
-          onBlur={() => setEditing(false)}
-          onCompositionStart={() => compose(true)}
-          onCompositionEnd={() => {
-            compose(false)
-            setEditing(true)
+            if (visible && active >= 0) {
+              pick(tips[active])
+              return
+            }
+            if (link && !byId) {
+              if (deep) {
+                openLink()
+                return
+              }
+              setProblem(
+                cn('无法识别此分享链接，请检查来源与类型', 'Unknown link. Check the provider and type.')
+              )
+              return
+            }
+            if (
+              (byId && !validTarget(kind, inputTerm, source)) ||
+              (direct && !programInput(inputTerm, source))
+            ) {
+              setProblem(cn('请检查当前音源的 ID 或完整链接', 'Check the ID or full URL for this provider'))
+              return
+            }
+            pick(inputTerm)
           }}
-          onChange={(e) => {
-            setEditing(true)
-            setActive(-1)
-            input.current?.setCustomValidity('')
-            edit(e.target.value)
-          }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || composing) {
-              if (e.key === 'Enter') {
+        >
+          <Search size={20} aria-hidden="true" />
+          <input
+            type="text"
+            spellCheck={false}
+            autoComplete="off"
+            maxLength={2000}
+            ref={input}
+            placeholder={textHint}
+            aria-label={text}
+            value={q}
+            role="combobox"
+            aria-invalid={!!problem}
+            aria-describedby={problem ? 'lookup-problem' : undefined}
+            aria-expanded={visible}
+            aria-autocomplete="list"
+            aria-controls={visible ? 'lookup-suggestions' : undefined}
+            aria-activedescendant={visible && active >= 0 ? 'lookup-tip-' + active : undefined}
+            onFocus={() => showRecent(false)}
+            onBlur={() => setEditing(false)}
+            onCompositionStart={() => compose(true)}
+            onCompositionEnd={() => {
+              compose(false)
+              setEditing(true)
+            }}
+            onChange={(e) => {
+              setEditing(true)
+              setActive(-1)
+              setProblem('')
+              edit(e.target.value)
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || composing) {
+                if (e.key === 'Enter') {
+                  e.stopPropagation()
+                  e.preventDefault()
+                }
+                return
+              }
+              if (visible && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+                e.preventDefault()
+                const i =
+                  active < 0
+                    ? e.key === 'ArrowUp'
+                      ? tips.length - 1
+                      : 0
+                    : (active + (e.key === 'ArrowUp' ? -1 : 1) + tips.length) % tips.length
+                setActive(i)
+                document.getElementById('lookup-tip-' + i)?.scrollIntoView({ block: 'nearest' })
+              }
+              if (e.key === 'Escape') {
                 e.stopPropagation()
                 e.preventDefault()
+                if (visible) {
+                  setEditing(false)
+                  setActive(-1)
+                } else if (q) {
+                  edit('')
+                  setProblem('')
+                }
               }
-              return
-            }
-            if (visible && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
-              e.preventDefault()
-              const i =
-                active < 0
-                  ? e.key === 'ArrowUp'
-                    ? tips.length - 1
-                    : 0
-                  : (active + (e.key === 'ArrowUp' ? -1 : 1) + tips.length) % tips.length
-              setActive(i)
-              document.getElementById('lookup-tip-' + i)?.scrollIntoView({ block: 'nearest' })
-            }
-            if (e.key === 'Escape') {
-              e.stopPropagation()
-              e.preventDefault()
-              if (visible) {
-                setEditing(false)
-                setActive(-1)
-              } else if (q) edit('')
-            }
-          }}
-        />
-        {q && (
-          <button
-            type="button"
-            className="btn"
-            aria-label={cn('清除输入', 'Clear input')}
-            onClick={() => {
-              edit('')
-              input.current?.focus()
             }}
+          />
+          {q && (
+            <button
+              type="button"
+              className="btn"
+              aria-label={cn('清除输入', 'Clear input')}
+              onClick={() => {
+                edit('')
+                setProblem('')
+                input.current?.focus()
+              }}
+            >
+              <X size={17} />
+            </button>
+          )}
+          <button
+            className="search-submit"
+            aria-label="Search"
+            disabled={!inputTerm && !(music && ['LZ', 'FA'].includes(source))}
           >
-            <X size={17} />
+            <span>{byId || deep ? cn('打开', 'Open') : cn('搜索', 'Search')}</span>
+            <ArrowRight size={17} />
           </button>
-        )}
-        <button
-          className="search-submit"
-          aria-label="Search"
-          disabled={!inputTerm && !(music && ['LZ', 'FA'].includes(source))}
-        >
-          <ArrowRight size={20} />
-        </button>
-        {visible && (
-          <div
-            id="lookup-suggestions"
-            role="listbox"
-            aria-label={cn('搜索建议', 'Suggestions')}
-            className="lookup-tips"
-          >
-            {tips.map((item, i) => (
-              <button
-                key={item}
-                type="button"
-                id={'lookup-tip-' + i}
-                role="option"
-                aria-selected={i === active}
-                tabIndex={-1}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(item)}
-              >
-                <Search size={15} />
-                <span>{item}</span>
-                <ArrowUpLeft size={15} />
-              </button>
-            ))}
+          {showHistory && historyList}
+          {visible && (
+            <div
+              id="lookup-suggestions"
+              role="listbox"
+              aria-label={cn('搜索建议', 'Suggestions')}
+              className="lookup-tips"
+            >
+              {tips.map((item, i) => (
+                <button
+                  key={item}
+                  type="button"
+                  id={'lookup-tip-' + i}
+                  role="option"
+                  aria-selected={i === active}
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(item)}
+                >
+                  <CategoryIcon kind={kind} />
+                  <span>{item}</span>
+                  <small>
+                    {history.includes(item)
+                      ? cn('最近', 'Recent')
+                      : source === 'ALL'
+                        ? cn('全部音源', 'All sources')
+                        : channels[source as keyof typeof channels]}
+                  </small>
+                  <ArrowUpLeft size={15} />
+                </button>
+              ))}
+            </div>
+          )}
+        </form>
+        {problem && (
+          <div id="lookup-problem" role="alert">
+            {problem}
           </div>
         )}
-      </form>
-      {deep && !byId && (
-        <button className="lookup-direct" onClick={openLink}>
-          <Link2 size={16} />
-          {cn('打开', 'Open ')}
-          {channels[deep.source as keyof typeof channels]} · {kinds[deep.kind].replace(/ ID$/, '')}
-          <ArrowRight size={15} />
-        </button>
-      )}
-      <div className="lookup-tabs" role="group" aria-label={cn('音源搜索方式', 'Source search modes')}>
-        {selected.map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={key === kind}
-            data-kind={key}
-            onClick={() => {
-              setEditing(false)
-              changeKind(key, true)
-              input.current?.focus()
-            }}
-          >
-            <CategoryIcon kind={key} />
-            {kinds[key]}
+        {deep && !byId && (
+          <button className="lookup-direct" onClick={openLink}>
+            <Link2 size={16} />
+            {cn('打开', 'Open ')}
+            {channels[deep.source as keyof typeof channels]} · {kinds[deep.kind].replace(/ ID$/, '')}
+            <ArrowRight size={15} />
           </button>
-        ))}
-        <label className="search-type lookup-more">
-          <span>
-            <Ellipsis size={16} />
-            {cn('更多', 'More')}
-          </span>
-          <select
-            aria-label={cn('搜索类型', 'Search type')}
-            value={kind}
-            onChange={(e) => {
-              setEditing(false)
-              changeKind(e.target.value)
-            }}
-          >
-            {options
-              .filter((k) => !k.endsWith('Id'))
-              .map((k) => (
-                <option key={k} value={k}>
-                  <CategoryIcon kind={k} />
-                  {kinds[k]}
-                </option>
-              ))}
-            <optgroup label={cn('按 ID 打开', 'Open by ID')}>
-              {options
-                .filter((k) => k.endsWith('Id'))
-                .map((k) => (
-                  <option key={k} value={k}>
-                    <CategoryIcon kind={k} />
-                    {kinds[k]}
-                  </option>
-                ))}
-            </optgroup>
-          </select>
-        </label>
+        )}
+        <SearchTypes
+          kind={kind}
+          labels={kinds}
+          en={en}
+          restore={restore}
+          change={(key, quick) => {
+            setEditing(false)
+            changeKind(key, quick)
+            input.current?.focus()
+          }}
+        />
       </div>
       {!hasResults && (
         <div className="scroll search-start">
-          {!!history.length && (
-            <section>
-              <div className="search-caption">
-                <History />
-                {cn('最近搜索', 'Recent searches')}
-                <button className="btn" aria-label={clearTitle} title={clearTitle} onClick={clearHistory}>
-                  <Trash2 size={16} />
-                </button>
-              </div>
-              <div className="history-chips">
-                {history.slice(0, 10).map((term) => (
-                  <span key={term} className="lookup-chip">
-                    <button title={term} onClick={() => pick(term)}>
-                      {term}
-                    </button>
-                    <button
-                      aria-label={cn('删除搜索记录 ', 'Remove search ') + term}
-                      onClick={() => send({ type: 'forgetSearch', kind, term })}
-                    >
-                      <X size={13} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
+          {historyList}
           {!inputTerm && !!tips.length && (
             <section>
               <div className="search-caption">

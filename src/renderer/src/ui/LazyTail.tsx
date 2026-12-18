@@ -7,12 +7,14 @@ import './lazy-tail.css'
 export function LazyTail({
   en,
   load,
+  batch,
   fill = false,
   auto = true
 }: {
   en: boolean
   load: () => Promise<void>
   auto?: boolean
+  batch?: number
   fill?: boolean
 }) {
   const node = useRef<HTMLButtonElement>(null)
@@ -77,6 +79,7 @@ export function LazyTail({
       ) : status === 'failed' ? (
         <>
           <RefreshCw size={16} />
+          {batch && <span>{en ? 'Batch ' + batch : '第 ' + batch + ' 批'}</span>}
           {en ? 'Could not load more · Retry' : '加载失败，点击重试'}
         </>
       ) : en ? (

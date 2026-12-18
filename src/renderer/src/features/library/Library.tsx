@@ -1,4 +1,5 @@
-import { ArrowDownWideNarrow, RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
+import { LookupSummary } from '../catalogue/LookupSummary'
+import { Ellipsis, RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
 import { RefreshCw as ReloadMotto } from 'lucide-react'
 import { ResourceMenu } from '../../ui/ResourceTools'
@@ -28,7 +29,7 @@ import { DownloadList, DownloadActions } from './DownloadList'
 import { useSlidingSelection } from '../../lib/Interactions'
 import { Layer, PopupMenu, Submenu } from '../../ui/Popups'
 import { PlayCount } from '../tracks/PlayCount'
-import { TrackBadges, PlayingMark, sourceIcon } from '../tracks/TrackBadges'
+import { TrackBadges, PlayingMark } from '../tracks/TrackBadges'
 import { userInput } from '../../../../shared/user'
 import { programInput, programLink, radioInput } from '../../../../shared/radio'
 import { artistInput } from '../../../../shared/artist'
@@ -101,6 +102,23 @@ export function Library({
   const [originalOrder,keepOrder]=useState(false)
   const [report,summary]=useState<SearchPage>()
   const submitted=useRef('')
+  const keywordMode = useRef<{ kind: string; source: string; draft: string } | null>(null)
+  const scrollMark = useRef(0)
+  const [condensed, condense] = useState(false)
+  function rememberKeyword() {
+    if (!kind.endsWith('Id'))
+      keywordMode.current = { kind, source: kind === 'music' ? source : catalogSource, draft: q }
+  }
+  function restoreKeyword() {
+    const previous = keywordMode.current
+    clearResults()
+    const mode = previous?.kind || 'music'
+    setKind(mode)
+    if (mode === 'music') pick(previous?.source || source)
+    else pickCatalog(previous!.source)
+    query(previous?.draft ?? '')
+    input.current?.focus()
+  }
   const ended=useRef<string[]>([])
   useEffect(()=>()=>api.cancelLookup(),[])
   const [results, rows] = useState<Track[]>([]),
@@ -123,7 +141,7 @@ export function Library({
   const sidebar = useSlidingSelection(selectedPage)
   const scroll = useRef<HTMLDivElement>(null),
     newSearch = useRef(false),
-    returnTo = useRef<{ y: number; index: number } | null>(null),
+    returnTo = useRef<{ y: number; index: number; id: string; credit: number; compact: boolean } | null>(null),
     input = useRef<HTMLInputElement>(null),
     request = useRef(0),
     anchor = useRef(0)
@@ -238,16 +256,30 @@ export function Library({
     newSearch.current = false
     v.scrollToOffset(0)
   }, [results, online, catalogue, v])
+  function rememberRow(index: number) {
+    const node = scroll.current
+    const row = node?.querySelector('[data-row="' + index + '"]')
+    const credit = Array.from(row?.querySelectorAll('.credit') ?? []).indexOf(document.activeElement!)
+    returnTo.current = { y: node?.scrollTop || 0, index, id: tracks[index].t.id, credit, compact: condensed }
+  }
   useLayoutEffect(() => {
-    if (!online || catalogue || !returnTo.current || !scroll.current) return
-    const { y, index } = returnTo.current
+    const saved = returnTo.current
+    if (!online || catalogue || !saved || !scroll.current) return
     returnTo.current = null
+    const found = tracks.findIndex(({ t }) => t.id === saved.id)
+    const index = found < 0 ? saved.index : found
+    const y = saved.y + (index - saved.index) * (p.compact ? 46 : 64)
+    scrollMark.current = y
+    condense(saved.compact)
     scroll.current.scrollTop = y
-    requestAnimationFrame(() =>
-      scroll.current
-        ?.querySelector<HTMLElement>('[data-row="' + index + '"]')
-        ?.focus({ preventScroll: true })
-    )
+    requestAnimationFrame(() => {
+      const node = scroll.current
+      if (!node) return
+      node.scrollTop = y
+      const row = node.querySelector<HTMLElement>('[data-row="' + index + '"]')
+      const target = row?.querySelectorAll<HTMLElement>('.credit')[saved.credit] ?? row
+      target?.focus({ preventScroll: true })
+    })
   }, [online, catalogue])
   useEffect(() => {
     if (!title && !albumId) change('local')
@@ -321,6 +353,8 @@ export function Library({
     if (tracks[i]?.t.video) playingPage()
   }
   function clearResults() {
+    scrollMark.current = 0
+    condense(false)
     returnTo.current = null
     setRetrying(false)
     request.current++
@@ -338,12 +372,13 @@ export function Library({
   }
   function changeKind(key: string, quick = false) {
     if (key === kind) return
+    if (key.endsWith('Id')) rememberKeyword()
     const options = searchSources(key)
     const remembered = p.rememberSources && s.sourceMemory[key]
     const prior = kind === 'music' ? source : catalogSource
     const preferred = key === 'music' ? source : remembered
     const next =
-      !quick && preferred && options.includes(preferred)
+      (!quick || prior !== 'ALL' && remembered) && preferred && options.includes(preferred)
         ? preferred
         : options.includes(prior)
           ? prior
@@ -353,7 +388,7 @@ export function Library({
     clearResults()
     setKind(key)
     input.current?.focus()
-    if (quick && !key.endsWith('Id') && q.trim() && (catalogue || results.length || message) && !/^https?:/i.test(q.trim())) void search(q.trim(), 1, next, key)
+    if (quick && options.includes(prior) && !kind.endsWith('Id') && !key.endsWith('Id') && q.trim() && (catalogue || results.length || message) && !/^https?:/i.test(q.trim())) void search(q.trim(), 1, next, key)
   }
   function changeSource(key: string) {
     const mode = kind === 'music' ? sourceMode(key) : kind
@@ -369,7 +404,7 @@ export function Library({
     if (!site || source !== 'ALL' || !s.partial.includes(site) || retrying) return
     const token = ++request.current
     setRetrying(true)
-    hint(cn('正在重试 ', 'Retrying ') + site)
+    hint('')
     try {
       const page = s.partialPages?.[site]?.[0] ?? num
       const retry=await api.lookup({kind:'music',term:submitted.current,source:site,page,retry:true})
@@ -378,7 +413,7 @@ export function Library({
       if (token !== request.current) return
       summary(old=>old&&({...old,responded:old.responded+(page===1?1:0),failed:old.failed.filter(k=>k!==site)}))
       rows((current) => appendPage(current, restored, (t) => t.id))
-      if (restored.length && page === num) {
+      if (restored.length && page === num && retry.more) {
         ended.current=ended.current.filter(key=>key!==site)
         setMore(true)
       }
@@ -415,6 +450,8 @@ export function Library({
     setPage(next)
   }
   async function search(term: string, n = 1, src = kind === 'music' ? source : catalogSource, mode = kind, order = originalOrder) {
+    scrollMark.current = 0
+    condense(false)
     setRetrying(false)
     if (mode !== 'music') {
       api.cancelLookup()
@@ -486,7 +523,7 @@ export function Library({
       if (token !== request.current) return
       if (!items.length) {
         if (n === 1) rows([])
-        hint(data.failed.length?cn('部分来源未响应，可重试','Some sources failed. Retry.'):cn('没有匹配结果，试试缩短关键词或切换音源','No results. Shorten your query or change sources.'))
+        hint(data.failed.length?cn('部分来源未响应，可重试','Some sources failed. Retry.'):cn('没有找到「' + submitted.current + '」，试试缩短关键词或切换音源。','No matches for “' + submitted.current + '”. Shorten your query or change sources.'))
         return
       }
       hint('')
@@ -655,6 +692,23 @@ export function Library({
       )}
       <section
         hidden={!!creditPage}
+        data-condensed={online && condensed || undefined}
+        onFocusCapture={(e) => {
+          if (online && (e.target === input.current || (e.target as Element).closest('.lookup-chrome')))
+            condense(false)
+        }}
+        onScrollCapture={(e) => {
+          const node = e.target as HTMLElement
+          if (!online || !node.matches('.search-page > .scroll:not(.search-start)') ||
+              node.parentElement?.querySelector(':scope > .entity-detail')) return
+          const y = node.scrollTop
+          const delta = y - scrollMark.current
+          if (Math.abs(delta) < 18 && y > 28) return
+          scrollMark.current = y
+          if (y <= 28 || delta < -18) condense(false)
+          else if (delta > 0 && y > 104 && node.scrollHeight - node.clientHeight - y > 80)
+            condense(true)
+        }}
         className={
           'content' +
           (online
@@ -677,17 +731,16 @@ export function Library({
             source={catalogSearch ? catalogSource : source}
             hasResults={!!(catalogue || results.length || message)}
             changeKind={changeKind}
+            restore={restoreKeyword}
             changeSource={changeSource}
             open={(mode,src,id)=>{
+              if(mode.endsWith('Id')) rememberKeyword()
               clearResults()
               setKind(mode)
               pickCatalog(src)
               void search(mode==='programSearch'?'id:'+id:id,1,src,mode)
             }}
-            edit={(text) => {
-              query(text)
-              if(!text)clearResults()
-            }}
+            edit={query}
             submit={(text) => void search(text)}
           />
         )}
@@ -813,7 +866,7 @@ export function Library({
               <DownloadList s={s} en={en} send={send} />
             ) : (
               <>
-                {!!(tracks.length || filter || queue) && (
+                {!!(tracks.length || filter || queue) && (!online || !!chosen.length) && (
                   <div className="row toolbar">
                     {ids.length ? (
                       <>
@@ -992,38 +1045,33 @@ export function Library({
                     )}
                   </div>
                 )}
-                {online && !!report && !!results.length && (
-                  <div className="lookup-state" role="status">
-                    <span>{cn('已加载 ','Loaded ')}{results.length}{cn(' 条',' results')}</span>
-                    {source==='ALL'&&<span>{report.responded}{cn(' 个音源已返回',' sources responded')}</span>}
-                    {retrying&&<span>{cn('正在查询…','Searching…')}</span>}
-                    {source==='ALL'&&<button className="link" aria-pressed={originalOrder} onClick={()=>{
-                      keepOrder(!originalOrder);void search(submitted.current,1,source,kind,!originalOrder)
-                    }}><ArrowDownWideNarrow size={15} aria-hidden="true"/>{originalOrder?cn('原始顺序','Original order'):cn('综合排序','Relevance')}</button>}
-                  </div>
-                )}
-                {online && source === 'ALL' && !!report && !!s.partial.length && (
-                  <select
-                    aria-label={cn('单独重试', 'Retry source')}
-                    className="partial-retry"
-                    value=""
-                    disabled={retrying}
-                    onChange={(e) => void retrySite(e.target.value)}
-                  >
-                    <option disabled value="">
-                      {cn('重试未响应的音源', 'Retry unavailable sources')} · {s.partial.length}
-                    </option>
-                    {s.partial.map((k) => (
-                      <option key={k} value={k} className="source-option" style={sourceIcon(k)}>
-                        {sourceName(k)}
-                      </option>
-                    ))}
-                  </select>
+                {online && report && (
+                  <LookupSummary term={submitted.current} source={source} kind="music" count={results.length}
+                    en={en} loading={retrying} original={originalOrder} failures={source === 'ALL' ? s.partial : []}
+                    pending={s.partialPages} issues={report.issues} retry={retrySite}
+                    sort={() => {
+                      keepOrder(!originalOrder)
+                      void search(submitted.current, 1, source, kind, !originalOrder)
+                    }}>
+                    {!!tracks.length && !chosen.length && (
+                      <div className="lookup-tools">
+                        <Btn title={cn('播放全部', 'Play all')} click={() => play(0)}>
+                          <Icon name="playList" />
+                        </Btn>
+                        {current && tracks.some(({ t }) => t.id === current.id) && (
+                          <Btn title={cn('定位当前曲目', 'Locate current track')}
+                            click={() => locate(tracks.findIndex(({ t }) => t.id === current.id))}>
+                            <Icon name="locatePlaying" />
+                          </Btn>
+                        )}
+                      </div>
+                    )}
+                  </LookupSummary>
                 )}
                 {online && message && (
                   <span className="search-status" role="status">
                     {message}
-                    {!retrying && (!!report?.failed.length || !report) && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
+                    {!retrying && (!report || (source !== 'ALL' && !!report.failed.length)) && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
                   </span>
                 )}
                 {!tracks.length ? (
@@ -1066,6 +1114,7 @@ export function Library({
                       <span>{cn('歌曲', 'Track')}</span>
                       <span>{cn('歌手', 'Artist')}</span>
                       <span>{cn('专辑', 'Album')}</span>
+                      {online && <span className="lookup-source">{cn('音源', 'Source')}</span>}
                       <span />
                       <div className="track-numbers">
                         {showPlays && <span>{cn('播放量', 'Plays')}</span>}
@@ -1239,7 +1288,7 @@ export function Library({
                                   en={en}
                                   columns
                                   navigate={(target) => {
-                                    returnTo.current = { y: scroll.current?.scrollTop || 0, index: i }
+                                    rememberRow(i)
                                     setCatalogue({ ...target, id: ++creditSequence.current })
                                     setRetrying(false)
                                     context(null)
@@ -1251,6 +1300,23 @@ export function Library({
                                   <span data-tip={t.album}>{t.album || '—'}</span>
                                 </>
                               )}
+                              {online && <span className="lookup-source" data-tip={sourceName(t.source)}>
+                                {sourceName(t.source)}
+                              </span>}
+                              {online ? (
+                                <button
+                                  className="search-row-more"
+                                  aria-label={cn('更多操作 · ', 'More actions · ') + t.title}
+                                  aria-haspopup="menu"
+                                  onClick={(e) => {
+                                    const r = e.currentTarget.getBoundingClientRect()
+                                    if (!chosen.includes(i)) choose([i])
+                                    context({ x: r.right, y: r.bottom, i })
+                                  }}
+                                >
+                                  <Ellipsis size={18} />
+                                </button>
+                              ) : (
                               <button
                                 className="favorite"
                                 aria-label="Favorite"
@@ -1266,6 +1332,7 @@ export function Library({
                                   cls={liked.has(t.id) ? 'on' : ''}
                                 />
                               </button>
+                              )}
                               <div className="track-numbers">
                                 {showPlays && (
                                   <PlayCount value={t.plays ?? t.videoPlays} video={t.video} en={en} />
@@ -1281,6 +1348,7 @@ export function Library({
                           key={num + ':' + batches}
                           fill={batch.short && !s.partial.length}
                           en={en}
+                          batch={num + 1}
                           load={moreSongs}
                           auto={!filter && (source !== 'ALL' || !s.partial.length || tracks.length >= 8)}
                         />
@@ -1392,7 +1460,7 @@ export function Library({
                       role="menuitem"
                       key={kind}
                       onClick={() => {
-                        returnTo.current = { y: scroll.current?.scrollTop || 0, index: menu.i }
+                        rememberRow(menu.i)
                         setCatalogue({
                           kind,
                           term,
