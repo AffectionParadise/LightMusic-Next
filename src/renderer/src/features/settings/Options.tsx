@@ -156,7 +156,7 @@ export function Options({
   const [tab, changeTab] = useState(0)
   const motion = useMotion(p)
   useEffect(() => {
-    if (kind !== 'settings' || tab !== 5 || p.output === 'browser') return
+    if (kind !== 'settings' || tab !== 6 || p.output === 'browser') return
     let done = false
     const enumerate = () =>
       void window.light
@@ -181,6 +181,7 @@ export function Options({
         'Lyrics',
         'Themes',
         'Mini player',
+        'Motion & performance',
         'Playback',
         'Audio output',
         'Local music',
@@ -191,7 +192,6 @@ export function Options({
         'Engine',
         'About',
         'Shortcuts',
-        'Motion & performance',
         'Developer'
       ]
     : [
@@ -199,6 +199,7 @@ export function Options({
         '歌词',
         '主题与配色',
         '迷你模式',
+        '动画与性能',
         '播放',
         '音频输出',
         '本地音乐',
@@ -209,7 +210,6 @@ export function Options({
         '播放引擎',
         '关于',
         '快捷键',
-        '动画与性能',
         '开发者'
       ]
   const close = () => open('')
@@ -389,11 +389,11 @@ export function Options({
                 send({ type })
               }}
               legacy={() => {
-                changeTab(6)
+                changeTab(7)
                 open('settings')
               }}
               settings={() => {
-                changeTab(13)
+                changeTab(14)
                 open('settings')
               }}
             />
@@ -660,7 +660,7 @@ export function Options({
                         {check('coverBounce', cn('暂停时缩放封面', 'Animate cover on pause'))}
                         {check('coverTilt', cn('封面随指针倾斜', 'Tilt cover on hover'))}
                         {check('reduce', cn('减少动画', 'Reduce motion'))}
-                        <button className="pill" onClick={() => changeTab(14)}>
+                        <button className="pill" onClick={() => changeTab(4)}>
                           <SlidersHorizontal size={15}/>{cn('动画与性能设置', 'Motion and performance settings')}
                         </button>
                       </>
@@ -908,6 +908,7 @@ export function Options({
                     )
                   }
                 ],
+                graphicsSections(sharedParts),
                 [
                   {
                     title: cn('播放行为', 'Behavior'),
@@ -1531,7 +1532,7 @@ export function Options({
                             'Download updates automatically and ask before installation'
                           )
                         )}
-                        <button className="pill" onClick={() => changeTab(12)}>
+                        <button className="pill" onClick={() => changeTab(13)}>
                           <Info size={16} aria-hidden />
                           {cn('关于与更新', 'About and updates')}
                         </button>
@@ -1686,7 +1687,6 @@ export function Options({
                     )
                   }
                 ],
-                graphicsSections(sharedParts),
                 [
                   {
                     title: cn('运行环境', 'Runtime'),
@@ -1696,7 +1696,7 @@ export function Options({
                   {
                     title: cn('调试工具', 'Debugging'),
                     keywords: '开发者工具 控制台 调试 播放引擎 DevTools console debugging engine',
-                    body: <DeveloperTools en={en} engine={() => changeTab(11)} />
+                    body: <DeveloperTools en={en} engine={() => changeTab(12)} />
                   }
                 ]
               ]}

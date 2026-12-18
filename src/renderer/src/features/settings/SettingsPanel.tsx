@@ -44,6 +44,7 @@ const icons = [
   TextQuote,
   Palette,
   PictureInPicture2,
+  Gauge,
   PlayCircle,
   Headphones,
   FolderOpen,
@@ -54,14 +55,13 @@ const icons = [
   Cpu,
   Info,
   Keyboard,
-  Gauge,
   CodeXml
 ]
 const groups = new Map([
   [0, ['界面', 'Interface']],
-  [4, ['音乐', 'Music']],
-  [8, ['应用', 'Application']],
-  [11, ['高级', 'Advanced']]
+  [5, ['音乐', 'Music']],
+  [9, ['应用', 'Application']],
+  [12, ['高级', 'Advanced']]
 ])
 type Section = { title: string; keywords: string; body: ReactNode; entries?: string[] }
 export type SettingSection = Section

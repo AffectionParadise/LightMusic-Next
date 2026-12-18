@@ -77,7 +77,7 @@ async function exerciseSettings(w) {
   const failures = []
   await w.getByRole('button', { name: '设置', exact: true }).first().click()
   const tabs = w.locator('.pref-grid nav button')
-  for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 1, 2, 4, 5, 7, 8, 'spectrum', 'effects']) {
+  for (const n of [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 14, 1, 2, 5, 6, 8, 9, 'spectrum', 'effects']) {
     if (n === 1 && keys.has('fontSize')) {
       await set({
         deskBackground: 'soft',
@@ -264,10 +264,10 @@ try {
   await expectPref('furigana', false)
   await toggle('furigana', true)
   await expectPref('furigana', true)
-  await tabs.nth(5).click()
+  await tabs.filter({ hasText: '音频输出' }).click()
   await toggle('effectsOn', false)
   await expectPref('effectsOn', false)
-  await tabs.nth(6).click()
+  await tabs.nth(7).click()
   const select = row('sort').locator('select')
   for (const v of [
     'name',
@@ -292,7 +292,7 @@ try {
   await toggle('rememberSort', true)
   await select.selectOption('artist')
   await option('desc', '降序')
-  await tabs.nth(7).click()
+  await tabs.nth(8).click()
   await option('customTemplate', '自定义')
   const pattern = row('downloadPattern').locator('input')
   await pattern.fill('{title} · {id}')
@@ -307,7 +307,7 @@ try {
   await toggle('verbatimTimeline', false)
   await row('lyricLrcCopy').waitFor({ state: 'hidden' })
   await expectPref('verbatimTimeline', false)
-  await tabs.nth(10).click()
+  await tabs.nth(11).click()
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
   }, dir)
@@ -322,7 +322,7 @@ try {
   await row('cacheLimit').locator('input').press('Enter')
   await expectPref('cacheLimit', 128)
   console.log('PASS settings UI, sorting, template restore, timing, cache location and audio bypass')
-  await tabs.nth(11).click()
+  await tabs.nth(12).click()
   await page.locator('.engine-trend').waitFor()
   assert.equal(await page.locator('.engine-flow > div').count(), 3)
   assert.equal(await page.evaluate((el) => el.scrollWidth > el.clientWidth), false)

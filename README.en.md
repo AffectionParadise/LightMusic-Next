@@ -147,6 +147,7 @@ Search Settings by label and select a result to jump to it. Use the information 
 | Lyrics | Word timing, furigana, Tune, offsets and desktop lyrics |
 | Themes | Theme library, backgrounds, colors and materials |
 | Mini player | Lyrics, always on top, docking and controls |
+| Motion & performance | Quality presets, Folia stage comparison, per-area motion controls, background throttling and GPU preference |
 | Playback | Queue, recovery, transitions, quality, LX scripts and video |
 | Audio output | Device, output path, sample rate, bit depth and resampling |
 | Local music | Scanning, sort order, history, import and backup |
@@ -157,7 +158,6 @@ Search Settings by label and select a result to jump to it. Use the information 
 | Engine | Buffer history, negotiated output, codecs, events and track tools |
 | About | Project links and manual updates |
 | Shortcuts | Enable, remap or reset in-app bindings |
-| Motion & performance | Quality presets, Folia stage comparison, per-area motion controls, background throttling and GPU preference |
 | Developer | Inspect the runtime, check key resource files, copy diagnostics or open DevTools and engine diagnostics |
 
 ### Default keyboard shortcuts

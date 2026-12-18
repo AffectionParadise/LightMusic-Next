@@ -48,7 +48,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   await click('设置')
   const page = w.locator('.pref-page')
   const tabs = w.locator('.pref-grid nav button')
-  await tabs.nth(9).click()
+  await tabs.nth(10).click()
   const verifyStep = async (key, delta) => {
     const control = page.locator('[data-pref="' + key + '"] input[type="range"]')
     const initial = (await read()).prefs[key]
@@ -95,7 +95,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   assert.equal((await read()).readingDictionary, '東京 = toukyou')
   assert.deepEqual((await read()).songReadings, { mode: 'japanese', corrections: '明日 = asu' })
   await lyricSwitches[1].click()
-  await tabs.nth(4).click()
+  await tabs.nth(5).click()
   const mode = page.locator('[data-pref="transition"]')
   for (const [label, value] of [
     ['交叉淡化', 'crossfade'],
@@ -126,13 +126,13 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   assert.equal((await read()).prefs.autoUpgrade, true)
   await w.waitForTimeout(330)
   await snap('audio-upgrade')
-  await tabs.nth(7).click()
+  await tabs.nth(8).click()
   await page.locator('[data-pref="downloadPattern"] button').click()
   await w.waitForTimeout(300)
   await snap('download-settings')
   assert.equal(await page.locator('[data-pref="lyricLrcCopy"] input').isChecked(), false)
   assert.equal(await page.locator('[data-pref="downloadLyricTracks"] input').isChecked(), true)
-  await tabs.nth(10).click()
+  await tabs.nth(11).click()
   await verifyStep('bufferMiB', 1)
   await verifyStep('bufferSeconds', 1)
   const disk = page.locator('[data-pref="diskCache"] input')
@@ -148,7 +148,7 @@ export async function testSettings({ app, w, send, read, snap, click }) {
   await page.locator('[data-pref="cacheLimit"]').waitFor({ state: 'hidden' })
   await cleanup.getByRole('button', { name: '按上限', exact: true }).click()
   await page.locator('[data-pref="cacheLimit"]').waitFor()
-  await tabs.nth(8).click()
+  await tabs.nth(9).click()
   await w.waitForTimeout(320)
   await snap('segments')
   const issues = []
@@ -158,10 +158,10 @@ export async function testSettings({ app, w, send, read, snap, click }) {
     for (let index = 0; index < (await tabs.count()); index++) {
       await tabs.nth(index).click()
       const problems = await page.evaluate(spacing, true)
-      if (index === 7 || index === 8 || problems.length) await snap('prefs-' + language + '-' + index)
+      if (index === 8 || index === 9 || problems.length) await snap('prefs-' + language + '-' + index)
       if (problems.length) issues.push({ language, index, problems })
     }
-    await tabs.nth(9).click()
+    await tabs.nth(10).click()
     await help.click()
     assert.ok((await description.boundingBox()).height > 35)
     assert.equal(await description.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
