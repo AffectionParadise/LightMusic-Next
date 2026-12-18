@@ -7,12 +7,15 @@
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/AffectionParadise/LightMusic-Next?style=flat-square" /></a>
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/AffectionParadise/LightMusic-Next/total?style=flat-square" /></a>
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AffectionParadise/LightMusic-Next?style=flat-square" /></a>
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/forks"><img alt="Forks" src="https://img.shields.io/github/forks/AffectionParadise/LightMusic-Next?style=flat-square" /></a>
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/issues"><img alt="Issues" src="https://img.shields.io/github/issues/AffectionParadise/LightMusic-Next?style=flat-square" /></a>
-  <a href="LICENSE"><img alt="AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-3575ba?style=flat-square" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AffectionParadise/LightMusic-Next?logo=github&amp;label=release&amp;color=167e78" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/AffectionParadise/LightMusic-Next/total?label=downloads&amp;color=3975ba" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/actions/workflows/verify-updates.yml"><img alt="Desktop update verification" src="https://img.shields.io/github/actions/workflow/status/AffectionParadise/LightMusic-Next/verify-updates.yml?branch=main&amp;logo=githubactions&amp;logoColor=white&amp;label=updates" /></a>
+  <a href="LICENSE"><img alt="AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-7052a5" /></a>
+  <br />
+  <a href="docs/architecture/platforms.md"><img alt="Windows, macOS and Linux" src="https://img.shields.io/badge/desktop-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-456079" /></a>
+  <a href="package.json"><img alt="Electron and TypeScript" src="https://img.shields.io/badge/Electron-TypeScript-2876a3?logo=electron&amp;logoColor=white" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AffectionParadise/LightMusic-Next?color=b37423" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/AffectionParadise/LightMusic-Next?label=issues&amp;color=865695" /></a>
 </p>
 
 <p align="center">轻音（LightMusic）是一款桌面音乐播放器，可在同一队列里听本地音乐和在线歌曲，跟着逐字歌词练唱。</p>
