@@ -117,24 +117,24 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it.each([99, 100, 160, 219, 220, 300])(
+it.each([99, 100, 160, 199, 200, 201, 219, 220, 300])(
   'bounds preview and locks only the visible prefix at %i ms',
   async (ms) => {
     vi.useFakeTimers()
     const callback = vi.fn<(p: SearchPage) => void>()
     const page = lookup(request, new AbortController().signal, publish, callback, read(ms))
-    const at = Math.min(220, Math.max(100, ms))
+    const at = Math.min(200, Math.max(100, ms))
     await vi.advanceTimersByTimeAsync(at - 1)
     expect(callback).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(callback).toHaveBeenCalledOnce()
     const head = callback.mock.calls[0][0].items
     expect(head).toHaveLength(1)
-    expect(head[0].id).toBe(ms > 220 ? '0' : 'target')
+    expect(head[0].id).toBe(ms > 200 ? '0' : 'target')
     await vi.runAllTimersAsync()
     const result = await page
     expect(result.items).toHaveLength(9)
-    expect(result.items.findIndex((t) => t.id === 'target')).toBe(ms > 220 ? 1 : 0)
+    expect(result.items.findIndex((t) => t.id === 'target')).toBe(ms > 200 ? 1 : 0)
     expect(result.items.find((t) => t.id === '0')?.image).toBe('done')
     expect(head[0].image).toBe('')
     expect(callback).toHaveBeenCalledOnce()

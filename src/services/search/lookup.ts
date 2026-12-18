@@ -183,7 +183,8 @@ export async function lookup(
     }, 100)
     // Both deadlines start at the first formal response, even if scoring or
     // another callback at 100 ms occupied the main thread.
-    fallbackTimer = setTimeout(() => send('fallback'), 220)
+    // Leave room for IPC and one paint within the +120 ms first-click budget.
+    fallbackTimer = setTimeout(() => send('fallback'), 200)
   }
   function clear() {
     clearTimeout(timer)
