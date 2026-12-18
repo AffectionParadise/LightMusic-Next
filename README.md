@@ -79,7 +79,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 - **推荐**用来逛榜单和分类。右上角切换音源，展开筛选后选择标签。列表接近底部时继续加载，部分栏目只有一批。
 - 已知歌单链接时选择 **歌单 ID**，粘贴支持的公开链接或选择音源后输入编号。也可从用户主页进入公开歌单。打开详情后可收藏歌单，或把其中选中的歌加入自己的歌单。按 `Alt+←` 返回。
 
-[按资源类型查入口](docs/guides/library.md#在线资源速查) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md)
+[按资源类型查入口](docs/guides/library.md#在线资源速查) · [搜索界面建议](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md)
 
 ### 播放、歌词与下载
 

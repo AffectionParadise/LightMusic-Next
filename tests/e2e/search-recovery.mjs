@@ -117,7 +117,9 @@ try {
       const fetched = await loaded()
       const rows = scroll.locator('.tile,.resource-song')
       if ((await rows.count()) < fetched) {
-        await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight })
+        await scroll.evaluate((el) => {
+          el.scrollTop = el.scrollHeight
+        })
         await rows.nth(fetched - 1).waitFor({ state: 'attached' })
       }
       const total = await loaded()

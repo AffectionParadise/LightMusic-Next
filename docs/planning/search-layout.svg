@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 570" role="img" aria-labelledby="title desc">
+  <title id="title">搜索结果区建议稿</title>
+  <desc id="desc">宽窄两种布局展示同一次搜索。宽屏按列对齐来源、歌手和时长，窄屏把歌手放在标题下。控件与数量仅用于说明。</desc>
+  <defs>
+    <linearGradient id="surface" x2=".54" y2="1">
+      <stop stop-color="#162a42"/><stop offset="1" stop-color="#10222d"/>
+    </linearGradient>
+    <linearGradient id="art" x2="1" y2=".8">
+      <stop stop-color="#92bdd4"/><stop offset=".58" stop-color="#556bab"/><stop offset="1" stop-color="#25225c"/>
+    </linearGradient>
+    <g id="search" fill="none" stroke="#9fbbcc" stroke-width="2">
+      <circle r="6.8"/><path d="m5 5 6 6"/>
+    </g>
+    <g id="more" fill="#c9d8e9"><circle r="1.9" cx="-7"/><circle r="1.9"/><circle r="1.9" cx="7"/></g>
+    <g id="cover">
+      <rect width="40" height="40" rx="7" fill="url(#art)"/>
+      <circle fill="#fff0c7" cx="25" cy="13" r="5"/>
+      <path d="M3 30Q13 21 23 27T38 26" fill="none" stroke="#e7eefd" stroke-width="2"/>
+    </g>
+    <g id="down"><path d="m-5-2 5 5 5-5" stroke="#d5e5f1" stroke-width="1.6" fill="none"/></g>
+  </defs>
+  <rect width="1100" height="570" fill="#0a151e" rx="20"/>
+  <g font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="14" fill="#ecf4ff">
+    <g fill="#98b8d4" font-weight="600"><text x="29" y="35">宽面板 · 并排比较版本</text><text x="733" y="35">窄面板 · 优先保留歌名与来源</text></g>
+    <rect x="20" y="52" width="684" height="491" rx="18" fill="url(#surface)"/>
+    <rect x="724" y="52" width="356" height="491" rx="18" fill="url(#surface)"/>
+    <g font-weight="700" font-size="24"><text x="47" y="98">搜索</text><text x="745" y="98">搜索</text></g>
+    <g fill="#29425a">
+      <rect x="46" y="120" width="631" height="48" rx="12"/><rect x="745" y="120" width="314" height="48" rx="12"/>
+      <rect x="563" y="75" width="114" height="32" rx="9"/><rect x="947" y="75" width="112" height="32" rx="9"/>
+    </g>
+    <text x="581" y="96">全部音源</text><use href="#down" x="657" y="91"/>
+    <text x="964" y="96">全部音源</text><use href="#down" x="1038" y="91"/>
+    <use href="#search" x="69" y="143"/><use href="#search" x="765" y="143"/>
+    <g font-size="16"><text x="93" y="150">晴天</text><text x="787" y="150">晴天</text></g>
+    <g fill="#9fcdfb"><text x="627" y="149">搜索</text><text x="1010" y="149">搜索</text></g>
+    <rect x="46" y="184" width="60" height="30" rx="9" fill="#26507b"/>
+    <rect x="745" y="184" width="60" height="30" rx="9" fill="#26507b"/>
+    <g fill="#c6e4ff" font-weight="600"><text x="62" y="204">歌曲</text><text x="761" y="204">歌曲</text></g>
+    <g fill="#b5c9dc">
+      <text x="127" y="204">节目　　 歌手　　 专辑　　 歌单　　 歌词　　 MV　　 更多</text>
+      <text x="825" y="204">节目　　歌手　　 专辑　　更多</text>
+      <text x="48" y="253">已加载 60 首</text><text x="746" y="253">已加载 60 首</text>
+      <text x="609" y="253">相关度</text><use href="#down" x="664" y="248"/>
+      <text x="995" y="253">相关度</text><use href="#down" x="1049" y="248"/>
+    </g>
+    <g fill="#ffce97"><text x="166" y="253">1 个来源超时 · 重试</text><text x="849" y="253">重试 1 个来源</text></g>
+    <path d="M46 271H678M745 271H1059M46 352H678M745 352H1059M46 432H678M745 432H1059" stroke="#314558"/>
+    <g font-size="16" font-weight="600">
+      <use href="#cover" x="48" y="292"/><text x="103" y="309">晴天</text>
+      <use href="#cover" x="48" y="372"/><text x="103" y="389">晴天（现场版）</text>
+      <use href="#cover" x="746" y="292"/><text x="800" y="309">晴天</text>
+      <use href="#cover" x="746" y="372"/><text x="800" y="389">晴天（现场版）</text>
+    </g>
+    <g fill="#a9c3da" font-size="13">
+      <text x="103" y="331">网易云</text><text x="103" y="411">QQ 音乐</text>
+      <text x="800" y="331">周杰伦 · 网易云</text><text x="800" y="411">周杰伦 · QQ 音乐</text>
+      <text x="297" y="318">周杰伦</text><text x="297" y="398">周杰伦</text>
+      <text x="417" y="318">叶惠美</text><text x="417" y="398">演唱会</text>
+      <text x="578" y="318">04:29</text><text x="578" y="398">04:38</text>
+      <text x="990" y="318">04:29</text><text x="990" y="398">04:38</text>
+      <text x="48" y="497">继续滚动加载，已显示的结果保持原位</text>
+      <text x="746" y="497">横向空间留给标题和操作</text>
+    </g>
+    <use href="#more" x="659" y="313"/><use href="#more" x="659" y="393"/>
+    <use href="#more" x="1046" y="313"/><use href="#more" x="1046" y="393"/>
+  </g>
+</svg>
