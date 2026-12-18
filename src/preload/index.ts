@@ -11,7 +11,17 @@ let mainVisible = true
 listen<boolean>('main-visible', (visible) => {
   mainVisible = visible
 })
+let lookupId = 0
 const bridge: Bridge = {
+  cancelLookup: () => ipcRenderer.send('cancel-lookup',lookupId),
+  lookup: async(request,preview) => {
+    const id=++lookupId
+    const stop=listen<{id:number; page:import('../shared/lookup').SearchPage}>('lookup-ready',data=>{
+      if(data.id===id && id===lookupId)preview?.(data.page)
+    })
+    try {return await ipcRenderer.invoke('lookup',id,request)}
+    finally {stop()}
+  },
   onDecision: (cb) => {
     const stop = listen('decision', cb)
     ipcRenderer.send('decision-ready')

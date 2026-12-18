@@ -449,6 +449,7 @@ export type Command =
       mode: string
     }
   | { type: 'manageJobs'; action: import('./download').JobAction; jobIds?: string[] }
+  | { type: 'forgetSearch'; kind: string; term: string }
   | { type: 'favorite'; key: string }
   | {
       type: 'play' | 'append' | 'insert' | 'unqueue' | 'remove' | 'recycle' | 'like' | 'addTo' | 'reorder'
@@ -618,6 +619,8 @@ export type Bridge = {
     force?: boolean
   ) => Promise<import('./playlist').PlaylistInfo | undefined>
   cancelPlaylistInfo: (source: string, id: string) => void
+  lookup: (request: import('./lookup').SearchRequest, preview?: (value:import('./lookup').SearchPage)=>void) => Promise<import('./lookup').SearchPage>
+  cancelLookup: () => void
   discover: (
     kind: string,
     term: string,

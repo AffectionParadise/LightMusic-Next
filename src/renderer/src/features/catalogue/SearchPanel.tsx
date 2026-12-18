@@ -1,6 +1,10 @@
 import { useEffect, useState, type RefObject } from 'react'
 import {
   ArrowRight,
+  ArrowUpLeft,
+  Search,
+  Link2,
+  Ellipsis,
   ChartNoAxesColumn,
   type LucideIcon,
   X,
@@ -27,7 +31,26 @@ import { sourcesFor, supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../App'
 import { api } from '../../audio/audio'
 import { sourceIcon } from '../tracks/TrackBadges'
-import { Segments } from '../../ui/Controls'
+import './search.css'
+import { installedSources } from '../../../../shared/sources'
+const openers: Record<string, typeof albumInput> = {
+  artistId: artistInput,
+  albumId: albumInput,
+  userId: userInput,
+  playlistId: playlistInput,
+  radioId: radioInput,
+  programSearch: programInput
+}
+function identifyLink(raw: string) {
+  for (const [kind, parse] of Object.entries(openers)) {
+    const match = parse(raw, 'ALL')
+    if (match && supports(match.source, kind)) return { kind, ...match }
+  }
+}
+function validTarget(kind: string, text: string, source: string) {
+  if (kind === 'rankId') return /^[a-zA-Z0-9_-]{1,120}$/.test(text)
+  return openers[kind]?.(text, source)
+}
 
 const searchIcons: Record<string, LucideIcon> = {
   music: Music2,
@@ -63,7 +86,10 @@ export function sourceMode(key: string): string {
   return 'music'
 }
 export function searchSources(kind: string) {
-  const keys = kind === 'music' ? [...songChannels, ...programOnly, ...otherChannels] : sourcesFor(kind)
+  const keys =
+    kind === 'music'
+      ? [...songChannels, ...installedSources.filter((k) => k === 'LZ' || k === 'FA')]
+      : sourcesFor(kind)
   return kind.endsWith('Id') ? keys : ['ALL', ...keys]
 }
 
@@ -134,6 +160,7 @@ export function SearchPanel({
   changeKind,
   changeSource,
   edit,
+  open,
   submit
 }: Pick<Shared, 's' | 'en' | 'send'> & {
   source: string
@@ -144,6 +171,7 @@ export function SearchPanel({
   changeKind: (key: string, quick?: boolean) => void
   changeSource: (key: string) => void
   edit: (text: string) => void
+  open: (kind: string, source: string, id: string) => void
   submit: (text: string) => void
 }) {
   const cn = (zh: string, english: string) => (en ? english : zh)
@@ -165,27 +193,42 @@ export function SearchPanel({
     userId: cn('用户 ID', 'User ID')
   }
   const [tips, setTips] = useState<string[]>([])
+  const [active, setActive] = useState(-1)
+  const [editing, setEditing] = useState(false)
+  const [composing, compose] = useState(false)
   const music = kind === 'music',
     byId = kind.endsWith('Id')
-  useEffect(() => {
-    input.current?.setCustomValidity('')
-  }, [kind, source, input, q])
-  const history = music ? s.searches : s.catalogSearches[kind] || []
   const inputTerm = q.trim()
-  const suggestions = inputTerm ? s.prefs.suggest : s.prefs.hotSearch
-  const direct = kind === 'programSearch' && (/^https?:\/\//i.test(inputTerm) || /^id:/i.test(inputTerm))
-  const offer = suggestions && !hasResults && !byId && !direct
+  const link = /^https?:\/\//i.test(inputTerm)
+  const deep = link ? identifyLink(inputTerm) : undefined
+  const direct = kind === 'programSearch' && /^id:/i.test(inputTerm)
+  const history = music ? s.searches : s.catalogSearches[kind] || []
+  const clearTitle = music
+    ? cn('清除搜索历史', 'Clear search history')
+    : cn('清除此分类的搜索历史', 'Clear section history')
+  const clearHistory = () => send(music ? { type: 'clearSearch' } : { type: 'clearSection', id: kind })
+  const offer =
+    !byId &&
+    !direct &&
+    !link &&
+    !composing &&
+    (inputTerm ? editing && s.prefs.suggest : !hasResults && s.prefs.hotSearch && s.prefs.suggest)
+  const text = music
+    ? cn('搜索在线歌曲', 'Search songs')
+    : cn(byId ? '输入' : '搜索', 'Find ') + kinds[kind]
   useEffect(() => {
     setTips([])
+    setActive(-1)
+    input.current?.setCustomValidity('')
     if (!offer) return
+    const key = inputTerm ? 'suggest' : 'trends'
+    if (!supports(source, key)) return
     let alive = true
     const task = setTimeout(() => {
-      const key = inputTerm ? 'suggest' : 'trends'
-      if (!supports(source, key)) return
       void api
         .discover(key, inputTerm, 1, source)
         .then((r) => {
-          if (alive) setTips([...new Set(r.notes)].filter(Boolean).slice(0, 10))
+          if (alive) setTips([...new Set(r.notes || [])].filter(Boolean).slice(0, inputTerm ? 7 : 10))
         })
         .catch(() => {})
     }, 300)
@@ -193,44 +236,47 @@ export function SearchPanel({
       alive = false
       clearTimeout(task)
     }
-  }, [inputTerm, source, offer])
-  const clearTitle = music
-    ? cn('清除搜索历史', 'Clear search history')
-    : cn('清除此分类的搜索历史', 'Clear section history')
-  const clearHistory = () => send(music ? { type: 'clearSearch' } : { type: 'clearSection', id: kind })
-  const options = Object.keys(kinds)
-  const modes = [
-    ...(source === 'ALL' || songChannels.some((id) => id === source) ? ['music'] : []),
-    ...['programSearch', 'lyricSearch'].filter((id) => supports(source, id))
-  ]
-  const hasModes = modes.length > 1 && modes.includes(kind)
-  const text = music
-    ? cn('搜索在线歌曲', 'Search songs')
-    : cn(byId ? '输入' : '搜索', 'Find ') + kinds[kind]
+  }, [source, kind, inputTerm, offer, input])
+  const visible = !!(editing && inputTerm && tips.length && offer)
+  const pick = (value: string) => {
+    setEditing(false)
+    setActive(-1)
+    input.current?.focus()
+    submit(value)
+  }
+  const openLink = () => {
+    if (deep) {
+      setEditing(false)
+      open(deep.kind, deep.source, deep.id)
+    }
+  }
+  const options = Object.keys(kinds).filter((k) => searchSources(k).some((s) => s !== 'ALL'))
+  const main = ['music', 'programSearch', 'artist', 'album', 'playlist', 'lyricSearch', 'mv'].filter((k) =>
+    options.includes(k)
+  )
+  const selected = main.includes(kind) ? main : [...main.slice(0, 6), kind]
+  const textHint = byId
+    ? cn('输入' + kinds[kind] + ' 或粘贴完整链接', kinds[kind] + ' or full URL')
+    : kind === 'lyricSearch'
+      ? cn('输入记得的一句歌词', 'Enter a line of lyrics')
+      : kind === 'programSearch'
+        ? cn('节目名、主播或单期链接', 'Show, host or episode link')
+        : music
+          ? cn('歌曲、歌手或分享链接', 'Song, artist or shared link')
+          : text
   return (
     <>
-      <div className="explore-heading">
+      <div className="explore-heading lookup-heading">
         <h1>{cn('搜索', 'Search')}</h1>
-        {hasModes && (
-          <Segments
-            label={cn('音源搜索方式', 'Source search modes')}
-            items={modes.map((key) => kinds[key])}
-            icons={modes.map((key) => (
-              <CategoryIcon key={key} kind={key} />
-            ))}
-            value={modes.indexOf(kind)}
-            change={(i) => changeKind(modes[i], true)}
-          />
-        )}
         <div className="grow" />
-        {hasResults && !music && !!history.length && (
+        {hasResults && !!history.length && (
           <button
             className="btn clear-category"
             title={clearTitle}
             aria-label={clearTitle}
             onClick={clearHistory}
           >
-            <Trash2 size={15} />
+            <Trash2 size={16} />
           </button>
         )}
         <SourcePicker
@@ -238,129 +284,103 @@ export function SearchPanel({
           options={searchSources(kind)}
           label={cn('搜索音源', 'Search source')}
           en={en}
-          onChange={changeSource}
+          onChange={(k) => {
+            setEditing(false)
+            changeSource(k)
+          }}
           music={music}
         />
       </div>
       <form
         role="search"
-        className="search-field"
+        className="search-field lookup-field"
         onSubmit={(e) => {
           e.preventDefault()
-          if (kind === 'userId' && !userInput(q, source)) {
+          if (composing) return
+          if (!link && inputTerm.length > 200) {
+            input.current?.setCustomValidity(cn('请输入不超过 200 个字符', 'Use up to 200 characters'))
+            input.current?.reportValidity()
+            return
+          }
+          if (visible && active >= 0) {
+            pick(tips[active])
+            return
+          }
+          if (link && !byId) {
+            if (deep) {
+              openLink()
+              return
+            }
             input.current?.setCustomValidity(
-              cn('请输入当前音源的用户 ID 或完整主页链接', 'Enter a user ID or a full profile URL')
+              cn('无法识别此分享链接，请检查来源与类型', 'Unknown link. Check the provider and type.')
             )
             input.current?.reportValidity()
             return
           }
-          if (kind === 'programSearch' && /^https?:\/\//i.test(q.trim()) && !programInput(q,source)) {
-            input.current?.setCustomValidity(cn('请粘贴喜马拉雅或猫耳单期节目链接。专辑链接请用「电台 ID」打开。','Use a Ximalaya or MissEvan episode URL. Open albums under Radio ID.'))
-            input.current?.reportValidity()
-            return
-          }
-          if (kind === 'radioId' && !radioInput(q, source)) {
+          if (
+            (byId && !validTarget(kind, inputTerm, source)) ||
+            (direct && !programInput(inputTerm, source))
+          ) {
             input.current?.setCustomValidity(
-              cn('请输入当前音源的电台 ID 或完整电台链接', 'Enter a radio ID or a full station URL')
+              cn('请检查当前音源的 ID 或完整链接', 'Check the ID or full URL for this provider')
             )
             input.current?.reportValidity()
             return
           }
-          if (kind === 'artistId' && !artistInput(q, source)) {
-            input.current?.setCustomValidity(
-              cn('请输入当前音源的歌手 ID 或完整歌手链接', 'Enter an artist ID or a full artist URL')
-            )
-            input.current?.reportValidity()
-            return
-          }
-          if (kind === 'albumId' && !albumInput(q, source)) {
-            input.current?.setCustomValidity(
-              cn('请输入当前音源的专辑 ID 或完整专辑链接', 'Enter an album ID or a full album URL')
-            )
-            input.current?.reportValidity()
-            return
-          }
-          if (kind === 'playlistId' && !playlistInput(q, source)) {
-            input.current?.setCustomValidity(
-              cn(
-                '请输入当前音源的歌单 ID 或完整歌单链接',
-                'Enter a playlist ID for this provider or a full playlist URL'
-              )
-            )
-            input.current?.reportValidity()
-            return
-          }
-          submit(q.trim())
+          pick(inputTerm)
         }}
       >
-        <CategoryIcon kind={kind} />
-        <label className="search-type">
-          <select
-            value={kind}
-            aria-label={cn('搜索类型', 'Search type')}
-            onChange={(e) => changeKind(e.target.value)}
-          >
-            {options
-              .filter((id) => !id.endsWith('Id'))
-              .map((id) => (
-                <option key={id} value={id}>
-                  <CategoryIcon kind={id} />
-                  {kinds[id]}
-                </option>
-              ))}
-            <optgroup label={cn('按 ID 查找', 'Find by ID')}>
-              {options
-                .filter((id) => id.endsWith('Id'))
-                .map((id) => (
-                  <option key={id} value={id}>
-                    <CategoryIcon kind={id} />
-                    {kinds[id]}
-                  </option>
-                ))}
-            </optgroup>
-          </select>
-        </label>
+        <Search size={20} aria-hidden="true" />
         <input
           type="text"
           spellCheck={false}
           autoComplete="off"
-          maxLength={
-            kind === 'playlistId' ||
-            kind === 'albumId' ||
-            kind === 'artistId' ||
-            kind === 'radioId' ||
-            kind === 'userId'
-              ? 2000
-              : music
-                ? 120
-                : 180
-          }
+          maxLength={2000}
           ref={input}
-          placeholder={
-            kind === 'playlistId'
-              ? cn('输入歌单 ID 或粘贴完整歌单链接', 'Playlist ID or full playlist URL')
-              : kind === 'userId'
-                ? cn('输入用户 ID 或粘贴完整主页链接', 'User ID or full profile URL')
-                : kind === 'radioId'
-                  ? cn('电台 ID、电台链接或喜马拉雅 RSS 地址', 'Station ID, URL or Ximalaya RSS link')
-                  : kind==='programSearch'
-                  ? cn('关键词或喜马拉雅、猫耳单期链接','Keywords or Ximalaya / MissEvan episode URL')
-                  : kind === 'artistId'
-                    ? cn('输入歌手 ID 或粘贴完整歌手链接', 'Artist ID or full artist URL')
-                    : kind === 'albumId'
-                      ? cn('输入专辑 ID 或粘贴完整专辑链接', 'Album ID or full album URL')
-                      : kind === 'lyricSearch'
-                        ? cn('输入记得的一句歌词', 'Enter a line you remember')
-                        : text
-          }
+          placeholder={textHint}
           aria-label={text}
           value={q}
-          onChange={(e) => edit(e.target.value)}
+          aria-autocomplete="list"
+          aria-controls={visible ? 'lookup-suggestions' : undefined}
+          aria-activedescendant={visible && active >= 0 ? 'lookup-tip-' + active : undefined}
+          onBlur={() => setEditing(false)}
+          onCompositionStart={() => compose(true)}
+          onCompositionEnd={() => {
+            compose(false)
+            setEditing(true)
+          }}
+          onChange={(e) => {
+            setEditing(true)
+            setActive(-1)
+            input.current?.setCustomValidity('')
+            edit(e.target.value)
+          }}
           onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return
-            if (e.key === 'Escape' && q) {
+            if (e.nativeEvent.isComposing || composing) {
+              if (e.key === 'Enter') {
+                e.stopPropagation()
+                e.preventDefault()
+              }
+              return
+            }
+            if (visible && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+              e.preventDefault()
+              const i =
+                active < 0
+                  ? e.key === 'ArrowUp'
+                    ? tips.length - 1
+                    : 0
+                  : (active + (e.key === 'ArrowUp' ? -1 : 1) + tips.length) % tips.length
+              setActive(i)
+              document.getElementById('lookup-tip-' + i)?.scrollIntoView({ block: 'nearest' })
+            }
+            if (e.key === 'Escape') {
               e.stopPropagation()
-              edit('')
+              e.preventDefault()
+              if (visible) {
+                setEditing(false)
+                setActive(-1)
+              } else if (q) edit('')
             }
           }}
         />
@@ -384,7 +404,91 @@ export function SearchPanel({
         >
           <ArrowRight size={20} />
         </button>
+        {visible && (
+          <div
+            id="lookup-suggestions"
+            role="listbox"
+            aria-label={cn('搜索建议', 'Suggestions')}
+            className="lookup-tips"
+          >
+            {tips.map((item, i) => (
+              <button
+                key={item}
+                type="button"
+                id={'lookup-tip-' + i}
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(item)}
+              >
+                <Search size={15} />
+                <span>{item}</span>
+                <ArrowUpLeft size={15} />
+              </button>
+            ))}
+          </div>
+        )}
       </form>
+      {deep && !byId && (
+        <button className="lookup-direct" onClick={openLink}>
+          <Link2 size={16} />
+          {cn('打开', 'Open ')}
+          {channels[deep.source as keyof typeof channels]} · {kinds[deep.kind].replace(/ ID$/, '')}
+          <ArrowRight size={15} />
+        </button>
+      )}
+      <div className="lookup-tabs" role="group" aria-label={cn('音源搜索方式', 'Source search modes')}>
+        {selected.map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={key === kind}
+            data-kind={key}
+            onClick={() => {
+              setEditing(false)
+              changeKind(key, true)
+              input.current?.focus()
+            }}
+          >
+            <CategoryIcon kind={key} />
+            {kinds[key]}
+          </button>
+        ))}
+        <label className="search-type lookup-more">
+          <span>
+            <Ellipsis size={16} />
+            {cn('更多', 'More')}
+          </span>
+          <select
+            aria-label={cn('搜索类型', 'Search type')}
+            value={kind}
+            onChange={(e) => {
+              setEditing(false)
+              changeKind(e.target.value)
+            }}
+          >
+            {options
+              .filter((k) => !k.endsWith('Id'))
+              .map((k) => (
+                <option key={k} value={k}>
+                  <CategoryIcon kind={k} />
+                  {kinds[k]}
+                </option>
+              ))}
+            <optgroup label={cn('按 ID 打开', 'Open by ID')}>
+              {options
+                .filter((k) => k.endsWith('Id'))
+                .map((k) => (
+                  <option key={k} value={k}>
+                    <CategoryIcon kind={k} />
+                    {kinds[k]}
+                  </option>
+                ))}
+            </optgroup>
+          </select>
+        </label>
+      </div>
       {!hasResults && (
         <div className="scroll search-start">
           {!!history.length && (
@@ -392,31 +496,39 @@ export function SearchPanel({
               <div className="search-caption">
                 <History />
                 {cn('最近搜索', 'Recent searches')}
-                <button title={clearTitle} aria-label={clearTitle} onClick={clearHistory}>
-                  <Trash2 />
+                <button className="btn" aria-label={clearTitle} title={clearTitle} onClick={clearHistory}>
+                  <Trash2 size={16} />
                 </button>
               </div>
               <div className="history-chips">
-                {history.slice(0, 10).map((x) => (
-                  <button key={x} onClick={() => submit(x)}>
-                    {x}
-                  </button>
+                {history.slice(0, 10).map((term) => (
+                  <span key={term} className="lookup-chip">
+                    <button title={term} onClick={() => pick(term)}>
+                      {term}
+                    </button>
+                    <button
+                      aria-label={cn('删除搜索记录 ', 'Remove search ') + term}
+                      onClick={() => send({ type: 'forgetSearch', kind, term })}
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
                 ))}
               </div>
             </section>
           )}
-          {offer && !!tips.length ? (
+          {!inputTerm && !!tips.length && (
             <section>
               <div className="search-caption">
                 <TrendingUp />
-                {inputTerm ? cn('搜索建议', 'Suggestions') : cn('热门搜索', 'Trending searches')}
+                {cn('热门搜索', 'Trending')}
               </div>
               <div
                 className="trending-terms"
                 style={{ gridTemplateRows: 'repeat(' + Math.ceil(tips.length / 2) + ', auto)' }}
               >
                 {tips.map((x, i) => (
-                  <button key={x} onClick={() => submit(x)}>
+                  <button key={x} onClick={() => pick(x)}>
                     <b>{String(i + 1).padStart(2, '0')}</b>
                     <span>{x}</span>
                     <ArrowRight />
@@ -424,29 +536,12 @@ export function SearchPanel({
                 ))}
               </div>
             </section>
-          ) : (
-            !byId && (
-              <section>
-                <div className="search-caption">{cn('按类型查找', 'Search by type')}</div>
-                <div className="quick-types">
-                  {options
-                    .filter((key) => !key.endsWith('Id') && !(hasModes && modes.includes(key)))
-                    .map((key) => (
-                      <button
-                        key={key}
-                        aria-pressed={kind === key}
-                        onClick={() => {
-                          changeKind(key)
-                          input.current?.focus()
-                        }}
-                      >
-                        <CategoryIcon kind={key} />
-                        {kinds[key]}
-                      </button>
-                    ))}
-                </div>
-              </section>
-            )
+          )}
+          {!tips.length && !history.length && !deep && (
+            <div className="lookup-guide">
+              <CategoryIcon kind={kind} />
+              <span>{textHint}</span>
+            </div>
           )}
         </div>
       )}

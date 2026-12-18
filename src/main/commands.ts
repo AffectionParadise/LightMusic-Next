@@ -61,6 +61,7 @@ const unit = z.enum([
   'updates'
 ])
 export const commandSchema = z.union([
+  z.object({type:z.literal('forgetSearch'),kind:z.string().max(32),term:z.string().min(1).max(200)}).strict(),
   z.object({type:z.literal('libraryPage'),navigation:z.object({page:id,favorite:id,section:id.optional()})}),
   z.object({type:z.literal('motto')}),
   z.object({type:z.literal('saveImage'),src:z.string().max(650).regex(/^light:\/\/(cover|theme|art)\/[^/?#\\\s]+$/)}).strict(),

@@ -123,6 +123,7 @@ try {
   await w.getByText('新搜索 1', { exact: true }).first().waitFor()
   assert.equal(await w.getByText('旧搜索 31', { exact: true }).count(), 0)
   assert.deepEqual((await w.evaluate(() => window.light.initial())).searches, ['新搜索', '旧搜索', '酷我'])
+  await w.getByLabel('搜索类型', { exact: true }).selectOption('programSearch')
   await picker.selectOption('ME')
   const category = w.getByLabel('筛选节目分类', { exact: true })
   await category.selectOption('广播剧')

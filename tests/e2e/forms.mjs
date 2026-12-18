@@ -159,7 +159,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await $('.source-picker select').click()
   await $('select:open').waitFor()
   await shot('sources')
-  const icons = await $('.source-picker option').evaluateAll((options) =>
+  const readIcons = () => $('.source-picker option').evaluateAll((options) =>
     Object.fromEntries(
       options.map((option) => {
         const style = getComputedStyle(option, '::before')
@@ -167,6 +167,13 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
       })
     )
   )
+  const icons = await readIcons()
+  assert.equal(icons.ME, undefined, 'programme-only providers stay out of music searches')
+  await w.keyboard.press('Escape')
+  for(const kind of ['programSearch','mv','album','user','music']){
+    await $('.search-type select').selectOption(kind)
+    Object.assign(icons,await readIcons())
+  }
   assert.equal(new Set(Object.values(icons)).size, 20)
   for (const [id, icon] of Object.entries(icons)) assert.match(icon, /^url\(/, id)
   await w.keyboard.press('Escape')

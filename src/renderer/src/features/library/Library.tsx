@@ -36,6 +36,7 @@ import { sourceName } from '../../../../shared/catalogue'
 import { active, duration, type Entity, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { Tags } from '../catalogue/Tags'
+import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
 import { SearchPanel, sourceMode, searchSources, type CatalogueRequest } from '../catalogue/SearchPanel'
 import { TrackLinks } from '../tracks/TrackLinks'
 import { canAttemptPlayback as canPlay, lyricSources } from '../../../../shared/sources'
@@ -91,6 +92,11 @@ export function Library({
     [num, setPage] = useState(1),
     [hasMore, setMore] = useState(false)
   const [retrying, setRetrying] = useState(false)
+  const [originalOrder,keepOrder]=useState(false)
+  const [report,summary]=useState<SearchPage>()
+  const submitted=useRef('')
+  const ended=useRef<string[]>([])
+  useEffect(()=>()=>api.cancelLookup(),[])
   const [results, rows] = useState<Track[]>([]),
     [message, hint] = useState(''),
     [chosen, choose] = useState<number[]>([]),
@@ -312,6 +318,10 @@ export function Library({
     returnTo.current = null
     setRetrying(false)
     request.current++
+    api.cancelLookup()
+    submitted.current=''
+    ended.current=[]
+    summary(undefined)
     rows([])
     choose([])
     setCatalogue(undefined)
@@ -336,17 +346,18 @@ export function Library({
     else pickCatalog(next)
     clearResults()
     setKind(key)
-    if (!quick) input.current?.focus()
-    if (quick && q.trim() && (catalogue || results.length || message)) void search(q.trim(), 1, next, key)
+    input.current?.focus()
+    if (quick && !key.endsWith('Id') && q.trim() && (catalogue || results.length || message) && !/^https?:/i.test(q.trim())) void search(q.trim(), 1, next, key)
   }
   function changeSource(key: string) {
     const mode = kind === 'music' ? sourceMode(key) : kind
     clearResults()
     setKind(mode)
+    input.current?.focus()
     if (mode === 'music') pick(key)
     else pickCatalog(key)
     if (p.rememberSources) send({ type: 'rememberSource', id: mode, name: key })
-    if (q.trim() || (mode === 'music' && ['LZ', 'FA'].includes(key))) void search(q.trim(), 1, key, mode)
+    if ((!mode.endsWith('Id') && q.trim() && !/^https?:/i.test(q.trim())) || (mode === 'music' && ['LZ', 'FA'].includes(key))) void search(q.trim(), 1, key, mode)
   }
   async function retrySite(site: string) {
     if (!site || source !== 'ALL' || !s.partial.includes(site) || retrying) return
@@ -355,10 +366,16 @@ export function Library({
     hint(cn('正在重试 ', 'Retrying ') + site)
     try {
       const page = s.partialPages?.[site]?.[0] ?? num
-      const restored = await api.search(q, site, page, true)
+      const retry=await api.lookup({kind:'music',term:submitted.current,source:site,page,retry:true})
+      if(retry.failed.length)throw Error('unavailable')
+      const restored = retry.songs
       if (token !== request.current) return
+      summary(old=>old&&({...old,responded:old.responded+(page===1?1:0),failed:old.failed.filter(k=>k!==site)}))
       rows((current) => appendPage(current, restored, (t) => t.id))
-      if (restored.length && page === num) setMore(true)
+      if (restored.length && page === num) {
+        ended.current=ended.current.filter(key=>key!==site)
+        setMore(true)
+      }
       hint(restored.length ? '' : site + cn(' 没有匹配结果', ' returned no matches'))
     } catch {
       if (token === request.current)
@@ -374,7 +391,12 @@ export function Library({
     }
     const token = ++request.current
     const next = num + 1
-    const items = await api.search(q.trim() || source, source, next)
+    const data=await api.lookup({kind:'music',term:submitted.current,source,page:next,ended:ended.current,originalOrder})
+    if(token!==request.current)return
+    if(!data.responded&&data.failed.length)throw Error('unavailable')
+    const items=data.songs
+    ended.current=repeatedSites(results,data)
+    setMore(anotherPage(data,ended.current))
     if (token !== request.current) return
     const merged = appendPage(results, items, (t) => t.id)
     if (merged === results) {
@@ -385,9 +407,10 @@ export function Library({
     rows(merged)
     setPage(next)
   }
-  async function search(term: string, n = 1, src = kind === 'music' ? source : catalogSource, mode = kind) {
+  async function search(term: string, n = 1, src = kind === 'music' ? source : catalogSource, mode = kind, order = originalOrder) {
     setRetrying(false)
     if (mode !== 'music') {
+      api.cancelLookup()
       if (term.trim()) {
         if (
           mode === 'playlistId' ||
@@ -431,23 +454,40 @@ export function Library({
     setRetrying(true)
     setMore(false)
     rows([])
+    submitted.current=term||src
+    ended.current=[]
+    summary(undefined)
     hint(cn('搜索中…', 'Searching…'))
     query(term)
     choose([])
     try {
-      const items = await api.search(term || src, src, n)
+      let previewed=false
+      const data=await api.lookup({kind:'music',term:submitted.current,source:src,page:n,originalOrder:order},partial=>{
+        if(token!==request.current||!partial.songs.length)return
+        previewed=true
+        newSearch.current=true
+        setBatches(1)
+        rows(partial.songs)
+        summary(partial)
+        hint('')
+      })
+      if(token!==request.current)return
+      summary(data)
+      if(!data.responded&&data.failed.length)throw Error('search-'+Object.values(data.issues)[0])
+      ended.current=data.ended
+      const items = data.songs
       if (token !== request.current) return
       if (!items.length) {
         if (n === 1) rows([])
-        hint(cn('没有更多结果', 'No more results'))
+        hint(data.failed.length?cn('部分来源未响应，可重试','Some sources failed. Retry.'):cn('没有匹配结果，试试缩短关键词或切换音源','No results. Shorten your query or change sources.'))
         return
       }
       hint('')
-      newSearch.current = n === 1
+      newSearch.current = n === 1 && !previewed
       setBatches(1)
       rows(items)
       setPage(n)
-      setMore(true)
+      setMore(data.more)
     } catch (e) {
       if (token !== request.current) return
       if (n === 1) rows([])
@@ -593,7 +633,7 @@ export function Library({
         {p.showMotto&&p.showTabText&&<SidebarMotto en={en}/>}
       </aside>
       {creditPage && (
-        <section className="content discover-page player-credit-page">
+        <section className="content discover-page player-credit-page" data-kind={creditPage.kind} data-term={creditPage.term}>
           <Discover
             key={creditPage.id}
             open={open}
@@ -631,9 +671,15 @@ export function Library({
             hasResults={!!(catalogue || results.length || message)}
             changeKind={changeKind}
             changeSource={changeSource}
+            open={(mode,src,id)=>{
+              clearResults()
+              setKind(mode)
+              pickCatalog(src)
+              void search(mode==='programSearch'?'id:'+id:id,1,src,mode)
+            }}
             edit={(text) => {
               query(text)
-              clearResults()
+              if(!text)clearResults()
             }}
             submit={(text) => void search(text)}
           />
@@ -936,7 +982,17 @@ export function Library({
                     )}
                   </div>
                 )}
-                {online && source === 'ALL' && results.length > 0 && !!s.partial.length && (
+                {online && !!report && !!results.length && (
+                  <div className="lookup-state" role="status">
+                    <span>{cn('已加载 ','Loaded ')}{results.length}{cn(' 条',' results')}</span>
+                    {source==='ALL'&&<span>{report.responded}{cn(' 个音源已返回',' sources responded')}</span>}
+                    {retrying&&<span>{cn('正在查询…','Searching…')}</span>}
+                    {source==='ALL'&&<button className="link" aria-pressed={originalOrder} onClick={()=>{
+                      keepOrder(!originalOrder);void search(submitted.current,1,source,kind,!originalOrder)
+                    }}><Icon name="search"/>{originalOrder?cn('原始顺序','Original order'):cn('综合排序','Relevance')}</button>}
+                  </div>
+                )}
+                {online && source === 'ALL' && !!report && !!s.partial.length && (
                   <select
                     aria-label={cn('单独重试', 'Retry source')}
                     className="partial-retry"
@@ -957,6 +1013,7 @@ export function Library({
                 {online && message && (
                   <span className="search-status" role="status">
                     {message}
+                    {!retrying && <button className="link" onClick={()=>void search(submitted.current||q)}>{cn('重试','Retry')}</button>}
                   </span>
                 )}
                 {!tracks.length ? (
@@ -1173,7 +1230,7 @@ export function Library({
                                   columns
                                   navigate={(target) => {
                                     returnTo.current = { y: scroll.current?.scrollTop || 0, index: i }
-                                    setCatalogue({ ...target, id: ++request.current })
+                                    setCatalogue({ ...target, id: ++creditSequence.current })
                                     setRetrying(false)
                                     context(null)
                                   }}

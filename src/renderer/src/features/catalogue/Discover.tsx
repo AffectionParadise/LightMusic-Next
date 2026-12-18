@@ -2,7 +2,7 @@ import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { localizedCount } from '../../../../shared/playCount'
 import { PlayCount } from '../tracks/PlayCount'
-import { Gallery } from './Gallery'
+import { Gallery, AvatarViewer, type Avatar } from './Gallery'
 import { RecommendationChoices } from './RecommendationChoices'
 import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
@@ -64,7 +64,13 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
   )
 }
 
+import { anotherPage, isLookup, repeatedSites, type SearchPage } from '../../../../shared/lookup'
+const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
+  focusAt?:number
+  ended?:string[]
+  responded?:number
+  originalOrder?:boolean
   author?: CommentAuthor
   album?: PlaylistInfo
   items: Entity[]
@@ -197,7 +203,7 @@ function Station({
   function remember() {
     if (result)
       tabs.current.set(tab.current, {
-        current: { ...result, filter, y: view.current?.scrollTop || 0 },
+        current: { ...result, filter, focusAt:Array.from(view.current?.querySelectorAll(focusTargets)??[]).findIndex(el=>el===document.activeElement), y: view.current?.scrollTop || 0 },
         trail: history.current
       })
   }
@@ -310,6 +316,7 @@ function Station({
     : ids
   const favorites = useMemo(() => new Set(liked.ids), [liked.ids])
   const allLiked = batch.length > 0 && batch.every((id) => favorites.has(id))
+  const [avatar,viewAvatar]=useState<Avatar>()
   const appended = useRef<Result | undefined>(undefined)
   async function moreResults(current: Result) {
     if (batched && portions.pending) {
@@ -321,7 +328,9 @@ function Station({
     const key = ++token.current
     const { kind, term, source } = current
     const page = current.page + 1
-    const r = await api.discover(kind, term, page, source, false, {
+    const data=current.ended?await api.lookup({kind,term,page,source,ended:current.ended,category:current.programCategory,originalOrder:current.originalOrder}):undefined
+    const ended=data?repeatedSites([...current.items,...current.songs],data):undefined
+    const r = data?{...data,photos:undefined}:await api.discover(kind, term, page, source, false, {
       category: current.programCategory,
       fromPlayer: request?.fromPlayer
     })
@@ -347,6 +356,7 @@ function Station({
     const pending = missedPages(current.pending, page, r.failed)
     const merged: Result = {
       ...current,
+      ended,
       batches: batched ? portions.next : current.batches,
       items,
       songs,
@@ -354,7 +364,7 @@ function Station({
       notes,
       emptyPages: added ? 0 : (current.emptyPages || 0) + 1,
       more:
-        r.more !== false &&
+        (data && ended ? anotherPage(data,ended) : r.more !== false) &&
         (added ||
           !!(
             r.more &&
@@ -391,15 +401,17 @@ function Station({
     status('')
     try {
       const page = result.pending?.[site]?.[0] ?? result.page
-      const data = await api.discover(result.kind, result.term, page, site, true, {
+      const data = result.ended ? await api.lookup({kind:result.kind,term:result.term,page,source:site,retry:true,category:result.programCategory}) : await api.discover(result.kind, result.term, page, site, true, {
         fromPlayer: request?.fromPlayer,
         category: result.programCategory
       })
       if (token.current !== key) return
       if (data.failed?.includes(site)) throw Error('unavailable')
       const pending = restoredPage(result.pending, site, page)
-      show({
+      const updated={
         ...result,
+        ended: page===result.page&&data.more?result.ended?.filter(key=>key!==site):result.ended,
+        responded: (result.responded??0)+(page===1?1:0),
         categories: data.categories?.length ? data.categories : result.categories,
         items: appendPage(result.items, data.items, entityKey),
         songs: appendPage(result.songs, data.songs, (t) => t.id),
@@ -413,7 +425,9 @@ function Station({
             data.more !== false &&
             !!(data.songs.length || data.items.length)),
         y: view.current?.scrollTop || 0
-      })
+      }
+      appended.current=updated
+      show(updated)
       if (!data.items.length && !data.songs.length && !data.notes?.length)
         status(sourceName(site) + cn(' 没有匹配结果', ' returned no matches'))
     } catch {
@@ -432,7 +446,8 @@ function Station({
     target = source,
     force = false,
     programCategory = '',
-    author?: CommentAuthor
+    author?: CommentAuthor,
+    originalOrder=result?.originalOrder??false
   ) {
     if (push && kind.endsWith('Id') && currentEntity(result, target, kind.slice(0, -2), term)) return
     const key = ++token.current
@@ -445,7 +460,7 @@ function Station({
       if (push && result)
         history.current = [
           ...history.current.slice(-23),
-          { ...result, filter, y: view.current?.scrollTop || 0 }
+          { ...result, filter, focusAt:Array.from(view.current?.querySelectorAll(focusTargets)??[]).findIndex(el=>el===document.activeElement), y: view.current?.scrollTop || 0 }
         ]
       filterBy('')
       show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false, author })
@@ -459,6 +474,14 @@ function Station({
     setAttempt(() => () => void load(kind, term, page, name, false, target, true, programCategory, author))
     error('')
     try {
+      let previewed=false
+      const interactive=!push&&!request?.fromPlayer&&request?.kind===kind&&isLookup(kind)
+      const data=interactive?await api.lookup({kind,term,page,source:target,category:programCategory,retry:force,originalOrder},partial=>{
+        if (key !== token.current) return
+        previewed=true
+        filterBy('')
+        show({...partial,kind,term,page,name,source:target,programCategory,originalOrder,y:0,more:false})
+      }):undefined
       const { items, songs, notes, failed, more, total, photos, categories, album } =
         kind === 'saved'
           ? {
@@ -472,12 +495,13 @@ function Station({
               more: undefined,
               total: undefined
             }
-          : await api.discover(kind, term, page, target, force, {
+          : data?{...data,photos:undefined,album:undefined}:await api.discover(kind, term, page, target, force, {
               category: programCategory,
               fromPlayer: request?.fromPlayer
             })
       if (key !== token.current) return
       if (
+        !data?.failed.length &&
         !songs.length &&
         !items.length &&
         !notes?.length &&
@@ -490,9 +514,9 @@ function Station({
         error(
           failed?.length
             ? cn('未能加载 ', 'Unavailable ') + failed.map(sourceName).join(' · ')
-            : cn('没有可用内容', 'No results')
+            : data?cn('没有匹配结果，试试缩短关键词或切换音源','No results. Shorten your query or change sources.'):cn('没有可用内容', 'No results')
         )
-        if (page === 1 && (isRecommendation(kind) || categories?.length))
+        if (page === 1 && (data || isRecommendation(kind) || categories?.length))
           show({
             items: [],
             songs: [],
@@ -512,8 +536,9 @@ function Station({
       }
       if (kind !== 'saved') for (const item of items) detailCounts.current.delete(entityKey(item))
       if (album) rememberCount(album)
-      filterBy('')
-      show({
+      if(!previewed)filterBy('')
+      const next:Result={
+        ended:data?.ended, responded:data?.responded, originalOrder,
         items,
         songs,
         album,
@@ -531,8 +556,15 @@ function Station({
         page,
         name,
         source: target,
-        y: 0
-      })
+        y: previewed?view.current?.scrollTop || 0:0
+      }
+      if(previewed)appended.current=next
+      if(data&&!items.length&&!songs.length&&data.failed.length){
+        const issue=Object.values(data.issues)[0]
+        status(data.responded?cn('已有来源返回，暂无匹配','No matches from responding sources'):
+          issue==='timeout'?cn('请求超时','Request timed out'):issue==='restricted'?cn('来源限制访问','Access restricted'):cn('暂时无法访问音源','Sources unavailable'))
+      }
+      show(next)
     } catch (e) {
       if (key === token.current) {
         if (page === 1 && isRecommendation(kind))
@@ -562,8 +594,14 @@ function Station({
     captureCover(view.current?.querySelector<HTMLImageElement>('.playlist-cover'))
     const r = history.current.pop()
     filterBy(r?.filter || '')
-    if (r) show(r)
-    else back()
+    if (r) {
+      show(r)
+      requestAnimationFrame(()=>{
+        if(!view.current)return
+        view.current.scrollTop=r.y
+        if(r.focusAt!=null&&r.focusAt>=0)view.current.querySelectorAll<HTMLElement>(focusTargets)[r.focusAt]?.focus({preventScroll:true})
+      })
+    } else back()
   }
   useEffect(() => {
     if (saved) void load('saved')
@@ -583,6 +621,7 @@ function Station({
     else void load(startSection)
     return () => {
       token.current++
+      if(request && isLookup(request.kind)&&!request.fromPlayer)api.cancelLookup()
     }
   }, [])
   useEffect(() => {
@@ -937,6 +976,10 @@ function Station({
               : (result?.source && result.source !== source ? sourceName(result.source) + ' · ' : '') +
                 (pageTitle || result?.name || ''))}
         </strong>
+        {result?.ended&&<>
+        <span role="status" className="lookup-count">{cn('已加载 ','Loaded ')}{result.items.length+result.songs.length}{result.source==='ALL'&&' · '+result.responded+cn(' 源',' sources')}</span>
+        {result.source==='ALL'&&<button className="link" aria-pressed={!!result.originalOrder} disabled={loading} onClick={()=>void load(result.kind,result.term,1,result.name,false,result.source,false,result.programCategory,undefined,!result.originalOrder)}>{result.originalOrder?cn('原顺序','Original'):cn('相关度','Relevance')}</button>}
+        </>}
         {result?.kind === 'programSearch' && !!result.categories?.length && (
           <select
             className="partial recommendation-category"
@@ -1083,6 +1126,7 @@ function Station({
           </>
         )}
       </div>
+      <AvatarViewer avatar={avatar} en={en} close={()=>viewAvatar(undefined)}/>
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}>
         {result &&
           result.kind.startsWith('artist') &&
@@ -1303,6 +1347,7 @@ function Station({
                     <small>{subtitle}</small>
                     {hero && <ArrowUpRight size={18} aria-hidden />}
                   </button>
+                  {t.kind==='user'&&t.image&&<button type="button" className="user-portrait" aria-label={cn('查看头像 · ','View avatar · ')+t.name} onClick={()=>viewAvatar({src:url,name:t.name})} />}
                   {resourceMenu(t)}
                   <Btn
                     title={cn('收藏资源', 'Favorite')}
@@ -1317,7 +1362,7 @@ function Station({
         </div>
         {!!result &&
           !loading &&
-          !msg &&
+          !msg && !result.failed?.length &&
           !songsVisible?.length &&
           !cards.length &&
           !result.author?.local &&

@@ -101,6 +101,8 @@ import { radioInfo } from '../services/catalogue/radioInfo'
 import { artistInfo } from '../services/catalogue/artistInfo'
 import { isMusicHall } from '../shared/recommendations'
 import { linkedVideo } from '../services/media/mvDetails'
+import { lookup as searchLookup, lookupSchema } from '../services/search/lookup'
+import { isLookup } from '../shared/lookup'
 import { missedPages, restoredPage } from '../core/appendPage'
 import { validArtistId } from '../shared/artist'
 import { playlistInfo } from '../services/catalogue/playlistInfo'
@@ -191,6 +193,7 @@ let exiting = false,
   lib: Library,
   s: State = empty(),
   downloads: Downloads
+let activeLookup: { id: number; task: AbortController } | undefined
 let previous: State['queue'] | undefined,
   query: AbortController | undefined,
   catalogueQuery: AbortController | undefined,
@@ -1934,6 +1937,11 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         s.history = s.history.filter((id) => !old.has(id))
         break
       }
+      case 'forgetSearch':
+        if (!isLookup(c.kind)) return ''
+        if(c.kind==='music')s.searches=s.searches.filter(x=>x!==c.term)
+        else s.catalogSearches[c.kind]=(s.catalogSearches[c.kind]||[]).filter(x=>x!==c.term)
+        break
       case 'clearSection': {
         if (!sections.includes(c.id)) return ''
         const old = new Set(s.catalogSearches[c.id])
@@ -2853,6 +2861,47 @@ function connect() {
       total: data.total
     }
   })
+  ipcMain.on('cancel-lookup',(e,id)=>{
+    if(trusted(e,true)&&activeLookup && id===activeLookup.id)activeLookup.task.abort()
+  })
+  ipcMain.handle('lookup',async(e,rawId,input)=>{
+    if(!trusted(e,true))throw Error('window')
+    const id=z.number().int().positive().safe().parse(rawId)
+    const request=lookupSchema.parse(input)
+    const {kind,source,page}=request
+    const episode=kind==='programSearch'?programInput(request.term,source):undefined
+    if(episode){request.term=programLink(episode);request.source=z.enum(installedSources).parse(episode.source)}
+    const {term}=request
+    activeLookup?.task.abort()
+    const task=new AbortController()
+    activeLookup={id,task}
+    try{
+      const data=await searchLookup(request,task.signal,{
+        item:catalogueCard,
+        songs:tracks=>{putSongs(tracks);return tracks.map(publicInfo)}
+      },partial=>{
+        if(!task.signal.aborted && !e.sender.isDestroyed()){
+          e.sender.send('lookup-ready',{id,page:partial})
+          refresh()
+        }
+      })
+      task.signal.throwIfAborted()
+      if(page===1&&!request.retry&&data.responded&&(episode||!/^https?:/i.test(term))){
+        if(s.prefs.rememberSources)s.sourceMemory[kind]=source
+        const music=kind==='music'
+        const history=music?s.searches:s.catalogSearches[kind]||[]
+        const next=[term,...history.filter(x=>x!==term)].slice(0,s.prefs.searchLimit)
+        if(music)s.searches=next
+        else s.catalogSearches[kind]=next
+      }
+      if(kind==='music'){
+        s.partialPages=request.retry?(data.failed.length?s.partialPages??{}:restoredPage(s.partialPages,source,page)):missedPages(page===1?undefined:s.partialPages,page,data.failed)
+        s.partial=Object.keys(s.partialPages)
+      }
+      refresh()
+      return data
+    }finally{if(activeLookup?.task===task)activeLookup=undefined}
+  })
   ipcMain.handle('search', async (e, q, source, page, retry = false) => {
     if (!trusted(e, true)) return []
     const term = z.string().trim().min(1).max(200).parse(q)
@@ -3008,6 +3057,7 @@ else {
     cancelSkip()
     abortProbe()
     query?.abort()
+    activeLookup?.task.abort()
     catalogueQuery?.abort()
     creditQuery?.abort()
     videoQuery?.abort()
