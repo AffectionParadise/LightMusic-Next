@@ -15,4 +15,5 @@ import './features/video/video.css'
 import './features/mini/mini.css'
 import './fonts.css'
 import './features/settings/settings.css'
+import './ui/buttonMotion.css'
 createRoot(document.getElementById('root')!).render(location.hash === '#tray' ? <TrayMenu /> : <App />)
