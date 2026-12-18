@@ -7,6 +7,8 @@ export type Hit = {
   title?: string
   by?: string
   artist?: string
+  album?: string
+  lyricHit?: { text: string }
   suggestion?: boolean
   catalogueMatch?: boolean
 }
@@ -40,17 +42,26 @@ export function orderResults<T extends Hit>(
     const title = normalize(label)
     const artist = normalize(item.artist || item.by || '')
     const full = title + artist
+    const album = normalize(item.album || '')
+    const excerpt = normalize(item.lyricHit?.text || '')
     const scope = item.suggestion ? 2 : item.catalogueMatch ? 1 : 0
     const mismatch = wanted.length ? !wanted.every((x) => title.includes(x)) : !!label.match(variants)
     const relevance =
-      title === q || full === q || artist + title === q
+      title === q ||
+      full === q ||
+      artist + title === q ||
+      (album && (title + album === q || full + album === q)) ||
+      (q && excerpt.includes(q))
         ? 0
         : q && (title.startsWith(q) || artist === q || (artist && q.includes(artist) && q.includes(title)))
           ? 1
           : q && (full.includes(q) || q.includes(title))
             ? 2
             : 3
-    entries.push({ item, score: scope * 20 + (mismatch ? 5 : 0) + relevance })
+    entries.push({
+      item,
+      score: scope * 20 + (mismatch && ![full, title, artist + title].includes(q) ? 5 : 0) + relevance
+    })
   }
   for (let n = 0; n < Math.max(0, ...groups.map((g) => g.length)); n++)
     for (const group of groups) if (group[n]) append(group[n])

@@ -208,7 +208,7 @@ main .lookup-more.search-type select:not([multiple]) {
     align-self: end;
     gap: 7px;
   }
-  .search-page .track.item .trackTitle img {
+  .search-page .track.item .trackTitle > img {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
@@ -276,7 +276,7 @@ main .lookup-more.search-type select:not([multiple]) {
   .search-page .track {
     column-gap: 6px;
   }
-  .search-page .track.item .trackTitle img {
+  .search-page .track.item .trackTitle > img {
     width: 32px;
     height: 32px;
   }

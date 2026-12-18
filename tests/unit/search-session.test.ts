@@ -1,3 +1,5 @@
+import { userInfo } from '../../src/services/catalogue/userInfo'
+import { enrich } from '../../src/services/sources/qs/search'
 import { expect, it, vi, afterEach } from 'vitest'
 import { lookup, lookupSchema, lookupSources } from '../../src/services/search/lookup'
 import { orderResults } from '../../src/core/searchOrder'
@@ -16,6 +18,7 @@ const publish = { item: (t: Entity) => t, songs: (t: Local[]) => t }
 const task = () => new AbortController()
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 it('validates source, category, bounds and strict IPC shape', () => {
   for (const field of [
@@ -112,4 +115,36 @@ it('stops a repeating source independently of other sources', async () => {
   expect(ended).not.toContain('KG')
   expect(anotherPage(page, ended)).toBe(true)
   expect(anotherPage(page, repeatedSites(page.items, page))).toBe(false)
+})
+
+it('reads a 5sing profile without confusing an arbitrary document title with the artist', async () => {
+  const response = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('<title>声场音乐空间(别名) - 5sing音乐</title>'))
+    .mockResolvedValueOnce(new Response('<title>页面暂时不可用</title>'))
+  vi.stubGlobal('fetch', response)
+  const station = () => userInfo('FS', '123', task().signal)
+  expect((await station()).item.name).toBe('声场')
+  await expect(station()).rejects.toThrow()
+})
+it('repairs Qishui release and credit IDs only for an exactly matching track', async () => {
+  const track = { id: '121', album: { id: '321', name: '专辑' }, artists: [{ id: '222', name: '歌手' }] }
+  vi.stubGlobal('fetch', async () => Response.json({ seo_track: { track } }))
+  const rows = ['121', '122'].map((id) => ({
+    id,
+    source: 'QS',
+    title: '样本',
+    album: '',
+    format: 'QS',
+    duration: 120,
+    artist: '歌手',
+    remote: { id }
+  }))
+  await enrich(rows, task().signal)
+  expect(rows[0]).toMatchObject({
+    album: '专辑',
+    remote: { releaseId: '321', credits: [{ id: '222', name: '歌手' }] }
+  })
+  expect(rows[1].album).toBe('')
+  expect(rows[1].remote).toEqual({ id: '122' })
 })

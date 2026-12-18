@@ -1,0 +1,180 @@
+// UI-only fixtures complement the real endpoint matrix in tests/live/search-matrix.mjs.
+import { _electron as electron } from 'playwright'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { mkdtempSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const env = { ...process.env, LIGHTMUSIC_PROFILE: mkdtempSync(join(tmpdir(), 'lm-search-ui-')) }
+delete env.ELECTRON_RUN_AS_NODE
+const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+const errors = []
+let current = ''
+try {
+  const w = await app.firstWindow()
+  w.on('pageerror', (e) => errors.push(e.message))
+  w.setDefaultTimeout(5000)
+  await w.waitForSelector('main')
+  await w.evaluate(() =>
+    window.light.send({
+      type: 'settings',
+      patch: { pageSize: 30, reduce: true, suggest: true, hotSearch: false, rememberSources: false }
+    })
+  )
+  await app.evaluate(({ ipcMain }) => {
+    globalThis.fetch = async () => {
+      throw Error('Offline fixture')
+    }
+    ipcMain.removeHandler('command')
+    ipcMain.handle('command', (_, cmd) => {
+      if (cmd.type === 'sourcePage') globalThis.opened = cmd.id
+      return ''
+    })
+    ipcMain.removeHandler('lookup')
+    ipcMain.removeHandler('discover')
+    ipcMain.handle('discover', (_, kind, term) => ({
+      songs: [],
+      items: [],
+      notes: kind === 'suggest' ? [term + ' 建议一', term + ' 建议二'] : ['详情'],
+      more: false
+    }))
+    ipcMain.handle('lookup', async (_, id, { source, kind, term, page }) => {
+      if (term.startsWith('更换'))
+        await new Promise((resolve) => setTimeout(resolve, term === '更换20' ? 2 : 180))
+      const label = term + ' ' + source + ' ' + kind + ' '
+      const tracks = ['music', 'lyricSearch', 'programSearch', 'mv'].includes(kind)
+      const rows = Array.from({ length: page === 1 ? 30 : 1 }, (_, i) => {
+        const n = (page - 1) * 30 + i + 1
+        const base = { id: String(n), source }
+        return tracks
+          ? {
+              ...base,
+              title: label + n,
+              artist: '歌手',
+              album: '专辑',
+              duration: 188,
+              format: source,
+              video: kind === 'mv',
+              credits: [{ id: '1122', name: '歌手' }],
+              releaseId: '1234',
+              lyricHit: kind === 'lyricSearch' ? { text: term, ranges: [[0, term.length]] } : undefined
+            }
+          : { ...base, kind, by: '艺人', name: label + n, image: kind === 'user' ? 'cover' : undefined }
+      })
+      return {
+        songs: tracks ? rows : [],
+        items: tracks ? [] : rows,
+        responded: 1,
+        ended: page === 1 ? [] : [source],
+        failed: [],
+        issues: {},
+        more: page === 1
+      }
+    })
+  })
+  await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
+  const type = w.locator('.lookup-more select'),
+    picker = w.locator('.source-picker select'),
+    input = w.locator('.lookup-field input')
+  const search = async (text) => {
+    await input.fill(text)
+    await input.press('Enter')
+  }
+  await picker.selectOption('KW')
+  await input.fill('输入法')
+  await input.dispatchEvent('compositionstart')
+  await input.press('Enter')
+  assert.equal(await w.locator('.track.item').count(), 0)
+  await input.dispatchEvent('compositionend')
+  await w.locator('#lookup-tip-0').waitFor()
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await w.locator('[data-track="输入法 建议一 KW music 1"]').waitFor()
+  await input.fill('修改')
+  await w.locator('#lookup-tip-0').waitFor()
+  await input.press('Escape')
+  assert.equal(await w.locator('#lookup-tip-0').count(), 0)
+  assert.ok(await w.locator('.track.item').count())
+  for (let i = 1; i <= 20; i++) await search('更换' + i)
+  await w.locator('[data-track="更换20 KW music 1"]').waitFor()
+  await w.waitForTimeout(240)
+  assert.equal(await w.locator('.track.item').first().getAttribute('data-track'), '更换20 KW music 1')
+  await input.fill('https://music.163.com/#/playlist?id=12345')
+  await w.locator('.lookup-direct').waitFor()
+  await input.press('Enter')
+  await w.locator('.entity-detail').waitFor()
+  await w.keyboard.press('Alt+ArrowLeft')
+  await input.fill('')
+  const keys = await type
+    .locator('option')
+    .evaluateAll((rows) => rows.map((t) => t.value).filter((k) => !k.endsWith('Id')))
+  const done = []
+  for (const kind of keys) {
+    await type.selectOption(kind)
+    const sources = await picker
+      .locator('option')
+      .evaluateAll((rows) => rows.map((t) => t.value).filter((s) => s !== 'ALL'))
+    for (const source of sources) {
+      current = source + ' ' + kind
+      await input.fill('')
+      await picker.selectOption(source)
+      assert.equal(await picker.inputValue(), source)
+      assert.equal(await type.inputValue(), kind)
+      await search('样本')
+      const title = '样本 ' + current + ' '
+      const at = (n) => w.getByText(title + n, { exact: true }).first()
+      await at(1).waitFor()
+      const scroll = w.locator(
+        kind === 'music' ? '.search-page .scroll:has(.track.item)' : '.catalogue-scroll'
+      )
+      await scroll.evaluate((el) => (el.scrollTop = el.scrollHeight))
+      await at(31).waitFor({ state: 'attached' })
+      const click =
+        kind === 'music'
+          ? w.locator('.track.item[data-row="30"] .credit').first()
+          : w.locator('.catalogue-scroll .tile>button:first-child,.catalogue-scroll .credit').last()
+      if (kind === 'user') {
+        await w.locator('.user-portrait').first().click()
+        await w.getByRole('dialog').last().waitFor()
+        await w.keyboard.press('Escape')
+      }
+      await click.scrollIntoViewIfNeeded()
+      await click.focus()
+      const from = await scroll.evaluate((el) => el.scrollTop)
+      await click.press('Enter')
+      if (current === 'DB album') {
+        const command = await app.evaluate(() => globalThis.opened)
+        assert.match(command, /DB.*album.*31|album.*DB.*31/)
+        done.push(current)
+        continue
+      }
+      await w.locator('.entity-detail').waitFor()
+      await w.keyboard.press('Alt+ArrowLeft')
+      await at(31).waitFor({ state: 'attached' })
+      await w.waitForFunction(() => document.activeElement?.matches('.credit,.tile>button,.track.item'))
+      const after = await scroll.evaluate((el) => el.scrollTop)
+      assert.ok(Math.abs(from - after) < 3, current + ' ' + from + ' → ' + after)
+      if (kind === 'lyricSearch')
+        assert.equal(await w.locator('.lyric-result mark').first().innerText(), '样本')
+      done.push(current)
+    }
+    console.log(kind, sources.join(' '), done.length)
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS',
+    done.length,
+    'provider/category paths, composition, suggestions, 20 stale queries, pasted link, scrolling, navigation and focus'
+  )
+} catch (e) {
+  const w = await app.firstWindow()
+  console.error(
+    current,
+    errors,
+    await w.evaluate(() => [document.body.innerText.slice(-240), document.activeElement?.className])
+  )
+  if (process.env.LIGHTMUSIC_SHOTS)
+    await w.screenshot({ path: join(process.env.LIGHTMUSIC_SHOTS, 'search-issue.png') })
+  throw e
+} finally {
+  await app.close()
+}

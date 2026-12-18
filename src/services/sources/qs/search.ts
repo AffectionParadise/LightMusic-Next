@@ -28,6 +28,7 @@ async function sodaSearchFallback(term: string, page: number, signal: AbortSigna
       remoteTrack('QS', t.item_id, t.title, author.name, t.collection_name, t.duration),
       sodaCover(t),
       {
+        playCount: providerPlays(t),
         credits: credits([author], 'user_id'),
         onlyVipPlay: flags.only_vip_playable,
         onlyVipDownload: flags.only_vip_download
@@ -51,6 +52,12 @@ export async function enrich(songs: Local[], signal: AbortSignal) {
     )
     const track = obj(field(data, 'seo_track', 'track'))
     if (budget.aborted || String(track.id) !== id) return
+    const artists = credits(track.artists)
+    if (artists.some((artist) => /^[1-9]\d{0,23}$/.test(artist.id)))
+      for (const t of tracks) {
+        if (t.remote && !rowsOf(t.remote.credits).some((a) => a.id && a.id !== '0'))
+          t.remote.credits = artists
+      }
     const album = obj(track.album)
     const name = typeof album.name === 'string' ? clean(album.name) : ''
     const albumId = String(album.id)

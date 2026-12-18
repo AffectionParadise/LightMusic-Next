@@ -11,6 +11,8 @@ export function artistLink(source: string, id: string) {
       return 'https://music.163.com/#/artist?id=' + id
     case 'KG':
       return 'https://www.kugou.com/singer/' + id + '.html'
+    case 'MG':
+      return 'https://music.migu.cn/v3/music/artist/' + id
     case 'KW':
       return 'https://www.kuwo.cn/singer_detail/' + id
     case 'QQ':
@@ -41,6 +43,11 @@ export function artistInput(input: string, source: string) {
     case 'kugou.com':
       site = 'KG'
       id = path.match(/^\/singer\/(\d+)\.html$/)?.[1]
+      break
+    case 'music.migu.cn':
+      site = 'MG'
+      id = path.match(/^\/v3\/music\/artist\/(\d+)(?:\/(?:album|song))?$/)?.[1]
+      if (path === '/singerDetail') id = route.searchParams.get('singerId') || ''
       break
     case 'kuwo.cn':
       site = 'KW'

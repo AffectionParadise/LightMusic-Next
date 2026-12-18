@@ -119,7 +119,9 @@ export async function userInfo(
   }
   if (source === 'FS') {
     return profile({
-      name: text('h1.lt,h1.user_name,.my_name,.user_name,.u_name').replace(/^音乐人[：:]\s*/, ''),
+      name:
+        text('h1.lt,h1.user_name,.my_name,.user_name,.u_name,.user-name').replace(/^音乐人[：:]\s*/, '') ||
+        text('title').match(/^(.{1,160}?)音乐空间(?:\([^()]{1,160}\))?\s*-\s*5sing音乐$/i)?.[1],
       image: img(
         '.m_about.lt dt img,.user_pic img,.photo img,.b_con.c_wap dt img,.my_pic img,.head_pic img'
       ),

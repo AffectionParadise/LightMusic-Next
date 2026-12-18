@@ -106,8 +106,17 @@ export async function lookup(
             () => {
               if (!signal.aborted) {
                 const ready = batch()
+                const formal = (item: Entity | CatalogueTrack) => !item.suggestion && !item.catalogueMatch
+                if (aggregate && ![...ready.songs, ...ready.items].some(formal)) {
+                  timer = undefined
+                  return
+                }
                 first = aggregate
-                  ? { ...ready, songs: ready.songs.slice(0, 8), items: ready.items.slice(0, 8) }
+                  ? {
+                      ...ready,
+                      songs: ready.songs.filter(formal).slice(0, 8),
+                      items: ready.items.filter(formal).slice(0, 8)
+                    }
                   : ready
                 preview(first)
               }

@@ -119,13 +119,13 @@ try {
       .locator('.album-meta .credit')
       .nth(n % 2)
       .click()
-    const destination=w.locator('.player-credit-page[data-kind="'+kind+'"]')
+    const destination = w.locator('.player-credit-page[data-kind="' + kind + '"]')
     await destination.waitFor()
     assert.equal(await destination.getAttribute('data-term'), ['1122', '1234', '测试歌手', '测试专辑'][n])
     await destination.locator('.entity-detail').waitFor()
     await w.keyboard.press('Alt+ArrowLeft')
-    await destination.waitFor({state:'detached'})
-    if(!n)await w.locator('aside .nav').filter({hasText:'搜索'}).click()
+    await destination.waitFor({ state: 'detached' })
+    if (!n) await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
     await w.locator('.search-type select').selectOption(kind)
     const icons = await w
       .locator('.search-type option')
@@ -135,8 +135,11 @@ try {
       icons.every(([, svg]) => svg),
       JSON.stringify(icons)
     )
-    assert.equal(await w.locator('.search-type select').inputValue(),kind)
-    assert.equal(await w.locator('.lookup-tabs button[aria-pressed="true"]').getAttribute('data-kind'),kind)
+    assert.equal(await w.locator('.search-type select').inputValue(), kind)
+    assert.equal(
+      await w.locator('.lookup-tabs button[aria-pressed="true"]').getAttribute('data-kind'),
+      kind
+    )
     if (n === 0) {
       await w.locator('.search-type select').click()
       await w.locator('.search-type option svg').first().waitFor({ state: 'visible' })
