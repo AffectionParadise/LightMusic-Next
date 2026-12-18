@@ -427,7 +427,9 @@ export async function stream(
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
   if (!adapter) throw new NotAvailable()
-  if (purpose === 'download' && !range) t = await currentDownload(t, signal)
+  // Resumed transfers need the same tier check as new downloads. Bounded
+  // duration probes must not trigger a second catalogue request.
+  if (purpose === 'download' && (!range || /^bytes=\d+-$/.test(range))) t = await currentDownload(t, signal)
   checkCatalogue(t, purpose)
   if (
     (t.source === 'XM' && Number(t.remote?.isPaid) && !catalogueHint(t)) ||

@@ -89,8 +89,9 @@ async function kugou(
       signal.throwIfAborted()
       tracker = await kgTracker(hash, 128000, signal)
       checkKugouLimit('tracker', tracker)
-      if (Number(tracker.status) !== 1 || !(Number(tracker.priv_status) > 0))
+      if (Number(tracker.status) === 2 || tracker.priv_status === 0 || tracker.priv_status === '0')
         throw new NotAvailable('audio-download')
+      if (Number(tracker.status) !== 1 || !(Number(tracker.priv_status) > 0)) throw Error('schema tracker')
       allowed(!tracker.hash || String(tracker.hash).toLowerCase() === hash.toLowerCase())
       allowed(
         !tracker.freeTrialInfo &&

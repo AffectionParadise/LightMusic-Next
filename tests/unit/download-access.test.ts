@@ -16,6 +16,9 @@ it.each(['KW', 'QQ'])(
     expect(() => checkCatalogue(t, 'download')).toThrow()
     const updated = await currentDownload(t, s, async () => [hit])
     expect(() => checkCatalogue(updated, 'download')).not.toThrow()
+    const missingRelease = { ...t, remote: { ...t.remote, releaseId: '0' } }
+    const verified = await currentDownload(missingRelease, s, async () => [hit])
+    expect(() => checkCatalogue(verified, 'download')).not.toThrow()
     expect(() => checkCatalogue(t, 'download')).toThrow()
     for (const override of [
       { id: '43' },

@@ -54,7 +54,7 @@ export async function currentDownload(t: Local, signal: AbortSignal, lookup = qu
     fresh.trialInfo ||
     !hit.duration ||
     Math.abs(t.duration - hit.duration) > 1 ||
-    (r.releaseId && String(r.releaseId) !== String(fresh.releaseId))
+    (r.releaseId && String(r.releaseId) !== '0' && String(r.releaseId) !== String(fresh.releaseId))
   )
     return t
   if (t.source === 'KW') {
