@@ -43,6 +43,7 @@ import { TrackInfo } from '../tracks/TrackInfo'
 import { SourcePicker } from '../tracks/SourcePicker'
 import { SpectrumSettings } from '../spectrum/SpectrumSettings'
 import catalog from '../../../../shared/catalog.json'
+import { RecordingPanel } from './Recordings'
 import { RuntimeReport, DeveloperTools } from './DeveloperPanel'
 import { EngineReport, EngineChecks } from './EngineReport'
 import { SoundStudio } from '../effects/SoundStudio'
@@ -1688,6 +1689,18 @@ export function Options({
                   }
                 ],
                 [
+                  {
+                    title: cn('运行日志', 'Runtime log'),
+                    keywords: '控制台 记录 采集 搜索 筛选 级别 模块 日志 写入本地文件 追加 覆盖 log console capture filter append overwrite Alt Shift D',
+                    entries: [cn('采集运行日志','Capture runtime logs'),cn('日志写入本地文件','Write logs to file'),cn('日志写入模式','Log file mode')],
+                    body: <RecordingPanel {...sharedParts} kind="runtime" />
+                  },
+                  {
+                    title: cn('内存监控', 'Memory'),
+                    keywords: '进程 性能 曲线 工作集 JS 堆 CPU 内存监控 采样间隔 采样写入本地文件 追加 覆盖 memory monitor heap sample interval Alt Shift M',
+                    entries: [cn('监控内存与 CPU','Monitor memory and CPU'),cn('采样写入本地文件','Write samples to file'),cn('采样间隔','Sample interval'),cn('采样写入模式','Sample file mode')],
+                    body: <RecordingPanel {...sharedParts} kind="memory" />
+                  },
                   {
                     title: cn('运行环境', 'Runtime'),
                     keywords: '开发者 资源检查 诊断摘要 架构 版本 Developer resources diagnostics Electron Chromium Node.js GStreamer',

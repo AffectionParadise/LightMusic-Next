@@ -1,10 +1,11 @@
 import { appendFileSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { localDay, isoDay } from '../../core/listeningRange'
 import type { Recording } from '../../shared/developer'
 
 const maxBytes = 16 * 1024 * 1024
 const maxBatch = 256
-const day = () => new Date().toISOString().slice(0, 10)
+const day = () => isoDay(localDay())
 
 // Files can only be constructed here, never from renderer-provided names.
 // "Overwrite" applies once on first use of this stream in an app session.
@@ -17,6 +18,7 @@ export class DebugFile {
   private target = ''
   private bytes = 0
   private pending: string[] = []
+  private pendingFile = ''
   private timer?: ReturnType<typeof setTimeout>
   problem: '' | 'write' | 'full' = ''
   skipped = 0
@@ -38,8 +40,7 @@ export class DebugFile {
       this.target = ''
     }
   }
-  private prepare() {
-    const file = this.path
+  private prepare(file: string) {
     if (this.target === file) return
     this.problem = ''
     mkdirSync(this.directory, { recursive: true })
@@ -65,6 +66,9 @@ export class DebugFile {
   }
   add(line: string) {
     if (!this.enabled) return
+    const file = this.path
+    if (this.pending.length && file !== this.pendingFile) this.flush()
+    this.pendingFile = file
     if (this.pending.length >= maxBatch) {
       this.skipped++
       return
@@ -79,7 +83,7 @@ export class DebugFile {
     const lines = this.pending
     this.pending = []
     try {
-      this.prepare()
+      this.prepare(this.pendingFile)
       const chunk = lines.join('')
       const bytes = Buffer.byteLength(chunk)
       if (this.bytes + bytes > maxBytes) {

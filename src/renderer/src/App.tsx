@@ -6,6 +6,7 @@ import { largeCover } from '../../shared/picture'
 import { rubyText } from './features/lyrics/RubyText'
 import { settingHelp } from './features/settings/settingHelp'
 import { supportsSheets } from '../../shared/sheets'
+import { DeveloperOverlay } from './features/settings/Recordings'
 import { DecisionHost } from './ui/DecisionDialog'
 import { ClosePrompt } from './ui/ClosePrompt'
 import { TrackLinks } from './features/tracks/TrackLinks'
@@ -1120,6 +1121,7 @@ export function App() {
           </div>
         )}
       </Layer>
+      <DeveloperOverlay {...shared} />
       <span
         hidden
         id="audio-system"
