@@ -482,15 +482,15 @@ function material() {
   const w = windows.get('main')
   if (!w) return
   s.materialActive = false
-  if (process.platform === 'darwin') {
-    const enabled = s.prefs.material === 'acrylic'
-    w.setVibrancy(enabled ? 'under-window' : null)
-    w.setBackgroundColor(enabled ? '#00000000' : '#101927')
-    s.materialActive = enabled
-    return
-  }
-  if (process.platform !== 'win32') return
   try {
+    if (process.platform === 'darwin') {
+      const enabled = s.prefs.material === 'acrylic'
+      w.setVibrancy(enabled ? 'under-window' : null)
+      w.setBackgroundColor(enabled ? '#00000000' : '#101927')
+      s.materialActive = enabled
+      return
+    }
+    if (process.platform !== 'win32') return
     const kind = s.prefs.material === 'mica' ? 'mica' : s.prefs.material === 'acrylic' ? 'acrylic' : 'none'
     w.setBackgroundMaterial(kind)
     s.materialActive = kind !== 'none' && Number(process.getSystemVersion().split('.')[2]) >= 22621

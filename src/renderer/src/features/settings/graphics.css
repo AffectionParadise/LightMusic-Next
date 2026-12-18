@@ -189,6 +189,10 @@
   animation: none !important;
   transition: none !important;
 }
+.still-feedback {
+  --disclosure-time: 0s;
+  --disclosure-fade: 0s;
+}
 .still-feedback button::before,
 .still-feedback button::after {
   animation: none !important;

@@ -6,6 +6,7 @@ import type { Shared } from '../../App'
 import { useMotion } from '../../lib/useMotion'
 import type { SettingSection } from './SettingsPanel'
 import { SettingRow } from './SettingExplanation'
+import { materialChoices } from './materialChoices'
 import { StageCheck } from './StageCheck'
 import './graphics.css'
 
@@ -335,21 +336,7 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
             </p>
           )}
           {(windows || mac) &&
-            choice(
-              'material',
-              '系统背景材质',
-              'Window material',
-              windows
-                ? [
-                    ['none', cn('关闭', 'Off')],
-                    ['mica', 'Mica'],
-                    ['acrylic', 'Acrylic']
-                  ]
-                : [
-                    ['none', cn('关闭', 'Off')],
-                    ['acrylic', cn('原生模糊', 'Vibrancy')]
-                  ]
-            )}
+            choice('material', '系统背景材质', 'Window material', materialChoices(en, p.material))}
           {(windows || mac) && p.material !== 'none' && (
             <p className="graphics-caption">
               {s.materialActive

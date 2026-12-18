@@ -172,6 +172,10 @@ for (const restart of [false, true]) {
     })) {
       await toggle(pref, true)
       await w.locator('main.' + cls).waitFor()
+      if (pref === 'reduceFeedback') {
+        const button = w.locator('.graphics-presets button').first()
+        assert.equal(await button.evaluate((el) => getComputedStyle(el).transitionDuration), '0s')
+      }
       await toggle(pref, false)
       await w.locator('main:not(.' + cls + ')').waitFor()
     }
@@ -207,7 +211,12 @@ for (const restart of [false, true]) {
     await choose('lyricRenderScale', 0.75)
     await choose('lyricAntialias', 'off')
     await choose('glowQuantize', 'on')
-    if (process.platform === 'win32') await choose('gpuPreference', 'low-power')
+    if (process.platform === 'win32') {
+      await choose('material', 'acrylic')
+      await choose('material', 'none')
+      assert.equal((await state()).materialActive, false)
+      await choose('gpuPreference', 'low-power')
+    }
     await w.keyboard.press('Escape')
     await click('歌词选项')
     await w.getByRole('menuitem', { name: '歌词样式' }).click()

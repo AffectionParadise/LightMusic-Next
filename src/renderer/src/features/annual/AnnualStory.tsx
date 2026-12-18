@@ -469,13 +469,12 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
   const [leaving, setLeaving] = useState<number>()
   const [back, setBack] = useState(false)
   const [paused, pause] = useState(studio)
-  const [system, systemReduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [hidden, hide] = useState(document.hidden)
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const titles = en
     ? ['Intro', report.daily.length === 1 ? 'Day' : 'Calendar', 'Rhythm', 'Patterns', 'Tracks', 'Poster']
     : ['序章', report.daily.length === 1 ? '节奏' : '日历', '时段', '足迹', '单曲', '海报']
-  const still = reduce || system
+  const still = reduce
   const running = !paused && !hidden && !still && page < last
   function select(target: number) {
     if (page === target || target < 0 || target > last) return
@@ -490,24 +489,18 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
     const el = ref.current!
     const opener = document.activeElement
     el.showModal()
-    const mq = matchMedia('(prefers-reduced-motion: reduce)')
-    function motion() {
-      systemReduce(mq.matches)
-      if (mq.matches) setLeaving(undefined)
-    }
     function visibility() {
       hide(document.hidden)
     }
-    mq.addEventListener('change', motion)
     document.addEventListener('visibilitychange', visibility)
     return () => {
-      mq.removeEventListener('change', motion)
       document.removeEventListener('visibilitychange', visibility)
       el.close()
       if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
     }
   }, [])
   useLayoutEffect(() => {
+    if (still) setLeaving(undefined)
     const modal = ref.current!
     if (!modal.contains(document.activeElement)) {
       modal.querySelector<HTMLButtonElement>('[aria-current="step"]')?.focus({ preventScroll: true })

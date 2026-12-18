@@ -37,6 +37,7 @@ import {
   type Scene
 } from '../../../../shared/appearance'
 import { Ambient } from '../../ui/Ambient'
+import { materialChoices } from './materialChoices'
 import { SegmentSetting } from '../../ui/Controls'
 import { Slider, ClearField } from '../../ui/Inputs'
 import { sample } from '../../lib/artwork'
@@ -240,11 +241,7 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
           title={fields.material}
           value={s.prefs.material}
           change={(material) => set({ material })}
-          options={[
-            ['none', cn('关闭', 'Off')],
-            ['mica', 'Mica'],
-            ['acrylic', 'Acrylic']
-          ]}
+          options={materialChoices(en, s.prefs.material)}
         />
       </SettingExplanation>
       {s.prefs.material !== 'none' && !s.materialActive && (
@@ -269,7 +266,7 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
             <small>
               {cn(
                 '上方为底色叠加示意。数值越高，主题底色越浓。模糊由系统控制。',
-                'Preview of the theme tint. Higher values deepen the tint. Windows controls blur.'
+                'Preview of the theme tint. Higher values deepen the tint. The system controls blur.'
               )}
             </small>
             <button disabled={s.prefs.glassTint === 125} onClick={() => set({ glassTint: 125 })}>
