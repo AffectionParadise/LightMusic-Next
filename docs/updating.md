@@ -19,7 +19,7 @@
 3. 验证 Release 和运行记录后，发布者可在保存私钥的电脑执行 `npm run update:sign -- --published`。它读取官方 API 的文件大小和 SHA-256，并验证配套散列文件的摘要。也可将全部正式应用归档与散列文件放到同版本源码目录的 dist 后执行 `npm run update:sign`。将六个已验签的 `docs/latest-*.json` 一次提交到 main。推送会触发[正式包升级实测](../.github/workflows/verify-updates.yml)。不向 Actions 提供发布密钥。
 4. 发布私钥由 Windows DPAPI 绑定到发布账户，存放于 `%LOCALAPPDATA%\LightMusic-Next\publisher\update-ed25519.dpapi`。请妥善备份发布账户及其密钥恢复环境。单独复制密文不能保证异机恢复。不要把私钥文件放进仓库、工作流或安装包。更换公钥需要由旧密钥签发过渡版本。若丢失旧密钥，已有客户端需手动迁移。
 
-如果仅 Apple Silicon 因 GitHub 无可用执行机而失败，可在原任务的产物过期前，将该次 main 推送的工作流 ID 和完整提交 SHA 写入 [.github/resume-release.json](../.github/resume-release.json) 并推送，或在配置未变时手动运行[定向重试](../.github/workflows/resume.yml)。工作流核对仓库、分支、提交、其他五项成功记录、零执行步骤和 GitHub 的机器分配失败注释，随后在同一提交重测 Apple Silicon。六项均通过、14 个文件完整且校验一致后才创建 Release。编译、签名或播放测试失败需要先修复，再走完整构建流程。
+如果仅 Apple Silicon 因 GitHub 无可用执行机而失败，可在原任务的产物过期前，将该次 main 推送的工作流 ID 和完整提交 SHA 写入 [.github/resume-release.json](../.github/resume-release.json) 并推送，或在配置未变时手动运行[定向重试](../.github/workflows/resume.yml)。重试请求可通过 `runner` 在 `macos-26`（默认）、`macos-15` 和 `xcode-27` 三种 Apple Silicon 执行机之间切换。工作流核对仓库、分支、提交、其他五项成功记录、零执行步骤和 GitHub 的机器分配失败注释，随后在同一提交重测 Apple Silicon。六项均通过、14 个文件完整且校验一致后才创建 Release。编译、签名或播放测试失败需要先修复，再走完整构建流程。
 
 更新清单签名与 Windows 可执行文件签名相互独立。仅本机回环测试允许 127.0.0.1 的 HTTP 服务。
 
