@@ -34,6 +34,12 @@ ipcRenderer.on('download-webp', async ({ ports }, data: unknown) => {
   }
 })
 
+// One response per request from the main process, even when the monitor panel is closed.
+ipcRenderer.on('diagnostic-heap', (_, id: number) => {
+  const perf = performance as Performance & { memory?: { usedJSHeapSize: number } }
+  ipcRenderer.send('diagnostic-heap', id, perf.memory?.usedJSHeapSize ?? null)
+})
+
 function listen<T>(name: string, fn: (v: T) => void) {
   const handler = (_: unknown, v: T) => fn(v)
   ipcRenderer.on(name, handler)
@@ -89,6 +95,7 @@ const bridge: Bridge = {
   cancelSources: (token) => ipcRenderer.send('cancel-sources', token),
   captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
+  recording: (kind, action, after) => ipcRenderer.invoke('developer-recording', kind, action, after),
   developerInfo: () => ipcRenderer.invoke('developer-info'),
   openDeveloperTools: () => ipcRenderer.invoke('open-developer-tools'),
   listeningReport: (query) => ipcRenderer.invoke('listening-report', query),

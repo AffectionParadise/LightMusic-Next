@@ -81,6 +81,34 @@ export function helpTip(key: SettingKey, en: boolean) {
 // Keep help complete when new preferences are added. Each entry is [Chinese, English].
 export const explanations: Record<SettingKey, [string, string]> = {
   ...playbackHelp,
+  consoleCapture: [
+    '保留最近 1,000 条运行记录。关闭时清空内存中的日志并停止写入，已保存的文件仍会保留。',
+    'Keep the latest 1,000 entries. Turning capture off clears the buffer and stops writing. Existing files remain.'
+  ],
+  runtimeLogEnabled: [
+    '只写入开启后的新日志，每天一个文本文件。会遮盖常见凭据和路径，分享前仍请核对内容。',
+    'Write new entries to a daily text file. Common credentials and paths are masked. Review the contents before sharing.'
+  ],
+  runtimeLogMode: [
+    '追加保留当天已有内容。覆盖仅在本次启动首次写入时清空当天文件，切换模式不会立即清空。',
+    'Append keeps earlier lines. Overwrite clears today’s file only on the first write of this launch.'
+  ],
+  memoryMonitor: [
+    '采集应用进程内存、CPU 和界面 JS 堆。保留最近 300 次采样，关闭监控后停止采样并清空曲线。',
+    'Sample app memory, CPU and the renderer JS heap. Keep 300 samples. Turning monitoring off stops sampling and clears the graph.'
+  ],
+  memoryLogEnabled: [
+    '将新采样与各进程占用写入 JSONL 文件。与运行日志分开保存，关闭查看面板不会停止采样。',
+    'Write new samples and process details to a separate JSONL file. Monitoring continues when the panel closes.'
+  ],
+  memoryLogMode: [
+    '追加可跨启动对比。覆盖仅在本次启动首次写入时清空当天采样文件。',
+    'Append to compare sessions. Overwrite resets today’s sample file only on the first write of this launch.'
+  ],
+  memoryInterval: [
+    '短间隔更容易看到瞬时波动。长时间观察建议选择 5 秒或 15 秒，减少采样开销。',
+    'Short intervals reveal brief spikes. For longer runs, choose 5 or 15 seconds to reduce overhead.'
+  ],
   legacyFolder: [
     '选择 Java 版中含 config.lmd 的目录。可仅合并列表与收藏。完整导入还会替换队列和播放历史，并迁移兼容设置。主文件缺失时，可用「导入 LMD / JSON」选择 config.lmd.bak。',
     'Choose the Java folder containing config.lmd. Choose lists and favorites only, or a full import to also replace playback history and the queue and transfer compatible settings. If the main file is missing, select config.lmd.bak via Import LMD / JSON.'

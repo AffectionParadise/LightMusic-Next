@@ -1,4 +1,5 @@
 import { graphicsDefaults } from './graphics'
+import { developerDefaults, type Recording, type RecordAction, type RecordPage } from './developer'
 import type { AudioLevel, SourceProbe } from './quality'
 import { shortcuts } from './keys'
 import { sound } from './effects'
@@ -134,6 +135,7 @@ export const defaults = {
   offset: 0,
   ...spectrumDefaults,
   ...graphicsDefaults,
+  ...developerDefaults,
   deskShade: 0,
   recursive: false,
   minimum: 0,
@@ -589,6 +591,7 @@ export type DeveloperInfo = {
 }
 
 export type Bridge = {
+  recording: (kind: Recording, action: RecordAction, after: number) => Promise<RecordPage>
   developerInfo: () => Promise<DeveloperInfo>
   openDeveloperTools: () => Promise<void>
   onDecision: (cb: (request: import('./decision').DecisionRequest) => void) => () => void

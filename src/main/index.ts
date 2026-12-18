@@ -35,6 +35,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import { z } from 'zod'
 import { acknowledge, checkUpdate } from './updater'
+import { DeveloperRecorder } from './diagnostics/recordings'
 import { commandSchema } from './commands'
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { PlaybackTools } from './playback/playbackTools'
@@ -196,6 +197,7 @@ const dev = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
 const base = dev ? new URL(dev).href : pathToFileURL(join(dir, '../renderer/index.html')).href
 type Role = 'main' | 'mini' | 'desktop'
 const windows = new Map<Role, BrowserWindow>()
+const recorder = new DeveloperRecorder(profile, app, () => windows.get('main')?.webContents)
 let exiting = false,
   tray: Tray | undefined,
   lib: Library,
@@ -424,6 +426,7 @@ function closeMePlayer() {
 }
 function refresh() {
   if (s.startupGpu !== undefined) {
+    recorder.observe(s)
     s.gpuSaveFailed = renderGpu.sync(s.prefs.gpuPreference) === false
     const main = windows.get('main')?.webContents
     if(main && !main.isDestroyed() && main.getBackgroundThrottling() !== s.prefs.backgroundThrottling)
@@ -546,6 +549,7 @@ function show(role: Role) {
     }
   })
   windows.set(role, w)
+  if (role === 'main') recorder.attach(w.webContents)
   if (main) {
     // Audio keeps running with background throttling disabled, so document.hidden
     // alone does not tell the spectrum when to stop rendering.
@@ -2788,6 +2792,19 @@ function connect() {
     trusted(e, true) && Number.isSafeInteger(revision) ? tools.get(revision) : []
   )
   ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
+  ipcMain.on('diagnostic-heap', (e, id, bytes) => {
+    if (trusted(e, true)) recorder.heap(id, bytes)
+  })
+  ipcMain.handle('developer-recording', async (e, kind, action, after) => {
+    if (!trusted(e, true) || (kind !== 'memory' && kind !== 'runtime') ||
+        !Number.isSafeInteger(after) || after < 0) throw Error('Invalid recording request')
+    if (action === 'clear') recorder.clear(kind)
+    else if (action === 'folder') {
+      const folder = await recorder.folder(kind)
+      if (await shell.openPath(folder)) throw Error('Cannot open log folder')
+    } else if (action !== 'read') throw Error('Invalid recording action')
+    return recorder.read(kind, after)
+  })
   ipcMain.handle('developer-info', (e): DeveloperInfo => {
     if (!trusted(e, true)) throw Error('窗口不可用')
     const has = (file: string) => fs.existsSync(join(root, file))
@@ -3230,6 +3247,7 @@ else {
     if (windows.size) bring()
   })
   app.on('before-quit', () => {
+    recorder.close()
     closeMePlayer()
     disconnectDecisions()
     home.cancel()
@@ -3268,6 +3286,7 @@ else {
       lib = new Library(profile)
       s = lib.s
       s.startupGpu = renderGpu.active
+      recorder.observe(s)
       s.home=home.view
       await podcasts.init()
       s.podcasts = podcasts.view()

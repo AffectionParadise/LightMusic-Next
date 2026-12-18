@@ -1,4 +1,5 @@
 import {validGraphics} from '../../shared/graphics'
+import { validRecording } from '../../shared/developer'
 import {effectProfiles} from '../../shared/effectProfiles'
 import { tuneCharacters, tuneScenes } from '../../shared/tune'
 import { audioLevels } from '../../shared/quality'
@@ -80,6 +81,7 @@ export function update(prefs: Prefs, data: unknown) {
     bindings.forEach((k, i) => (prefs[k] = shortcuts[i]))
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     const raw = Reflect.get(data, k)
+    if (!validRecording(k, raw)) continue
     if (!validGraphics(k,raw)) continue
     if(k==='foliaProfiles') {
       if(raw && typeof raw==='object' && !Array.isArray(raw)) prefs.foliaProfiles=effectProfiles(raw)
