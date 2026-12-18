@@ -1,4 +1,4 @@
-import { FileMusic as ActionFileMusic } from 'lucide-react'
+import { RotateCcw as ResetOffset, FileMusic as ActionFileMusic } from 'lucide-react'
 import {
   createContext,
   memo,
@@ -821,8 +821,15 @@ export function Lyrics({
               </div>
               <div className="offset-steps">
                 {[0.5, 0.1, 0, -0.1, -0.5].map((step) => (
-                  <button role="menuitem" key={step} data-keep onClick={() => offsetBy(step)}>
-                    {step === 0 ? cn('重置', 'Reset') : (step > 0 ? '+' : '') + step}
+                  <button
+                    role="menuitem"
+                    key={step}
+                    data-keep
+                    onClick={() => offsetBy(step)}
+                    title={step === 0 ? cn('重置', 'Reset') : undefined}
+                    aria-label={step === 0 ? cn('重置', 'Reset') : undefined}
+                  >
+                    {step === 0 ? <ResetOffset size={15} aria-hidden="true" /> : (step > 0 ? '+' : '') + step}
                   </button>
                 ))}
               </div>

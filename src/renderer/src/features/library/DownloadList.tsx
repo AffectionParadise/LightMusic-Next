@@ -106,6 +106,7 @@ const states: Record<string, string> = {
   失败: 'Failed',
   已跳过: 'Skipped'
 }
+const statusIcons = { all: ListChecks, active: ArrowDownToLine, done: CheckCircle2, retry: CircleAlert, skipped: SkipForward }
 const groups = ['all', 'active', 'done', 'retry', 'skipped'] as const
 type Group = (typeof groups)[number]
 function group(j: Job) {
@@ -608,12 +609,16 @@ export function DownloadList({ s, en, send }: Props) {
     >
       <div className="download-tools">
         <div role="group" className="dl-tabs" aria-label={cn('筛选下载', 'Filter downloads')}>
-          {groups.map((key, i) => (
-            <button key={key} aria-pressed={scope === key} onClick={() => change(key)}>
-              {terms[i]}
-              <small>{counts[key]}</small>
-            </button>
-          ))}
+          {groups.map((key, i) => {
+            const Glyph = statusIcons[key]
+            return (
+              <button key={key} aria-pressed={scope === key} onClick={() => change(key)}>
+                <Glyph size={15} aria-hidden="true" />
+                {terms[i]}
+                <small>{counts[key]}</small>
+              </button>
+            )
+          })}
         </div>
         <select
           aria-label={cn('任务状态', 'Job status')}

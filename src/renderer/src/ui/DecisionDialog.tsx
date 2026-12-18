@@ -333,6 +333,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           </button>
           {spec.alternate && (
             <button type="button" data-answer="alternate" onClick={() => finish('alternate')}>
+              <ArchiveRestore size={15} aria-hidden="true" className="action-symbol" />
               {spec.alternate}
             </button>
           )}

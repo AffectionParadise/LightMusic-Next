@@ -209,11 +209,13 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
         <ToolHeading pref={t.video ? 'timedExport' : 'lyricsExport'} title={label} en={en}>
           {t.video && script && (
             <button onClick={() => cmd('saveTranscript', second ? 1 : 0, script)}>
+              <ActionDownload size={15} aria-hidden="true" />
               {script.toUpperCase()} · {cn('保留样式与原时基', 'Keep styles and timebase')}
             </button>
           )}
           {['srt', 'vtt', 'lrc'].map((ext) => (
             <button key={ext} onClick={() => cmd('saveTranscript', second ? 1 : 0, ext)}>
+              <ActionDownload size={15} aria-hidden="true" />
               {ext.toUpperCase()}
             </button>
           ))}
@@ -601,6 +603,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                                 aria-pressed={n.speechModel === m.name}
                                 onClick={() => cmd('speechModel', 0, m.name)}
                               >
+                                <ActionCpu size={15} aria-hidden="true" />
                                 {m.name}
                               </button>
                               <button onClick={() => cmd('removeModel', 0, m.name)}><ActionTrash2 size={15} aria-hidden="true" className="action-symbol" />
@@ -622,6 +625,9 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                             aria-pressed={(n.voiceMode ?? tools.offline?.mode ?? '') === m}
                             onClick={() => cmd('voiceMode', 0, m)}
                           >
+                            {i === 0 ? <ActionAudioLines size={15} aria-hidden="true" /> :
+                              i === 1 ? <ActionSplit size={15} aria-hidden="true" /> :
+                              <ActionRepeat size={15} aria-hidden="true" />}
                             {en
                               ? ['Mono', 'Stereo speakers', 'Turns (TDRZ model)'][i]
                               : ['普通转录', '双声道说话人', '轮次（需 TDRZ 模型）'][i]}

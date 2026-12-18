@@ -411,6 +411,7 @@ export function CollectionHeader({
         </div>
         {!loading && (!info || info.partial) && (
           <button className="playlist-retry" onClick={refresh}>
+            <RotateCw size={14} aria-hidden="true" className="action-symbol" />
             {cn('未能获取完整资料，点击重试', 'Details unavailable. Retry')}
           </button>
         )}

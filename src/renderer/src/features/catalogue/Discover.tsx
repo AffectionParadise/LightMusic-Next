@@ -4,6 +4,7 @@ import { ResourceMenu } from '../../ui/ResourceTools'
 import { localizedCount } from '../../../../shared/playCount'
 import { PlayCount } from '../tracks/PlayCount'
 import { Gallery, AvatarViewer, type Avatar } from './Gallery'
+import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
 import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
@@ -971,6 +972,7 @@ function Station({
               className={result.kind === kind ? 'selected' : ''}
               onClick={() => void load(kind, result.term, 1, result.name, false, result.source)}
             >
+              <ProfileIcon source={result.source} kind={kind} />
               {detailTitle(kind, result.source, en, result.term)}
             </button>
           ))}

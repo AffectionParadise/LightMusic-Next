@@ -72,6 +72,12 @@
   border-radius: 7px;
   padding: 0 6px;
 }
+.photo-view button:has(> .lucide-scan) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
 .photo-view button:not(:disabled):hover {
   background: #ffffff20;
 }

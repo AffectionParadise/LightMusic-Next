@@ -1,7 +1,7 @@
 import { ResourceButton } from '../../ui/ResourceTools'
 import { Layer, useDialogFocus } from '../../ui/Popups'
 import { useState } from 'react'
-import { RotateCw, RotateCcw, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
+import { Scan, RotateCw, RotateCcw, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
 import type { GalleryPhoto } from '../../../../shared/model'
 import './gallery.css'
 
@@ -204,6 +204,7 @@ function PhotoViewer({
             <Minus />
           </button>
           <button type="button" aria-label={cn('适应窗口', 'Fit to window')} onClick={() => magnify(100)}>
+            <Scan size={15} aria-hidden="true" />
             {zoom}%
           </button>
           <button

@@ -40,6 +40,17 @@
     background-color 170ms,
     color 170ms;
 }
+.dl-tabs button > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+@container downloads (min-width: 721px) and (max-width: 900px) {
+  .dl-tabs button {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+}
 .dl-tabs button:hover {
   background: var(--hover);
 }

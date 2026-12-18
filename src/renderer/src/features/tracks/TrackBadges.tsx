@@ -157,6 +157,9 @@ export function TrackBadges({
           onDoubleClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}
         >
+          <svg width="9" height="10" viewBox="0 0 9 10" fill="currentColor" aria-hidden="true">
+            <path d="M1 1v8l7-4z" />
+          </svg>
           MV
         </button>
       )}

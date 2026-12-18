@@ -129,7 +129,9 @@ import spatial from '../../../../resources/icon/action/spatial.svg?inline'
 import dynamics from '../../../../resources/icon/action/dynamics.svg?inline'
 import fxPreset from '../../../../resources/icon/action/fxPreset.svg?inline'
 
+import sleep from '../../../../resources/icon/action/sleep.svg?inline'
 const art = {
+  sleep,
   homeLibrary,
   podcast,
   playbackTools,

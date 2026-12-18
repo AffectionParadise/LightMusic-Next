@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react'
 import { settingHelp } from '../settings/settingHelp'
 import { SettingExplanation } from '../settings/SettingExplanation'
 import { useLyricFont } from './useLyricFont'
@@ -118,11 +119,13 @@ function DesktopToolbar({
             <Icon name="fontSmaller" />
           </button>
           <button
-            className="btn"
+            className="btn desk-reset-size"
+            aria-label={cn('恢复默认字号', 'Reset text size') + ' · ' + p.deskSize}
             title={cn('恢复默认字号', 'Reset text size')}
             onClick={() => set({ deskSize: defaults.deskSize })}
           >
-            {p.deskSize}
+            <RotateCcw size={15} aria-hidden="true" />
+            <span>{p.deskSize}</span>
           </button>
           <button
             className="btn"

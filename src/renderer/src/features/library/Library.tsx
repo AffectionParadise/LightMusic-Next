@@ -15,6 +15,7 @@ import {
   ListMusic,
   Disc3,
   MicVocal,
+  Music2,
   Radio,
   Clapperboard,
   Users
@@ -51,6 +52,10 @@ import { api } from '../../audio/audio'
 import { Btn, type Shared } from '../../App'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 type FavoriteKind = 'song' | 'mv' | Entity['kind']
+const favoriteIcons = {
+  song: Music2, mv: Clapperboard, playlist: ListMusic, album: Disc3,
+  artist: MicVocal, rank: ChartNoAxesColumn, radio: Radio, user: Users
+} satisfies Record<FavoriteKind, typeof Disc3>
 const favoriteTabs: [FavoriteKind, string, string][] = [
   ['song', '歌曲', 'Songs'],
   ['mv', 'MV', 'Videos'],
@@ -771,23 +776,26 @@ export function Library({
             )}
             {page === 'liked' && (
               <nav className="browse-nav favorite-tabs" aria-label={cn('收藏分类', 'Favorite categories')}>
-                {favoriteTabs.map(([key, zh, english]) => (
-                  <button
-                    key={key}
-                    aria-current={favoriteTab === key ? 'page' : undefined}
-                    aria-label={cn(zh, english)}
-                    onClick={() => {
-                      if (favoriteTab === key) return
-                      choose([])
-                      context(null)
-                      find('')
-                      setFavoriteTab(key)
-                    }}
-                  >
-                    {cn(zh, english)}
-                    <small>{favoriteCounts.get(key) || 0}</small>
-                  </button>
-                ))}
+                {favoriteTabs.map(([key, zh, english]) => {
+                  const Glyph = favoriteIcons[key]
+                  return (
+                    <button
+                      key={key}
+                      aria-current={favoriteTab === key ? 'page' : undefined}
+                      aria-label={cn(zh, english)}
+                      onClick={() => {
+                        if (favoriteTab === key) return
+                        choose([])
+                        context(null)
+                        find('')
+                        setFavoriteTab(key)
+                      }}
+                    >
+                      <span><Glyph size={15} aria-hidden="true" />{cn(zh, english)}</span>
+                      <small>{favoriteCounts.get(key) || 0}</small>
+                    </button>
+                  )
+                })}
               </nav>
             )}
             {saved ? (
