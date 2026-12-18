@@ -61,6 +61,11 @@ const unit = z.enum([
   'updates'
 ])
 export const commandSchema = z.union([
+  z.object({
+    type: z.literal('settingsSession'),
+    action: z.enum(['open', 'revert', 'close']),
+    id: z.string().uuid()
+  }).strict(),
   z.object({type:z.literal('forgetSearch'),kind:z.string().max(32),term:z.string().min(1).max(200)}).strict(),
   z.object({type:z.literal('effectProfile'),mode:z.string().max(128),payload:z.string().max(32768),keywords:z.string().max(192).optional()}).strict(),
   z.object({type:z.literal('libraryPage'),navigation:z.object({page:id,favorite:id,section:id.optional()})}),

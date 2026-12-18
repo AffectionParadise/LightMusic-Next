@@ -47,7 +47,7 @@ import { RuntimeReport, DeveloperTools } from './DeveloperPanel'
 import { EngineReport, EngineChecks } from './EngineReport'
 import { SoundStudio } from '../effects/SoundStudio'
 import { Shortcuts, Network, ReadingEditor } from './SettingsParts'
-import { scenes } from '../../../../shared/appearance'
+import { RevertSettings } from './RevertSettings'
 import { Background, About, backgroundFields } from './Appearance'
 import { Ambient } from '../../ui/Ambient'
 import { windowPresets } from '../../../../core/layout'
@@ -172,8 +172,6 @@ export function Options({
       navigator.mediaDevices.removeEventListener('devicechange', enumerate)
     }
   }, [kind, tab, p.output])
-  const [saved] = useState(p)
-  const [originalScenes] = useState(s.scenes)
   const presets = ['{title} - {artist}', '{artist} - {title}']
   const customName = !presets.includes(p.downloadPattern)
   const sharedParts = { s, set, en, send }
@@ -1723,18 +1721,7 @@ export function Options({
         )}
         {kind === 'settings' && (
           <div className="end" data-live={cn('更改即时生效', 'Changes apply immediately')}>
-            <button
-              className="pill"
-              {...helpTip('revertSettings', en)}
-              onClick={() => {
-                set(saved)
-                for (const key of scenes) send({ type: 'picture', key, value: originalScenes[key] })
-                close()
-              }}
-            >
-              <RotateCcw size={16} aria-hidden />
-              {cn('还原设置', 'Revert')}
-            </button>
+            <RevertSettings en={en} close={close} />
             <button className="pill primary" onClick={close}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
               {cn('完成', 'Done')}
             </button>

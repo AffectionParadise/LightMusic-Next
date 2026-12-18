@@ -40,6 +40,9 @@ function place(el: HTMLElement, anchor: Anchor, nested = false) {
 }
 
 const Closing = createContext(false)
+export function useLayerClosing() {
+  return useContext(Closing)
+}
 
 // Keep the original surface (including scroll position and canvas) until its
 // exit completes. Release focus, pointer input and the tab trap immediately.
@@ -189,7 +192,7 @@ function watchSize(el: HTMLElement, place?: () => void) {
 // The same focus boundary works for the modal dialogs and the temporary queue.
 export function useDialogFocus<T extends HTMLElement>(key: string) {
   const ref = useRef<T>(null)
-  const closing = useContext(Closing)
+  const closing = useLayerClosing()
   useLayoutEffect(() => {
     const el = ref.current
     if (el && !closing) return watchSize(el)

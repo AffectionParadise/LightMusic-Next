@@ -36,6 +36,7 @@ import fs from 'node:fs'
 import { z } from 'zod'
 import { acknowledge, checkUpdate } from './updater'
 import { commandSchema } from './commands'
+import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
 import type { Local, LxPlayback } from '../shared/model'
@@ -1500,7 +1501,22 @@ async function confirmPreset(name: string, background: boolean, replace: boolean
 }
 
 let downloadRequest = 0
+let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
 async function command(c: Command, fromDownload = false): Promise<string> {
+  let restoring: typeof openedSettings
+  if (c.type === 'settingsSession') {
+    if (c.action === 'open') {
+      openedSettings = settingsSnapshot(c.id, s)
+      return ''
+    }
+    if (c.action === 'close') {
+      if (openedSettings?.id === c.id) openedSettings = undefined
+      return ''
+    }
+    if (openedSettings?.id !== c.id) return 'Settings session expired'
+    restoring = openedSettings
+    c = { type: 'settings', patch: changedPreferences(restoring.prefs, s.prefs) }
+  }
   if (
     [
       'select',
@@ -1863,9 +1879,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           })
           if (answer !== 'confirm') {
             refresh()
-            return ''
+            return restoring ? 'Revert cancelled' : ''
           }
         }
+        if (restoring && openedSettings !== restoring) return 'Settings session expired'
         const audioQuality = preferredAudio(s.prefs)
         const autoUpgrade = s.prefs.autoUpgrade
         const mode = s.prefs.mode,
@@ -1927,6 +1944,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (s.scenes.home && ('blur' in c.patch || 'shade' in c.patch)) {
           if ('blur' in c.patch) s.scenes.home.blur = s.prefs.blur
           if ('shade' in c.patch) s.scenes.home.shade = s.prefs.shade
+        }
+        if (restoring) {
+          s.scenes = structuredClone(restoring.scenes)
+          s.wallpaper = restoring.wallpaper
         }
         if (previousProxy !== s.prefs.proxy) {
           proxy(s.prefs.proxy)

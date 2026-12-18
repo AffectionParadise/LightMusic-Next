@@ -526,6 +526,7 @@ export type Command =
   | { type: 'switchSource'; session: number; token: string; id: string; quality?: AudioLevel }
   | { type: 'effectProfile'; mode: string; payload: string; keywords?: string }
   | { type: 'settings'; patch: Partial<Prefs> }
+  | { type: 'settingsSession'; action: 'open' | 'revert' | 'close'; id: string }
   | { type: 'seek'; time: number; session: number }
   | {
       type: 'saveReadings'
