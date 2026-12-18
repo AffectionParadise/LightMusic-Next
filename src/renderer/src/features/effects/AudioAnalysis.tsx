@@ -1,3 +1,4 @@
+import { AudioLines as ActionAudioLines, Disc3 as ActionDisc3, Trash2 as ActionTrash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { PlaybackNotes } from '../../../../shared/playbackTools'
 import type { Shared } from '../../App'
@@ -107,11 +108,11 @@ export function AudioAnalysis({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>
     <section className="tool-section">
       <ToolHeading pref="trackAnalysis" title={cn('响度与波形', 'Loudness and waveform')} en={en} />
       <div className="media-actions">
-        <button onClick={() => (busy ? current.current?.abort() : void analyse())}>
+        <button onClick={() => (busy ? current.current?.abort() : void analyse())}><ActionAudioLines size={15} aria-hidden="true" className="action-symbol" />
           {busy ? cn('取消分析', 'Cancel') : cn('分析响度与波形', 'Analyze loudness')}
         </button>
         {!!members.length && (
-          <button {...helpTip('albumAnalysis', en)} disabled={busy} onClick={() => void analyse(true)}>
+          <button {...helpTip('albumAnalysis', en)} disabled={busy} onClick={() => void analyse(true)}><ActionDisc3 size={15} aria-hidden="true" className="action-symbol" />
             {cn('测量同艺人专辑', 'Analyze artist album')} · {members.length}
           </button>
         )}
@@ -119,7 +120,7 @@ export function AudioAnalysis({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>
         {meter && (
           <button
             onClick={() => send({ type: 'playbackTools', session: s.session, action: 'clearMeasurement' })}
-          >
+          ><ActionTrash2 size={15} aria-hidden="true" className="action-symbol" />
             {cn('删除分析结果', 'Delete analysis')}
           </button>
         )}
@@ -157,7 +158,7 @@ export function AudioAnalysis({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>
               onClick={() =>
                 send({ type: 'playbackTools', session: s.session, action: 'clearAlbumAnalysis' })
               }
-            >
+            ><ActionTrash2 size={15} aria-hidden="true" className="action-symbol" />
               {cn('删除专辑分析', 'Remove album analysis')}
             </button>
           </div>

@@ -1,3 +1,4 @@
+import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import { bindFont, cssFont } from '../../shared/registerFont'
 import { largeCover } from '../../shared/picture'
 import { rubyText } from './features/lyrics/RubyText'
@@ -1061,7 +1062,7 @@ export function App() {
                   if (toast.sourceId) send({ type: 'sourcePage', id: toast.sourceId })
                   note(undefined)
                 }}
-              >
+              ><ActionExternalLink size={15} aria-hidden="true" className="action-symbol" />
                 {toast.kind === 'playback'
                   ? cn('到原站收听', 'Listen on site')
                   : cn('打开官网', 'Open website')}

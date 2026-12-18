@@ -1,3 +1,4 @@
+import { Check as ActionCheck } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import { RotateCcw, Save } from 'lucide-react'
 import { sound } from '../../../../shared/effects'
@@ -136,7 +137,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
               {tr('存为预设', 'Save preset')}
             </button>
           )}
-          <button className="studio-done" onClick={close}>
+          <button className="studio-done" onClick={close}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
             {tr('完成', 'Done')}
           </button>
         </div>

@@ -1,3 +1,4 @@
+import { Library as ActionLibrary } from 'lucide-react'
 import { type SettingKey, settingHelp } from '../settings/settingHelp'
 import { QualityBadge } from '../tracks/TrackBadges'
 import { Layer } from '../../ui/Popups'
@@ -60,7 +61,7 @@ function MiniQueue({ s, send, en }: Shared) {
       <div className="mini-empty">
         <Music2 />
         {en ? 'Queue is empty' : '队列还是空的'}
-        <button onClick={() => send({ type: 'main' })}>{en ? 'Browse music' : '去主窗口选歌'}</button>
+        <button onClick={() => send({ type: 'main' })}><ActionLibrary size={15} aria-hidden="true" className="action-symbol" />{en ? 'Browse music' : '去主窗口选歌'}</button>
       </div>
     )
   return (

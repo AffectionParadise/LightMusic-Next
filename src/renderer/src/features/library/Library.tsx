@@ -1,3 +1,4 @@
+import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
 import { RefreshCw as ReloadMotto } from 'lucide-react'
 import { ResourceMenu } from '../../ui/ResourceTools'
@@ -1013,7 +1014,7 @@ export function Library({
                 {online && message && (
                   <span className="search-status" role="status">
                     {message}
-                    {!retrying && <button className="link" onClick={()=>void search(submitted.current||q)}>{cn('重试','Retry')}</button>}
+                    {!retrying && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
                   </span>
                 )}
                 {!tracks.length ? (
@@ -1042,7 +1043,7 @@ export function Library({
                       {songList && !filter && (
                         <>
                           <div className="row">{add}</div>
-                          <button className="link" onClick={() => open('guide')}>
+                          <button className="link" onClick={() => open('guide')}><ActionBookOpen size={15} aria-hidden="true" className="action-symbol" />
                             {cn('首次使用指南', 'Quick start')}
                           </button>
                         </>

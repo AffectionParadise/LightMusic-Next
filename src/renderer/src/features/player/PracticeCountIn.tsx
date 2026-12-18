@@ -1,3 +1,4 @@
+import { Timer as ActionTimer } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { SpinnerField } from '../../ui/Inputs'
 import { SettingRow, SettingExplanation } from '../settings/SettingExplanation'
@@ -48,7 +49,7 @@ export function PracticeCountIn({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
           className="tool-primary"
           disabled={!left && (!s.duration || s.deferred || !!s.error || +tempo < 20 || +tempo > 300)}
           onClick={left ? cancel : start}
-        >
+        ><ActionTimer size={15} aria-hidden="true" className="action-symbol" />
           {left ? cn('取消倒数', 'Cancel count-in') : cn('倒数一小节后播放', 'Play after count-in')}
         </button>
       </ToolHeading>

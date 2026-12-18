@@ -1,3 +1,4 @@
+import { Server as ActionServer, MonitorSpeaker as ActionMonitorSpeaker, BookMarked as ActionBookMarked, X as ActionX, Unplug as ActionUnplug, PlugZap as ActionPlugZap, KeyRound as ActionKeyRound, Plug as ActionPlug, Search as ActionSearch, RefreshCw as ActionRefreshCw, SkipBack as ActionSkipBack, Play as ActionPlay, SkipForward as ActionSkipForward, Square as ActionSquare, FileOutput as ActionFileOutput, FileInput as ActionFileInput, GitMerge as ActionGitMerge } from 'lucide-react'
 import { LazyTail } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
 import { useState } from 'react'
@@ -50,27 +51,27 @@ export function HomePanel({ s, en, open, send }: Shared) {
                 set(i)
                 if (i === 1 && h.host) act('sessions')
               }}
-            >
+            >{[<ActionServer key="0" size={15} aria-hidden="true" className="action-symbol" />,<ActionMonitorSpeaker key="1" size={15} aria-hidden="true" className="action-symbol" />,<ActionBookMarked key="2" size={15} aria-hidden="true" className="action-symbol" />][i]}
               {v}
             </button>
           ))}
         </nav>
         <div className="body tool-body scroll">
           {h.busy && (
-            <button onClick={() => act('cancel')}>{cn('处理中，点击取消', 'Working · Cancel')}</button>
+            <button onClick={() => act('cancel')}><ActionX size={15} aria-hidden="true" className="action-symbol" />{cn('处理中，点击取消', 'Working · Cancel')}</button>
           )}
           {tab !== 2 && (
             <div className="media-actions">
               {h.host ? (
                 <>
                   <b>{h.host}</b>
-                  <button disabled={h.busy} onClick={() => act('disconnect')}>
+                  <button disabled={h.busy} onClick={() => act('disconnect')}><ActionUnplug size={15} aria-hidden="true" className="action-symbol" />
                     {cn('断开', 'Disconnect')}
                   </button>
                 </>
               ) : (
                 h.saved && (
-                  <button disabled={h.busy} onClick={() => act('reconnect')}>
+                  <button disabled={h.busy} onClick={() => act('reconnect')}><ActionPlugZap size={15} aria-hidden="true" className="action-symbol" />
                     {cn('连接已保存的服务器', 'Reconnect')}
                   </button>
                 )
@@ -85,7 +86,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                     confirm: cn('清除凭证', 'Forget credentials')
                   })
                   if (answer === 'confirm') act('forget')
-                }}>
+                }}><ActionKeyRound size={15} aria-hidden="true" className="action-symbol" />
                   {cn('清除保存的凭证', 'Forget credentials')}
                 </button>
               )}
@@ -138,7 +139,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                     'Remember this connection, replacing saved credentials'
                   )}
                 </label>
-                <button disabled={h.busy}>{cn('连接服务器', 'Connect')}</button>
+                <button disabled={h.busy}><ActionPlug size={15} aria-hidden="true" className="action-symbol" />{cn('连接服务器', 'Connect')}</button>
               </form>
             </>
           )}
@@ -157,7 +158,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   value={query}
                   onChange={(e) => search(e.target.value)}
                 />
-                <button disabled={h.busy}>{cn('搜索', 'Search')}</button>
+                <button disabled={h.busy}><ActionSearch size={15} aria-hidden="true" className="action-symbol" />{cn('搜索', 'Search')}</button>
               </form>
               <p>
                 {cn(
@@ -208,7 +209,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   'Control your own active devices. Commands affect playback on the selected device.'
                 )}
               </p>
-              <button disabled={!h.host || h.busy} onClick={() => act('sessions')}>
+              <button disabled={!h.host || h.busy} onClick={() => act('sessions')}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />
                 {h.host
                   ? cn('刷新设备', 'Refresh devices')
                   : cn('请先连接 Jellyfin', 'Connect to Jellyfin first')}
@@ -224,7 +225,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                         disabled={h.busy}
                         key={key}
                         onClick={() => act('remote', { value: device.id, key })}
-                      >
+                      >{[<ActionSkipBack key="0" size={15} aria-hidden="true" className="action-symbol" />,<ActionPlay key="1" size={15} aria-hidden="true" className="action-symbol" />,<ActionSkipForward key="2" size={15} aria-hidden="true" className="action-symbol" />,<ActionSquare key="3" size={15} aria-hidden="true" className="action-symbol" />][i]}
                         {en
                           ? ['Previous', 'Play / pause', 'Next', 'Stop'][i]
                           : ['上一首', '播放或暂停', '下一首', '停止'][i]}
@@ -244,13 +245,13 @@ export function HomePanel({ s, en, open, send }: Shared) {
                 )}
               </p>
               <div className="media-actions">
-                <button disabled={h.busy} onClick={() => act('export')}>
+                <button disabled={h.busy} onClick={() => act('export')}><ActionFileOutput size={15} aria-hidden="true" className="action-symbol" />
                   {cn('导出进度', 'Export progress')}
                 </button>
-                <button disabled={h.busy} onClick={() => act('preview')}>
+                <button disabled={h.busy} onClick={() => act('preview')}><ActionFileInput size={15} aria-hidden="true" className="action-symbol" />
                   {cn('预览导入', 'Preview import')}
                 </button>
-                {h.preview && <button onClick={() => act('dismiss')}>{cn('关闭预览', 'Dismiss')}</button>}
+                {h.preview && <button onClick={() => act('dismiss')}><ActionX size={15} aria-hidden="true" className="action-symbol" />{cn('关闭预览', 'Dismiss')}</button>}
               </div>
               {h.preview && !h.preview.length && <p>{cn('没有待合并的差异', 'No pending changes')}</p>}
               {h.preview?.map((p) => (
@@ -262,7 +263,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                       {p.marks}
                     </p>
                   </div>
-                  <button disabled={h.busy} onClick={() => act('merge', { value: p.key })}>
+                  <button disabled={h.busy} onClick={() => act('merge', { value: p.key })}><ActionGitMerge size={15} aria-hidden="true" className="action-symbol" />
                     {cn('采用进度并合并书签', 'Apply and merge')}
                   </button>
                 </div>

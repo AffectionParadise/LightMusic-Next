@@ -1,3 +1,4 @@
+import { Rss as ActionRss, X as ActionX, BellOff as ActionBellOff } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
 import { useState } from 'react'
 import { X, Download } from 'lucide-react'
@@ -60,7 +61,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
               aria-label="RSS / Atom"
               onChange={(e) => edit(e.target.value)}
             />
-            <button disabled={view?.busy} type="submit">
+            <button disabled={view?.busy} type="submit"><ActionRss size={15} aria-hidden="true" className="action-symbol" />
               {cn('订阅', 'Subscribe')}
             </button>
           </form>
@@ -85,7 +86,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
           {view?.busy && (
             <div className="media-actions">
               <span role="status">{cn('载入中…', 'Loading…')}</span>
-              <button onClick={() => act('cancel')}>{cn('取消', 'Cancel')}</button>
+              <button onClick={() => act('cancel')}><ActionX size={15} aria-hidden="true" className="action-symbol" />{cn('取消', 'Cancel')}</button>
             </div>
           )}
           {view?.feeds.map((f) => (
@@ -113,7 +114,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   })
                   if (answer === 'confirm') act('remove', f.id)
                 }}
-              >
+              ><ActionBellOff size={15} aria-hidden="true" className="action-symbol" />
                 {cn('取消订阅', 'Unsubscribe')}
               </button>
             </div>

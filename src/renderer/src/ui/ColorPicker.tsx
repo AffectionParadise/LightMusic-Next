@@ -1,3 +1,4 @@
+import { X as ActionX, Check as ActionCheck } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronRight, Palette, Pipette, RotateCcw, X } from 'lucide-react'
@@ -302,10 +303,10 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
                 ? cn('请输入 3 或 6 位十六进制色值', 'Use 3 or 6 hex digits')
                 : cn('超出范围或格式有误', 'Invalid channel value'))}
           </span>
-          <button type="button" onClick={close}>
+          <button type="button" onClick={close}><ActionX size={15} aria-hidden="true" className="action-symbol" />
             {cn('取消', 'Cancel')}
           </button>
-          <button type="button" className="color-confirm" disabled={invalid} onClick={confirm}>
+          <button type="button" className="color-confirm" disabled={invalid} onClick={confirm}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
             {cn('选定颜色', 'Choose color')}
           </button>
         </div>

@@ -1,3 +1,4 @@
+import { X as ActionX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -385,7 +386,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
         ) : (
           <span className="source-preference">{cn('仅对本次播放生效', 'For this track only')}</span>
         )}
-        <button className="pill" onClick={() => open('info')}>
+        <button className="pill" onClick={() => open('info')}><ActionX size={15} aria-hidden="true" className="action-symbol" />
           {cn('取消', 'Cancel')}
         </button>
         <button

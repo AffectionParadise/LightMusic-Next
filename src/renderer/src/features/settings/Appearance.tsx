@@ -1,3 +1,4 @@
+import { ImagePlus as ActionImagePlus } from 'lucide-react'
 import { helpTip } from './settingHelp'
 import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
 import { version, devDependencies } from '../../../../../package.json'
@@ -375,7 +376,7 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
         className="pill"
         {...helpTip('wallpaper', en)}
         onClick={() => send({ type: 'wallpaper', id: key })}
-      >
+      ><ActionImagePlus size={15} aria-hidden="true" className="action-symbol" />
         {fields.choosePicture}
       </button>
       <SettingRow pref="texture" title={fields.texture} en={en}>

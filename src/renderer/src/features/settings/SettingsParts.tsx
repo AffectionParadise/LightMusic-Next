@@ -1,3 +1,4 @@
+import { FolderOpen as ActionFolderOpen, RotateCcw as ActionRotateCcw } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
 import { parseReadings, type ReadingMode } from '../../../../core/japanese'
 import { helpTip } from './settingHelp'
@@ -253,11 +254,11 @@ function CacheFolder({ en }: { en: boolean }) {
         en={en}
         action={
           <div className="row">
-            <button className="pill" onClick={() => void request('chooseCacheFolder')}>
+            <button className="pill" onClick={() => void request('chooseCacheFolder')}><ActionFolderOpen size={15} aria-hidden="true" className="action-symbol" />
               {en ? 'Choose' : '选择目录'}
             </button>
             {(location?.custom || location?.unavailable) && (
-              <button className="pill" onClick={() => void request('defaultCacheFolder')}>
+              <button className="pill" onClick={() => void request('defaultCacheFolder')}><ActionRotateCcw size={15} aria-hidden="true" className="action-symbol" />
                 {en ? 'Reset' : '恢复默认'}
               </button>
             )}

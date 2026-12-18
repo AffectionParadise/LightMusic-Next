@@ -1,3 +1,4 @@
+import { MapPin as ActionMapPin, Crosshair as ActionCrosshair, RotateCcw as ActionRotateCcw, Repeat1 as ActionRepeat1, CircleOff as ActionCircleOff, FileInput as ActionFileInput, StepBack as ActionStepBack, Repeat as ActionRepeat, Cpu as ActionCpu, Trash2 as ActionTrash2, Download as ActionDownload, X as ActionX, AudioLines as ActionAudioLines, Split as ActionSplit, ScanText as ActionScanText } from 'lucide-react'
 import { AssCanvas } from '../lyrics/AssCanvas'
 import { streamStatus } from '../video/movie'
 import { media } from '../../audio/audio'
@@ -325,7 +326,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                     change={adjust}
                     placeholder={cn('对应字幕秒数', 'Cue seconds')}
                   />
-                  <button disabled={!validCue} onClick={() => setAnchor({ media: time, caption: +target })}>
+                  <button disabled={!validCue} onClick={() => setAnchor({ media: time, caption: +target })}><ActionMapPin size={15} aria-hidden="true" className="action-symbol" />
                     {anchor ? cn('首点 ', 'First ') + fmt(anchor.media) : cn('标记首点', 'Set point 1')}
                   </button>
                   <button
@@ -335,7 +336,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                       cmd('offset', offset)
                       setAnchor(undefined)
                     }}
-                  >
+                  ><ActionCrosshair size={15} aria-hidden="true" className="action-symbol" />
                     {cn('按当前点校准', 'Align to point 2')}
                   </button>
                   <button
@@ -346,7 +347,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                       setAnchor(undefined)
                       adjust('')
                     }}
-                  >
+                  ><ActionRotateCcw size={15} aria-hidden="true" className="action-symbol" />
                     {cn('复位', 'Reset')}
                   </button>
                 </div>
@@ -368,7 +369,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
               <section className="tool-section">
                 <ToolHeading pref="practiceLoop" title={cn('片段循环', 'A–B loop')} en={en}>
                   {!t.video && (
-                    <button {...helpTip('practiceLine', en)} onClick={() => cmd('repeatLine')}>
+                    <button {...helpTip('practiceLine', en)} onClick={() => cmd('repeatLine')}><ActionRepeat1 size={15} aria-hidden="true" className="action-symbol" />
                       {cn('循环当前歌词', 'Repeat line')}
                     </button>
                   )}
@@ -376,7 +377,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                     {...helpTip('loopClear', en)}
                     disabled={tools.a == null}
                     onClick={() => cmd('clearLoop')}
-                  >
+                  ><ActionCircleOff size={15} aria-hidden="true" className="action-symbol" />
                     {cn('清除循环', 'Clear loop')}
                   </button>
                 </ToolHeading>
@@ -435,7 +436,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
               ) : (
                 <>
                   <ToolHeading pref="playbackChapters" title={cn('章节列表', 'Chapter list')} en={en}>
-                    <button onClick={() => cmd('importChapters')}>
+                    <button onClick={() => cmd('importChapters')}><ActionFileInput size={15} aria-hidden="true" className="action-symbol" />
                       {cn('导入章节', 'Import chapters')}
                     </button>
                   </ToolHeading>
@@ -476,7 +477,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                     {fmt(x.time)} <b>{x.label}</b>
                   </button>
                   {tab === 'chapters' && x.pregap != null && (
-                    <button onClick={() => seek(x.pregap!)}>{cn('前间隙', 'Pregap')}</button>
+                    <button onClick={() => seek(x.pregap!)}><ActionStepBack size={15} aria-hidden="true" className="action-symbol" />{cn('前间隙', 'Pregap')}</button>
                   )}
                   {tab === 'chapters' && (
                     <button
@@ -487,7 +488,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                           ? cmd('clearLoop')
                           : cmd('chapterLoop', x.time)
                       }
-                    >
+                    ><ActionRepeat size={15} aria-hidden="true" className="action-symbol" />
                       {cn('循环本章', 'Loop chapter')}
                     </button>
                   )}
@@ -590,7 +591,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                         en={en}
                       />
                       <div className="media-actions">
-                        <button aria-pressed={!n.speechModel} onClick={() => cmd('speechModel', 0, '')}>
+                        <button aria-pressed={!n.speechModel} onClick={() => cmd('speechModel', 0, '')}><ActionCpu size={15} aria-hidden="true" className="action-symbol" />
                           {cn('环境变量模型', 'Configured model')}
                         </button>
                         {tools.offline?.models?.map((m) =>
@@ -602,12 +603,12 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                               >
                                 {m.name}
                               </button>
-                              <button onClick={() => cmd('removeModel', 0, m.name)}>
+                              <button onClick={() => cmd('removeModel', 0, m.name)}><ActionTrash2 size={15} aria-hidden="true" className="action-symbol" />
                                 {cn('移除', 'Remove')} {m.name}
                               </button>
                             </div>
                           ) : (
-                            <button key={m.name} onClick={() => cmd('installModel', 0, m.name)}>
+                            <button key={m.name} onClick={() => cmd('installModel', 0, m.name)}><ActionDownload size={15} aria-hidden="true" className="action-symbol" />
                               {cn('下载', 'Download')} {m.name} · {m.mb} MB
                             </button>
                           )
@@ -632,7 +633,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                   {tools.processing ? (
                     <div className="media-actions">
                       <span role="status">{tools.processing}</span>
-                      <button onClick={() => cmd('cancelProcessing')}>{cn('取消处理', 'Cancel')}</button>
+                      <button onClick={() => cmd('cancelProcessing')}><ActionX size={15} aria-hidden="true" className="action-symbol" />{cn('取消处理', 'Cancel')}</button>
                     </div>
                   ) : (
                     <>
@@ -643,7 +644,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                             title="Whisper"
                             en={en}
                             action={
-                              <button disabled={!tools.offline?.speech} onClick={() => cmd('speech')}>
+                              <button disabled={!tools.offline?.speech} onClick={() => cmd('speech')}><ActionAudioLines size={15} aria-hidden="true" className="action-symbol" />
                                 {cn('语音转录', 'Transcribe')}
                               </button>
                             }
@@ -653,7 +654,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                             title="Demucs"
                             en={en}
                             action={
-                              <button disabled={!tools.offline?.stems} onClick={() => cmd('stems')}>
+                              <button disabled={!tools.offline?.stems} onClick={() => cmd('stems')}><ActionSplit size={15} aria-hidden="true" className="action-symbol" />
                                 {cn('导出人声和伴奏', 'Export stems')}
                               </button>
                             }
@@ -669,7 +670,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                             <button
                               disabled={!tools.offline?.ocr || tools.primary < 0}
                               onClick={() => cmd('ocr')}
-                            >
+                            ><ActionScanText size={15} aria-hidden="true" className="action-symbol" />
                               {cn('位图转文字', 'Bitmap OCR')}
                             </button>
                           }

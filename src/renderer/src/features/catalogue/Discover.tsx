@@ -1,3 +1,4 @@
+import { ListFilter as ActionListFilter, RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { localizedCount } from '../../../../shared/playCount'
@@ -978,7 +979,7 @@ function Station({
         </strong>
         {result?.ended&&<>
         <span role="status" className="lookup-count">{cn('已加载 ','Loaded ')}{result.items.length+result.songs.length}{result.source==='ALL'&&' · '+result.responded+cn(' 源',' sources')}</span>
-        {result.source==='ALL'&&<button className="link" aria-pressed={!!result.originalOrder} disabled={loading} onClick={()=>void load(result.kind,result.term,1,result.name,false,result.source,false,result.programCategory,undefined,!result.originalOrder)}>{result.originalOrder?cn('原顺序','Original'):cn('相关度','Relevance')}</button>}
+        {result.source==='ALL'&&<button className="link" aria-pressed={!!result.originalOrder} disabled={loading} onClick={()=>void load(result.kind,result.term,1,result.name,false,result.source,false,result.programCategory,undefined,!result.originalOrder)}><ActionListFilter size={15} aria-hidden="true" className="action-symbol" />{result.originalOrder?cn('原顺序','Original'):cn('相关度','Relevance')}</button>}
         </>}
         {result?.kind === 'programSearch' && !!result.categories?.length && (
           <select
@@ -1073,7 +1074,7 @@ function Station({
           </select>
         )}
         {msg && (
-          <button className="pill" onClick={attempt}>
+          <button className="pill" onClick={attempt}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />
             {cn('重试', 'Retry')}
           </button>
         )}

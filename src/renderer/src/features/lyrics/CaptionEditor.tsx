@@ -1,3 +1,4 @@
+import { Undo2 as ActionUndo2, LocateFixed as ActionLocateFixed, Check as ActionCheck } from 'lucide-react'
 import { useEffect, useState, useMemo } from 'react'
 import type { SubtitleRow } from '../../../../shared/playbackTools'
 import type { Shared } from '../../App'
@@ -91,7 +92,7 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
           <button
             disabled={!tools.undoCount}
             onClick={() => send({ type: 'playbackTools', session: s.session, action: 'undoCaption' })}
-          >
+          ><ActionUndo2 size={15} aria-hidden="true" className="action-symbol" />
             {cn('撤销', 'Undo')} · {tools.undoCount || 0}
           </button>
         </div>
@@ -166,10 +167,10 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
                     (n.scale || 1)
                   send({ type: 'seek', time: Math.max(0, time), session: s.session })
                 }}
-              >
+              ><ActionLocateFixed size={15} aria-hidden="true" className="action-symbol" />
                 {cn('跳转', 'Seek')}
               </button>
-              <button type="submit" className="tool-primary">
+              <button type="submit" className="tool-primary"><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
                 {cn('应用', 'Apply')}
               </button>
             </div>

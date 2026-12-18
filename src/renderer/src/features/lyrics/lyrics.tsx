@@ -1,3 +1,4 @@
+import { FileMusic as ActionFileMusic } from 'lucide-react'
 import {
   createContext,
   memo,
@@ -661,7 +662,7 @@ export function Lyrics({
           {s.loadingLyrics ? cn('正在加载歌词…', 'Loading lyrics…') : cn('暂无歌词', 'No lyrics available')}
         </span>
         {track && (
-          <button className="pill" onClick={() => send({ type: 'openLyrics' })}>
+          <button className="pill" onClick={() => send({ type: 'openLyrics' })}><ActionFileMusic size={15} aria-hidden="true" className="action-symbol" />
             {cn('打开歌词文件', 'Open lyrics file')}
           </button>
         )}

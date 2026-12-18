@@ -1,3 +1,4 @@
+import { ListFilter as ActionListFilter } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -763,7 +764,7 @@ export function DownloadList({ s, en, send }: Props) {
                 change('all')
                 search('')
               }}
-            >
+            ><ActionListFilter size={15} aria-hidden="true" className="action-symbol" />
               {cn('查看全部任务', 'Show all downloads')}
             </button>
           </div>

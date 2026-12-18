@@ -1,3 +1,4 @@
+import { Music2 as ActionMusic2, Clapperboard as ActionClapperboard, Check as ActionCheck, X as ActionX } from 'lucide-react'
 import { ResourceButton } from '../../ui/ResourceTools'
 import { FolderPlus as RootAdd, FolderSync as RootScan, FolderMinus as RootRemove } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
@@ -1311,7 +1312,7 @@ export function Options({
                               <button
                                 className="folder-path"
                                 onClick={() => send({ type: 'downloadFolder' })}
-                              >
+                              ><ActionMusic2 size={15} aria-hidden="true" className="action-symbol" />
                                 {cn('音频和歌词', 'Audio and lyrics')} · {s.downloadDestination || '…'}
                               </button>
                             </div>
@@ -1326,7 +1327,7 @@ export function Options({
                                 <Icon name="videoFolder" />
                                 {cn('选择 MV 下载位置', 'Choose MV folder')}
                               </button>
-                              <button className="folder-path" onClick={() => send({ type: 'videoFolder' })}>
+                              <button className="folder-path" onClick={() => send({ type: 'videoFolder' })}><ActionClapperboard size={15} aria-hidden="true" className="action-symbol" />
                                 MV · {s.videoDestination || cn('跟随音频目录', 'Same as audio')}
                               </button>
                               {s.videoDestination && (
@@ -1672,7 +1673,7 @@ export function Options({
               <RotateCcw size={16} aria-hidden />
               {cn('恢复默认', 'Reset')}
             </button>
-            <button className="pill primary" onClick={close}>
+            <button className="pill primary" onClick={close}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
               {cn('完成', 'Done')}
             </button>
           </div>
@@ -1691,14 +1692,14 @@ export function Options({
               <RotateCcw size={16} aria-hidden />
               {cn('还原设置', 'Revert')}
             </button>
-            <button className="pill primary" onClick={close}>
+            <button className="pill primary" onClick={close}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
               {cn('完成', 'Done')}
             </button>
           </div>
         )}
         {kind === 'theme' && draft && (
           <div className="end">
-            <button className="pill" onClick={() => preview('')}>
+            <button className="pill" onClick={() => preview('')}><ActionX size={15} aria-hidden="true" className="action-symbol" />
               {cn('取消', 'Cancel')}
             </button>
             <button

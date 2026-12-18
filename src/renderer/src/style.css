@@ -1675,3 +1675,14 @@ main.system-material {
   width: 100%;
   -webkit-app-region: no-drag;
 }
+
+/* Text actions keep their accessible labels. Numeric controls stay compact. */
+button > svg.action-symbol {
+  display: inline-block;
+  flex: none;
+  width: 1.04em;
+  height: 1.04em;
+  vertical-align: -0.16em;
+  margin-inline-end: 0.32em;
+  pointer-events: none;
+}

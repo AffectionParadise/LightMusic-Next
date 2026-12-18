@@ -1,3 +1,4 @@
+import { ChartNoAxesColumn as ActionChartNoAxesColumn } from 'lucide-react'
 import { SettingExplanation } from '../settings/SettingExplanation'
 import { eqPresets, graphicPreset } from '../../../../shared/eqPresets'
 import { MenuButton } from '../../ui/Popups'
@@ -414,7 +415,7 @@ export function Equalizer({
         >
           <span>{cn('频率响应', 'Response')} · dB</span>
           {!p.reduce && !p.powerSave && (
-            <button aria-pressed={spectrum} onClick={() => display(!spectrum)}>
+            <button aria-pressed={spectrum} onClick={() => display(!spectrum)}><ActionChartNoAxesColumn size={15} aria-hidden="true" className="action-symbol" />
               {cn('播放频谱', 'Spectrum')}
             </button>
           )}

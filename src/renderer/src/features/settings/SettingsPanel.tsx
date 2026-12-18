@@ -1,3 +1,4 @@
+import { Import as ActionImport, Type as ActionType, PanelsTopLeft as ActionPanelsTopLeft, Captions as ActionCaptions } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
 import { Disclosure } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
@@ -507,10 +508,10 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
       <section className="type-library">
         <div className="type-toolbar">
           <div role="group" aria-label={cn('字体来源', 'Font source')}>
-            <button disabled={busy} aria-pressed={!system} onClick={() => tab(false)}>
+            <button disabled={busy} aria-pressed={!system} onClick={() => tab(false)}><ActionImport size={15} aria-hidden="true" className="action-symbol" />
               {cn('已导入', 'Imported')} · {files.length}
             </button>
-            <button disabled={busy} aria-pressed={system} onClick={() => tab(true)}>
+            <button disabled={busy} aria-pressed={system} onClick={() => tab(true)}><ActionType size={15} aria-hidden="true" className="action-symbol" />
               {cn('系统字体', 'System fonts')}
               {families.length ? ' · ' + families.length : ''}
             </button>
@@ -561,14 +562,14 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
                   disabled={busy}
                   aria-pressed={p.uiFont === f.key}
                   onClick={() => set({ uiFont: f.key })}
-                >
+                ><ActionPanelsTopLeft size={15} aria-hidden="true" className="action-symbol" />
                   {cn('界面', 'UI')}
                 </button>
                 <button
                   disabled={busy}
                   aria-pressed={p.lyricFont === f.key}
                   onClick={() => set({ lyricFont: f.key })}
-                >
+                ><ActionCaptions size={15} aria-hidden="true" className="action-symbol" />
                   {cn('歌词', 'Lyrics')}
                 </button>
                 {!system && (

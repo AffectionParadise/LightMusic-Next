@@ -1,3 +1,4 @@
+import { Undo2 as ActionUndo2, Eraser as ActionEraser, X as ActionX } from 'lucide-react'
 import { ImagePlus, ImageMinus, RotateCcw, Save, FolderOpen, Disc3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { duration, type TagPatch, type Track } from '../../../../shared/model'
@@ -213,9 +214,9 @@ export function Tags({
                             {patch[key] !== undefined ? ' •' : ''}
                           </span>
                           {patch[key] !== undefined ? (
-                            <button onClick={() => change(key)}>{cn('还原', 'Reset')}</button>
+                            <button onClick={() => change(key)}><ActionUndo2 size={15} aria-hidden="true" className="action-symbol" />{cn('还原', 'Reset')}</button>
                           ) : (
-                            mixed && <button onClick={() => change(key, '')}>{cn('清空', 'Clear')}</button>
+                            mixed && <button onClick={() => change(key, '')}><ActionEraser size={15} aria-hidden="true" className="action-symbol" />{cn('清空', 'Clear')}</button>
                           )}
                         </div>
                         {tab === 2 ? (
@@ -241,7 +242,7 @@ export function Tags({
                     'Only edited fields are saved. Originals are backed up.'
                   )}
           </small>
-          <button className="pill" onClick={close}>
+          <button className="pill" onClick={close}><ActionX size={15} aria-hidden="true" className="action-symbol" />
             {cn('取消', 'Cancel')}
           </button>
           <button

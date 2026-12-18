@@ -1,3 +1,4 @@
+import { ListPlus as ActionListPlus, X as ActionX, Check as ActionCheck } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArchiveRestore,
@@ -256,7 +257,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
               ))}
               {items.length > limit && (
                 <li>
-                  <button type="button" onClick={() => show(limit + 50)}>
+                  <button type="button" onClick={() => show(limit + 50)}><ActionListPlus size={15} aria-hidden="true" className="action-symbol" />
                     {tr(
                       '显示更多（剩余 ' + (items.length - limit) + ' 项）',
                       'Show more (' + (items.length - limit) + ' left)'
@@ -327,7 +328,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           {offerInferred && lyricOption(true)}
         </div>
         <div className="decision-actions">
-          <button ref={safe} type="button" data-answer="cancel" onClick={cancel}>
+          <button ref={safe} type="button" data-answer="cancel" onClick={cancel}><ActionX size={15} aria-hidden="true" className="action-symbol" />
             {spec.cancel || (confirm ? tr('取消', 'Cancel') : tr('知道了', 'OK'))}
           </button>
           {spec.alternate && (
@@ -341,7 +342,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
               data-answer={answer === 'skipDesigns' ? 'confirm' : answer}
               aria-live="polite"
               onClick={() => finish(answer)}
-            >
+            ><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
               {trash ? tr('移到回收站', 'Move to trash') : confirm}
             </button>
           )}
