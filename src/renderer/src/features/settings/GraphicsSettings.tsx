@@ -1,0 +1,402 @@
+import { useEffect, useRef, useState } from 'react'
+import { Activity, Check, Gauge, Leaf, Sparkles, Square, RotateCcw } from 'lucide-react'
+import { graphicsDefaults, pixelScales, renderRates } from '../../../../shared/graphics'
+import { defaults, type Prefs } from '../../../../shared/model'
+import type { Shared } from '../../App'
+import { useMotion } from '../../lib/useMotion'
+import type { SettingSection } from './SettingsPanel'
+import { SettingRow } from './SettingExplanation'
+import { StageCheck } from './StageCheck'
+import './graphics.css'
+
+type Props = Pick<Shared, 's' | 'set' | 'en'>
+type Sample = { fps: number; p95: number; slow: number }
+const presets = [
+  {
+    zh: '节能',
+    en: 'Eco',
+    icon: Leaf,
+    settings: { visualizerFps: 30, lyricRenderScale: 0.75, lyricAntialias: 'off', powerSave: true }
+  },
+  {
+    zh: '均衡',
+    en: 'Balanced',
+    icon: Gauge,
+    settings: { visualizerFps: 60, lyricRenderScale: 1, lyricAntialias: 'auto', powerSave: false }
+  },
+  {
+    zh: '精细',
+    en: 'Detail',
+    icon: Sparkles,
+    settings: { visualizerFps: 120, lyricRenderScale: 1.5, lyricAntialias: 'on', powerSave: false }
+  }
+]
+
+// A short, local frame-pacing test. Never start a second music player or
+// install a persistent FPS observer in the rendering path.
+function FrameCheck({
+  en,
+  scale,
+  running,
+  run,
+  disabled
+}: {
+  en: boolean
+  scale: number
+  running: boolean
+  run: (next: boolean) => void
+  disabled: boolean
+}) {
+  const [result, finish] = useState<Sample>()
+  const ref = useRef<HTMLCanvasElement>(null)
+  const cn = (zh: string, enText: string) => (en ? enText : zh)
+  useEffect(() => {
+    if (!running) return
+    const canvas = ref.current!
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      run(false)
+      return
+    }
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight
+    const factor = Math.min(devicePixelRatio, 2) * scale
+    canvas.width = Math.ceil(width * factor)
+    canvas.height = Math.ceil(height * factor)
+    ctx.scale(factor, factor)
+    let id = 0,
+      start = 0,
+      last = 0
+    const intervals: number[] = []
+    function frame(now: number) {
+      if (!start) start = now
+      if (last) intervals.push(now - last)
+      last = now
+      const elapsed = now - start
+      const g = ctx!.createLinearGradient(0, 0, width, height)
+      g.addColorStop(0, '#284760')
+      g.addColorStop(1, '#462f61')
+      ctx!.fillStyle = g
+      ctx!.fillRect(0, 0, width, height)
+      for (let i = 0; i < 6; i++) {
+        const x = width * (0.5 + 0.52 * Math.sin(elapsed / 840 + i * 1.9))
+        const y = height * (0.5 + 0.5 * Math.cos(elapsed / 480 + i))
+        const halo = ctx!.createRadialGradient(x, y, 0, x, y, height * 1.75)
+        halo.addColorStop(0, i % 2 ? '#708af08a' : '#46ceb791')
+        halo.addColorStop(1, '#652e8b00')
+        ctx!.fillStyle = halo
+        ctx!.fillRect(0, 0, width, height)
+      }
+      ctx!.fillStyle = '#fff'
+      ctx!.font = '600 15px system-ui'
+      ctx!.textAlign = 'center'
+      ctx!.fillText(Math.round(Math.min(100, elapsed / 30)) + '%', width / 2, height / 2 + 5)
+      ctx!.fillRect(0, height - 3, (width * elapsed) / 3000, 3)
+      if (elapsed < 3000) {
+        id = requestAnimationFrame(frame)
+        return
+      }
+      intervals.sort((a, b) => a - b)
+      finish({
+        fps: Math.round((1000 * intervals.length) / elapsed),
+        p95: Math.round(intervals[Math.ceil(intervals.length * 0.95) - 1]),
+        slow: intervals.filter((t) => t > 1000 / 30).length
+      })
+      run(false)
+    }
+    function stop() {
+      if (document.hidden) run(false)
+    }
+    document.addEventListener('visibilitychange', stop)
+    const unsubscribe = window.light.onMainVisible((visible) => {
+      if (!visible) run(false)
+    })
+    id = requestAnimationFrame(frame)
+    return () => {
+      unsubscribe()
+      cancelAnimationFrame(id)
+      document.removeEventListener('visibilitychange', stop)
+    }
+  }, [running, scale, run])
+  return (
+    <div className="graphics-check">
+      <div className="graphics-actions">
+        <div>
+          <strong>{cn('流畅度检测', 'Frame pacing test')}</strong>
+          <p>
+            {cn(
+              '用 3 秒渐变动画测量当前窗口，结果仅供本机对比。',
+              'Compare this window using a three-second animation.'
+            )}
+          </p>
+        </div>
+        <button
+          className="pill"
+          disabled={disabled}
+          onClick={() => {
+            finish(undefined)
+            run(!running)
+          }}
+        >
+          {running ? <Square size={15} /> : <Activity size={15} />}
+          {running ? cn('停止', 'Stop') : result ? cn('重新检测', 'Run again') : cn('开始检测', 'Run test')}
+        </button>
+      </div>
+      {running && <canvas ref={ref} aria-hidden="true" />}
+      <div aria-live="polite">
+        {result && (
+          <div className="graphics-metrics">
+            <div>
+              <strong>{result.fps} FPS</strong>
+              <small>{cn('平均帧率', 'Average')}</small>
+            </div>
+            <div>
+              <strong>{result.p95} ms</strong>
+              <small>{cn('帧间隔 P95', 'Frame time P95')}</small>
+            </div>
+            <div>
+              <strong>{result.slow}</strong>
+              <small>{cn('超过 33 ms', 'Over 33 ms')}</small>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Presets({ s, en, set }: Props) {
+  const p = s.prefs,
+    motion = useMotion(p)
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const [quick, run] = useState(false)
+  const [testing, busy] = useState(false)
+  const active = presets.find((item) =>
+    Object.entries(item.settings).every(([key, value]) => p[key as keyof Prefs] === value)
+  )
+  return (
+    <>
+      <div className="graphics-presets">
+        {presets.map(({ zh, en: english, icon: Icon, settings }) => (
+          <button key={zh} type="button" aria-pressed={active?.zh === zh} onClick={() => set(settings)}>
+            <span>
+              <Icon size={17} />
+              {cn(zh, english)}
+              {active?.zh === zh && <Check size={15} />}
+            </span>
+            <small>
+              {settings.visualizerFps} FPS · {settings.lyricRenderScale}×
+            </small>
+          </button>
+        ))}
+      </div>
+      <p className="graphics-caption">
+        {cn(
+          '只调整节能模式、Folia 帧率、分辨率和抗锯齿。',
+          'Changes power saving, Folia frame rate, resolution and antialiasing only.'
+        )}
+      </p>
+      <div className="graphics-state" role="status">
+        <span>{active ? cn(active.zh, active.en) : cn('自定义', 'Custom')}</span>
+        {motion.lyrics
+          ? cn('静态歌词', 'Static lyrics')
+          : motion.fps
+            ? cn('舞台上限 ', 'Stage cap ') + motion.fps + ' FPS'
+            : cn('舞台跟随屏幕刷新率', 'Stage follows display')}
+        {' · ' + p.lyricRenderScale + '×'}
+      </div>
+      <FrameCheck
+        key={p.lyricRenderScale}
+        en={en}
+        scale={p.lyricRenderScale}
+        running={quick}
+        run={run}
+        disabled={testing}
+      />
+      <StageCheck s={s} en={en} set={set} disabled={quick} busy={busy} />
+    </>
+  )
+}
+
+export function graphicsSections({ s, en, set }: Props): SettingSection[] {
+  const p = s.prefs
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const windows = !!s.nativeOutput
+  const mac = /Macintosh/.test(navigator.userAgent)
+  const flag = (pref: keyof Prefs, zh: string, english: string) => (
+    <SettingRow pref={pref} title={cn(zh, english)} en={en}>
+      <input type="checkbox" checked={!!p[pref]} onChange={(e) => set({ [pref]: e.target.checked })} />
+    </SettingRow>
+  )
+  function choice(pref: keyof Prefs, zh: string, english: string, values: [string | number, string][]) {
+    const title = cn(zh, english)
+    return (
+      <SettingRow pref={pref} title={title} en={en}>
+        <select
+          aria-label={title}
+          value={String(p[pref])}
+          onChange={(e) =>
+            set({ [pref]: typeof p[pref] === 'number' ? Number(e.target.value) : e.target.value })
+          }
+        >
+          {values.map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </SettingRow>
+    )
+  }
+  const auto: [string, string][] = [
+    ['auto', cn('自动', 'Auto')],
+    ['on', cn('开启', 'On')],
+    ['off', cn('关闭', 'Off')]
+  ]
+  return [
+    {
+      title: cn('性能概览', 'Performance'),
+      keywords:
+        'Folia 舞台对比 凝彩 性能建议 comparison 流畅度检测 性能检测 快速预设 节能 均衡 精细 帧率 Performance check benchmark presets FPS',
+      body: <Presets s={s} en={en} set={set} />
+    },
+    {
+      title: cn('渲染质量', 'Rendering'),
+      keywords:
+        'Folia 分辨率 清晰度 帧率上限 抗锯齿 Linux 卡死 光辉 画质 静态模式 FPS quality antialias resolution',
+      body: (
+        <>
+          {flag('powerSave', '节能模式', 'Power saving')}
+          {flag('staticLyrics', '静态歌词模式', 'Static lyrics')}
+          {choice(
+            'visualizerFps',
+            'Folia 帧率上限',
+            'Folia frame rate',
+            renderRates.map((n) => [n, n ? n + ' FPS' : cn('跟随屏幕', 'Display rate')])
+          )}
+          {choice(
+            'lyricRenderScale',
+            '歌词画布分辨率',
+            'Lyric resolution',
+            pixelScales.map((n) => [n, n + '×'])
+          )}
+          {choice('lyricAntialias', '歌词抗锯齿', 'Lyric antialiasing', auto)}
+          {choice('glowQuantize', '歌词发光兼容模式', 'Glow compatibility', auto)}
+          <p className="graphics-caption">
+            {cn(
+              '画布选项适用于支持它们的 Folia 样式。样式内单独指定的画质优先。',
+              'Compatible Folia styles can override these canvas defaults.'
+            )}
+          </p>
+        </>
+      )
+    },
+    {
+      title: cn('降低动态效果', 'Reduce motion'),
+      keywords: '系统 跟随系统 减少动画 弹窗 封面 过渡 列表 交互 motion accessibility scroll cover',
+      body: (
+        <>
+          {flag('followSystemMotion', '跟随系统减少动画', 'Follow system motion')}
+          {flag('reduce', '减少动画', 'Reduce motion')}
+          <MotionNote p={p} en={en} />
+          {flag('reduceListMotion', '减少列表动画', 'Reduce list motion')}
+          {flag('reduceOverlays', '减少页面与弹窗过渡', 'Reduce page and popup motion')}
+          {flag('reduceCollections', '减少封面切换动画', 'Reduce cover motion')}
+          {flag('reduceBackground', '停止动态背景', 'Freeze all backgrounds')}
+          {flag('stillHome', '仅停用主页动态背景', 'Freeze home background')}
+          {flag('reduceFeedback', '减少控件反馈动画', 'Reduce control motion')}
+          {flag('reduceSettingsScroll', '设置页即时定位', 'Jump to settings instantly')}
+        </>
+      )
+    },
+    {
+      title: cn('系统与后台', 'System & background'),
+      keywords: 'GPU 显卡 集成 独立 背景节流 后台 限速 系统材质 毛玻璃 Windows Mica Acrylic GPU throttling',
+      body: (
+        <>
+          {flag('backgroundThrottling', '允许后台节流', 'Allow background throttling')}
+          {windows &&
+            choice('gpuPreference', '渲染显卡', 'Graphics processor', [
+              ['auto', cn('系统默认', 'System default')],
+              ['low-power', cn('节能优先', 'Power saving')],
+              ['high-performance', cn('高性能优先', 'High performance')]
+            ])}
+          {windows && (s.gpuSaveFailed || p.gpuPreference !== s.startupGpu) && (
+            <p className="graphics-caption" role="status">
+              {s.gpuSaveFailed
+                ? cn(
+                    '显卡偏好未写入启动配置，请检查本机资料目录。',
+                    'Unable to save GPU selection. Check your profile folder.'
+                  )
+                : cn(
+                    '退出应用并重新打开后生效。系统显卡设置可能优先。',
+                    'Quit and reopen to apply. System settings may take priority.'
+                  )}
+            </p>
+          )}
+          {(windows || mac) &&
+            choice(
+              'material',
+              '系统背景材质',
+              'Window material',
+              windows
+                ? [
+                    ['none', cn('关闭', 'Off')],
+                    ['mica', 'Mica'],
+                    ['acrylic', 'Acrylic']
+                  ]
+                : [
+                    ['none', cn('关闭', 'Off')],
+                    ['acrylic', cn('原生模糊', 'Vibrancy')]
+                  ]
+            )}
+          {(windows || mac) && p.material !== 'none' && (
+            <p className="graphics-caption">
+              {s.materialActive
+                ? cn('系统材质已启用，关闭后显示应用背景。', 'System material replaces the app background.')
+                : cn(
+                    '当前系统未启用该材质，已保留应用背景。',
+                    'Material unavailable. Using the app background.'
+                  )}
+            </p>
+          )}
+          <div className="graphics-reset">
+            <button
+              className="pill"
+              onClick={() =>
+                set({
+                  ...graphicsDefaults,
+                  reduce: false,
+                  reduceListMotion: false,
+                  powerSave: false,
+                  material: defaults.material
+                })
+              }
+            >
+              <RotateCcw size={15} />
+              {cn('恢复本页默认值', 'Reset this page')}
+            </button>
+          </div>
+        </>
+      )
+    }
+  ]
+}
+function MotionNote({ p, en }: { p: Prefs; en: boolean }) {
+  const m = useMotion(p)
+  return (
+    <p className="graphics-caption" role="status">
+      {m.forced
+        ? en
+          ? 'The system is reducing motion. Your choices below are saved.'
+          : '系统正在减少动画。下方的个别偏好仍会保存。'
+        : m.reduce
+          ? en
+            ? 'Reduce motion overrides individual switches.'
+            : '已全局减少动画，下方偏好在关闭全局开关后生效。'
+          : en
+            ? 'Choose which parts of the interface move less.'
+            : '可单独选择需要减少动画的区域。'}
+    </p>
+  )
+}

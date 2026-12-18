@@ -1,0 +1,272 @@
+// Exercise the real settings page, primary window and isolated Folia document.
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import assert from 'node:assert/strict'
+
+const profile = mkdtempSync(join(tmpdir(), 'lm-motion-'))
+const shots = resolve('.scratch/runs/graphics')
+mkdirSync(shots, { recursive: true })
+writeFileSync(
+  join(profile, 'library.json'),
+  JSON.stringify({ version: 1, lists: [], data: {}, prefs: { autoCheckUpdates: false } })
+)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const launch = () => electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+const errors = []
+for (const restart of [false, true]) {
+  const app = await launch()
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(8000)
+  w.on('pageerror', (e) => errors.push(e.message))
+  const click = (title) => w.getByRole('button', { name: title, exact: true }).first().click()
+  const state = () => w.evaluate(() => window.light.initial())
+  const patch = async (data) => {
+    await w.evaluate((patch) => window.light.send({ type: 'settings', patch }), data)
+  }
+  const row = (key) => w.locator('.pref-page [data-pref="' + key + '"]')
+  const waitPref = (key, value) =>
+    w.waitForFunction(
+      ([key, value]) => window.light.initial().then((s) => s.prefs[key] === value),
+      [key, value]
+    )
+  const toggle = async (key, value) => {
+    const box = row(key).locator('input')
+    if ((await box.isChecked()) !== value) await box.click()
+    await waitPref(key, value)
+    await w.waitForFunction(
+      ([key, value]) => document.querySelector('[data-pref="' + key + '"] input')?.checked === value,
+      [key, value]
+    )
+  }
+  const choose = async (key, value) => {
+    await row(key).locator('select').selectOption(String(value))
+    await waitPref(key, value)
+  }
+  const resize = async (width, height) => {
+    await app.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().endsWith('#main'))
+          .setContentSize(...size),
+      [width, height]
+    )
+    await w.waitForTimeout(340)
+  }
+  const shot = (name) => w.screenshot({ path: join(shots, name + '.png') })
+  const noOverflow = async () => {
+    const problems = await w
+      .locator('.pref-page,.pref-card,.graphics-presets button,.graphics-actions,.pref-page .setting-line')
+      .evaluateAll((elements) =>
+        elements.filter((e) => e.scrollWidth > e.clientWidth + 2).map((e) => e.innerText.slice(0, 50))
+      )
+    assert.deepEqual(problems, [])
+  }
+  try {
+    await w.locator('main').waitFor()
+    await w.waitForTimeout(420)
+    await w.keyboard.press('Escape')
+    await click('设置')
+    await click('动画与性能')
+    await row('visualizerFps').waitFor()
+    if (restart) {
+      const saved = await state()
+      assert.equal(saved.prefs.visualizerFps, 30)
+      assert.equal(saved.prefs.lyricRenderScale, 0.75)
+      assert.equal(saved.prefs.staticLyrics, true)
+      assert.equal(saved.prefs.glowQuantize, 'on')
+      assert.equal(saved.prefs.backgroundThrottling, true)
+      if (process.platform === 'win32') {
+        assert.equal(saved.startupGpu, 'low-power')
+        assert.equal(
+          await app.evaluate(({ app }) => app.commandLine.hasSwitch('force_low_power_gpu')),
+          true
+        )
+      }
+      await click('恢复本页默认值')
+      await waitPref('visualizerFps', 0)
+      const prefs = (await state()).prefs
+      for (const [key, value] of Object.entries({
+        gpuPreference: 'auto',
+        lyricRenderScale: 1,
+        lyricAntialias: 'auto',
+        backgroundThrottling: false,
+        glowQuantize: 'auto',
+        staticLyrics: false,
+        powerSave: false,
+        reduce: false,
+        stillHome: false
+      })) {
+        assert.equal(prefs[key], value, key)
+      }
+      console.log('PASS restart, GPU preference and page reset')
+      if (process.argv.includes('--benchmark')) {
+        await click('开始对比')
+        const preview = w.locator('.graphics-compare iframe')
+        await preview.waitFor()
+        await click('停止对比')
+        await preview.waitFor({ state: 'detached' })
+        await click('开始对比')
+        await preview.waitFor()
+        await click('渲染质量')
+        await w.keyboard.press('Escape')
+        await preview.waitFor({ state: 'detached' })
+        await click('设置')
+        await click('动画与性能')
+        await w.locator('.graphics-presets button').nth(2).click()
+        await waitPref('lyricRenderScale', 1.5)
+        await click('开始对比')
+        await w
+          .locator('.graphics-compare .graphics-caption')
+          .filter({ hasText: '120 FPS' })
+          .waitFor({ timeout: 15000 })
+        assert.ok(await w.getByRole('button', { name: '开始检测', exact: true }).isDisabled())
+        await w.waitForTimeout(3000)
+        await shot('motion-tempera')
+        const results = w.locator('.graphics-results')
+        await results.waitFor({ timeout: 70000 })
+        await results.scrollIntoViewIfNeeded()
+        await noOverflow()
+        await shot('motion-recommend')
+        assert.ok((await results.locator('.graphics-result').count()) >= 4)
+        assert.equal(await results.locator('[data-best=true]').count(), 1)
+        assert.equal((await state()).prefs.lyricRenderScale, 1.5)
+        console.log('PASS stage comparison', await results.innerText())
+        const suggest = results.getByRole('button')
+        await patch({ lyricRenderScale: 2 })
+        await waitPref('lyricRenderScale', 2)
+        await suggest.click()
+        await w.getByRole('button', { name: '当前已使用' }).waitFor()
+        assert.ok((await state()).prefs.lyricRenderScale < 2)
+      }
+      continue
+    }
+    await resize(1100, 760)
+    await shot('motion-dark')
+    await noOverflow()
+    await w.locator('.graphics-presets button').first().click()
+    await waitPref('visualizerFps', 30)
+    assert.equal((await state()).prefs.powerSave, true)
+    await w.locator('.graphics-presets button').nth(2).click()
+    await waitPref('lyricRenderScale', 1.5)
+    await click('开始检测')
+    await w.locator('.graphics-check canvas').waitFor()
+    await click('停止')
+    await w.locator('.graphics-check canvas').waitFor({ state: 'detached' })
+    await click('开始检测')
+    await w.locator('.graphics-metrics').waitFor()
+    assert.match(await w.locator('.graphics-metrics').innerText(), /[1-9]\d* FPS/)
+    await shot('motion-sample')
+    await w.emulateMedia({ reducedMotion: 'reduce' })
+    await w.locator('main.reduce').waitFor()
+    await toggle('followSystemMotion', false)
+    await w.locator('main:not(.reduce)').waitFor()
+    await w.emulateMedia({ reducedMotion: 'no-preference' })
+    for (const [pref, cls] of Object.entries({
+      reduceOverlays: 'still-overlays',
+      reduceListMotion: 'still-lists',
+      reduceFeedback: 'still-feedback',
+      reduceCollections: 'still-collections'
+    })) {
+      await toggle(pref, true)
+      await w.locator('main.' + cls).waitFor()
+      await toggle(pref, false)
+      await w.locator('main:not(.' + cls + ')').waitFor()
+    }
+    await toggle('reduceSettingsScroll', true)
+    await toggle('stillHome', true)
+    await toggle('reduceBackground', true)
+    await toggle('backgroundThrottling', true)
+    const throttled = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().endsWith('#main'))
+          .webContents.getBackgroundThrottling()
+      )
+    assert.equal(await throttled(), true)
+    await toggle('backgroundThrottling', false)
+    assert.equal(await throttled(), false)
+    await patch({ theme: 'day', language: 'en' })
+    await resize(690, 510)
+    await click('Rendering')
+    await w.waitForTimeout(350)
+    await noOverflow()
+    await shot('motion-small')
+    await patch({ language: 'zh', theme: 'default' })
+    await resize(1100, 760)
+    const search = w.locator('.pref-search input')
+    await search.fill('抗锯齿')
+    await w.locator('.pref-results button').first().click()
+    await row('lyricAntialias').waitFor()
+    await row('lyricAntialias').locator('.setting-info').click()
+    await w.waitForTimeout(320)
+    await shot('motion-rendering')
+    await choose('visualizerFps', 30)
+    await choose('lyricRenderScale', 0.75)
+    await choose('lyricAntialias', 'off')
+    await choose('glowQuantize', 'on')
+    if (process.platform === 'win32') await choose('gpuPreference', 'low-power')
+    await w.keyboard.press('Escape')
+    await click('歌词选项')
+    await w.getByRole('menuitem', { name: '歌词样式' }).click()
+    await w.locator('[data-edit=sonnet]').click()
+    const frame = await (await w.locator('.fx-screen iframe').elementHandle()).contentFrame()
+    await frame.waitForSelector('canvas', { timeout: 12000 })
+    const canvasWidth = () =>
+      frame.evaluate(() => Math.max(...Array.from(document.querySelectorAll('canvas'), (e) => e.width)))
+    const width = await canvasWidth()
+    await patch({ lyricRenderScale: 1.5, lyricAntialias: 'on' })
+    await frame.waitForFunction(
+      (prev) => [...document.querySelectorAll('canvas')].some((c) => c.width > prev * 1.3),
+      width,
+      { timeout: 7000 }
+    )
+    const scaled = await canvasWidth()
+    const fps = () =>
+      frame.evaluate(
+        () =>
+          new Promise((resolve) => {
+            let start,
+              count = 0
+            const sample = (time) => {
+              start ??= time
+              if (time - start >= 750) resolve((count * 1000) / (time - start))
+              else {
+                count++
+                requestAnimationFrame(sample)
+              }
+            }
+            requestAnimationFrame(sample)
+          })
+      )
+    const capped = await fps()
+    assert.ok(capped > 0 && capped <= 32, 'cap ' + capped)
+    await patch({ visualizerFps: 0 })
+    await w.waitForTimeout(250)
+    const natural = await fps()
+    console.log(
+      'PASS settings, system motion, benchmark, throttling and live Folia scale / fps',
+      width,
+      scaled,
+      capped,
+      natural
+    )
+    await patch({
+      staticLyrics: true,
+      visualizerFps: 30,
+      lyricRenderScale: 0.75,
+      backgroundThrottling: true
+    })
+    await w.waitForTimeout(1300)
+    await frame.waitForSelector('canvas')
+  } catch (error) {
+    await shot('motion-failure').catch(() => {})
+    console.error(errors)
+    throw error
+  } finally {
+    await app.close()
+  }
+}
+assert.deepEqual(errors, [])

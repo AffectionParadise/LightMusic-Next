@@ -13,6 +13,7 @@ import {
 } from 'react'
 import {
   Headphones,
+  Gauge,
   Check,
   ChevronRight,
   CloudDownload,
@@ -53,6 +54,7 @@ const icons = [
   Cpu,
   Info,
   Keyboard,
+  Gauge,
   CodeXml
 ]
 const groups = new Map([
@@ -62,6 +64,7 @@ const groups = new Map([
   [11, ['高级', 'Advanced']]
 ])
 type Section = { title: string; keywords: string; body: ReactNode; entries?: string[] }
+export type SettingSection = Section
 type Props = {
   pages: Section[][]
   headings: string[]

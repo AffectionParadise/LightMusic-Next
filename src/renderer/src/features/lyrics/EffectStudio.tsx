@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, RotateCcw, Pause, Play, Save, Check } from 'lucide-react'
 import { effectProfile, tunePatch, type EffectProfile } from '../../../../shared/effectProfiles'
@@ -96,6 +97,7 @@ export function EffectStudio(props: Props) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const style = catalog.styles.find((item) => item.id === mode)
   const p = s.prefs
+  const motion = useMotion(p)
   const [keywords, setKeywords] = useState(p.tuneKeywords)
   const [profile, update] = useState<EffectProfile>(() => ({
     ...p.foliaProfiles?.[mode],
@@ -136,7 +138,7 @@ export function EffectStudio(props: Props) {
       mode,
       profile,
       ...(mode === 'tune' ? { keywords } : {}),
-      reduce: p.reduce || p.powerSave,
+      reduce: motion.reduce || p.powerSave,
       language: en ? 'en' : 'zh-CN',
       isDaylight: theme.mode === 'LIGHT',
       theme: {

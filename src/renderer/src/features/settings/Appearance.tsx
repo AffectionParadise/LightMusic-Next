@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { ImagePlus as ActionImagePlus } from 'lucide-react'
 import { helpTip } from './settingHelp'
@@ -143,6 +144,7 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
   const [key, choose] = useState<Scene>('home'),
     [name, label] = useState('')
   const style = scenePicture(s, key)
+  const still = useMotion(s.prefs).backdrop || (key === 'home' && s.prefs.stillHome)
   const isStatic = key === 'mini' || key === 'dialog'
   const textureLabel = (i: number) =>
     en
@@ -335,7 +337,7 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
         <Ambient s={s} theme={theme} scene={key} preview bins={bins} />
         <span>{cn('实时预览', 'Live preview')}</span>
         <strong>{textureLabel(textures.indexOf(style.texture))}</strong>
-        <small>{motionLabel(isStatic || s.prefs.reduce ? 0 : motions.indexOf(style.motion))}</small>
+        <small>{motionLabel(isStatic || still ? 0 : motions.indexOf(style.motion))}</small>
       </div>
       <SettingExplanation pref="recipes" title={fields.recipes} en={en} />
       <div className="picture-recipes" aria-label={fields.recipes}>
@@ -410,7 +412,7 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
         <p>{cn('系统材质已启用，关闭后显示背景。', 'Turn off window material to show this background.')}</p>
       ) : isStatic ? (
         <p>{cn('此场景只使用静态画面。', 'This scene uses a still frame.')}</p>
-      ) : s.prefs.reduce ? (
+      ) : still ? (
         <p>{cn('减少动画已开启。', 'Reduced motion is enabled.')}</p>
       ) : null}
       <SettingRow pref="adaptive" title={fields.adaptive} en={en}>

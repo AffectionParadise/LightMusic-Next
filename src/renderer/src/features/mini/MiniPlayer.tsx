@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { Library as ActionLibrary } from 'lucide-react'
 import { VolumeValue } from '../../ui/ExactValue'
 import { type SettingKey, settingHelp } from '../settings/settingHelp'
@@ -325,6 +326,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
     p = s.prefs,
     t = active(s)
   const cn = (zh: string, english: string) => (en ? english : zh)
+  const motion = useMotion(p)
   const volumeKey = t?.video && p.separateVideoVolume ? 'videoVolume' : 'volume'
   const [volume, showVolume] = useState(false)
   const [{ panel, above, panelHeight }, layout] = useState<MiniLayout>({
@@ -388,7 +390,9 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
       style={style}
       className={
         'mini' +
-        (p.reduce ? ' reduce' : '') +
+        (motion.reduce ? ' reduce' : '') +
+        (motion.feedback ? ' still-feedback' : '') +
+        (motion.overlays ? ' still-overlays' : '') +
         (theme.mode === 'LIGHT' ? ' light' : '') +
         (above ? ' above' : '')
       }

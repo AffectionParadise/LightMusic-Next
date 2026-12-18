@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { useEffect, useRef } from 'react'
 import { envelope, filters, levels, nextFrame, spectrumId } from '../../../../core/spectrum'
 import type { Prefs } from '../../../../shared/model'
@@ -25,9 +26,10 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const preview = !open
   const wake = useRef<() => void>(() => {})
-  const settings = useRef({ p, playing })
+  const { reduce } = useMotion(p)
+  const settings = useRef({ p, playing, reduce })
   useEffect(() => {
-    settings.current = { p, playing }
+    settings.current = { p, playing, reduce }
     wake.current()
   }, [
     playing,
@@ -40,7 +42,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
     p.spectrumGradient,
     p.spectrumFps,
     p.powerSave,
-    p.reduce
+    reduce
   ])
 
   useEffect(() => {
@@ -83,8 +85,8 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
     }
     function draw(now: number) {
       id = 0
-      const { p, playing } = settings.current
-      const fps = p.reduce || p.powerSave ? 12 : p.spectrumFps
+      const { p, playing, reduce } = settings.current
+      const fps = reduce || p.powerSave ? 12 : p.spectrumFps
       if (now + 0.25 < due) {
         queue()
         return
@@ -135,8 +137,8 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
       } else if (demo) {
         for (let i = 0; i < count; i++) target[i] = example((i + 0.5) / count)
       } else target.fill(0)
-      const keep = p.spectrumPeak && !p.reduce
-      const maximum = motion.advance(target, demo || p.reduce ? 2 : dt, keep, p.spectrumResponse)
+      const keep = p.spectrumPeak && !reduce
+      const maximum = motion.advance(target, demo || reduce ? 2 : dt, keep, p.spectrumResponse)
       const strength = maximum < 0.006 ? 0 : Math.min(1, maximum * 12)
       paint(motion.bars, keep ? motion.peaks : undefined, (p.spectrumAlpha / 100) * strength)
       if (playing || (!demo && strength)) queue()

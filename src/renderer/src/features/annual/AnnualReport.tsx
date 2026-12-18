@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { useEffect, useRef, useState } from 'react'
 import {
   AudioLines,
@@ -41,6 +42,7 @@ function Artwork({ year }: { year: string }) {
 
 export function AnnualReport(props: Props) {
   const { s, en } = props
+  const { reduce } = useMotion(s.prefs)
   const [query, choose] = useState<Query>(() => ({ kind: 'year', day: localDay() }))
   const key = JSON.stringify(query)
   const [report, update] = useState<ListeningReport>()
@@ -130,7 +132,7 @@ export function AnnualReport(props: Props) {
           report={story.data}
           studio={story.studio}
           en={en}
-          reduce={s.prefs.reduce}
+          reduce={reduce}
           close={() => present(undefined)}
         />
       )}

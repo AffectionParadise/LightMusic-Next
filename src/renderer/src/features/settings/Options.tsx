@@ -1,4 +1,6 @@
 import { Reveal } from '../../ui/Disclosure'
+import { graphicsSections } from './GraphicsSettings'
+import { useMotion } from '../../lib/useMotion'
 import { Music2 as ActionMusic2, Clapperboard as ActionClapperboard, Check as ActionCheck, X as ActionX } from 'lucide-react'
 import { EffectStudio } from '../lyrics/EffectStudio'
 import { SlidersHorizontal } from 'lucide-react'
@@ -152,6 +154,7 @@ export function Options({
     }
   }, [kind, s.session, s.lines.length, s.lyricFormat])
   const [tab, changeTab] = useState(0)
+  const motion = useMotion(p)
   useEffect(() => {
     if (kind !== 'settings' || tab !== 5 || p.output === 'browser') return
     let done = false
@@ -190,6 +193,7 @@ export function Options({
         'Engine',
         'About',
         'Shortcuts',
+        'Motion & performance',
         'Developer'
       ]
     : [
@@ -207,6 +211,7 @@ export function Options({
         '播放引擎',
         '关于',
         '快捷键',
+        '动画与性能',
         '开发者'
       ]
   const close = () => open('')
@@ -595,7 +600,7 @@ export function Options({
               changeTab={changeTab}
               en={en}
               headings={headings}
-              reduce={p.reduce}
+              reduce={motion.settings}
               pages={[
                 [
                   {
@@ -657,6 +662,9 @@ export function Options({
                         {check('coverBounce', cn('暂停时缩放封面', 'Animate cover on pause'))}
                         {check('coverTilt', cn('封面随指针倾斜', 'Tilt cover on hover'))}
                         {check('reduce', cn('减少动画', 'Reduce motion'))}
+                        <button className="pill" onClick={() => changeTab(14)}>
+                          <SlidersHorizontal size={15}/>{cn('动画与性能设置', 'Motion and performance settings')}
+                        </button>
                       </>
                     )
                   },
@@ -1680,6 +1688,7 @@ export function Options({
                     )
                   }
                 ],
+                graphicsSections(sharedParts),
                 [
                   {
                     title: cn('运行环境', 'Runtime'),

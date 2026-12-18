@@ -192,6 +192,18 @@ function connect(event) {
   window.removeEventListener('message', connect)
   const port = event.ports[0]
   const root = createRoot(document.getElementById('stage'))
+  if (location.hash === '#benchmark') {
+    port.onmessage = async ({ data }) => {
+      port.onmessage = null
+      try {
+        const { Benchmark } = await import('./Benchmark.jsx')
+        root.render(<Benchmark port={port} config={data} />)
+      } catch {
+        port.postMessage({ failed: true })
+      }
+    }
+    return
+  }
   if (location.hash === '#controls') {
     port.onmessage = async ({ data }) => {
       const { mode, profile, language } = data

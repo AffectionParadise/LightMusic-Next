@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { SettingExplanation, SettingRow } from '../settings/SettingExplanation'
 import { Segments } from '../../ui/Controls'
 import { memo } from 'react'
@@ -48,8 +49,9 @@ const Glyph = memo(function Glyph({ mode }: { mode: (typeof spectrumTypes)[numbe
 
 export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'>) {
   const p = s.prefs
+  const { reduce } = useMotion(p)
   const cn = (zh: string, english: string) => (en ? english : zh)
-  const limit = p.powerSave || p.reduce
+  const limit = p.powerSave || reduce
   const labels = en ? english : names
   const ticks = [55, 500, 2000, ...(p.spectrumMax >= 10000 ? [5000] : []), p.spectrumMax]
   const hz = (freq: number) => (freq >= 1000 ? freq / 1000 + 'k' : String(freq))
@@ -104,7 +106,7 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
           >
             {limit && (
               <option value={12}>
-                {p.reduce ? cn('减少动画', 'Reduced motion') : cn('节能', 'Power saving')} · 12 FPS
+                {reduce ? cn('减少动画', 'Reduced motion') : cn('节能', 'Power saving')} · 12 FPS
               </option>
             )}
             {spectrumRates.map((rate) => (
@@ -167,8 +169,8 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
         <SettingRow pref="spectrumPeak" title={cn('保留峰值', 'Peak hold')} en={en}>
           <input
             type="checkbox"
-            checked={p.spectrumPeak && !p.reduce}
-            disabled={p.reduce}
+            checked={p.spectrumPeak && !reduce}
+            disabled={reduce}
             onChange={() => set({ spectrumPeak: !p.spectrumPeak })}
           />
         </SettingRow>

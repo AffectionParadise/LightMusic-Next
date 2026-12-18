@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { Check as ActionCheck } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import { RotateCcw, Save } from 'lucide-react'
@@ -22,6 +23,7 @@ export type StudioPage = 'equalizer' | 'space' | 'dynamics' | 'saved'
 export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
   const { s, en, set } = shared
   const p = s.prefs
+  const { reduce } = useMotion(p)
   const tr = (zh: string, english: string) => (en ? english : zh)
   const [page, select] = useState<StudioPage>('equalizer')
   const [spectrum, display] = useState(true)
@@ -103,7 +105,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
                 saved={s.presets}
                 spectrum={spectrum}
                 display={display}
-                bins={s.playing && !p.reduce && !p.powerSave ? bins : undefined}
+                bins={s.playing && !reduce && !p.powerSave ? bins : undefined}
               />
               <div className="studio-side">
                 <ToneControls {...shared} />

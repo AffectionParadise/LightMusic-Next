@@ -1,3 +1,4 @@
+import { useMotion } from '../../lib/useMotion'
 import { ChartNoAxesColumn as ActionChartNoAxesColumn } from 'lucide-react'
 import { SettingExplanation } from '../settings/SettingExplanation'
 import { eqPresets, graphicPreset } from '../../../../shared/eqPresets'
@@ -364,6 +365,7 @@ export function Equalizer({
   spectrum,
   display
 }: EqualizerProps & { bins?: number[]; spectrum: boolean; display: (v: boolean) => void }) {
+  const { reduce } = useMotion(p)
   const [active, mark] = useState(-1)
   const cn = (a: string, b: string) => (en ? b : a)
   const columns = {
@@ -414,7 +416,7 @@ export function Equalizer({
           )}
         >
           <span>{cn('频率响应', 'Response')} · dB</span>
-          {!p.reduce && !p.powerSave && (
+          {!reduce && !p.powerSave && (
             <button aria-pressed={spectrum} onClick={() => display(!spectrum)}><ActionChartNoAxesColumn size={15} aria-hidden="true" className="action-symbol" />
               {cn('播放频谱', 'Spectrum')}
             </button>
