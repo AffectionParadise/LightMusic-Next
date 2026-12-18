@@ -1,3 +1,4 @@
+import { sourceFields } from '../../core/searchHit'
 import { pageRepairs } from '../catalogue/songFields'
 import { z } from 'zod'
 import { searchKinds, type SearchRequest, type SearchPage } from '../../shared/lookup'
@@ -51,7 +52,7 @@ export async function lookup(
   publish: Publish,
   preview?: (page: SearchPage) => void,
   readOne = read,
-  policy: RankOptions & { legacyPreview?: boolean } = {}
+  policy: Omit<RankOptions, 'kind' | 'phonetic'> & { legacyPreview?: boolean; pinyin?: boolean } = {}
 ) {
   const sites = lookupSources(req)
   const aggregate = req.source === 'ALL'
@@ -62,7 +63,25 @@ export async function lookup(
   let cursor = 0,
     first: SearchPage | undefined,
     timer: ReturnType<typeof setTimeout> | undefined
-  const rank = createRanker(req.term, aggregate, !!req.originalOrder, { ...policy, kind: req.kind })
+  const tolerate = aggregate && !req.originalOrder && !policy.legacy && req.kind === 'music'
+  let phonetic: RankOptions['phonetic']
+  // Only Latin queries can use the optional dictionary. Load concurrently
+  // with provider responses; never delay network dispatch or persist a query.
+  if (tolerate && policy.pinyin !== false && /^[a-z ]{5,64}$/i.test(req.term)) {
+    covers.push(
+      import('pinyin-pro')
+        .then(({ pinyin }) => {
+          phonetic = (title) => pinyin(title, { toneType: 'none' })
+        })
+        .catch(() => {})
+    )
+  }
+  const rank = createRanker(req.term, aggregate, !!req.originalOrder, {
+    ...policy,
+    kind: req.kind,
+    fuzzy: tolerate && policy.fuzzy !== false,
+    phonetic: tolerate && policy.pinyin !== false ? (title) => phonetic?.(title) ?? '' : undefined
+  })
   const canPreview =
     preview &&
     (!aggregate || (!req.originalOrder && (policy.legacyPreview || (req.page === 1 && !req.retry))))
@@ -82,7 +101,14 @@ export async function lookup(
     const songs = available.map((g) =>
       g.songs.map((t) => {
         const lyricHit = g.lyricHits?.[t.id]
-        const row = lyricHit ? { ...t, lyricHit } : t
+        const fields = sourceFields(t)
+        const row: CatalogueTrack = {
+          ...t,
+          lyricHit,
+          credits: fields.credits ?? t.credits,
+          suggestion: fields.suggestion || t.suggestion,
+          catalogueMatch: fields.catalogueMatch || t.catalogueMatch
+        }
         originals.set(row, t)
         return row
       })
@@ -117,12 +143,13 @@ export async function lookup(
     }
   }
   let waitingForExact = false
+  let fallbackTimer: ReturnType<typeof setTimeout> | undefined
   function send(mode: Mode) {
     if (!preview || signal.aborted || budget.aborted || first) return
     const ready = batch(mode)
     if (!ready.items.length && !ready.songs.length) return
     first = ready
-    clearTimeout(timer)
+    clear()
     preview(ready)
   }
   function arrived(data: Results) {
@@ -139,7 +166,11 @@ export async function lookup(
       return
     }
     const formal = (t: Hit) => !t.suggestion && !t.catalogueMatch
-    if (!data.songs.some(formal) && !data.items.some(formal)) return
+    if (
+      !data.songs.some((t) => formal(t) && !t.remote?.suggestion && !t.remote?.catalogueMatch) &&
+      !data.items.some(formal)
+    )
+      return
     if (waitingForExact) {
       send('exact')
       return
@@ -148,11 +179,16 @@ export async function lookup(
     timer = setTimeout(() => {
       if (signal.aborted || budget.aborted) return
       waitingForExact = true
-      timer = setTimeout(() => send('fallback'), 120)
       send('exact')
     }, 100)
+    // Both deadlines start at the first formal response, even if scoring or
+    // another callback at 100 ms occupied the main thread.
+    fallbackTimer = setTimeout(() => send('fallback'), 220)
   }
-  const clear = () => clearTimeout(timer)
+  function clear() {
+    clearTimeout(timer)
+    clearTimeout(fallbackTimer)
+  }
   signal.addEventListener('abort', clear, { once: true })
   async function worker() {
     while (cursor < sites.length && !signal.aborted) {

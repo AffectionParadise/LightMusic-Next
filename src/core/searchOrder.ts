@@ -184,8 +184,19 @@ export function createRanker(
     }
     if (enabled) {
       if (fallback && !entries.some((e) => !e.scope && e.match.grade <= 1)) {
-        for (const entry of entries)
-          if (!entry.scope && entry.match.grade === 4) entry.match = fallback(entry.item) ?? entry.match
+        // No preference between homophones or competing corrections. Keep
+        // multiple providers of the same literal title eligible together.
+        const matches: [Ranked<T>, SearchEvidence][] = []
+        const titles = new Set<string>()
+        for (const entry of entries) {
+          if (entry.scope || entry.match.grade !== 4) continue
+          const evidence = fallback(entry.item)
+          if (!evidence) continue
+          titles.add((entry.item.title || entry.item.name || '').normalize('NFKC').toLowerCase().trim())
+          if (titles.size > 1) break
+          matches.push([entry, evidence])
+        }
+        if (titles.size === 1) for (const [entry, evidence] of matches) entry.match = evidence
       }
       entries.sort(
         (a, b) =>

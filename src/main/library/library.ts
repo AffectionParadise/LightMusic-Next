@@ -18,11 +18,7 @@ import { backup, decode, resourceFavorites } from '../../core/legacy'
 import { update } from '../preferences/preferences'
 import { sections, styleIds } from '../../core/behavior'
 import { sourceManifest } from '../../shared/sources'
-function linkId(value: unknown) {
-  if (typeof value !== 'number' && typeof value !== 'string') return
-  const id = String(value)
-  if (/^[a-zA-Z0-9_][\w-]{0,119}$/.test(id) && id !== '0') return id
-}
+import { sourceFields } from '../../core/searchHit'
 import { videoPart } from '../../shared/related'
 import { boundMv } from '../../services/media/mvBinding'
 export function publicInfo(t: Local): Track {
@@ -45,18 +41,9 @@ export function publicInfo(t: Local): Track {
     missing,
     video,
     source,
-    suggestion: !!t.remote?.suggestion,
-    catalogueMatch: !!t.remote?.catalogueMatch,
+    ...sourceFields(t),
     restricted,
     noDownload: deniesTrackDownload(t),
-    releaseId: t.album ? linkId(t.remote?.releaseId) : undefined,
-    credits: Array.isArray(t.remote?.credits)
-      ? t.remote.credits
-          .slice(0, 30)
-          .flatMap((c) =>
-            typeof c?.name === 'string' && c.name ? [{ id: linkId(c.id), name: c.name.slice(0, 512) }] : []
-          )
-      : undefined,
     programId:
       source === 'NC' && /^\d+$/.test(String(t.remote?.programId))
         ? String(t.remote?.programId)

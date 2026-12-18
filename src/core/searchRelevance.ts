@@ -97,20 +97,25 @@ function creditCoverage(rest: string, names: string[], album: string) {
     left = left.slice(0, -album.length).trim()
     covered = length(album)
   }
-  const unused = new Set(names)
-  while (left && unused.size) {
-    let found = ''
-    for (const name of unused)
+  // Match complete names even if a different requested member is missing.
+  // Spaces within a multiword artist are significant.
+  const boundary = /[\s、,;/&+]/u
+  for (const name of [...names].sort((a, b) => b.length - a.length)) {
+    if (!name) continue
+    let pos = left.indexOf(name)
+    while (pos >= 0) {
+      const end = pos + name.length
       if (
-        name.length > found.length &&
-        left.startsWith(name) &&
-        (left.length === name.length || /[\s、,;/&+]/u.test(left[name.length]))
-      )
-        found = name
-    if (!found) break
-    unused.delete(found)
-    covered += length(found)
-    left = left.slice(found.length).replace(/^[\s、,;/&+]+/u, '')
+        (pos === 0 || boundary.test(left[pos - 1])) &&
+        (end === left.length || boundary.test(left[end]))
+      ) {
+        covered += length(name)
+        left = (left.slice(0, pos) + ' ' + left.slice(end)).replace(/^[\s、,;/&+]+|[\s、,;/&+]+$/gu, '')
+        break
+      }
+      pos = left.indexOf(name, pos + 1)
+    }
+    if (!left) break
   }
   return { missing: !!left, conflict: !!left && !covered && !!names.length, covered }
 }
@@ -146,6 +151,15 @@ export function searchMatcher(term: string, kind: string) {
     }
   }
   const stripped = loose(q)
+  const subjects = new Map<string, Subject>()
+  const parsed = (raw: string) => {
+    let result = subjects.get(raw)
+    if (!result) {
+      result = subject(raw, music)
+      subjects.set(raw, result)
+    }
+    return result
+  }
   function evaluate(row: Hit): SearchEvidence {
     const raw = strict(row.title || row.name)
     let best = match(4, 7, 'none', 0)
@@ -170,7 +184,7 @@ export function searchMatcher(term: string, kind: string) {
     )
       return match(0, 0, 'joined')
     if (names.includes(q)) consider(match(1, 3, 'credit'))
-    const got = subject(raw, music)
+    const got = parsed(raw)
     const comparable = fold(got.base)
     for (const { title, rest } of plans) {
       let evidence = 0
@@ -240,6 +254,7 @@ function oneEdit(a: string[], b: string[]) {
 export function fallbackMatcher(term: string, fuzzy: boolean, phonetic?: (title: string) => string) {
   const q = strict(term)
   const letters = [...q]
+  if (length(q) < 5 || recordingTitle('track ' + q).labels.size) return
   if (letters.length < 5 || letters.length > 64 || !/^[\p{L}\s]+$/u.test(q) || subject(q, true).labels.size)
     return
   const latin = /^[a-z ]+$/.test(q)
@@ -253,6 +268,7 @@ export function fallbackMatcher(term: string, fuzzy: boolean, phonetic?: (title:
       strict(phonetic(raw)).replaceAll(' ', '') === q.replaceAll(' ', '')
     )
       return match(3, 7, 'phonetic')
-    if (fuzzy && oneEdit(letters, [...raw])) return match(3, 8, 'one-edit', 1 - 1 / letters.length)
+    if (fuzzy && length(raw) >= 5 && oneEdit(letters, [...raw]))
+      return match(3, 8, 'one-edit', 1 - 1 / letters.length)
   }
 }

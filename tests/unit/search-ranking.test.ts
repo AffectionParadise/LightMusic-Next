@@ -75,6 +75,7 @@ it('matches album, artist order, multiword credits, missing fields and whole nam
     0
   )
   expect(duet({ ...song, title: '小酒窝', artist: '未知歌手' }).grade).toBe(2)
+  expect(duet({ ...song, title: '小酒窝', artist: '蔡卓妍' }).grade).toBe(2)
   expect(duet({ ...song, title: '小酒窝', artist: '周杰伦' }).grade).toBe(3)
   expect(duet({ ...song, title: '小酒窝', artist: '林俊杰' }).grade).toBe(2)
   expect(

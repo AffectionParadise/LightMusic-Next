@@ -13,6 +13,87 @@ const card = (source: string, id: string, name = '晴天'): Entity => ({
   by: '甲',
   image: ''
 })
+it.each([
+  ['qingting', '蜻蜓', '远山', '蜻蜓'],
+  ['qingting', '蜻蜓', '倾听', '远山'],
+  ['yellaw', 'yellow', 'fallow', 'yellow'],
+  ['yellaw', 'yellow', 'yellab', '远山'],
+  ['yellaw', 'yellow', 'yellaw', 'yellaw'],
+  ['qingting 现场', '蜻蜓', '山海', '远山'],
+  ['q1ngting', '蜻蜓', '山海', '远山']
+])('applies only unambiguous weak fallback for %s (%s vs %s)', async (term, a, b, expected) => {
+  const { songs } = await lookup(
+    { ...request, kind: 'music', term },
+    new AbortController().signal,
+    publish,
+    undefined,
+    async (_, source) => ({
+      items: [],
+      songs:
+        source === 'NC'
+          ? ['远山', a, b].map((title, id) => ({
+              title,
+              id: String(id),
+              source,
+              artist: '甲',
+              album: '',
+              duration: 1,
+              format: 'test'
+            }))
+          : []
+    })
+  )
+  expect(songs[0].title).toBe(expected)
+})
+
+it('uses raw remote flags and credits before exposing public tracks', async () => {
+  vi.useFakeTimers()
+  const callback = vi.fn()
+  const song: Local = {
+    id: 'song',
+    title: '晴天',
+    artist: '其他人',
+    album: '',
+    source: 'NC',
+    format: 'test',
+    duration: 200
+  }
+  const page = lookup(
+    { ...request, kind: 'music', term: '晴天 周杰伦' },
+    new AbortController().signal,
+    publish,
+    callback,
+    async (_, key) => {
+      if (key === 'NC')
+        return {
+          items: [],
+          songs: [
+            { ...song, id: 'hint', title: '晴天 周杰伦', remote: { suggestion: true } },
+            { ...song, id: 'catalogue', title: '晴天 周杰伦', remote: { catalogueMatch: true } }
+          ]
+        }
+      if (key === 'KG') {
+        await delay(300)
+        return {
+          items: [],
+          songs: [
+            { ...song, source: key, remote: { credits: [{ name: '周杰伦' }] } },
+            { ...song, id: 'wrong', source: key }
+          ]
+        }
+      }
+      await delay(500)
+      return { items: [], songs: [] }
+    }
+  )
+  await vi.advanceTimersByTimeAsync(399)
+  expect(callback).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(callback.mock.calls[0][0].songs.map((t: Local) => t.id)).toEqual(['song'])
+  await vi.runAllTimersAsync()
+  expect((await page).songs.map((t) => t.id)).toEqual(['song', 'wrong', 'catalogue', 'hint'])
+})
+
 const delay = (n: number) => new Promise<void>((resolve) => setTimeout(resolve, n))
 const publish = { songs: (rows: Local[]) => rows, item: (t: Entity) => t }
 const read =

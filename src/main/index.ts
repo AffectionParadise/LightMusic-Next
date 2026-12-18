@@ -3026,7 +3026,13 @@ function connect() {
           e.sender.send('lookup-ready',{id,page:partial})
           refresh()
         }
-      } : undefined)
+      } : undefined, undefined, {
+        legacy:process.env.LIGHTMUSIC_SEARCH_RANKING==='legacy',
+        legacyPreview:process.env.LIGHTMUSIC_SEARCH_PREVIEW==='legacy',
+        diversity:process.env.LIGHTMUSIC_SEARCH_DIVERSITY!=='0',
+        fuzzy:process.env.LIGHTMUSIC_SEARCH_SPELLING!=='0',
+        pinyin:process.env.LIGHTMUSIC_SEARCH_PINYIN!=='0'
+      })
       task.signal.throwIfAborted()
       if(page===1&&!request.retry&&data.responded&&(episode||!/^https?:/i.test(term))){
         if(s.prefs.rememberSources)s.sourceMemory[kind]=source

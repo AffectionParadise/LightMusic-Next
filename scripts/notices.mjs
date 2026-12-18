@@ -32,6 +32,7 @@ const roots = [
   'hls.js',
   'jassub',
   'opencc-js',
+  'pinyin-pro',
   'wanakana',
   'zod',
   'electron'

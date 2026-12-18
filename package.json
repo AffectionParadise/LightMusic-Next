@@ -183,6 +183,7 @@
     "lucide-react": "^0.562.0",
     "music-metadata": "^11",
     "opencc-js": "^1.4.2",
+    "pinyin-pro": "3.29.5",
     "pixi.js": "8.21.0",
     "playwright": "^1.58",
     "prettier": "^3",
