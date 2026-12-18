@@ -1,77 +1,25 @@
-/* Interpolate one opaque surface. Derive the ink from the current frame, so
-   opposite text and fill colors never fade through the same shade. */
-@property --action-surface {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: transparent;
-}
-
-main {
-  --action-motion: 180ms;
-}
-@media (prefers-reduced-motion: reduce) {
-  main {
-    --action-motion: 0ms;
-  }
-}
-
-button:is(
-  .style-tune-current,
-  .fx-reset,
-  .toast-source,
-  .lookup-field .search-submit,
-  .dialog.playback-tools .tool-body .tool-primary
-) {
-  /* Seed the resting color even while disabled, before the user starts typing. */
-  --action-surface: color-mix(in srgb, var(--accent) 17%, var(--base));
-  &:is(.style-tune-current, .fx-reset) {
-    --action-surface: var(--panel);
-  }
-  &:enabled {
-    background-color: var(--action-surface);
-    color: contrast-color(var(--action-surface));
-    transition:
-      --action-surface var(--action-motion) ease-out,
-      box-shadow var(--action-motion) ease-out;
-  }
-  &:enabled:is(:hover, :focus-visible) {
-    --action-surface: var(--accent);
-  }
-}
-
-/* Solid actions keep their foreground and fill together. A halo also works
-   on the selected segment, where the fill is a separate sliding element. */
+/* Keep the component's endpoints. Skip the low-contrast part of the fill ramp
+   at the same instant the label switches between its two original colors. */
 button:enabled:is(
+    .style-tune-current,
+    .fx-reset,
+    .toast-source,
+    .lookup-field .search-submit,
+    .playback-tools .tool-primary,
     .primary,
     .entity-detail .btn.entity-play,
     .studio .studio-done,
-    .sleep-dialog .tool-primary,
     .sleep-card .sleep-quick button,
-    .sleep-card .sleep-modes button,
-    .theme-tools button.on,
-    .segments button[aria-pressed='true']
+    .sleep-card .sleep-modes button
   ) {
-  transition: box-shadow var(--action-motion) ease-out;
-
-  &:is(.primary, .entity-play, .tool-primary, .on, [aria-pressed='true']) {
-    color: contrast-color(var(--accent));
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background-color 180ms linear(0, 0.06 22%, 0.22 40%, 0.38 50%, 0.62 50%, 0.78 60%, 0.94 78%, 1),
+      color 180ms steps(2, jump-none),
+      box-shadow 180ms ease-out,
+      filter 180ms ease-out;
   }
-  &:hover {
-    box-shadow: 0 0 0 3px var(--action-halo, var(--selected));
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
-  &:active {
-    box-shadow: 0 0 0 1px var(--selected);
-  }
-}
-
-.studio button.studio-done:enabled {
-  --action-halo: color-mix(in srgb, var(--fill) 22%, transparent);
-  color: var(--contrast);
-}
-button.primary:enabled:hover,
-.studio button.studio-done:enabled:hover {
-  filter: none;
-}
-.entity-detail button.btn.entity-play:enabled:hover {
-  background: var(--accent);
 }

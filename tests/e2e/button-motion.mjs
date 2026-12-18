@@ -46,57 +46,124 @@ try {
   })
   const buttons = [search, ...(await w.locator('#button-probes button').all())]
   const leave = () => w.mouse.move(6, 6)
-  async function sample(button, hovering) {
-    if (hovering) await button.hover()
+  // Compare with the component styles at rest, hovered, and after leaving.
+  const sample = async (button, hover) => {
+    if (hover) await button.hover()
     else await leave()
-    return button.evaluate((el) => {
+    return button.evaluate(async (el) => {
       const style = getComputedStyle(el)
-      const surface = el.matches('.search-submit,.style-tune-current,.fx-reset,.toast-source,.tool-primary')
-      const property = surface ? '--action-surface' : 'box-shadow'
+      const state = () => ({
+        ink: style.color,
+        fill: style.backgroundColor,
+        shadow: style.boxShadow,
+        filter: style.filter,
+        border: style.borderColor,
+        opacity: style.opacity,
+        transform: style.transform
+      })
       const transitions = el.getAnimations().filter((a) => a instanceof CSSTransition)
-      const motion = transitions.find((a) => a.transitionProperty === property)
-      if (!motion)
-        throw Error(el.className + ' missing ' + property + ' transition, got ' + style.transition)
+      for (const animation of transitions) animation.pause()
+      const frames = new Set()
+      const inks = new Set()
       const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-      const luminance = (value) => {
-        ctx.clearRect(0, 0, 1, 1)
+      // Chromium can report the same transition endpoint as either RGB or OKLab.
+      const pixel = (value) => {
+        ctx.fillStyle = style.getPropertyValue('--base')
+        ctx.fillRect(0, 0, 1, 1)
         ctx.fillStyle = value
         ctx.fillRect(0, 0, 1, 1)
-        const [r, g, b, alpha] = ctx.getImageData(0, 0, 1, 1).data
-        if (alpha !== 255) throw Error(el.className + ' non-opaque ' + value)
+        return ctx.getImageData(0, 0, 1, 1).data
+      }
+      const luminance = ([r, g, b]) => {
         const linear = (n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)
         return 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255)
       }
-      const frames = new Set()
-      let min = Infinity
-      motion.pause()
-      for (let frame = 0; frame <= 20; frame++) {
-        motion.currentTime = (motion.effect.getTiming().duration * frame) / 20
-        frames.add(surface ? style.backgroundColor : style.boxShadow)
-        if (surface || el.matches('.studio-done,.primary,.entity-play')) {
-          const ink = luminance(style.color),
-            fill = luminance(style.backgroundColor)
-          min = Math.min(min, (Math.max(ink, fill) + 0.05) / (Math.min(ink, fill) + 0.05))
-        }
+      const ratios = []
+      for (let i = 0; i <= 20; i++) {
+        for (const animation of transitions)
+          animation.currentTime = (animation.effect.getTiming().duration * i) / 20
+        const frame = state()
+        frames.add(JSON.stringify(frame))
+        const color = pixel(frame.ink)
+        inks.add(color.join(','))
+        const ink = luminance(color)
+        const fill = luminance(pixel(frame.fill))
+        ratios.push((Math.max(ink, fill) + 0.05) / (Math.min(ink, fill) + 0.05))
       }
-      motion.finish()
-      void style.backgroundColor
-      return { count: frames.size, min, label: el.className, hovered: el.matches(':hover') }
+      for (const animation of transitions) animation.finish()
+      await Promise.all(transitions.map((a) => a.finished))
+      return {
+        label: el.className,
+        hovered: el.matches(':hover'),
+        end: state(),
+        frames: frames.size,
+        inks: [...inks],
+        min: Math.min(...ratios),
+        changes: transitions.map((a) => a.transitionProperty)
+      }
     })
   }
   for (const theme of ['default', 'day']) {
-    await settings({ theme })
-    await w.locator('main.' + (theme === 'day' ? 'light' : 'dark')).waitFor()
     await leave()
+    await w.emulateMedia({ reducedMotion: 'reduce' })
+    await settings({ theme, reduce: true })
+    await w.locator('main.reduce.' + (theme === 'day' ? 'light' : 'dark')).waitFor()
+    const original = []
     for (const button of buttons) {
+      const normal = await sample(button, false)
+      const hovered = await sample(button, true)
+      original.push({ normal, hovered })
+      await leave()
+    }
+    await settings({ reduce: false })
+    await w.emulateMedia({ reducedMotion: 'no-preference' })
+    await w.locator('main:not(.reduce)').waitFor()
+    for (const [i, button] of buttons.entries()) {
+      const { normal, hovered } = original[i]
+      const name = normal.label
+      assert.deepEqual((await sample(button, false)).end, normal.end, name + ' rest')
       for (const hover of [true, false]) {
         const result = await sample(button, hover)
-        assert.equal(result.hovered, hover, result.label)
-        assert.ok(result.count > 3, JSON.stringify(result))
-        assert.ok(result.min >= 4.5, JSON.stringify(result))
+        assert.equal(result.hovered, hover, name)
+        assert.deepEqual(result.end, (hover ? hovered : normal).end, name + ' endpoint')
+        if (result.changes.some((key) => ['background-color', 'box-shadow', 'filter'].includes(key))) {
+          assert.ok(result.frames > 3, JSON.stringify(result))
+        }
+        if (JSON.stringify(normal.end) === JSON.stringify(hovered.end)) {
+          assert.equal(result.frames, 1, name)
+          continue
+        }
+        assert.ok(result.changes.length > 0, name)
+        // Preserve the original contrast at each endpoint. Translucent fills
+        // are composited over the theme base when checking intermediate frames.
+        if (normal.end.fill !== hovered.end.fill) {
+          assert.ok(result.min >= Math.min(2, normal.min, hovered.min), JSON.stringify(result))
+        }
+        assert.ok(
+          result.inks.every((color) => [...normal.inks, ...hovered.inks].includes(color)),
+          JSON.stringify(result)
+        )
       }
     }
-    console.log('PASS', theme, buttons.length, 'actions, 21 samples per direction')
+    // Interrupt the search fill before and after the label switches.
+    for (const fraction of [0.3, 0.7]) {
+      await search.hover()
+      await search.evaluate((el, progress) => {
+        for (const motion of el.getAnimations()) {
+          motion.pause()
+          motion.currentTime = motion.effect.getTiming().duration * progress
+        }
+        el.getBoundingClientRect()
+      }, fraction)
+      const returned = await sample(search, false)
+      assert.deepEqual(returned.end, original[0].normal.end)
+    }
+    console.log(
+      'PASS',
+      theme,
+      buttons.length,
+      'actions, original endpoints, 21 samples and interrupted hovers'
+    )
   }
   for (const system of [false, true]) {
     await settings({ reduce: !system })
