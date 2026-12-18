@@ -12,15 +12,24 @@ listen<boolean>('main-visible', (visible) => {
   mainVisible = visible
 })
 let lookupId = 0
+let lookupKind: string | undefined
 const bridge: Bridge = {
-  cancelLookup: () => ipcRenderer.send('cancel-lookup',lookupId),
+  cancelLookup: (kind) => {
+    // The next category may have started a lookup before React disposes the previous view.
+    if (lookupKind !== undefined && (kind === undefined || kind === lookupKind))
+      ipcRenderer.send('cancel-lookup', lookupId)
+  },
   lookup: async(request,preview) => {
     const id=++lookupId
+    lookupKind = request.kind
     const stop=listen<{id:number; page:import('../shared/lookup').SearchPage}>('lookup-ready',data=>{
       if(data.id===id && id===lookupId)preview?.(data.page)
     })
     try {return await ipcRenderer.invoke('lookup',id,request)}
-    finally {stop()}
+    finally {
+      if (id === lookupId) lookupKind = undefined
+      stop()
+    }
   },
   onDecision: (cb) => {
     const stop = listen('decision', cb)

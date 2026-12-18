@@ -36,7 +36,14 @@ try {
       return { items: [], songs: [], notes: [] }
     })
     ipcMain.removeHandler('lookup')
-    ipcMain.handle('lookup', (_, id, { kind, source, term, retry }) => {
+    const cancelled = new Set()
+    ipcMain.on('cancel-lookup', (_, id) => cancelled.add(id))
+    ipcMain.handle('lookup', async (_, id, { kind, source, term, retry }) => {
+      // Let React clean up the outgoing category after the new request starts.
+      if (kind === 'music') {
+        await new Promise((resolve) => setTimeout(resolve, 80))
+        if (cancelled.has(id)) throw Error('cancelled lookup ' + id)
+      }
       const partial = source === 'ALL' && kind === 'programSearch'
       const rows = Array.from({ length: term === '空白' ? 0 : retry ? 1 : 60 }, (_, i) => ({
         source: retry ? 'XM' : 'NC',
@@ -116,6 +123,30 @@ try {
   assert.equal(await input.inputValue(), 'https://unknown.invalid/unsupported')
   await source.selectOption('NC')
   await submit('晴天')
+  for (const other of [
+    'artist',
+    'album',
+    'programSearch',
+    'lyricSearch',
+    'mv',
+    'playlist',
+    'radio',
+    'user'
+  ]) {
+    await modes.selectOption(other)
+    await section.locator('.catalogue-scroll[aria-busy=false] .resource-song').first().waitFor()
+    await section.locator('[data-kind=music]').click()
+    await w.waitForFunction(
+      () => document.querySelector('.track.item') || document.querySelector('.search-status button')
+    )
+    assert.equal(
+      await section.locator('.search-status').count(),
+      0,
+      other + ' → music: ' + (await section.locator('.search-status').allTextContents())
+    )
+    assert.equal(await state.innerText(), '晴天')
+  }
+  console.log('PASS switching back to songs without cancelling the next lookup')
   await input.fill('新草稿')
   await input.press('Escape')
   assert.equal(await input.inputValue(), '')

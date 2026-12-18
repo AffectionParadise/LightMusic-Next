@@ -677,7 +677,8 @@ function Station({
     else void load(startSection)
     return () => {
       token.current++
-      if(request && isLookup(request.kind)&&!request.fromPlayer&&!request.name)api.cancelLookup()
+      if (request && isLookup(request.kind) && !request.fromPlayer && !request.name)
+        api.cancelLookup(request.kind)
     }
   }, [])
   useEffect(() => {

@@ -621,7 +621,7 @@ export type Bridge = {
   ) => Promise<import('./playlist').PlaylistInfo | undefined>
   cancelPlaylistInfo: (source: string, id: string) => void
   lookup: (request: import('./lookup').SearchRequest, preview?: (value:import('./lookup').SearchPage)=>void) => Promise<import('./lookup').SearchPage>
-  cancelLookup: () => void
+  cancelLookup: (kind?: string) => void
   discover: (
     kind: string,
     term: string,
