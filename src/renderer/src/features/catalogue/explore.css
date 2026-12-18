@@ -211,22 +211,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   width: 15px;
   color: var(--muted);
 }
-.history-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.history-chips button {
-  display: block;
-  max-width: min(240px, 45%);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  background: var(--hover);
-  padding: 8px 15px;
-  border-radius: 20px;
-  font-size: 13px;
-}
 .trending-terms,
 .quick-types {
   display: grid;
@@ -269,7 +253,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 .search-caption button:hover {
   background: var(--hover);
 }
-.history-chips button:hover,
 .quick-types button:hover {
   background: var(--line);
 }

@@ -353,9 +353,10 @@ export function SearchPanel({
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault()
         const items = Array.from(
-          document.querySelectorAll<HTMLButtonElement>('.lookup-recent .lookup-chip button:first-child')
+          document.querySelectorAll<HTMLButtonElement>('.lookup-recent .lookup-keyword')
         )
-        const index = items.findIndex((item) => item === e.target)
+        const row = e.target.closest('.lookup-chip')
+        const index = items.findIndex((item) => item.parentElement === row)
         const next = e.key === 'ArrowDown' ? index + 1 : index <= 0 ? items.length - 1 : index - 1
         items[next % items.length]?.focus()
         return
@@ -446,17 +447,19 @@ export function SearchPanel({
       <div className="history-chips">
         {history.map((term) => (
           <span key={term} className="lookup-chip">
-            <button type="button" title={term} onClick={() => pick(term)}>
-              {showHistory && <ArrowUpLeft size={15} aria-hidden="true" />}
-              <span>{term}</span>
+            <button type="button" className="lookup-keyword" data-tip={term} onClick={() => pick(term)}>
+              {showHistory && <ArrowUpLeft aria-hidden="true" />}
+              <span dir="auto">{term}</span>
             </button>
             <button
               type="button"
+              className="lookup-remove"
+              data-tip={cn('删除这条记录', 'Remove from history')}
               aria-label={cn('删除搜索记录 ', 'Remove search ') + term}
               onClick={(e) => {
                 const row = e.currentTarget.parentElement!
                 const adjacent = row.nextElementSibling || row.previousElementSibling
-                const next = adjacent?.querySelector<HTMLButtonElement>('button:last-child')
+                const next = adjacent?.querySelector<HTMLButtonElement>('.lookup-remove')
                 if (next) next.focus({ preventScroll: true })
                 else {
                   showRecent(false)
@@ -465,7 +468,7 @@ export function SearchPanel({
                 send({ type: 'forgetSearch', kind, term })
               }}
             >
-              <X size={13} />
+              <X aria-hidden="true" />
             </button>
           </span>
         ))}
@@ -502,7 +505,7 @@ export function SearchPanel({
                 setEditing(false)
                 showRecent(true)
                 requestAnimationFrame(() =>
-                  document.querySelector<HTMLButtonElement>('.lookup-recent .lookup-chip button')?.focus()
+                  document.querySelector<HTMLButtonElement>('.lookup-recent .lookup-keyword')?.focus()
                 )
               }}
               onClick={() => {

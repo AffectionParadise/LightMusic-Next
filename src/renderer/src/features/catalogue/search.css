@@ -222,31 +222,6 @@ main .lookup-more.search-type select:not([multiple]) {
 .lookup-guide svg {
   color: var(--muted);
 }
-.lookup-chip {
-  display: inline-flex;
-  align-items: center;
-  max-width: min(280px, 100%);
-  border-radius: 10px;
-  background: var(--hover);
-}
-:is(.search-start, .lookup-recent) .lookup-chip button {
-  background: none;
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-:is(.search-start, .lookup-recent) .lookup-chip button:last-child {
-  flex: none;
-  padding: 7px;
-  display: flex;
-  opacity: 0.72;
-}
-:is(.search-start, .lookup-recent) .lookup-chip button:hover {
-  color: var(--accent);
-  opacity: 1;
-}
 .lookup-guide {
   display: flex;
   flex-direction: column;
@@ -579,8 +554,8 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   color: color-mix(in srgb, var(--accent) 52%, var(--fg));
 }
 .lookup-history:focus-visible,
-.lookup-recent button:focus-visible,
-.search-start .lookup-chip button:focus-visible {
+.lookup-recent .search-caption button:focus-visible,
+.lookup-chip button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
@@ -616,74 +591,124 @@ main .lookup-state .lookup-retry select:not([multiple]) {
 .search-caption .btn:hover svg {
   color: var(--fg);
 }
-.lookup-chip button:first-child span {
+.history-chips {
+  --keyword-height: 36px;
+  --keyword-gap: 8px;
+  gap: var(--keyword-gap);
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+}
+.search-start .history-chips {
+  display: flex;
+  flex-wrap: wrap;
+  max-height: calc(2 * var(--keyword-height) + var(--keyword-gap));
+}
+.lookup-chip {
+  display: flex;
+  min-width: 0;
+  max-width: min(clamp(220px, 51cqw, 320px), 100%);
+  height: var(--keyword-height);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--base) 54%, var(--hover));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent);
+  scroll-snap-align: start;
+  transition:
+    background-color 150ms,
+    box-shadow 150ms;
+}
+.lookup-keyword {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  padding-inline: 14px 11px;
+  border-radius: 11px 6px 6px 11px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.lookup-keyword span {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.lookup-chip button:first-child svg {
-  flex: none;
+.lookup-keyword svg {
+  width: 16px;
+  height: 16px;
   color: var(--muted);
+  transition:
+    transform 150ms,
+    color 150ms;
 }
-.lookup-recent .history-chips {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  max-height: clamp(76px, calc(100vh - 370px), 312px);
+.lookup-chip:has(.lookup-keyword:is(:hover, :focus-visible)) {
+  background: color-mix(in srgb, var(--base) 65%, var(--selected));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 36%, transparent);
 }
-.lookup-recent .history-chips .lookup-chip {
-  max-width: 100%;
-  background: transparent;
-  height: 38px;
+.lookup-chip .lookup-keyword:is(:hover, :focus-visible) {
+  color: color-mix(in srgb, var(--accent) 52%, var(--fg));
 }
-.lookup-recent .lookup-chip:is(:hover, :focus-within) {
-  background: var(--hover);
+.lookup-keyword:is(:hover, :focus-visible) svg {
+  color: currentColor;
+  transform: translate(-1px, -1px);
 }
-.lookup-recent .history-chips .lookup-chip button:first-child {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  height: 100%;
-  padding-inline: 10px;
-}
-.lookup-recent .history-chips .lookup-chip button:last-child:hover {
-  background: var(--hover);
-}
-.search-start .history-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-height: 72px;
-  overflow-y: auto;
-  align-items: center;
-}
-:is(.lookup-recent, .search-start) .lookup-chip {
-  height: 32px;
-  border-radius: 10px;
-}
-.search-start .history-chips .lookup-chip {
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--fg) 7%, transparent);
-  border: 1px solid var(--line);
-  padding-inline: 2px;
-}
-.search-start .lookup-chip:is(:hover, :focus-within) {
+.lookup-keyword:active {
   background: var(--selected);
 }
-:is(.lookup-recent, .search-start) .lookup-chip button:first-child {
-  flex: 1;
-  text-align: left;
-  padding: 0 0 0 12px;
+.lookup-remove {
+  position: relative;
+  flex: 0 0 34px;
+  color: var(--muted);
+  border-radius: 6px 11px 11px 6px;
 }
-:is(.lookup-recent, .search-start) .lookup-chip button:last-child {
-  width: 32px;
-  height: 32px;
-  justify-content: center;
-  align-items: center;
+.lookup-remove::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  height: 14px;
+  width: 1px;
+  background: var(--line);
+}
+.lookup-remove svg {
+  width: 23px;
+  height: 23px;
+  padding: 4px;
+  stroke-width: 2;
+  border-radius: 50%;
+  transition: background-color 130ms;
+}
+.lookup-chip .lookup-remove:is(:hover, :focus-visible) {
+  color: var(--danger);
+}
+.lookup-remove:is(:hover, :focus-visible) svg {
+  background: color-mix(in srgb, var(--danger) 13%, transparent);
+}
+.lookup-remove:active svg {
+  background: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+.lookup-recent .history-chips {
+  --keyword-height: 38px;
+  --keyword-gap: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline-end: 4px;
+  overscroll-behavior: contain;
+  /* Keep the bottom row complete, including at fractional window zoom. */
+  --step: calc(var(--keyword-height) + var(--keyword-gap));
+  max-height: calc(
+    round(down, clamp(2 * var(--step), 100vh - 366px, 7 * var(--step)), var(--step)) - var(--keyword-gap)
+  );
+}
+.lookup-recent .lookup-chip {
+  max-width: 100%;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  box-shadow: none;
+}
+.lookup-recent .lookup-keyword {
+  padding-inline-start: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lookup-chip,
+  .lookup-chip :is(button, svg) {
+    transition: none;
+  }
 }
 @container (max-width:919px) {
   .lookup-tabs button,

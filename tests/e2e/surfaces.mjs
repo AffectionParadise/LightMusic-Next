@@ -453,6 +453,92 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await modes.filter({ hasText: '歌曲' }).click()
   await $('.trending-terms button').first().waitFor()
   await snap('search-small')
+
+  const longTerm = '直到世界尽头 • Live at the Symphony Hall 2025 特别演出现场版'
+  const keywords = [
+    '晴天',
+    '周杰伦',
+    longTerm,
+    'City of Stars',
+    '夜に駆ける',
+    '孙燕姿',
+    '孤勇者',
+    '晚风',
+    '爱'
+  ]
+  await w.evaluate(async (terms) => {
+    for (const term of terms.reverse()) await window.light.search(term, 'NC', 1)
+  }, keywords)
+  const chips = $('.history-chips')
+  const keyword = (name) => chips.getByRole('button', { name, exact: true })
+  const remove = (term) => keyword('删除搜索记录 ' + term)
+  const checkHistoryLayout = async () => {
+    assert.ok(await chips.evaluate((list) => list.scrollWidth <= list.clientWidth))
+    assert.ok(
+      await chips.locator('.lookup-chip').evaluateAll((rows) =>
+        rows.every((row) => {
+          const [label, close] = row.querySelectorAll('button')
+          const rect = close.getBoundingClientRect()
+          return (
+            label.getBoundingClientRect().right <= rect.left &&
+            rect.width >= 32 &&
+            rect.height >= 32 &&
+            rect.right <= row.getBoundingClientRect().right
+          )
+        })
+      )
+    )
+    assert.ok(
+      await keyword(longTerm)
+        .locator('span')
+        .evaluate(
+          (el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis'
+        )
+    )
+    assert.equal(await keyword(longTerm).getAttribute('data-tip'), longTerm)
+  }
+  await keyword('晴天').waitFor()
+  assert.ok(await chips.evaluate((el) => el.scrollHeight > el.clientHeight))
+  await checkHistoryLayout()
+  await keyword(longTerm).hover()
+  await $('.control-hint').filter({ hasText: longTerm }).waitFor()
+  await keyword('周杰伦').hover()
+  await snap('history-small')
+  await remove('爱').click()
+  await keyword('爱').waitFor({ state: 'detached' })
+  assert.equal(await input.inputValue(), '')
+  await settings({ theme: 'default', reduce: false })
+  await resize(1190, 770)
+  await chips.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await checkHistoryLayout()
+  await w.mouse.move(12, 10)
+  await snap('history-wide')
+  await keyword('周杰伦').click()
+  await list.waitFor()
+  assert.equal(await input.inputValue(), '周杰伦')
+  await history.press('ArrowDown')
+  await $('.lookup-recent .lookup-keyword:focus').waitFor()
+  await checkHistoryLayout()
+  assert.ok(
+    await chips.evaluate((list) => {
+      const gap = parseFloat(getComputedStyle(list).rowGap)
+      return (list.clientHeight + gap) % (list.firstElementChild.offsetHeight + gap) === 0
+    })
+  )
+  await remove('晴天').hover()
+  await wait(200)
+  await snap('history-popover')
+  await remove('晴天').click()
+  await keyword('晴天').waitFor({ state: 'detached' })
+  assert.ok(await remove(longTerm).evaluate((el) => el === document.activeElement))
+  await w.keyboard.press('ArrowDown')
+  assert.ok(await keyword('City of Stars').evaluate((el) => el === document.activeElement))
+  await w.keyboard.press('Escape')
+  assert.equal(await input.inputValue(), '周杰伦')
+  assert.deepEqual((await read()).catalogSearches.programSearch, ['试音乐队'])
+  await settings({ theme: 'day', reduce: true })
   assert.equal((await read()).prefs.reduce, true)
   console.log(
     'PASS dedicated song and artist searches, suggestions, chart drilldown, history, filters and category overflow'
