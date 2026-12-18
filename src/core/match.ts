@@ -71,21 +71,19 @@ const normalize = (s: string) => s.slice(0, 1024).normalize('NFKC').toLowerCase(
 const key = (s: string) => normalize(s).replace(/[\p{Z}\p{P}\p{S}\s]+/gu, '')
 const subset = (a: Set<string>, b: Set<string>) => [...a].every((v) => b.has(v))
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && subset(a, b)
-const artists = (s: string) =>
-  new Set(
-    normalize(s)
-      .split(/[、,;]|\s+[/&+]\s+|\s+(?:feat\.?|ft\.?)\s+/)
-      .map(key)
-      .filter(
-        (x) =>
-          x &&
-          !/^(?:null|unknown|unknownartist|variousartists|未知歌手|未知艺[术術]家|未知藝術家|群星)$/.test(x)
-      )
-  )
+export function splitArtists(s: string) {
+  return normalize(s).split(/[、,;]|\s+[/&+]\s+|\s+(?:feat\.?|ft\.?)\s+/).map((name) => name.trim())
+}
+export const knownArtist = (x: string) =>
+  !!x && !/^(?:null|unknown|unknownartist|variousartists|未知歌手|未知艺[术術]家|未知藝術家|群星)$/.test(key(x))
+const artists = (s: string) => new Set(splitArtists(s).map(key).filter(knownArtist))
 let simplify: ReturnType<typeof Converter> | undefined
-function simplified(names: Set<string>) {
+export function simplifyChinese(text: string) {
   simplify ??= Converter({ from: 'tw', to: 'cn' })
-  return new Set([...names].map((name) => simplify!(name)))
+  return simplify(text)
+}
+function simplified(names: Set<string>) {
+  return new Set([...names].map(simplifyChinese))
 }
 const bracket = /\([^()]+\)|\[[^\[\]]+\]|【[^【】]+】/g
 const subtitle = /(?:\([^()]+\)\s*|\[[^\[\]]+\]\s*|【[^【】]+】\s*)+$/
@@ -138,14 +136,16 @@ function title(raw: string) {
   base = base.trim()
   const name = key(base),
     sub = subtitle.exec(base)
-  let main = name,
+  let primary = base,
+    alternate = '',
+    main = name,
     japanese = '',
     other = ''
   if (sub && !/[\p{Nd}]|\b(?:ver|version|mix|edit|part|pt)\b|版本?|[上中下]篇/u.test(sub[0])) {
-    const primary = base.slice(0, sub.index).trim()
+    primary = base.slice(0, sub.index).trim()
     main = key(primary)
     if (sub[0].match(bracket)?.length === 1) {
-      const alternate = sub[0].trim().slice(1, -1).trim()
+      alternate = sub[0].trim().slice(1, -1).trim()
       other = key(alternate)
       if (kana.test(primary) && han.test(other)) japanese = primary
       else if (kana.test(alternate) && han.test(main)) japanese = alternate
@@ -153,6 +153,9 @@ function title(raw: string) {
   }
   return {
     name,
+    base,
+    primary,
+    alternate,
     labels,
     credits,
     main,
@@ -161,6 +164,7 @@ function title(raw: string) {
     search: japanese || (credits.size && name ? base : '')
   }
 }
+export { title as recordingTitle }
 function similarity(a: string, b: string) {
   const digits = (s: string) => s.match(/\p{Nd}+/gu)?.join(' ')
   if (digits(a) !== digits(b)) return 0
@@ -202,7 +206,8 @@ export function alternateKeywords(ref: Track) {
 }
 // Only verify an ambiguous catalogue flag automatically for an exact recording.
 // Allow for providers rounding the same duration to different whole seconds.
-export function sameRecordingCredits(ref: Track, candidate: Track) {
+type Recording = Pick<Track, 'title' | 'artist' | 'album' | 'duration'>
+export function sameRecordingCredits(ref: Recording, candidate: Recording) {
   const names = artists(ref.artist)
   return !!(
     key(ref.title) &&
@@ -214,7 +219,7 @@ export function sameRecordingCredits(ref: Track, candidate: Track) {
     key(ref.album) === key(candidate.album)
   )
 }
-export function sameRecording(ref: Track, candidate: Track) {
+export function sameRecording(ref: Recording, candidate: Recording) {
   return (
     sameRecordingCredits(ref, candidate) &&
     ref.duration > 0 &&

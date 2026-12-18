@@ -1,4 +1,4 @@
-import { hitKey } from '../core/searchOrder'
+import { hitKey } from '../core/searchHit'
 import type { CatalogueTrack, Entity } from './model'
 
 export const searchKinds = [
