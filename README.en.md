@@ -104,7 +104,7 @@ For an external drive, scan the library while the drive is available. If paths c
 
 ### Search and save online playlists
 
-[Search layouts and review (Chinese)](docs/planning/search-ui.md) · [Nine provider searches retested](docs/reports/search-recovery.md) · [Search interactions, provider checks and timing results (Chinese)](docs/reports/search-refactor.md)
+[Cross-provider relevance ranking proposal (Chinese)](docs/planning/search-relevance.md) · [Search layouts and review (Chinese)](docs/planning/search-ui.md) · [Nine provider searches retested](docs/reports/search-recovery.md) · [Search interactions, provider checks and timing results (Chinese)](docs/reports/search-refactor.md)
 
 - **Search** works best for known titles. Choose the category before the provider. NetEase songs and programs have separate searches. Lyric results highlight the matching words. Artist, album and host links open their pages or search by name when an ID is missing. Toggle song play counts in **Settings → Appearance → Window & list**. [Search review and proposals (Chinese)](docs/planning/search-redesign.md)
 - Select **Qishui (汽水音乐)** with an empty search field to see trending terms. Start typing for suggestions. Both suggestions and trending searches must be enabled in **Settings → Search**.

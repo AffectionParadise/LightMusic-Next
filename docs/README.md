@@ -39,7 +39,7 @@
 | 范围 | 对照与实测 |
 | --- | --- |
 | 与 Java 版的关系 | [文档主题逐篇对照](parity/java-docs.md) · [迁移进度与逐项实测](parity/java-next-implementation.md) · [喜马拉雅与猫耳播放实测](parity/java-next-spoken.md) · [功能与界面迁移报告](parity/java-next-comparison.md) · [功能复核](parity/java-audit.md) · [设置明细](parity/settings-parity.md) · [早期迁移记录](parity/parity.md) |
-| 搜索、推荐和评论 | [搜索界面与宽窄屏布局](planning/search-ui.md) · [九个入口复测](reports/search-recovery.md) · [搜索重构与逐源验证](reports/search-refactor.md) · [早期搜索实测](reports/search-check.md) · [搜索评估与整改建议](planning/search-redesign.md) · [动态标签](reports/recommendation-check.md) · [评论](parity/comments-parity.md) · [分站历史](architecture/sources.md) |
+| 搜索、推荐和评论 | [全部音源相关度排序方案](planning/search-relevance.md) · [搜索界面与宽窄屏布局](planning/search-ui.md) · [九个入口复测](reports/search-recovery.md) · [搜索重构与逐源验证](reports/search-refactor.md) · [早期搜索实测](reports/search-check.md) · [搜索评估与整改建议](planning/search-redesign.md) · [动态标签](reports/recommendation-check.md) · [评论](parity/comments-parity.md) · [分站历史](architecture/sources.md) |
 | 歌曲和 MV | [原音源下载与本机回放](reports/direct-audio.md) · [歌曲下载与换源复测](reports/download-recovery.md) · [无损偏好下逐源比较播放与下载](reports/download-parity.md) · [Java 取链、在线实播、完整下载与本机回放](reports/resolver-parity.md) · [关联 MV 实测](reports/mv-association-check.md) · [音质核验](reports/quality-verification.md) · [历史取流对照](reports/java-search-media-check.md) · [早期播放抽样](reports/media-playback-check.md) |
 | 外部解析 | [LX 脚本](reports/lx-source-audit.md) · [musicdl 下载及故障恢复](reports/musicdl-download-check.md) |
 | 歌词与回放 | [歌词对照](parity/lyrics-parity.md) · [字幕语料](parity/caption-compatibility.md) |

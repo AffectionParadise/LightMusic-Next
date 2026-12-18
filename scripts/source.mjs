@@ -86,6 +86,7 @@ const files = [
   'docs/parity/comments-parity.md',
   'docs/reports/data/comments-parity.json',
   'docs/reports/search-check.md',
+  'docs/planning/search-relevance.md',
   'docs/planning/search-ui.md',
   'docs/planning/search-layout.svg',
   'docs/reports/search-recovery.md',
