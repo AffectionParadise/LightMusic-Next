@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { ArrowDownWideNarrow, RefreshCw } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
 import type { MissingPages } from '../../../../core/appendPage'
@@ -35,6 +36,7 @@ export function LookupSummary({
   children
 }: Props) {
   const tr = (zh: string, english: string) => (en ? english : zh)
+  const countLabel = useRef<HTMLSpanElement>(null)
   const reason: Record<string, string> = {
     restricted: tr('访问受限', 'Restricted'),
     timeout: tr('超时', 'Timed out'),
@@ -65,7 +67,7 @@ export function LookupSummary({
       <span className="lookup-term" title={term} dir="auto">
         {term}
       </span>
-      <span className="lookup-count" role="status">
+      <span className="lookup-count" ref={countLabel} tabIndex={-1} role="status">
         {loaded}
         {loading && <span className="lookup-busy">{tr(' · 查询中', ' · Searching')}</span>}
       </span>
@@ -79,7 +81,10 @@ export function LookupSummary({
             value=""
             disabled={loading}
             onChange={(e) => {
-              if (e.target.value) retry(e.target.value)
+              const site = e.target.value
+              if (!site) return
+              countLabel.current?.focus({ preventScroll: true })
+              retry(site)
             }}
           >
             <option value="" disabled hidden>

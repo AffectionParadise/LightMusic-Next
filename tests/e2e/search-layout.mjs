@@ -1,0 +1,232 @@
+// Rendering and keyboard checks. Source traffic is replaced with deterministic lookup responses.
+import { _electron as electron } from 'playwright'
+import assert from 'node:assert/strict'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { mkdtempSync, mkdirSync } from 'node:fs'
+
+const shots = process.env.LIGHTMUSIC_SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+const env = { ...process.env, LIGHTMUSIC_PROFILE: mkdtempSync(join(tmpdir(), 'lm-layout-')) }
+delete env.ELECTRON_RUN_AS_NODE
+const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+try {
+  const w = await app.firstWindow()
+  const errors = []
+  w.on('pageerror', (e) => errors.push(e.message))
+  w.setDefaultTimeout(4500)
+  await w.waitForSelector('main')
+  const settings = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
+  await settings({
+    reduce: true,
+    hotSearch: true,
+    suggest: false,
+    rememberSources: false,
+    followOS: false,
+    theme: 'day'
+  })
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().includes('index.html'))
+      .setSize(1600, 940)
+    globalThis.calls = []
+    ipcMain.removeHandler('discover')
+    ipcMain.handle('discover', (_, kind) => {
+      globalThis.calls.push(kind)
+      return { items: [], songs: [], notes: [] }
+    })
+    ipcMain.removeHandler('lookup')
+    ipcMain.handle('lookup', (_, id, { kind, source, term, retry }) => {
+      const partial = source === 'ALL' && kind === 'programSearch'
+      const rows = Array.from({ length: term === '空白' ? 0 : retry ? 1 : 60 }, (_, i) => ({
+        source: retry ? 'XM' : 'NC',
+        id: (retry ? 'XM' : 'NC') + i,
+        title: [
+          '晴天',
+          '晴天 (Live)',
+          '晴天 (伴奏)',
+          '晴天 · 录音室特别版 (Acoustic Session)',
+          '晴天 (翻唱版)'
+        ][i % 5],
+        album: '夏日来信 Vol. 2',
+        artist: '星河乐队',
+        credits: [{ name: '星河乐队', id: '133' }],
+        releaseId: '111',
+        duration: 209 + i,
+        format: 'NC',
+        plays: i ? 1024567 : 0
+      }))
+      return {
+        songs: rows,
+        items: [],
+        responded: 1,
+        ended: [source],
+        more: false,
+        failed: partial ? ['XM'] : [],
+        issues: partial ? { XM: 'timeout' } : {}
+      }
+    })
+  })
+  await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
+  const section = w.locator('.search-page'),
+    input = section.locator('.lookup-field input')
+  const modes = section.locator('.lookup-more select'),
+    source = section.locator('.source-picker select')
+  const state = section.locator('.lookup-term')
+  const size = async (width) =>
+    section.evaluate(async (el, width) => {
+      // Container queries refer to the content box and exclude outer padding.
+      Object.assign(el.style, {
+        width: width + 'px',
+        boxSizing: 'content-box',
+        flex: 'none',
+        minWidth: 0,
+        paddingInline: '0',
+        maxWidth: 'none'
+      })
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    }, width)
+  const capture = async (name) => {
+    if (shots) await section.screenshot({ path: join(shots, name + '.png') })
+  }
+  const submit = async (term) => {
+    await input.fill(term)
+    await input.press('Enter')
+    await state.getByText(term, { exact: true }).waitFor()
+  }
+  await size(500)
+  await source.selectOption('NC')
+  await input.fill('123456')
+  await modes.selectOption('playlistId')
+  assert.equal(
+    await modes
+      .locator('option:not([hidden])')
+      .evaluateAll((els) => els.every((e) => e.value.endsWith('Id'))),
+    true
+  )
+  await section.locator('.lookup-return').click()
+  assert.equal(await source.inputValue(), 'NC')
+  assert.equal(await input.inputValue(), '123456')
+  await modes.selectOption('user')
+  await section.locator('[aria-pressed=true][data-kind=user]').waitFor()
+  await section.locator('[data-kind=music]').click()
+  await input.fill('https://unknown.invalid/unsupported')
+  await input.press('Enter')
+  await w.locator('#lookup-problem').waitFor()
+  assert.equal(await input.inputValue(), 'https://unknown.invalid/unsupported')
+  await source.selectOption('NC')
+  await submit('晴天')
+  await input.fill('新草稿')
+  await input.press('Escape')
+  assert.equal(await input.inputValue(), '')
+  await input.fill('另一份草稿')
+  await w.getByLabel('清除输入', { exact: true }).click()
+  assert.equal(await state.innerText(), '晴天')
+  assert.equal(await input.inputValue(), '')
+  assert.equal(await section.locator('.track.item').first().isVisible(), true)
+  await input.fill('晴天')
+  await input.blur()
+  assert.equal(
+    (await app.evaluate(() => globalThis.calls)).some((kind) => ['trends', 'suggest'].includes(kind)),
+    false
+  )
+  const measurements = []
+  for (const language of ['zh', 'en']) {
+    await settings({ language, theme: language === 'zh' ? 'day' : 'default' })
+    await section
+      .locator('[data-kind=music]')
+      .getByText(language === 'zh' ? '歌曲' : 'Songs')
+      .waitFor()
+    for (const zoom of [1, 1.25, 1.5]) {
+      await app.evaluate(
+        ({ BrowserWindow }, zoom) =>
+          BrowserWindow.getAllWindows()
+            .find((win) => win.webContents.getURL().includes('index.html'))
+            .webContents.setZoomFactor(zoom),
+        zoom
+      )
+      for (const width of [350, 500, 720, 920, 1200]) {
+        await size(width)
+        const result = await section.evaluate((el) => {
+          const by = (q) => el.querySelector(q),
+            rect = (e) => e.getBoundingClientRect()
+          const bar = by('.lookup-tabs')
+          const kinds = Array.from(bar.querySelectorAll('button[data-kind]'), (b) => b.dataset.kind)
+          const duplicate = Array.from(bar.querySelectorAll('option:not([hidden])')).filter((o) =>
+            kinds.includes(o.value)
+          )
+          const track = by('.track.item')
+          const issues = []
+          const controls = el.querySelectorAll(
+            '.lookup-heading,.lookup-field,.lookup-tabs button,.lookup-more,.lookup-state,.track.item .search-row-more,.track.item .track-numbers'
+          )
+          for (const node of controls) {
+            if (
+              rect(node).left < rect(el).left - 1 ||
+              rect(node).right > rect(el).right + 1 ||
+              node.scrollWidth > node.clientWidth + 1
+            )
+              issues.push(node.className || node.textContent)
+          }
+          if (
+            rect(by('.lookup-more')).right > rect(bar).right + 1 ||
+            duplicate.length ||
+            !bar.querySelector('[aria-pressed=true]')
+          )
+            issues.push('type overflow')
+          if (track.scrollWidth > track.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1)
+            issues.push([
+              'page overflow',
+              track.scrollWidth,
+              track.clientWidth,
+              el.scrollWidth,
+              el.clientWidth
+            ])
+          return { width: el.clientWidth, issues }
+        })
+        if (zoom === 1 && [350, 720, 1200].includes(width))
+          await capture('search-' + language + '-' + width)
+        if (result.issues.length || Math.abs(result.width - width) > 1)
+          measurements.push({ language, zoom, width, result })
+      }
+    }
+  }
+  if (measurements.length) console.log(JSON.stringify(measurements.slice(0, 4)))
+  assert.deepEqual(measurements, [])
+  console.log('PASS 30 bilingual viewport / zoom combinations, draft, link and ID mode')
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().includes('index.html'))
+      .webContents.setZoomFactor(1)
+  )
+  await settings({ language: 'zh' })
+  await size(920)
+  await section.locator('.search-row-more').first().click()
+  await w.locator('.popup-menu').first().waitFor()
+  await w.keyboard.press('Escape')
+  await w.waitForFunction(() => document.activeElement?.matches('.search-row-more'))
+  const list = section.locator('.scroll:has(.track.item)')
+  await list.evaluate((el) => (el.scrollTop = 390))
+  await w.locator('.search-page[data-condensed]').waitFor()
+  await w.keyboard.press('Control+f')
+  await w.waitForFunction(() => document.activeElement === document.querySelector('.lookup-field input'))
+  await w.locator('.search-page[data-condensed]').waitFor({ state: 'detached' })
+  await modes.selectOption('programSearch')
+  await source.selectOption('ALL')
+  await section.locator('.lookup-retry').waitFor()
+  await size(350)
+  await capture('search-partial')
+  const retry = section.locator('.failed-sources')
+  assert.match(await retry.locator('option[value=XM]').innerText(), /超时.*第 1 批/)
+  await retry.selectOption('XM')
+  await section.locator('.lookup-retry').waitFor({ state: 'detached' })
+  assert.match(await section.locator('.lookup-count').innerText(), /61/)
+  assert.ok(await section.locator('.lookup-count').evaluate((el) => document.activeElement === el))
+  await source.selectOption('NC')
+  await submit('空白')
+  assert.equal(await section.locator('.lookup-retry').count(), 0)
+  assert.deepEqual(errors, [])
+  console.log('PASS keyboard, menu, collapsed header, partial retry and empty state')
+} finally {
+  await app.close()
+}

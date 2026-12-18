@@ -142,7 +142,7 @@ try {
     )
     if (n === 0) {
       await w.locator('.search-type select').click()
-      await w.locator('.search-type option svg').first().waitFor({ state: 'visible' })
+      await w.locator('.search-type option:not([hidden]) svg').first().waitFor({ state: 'visible' })
       if (process.env.LIGHTMUSIC_SHOTS) {
         await w.waitForTimeout(220)
         await w.screenshot({ path: join(process.env.LIGHTMUSIC_SHOTS, 'search-category-icons.png') })

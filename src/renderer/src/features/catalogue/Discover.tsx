@@ -55,7 +55,8 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
   const { text, ranges } = hit
   const part = (start: number, end?: number) => text.slice(start, end).replaceAll('\n', '　')
   return (
-    <p className="lyric-excerpt" dir="auto">
+    <p className="lyric-excerpt" dir="auto" title={text}
+      data-long-hit={(ranges.at(-1)?.[1] ?? 0) > 32 || undefined}>
       {ranges.map(([start, end], i) => (
         <Fragment key={start}>
           {part(ranges[i - 1]?.[1] ?? 0, start)}
@@ -1617,6 +1618,12 @@ function Station({
                       if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
                     }}
                   />
+                  {result?.ended && (
+                    <span className="lookup-video-source">
+                      {sourceName(t.source)}
+                      {t.catalogueMatch && cn(' · 目录匹配', ' · Catalogue match')}
+                    </span>
+                  )}
                   <span className="video-launch">
                     {playable(t.id) ? <Play fill="currentColor" /> : <ExternalLink />}
                   </span>

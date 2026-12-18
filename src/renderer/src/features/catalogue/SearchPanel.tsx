@@ -34,6 +34,8 @@ import { sourcesFor, supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../App'
 import { api } from '../../audio/audio'
 import { sourceIcon } from '../tracks/TrackBadges'
+import { useSlidingSelection } from '../../lib/Interactions'
+import { Layer } from '../../ui/Popups'
 import './search.css'
 import { installedSources } from '../../../../shared/sources'
 const openers: Record<string, typeof albumInput> = {
@@ -164,7 +166,6 @@ function SearchTypes({
   change: (key: string, quick?: boolean) => void
   restore: () => void
 }) {
-  const bar = useRef<HTMLDivElement>(null)
   const [slots, setSlots] = useState(7)
   const byId = kind.endsWith('Id')
   const options = Object.keys(labels).filter((k) => searchSources(k).some((s) => s !== 'ALL'))
@@ -173,6 +174,7 @@ function SearchTypes({
   const visible = byId ? [kind] : candidates.slice(0, slots)
   if (!visible.includes(kind)) visible[visible.length - 1] = kind
   const measureKey = candidates.map((k) => labels[k]).join('|')
+  const bar = useSlidingSelection(kind + ':' + slots + ':' + measureKey)
   useLayoutEffect(() => {
     const node = bar.current
     if (!node || byId) return
@@ -197,17 +199,18 @@ function SearchTypes({
     obs.observe(measure)
     fit()
     return () => obs.disconnect()
-  }, [kind, byId, measureKey])
+  }, [kind, byId, measureKey, bar])
   const openId = options.find((k) => k.endsWith('Id'))
   const label = (key: string) =>
     key === 'radio' && labels[key].length > 6 ? (en ? 'Media' : '电影·图书·游戏') : labels[key]
   return (
-    <div
-      className="lookup-tabs"
+    <section
+      className="lookup-tabs sliding"
       ref={bar}
       role="group"
       aria-label={en ? 'Source search modes' : '音源搜索方式'}
     >
+      <span className="slide-mark" aria-hidden="true" />
       {byId && (
         <button className="lookup-return" onClick={restore}>
           <ArrowLeft size={16} />
@@ -218,6 +221,7 @@ function SearchTypes({
         <button
           key={key}
           type="button"
+          className={key === kind ? 'chosen' : undefined}
           aria-pressed={key === kind}
           data-kind={key}
           title={labels[key]}
@@ -262,7 +266,7 @@ function SearchTypes({
           ))}
         </div>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -597,39 +601,41 @@ export function SearchPanel({
             <span>{byId || deep ? cn('打开', 'Open') : cn('搜索', 'Search')}</span>
             <ArrowRight size={17} />
           </button>
-          {showHistory && historyList}
-          {visible && (
-            <div
-              id="lookup-suggestions"
-              role="listbox"
-              aria-label={cn('搜索建议', 'Suggestions')}
-              className="lookup-tips"
-            >
-              {tips.map((item, i) => (
-                <button
-                  key={item}
-                  type="button"
-                  id={'lookup-tip-' + i}
-                  role="option"
-                  aria-selected={i === active}
-                  tabIndex={-1}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => pick(item)}
-                >
-                  <CategoryIcon kind={kind} />
-                  <span>{item}</span>
-                  <small>
-                    {history.includes(item)
-                      ? cn('最近', 'Recent')
-                      : source === 'ALL'
-                        ? cn('全部音源', 'All sources')
-                        : channels[source as keyof typeof channels]}
-                  </small>
-                  <ArrowUpLeft size={15} />
-                </button>
-              ))}
-            </div>
-          )}
+          <Layer fadeOnly>{showHistory && historyList}</Layer>
+          <Layer fadeOnly>
+            {visible && (
+              <div
+                id="lookup-suggestions"
+                role="listbox"
+                aria-label={cn('搜索建议', 'Suggestions')}
+                className="lookup-tips"
+              >
+                {tips.map((item, i) => (
+                  <button
+                    key={item}
+                    type="button"
+                    id={'lookup-tip-' + i}
+                    role="option"
+                    aria-selected={i === active}
+                    tabIndex={-1}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pick(item)}
+                  >
+                    <CategoryIcon kind={kind} />
+                    <span>{item}</span>
+                    <small>
+                      {history.includes(item)
+                        ? cn('最近', 'Recent')
+                        : source === 'ALL'
+                          ? cn('全部音源', 'All sources')
+                          : channels[source as keyof typeof channels]}
+                    </small>
+                    <ArrowUpLeft size={15} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </Layer>
         </form>
         {problem && (
           <div id="lookup-problem" role="alert">

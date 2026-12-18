@@ -198,6 +198,7 @@ try {
   await click('Back')
   await w.locator('.tile').getByText('测试乐团').waitFor()
   assert.deepEqual((await read()).catalogSearches.artist, ['测试'])
+  await w.getByRole('button', { name: '最近搜索', exact: true }).click()
   await w.getByTitle('清除此分类的搜索历史').click()
   await answerPrompt(w, 'remove')
   await w.waitForFunction(async () => !(await window.light.initial()).catalogSearches.artist.length)

@@ -124,6 +124,8 @@ try {
   await filter.press('Escape')
   assert.equal(await row.count(), 31)
   await input.press('Escape')
+  assert.equal(await row.count(), 31)
+  await w.getByRole('button', { name: '最近搜索' }).click()
   await w.locator('.history-chips button').filter({ hasText: '晚风' }).first().waitFor()
   await focus()
   assert.deepEqual(errors, [])
