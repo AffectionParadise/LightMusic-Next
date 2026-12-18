@@ -77,11 +77,11 @@ For an external drive, scan the library while the drive is available. If paths c
 
 ### Search and save online playlists
 
-[Search UI proposals](docs/planning/search-ui.md) · [Nine provider searches retested](docs/reports/search-recovery.md) · [Search interactions, provider checks and timing results (Chinese)](docs/reports/search-refactor.md)
+[Search layouts and review (Chinese)](docs/planning/search-ui.md) · [Nine provider searches retested](docs/reports/search-recovery.md) · [Search interactions, provider checks and timing results (Chinese)](docs/reports/search-refactor.md)
 
 - **Search** works best for known titles. Choose the category before the provider. NetEase songs and programs have separate searches. Lyric results highlight the matching words. Artist, album and host links open their pages or search by name when an ID is missing.
 - **Discover** groups charts and recommendations by provider. Change the source in the upper right, then open the filter to pick tags. Scroll near the end to request more items where available.
-- To open a public playlist, choose **Playlist ID** and paste a supported URL, or choose its provider and enter the ID. You can also browse public playlists from a profile. Save the playlist itself or copy selected tracks into one of your own lists. `Alt+←` takes you back.
+- Paste a supported public playlist URL into Search, check the provider and press Enter. For a numeric ID, choose **More → Open by ID → Playlist ID**, select the provider and enter the number. You can also browse public playlists from a profile. Save the playlist itself or copy selected tracks into one of your own lists. `Alt+←` takes you back.
 
 ### Playback, lyrics and downloads
 

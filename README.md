@@ -77,9 +77,9 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 - **搜索**用来找已知内容。先选分类再选音源。网易云的歌曲和节目分开检索。搜索歌词时可查看命中片段和高亮词。点击歌手、专辑或主播继续浏览。
 - **推荐**用来逛榜单和分类。右上角切换音源，展开筛选后选择标签。列表接近底部时继续加载，部分栏目只有一批。
-- 已知歌单链接时选择 **歌单 ID**，粘贴支持的公开链接或选择音源后输入编号。也可从用户主页进入公开歌单。打开详情后可收藏歌单，或把其中选中的歌加入自己的歌单。按 `Alt+←` 返回。
+- 已有公开歌单链接时，直接粘贴到搜索框，核对音源后按回车。只有编号时，在 **更多 → 按 ID 打开 → 歌单 ID** 选择音源并输入编号。也可从用户主页进入公开歌单。打开详情后可收藏歌单，或把其中选中的歌加入自己的歌单。按 `Alt+←` 返回。
 
-[按资源类型查入口](docs/guides/library.md#在线资源速查) · [搜索界面建议](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md)
+[按资源类型查入口](docs/guides/library.md#在线资源速查) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md)
 
 ### 播放、歌词与下载
 
