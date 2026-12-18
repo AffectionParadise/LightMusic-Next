@@ -18,6 +18,7 @@ jobs:
       run: ${{ steps.source.outputs.run }}
       sha: ${{ steps.source.outputs.sha }}
       runner: ${{ steps.source.outputs.runner }}
+      appleRun: ${{ steps.source.outputs.appleRun }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -37,7 +38,7 @@ jobs:
             .path == ".github/workflows/release.yml" and .head_branch == "main" and
             .event == "push" and .conclusion == "failure"'
           version=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$sha" --jq .content | base64 -d | jq -er .version)
-          if gh release view "v$version" --json url --jq '.url'; then
+          if gh release view "v$version" --json isDraft --jq '.isDraft' | grep -qx false; then
             echo "This version has already been published."
             exit 0
           fi
@@ -51,13 +52,32 @@ jobs:
           job=$(jq -er '.jobs[] | select(.name == "Test mac-arm64") | .id' "$RUNNER_TEMP/native.json")
           gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" |
             jq -e 'any(.[]; .message | contains("not acquired by Runner"))'
+          # An interrupted publish can reuse an already tested Apple build for this exact revision.
+          if jq -e 'has("appleRun")' .github/resume-release.json >/dev/null; then
+            apple=$(jq -er '.appleRun | tostring | select(test("^[0-9]+$"))' .github/resume-release.json)
+            previous="repos/$GITHUB_REPOSITORY/actions/runs/$apple"
+            ref=$(gh api "$previous" | jq -er --arg repo "$GITHUB_REPOSITORY" '
+              select(.head_repository.full_name == $repo and .head_branch == "main" and
+                .path == ".github/workflows/resume.yml" and .event == "push" and .conclusion == "failure")
+              | .head_sha | select(test("^[a-f0-9]{40}$"))')
+            gh api "repos/$GITHUB_REPOSITORY/contents/.github/resume-release.json?ref=$ref" --jq .content |
+              base64 -d | jq -e --arg run "$run" --arg sha "$sha" '
+                .sha == $sha and (.run | tostring) == $run and (has("appleRun") | not)'
+            gh api "$previous/jobs" | jq -e '
+              any(.jobs[]; .name == "verify" and .conclusion == "success") and
+              any(.jobs[]; .name == "Test mac-arm64" and .conclusion == "success" and
+                any(.steps[]; .name == "Build, test the archive and verify native playback" and .conclusion == "success"))'
+            gh api "$previous/artifacts" | jq -e --arg ref "$ref" '
+              any(.artifacts[]; .name == "lightmusic-mac-arm64" and .expired == false and .workflow_run.head_sha == $ref)'
+            echo "appleRun=$apple" >> "$GITHUB_OUTPUT"
+          fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "runner=$runner" >> "$GITHUB_OUTPUT"
   apple:
     name: Test mac-arm64
     needs: verify
-    if: needs.verify.outputs.sha != ''
+    if: needs.verify.outputs.sha != '' && needs.verify.outputs.appleRun == ''
     runs-on: ${{ needs.verify.outputs.runner }}
     timeout-minutes: 35
     env:
@@ -88,6 +108,9 @@ jobs:
           retention-days: 1
   publish:
     needs: [verify, apple]
+    if: >-
+      !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.sha != '' &&
+      (needs.apple.result == 'success' || (needs.apple.result == 'skipped' && needs.verify.outputs.appleRun != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -106,9 +129,11 @@ jobs:
           path: dist
       - uses: actions/download-artifact@v7
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.verify.outputs.appleRun || github.run_id }}
           name: lightmusic-mac-arm64
           path: dist
-      - name: Verify checksums and publish only tested native packages
+      - name: Verify source revision and all seven archive checksums
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.verify.outputs.sha }}
@@ -122,4 +147,15 @@ jobs:
           node scripts/release-assets.mjs
           files=(dist/release/*)
           test "${#files[@]}" = 14
-          gh release create "$tag" --target "$SHA" --title "LightMusic-Next $tag" --notes-file docs/release.md "${files[@]}"
+          echo "tag=$tag" >> "$GITHUB_ENV"
+      - name: Publish the verified release to GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if ! gh release create "$tag" --target "$SHA" --title "LightMusic-Next $tag" --notes-file docs/release.md dist/release/* 2>"$RUNNER_TEMP/release-error"; then
+            message=$(head -c 600 "$RUNNER_TEMP/release-error" | tr '\n\r' '  ' | sed -E 's~https?://[^ ]+~[URL]~g')
+            echo "::error::Release upload failed ${message//%/%25}"
+            exit 1
+          fi
