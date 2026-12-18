@@ -17,6 +17,7 @@ jobs:
     outputs:
       run: ${{ steps.source.outputs.run }}
       sha: ${{ steps.source.outputs.sha }}
+      runner: ${{ steps.source.outputs.runner }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,6 +30,7 @@ jobs:
           set -euo pipefail
           run=$(jq -er '.run | tostring | select(test("^[0-9]+$"))' .github/resume-release.json)
           sha=$(jq -er '.sha | select(test("^[a-f0-9]{40}$"))' .github/resume-release.json)
+          runner=$(jq -er '(.runner // "macos-26") | select(. == "macos-26" or . == "macos-15" or . == "xcode-27")' .github/resume-release.json)
           api="repos/$GITHUB_REPOSITORY/actions/runs/$run"
           gh api "$api" | jq -e --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" '
             .head_repository.full_name == $repo and .head_sha == $sha and
@@ -51,11 +53,12 @@ jobs:
             jq -e 'any(.[]; .message | contains("not acquired by Runner"))'
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
   apple:
     name: Test mac-arm64
     needs: verify
     if: needs.verify.outputs.sha != ''
-    runs-on: xcode-27
+    runs-on: ${{ needs.verify.outputs.runner }}
     timeout-minutes: 35
     env:
       BUILD_TARGET: mac-arm64
