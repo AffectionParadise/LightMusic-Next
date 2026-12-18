@@ -171,7 +171,7 @@ it('keeps Migu playback independent of download rights, sends public channel met
   await expect(resolveMedia(track, AbortSignal.timeout(1000), 128000, 'download')).rejects.toBeInstanceOf(
     NotAvailable
   )
-  expect(fetcher).toHaveBeenCalledTimes(3)
+  expect(fetcher).toHaveBeenCalledTimes(4)
   flag = 1
   await expect(play()).rejects.toBeInstanceOf(NotAvailable)
 })

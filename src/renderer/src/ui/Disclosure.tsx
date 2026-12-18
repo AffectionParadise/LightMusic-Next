@@ -17,13 +17,23 @@ export function DisclosureLabel({
   )
 }
 
-// Keep the last rendered children inert during collapse. Interrupted transitions
-// and reduced motion both settle without a separate timeout.
-export function Disclosure({ children }: { children: ReactNode }) {
+type RevealProps = {
+  children: ReactNode
+  mode?: 'block' | 'inline' | 'face' | 'overlay' | 'details'
+  className?: string
+}
+
+export function Disclosure({ children }: Pick<RevealProps, 'children'>) {
+  return <Reveal mode="details">{children}</Reveal>
+}
+
+// Keep the previous content just for its exit. Inert removes it from keyboard,
+// pointer and accessibility navigation as soon as the new state is committed.
+export function Reveal({ children, mode = 'block', className = '' }: RevealProps) {
   const open = !!children
   const last = useRef<ReactNode>(null)
   const wrapper = useRef<HTMLDivElement>(null)
-  const [mounted, keep] = useState(false)
+  const [mounted, keep] = useState(open)
   useLayoutEffect(() => {
     if (open) last.current = children
   }, [children, open])
@@ -31,8 +41,9 @@ export function Disclosure({ children }: { children: ReactNode }) {
     const el = wrapper.current
     if (!el) return
     if (open) keep(true)
+    if (open && mode !== 'details') return
     let current = true
-    void Promise.allSettled(el.getAnimations().map((a) => a.finished)).then(() => {
+    const settle = () => {
       if (!current) return
       if (!open) {
         last.current = null
@@ -43,15 +54,70 @@ export function Disclosure({ children }: { children: ReactNode }) {
       ) {
         el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       }
-    })
+    }
+    // Never wait for a child spinner. Cancelling/reversing a transition also settles it.
+    const pending = el.getAnimations().filter((a) => a instanceof CSSTransition)
+    if (pending.length) void Promise.allSettled(pending.map((a) => a.finished)).then(settle)
+    else settle()
     return () => {
       current = false
     }
-  }, [open])
+  }, [open, mode])
   if (!open && !mounted) return null
+  const Tag = mode === 'inline' ? 'span' : 'div'
+  const base = mode === 'details' ? 'disclosure' : 'reveal-' + mode
   return (
-    <div className="disclosure" ref={wrapper} inert={!open} aria-hidden={!open}>
+    <Tag
+      className={className ? base + ' ' + className : base}
+      ref={wrapper}
+      inert={!open}
+      aria-hidden={!open}
+    >
       {open ? children : last.current}
+    </Tag>
+  )
+}
+
+// Both sets occupy the same cell. Only interpolate height if wrapping differs,
+// and start a reversal from the current frame rather than the previous target.
+export function ActionSwitch({
+  selected,
+  className,
+  children
+}: {
+  selected: boolean
+  className: string
+  children: ReactNode
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const resize = useRef<Animation | undefined>(undefined)
+  useLayoutEffect(() => () => resize.current?.cancel(), [])
+  useLayoutEffect(() => {
+    const el = box.current!
+    const from = el.querySelector<HTMLElement>(':scope > [inert]')
+    const to = el.querySelector<HTMLElement>(':scope > :not([inert])')
+    if (!from || !to) return
+    const start = resize.current?.playState === 'running' ? el.offsetHeight : from.offsetHeight
+    resize.current?.cancel()
+    const end = to.offsetHeight
+    if (start === end) return
+    const motion = from
+      .getAnimations()
+      .find((a) => a instanceof CSSTransition && a.transitionProperty === 'translate')
+    if (!motion?.effect) return
+    resize.current = el.animate([{ height: start + 'px' }, { height: end + 'px' }], {
+      duration: motion.effect.getTiming().duration,
+      easing: getComputedStyle(el).getPropertyValue('--ease-out')
+    })
+  }, [selected])
+  return (
+    <div className="action-switch" ref={box} data-selected={selected}>
+      <Reveal mode="face" className={className}>
+        {!selected && children}
+      </Reveal>
+      <Reveal mode="face" className={className}>
+        {selected && children}
+      </Reveal>
     </div>
   )
 }

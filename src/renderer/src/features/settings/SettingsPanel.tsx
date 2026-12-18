@@ -1,6 +1,6 @@
 import { Import as ActionImport, Type as ActionType, PanelsTopLeft as ActionPanelsTopLeft, Captions as ActionCaptions } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
-import { Disclosure } from '../../ui/Disclosure'
+import { ActionSwitch, Disclosure, Reveal } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import {
   Children,
@@ -27,6 +27,7 @@ import {
   Search,
   Settings2,
   Cpu,
+  CodeXml,
   TextQuote,
   X
 } from 'lucide-react'
@@ -51,7 +52,8 @@ const icons = [
   Globe,
   Cpu,
   Info,
-  Keyboard
+  Keyboard,
+  CodeXml
 ]
 const groups = new Map([
   [0, ['界面', 'Interface']],
@@ -235,20 +237,22 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
               }
             }}
           />
-          {query ? (
-            <button
-              aria-label={cn('清空搜索', 'Clear search')}
-              onClick={() => {
-                search('')
-                highlight(0)
-                field.current?.focus()
-              }}
-            >
-              <X size={15} />
-            </button>
-          ) : (
-            <kbd>Ctrl F</kbd>
-          )}
+          <ActionSwitch selected={!!query} className="pref-search-end">
+            {query ? (
+              <button
+                aria-label={cn('清空搜索', 'Clear search')}
+                onClick={() => {
+                  search('')
+                  highlight(0)
+                  field.current?.focus()
+                }}
+              >
+                <X size={15} />
+              </button>
+            ) : (
+              <kbd>Ctrl F</kbd>
+            )}
+          </ActionSwitch>
         </div>
         <nav ref={nav} aria-label={cn('设置分类', 'Settings categories')} className="sliding">
           <i className="slide-mark" aria-hidden="true" />
@@ -543,8 +547,8 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
             )}
           </div>
         ) : null}
-        {busy && <p role="status">{cn('正在读取和校验字体…', 'Reading and validating fonts…')}</p>}
-        {message && <p role="status">{message}</p>}
+        <Reveal>{busy && <p role="status">{cn('正在读取和校验字体…', 'Reading and validating fonts…')}</p>}</Reveal>
+        <Reveal>{message && <p role="status">{message}</p>}</Reveal>
         {!!rows.length && (
           <div className="type-list">
             {rows.map((f) => (
@@ -596,7 +600,7 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
             ))}
           </div>
         )}
-        {!busy && !rows.length && !!options.length && <p>{cn('没有匹配的字体', 'No matching fonts')}</p>}
+        <Reveal>{!busy && !rows.length && !!options.length && <p>{cn('没有匹配的字体', 'No matching fonts')}</p>}</Reveal>
         <p>
           {cn(
             '点击名称预览，分别应用到界面或歌词。支持多选 TTF、OTF、TTC、OTC、WOFF、WOFF2、EOT 和 SVG 字体，部分旧格式需 FontForge。字体副本仅存于本应用。',

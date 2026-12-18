@@ -1,4 +1,6 @@
 dialog.decision {
+  --switch-width: 38px;
+  --switch-height: 22px;
   --ink: oklch(from var(--accent) 0.49 min(c, 0.18) h);
   --action: oklch(from var(--accent) 0.51 min(c, 0.19) h);
   --faint: color-mix(in srgb, var(--fg) 67%, transparent);
@@ -45,11 +47,6 @@ dialog.decision[data-kind='backup'] {
   gap: 9px;
   accent-color: var(--action);
   cursor: pointer;
-}
-.decision-designs input {
-  flex: none;
-  width: 16px;
-  height: 16px;
 }
 .dark .decision {
   --surface: color-mix(in srgb, var(--base) 50%, #272931);
@@ -194,16 +191,9 @@ dialog.decision[data-kind='backup'] {
   gap: 12px;
   cursor: pointer;
 }
-.decision-lyrics input {
-  width: 17px;
-  height: 17px;
-  margin: 0;
-  accent-color: var(--tone);
-  cursor: inherit;
-}
 .decision-lyrics details,
 .decision-lyrics small {
-  margin: 4px 0 0 29px;
+  margin: 4px 0 0 calc(var(--switch-width) + 12px);
   font-size: 0.9em;
   color: var(--faint);
 }

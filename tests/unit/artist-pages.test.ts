@@ -159,13 +159,13 @@ it('KG preserves duet credits and stops at a refused tracker without starting a 
     title: '山与海',
     artist: '乙 / 丙',
     remote: {
-      privilege: 10,
       credits: [
         { id: '11', name: '乙' },
         { id: '12', name: '丙' }
       ]
     }
   })
+  expect(s.songs[0].remote).not.toHaveProperty('privilege')
   await expect(resolveMedia(s.songs[0], sig(), 128000, 'play')).rejects.toBeInstanceOf(NotAvailable)
   const [next] = remoteTrack('KG', 'f'.repeat(32), '另一个作品', '歌手')
   await expect(resolveMedia(next, sig(), 128000, 'play')).resolves.toBe('https://cdn.kugou.com/test.mp3')
@@ -244,7 +244,7 @@ it.each(['artistAlbumsId', 'artistVideosId'] as const)(
     await expect(get()).rejects.toThrow('schema page')
   }
 )
-it('Kuwo lists artist works by ID, keeps duets and payment flags and refuses stale page numbers', async () => {
+it('Kuwo lists artist works by ID, keeps duets without payment flags and refuses stale page numbers', async () => {
   const item = {
     artist: '甲&乙',
     artistid: '9',
@@ -265,13 +265,13 @@ it('Kuwo lists artist works by ID, keeps duets and payment flags and refuses sta
   expect(r.songs).toHaveLength(1)
   expect(r.songs[0].remote).toMatchObject({
     id: '9',
-    payDown: 1,
     credits: [
       { name: '甲', id: '9' },
       { name: '乙', id: '123' }
     ]
   })
-  expect(playbackRestricted(r.songs[0])).toBe(true)
+  expect(playbackRestricted(r.songs[0])).toBe(false)
+  expect(r.songs[0].remote).not.toHaveProperty('payDown')
   await expect(page('KW')).rejects.toThrow('schema page')
 })
 it('validates Migu identity from the profile action and extracts per-type counters', async () => {

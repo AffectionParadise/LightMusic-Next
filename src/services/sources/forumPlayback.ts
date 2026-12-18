@@ -2,7 +2,6 @@ import { forum, playerTrack } from '../catalogue/forum'
 import { request } from '../search/sourceSearch'
 import { mediaHost, NotAvailable, validatedUrl, type Purpose } from '../media/mediaPolicy'
 import { obj, field, responseBytes } from '../media/remote'
-import { onFlag } from '../../shared/access'
 import { sourceManifest } from '../../shared/sources'
 import type { Local } from '../../shared/model'
 export async function playbackTarget(
@@ -62,23 +61,11 @@ export async function ggRecording(t: Local, id: string, signal: AbortSignal) {
   }
 }
 
-// Legacy replies without a recording ID or a duration cannot establish a
-// complete file. Keep the secondary check for those replies only.
-export async function checkEmbeddedDownload(target: Local, signal: AbortSignal) {
-  if (target.source === 'KW') {
-    const data = await request(
-      'https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=' + target.remote?.id,
-      signal
-    )
-    const meta = obj(field(data, 'data', 'songinfo'))
-    if (
-      String(meta.id) !== String(target.remote?.id) ||
-      !onFlag(meta.isdownload) ||
-      Number(meta.pay) ||
-      Number(meta.tpay)
-    )
-      throw new NotAvailable('audio-download')
-    if (Number(obj(meta.payInfo).play) || Number(obj(meta.payInfo).download))
-      throw new NotAvailable('audio-download')
-  }
+// Older media replies may omit the recording ID. Cross-check the identity,
+// without deriving download availability from the lyrics catalogue.
+export async function checkEmbeddedRecording(target: Local, signal: AbortSignal) {
+  const id = String(target.remote?.id)
+  const data = await request('https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=' + id, signal)
+  const meta = obj(field(data, 'data', 'songinfo'))
+  if (String(meta.id) !== id) throw new NotAvailable()
 }

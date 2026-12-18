@@ -101,19 +101,92 @@ try {
     await input.press('Enter')
     await state.getByText(term, { exact: true }).waitFor()
   }
-  await size(500)
+  const ids = ['playlistId', 'rankId', 'albumId', 'artistId', 'radioId', 'userId']
+  const tabs = section.locator('.lookup-tabs')
+  const zoomTo = (zoom) =>
+    app.evaluate(
+      ({ BrowserWindow }, zoom) =>
+        BrowserWindow.getAllWindows()
+          .find((win) => win.webContents.getURL().includes('index.html'))
+          .webContents.setZoomFactor(zoom),
+      zoom
+    )
+  const checkIds = async (width, active) => {
+    await size(width)
+    const layout = await tabs.evaluate((bar) => {
+      const buttons = [...bar.querySelectorAll('button[data-kind]')]
+      const more = bar.querySelector('.lookup-more')
+      const controls = [bar.querySelector('.lookup-return'), ...buttons, more].filter(Boolean)
+      const bounds = bar.getBoundingClientRect()
+      return {
+        visible: buttons.map((button) => button.dataset.kind),
+        selected: buttons
+          .filter((b) => b.getAttribute('aria-pressed') === 'true')
+          .map((b) => b.dataset.kind),
+        overflow: [...bar.querySelectorAll('option:not([hidden])')].map((option) => option.value),
+        more: !!more,
+        fits: controls.every((el) => {
+          const rect = el.getBoundingClientRect()
+          return (
+            rect.left >= bounds.left - 1 &&
+            rect.right <= bounds.right + 1 &&
+            rect.top < bounds.bottom &&
+            el.scrollWidth <= el.clientWidth + 1
+          )
+        })
+      }
+    })
+    assert.deepEqual(layout.selected, [active])
+    assert.ok(layout.fits, JSON.stringify({ width, layout }))
+    assert.deepEqual([...layout.visible, ...layout.overflow].sort(), [...ids].sort())
+    assert.equal(layout.more, layout.visible.length < ids.length)
+    if (width >= 920) assert.deepEqual(layout.visible, ids)
+    if (width === 350) assert.ok(layout.overflow.length > 0)
+  }
   await source.selectOption('NC')
   await input.fill('123456')
-  await modes.selectOption('playlistId')
-  assert.equal(
-    await modes
-      .locator('option:not([hidden])')
-      .evaluateAll((els) => els.every((e) => e.value.endsWith('Id'))),
-    true
-  )
-  await section.locator('.lookup-return').click()
-  assert.equal(await source.inputValue(), 'NC')
-  assert.equal(await input.inputValue(), '123456')
+  for (const language of ['zh', 'en']) {
+    await settings({ language, theme: language === 'zh' ? 'day' : 'default' })
+    await modes.locator('option.id-entry:not([hidden])').waitFor({ state: 'attached' })
+    await modes.selectOption('playlistId')
+    await section.locator('.lookup-return').waitFor()
+    for (const zoom of [1, 1.25, 1.5]) {
+      await zoomTo(zoom)
+      for (const width of [1200, 920, 720, 500, 350]) {
+        await checkIds(width, 'playlistId')
+        if (zoom === 1 && [350, 920].includes(width)) await capture('id-' + language + '-' + width)
+      }
+    }
+    await modes.selectOption('userId')
+    await checkIds(350, 'userId')
+    assert(await input.evaluate((el) => el === document.activeElement))
+    await zoomTo(1)
+    await checkIds(920, 'userId')
+    // Keep container styles fixed and shrink just the tab row to its exact content width.
+    const exact = await tabs.evaluate((bar) => {
+      const last = bar.querySelector('button[data-kind=userId]').getBoundingClientRect()
+      const padding = parseFloat(getComputedStyle(bar).paddingRight)
+      return Math.ceil(last.right - bar.getBoundingClientRect().left + padding)
+    })
+    await tabs.evaluate((bar, width) => (bar.style.width = width + 'px'), exact - 1)
+    await modes.waitFor({ state: 'attached' })
+    await tabs.locator('button[data-kind=userId][aria-pressed=true]').waitFor()
+    await tabs.evaluate((bar, width) => (bar.style.width = width + 'px'), exact)
+    await modes.waitFor({ state: 'detached' })
+    await tabs.evaluate((bar) => bar.style.removeProperty('width'))
+    await tabs.locator('button[data-kind=artistId]').press('Enter')
+    await checkIds(920, 'artistId')
+    assert(await input.evaluate((el) => el === document.activeElement))
+    await tabs.locator('button[data-kind=radioId]').click()
+    await checkIds(500, 'radioId')
+    await input.fill('654321')
+    await section.locator('.lookup-return').click()
+    assert.equal(await source.inputValue(), 'NC')
+    assert.equal(await input.inputValue(), '123456')
+    assert(await input.evaluate((el) => el === document.activeElement))
+  }
+  await settings({ language: 'zh', theme: 'day' })
+  console.log('PASS ID buttons, adaptive overflow, keyboard focus and draft restoration in 30 layouts')
   await modes.selectOption('user')
   await section.locator('[aria-pressed=true][data-kind=user]').waitFor()
   await section.locator('[data-kind=music]').click()
@@ -171,13 +244,7 @@ try {
       .getByText(language === 'zh' ? '歌曲' : 'Songs')
       .waitFor()
     for (const zoom of [1, 1.25, 1.5]) {
-      await app.evaluate(
-        ({ BrowserWindow }, zoom) =>
-          BrowserWindow.getAllWindows()
-            .find((win) => win.webContents.getURL().includes('index.html'))
-            .webContents.setZoomFactor(zoom),
-        zoom
-      )
+      await zoomTo(zoom)
       for (const width of [350, 500, 720, 920, 1200]) {
         await size(width)
         const result = await section.evaluate((el) => {

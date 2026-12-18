@@ -134,5 +134,5 @@ main.tray-window {
 .tray-volume {display:flex;align-items:center;gap:8px;padding:1px 8px 3px;flex:none}
 .tray-volume button {display:grid;place-items:center;width:32px}
 .tray-volume svg {width:18px;height:18px}
-.tray-volume input {flex:1;min-width:0;accent-color:var(--accent);cursor:pointer}
-.tray-volume output {width:40px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.tray-volume input[type='range'] {flex:1;min-width:0;accent-color:var(--accent);cursor:pointer}
+.tray-volume output {width:48px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}

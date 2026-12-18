@@ -117,7 +117,7 @@ it('preserves the ordered duplicate across album pages and strips untrusted meta
   })
   await expect(album('NC', '120')).rejects.toThrow('schema id')
 })
-it('reads both types of Migu album, maps performers, duration and download flag', async () => {
+it('reads both types of Migu album, maps performers and duration without carrying download flags', async () => {
   const seen: string[] = []
   const mg = {
     albumId: '77',
@@ -149,12 +149,13 @@ it('reads both types of Migu album, maps performers, duration and download flag'
     album: '春天',
     releaseId: '77',
     credits: [{ name: '歌手', id: '12' }],
-    noDownload: true
+    noDownload: false
   })
   await expect(stream(a.songs[0], null, sig(), 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
-  expect(seen).toHaveLength(2)
+  expect(seen).toEqual(['2003', '5', '2'])
+  expect(a.songs[0].remote).not.toHaveProperty('canDownload')
   await expect(album('MG', '78')).rejects.toThrow('schema id')
-  expect(seen).toHaveLength(3)
+  expect(seen).toEqual(['2003', '5', '2', '2003'])
 })
 it('does not retry the digital album endpoint on a service restriction', async () => {
   const request = vi.fn(async () => new Response(null, { status: 403 }))
@@ -162,25 +163,34 @@ it('does not retry the digital album endpoint on a service restriction', async (
   await expect(album('MG', '77')).rejects.toThrow()
   expect(request).toHaveBeenCalledTimes(1)
 })
-it('requires explicit Migu download permission for the selected item', async () => {
+it('uses the delivered Migu recording despite conflicting resource flags', async () => {
   const [song] = remoteTrack('MG', 'AA66', '歌名', '歌手')
   let meta: Record<string, unknown> = {}
+  let deny = false
   const original = { copyrightId: 'AA66', contentId: 5 }
   let calls = 0
   vi.stubGlobal('fetch', async (input: string) => {
     if (input.includes('resourceinfo.do')) return Response.json({ resource: [{ ...original, ...meta }] })
     calls++
-    return Response.json({ code: '000000', data: { song: original, url: 'https://music.migu.cn/a.mp3' } })
+    return Response.json({
+      code: '000000',
+      data: { song: original, canDownload: !deny, url: 'https://music.migu.cn/a.mp3' }
+    })
   })
+  for (meta of [{}, { isDownload: 0 }, { isDownload: '1', canDownload: '0', vipType: 1 }])
+    await expect(resolveMedia(song, sig(), 128000, 'download')).resolves.toBe('https://music.migu.cn/a.mp3')
   for (meta of [
-    {},
-    { isDownload: 0 },
-    { isDownload: '1', canDownload: '0' },
     { canDownload: 1, needEncrypt: '1' },
     { isDownload: 1, copyrightId: 'BB66' }
   ])
     await expect(resolveMedia(song, sig(), 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
-  expect(calls).toBe(0)
+  expect(calls).toBe(3)
+  deny = true
+  meta = { isDownload: '1' }
+  await expect(resolveMedia(song, sig(), 128000, 'download')).rejects.toMatchObject({
+    detail: 'audio-download'
+  })
+  deny = false
   meta = { isDownload: '1' }
   await expect(resolveMedia(song, sig(), 128000, 'download')).resolves.toBe('https://music.migu.cn/a.mp3')
 })
@@ -232,7 +242,7 @@ it('uses the live track count if the album summary still reports zero', () => {
   expect(page.album?.tracks).toBe(1)
   expect(page.album?.published).toBeUndefined()
 })
-it('preserves explicit denial even when the album also reports an affirmative flag', async () => {
+it('checks the current resource despite contradictory Migu album flags', async () => {
   vi.stubGlobal('fetch', async () =>
     Response.json({
       code: '000000',
@@ -246,6 +256,7 @@ it('preserves explicit denial even when the album also reports an affirmative fl
     })
   )
   const a = await album('MG', '12')
-  expect(publicInfo(a.songs[0]).noDownload).toBe(true)
+  expect(publicInfo(a.songs[0]).noDownload).toBe(false)
+  expect(a.songs[0].remote).not.toHaveProperty('canDownload')
   await expect(stream(a.songs[0], null, sig(), 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
 })

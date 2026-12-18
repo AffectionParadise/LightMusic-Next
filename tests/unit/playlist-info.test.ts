@@ -172,18 +172,18 @@ it('keeps KG global IDs separate from numeric IDs and handles denied legacy requ
   vi.stubGlobal('fetch', async () => Response.json({ status: 0, error_code: 20010 }))
   await expect(discover('playlistId', 'AbC123', 1, sig(), 'KG')).rejects.toThrow('restricted')
 })
-it('uses the low quality tier when only the higher tiers are paid', () => {
-  for (const [source, mask, blocked] of [
-    ['KW', '1111', true],
-    ['KW', '1100', false],
-    ['KW', '0000', false],
-    ['QQ', '1', true],
-    ['QQ', '0', false]
+it('ignores historical tier masks when deciding whether to probe', () => {
+  for (const [source, mask] of [
+    ['KW', '1111'],
+    ['KW', '1100'],
+    ['KW', '0000'],
+    ['QQ', '1'],
+    ['QQ', '0']
   ] as const) {
     const t = remoteTrack(source, 123, '示例', '歌手')[0]
     t.remote!.payPlay = mask
     t.remote!.payDown = 1
-    expect(playbackRestricted(t)).toBe(blocked)
+    expect(playbackRestricted(t)).toBe(false)
   }
 })
 it('honors a KG throttle across queue and quality changes and permits a later retry', async () => {

@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 290" width="1280" height="290" role="img" aria-labelledby="title desc">
+  <title id="title">LightMusic-Next</title>
+  <desc id="desc">A mint sound wave and a record in warm sunset tones.</desc>
+  <defs>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2=".8">
+      <stop stop-color="#081724"/><stop offset=".65" stop-color="#113e42"/><stop offset="1" stop-color="#081e2c"/>
+    </linearGradient>
+    <linearGradient id="sun" x2=".3" y2="1">
+      <stop stop-color="#ffe8ad"/><stop offset=".5" stop-color="#ffab79"/><stop offset="1" stop-color="#ed6449"/>
+    </linearGradient>
+    <linearGradient id="wave">
+      <stop stop-color="#86fbe0" stop-opacity="0"/><stop offset=".32" stop-color="#90ffda"/><stop offset="1" stop-color="#ffe8ad"/>
+    </linearGradient>
+    <linearGradient id="disc" x2=".9" y2=".35">
+      <stop stop-color="#234446"/><stop offset=".26" stop-color="#071b29"/><stop offset=".54" stop-color="#24545a"/><stop offset=".77" stop-color="#0b2029"/><stop offset="1" stop-color="#257076"/>
+    </linearGradient>
+    <clipPath id="edges"><rect width="1280" height="290" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#edges)">
+    <rect width="1280" height="290" fill="url(#ink)"/>
+    <g transform="translate(1008 145)" stroke="#acf6de" fill="none">
+      <circle r="180" opacity=".21"/><circle r="248" opacity=".16"/>
+      <circle r="138" opacity=".58" stroke-dasharray="1 5.02" stroke-width="5"/>
+    </g>
+    <g stroke="url(#wave)" fill="none" stroke-width=".82">
+    <path d="M 478 182 C 667 252 727 -5 854 102 S 1050 288 1288 37"/>
+    <path d="M 478 181 C 667 249 727 0 854 103 S 1050 284 1288 39"/>
+    <path d="M 478 180 C 667 246 727 5 854 104 S 1050 280 1288 41"/>
+    <path d="M 478 179 C 667 243 727 10 854 105 S 1050 276 1288 43"/>
+    <path d="M 478 178 C 667 240 727 15 854 106 S 1050 272 1288 45"/>
+    <path d="M 478 177 C 667 237 727 20 854 107 S 1050 268 1288 47"/>
+    <path d="M 478 176 C 667 234 727 25 854 108 S 1050 264 1288 49"/>
+    <path d="M 478 175 C 667 231 727 30 854 109 S 1050 260 1288 51"/>
+    <path d="M 478 174 C 667 228 727 35 854 110 S 1050 256 1288 53"/>
+    <path d="M 478 173 C 667 225 727 40 854 111 S 1050 252 1288 55"/>
+    <path d="M 478 172 C 667 222 727 45 854 112 S 1050 248 1288 57"/>
+    <path d="M 478 171 C 667 219 727 50 854 113 S 1050 244 1288 59"/>
+    <path d="M 478 170 C 667 216 727 55 854 114 S 1050 240 1288 61"/>
+    <path d="M 478 169 C 667 213 727 60 854 115 S 1050 236 1288 63"/>
+    <path d="M 478 168 C 667 210 727 65 854 116 S 1050 232 1288 65"/>
+    <path d="M 478 167 C 667 207 727 70 854 117 S 1050 228 1288 67"/>
+    <path d="M 478 166 C 667 204 727 75 854 118 S 1050 224 1288 69"/>
+    <path d="M 478 165 C 667 201 727 80 854 119 S 1050 220 1288 71"/>
+    <path d="M 478 164 C 667 198 727 85 854 120 S 1050 216 1288 73"/>
+    <path d="M 478 163 C 667 195 727 90 854 121 S 1050 212 1288 75"/>
+    <path d="M 478 162 C 667 192 727 95 854 122 S 1050 208 1288 77"/>
+    <path d="M 478 161 C 667 189 727 100 854 123 S 1050 204 1288 79"/>
+    <path d="M 478 160 C 667 186 727 105 854 124 S 1050 200 1288 81"/>
+    <path d="M 478 159 C 667 183 727 110 854 125 S 1050 196 1288 83"/>
+    <path d="M 478 158 C 667 180 727 115 854 126 S 1050 192 1288 85"/>
+    <path d="M 478 157 C 667 177 727 120 854 127 S 1050 188 1288 87"/>
+    <path d="M 478 156 C 667 174 727 125 854 128 S 1050 184 1288 89"/>
+    <path d="M 478 155 C 667 171 727 130 854 129 S 1050 180 1288 91"/>
+    <path d="M 478 154 C 667 168 727 135 854 130 S 1050 176 1288 93"/>
+    <path d="M 478 153 C 667 165 727 140 854 131 S 1050 172 1288 95"/>
+    <path d="M 478 152 C 667 162 727 145 854 132 S 1050 168 1288 97"/>
+    <path d="M 478 151 C 667 159 727 150 854 133 S 1050 164 1288 99"/>
+    <path d="M 478 150 C 667 156 727 155 854 134 S 1050 160 1288 101"/>
+    <path d="M 478 149 C 667 153 727 160 854 135 S 1050 156 1288 103"/>
+    <path d="M 478 148 C 667 150 727 165 854 136 S 1050 152 1288 105"/>
+    <path d="M 478 147 C 667 147 727 170 854 137 S 1050 148 1288 107"/>
+    <path d="M 478 146 C 667 144 727 175 854 138 S 1050 144 1288 109"/>
+    <path d="M 478 145 C 667 141 727 180 854 139 S 1050 140 1288 111"/>
+    <path d="M 478 144 C 667 138 727 185 854 140 S 1050 136 1288 113"/>
+    <path d="M 478 143 C 667 135 727 190 854 141 S 1050 132 1288 115"/>
+    <path d="M 478 142 C 667 132 727 195 854 142 S 1050 128 1288 117"/>
+    <path d="M 478 141 C 667 129 727 200 854 143 S 1050 124 1288 119"/>
+    <path d="M 478 140 C 667 126 727 205 854 144 S 1050 120 1288 121"/>
+    <path d="M 478 139 C 667 123 727 210 854 145 S 1050 116 1288 123"/>
+    <path d="M 478 138 C 667 120 727 215 854 146 S 1050 112 1288 125"/>
+    <path d="M 478 137 C 667 117 727 220 854 147 S 1050 108 1288 127"/>
+    <path d="M 478 136 C 667 114 727 225 854 148 S 1050 104 1288 129"/>
+    </g>
+    <g transform="translate(1008 145)">
+      <circle r="119" fill="url(#disc)" stroke="#90c8bf" stroke-width="1.5"/>
+      <g fill="none" stroke="#bdfae8" opacity=".33" stroke-width=".55">
+        <circle r="48"/>
+        <circle r="50.48"/>
+        <circle r="52.96"/>
+        <circle r="55.44"/>
+        <circle r="57.92"/>
+        <circle r="60.4"/>
+        <circle r="62.879999999999995"/>
+        <circle r="65.36"/>
+        <circle r="67.84"/>
+        <circle r="70.32"/>
+        <circle r="72.8"/>
+        <circle r="75.28"/>
+        <circle r="77.75999999999999"/>
+        <circle r="80.24000000000001"/>
+        <circle r="82.72"/>
+        <circle r="85.2"/>
+        <circle r="87.68"/>
+        <circle r="90.16"/>
+        <circle r="92.64"/>
+        <circle r="95.12"/>
+        <circle r="97.6"/>
+        <circle r="100.08"/>
+        <circle r="102.56"/>
+        <circle r="105.03999999999999"/>
+        <circle r="107.52"/>
+        <circle r="110"/>
+        <circle r="112.48"/>
+        <circle r="114.96"/>
+      </g>
+      <circle r="45" fill="url(#sun)"/><circle r="4.5" fill="#13282e"/>
+    </g>
+    <g fill="#f9f5e7" font-family="Segoe UI, system-ui, sans-serif">
+      <g transform="translate(78 70)" stroke="#a2efda" stroke-linecap="round" stroke-width="4">
+        <path d="M0 -3v6m8 -12v18m8 -23v28m8 -22v16m8 -12v8"/>
+      </g>
+      <text x="130" y="76" font-size="15" font-weight="600" fill="#b7efda" letter-spacing="5">DESKTOP PLAYER</text>
+      <text x="72" y="171" font-size="91" font-weight="650" letter-spacing="-4">LightMusic</text>
+      <text x="76" y="226" font-size="18" fill="#b7efda" font-weight="500" letter-spacing="2">WINDOWS  /  macOS  /  LINUX</text>
+      <text x="600" y="76" font-size="15" font-weight="600" fill="#ffc393" letter-spacing="5">NEXT</text>
+    </g>
+  </g>
+</svg>

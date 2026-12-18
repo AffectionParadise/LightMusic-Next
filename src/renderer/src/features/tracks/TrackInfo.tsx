@@ -1,4 +1,4 @@
-import { ResourceButton } from '../../ui/ResourceTools'
+import { imageAction } from '../../ui/ResourceTools'
 import { PlayCount } from './PlayCount'
 import { settingHelp } from '../settings/settingHelp'
 import { ChevronDown, FolderOpen, Headphones, RotateCcw } from 'lucide-react'
@@ -65,6 +65,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
     <div className="track-info">
       <div className="info-record">
         <img
+          {...imageAction(t.cover, t.title, en)}
           src={t.cover || fallback}
           alt=""
           onError={(e) => {
@@ -85,7 +86,6 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
               )}
             </div>
           )}
-          {t.cover&&<ResourceButton en={en} label={cn('导出封面','Save artwork')} src={t.cover}/>}
           <div className="info-time">
             <time>{timestamp(time)}</time>
             <progress

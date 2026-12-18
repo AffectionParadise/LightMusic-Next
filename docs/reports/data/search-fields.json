@@ -1,0 +1,177 @@
+{
+  "checked": "2026-12-18T09:47:41.099Z",
+  "results": {
+    "playlists": {
+      "KG": {
+        "songs": 30,
+        "album": 30,
+        "albumId": 30,
+        "plays": 0
+      },
+      "QQ": {
+        "songs": 30,
+        "album": 30,
+        "albumId": 30,
+        "plays": 0
+      },
+      "NC": {
+        "songs": 30,
+        "album": 30,
+        "albumId": 30,
+        "plays": 0
+      },
+      "KW": {
+        "songs": 30,
+        "album": 30,
+        "albumId": 30,
+        "plays": 0
+      },
+      "QI": {
+        "songs": 30,
+        "album": 30,
+        "albumId": 30,
+        "plays": 0
+      },
+      "MG": {
+        "songs": 30,
+        "album": 30,
+        "albumId": 30,
+        "plays": 30
+      },
+      "QS": {
+        "songs": 18,
+        "album": 18,
+        "albumId": 18,
+        "plays": 0
+      },
+      "ME": {
+        "songs": 18,
+        "album": 0,
+        "albumId": 0,
+        "plays": 18
+      },
+      "FS": {
+        "songs": 30,
+        "album": 0,
+        "albumId": 0,
+        "plays": 30
+      },
+      "BI": {
+        "songs": 3,
+        "album": 3,
+        "albumId": 0,
+        "plays": 0
+      }
+    },
+    "search": {
+      "KG": {
+        "songs": 30,
+        "album": 24,
+        "albumId": 24,
+        "plays": 0
+      },
+      "QQ": {
+        "songs": 30,
+        "album": 25,
+        "albumId": 25,
+        "plays": 0
+      },
+      "NC": {
+        "songs": 30,
+        "album": 29,
+        "albumId": 30,
+        "plays": 0
+      },
+      "KW": {
+        "songs": 30,
+        "album": 14,
+        "albumId": 30,
+        "plays": 0
+      },
+      "QI": {
+        "songs": 30,
+        "album": 30,
+        "albumId": 30,
+        "plays": 0
+      },
+      "HF": {
+        "songs": 20,
+        "album": 0,
+        "albumId": 0,
+        "plays": 0
+      },
+      "MG": {
+        "songs": 34,
+        "album": 15,
+        "albumId": 15,
+        "plays": 0
+      },
+      "GG": {
+        "songs": 30,
+        "album": 0,
+        "albumId": 0,
+        "plays": 0
+      },
+      "ME": {
+        "songs": 30,
+        "album": 0,
+        "albumId": 0,
+        "plays": 30
+      },
+      "QS": {
+        "songs": 30,
+        "album": 0,
+        "albumId": 0,
+        "plays": 0
+      },
+      "FS": {
+        "songs": 10,
+        "album": 0,
+        "albumId": 0,
+        "plays": 10
+      },
+      "BI": {
+        "songs": 17,
+        "album": 17,
+        "albumId": 0,
+        "plays": 17
+      }
+    },
+    "covers": {
+      "MG": {
+        "items": 6,
+        "withImage": 6,
+        "checked": 6,
+        "loaded": 6
+      },
+      "QS": {
+        "items": 4,
+        "withImage": 4,
+        "checked": 4,
+        "loaded": 4
+      },
+      "KG": {
+        "items": 30,
+        "withImage": 30,
+        "checked": 8,
+        "loaded": 8,
+        "unknown": 30,
+        "zero": 0
+      }
+    },
+    "lyrics": [
+      {
+        "enabled": false,
+        "providers": [],
+        "matched": false
+      },
+      {
+        "enabled": true,
+        "providers": [
+          "QQ"
+        ],
+        "matched": true
+      }
+    ]
+  }
+}

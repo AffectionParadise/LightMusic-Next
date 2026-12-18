@@ -107,12 +107,37 @@ try {
     if (!systemTrash) await w.screenshot({ path: join(out, name + '.png') })
   }
   await w.getByRole('button', { name: '下载管理', exact: true }).click()
+  const selectAll = w.getByLabel('全选当前任务')
+  const items = w.locator('.dl-check input[data-multi]')
+  await selectAll.waitFor()
+  assert.equal(await items.count(), jobs.length + 1)
+  assert.ok(
+    await items.evaluateAll((boxes) =>
+      boxes.every(
+        (el) => el.offsetWidth === el.offsetHeight && getComputedStyle(el, '::after').content === 'none'
+      )
+    )
+  )
+  await w
+    .getByRole('checkbox', { name: /^选择 / })
+    .first()
+    .press('Space')
+  assert.ok(await selectAll.evaluate((el) => el.indeterminate && !el.checked))
+  await selectAll.check()
+  assert.ok(await items.evaluateAll((boxes) => boxes.every((el) => el.checked && !el.indeterminate)))
+  await selectAll.uncheck()
+  assert.ok(await items.evaluateAll((boxes) => boxes.every((el) => !el.checked && !el.indeterminate)))
+  const isSwitch = (input) =>
+    input.evaluate(
+      (el) => el.offsetWidth > el.offsetHeight && getComputedStyle(el, '::after').content !== 'none'
+    )
   const includeLyrics = prompt.getByRole('checkbox', { name: '一并移除歌词', exact: true })
   const removeGroup = send({ type: 'manageJobs', action: 'remove', jobIds: ['j4'] })
   await prompt.waitFor()
   assert.equal(await includeLyrics.count(), 0)
   await choice.last().check()
   assert(!(await includeLyrics.isChecked()))
+  assert.ok(await isSwitch(includeLyrics))
   await includeLyrics.check()
   await prompt.locator('.decision-lyrics summary').click()
   assert.deepEqual(
@@ -214,6 +239,7 @@ try {
   })
   await send({ type: 'close' })
   await prompt.locator('input[value="exit"]').check()
+  assert.ok(await isSwitch(prompt.getByRole('checkbox')))
   await capture('window-close')
   await w.keyboard.press('Escape')
   await prompt.waitFor({ state: 'hidden' })

@@ -28,7 +28,6 @@ const names = [
   'play_num',
   'play_times',
   'total_play_count',
-  'albumPlayCount',
   'listenCount',
   'listennum',
   'listenNum',
@@ -37,9 +36,25 @@ const names = [
   'view_count',
   'viewCount',
   'views',
-  'mvPlayCnt',
   'fmplaycnt',
-  'read_num'
+  'read_num',
+  'view_count_formatted',
+  'playTimes',
+  'playTimesCount',
+  'PlayCnt',
+  'PlayNum',
+  'ListenCount',
+  'listen_count',
+  'listenTimes',
+  'listen_times',
+  'totalPlayCount',
+  'totalPlayNum',
+  'total_play_num',
+  'playVolume',
+  'play_volume',
+  'auditionCount',
+  'audition_count',
+  'play_count_str'
 ]
 function nested(value: unknown, key: string) {
   return value && typeof value === 'object' ? Reflect.get(value, key) : undefined
@@ -74,8 +89,20 @@ export function entityPlays(source: string, kind: Entity['kind'], row: Record<st
     }
   }
   if (source === 'ME' && (kind === 'playlist' || kind === 'radio')) preferred = row.view_count
-  if (source === 'KG' && kind === 'album') preferred = row.play_count
-  return playCount(preferred) ?? providerPlays(row)
+  // KG's album search and v3 detail supply zero placeholders even on older
+  // catalogue releases. Prefer a positive total and omit an unknown count.
+  if (source === 'KG' && kind === 'album') {
+    for (const key of ['play_count', 'total_play_count', 'play_times', 'albumPlayCount', ...names]) {
+      const n = playCount(row[key])
+      if (n) return n
+    }
+    return undefined
+  }
+  return (
+    playCount(preferred) ??
+    providerPlays(row) ??
+    (kind === 'album' ? playCount(row.albumPlayCount) : undefined)
+  )
 }
 
 export function kugouVideoPlays(row: Record<string, unknown>) {
@@ -89,10 +116,17 @@ export function providerPlays(row: Record<string, unknown>, video = false) {
   }
   return (
     playCount(nested(row.opNumItem, 'playNum')) ??
+    playCount(nested(row.statistics, 'play_count')) ??
+    playCount(nested(row.statistics, 'playCount')) ??
+    playCount(nested(row.stats, 'play_count')) ??
+    playCount(nested(row.stats, 'count_play')) ??
+    playCount(nested(row.stat, 'play_count')) ??
     playCount(nested(row.statistic, 'play')) ??
-    playCount(nested(row.stats, 'count_visible')) ??
     (video
-      ? (playCount(nested(row.stat, 'view')) ?? kugouVideoPlays(row) ?? playCount(row.play))
+      ? (playCount(row.mvPlayCnt) ??
+        playCount(nested(row.stat, 'view')) ??
+        kugouVideoPlays(row) ??
+        playCount(row.play))
       : undefined)
   )
 }
@@ -101,6 +135,7 @@ export function providerPlays(row: Record<string, unknown>, video = false) {
 export function detailPlays(item: Pick<Entity, 'source' | 'kind'>, detail?: number, card?: number) {
   if ((item.source ?? 'NC') === 'NC' && item.kind === 'radio' && detail === 0 && card != null && card > 0)
     return card
+  if (item.source === 'KG' && item.kind === 'album') return detail || card || undefined
   return detail ?? card
 }
 

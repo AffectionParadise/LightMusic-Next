@@ -1,4 +1,6 @@
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
+import {Countdown} from './features/player/SleepTimer'
+import { VolumeValue } from './ui/ExactValue'
 import { bindFont, cssFont } from '../../shared/registerFont'
 import { largeCover } from '../../shared/picture'
 import { rubyText } from './features/lyrics/RubyText'
@@ -64,6 +66,8 @@ import { HomePanel } from './features/catalogue/HomePanel'
 import { PodcastPanel } from './features/catalogue/PodcastPanel'
 import { PlaybackToolsPanel } from './features/player/PlaybackTools'
 import { Options } from './features/settings/Options'
+import { ArtworkViewer } from './features/catalogue/Gallery'
+import { imageAction } from './ui/ResourceTools'
 import fallback from '../../../resources/icon/brand/cover.svg'
 export type Send = (c: Command) => void
 export type Shared = {
@@ -175,12 +179,31 @@ export function App() {
   }, [p.uiFont, p.lyricFont, en])
   const [full, expand] = usePlaybackPage(t?.id, p.reduce || p.powerSave)
   const [browse, setBrowse] = useState(false)
+  const [showLyrics, setShowLyrics] = useState(false)
   const picking = full && browse && !t?.video
+  const animated =
+    !s.lyricGraphic &&
+    full &&
+    !picking &&
+    p.style !== 'normal' &&
+    (s.lines.some((l) => l.time >= 0) || p.style.includes('52hz')) &&
+    !t?.video
+  const musicPage = full && !animated && !t?.video && !picking
+  const immersiveLayout = musicPage && p.immersiveCover
+  const switchable = immersiveLayout && narrow
+  const immersive = immersiveLayout && !(narrow && showLyrics)
+  const sidebar = musicPage && (!narrow || immersive)
   const cn = (a: string, b: string) => (en ? b : a)
   useEffect(() => {
     if (!full || t?.video) setBrowse(false)
   }, [full, t?.video])
-  const sampled = useCover(t, p.coverAccent || p.spectrumColor === 'cover' || p.foliaColor === 'cover')
+  useEffect(() => {
+    if (!full || !narrow || !p.immersiveCover) setShowLyrics(false)
+  }, [full, narrow, p.immersiveCover])
+  const sampled = useCover(
+    t,
+    immersive || p.coverAccent || p.spectrumColor === 'cover' || p.foliaColor === 'cover'
+  )
   const tint = p.coverAccent ? sampled : ''
   const selectedTheme: Theme =
     typeof preview === 'object'
@@ -361,6 +384,7 @@ export function App() {
           ? coverColor
           : theme.colors.spectrum || theme.colors.accent,
     '--base': theme.background,
+    '--art-color': immersive ? sampled || theme.colors.accent : undefined,
     '--material-tint': Math.max(100 / 255, p.glassTint / 10) + '%',
     '--bar-strength': (p.barGlass - 1) * 18 + '%',
     '--size': p.fontSize + 'px'
@@ -460,7 +484,9 @@ export function App() {
         style={rangeStyle(p[volumeKey])}
         onChange={(e) => set({ [volumeKey]: +e.target.value, mute: false })}
       />
-      <output>{Math.round(100 * p[volumeKey])}%</output>
+      <output>
+        <VolumeValue en={en} value={p[volumeKey]} change={(v) => set({ [volumeKey]: v, mute: false })} />
+      </output>
     </div>
   )
   const names = en ? eng : labels
@@ -614,10 +640,11 @@ export function App() {
   )
   const cover = (
     <Cover
+      action={sidebar && role === 'main' ? imageAction(t?.cover, t?.title || '', en) : undefined}
       src={largeCover(t?.cover)}
-      paused={!!(p.coverBounce && t && !s.playing)}
+      paused={!!(!immersive && p.coverBounce && t && !s.playing)}
       tilt={p.coverTilt && full}
-      reduce={p.reduce || p.powerSave}
+      reduce={immersive || p.reduce || p.powerSave}
     />
   )
   const index = currentLine(s.lines, time + p.offset),
@@ -669,14 +696,7 @@ export function App() {
         like={like}
       />
     )
-  const animated =
-    !s.lyricGraphic &&
-    full &&
-    !picking &&
-    p.style !== 'normal' &&
-    (s.lines.some((l) => l.time >= 0) || p.style.includes('52hz')) &&
-    !t?.video
-  const sidebar = full && !animated && !narrow && !watching && !picking
+
   const [tool, ...idParts] = panel.split(':')
   const toolId = idParts.join(':')
   const toolTrack = toolId ? s.tracks[toolId] : t
@@ -710,6 +730,17 @@ export function App() {
                 <hr />
               </>
             )}
+            {musicPage && (
+              <Choice
+                icon="expandCover"
+                toggle
+                active={p.immersiveCover}
+                hint={settingHelp('immersiveCover', en)}
+                click={() => set({ immersiveCover: !p.immersiveCover })}
+              >
+                {cn('沉浸式封面', 'Immersive cover')}
+              </Choice>
+            )}
             {p.showSheetButton && supportsSheets(t) && (
               <Choice icon="sheetMusic" click={() => open('sheets')}>
                 {cn('曲谱', 'Sheet music')}
@@ -718,6 +749,11 @@ export function App() {
             {t && (
               <Choice icon="playbackTools" click={() => open('playbackTools')}>
                 {cn('播放工具', 'Playback tools')}
+              </Choice>
+            )}
+            {t && s.tools && (
+              <Choice icon="sleep" click={() => open('sleepTimer')}>
+                {cn('定时停止', 'Sleep timer')} <Countdown plan={s.tools} en={en} />
               </Choice>
             )}
             <TrackShortcuts track={t} jobs={s.jobs} en={en} send={send} open={open} />
@@ -740,6 +776,7 @@ export function App() {
   return (
     <main
       style={style}
+      data-immersive={immersive || undefined}
       className={
         'corners-' +
         p.corners +
@@ -782,6 +819,12 @@ export function App() {
         />
       )}
       <header>
+        {switchable && (
+          <button className="art-switch" onClick={() => setShowLyrics(!showLyrics)}>
+            <Icon name={showLyrics ? 'expandCover' : 'lyricsOptions'} />
+            {showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics')}
+          </button>
+        )}
         {full ? (
           <button className="collapse" onClick={() => expand(false)} aria-label="Back">
             <Icon name="hideDetails" />
@@ -893,7 +936,7 @@ export function App() {
         <section
           className={
             'playpage ' +
-            (watching ? 'cinema' + (p.videoFocus ? ' video-focus' : '') : narrow ? 'stack' : '')
+            (watching ? 'cinema' + (p.videoFocus ? ' video-focus' : '') : sidebar ? '' : 'stack')
           }
         >
           {sidebar && (
@@ -943,7 +986,7 @@ export function App() {
                 </>
               }
             />
-          ) : (
+          ) : immersive && narrow ? null : (
             <Lyrics {...shared} time={pos} total={total} preview={!!drag} />
           )}
         </section>
@@ -995,14 +1038,15 @@ export function App() {
       )}
       <Layer fullscreen>
         <Hints />
+        <ArtworkViewer en={en} />
       </Layer>
       <Layer fullscreen>
         {panel === 'homeLibrary' ? (
           <HomePanel {...shared} />
         ) : panel === 'podcast' ? (
           <PodcastPanel {...shared} />
-        ) : panel === 'playbackTools' && t && s.tools ? (
-          <PlaybackToolsPanel key={t.id} {...shared} time={time} />
+        ) : (panel === 'playbackTools' || panel === 'sleepTimer') && t && s.tools ? (
+          <PlaybackToolsPanel timer={panel === 'sleepTimer'} key={t.id} {...shared} time={time} />
         ) : ['sheets', 'mv', 'comments'].includes(tool) && toolTrack ? (
           <TrackTools
             key={tool + toolTrack.id}

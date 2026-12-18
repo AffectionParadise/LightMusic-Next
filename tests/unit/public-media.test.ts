@@ -54,15 +54,15 @@ function soda(
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
-it('selects the highest allowed quality independently for playback and download', async () => {
+it('selects the highest returned Qishui rendition despite stale catalogue tier masks', async () => {
   soda()
   expect(await resolveMedia(track('QS'), signal, 320000, 'play')).toContain('higher.m4a')
-  expect(await resolveMedia(track('QS'), signal, 320000, 'download')).toContain('medium.m4a')
-  const fetch = soda({ only_vip_download: true })
+  expect(await resolveMedia(track('QS'), signal, 320000, 'download')).toContain('higher.m4a')
+  const fetch = soda({ only_vip_download: true }, { canDownload: false })
   await expect(resolveMedia(track('QS'), signal, 320000, 'download')).rejects.toBeInstanceOf(NotAvailable)
-  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch).toHaveBeenCalledTimes(2)
 })
-it('stops before gated, encrypted, truncated or untrusted media', async () => {
+it('ignores SEO labels while rejecting gated, encrypted, truncated or untrusted media', async () => {
   for (const flags of [
     { only_vip_playable: true },
     { need_purchase: true },
@@ -70,10 +70,11 @@ it('stops before gated, encrypted, truncated or untrusted media', async () => {
     { quality_only_vip_can_play: ['medium', 'higher'] }
   ]) {
     const fetch = soda(flags)
-    await expect(resolveMedia(track('QS'), signal, 320000, 'play')).rejects.toBeInstanceOf(NotAvailable)
-    expect(fetch).toHaveBeenCalledTimes(1)
+    await expect(resolveMedia(track('QS'), signal, 320000, 'play')).resolves.toContain('higher.m4a')
+    expect(fetch).toHaveBeenCalledTimes(2)
   }
   for (const row of [
+    { isVip: true },
     { EncryptionMethod: 'protected' },
     { PlayAuth: 'required' },
     { Duration: 25 },
@@ -152,10 +153,12 @@ it('keeps LZ session data inside one origin and selects the free video episode',
     return Response.json({ url: 'https://media.tinglizhi.com/test.m4a' })
   })
   vi.stubGlobal('fetch', fetch)
-  const denied=track('LZ')
-  denied.remote!.canDownload=0
-  await expect(resolveMedia(denied, signal, 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
-  expect(calls.length).toBe(0)
+  const saved = track('LZ')
+  saved.remote!.canDownload = 0
+  await expect(resolveMedia(saved, signal, 128000, 'download')).resolves.toBe(
+    'https://media.tinglizhi.com/test.m4a'
+  )
+  expect(calls.at(-1)).toBe('/api/v1/music/play')
   const response = await stream(track('LZ'), 'bytes=0-4', signal, 128000, 'play')
   expect(response.status).toBe(206)
   await response.body?.cancel()

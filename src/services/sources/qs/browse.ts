@@ -1,3 +1,5 @@
+import { supplement } from '../../catalogue/songFields'
+import { playlistInfo } from '../../catalogue/playlistInfo'
 import { catalogueQuality } from '../../catalogue/catalogueQuality'
 import { withAlbum } from '../../catalogue/collectionInfo'
 import { sodaSearchUrl } from '../../search/searchApi'
@@ -95,9 +97,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
         {
           credits: credits(t.artists),
           releaseId: obj(t.album).id,
-          qualityType: catalogueQuality('QS', t),
-          onlyVipPlay: obj(t.label_info).only_vip_playable,
-          onlyVipDownload: obj(t.label_info).only_vip_download
+          qualityType: catalogueQuality('QS', t)
         }
       )
     })
@@ -137,6 +137,19 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       sodaCover(t)
     ]
   })
+  if (key === 'playlist') {
+    await supplement(
+      found.items.filter((t) => !t.image),
+      signal,
+      async (item, budget) => {
+        const { item: detail } = await playlistInfo('QS', item.id, budget)
+        if (budget.aborted || detail.id !== item.id) return
+        item.image = detail.image
+        item.plays ??= detail.plays
+        item.by ||= detail.by
+      }
+    )
+  }
   if (suggestion) for (const item of found.items) item.suggestion = true
   const more = rowsOf(data.result_groups)[0]?.has_more
   return { ...found, more: !suggestion && (typeof more === 'boolean' ? more : found.items.length >= 20) }

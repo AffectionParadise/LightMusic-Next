@@ -47,8 +47,10 @@ export function Cover({
   src,
   paused,
   tilt,
-  reduce
+  reduce,
+  action
 }: {
+  action?: React.ImgHTMLAttributes<HTMLImageElement>
   src?: string
   paused: boolean
   tilt: boolean
@@ -76,11 +78,16 @@ export function Cover({
   }, [tilt, src])
   return (
     <img
+      {...action}
       ref={ref}
       className={'cover ' + (paused ? 'paused' : '')}
       alt=""
       draggable={false}
       src={src || fallback}
+      onLoad={(e) => {
+        const image = e.currentTarget
+        image.toggleAttribute('data-placeholder', image.getAttribute('src') === fallback)
+      }}
       onError={(e) => {
         if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
       }}

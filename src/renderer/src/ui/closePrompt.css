@@ -13,9 +13,3 @@
   gap: 10px;
   cursor: pointer;
 }
-.close-prompt .remember-close input {
-  accent-color: var(--ink);
-  margin: 0;
-  width: 16px;
-  height: 16px;
-}

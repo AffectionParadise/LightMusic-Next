@@ -226,8 +226,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'On by default. When quality falls short, check the title, artists, album and duration. Switch at the current position once the same recording meets your preference. Manual selections and radio episodes stay on their current source.'
   ],
   downloadSwitch: [
-    '下载地址失效、传输中断或文件不完整时，从其他来源查找相同录音并从头下载。取消任务、来源明确拒绝下载或磁盘写入失败时不会换源。',
-    'If a link or transfer fails, restart the same recording from another source. Cancellation, access denials and disk errors stop the job.'
+    '单曲和批量下载都生效，无需先播放。原源没有可下载版本或未达到下载偏好时，查找其他来源允许下载的同版录音。若原文件可用，只替换为实测档位更高的版本。地址失效或传输失败时也会尝试换源。取消或磁盘错误时停止。',
+    'Works for individual and batch downloads without prior playback. If a download is unavailable or below your target, check other sources for the same recording. Replace a usable file only with a verified quality improvement. Also try another source on transfer failure. Stop on cancellation or disk errors.'
   ],
   reduceListMotion: [
     '跳过列表行和详情封面的过渡，保留歌词、背景及其他界面的动画。全局「减少动画」仍优先。',
@@ -784,6 +784,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '切换应用菜单和提示的语言，保留歌曲信息和歌词的原始语言。',
     'Change the language of menus and prompts. Song metadata and lyrics keep their own language.'
   ],
+  showSongPlays: [
+    '在搜索、推荐、详情列表、曲库和播放队列显示音源提供的歌曲播放量。没有统计时留空，歌曲信息页仍可查看已有数据。',
+    'Show available song plays in search, recommendations, detail lists, the library and queue. Missing values stay blank. Track details always show available counts.'
+  ],
   showTabText: [
     '在侧栏图标旁显示名称。关闭可为主内容留出更多宽度。',
     'Label sidebar icons with their names. Hide labels to give the main view more space.'
@@ -821,8 +825,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Follow the current lyric line in the mini player as the track plays.'
   ],
   historyLimit: [
-    '调低上限会立即移除较早的播放记录。设为 0 会清空并停止记录播放历史。',
-    'Lowering the limit immediately removes older entries. Zero clears and disables listening history.'
+    '上限控制最近播放列表的长度。听歌报告独立保留在本机。设为 0 会清空并停用播放历史和所有听歌报告。',
+    'This limits the recent list. Listening totals stay on this device. Zero clears and disables both history and all listening reports.'
   ],
   close: [
     '选择点击主窗口关闭按钮后的行为。托盘和迷你模式会保留播放，退出会关闭应用。',
@@ -864,6 +868,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '用逗号或顿号分隔，最多采用前 16 个不同的词，每个词不超过 24 个字符。按输入顺序循环使用五种颜色。',
     'Separate words with commas. The first 16 distinct words of up to 24 characters use five colours in order.'
   ],
+  foliaProfiles: ['分别预览和调整每种歌词效果。恢复默认只影响选中的效果。','Preview and tune each lyric effect independently. Reset only affects this effect.'],
   foliaColor: [
     '选择 Folia 歌词的配色。原版保留样式默认颜色，封面取色随曲目变化。',
     'Choose the Folia lyric palette. Original uses the style defaults. Cover follows each track.'
@@ -1008,6 +1013,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   shortcutsOn: [
     '启用应用窗口内的键盘操作。点选下方按键框可录入新组合，避免重复。',
     'Enable shortcuts while the app has focus. Select a key field to record a unique combination.'
+  ],
+  immersiveCover: [
+    '在普通播放页铺开封面，将曲目信息和播放控件叠在封面下方。窄窗口可在封面和歌词之间切换。沉浸时暂停缩放和指针倾斜暂不生效。',
+    'Fill the artwork area in the standard player and overlay track details and controls. Switch between artwork and lyrics in narrow windows. Pause scaling and pointer tilt are suspended in this layout.'
   ],
   coverBounce: [
     '暂停时略微缩小封面，恢复播放时回到原尺寸。',

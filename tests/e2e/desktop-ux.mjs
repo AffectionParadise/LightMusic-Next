@@ -126,16 +126,11 @@ try {
     await w.keyboard.press('Alt+ArrowLeft')
     await destination.waitFor({ state: 'detached' })
     if (!n) await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
-    await w.locator('.search-type select').selectOption(kind)
+    const types = w.locator('.search-type select')
     assert.equal(await w.locator('.search-type option').count(), 15)
     assert.equal(await w.locator('.search-type option:not(.id-entry) svg').count(), 0)
-    assert.equal(await w.locator('.search-type select').inputValue(), kind)
-    assert.equal(
-      await w.locator('.lookup-tabs button[aria-pressed="true"]').getAttribute('data-kind'),
-      kind
-    )
     if (n === 0) {
-      await w.locator('.search-type select').click()
+      await types.click()
       await w.locator('.search-type option:not([hidden])').first().waitFor({ state: 'visible' })
       if (process.env.LIGHTMUSIC_SHOTS) {
         await w.waitForTimeout(220)
@@ -143,6 +138,20 @@ try {
       }
       await w.keyboard.press('Escape')
     }
+    if (kind.endsWith('Id')) {
+      await types.selectOption('playlistId')
+      await w.locator('.lookup-return').waitFor()
+      const tab = w.locator('.lookup-tabs button[data-kind="' + kind + '"]')
+      if (await tab.isVisible()) await tab.click()
+      else await types.selectOption(kind)
+    } else {
+      await types.selectOption(kind)
+      assert.equal(await types.inputValue(), kind)
+    }
+    const selected = w.locator('.lookup-tabs button[aria-pressed="true"]')
+    assert.equal(await selected.getAttribute('data-kind'), kind)
+    assert.ok(await selected.locator('.category-icon').isVisible())
+    if (kind.endsWith('Id')) await w.locator('.lookup-return').click()
     assert.equal(await w.locator('.lookup-tabs button .category-icon').count(), 1)
     console.log(kind, 'only the active category has an icon')
   }

@@ -51,8 +51,7 @@ export const programOnly = group('program')
 export const otherChannels = group('other')
 export const videoHeights = [240, 480, 720, 1080, 1440]
 export const firstParty: string[] = installedSources.filter((id) => sourceManifest(id)?.playable)
-// Catalogue hints affect downloads and labels. The player itself must be able to
-// ask the original service for a current decision and try independent matches.
+// Availability is determined by the media request for the selected recording.
 export function canAttemptPlayback(track?: Pick<import('./model').Track, 'source' | 'album'>) {
   return (
     !!track &&

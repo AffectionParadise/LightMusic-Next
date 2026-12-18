@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { FolderOpen as ActionFolderOpen, RotateCcw as ActionRotateCcw } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
 import { parseReadings, type ReadingMode } from '../../../../core/japanese'
@@ -266,16 +267,20 @@ function CacheFolder({ en }: { en: boolean }) {
         }
       />
       <div style={{ overflowWrap: 'anywhere' }} aria-live="polite">
-        {location && <p>{location.active}</p>}
-        {location && location.next !== location.active && (
-          <p>
-            {en ? 'After restart' : '重启后使用'} · {location.next}
-          </p>
-        )}
-        {location?.unavailable && (
-          <p>{en ? 'Selected folder unavailable. Using default.' : '所选目录不可用，已使用默认目录。'}</p>
-        )}
-        {error && <p>{en ? 'Cannot access the folder.' : '无法使用该目录，请检查读写权限。'}</p>}
+        <Reveal>{location && <p>{location.active}</p>}</Reveal>
+        <Reveal>
+          {location && location.next !== location.active && (
+            <p>
+              {en ? 'After restart' : '重启后使用'} · {location.next}
+            </p>
+          )}
+        </Reveal>
+        <Reveal>
+          {location?.unavailable && (
+            <p>{en ? 'Selected folder unavailable. Using default.' : '所选目录不可用，已使用默认目录。'}</p>
+          )}
+        </Reveal>
+        <Reveal>{error && <p>{en ? 'Cannot access the folder.' : '无法使用该目录，请检查读写权限。'}</p>}</Reveal>
       </div>
     </>
   )
@@ -359,7 +364,7 @@ export function Network({ s, set, en }: Part) {
             {describeBytes(usage.streams)} · {en ? 'Other' : '其他'} {describeBytes(usage.other)}
           </p>
         )}
-        {message && <p>{message}</p>}
+        <Reveal>{message && <p>{message}</p>}</Reveal>
       </div>
       <SettingExplanation pref="cachePolicy" title={en ? 'PCM cleanup' : '转码缓存清理'} en={en}>
         <SegmentSetting

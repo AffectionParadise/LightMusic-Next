@@ -125,13 +125,13 @@ function mockHits(hits: Local[]) {
     key === 'NC' || key === 'KG' ? query(key, ...args) : hits.filter((t) => t.source === key)
   )
 }
-it('includes verifiable same-recording peers after catalogue denial, without offering a download',async()=>{
- const original=song('XM',{isPaid:true})
- const alternative=song('QS',{onlyVipPlay:true})
- const live={...song('QI',{isVip:true}),title:'风 (live)'}
- mockHits([alternative,live])
- expect((await alternativeBatches(original,signal()).next()).value).toEqual([alternative])
- expect((await alternativeBatches(original,signal(),'download').next()).done).toBe(true)
+it('includes the same recording for playback and download despite catalogue flags', async () => {
+  const original = song('XM', { isPaid: true })
+  const alternative = song('QS', { onlyVipPlay: true })
+  const live = { ...song('QI', { isVip: true }), title: '风 (live)' }
+  mockHits([alternative, live])
+  expect((await alternativeBatches(original, signal()).next()).value).toEqual([alternative])
+  expect((await alternativeBatches(original, signal(), 'download').next()).value).toEqual([alternative])
 })
 it('separates match scores before comparing audio and preserves the flat manual list', async () => {
   const low = song('KW', { payPlay: '1111', qualityType: 4 }),
@@ -144,7 +144,7 @@ it('separates match scores before comparing audio and preserves the flat manual 
   expect((await batches.next()).value).toEqual([low, peer])
   expect((await batches.next()).value).toEqual([other])
   expect(await alternatives(orig, signal(), true)).toEqual([low, peer, other])
-  expect((await alternativeBatches(orig, signal(), 'download').next()).value).toEqual([peer, other])
+  expect((await alternativeBatches(orig, signal(), 'download').next()).value).toEqual([low, peer, other])
 })
 
 it('upgrades only a measured downgrade to a verified preferred stream', async () => {
@@ -239,7 +239,7 @@ it('keeps exact matches across all switch providers, including ambiguous QQ and 
   const matches = await alternativeBatches(song('XM'), signal()).next()
   expect(matches.value?.map((t) => t.source)).toEqual([...songChannels, 'ME'])
 })
-it('does not turn explicit VIP, payment, trial or preview blocks into playable matches', async () => {
+it('keeps catalogue matches but excludes actual trials and previews', async () => {
   mockHits([
     song('QS', { onlyVipPlay: true }),
     song('QI', { isVip: 1 }),
@@ -247,7 +247,7 @@ it('does not turn explicit VIP, payment, trial or preview blocks into playable m
     song('QQ', { payPlay: 1, isTrial: true }),
     song('KW', { payPlay: '1111', isPreview: true })
   ])
-  expect(await alternatives(song('KG'), signal())).toEqual([])
+  expect((await alternatives(song('KG'), signal())).map((t) => t.source).sort()).toEqual(['ME', 'QI', 'QS'])
 })
 
 it('checks missing forum lengths, rejects unrelated durations and skips duplicate embeds', async () => {

@@ -1,10 +1,12 @@
 <p align="center">
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img src="resources/logo.png" width="128" height="128" alt="LightMusic" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img src="docs/assets/lightmusic.svg" width="100%" alt="LightMusic-Next · 轻音桌面播放器，支持 Windows、macOS 和 Linux" /></a>
 </p>
 
 <h1 align="center">LightMusic-Next</h1>
 
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+
+<p align="center">把本地唱片和在线歌曲放进同一个队列。跟着逐字歌词唱，回看这一年听过的歌。</p>
 
 <p align="center">
   <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AffectionParadise/LightMusic-Next?logo=github&amp;label=release&amp;color=167e78" /></a>
@@ -18,24 +20,28 @@
   <a href="https://github.com/AffectionParadise/LightMusic-Next/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/AffectionParadise/LightMusic-Next?label=issues&amp;color=865695" /></a>
 </p>
 
-<p align="center">轻音（LightMusic）是一款桌面音乐播放器，可在同一队列里听本地音乐和在线歌曲，跟着逐字歌词练唱。</p>
-
 <p align="center">
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest">下载</a> ·
-  <a href="#使用指南">使用指南</a> ·
-  <a href="#设置速查">设置速查</a> ·
-  <a href="#常见问题">常见问题</a> ·
-  <a href="#源码运行与打包">开发与打包</a> ·
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><strong>下载轻音</strong></a>　·　
+  <a href="#软件截图">界面预览</a>　·　
+  <a href="#使用指南">使用指南</a>　·　
+  <a href="docs/guides/annual.md">听歌报告</a>　·　
   <a href="docs/README.md">文档中心</a>
 </p>
 
-本仓库是 [Java 版轻音](https://github.com/AffectionParadise/LightMusic) 的 Electron 重制版，使用 React 和 TypeScript。发行包内含运行环境，无需安装 Java 或 Node.js。程序窗口和可执行文件使用 **LightMusic**，仓库与新发行包使用 **LightMusic-Next**。
+轻音是一款桌面音乐播放器。LightMusic-Next 使用 Electron、React 和 TypeScript 重制了 [Java 版轻音](https://github.com/AffectionParadise/LightMusic)。发行包已包含运行环境，解压后即可启动 **LightMusic**。
+
+| 现在想做什么 | 从这里开始 |
+| --- | --- |
+| 听第一首歌 | [选择安装包](#下载与启动) · [导入本地音乐](#导入本地音乐) · [搜索歌单](#搜索与收藏在线歌单) |
+| 调成习惯的样子 | [主题与配色](#主题与配色) · [设置速查](#设置速查) · [默认快捷键](#默认快捷键) |
+| 升级或排查问题 | [资料迁移](#数据备份与更新) · [常见问题](#常见问题) · [反馈](#问题反馈与贡献) |
+| 参与开发 | [源码运行与打包](#源码运行与打包) · [项目结构](#项目结构) · [AI 协作指南](AGENTS.md) |
 
 ## 下载与启动
 
 1. 打开 [GitHub Releases](https://github.com/AffectionParadise/LightMusic-Next/releases/latest)，展开 **Assets**，根据系统和处理器选择压缩包。初次安装可按下表查看文件名末尾。
 2. 将同名 `.sha256` 与压缩包放在一起，[核对摘要](docs/architecture/platforms.md#复核发行版)后完整解压到新目录。升级前先[备份资料](docs/guides/backup.md)。
-3. 启动播放器。第一次使用可先拖入一首本地歌曲，确认声音、封面和歌词，再配置在线来源。
+3. 保留完整解压目录，包括应用内的 `resources`。发行版无需源码目录。启动播放器，第一次使用可先拖入一首本地歌曲，确认声音、封面和歌词，再配置在线来源。
 
 | 系统 | x64 | ARM64 | 启动方法 |
 | --- | --- | --- | --- |
@@ -49,9 +55,20 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ![播放页左侧显示封面与播放控制，右侧同时显示日文歌词、罗马音和中文翻译](docs/screenshots/bad-apple.png)
 
-[本地曲库](docs/screenshots/library.png) · [搜索](docs/screenshots/search-sources.png) · [推荐筛选](docs/screenshots/recommend-sources.png) · [桌面歌词](docs/screenshots/desktop-follow.png) · [迷你播放器](docs/screenshots/mini-tools.png) · [下载管理](docs/screenshots/download-center.png)
+<table>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/library.png"><img alt="本地音乐与歌单" src="docs/screenshots/library.png" /></a></td>
+    <td width="50%"><a href="docs/screenshots/annual.png"><img alt="听歌报告的演示统计与榜单" src="docs/screenshots/annual.png" /></a></td>
+  </tr>
+  <tr>
+    <td><strong>整理曲库</strong><br/>导入文件、编辑标签，给喜欢的歌曲建一张歌单。</td>
+    <td><strong>听歌报告</strong><br/>翻阅听歌日历，重播常听单曲，制作专属海报。</td>
+  </tr>
+</table>
 
-截图展示不同版本、主题和演示曲目。音源返回的作品、歌词、画质和下载能力会变化。
+[搜索](docs/screenshots/search-sources.png) · [推荐筛选](docs/screenshots/recommend-sources.png) · [桌面歌词](docs/screenshots/desktop-follow.png) · [迷你播放器](docs/screenshots/mini-tools.png) · [下载管理](docs/screenshots/download-center.png)
+
+截图来自不同版本与主题，听歌报告使用模拟数据。在线内容和可用音质由提供方决定。
 
 ## 软件特性
 
@@ -64,8 +81,18 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 画面 | 普通歌词与 57 种 Folia 动效、19 套内置主题、分场景背景、八种频谱及系统和外部字体 |
 | 下载与离线 | 分别设置播放和下载质量，保存歌曲、歌词及 MV，筛选任务、重试、关联已有文件和本地回放 |
 | 其他播放方式 | 桌面歌词、迷你窗口、系统托盘、公开播客、Jellyfin 家庭媒体库和系统媒体控制 |
+| 听歌报告 | 按日、周、月、季度、年或自选范围在本机查看趋势与曲目足迹，按听歌时长查看曲目和歌手前十 |
 
 ## 使用指南
+
+### 听歌报告
+
+打开 **我的音乐 → 听歌报告**，按日、周、月、季度、年或自定义日期查看，也可汇总全部记录。点击[日期选择器](docs/screenshots/listening-dates.png)可跨月选择起止日期。点 **沉浸回顾**，从一张唱片出发，看看哪一天听得最久，哪个时段最常有音乐相伴。回到报告还能点选趋势图，重播对应时段最常听的歌，或用 **播放榜单** 建立新队列。
+
+在 [曲目足迹](docs/screenshots/listening-patterns.png) 查看首次记录和跨日听过的歌曲。**制作海报** 提供五款封面，默认的「落日星环」用光点标出收听高峰。预览时可隐藏曲名与歌手，再保存为 1200 × 1600 的 PNG。[回顾预览](docs/screenshots/annual-story.png) · [海报示例](docs/screenshots/annual-poster.png)
+
+> [!NOTE]
+> 听歌时长从新播放的音频开始累计。旧历史缺少日期与时长。清空播放历史或将历史上限设为 0 会删除所有年份的统计。[统计说明与海报示例](docs/guides/annual.md)
 
 ### 导入本地音乐
 
@@ -75,8 +102,9 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ### 搜索与收藏在线歌单
 
-- **搜索**用来找已知内容。先选分类再选音源。网易云的歌曲和节目分开检索。搜索歌词时可查看命中片段和高亮词。点击歌手、专辑或主播继续浏览。
-- **推荐**用来逛榜单和分类。右上角切换音源，展开筛选后选择标签。列表接近底部时继续加载，部分栏目只有一批。
+- **搜索**用来找已知内容。先选分类再选音源。网易云的歌曲和节目分开检索。搜索歌词时可查看命中片段和高亮词。点击歌手、专辑或主播继续浏览。可在「设置 → 外观 → 窗口与列表」开关歌曲播放量。[搜索评估与整改建议](docs/planning/search-redesign.md)
+- 选择**汽水音乐**，在空搜索框下查看热门搜索，输入文字后查看联想词。若未显示，检查「设置 → 搜索与推荐」中的搜索建议和热搜开关。
+- **推荐**用来逛榜单和分类。打开榜单即可查看来源、ID、封面和简介等可用资料。资料可以单独刷新，曲目列表会保留。右上角切换音源，展开筛选后选择标签。列表接近底部时继续加载，部分栏目只有一批。
 - 已有公开歌单链接时，直接粘贴到搜索框，核对音源后按回车。只有编号时，在 **更多 → 按 ID 打开 → 歌单 ID** 选择音源并输入编号。也可从用户主页进入公开歌单。打开详情后可收藏歌单，或把其中选中的歌加入自己的歌单。按 `Alt+←` 返回。
 
 [按资源类型查入口](docs/guides/library.md#在线资源速查) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md)
@@ -85,7 +113,11 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 #### 控制播放
 
-点击底栏队列查看下一首。点击四格按钮按封面选歌，`Ctrl+F` 查找当前集合。悬停进度条预览时间和歌词，拖动后松开定位，`Esc` 放弃本次拖动。在音效面板可选 23 组均衡器预设，也可以单独改音调。练歌时从 **更多操作 → 播放工具** 设 A、B 点，先降速再跟唱。
+在普通播放页的 **更多操作 → 沉浸式封面** 开启大图布局。宽窗口并排展示封面和歌词，窄窗口可从左上角切换。[使用与还原](docs/guides/playback.md#沉浸式封面)
+
+点击底栏队列查看下一首。点击四格按钮按封面选歌，`Ctrl+F` 查找当前集合。悬停进度条预览时间和歌词，拖动后松开定位，`Esc` 放弃本次拖动。在音效面板可选 23 组均衡器预设，也可以单独改音调。从 **更多操作 → 定时停止** 可按时间或曲数暂停。[定时、精确定位和封面查看](docs/guides/playback.md#定时停止与精确输入)
+
+练歌时从 **更多操作 → 播放工具** 设 A、B 点，先降速再跟唱。
 
 #### 添加歌词和注音
 
@@ -97,11 +129,11 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 #### 切换样式和窗口
 
-在 **歌词选项 → 歌词样式** 选择普通歌词或全幅 Folia。动效随应用提供，由内置 Chromium 渲染。可试试随节奏扩散的 52Hz、逐字锻打的 IronTime 和像素风「调谐」。桌面歌词可选单行、双语或跟唱。锁定后从托盘或歌词选项解锁。[样式清单与作者](third-party/folia/README.md#歌词样式一览) · [桌面歌词与迷你播放器](docs/guides/widgets.md#桌面歌词)
+在 **歌词选项 → 歌词样式** 选择普通歌词或全幅 Folia。点击样式旁的调节图标可[预览并单独保存参数](third-party/folia/README.md#按效果调节)。动效随应用提供，由内置 Chromium 渲染。可试试随节奏扩散的 52Hz、逐字锻打的 IronTime 和像素风「调谐」。桌面歌词可选单行、双语或跟唱。锁定后从托盘或歌词选项解锁。[样式清单与作者](third-party/folia/README.md#歌词样式一览) · [桌面歌词与迷你播放器](docs/guides/widgets.md#桌面歌词)
 
 #### 查看评论、MV 和下载
 
-点当前歌曲或曲目行的 **更多操作**，按来源选择评论、下载或关联 MV。播放与下载各有音质和画质偏好。下载管理可按状态、歌手或文件名筛选，按列排序，再勾选需要处理的任务。双击已关联的音视频记录从磁盘播放。移除下载记录时默认保留文件，核对路径后也可选择**同时将文件移到回收站**。[下载管理与换源](docs/guides/playback.md#下载管理) · [分来源播放和下载实测](docs/reports/resolver-parity.md)
+点当前歌曲或曲目行的 **更多操作**，按来源选择评论、下载或关联 MV。也可单击歌名旁的 **MV** 按钮播放，右键打开播放和下载菜单。播放与下载各有音质和画质偏好。下载管理可按状态、歌手或文件名筛选，按列排序，再勾选需要处理的任务。双击已关联的音视频记录从磁盘播放。移除下载记录时默认保留文件，核对路径后也可选择**同时将文件移到回收站**。[下载管理与换源](docs/guides/playback.md#下载管理) · [分来源播放和下载实测](docs/reports/resolver-parity.md) · [双无损偏好下的下载音质](docs/reports/download-parity.md)
 
 ### 主题与配色
 
@@ -131,6 +163,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 播放引擎 | 缓冲趋势、实际输出、解码与事件日志、曲目工具 |
 | 关于 | 项目与支持、检查更新 |
 | 快捷键 | 启用、修改按键和重置绑定 |
+| 开发者 | 查看运行环境，检查关键资源文件，复制诊断摘要，打开开发者工具或播放引擎诊断 |
 
 ### 默认快捷键
 

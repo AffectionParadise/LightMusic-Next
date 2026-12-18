@@ -1,5 +1,4 @@
 import { publicEpisode } from './podcast'
-import { catalogueHint, offFlag } from '../../../shared/access'
 import { request } from '../../search/sourceSearch'
 import { checkAccess, checkLength, NotAvailable, validatedUrl } from '../../media/mediaPolicy'
 import { type Link, type PlaybackRequest } from '../contract'
@@ -25,7 +24,6 @@ export async function link({ song, id, purpose, signal }: PlaybackRequest): Prom
   if (info.trackId != null && String(info.trackId) !== id) throw new NotAvailable()
   if (obj(data).ret != null && Number(obj(data).ret) !== 200) throw new NotAvailable()
   checkAccess(info, purpose)
-  if (catalogueHint(song) && ![info.isPaid, info.payType].some(offFlag)) throw new NotAvailable()
   if (
     [info.payType, info.isPaid, info.trial, info.isFreePart].some(
       (flag) => flag === 'true' || Number(flag) > 0

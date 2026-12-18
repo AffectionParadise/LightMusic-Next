@@ -107,6 +107,22 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   }
   await wheel.hover()
   await shot('settings')
+  const number = $('.pref-page .exact-readout').first()
+  const draft = $('.pref-page .exact-editor input')
+  await number.evaluate((el) => {
+    el.parentElement.addEventListener('transitionrun', (event) => {
+      if (event.target.classList.contains('exact-editor')) el.dataset.animated = 'true'
+    })
+  })
+  await number.click()
+  await draft.fill('380')
+  await shot('settings-edit')
+  if (!(await w.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)))
+    assert.equal(await number.getAttribute('data-animated'), 'true')
+  await draft.click()
+  await w.waitForFunction(() => document.querySelector('.pref-page .lm-slider').value === '380')
+  assert.equal(await draft.count(), 0)
+  await set({ wheelStep: 200 })
   await verifySwitches()
   await verifyRails('.pref-page .lm-slider')
   await open()
@@ -133,6 +149,18 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await set({ theme: 'day', reduce: true, corners: 'small' })
   await w.waitForSelector('main.light.reduce.corners-small')
   await shot('light')
+  await number.click()
+  assert.ok(
+    await draft.evaluate((el) => {
+      const frame = el.closest('.exact-value')
+      return (
+        getComputedStyle(frame, '::before').transitionDuration === '0s' &&
+        getComputedStyle(el.parentElement).transitionDuration === '0s'
+      )
+    })
+  )
+  await shot('light-edit')
+  await draft.press('Escape')
   await verifySwitches()
   await verifyRails('.pref-page .lm-slider')
   await open()
@@ -149,6 +177,14 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await band.hover()
   await shot('sound')
   await verifyRails('.eq input')
+  const gain = $('.eq .exact-readout').nth(4)
+  assert.equal(await gain.textContent(), '-6')
+  await gain.click()
+  const editGain = $('.eq input[type=number]')
+  await editGain.fill('20')
+  await editGain.press('Tab')
+  await w.waitForFunction(() => document.querySelectorAll('.eq .lm-slider')[4].value === '12')
+  assert.equal(await gain.textContent(), '+12')
   await w.keyboard.press('Escape')
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
@@ -200,6 +236,12 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await w.waitForFunction(async () => (await window.light.initial()).prefs.volume === 0.38)
   await verifyRails('.progress input:visible', true, mini)
   await verifyRails('.grow input[type=range]', true, mini)
+  const readout = mini.locator('.mini-volume .exact-readout')
+  await readout.click()
+  const level = mini.locator('.mini-volume .exact-editor input')
+  await level.fill('57')
+  await level.press('Escape')
+  assert.equal(await readout.textContent(), '38%')
   await mini.mouse.move(12, 15)
   await mini.getByLabel('Mini volume').blur()
   await shot('mini', mini)

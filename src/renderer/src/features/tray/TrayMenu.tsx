@@ -1,3 +1,5 @@
+import { rangeStyle } from '../../ui/Inputs'
+import { VolumeValue } from '../../ui/ExactValue'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import { fontFamily } from '../../../../shared/fonts'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
@@ -126,13 +128,14 @@ export function TrayMenu() {
           </button>
           <input
             type="range"
+            style={rangeStyle(view.volume)}
             min={0}
             max={100}
             value={Math.round(view.volume * 100)}
             aria-label={cn('音量', 'Volume')}
             onChange={(e) => send('volume', e.target.valueAsNumber / 100)}
           />
-          <output>{Math.round(view.volume * 100)}%</output>
+          <output><VolumeValue en={en} value={view.volume} change={v=>send('volume',v)}/></output>
         </div>
         <div className="tray-list">
           <button className="tray-open" onClick={() => send('main')}>

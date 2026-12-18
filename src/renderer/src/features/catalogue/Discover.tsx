@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { LookupSummary } from './LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
@@ -35,7 +36,7 @@ import { sourceIcon } from '../tracks/TrackBadges'
 import { TrackCells, TrackHeading, visiblePlays } from '../tracks/TrackRow'
 import { currentEntity, profileTabs, detailTitle } from '../../../../shared/profiles'
 import { installedSources, canAttemptPlayback, sourceManifest } from '../../../../shared/sources'
-import { canDownload } from '../../../../shared/download'
+import { canRequestDownload } from '../../../../shared/download'
 import { supports, sourceName, sourcesFor, pageable } from '../../../../shared/catalogue'
 import { active as activeTrack, duration, entityKey } from '../../../../shared/model'
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
@@ -678,7 +679,7 @@ function Station({
         '',
         request.author
       )
-    else if (album && source === 'LZ') void load('lzId', album, 1, album)
+    else if (album && source === 'LZ') void load('albumId', album, 1, album)
     else void load(startSection)
     return () => {
       token.current++
@@ -737,7 +738,7 @@ function Station({
     if (songsVisible?.[index]?.video) playingPage()
   }
   const canPlay = !!playableBatch.length
-  const downloadable = batch.filter((id) => canDownload(s.tracks[id]))
+  const downloadable = batch.filter((id) => canRequestDownload(s.tracks[id]))
   function openTile(t: Entity, card: HTMLButtonElement) {
     const station = t.source || 'NC',
       kind = t.kind + 'Id'
@@ -872,20 +873,20 @@ function Station({
     request?.name ||
     request?.kind.endsWith('Id')
   )
+  const matchesDetail = (item: Entity) =>
+    currentEntity(result, item.source || 'NC', item.kind, item.id)
   const cardPreview = result?.kind.endsWith('Id')
-    ? history.current
-        .at(-1)
-        ?.items.find(
-          (item) =>
-            item.kind + 'Id' === result.kind &&
-            item.id === result.term &&
-            (item.source || 'NC') === result.source
-        )
+    ? history.current.at(-1)?.items.find(matchesDetail) ?? s.favorites.find(matchesDetail)
     : undefined
   const previewCount = cardPreview && detailCounts.current.get(entityKey(cardPreview))
   const preview = cardPreview && previewCount != null ? { ...cardPreview, plays: previewCount } : cardPreview
-  const albumInfo =
-    result?.album || (loading && preview?.kind === 'album' ? { item: preview, tags: [] } : undefined)
+  const galleryDetail = result?.source === 'DB' && /^(artist|radio).*Id$/.test(result.kind)
+  const photoCount = result?.photos?.length
+  const loaded = photoCount ?? result?.songs.length
+  const count =
+    result && (result.total != null || loaded)
+      ? { value: result.total ?? loaded ?? 0, loaded: result.total == null, photos: photoCount != null }
+      : undefined
   const pageTitle =
     result?.kind.endsWith('Id') && (!result.name || result.name === result.term)
       ? entityPageTitle(result.kind, result.source, result.term, en)
@@ -1023,7 +1024,7 @@ function Station({
             <ArrowLeft />
           </Btn>
         )}
-        {loading && <LoaderCircle size={16} />}
+        <Reveal mode="inline" className="catalogue-busy">{loading && <LoaderCircle size={16} />}</Reveal>
         {result?.ended && !entityPage ? (
           <LookupSummary term={result.term} kind={result.kind} source={result.source}
             count={result.items.length + result.songs.length} en={en}
@@ -1147,11 +1148,13 @@ function Station({
             ))}
           </select>
         )}
-        {msg && (
-          <button className="pill" onClick={attempt}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />
-            {cn('重试', 'Retry')}
-          </button>
-        )}
+        <Reveal mode="inline">
+          {msg && (
+            <button className="pill" onClick={attempt}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />
+              {cn('重试', 'Retry')}
+            </button>
+          )}
+        </Reveal>
         {entity && canComment(entity) && (
           <Btn title={cn('查看评论', 'Comments')} click={() => setComments(entity)}>
             <MessageSquareText size={17} />
@@ -1161,7 +1164,7 @@ function Station({
         <div className="grow" />
         {!!ids.length && canPlay && (
           <>
-            {selected.length > 0 && <small>{selected.length}</small>}
+            <Reveal mode="inline">{selected.length > 0 && <small>{selected.length}</small>}</Reveal>
             <Btn
               cls={entityPage ? 'entity-play' : ''}
               title={playLabel}
@@ -1176,37 +1179,41 @@ function Station({
             >
               <ListPlus />
             </Btn>
-            {!!selected.length && (
-              <MenuButton
-                title={cn('选中项操作', 'Selection actions')}
-                content={
-                  <>
-                    <Choice icon={allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
-                      {allLiked ? cn('取消收藏选中项', 'Unfavorite selection') : cn('收藏选中项', 'Favorite selection')}
-                    </Choice>
-                    <button
-                      role="menuitem"
-                      disabled={!downloadable.length}
-                      onClick={() => downloadable.forEach((id) => send({ type: 'download', id }))}
-                    >
-                      <Download />
-                      <span>{cn('下载选中项', 'Download selection')}</span>
-                    </button>
-                  </>
-                }
-              >
-                <Ellipsis />
-              </MenuButton>
-            )}
+            <Reveal mode="inline">
+              {!!selected.length && (
+                <MenuButton
+                  title={cn('选中项操作', 'Selection actions')}
+                  content={
+                    <>
+                      <Choice icon={allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
+                        {allLiked ? cn('取消收藏选中项', 'Unfavorite selection') : cn('收藏选中项', 'Favorite selection')}
+                      </Choice>
+                      <button
+                        role="menuitem"
+                        disabled={!downloadable.length}
+                        onClick={() => downloadable.forEach((id) => send({ type: 'download', id }))}
+                      >
+                        <Download />
+                        <span>{cn('下载选中项', 'Download selection')}</span>
+                      </button>
+                    </>
+                  }
+                >
+                  <Ellipsis />
+                </MenuButton>
+              )}
+            </Reveal>
           </>
         )}
       </div>
       <AvatarViewer avatar={avatar} en={en} close={()=>viewAvatar(undefined)}/>
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-lookup={result?.ended && !entityPage ? result.kind : undefined}>
-        {result?.ended && (msg || retryStatus) && !entityPage && (
-          <p className="lookup-notice" role="status">{msg || retryStatus}</p>
-        )}
+        <Reveal>
+          {result?.ended && (msg || retryStatus) && !entityPage && (
+            <p className="lookup-notice" role="status">{msg || retryStatus}</p>
+          )}
+        </Reveal>
         {!loading && result?.source === 'HK' && result.kind === 'user' &&
           result.failed?.includes('HK') && !result.items.length && (
             <p className="empty">
@@ -1223,7 +1230,7 @@ function Station({
             <PlaylistHeader
               preview={preview}
               onInfo={rememberCount}
-              artist
+              kind="artist"
               key={'artist-' + result.source + '-' + result.term}
               s={s}
               send={send}
@@ -1246,16 +1253,33 @@ function Station({
               }
             />
           )}
-        {result?.kind === 'albumId' && albumInfo && (
-          <CollectionHeader
-            key={'album-' + result.source + '-' + result.term}
+        {result?.kind === 'rankId' && (
+          <PlaylistHeader
+            key={'rank-' + result.source + '-' + result.term}
+            kind="rank"
             s={s}
             send={send}
             en={en}
             source={result.source}
             id={result.term}
-            name={result.name || result.term}
-            info={albumInfo}
+            name={pageTitle || result.name || result.term}
+            preview={preview}
+            count={count}
+            onInfo={rememberCount}
+          />
+        )}
+        {result && (result.kind === 'albumId' || galleryDetail) && (
+          <CollectionHeader
+            key={result.kind + '-' + result.source + '-' + result.term}
+            kind={result.kind === 'albumId' ? 'album' : result.kind.startsWith('artist') ? 'artist' : 'radio'}
+            s={s}
+            send={send}
+            en={en}
+            source={result.source}
+            id={result.term}
+            name={pageTitle || result.name || result.term}
+            info={result.album ?? (preview ? { item: preview, tags: [] } : undefined)}
+            count={galleryDetail && !result.photos ? undefined : count}
             loading={loading}
             owner={(id, name) => void load('artistId', id, 1, name, true, result.source)}
             refresh={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}
@@ -1268,7 +1292,7 @@ function Station({
             <PlaylistHeader
               preview={preview}
               onInfo={rememberCount}
-              radio
+              kind="radio"
               key={'radio-' + result.source + '-' + result.term}
               s={s}
               send={send}
@@ -1297,7 +1321,7 @@ function Station({
           <PlaylistHeader
             preview={preview}
             onInfo={rememberCount}
-            user
+            kind="user"
             commentAvatar={result.author?.avatar}
             key={'user-' + result.source + '-' + result.term}
             s={s}
@@ -1312,6 +1336,8 @@ function Station({
           <PlaylistHeader
             preview={preview}
             onInfo={rememberCount}
+            kind="playlist"
+            count={result.kind === 'playlistId' ? count : undefined}
             key={result.source + '-' + result.term}
             related={
               result.source === 'NC'

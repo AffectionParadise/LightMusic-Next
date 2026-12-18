@@ -22,7 +22,8 @@ afterEach(() => vi.unstubAllGlobals())
 it('enables Java resolvers by default and separates seeks, downloads and native playback', async () => {
   expect(defaults.javaResolvers).toBe(true)
   const song = track('NC', '42')
-  song.remote!.canDownload = 1
+  song.remote!.canDownload = 0
+  song.duration = 180
   const calls: string[] = []
   const bodies: unknown[] = []
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
@@ -30,7 +31,7 @@ it('enables Java resolvers by default and separates seeks, downloads and native 
     calls.push(url.hostname)
     if (url.pathname === '/Song_V1') {
       bodies.push([JSON.parse(String(init.body)), init.credentials, init.redirect])
-      const data = { id: 42, url: 'https://a.music.126.net/public.mp3' }
+      const data = { id: 42, duration: 180, url: 'https://a.music.126.net/public.mp3' }
       return Response.json({
         status: 200,
         data:
@@ -48,14 +49,14 @@ it('enables Java resolvers by default and separates seeks, downloads and native 
       })
     return file()
   })
-  for (const purpose of ['play', 'play', 'download'] as const)
+  for (const purpose of ['download', 'play', 'play'] as const)
     await stream(song, null, signal, 128000, purpose, true, defaults.javaResolvers)
   await stream(song, null, signal, 128000, 'play', true, false)
   const attempt = ['ncm.kangqiovo.com', 'dm.jfjt.cc', 'a.music.126.net']
   expect(calls).toEqual([
     ...attempt,
-    'a.music.126.net',
     ...attempt,
+    'a.music.126.net',
     'interface.music.163.com',
     'b.music.126.net'
   ])
@@ -141,7 +142,7 @@ it.each([1, 8])('reuses only verified NetEase audio of the requested level (fee 
   ])
 })
 
-it('does not reuse NetEase playback after a catalogue refusal or disabling third-party links', async () => {
+it('keys verified NetEase files by resolver settings, ignoring stale catalogue refusal', async () => {
   const t = track('NC', '41')
   t.duration = 160
   t.remote!.fee = 1
@@ -163,8 +164,8 @@ it('does not reuse NetEase playback after a catalogue refusal or disabling third
   expect(hosts).toEqual(['interface.music.163.com'])
   hosts.length = 0
   t.remote!.canDownload = 0
-  await expect(stream(t, null, signal, 128000, 'download', false, true)).rejects.toThrow(NotAvailable)
-  expect(hosts).toEqual([])
+  expect((await stream(t, null, signal, 128000, 'download', false, true)).ok).toBe(true)
+  expect(hosts).toEqual(['a.music.126.net'])
 })
 
 it('keeps a download-disabled NetEase reply out of the shared file cache', async () => {
@@ -545,6 +546,40 @@ it('uses the Java QQ MV quality and last freeflow URL, with a video-only HTTPS C
   clip.mp4 = []
   await expect(resolveMedia(t, signal, 720, 'play')).rejects.toBeInstanceOf(NotAvailable)
 })
+
+it.each(['full', 'trial', 'wrong-id', 'refused'] as const)(
+  'checks the same KG hash at standard quality when only the high tier is missing (%s)',
+  async (variant) => {
+    const t = track('KG', hash)
+    t.duration = 271
+    t.remote!.privilege = 10
+    const tiers: string[] = []
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const url = new URL(input)
+      expect(url.searchParams.get('hash')).toBe(hash)
+      const rate = url.searchParams.get('quality')!
+      tiers.push(rate)
+      if (rate === '320')
+        return Response.json({
+          status: 2,
+          priv_status: 0,
+          fail_process: variant === 'refused' ? [1, 2] : ['pkg', 'buy']
+        })
+      return Response.json({
+        status: 1,
+        priv_status: 1,
+        hash: variant === 'wrong-id' ? '0'.repeat(32) : hash,
+        timeLength: 271,
+        is_trial: variant === 'trial' ? 1 : 0,
+        url: ['https://cdn.kugou.com/standard.mp3']
+      })
+    })
+    const pending = resolveMedia(t, signal, 320000, 'play')
+    if (variant === 'full') await expect(pending).resolves.toBe('https://cdn.kugou.com/standard.mp3')
+    else await expect(pending).rejects.toThrow(NotAvailable)
+    expect(tiers).toEqual(variant === 'refused' ? ['320'] : ['320', '128'])
+  }
+)
 
 it('does not let a KG web fallback throttle hide a working Java tracker in the same queue', async () => {
   const time = vi.spyOn(Date, 'now').mockReturnValue(Date.now() - 120000)

@@ -90,8 +90,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
         qualityType: mv ? undefined : catalogueQuality('QI', t),
         credits: credits(t.artist || (album ? data.artist : undefined), 'artistCode'),
         releaseId: album ? term : t.albumAssetCode,
-        isVip: t.isVip,
-        canDownload: t.canDownload
+        ...(mv ? { isVip: t.isVip, canDownload: t.canDownload } : {})
       }
     )
   )

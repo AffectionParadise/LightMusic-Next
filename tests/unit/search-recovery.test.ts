@@ -60,9 +60,9 @@ it.each(['programSearch', 'radio', 'user'] as const)(
         id: '42',
         releaseId: 18,
         credits: [{ id: 72, name: '作者' }],
-        isPaid: true,
         playCount: 892
       })
+      expect(r.songs[0].remote).not.toHaveProperty('isPaid')
       expect(r.songs[0].album).toBe('专辑')
     } else expect(r.items[0].id).toBe(kind === 'user' ? '72' : '42')
   }

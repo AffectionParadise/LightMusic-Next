@@ -1,0 +1,203 @@
+.folia-panel-guide {
+  margin: 2px 0 10px;
+  max-width: 70ch;
+  font-size: 13px;
+  line-height: 1.7;
+  color: color-mix(in srgb, var(--fg) 84%, transparent);
+}
+.style-adjust .dialog {
+  width: min(1080px, 94vw);
+  height: min(740px, 92vh);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+}
+.style-adjust .dialog > .body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.fx-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+.fx-workspace header,
+.fx-workspace footer,
+.fx-sample,
+.fx-reset,
+.fx-workspace .pill,
+.style-tune-current {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.fx-workspace header {
+  border-bottom: 1px solid var(--line);
+  padding: 2px 0 10px;
+}
+.fx-workspace header b {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.fx-workspace small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.fx-workspace footer {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 2px;
+}
+.fx-workspace footer small {
+  flex: 1;
+}
+.fx-reset,
+.style-tune-current {
+  /* Interpolating the inverted colors makes the text vanish mid-transition. */
+  transition-property: filter, box-shadow;
+  margin-left: auto;
+  background: var(--hover);
+  border: 0;
+  border-radius: 10px;
+  color: var(--fg);
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.fx-workspace .primary,
+.style-tune-current:enabled:hover,
+.fx-reset:enabled:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.fx-columns {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
+  gap: 18px;
+}
+.fx-audition {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+}
+.fx-screen {
+  position: relative;
+  isolation: isolate;
+  border-radius: 18px;
+  overflow: hidden;
+  aspect-ratio: 4/3;
+  max-height: calc(100% - 46px);
+  background:
+    radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%),
+    var(--base);
+  border: 1px solid var(--line);
+}
+.fx-screen .folia {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+}
+.fx-sample {
+  padding: 8px 4px 0;
+  font-size: 13px;
+}
+.fx-sample > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx-parameters {
+  position: relative;
+  min-height: 0;
+}
+.fx-parameters iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+}
+.fx-parameters > small {
+  position: absolute;
+  top: 35%;
+  left: 30%;
+}
+.style .style-item button.style-edit,
+.style .style-item .style-star {
+  padding: 6px;
+  width: 30px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.style .style-edit {
+  color: var(--muted);
+}
+.style .style-edit[data-custom='true'] {
+  color: var(--accent);
+}
+.style .style-tools {
+  flex-wrap: wrap;
+}
+.style .style-tools .pattern {
+  flex: 1;
+  min-width: 106px;
+}
+@media (max-width: 800px) {
+  .style .styles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fx-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(312px, 1fr);
+    gap: 12px;
+  }
+  .fx-workspace {
+    gap: 8px;
+  }
+  .style-adjust .dialog {
+    padding: 16px 18px;
+  }
+  .fx-workspace .pill {
+    flex: none;
+  }
+}
+@media (max-width: 670px) {
+  .fx-columns {
+    grid-template-columns: 1fr;
+    grid-template-rows: 32% minmax(0, 1fr);
+    gap: 6px;
+  }
+  .fx-audition {
+    position: relative;
+  }
+  .fx-screen {
+    aspect-ratio: auto;
+    max-height: none;
+    flex: 1;
+  }
+  .fx-sample {
+    position: absolute;
+    bottom: 4px;
+    left: 6px;
+    z-index: 1;
+  }
+  .fx-sample > :not(button) {
+    display: none;
+  }
+  .fx-workspace footer small {
+    font-size: 11px;
+  }
+  .fx-workspace .pill {
+    flex: none;
+  }
+}

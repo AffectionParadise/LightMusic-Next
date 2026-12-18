@@ -20,6 +20,13 @@ import { answerDecision, connectDecisions, disconnectDecisions } from '../../src
 vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn() }))
 const tagWorker = vi.mocked(metadataTask)
 vi.mock('electron', () => ({
+  nativeImage: {
+    createFromBuffer: () => ({
+      isEmpty: () => false,
+      getSize: () => ({ width: 1, height: 1 }),
+      toPNG: () => Buffer.from('cover')
+    })
+  },
   dialog: {
     showOpenDialog: vi.fn()
   },
@@ -478,6 +485,35 @@ it.each([
   expect(readFileSync(lib.published.x)).toEqual(data)
 })
 
+it.each([false, true])(
+  'requests the original first when an alternative is loaded (automatic matching %s)',
+  async (automatic) => {
+    lib.s.prefs.javaResolvers = false
+    lib.s.prefs.downloadSwitch = automatic
+    lib.s.prefs.downloadLyrics = false
+    const track = lib.data.x
+    track.album = '原始专辑'
+    const replacement = {
+      ...track,
+      id: 'KW_13',
+      source: 'KW',
+      album: automatic ? '换源专辑' : track.album,
+      remote: { id: '13', download: 1 }
+    }
+    const manager = new Downloads(
+      lib,
+      () => {},
+      () => ({ duration: 4, replacement, manual: true })
+    )
+    manager.add('x')
+    await vi.waitFor(() => expect(manager.running.size).toBe(0))
+    expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'NC' })
+    expect(tagWorker).toHaveBeenCalledWith(
+      expect.objectContaining({ download: true, patch: { title, artist: '测试', album: '原始专辑' } }),
+      expect.any(AbortSignal)
+    )
+  }
+)
 it.each(['manual', 'match', 'mismatch'])(
   're-resolves a %s choice without downloading a playback URL',
   async (mode) => {
@@ -514,12 +550,18 @@ it.each(['manual', 'match', 'mismatch'])(
     lib.s.prefs.downloadQuality = 999000
     manager.add('x', 'music', mode !== 'manual')
     await vi.waitFor(() => expect(manager.running.size).toBe(0))
+    if (mode === 'manual') {
+      // A playback selection alone cannot opt this download into another source.
+      expect(lib.s.jobs[0]).toMatchObject({ state: '失败', actualSource: 'NC' })
+      expect(rates).toEqual([])
+      return
+    }
     if (mode === 'mismatch') {
       expect(lib.s.jobs[0]).toMatchObject({ state: '失败', reason: '未找到可下载的同版录音' })
       expect(rates).toEqual([])
       return
     }
-    expect(rates).toEqual(['320kmp3'])
+    expect(rates).toEqual(['2000kflac'])
     expect(tagWorker).toHaveBeenCalledWith(
       expect.objectContaining({ download: true, patch: { title, artist: '测试', album: '换源专辑' } }),
       expect.any(AbortSignal)
@@ -645,6 +687,38 @@ it('retries an empty NetEase high tier using a fresh standard request', async ()
   expect(readFileSync(lib.published.x)).toEqual(bytes)
 })
 
+it('retries text tags on a clean copy when the cover cannot be written', async () => {
+  lib.s.prefs.downloadLyrics = false
+  const original = fetch
+  lib.data.x.remote!.albumThumbUrl = 'https://p1.music.126.net/cover.webp'
+  // WebP VP8X header for a one-pixel still. The decoder above supplies the image.
+  const webp = Buffer.from('524946461600000057454250565038580a00000000000000000000000000', 'hex')
+  vi.stubGlobal('fetch', async (url: string | URL, init: RequestInit) => {
+    if (String(url).includes('cover.webp')) return new Response(webp)
+    return original(url, init)
+  })
+  const seen: Buffer[] = []
+  tagWorker.mockImplementation(async (data) => {
+    const { files } = data as { files: string[] }
+    seen.push(readFileSync(files[0]))
+    if (seen.length === 1) {
+      writeFileSync(files[0], 'rejected image')
+      throw Error('save failed')
+    }
+    return files
+  })
+  d.add('x')
+  await done()
+  expect(seen).toEqual([bytes, bytes])
+  expect(tagWorker.mock.calls[0][0]).toMatchObject({
+    patch: { cover: expect.stringContaining('data:image/png') }
+  })
+  expect(tagWorker.mock.calls[1][0]).toMatchObject({ patch: { title, artist: '测试' } })
+  expect(tagWorker.mock.calls[1][0]).not.toHaveProperty('patch.cover')
+  expect(lib.s.jobs[0].tagWarning).toBeUndefined()
+  expect(readFileSync(lib.published.x)).toEqual(bytes)
+})
+
 it('discards a partially tagged copy after worker failure and publishes the intact transfer', async () => {
   lib.s.prefs.downloadLyrics = false
   tagWorker.mockImplementationOnce(async (data) => {
@@ -655,7 +729,12 @@ it('discards a partially tagged copy after worker failure and publishes the inta
   d.add('x')
   await done()
   expect(tagWorker).toHaveBeenCalledTimes(1)
-  expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', bytes: bytes.length, total: bytes.length })
+  expect(lib.s.jobs[0]).toMatchObject({
+    state: '已完成',
+    tagWarning: true,
+    bytes: bytes.length,
+    total: bytes.length
+  })
   expect(readFileSync(lib.published.x)).toEqual(bytes)
   expect(readdirSync(dir).some((n) => n.includes('.part') || n.endsWith('.bak'))).toBe(false)
 })
@@ -954,6 +1033,7 @@ it.each(['denied', 'html'])(
   'never publishes a %s download or switches away from an explicit denial',
   async (mode) => {
     lib.s.prefs.downloadSwitch = true
+    lib.s.prefs.javaResolvers = false
     const req = vi.fn(async (input: string | URL) =>
       String(input).includes('player/url')
         ? Response.json({
@@ -976,6 +1056,7 @@ it.each(['denied', 'html'])(
 )
 it('does not retry a preview through other sources even when automatic matching is on', async () => {
   lib.s.prefs.downloadSwitch = true
+  lib.s.prefs.javaResolvers = false
   const request = vi.fn(async () =>
     Response.json({
       data: [
@@ -1099,3 +1180,122 @@ it('does not revive a cleared record when the dialog resolves later', async () =
   expect(lib.published.x).toBeUndefined()
   expect(lib.s.jobs).toEqual([])
 })
+
+it.each(['better','lower','disabled','interrupted','denied'] as const)(
+  'rechecks the playing exact version for download quality only when opted in (%s)',
+  async variant => {
+    const track = lib.data.x
+    track.album='Album'
+    const replacement={...track,source:'KW',id:'KW_44',remote:{id:'44',download:1}}
+    const manager=new Downloads(lib,()=>{},()=>({duration:4,replacement}))
+    Object.assign(lib.s.prefs,{javaResolvers:false,downloadLyrics:false,downloadQuality:999000,downloadSwitch:variant!=='disabled'})
+    const original=Buffer.alloc(96000)
+    original.write('ID3')
+    const alternate=Buffer.alloc(variant==='lower'?64000:160000)
+    alternate.write('ID3')
+    const calls:string[]=[]
+    let searches = 0
+    vi.stubGlobal('fetch',async (url:string|URL)=>{
+      const u=new URL(url)
+      if(u.pathname.includes('player/url'))return Response.json({data:[{code:200,type:'mp3',url:'https://cdn.music.126.net/original.mp3'}]})
+      if(u.hostname==='mobi.kuwo.cn'){
+        if(variant==='denied')return new Response(null,{status:403})
+        return Response.json({data:{url:'https://file.kuwo.cn/alternate.mp3',duration:4}})
+      }
+      const other=u.hostname==='file.kuwo.cn'
+      if (!other && u.hostname !== 'cdn.music.126.net') {
+        searches++
+        return new Response(null, { status: 503 })
+      }
+      const data=other?alternate:original
+      calls.push(u.pathname)
+      const body=other&&variant==='interrupted'?data.subarray(0,8192):data
+      return new Response(body,{headers:{'content-type':'audio/mpeg','content-length':String(data.length)}})
+    })
+    manager.add('x')
+    await vi.waitFor(()=>expect(manager.running.size).toBe(0))
+    expect(calls[0]).toBe('/original.mp3')
+    if(variant==='disabled'||variant==='denied')expect(calls).toEqual(['/original.mp3'])
+    else expect(calls[1]).toBe('/alternate.mp3')
+    if (variant === 'disabled') expect(searches).toBe(0)
+    else expect(searches).toBeGreaterThan(0)
+    const improved=variant==='better'
+    expect(lib.s.jobs[0]).toMatchObject({state:'已完成',actualSource:improved?'KW':'NC',actualQuality:improved?'MP3 · ≈320 kbps':'MP3 · ≈192 kbps'})
+    expect(readFileSync(lib.published.x).equals(improved?alternate:original)).toBe(true)
+    expect(readdirSync(dir).some(file=>file.endsWith('.part'))).toBe(false)
+  }
+)
+
+it.each(['enabled', 'disabled', 'unavailable', 'other release', 'no matches'] as const)(
+  'matches each unplayed item in a serial download queue (%s)',
+  async (variant) => {
+    const original = Buffer.alloc(64000)
+    const upgraded = Buffer.alloc(160000)
+    for (const data of [original, upgraded]) data.write('ID3')
+    const track = lib.data.x
+    track.album = 'Album'
+    lib.add([{ ...track, id: 'y', title: '山川', remote: { id: 14 } }])
+    Object.assign(lib.s.prefs, {
+      concurrency: 1,
+      javaResolvers: false,
+      downloadLyrics: false,
+      downloadQuality: 320000,
+      playQuality: 128000,
+      downloadSwitch: variant !== 'disabled'
+    })
+    const selected: string[] = []
+    let lookups = 0
+    vi.stubGlobal('fetch', async (url: string | URL) => {
+      const u = new URL(url)
+      if (u.pathname.includes('player/url'))
+        return Response.json({
+          data: [variant === 'unavailable' ? { code: -110 } :
+            { code: 200, type: 'mp3', url: 'https://cdn.music.126.net/original.mp3' }]
+        })
+      if (u.hostname === 'search.kuwo.cn') {
+        lookups++
+        return Response.json({
+          abslist: variant === 'no matches' ? [] : [title, '山川'].map((name, i) => ({
+            MUSICRID: 'MUSIC_' + (42 + i),
+            SONGNAME: name,
+            ARTIST: '测试',
+            ALBUM: variant === 'other release' ? 'Other' : 'Album',
+            DURATION: '4',
+            payInfo: { play: '0000', download: '0000' },
+            isdownload: '1'
+          }))
+        })
+      }
+      if (u.hostname === 'mobi.kuwo.cn') {
+        const id = u.searchParams.get('rid')
+        selected.push(id + '/' + u.searchParams.get('br'))
+        return Response.json({ data: { url: 'https://file.kuwo.cn/' + id + '.mp3', duration: 4 } })
+      }
+      if (u.hostname !== 'file.kuwo.cn' && u.hostname !== 'cdn.music.126.net')
+        return new Response(null, { status: 503 })
+      const data = u.hostname === 'file.kuwo.cn' ? upgraded : original
+      return new Response(data, {
+        headers: { 'content-type': 'audio/mpeg', 'content-length': String(data.length) }
+      })
+    })
+    // No playback callback. Neither track has ever been selected in the player.
+    d.add('x')
+    d.add('y')
+    expect(lib.s.jobs.find((job) => job.id === 'y')?.state).toBe('等待中')
+    await done()
+    const improved = variant === 'enabled' || variant === 'unavailable'
+    expect(selected).toEqual(improved ? ['42/320kmp3', '43/320kmp3'] : [])
+    if (variant === 'disabled') expect(lookups).toBe(0)
+    for (const id of ['x', 'y']) {
+      const job = lib.s.jobs.find((item) => item.id === id)
+      expect(job).toMatchObject({
+        state: '已完成',
+        actualSource: improved ? 'KW' : 'NC',
+        actualQuality: improved ? 'MP3 · ≈320 kbps' : 'MP3 · ≈128 kbps'
+      })
+      expect(job?.higherPlaybackQuality).toBeUndefined()
+      expect(lib.data[id].source).toBe('NC')
+      expect(readFileSync(lib.published[id]).equals(improved ? upgraded : original)).toBe(true)
+    }
+  }
+)

@@ -1,4 +1,3 @@
-import { setFlag } from '../../../shared/access'
 import { parseItems } from '../../search/sourceSearch'
 import { metadata } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
@@ -13,9 +12,6 @@ export function decode(data: unknown): Local[] {
       t.front_cover,
       {
         releaseId: t.drama_id,
-        payType: t.pay_type,
-        needPay: [t.need_pay, t.episode_vip, t.is_paid, t.vip].find(setFlag) ?? t.need_pay ?? t.episode_vip,
-        download: t.download,
         credits: [{ id: t.user_id || t.userId, name: clean(t.username) }]
       }
     )

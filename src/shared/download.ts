@@ -1,6 +1,30 @@
 import { isLyricFormat, lyricExtensions } from './lyricFiles'
-import type { Job, Track } from './model'
+import type { Job, Local, TagPatch, Track } from './model'
 import { firstParty } from './sources'
+
+// Tag the requested release. A matched recording can fill gaps but must not
+// rename the song or clear tags already embedded in the downloaded audio.
+export function downloadFields(track: Local, recording = track): TagPatch {
+  const result: TagPatch = {}
+  for (const field of ['title', 'artist', 'album'] as const) {
+    const tag = field === 'title' ? 'name' : field === 'album' ? 'albumName' : 'artist'
+    for (const item of [track, recording]) {
+      const value = [item[field], item.remote?.[tag]].find(
+        (v): v is string =>
+          typeof v === 'string' &&
+          !!v.trim() &&
+          !/^(?:未知(?:专辑|歌手|艺术家)?|unknown(?: artist| album)?|\[object Object\]|null|undefined)$/i.test(
+            v.trim()
+          )
+      )
+      if (value) {
+        result[field] = value.trim()
+        break
+      }
+    }
+  }
+  return result
+}
 
 export function canDownload(track?: Track) {
   return !!track?.source && firstParty.includes(track.source) && !track.noDownload
@@ -18,6 +42,12 @@ export function canMatchDownload(track?: Track) {
     !!track.title &&
     !!track.artist
   )
+}
+
+// An ordinary click always asks for this recording. The transfer manager
+// rechecks provider permissions. Only the explicit alternate action skips it.
+export function canRequestDownload(track?: Track) {
+  return canDownload(track) || canMatchDownload(track)
 }
 
 export type JobAction = 'cancel' | 'retry' | 'remove'

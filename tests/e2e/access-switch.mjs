@@ -4,26 +4,37 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 const profile = mkdtempSync(join(tmpdir(), '轻音 权限回归 '))
-const entry = {
+const episode = {
   id: 'XM-fixture',
-  title: '静夜',
+  title: '节目样本',
   artist: '星河',
   album: '海边',
   duration: 12,
   format: 'XM',
   source: 'XM',
-  remote: { id: '763', isPaid: true }
+  restricted: true,
+  remote: { id: '763', isPaid: true, canDownload: false }
+}
+const entry = {
+  id: 'QQ-fixture',
+  title: '静夜',
+  artist: '星河',
+  album: '海边',
+  duration: 12,
+  format: 'QQ',
+  source: 'QQ',
+  remote: { id: 'abc763', mediaMid: 'asset', payPlay: 1, payDown: 1 }
 }
 writeFileSync(
   join(profile, 'library.json'),
   JSON.stringify({
     version: 1,
-    prefs: { autoSwitch: true, autoUpgrade: false, javaResolvers: false },
+    prefs: { autoSwitch: true, autoUpgrade: false, javaResolvers: false, skipFailed: false, preload: false },
     lists: [
-      { id: 'local', title: '本地音乐', kind: 'local', ids: [entry.id] },
+      { id: 'local', title: '本地音乐', kind: 'local', ids: [episode.id, entry.id] },
       { id: 'liked', title: '我的收藏', kind: 'collection', ids: [] }
     ],
-    data: { [entry.id]: entry }
+    data: { [episode.id]: episode, [entry.id]: entry }
   })
 )
 const app = await electron.launch({
@@ -71,7 +82,12 @@ try {
         if (u.pathname.endsWith('/Playing/PlayPause')) return sent('remote', {})
       }
       if (u.pathname === '/revision/play/v1/audio')
-        return sent('verify', { ret: 200, data: { trackId: 763, isPaid: true } })
+        return sent('episode', { ret: 200, data: { trackId: 763, isPaid: true } })
+      if (u.hostname === 'u.y.qq.com' && init?.method === 'POST')
+        return sent('verify', {
+          code: 0,
+          req: { code: 0, data: { midurlinfo: [{ songmid: 'abc763', errtype: 1 }] } }
+        })
       if (u.host === 'search.kuwo.cn')
         return sent('match', {
           abslist: [{ MUSICRID: 'MUSIC_721', NAME: '静夜', ARTIST: '星河', ALBUM: '海边', DURATION: 12 }]
@@ -98,7 +114,15 @@ try {
     }
   })
   const state = () => w.evaluate(() => window.light.initial())
-  assert.ok((await state()).tracks[entry.id].restricted)
+  // A programme denial stays local. A failed song request may look for another recording.
+  assert.equal((await state()).tracks[episode.id].restricted, false)
+  await w.locator('[data-track="节目样本"]').first().dblclick({ timeout: 4500 })
+  await w.waitForFunction(async () => {
+    const s = await window.light.initial()
+    return !!s.error && !s.playing
+  })
+  assert.deepEqual(await app.evaluate(() => globalThis.checks), ['episode'])
+  assert.equal((await state()).tracks[entry.id].restricted, false)
   await w.locator('[data-track="静夜"]').first().dblclick({ timeout: 4500 })
   for (let i = 0; i < 150; i++) {
     const current = await state()
@@ -113,7 +137,7 @@ try {
     calls.includes('verify') && calls.indexOf('verify') < calls.indexOf('match') && calls.includes('wav')
   )
   assert.equal(s.queue.find((q) => q.key === s.current).id, entry.id)
-  assert.ok(s.tracks[entry.id].noDownload)
+  assert.equal(s.tracks[entry.id].noDownload, false)
   console.log(
     'PASS original lookup, explicit denial, independent source, advancing clock',
     calls.slice(0, 12)

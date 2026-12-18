@@ -30,6 +30,8 @@ export type PlaybackTools = {
   b?: number
   stopAt?: number
   timer?: number
+  finishTrack?: boolean
+  remainingTracks?: number
   captionLabels: string[]
   scriptFormats?: string[]
   primary: number

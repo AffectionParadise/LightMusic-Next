@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   ArrowRight,
@@ -169,37 +170,59 @@ function SearchTypes({
   const [slots, setSlots] = useState(7)
   const byId = kind.endsWith('Id')
   const options = Object.keys(labels).filter((k) => searchSources(k).some((s) => s !== 'ALL'))
-  const candidates = options.filter((k) => !k.endsWith('Id'))
-  const visible = byId ? [kind] : candidates.slice(0, slots)
+  const candidates = options.filter((k) => k.endsWith('Id') === byId)
+  const openId = byId ? undefined : options.find((k) => k.endsWith('Id'))
+  const selected = candidates.indexOf(kind)
+  const visible = candidates.slice(0, slots)
   if (!visible.includes(kind)) visible[visible.length - 1] = kind
   const measureKey = candidates.map((k) => labels[k]).join('|')
   const bar = useSlidingSelection(kind + ':' + slots + ':' + measureKey)
   useLayoutEffect(() => {
     const node = bar.current
-    if (!node || byId) return
+    if (!node) return
     const measure = node.querySelector<HTMLElement>('.lookup-measure')!
+    const back = node.querySelector<HTMLElement>('.lookup-return')
     const fit = () => {
       if (!node.clientWidth) return
-      const gap = parseFloat(getComputedStyle(node).columnGap) || 0
+      const style = getComputedStyle(node)
+      const gap = parseFloat(style.columnGap) || 0
+      const room =
+        node.getBoundingClientRect().width -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight) -
+        (back ? back.getBoundingClientRect().width + gap : 0)
       const widths = Array.from(measure.children, (el) => el.getBoundingClientRect().width)
-      const room = node.clientWidth - node.querySelector('.lookup-more')!.getBoundingClientRect().width - 6
-      const selected = Number(measure.dataset.selected)
-      let n = widths.length
-      while (n > 1) {
-        const size =
-          widths.slice(0, n - 1).reduce((a, b) => a + b, 0) + widths[selected >= n ? selected : n - 1]
-        if (size + gap * n <= room) break
-        n--
+      const more = widths.pop()!
+      // Measure the whole row first. Only the keyword level needs a permanent ID entry.
+      const total = widths.reduce((sum, w) => sum + w, 0) + gap * (widths.length - 1)
+      if (!openId && total <= room) {
+        setSlots(widths.length)
+        return
       }
-      setSlots(n)
+      // Keep the selected type visible, even when it was chosen from More.
+      let used = more + gap + widths[selected]
+      let count = 1
+      for (const [index, width] of widths.entries()) {
+        if (index === selected) continue
+        used += width + gap
+        if (used > room) break
+        count++
+      }
+      setSlots(count)
     }
     const obs = new ResizeObserver(fit)
     obs.observe(node)
     obs.observe(measure)
+    if (back) obs.observe(back)
     fit()
     return () => obs.disconnect()
-  }, [kind, byId, measureKey, bar])
-  const openId = options.find((k) => k.endsWith('Id'))
+  }, [selected, openId, measureKey, bar])
+  const moreLabel = (
+    <span>
+      <Ellipsis size={16} />
+      {en ? 'More' : '更多'}
+    </span>
+  )
   const categoryLabel = (key: string) => (
     <>
       {key === kind && <CategoryIcon kind={key} />}
@@ -228,45 +251,40 @@ function SearchTypes({
           aria-pressed={key === kind}
           data-kind={key}
           title={labels[key]}
-          onClick={() => {
-            if (byId) bar.current?.querySelector('select')?.showPicker()
-            else change(key, true)
-          }}
+          onClick={() => change(key, !byId)}
         >
           {categoryLabel(key)}
         </button>
       ))}
-      <label className="search-type lookup-more">
-        <span>
-          {byId ? <ChevronDown size={16} /> : <Ellipsis size={16} />}
-          {byId ? (en ? 'Type' : '类型') : en ? 'More' : '更多'}
-        </span>
-        <select
-          aria-label={en ? 'Search type' : '搜索类型'}
-          value={kind}
-          onChange={(e) => change(e.target.value, !e.target.value.endsWith('Id'))}
-        >
-          {options.map((k) => {
-            const gateway = !byId && k === openId
-            const hidden = byId ? !k.endsWith('Id') : !gateway && (k.endsWith('Id') || visible.includes(k))
-            return (
-              <option key={k} value={k} hidden={hidden} className={gateway ? 'id-entry' : undefined}>
-                {gateway && <Hash size={16} aria-hidden="true" />}
-                {gateway ? (en ? 'Open by ID…' : '按 ID 打开…') : labels[k]}
-              </option>
-            )
-          })}
-        </select>
-      </label>
-      {!byId && (
-        <div className="lookup-measure" aria-hidden="true" data-selected={candidates.indexOf(kind)}>
-          {candidates.map((k) => (
-            <span key={k} data-active={k === kind}>
-              {categoryLabel(k)}
-            </span>
-          ))}
-        </div>
+      {(openId || visible.length < candidates.length) && (
+        <label className="search-type lookup-more">
+          {moreLabel}
+          <select
+            aria-label={en ? 'Search type' : '搜索类型'}
+            value={kind}
+            onChange={(e) => change(e.target.value, !e.target.value.endsWith('Id'))}
+          >
+            {options.map((k) => {
+              const gateway = k === openId
+              const hidden = !gateway && (!candidates.includes(k) || visible.includes(k))
+              return (
+                <option key={k} value={k} hidden={hidden} className={gateway ? 'id-entry' : undefined}>
+                  {gateway && <Hash size={16} aria-hidden="true" />}
+                  {gateway ? (en ? 'Open by ID…' : '按 ID 打开…') : labels[k]}
+                </option>
+              )
+            })}
+          </select>
+        </label>
       )}
+      <div className="lookup-measure" aria-hidden="true">
+        {candidates.map((k) => (
+          <span key={k} data-active={k === kind}>
+            {categoryLabel(k)}
+          </span>
+        ))}
+        {moreLabel}
+      </div>
     </section>
   )
 }
@@ -492,35 +510,37 @@ export function SearchPanel({
         <div className="explore-heading lookup-heading">
           <h1>{cn('搜索', 'Search')}</h1>
           <div className="grow" />
-          {hasResults && !!history.length && (
-            <button
-              type="button"
-              className="lookup-history"
-              ref={historyButton}
-              title={cn('最近搜索', 'Recent searches')}
-              aria-label={cn('最近搜索', 'Recent searches')}
-              aria-expanded={showHistory}
-              aria-controls={showHistory ? 'lookup-history-panel' : undefined}
-              onKeyDown={(e) => {
-                if (showHistory || e.key !== 'ArrowDown') return
-                e.preventDefault()
-                setEditing(false)
-                showRecent(true)
-                requestAnimationFrame(() =>
-                  document.querySelector<HTMLButtonElement>('.lookup-recent .lookup-keyword')?.focus()
-                )
-              }}
-              onClick={() => {
-                setEditing(false)
-                showRecent(!showHistory)
-              }}
-            >
-              <History size={16} aria-hidden="true" />
-              <span>{cn('历史', 'History')}</span>
-              <small>{history.length}</small>
-              <ChevronDown size={14} aria-hidden="true" />
-            </button>
-          )}
+          <Reveal mode="inline">
+            {hasResults && !!history.length && (
+              <button
+                type="button"
+                className="lookup-history"
+                ref={historyButton}
+                title={cn('最近搜索', 'Recent searches')}
+                aria-label={cn('最近搜索', 'Recent searches')}
+                aria-expanded={showHistory}
+                aria-controls={showHistory ? 'lookup-history-panel' : undefined}
+                onKeyDown={(e) => {
+                  if (showHistory || e.key !== 'ArrowDown') return
+                  e.preventDefault()
+                  setEditing(false)
+                  showRecent(true)
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLButtonElement>('.lookup-recent .lookup-keyword')?.focus()
+                  )
+                }}
+                onClick={() => {
+                  setEditing(false)
+                  showRecent(!showHistory)
+                }}
+              >
+                <History size={16} aria-hidden="true" />
+                <span>{cn('历史', 'History')}</span>
+                <small>{history.length}</small>
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+            )}
+          </Reveal>
           <Layer fadeOnly>{showHistory && historyList}</Layer>
           <SourcePicker
             value={source}
@@ -631,20 +651,22 @@ export function SearchPanel({
               }
             }}
           />
-          {q && (
-            <button
-              type="button"
-              className="btn"
-              aria-label={cn('清除输入', 'Clear input')}
-              onClick={() => {
-                edit('')
-                setProblem('')
-                input.current?.focus()
-              }}
-            >
-              <X size={17} />
-            </button>
-          )}
+          <Reveal mode="inline">
+            {q && (
+              <button
+                type="button"
+                className="btn"
+                aria-label={cn('清除输入', 'Clear input')}
+                onClick={() => {
+                  edit('')
+                  setProblem('')
+                  input.current?.focus()
+                }}
+              >
+                <X size={17} />
+              </button>
+            )}
+          </Reveal>
           <button
             className="search-submit"
             aria-label="Search"
@@ -688,19 +710,23 @@ export function SearchPanel({
             )}
           </Layer>
         </form>
-        {problem && (
-          <div id="lookup-problem" role="alert">
-            {problem}
-          </div>
-        )}
-        {deep && !byId && (
-          <button className="lookup-direct" onClick={openLink}>
-            <Link2 size={16} />
-            {cn('打开', 'Open ')}
-            {channels[deep.source as keyof typeof channels]} · {kinds[deep.kind].replace(/ ID$/, '')}
-            <ArrowRight size={15} />
-          </button>
-        )}
+        <Reveal>
+          {problem && (
+            <div id="lookup-problem" role="alert">
+              {problem}
+            </div>
+          )}
+        </Reveal>
+        <Reveal>
+          {deep && !byId && (
+            <button className="lookup-direct" onClick={openLink}>
+              <Link2 size={16} />
+              {cn('打开', 'Open ')}
+              {channels[deep.source as keyof typeof channels]} · {kinds[deep.kind].replace(/ ID$/, '')}
+              <ArrowRight size={15} />
+            </button>
+          )}
+        </Reveal>
         <SearchTypes
           kind={kind}
           labels={kinds}
@@ -715,33 +741,37 @@ export function SearchPanel({
       </div>
       {!hasResults && (
         <div className="scroll search-start">
-          {historyList}
-          {!inputTerm && !!tips.length && (
-            <section>
-              <div className="search-caption">
-                <TrendingUp />
-                {cn('热门搜索', 'Trending')}
+          <Reveal>{historyList}</Reveal>
+          <Reveal>
+            {!inputTerm && !!tips.length && (
+              <section>
+                <div className="search-caption">
+                  <TrendingUp />
+                  {cn('热门搜索', 'Trending')}
+                </div>
+                <div
+                  className="trending-terms"
+                  style={{ gridTemplateRows: 'repeat(' + Math.ceil(tips.length / 2) + ', auto)' }}
+                >
+                  {tips.map((x, i) => (
+                    <button key={x} onClick={() => pick(x)}>
+                      <b>{String(i + 1).padStart(2, '0')}</b>
+                      <span>{x}</span>
+                      <ArrowRight />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </Reveal>
+          <Reveal>
+            {!tips.length && !history.length && !deep && (
+              <div className="lookup-guide">
+                <CategoryIcon kind={kind} />
+                <span>{textHint}</span>
               </div>
-              <div
-                className="trending-terms"
-                style={{ gridTemplateRows: 'repeat(' + Math.ceil(tips.length / 2) + ', auto)' }}
-              >
-                {tips.map((x, i) => (
-                  <button key={x} onClick={() => pick(x)}>
-                    <b>{String(i + 1).padStart(2, '0')}</b>
-                    <span>{x}</span>
-                    <ArrowRight />
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-          {!tips.length && !history.length && !deep && (
-            <div className="lookup-guide">
-              <CategoryIcon kind={kind} />
-              <span>{textHint}</span>
-            </div>
-          )}
+            )}
+          </Reveal>
         </div>
       )}
     </>

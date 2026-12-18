@@ -1,4 +1,4 @@
-import { offFlag, onFlag } from '../../../shared/access'
+import { offFlag } from '../../../shared/access'
 import { allowed, checkAccess, checkLength, validatedUrl, type Purpose } from '../../media/mediaPolicy'
 import { miguInfo } from '../../catalogue/miguInfo'
 import { type PlaybackRequest } from '../contract'
@@ -17,27 +17,10 @@ async function migu(
   const t = await miguInfo(id, signal)
   const clear = (v: unknown) =>
     v == null || v === '' || offFlag(v) || (typeof v === 'string' && /^0+$/.test(v))
-  const verify =
-    !!confirmRecording &&
-    String(t.copyrightId) === id &&
-    clear(t.needEncrypt) &&
-    clear(t.vipDownload) &&
-    clear(t.vipType) &&
-    clear(t.auditionsType) &&
-    offFlag(t.isDownload)
-  checkAccess(verify ? { ...t, isDownload: undefined } : t, purpose)
-  allowed(
-    (purpose === 'play' || clear(t.vipType)) && clear(t.auditionsType) && /^\d+$/.test(String(t.contentId))
-  )
+  // Resource metadata identifies the track. Availability is determined by the
+  // actual listen response for the requested rendition.
+  allowed(clear(t.needEncrypt) && clear(t.auditionsType) && /^\d+$/.test(String(t.contentId)))
   if (t.copyrightId != null) allowed(String(t.copyrightId) === id)
-  if (purpose === 'download' && !verify) {
-    const permission = [t.canDownload, t.isDownload, t.can_download, t.allowDownload].filter(
-      (v) => v != null
-    )
-    allowed(
-      permission.length > 0 && permission.every(onFlag) && !Number(t.vipDownload) && !Number(t.needEncrypt)
-    )
-  }
   const rate = enhanced ? 'ZQ' : quality >= 999000 ? 'SQ' : quality >= 192000 ? 'HQ' : 'PQ'
   async function listen(rate: string) {
     // The public PC listen endpoint requires a channel even for anonymous requests.
@@ -78,6 +61,7 @@ async function migu(
     clear(first.freeListenType) &&
     clear(first.needEncrypt)
   ) {
+    checkAccess(r, purpose)
     checkAccess(first, purpose)
     signal.throwIfAborted()
     r = await listen('PQ')
@@ -86,37 +70,26 @@ async function migu(
     info = obj(data.song)
   checkAccess(data, purpose)
   checkAccess(info, purpose)
-  if (!clear(t.vipType))
-    allowed(
-      String(info.copyrightId) === id &&
-        Number(info.duration) > 0 &&
-        offFlag(data.freeListenType) &&
-        song.duration > 0
-    )
+  checkAccess(r, purpose)
   allowed(
     String(r.code) === '000000' &&
+      clear(data.needEncrypt) &&
+      clear(info.needEncrypt) &&
       clear(data.audition) &&
       clear(data.isTrial) &&
       !Number(data.freeListenType || 0) &&
       !Number(info.vipType || 0)
   )
-  if (info.copyrightId) allowed(String(info.copyrightId) === id)
-  checkLength(song, info.duration)
-  const url = validatedUrl(data.url)
+  const sameId = String(info.copyrightId) === id
+  if (purpose === 'download' || info.copyrightId != null) allowed(sameId)
   const duration = Number(info.duration)
-  if (
-    verify &&
-    String(info.copyrightId) === id &&
-    duration > 0 &&
-    Number.isFinite(duration) &&
-    (!song.duration || Math.abs(song.duration - duration) <= 3) &&
-    clear(data.needEncrypt) &&
-    clear(info.needEncrypt) &&
-    clear(info.isTrial)
-  ) {
-    // A file-specific refusal must not invalidate a playable response.
-    confirmRecording?.(duration, data, info)
-  } else if (verify && purpose === 'download') allowed(false)
+  checkLength(song, duration)
+  const url = validatedUrl(data.url)
+  if (Number.isFinite(duration) && duration > 0) {
+    const sameLength = !song.duration || Math.abs(song.duration - duration) <= 3
+    if (purpose === 'download') allowed(sameLength)
+    if (sameId && sameLength) confirmRecording?.(duration, r, data, info)
+  }
   return url
 }
 

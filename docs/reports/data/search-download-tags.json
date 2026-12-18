@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-18T10:07:44.281Z",
+  "javaResolvers": true,
+  "packaged": false,
+  "autoSwitch": false,
+  "downloadSwitch": false,
+  "playQuality": 128000,
+  "downloadQuality": 128000,
+  "downloadLyrics": false,
+  "mvQuality": 720,
+  "mvDownloadQuality": 720,
+  "results": {
+    "MG:new": {
+      "attempts": 1,
+      "entries": 9,
+      "play": {
+        "index": 1,
+        "seconds": 2.240726,
+        "peak": 47,
+        "via": "MG"
+      },
+      "download": {
+        "index": 1,
+        "tags": {
+          "title": true,
+          "artist": true,
+          "album": true,
+          "cover": true,
+          "warning": false
+        },
+        "bytes": 12704280,
+        "format": "mp3",
+        "via": "MG",
+        "reopened": {
+          "seconds": 2.342313,
+          "peak": 47,
+          "via": "local"
+        }
+      }
+    },
+    "KW:instrumental@10": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 10,
+        "seconds": 2.33941,
+        "peak": 844,
+        "via": "KW"
+      },
+      "download": {
+        "index": 10,
+        "tags": {
+          "title": true,
+          "artist": true,
+          "album": true,
+          "cover": true,
+          "warning": false
+        },
+        "bytes": 3332878,
+        "format": "m4a",
+        "via": "KW",
+        "reopened": {
+          "seconds": 2.321995,
+          "peak": 844,
+          "via": "local"
+        }
+      }
+    },
+    "KG:instrumental": {
+      "attempts": 2,
+      "entries": 30,
+      "play": {
+        "index": 2,
+        "seconds": 2.162358,
+        "peak": 609,
+        "via": "KG"
+      },
+      "download": {
+        "index": 2,
+        "tags": {
+          "title": true,
+          "artist": true,
+          "album": true,
+          "cover": true,
+          "warning": false
+        },
+        "bytes": 936617,
+        "format": "mp3",
+        "via": "KG",
+        "reopened": {
+          "seconds": 2.301678,
+          "peak": 188,
+          "via": "local"
+        }
+      }
+    },
+    "NC:instrumental": {
+      "attempts": 1,
+      "entries": 30,
+      "play": {
+        "index": 1,
+        "seconds": 2.043356,
+        "peak": 141,
+        "via": "NC"
+      },
+      "download": {
+        "index": 1,
+        "tags": {
+          "title": true,
+          "artist": true,
+          "album": true,
+          "cover": true,
+          "warning": false
+        },
+        "bytes": 3344823,
+        "format": "mp3",
+        "via": "NC",
+        "reopened": {
+          "seconds": 2.36263,
+          "peak": 141,
+          "via": "local"
+        }
+      }
+    }
+  },
+  "version": "0.21.0"
+}

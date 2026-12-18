@@ -1,3 +1,4 @@
+import { playCount } from '../../shared/playCount'
 import { load } from 'cheerio'
 import { metadata, tiles, type Results, type Context } from '../catalogue/catalogue'
 import { body, clean, remoteTrack } from '../media/remote'
@@ -81,6 +82,7 @@ export async function fiveSingDirectory(
     const artistId = author.attr('href')?.match(/\/(\d+)\/?(?:default\.html)?$/)?.[1]
     songs.push(
       ...metadata(remoteTrack('FS', key, title, artist), cover, {
+        playCount: playCount(row.find('.s_palynum, .s_playnum').first().text().trim()),
         credits: artistId && artist ? [{ id: artistId, name: artist }] : undefined
       })
     )

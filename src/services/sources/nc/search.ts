@@ -72,22 +72,6 @@ export async function enrich(tracks: Local[], signal: AbortSignal) {
   }
 }
 
-// dl is the account's current download ceiling. downloadMaxbr by itself
-// describes available encodings and can also be present on a paid recording.
-function netEaseDownloadRates(song: Record<string, unknown>) {
-  const p = obj(song.privilege)
-  if (
-    String(p.id) !== String(song.id) ||
-    Number(p.st) !== 0 ||
-    Number(p.fee) !== 0 ||
-    Number(song.fee) !== 0 ||
-    !(Number(p.dl) > 0)
-  )
-    return
-  return rowsOf(p.chargeInfoList)
-    .filter((r) => r.chargeType === 0 && Number(r.rate) > 0 && Number(r.rate) <= Number(p.dl))
-    .map((r) => Number(r.rate))
-}
 export function decode(raw: unknown): Local[] {
   const result = z.object({ result: z.object({ songs: searchRows(nc).optional() }) }).parse(raw).result
   return (result.songs ?? []).map((t) =>
@@ -95,9 +79,6 @@ export function decode(raw: unknown): Local[] {
       id: t.id,
       playCount: providerPlays(t),
       mvId: mvBinding('NC', t),
-      fee: Number(t.fee) || 0,
-      canDownload: t.canDownload,
-      downloadRates: netEaseDownloadRates(t),
       qualityType: catalogueQuality('NC', t),
       name: t.name,
       artist: (t.artists || t.ar || []).map((a) => a.name).join(' / '),

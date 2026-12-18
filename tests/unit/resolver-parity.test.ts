@@ -117,6 +117,7 @@ it('Qianqian public full audio works without a legacy canDownload field', async 
     return resolveMedia(track('QI'), signal, 128000, 'download')
   }
   await expect(request({})).resolves.toBe(path)
+  await expect(request({ isVip: undefined, isPaid: undefined })).resolves.toBe(path)
   for (const extra of [
     { canDownload: '0' },
     { isPaid: true, canDownload: 1 },

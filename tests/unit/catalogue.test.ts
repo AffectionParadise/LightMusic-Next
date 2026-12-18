@@ -294,8 +294,14 @@ it('separates public QQ playback from download permissions', async () => {
   const response = await stream(song, 'bytes=0-11', signal())
   expect(response.headers.get('content-type')).toBe('audio/mp4')
   expect(fn.mock.calls[1][1].headers.Range).toBe('bytes=0-11')
+  fn.mockResolvedValueOnce(
+    Response.json({
+      code: 0,
+      req: { code: 0, data: { midurlinfo: [{ songmid: 'abcd', canDownload: 0 }] } }
+    })
+  )
   await expect(stream(song, null, signal(), 128000, 'download')).rejects.toThrow(NotAvailable)
-  expect(fn).toHaveBeenCalledTimes(2)
+  expect(fn).toHaveBeenCalledTimes(3)
 })
 it('rejects short KW previews without fetching media', async () => {
   const song = remoteTrack('KW', '123', 'test', 'artist', '', 180)[0]

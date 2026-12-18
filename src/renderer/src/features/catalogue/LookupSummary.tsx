@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { useRef } from 'react'
 import { ArrowDownWideNarrow, RefreshCw } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
@@ -69,51 +70,55 @@ export function LookupSummary({
       </span>
       <span className="lookup-count" ref={countLabel} tabIndex={-1} role="status">
         {loaded}
-        {loading && <span className="lookup-busy">{tr(' · 查询中', ' · Searching')}</span>}
+        <Reveal mode="inline">{loading && <span className="lookup-busy">{tr(' · 查询中', ' · Searching')}</span>}</Reveal>
       </span>
-      {!!failures.length && (
-        <label className="lookup-retry" title={failures.map(label).join('\n')}>
-          <RefreshCw size={14} aria-hidden="true" />
-          {tr('重试 ' + failures.length + ' 个来源', 'Retry ' + failures.length)}
-          <select
-            className={kind === 'music' ? 'partial-retry' : 'partial failed-sources'}
-            aria-label={tr('单独重试', 'Retry source')}
-            value=""
-            disabled={loading}
-            onChange={(e) => {
-              const site = e.target.value
-              if (!site) return
-              countLabel.current?.focus({ preventScroll: true })
-              retry(site)
-            }}
-          >
-            <option value="" disabled hidden>
-              {tr('选择音源', 'Choose source')}
-            </option>
-            {failures.map((site) => (
-              <option key={site} value={site} className="source-option" style={sourceIcon(site)}>
-                {label(site)}
+      <Reveal mode="inline">
+        {!!failures.length && (
+          <label className="lookup-retry" title={failures.map(label).join('\n')}>
+            <RefreshCw size={14} aria-hidden="true" />
+            {tr('重试 ' + failures.length + ' 个来源', 'Retry ' + failures.length)}
+            <select
+              className={kind === 'music' ? 'partial-retry' : 'partial failed-sources'}
+              aria-label={tr('单独重试', 'Retry source')}
+              value=""
+              disabled={loading}
+              onChange={(e) => {
+                const site = e.target.value
+                if (!site) return
+                countLabel.current?.focus({ preventScroll: true })
+                retry(site)
+              }}
+            >
+              <option value="" disabled hidden>
+                {tr('选择音源', 'Choose source')}
               </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {source === 'ALL' && count > 0 && (
-        <button
-          className="lookup-sort"
-          aria-pressed={!!original}
-          onClick={sort}
-          disabled={loading}
-          title={
-            original
-              ? tr('切换为相关度排序', 'Sort by relevance')
-              : tr('切换为原始顺序', 'Use original order')
-          }
-        >
-          <ArrowDownWideNarrow size={15} aria-hidden="true" />
-          <span>{original ? tr('原始顺序', 'Original order') : tr('相关度', 'Relevance')}</span>
-        </button>
-      )}
+              {failures.map((site) => (
+                <option key={site} value={site} className="source-option" style={sourceIcon(site)}>
+                  {label(site)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </Reveal>
+      <Reveal mode="inline" className="lookup-sort-wrap">
+        {source === 'ALL' && count > 0 && (
+          <button
+            className="lookup-sort"
+            aria-pressed={!!original}
+            onClick={sort}
+            disabled={loading}
+            title={
+              original
+                ? tr('切换为相关度排序', 'Sort by relevance')
+                : tr('切换为原始顺序', 'Use original order')
+            }
+          >
+            <ArrowDownWideNarrow size={15} aria-hidden="true" />
+            <span>{original ? tr('原始顺序', 'Original order') : tr('相关度', 'Relevance')}</span>
+          </button>
+        )}
+      </Reveal>
       {children}
     </div>
   )

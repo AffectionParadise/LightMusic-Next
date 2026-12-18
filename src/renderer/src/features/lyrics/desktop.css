@@ -466,9 +466,9 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.desk-bar .desk-reset-size:not(:hover, :focus-visible) svg,
 .desk-bar .desk-reset-size:is(:hover, :focus-visible) span {
-  display: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .desk-bar .btn .control-icon {
   width: 17px;

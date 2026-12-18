@@ -11,6 +11,7 @@
 | 启动、窗口、托盘和系统行为 | [主进程入口](../src/main/index.ts) · [窗口](../src/main/windows/) | [系统能力](../src/main/system.ts)和[集成](../src/main/integrations/) |
 | 新增命令或设置 | [共享模型](../src/shared/model.ts) → [预加载桥](../src/preload/index.ts) → [命令检查](../src/main/commands.ts) | [设置校验](../src/main/preferences/)和[设置页](../src/renderer/src/features/settings/)要同步更新 |
 | 扫描、导入或保存歌单 | [扫描器](../src/services/scan.ts) · [曲库写入](../src/main/library/) | [旧版读取](../src/core/legacy.ts) · [字段转换](../src/core/behavior.ts) |
+| 听歌报告 | [进度累计与排行](../src/core/listening.ts) · [报告与海报](../src/renderer/src/features/annual/) | [统计边界用例](../tests/unit/listening.test.ts) · [时间范围用例](../tests/unit/listeningRange.test.ts) · [桌面回归](../tests/e2e/annual.mjs) |
 | 搜索、推荐或新增来源 | [来源目录](../src/services/sources/) · [搜索](../src/services/search/) · [内容目录](../src/services/catalogue/) | [在线服务](../src/services/online.ts)与[接入约定](architecture/source-modules.md) |
 | 播放、设备与下载 | [播放会话](../src/main/playback/) · [媒体服务](../src/services/media/) · [下载管理](../src/main/downloads/) | [音频图](../src/renderer/src/audio/)和[队列计算](../src/core/queue.ts) |
 | 歌词与字幕 | [取词](../src/services/lyrics/) · [时轴](../src/core/lyrics.ts) · [歌词界面](../src/renderer/src/features/lyrics/) | [Folia 舞台](../src/folia/)与[上游源码](../third-party/folia/) |

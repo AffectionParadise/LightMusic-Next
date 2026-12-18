@@ -45,6 +45,7 @@ function tile(raw: Record<string, unknown>, kind: Entity['kind']): Entity {
     ...(kind === 'playlist'
       ? { creatorId: clean(creator?.userId) || undefined, trackCount: resultCount(raw.trackCount) }
       : {}),
+    ...(kind === 'rank' ? { trackCount: resultCount(raw.trackCount) } : {}),
     ...(kind === 'user'
       ? { userStats: { fans: resultCount(raw.followeds), following: resultCount(raw.follows) } }
       : {}),
@@ -255,8 +256,6 @@ async function netEase(
             playCount: providerPlays(t),
             programId: t.id,
             releaseId: obj(t.radio).id ?? (kind === 'radioId' ? term : undefined),
-            fee: track.fee,
-            canDownload: track.canDownload ?? t.canDownload,
             credits: [{ id: obj(t.dj).userId, name: clean(obj(t.dj).nickname) }]
           }
         )

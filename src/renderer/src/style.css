@@ -64,7 +64,8 @@ button:disabled {
   opacity: 0.38;
   cursor: default;
 }
-button:hover:not(:disabled) {
+/* Keep the default hover below component state and filled-button colors. */
+button:enabled:where(:hover) {
   color: var(--accent);
 }
 :focus-visible {
@@ -223,11 +224,11 @@ footer,
 .primary,
 .primary:hover:not(:disabled) {
   background: var(--accent);
-  color: var(--base);
+  color: var(--on-accent);
   font-weight: 600;
 }
-.primary:hover {
-  filter: brightness(1.09);
+.primary:enabled:hover {
+  box-shadow: 0 0 0 3px var(--selected);
 }
 [hidden] {
   display: none !important;
@@ -245,6 +246,7 @@ main,
   --muted: color-mix(in srgb, var(--fg) 64%, transparent);
   --line: color-mix(in srgb, var(--fg) 18%, transparent);
   --selected: color-mix(in srgb, var(--accent) 17%, transparent);
+  --on-accent: contrast-color(var(--accent));
   --panel: color-mix(in srgb, var(--base) 92%, var(--fg));
 }
 main {
@@ -377,6 +379,7 @@ aside {
   margin-bottom: 5px;
 }
 .filter {
+  --reveal-gap: 9px;
   width: clamp(140px, 22vw, 280px);
   height: 35px;
   padding: 0 12px;
@@ -538,13 +541,6 @@ aside {
 .number svg {
   height: 16px;
   width: 16px;
-}
-.number .hoverPlay,
-.item:hover .number > * {
-  display: none;
-}
-.item:hover .number .hoverPlay {
-  display: block;
 }
 .trackTitle strong,
 .item > span,
@@ -815,7 +811,7 @@ footer {
   flex: 1;
 }
 .popup-menu.lyric-menu:has(.offset-steps button:is(:hover, :focus-visible)) .menu-highlight {
-  display: none;
+  opacity: 0 !important;
 }
 .popup-menu.lyric-menu .offset-steps button:is(:hover, :focus-visible):not(:disabled) {
   background: var(--hover);
@@ -1123,6 +1119,7 @@ footer {
   pointer-events: none;
 }
 .toast-source {
+  transition-property: filter, box-shadow;
   flex: none;
   pointer-events: auto;
   background: var(--hover);
@@ -1133,7 +1130,7 @@ footer {
 }
 .toast-source:hover:not(:disabled) {
   background: var(--accent);
-  color: var(--base);
+  color: var(--on-accent);
 }
 .toast-icon {
   flex: none;
@@ -1222,7 +1219,7 @@ footer {
   background: var(--hover);
 }
 .theme-tools button.on {
-  color: var(--base);
+  color: var(--on-accent);
   background: var(--accent);
 }
 .theme .dialog,

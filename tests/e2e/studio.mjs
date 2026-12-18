@@ -1,0 +1,226 @@
+import '../helpers/test-output.mjs'
+import { _electron as electron } from 'playwright'
+import { resolve, join } from 'node:path'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+import { checkHoverContrast } from './hover-contrast.mjs'
+const profile = mkdtempSync(join(tmpdir(), 'lm-studio-'))
+const shots = resolve('.scratch/runs/controls')
+mkdirSync(shots, { recursive: true })
+writeFileSync(
+  join(profile, 'library.json'),
+  JSON.stringify({ version: 1, lists: [], data: {}, prefs: { autoCheckUpdates: false } })
+)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
+delete env.ELECTRON_RUN_AS_NODE
+const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
+const w = await app.firstWindow()
+w.setDefaultTimeout(12000)
+const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
+const state = () => w.evaluate(() => window.light.initial())
+const snap = (name) => w.screenshot({ path: join(shots, name + '.png') })
+w.on('console', (m) => {
+  if (m.type() === 'error') console.log('console', m.text().slice(0, 210))
+})
+w.on('pageerror', (e) => console.log('page', e.message.slice(0, 150)))
+try {
+  await w.waitForSelector('main')
+  await w.waitForTimeout(650)
+  await w.keyboard.press('Escape')
+  await click('设置')
+  await w.locator('.pref-grid nav button').nth(1).click()
+  await w.locator('[data-pref=foliaProfiles]').waitFor()
+  assert.equal(await w.locator('.pref-page [data-pref^=tune]').count(), 0)
+  assert.match(await w.locator('.folia-panel-guide').innerText(), /单独设置/)
+  await w.locator('.folia-panel-guide').scrollIntoViewIfNeeded()
+  await snap('folia-settings')
+  await checkHoverContrast(w.locator('.style-tune-current'))
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { theme: 'day' } }))
+  await w.locator('main:not(.dark)').waitFor()
+  await checkHoverContrast(w.locator('.style-tune-current'))
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { theme: 'default' } }))
+  await w.locator('main.dark').waitFor()
+  await w.keyboard.press('Escape')
+  await click('歌词选项')
+  assert.ok((await w.locator('[role=menuitemcheckbox] .menu-switch').count()) > 0)
+  await w.getByRole('menuitem', { name: '歌词样式' }).click()
+  await w.waitForSelector('[data-edit]')
+  assert.equal(await w.locator('[data-edit]').count(), 57)
+  const ids = process.argv.includes('--all')
+    ? await w.locator('[data-edit]').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
+    : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage']
+  for (const id of ids) {
+    await w.locator('[data-edit="' + id + '"]').click()
+    const frame = w.frameLocator('.fx-parameters iframe')
+    await frame.locator('.lm-inspector').waitFor()
+    // Particle stages load a second, sandboxed document. Exercise every
+    // control against the running stage, even on a cold first paint.
+    let preview
+    if (id === 'mod:lizi-imessage-504:delivered') {
+      // Delivered mounts its artwork directly in the stage's shadow root.
+      await w
+        .frameLocator('.fx-screen iframe')
+        .locator('.lizi504-root canvas.grain')
+        .waitFor({ state: 'attached' })
+    } else if (id.startsWith('mod:lizi-')) {
+      preview =
+        w.frame({ url: 'about:srcdoc' }) ??
+        (await w.waitForEvent('framenavigated', (f) => f.url() === 'about:srcdoc'))
+      await preview.waitForLoadState('load')
+      await preview.waitForFunction(() => {
+        const canvas = document.querySelector('canvas')
+        return canvas && canvas.width > 0 && canvas.height > 0
+      })
+    } else await w.waitForTimeout(430)
+    const readouts = frame.locator('.exact-readout')
+    const value = frame.locator('.exact-editor input')
+    assert.equal(await value.count(), 0)
+    const sliders = frame.locator('input[type=range]')
+    assert.equal(await readouts.count(), await sliders.count(), id + ' should have one value per slider')
+    assert.equal(await readouts.first().textContent(), '100%')
+    if (['fume', 'claddagh', 'machi'].includes(id)) {
+      const control = id === 'machi' ? readouts.filter({ hasText: /^f\// }).first() : readouts.nth(2)
+      const text = await control.textContent()
+      if (await control.isEnabled()) {
+        await control.click()
+        assert.equal(Number(await value.inputValue()), parseFloat(text.replace('f/', '')), id)
+        await value.press('Escape')
+      }
+    }
+    assert.ok(await w.locator('.fx-screen').evaluate((el) => el.inert))
+    if (id === 'sonnet') await checkHoverContrast(w.locator('.fx-reset'))
+    if (id === 'sonnet' || id === 'mod:lizi-001-particles:stage') await snap(id.split(':')[0])
+    const particles = id === 'mod:lizi-001-particles:stage'
+    const dedicated = id === 'sonnet' || particles || id === 'mod:huajian:stage'
+    if (id === 'tune') {
+      const words = frame.getByLabel('着色词语', { exact: true })
+      const initial = (await state()).prefs.tuneKeywords
+      assert.equal(await words.inputValue(), initial)
+      await words.fill('夜空，海，光')
+      const toggle = frame.getByRole('switch', { name: /关键字着色/ })
+      await toggle.click()
+      await words.waitFor({ state: 'hidden' })
+      await toggle.click()
+      assert.equal(await words.inputValue(), '夜空，海，光')
+      await frame.getByText('雪地', { exact: true }).click()
+      await frame.getByText('Folia', { exact: true }).click()
+      await words.scrollIntoViewIfNeeded()
+      assert.equal((await state()).prefs.tuneKeywords, initial)
+      await snap('tune-settings')
+    }
+    let changed
+    if (particles) {
+      // Rebuilding the nested preview used to blur the next input halfway through typing.
+      const stage = await preview.frameElement()
+      const host = await stage.ownerFrame()
+      for (const level of ['0.45', '0.8', '0.6']) {
+        await readouts.nth(2).click()
+        await value.fill(level)
+        await value.press('Enter')
+        await readouts.nth(2).click()
+        await host.waitForFunction(([el, n]) => Number(el.style.opacity) === n, [stage, Number(level)])
+        assert.ok(await value.evaluate((el) => el === document.activeElement))
+        assert.ok(!preview.isDetached())
+        await value.press('Escape')
+      }
+    }
+    if (dedicated) {
+      await readouts.nth(2).click()
+      const field = value
+      const initial = await field.inputValue()
+      await field.press(Number(initial) > Number(await field.getAttribute('min')) ? 'ArrowDown' : 'ArrowUp')
+      await w.waitForTimeout(100)
+      changed = await field.inputValue()
+      assert.notEqual(changed, initial)
+      if (id === 'sonnet') await snap('sonnet-edit')
+      await field.press('Enter')
+    }
+    if (id === 'monet') {
+      const upload = frame.locator('input[type=file]').first()
+      await upload.setInputFiles(resolve('resources/theme/images/autumn.jpg'))
+      await frame.getByText('autumn.jpg', { exact: true }).first().waitFor()
+    }
+    await readouts.first().click()
+    await value.fill('73')
+    await value.press('Enter')
+    await w.waitForTimeout(160)
+    await click('仅保存')
+    await w.locator('.styles').waitFor()
+    assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)
+    if (dedicated || id === 'monet') {
+      await w.locator('[data-edit="' + id + '"]').click()
+      await frame.locator('.lm-inspector').waitFor()
+      if (dedicated) {
+        await readouts.nth(2).click()
+        assert.equal(await value.inputValue(), changed)
+        await value.press('Escape')
+        assert.equal(await value.count(), 0)
+      }
+      if (id === 'monet') await frame.getByText('autumn.jpg', { exact: true }).first().waitFor()
+      await click('恢复默认')
+      await frame.locator('.lm-inspector').waitFor()
+      await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '1')
+      await click('返回歌词样式')
+      await w.locator('.styles').waitFor()
+      assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)
+    }
+  }
+  await w.keyboard.press('Escape')
+  await w.locator('.styles').waitFor({ state: 'hidden' })
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'en' } }))
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().endsWith('#main'))
+      .setContentSize(734, 564)
+  )
+  await click('Lyric options')
+  await w.getByRole('menuitem', { name: 'Lyric style' }).click()
+  await w.locator('[data-edit=sonnet]').click()
+  const sheet = w.frameLocator('.fx-parameters iframe')
+  await sheet.getByText('Presentation', { exact: true }).waitFor()
+  assert.equal(await sheet.locator('.exact-readout').first().textContent(), '73%')
+  await sheet.locator('.exact-readout').first().click()
+  const opacity = sheet.getByRole('spinbutton', { name: 'Opacity' })
+  assert.equal(await opacity.inputValue(), '73')
+  await opacity.press('Escape')
+  await w.waitForTimeout(420)
+  await snap('studio-en')
+  assert.ok(
+    await w
+      .locator('.fx-workspace')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
+  )
+  await click('Pause preview')
+  await click('Play preview')
+  await w.keyboard.press('Escape')
+  await w.waitForFunction(() => document.activeElement?.getAttribute('data-edit') === 'sonnet')
+  await w.locator('[data-edit=sonnet]').click()
+  await sheet.getByText('Presentation', { exact: true }).waitFor()
+  await click('Save and use')
+  await w.locator('.styles').waitFor({ state: 'hidden' })
+  assert.equal((await state()).prefs.style, 'sonnet')
+  console.log('PASS effect settings', ids.length)
+} catch (e) {
+  await snap('failure')
+  throw e
+} finally {
+  await app.close()
+}
+
+const reopened = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
+try {
+  const page = await reopened.firstWindow()
+  await page.waitForSelector('main')
+  const saved = await page.evaluate(() => window.light.initial())
+  assert.equal(saved.prefs.style, 'sonnet')
+  assert.equal(saved.prefs.tuneKeywords, '夜空，海，光')
+  assert.equal(saved.prefs.tuneCharacter, 'folia')
+  assert.equal(saved.prefs.tuneScene, 'snow')
+  assert.equal(saved.prefs.foliaProfiles.sonnet.opacity, 0.73)
+  assert.ok(Object.keys(saved.prefs.foliaProfiles.sonnet.tuning).length > 0)
+  assert.ok(Object.keys(saved.prefs.foliaProfiles['mod:lizi-001-particles:stage'].params).length > 0)
+  console.log('PASS independent Folia and Folium settings after restart')
+} finally {
+  await reopened.close()
+}

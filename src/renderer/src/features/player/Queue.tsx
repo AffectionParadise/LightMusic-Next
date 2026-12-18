@@ -1,3 +1,4 @@
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { ListPlus, ListChecks } from 'lucide-react'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -207,20 +208,22 @@ export function Queue({
                 }
               }}
             />
-            {needle && (
-              <>
-                <small aria-live="polite">
-                  {matches.indexOf(index) + 1}/{matches.length}
-                </small>
-                <Btn
-                  title={cn('下一个匹配项', 'Next match')}
-                  disabled={!matches.length}
-                  click={() => match()}
-                >
-                  <Icon name="down" />
-                </Btn>
-              </>
-            )}
+            <Reveal mode="inline">
+              {needle && (
+                <>
+                  <small aria-live="polite">
+                    {matches.indexOf(index) + 1}/{matches.length}
+                  </small>
+                  <Btn
+                    title={cn('下一个匹配项', 'Next match')}
+                    disabled={!matches.length}
+                    click={() => match()}
+                  >
+                    <Icon name="down" />
+                  </Btn>
+                </>
+              )}
+            </Reveal>
           </div>
           <Btn
             title={cn('队列去重', 'Deduplicate queue')}
@@ -357,7 +360,11 @@ export function Queue({
                   }}
                 >
                   <TrackCells
-                    s={s} send={send} en={en} track={track} index={i}
+                    s={s} en={en} track={track} index={i}
+                    send={(command) => {
+                      if (command.type === 'playMv') close()
+                      send(command)
+                    }}
                     current={on} liked={favorite} selected={picked}
                     play={() => send({ type: 'select', id: key })}
                     remove={() => remove([key])}
@@ -367,12 +374,18 @@ export function Queue({
             })}
           </div>
         </div>
-        <div className="row queue-foot">
+        <ActionSwitch selected={!!visibleSelection.length} className="row queue-foot">
           {visibleSelection.length ? (
             <>
               {cn('已选 ', 'Selected ') + visibleSelection.length}
               <div className="grow" />
-              <button className="pill" onClick={() => select([])}>
+              <button
+                className="pill"
+                onClick={() => {
+                  list.current?.focus({ preventScroll: true })
+                  select([])
+                }}
+              >
                 <Icon name="clearSelection" />
                 {cn('取消选择', 'Deselect')}
               </button>
@@ -390,7 +403,7 @@ export function Queue({
               <span>{cn('双击播放，拖动排序', 'Double-click to play · Drag to reorder')}</span>
             </>
           )}
-        </div>
+        </ActionSwitch>
       </section>
     </div>
   )

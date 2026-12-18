@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import type { Local } from '../../shared/model'
-import { catalogueHint, offFlag, playbackRestricted } from '../../shared/access'
+import { offFlag } from '../../shared/access'
 import { body, field, json, obj, responseBytes, rowsOf } from './remote'
 import { checkDashAccess, dashHeader, dashList } from './meDash'
 import {
@@ -165,14 +165,7 @@ export async function meAudio(
   signal.throwIfAborted()
   const id = String(t.remote?.id || '')
   const download = purpose === 'download'
-  if (
-    t.source !== 'ME' ||
-    t.video ||
-    !/^[1-9]\d{0,23}$/.test(id) ||
-    (playbackRestricted(t) && !catalogueHint(t)) ||
-    (download && Number(t.remote?.download) === 0)
-  )
-    throw new NotAvailable()
+  if (t.source !== 'ME' || t.video || !/^[1-9]\d{0,23}$/.test(id)) throw new NotAvailable()
   checkCatalogue(t, purpose)
   // Consume a direct URL once when hls.js hands playback back to HTMLMediaElement.
   const cached = prepared.get(t)
@@ -183,7 +176,6 @@ export async function meAudio(
   const access = [data.is_paid, data.episode_vip, data.need_pay, data.pay_type, data.vip]
   if (
     reply.success === false ||
-    (catalogueHint(t) && !access.some(offFlag)) ||
     (data.id != null && String(data.id) !== id) ||
     (data.sound_id != null && String(data.sound_id) !== id)
   )

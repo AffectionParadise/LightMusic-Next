@@ -15,7 +15,6 @@ const kg = z
     SingerId: z.unknown().optional(),
     AlbumID: str.nullish(),
     AlbumName: z.string().nullish(),
-    Privilege: z.unknown().optional(),
     FileHash: z.string(),
     HQFileHash: z.string().nullish(),
     SQFileHash: z.string().nullish(),
@@ -43,10 +42,6 @@ export function decode(raw: unknown): Local[] {
         id: t.ID,
         playCount: providerPlays(t),
         mvId: mvBinding('KG', t),
-        privilege: Number(t.Privilege) || 0,
-        canDownload: t.canDownload ?? t.can_download,
-        publicHash:
-          t.Privilege === 0 && t.PayType === 0 && !Number(t.AlbumPrivilege) ? t.FileHash : undefined,
         qualityType: catalogueQuality('KG', t),
         hash: t.FileHash,
         hqHash: t.HQFileHash || '',

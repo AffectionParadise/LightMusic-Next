@@ -1,4 +1,7 @@
+import { Reveal } from '../../ui/Disclosure'
 import { Music2 as ActionMusic2, Clapperboard as ActionClapperboard, Check as ActionCheck, X as ActionX } from 'lucide-react'
+import { EffectStudio } from '../lyrics/EffectStudio'
+import { SlidersHorizontal } from 'lucide-react'
 import { ResourceButton } from '../../ui/ResourceTools'
 import { FolderPlus as RootAdd, FolderSync as RootScan, FolderMinus as RootRemove } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
@@ -38,7 +41,7 @@ import { TrackInfo } from '../tracks/TrackInfo'
 import { SourcePicker } from '../tracks/SourcePicker'
 import { SpectrumSettings } from '../spectrum/SpectrumSettings'
 import catalog from '../../../../shared/catalog.json'
-import { tuneCharacters, tuneScenes } from '../../../../shared/tune'
+import { RuntimeReport, DeveloperTools } from './DeveloperPanel'
 import { EngineReport, EngineChecks } from './EngineReport'
 import { SoundStudio } from '../effects/SoundStudio'
 import { Shortcuts, Network, ReadingEditor } from './SettingsParts'
@@ -80,6 +83,15 @@ export function Options({
   const [name, text] = useState(list?.title || ''),
     [nativeDevices, nativeOutputs] = useState<import('../../../../shared/output').Endpoint[]>([]),
     [devices, outputs] = useState<MediaDeviceInfo[]>([])
+  const [editMode, editStyle] = useState('')
+  const editing = kind === 'style' && editMode
+  function backToStyles() {
+    editStyle('')
+    requestAnimationFrame(() => {
+      const selector = '[data-edit="' + CSS.escape(editMode) + '"]'
+      dialog.current?.querySelector<HTMLButtonElement>(selector)?.focus()
+    })
+  }
   const [styleScope, styleTab] = useState(0),
     [styleFilter, filterStyle] = useState('')
   const styleRows = (
@@ -177,7 +189,8 @@ export function Options({
         'Network & cache',
         'Engine',
         'About',
-        'Shortcuts'
+        'Shortcuts',
+        'Developer'
       ]
     : [
         '外观',
@@ -193,7 +206,8 @@ export function Options({
         '网络与缓存',
         '播放引擎',
         '关于',
-        '快捷键'
+        '快捷键',
+        '开发者'
       ]
   const close = () => open('')
   const rangeValue = (k: keyof Prefs) =>
@@ -318,7 +332,13 @@ export function Options({
 
   return (
     <div
-      className={'backdrop ' + kind}
+      className={'backdrop ' + (editing ? 'style-adjust' : kind)}
+      onKeyDown={(e) => {
+        if (editing && e.key === 'Escape' && !e.defaultPrevented) {
+          e.preventDefault()
+          backToStyles()
+        }
+      }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close()
       }}
@@ -370,7 +390,7 @@ export function Options({
                 open('settings')
               }}
               settings={() => {
-                changeTab(headings.length - 1)
+                changeTab(13)
                 open('settings')
               }}
             />
@@ -471,7 +491,7 @@ export function Options({
                   </>
                 )}
               </div>
-              {!filtered.length && <p>{cn('这个分类还没有主题', 'No themes in this category')}</p>}
+              <Reveal>{!filtered.length && <p>{cn('这个分类还没有主题', 'No themes in this category')}</p>}</Reveal>
               <div className="themes">
                 {filtered.map((th) => (
                   <button
@@ -500,10 +520,18 @@ export function Options({
               </div>
             </>
           )}
-          {kind === 'style' && (
+          {editing && (
+            <EffectStudio key={editMode} mode={editMode} {...{ s, en, theme, bins, time, close }} back={backToStyles} />
+          )}
+          {kind === 'style' && !editing && (
             <>
               <SettingExplanation pref="style" title={cn('显示效果', 'Lyric layout')} en={en} />
               <div className="row style-tools">
+                {p.style !== 'normal' && (
+                  <button className="style-tune-current" onClick={() => editStyle(p.style)}>
+                    <SlidersHorizontal size={15} />{cn('调整当前效果', 'Tune current')}
+                  </button>
+                )}
                 <Segments
                   label={cn('样式分类', 'Style category')}
                   value={styleScope}
@@ -531,6 +559,18 @@ export function Options({
                     >
                       {en ? l.en : l.zh}
                     </button>
+                    {l.id !== 'normal' && (
+                      <button
+                        className="style-edit"
+                        data-edit={l.id}
+                        data-custom={!!p.foliaProfiles?.[l.id]}
+                        title={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
+                        aria-label={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
+                        onClick={() => editStyle(l.id)}
+                      >
+                        <SlidersHorizontal size={15} />
+                      </button>
+                    )}
                     <button
                       className="style-star"
                       aria-pressed={s.styleStars.includes(l.id)}
@@ -546,7 +586,7 @@ export function Options({
                   </div>
                 ))}
               </div>
-              {!styleRows.length && <p>{cn('暂无符合条件的样式', 'No matching styles')}</p>}
+              <Reveal>{!styleRows.length && <p>{cn('暂无符合条件的样式', 'No matching styles')}</p>}</Reveal>
             </>
           )}
           {kind === 'settings' && (
@@ -591,6 +631,7 @@ export function Options({
                           ])
                         ])}
                         {check('showTabText', cn('显示侧栏文字', 'Show sidebar labels'))}
+                        {check('showSongPlays', cn('显示歌曲播放量', 'Show song play counts'))}
                         {check('compact', cn('紧凑列表', 'Compact rows'))}
                         {check('reduceListMotion', cn('减少列表动画', 'Reduce list motion'))}
                         {check('shadow', cn('窗口阴影', 'Window shadow'))}
@@ -602,6 +643,11 @@ export function Options({
                         {range('wheelStep', cn('滚轮步长（像素）', 'Wheel step (px)'), 40, 600, 10)}
                       </>
                     )
+                  },
+                  {
+                    title: cn('播放页', 'Now playing'),
+                    keywords: '沉浸式封面 专辑 布局 播放页 immersive cover artwork layout',
+                    body: check('immersiveCover', cn('沉浸式封面', 'Immersive cover'))
                   },
                   {
                     title: cn('动效', 'Motion'),
@@ -672,51 +718,27 @@ export function Options({
                     )
                   },
                   {
-                    title: cn('调谐', 'Tune'),
+                    title: cn('Folia 动效','Folia effects'),
                     keywords:
-                      'Folia 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors',
+                      'Folia 动效 参数 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors '+catalog.styles.map(l=>l.zh+' '+l.en).join(' '),
                     body: (
                       <>
                         <SettingExplanation
-                          pref="style"
-                          title={cn('Folia · 调谐', 'Folia · Tune')}
+                          pref="foliaProfiles"
                           en={en}
+                          title={cn('歌词动效参数', 'Lyric effect settings')}
                           action={
-                            <button
-                              className="pill"
-                              disabled={p.style === 'tune'}
-                              onClick={() => set({ style: 'tune' })}
-                            >
-                              {p.style === 'tune' ? cn('使用中', 'In use') : cn('使用此样式', 'Use style')}
+                            <button className="style-tune-current" onClick={() => open('style')}>
+                              <SlidersHorizontal size={16} />{cn('样式与参数', 'Styles and controls')}
                             </button>
                           }
                         />
-                        {selectOne(
-                          'tuneCharacter',
-                          cn('陪听角色', 'Companion'),
-                          Object.entries(tuneCharacters).map(([id, names]) => [id, names[en ? 1 : 0]])
-                        )}
-                        {selectOne(
-                          'tuneScene',
-                          cn('字符画场景', 'ASCII scene'),
-                          Object.entries(tuneScenes).map(([id, names]) => [id, names[en ? 1 : 0]])
-                        )}
-                        {check('tuneKeywordColors', cn('关键字着色', 'Highlight keywords'))}
-                        {p.tuneKeywordColors && (
-                          <SettingRow pref="tuneKeywords" title={cn('着色词语', 'Keywords')} en={en}>
-                            <input
-                              className="pattern"
-                              type="text"
-                              maxLength={192}
-                              key={p.tuneKeywords}
-                              defaultValue={p.tuneKeywords}
-                              onBlur={(e) => set({ tuneKeywords: e.currentTarget.value })}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur()
-                              }}
-                            />
-                          </SettingRow>
-                        )}
+                        <p className="folia-panel-guide">
+                          {cn(
+                            '每种效果都需要在自己的参数面板中单独设置。打开「样式与参数」，点击效果名称旁的调节图标，即可预览并保存。修改只对该效果生效。',
+                            'Each effect has its own controls. Open Styles and controls, then click the sliders beside an effect to preview and save changes for that effect only.'
+                          )}
+                        </p>
                       </>
                     )
                   },
@@ -934,7 +956,7 @@ export function Options({
                         {check('autoSwitch', cn('播放失败时自动换源', 'Match another source on failure'))}
                         {check(
                           'downloadSwitch',
-                          cn('下载地址不可用时自动换源', 'Match other sources for unavailable downloads')
+                          cn('下载失败或音质不足时自动换源', 'Match downloads on failure or lower quality')
                         )}
                         {check(
                           'skipFailed',
@@ -1656,6 +1678,18 @@ export function Options({
                         <Shortcuts {...sharedParts} />
                       </>
                     )
+                  }
+                ],
+                [
+                  {
+                    title: cn('运行环境', 'Runtime'),
+                    keywords: '开发者 资源检查 诊断摘要 架构 版本 Developer resources diagnostics Electron Chromium Node.js GStreamer',
+                    body: <RuntimeReport en={en} />
+                  },
+                  {
+                    title: cn('调试工具', 'Debugging'),
+                    keywords: '开发者工具 控制台 调试 播放引擎 DevTools console debugging engine',
+                    body: <DeveloperTools en={en} engine={() => changeTab(11)} />
                   }
                 ]
               ]}

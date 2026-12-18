@@ -1,3 +1,4 @@
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { ListFilter as ActionListFilter } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -39,6 +40,13 @@ import { Icon } from '../../ui/Controls'
 import { MenuButton, PopupMenu } from '../../ui/Popups'
 import './downloads.css'
 type Props = Pick<Shared, 's' | 'en' | 'send'>
+
+function qualityNotice(job: Job, en: boolean) {
+  if (job.state !== '已完成' || !job.higherPlaybackQuality) return
+  return en
+    ? 'Below playback quality · Played at ' + job.higherPlaybackQuality + ' · Saved at ' + job.actualQuality
+    : '低于播放音质 · 播放 ' + job.higherPlaybackQuality + ' · 保存 ' + job.actualQuality
+}
 
 export function DownloadActions({ s, en, send }: Props) {
   const enabled = (action: JobAction) => s.jobs.some((j) => acceptsJob(j, action))
@@ -140,6 +148,7 @@ function Mark({
     <label className="dl-check" title={title}>
       <input
         type="checkbox"
+        data-multi=""
         aria-label={title}
         checked={checked}
         disabled={disabled}
@@ -153,7 +162,7 @@ function Mark({
   )
 }
 
-type JobAnchor = { id: string; at: HTMLElement | { x: number; y: number } }
+type JobAnchor = { id: string; scrollTop: number; at: HTMLElement | { x: number; y: number } }
 
 function JobMenu({
   s,
@@ -219,6 +228,7 @@ function JobMenu({
         </div>
         {!many && progress > 0 && <progress value={progress} max={100} />}
         {!many && j.reason && <p title={j.reason}>{j.reason}</p>}
+        {!many && qualityNotice(j, en) && <p>{qualityNotice(j, en)}</p>}
       </div>
       <hr />
       {ready && (
@@ -327,6 +337,7 @@ function DownloadRow({
         : active
           ? ArrowDownToLine
           : SkipForward
+  const notice = qualityNotice(j, en)
   const detail = [j.actualQuality || j.format?.toUpperCase(), j.lyricFormat?.toUpperCase()]
     .filter(Boolean)
     .join(' + ')
@@ -378,7 +389,11 @@ function DownloadRow({
             {j.actualQuality && j.kind !== 'lyrics' && j.kind !== 'video' && (
               <QualityBadge download en={en} track={track || { source }} quality={j.actualQuality} />
             )}
-            <span title={j.reason || detail}>{j.reason || detail || kind}</span>
+            <span title={notice || j.reason || detail}>
+              {notice && <b>{cn('低于播放音质', 'Below playback quality')} · </b>}
+              {j.reason || detail || kind}
+            </span>
+            {j.tagWarning && <span>{cn('音频已保存，标签未写入', 'Audio saved without updated tags')}</span>}
             <span className="dl-small-size">{sizeOf(j) > 0 ? describeBytes(sizeOf(j)) : ''}</span>
           </div>
         </div>
@@ -532,10 +547,16 @@ export function DownloadList({ s, en, send }: Props) {
   const target = menu ? jobs.find((j) => j.id === menu.id) : undefined
   const inSelection = !!target && selection.has(target.id)
   const all = jobs.length > 0 && selected.length === jobs.length
-  const reset = () => {
+  const clearSelection = () => {
+    if (document.activeElement?.closest('.dl-batch')) {
+      scroll.current?.querySelector<HTMLInputElement>('.dl-labels input')?.focus({ preventScroll: true })
+    }
     showMenu(null)
     select(new Set())
     anchor.current = ''
+  }
+  const reset = () => {
+    clearSelection()
     if (scroll.current) scroll.current.scrollTop = 0
   }
   const change = (next: Group) => {
@@ -594,7 +615,7 @@ export function DownloadList({ s, en, send }: Props) {
         if (e.key === 'Escape' && selected.length) {
           e.preventDefault()
           e.stopPropagation()
-          reset()
+          clearSelection()
         }
         if (
           (e.ctrlKey || e.metaKey) &&
@@ -649,17 +670,19 @@ export function DownloadList({ s, en, send }: Props) {
               }
             }}
           />
-          {query && (
-            <button
-              aria-label={cn('清空搜索', 'Clear search')}
-              onClick={() => {
-                search('')
-                reset()
-              }}
-            >
-              <X />
-            </button>
-          )}
+          <Reveal mode="inline">
+            {query && (
+              <button
+                aria-label={cn('清空搜索', 'Clear search')}
+                onClick={() => {
+                  search('')
+                  reset()
+                }}
+              >
+                <X />
+              </button>
+            )}
+          </Reveal>
         </div>
       </div>
       {menu && target && (
@@ -686,8 +709,9 @@ export function DownloadList({ s, en, send }: Props) {
       <div
         className="jobs"
         ref={scroll}
-        onScroll={() => {
-          if (menu) showMenu(null)
+        onScroll={(e) => {
+          // A row may have scrolled into view immediately before the right click.
+          if (menu && menu.scrollTop !== e.currentTarget.scrollTop) showMenu(null)
         }}
       >
         <div className="dl-grid dl-labels" data-batch={!!selected.length}>
@@ -698,41 +722,43 @@ export function DownloadList({ s, en, send }: Props) {
             disabled={!jobs.length || jobs.length > limit}
             toggle={chooseAll}
           />
-          {selected.length ? (
-            <div className="dl-batch">
-              <b>{en ? selected.length + ' selected' : '已选 ' + selected.length + ' 项'}</b>
-              {actions.map(([action, title, glyph]) => {
-                const valid = selected.filter((j) => acceptsJob(j, action))
-                return valid.length ? (
-                  <button
-                    key={action}
-                    aria-label={title}
-                    data-tip={title}
-                    onClick={() => send({ type: 'manageJobs', action, jobIds: valid.map((j) => j.id) })}
-                  >
-                    {glyph}
-                    <span>{title}</span>
-                  </button>
-                ) : null
-              })}
-              <button
-                aria-label={cn('取消选择', 'Clear selection')}
-                onClick={() => {
-                  select(new Set())
-                  anchor.current = ''
-                }}
-              >
-                <X />
-              </button>
-            </div>
-          ) : (
-            <>
-              {heading('title', cn('文件名称', 'File name'))}
-              {heading('size', cn('文件大小', 'Size'))}
-              {heading('status', cn('状态', 'Status'))}
-              <span>{cn('操作', 'Actions')}</span>
-            </>
-          )}
+          <ActionSwitch selected={!!selected.length} className="dl-heading">
+            {selected.length ? (
+              <div className="dl-batch">
+                <b>{en ? selected.length + ' selected' : '已选 ' + selected.length + ' 项'}</b>
+                {actions.map(([action, title, glyph]) => {
+                  const valid = selected.filter((j) => acceptsJob(j, action))
+                  return (
+                    <Reveal key={action} mode="inline">
+                      {!!valid.length && (
+                        <button
+                          aria-label={title}
+                          data-tip={title}
+                          onClick={() => send({ type: 'manageJobs', action, jobIds: valid.map((j) => j.id) })}
+                        >
+                          {glyph}
+                          <span>{title}</span>
+                        </button>
+                      )}
+                    </Reveal>
+                  )
+                })}
+                <button
+                  aria-label={cn('取消选择', 'Clear selection')}
+                  onClick={clearSelection}
+                >
+                  <X />
+                </button>
+              </div>
+            ) : (
+              <>
+                {heading('title', cn('文件名称', 'File name'))}
+                {heading('size', cn('文件大小', 'Size'))}
+                {heading('status', cn('状态', 'Status'))}
+                <span>{cn('操作', 'Actions')}</span>
+              </>
+            )}
+          </ActionSwitch>
         </div>
         {jobs.length ? (
           <div role="list" style={{ height: rows.getTotalSize(), position: 'relative' }}>
@@ -750,7 +776,9 @@ export function DownloadList({ s, en, send }: Props) {
                     send={send}
                     j={j}
                     menuOpen={menu?.id === j.id}
-                    openMenu={(at) => showMenu(menu?.at === at ? null : { id: j.id, at })}
+                    openMenu={(at) =>
+                      showMenu(menu?.at === at ? null : { id: j.id, at, scrollTop: scroll.current?.scrollTop ?? 0 })
+                    }
                     checked={selection.has(j.id)}
                     disabled={!selection.has(j.id) && selected.length >= limit}
                     toggle={(next, shift) => toggle(item.index, next, shift)}

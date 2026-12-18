@@ -45,15 +45,15 @@ const tagBytes = new WeakMap<Response, number>()
 const deliveredQuality = new WeakMap<Response, EnhancedAudio>()
 
 // The response carries the actual container. Never label a preference as the delivered bitrate.
-export function qualityLabel(t: Local, response: Response) {
+export function qualityLabel(t: Local, response: Response, completeBytes?: number, seconds = t.duration) {
   const type = response.headers.get('content-type')?.split(';')[0].toLowerCase() || ''
   const format = formats[type] || ''
-  const size = mediaSize(response) - (tagBytes.get(response) || 0)
-  const kbps = Math.round((size * 8) / t.duration / 1000)
+  const size = (completeBytes ?? mediaSize(response)) - (tagBytes.get(response) || 0)
+  const kbps = Math.round((size * 8) / seconds / 1000)
   return [
     format,
     deliveredQuality.get(response),
-    !t.video && t.duration > 0 && kbps > 0 && kbps < 30000 ? '≈' + kbps + ' kbps' : ''
+    !t.video && seconds > 0 && kbps > 0 && kbps < 30000 ? '≈' + kbps + ' kbps' : ''
   ]
     .filter(Boolean)
     .join(' · ')
@@ -166,7 +166,10 @@ export async function detectMedia(
     return Buffer.concat(chunks, Math.min(bytes, size))
   }
   try {
-    const start = await bufferPrefix(12)
+    // A short first read may already identify MP3. Hand it to the writer
+    // promptly so the download can checkpoint even if the next read fails.
+    const first = !sniff && !video && !track ? await bufferPrefix(3) : undefined
+    const start = await bufferPrefix(first?.toString('ascii') === 'ID3' ? Math.min(12, bytes) : 12)
     const mime = container(start, video)
     // Some CDNs return a login document with a successful audio/video MIME.
     // Inspect the initial bytes before the player hands off its current track.

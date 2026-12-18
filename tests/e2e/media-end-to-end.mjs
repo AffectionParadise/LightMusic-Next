@@ -1,6 +1,7 @@
 // Real network / Electron integration. Explicit alternate downloads are recorded separately.
 // A fresh profile isolates the real catalogue and saved public ID tests.
 import { createHash } from 'node:crypto'
+import { parseFile } from 'music-metadata'
 import { recommendationTracks } from '../helpers/recommendation-sample.mjs'
 import { profileTracks } from '../helpers/user-sample.mjs'
 import { _electron as electron } from 'playwright'
@@ -305,7 +306,10 @@ try {
     return { error: lastError || 'decode timeout' }
   }
   async function save(t, match = false) {
-    if (!match && t.noDownload) return { error: 'download disabled' }
+    // Mirror the ordinary music menu. Catalogue hints alone must never
+    // redirect a request to the explicit alternate action.
+    if (!match && t.noDownload && (t.video || t.songId || !t.artist || ['ME', 'XM'].includes(t.source)))
+      return { error: 'download disabled' }
     const result = await send(
       t.songId
         ? { type: 'downloadMv', id: t.songId }
@@ -329,9 +333,25 @@ try {
       if (!existsSync(path) || statSync(path).size !== j.bytes || j.bytes !== j.total || j.bytes <= 0)
         return { error: 'incomplete file' }
       const reopened = await decode(t, true)
+      let tags
+      if (!t.video && !t.songId) {
+        try {
+          const { common } = await parseFile(path)
+          tags = {
+            title: common.title === t.title,
+            artist: common.artist === t.artist,
+            album: t.album ? common.album === t.album : null,
+            cover: !!common.picture?.length,
+            warning: !!j.tagWarning
+          }
+        } catch {
+          tags = { error: 'unreadable metadata' }
+        }
+      }
       const fingerprint = files && !match ? await files.audioFingerprint(path) : undefined
       return {
         ...(fingerprint && { fingerprint }),
+        ...(tags && { tags }),
         bytes: j.bytes,
         format: j.format,
         lyrics: j.lyricFormat,

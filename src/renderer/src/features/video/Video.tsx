@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { Focus, Activity } from 'lucide-react'
 import { engine } from '../../audio/dsp'
 import { streamInfo } from './movie'
@@ -234,22 +235,28 @@ export function Video({
           <X />
         </Btn>
       </div>
-      {waiting && (
-        <LoaderCircle className="video-wait" role="status" aria-label={cn('缓冲中', 'Buffering')} />
-      )}
-      {(error || pip) && (
-        <div className="video-status" role="status">
-          {error || cn('正在使用画中画播放', 'Playing in picture in picture')}
-        </div>
-      )}
-      {stats && (
-        <VideoStats
-          {...{ s, en, set }}
-          close={() => showStats(false)}
-          first={firstFrame}
-          stalls={stalled}
-        />
-      )}
+      <Reveal mode="overlay" className="video-notice">
+        {waiting && (
+          <LoaderCircle className="video-wait" role="status" aria-label={cn('缓冲中', 'Buffering')} />
+        )}
+      </Reveal>
+      <Reveal mode="overlay" className="video-notice">
+        {(error || pip) && (
+          <div className="video-status" role="status">
+            {error || cn('正在使用画中画播放', 'Playing in picture in picture')}
+          </div>
+        )}
+      </Reveal>
+      <Reveal mode="overlay" className="video-inspector">
+        {stats && (
+          <VideoStats
+            {...{ s, en, set }}
+            close={() => showStats(false)}
+            first={firstFrame}
+            stalls={stalled}
+          />
+        )}
+      </Reveal>
       <CaptionOverlay s={s} time={time} />
       <div className="videoActions video-chrome">
         {progress}

@@ -1,0 +1,78 @@
+.lm-tune-words {
+  display: grid;
+  gap: 8px;
+  color: var(--st-t1);
+  margin: 16px 5px;
+}
+.lm-tune-words input {
+  width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--st-fill);
+  border: 1px solid var(--st-line2);
+  border-radius: 10px;
+}
+.lm-tune-words input:focus-visible { outline: 2px solid var(--st-accent); }
+.lm-tune-words small { color: var(--st-t2); }
+.lm-inspector {
+  height: 100%;
+  overflow: auto;
+  color: var(--text-primary);
+  padding: 4px 12px 32px 5px;
+  font:
+    14px/1.5 'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: var(--st-track) transparent;
+  overscroll-behavior: contain;
+}
+.lm-inspector > h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--st-t2);
+  margin: 6px 0 8px 5px;
+}
+.lm-inspector > p {
+  color: var(--st-t2);
+  font-size: 13px;
+  margin: 14px 4px;
+}
+.lm-inspector input,
+.lm-inspector textarea {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+.lm-param-track {
+  accent-color: var(--st-accent);
+  width: 100%;
+  height: 14px;
+  cursor: pointer;
+}
+.lm-inspector .exact-value {
+  --accent: var(--st-accent);
+  --fg: var(--st-t1);
+  --panel: var(--st-card);
+  --value-height: 24px;
+  --value-width: 8.5ch;
+  color: var(--st-t1);
+  font-size: 13px;
+}
+.lm-inspector .st-slider-stacked output {
+  white-space: nowrap;
+}
+.lm-inspector .st-slider-stacked {
+  max-width: 100%;
+}
+.lm-inspector :is(input, button, select) {
+  -webkit-app-region: no-drag;
+}
+
+.lm-inspector .lm-common {
+  margin-bottom: 16px;
+}
+.lm-inspector output:has(.exact-value) {
+  width: auto;
+  white-space: nowrap;
+}

@@ -1,0 +1,79 @@
+// Offline validation for GitHub-facing documentation. Run from any directory.
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const read = (file) => readFileSync(file, 'utf8')
+const { scripts } = JSON.parse(read(join(root, 'package.json')))
+const docs = [
+  'README.md',
+  'README.en.md',
+  'AGENTS.md',
+  ...readdirSync(join(root, 'docs'), { recursive: true })
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => join('docs', name))
+]
+const anchorCache = new Map()
+const issues = []
+let links = 0
+function anchors(path) {
+  if (anchorCache.has(path)) return anchorCache.get(path)
+  const result = new Set()
+  const body = read(path).replace(/^```[\s\S]*?^```.*$/gm, '')
+  for (const [, heading] of body.matchAll(/^#{1,6}\s+(.+)$/gm)) {
+    const slug = heading
+      .trim()
+      .toLowerCase()
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/<[^>]+>/g, '')
+      .replace(/[^\p{L}\p{N}\p{M} _-]/gu, '')
+      .replaceAll(' ', '-')
+    let name = slug
+    for (let i = 1; result.has(name); i++) name = slug + '-' + i
+    result.add(name)
+  }
+  for (const [, id] of body.matchAll(/<(?:a|h[1-6])\b[^>]*?\b(?:name|id)="([^"]+)"/gi)) result.add(id)
+  anchorCache.set(path, result)
+  return result
+}
+
+for (const file of docs) {
+  const path = resolve(root, file)
+  let fence = false
+  for (const [index, line] of read(path).split(/\r?\n/).entries()) {
+    const issue = (problem) => issues.push(file + ':' + (index + 1) + '  ' + problem)
+    if (/^\s*```/.test(line)) {
+      fence = !fence
+      continue
+    }
+    // Historical evidence records the commands available in the tested release.
+    if (!file.split(sep).some((part) => ['planning', 'parity', 'reports'].includes(part))) {
+      for (const [, command] of line.matchAll(/\bnpm run ([a-z][\w:-]*)/g)) {
+        if (!Object.hasOwn(scripts, command)) issue('Unknown script ' + command)
+      }
+      for (const [, script] of line.matchAll(/\bnode ((?:tests|scripts)\/[\w./-]+\.[cm]?js)\b/g)) {
+        if (!existsSync(join(root, script))) issue('Missing script ' + script)
+      }
+    }
+    if (fence) continue
+    for (const [, markdown, html] of line
+      .replace(/`[^`]*`/g, '')
+      .matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)|\b(?:src|href)="([^"]+)"/g)) {
+      const ref = markdown || html
+      if (/^(?:[a-z]+:|\/\/)/i.test(ref)) continue
+      links++
+      const [target, anchor] = ref.split('#')
+      const dest = target ? resolve(dirname(path), decodeURIComponent(target)) : path
+      if (relative(root, dest).startsWith('..' + sep) || !existsSync(dest)) issue('Missing ' + ref)
+      else if (anchor && dest.endsWith('.md') && !anchors(dest).has(decodeURIComponent(anchor)))
+        issue('Missing heading ' + ref)
+    }
+  }
+  if (fence) issues.push(file + '  Unclosed code fence')
+}
+if (issues.length) {
+  console.error(issues.join('\n'))
+  process.exitCode = 1
+}
+console.log(docs.length + ' documents · ' + links + ' local references · ' + issues.length + ' issues')

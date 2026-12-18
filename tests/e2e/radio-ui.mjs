@@ -219,6 +219,7 @@ try {
   await see('旅途第1集')
   await btn('Back').click()
   await q.waitFor()
+  await w.locator('.lookup-return').click()
   await w.getByLabel('搜索类型', { exact: true }).selectOption('programSearch')
   const episode = w.getByLabel('搜索节目', { exact: true })
   await episode.fill('https://www.ximalaya.com.invalid/sound/2001')

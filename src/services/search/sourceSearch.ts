@@ -1,6 +1,6 @@
 import { picture } from '../../shared/picture'
 import { sourceIndex } from '../../shared/sources'
-import { providerPlays } from '../../shared/playCount'
+import { songFields } from '../catalogue/songFields'
 import { createHash } from 'node:crypto'
 import { type Local, type Track } from '../../shared/model'
 import { body, json, obj, remoteTrack, rowsOf } from '../media/remote'
@@ -24,11 +24,6 @@ export function make(
     hash?: string
     playCount?: number
     mvId?: string
-    fee?: number
-    privilege?: number
-    canDownload?: unknown
-    downloadRates?: number[]
-    publicHash?: string
     qualityType?: number
     hqHash?: string
     sqHash?: string
@@ -67,10 +62,7 @@ export function parseItems(
     .slice(0, 100)
     .flatMap((v) => {
       const t = obj(v)
-      const songs = map(t)
-      const plays = providerPlays(t)
-      if (plays !== undefined) for (const song of songs) if (song.remote) song.remote.playCount ??= plays
-      return songs
+      return songFields(map(t), t)
     })
 }
 export function directoryHits(source: string, values: unknown, video: boolean) {

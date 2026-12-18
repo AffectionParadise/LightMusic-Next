@@ -68,7 +68,7 @@ it('does not bind the avatar or user name of a different public account', async 
     userInfo('QQ', 'abc', sig(), { kind: 'user', id: 'xyz', source: 'QQ', name: 'someone', by: '' })
   ).rejects.toThrow()
 })
-it('reads NC user stats and preserves the song ID, credits, rights and order on both charts', async () => {
+it('reads NC user stats and preserves the song ID, credits and order on both charts', async () => {
   const entry = (id: number) => ({
     song: {
       id,
@@ -102,10 +102,10 @@ it('reads NC user stats and preserves the song ID, credits, rights and order on 
     item: { kind: 'user', userStats: { fans: 25, following: 0 } }
   })
   const week = await discover('userWeekId', '8', 1, sig(), 'NC')
+  expect(week.songs[0].remote).not.toHaveProperty('fee')
   expect(week.songs[0].remote).toMatchObject({
     id: '11',
     duration: 135,
-    fee: 1,
     credits: [{ id: '88', name: '音乐人' }]
   })
   const first = await discover('userAllId', '8', 1, sig(), 'NC')
@@ -180,9 +180,11 @@ it('requests XM user pages with page and orderType and checks the owner', async 
       }
     }
   })
-  expect(await discover('userDescId', '12', 2, sig(), 'XM')).toMatchObject({
+  const result = await discover('userDescId', '12', 2, sig(), 'XM')
+  expect(result.songs[0].remote).not.toHaveProperty('isPaid')
+  expect(result).toMatchObject({
     more: false,
-    songs: [{ remote: { id: '9', duration: 73, isPaid: true } }]
+    songs: [{ remote: { id: '9', duration: 73 } }]
   })
   await expect(discover('userDescId', '11', 2, sig(), 'XM')).rejects.toThrow('schema id')
 })

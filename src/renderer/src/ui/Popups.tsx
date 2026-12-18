@@ -472,7 +472,7 @@ export function Choice({
     >
       <Icon name={icon} />
       <span>{children}</span>
-      {active && <Icon name="apply" cls="menu-check" />}
+      {toggle ? <i aria-hidden="true" className="menu-switch" /> : active && <Icon name="apply" cls="menu-check" />}
     </button>
   )
 }

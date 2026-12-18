@@ -1,0 +1,187 @@
+.report-insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.09fr) minmax(0, 1fr);
+  margin-top: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--selected) 22%, var(--paper)), var(--paper));
+  padding: 18px clamp(16px, 2cqw, 26px);
+  gap: 24px;
+}
+.insight-heading,
+.insight-heading h2,
+.insight-detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.insight-heading {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.insight-heading h2 {
+  color: var(--fg);
+  font-size: 16px;
+  font-weight: 650;
+}
+.insight-heading h2 svg {
+  color: var(--ink);
+}
+.annual-tabs.insight-metrics {
+  gap: 12px;
+}
+.annual-tabs.insight-metrics button {
+  font-size: 13px;
+  font-weight: 550;
+  padding-block: 5px;
+}
+.insight-metrics button:hover {
+  color: var(--fg);
+}
+.insight-plot,
+.insight-summary {
+  min-width: 0;
+}
+.insight-bars {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+  margin: 10px -3px 6px;
+  padding: 3px;
+}
+.insight-bars button {
+  flex: 1 0 44px;
+  display: grid;
+  justify-items: start;
+  grid-template-columns: 1fr;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 7px;
+  min-width: 44px;
+}
+.insight-bars button[aria-pressed='true'] {
+  font-weight: 700;
+  color: var(--ink);
+}
+.insight-bars button:focus-visible {
+  outline: 2px solid var(--ink);
+}
+.insight-bars button i,
+.insight-bars button b {
+  height: 7px;
+  border-radius: 8px;
+  width: 100%;
+  background: var(--line);
+  display: block;
+}
+.insight-bars button b {
+  background: color-mix(in srgb, var(--ink) 60%, transparent);
+  transform-origin: left;
+}
+.insight-bars button[aria-pressed='true'] b,
+.insight-bars button:hover b {
+  background: var(--ink);
+}
+.insight-bars button[aria-pressed='true'] span::after {
+  content: ' •';
+}
+.insight-detail {
+  font-size: 12px;
+  gap: 5px 14px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.insight-detail strong {
+  color: var(--fg);
+}
+.insight-summary {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+.insight-summary dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 13px 0 0;
+}
+.insight-summary dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 5px;
+  justify-content: end;
+}
+.insight-summary dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.insight-summary dd {
+  margin: 0;
+  font:
+    italic clamp(22px, 2.5cqw, 34px) Georgia,
+    serif;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce) .insight-bars button b {
+    transition:
+      width 0.48s cubic-bezier(0.18, 0.82, 0.23, 1),
+      background-color 0.24s;
+    animation: insight-draw 0.75s cubic-bezier(0.18, 0.82, 0.23, 1) both;
+  }
+}
+@container annual (max-width:785px) {
+  .report-insights {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .insight-summary {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 12px 0 0;
+  }
+  .insight-summary dl {
+    margin-top: 7px;
+  }
+}
+.story-graphic.story-segments {
+  display: block;
+}
+.story-segments > div:not(.story-kicker) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 1.4vh 10px;
+  margin-top: 3.4vh;
+}
+.story-segments b {
+  font-size: clamp(16px, 2vw, 36px);
+  color: #fffaef;
+}
+.story-segments span {
+  font-size: clamp(12px, 1.34vw, 24px);
+  color: var(--tone);
+}
+.story-segments i,
+.story-segments strong {
+  display: block;
+  height: 5px;
+  border-radius: 10px;
+  grid-column: 1/-1;
+  background: #ffffff23;
+}
+.story-segments strong {
+  background: linear-gradient(to right, var(--tone), var(--hot));
+  transform-origin: left;
+}
+.year-story[data-still='false'] .story-segments strong {
+  animation: insight-draw 1s var(--ease) calc(0.25s + var(--i) * 0.11s) both;
+}
+@keyframes insight-draw {
+  from {
+    transform: scaleX(0);
+  }
+}

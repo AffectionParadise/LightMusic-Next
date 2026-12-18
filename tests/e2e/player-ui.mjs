@@ -50,8 +50,11 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   assert.equal(await shortcuts.count(), 1)
   await frame('player-meta')
   const artwork = $('.playpage .album .cover')
-  assert.equal(await artwork.getAttribute('role'), null)
+  assert.equal(await artwork.getAttribute('role'), 'button')
   await artwork.click()
+  await $('.photo-view').waitFor()
+  await w.keyboard.press('Escape')
+  await $('.photo-view').waitFor({ state: 'detached' })
   assert.ok(await $('.playpage .album-meta').isVisible())
   const state = await read()
   const playing = state.tracks[state.queue.find((entry) => entry.key === state.current).id]

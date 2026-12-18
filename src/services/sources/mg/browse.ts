@@ -1,3 +1,6 @@
+import { artistInfo } from '../../catalogue/artistInfo'
+import { supplement } from '../../catalogue/songFields'
+import { picture } from '../../../shared/picture'
 import { withAlbum } from '../../catalogue/collectionInfo'
 import { catalogueQuality } from '../../catalogue/catalogueQuality'
 import {
@@ -31,25 +34,19 @@ export function miguTrack(entry: Row) {
       t.copyrightId,
       t.songName || t.txt,
       artists.length ? artists : t.singers || clean(t.singer || t.txt2).replace(/\|/g, ' / '),
-      t.album || t.txt3,
+      (typeof t.album === 'string' ? t.album : obj(t.album).name) || t.albumName || t.txt3,
       seconds(t.length || t.duration)
     ),
     typeof art === 'string' && art.startsWith('/data/oss/') ? 'https://d.musicapp.migu.cn' + art : art,
     {
       qualityType: catalogueQuality('MG', t),
       contentId: t.contentId,
-      vip: t.vip,
       releaseId: t.albumId,
       credits: credits(
         artists.length
           ? artists.map((a) => ({ ...a, id: a.singerId || a.id }))
           : names.map((name, i) => ({ name, id: ids[i] }))
       ),
-      canDownload: [t.canDownload, t.isDownload].some(
-        (flag) => flag != null && (Number(flag) === 0 || flag === 'false')
-      )
-        ? 0
-        : (t.canDownload ?? t.isDownload),
       mvId: t.mvId
     }
   )
@@ -326,15 +323,40 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
     const category = kind === 'artist' ? 'singer' : kind === 'playlist' ? 'songList' : 'album'
     const group = obj(data[category + 'ResultData'] || data.songlistResultData)
     const list = group.result || group.resultList
-    return tiles('MG', kind, Array.isArray(list) ? list.flat() : list, (t) => [
+    const results = tiles('MG', kind, Array.isArray(list) ? list.flat() : list, (t) => [
       t.id || t.musicListId,
       t.name || t.musicListName,
       t.singers || t.singer || t.userName,
-      t.musicListPicUrl ||
-        t.img ||
-        t.cover ||
-        rowsOf(t.imgItems || t.singerPicUrls).find((r) => r.imgSizeType === '03')?.img
+      [
+        t.musicListPicUrl,
+        t.img,
+        t.cover,
+        t.singerPicUrl,
+        ...[t.singerPicUrl, t.singerPicUrls, t.imgItems].flatMap((group) => {
+          const images = rowsOf(group)
+          return [images.find((r) => r.imgSizeType === '03')?.img, ...images.map((r) => r.img || r.url)]
+        })
+      ]
+        .map((url) =>
+          picture(
+            typeof url === 'string' && url.startsWith('/data/oss/')
+              ? 'https://d.musicapp.migu.cn' + url
+              : url
+          )
+        )
+        .find(Boolean)
     ])
+    if (kind === 'artist') {
+      await supplement(
+        results.items.filter((t) => !t.image),
+        signal,
+        async (item, budget) => {
+          const { item: detail } = await artistInfo('MG', item.id, budget)
+          if (!budget.aborted && detail.id === item.id) item.image = detail.image
+        }
+      )
+    }
+    return results
   }
   if (kind === 'rank')
     return tiles(

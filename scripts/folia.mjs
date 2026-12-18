@@ -87,6 +87,26 @@ async function compile(work, outDir) {
           if (id === 'virtual:folia-locale-zh-TW') return join(src, 'i18n/locales/zh-CN.ts')
         },
         transform(code, id) {
+          // Keep upstream panels and their validation, including conditional fields and coupled sliders.
+          if (id.endsWith('/settings/kit/Slider.tsx') || id.endsWith('/params/FoliumParamFields.tsx')) {
+            const kit = id.endsWith('/Slider.tsx')
+            const slot = "{Number.isFinite(numericValue) ? formatFoliumParamNumber(numericValue) : '—'}"
+            const field = kit
+              ? '<Numeric aria={aria} label={text} display={text} format={format} min={min} max={max} step={step} value={shown} disabled={disabled} change={onChange}/>'
+              : `<Numeric label={label} display=${slot} min={param.min??0} max={param.max??100} step={resolveFoliumParamStep(param)} value={numericValue} disabled={disabled} change={n=>onChange(param,n)}/>`
+            const panel = kit
+              ? code.replace(/(>\s*)\{text\}(\s*<\/output>)/g, '$1' + field + '$2')
+              : code
+                  .replace(slot, field)
+                  .replace(
+                    "const Row = param.type === 'select'",
+                    "const Row = param.type === 'number' || param.type === 'select'"
+                  )
+                  .replace('type="range"', 'type="range" aria-label={label}')
+            if (!panel.includes(field)) throw Error('Missing Folia number slot ' + id)
+            const numeric = join(entry, 'Numeric.jsx').replaceAll('\\', '/')
+            return 'import {Numeric} from ' + JSON.stringify(numeric) + '\n' + panel
+          }
           if (id.endsWith('/src/index.css') || /visualizer-(kinetic|prompt)\/.+\.mjs$/.test(id)) {
             // These stages embed their own @font-face declarations in srcdoc.
             code = code.replace(
@@ -96,7 +116,7 @@ async function compile(work, outDir) {
             if (!id.endsWith('.css')) return code
             return code.replace(
               '@import "tailwindcss";',
-              '@import "tailwindcss" source(none);\n@source "./components/visualizer";\n@source "./mods/folium";'
+              '@import "tailwindcss" source(none);\n@source "./components/visualizer";\n@source "./mods/folium";\n@source "./components/modal/settings/kit";\n@source "./mods/params";'
             )
           }
         }
@@ -115,6 +135,9 @@ export async function buildFolia(output) {
   }
   for (const path of [
     entry,
+    join(root, 'src/core/componentMotion.ts'),
+    join(root, 'src/renderer/src/ui/ExactValue.tsx'),
+    join(root, 'src/renderer/src/ui/precision.css'),
     join(root, 'src/shared/fonts.css'),
     join(root, 'src/shared/fonts.ts'),
     join(root, 'src/shared/registerFont.ts'),

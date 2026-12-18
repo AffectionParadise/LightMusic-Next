@@ -1,4 +1,6 @@
+import { Reveal } from '../../ui/Disclosure'
 import { MapPin as ActionMapPin, Crosshair as ActionCrosshair, RotateCcw as ActionRotateCcw, Repeat1 as ActionRepeat1, CircleOff as ActionCircleOff, FileInput as ActionFileInput, StepBack as ActionStepBack, Repeat as ActionRepeat, Cpu as ActionCpu, Trash2 as ActionTrash2, Download as ActionDownload, X as ActionX, AudioLines as ActionAudioLines, Split as ActionSplit, ScanText as ActionScanText } from 'lucide-react'
+import { SleepTimer } from './SleepTimer'
 import { AssCanvas } from '../lyrics/AssCanvas'
 import { streamStatus } from '../video/movie'
 import { media } from '../../audio/audio'
@@ -178,7 +180,14 @@ function StreamStatus({ en }: { en: boolean }) {
     </p>
   )
 }
-export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number } & Shared) {
+export function PlaybackToolsPanel({
+  s,
+  en,
+  send,
+  open,
+  time,
+  timer
+}: { time: number; timer?: boolean } & Shared) {
   const ref = useDialogFocus<HTMLElement>('playback-tools')
   const cn = (a: string, b: string) => (en ? b : a)
   const t = active(s),
@@ -186,7 +195,6 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
   const [suggestions, show] = useState<ReturnType<typeof discovery>>([])
   const [name, rename] = useState('')
   const [tab, switchTab] = useState(t?.video ? 'cc' : 'study')
-  const [sleep, setSleep] = useState('30')
   const [filter, search] = useState('')
   const [anchor, setAnchor] = useState<{ media: number; caption: number }>()
   const [target, adjust] = useState('')
@@ -194,6 +202,35 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
   const cmd = (action: ToolCommand['action'], value?: number, label?: string) =>
     send({ type: 'playbackTools', session: s.session, action, value, label })
   if (!t || !tools) return null
+  if (timer)
+    return (
+      <div
+        className="backdrop playback-tools-layer"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) close()
+        }}
+      >
+        <section
+          className="dialog playback-tools sleep-dialog scroll"
+          ref={ref}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label={cn('定时停止', 'Sleep timer')}
+        >
+          <SleepTimer
+            plan={tools}
+            en={en}
+            send={(value, mode) => cmd('sleep', value, mode)}
+            dismiss={
+              <Btn title={cn('关闭', 'Close')} click={close}>
+                <X />
+              </Btn>
+            }
+          />
+        </section>
+      </div>
+    )
   const seek = (time: number) => send({ type: 'seek', time, session: s.session })
   const n = tools.notes
   const title = cn('播放工具', 'Playback tools')
@@ -230,14 +267,14 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
       : []),
     { id: 'study', text: cn('循环与书签', 'Practice'), icon: <Repeat2 /> },
     { id: 'chapters', text: cn('章节', 'Chapters'), icon: <Icon name="chapters" /> },
-    ...(!t.video ? [{ id: 'discovery', text: cn('相似曲目', 'Similar'), icon: <Icon name="similarTracks" /> }] : []),
+    ...(!t.video
+      ? [{ id: 'discovery', text: cn('相似曲目', 'Similar'), icon: <Icon name="similarTracks" /> }]
+      : []),
     { id: 'timer', text: cn('播放偏好', 'Playback'), icon: <SlidersHorizontal /> }
   ]
   const marks = tab === 'study' ? n.marks : tools.chapters
   const query = filter.trim().toLowerCase()
   const filtered = query ? marks.filter((x) => x.label.toLowerCase().includes(query)) : marks
-  const sleepTitle = cn('定时暂停（分钟）', 'Sleep timer (min)')
-  const validSleep = Number.isInteger(+sleep) && +sleep >= 1 && +sleep <= 1440
   const cueTitle = cn('字幕秒数', 'Cue seconds')
   const validCue = target !== '' && +target >= 0 && +target <= 604800
   const scale = anchor && time > anchor.media + 0.5 ? (+target - anchor.caption) / (time - anchor.media) : 0
@@ -471,7 +508,7 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                   onChange={(e) => search(e.target.value)}
                 />
               )}
-              {filter && !filtered.length && <p>{cn('没有匹配项', 'No matches')}</p>}
+              <Reveal>{filter && !filtered.length && <p>{cn('没有匹配项', 'No matches')}</p>}</Reveal>
               {filtered.map((x) => (
                 <div className="media-mark" key={x.time}>
                   <button onClick={() => seek(x.time)}>
@@ -509,9 +546,10 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
           {tab === 'study' && !t.video && s.lines.some((line) => line.time >= 0) && exportRow()}
           {tab === 'timer' && (
             <>
+              <SleepTimer plan={tools} en={en} send={(value, mode) => cmd('sleep', value, mode)} />
               <StreamStatus en={en} />
               <section className="tool-section">
-                <h3>{cn('速度与定时', 'Speed and timer')}</h3>
+                <h3>{cn('播放速度', 'Playback speed')}</h3>
                 <SettingRow pref="trackSpeed" title={cn('本曲速度', 'Track speed')} en={en}>
                   <select value={n.speed || 0} onChange={(e) => cmd('speed', +e.target.value)}>
                     {[0, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((v) => (
@@ -521,38 +559,6 @@ export function PlaybackToolsPanel({ s, en, send, open, time }: { time: number }
                     ))}
                   </select>
                 </SettingRow>
-                <SettingExplanation
-                  pref="sleepTimer"
-                  title={sleepTitle}
-                  en={en}
-                  action={
-                    <>
-                      {!tools.timer && (
-                        <SpinnerField
-                          label={sleepTitle}
-                          min={1}
-                          max={1440}
-                          value={sleep}
-                          change={setSleep}
-                        />
-                      )}
-                      <button
-                        className="tool-primary"
-                        disabled={!tools.timer && !validSleep}
-                        onClick={() => cmd('sleep', tools.timer ? 0 : +sleep)}
-                      >
-                        {tools.timer
-                          ? cn('取消 ', 'Cancel ') + new Date(tools.timer).toLocaleTimeString()
-                          : cn('开始计时', 'Start timer')}
-                      </button>
-                    </>
-                  }
-                />
-                {!tools.timer && !validSleep && (
-                  <p role="alert">
-                    {cn('请输入 1 至 1440 之间的整数。', 'Enter a whole number from 1 to 1440.')}
-                  </p>
-                )}
               </section>
               <section className="tool-section">
                 <h3>{cn('全局设置', 'Global settings')}</h3>

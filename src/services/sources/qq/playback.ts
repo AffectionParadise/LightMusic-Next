@@ -13,7 +13,6 @@ import {
 import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
 import { obj, mediaRows, mediaItem } from '../../media/remote'
-import { canVerifyPlayback, playbackRestricted } from '../../../shared/access'
 import { type MediaQuality } from '../../../shared/quality'
 import { qqVideo, qqVkey, qqMediaId, qqFile } from '../../media/mediaRequests'
 
@@ -50,9 +49,7 @@ async function tencent(
       return mirrors('QQ', urls, backups, true)
     })
   }
-  const verify = purpose === 'play' && canVerifyPlayback(song)
-  allowed(verify || !playbackRestricted(song))
-  if (purpose === 'download') allowed(!Number(song.remote?.payDown) && !song.remote?.suggestion)
+  if (purpose === 'download') allowed(!song.remote?.suggestion)
   const embedded = String(song.remote?.mediaMid || '')
   const mid = /^[A-Za-z0-9]{1,64}$/.test(embedded) ? embedded : await qqMediaId(id, signal)
   // The provider default may be a low-rate AAC. Check intermediate tiers
@@ -67,6 +64,7 @@ async function tencent(
     const r = await qqVkey(id, name, signal)
     const item = mediaItem(r.midurlinfo, id, 'songmid')
     allowed(item && !Number(item.errtype) && !Number(item.is_trial) && !Number(item.is_pay))
+    checkAccess(r, purpose)
     checkAccess(item, purpose)
     allowed(
       !hasTrialMarker(item.freeTrialInfo) &&
@@ -74,7 +72,7 @@ async function tencent(
         (!item.songmid || item.songmid === id)
     )
     if (!item.purl) continue
-    if (verify) checkLength(song, item.duration)
+    checkLength(song, item.duration)
     allowed(!/(?:^|\/)L(?:400|500)/i.test(String(item.purl)))
     const urls = [r.sip]
       .flat()
@@ -83,8 +81,8 @@ async function tencent(
           ? URL.parse(String(item.purl), host.replace(/^http:/, 'https:'))?.href
           : undefined
       )
-    if (purpose === 'play' && item.songmid === id && !verify && !Number(song.remote?.payDown))
-      confirmRecording?.(Number(item.duration || song.duration), item)
+    if (purpose === 'play' && item.songmid === id)
+      confirmRecording?.(Number(item.duration || song.duration), r, item)
     return mirrors('QQ', urls, backups)
   }
   throw new EmptyMediaLink()

@@ -172,7 +172,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   height: 34px;
   border-radius: 11px;
   background: var(--accent);
-  color: var(--base);
+  color: var(--on-accent);
   flex: none;
 }
 .search-submit:disabled {
@@ -180,12 +180,12 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   color: var(--fg);
 }
 .search-submit:hover:not(:disabled) {
-  filter: brightness(1.1);
+  box-shadow: 0 0 0 3px var(--selected);
 }
 .search-start {
   padding: 1px 4px 0;
 }
-.search-start section + section {
+.search-start .reveal-block:has(.history-chips) + .reveal-block section {
   margin-top: 22px;
 }
 .search-caption {
@@ -399,6 +399,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   white-space: nowrap;
 }
 .discoveryTitle {
+  --reveal-gap: 8px;
   height: 38px;
   gap: 8px;
   margin-bottom: 12px;
@@ -421,7 +422,8 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   font-size: 16px;
   min-width: 0;
 }
-.discoveryTitle > svg {
+.discoveryTitle > svg,
+.catalogue-busy > svg {
   animation: spin-loader 1s linear infinite;
 }
 @keyframes spin-loader {
@@ -671,6 +673,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     white-space: nowrap;
   }
   .discoveryTitle {
+    --reveal-gap: 5px;
     gap: 5px;
   }
   .discoveryTitle:not(.minimal) {

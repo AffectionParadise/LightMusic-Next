@@ -7,6 +7,7 @@ import {
   type InputHTMLAttributes
 } from 'react'
 import { snapValue } from '../../../core/componentMotion'
+import { ExactValue } from './ExactValue'
 import { Icon } from './Controls'
 
 // A fractional device-pixel diameter makes Chromium round the two moving
@@ -184,20 +185,32 @@ export function Slider({
       }}
     />
   )
+  const suffix = vertical ? '' : unit
+  const readout = (
+    <output onFocus={() => active?.(true)} onBlur={() => active?.(false)}>
+      <ExactValue
+        label={label}
+        min={min}
+        max={max}
+        step={step}
+        disabled={disabled}
+        value={n}
+        change={change}
+        unit={suffix}
+        display={(vertical || signed) && n > 0 ? '+' + n + suffix : undefined}
+      />
+    </output>
+  )
   return vertical ? (
     <>
-      <output>{n > 0 ? '+' + n : n}</output>
+      {readout}
       {field}
     </>
   ) : (
     <label className="slider-row">
       <span>{label}</span>
       {field}
-      <output>
-        {signed && n > 0 ? '+' : null}
-        {n}
-        {unit}
-      </output>
+      {readout}
     </label>
   )
 }

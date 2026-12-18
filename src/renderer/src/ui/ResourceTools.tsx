@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Download, Check, AlertCircle } from 'lucide-react'
+import { Download, Check, AlertCircle, Image as Picture } from 'lucide-react'
 import type { Track, Entity } from '../../../shared/model'
 import { entityKey } from '../../../shared/model'
 
 export function ResourceButton({
   src,
   label,
-  menu,
   en
 }: {
   src: string
   label: string
-  menu?: boolean
   en: boolean
 }) {
   const [message, set] = useState('')
@@ -36,15 +34,13 @@ export function ResourceButton({
   return (
     <button
       type="button"
-      className={menu ? 'resource-action' : 'btn resource-action'}
-      role={menu ? 'menuitem' : undefined}
+      className="btn resource-action"
       title={message || label}
       aria-label={label}
       onClick={() => void perform()}
     >
       <Symbol aria-hidden size={15} />
-      {menu && <span>{message || label}</span>}
-      {message && !menu && (
+      {message && (
         <span aria-live="polite" style={{ position: 'absolute', clipPath: 'inset(100%)' }}>
           {message}
         </span>
@@ -53,9 +49,37 @@ export function ResourceButton({
   )
 }
 
+export function showArtwork(src: string, title: string) {
+  window.dispatchEvent(new CustomEvent('lightmusic-artwork', { detail: { src, title } }))
+}
+
+export function imageAction(src: string | undefined, title: string, en: boolean) {
+  if (!src) return {}
+  const view = () => showArtwork(src, title)
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'data-artwork': true,
+    'aria-label': (en ? 'View artwork · ' : '查看封面 · ') + title,
+    onClick: view,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        e.stopPropagation()
+        view()
+      }
+    }
+  }
+}
+
 export function ResourceMenu({ item, en }: { item: Entity | Track; en: boolean }) {
   const cn = (a: string, b: string) => (en ? b : a)
   const tile = 'kind' in item
   const src = tile ? (item.image ? 'light://art/tile-' + entityKey(item) : '') : item.cover
-  return src ? <ResourceButton en={en} menu label={cn('导出图片', 'Save image')} src={src} /> : null
+  return src ? (
+    <button type="button" role="menuitem" onClick={() => showArtwork(src, tile ? item.name : item.title)}>
+      <Picture size={15} aria-hidden />
+      <span>{cn('查看封面', 'View artwork')}</span>
+    </button>
+  ) : null
 }

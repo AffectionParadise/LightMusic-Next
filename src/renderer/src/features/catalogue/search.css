@@ -15,6 +15,7 @@
   min-width: 0;
 }
 .library .search-page .lookup-heading {
+  --reveal-gap: 8px;
   gap: 8px;
   margin: 0 2px 14px;
   flex-wrap: nowrap;
@@ -30,6 +31,7 @@
   min-width: 0;
 }
 .search-page .lookup-field {
+  --reveal-gap: 10px;
   position: relative;
   z-index: 5;
   height: 48px;
@@ -43,6 +45,7 @@
   background: color-mix(in srgb, var(--base) 91%, var(--fg) 9%);
 }
 .lookup-field .search-submit {
+  transition-property: filter, box-shadow;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -58,7 +61,7 @@
 }
 .lookup-field .search-submit:enabled:is(:focus-visible, :hover) {
   background: var(--accent);
-  color: var(--base);
+  color: var(--on-accent);
 }
 .lookup-field .search-submit:disabled {
   color: var(--muted);
@@ -74,19 +77,59 @@
   margin: 0 6px 8px;
   font-size: 13px;
 }
-.search-page[data-condensed] .lookup-heading {
-  grid-column: 2;
-  grid-row: 1;
-  margin-bottom: 8px;
-}
-.search-page[data-condensed] .lookup-heading h1 {
-  display: none;
-}
-.search-page[data-condensed] .lookup-field {
-  grid-column: 1;
-  grid-row: 1;
-  height: 42px;
-  margin-bottom: 8px;
+/* A single grid row keeps the same input and picker mounted while scrolling.
+   Shrink the field first so that its right edge clears the source picker. */
+@media (height > 610px) {
+  @container (width >= 500px) {
+    .search-page .lookup-chrome {
+      --lookup-heading-height: 38px;
+    }
+    .library .search-page .lookup-heading {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: start;
+      min-height: var(--lookup-heading-height);
+      margin-bottom: 0;
+      transition: padding-top var(--disclosure-time) var(--ease-out);
+    }
+    .search-page .lookup-heading h1 {
+      position: absolute;
+      left: 2px;
+      transition:
+        opacity var(--disclosure-fade),
+        visibility var(--disclosure-fade),
+        translate var(--disclosure-time) var(--ease-out);
+    }
+    .search-page .lookup-field {
+      --lookup-delay: calc(var(--disclosure-time) * 0.4);
+      grid-column: 1;
+      grid-row: 1;
+      margin-top: calc(var(--lookup-heading-height) + 14px);
+      margin-inline-end: calc(100% - 100cqw + 2px);
+      transition:
+        background 180ms,
+        box-shadow 180ms,
+        height var(--disclosure-time) var(--ease-out),
+        margin-bottom var(--disclosure-time) var(--ease-out),
+        margin-inline-end var(--disclosure-fade) var(--ease-out) var(--lookup-delay),
+        margin-top var(--disclosure-fade) var(--ease-out);
+    }
+    .search-page[data-condensed] .lookup-heading {
+      padding-top: 4px;
+    }
+    .search-page[data-condensed] .lookup-heading h1 {
+      visibility: hidden;
+      opacity: 0;
+      translate: 0 -8px;
+    }
+    .search-page[data-condensed] .lookup-field {
+      height: 42px;
+      margin-bottom: 8px;
+      margin-top: 0;
+      margin-inline-end: 2px;
+      transition-delay: 0s, 0s, 0s, 0s, 0s, var(--lookup-delay);
+    }
+  }
 }
 .lookup-tabs .slide-mark {
   transition-duration: 160ms;
@@ -130,6 +173,12 @@
   transition:
     color 150ms,
     background-color 150ms;
+}
+/* Use the same icon width in the buttons and their offscreen measurements. */
+.lookup-tabs .category-icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
 }
 .lookup-tabs button:is(:focus-visible, :hover),
 .lookup-more:is(:hover, :focus-within) > span {
@@ -235,6 +284,7 @@ main .lookup-more.search-type select:not([multiple]) {
   height: 34px;
 }
 .lookup-state {
+  --reveal-gap: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
@@ -281,7 +331,7 @@ main .lookup-more.search-type select:not([multiple]) {
   padding: 0 8px;
   color: color-mix(in srgb, var(--accent) 58%, var(--fg));
 }
-.lookup-state .lookup-sort {
+.lookup-state .lookup-sort-wrap {
   margin-inline-start: auto;
 }
 .lookup-sort:enabled:hover,
@@ -417,13 +467,16 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   overflow: hidden;
   field-sizing: fixed;
 }
-.lookup-tools {
+.lookup-count {
+  --reveal-gap: 0px;
+}
+.lookup-state .lookup-tools {
   display: flex;
   align-items: center;
   gap: 4px;
   margin-inline-start: auto;
 }
-.lookup-sort + .lookup-tools {
+.lookup-sort-wrap + .lookup-tools {
   margin-inline-start: 0;
 }
 .lookup-sort {
@@ -431,6 +484,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   border: 0;
 }
 .search-page .search-status {
+  display: block;
   overflow-wrap: anywhere;
   max-height: 32vh;
   overflow: auto;
@@ -480,6 +534,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
 }
 @container (max-width:719px) {
   .lookup-state {
+    --reveal-gap: 8px;
     gap: 4px 8px;
   }
 }
@@ -727,6 +782,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     padding-inline: 8px;
   }
   .lookup-chrome .lookup-field {
+    --reveal-gap: 7px;
     height: 44px;
     gap: 7px;
     padding-inline-start: 12px;
@@ -752,24 +808,30 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   .lookup-tabs .category-icon {
     width: 15px;
     height: 15px;
-    flex: none;
+  }
+  .lookup-chrome .lookup-field > svg {
+    width: 20px;
+    transition:
+      width var(--disclosure-time) var(--ease-out),
+      margin-inline-end var(--disclosure-time) var(--ease-out),
+      opacity var(--disclosure-fade);
   }
   .lookup-chrome .lookup-field:has(input:not(:placeholder-shown)) > svg {
-    display: none;
+    width: 0;
+    margin-inline-end: calc(-1 * var(--reveal-gap));
+    opacity: 0;
   }
   .lookup-recent {
     padding: 12px;
   }
-  .search-page[data-condensed] .lookup-heading {
-    grid-column: 1/-1;
-    grid-row: auto;
-  }
-  .search-page[data-condensed] .lookup-heading :is(h1, .lookup-history) {
-    display: flex;
+  .search-page .lookup-field {
+    transition:
+      background 180ms,
+      box-shadow 180ms,
+      height var(--disclosure-time) var(--ease-out);
   }
   .search-page[data-condensed] .lookup-field {
-    grid-column: 1/-1;
-    grid-row: auto;
+    height: 42px;
   }
 }
 @container (max-width:600px) {
@@ -782,9 +844,18 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   }
   .lookup-heading .lookup-history span {
     font-size: 12px;
+    interpolate-size: allow-keywords;
+    width: max-content;
+    overflow: clip;
+    transition:
+      width var(--disclosure-time) var(--ease-out),
+      margin-inline-end var(--disclosure-time) var(--ease-out),
+      opacity var(--disclosure-fade);
   }
   .search-page[data-condensed] .lookup-history span {
-    display: none;
+    width: 0;
+    opacity: 0;
+    margin-inline-end: -6px;
   }
 }
 @container (max-width:380px) {

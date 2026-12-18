@@ -45,23 +45,12 @@ function blocked(info: Info) {
   )
 }
 
-function recording(t: Local, purpose: Purpose, external: boolean): Recording | undefined {
+function recording(t: Local, external: boolean): Recording | undefined {
   const meta = t.remote
-  if (
-    !meta ||
-    t.video ||
-    t.path ||
-    playbackRestricted(t) ||
-    blocked(meta) ||
-    meta.suggestion ||
-    meta.programId
-  )
-    return
+  if (!meta || t.video || t.path || playbackRestricted(t) || meta.suggestion || meta.programId) return
   const source = t.source
   if (source !== 'KG' && source !== 'FS' && !external) return
-  if (purpose === 'play') checkAccess(meta, purpose)
   const id = String(meta.id || '')
-  if (source !== 'KW' && Number(meta.payPlay)) return
   if (source === 'KG') {
     const hash = String(meta.hash || id)
     if (/^[a-f0-9]{32}$/i.test(hash)) return { source, id: hash }
@@ -71,38 +60,11 @@ function recording(t: Local, purpose: Purpose, external: boolean): Recording | u
   if ((source === 'NC' || source === 'KW') && /^[1-9]\d{0,21}$/.test(id)) return { source, id }
 }
 
-// A playable URL is not a download grant. In particular, saved tracks with
-// only an ID cannot borrow permissions from a previous playback or another song.
-async function downloadAllowed(
-  meta: Info,
-  { source, id }: Recording,
-  quality: MediaQuality,
-  signal: AbortSignal
-) {
-  checkAccess(meta, 'download')
-  const flags = [meta.canDownload, meta.allowDownload, meta.can_download, meta.download, meta.isDownload]
-  if (Number(meta.payDown) || flags.some((v) => v != null)) return explicitDownload(meta)
-  switch (source) {
-    case 'NC':
-      return (
-        Array.isArray(meta.downloadRates) &&
-        typeof quality === 'number' &&
-        meta.downloadRates.includes(quality === 192000 ? 320000 : quality)
-      )
-    case 'QQ':
-      return meta.publicDownloadMid === id && meta.payDown === 0 && meta.payPlay === 0
-    case 'KG':
-      return meta.publicHash === id && meta.privilege === 0
-    case 'FS': {
-      if (meta.downloadPage !== true) return false
-      // The download button can exist even if the author has disabled it.
-      const [kind, key] = id.split('_')
-      const page = await body('https://5sing.kugou.com/' + kind + '/' + key + '.html', signal)
-      return /<em>\s*下载设置[：:]\s*<\/em>\s*免费下载\s*<\/li>/i.test(page)
-    }
-    default:
-      return false
-  }
+// 5sing also exposes a current, per-recording download decision on the song page.
+async function fiveSingDownload(id: string, signal: AbortSignal) {
+  const [kind, key] = id.split('_')
+  const page = await body('https://5sing.kugou.com/' + kind + '/' + key + '.html', signal)
+  return /<em>\s*下载设置[：:]\s*<\/em>\s*免费下载\s*<\/li>/i.test(page)
 }
 
 function requests({ source, id }: Recording, quality: MediaQuality, purpose: Purpose): Request[] {
@@ -293,23 +255,16 @@ export async function* musicdlLinks(
   matched = false
 ) {
   signal.throwIfAborted()
-  const r = recording(track, purpose, external)
+  const r = recording(track, external)
   if (!r) return
-  // Kuwo's four digits describe individual quality tiers. Avoid requesting a flagged tier.
-  if (r.source === 'KW') {
-    const mask = String(track.remote?.payPlay || '0000')
-    if (!/^[01]{3}0$/.test(mask)) return
-    if ((typeof quality === 'string' || quality >= 999000) && mask[1] === '1') quality = 320000
-    if ((quality === 320000 || quality === 192000) && mask[2] === '1') quality = 128000
-  }
   // QQ has a single fallback. It can take several seconds even for a
   // successful reply. The player's and download manager's deadlines still win.
   const budget = AbortSignal.any([signal, AbortSignal.timeout(r.source === 'QQ' ? 8000 : 3200)])
   const seen = new Set<string>()
   let count = 0
-  if (purpose === 'download') {
+  if (purpose === 'download' && r.source === 'FS') {
     try {
-      if (!(await downloadAllowed(track.remote!, r, quality, budget))) return
+      if (!(await fiveSingDownload(r.id, budget))) return
     } catch {
       signal.throwIfAborted()
       return
@@ -354,6 +309,16 @@ export async function* musicdlLinks(
     if (budget.aborted) return
     const data = reply.data != null ? obj(reply.data) : reply
     if (!matches(r, reply, track, purpose) || (data !== reply && !matches(r, data, track, purpose)))
+      continue
+    // The KG request explicitly selects download mode. Generic playback-only
+    // resolvers must confirm download availability in their own response.
+    if (
+      purpose === 'download' &&
+      r.source !== 'KG' &&
+      r.source !== 'FS' &&
+      !explicitDownload(reply) &&
+      !explicitDownload(data)
+    )
       continue
     for (const raw of candidates(r.source, data, quality)) {
       if (typeof raw !== 'string' || !raw || raw.length > 8192) continue

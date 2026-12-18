@@ -109,7 +109,7 @@ export async function podcastPage(album: string, page: number, reverse: boolean,
       metadata(
         remoteTrack('XM', t.id, t.title, feed.author, feed.title, t.duration),
         t.image || feed.image,
-        { releaseId: album, canDownload: 0, publicFeed: true }
+        { releaseId: album, publicFeed: true }
       )
     )
   return playlistPage({ items: [], songs }, page, items.length)
@@ -136,8 +136,6 @@ export async function program(id: string, signal: AbortSignal) {
     track.coverPath || album.coverPath,
     {
       releaseId: album.albumId,
-      isPaid: track.isPaid,
-      canDownload: track.canDownload ?? 0,
       playCount: track.playCount,
       credits: artist ? [{ id: track.anchorUid, name: artist }] : undefined
     }

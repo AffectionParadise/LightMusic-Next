@@ -207,6 +207,42 @@ main.light {
 :is(.popup-menu, .menu-exit) .menu-check {
   margin-left: auto;
 }
+.menu-switch {
+  flex: none;
+  margin-left: auto;
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 28%, var(--base));
+  transition: background-color .18s;
+}
+.menu-switch::after {
+  content: '';
+  display: block;
+  margin: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--fg);
+  transition: transform .21s ease-out;
+}
+[aria-checked='true'] > .menu-switch {
+  background: var(--accent);
+}
+[aria-checked='true'] > .menu-switch::after {
+  transform: translateX(12px);
+  background: var(--base);
+}
+@media (forced-colors: active) {
+  .menu-switch {
+    forced-color-adjust: none;
+    outline: 1px solid ButtonText;
+    background: ButtonFace;
+    --fg: ButtonText;
+    --base: HighlightText;
+    --accent: Highlight;
+  }
+}
 :is(.popup-menu, .menu-exit) hr {
   border: none;
   border-top: 1px solid var(--line);
@@ -314,27 +350,6 @@ main.light {
   white-space: nowrap;
   overflow: hidden;
 }
-.track-badges .bound-mv {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 23px;
-  height: 15px;
-  padding: 0 3px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 650;
-  line-height: 1;
-}
-.track-badges .bound-mv:is(:hover, :focus-visible) {
-  color: var(--accent);
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  outline-offset: -2px;
-}
 .quality-unknown {
   display: inline-flex;
   align-items: center;
@@ -440,12 +455,6 @@ main.light {
   width: 19px;
   height: 19px;
 }
-.item .number .hoverPlay {
-  display: none;
-}
-.item:hover .number .hoverPlay {
-  display: block;
-}
 .item.current:not(.selected, :hover) {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
@@ -545,7 +554,7 @@ main.light {
   }
 }
 @container dock (max-width: 1120px) {
-  .playback-bar:not(.sidecontrols) .right .volume input {
+  .playback-bar:not(.sidecontrols) .right .volume input[type='range'] {
     display: none;
     transition:
       opacity 140ms,
@@ -563,7 +572,7 @@ main.light {
     max-width: none;
     height: 27px;
   }
-  .playback-bar:not(.sidecontrols) .right .volume:is(:hover, :focus-within) input {
+  .playback-bar:not(.sidecontrols) .right .volume:is(:hover, :focus-within) input[type='range'] {
     display: block;
     opacity: 1;
     translate: 0 0;
@@ -719,7 +728,7 @@ main:has(.popup-layer .backdrop) .toast {
 }
 .segments button[aria-pressed='true'],
 .segments button[aria-pressed='true']:hover {
-  color: var(--base);
+  color: var(--on-accent);
   font-weight: 600;
 }
 .segments button:focus-visible {

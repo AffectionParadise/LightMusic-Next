@@ -120,9 +120,7 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
         t.coverPath || t.cover || t.albumCoverPath || t.coverSmall || t.coverMiddle || t.coverLarge,
         {
           credits: host ? [{ id: t.anchorUid || t.anchorId || t.uid, name: host }] : undefined,
-          releaseId: t.albumId ?? (album ? term : undefined),
-          isPaid: t.isPaid,
-          canDownload: t.canDownload
+          releaseId: t.albumId ?? (album ? term : undefined)
         }
       )
     })

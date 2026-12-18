@@ -7,6 +7,7 @@ export default {
   order: 18,
   browse: [
     'suggest',
+    'trends',
     'hot',
     'playlist',
     'album',

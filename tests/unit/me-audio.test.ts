@@ -56,10 +56,12 @@ it('checks access and identity before loading any list, even for a public track'
   vi.stubGlobal('fetch', request)
   const t = track()
   await expect(meAudio({ ...t, restricted: true }, 320000, 'play', signal)).rejects.toThrow(NotAvailable)
+  expect(request).not.toHaveBeenCalled()
+  request.mockResolvedValueOnce(metadata({ download: 0 }))
   await expect(
     meAudio({ ...t, remote: { id: '25', download: 0 } }, 320000, 'download', signal)
   ).rejects.toThrow(NotAvailable)
-  expect(request).not.toHaveBeenCalled()
+  expect(request).toHaveBeenCalledTimes(1)
   for (const data of [
     { download: 0 },
     { download: undefined },
@@ -71,7 +73,7 @@ it('checks access and identity before loading any list, even for a public track'
     request.mockResolvedValueOnce(metadata(data))
     await expect(meAudio(t, 128000, 'download', signal)).rejects.toThrow(NotAvailable)
   }
-  expect(request).toHaveBeenCalledTimes(6)
+  expect(request).toHaveBeenCalledTimes(7)
 })
 it('prefers the configured tier, falls back on missing content, and stops on explicit HTTP refusals', async () => {
   const low = 'https://static.missevan.com/audio.m4a'

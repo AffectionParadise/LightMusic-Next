@@ -5,6 +5,7 @@ import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { PlayingMark, TrackBadges } from './TrackBadges'
+import { LinkedMv } from './TrackShortcuts'
 import { TrackLinks } from './TrackLinks'
 import { PlayCount } from './PlayCount'
 import './trackRow.css'
@@ -105,13 +106,11 @@ export function TrackCells({
           }}
         />
         <div>
-          <strong data-tip={t.title}>{t.title}</strong>
-          <TrackBadges
-            track={t}
-            en={en}
-            quality={current ? s.actualQuality : undefined}
-            playMv={remove ? undefined : () => send({ type: 'playMv', id: t.id })}
-          />
+          <span className="track-name">
+            <strong data-tip={t.title}>{t.title}</strong>
+            {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}
+          </span>
+          <TrackBadges track={t} en={en} quality={current ? s.actualQuality : undefined} />
         </div>
       </div>
       {navigate ? (

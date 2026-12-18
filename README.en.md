@@ -1,10 +1,12 @@
 <p align="center">
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img src="resources/logo.png" width="128" height="128" alt="LightMusic" /></a>
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img src="docs/assets/lightmusic.svg" width="100%" alt="LightMusic-Next · A desktop music player for Windows, macOS and Linux" /></a>
 </p>
 
 <h1 align="center">LightMusic-Next</h1>
 
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
+
+<p align="center">One queue for your library and online music. Sing along with word-synced lyrics and revisit your year in sound.</p>
 
 <p align="center">
   <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AffectionParadise/LightMusic-Next?logo=github&amp;label=release&amp;color=167e78" /></a>
@@ -18,24 +20,28 @@
   <a href="https://github.com/AffectionParadise/LightMusic-Next/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/AffectionParadise/LightMusic-Next?label=issues&amp;color=865695" /></a>
 </p>
 
-<p align="center">LightMusic (轻音) brings your local library, online playlists and word-synced lyrics into one desktop player.</p>
-
 <p align="center">
-  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest">Download</a> ·
-  <a href="#user-guide">User guide</a> ·
-  <a href="#settings-reference">Settings</a> ·
-  <a href="#troubleshooting">Troubleshooting</a> ·
-  <a href="#building-from-source">Build</a> ·
+  <a href="https://github.com/AffectionParadise/LightMusic-Next/releases/latest"><strong>Download LightMusic</strong></a>　·　
+  <a href="#screenshot">Gallery</a>　·　
+  <a href="#user-guide">User guide</a>　·　
+  <a href="docs/guides/annual.md#listening-report">Listening report</a>　·　
   <a href="docs/README.md#english">Documentation</a>
 </p>
 
-This repository is the Electron, React and TypeScript edition of [LightMusic for Java](https://github.com/AffectionParadise/LightMusic). The app and executable are named **LightMusic**. The repository and new release archives use **LightMusic-Next**. The player includes its runtime. You can use it without installing Node.js or Java.
+LightMusic-Next is the Electron, React and TypeScript edition of [LightMusic for Java](https://github.com/AffectionParadise/LightMusic). The app is named **LightMusic**. Release archives include the runtime. Extract the archive to get started.
+
+| What would you like to do? | Start here |
+| --- | --- |
+| Play your first track | [Pick a download](#download-and-launch) · [Import local music](#import-local-music) · [Find a playlist](#search-and-save-online-playlists) |
+| Make it yours | [Themes and colors](#themes-and-colors) · [Settings](#settings-reference) · [Shortcuts](#default-keyboard-shortcuts) |
+| Upgrade or get help | [Back up your profile](#data-backups-and-updates) · [Troubleshooting](#troubleshooting) · [Report an issue](#reporting-issues-and-contributing) |
+| Contribute | [Build from source](#building-from-source) · [Project layout](#project-layout) · [AI collaboration guide (中文)](AGENTS.md) |
 
 ## Download and launch
 
 1. Open [Releases](https://github.com/AffectionParadise/LightMusic-Next/releases/latest) and expand **Assets**. Match the end of the filename to your system and CPU.
 2. Download the matching `.sha256` file. Compare the digest with `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux. Back up your profile before upgrading.
-3. Extract the whole archive to a new writable directory. Launch the player, then drop in a local track to test playback before configuring online sources.
+3. Extract the whole archive to a new writable directory. Keep the bundled `resources` folder. A source checkout is unnecessary. Launch the player, then drop in a local track to test playback before configuring online sources.
 
 | System | x64 | ARM64 | Launch |
 | --- | --- | --- | --- |
@@ -49,9 +55,20 @@ Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without
 
 ![Album art and playback controls on the left, with synchronized Japanese lyrics, romanization and translation on the right](docs/screenshots/bad-apple.png)
 
-[Library](docs/screenshots/library.png) · [Search](docs/screenshots/search-sources.png) · [Discover](docs/screenshots/recommend-sources.png) · [Desktop lyrics](docs/screenshots/desktop-follow.png) · [Mini player](docs/screenshots/mini-tools.png) · [Downloads](docs/screenshots/download-center.png)
+<table>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/library.png"><img alt="Local library and playlists" src="docs/screenshots/library.png" /></a></td>
+    <td width="50%"><a href="docs/screenshots/annual.png"><img alt="Listening report with sample data" src="docs/screenshots/annual.png" /></a></td>
+  </tr>
+  <tr>
+    <td><strong>Your collection</strong><br/>Import music, edit tags and put your favorites in a playlist.</td>
+    <td><strong>Listening report</strong><br/>Browse your listening calendar, replay top tracks and design a poster.</td>
+  </tr>
+</table>
 
-Screenshots show sample content across several builds and themes. Track availability, lyrics, quality and download rights vary by provider.
+[Search](docs/screenshots/search-sources.png) · [Discover](docs/screenshots/recommend-sources.png) · [Desktop lyrics](docs/screenshots/desktop-follow.png) · [Mini player](docs/screenshots/mini-tools.png) · [Downloads](docs/screenshots/download-center.png)
+
+Images show several builds and themes. The listening report uses simulated data. Providers determine content and quality availability.
 
 ## Features
 
@@ -64,8 +81,18 @@ Screenshots show sample content across several builds and themes. Track availabi
 | Personalize | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
 | Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, task filters, retries and local playback |
 | Listen elsewhere | Desktop lyrics, mini player, tray controls, public podcasts, Jellyfin and system media controls |
+| Listening report | Compare periods, explore daily to yearly patterns and replay your top tracks, all calculated on this device |
 
 ## User guide
+
+### Listening report
+
+Open **Library → Listening report** and choose a day, week, month, quarter, year, custom range or all time. Use the [date picker](docs/screenshots/listening-dates.png) to select dates across months. Choose **Play my story** to revisit your longest listening day, favorite time of day and top tracks. Back in the report, replay a favorite from the chart or choose **Play top tracks** to start a new queue.
+
+Explore [listening patterns](docs/screenshots/listening-patterns.png) to see how often songs carry over across days. Choose **Create poster** to preview five designs. The brightest point in **Orbit** marks your peak listening time. You can hide the track and artist before saving a 1200 × 1600 PNG. [Preview the story](docs/screenshots/annual-story.png)
+
+> [!NOTE]
+> Totals start with new playback. Older history has no listening dates or durations. Clearing history or setting its limit to zero erases all listening totals. [How it works](docs/guides/annual.md#listening-report) · [Sample poster](docs/screenshots/annual-poster.png)
 
 ### Import local music
 
@@ -79,11 +106,14 @@ For an external drive, scan the library while the drive is available. If paths c
 
 [Search layouts and review (Chinese)](docs/planning/search-ui.md) · [Nine provider searches retested](docs/reports/search-recovery.md) · [Search interactions, provider checks and timing results (Chinese)](docs/reports/search-refactor.md)
 
-- **Search** works best for known titles. Choose the category before the provider. NetEase songs and programs have separate searches. Lyric results highlight the matching words. Artist, album and host links open their pages or search by name when an ID is missing.
-- **Discover** groups charts and recommendations by provider. Change the source in the upper right, then open the filter to pick tags. Scroll near the end to request more items where available.
+- **Search** works best for known titles. Choose the category before the provider. NetEase songs and programs have separate searches. Lyric results highlight the matching words. Artist, album and host links open their pages or search by name when an ID is missing. Toggle song play counts in **Settings → Appearance → Window & list**. [Search review and proposals (Chinese)](docs/planning/search-redesign.md)
+- Select **Qishui (汽水音乐)** with an empty search field to see trending terms. Start typing for suggestions. Both suggestions and trending searches must be enabled in **Settings → Search**.
+- **Discover** groups charts and recommendations by provider. Open a chart to see its provider, ID, artwork and available description. Refresh those details independently of the tracks. Change the source in the upper right, then open the filter to pick tags. Scroll near the end to request more items where available.
 - Paste a supported public playlist URL into Search, check the provider and press Enter. For a numeric ID, choose **More → Open by ID → Playlist ID**, select the provider and enter the number. You can also browse public playlists from a profile. Save the playlist itself or copy selected tracks into one of your own lists. `Alt+←` takes you back.
 
 ### Playback, lyrics and downloads
+
+Choose **More actions → Immersive cover** in the standard player to place track details and controls over the artwork. Lyrics stay alongside the cover in wide windows. In a narrow window, switch between **Lyrics** and **Cover** at the top left. [Wide layout](docs/screenshots/immersive-wide.png) · [Narrow layout](docs/screenshots/immersive-autumn.png)
 
 **Find a track.** Open the queue from the playback bar. The four-square button opens the cover browser. Use `Ctrl+F` within either view. Hover over the timeline to preview time and lyrics, release a drag to seek or press `Esc` to cancel. The effects panel has 23 graphic EQ presets. Adjust pitch separately or use tape mode to link pitch and speed. Use the track menu's playback tools to loop a phrase or a chapter.
 
@@ -91,11 +121,13 @@ For an external drive, scan the library while the drive is available. If paths c
 
 **Read and seek.** Scroll, drag or use `Page Up` and `Page Down`. Double-click a line or click its timestamp to seek. Press `Home` to follow the current line again. The default return delay is five seconds. Adjust the offset for a consistent timing error. Word highlighting, translation, romanization and furigana have separate controls.
 
-**Choose a view.** The lyrics menu offers regular lyrics and full-window Folia scenes. Try 52Hz for expanding rings, IronTime for timed sparks or Tune for pixel art. Electron renders the bundled stages locally. Desktop lyrics offer one line, a bilingual layout and a sing-along view with a preview of the following line. Hold `Shift` while dragging for horizontal movement. Unlock a click-through window from the tray or the lyrics menu. [Visualizer credits](third-party/folia/mods/community/sources.json)
+**Set a sleep timer.** In the current track’s More menu, choose Sleep timer. Set a duration, a local time or a count of completed tracks. You can let the current track finish when time runs out. Click the elapsed time to enter a position in seconds, or click the large artwork to zoom, rotate or save the image.
+
+**Choose a view.** The lyrics menu offers regular lyrics and full-window Folia scenes. Use the sliders icon next to a style to preview its controls, then save the settings or apply the style. Try 52Hz for expanding rings, IronTime for timed sparks or Tune for pixel art. Electron renders the bundled stages locally. Desktop lyrics offer one line, a bilingual layout and a sing-along view with a preview of the following line. Hold `Shift` while dragging for horizontal movement. Unlock a click-through window from the tray or the lyrics menu. [Visualizer credits](third-party/folia/mods/community/sources.json)
 
 **Check a recording.** The audio badge shows the actual playback quality when known. To compare versions, open track information and select manual source switching. Check the artist, album, duration and live or studio version. Playback recovery and automatic quality upgrades have separate switches. The player verifies a replacement before handing over.
 
-**Save a file.** The track menu groups comments, downloads and linked videos. In Downloads, filter by status, search by name or artist, sort by column, then select the jobs to retry, cancel or remove. `Shift` selects a range, `Ctrl+A` selects the filtered results and `Esc` clears selection. Double-click a completed, linked audio or video file for local playback. Removing records keeps files by default. Check the confirmation before choosing the trash option. [Batch selection](docs/screenshots/download-center-batch.png) · [Playback and download results](docs/reports/resolver-parity.md)
+**Save a file.** The track menu groups comments, downloads and linked videos. Click **MV** next to a song title to play the video, or right-click it for playback and download options. In Downloads, filter by status, search by name or artist, sort by column, then select the jobs to retry, cancel or remove. `Shift` selects a range, `Ctrl+A` selects the filtered results and `Esc` clears selection. Double-click a completed, linked audio or video file for local playback. Removing records keeps files by default. Check the confirmation before choosing the trash option. [Batch selection](docs/screenshots/download-center-batch.png) · [Playback and download results](docs/reports/resolver-parity.md) · [Lossless playback and download tests](docs/reports/download-parity.md)
 
 ### Themes and colors
 
@@ -125,6 +157,7 @@ Search Settings by label and select a result to jump to it. Use the information 
 | Engine | Buffer history, negotiated output, codecs, events and track tools |
 | About | Project links and manual updates |
 | Shortcuts | Enable, remap or reset in-app bindings |
+| Developer | Inspect the runtime, check key resource files, copy diagnostics or open DevTools and engine diagnostics |
 
 ### Default keyboard shortcuts
 

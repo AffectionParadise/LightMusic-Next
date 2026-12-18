@@ -22,16 +22,13 @@ async function sodaSearchFallback(term: string, page: number, signal: AbortSigna
   const list = field(response, 'data', 'list')
   if (!Array.isArray(list)) throw Error('schema')
   return rowsOf(list.slice((page - 1) * 30, Math.min(200, page * 30))).flatMap((t) => {
-    const author = obj(t.author_info),
-      flags = obj(t.qishui_label_info)
+    const author = obj(t.author_info)
     return metadata(
       remoteTrack('QS', t.item_id, t.title, author.name, t.collection_name, t.duration),
       sodaCover(t),
       {
         playCount: providerPlays(t),
-        credits: credits([author], 'user_id'),
-        onlyVipPlay: flags.only_vip_playable,
-        onlyVipDownload: flags.only_vip_download
+        credits: credits([author], 'user_id')
       }
     )
   })
@@ -87,9 +84,7 @@ export function decode(data: unknown): Local[] {
       playCount: providerPlays(track),
       qualityType: catalogueQuality('QS', track),
       credits: credits(track.artists),
-      releaseId: obj(track.album).id,
-      onlyVipPlay: obj(track.label_info).only_vip_playable,
-      onlyVipDownload: obj(track.label_info).only_vip_download
+      releaseId: obj(track.album).id
     })
   })
 }

@@ -233,6 +233,32 @@ try {
   assert.equal(readdirSync(target).length, 3)
   assert.ok(readFileSync(audioPath).equals(tagged))
   console.log('PASS automatic rename, unavailable cover, lyrics disabled and original file preserved')
+  const webp = await w.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 32
+    canvas.height = 26
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#0484ab'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/webp')
+  })
+  assert.match(webp, /^data:image\/webp;base64,/)
+  await app.evaluate((_, payload) => {
+    globalThis.fetch = async (url, init) =>
+      String(url).includes('kgimg.com')
+        ? new Response(Buffer.from(payload, 'base64'), { headers: { 'content-type': 'image/webp' } })
+        : globalThis.fixtureFetch(url, init)
+  }, webp.split(',')[1])
+  await send({ type: 'download', id })
+  const withWebp = await completedDownload(w)
+  const output = join(target, withWebp.fileName)
+  const { common: converted } = await parseFile(output)
+  assert.equal(converted.picture?.[0].format, 'image/png')
+  assert.equal(converted.title, common.title)
+  const png = Buffer.from(converted.picture[0].data)
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [32, 26])
+  assert.equal(payloadHash(readFileSync(output)), frames)
+  console.log('PASS WebP decoded to embedded PNG, dimensions and unchanged audio verified')
   console.log(
     'PASS synthetic FLAC',
     job.bytes,

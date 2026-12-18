@@ -10,12 +10,14 @@ import { testWidgets } from './widgets.mjs'
 import { testDesktop } from './desktop-ui.mjs'
 import { testComponents } from './components.mjs'
 import { testMini } from './mini-ui.mjs'
+import { testListeningControls } from './listening-controls.mjs'
 import { testForms } from './forms.mjs'
 import { spectrumTrack, testSpectrum } from './spectrum-ui.mjs'
 import { testVocalParts } from './lyric-vocals-ui.mjs'
 import { testLyrics } from './lyrics-ui.mjs'
 import { testSurfaces } from './surfaces.mjs'
 import { testGuide, testPlayerUi } from './player-ui.mjs'
+import { testImmersiveCover } from './immersive-cover.mjs'
 import { testTray } from './tray-ui.mjs'
 import { testSettings } from './settings-ui.mjs'
 
@@ -71,6 +73,18 @@ withCover(track, 'abstractLandscape')
 withCover(second, 'autumn')
 const covers = process.argv.includes('--cover-picker')
 const paths = [track + '.wav', second + '.wav']
+const immersive = process.argv.includes('--immersive')
+if (immersive) {
+  writeFileSync(
+    second + '.lrc',
+    '[00:00]风吹过山口\n[00:06]松林在身后轻轻摇晃\n[00:12]你指向远处的云\n' +
+      '[00:17]夕阳落在你的肩上\n[00:22]把影子拉得很长\n[00:28]沿着小路回家\n[00:34]一路都是秋天'
+  )
+  const bare = join(dir, '没有封面 · ' + '长标题测试'.repeat(6) + '.wav')
+  header.writeUInt32LE(36 + pcm.length, 4)
+  writeFileSync(bare, Buffer.concat([header, pcm]))
+  paths.push(bare)
+}
 if (covers) {
   const pictures = readdirSync('resources/theme/images').filter((f) => f.endsWith('.jpg'))
   for (let i = 0; i < 16; i++) {
@@ -150,10 +164,10 @@ try {
   const playerUi = process.argv.includes('--player-ui')
   if (playerUi) await testGuide({ w, click, snap })
   else await click('添加歌曲文件')
-  if (playerUi || covers || process.argv.includes('--media-tools')) {
+  if (playerUi || covers || immersive || process.argv.includes('--media-tools')) {
     await w.locator('[data-track="晚风来信"]').waitFor()
     const id = Object.values((await read()).tracks).find((t) => t.title === '晚风来信').id
-    const selected=process.argv.includes('--media-tools')?Object.keys((await read()).tracks):[id]
+    const selected = immersive || process.argv.includes('--media-tools') ? Object.keys((await read()).tracks) : [id]
     const writing = send({ type: 'tags', ids: selected, patch: { artist: '林屿', album: '山海之间' } })
     await answerPrompt(w, 'edit')
     await writing
@@ -165,7 +179,11 @@ try {
   await w.waitForTimeout(1100)
   await w.mouse.move(20, 24)
   await snap('library')
-  if (process.argv.includes('--media-tools')) {
+  if (immersive) {
+    await testImmersiveCover({ app, w, click, snap, shots, send, read })
+  } else if (process.argv.includes('--listening-controls')) {
+    await testListeningControls({w,click,send,read,snap})
+  } else if (process.argv.includes('--media-tools')) {
     await w.locator('.dock-card .track-more').click()
     await w.getByRole('menuitem',{name:'播放工具'}).click()
     const panel=w.getByRole('dialog',{name:'播放工具'})

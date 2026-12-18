@@ -1,40 +1,113 @@
-import { expect, it, vi } from 'vitest'
-import { currentDownload } from '../../src/services/media/downloadAccess'
+import { afterEach, expect, it, vi } from 'vitest'
+import { sameDownloadFile } from '../../src/services/media/downloadAccess'
 import { remoteTrack } from '../../src/services/media/remote'
-import { checkCatalogue } from '../../src/services/media/mediaPolicy'
+import { checkCatalogue, NotAvailable } from '../../src/services/media/mediaPolicy'
+import { deliveredSource, qualityLabel, stream } from '../../src/services/online'
+import { deniesTrackDownload, playbackRestricted } from '../../src/shared/access'
+import { songChannels } from '../../src/shared/sources'
 
-it.each(['KW', 'QQ'])(
-  'only refreshes stale %s tier hints on affirmative same-ID download decisions',
-  async (source) => {
+afterEach(() => vi.unstubAllGlobals())
+
+const legacy = {
+  payPlay: '1111',
+  payDown: '1111',
+  download: '0',
+  canDownload: false,
+  allowDownload: false,
+  onlyVipPlay: true,
+  onlyVipDownload: true,
+  privilege: 10,
+  fee: 1,
+  isPaid: true,
+  isVip: 1,
+  payType: 2,
+  needPay: true,
+  publicHash: 'old',
+  downloadRates: []
+}
+it.each([...new Set([...songChannels, 'ME', 'XM'])])(
+  'ignores saved catalogue flags for %s without confusing a different file with this one',
+  (source) => {
     const t = remoteTrack(source, '42', '小熊', '金志文', '小熊', 228)[0]
-    t.remote = { ...t.remote, payDown: source === 'KW' ? '1111' : 1, download: 0, releaseId: '77' }
-    const hit = {
-      ...t,
-      remote: { ...t.remote, download: 1, payDown: source === 'KW' ? '1100' : 0, publicDownloadMid: '42' }
+    Object.assign(t.remote!, legacy)
+    const proof = { source, id: '42', seconds: 228 }
+    expect(playbackRestricted(t)).toBe(false)
+    expect(deniesTrackDownload(t)).toBe(false)
+    expect(() => checkCatalogue(t, 'play')).not.toThrow()
+    expect(() => checkCatalogue(t, 'download')).not.toThrow()
+    expect(sameDownloadFile(t, proof)).toBe(true)
+    for (const override of [{ id: '43' }, { source: 'other' }, { seconds: 248 }])
+      expect(sameDownloadFile(t, { ...proof, ...override })).toBe(false)
+    for (const invalid of [{ suggestion: true }, { isTrial: true }, { previewOnly: 1 }, { isDrm: true }])
+      expect(sameDownloadFile({ ...t, remote: { ...t.remote, ...invalid } }, proof)).toBe(false)
+    expect(t.remote).toMatchObject(legacy)
+  }
+)
+
+it.each(['cold', 'playing', 'resume', 'denied', 'preview'])(
+  'requests the original Kuwo file for 小熊 without a catalogue lookup (%s)',
+  async (mode) => {
+    const t = remoteTrack('KW', '676689898', '小熊 (依然依然)', '金志文', '小熊 (依然依然)', 228)[0]
+    Object.assign(t.remote!, { payPlay: '1100', payDown: '1111', download: '0' })
+    const signal = AbortSignal.timeout(4000)
+    const requests: string[] = []
+    vi.stubGlobal('fetch', async (input: string | URL, options: RequestInit) => {
+      const url = new URL(input)
+      requests.push(url.hostname)
+      if (url.hostname === 'mobi.kuwo.cn') {
+        expect(url.searchParams.get('br')).toBe('320kmp3')
+        expect(url.searchParams.get('rid')).toBe('676689898')
+        return Response.json({
+          code: 200,
+          data: {
+            rid: '676689898',
+            duration: 228,
+            bitrate: 320,
+            url: 'https://cdn.kuwo.cn/song.mp3',
+            canDownload: mode !== 'denied',
+            isTrial: mode === 'preview'
+          }
+        })
+      }
+      const range = new Headers(options.headers).get('range')
+      const offset = range === 'bytes=1024-' ? 1024 : 0
+      const bytes = 228 * 40000
+      const body = Buffer.alloc(bytes - offset)
+      body.write('ID3')
+      return new Response(body, {
+        status: range ? 206 : 200,
+        headers: {
+          'content-type': 'audio/mpeg',
+          'content-length': String(body.length),
+          ...(range ? { 'content-range': 'bytes ' + offset + '-' + (bytes - 1) + '/' + bytes } : {})
+        }
+      })
+    })
+    if (mode === 'playing')
+      await (await stream(t, 'bytes=0-', signal, 320000, 'play', true, true)).body?.cancel()
+    const pending = stream(
+      t,
+      mode === 'resume' ? 'bytes=1024-' : null,
+      signal,
+      320000,
+      'download',
+      false,
+      true
+    )
+    if (mode === 'denied' || mode === 'preview') {
+      await expect(pending).rejects.toBeInstanceOf(NotAvailable)
+      expect(requests).toEqual(['mobi.kuwo.cn'])
+      return
     }
-    const s = AbortSignal.timeout(5000)
-    expect(() => checkCatalogue(t, 'download')).toThrow()
-    const updated = await currentDownload(t, s, async () => [hit])
-    expect(() => checkCatalogue(updated, 'download')).not.toThrow()
-    const missingRelease = { ...t, remote: { ...t.remote, releaseId: '0' } }
-    const verified = await currentDownload(missingRelease, s, async () => [hit])
-    expect(() => checkCatalogue(verified, 'download')).not.toThrow()
-    expect(() => checkCatalogue(t, 'download')).toThrow()
-    for (const override of [
-      { id: '43' },
-      { releaseId: '88' },
-      { previewOnly: 1 },
-      { suggestion: true },
-      { canDownload: false },
-      { payDown: 1 }
-    ]) {
-      expect(
-        await currentDownload(t, s, async () => [{ ...hit, remote: { ...hit.remote, ...override } }])
-      ).toBe(t)
-    }
-    expect(await currentDownload(t, s, async () => [{ ...hit, duration: 248 }])).toBe(t)
-    const lookup = vi.fn(async () => [hit])
-    await currentDownload({ ...t, remote: { ...t.remote, forbidDownload: 1 } }, s, lookup)
-    expect(lookup).not.toHaveBeenCalled()
+    const result = await pending
+    expect(deliveredSource(t, result)).toBe('KW')
+    if (mode === 'resume') expect(result.status).toBe(206)
+    else expect(qualityLabel(t, result)).toContain('320 kbps')
+    await result.body?.cancel()
+    expect(requests).toEqual([
+      'mobi.kuwo.cn',
+      'cdn.kuwo.cn',
+      ...(mode === 'playing' ? ['cdn.kuwo.cn'] : [])
+    ])
   }
 )

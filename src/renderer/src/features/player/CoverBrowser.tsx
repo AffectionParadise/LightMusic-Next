@@ -1,3 +1,5 @@
+import { Reveal } from '../../ui/Disclosure'
+import { imageAction } from '../../ui/ResourceTools'
 import { largeCover } from '../../../../shared/picture'
 import { rubyText } from '../lyrics/RubyText'
 import {
@@ -424,6 +426,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
       <div className="browse-hero">
         {t && (
           <div
+            {...imageAction(t.cover,t.title,en)}
             className="browse-art"
             ref={hero}
             key={s.current}
@@ -476,17 +479,19 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
                   controls.current?.first(e.key === 'Enter')
                 }}
               />
-              {query && (
-                <button
-                  aria-label={en ? 'Clear search' : '清空搜索'}
-                  onClick={() => {
-                    search('')
-                    input.current?.focus()
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              )}
+              <Reveal mode="inline">
+                {query && (
+                  <button
+                    aria-label={en ? 'Clear search' : '清空搜索'}
+                    onClick={() => {
+                      search('')
+                      input.current?.focus()
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </Reveal>
             </div>
             {t && (
               <button

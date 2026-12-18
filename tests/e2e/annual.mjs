@@ -1,0 +1,648 @@
+import { _electron as electron } from 'playwright'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+  copyFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import assert from 'node:assert/strict'
+import { answerPrompt } from '../helpers/decision.mjs'
+
+const dir = mkdtempSync(join(tmpdir(), 'lm-annual-'))
+const output = resolve('.scratch/runs/annual')
+mkdirSync(output, { recursive: true })
+const env = { ...process.env, LIGHTMUSIC_PROFILE: dir }
+delete env.ELECTRON_RUN_AS_NODE
+const wave = Buffer.alloc(44 + 44100 * 2 * 18)
+wave.write('RIFF')
+wave.writeUInt32LE(wave.length - 8, 4)
+wave.write('WAVEfmt ', 8)
+wave.writeUInt32LE(16, 16)
+wave.writeUInt16LE(1, 20)
+wave.writeUInt16LE(1, 22)
+wave.writeUInt32LE(44100, 24)
+wave.writeUInt32LE(88200, 28)
+wave.writeUInt16LE(2, 32)
+wave.writeUInt16LE(16, 34)
+wave.write('data', 36)
+wave.writeUInt32LE(wave.length - 44, 40)
+for (let i = 44; i < wave.length; i += 2) wave.writeInt16LE(Math.round(1200 * Math.sin(i * 0.04)), i)
+const year = new Date().getFullYear()
+const tracks = [
+  '入海之前',
+  '光落在你肩上',
+  '暮色航线',
+  '远山来信',
+  '午夜的蓝',
+  '风吹过北岸',
+  '岛屿之春',
+  'Between the Lines',
+  '一场很长很长很长很长很长很长很长很长很长很长的梦',
+  '无声'
+].map((title, i) => {
+  const path = join(dir, i + '.wav')
+  writeFileSync(path, wave)
+  return {
+    id: 't' + i,
+    title,
+    path,
+    artist: ['晚川', '南方来客', '薄雾乐队', '晚川', 'Indigo Lake', '北野', '林屿', 'Mira', '长风', ''][i],
+    album: '',
+    duration: 18,
+    format: 'WAV'
+  }
+})
+const ids = tracks.map((x) => x.id)
+const lists = [
+  { id: 'local', kind: 'local', title: '本地音乐', ids },
+  { id: 'liked', kind: 'collection', title: '我的收藏', ids: [] }
+]
+const listening = tracks.map(({ id, title, artist }, i) => {
+  const slots = {}
+  for (let month = 0; month < 12; month++) {
+    for (let d = 1; d <= [13, 15, 22, 11, 18, 20, 23, 27, 16, 20, 24, 12][month]; d++) {
+      const period = [3, 3, 1, 2, 0, 1, 3, 2, 3][(month + i + d) % 9]
+      const k = (Date.UTC(year, month, d) / 86400000) * 4 + period
+      if ((d + month) % 5 === 1 && i > 0) continue
+      slots[k] = Math.round(
+        (11 - i) * [48, 54, 63, 58, 48, 65, 49, 82, 45, 61, 60, 54][month] * 1000 * (d % 3 === 0 ? 1.1 : 1)
+      )
+    }
+  }
+  if (!i) slots[(Date.UTC(year - 1, 0, 9) / 86400000) * 4] = 345000
+  return { id, title, artist, slots }
+})
+writeFileSync(
+  join(dir, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    lists,
+    history: ids,
+    listening,
+    data: Object.fromEntries(tracks.map((t) => [t.id, t])),
+    prefs: { language: 'zh', rememberLibraryPage: true }
+  })
+)
+const launch = () => electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+let app = await launch()
+const errors = []
+async function mainWindow() {
+  const page = await app.firstWindow()
+  page.setDefaultTimeout(12000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.waitForSelector('main')
+  return page
+}
+let finished = false
+try {
+  let w = await mainWindow()
+  const size = async (width, height) =>
+    app.evaluate(
+      ({ BrowserWindow }, [x, y]) =>
+        BrowserWindow.getAllWindows()
+          .find((b) => b.webContents.getURL().includes('index.html'))
+          .setSize(x, y),
+      [width, height]
+    )
+  const send = (c) => w.evaluate((c) => window.light.send(c), c)
+  const data = () => w.evaluate((y) => window.light.listeningReport(y), year)
+  const screenshot = async (name) => {
+    await w.waitForTimeout(750)
+    await w.screenshot({ path: join(output, name + '.png') })
+    const overflow = await w
+      .locator(
+        '.report-insights,.insight-summary,.annual,.annual-head,.annual-panels,.annual-heading,.annual-trends,.annual-top,.annual-hero .annual-facts,.report-range,.report-pager,.date-picker,.date-inputs,.date-pages,.date-footer,.report-weekdays'
+      )
+      .evaluateAll((nodes) =>
+        nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className)
+      )
+    assert.deepEqual(overflow, [])
+  }
+  await size(1280, 900)
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await w.getByRole('button', { name: '听歌报告', exact: true }).click()
+  await w.locator('.annual-total').waitFor()
+  const original = await data()
+  assert.equal(original.count, 10)
+  assert.equal(original.streak, 27)
+  await screenshot('annual')
+  const makePoster = w.locator('.annual-save')
+  const posterCard = makePoster.locator('.poster-mark i')
+  await makePoster.hover()
+  await w.waitForFunction(
+    () => new DOMMatrix(getComputedStyle(document.querySelector('.poster-mark i')).transform).m42 < -1.9
+  )
+  await w.mouse.move(50, 50)
+  const dateControl = w.locator('.report-date')
+  const picker = w.locator('dialog.date-picker[open]')
+  const cell = (value) => picker.locator('[data-cell="' + value + '"]')
+  const customControl = w.locator('[data-range=custom]')
+  const openDates = async (control = dateControl) => {
+    await control.click()
+    await picker.waitFor()
+  }
+  const checkFocus = async (control = dateControl) => {
+    await picker.waitFor({ state: 'hidden' })
+    assert.ok(await control.evaluate((el) => el === document.activeElement))
+  }
+  const selectYear = async (y) => {
+    await openDates()
+    if (!(await cell(y).count()))
+      await picker
+        .locator('.date-header button')
+        .nth(y < year ? 0 : 1)
+        .click()
+    await cell(y).click()
+    await checkFocus()
+  }
+  const checkCalendar = async (name) => {
+    await screenshot(name)
+    assert.ok(
+      await picker.evaluate((el) => {
+        const b = el.getBoundingClientRect()
+        return (
+          b.left >= 0 &&
+          b.right <= innerWidth &&
+          b.top >= 0 &&
+          b.bottom <= innerHeight &&
+          el.scrollHeight <= el.clientHeight + 1
+        )
+      })
+    )
+  }
+  await openDates()
+  await checkCalendar('picker-year')
+  assert.ok(await cell(year).evaluate((el) => el === document.activeElement))
+  await w.keyboard.press('ArrowLeft')
+  assert.ok(await cell(year - 1).evaluate((el) => el === document.activeElement))
+  await w.keyboard.press('Escape')
+  await checkFocus()
+  assert.match(await dateControl.innerText(), new RegExp(String(year)))
+  assert.equal(original.breakdown.firstTracks, 9)
+  assert.equal(original.breakdown.repeatedTracks, 10)
+  await w.locator('.insight-bars button').first().click()
+  assert.match(await w.locator('.insight-detail').innerText(), /Q1/)
+  const metrics = w.getByRole('group', { name: '对比指标' })
+  const selectedBar = w.locator('.insight-bars button[aria-pressed=true]')
+  const rails = await w
+    .locator('.insight-bars button i')
+    .evaluateAll((els) => els.map((el) => el.clientWidth))
+  assert.ok(Math.max(...rails) - Math.min(...rails) <= 1)
+  const quarters = original.breakdown.segments
+  const peakAvg = quarters.reduce((best, s) => (s.ms / s.days > best.ms / best.days ? s : best))
+  await metrics.getByRole('button', { name: '听歌日均' }).press('Space')
+  assert.equal(await selectedBar.textContent(), 'Q' + (peakAvg.label + 1))
+  assert.ok(
+    (await w.locator('.insight-detail').innerText()).includes(
+      '日均 ' + Math.floor(peakAvg.ms / peakAvg.days / 60000) + ' 分钟'
+    )
+  )
+  await metrics.getByRole('button', { name: '曲目数' }).click()
+  assert.match(await selectedBar.getAttribute('aria-label'), /10 首/)
+  await metrics.getByRole('button', { name: '总时长' }).click()
+  assert.match(await selectedBar.getAttribute('aria-label'), /分钟/)
+  const story = w.locator('dialog.year-story[open]')
+  const chapter = async (n) => {
+    await w.locator('.year-story[open][data-page="' + n + '"]').waitFor()
+    assert.equal(await story.locator('.story-steps button').nth(n).getAttribute('aria-current'), 'step')
+  }
+  const captureStory = async (name) => {
+    await w.waitForTimeout(1700)
+    await screenshot(name)
+    assert.equal(await story.locator('.story-viewport').count(), 1)
+    assert.ok(
+      await story.locator('.story-viewport').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)
+    )
+    const overflow = await story
+      .locator('.story-viewport,.story-steps,.story-copy,.story-nav')
+      .evaluateAll((nodes) =>
+        nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className)
+      )
+    assert.deepEqual(overflow, [])
+  }
+  await w.locator('.annual-begin').click()
+  await chapter(0)
+  await story.getByRole('button', { name: '暂停回顾' }).click()
+  assert.equal(await story.getAttribute('data-paused'), 'true')
+  await captureStory('story')
+  assert.equal(await story.locator('.orbit-days line').count(), original.daily.length)
+  const active = story.locator('[aria-current] i')
+  assert.equal(await active.evaluate((el) => el.getAnimations()[0].playState), 'paused')
+  await story.getByRole('button', { name: '继续回顾' }).click()
+  await chapter(1)
+  await story.getByRole('button', { name: '暂停回顾' }).click()
+  assert.equal(await story.locator('.year-calendar rect').count(), original.daily.length)
+  await captureStory('calendar')
+  await w.keyboard.press('ArrowRight')
+  await chapter(2)
+  await captureStory('dial')
+  await story.getByRole('button', { name: '下一章' }).click()
+  await chapter(3)
+  await captureStory('patterns')
+  assert.equal(await story.locator('.story-segments strong').count(), 4)
+  await w.keyboard.press('ArrowRight')
+  await chapter(4)
+  await captureStory('songs')
+  await w.keyboard.press('ArrowLeft')
+  await chapter(3)
+  await w.keyboard.press('ArrowLeft')
+  await chapter(2)
+  await w.emulateMedia({ reducedMotion: 'reduce' })
+  await w.locator('.year-story[data-still="true"]').waitFor()
+  assert.equal(await story.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  await w.keyboard.press('Escape')
+  await story.waitFor({ state: 'hidden' })
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  assert.ok(await w.locator('.annual-begin').evaluate((el) => el === document.activeElement))
+  assert.deepEqual(await data(), original)
+  await w.locator('.annual-chart button').nth(1).click()
+  assert.match(await w.locator('.annual-bucket').innerText(), /2月/)
+  await w.getByRole('button', { name: '歌手榜' }).click()
+  assert.equal(await w.locator('.annual-top ol li').count(), 8)
+  assert.equal(await w.locator('.report-weekdays li').count(), 7)
+  const poster = join(dir, 'poster.png')
+  // Cancellation must override any suggested path left in the dialog result.
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath, canceled: true })
+  }, poster)
+  await w.locator('.annual-save').click()
+  await chapter(5)
+  await captureStory('studio')
+  await story.locator('.story-save').click()
+  await story.locator('.story-save[aria-busy="false"]').waitFor()
+  assert.ok(await story.locator('.story-save').evaluate((el) => el === document.activeElement))
+  assert.equal(existsSync(poster), false)
+  assert.equal(await story.locator('.annual-notice').innerText(), '')
+  await app.evaluate(
+    ({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ filePath, canceled: false })
+    },
+    join(dir, 'absent', 'poster.png')
+  )
+  await story.locator('.story-save').click()
+  await story.getByText('无法写入，请更换保存位置').waitFor()
+  assert.ok(await story.locator('.story-save').evaluate((el) => el === document.activeElement))
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath, canceled: false })
+  }, poster)
+  await story.locator('.story-save').click()
+  await w.getByText('海报已保存').waitFor()
+  assert.equal(readFileSync(poster).readUInt32BE(16), 1200)
+  assert.equal(readFileSync(poster).readUInt32BE(20), 1600)
+  copyFileSync(poster, join(output, 'poster.png'))
+  const preview = () => story.locator('canvas').evaluate((el) => el.toDataURL().split(',')[1])
+  const orbit = await preview()
+  assert.ok(readFileSync(poster).equals(Buffer.from(orbit, 'base64')))
+  for (const style of ['aurora', 'sea', 'vinyl', 'paper']) {
+    await story.locator('[data-print="' + style + '"]').click()
+    const art = await preview()
+    assert.ok(art !== orbit)
+    writeFileSync(join(output, style + '.png'), Buffer.from(art, 'base64'))
+  }
+  await story.locator('[data-print="orbit"]').click()
+  assert.ok((await preview()) === orbit)
+  await story.locator('canvas').evaluate((canvas) => {
+    const ctx = canvas.getContext('2d')
+    const draw = ctx.fillText.bind(ctx)
+    canvas.labels = []
+    ctx.fillText = (...args) => {
+      canvas.labels.push(args[0])
+      draw(...args)
+    }
+  })
+  const privacy = story.getByRole('checkbox')
+  assert.ok(
+    await privacy.evaluate(
+      (el) => el.clientWidth > el.clientHeight && getComputedStyle(el, '::after').content !== 'none'
+    )
+  )
+  await w.emulateMedia({ forcedColors: 'active' })
+  assert.ok(await privacy.evaluate((el) => getComputedStyle(el, '::after').content !== 'none'))
+  await privacy.focus()
+  await w.keyboard.press('Space')
+  assert.ok(await privacy.isChecked())
+  await w.emulateMedia({ forcedColors: 'none' })
+  const labels = await story.locator('canvas').evaluate((canvas) => canvas.labels.join(' '))
+  assert.match(labels, /每个听歌日/)
+  assert.ok(!labels.includes(original.tracks[0].title) && !labels.includes(original.tracks[0].artist))
+  const hidden = await preview()
+  assert.ok(hidden !== orbit)
+  await story.locator('.story-save').click()
+  await w.getByText('海报已保存').waitFor()
+  assert.ok(readFileSync(poster).equals(Buffer.from(hidden, 'base64')))
+  copyFileSync(poster, join(output, 'private.png'))
+  assert.ok(await story.locator('.story-save').evaluate((el) => el === document.activeElement))
+  await w.keyboard.press('ArrowLeft')
+  await chapter(4)
+  assert.ok(await story.evaluate((el) => el.contains(document.activeElement)))
+  await story.locator('.story-close').click()
+  assert.ok(await w.locator('.annual-save').evaluate((el) => el === document.activeElement))
+  const range = async (kind) => {
+    await w.locator('[data-range="' + kind + '"]').click()
+    await w.locator('[data-range="' + kind + '"][aria-pressed=true]').waitFor()
+  }
+  const checkBars = async (n) => {
+    await w.waitForFunction(
+      (count) => document.querySelectorAll('.annual-chart button').length === count,
+      n
+    )
+  }
+  await range('all')
+  await w
+    .locator('.annual-sub')
+    .getByText(new RegExp(String(year - 1)))
+    .waitFor()
+  assert.equal(await w.locator('.report-compare').count(), 0)
+  await openDates(customControl)
+  assert.equal(await w.locator('[data-range=all]').getAttribute('aria-pressed'), 'true')
+  await w.keyboard.press('Escape')
+  await checkFocus(customControl)
+  assert.equal(await dateControl.count(), 0)
+  await openDates(customControl)
+  const from = w.getByLabel('开始日期'),
+    to = w.getByLabel('结束日期')
+  await from.fill(year + '-08-03')
+  await to.fill(year + '-08-02')
+  const applyDates = picker.locator('.date-apply')
+  assert.ok(await applyDates.isDisabled())
+  await from.fill('2023-02-29')
+  assert.ok(await applyDates.isDisabled())
+  await from.fill('2024-02-29')
+  await to.fill('2024-03-01')
+  assert.ok(await applyDates.isEnabled())
+  assert.match(await picker.getByRole('status').innerText(), /2 天/)
+  for (const n of [30, 7, 90]) {
+    await w.getByRole('button', { name: '近 ' + n + ' 天', exact: true }).click()
+    assert.equal(
+      (Date.parse(await to.inputValue()) - Date.parse(await from.inputValue())) / 86400000,
+      n - 1
+    )
+  }
+  await from.fill(year - 1 + '-12-29')
+  await to.fill(year + '-01-04')
+  await applyDates.click()
+  await checkFocus(customControl)
+  assert.equal(await customControl.getAttribute('aria-pressed'), 'true')
+  await openDates()
+  const january = cell(year + '-01-04')
+  await january.click()
+  assert.ok(await applyDates.isDisabled())
+  await size(734, 564)
+  await w.locator('.date-picker[data-wide=false]').waitFor()
+  assert.ok(await january.evaluate((el) => el === document.activeElement && el.tabIndex === 0))
+  assert.equal(await from.inputValue(), year + '-01-04')
+  await checkCalendar('picker-resize')
+  await w.keyboard.press('ArrowRight')
+  assert.ok(await cell(year + '-01-05').evaluate((el) => el === document.activeElement))
+  await size(1280, 900)
+  await picker.locator('.date-month').nth(1).waitFor()
+  if (!(await cell(year - 1 + '-12-29').count()))
+    await picker.getByRole('button', { name: '向前翻页' }).click()
+  await cell(year - 1 + '-12-29').hover()
+  assert.equal(await picker.locator('[data-preview]').count(), 7)
+  await cell(year - 1 + '-12-29').click()
+  assert.equal(await from.inputValue(), year - 1 + '-12-29')
+  assert.equal(await to.inputValue(), year + '-01-04')
+  assert.equal(await picker.locator('[data-band]').count(), 7)
+  await w.mouse.move(50, 50)
+  await checkCalendar('picker-range')
+  await picker.getByRole('button', { name: '近 30 天' }).click()
+  await w.keyboard.press('Escape')
+  await checkFocus()
+  await checkBars(7)
+  assert.match(await w.locator('.annual-sub').innerText(), /12-29.*01-04/)
+  await screenshot('custom')
+  await w.getByRole('button', { name: '上一周期' }).click()
+  assert.match(await dateControl.innerText(), /12-22.*12-28/)
+  await w.getByRole('button', { name: '下一周期' }).click()
+  assert.match(await dateControl.innerText(), /12-29.*01-04/)
+  await makePoster.click()
+  await chapter(5)
+  await captureStory('custom-poster')
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async (_window, options) => {
+      dialog.posterName = options.defaultPath
+      return { filePath, canceled: false }
+    }
+  }, poster)
+  await story.locator('.story-save').click()
+  await w.getByText('海报已保存').waitFor()
+  assert.equal(
+    await app.evaluate(({ dialog }) => dialog.posterName),
+    'LightMusic-' + (year - 1) + '-12-29_' + year + '-01-04.png'
+  )
+  assert.ok(readFileSync(poster).equals(Buffer.from(await preview(), 'base64')))
+  await story.locator('.story-close').click()
+  await range('month')
+  await openDates()
+  await picker.locator('.date-level').click()
+  if (!(await cell(year).count())) await picker.getByRole('button', { name: '向后翻页' }).click()
+  await cell(year).click()
+  await checkCalendar('picker-month')
+  await cell('8 月').click()
+  await checkFocus()
+  await w
+    .locator('.annual-sub')
+    .getByText(/08-01.*08-31/)
+    .waitFor()
+  await checkBars(31)
+  await screenshot('month')
+  assert.equal(await w.locator('.insight-bars button').count(), 3)
+  await w.locator('.annual-calendar').scrollIntoViewIfNeeded()
+  await w.locator('.annual').evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await screenshot('month-insights')
+  assert.equal(await w.locator('.annual-calendar rect').count(), 31)
+  await w.locator('.annual').evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await w.getByRole('button', { name: '上一周期' }).click()
+  await w
+    .locator('.annual-sub')
+    .getByText(/07-01.*07-31/)
+    .waitFor()
+  await w.getByRole('button', { name: '下一周期' }).click()
+  await w
+    .locator('.annual-sub')
+    .getByText(/08-01.*08-31/)
+    .waitFor()
+  await range('quarter')
+  await w
+    .locator('.annual-sub')
+    .getByText(/07-01.*09-30/)
+    .waitFor()
+  await screenshot('quarter')
+  await openDates()
+  assert.equal(await cell('Q3').getAttribute('aria-pressed'), 'true')
+  await checkCalendar('picker-quarter')
+  await w.mouse.click(30, 120)
+  await checkFocus()
+  assert.equal(await w.locator('.insight-bars button').count(), 3)
+  await openDates()
+  await cell('Q2').click()
+  await checkFocus()
+  await w
+    .locator('.annual-sub')
+    .getByText(/04-01.*06-30/)
+    .waitFor()
+  await range('month')
+  await openDates()
+  await picker.getByRole('button', { name: '输入日期' }).click()
+  await picker.getByLabel('定位日期').fill(year + '-08')
+  await w.keyboard.press('Enter')
+  await checkFocus()
+  await w
+    .locator('.annual-sub')
+    .getByText(/08-01.*08-31/)
+    .waitFor()
+  await range('week')
+  await checkBars(7)
+  assert.equal(await w.locator('.insight-bars button').count(), 2)
+  await openDates()
+  await checkCalendar('picker-week')
+  await cell(year + '-08-03').hover()
+  assert.equal(await picker.locator('[data-preview]').count(), 7)
+  await cell(year + '-08-03').click()
+  await checkFocus()
+  await range('day')
+  await openDates()
+  await cell(year + '-08-31').click()
+  await checkFocus()
+  await w.locator('.annual-blank').waitFor()
+  assert.ok(await w.locator('.annual-save').isDisabled())
+  await openDates()
+  await w.keyboard.press('PageDown')
+  assert.ok(await cell(year + '-09-30').evaluate((el) => el === document.activeElement))
+  await w.keyboard.press('PageUp')
+  await checkCalendar('picker-day')
+  await picker.getByRole('button', { name: '输入日期' }).click()
+  const jump = picker.getByLabel('定位日期')
+  await jump.fill(year + '-02-31')
+  assert.ok(await picker.getByRole('button', { name: '应用日期' }).isDisabled())
+  await jump.fill(year + '-08-03')
+  await jump.press('Enter')
+  await checkFocus()
+  await checkBars(4)
+  await screenshot('day')
+  assert.equal(await w.locator('.insight-bars button').count(), 4)
+  assert.equal(await metrics.getByRole('button').count(), 2)
+  await w.locator('.annual-begin').click()
+  await story.getByRole('button', { name: '节奏', exact: true }).click()
+  await chapter(1)
+  await captureStory('day-rhythm')
+  await w.keyboard.press('Escape')
+  await story.waitFor({ state: 'hidden' })
+  await range('year')
+  await selectYear(year - 1)
+  await w.locator('.annual-total strong').getByText('5', { exact: true }).waitFor()
+  await send({ type: 'settings', patch: { language: 'en', reduce: true, appearanceMode: 'light' } })
+  await size(830, 680)
+  await screenshot('compact')
+  await makePoster.hover()
+  assert.equal(await posterCard.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42), 0)
+  await openDates(customControl)
+  await checkCalendar('picker-compact')
+  assert.ok(await picker.locator('[data-cell]:focus').count())
+  assert.equal(await picker.locator('.date-month').count(), 1)
+  assert.equal(await picker.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  await picker.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await checkFocus(customControl)
+  assert.equal(await w.locator('[data-range=year]').getAttribute('aria-pressed'), 'true')
+  assert.match(await dateControl.innerText(), new RegExp(String(year - 1)))
+  await openDates(customControl)
+  await picker.getByRole('button', { name: 'Apply', exact: true }).click()
+  await checkFocus(customControl)
+  await screenshot('compact-custom')
+  await range('year')
+  await selectYear(year - 1)
+  await w.locator('.annual-total strong').getByText('5', { exact: true }).waitFor()
+  await w.locator('.annual-begin').click()
+  await chapter(0)
+  assert.equal(await story.getAttribute('data-still'), 'true')
+  assert.equal(await story.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  await story.getByRole('button', { name: 'Poster', exact: true }).click()
+  await chapter(5)
+  await captureStory('compact-studio')
+  await story.getByRole('button', { name: 'Replay story' }).click()
+  await chapter(0)
+  await w.keyboard.press('Escape')
+  await story.waitFor({ state: 'hidden' })
+  await selectYear(year)
+  await w.locator('.annual-row').last().waitFor()
+  await w.locator('.annual').evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await w.waitForFunction(() => {
+    const rows = document.querySelectorAll('.annual-row')
+    return (
+      rows[rows.length - 1].getBoundingClientRect().bottom <=
+      window.innerHeight -
+        parseFloat(getComputedStyle(document.querySelector('main')).getPropertyValue('--bar-space'))
+    )
+  })
+  await screenshot('compact-ranking')
+  await w.locator('.annual-play').click()
+  await w.waitForFunction(() => Number(document.querySelector('#audio-system').dataset.clock) > 1.5)
+  await send({ type: 'toggle' })
+  const first = (await data()).ms
+  assert.ok(
+    first - original.ms > 700 && first - original.ms < 3500,
+    'actual listening time ' + (first - original.ms)
+  )
+  await w.waitForTimeout(400)
+  assert.equal((await data()).ms, first)
+  const disable = send({ type: 'settings', patch: { historyLimit: 0 } })
+  await answerPrompt(w, 'remove', 'cancel')
+  await disable
+  assert.equal((await data()).ms, first)
+  await w.locator('.annual-bucket button').click()
+  await w.waitForFunction(
+    () =>
+      Number(document.querySelector('#audio-system').dataset.clock) > 0.4 &&
+      Number(document.querySelector('#audio-system').dataset.session) > 1
+  )
+  const monthly = await w.evaluate(() => window.light.initial())
+  assert.deepEqual(
+    monthly.queue.map((item) => item.id),
+    ['t0']
+  )
+  assert.ok(monthly.playing)
+  await send({ type: 'toggle' })
+  await send({ type: 'settings', patch: { language: 'zh' } })
+  const beforeQuit = await data()
+  await app.close()
+  app = await launch()
+  w = await mainWindow()
+  await w.locator('.annual-total').waitFor()
+  assert.deepEqual(await data(), beforeQuit)
+  await size(830, 680)
+  await w.getByRole('button', { name: '统计说明' }).click()
+  await w.getByRole('button', { name: '清空播放历史与报告' }).click()
+  const answer = await answerPrompt(w, 'remove')
+  assert.match(answer.detail, /所有年份/)
+  await w.locator('.annual-blank').waitFor()
+  assert.equal((await data()).ms, 0)
+  await w.getByRole('button', { name: '统计说明' }).click()
+  await screenshot('empty')
+  await send({ type: 'settings', patch: { historyLimit: 0 } })
+  await w.getByText('播放历史已关闭', { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+  finished = true
+  console.log(
+    'PASS listening report · 7 ranges, date picker, range drafts, cross-year export, chapters, pause, focus, reduced motion, calendar, weekdays, ranks, 5 poster styles, privacy, PNG, save failure and cancellation, playback, restart, clear, compact, bilingual'
+  )
+} finally {
+  await app.close()
+  try {
+    const saved = JSON.parse(readFileSync(join(dir, 'library.json'), 'utf8'))
+    if (finished) assert.deepEqual(saved.listening, [])
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 200 })
+  }
+}

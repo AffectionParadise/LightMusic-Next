@@ -18,10 +18,7 @@ export function decode(data: unknown): Local[] {
           ),
           undefined,
           {
-            credits: [{ id: t.singerId, name: clean(t.singer) }],
-            canDownload: t.canDownload ?? t.can_download,
-            allowDownload: t.allowDownload,
-            downloadPage: t.status === 1 && !!t.downloadurl
+            credits: [{ id: t.singerId, name: clean(t.singer) }]
           }
         )
       : []

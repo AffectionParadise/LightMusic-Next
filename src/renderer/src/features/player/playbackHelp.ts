@@ -92,8 +92,8 @@ export const playbackHelp = {
     'Save a speed just for this title. Choose Default to use the music or video speed from settings.'
   ],
   sleepTimer: [
-    '输入 1–1440 分钟后开始计时。切换曲目不会重置倒计时，到点暂停播放。要更改时间，请先取消计时。',
-    'Set 1–1440 minutes, then start the timer. It keeps running across tracks and pauses playback when it expires. Cancel it to change the duration.'
+    '按分钟、指定时刻或自然播放完的曲数暂停。切歌不重置倒计时，手动切歌不计入曲数。选择听完本曲会在到点后播完当前曲目。关闭程序后计时取消。',
+    'Pause after a duration, at a local time or after completed tracks. Skips do not count. Finish track waits for the current song to end. Closing the app cancels the timer.'
   ],
   captionFiles: [
     '加载主字幕会替换已载入的轨道。添加副字幕可保留主轨，本地视频还可读取内嵌轨。清除会卸载所有轨道和本次校对记录。',

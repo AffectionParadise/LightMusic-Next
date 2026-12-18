@@ -73,7 +73,6 @@ async function kugou(
     // Some recordings have a separately available standard rendition. Ask
     // the same tracker for the original hash; never reuse a paid-tier URL.
     if (
-      purpose === 'download' &&
       quality >= 192000 &&
       Number(tracker.status) === 2 &&
       Number(tracker.priv_status) === 0 &&
@@ -90,7 +89,7 @@ async function kugou(
       tracker = await kgTracker(hash, 128000, signal)
       checkKugouLimit('tracker', tracker)
       if (Number(tracker.status) === 2 || tracker.priv_status === 0 || tracker.priv_status === '0')
-        throw new NotAvailable('audio-download')
+        throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
       if (Number(tracker.status) !== 1 || !(Number(tracker.priv_status) > 0)) throw Error('schema tracker')
       allowed(!tracker.hash || String(tracker.hash).toLowerCase() === hash.toLowerCase())
       allowed(

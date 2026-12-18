@@ -8,7 +8,7 @@ import {
   type Purpose
 } from '../../media/mediaPolicy'
 import { type PlaybackRequest } from '../contract'
-import { catalogueHint, offFlag } from '../../../shared/access'
+import { videoCatalogueHint, offFlag } from '../../../shared/access'
 import { type Local } from '../../../shared/model'
 import { obj, mediaRows } from '../../media/remote'
 import { get } from '../../catalogue/catalogue'
@@ -19,7 +19,7 @@ async function yinyuetai(song: Local, id: string, signal: AbortSignal, quality: 
   const clip = obj(data.fullClip)
   checkVideoAccess(data, purpose)
   fullAccess(data, purpose)
-  if (catalogueHint(song)) allowed([data.isVip, clip.isVip].some(offFlag))
+  if (videoCatalogueHint(song)) allowed([data.isVip, clip.isVip].some(offFlag))
   checkVideoAccess(clip, purpose)
   fullAccess(clip, 'play')
   checkLength(song, clip.duration)

@@ -143,3 +143,6 @@
 .photo-view footer {
   flex-wrap: wrap;
 }
+
+[data-artwork] { cursor: zoom-in; }
+[data-artwork]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

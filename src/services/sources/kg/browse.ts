@@ -1,3 +1,4 @@
+import { supplement } from '../../catalogue/songFields'
 import { entityPlays } from '../../../shared/playCount'
 import type { AlbumFields } from '../../catalogue/collectionInfo'
 import { kugouAuthors } from '../../media/remote'
@@ -17,6 +18,33 @@ import {
   type Context,
   type Results
 } from '../../catalogue/catalogue'
+const albumNames = new Map<string, { name: string; until: number }>()
+async function playlistAlbums(found: Results, signal: AbortSignal) {
+  const missing = new Map<string, Results['songs']>()
+  for (const song of found.songs) {
+    const id = clean(song.remote?.releaseId)
+    if (song.album || !/^[1-9]\d{0,19}$/.test(id)) continue
+    const group = missing.get(id) || []
+    group.push(song)
+    missing.set(id, group)
+  }
+  await supplement([...missing], signal, async ([id, songs], budget) => {
+    const cached = albumNames.get(id)
+    let name = cached && cached.until > Date.now() ? cached.name : ''
+    if (!name) {
+      const album = await albumFields(id, budget)
+      name = clean(album?.name)
+      if (!name || budget.aborted) return
+      if (albumNames.size >= 1024) albumNames.delete(albumNames.keys().next().value!)
+      albumNames.set(id, { name, until: Date.now() + 3600000 })
+    }
+    for (const song of songs) {
+      song.album = name
+      if (song.remote) song.remote.albumName = name
+    }
+  })
+}
+
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
   const param = recommendationParam('KG', kind, term)
   const [sex, area] = param.split(' ')
@@ -188,9 +216,10 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       return metadata(
         remoteTrack('KG', t.mixsongid || hash, t.name, artists, album.name, Number(t.timelen) / 1000),
         t.cover || album.imgurl || obj(t.trans_param).union_cover,
-        { hash, mvId: mvBinding('KG', t), privilege: t.privilege, credits: authors, releaseId: album.id }
+        { hash, mvId: mvBinding('KG', t), credits: authors, releaseId: album.id }
       )
     })
+    await playlistAlbums(found, signal)
     return playlistPage(found, page, data.count, entries.length)
   }
   const routes = {
@@ -221,16 +250,16 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       {
         hash,
         releaseId: mv ? undefined : t.album_id || t.albumid,
-        privilege: mv ? undefined : t.privilege,
         credits: authors.length ? authors : artistId ? [{ id: artistId, name: artist }] : undefined,
         mvId: mv ? undefined : mvBinding('KG', t),
         qualityType: mv ? undefined : catalogueQuality('KG', t),
-        hqHash: !Number(t.pay_type_320) ? t['320hash'] : undefined,
-        hrHash: !Number(t.pay_type_res) ? t.res_hash || t.resHash : undefined,
-        sqHash: !Number(t.pay_type_sq) ? t.sqhash : undefined
+        hqHash: t['320hash'],
+        hrHash: t.res_hash || t.resHash,
+        sqHash: t.sqhash
       }
     )
   })
+  if (kind === 'playlistId') await playlistAlbums(found, signal)
   if (kind === 'mv' && resultCount != null) return { ...found, more: page * 30 < Number(resultCount) }
   return kind === 'playlistId' || kind === 'albumId' || kind === 'artistId'
     ? playlistPage(found, page, resultCount, asRows(list).length)

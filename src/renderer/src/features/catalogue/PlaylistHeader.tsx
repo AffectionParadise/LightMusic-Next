@@ -1,3 +1,4 @@
+import { imageAction } from '../../ui/ResourceTools'
 import { AvatarViewer, type Avatar } from './Gallery'
 import type { CommentAuthor } from '../../../../shared/comments'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
@@ -5,7 +6,7 @@ import { PlayCount } from '../tracks/PlayCount'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Heart, ExternalLink, RotateCw, ChevronDown, LoaderCircle } from 'lucide-react'
 import { DisclosureLabel } from '../../ui/Disclosure'
-import { entityKey } from '../../../../shared/model'
+import { entityKey, type Entity } from '../../../../shared/model'
 import { userLink } from '../../../../shared/user'
 import { radioLink } from '../../../../shared/radio'
 import { artistLink } from '../../../../shared/artist'
@@ -21,17 +22,24 @@ import './playlistHeader.css'
 
 function entityLabel(kind: string, source: string, id: string, en: boolean) {
   if (kind.startsWith('user')) return en ? 'User' : '用户'
+  if (kind.startsWith('rank')) return en ? 'Chart' : '榜单'
   if (kind.startsWith('artist')) {
+    if (source === 'DB') return en ? 'Film personality' : '影人'
     if (source !== 'ME') return en ? 'Artist' : '歌手'
     if (id.startsWith('org_')) return en ? 'Studio' : '社团'
     return en ? 'Voice actor' : '声优'
   }
   if (kind.startsWith('radio')) {
-    if (source === 'DB') return en ? 'Film' : '电影'
+    if (source === 'DB') {
+      if (id.startsWith('book_')) return en ? 'Book' : '图书'
+      if (id.startsWith('game_')) return en ? 'Game' : '游戏'
+      return en ? 'Film' : '电影'
+    }
     if (source === 'ME') return en ? 'Drama' : '广播剧'
     return en ? 'Station' : '电台'
   }
   if (kind.startsWith('playlist')) return en ? 'Playlist' : '歌单'
+  if (kind.startsWith('album') && source === 'DT') return en ? 'Gallery' : '图集'
   if (kind === 'album' || kind === 'albumId') return en ? 'Album' : '专辑'
   return ''
 }
@@ -47,11 +55,10 @@ type Props = Pick<Shared, 's' | 'send' | 'en'> & {
   source: string
   id: string
   name: string
-  preview?: import('../../../../shared/model').Entity
+  kind: Entity['kind']
+  preview?: Entity
   onInfo?: (info: PlaylistInfo) => void
-  artist?: boolean
-  radio?: boolean
-  user?: boolean
+  count?: { value: number; loaded: boolean; photos: boolean }
   commentAvatar?: string
   related?: () => void
   owner?: (id: string, name: string) => void
@@ -143,15 +150,21 @@ export function CommentProfile({ author, en }: { author: CommentAuthor; en: bool
   )
 }
 
-export function PlaylistHeader(props: Props) {
-  const { source, id, artist, radio, user, onInfo } = props
+export function PlaylistHeader(props: Props & { kind: Exclude<Entity['kind'], 'album'> }) {
+  const { source, id, kind, onInfo } = props
   const [info, setInfo] = useState<PlaylistInfo>()
   const [loading, setLoading] = useState(true)
   const [attempt, retry] = useState(0)
   useEffect(() => {
     let current = true
     setLoading(true)
-    const request = user ? api.userInfo : radio ? api.radioInfo : artist ? api.artistInfo : api.playlistInfo
+    const [request, cancel] = ({
+      rank: [api.rankInfo, api.cancelRankInfo],
+      user: [api.userInfo, api.cancelUserInfo],
+      radio: [api.radioInfo, api.cancelRadioInfo],
+      artist: [api.artistInfo, api.cancelArtistInfo],
+      playlist: [api.playlistInfo, api.cancelPlaylistInfo]
+    } as const)[kind]
     void request(source, id, attempt > 0)
       .catch(() => undefined)
       .then((value) => {
@@ -162,12 +175,9 @@ export function PlaylistHeader(props: Props) {
       })
     return () => {
       current = false
-      if (user) api.cancelUserInfo(source, id)
-      else if (radio) api.cancelRadioInfo(source, id)
-      else if (artist) api.cancelArtistInfo(source, id)
-      else api.cancelPlaylistInfo(source, id)
+      cancel(source, id)
     }
-  }, [source, id, artist, radio, user, attempt, onInfo])
+  }, [source, id, kind, attempt, onInfo])
   return (
     <CollectionHeader
       {...props}
@@ -184,9 +194,8 @@ export function CollectionHeader({
   source,
   id,
   name,
-  artist,
-  radio,
-  user,
+  kind,
+  count,
   commentAvatar,
   related,
   owner,
@@ -194,27 +203,26 @@ export function CollectionHeader({
   loading,
   refresh
 }: Props & { info?: PlaylistInfo; loading: boolean; refresh: () => void }) {
-  const album = info?.item.kind === 'album'
   const [expanded, setExpanded] = useState(false)
   const [missing, markMissing] = useState(false)
   const cn = (a: string, b: string) => (en ? b : a)
-  useEffect(() => markMissing(false), [info])
-  const kind = user ? 'user' : radio ? 'radio' : artist ? 'artist' : album ? 'album' : 'playlist'
+  useEffect(() => markMissing(false), [info?.item.image])
+  const rank = kind === 'rank'
+  const user = kind === 'user'
+  const radio = kind === 'radio'
+  const artist = kind === 'artist'
+  const album = kind === 'album'
   const key = entityKey({ source, kind, id })
   const saved = s.favorites.some((t) => entityKey(t) === key)
   const item = info?.item
-  const author = user || artist ? undefined : item?.by
-  const canOpen = user
-    ? userLink(source, id)
-    : radio
-      ? radioLink(source, id)
-      : artist
-        ? artistLink(source, id)
-        : album
-          ? albumLink(source, id)
-          : playlistLink(source, id)
+  const gallery = (source === 'DB' && (artist || radio)) || (source === 'DT' && album)
+  const author = user || artist || rank || gallery ? undefined : item?.by
+  const tracks = gallery ? undefined : info?.tracks ?? item?.trackCount
+  // Photo galleries already provide a source link in the toolbar.
+  const link = { user: userLink, radio: radioLink, artist: artistLink, album: albumLink, playlist: playlistLink }
+  const canOpen = !rank && (!gallery || artist) && link[kind](source, id)
   const ownerId = info?.ownerId
-  const details = info?.description || (user ? item?.by : undefined)
+  const details = info?.description || (user || rank || gallery ? item?.by : undefined)
   const stats = user ? item?.userStats : undefined
   const kindLabel = entityLabel(kind, source, id, en)
   const noun = kindLabel.toLowerCase()
@@ -257,6 +265,7 @@ export function CollectionHeader({
           />
         ) : (
           <img
+            {...imageAction(item?.image && !missing ? 'light://art/tile-'+key : undefined, item?.name || name, en)}
             data-entity-key={key}
             className="playlist-cover"
             alt=""
@@ -337,10 +346,16 @@ export function CollectionHeader({
             </span>
           )}
           {info?.published && <span>{info.published}</span>}
-          {info?.tracks !== undefined && (
+          {tracks != null ? (
             <span>
-              {formatted(info.tracks)}
+              {formatted(tracks)}
               {radio ? cn(' 期', ' episodes') : cn(' 首', ' tracks')}
+            </span>
+          ) : count && (
+            <span>
+              {count.loaded && cn('已载入 ', 'Loaded ')}
+              {formatted(count.value)}
+              {count.photos ? cn(' 张图片', ' photos') : cn(' 首', ' tracks')}
             </span>
           )}
           {artist && info?.albums != null && (
@@ -409,7 +424,7 @@ export function CollectionHeader({
             </div>
           )}
         </div>
-        {!loading && (!info || info.partial) && (
+        {!loading && !gallery && (!info || info.partial) && (
           <button className="playlist-retry" onClick={refresh}>
             <RotateCw size={14} aria-hidden="true" className="action-symbol" />
             {cn('未能获取完整资料，点击重试', 'Details unavailable. Retry')}

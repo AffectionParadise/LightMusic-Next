@@ -195,9 +195,12 @@
   color: var(--accent);
   background: var(--selected);
 }
+.playback-tools .tool-body button.tool-primary {
+  transition-property: filter, box-shadow;
+}
 .playback-tools .tool-body button.tool-primary:enabled:hover {
   background: var(--accent);
-  color: var(--base);
+  color: var(--on-accent);
 }
 .playback-tools .tool-points {
   display: grid;

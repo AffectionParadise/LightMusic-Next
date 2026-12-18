@@ -1,10 +1,8 @@
 import {
-  catalogueHint,
-  canVerifySodaFile,
+  videoCatalogueHint,
   hasPlaybackBlock,
   playbackRestricted,
   deniesDownload,
-  kuwoDownloadMask,
   offFlag,
   onFlag
 } from '../../shared/access'
@@ -37,15 +35,16 @@ export function allowed(ok: unknown): asserts ok {
 }
 export function checkCatalogue(t: Local, purpose: Purpose) {
   const meta = t.remote || {}
+  if (!t.video) {
+    if (playbackRestricted(t) && !t.path) throw new NotAvailable()
+    if (purpose === 'download' && (t.noDownload || (t.source === 'XM' && meta.publicFeed)))
+      throw new NotAvailable('audio-download')
+    return
+  }
   if (t.restricted && !t.path) throw new NotAvailable()
   if (purpose === 'download' && playbackRestricted(t)) throw new NotAvailable()
-  const hint = purpose === 'play' && catalogueHint(t)
-  if (!hint) {
-    if (purpose === 'download' && canVerifySodaFile(t))
-      return checkAccess({ ...meta, onlyVipDownload: false }, purpose)
-    const tiered = purpose === 'download' && kuwoDownloadMask(t)
-    return checkAccess(tiered ? { ...meta, payDown: 0 } : meta, purpose)
-  }
+  const hint = purpose === 'play' && videoCatalogueHint(t)
+  if (!hint) return checkAccess(meta, purpose)
   // Do not modify the original metadata. Preserve trial/DRM and unrelated restrictions.
   allowed(!meta.freeTrialInfo && !meta.trialInfo && !Number(meta.trial) && !Number(meta.previewOnly))
   const flags = { ...meta }

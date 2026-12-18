@@ -531,9 +531,6 @@
   font-size: 11px;
   color: var(--muted);
 }
-.fx-module .setting-line:has(.slider-row) {
-  padding: 5px 0;
-}
 .fx-module p {
   font-size: 13px;
   line-height: 1.6;

@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useState } from 'react'
 import {
   Activity,
@@ -285,12 +286,14 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
             <small>{outputDetail}</small>
           </div>
         </div>
-        {fallback && (
-          <div className="engine-warning" role="status">
-            <TriangleAlert />
-            {fallback}
-          </div>
-        )}
+        <Reveal>
+          {fallback && (
+            <div className="engine-warning" role="status">
+              <TriangleAlert />
+              {fallback}
+            </div>
+          )}
+        </Reveal>
         <div className="engine-fx">
           <Waves />
           <span>{run}</span>

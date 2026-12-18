@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { X as ActionX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -361,12 +362,14 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
           ))}
         </div>
       )}
-      {error && !!choices?.length && (
-        <div className="source-error" role="alert">
-          <CircleAlert size={15} />
-          {error}
-        </div>
-      )}
+      <Reveal>
+        {error && !!choices?.length && (
+          <div className="source-error" role="alert">
+            <CircleAlert size={15} />
+            {error}
+          </div>
+        )}
+      </Reveal>
       <div className="source-actions">
         {original ? (
           <div className="source-return">

@@ -537,3 +537,18 @@
   height: 28px;
   background: var(--hover);
 }
+
+.pref-search .action-switch {
+  width: 36px;
+}
+@media (max-width: 850px) {
+  .pref-search .action-switch {
+    width: 20px;
+  }
+}
+.pref-search-end {
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  height: 24px;
+}

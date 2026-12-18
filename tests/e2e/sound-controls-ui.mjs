@@ -3,6 +3,7 @@ import { resolve, join } from 'node:path'
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+import { checkHoverContrast } from './hover-contrast.mjs'
 const dir = mkdtempSync(join(tmpdir(), 'next-sound-'))
 const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/sound-next')
 mkdirSync(shots, { recursive: true })
@@ -148,6 +149,10 @@ try {
   await click('升高一个半音')
   await expectPrefs({ pitch: 1, speed: 1 })
   const pitch = w.getByRole('slider', { name: '变调 · 半音' })
+  const pitchNumber = w.locator('.tone-pitch .exact-readout')
+  assert.equal(await pitchNumber.textContent(), '+1')
+  await pitchNumber.click()
+  await w.locator('.tone-pitch .exact-editor input').press('Escape')
   await pitch.press('End')
   await peak(880)
   await w.locator('.tone-rates').getByText('1.25×', { exact: true }).click()
@@ -165,6 +170,7 @@ try {
   await peak(550)
   await expectPrefs({ pitch: 12, tape: true })
   assert.ok(await pitch.isDisabled())
+  assert.ok(await pitchNumber.isDisabled())
   await w.locator('.tone-mode input').click()
   await peak(880)
   await click('均衡器预设')
@@ -197,8 +203,10 @@ try {
   await w.mouse.move(0, 0)
   await set({ eq: [5, 3, 0, -3, -2, 1, 3, 5, 4, 2] })
   await shot('studio-dark')
+  await checkHoverContrast(w.locator('.studio-done'))
   await set({ theme: 'day' })
   await shot('studio-light')
+  await checkHoverContrast(w.locator('.studio-done'))
   await click('声场与空间')
   await set({ stereo: 30, room: 60, echo: 0.1, reverb: 8 })
   await shot('studio-space')
@@ -220,6 +228,7 @@ try {
   await expectPrefs({firLatency:1})
   await click('存为预设')
   await w.getByPlaceholder('预设名称').fill('试音室')
+  await checkHoverContrast(w.locator('form .studio-done'))
   await click('存为预设')
   const entry = w.locator('.fx-saved').filter({ hasText: '试音室' })
   await entry.waitFor()

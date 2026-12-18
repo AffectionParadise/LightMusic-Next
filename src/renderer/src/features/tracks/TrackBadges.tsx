@@ -126,13 +126,11 @@ export function QualityBadge({
 export function TrackBadges({
   track,
   quality,
-  en,
-  playMv
+  en
 }: {
   track: Track
   quality?: string
   en: boolean
-  playMv?: () => void
 }) {
   // Only show resolved formats for online tracks.
   const resolved = quality?.split(' · ')[0]
@@ -145,24 +143,6 @@ export function TrackBadges({
     <span className="track-badges">
       <SourceBadge source={track.source} en={en} />
       <QualityBadge track={track} quality={quality} en={en} />
-      {track.mvId && !track.video && playMv && (
-        <button
-          className="bound-mv"
-          title={en ? 'Play linked MV' : '播放歌曲 MV'}
-          aria-label={(en ? 'Play linked MV · ' : '播放歌曲 MV · ') + track.title}
-          onClick={(event) => {
-            event.stopPropagation()
-            playMv()
-          }}
-          onDoubleClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          <svg width="9" height="10" viewBox="0 0 9 10" fill="currentColor" aria-hidden="true">
-            <path d="M1 1v8l7-4z" />
-          </svg>
-          MV
-        </button>
-      )}
       {format && <Mark group="format" name={format} label={format} />}
       {track.missing && <span className="missing-mark">{en ? 'Missing' : '文件丢失'}</span>}
       {track.catalogueMatch && track.source === 'BI' && (

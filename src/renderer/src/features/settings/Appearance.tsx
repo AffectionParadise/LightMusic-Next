@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { ImagePlus as ActionImagePlus } from 'lucide-react'
 import { helpTip } from './settingHelp'
 import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
@@ -526,7 +527,7 @@ export function About({ s, send, en }: Part) {
           {tr('检查更新', 'Check for updates')}
         </button>
       </div>
-      {s.updateMessage && <p role="status">{s.updateMessage}</p>}
+      <Reveal>{s.updateMessage && <p role="status">{s.updateMessage}</p>}</Reveal>
       <p>
         {tr(
           'LightMusic 是一款桌面音乐播放器，延续 Java 版的本地曲库、多音源搜索和逐字歌词体验。',

@@ -45,7 +45,7 @@ it('requires an explicit provider and exact ID, ignores scripts, unrelated ancho
 })
 
 it.each(['HF', 'GG'])(
-  'streams and publishes %s through the declared player only with a new permission check',
+  'verifies the embedded %s recording independently of the lyrics catalogue',
   async (source) => {
     const dir = realpathSync.native(mkdtempSync(join(tmpdir(), '轻音 来源回归 ')))
     const lib = new Library(dir)
@@ -56,7 +56,8 @@ it.each(['HF', 'GG'])(
     const t = track(source)
     lib.add([t])
     const bytes = Buffer.from('ID3-Synthetic-Fixture-Only')
-    let enabled = 1,
+    let refused = false,
+      boundId = 401,
       requests = 0,
       pages = 0,
       info = 0
@@ -68,10 +69,12 @@ it.each(['HF', 'GG'])(
       }
       if (u.hostname === 'm.kuwo.cn') {
         info++
-        return Response.json({ data: { songinfo: { id: 401, isdownload: enabled } } })
+        return Response.json({ data: { songinfo: { id: boundId, isdownload: 0 } } })
       }
       if (u.hostname === 'mobi.kuwo.cn' && u.searchParams.get('rid') === '401')
-        return Response.json({ data: { url: 'https://cdn.kuwo.cn/fixture.mp3', duration: 30 } })
+        return Response.json({
+          data: { url: 'https://cdn.kuwo.cn/fixture.mp3', duration: 30, canDownload: !refused }
+        })
       if (u.hostname !== 'cdn.kuwo.cn') throw Error('unexpected provider')
       requests++
       return new Response(bytes, {
@@ -91,9 +94,14 @@ it.each(['HF', 'GG'])(
     })
     expect(readFileSync(lib.published[lib.s.jobs[0].id])).toEqual(bytes)
     expect(t.source).toBe(source)
-    enabled = 0
+    boundId = 402
     await expect(stream(t, null, sig(), 128000, 'download', true)).rejects.toThrow(NotAvailable)
-    expect([pages, info, requests]).toEqual([3, 2, 2])
+    refused = true
+    boundId = 401
+    await expect(stream(t, null, sig(), 128000, 'download', true)).rejects.toMatchObject({
+      detail: 'audio-download'
+    })
+    expect([pages, info, requests]).toEqual([4, 2, 2])
     expect(readdirSync(dir).some((s) => s.endsWith('.part'))).toBe(false)
   }
 )

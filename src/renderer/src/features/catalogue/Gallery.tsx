@@ -1,6 +1,6 @@
 import { ResourceButton } from '../../ui/ResourceTools'
 import { Layer, useDialogFocus } from '../../ui/Popups'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Scan, RotateCw, RotateCcw, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
 import type { GalleryPhoto } from '../../../../shared/model'
 import './gallery.css'
@@ -58,6 +58,19 @@ export function AvatarViewer({ avatar, en, close }: { avatar?: Avatar; en: boole
   )
 }
 
+export function ArtworkViewer({en}:{en:boolean}) {
+  const [photo, setPhoto] = useState<GalleryPhoto>()
+  useEffect(() => {
+    function view(e: Event) {
+      const item = (e as CustomEvent<GalleryPhoto>).detail
+      if (item && typeof item.src === 'string' && /^light:\/\/(cover|art|theme)\//.test(item.src)) setPhoto(item)
+    }
+    window.addEventListener('lightmusic-artwork', view)
+    return () => window.removeEventListener('lightmusic-artwork', view)
+  }, [])
+  return <Layer portal fullscreen>{photo && <PhotoViewer key={photo.src} photos={[photo]} name={photo.title} en={en} close={()=>setPhoto(undefined)} />}</Layer>
+}
+
 function PhotoViewer({
   photos,
   initial = 0,
@@ -82,7 +95,7 @@ function PhotoViewer({
   const [size, measure] = useState<{ w: number; h: number }>()
   const photo = photos[index]
   const src = photo?.src
-  const large = avatar && src?.startsWith('light://art/') && !src.includes('?') ? src + '?large' : src
+  const large = src?.startsWith('light://art/') && !src.includes('?') ? src + '?large' : src
   function open(at: number) {
     if (!photos[at] || at === index) return
     select(at)

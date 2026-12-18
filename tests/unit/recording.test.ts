@@ -32,7 +32,7 @@ it('distinguishes missing lengths from valid zero playback positions', () => {
   expect([0, -1, NaN, Infinity, 171].map(duration)).toEqual(['--:--', '--:--', '--:--', '--:--', '02:51'])
   expect(timestamp(0)).toBe('00:00')
 })
-it('checks the exact Kuwo album before a Qishui song with no album and keeps downloads separate', async () => {
+it('checks the exact Kuwo album before a Qishui song with no album for both playback and downloads', async () => {
   const name = '橘子酸sour orange',
     artist = '那艺娜',
     album = '橘子酸'
@@ -73,10 +73,10 @@ it('checks the exact Kuwo album before a Qishui song with no album and keeps dow
   })
   const signal = AbortSignal.timeout(3000)
   const matched = await alternatives(original, signal)
-  expect(matched.map((t) => t.source)).toEqual(['KW', 'QS'])
+  expect(matched.map((t) => t.source)).toEqual(['KW', 'KW', 'QS'])
   expect(matched[0].album).toBe(album)
   const downloads = await alternativeBatches(original, signal, 'download').next()
-  expect(downloads.value).toMatchObject([{ source: 'QS' }])
+  expect(downloads.value).toEqual(matched)
   expect((await alternatives(original, signal, true)).filter((t) => t.source === 'KW')).toHaveLength(2)
 })
 it('ranks the Java MusicSourceChecks recordings in original order of relevance', () => {

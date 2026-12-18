@@ -7,41 +7,23 @@ export const hints: NonNullable<SourceAdapter['hints']> = async (kind, term, sig
   const q = encodeURIComponent(term)
   let notes: string[]
   if (kind === 'trends') {
-    const hot = async () => {
-      const d = await kgCatalogue(
-        '/api/v3/search/hot_tab',
-        signal,
-        { plat: '0' },
-        undefined,
-        'msearch.kugou.com'
-      )
-      return rowsOf(rowsOf(d.list)[0]?.keywords).map((t) => clean(t.keyword))
-    }
-    const defaults = async () => {
-      const d = await kgCatalogue(
-        '/searchnofocus/v1/search_no_focus_word',
-        signal,
-        {},
-        {
-          plat: 0,
-          userid: 0,
-          tags: '{}',
-          vip_type: 65530,
-          m_type: 0,
-          own_ads: {},
-          ability: '3',
-          sources: [],
-          bitmap: 2,
-          mode: 'normal'
-        }
-      )
-      return rowsOf(d.ads).map((t) => clean(t.title))
-    }
-    notes = await joinedHints([hot(), defaults()]).catch(() => [])
-    if (!notes.length) {
-      const r = await get('https://mobiles.kugou.com/api/v3/search/hot?plat=0&count=20', signal)
-      notes = rowsOf(field(r, 'data', 'info')).map((t) => clean(t.keyword || t.keyword_name))
-    }
+    // MakcRe/KuGouMusicApi module/search_hot.js. The main chart can move between tabs.
+    const hot = await kgCatalogue(
+      '/api/v3/search/hot_tab',
+      signal,
+      { navid: '1', plat: '2' },
+      undefined,
+      'msearch.kugou.com'
+    ).catch(() => undefined)
+    signal.throwIfAborted()
+    const tabs = rowsOf(hot?.list)
+    const main = tabs.find((tab) => clean(tab.name) === '热搜榜') ?? tabs[0]
+    const words = rowsOf(main?.keywords)
+      .map((item) => (typeof item.keyword === 'string' ? clean(item.keyword) : ''))
+      .filter(Boolean)
+    if (words.length) return [...new Set(words)]
+    const r = await get('https://mobiles.kugou.com/api/v3/search/hot?plat=0&count=20', signal)
+    return rowsOf(field(r, 'data', 'info')).map((t) => clean(t.keyword || t.keyword_name))
   } else {
     const legacy = async () => {
       const r = await get('https://msearchcdn.kugou.com/new/app/i/search.php?cmd=302&keyword=' + q, signal)

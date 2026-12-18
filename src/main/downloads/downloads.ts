@@ -3,9 +3,10 @@ import { saveQiMovie } from './qiMovie'
 import { TransferCheckpoint } from './transferCheckpoint'
 import { downloadBody, optionalAsset } from './downloadBody'
 import { tagDownload } from './downloadTags'
-import { dialog, shell } from 'electron'
+import { dialog, shell, type WebContents } from 'electron'
 import type { Job, Local, Prefs } from '../../shared/model'
-import { rankSources } from '../../core/match'
+import { improveDownload, missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
+import { rankSources, sameRecording } from '../../core/match'
 import {
   acceptsJob,
   canMatchDownload,
@@ -128,7 +129,8 @@ async function transfer(
   control: AbortSignal,
   owned: () => void,
   refresh: () => void,
-  checkpoint?: TransferCheckpoint
+  checkpoint?: TransferCheckpoint,
+  upgrade?: DownloadUpgrade
 ) {
   control.throwIfAborted()
   if (
@@ -176,6 +178,15 @@ async function transfer(
       } else {
         await r.body?.cancel()
         r = await request(null)
+      }
+    }
+    // Check the download response itself. Never reuse a decoder URL, mix byte
+    // ranges, or switch a playable original on the strength of a catalogue flag.
+    if (!prefixBytes && upgrade) {
+      r = await improveDownload(r, upgrade, prefs, signal, restartTimer)
+      if (upgrade.used) {
+        recording = upgrade.used
+        checkpoint = undefined
       }
     }
     job.actualSource = deliveredSource(recording, r)
@@ -274,8 +285,10 @@ async function transfer(
     if (!recording.video) {
       const name = ext.slice(1).toUpperCase()
       const seconds = expected ?? recording.duration
-      const rate = seconds > 0 ? Math.round((job.bytes * 8) / seconds / 1000) : 0
-      job.actualQuality = name + (rate > 0 && rate < 30000 ? ' · ≈' + rate + ' kbps' : '')
+      const measured = qualityLabel(recording, r, job.bytes, seconds)
+      job.actualQuality = measured.startsWith(name)
+        ? measured
+        : [name, ...measured.split(' · ').filter((part) => /kbps$/.test(part))].join(' · ')
     }
     return ext
   } catch (error) {
@@ -302,7 +315,7 @@ function retryDownload(error: unknown) {
   )
 }
 
-type PlaybackContext = { duration: number; replacement?: Local; manual: boolean }
+type PlaybackContext = { duration: number; replacement?: Local; quality?: string }
 
 export class Downloads {
   private playback = new WeakMap<Job, PlaybackContext>()
@@ -310,7 +323,8 @@ export class Downloads {
   constructor(
     private lib: Library,
     private refresh: () => void,
-    private current?: (track: Local) => PlaybackContext | undefined
+    private current?: (track: Local) => PlaybackContext | undefined,
+    private coverWindow?: () => WebContents | undefined
   ) {}
   batch(action: JobAction, selected = this.lib.s.jobs.slice()) {
     const wanted = new Set(selected)
@@ -347,7 +361,7 @@ export class Downloads {
   retry(jobId: string) {
     const job = this.lib.s.jobs.find((j) => j.id === jobId)
     if (job && (acceptsJob(job, 'retry') || job.state === '已跳过'))
-      this.add(job.trackId || job.id, job.kind, job.matchOnly)
+      this.add(job.trackId || job.id, job.kind, job.matchOnly, this.playback.get(job))
   }
   async completed(jobId: string) {
     const j = this.lib.s.jobs.find((j) => j.id === jobId)
@@ -419,7 +433,12 @@ export class Downloads {
     shell.showItemInFolder(path)
     return ''
   }
-  add(trackId: string, kind: 'lyrics' | 'music' | 'video' = 'music', matchOnly = false) {
+  add(
+    trackId: string,
+    kind: 'lyrics' | 'music' | 'video' = 'music',
+    matchOnly = false,
+    retryContext?: PlaybackContext
+  ) {
     const t = this.lib.data[trackId]
     if (t?.video && kind === 'lyrics') return
     if (kind !== 'lyrics') kind = t?.video ? 'video' : 'music'
@@ -444,8 +463,7 @@ export class Downloads {
       state: '等待中'
     }
     if (matchOnly) job.matchOnly = true
-    const previous = s.jobs.find((item) => item.id === id)
-    const current = kind === 'music' && (this.current?.(t) ?? (previous && this.playback.get(previous)))
+    const current = kind === 'music' && (this.current?.(t) ?? retryContext)
     if (current) this.playback.set(job, current)
     s.jobs = [job, ...s.jobs.filter((j) => j.id !== id)]
     this.pump()
@@ -487,7 +505,7 @@ export class Downloads {
         job.bytes = job.total = bytes.length
       } else {
         const prefs = this.lib.s.prefs
-        const write = async (track: Local) => {
+        const write = async (track: Local, upgrade?: DownloadUpgrade) => {
           control.signal.throwIfAborted()
           if (ownTemp) {
             // The previous writer has closed. Never append different recordings,
@@ -507,21 +525,30 @@ export class Downloads {
             this.refresh,
             track === t && this.lib.resumeDir
               ? new TransferCheckpoint(this.lib.resumeDir, job.id)
-              : undefined
+              : undefined,
+            upgrade
           )
+          if (upgrade?.used) track = upgrade.used
           if (track !== t && this.lib.resumeDir)
             await new TransferCheckpoint(this.lib.resumeDir, job.id).clear()
           recording = track
         }
-        const attempt = async (track: Local) => {
+        const attempt = async (track: Local, upgrade?: DownloadUpgrade) => {
           // Retry an interrupted connection on the same recording. transfer()
           // validates the saved prefix before it can be used on the next attempt.
           for (let n = 0; ; n++) {
             try {
-              await write(track)
+              await write(track, upgrade)
               return
             } catch (e) {
               control.signal.throwIfAborted()
+              // A better header can still precede an interrupted transfer. Retry
+              // the working candidate from byte zero before looking elsewhere.
+              if (upgrade?.used && (e instanceof NotAvailable || retryDownload(e))) {
+                tried.add(upgrade.used.id)
+                upgrade = undefined
+                continue
+              }
               const code =
                 (e as NodeJS.ErrnoException)?.code || ((e as Error)?.cause as NodeJS.ErrnoException)?.code
               if (
@@ -544,12 +571,15 @@ export class Downloads {
             ? preferred
             : undefined
         const tried = new Set<string>()
-        const tryMatch = async (candidate: Local) => {
+        const tryMatch = async (candidate: Local, peers?: Local[]) => {
           if (tried.has(candidate.id)) return false
           tried.add(candidate.id)
           control.signal.throwIfAborted()
           try {
-            await attempt(candidate)
+            const upgrade = sameRecording(reference, candidate)
+              ? { reference, candidate, peers, tried }
+              : undefined
+            await attempt(candidate, upgrade)
             return true
           } catch (failure) {
             control.signal.throwIfAborted()
@@ -563,10 +593,13 @@ export class Downloads {
             throw failure
           }
         }
-        const match = async () => {
-          if (eligible && (await tryMatch(eligible))) return true
+        const match = async (exactOnly = false) => {
+          const accepts = (candidate: Local) => !exactOnly || sameRecording(reference, candidate)
+          if (eligible && accepts(eligible) && (await tryMatch(eligible))) return true
           for await (const batch of alternativeBatches(reference, control.signal, 'download')) {
-            for (const candidate of batch) if (await tryMatch(candidate)) return true
+            for (const candidate of batch) {
+              if (accepts(candidate) && (await tryMatch(candidate, batch))) return true
+            }
           }
           control.signal.throwIfAborted()
           return false
@@ -574,24 +607,37 @@ export class Downloads {
         if (job.matchOnly) {
           if (!(await match())) throw Error('no matching download')
         } else {
-          // A manual choice is attached to this queued job. The selected
-          // recording still goes through download checks and quality selection.
-          const first = context?.manual && eligible ? eligible : t
+          const upgrade: DownloadUpgrade | undefined =
+            prefs.downloadSwitch && canMatchDownload(t)
+              ? { reference, playing: eligible && sameRecording(reference, eligible) ? eligible : undefined }
+              : undefined
           try {
-            await attempt(first)
+            await attempt(t, upgrade)
           } catch (error) {
             control.signal.throwIfAborted()
-            tried.add(first.id)
-            if (!prefs.downloadSwitch || t.video || t.source === 'ME' || !retryDownload(error)) throw error
-            const originalSucceeded = first !== t && (await tryMatch(t))
-            if (!originalSucceeded && !(await match())) throw error
+            tried.add(t.id)
+            if (!prefs.downloadSwitch || !canMatchDownload(t)) throw error
+            // No downloadable rendition here. Only an independently authorized exact
+            // match may replace it. Never retry previews, login pages or partial files.
+            const unavailable =
+              error instanceof NotAvailable &&
+              error.detail === 'audio-download' &&
+              !ownTemp &&
+              !job.bytes &&
+              reference.duration > 0 &&
+              !!reference.album
+            if (!unavailable && !retryDownload(error)) throw error
+            if (!(await match(unavailable))) throw error
           }
         }
+        if (missedPlayback(job.actualQuality, prefs.downloadQuality, context?.quality))
+          job.higherPlaybackQuality = context?.quality
       }
       if (!recording.video && job.kind !== 'video' && job.kind !== 'lyrics') {
-        const size = await tagDownload(temp, ext, recording, control.signal)
+        const size = await tagDownload(temp, ext, t, control.signal, recording, this.coverWindow?.())
         // Playback, relinking and removal verify against the published file size.
         if (size !== undefined) job.bytes = job.total = size
+        else job.tagWarning = true
       }
       const { downloadPattern, duplicate } = this.lib.s.prefs
       const base = fileStem(downloadPattern, {

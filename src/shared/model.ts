@@ -87,6 +87,8 @@ export type List = { id: string; title: string; ids: string[]; kind: 'local' | '
 export type Job = {
   id: string
   matchOnly?: boolean
+  higherPlaybackQuality?: string
+  tagWarning?: boolean
   actualSource?: string
   speed?: number
   actualQuality?: string
@@ -140,6 +142,7 @@ export const defaults = {
   autoCheckUpdates: true,
   autoDownloadUpdates: false,
   showTabText: true,
+  showSongPlays: true,
   recommendTabEnabled: true,
   rankTabEnabled: false,
   playlistTabEnabled: false,
@@ -182,6 +185,7 @@ export const defaults = {
   readable: true,
   spectrumColor: 'follow',
   foliaColor: 'theme',
+  foliaProfiles: {} as import('./effectProfiles').EffectProfiles,
   tuneCharacter: 'original',
   tuneScene: 'auto',
   tuneKeywordColors: true,
@@ -263,6 +267,7 @@ export const defaults = {
   deskTitle: false,
   hideDeskVideo: true,
   deskBackground: 'clear',
+  immersiveCover: false,
   coverBounce: true,
   coverTilt: false,
   shadow: true,
@@ -515,6 +520,7 @@ export type Command =
   | { type: 'fontDelete'; id: string }
   | LxCommand
   | { type: 'switchSource'; session: number; token: string; id: string; quality?: AudioLevel }
+  | { type: 'effectProfile'; mode: string; payload: string; keywords?: string }
   | { type: 'settings'; patch: Partial<Prefs> }
   | { type: 'seek'; time: number; session: number }
   | {
@@ -559,7 +565,27 @@ export type Command =
       name?: string
     }
 export type TrackTool = 'comments' | 'sheets' | 'mv' | 'info' | 'style'
+export type DeveloperInfo = {
+  version: string
+  packaged: boolean
+  platform: string
+  arch: string
+  electron: string
+  chrome: string
+  node: string
+  resources: {
+    icons: boolean
+    themes: boolean
+    updater: boolean
+    captions: boolean
+    dictionary: boolean
+    gstreamer?: boolean
+  }
+}
+
 export type Bridge = {
+  developerInfo: () => Promise<DeveloperInfo>
+  openDeveloperTools: () => Promise<void>
   onDecision: (cb: (request: import('./decision').DecisionRequest) => void) => () => void
   answerDecision: (token: string, answer: import('./decision').DecisionAnswer) => void
   tray: (action: import('./tray').TrayAction, value?: number) => void
@@ -578,6 +604,8 @@ export type Bridge = {
   cancelSources: (token: string) => void
   captions: (revision:number) => Promise<import('./playbackTools').SubtitleRow[][]>
   initial: () => Promise<State>
+  listeningReport: (query: number | import('../core/listeningRange').Query) => Promise<import('../core/listening').ListeningReport>
+  saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
   endpoints: () => Promise<import('./output').Endpoint[]>
   send: (c: Command) => Promise<string>
@@ -614,6 +642,8 @@ export type Bridge = {
     force?: boolean
   ) => Promise<import('./playlist').PlaylistInfo | undefined>
   cancelArtistInfo: (source: string, id: string) => void
+  rankInfo: Bridge['playlistInfo']
+  cancelRankInfo: Bridge['cancelPlaylistInfo']
   playlistInfo: (
     source: string,
     id: string,

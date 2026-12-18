@@ -1,3 +1,4 @@
+import { SleepClock } from '../../core/sleepClock'
 import { ask } from '../decision'
 import { albumMembers } from '../../shared/albumAnalysis'
 import { randomUUID } from 'node:crypto'
@@ -32,8 +33,27 @@ export class PlaybackTools {
   private changes: { track: CaptionTrack; before: SubtitleRow; after: SubtitleRow }[] = []
   private tracks: CaptionTrack[] = []
   private savedAt = 0
-  private timer?: ReturnType<typeof setTimeout>
-  private ends?: number
+  readonly sleep = new SleepClock(
+    (pause) => {
+      const state = this.state()
+      this.syncSleep()
+      if (pause) state.playing = false
+      this.refresh()
+    },
+    () => this.state().playing
+  )
+  private syncSleep() {
+    const tools = this.state().tools
+    if (!tools) return
+    const { timer, finishTrack, remainingTracks } = this.sleep.plan
+    Object.assign(tools, { timer, finishTrack, remainingTracks })
+    if (remainingTracks) tools.a = tools.b = tools.stopAt = undefined
+  }
+  onTrackEnd() {
+    const pause = this.sleep.boundary()
+    this.syncSleep()
+    return pause
+  }
   constructor(
     private state: () => State,
     private refresh: () => void,
@@ -56,7 +76,7 @@ export class PlaybackTools {
   close() {
     this.job?.abort()
     this.request?.abort()
-    clearTimeout(this.timer)
+    this.sleep.cancel()
     this.remember()
   }
   private remember() {
@@ -97,6 +117,7 @@ export class PlaybackTools {
     this.savedAt = 0
     const revision = ++this.serial
     if (!t) {
+      this.sleep.cancel()
       s.tools = undefined
       return time
     }
@@ -104,7 +125,7 @@ export class PlaybackTools {
     t.playbackNotes = notes
     const tools = (s.tools = freshTools(key, notes, t.chapters))
     tools.offline = this.offlineState(t.playbackNotes?.speechModel)
-    tools.timer = this.ends
+    this.syncSleep()
     tools.revision = revision
     if (t.video && t.path) {
       const task = (this.request = new AbortController())
@@ -490,16 +511,8 @@ export class PlaybackTools {
         tools.a = tools.b = undefined
         break
       case 'sleep':
-        clearTimeout(this.timer)
-        tools.timer = this.ends = v > 0 ? Date.now() + clamp(1, 1440) * 60000 : undefined
-        if (this.ends)
-          this.timer = setTimeout(() => {
-            const state = this.state()
-            this.ends = undefined
-            if (state.tools) state.tools.timer = undefined
-            state.playing = false
-            this.refresh()
-          }, this.ends - Date.now())
+        this.sleep.schedule(c.value ?? 0, c.label)
+        this.syncSleep()
         break
       case 'importChapters': {
         const file = (
@@ -551,7 +564,10 @@ export class PlaybackTools {
             kind: 'trash',
             danger: true,
             title: cn('移除 Whisper 模型？', 'Remove Whisper model?'),
-            description: cn('将本地模型文件移到回收站。再次使用时需要重新下载。', 'The model file will move to the trash. Download it again to use it.'),
+            description: cn(
+              '将本地模型文件移到回收站。再次使用时需要重新下载。',
+              'The model file will move to the trash. Download it again to use it.'
+            ),
             items: [{ title: name }],
             confirm: cn('移到回收站', 'Move to trash')
           })

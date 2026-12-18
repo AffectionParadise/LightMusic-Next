@@ -34,7 +34,7 @@ const tabs = [
 export function libraryPage(value: unknown, lists: List[]): LibraryPage | undefined {
   if (!value || typeof value !== 'object') return
   const { page, favorite, section } = value as LibraryPage
-  if (![...tabs, 'history', 'liked'].includes(page) && !lists.some((l) => l.id === page)) return
+  if (![...tabs, 'history', 'liked', 'annual'].includes(page) && !lists.some((l) => l.id === page)) return
   return {
     page,
     favorite: favoritePages.includes(favorite) ? favorite : 'song',

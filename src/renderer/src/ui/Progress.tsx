@@ -1,3 +1,4 @@
+import { ExactValue } from './ExactValue'
 import { Layer } from './Popups'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { duration, timestamp } from '../../../shared/model'
@@ -100,7 +101,20 @@ export function Progress({ s, send, set, en, time, total: length, video, drag, d
   const lyric = target === null ? '' : s.lines[currentLine(s.lines, target + p.offset)]?.text
   return (
     <div className="progress">
-      <small>{timestamp(shown)}</small>
+      <small>
+        <ExactValue
+          key={session}
+          value={Math.round(shown * 100) / 100}
+          display={timestamp(shown)}
+          min={0}
+          max={total}
+          step={0.01}
+          disabled={!total}
+          unit="s"
+          label={en ? 'Position in seconds' : '播放位置（秒）'}
+          change={seek}
+        />
+      </small>
       <div className="seek-rail" style={bar} data-hover={(!!total && !drag && hover !== null) || undefined}>
         <input
           ref={input}

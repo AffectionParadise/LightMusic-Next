@@ -1,7 +1,7 @@
 import { tuneColors } from '../../../../shared/tune'
 import { largeCover } from '../../../../shared/picture'
 import { lyricFamily } from '../../../../shared/fonts'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { timeline } from '../../../../core/lyrics'
 import type { Theme } from '../../../../core/theme'
 import { active, type Clock, type State } from '../../../../shared/model'
@@ -48,6 +48,9 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
     () => timeline(s.lines, duration, p.translation, roman).lines,
     [s.lines, duration, p.translation, roman]
   )
+  // Folium uses the lyric array as part of its mount key. A structured clone
+  // on every adjustment would recreate the preview and interrupt text entry.
+  const sent = useRef<{ port: MessagePort; lines: typeof lines } | null>(null)
   useEffect(() => () => port?.close(), [port])
   useEffect(() => {
     if (!port) return
@@ -57,6 +60,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
       config: {
         fontKey: p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont,
         mode: p.style,
+        profile: p.foliaProfiles?.[p.style],
         visualizerTunings: {
           tune: { character: p.tuneCharacter, scene: p.tuneScene, keywordColors: p.tuneKeywordColors }
         },
@@ -65,7 +69,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
         songAlbum: song?.album,
         coverUrl: largeCover(song?.cover) || cover,
         seed: song?.id,
-        lines,
+        lines: sent.current?.port === port && sent.current.lines === lines ? undefined : lines,
         paused,
         duration,
         language: p.language === 'en' ? 'en' : 'zh-CN',
@@ -90,6 +94,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
         background: { transparent: true }
       }
     })
+    sent.current = { port, lines }
   }, [
     port,
     p.style,
@@ -97,6 +102,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
     p.uiFont,
     p.lyricFont,
     p.foliaColor,
+    p.foliaProfiles?.[p.style],
     p.tuneCharacter,
     p.tuneScene,
     p.tuneKeywordColors,
@@ -120,6 +126,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
   return (
     <iframe
       className="folia"
+      style={{ opacity: p.foliaProfiles?.[p.style]?.opacity ?? 1 }}
       src="light://folia/index.html"
       title="Folia"
       tabIndex={-1}

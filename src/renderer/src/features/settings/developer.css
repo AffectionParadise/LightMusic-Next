@@ -1,0 +1,72 @@
+.dev-build,
+.dev-check-title,
+.dev-checks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dev-build {
+  flex-wrap: wrap;
+  margin: 10px 0;
+  font-size: 16px;
+}
+.dev-build svg,
+.dev-checks svg {
+  flex: none;
+  color: var(--accent);
+}
+.dev-build span {
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-size: 12px;
+  background: var(--hover);
+}
+.dev-versions,
+.dev-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 186px), 1fr));
+  gap: 8px 18px;
+  margin: 10px 0 16px;
+  padding: 0;
+  font-size: 13px;
+}
+.dev-versions {
+  padding: 12px 14px;
+  background: var(--hover);
+  border-radius: 10px;
+  user-select: text;
+}
+.dev-versions dt,
+.dev-check-title span,
+.dev-checks span,
+.dev-report p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dev-versions dd {
+  margin: 3px 0 0;
+  font:
+    13px/1.4 ui-monospace,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.dev-check-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.dev-checks li {
+  min-height: 24px;
+}
+.dev-checks span {
+  margin-left: auto;
+}
+.dev-checks [data-found='false'] :is(svg, span) {
+  color: var(--danger, #c57018);
+  font-weight: 600;
+}
+.dev-report p {
+  line-height: 1.55;
+  margin: 10px 0 0;
+}

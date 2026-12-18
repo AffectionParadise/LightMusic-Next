@@ -1,0 +1,196 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { defaults, type Local } from '../../src/shared/model'
+import {
+  improveDownload,
+  missedPlayback,
+  type DownloadUpgrade
+} from '../../src/main/downloads/downloadUpgrade'
+import { alternativeBatches, expectedDuration, stream } from '../../src/services/online'
+
+vi.mock('../../src/services/online', async (original) => ({
+  ...(await original<typeof import('../../src/services/online')>()),
+  alternativeBatches: vi.fn(),
+  expectedDuration: vi.fn(),
+  stream: vi.fn()
+}))
+
+const track = (source: string) =>
+  ({
+    source,
+    id: source + '-1',
+    title: 'Test',
+    artist: 'Artist',
+    album: 'Album',
+    duration: 4,
+    format: source,
+    remote: { id: '1' }
+  }) as Local
+const prefs = { ...defaults, downloadQuality: 999000 as const }
+const audio = (flac = false, bytes = 64000) =>
+  new Response(new Uint8Array(bytes), {
+    headers: { 'content-type': flac ? 'audio/flac' : 'audio/mpeg', 'content-length': String(bytes) }
+  })
+afterEach(() => vi.resetAllMocks())
+
+it('checks permitted exact matches if the playing alternative only offers a playback stream', async () => {
+  const plan: DownloadUpgrade = {
+    reference: track('QS'),
+    playing: track('KW')
+  }
+  const first = audio()
+  const better = audio(false, 160000)
+  const lossless = audio(true)
+  vi.mocked(alternativeBatches).mockImplementation(async function* () {
+    yield [
+      track('KW'),
+      track('QS'),
+      { ...track('FA'), duration: 7 },
+      { ...track('GG'), album: 'Other' },
+      { ...track('FS'), title: 'Test (Live)' },
+      track('KG'),
+      track('QQ'),
+      track('MG'),
+      { ...track('NC'), duration: 4.113 }
+    ]
+  })
+  vi.mocked(stream)
+    .mockRejectedValueOnce(Error('HTTP 403'))
+    .mockResolvedValueOnce(better)
+    .mockRejectedValueOnce(Error('HTTP 403'))
+    .mockResolvedValueOnce(audio())
+    .mockResolvedValueOnce(lossless)
+  const selected = await improveDownload(first, plan, prefs, new AbortController().signal, () => {})
+  expect(selected).toBe(lossless)
+  expect(plan.used?.source).toBe('NC')
+  expect(stream).toHaveBeenCalledTimes(5)
+  expect(
+    vi
+      .mocked(stream)
+      .mock.calls.map(([track, range, , tier, purpose]) => [track.source, range, tier, purpose])
+  ).toEqual(['KW', 'KG', 'QQ', 'MG', 'NC'].map((source) => [source, null, 999000, 'download']))
+  expect(first.bodyUsed).toBe(true)
+  expect(better.bodyUsed).toBe(true)
+  expect(lossless.bodyUsed).toBe(false)
+})
+
+it.each(['denied', 'no match', 'unavailable'] as const)(
+  'keeps an authorized original when alternatives are %s',
+  async (variant) => {
+    const plan: DownloadUpgrade = { reference: track('QS'), playing: track('KW') }
+    const first = audio()
+    vi.mocked(stream).mockRejectedValue(Error('HTTP 403'))
+    vi.mocked(alternativeBatches).mockImplementation(async function* () {
+      if (variant === 'unavailable') throw Error('offline')
+      yield variant === 'no match' ? [] : [track('NC')]
+    })
+    expect(await improveDownload(first, plan, prefs, new AbortController().signal, () => {})).toBe(first)
+    expect(plan.used).toBeUndefined()
+    expect(first.bodyUsed).toBe(false)
+  }
+)
+
+it('does not turn a cancellation into a successful transfer', async () => {
+  const control = new AbortController()
+  const plan = { reference: track('NC') }
+  vi.mocked(alternativeBatches).mockImplementation(async function* () {
+    control.abort()
+    yield [track('KW')]
+  })
+  await expect(improveDownload(audio(), plan, prefs, control.signal, () => {})).rejects.toHaveProperty(
+    'name',
+    'AbortError'
+  )
+  expect(stream).not.toHaveBeenCalled()
+})
+
+it('uses the requested download level with no playback or cached choice', async () => {
+  const plan: DownloadUpgrade = { reference: track('NC') }
+  vi.mocked(alternativeBatches).mockImplementation(async function* () {
+    yield [track('KG'), track('KW')]
+  })
+  const lossless = audio(true)
+  vi.mocked(stream).mockResolvedValueOnce(audio(false, 160000)).mockResolvedValueOnce(lossless)
+  expect(await improveDownload(audio(), plan, prefs, new AbortController().signal, () => {})).toBe(lossless)
+  expect(plan.used?.source).toBe('KW')
+  expect(stream).toHaveBeenCalledTimes(2)
+})
+
+it('skips lookup for sufficient quality, unknown format or incomplete recording evidence', async () => {
+  for (const [first, ref] of [
+    [audio(true), track('NC')],
+    [new Response('unknown'), track('NC')],
+    [audio(), { ...track('NC'), album: '' }],
+    [audio(), { ...track('NC'), duration: 0 }]
+  ] as const) {
+    expect(
+      await improveDownload(first, { reference: ref }, prefs, new AbortController().signal, () => {})
+    ).toBe(first)
+  }
+  expect(alternativeBatches).not.toHaveBeenCalled()
+})
+
+it('compares tiers, respecting intentional lower quality and unknown bitrates', () => {
+  expect(missedPlayback('MP3 · ≈128 kbps', 999000, 'MP3 · ≈320 kbps')).toBe(true)
+  expect(missedPlayback('MP3 · ≈128 kbps', 128000, 'FLAC')).toBe(false)
+  expect(missedPlayback('MP3', 999000, 'FLAC')).toBe(false)
+  expect(missedPlayback('FLAC · ≈803 kbps', 999000, 'FLAC · ≈804 kbps')).toBe(false)
+  expect(missedPlayback('FLAC · ≈803 kbps', 999000, 'FLAC · Hi-Res')).toBe(false)
+})
+
+it('checks the rest of a download batch after the first downloadable match is lossy', async () => {
+  const plan: DownloadUpgrade = {
+    reference: track('QQ'),
+    candidate: track('KG'),
+    peers: [track('KG'), track('KW'), track('NC')],
+    tried: new Set(['KW-1', 'KG-1'])
+  }
+  const original = audio()
+  const lossless = audio(true)
+  vi.mocked(stream).mockResolvedValueOnce(lossless)
+  const result = await improveDownload(original, plan, prefs, new AbortController().signal, () => {})
+  expect(result).toBe(lossless)
+  expect(plan.used?.source).toBe('NC')
+  expect(alternativeBatches).not.toHaveBeenCalled()
+  expect(stream).toHaveBeenCalledTimes(1)
+  expect(vi.mocked(stream).mock.calls[0][0].source).toBe('NC')
+})
+
+it('keeps checking exact recordings when the first search only returns a different release', async () => {
+  const plan: DownloadUpgrade = { reference: track('QS') }
+  const better = audio(true)
+  vi.mocked(alternativeBatches).mockImplementation(async function* () {
+    yield [{ ...track('KW'), album: 'Live' }]
+    yield [track('NC')]
+  })
+  vi.mocked(stream).mockResolvedValueOnce(better)
+  expect(await improveDownload(audio(), plan, prefs, new AbortController().signal, () => {})).toBe(better)
+  expect(plan.used?.source).toBe('NC')
+})
+
+it('uses a verified duration for unplayed catalogue entries without writing back to the track', async () => {
+  const ref = { ...track('QQ'), duration: 0 }
+  const plan: DownloadUpgrade = { reference: ref }
+  vi.mocked(expectedDuration).mockReturnValueOnce(4)
+  vi.mocked(alternativeBatches).mockImplementation(async function* () {
+    yield [track('KG')]
+  })
+  const lossless = audio(true)
+  vi.mocked(stream).mockResolvedValueOnce(lossless)
+  const selected = await improveDownload(audio(), plan, prefs, new AbortController().signal, () => {})
+  expect(selected).toBe(lossless)
+  expect(ref.duration).toBe(0)
+  expect(plan.used?.source).toBe('KG')
+})
+
+it('only trades an MP3 without a reported length for a verified lossless file', async () => {
+  const first = new Response('ID3', { headers: { 'content-type': 'audio/mpeg' } })
+  const plan: DownloadUpgrade = { reference: track('QQ') }
+  vi.mocked(alternativeBatches).mockImplementation(async function* () {
+    yield [track('KG'), track('NC')]
+  })
+  const lossless = audio(true)
+  vi.mocked(stream).mockResolvedValueOnce(audio(false, 160000)).mockResolvedValueOnce(lossless)
+  const result = await improveDownload(first, plan, prefs, new AbortController().signal, () => {})
+  expect(result).toBe(lossless)
+  expect(plan.used?.source).toBe('NC')
+})

@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { AudioLines as ActionAudioLines, Disc3 as ActionDisc3, Trash2 as ActionTrash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { PlaybackNotes } from '../../../../shared/playbackTools'
@@ -164,7 +165,7 @@ export function AudioAnalysis({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>
           </div>
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      <Reveal>{error && <p role="alert">{error}</p>}</Reveal>
       {meter && (
         <>
           <button

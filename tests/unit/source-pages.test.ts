@@ -45,13 +45,13 @@ it('QS splits its 200-entry alternate response, preserves exact IDs and flags, a
   ])
   expect(a.length).toBe(30)
   expect(b.length).toBe(21)
+  expect(b[0].remote).not.toHaveProperty('onlyVipDownload')
   expect(b[0]).toMatchObject({
     title: '月光 30',
     duration: 185,
     remote: {
       id: '8999999999999999930',
       credits: [{ name: '歌手', id: '123' }],
-      onlyVipDownload: true,
       albumThumbUrl: 'https://p6-luna.douyinpic.com/cover.jpg'
     }
   })

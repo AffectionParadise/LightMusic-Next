@@ -1,3 +1,4 @@
+import { imageAction } from '../../ui/ResourceTools'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
@@ -341,6 +342,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
         <div className="comment-title">
           <img
             alt=""
+            {...imageAction(cover,title,en)}
             src={cover || fallback}
             onError={(e) => {
               if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback

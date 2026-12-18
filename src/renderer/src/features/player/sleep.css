@@ -1,0 +1,147 @@
+.sleep-card {
+  border: 1px solid var(--line);
+  background: linear-gradient(130deg, color-mix(in srgb, var(--accent) 10%, transparent), var(--hover));
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin: 10px 0;
+}
+.sleep-heading,
+.sleep-modes,
+.sleep-quick,
+.sleep-running {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sleep-heading {
+  --reveal-gap: 8px;
+  font-size: 16px;
+  margin: 2px 0 12px;
+}
+.sleep-heading > svg,
+.sleep-left {
+  color: var(--accent);
+}
+.sleep-left {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.sleep-heading .timer-count {
+  margin-left: auto;
+}
+.sleep-heading .sleep-left {
+  font-size: 22px;
+}
+.sleep-card .sleep-modes {
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--hover);
+}
+.sleep-card :is(.sleep-modes, .sleep-quick, .sleep-running) button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  border-radius: 9px;
+  min-height: 32px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.sleep-card .sleep-quick {
+  margin-top: 10px;
+}
+.sleep-card .sleep-quick button,
+.sleep-card .sleep-running button {
+  background: var(--hover);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+.sleep-card .sleep-running button {
+  flex: none;
+  padding: 4px 11px;
+  margin-left: auto;
+}
+.sleep-card :is(.sleep-modes, .sleep-quick) [aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.sleep-card button:enabled:hover {
+  box-shadow: 0 0 0 2px var(--selected);
+}
+.sleep-card label.sleep-finish {
+  justify-content: flex-start;
+  border: none;
+  font-size: 13px;
+}
+.sleep-card .tool-primary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sleep-card input[type='time'] {
+  color: var(--fg);
+  background: var(--hover);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px;
+}
+.sleep-card p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.sleep-card .setting-line {
+  border: 0;
+}
+.sleep-card .setting-line > .setting-info {
+  margin-right: auto;
+}
+.sleep-card .sleep-running {
+  margin-bottom: 8px;
+}
+.sleep-card .lm-spinner {
+  max-width: 108px;
+}
+.dialog.playback-tools.sleep-dialog {
+  height: auto;
+  width: min(488px, 94%);
+  padding: 0;
+  overflow: auto;
+}
+.sleep-dialog .sleep-card {
+  margin: 0;
+  padding: 22px 24px 18px;
+  border: none;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 82%);
+}
+.sleep-dialog .sleep-heading {
+  font-size: 19px;
+  margin-bottom: 18px;
+}
+.sleep-dialog .sleep-heading > .btn {
+  margin-left: auto;
+}
+.sleep-dialog .sleep-heading .timer-count + .btn {
+  margin-left: 8px;
+}
+.sleep-dialog .sleep-quick {
+  margin: 14px 0;
+}
+.sleep-dialog .sleep-card .setting-line {
+  padding-bottom: 0;
+}
+.playback-tools.sleep-dialog .sleep-card .setting-line .tool-primary:enabled {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.sleep-dialog .sleep-card .sleep-running {
+  flex-wrap: wrap;
+}

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import type { LxCommand, State } from '../../../../shared/model'
 import { ClearField } from '../../ui/Inputs'
-import { Disclosure } from '../../ui/Disclosure'
+import { Disclosure, Reveal } from '../../ui/Disclosure'
 
 export function LxSourceSettings({
   source,
@@ -215,17 +215,21 @@ export function LxSourceSettings({
           </form>
         )}
       </Disclosure>
-      {busy === 'lxImportUrl' && (
-        <p role="status">{cn('正在下载并校验脚本…', 'Downloading and checking script…')}</p>
-      )}
-      {busy === 'lxImport' && <p role="status">{cn('正在导入脚本…', 'Importing script…')}</p>}
-      {busy === 'lxVerify' && <p role="status">{cn('正在重新初始化脚本…', 'Reinitializing source…')}</p>}
-      {feedback && (
-        <p role="status" className="lx-message">
-          {feedback}
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
+      <Reveal>
+        {busy === 'lxImportUrl' && (
+          <p role="status">{cn('正在下载并校验脚本…', 'Downloading and checking script…')}</p>
+        )}
+      </Reveal>
+      <Reveal>{busy === 'lxImport' && <p role="status">{cn('正在导入脚本…', 'Importing script…')}</p>}</Reveal>
+      <Reveal>{busy === 'lxVerify' && <p role="status">{cn('正在重新初始化脚本…', 'Reinitializing source…')}</p>}</Reveal>
+      <Reveal>
+        {feedback && (
+          <p role="status" className="lx-message">
+            {feedback}
+          </p>
+        )}
+      </Reveal>
+      <Reveal>{error && <p role="alert">{error}</p>}</Reveal>
       {sources.length > 0 && (
         <>
           <div className="lx-tools">

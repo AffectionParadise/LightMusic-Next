@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { Undo2 as ActionUndo2, Eraser as ActionEraser, X as ActionX } from 'lucide-react'
 import { ImagePlus, ImageMinus, RotateCcw, Save, FolderOpen, Disc3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -184,7 +185,7 @@ export function Tags({
                   )}
                 </div>
               )}
-              {error && <p role="alert">{error}</p>}
+              <Reveal>{error && <p role="alert">{error}</p>}</Reveal>
               <div className={'tag-grid ' + (tab === 2 ? 'long' : '')}>
                 {tagFields
                   .filter(([key, , , group]) => group === tab && (one || key !== 'title'))

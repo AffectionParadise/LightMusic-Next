@@ -41,7 +41,7 @@ export function decode(data: unknown): Local[] {
   const items = field(data, 'data', 'track', 'docs')
   if (field(data, 'data', 'riskLevel')) throw Error('restricted')
   return parseItems(data, items, (t) => {
-    const limited = [t.isNoCopyright, t.is_trailer, t.is_trailer_bool].some(onFlag)
+    const trailer = [t.is_trailer, t.is_trailer_bool].some(onFlag)
     const songs = metadata(
       remoteTrack(
         'XM',
@@ -53,14 +53,12 @@ export function decode(data: unknown): Local[] {
       ),
       t.coverPath || t.cover || t.albumCoverPath || t.cover_path || t.album_cover_path,
       {
-        isPaid: t.isPaid ?? t.is_paid,
-        canDownload: limited ? false : t.canDownload,
         playCount: playCount(t.count_play),
         credits: [{ id: t.uid || t.anchorId, name: clean(t.nickname || t.anchorName) }],
         releaseId: t.albumId ?? t.album_id
       }
     )
-    if (limited) for (const song of songs) song.restricted = true
+    if (trailer) for (const song of songs) song.remote!.isPreview = true
     return songs
   })
 }

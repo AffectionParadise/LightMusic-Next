@@ -63,6 +63,53 @@
 .track-line .trackTitle > div {
   min-width: 0;
 }
+.track-line .track-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 24px;
+}
+.track-line .track-name strong {
+  min-width: 0;
+}
+/* Keep the complete hit target next to the title even when the badges clip. */
+.track-line .bound-mv {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 24px;
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--accent) 68%, var(--fg));
+}
+.track-line .bound-mv svg {
+  width: 40px;
+  height: 18px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+  transition:
+    background-color 150ms,
+    box-shadow 150ms,
+    transform 150ms;
+}
+.track-line .bound-mv .mv-play {
+  transition: transform 150ms;
+}
+.track-line .bound-mv:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--fg);
+}
+.track-line .bound-mv:is(:hover, :focus-visible, [aria-expanded='true']) svg {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.track-line .bound-mv:is(:hover, :focus-visible) .mv-play {
+  transform: translateX(0.6px);
+}
+.track-line .bound-mv:active svg {
+  transform: scale(0.94);
+}
 .track-line .track-credits:not(.artists) .credit {
   display: block;
   max-width: 100%;
@@ -98,11 +145,23 @@
 .track-line .number:is(:focus-visible, :hover) {
   color: var(--accent);
 }
-.track-line .number:focus-visible > :not(.hoverPlay) {
-  display: none;
+.track-line .number > * {
+  grid-area: 1 / 1;
+  pointer-events: none;
+  transition:
+    opacity var(--disclosure-fade) ease-out,
+    scale var(--disclosure-fade) var(--ease-out);
 }
+.track-line .number .hoverPlay,
+.track-line:hover .number > :not(.hoverPlay),
+.track-line .number:focus-visible > :not(.hoverPlay) {
+  opacity: 0;
+  scale: 0.8;
+}
+.track-line:hover .number .hoverPlay,
 .track-line .number:focus-visible .hoverPlay {
-  display: block;
+  opacity: 1;
+  scale: 1;
 }
 .track-line.track .track-numbers {
   min-width: 0;

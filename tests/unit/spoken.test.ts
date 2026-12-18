@@ -94,7 +94,7 @@ it('resolves links via only the named adapter and never leaks parameters or read
   ]) {
     const r = await discover('programSearch', link, 1, signal(), 'ALL')
     expect(r.songs[0]).toMatchObject({ source, duration: 490, remote: { id: '832' } })
-    if (source === 'ME') expect(r.songs[0].remote?.needPay).toBe(1)
+    if (source === 'ME') expect(r.songs[0].remote).not.toHaveProperty('needPay')
     expect((await discover('programSearch', link, 2, signal(), 'ALL')).songs).toEqual([])
   }
   await expect(
@@ -117,7 +117,7 @@ it('pages a public feed in both directions without persisting enclosure URLs', a
     artist: '主播',
     album: '台',
     duration: 490,
-    remote: { canDownload: 0, releaseId: '7413' }
+    remote: { publicFeed: true, releaseId: '7413' }
   })
   expect(last.songs).toHaveLength(4)
   expect(last.total).toBe(64)

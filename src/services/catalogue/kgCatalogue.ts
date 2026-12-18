@@ -35,12 +35,13 @@ export async function kgCatalogue(
   router?: string
 ) {
   const { appid, clientver, userid, clienttime } = kgClient()
+  // Anonymous hot_tab returns status 1 but an empty list with the legacy apiver/userid fields.
+  const trends = path === '/api/v3/search/hot_tab'
   const params = new URLSearchParams({
     ...query,
     appid: String(appid),
-    apiver: '20',
-    clientver: String(clientver),
-    userid: String(userid),
+    ...(trends ? {} : { apiver: '20', userid: String(userid) }),
+    clientver: trends ? '20489' : String(clientver),
     mid,
     uuid,
     dfid: '-',
@@ -71,6 +72,7 @@ export async function kgCatalogue(
       dfid: '-',
       mid,
       clienttime: String(clienttime),
+      ...(trends ? { 'User-Agent': 'Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi' } : {}),
       ...(router ? { 'x-router': router } : {})
     },
     body

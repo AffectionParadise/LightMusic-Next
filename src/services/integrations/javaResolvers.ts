@@ -2,7 +2,6 @@ import { createDecipheriv, createHmac } from 'node:crypto'
 import type { Local } from '../../shared/model'
 import { netEaseLevel, type MediaQuality } from '../../shared/quality'
 import {
-  canVerifyPlayback,
   deniesDownload,
   explicitDownload,
   hasPlaybackBlock,
@@ -100,9 +99,7 @@ async function chksz(hash: string, quality: MediaQuality, signal: AbortSignal) {
     (list.length === 1 ? list[0] : undefined)
   return r.url ? r : nested ? { ...r, ...nested } : undefined
 }
-// A NetEase catalogue tier is not specific to an encoding. Java resolves the
-// requested level for both uses. Only a verified full file can cross from a
-// playback probe to a download. Explicit restrictions apply to both lookups.
+// Apply only to fresh resolver envelopes and the returned file, never to a search hit.
 function permitsFile(meta: Record<string, unknown>) {
   return (
     !deniesDownload(meta) &&
@@ -131,12 +128,8 @@ export function netEaseFileId(t: Local) {
     t.programId ||
     m.programId ||
     playbackRestricted(t) ||
-    Number(m.privilege) ||
-    m.fee == null ||
-    ![0, 1, 8].includes(Number(m.fee)) ||
     !Number.isFinite(t.duration) ||
-    t.duration <= 0 ||
-    !permitsFile(m)
+    t.duration <= 0
   )
     return
   const id = String(m.id || '')
@@ -176,41 +169,21 @@ export async function* javaLinks(
   timeout = 4200
 ) {
   const meta = t.remote
-  const fileId = netEaseFileId(t)
-  const verifyNC =
-    t.source === 'NC' &&
-    (purpose === 'play' || !!fileId) &&
-    !t.path &&
-    !!meta &&
-    [1, 8].includes(Number(meta.fee)) &&
-    t.duration > 0 &&
-    !meta.trialInfo &&
-    !Number(meta.is_pay) &&
-    !Number(meta.payType)
-  const verifyKG =
-    purpose === 'play' &&
-    t.source === 'KG' &&
-    !t.path &&
-    !!meta?.hash &&
-    Number(meta.privilege) > 0 &&
-    t.duration > 0
-  const verify = purpose === 'play' && t.source === 'QQ' && canVerifyPlayback(t)
   if (
     !meta ||
     t.video ||
-    (!verify && (playbackRestricted(t) || Number(meta.payPlay))) ||
+    t.path ||
+    t.suggestion ||
     meta.suggestion ||
-    (Number(meta.fee) && !verifyNC) ||
-    (Number(meta.privilege) && !verifyKG) ||
-    Number(meta.is_trial) ||
-    Number(meta.is_pay) ||
-    Number(meta.payType) ||
-    meta.trialInfo ||
-    meta.freeTrialInfo
+    t.programId ||
+    meta.programId ||
+    playbackRestricted(t)
   )
     return
-  if (purpose === 'download' && !fileId && !explicitDownload(meta)) return
-  checkAccess(meta, purpose)
+  const fileId = netEaseFileId(t)
+  const verifyKG = t.source === 'KG' && t.duration > 0
+  if (purpose === 'download' && (t.noDownload || !(t.duration > 0) || (t.source === 'NC' && !fileId)))
+    return
   const id = String(meta.id || ''),
     hash = String(meta.hash || id)
   const level = netEaseLevel(quality)
@@ -239,17 +212,19 @@ export async function* javaLinks(
         continue
       if (verifyKG && String(info.hash).toLowerCase() !== hash.toLowerCase()) continue
       if (t.source === 'NC' && info.id != null && String(info.id) !== id) continue
-      if (verifyNC || verifyKG || fileId) {
+      if (fileId || verifyKG) {
         const length = Number(info.duration ?? (verifyKG ? info.timeLength : info.time))
         const seconds = length > t.duration * 100 ? length / 1000 : length
         const full = Number.isFinite(seconds) && seconds > 0 && Math.abs(seconds - t.duration) <= 3
         const exact = full && String(info.id) === id
-        if ((verifyNC && !exact) || (verifyKG && !full)) continue
-        if (fileId && exact && permitsFile(info)) report.netEaseFileId = fileId
+        if (!full || (fileId && !exact)) continue
+        if (fileId && permitsFile(info)) report.netEaseFileId = fileId
         if (purpose === 'download' && fileId && !report.netEaseFileId) continue
       }
       if (t.source === 'QQ' && [info.mid, info.songmid].some((v) => v != null && v !== id)) continue
-      if (verify && (Number(info.quality) === 0 || (info.mid == null && info.songmid !== id))) continue
+      if (t.source === 'QQ' && (Number(info.quality) === 0 || (info.mid == null && info.songmid !== id)))
+        continue
+      if (purpose === 'download' && !fileId && !explicitDownload(info)) continue
       if (t.source === 'KG' && info.hash != null && String(info.hash).toLowerCase() !== hash.toLowerCase())
         continue
       checkAccess(info, purpose)

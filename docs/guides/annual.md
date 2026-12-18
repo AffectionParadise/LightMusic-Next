@@ -1,0 +1,112 @@
+# 听歌报告
+
+[文档中心](../README.md) · [曲库与播放历史](library.md) · [备份资料](backup.md) · [English](#listening-report)
+
+打开 **我的音乐 → 听歌报告**。默认显示今年的统计。切换时间范围后，封面、趋势、榜单、沉浸回顾和导出海报会使用同一段记录。
+
+![听歌报告的示例数据，唱片下方是季度对比和曲目足迹](../screenshots/annual.png)
+
+*界面和海报使用[自动化用例](../../tests/e2e/annual.mjs)生成的虚构曲目与模拟统计。应用内只显示当前资料目录中的记录。*
+
+## 选择时间范围
+
+| 维度 | 适合查看 | 趋势图 |
+| --- | --- | --- |
+| 日 | 哪个时段听得久，每个时段的代表曲目 | 从零点开始的四个六小时时段 |
+| 周 | 从周一到周日每天的变化，周可以跨年 | 每日 |
+| 月 | 不同日期的时长与连续听歌区间 | 每日 |
+| 季度 | 三个自然月里的每周变化 | 按周一分组，首尾只计入所选季度内的日期 |
+| 年 | 月度高峰、听歌日历和全年榜单 | 每月 |
+| 全部 | 从第一条到最后一条有日期的记录 | 按跨度调整 |
+| 自定义 | 任意起止日期，含首尾两天。可快捷选择近 7、30、90 天 | 按跨度调整 |
+
+点击两个箭头之间的日期打开选择器。日、周、月、季度和年都可以直接点选。周报从周一开始，移到任意一天可预览整周。点面板上方的月份或年份可以切换到更大的时间范围。点 **回到当前** 返回今天所在的周期。
+
+![使用模拟记录演示跨年选择，左右两个月高亮 12 月 29 日至 1 月 4 日，底部显示共 7 天](../screenshots/listening-dates.png)
+
+- **选一段时间**　点 **自定义** 打开日历，默认选中近 30 天。依次点选两个日期，先点较晚的一天也可以。要查看一天，连续点同一天两次。也可以选择近 7、30 或 90 天，快捷范围包含今天。
+- **输入日期**　自定义区间的起止日期使用 `YYYY-MM-DD`。日、周、月视图可点面板下方的铅笔图标，输入日期或 `YYYY-MM`，按 Enter 跳转。手动输入的结束日期应等于或晚于开始日期。
+- **确认与取消**　核对底部显示的天数，点 **应用** 更新自定义报告。按 Esc 或点击面板外部可放弃本次编辑。日期框两侧的箭头可以把整段日期向前或向后移动相同的天数。
+- **键盘操作**　在日历中使用方向键移动，Home 和 End 移到当前行的首尾，Page Up 和 Page Down 翻页。在日历上按住 Shift 再翻页可跨年。按 Enter 或空格选中，关闭后焦点回到打开日历的按钮。
+
+如果所选周期没有记录，**制作海报** 按钮会变灰。点 **全部** 可以查看已有记录。
+
+封面下方各段的色条越长，代表 **总时长** 越多。点 **听歌日均**，可以比较周一至周五和周末每个听歌日的平均时长。点 **曲目数**，可以看哪一段听过的不同曲目最多。切换指标时会选中数值最高的一段，也可以手动选中其他分段。回顾和海报的收听高峰始终按总时长计算。
+
+同一首歌可以出现在多个分段，各段曲目数相加可能大于总曲目数。每首歌只有一条首次记录。
+
+- **日、周、月** 分别对比四个时段、周一至周五与周末、上中下旬。下旬包括 21 日至月末。
+- **季度、年** 分别按月和季度对比。**全部** 跨年时按年对比，同一年内超过 31 天时按月对比，较短范围分成前后两段。
+- **自定义** 按天数分成前后两段，奇数天时中间一天计入前半段。范围只有一天时，使用四个时段。
+
+趋势图下方的 **上期** 按上一完整自然周期比较。自定义范围与紧邻的前一段等长日期比较。当前周期仍在进行时，本期只累计已播放的时长。上期没有记录时不显示差值，全部记录不做上期比较。
+
+![八月的演示记录，左侧为上期对比、时段与日历，右侧为星期分布和周末占比](../screenshots/listening-insights.png)
+
+## 沉浸回顾
+
+点封面上的 **沉浸回顾**。唱片从正上方开始，按日期顺时针排列刻线。听得越久，刻线越长。单日显示四个时段，超过 366 天时按趋势图的统计周期展示。接下来是日历或单日节奏、常听时段、曲目足迹、常听曲目和海报。
+
+![序章左侧列出日期、总时长与日均时长，右侧的黑胶唱片周围环绕每日刻线](../screenshots/annual-story.png)
+
+- 前五章每章约 9 秒，进入海报页后停下。点左下角可暂停和继续。打开应用或系统的减少动效选项后，由你手动翻页。
+- 点章节名称直接跳转，也可以用左右方向键前后翻页。按 Esc 或点右上角关闭，回到报告。回顾使用打开时的数据，翻页和暂停回顾不会改变播放队列或暂停音乐。
+- **日历** 的短区间按日期排列，较长区间按周排列。鼠标停在方格上可查看日期或周期及其时长。金色标出峰值。**时段** 的圆盘从顶部零点顺时针读，中心显示最常听时段占所选范围总时长的比例。
+
+![模拟数据的足迹章节，左侧显示高峰季度和跨日时长占比，右侧对比四季收听时长](../screenshots/listening-patterns.png)
+
+## 读懂一张报告
+
+| 指标 | 如何计算 |
+| --- | --- |
+| 听歌时长 | 按实际播放进度和倍速估计经过的时间。以两倍速播放两分钟的片段，累计约一分钟。计入音频节目和静音播放，排除视频、暂停、停滞和拖动跳过的部分 |
+| 听歌天数 | 有播放进度的本地自然日。跨午夜时，时长分给相邻两天 |
+| 听歌日均 | 总时长除以有收听记录的天数。封面日期是所选范围的起止日期 |
+| 听过曲目 | 同一个曲目编号合计一次。不同来源的同名曲目可以分别上榜 |
+| 首次记录 | 曲目在本机保留的最早收听记录落在所选范围内。清空历史后重新起算 |
+| 跨日听过 | 所选范围内至少两天有记录的曲目。单日看至少两个时段有记录的曲目。跨过午夜或时段边界的连续播放也会计入，因此不能据此推算完整播放次数 |
+| 上期也听过 | 本期和上期都有记录的曲目数。上期无记录或查看全部时，改为显示跨日或跨时段曲目的全部时长占比 |
+| 最长连续天数 | 所选区间内连续有记录的最长天数，允许跨年。相同长度的区间显示最早一段 |
+| 一周听歌高峰 | 将所选区间内同一星期几的时长相加。达到七天时显示星期分布和周六、周日合计占比 |
+| 收听趋势 | 柱高代表播放时间，默认选中时长最高的一栏。点击其他柱可查看对应日期和代表曲目 |
+| 常听时段 | 按本地时间从零点起每六小时分组。鼠标停在时段名上可查看范围 |
+| 常听单曲与歌手 | 按累计时长各取前十。合唱按完整署名归组，缺少歌手的曲目仍计入总时长 |
+
+点趋势图下的曲名可以单独重播对应时段最常听的歌。**播放榜单** 会用仍可播放的上榜曲目建立队列。也可以点一行从该曲开始。已移出曲库或找不到文件的歌曲仍有统计，但可能无法重播。在线曲目的可用性取决于原站。
+
+## 制作和保存海报
+
+在报告右上角点 **制作海报**，或跳到回顾的 **海报** 章节。默认的 **落日星环** 从左到右依次标出趋势图里的各段时间，光点越大，收听越久，白点标出峰值。**极光之夜** 将趋势画成光带，**暮色海岸** 和 **日光纸笺** 用同一组数据描绘山脊，**深海黑胶** 把年份刻在唱片中央。五款海报都显示日期范围、趋势图和分段对比中的收听高峰。
+
+![海报编辑页左侧有五款封面与隐藏曲名开关，右侧为落日星环预览](../screenshots/annual-studio.png)
+
+打开 **隐藏曲名和歌手**，海报下方会换成常听时段、时长占比和听歌日均。日期范围、总时长、听歌天数、曲目数、最长连续天数和收听趋势仍然可见。请在分享前核对右侧预览。本次回顾中切换章节会保留选项。关闭回顾后再次打开时默认显示曲名与歌手。
+
+点 **保存海报**，选择本机可写位置，得到一张 [1200 × 1600 的 PNG](../screenshots/annual-poster.png)。建议文件名包含所选日期或起止区间。取消选择不会写入文件。保存失败时可保留预览，换一个文件夹重试。
+
+## 管理本机记录
+
+- **第一次打开没有数字**　旧版播放历史只有去重后的曲目编号，缺少收听日期与时长。播放一首音频后重新打开报告即可查看新记录。播放期间报告会定期刷新。
+- **调整最近播放数量**　在 **设置 → 本地音乐 → 历史** 调整上限。大于零时，上限只控制最近列表长度。较早的曲目从列表自动退出后仍保留累计时长。
+- **删除记录**　从播放历史手动移除曲目，会同步删除该曲的收听记录。点报告标题旁的问号，可确认清空播放历史和所有年份的报告。已有听歌统计时，将历史上限设为零会先请求确认。确认后清空并停用两项记录。恢复正值后，从下一次开始播放时重新累计。
+- **更换电脑**　退出应用后按[迁移指南](backup.md)复制整个资料目录。统计按曲目、日期、时段汇总在 `library.json` 中。歌单 JSON 不含听歌统计。以前的备份和已经导出的海报需要单独管理。
+
+## Listening report
+
+Choose **Library → Listening report**. Select a day, week, month, quarter, year, all time or a custom range. Weeks begin on Monday. Click the date between the arrows to open the picker. Choose **Custom** to open the calendar without changing your report. Pick the endpoints in either order or choose the last 7, 30 or 90 days, then click **Apply**. The range includes both dates. Press Esc to discard edits. Use the arrow keys to move and Page Up or Page Down to turn pages. Under Day, Week or Month, the pencil lets you type a date or month. Press Enter to jump to it. The previous period is the preceding calendar period or an equally long custom range. A period still in progress only contains time already recorded. Click a chart bar to find and replay its top track. **Tracks** and **Artists** rank up to ten entries by listening time. **Play top tracks** queues available songs.
+
+Compare time slots within a day, weekdays and weekends, three parts of a month, months within a quarter or quarters within a year. Switch from **Time** to **Per active day** or **Tracks** to highlight the highest value. For a single day, choose between time and track count. The story and poster always identify the peak by total listening time.
+
+Custom ranges split into halves, with the middle day in the first half. **All** groups records by year across years, by month for more than 31 days within a year, or by halves for shorter spans. A single day always uses four time slots.
+
+**Track history** counts distinct tracks. First recorded refers to the earliest entry still on this device. A track can span multiple days or time slots during one continuous listen. Repeat share includes all the time spent on those tracks in the selected range.
+
+Choose **Play my story**. The first five chapters advance every nine seconds and stop at the poster. Pause the story, click a chapter, use the left and right arrow keys or press Esc to return to the report. These controls leave audio playback unchanged. Reduced motion in the app or operating system turns off automatic progression.
+
+The record and calendar show daily totals, four time slots for one day or grouped totals for ranges longer than 366 days. Hover over a tile for details. The daily average uses days with listening activity. A streak can cross New Year within the selected range. Weekday totals and weekend share use that same range.
+
+**Create poster** opens a local preview. The default **Orbit** design draws one dot for each bar in the trend chart. Larger dots represent longer listening times. You can also choose **Aurora**, **Dusk**, **Vinyl** or **Sunlight**. **Hide track and artist** replaces the song credit with your favorite time of day, its share and your daily average. Dates, totals, streak and activity chart remain visible. Check the preview each time you open the editor. **Save poster** writes a 1200 × 1600 PNG to the location you choose. Canceling writes nothing.
+
+Audio and spoken programmes count while their playback clock advances, including when muted. Video, pauses, stalls and skipped sections are excluded. Dates follow local time. The report starts with new playback because older history contains no listening dates or durations.
+
+The player stores totals in the local profile. A positive history limit caps the recent list only. Removing a track from history deletes its totals. Clearing history or setting the limit to zero deletes all reports. Back up the full profile to move them. Playlist exports omit these totals.

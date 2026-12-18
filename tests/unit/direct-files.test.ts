@@ -148,7 +148,7 @@ it.each(['full', 'trial', 'wrong-id', 'encrypted'])(
   }
 )
 
-it.each(['full', 'short', 'vip', 'locked'])(
+it.each(['full', 'short', 'vip', 'locked', 'denied'])(
   'requires a complete, playable Qishui rendition (%s)',
   async (mode) => {
     const t = track('QS')
@@ -184,6 +184,7 @@ it.each(['full', 'short', 'vip', 'locked'])(
               PlayInfoList: [
                 {
                   Quality: 'medium',
+                  canDownload: mode !== 'denied',
                   Duration: mode === 'short' ? 30 : 180,
                   EncryptionMethod: mode === 'locked' ? 'encrypted' : '',
                   MainPlayUrl: 'https://v.douyinvod.com/song.mp3'
@@ -196,7 +197,7 @@ it.each(['full', 'short', 'vip', 'locked'])(
       return audio()
     })
     const save = stream(t, null, signal, 128000, 'download')
-    if (mode === 'full') {
+    if (mode === 'full' || mode === 'vip') {
       expect(expectedDuration(await save)).toBe(180)
       expect(opened).toEqual(['/song.mp3'])
     } else {

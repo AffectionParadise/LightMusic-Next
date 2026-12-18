@@ -1,5 +1,39 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { Bridge } from '../shared/model'
+import { maxArt } from '../shared/tags'
+
+// This listener stays in the isolated preload. No codec or file capability
+// is exposed to the page. Main checks the encoded header and the returned PNG.
+ipcRenderer.on('download-webp', async ({ ports }, data: unknown) => {
+  const [port] = ports
+  if (!port) return
+  let bitmap: ImageBitmap | undefined
+  let png: ArrayBuffer | undefined
+  try {
+    if (!(data instanceof ArrayBuffer) || !data.byteLength || data.byteLength > maxArt) return
+    bitmap = await createImageBitmap(new Blob([data], { type: 'image/webp' }))
+    const { width, height } = bitmap
+    if (!width || !height || width > 4096 || height > 4096) return
+    const scale = Math.min(1, 1200 / Math.max(width, height))
+    const canvas = new OffscreenCanvas(
+      Math.max(1, Math.round(width * scale)),
+      Math.max(1, Math.round(height * scale))
+    )
+    const context = canvas.getContext('2d')
+    if (!context) return
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await canvas.convertToBlob({ type: 'image/png' })
+    if (blob.size <= maxArt) png = await blob.arrayBuffer()
+  } catch {
+    // Invalid artwork is optional. The text tags should still be written.
+  } finally {
+    bitmap?.close()
+    // MessagePortMain only receives cloned bytes, not a transferred ArrayBuffer.
+    port.postMessage(png)
+    port.close()
+  }
+})
+
 function listen<T>(name: string, fn: (v: T) => void) {
   const handler = (_: unknown, v: T) => fn(v)
   ipcRenderer.on(name, handler)
@@ -55,6 +89,10 @@ const bridge: Bridge = {
   cancelSources: (token) => ipcRenderer.send('cancel-sources', token),
   captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
+  developerInfo: () => ipcRenderer.invoke('developer-info'),
+  openDeveloperTools: () => ipcRenderer.invoke('open-developer-tools'),
+  listeningReport: (query) => ipcRenderer.invoke('listening-report', query),
+  saveListeningPoster: ({start, end}, data) => ipcRenderer.invoke('listening-poster', {kind:'custom', day:start,end}, data),
   outputEvent: (event, preference) => ipcRenderer.send('outputEvent', event, preference),
   endpoints: () => ipcRenderer.invoke('endpoints'),
   send: (cmd) => ipcRenderer.invoke('command', cmd),
@@ -77,6 +115,8 @@ const bridge: Bridge = {
   cancelRadioInfo: (source, id) => ipcRenderer.send('cancel-radio-info', source, id),
   artistInfo: (...args) => ipcRenderer.invoke('artist-info', ...args),
   cancelArtistInfo: (source, id) => ipcRenderer.send('cancel-artist-info', source, id),
+  rankInfo: (...args) => ipcRenderer.invoke('rank-info', ...args),
+  cancelRankInfo: (source, id) => ipcRenderer.send('cancel-rank-info', source, id),
   playlistInfo: (...args) => ipcRenderer.invoke('playlist-info', ...args),
   cancelPlaylistInfo: (source, id) => ipcRenderer.send('cancel-playlist-info', source, id),
   discover: (...args) => ipcRenderer.invoke('discover', ...args),

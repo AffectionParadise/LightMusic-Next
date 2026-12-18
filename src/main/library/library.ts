@@ -1,11 +1,12 @@
 import { libraryPage } from '../../core/libraryPage'
+import { ListeningLog } from '../../core/listening'
 import { mergeJavaDesigns } from '../../core/javaDesigns'
 import { catalogs, setCatalogs } from './catalogs'
 import { ask } from '../decision'
 import { providerPlays } from '../../shared/playCount'
 import { parseReadings, type SongReadings } from '../../core/japanese'
 import { catalogueQuality } from '../../services/catalogue/catalogueQuality'
-import { canVerifyPlayback, playbackRestricted, deniesTrackDownload, offFlag } from '../../shared/access'
+import { playbackRestricted, deniesTrackDownload } from '../../shared/access'
 import { audit } from '../audit'
 import { entityKey } from '../../shared/model'
 import fs from 'node:fs'
@@ -46,24 +47,8 @@ export function publicInfo(t: Local): Track {
     source,
     suggestion: !!t.remote?.suggestion,
     catalogueMatch: !!t.remote?.catalogueMatch,
-    restricted: restricted && !canVerifyPlayback(t),
-    noDownload:
-      restricted ||
-      deniesTrackDownload(t) ||
-      ((t.source === 'NC' || t.source === 'XM') && Number(t.remote?.canDownload) === 0) ||
-      (['QI', 'YY', 'MG'].includes(t.source || '') &&
-        (Number(t.remote?.isVip) > 0 || Number(t.remote?.canDownload) === 0)) ||
-      (t.source === 'QS' && t.remote?.onlyVipPlay === true)
-        ? true
-        : t.source === 'KW'
-          ? offFlag(t.remote?.download)
-          : t.source === 'QQ'
-            ? !!Number(t.remote?.payDown) || !!t.remote?.suggestion
-            : t.source === 'ME'
-              ? !!Number(t.remote?.needPay) ||
-                !!Number(t.remote?.payType) ||
-                Number(t.remote?.download) === 0
-              : undefined,
+    restricted,
+    noDownload: deniesTrackDownload(t),
     releaseId: t.album ? linkId(t.remote?.releaseId) : undefined,
     credits: Array.isArray(t.remote?.credits)
       ? t.remote.credits
@@ -114,6 +99,7 @@ export function publicInfo(t: Local): Track {
   }
 }
 export class Library {
+  readonly listening = new ListeningLog()
   catalogs = new Map<string,string>()
   s = empty()
   readings = new Map<string, SongReadings>()
@@ -142,6 +128,12 @@ export class Library {
         if (save.version !== 1 || !save.data || !Array.isArray(save.lists)) throw Error()
         setCatalogs(this,save.catalogs)
         this.data = save.data
+        // Older XM search results persisted a derived catalogue restriction.
+        // Only the media endpoint can distinguish a full episode from a trailer.
+        for (const song of Object.values(this.data)) {
+          if (song?.source === 'XM' && !song.video && !song.path && song.restricted && song.remote)
+            delete song.restricted
+        }
         this.extra = save.extra || {}
         this.s.readingDictionary = parseReadings(save.readingDictionary) ? save.readingDictionary : ''
         this.readings.clear()
@@ -211,6 +203,7 @@ export class Library {
         }
         s.desktop = save.desktop === true
         s.mini = save.mini === true
+        this.listening.load(save.listening)
         this.limitHistory()
         if (this.bounds.mini && save.prefs?.miniWidth === undefined)
           update(s.prefs, { miniWidth: this.bounds.mini.width })
@@ -225,6 +218,7 @@ export class Library {
   limitHistory() {
     const s = this.s
     s.history = s.history.slice(0, s.prefs.historyLimit)
+    if (!s.prefs.historyLimit) this.listening.clear()
     s.searches = s.searches.slice(0, s.prefs.searchLimit)
     for (const key of sections)
       if (s.catalogSearches[key])
@@ -248,6 +242,22 @@ export class Library {
         if (previous != null) t.remote.playCount = previous
       }
       if (old && t.remote && t.source && !t.video) {
+        // A sparse playlist response must not erase album metadata already
+        // known for the same recording and release.
+        if (
+          old.remote?.id != null &&
+          old.source === t.source &&
+          old.remote.id === t.remote.id &&
+          !old.video &&
+          (!t.remote.releaseId ||
+            !old.remote.releaseId ||
+            String(t.remote.releaseId) === String(old.remote.releaseId))
+        ) {
+          t.album ||= old.album
+          t.remote.albumName ||= t.album
+          t.remote.releaseId ||= old.remote.releaseId
+          t.remote.albumThumbUrl ||= old.remote.albumThumbUrl
+        }
         t.lastQuality ??= old.lastQuality
         if (t.source === old.source && old.remote?.id === t.remote.id && !boundMv(t)) {
           const mvId = boundMv(old)
@@ -301,6 +311,7 @@ export class Library {
       themeArchive: this.s.themeArchive,
       lists,
       history,
+      listening: this.listening,
       current,
       queue,
       prefs,

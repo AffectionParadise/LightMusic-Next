@@ -35,6 +35,7 @@ const alternate: Partial<Prefs> = {
   material: 'mica',
   spectrumColor: 'mono',
   foliaColor: 'cover',
+  foliaProfiles: { sonnet: { opacity: 0.7 } },
   tuneCharacter: 'folia',
   tuneScene: 'snow',
   tuneKeywords: '冬，雪，snow',
@@ -114,6 +115,19 @@ it('persists all preferences through the real library serializer together', () =
   for (const k of keys) expect(restored[k], k).toEqual(lib.s.prefs[k])
   startPreferences(restored)
   expect(restored).toMatchObject({ sort: '', desc: false, volume: 0.3, mute: false })
+})
+
+it('keeps the classic cover for older profiles and ignores malformed immersive settings', () => {
+  const prefs = structuredClone(defaults)
+  update(prefs, { coverTilt: true })
+  expect(prefs.immersiveCover).toBe(false)
+  update(prefs, { immersiveCover: 'true' })
+  expect(prefs.immersiveCover).toBe(false)
+  update(prefs, { immersiveCover: true })
+  update(prefs, { immersiveCover: 0 })
+  expect(prefs.immersiveCover).toBe(true)
+  update(prefs, defaults)
+  expect(prefs.immersiveCover).toBe(false)
 })
 
 it('migrates the former traditional script value into a separate switch', () => {

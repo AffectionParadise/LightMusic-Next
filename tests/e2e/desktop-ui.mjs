@@ -44,6 +44,8 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   const originalY = await actualY()
   await $('.desk-reading').hover()
   await $('.desktop.editing').waitFor()
+  await $('.desk-reset-size').hover()
+  assert.equal(await $('.desk-reset-size').innerText(), '42')
   await desk.getByTitle('显示选项').click()
   await $('.desk-choices').waitFor()
   await wait()

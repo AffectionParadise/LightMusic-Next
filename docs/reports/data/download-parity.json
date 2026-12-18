@@ -1,0 +1,2099 @@
+{
+  "date": "2026-12-18",
+  "platform": "Windows",
+  "playQuality": 999000,
+  "downloadQuality": 999000,
+  "javaResolvers": true,
+  "scope": "Selected live runs. observedIn is the batch start in UTC. Playback labels are estimates. File kbps derives from the saved audio track. Decoded duration in seconds.",
+  "direct": [
+    {
+      "source": "NC",
+      "mode": "direct",
+      "title": "城南花已开",
+      "artist": "三亩地",
+      "album": "城南花已开",
+      "play": {
+        "source": "NC",
+        "quality": "FLAC · ≈638 kbps",
+        "duration": 271.016961,
+        "clock": 1.22,
+        "peak": 422,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "NC",
+        "quality": "FLAC · ≈638 kbps"
+      },
+      "file": {
+        "bytes": 21688668,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 638,
+        "seconds": 271.02,
+        "decoded": 271.02,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "KG",
+      "mode": "direct",
+      "title": "城南花已开 (钢琴版)",
+      "artist": "嗼念倾",
+      "album": "5=？=？？",
+      "play": {
+        "source": "KG",
+        "quality": "FLAC · ≈300 kbps",
+        "duration": 167.955374,
+        "clock": 0.56,
+        "peak": 422,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KG",
+        "quality": "FLAC · ≈300 kbps"
+      },
+      "file": {
+        "bytes": 6373090,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 292,
+        "seconds": 167.96,
+        "decoded": 167.96,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "direct",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "play": {
+        "source": "QQ",
+        "quality": "MP3 · ≈321 kbps",
+        "duration": 220.413333,
+        "clock": 0.42,
+        "peak": 844,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QQ",
+        "quality": "MP3 · ≈321 kbps"
+      },
+      "file": {
+        "bytes": 8918445,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 320,
+        "seconds": 220.45,
+        "decoded": 220.41,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:06:55.181Z"
+    },
+    {
+      "source": "KW",
+      "mode": "direct",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "play": {
+        "source": "KW",
+        "quality": "FLAC · ≈618 kbps",
+        "duration": 220.413333,
+        "clock": 0.52,
+        "peak": 844,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "FLAC · ≈618 kbps"
+      },
+      "file": {
+        "bytes": 17662566,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 617,
+        "seconds": 220.41,
+        "decoded": 220.41,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "MG",
+      "mode": "direct",
+      "title": "Free-Out 2026 Cypher(Explicit)",
+      "artist": "Free-Out / 侃迪kandi / G.G张思源 / Lil Howcy / 高天佐 / 泳恩Joannne / BigYear大年 / 贰万 / 早安 / Kc / BustaZun / Ice Paper / Mc光光",
+      "album": "Free-Out 2026 Cypher(Explicit)",
+      "play": {
+        "source": "MG",
+        "quality": "MP3 · ≈128 kbps",
+        "duration": 790.909116,
+        "clock": 1.52,
+        "peak": 47,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "MG",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "file": {
+        "bytes": 12704280,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 128,
+        "seconds": 790.94,
+        "decoded": 790.91,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:06:55.181Z"
+    },
+    {
+      "source": "QI",
+      "mode": "direct",
+      "title": "晚风失约",
+      "artist": "默言",
+      "album": "山野遇晚风",
+      "play": {
+        "source": "QI",
+        "quality": "FLAC · ≈734 kbps",
+        "duration": 64.980677,
+        "clock": 1.66,
+        "peak": 328,
+        "codec": "flac",
+        "rate": 96000,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QI",
+        "quality": "FLAC · ≈734 kbps"
+      },
+      "file": {
+        "bytes": 6345128,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 96000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 722,
+        "seconds": 64.98,
+        "decoded": 64.98,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "QS",
+      "mode": "direct",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "play": {
+        "source": "QS",
+        "quality": "M4A · ≈258 kbps",
+        "duration": 185.113583,
+        "clock": 0.52,
+        "peak": 94,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QS",
+        "quality": "M4A · ≈258 kbps"
+      },
+      "file": {
+        "bytes": 6169693,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 256,
+        "seconds": 185.11,
+        "decoded": 185.11,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "HF",
+      "mode": "direct",
+      "title": "海阔天空",
+      "artist": "BEYOND",
+      "album": "",
+      "play": {
+        "source": "HF",
+        "via": "KW",
+        "quality": "FLAC · ≈803 kbps",
+        "duration": 322.333333,
+        "clock": 0.62,
+        "peak": 94,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "FLAC · ≈804 kbps"
+      },
+      "file": {
+        "bytes": 32348160,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 803,
+        "seconds": 322.33,
+        "decoded": 322.33,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "GG",
+      "mode": "direct",
+      "title": "海阔天空",
+      "artist": "BEYOND",
+      "album": "",
+      "play": {
+        "source": "GG",
+        "via": "KW",
+        "quality": "MP3 · ≈320 kbps",
+        "duration": 324.825125,
+        "clock": 1.5,
+        "peak": 94,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "MP3 · ≈321 kbps"
+      },
+      "file": {
+        "bytes": 12996622,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 320,
+        "seconds": 324.86,
+        "decoded": 324.83,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "FS",
+      "mode": "direct",
+      "title": "轻音乐",
+      "artist": "明媚春天1",
+      "album": "",
+      "play": {
+        "source": "FS",
+        "quality": "MP3 · ≈192 kbps",
+        "duration": 389.929792,
+        "clock": 0.48,
+        "peak": 469,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "FS",
+        "quality": "MP3 · ≈192 kbps"
+      },
+      "file": {
+        "bytes": 9359543,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 192,
+        "seconds": 389.9,
+        "decoded": 389.93,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "BI",
+      "mode": "direct",
+      "title": "【Mitchie M】Nechusho No!No! (feat. 初音未来 & MEIKO)",
+      "artist": "初音未来, MEIKO · Mitchie M",
+      "album": "新曲推荐",
+      "play": {
+        "source": "BI",
+        "quality": "M4A · ≈195 kbps",
+        "duration": 112.727,
+        "clock": 1,
+        "peak": 47,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "BI",
+        "quality": "M4A · ≈195 kbps"
+      },
+      "file": {
+        "bytes": 3990670,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 48000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 192,
+        "seconds": 112.77,
+        "decoded": 112.73,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "LZ",
+      "mode": "direct",
+      "title": "Intro",
+      "artist": "李志",
+      "album": "2025叁缺壹吉隆坡live版",
+      "play": {
+        "source": "LZ",
+        "quality": "M4A · ≈66 kbps",
+        "duration": 317.27,
+        "clock": 1.06,
+        "peak": 47,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "LZ",
+        "quality": "M4A · ≈66 kbps"
+      },
+      "file": {
+        "bytes": 2804104,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 48000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 64,
+        "seconds": 317.31,
+        "decoded": 317.27,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "FA",
+      "mode": "direct",
+      "title": "童话镇",
+      "artist": "陈一发儿",
+      "album": "",
+      "play": {
+        "source": "FA",
+        "quality": "MP3 · ≈320 kbps",
+        "duration": 257.946122,
+        "clock": 0.76,
+        "peak": 3609,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "FA",
+        "quality": "MP3 · ≈320 kbps"
+      },
+      "file": {
+        "bytes": 10485723,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 320,
+        "seconds": 257.96,
+        "decoded": 257.96,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "XM",
+      "mode": "direct",
+      "title": "01、国清寺求子",
+      "artist": "",
+      "album": "郭德纲单口高清版《济公传》",
+      "play": {
+        "source": "XM",
+        "handoff": false,
+        "quality": "M4A · ≈65 kbps",
+        "duration": 777.43,
+        "clock": 1.82,
+        "peak": 1781,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "失败",
+        "source": "XM",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:14:12.061Z"
+    },
+    {
+      "source": "ME",
+      "mode": "direct",
+      "title": "3D凄美男声双声道《撒野》主题曲 木木的3D音乐实验室",
+      "artist": "木木的3D音乐实验室",
+      "album": "",
+      "error": "no decoded audio",
+      "download": {
+        "state": "失败",
+        "source": "ME",
+        "reason": "猫耳仅提供受保护的分段音轨，请在原站收听"
+      },
+      "observedIn": "2026-12-18T11:14:12.061Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "direct",
+      "title": "橘子酸",
+      "artist": "又降温了",
+      "album": "橘子酸",
+      "play": {
+        "source": "QQ",
+        "quality": "M4A · ≈98 kbps",
+        "duration": 165.627937,
+        "clock": 0.56,
+        "peak": 1641,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "失败",
+        "source": "QQ",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    },
+    {
+      "source": "MG",
+      "mode": "direct",
+      "title": "晴天",
+      "artist": "周杰伦",
+      "album": "叶惠美",
+      "error": "来源未提供可用的完整媒体",
+      "download": {
+        "state": "失败",
+        "source": "MG",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:04:28.347Z"
+    }
+  ],
+  "automatic": [
+    {
+      "source": "QQ",
+      "mode": "auto",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈618 kbps",
+        "duration": 220.413333,
+        "clock": 4.77,
+        "peak": 938,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "FLAC · ≈618 kbps"
+      },
+      "file": {
+        "bytes": 17094745,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 617,
+        "seconds": 220.41,
+        "decoded": 220.41,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:32:04.689Z"
+    },
+    {
+      "source": "QS",
+      "mode": "auto",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈1657 kbps",
+        "duration": 185.113563,
+        "clock": 4.01,
+        "peak": 94,
+        "codec": "flac",
+        "rate": 48000,
+        "channels": 2,
+        "bits": 24
+      },
+      "download": {
+        "state": "已完成",
+        "source": "NC",
+        "quality": "FLAC · ≈898 kbps"
+      },
+      "file": {
+        "bytes": 20994009,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 48000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 898,
+        "seconds": 185.11,
+        "decoded": 185.11,
+        "sameStreamInfo": false
+      },
+      "observedIn": "2026-12-18T11:33:20.496Z"
+    },
+    {
+      "source": "KG",
+      "mode": "auto",
+      "title": "城南花已开",
+      "artist": "三亩地",
+      "album": "城南花已开",
+      "play": {
+        "source": "KW",
+        "handoff": false,
+        "quality": "FLAC · ≈628 kbps",
+        "duration": 271.016961,
+        "clock": 2.38,
+        "peak": 188,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "NC",
+        "quality": "FLAC · ≈638 kbps"
+      },
+      "file": {
+        "bytes": 21988208,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 638,
+        "seconds": 271.02,
+        "decoded": 271.02,
+        "sameStreamInfo": false
+      },
+      "observedIn": "2026-12-18T11:18:29.375Z"
+    },
+    {
+      "source": "KG",
+      "mode": "auto",
+      "title": "城南花已开 (钢琴版)",
+      "artist": "嗼念倾",
+      "album": "5=？=？？",
+      "play": {
+        "source": "KG",
+        "handoff": false,
+        "quality": "FLAC · ≈300 kbps",
+        "duration": 167.955374,
+        "clock": 2.02,
+        "peak": 563,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KG",
+        "quality": "FLAC · ≈300 kbps"
+      },
+      "file": {
+        "bytes": 6373090,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 292,
+        "seconds": 167.96,
+        "decoded": 167.96,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "NC",
+      "mode": "auto",
+      "title": "城南花已开",
+      "artist": "三亩地",
+      "album": "城南花已开",
+      "play": {
+        "source": "NC",
+        "handoff": false,
+        "quality": "FLAC · ≈638 kbps",
+        "duration": 271.016961,
+        "clock": 2.44,
+        "peak": 469,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "NC",
+        "quality": "FLAC · ≈638 kbps"
+      },
+      "file": {
+        "bytes": 21688668,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 638,
+        "seconds": 271.02,
+        "decoded": 271.02,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "KW",
+      "mode": "auto",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "play": {
+        "source": "KW",
+        "handoff": false,
+        "quality": "FLAC · ≈618 kbps",
+        "duration": 220.413333,
+        "clock": 1.88,
+        "peak": 844,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "FLAC · ≈618 kbps"
+      },
+      "file": {
+        "bytes": 17662566,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 617,
+        "seconds": 220.41,
+        "decoded": 220.41,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "MG",
+      "mode": "auto",
+      "title": "Free-Out 2026 Cypher(Explicit)",
+      "artist": "Free-Out / 侃迪kandi / G.G张思源 / Lil Howcy / 高天佐 / 泳恩Joannne / BigYear大年 / 贰万 / 早安 / Kc / BustaZun / Ice Paper / Mc光光",
+      "album": "Free-Out 2026 Cypher(Explicit)",
+      "play": {
+        "source": "MG",
+        "handoff": false,
+        "quality": "MP3 · ≈128 kbps",
+        "duration": 790.909116,
+        "clock": 17.88,
+        "peak": 47,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "MG",
+        "quality": "MP3 · ≈128 kbps"
+      },
+      "file": {
+        "bytes": 12704280,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 128,
+        "seconds": 790.94,
+        "decoded": 790.91,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "MG",
+      "mode": "auto",
+      "title": "晴天",
+      "artist": "周杰伦",
+      "album": "叶惠美",
+      "play": {
+        "source": "KW",
+        "handoff": false,
+        "quality": "FLAC · ≈1647 kbps",
+        "duration": 269.746667,
+        "clock": 1.92,
+        "peak": 281,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 24
+      },
+      "download": {
+        "state": "失败",
+        "source": "MG",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:18:29.375Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "auto",
+      "title": "橘子酸",
+      "artist": "又降温了",
+      "album": "橘子酸",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈842 kbps",
+        "duration": 165.566984,
+        "clock": 4,
+        "peak": 375,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "失败",
+        "source": "QQ",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "QI",
+      "mode": "auto",
+      "title": "晚风失约",
+      "artist": "默言",
+      "album": "山野遇晚风",
+      "play": {
+        "source": "QI",
+        "handoff": false,
+        "quality": "FLAC · ≈734 kbps",
+        "duration": 64.980677,
+        "clock": 1.77,
+        "peak": 422,
+        "codec": "flac",
+        "rate": 96000,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QI",
+        "quality": "FLAC · ≈734 kbps"
+      },
+      "file": {
+        "bytes": 6345128,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 96000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 722,
+        "seconds": 64.98,
+        "decoded": 64.98,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "HF",
+      "mode": "auto",
+      "title": "海阔天空",
+      "artist": "BEYOND",
+      "album": "",
+      "play": {
+        "source": "HF",
+        "handoff": false,
+        "via": "KW",
+        "quality": "FLAC · ≈803 kbps",
+        "duration": 322.333333,
+        "clock": 1.76,
+        "peak": 609,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "FLAC · ≈804 kbps"
+      },
+      "file": {
+        "bytes": 32348160,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 803,
+        "seconds": 322.33,
+        "decoded": 322.33,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "GG",
+      "mode": "auto",
+      "title": "海阔天空",
+      "artist": "BEYOND",
+      "album": "",
+      "play": {
+        "source": "GG",
+        "handoff": false,
+        "via": "KW",
+        "quality": "MP3 · ≈320 kbps",
+        "duration": 324.825125,
+        "clock": 2.86,
+        "peak": 94,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "MP3 · ≈321 kbps"
+      },
+      "file": {
+        "bytes": 12996622,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 320,
+        "seconds": 324.86,
+        "decoded": 324.83,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "FS",
+      "mode": "auto",
+      "title": "轻音乐",
+      "artist": "明媚春天1",
+      "album": "",
+      "play": {
+        "source": "FS",
+        "handoff": false,
+        "quality": "MP3 · ≈192 kbps",
+        "duration": 389.929792,
+        "clock": 1.8,
+        "peak": 375,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "FS",
+        "quality": "MP3 · ≈192 kbps"
+      },
+      "file": {
+        "bytes": 9359543,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 192,
+        "seconds": 389.9,
+        "decoded": 389.93,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "BI",
+      "mode": "auto",
+      "title": "【Mitchie M】Nechusho No!No! (feat. 初音未来 & MEIKO)",
+      "artist": "初音未来, MEIKO · Mitchie M",
+      "album": "新曲推荐",
+      "play": {
+        "source": "BI",
+        "handoff": false,
+        "quality": "M4A · ≈195 kbps",
+        "duration": 112.727,
+        "clock": 17.46,
+        "peak": 47,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "BI",
+        "quality": "M4A · ≈195 kbps"
+      },
+      "file": {
+        "bytes": 3990670,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 48000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 192,
+        "seconds": 112.77,
+        "decoded": 112.73,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "LZ",
+      "mode": "auto",
+      "title": "Intro",
+      "artist": "李志",
+      "album": "2025叁缺壹吉隆坡live版",
+      "play": {
+        "source": "LZ",
+        "handoff": false,
+        "quality": "M4A · ≈66 kbps",
+        "duration": 317.27,
+        "clock": 17.54,
+        "peak": 188,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "LZ",
+        "quality": "M4A · ≈66 kbps"
+      },
+      "file": {
+        "bytes": 2804104,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 48000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 64,
+        "seconds": 317.31,
+        "decoded": 317.27,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "FA",
+      "mode": "auto",
+      "title": "童话镇",
+      "artist": "陈一发儿",
+      "album": "",
+      "play": {
+        "source": "FA",
+        "handoff": false,
+        "quality": "MP3 · ≈320 kbps",
+        "duration": 257.946122,
+        "clock": 2.2,
+        "peak": 2016,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "FA",
+        "quality": "MP3 · ≈320 kbps"
+      },
+      "file": {
+        "bytes": 10485723,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 320,
+        "seconds": 257.96,
+        "decoded": 257.96,
+        "samePrefix": true
+      },
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "XM",
+      "mode": "auto",
+      "title": "01、国清寺求子",
+      "artist": "",
+      "album": "郭德纲单口高清版《济公传》",
+      "play": {
+        "source": "XM",
+        "handoff": false,
+        "quality": "M4A · ≈65 kbps",
+        "duration": 777.43,
+        "clock": 1.78,
+        "peak": 1828,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "失败",
+        "source": "XM",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:36:25.769Z"
+    },
+    {
+      "source": "ME",
+      "mode": "auto",
+      "title": "3D凄美男声双声道《撒野》主题曲 木木的3D音乐实验室",
+      "artist": "木木的3D音乐实验室",
+      "album": "",
+      "error": "no decoded audio",
+      "observedIn": "2026-12-18T11:36:25.769Z"
+    }
+  ],
+  "manual": [
+    {
+      "source": "QQ",
+      "mode": "manual",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "selected": {
+        "title": "Baptism",
+        "artist": "Paul Cardall",
+        "album": "Primary Worship",
+        "duration": 220
+      },
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈618 kbps",
+        "duration": 220.413333,
+        "clock": 4.25,
+        "peak": 609,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "FLAC · ≈618 kbps"
+      },
+      "file": {
+        "bytes": 17094745,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 617,
+        "seconds": 220.41,
+        "decoded": 220.41,
+        "sameStreamInfo": true
+      },
+      "observedIn": "2026-12-18T11:32:04.689Z"
+    },
+    {
+      "source": "QS",
+      "mode": "manual",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "selected": {
+        "title": "晚风",
+        "artist": "鹿晗",
+        "album": "晚风",
+        "duration": 185
+      },
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈1657 kbps",
+        "duration": 185.113563,
+        "clock": 3.74,
+        "peak": 281,
+        "codec": "flac",
+        "rate": 48000,
+        "channels": 2,
+        "bits": 24
+      },
+      "download": {
+        "state": "已完成",
+        "source": "NC",
+        "quality": "FLAC · ≈898 kbps"
+      },
+      "file": {
+        "bytes": 20994009,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 48000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 898,
+        "seconds": 185.11,
+        "decoded": 185.11,
+        "sameStreamInfo": false
+      },
+      "observedIn": "2026-12-18T11:33:20.496Z"
+    },
+    {
+      "source": "KG",
+      "mode": "manual",
+      "title": "城南花已开",
+      "artist": "三亩地",
+      "album": "城南花已开",
+      "selected": {
+        "title": "城南花已开",
+        "artist": "三亩地",
+        "album": "城南花已开",
+        "duration": 271.016
+      },
+      "play": {
+        "source": "NC",
+        "handoff": false,
+        "quality": "MP3 · ≈320 kbps",
+        "duration": 271.016961,
+        "clock": 1.9,
+        "peak": 516,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "NC",
+        "quality": "FLAC · ≈638 kbps"
+      },
+      "file": {
+        "bytes": 21988208,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 638,
+        "seconds": 271.02,
+        "decoded": 271.02
+      },
+      "observedIn": "2026-12-18T11:18:29.375Z"
+    },
+    {
+      "source": "KG",
+      "mode": "manual",
+      "title": "城南花已开 (钢琴版)",
+      "artist": "嗼念倾",
+      "album": "5=？=？？",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "NC",
+      "mode": "manual",
+      "title": "城南花已开",
+      "artist": "三亩地",
+      "album": "城南花已开",
+      "play": {
+        "source": "QQ",
+        "handoff": true,
+        "quality": "M4A · ≈98 kbps",
+        "duration": 271.092971,
+        "clock": 6.14,
+        "peak": 797,
+        "codec": "aac",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "NC",
+        "quality": "FLAC · ≈638 kbps"
+      },
+      "file": {
+        "bytes": 21688668,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 638,
+        "seconds": 271.02,
+        "decoded": 271.02
+      },
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "KW",
+      "mode": "manual",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "play": {
+        "source": "QQ",
+        "handoff": true,
+        "quality": "MP3 · ≈321 kbps",
+        "duration": 220.413333,
+        "clock": 4.05,
+        "peak": 609,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "FLAC · ≈618 kbps"
+      },
+      "file": {
+        "bytes": 17662566,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 617,
+        "seconds": 220.41,
+        "decoded": 220.41
+      },
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "MG",
+      "mode": "manual",
+      "title": "Free-Out 2026 Cypher(Explicit)",
+      "artist": "Free-Out / 侃迪kandi / G.G张思源 / Lil Howcy / 高天佐 / 泳恩Joannne / BigYear大年 / 贰万 / 早安 / Kc / BustaZun / Ice Paper / Mc光光",
+      "album": "Free-Out 2026 Cypher(Explicit)",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "MG",
+      "mode": "manual",
+      "title": "晴天",
+      "artist": "周杰伦",
+      "album": "叶惠美",
+      "selected": {
+        "title": "晴天",
+        "artist": "周杰伦",
+        "album": "叶惠美",
+        "duration": 269
+      },
+      "play": {
+        "source": "KW",
+        "handoff": false,
+        "quality": "FLAC · ≈1647 kbps",
+        "duration": 269.746667,
+        "clock": 1.94,
+        "peak": 281,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 24
+      },
+      "download": {
+        "state": "失败",
+        "source": "MG",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:18:29.375Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "manual",
+      "title": "橘子酸",
+      "artist": "又降温了",
+      "album": "橘子酸",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈842 kbps",
+        "duration": 165.566984,
+        "clock": 3.83,
+        "peak": 375,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "失败",
+        "source": "QQ",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "QI",
+      "mode": "manual",
+      "title": "晚风失约",
+      "artist": "默言",
+      "album": "山野遇晚风",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈624 kbps",
+        "duration": 64.980688,
+        "clock": 7.33,
+        "peak": 422,
+        "codec": "flac",
+        "rate": 48000,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QI",
+        "quality": "FLAC · ≈734 kbps"
+      },
+      "file": {
+        "bytes": 6345128,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 96000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 722,
+        "seconds": 64.98,
+        "decoded": 64.98,
+        "sameStreamInfo": false
+      },
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "HF",
+      "mode": "manual",
+      "title": "海阔天空",
+      "artist": "BEYOND",
+      "album": "",
+      "selected": {
+        "title": "海阔天空",
+        "artist": "BEYOND",
+        "album": "乐与怒",
+        "duration": 324
+      },
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈812 kbps",
+        "duration": 324.825125,
+        "clock": 3.99,
+        "peak": 94,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "FLAC · ≈804 kbps"
+      },
+      "file": {
+        "bytes": 32348160,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 803,
+        "seconds": 322.33,
+        "decoded": 322.33,
+        "sameStreamInfo": false
+      },
+      "observedIn": "2026-12-18T11:33:56.989Z"
+    },
+    {
+      "source": "GG",
+      "mode": "manual",
+      "title": "海阔天空",
+      "artist": "BEYOND",
+      "album": "",
+      "selected": {
+        "title": "海阔天空",
+        "artist": "Beyond",
+        "album": "乐与怒",
+        "duration": 325
+      },
+      "play": {
+        "source": "MG",
+        "handoff": true,
+        "quality": "MP3 · ≈128 kbps",
+        "duration": 324.825125,
+        "clock": 6.24,
+        "peak": 797,
+        "codec": "mp3",
+        "channels": 2
+      },
+      "download": {
+        "state": "已完成",
+        "source": "KW",
+        "quality": "MP3 · ≈321 kbps"
+      },
+      "file": {
+        "bytes": 12996622,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 320,
+        "seconds": 324.86,
+        "decoded": 324.83,
+        "samePrefix": false
+      },
+      "observedIn": "2026-12-18T11:32:49.098Z"
+    },
+    {
+      "source": "FS",
+      "mode": "manual",
+      "title": "轻音乐",
+      "artist": "明媚春天1",
+      "album": "",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "BI",
+      "mode": "manual",
+      "title": "【Mitchie M】Nechusho No!No! (feat. 初音未来 & MEIKO)",
+      "artist": "初音未来, MEIKO · Mitchie M",
+      "album": "新曲推荐",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "LZ",
+      "mode": "manual",
+      "title": "Intro",
+      "artist": "李志",
+      "album": "2025叁缺壹吉隆坡live版",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "FA",
+      "mode": "manual",
+      "title": "童话镇",
+      "artist": "陈一发儿",
+      "album": "",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:11:34.067Z"
+    },
+    {
+      "source": "XM",
+      "mode": "manual",
+      "title": "01、国清寺求子",
+      "artist": "",
+      "album": "郭德纲单口高清版《济公传》",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:36:25.769Z"
+    },
+    {
+      "source": "ME",
+      "mode": "manual",
+      "title": "3D凄美男声双声道《撒野》主题曲 木木的3D音乐实验室",
+      "artist": "木木的3D音乐实验室",
+      "album": "",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:36:25.769Z"
+    }
+  ],
+  "beforeFix": [
+    {
+      "source": "QS",
+      "mode": "auto",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈1657 kbps",
+        "duration": 185.113563,
+        "clock": 3.43,
+        "peak": 375,
+        "codec": "flac",
+        "rate": 48000,
+        "channels": 2,
+        "bits": 24
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QS",
+        "quality": "M4A · ≈258 kbps"
+      },
+      "file": {
+        "bytes": 6169693,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 256,
+        "seconds": 185.11,
+        "decoded": 185.11
+      },
+      "mismatch": true,
+      "observedIn": "2026-12-18T11:09:39.789Z"
+    },
+    {
+      "source": "QS",
+      "mode": "manual",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "selected": {
+        "title": "晚风",
+        "artist": "鹿晗",
+        "album": "晚风",
+        "duration": 185
+      },
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈1657 kbps",
+        "duration": 185.113563,
+        "clock": 3.18,
+        "peak": 328,
+        "codec": "flac",
+        "rate": 48000,
+        "channels": 2,
+        "bits": 24
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QS",
+        "quality": "M4A · ≈258 kbps",
+        "higherPlaybackQuality": "FLAC · ≈1657 kbps"
+      },
+      "file": {
+        "bytes": 6169693,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 256,
+        "seconds": 185.11,
+        "decoded": 185.11
+      },
+      "mismatch": true,
+      "observedIn": "2026-12-18T11:15:47.430Z"
+    }
+  ],
+  "disabled": [
+    {
+      "source": "QQ",
+      "mode": "auto-off",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈618 kbps",
+        "duration": 220.413333,
+        "clock": 3.63,
+        "peak": 375,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QQ",
+        "quality": "MP3 · ≈321 kbps",
+        "higherPlaybackQuality": "FLAC · ≈618 kbps"
+      },
+      "file": {
+        "bytes": 8918445,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 320,
+        "seconds": 220.45,
+        "decoded": 220.41
+      },
+      "mismatch": true,
+      "observedIn": "2026-12-18T11:15:47.430Z"
+    },
+    {
+      "source": "QS",
+      "mode": "auto-off",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈1657 kbps",
+        "duration": 185.113563,
+        "clock": 3.03,
+        "peak": 328,
+        "codec": "flac",
+        "rate": 48000,
+        "channels": 2,
+        "bits": 24
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QS",
+        "quality": "M4A · ≈258 kbps",
+        "higherPlaybackQuality": "FLAC · ≈1657 kbps"
+      },
+      "file": {
+        "bytes": 6169693,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 256,
+        "seconds": 185.11,
+        "decoded": 185.11
+      },
+      "mismatch": true,
+      "observedIn": "2026-12-18T11:15:47.430Z"
+    },
+    {
+      "source": "QS",
+      "mode": "manual-off",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "selected": {
+        "title": "晚风",
+        "artist": "鹿晗",
+        "album": "晚风",
+        "duration": 185
+      },
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈1657 kbps",
+        "duration": 185.113563,
+        "clock": 3.54,
+        "peak": 328,
+        "codec": "flac",
+        "rate": 48000,
+        "channels": 2,
+        "bits": 24
+      },
+      "download": {
+        "state": "已完成",
+        "source": "QS",
+        "quality": "M4A · ≈258 kbps",
+        "higherPlaybackQuality": "FLAC · ≈1657 kbps"
+      },
+      "file": {
+        "bytes": 6169693,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 256,
+        "seconds": 185.11,
+        "decoded": 185.11
+      },
+      "mismatch": true,
+      "observedIn": "2026-12-18T11:17:53.489Z"
+    }
+  ],
+  "explicitAlternative": [
+    {
+      "source": "QQ",
+      "mode": "auto-alternate",
+      "title": "橘子酸",
+      "artist": "又降温了",
+      "album": "橘子酸",
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈842 kbps",
+        "duration": 165.566984,
+        "clock": 3.21,
+        "peak": 516,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "originalFailure": "当前来源未开放完整歌曲下载",
+      "download": {
+        "state": "已完成",
+        "source": "KG",
+        "quality": "MP3 · ≈129 kbps",
+        "higherPlaybackQuality": "FLAC · ≈842 kbps"
+      },
+      "file": {
+        "bytes": 2752480,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 128,
+        "seconds": 165.62,
+        "decoded": 165.57
+      },
+      "mismatch": true,
+      "observedIn": "2026-12-18T11:31:43.857Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "manual-alternate",
+      "title": "橘子酸",
+      "artist": "又降温了",
+      "album": "橘子酸",
+      "selected": {
+        "title": "橘子酸",
+        "artist": "又降温了",
+        "album": "橘子酸",
+        "duration": 165
+      },
+      "play": {
+        "source": "KW",
+        "handoff": true,
+        "quality": "FLAC · ≈842 kbps",
+        "duration": 165.566984,
+        "clock": 3.91,
+        "peak": 375,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 16
+      },
+      "originalFailure": "当前来源未开放完整歌曲下载",
+      "download": {
+        "state": "已完成",
+        "source": "KG",
+        "quality": "MP3 · ≈129 kbps",
+        "higherPlaybackQuality": "FLAC · ≈842 kbps"
+      },
+      "file": {
+        "bytes": 2752480,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 128,
+        "seconds": 165.62,
+        "decoded": 165.57
+      },
+      "mismatch": true,
+      "observedIn": "2026-12-18T11:31:43.857Z"
+    },
+    {
+      "source": "MG",
+      "mode": "auto-alternate",
+      "title": "晴天",
+      "artist": "周杰伦",
+      "album": "叶惠美",
+      "play": {
+        "source": "KW",
+        "handoff": false,
+        "quality": "FLAC · ≈1647 kbps",
+        "duration": 269.746667,
+        "clock": 1.94,
+        "peak": 281,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 24
+      },
+      "originalFailure": "当前来源未开放完整歌曲下载",
+      "download": {
+        "state": "失败",
+        "source": "KG",
+        "reason": "未找到可下载的同版录音"
+      },
+      "observedIn": "2026-12-18T11:29:16.982Z"
+    },
+    {
+      "source": "MG",
+      "mode": "manual-alternate",
+      "title": "晴天",
+      "artist": "周杰伦",
+      "album": "叶惠美",
+      "selected": {
+        "title": "晴天",
+        "artist": "周杰伦",
+        "album": "叶惠美",
+        "duration": 269
+      },
+      "play": {
+        "source": "KW",
+        "handoff": false,
+        "quality": "FLAC · ≈1647 kbps",
+        "duration": 269.746667,
+        "clock": 1.9,
+        "peak": 281,
+        "codec": "flac",
+        "rate": 44100,
+        "channels": 2,
+        "bits": 24
+      },
+      "originalFailure": "当前来源未开放完整歌曲下载",
+      "download": {
+        "state": "失败",
+        "source": "KG",
+        "reason": "未找到可下载的同版录音"
+      },
+      "observedIn": "2026-12-18T11:29:16.982Z"
+    }
+  ],
+  "otherAttempts": [
+    {
+      "source": "QQ",
+      "mode": "auto-alternate",
+      "error": "search-limited",
+      "observedIn": "2026-12-18T11:31:43.857Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "manual-alternate",
+      "error": "search-limited",
+      "observedIn": "2026-12-18T11:31:43.857Z"
+    },
+    {
+      "source": "QS",
+      "mode": "auto",
+      "error": "empty",
+      "observedIn": "2026-12-18T11:32:04.689Z"
+    },
+    {
+      "source": "QS",
+      "mode": "manual",
+      "error": "empty",
+      "observedIn": "2026-12-18T11:32:04.689Z"
+    },
+    {
+      "source": "HF",
+      "mode": "manual",
+      "title": "海阔天空",
+      "artist": "BEYOND",
+      "album": "",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:32:49.098Z"
+    },
+    {
+      "source": "FS",
+      "mode": "manual",
+      "title": "海阔天空",
+      "artist": "永生家駒老馬",
+      "album": "",
+      "error": "no manual switch",
+      "observedIn": "2026-12-18T11:32:49.098Z"
+    }
+  ],
+  "unplayed": [
+    {
+      "source": "QQ",
+      "mode": "cold-off",
+      "term": "Baptism Paul Cardall",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "startedPlayback": false,
+      "download": {
+        "state": "已完成",
+        "source": "QQ",
+        "quality": "MP3 · ≈321 kbps"
+      },
+      "file": {
+        "bytes": 8918445,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 320,
+        "seconds": 220.45,
+        "decoded": 220.41
+      },
+      "observedIn": "2026-12-18T11:50:58.165Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "cold",
+      "term": "Baptism Paul Cardall",
+      "title": "Baptism",
+      "artist": "Paul Cardall",
+      "album": "Primary Worship",
+      "startedPlayback": false,
+      "download": {
+        "state": "已完成",
+        "source": "KG",
+        "quality": "FLAC · ≈654 kbps"
+      },
+      "file": {
+        "bytes": 17988652,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 648,
+        "seconds": 220.41,
+        "decoded": 220.41
+      },
+      "observedIn": "2026-12-18T11:50:58.165Z"
+    },
+    {
+      "source": "QS",
+      "mode": "cold-off",
+      "term": "晚风",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "startedPlayback": false,
+      "download": {
+        "state": "已完成",
+        "source": "QS",
+        "quality": "M4A · ≈258 kbps"
+      },
+      "file": {
+        "bytes": 6169693,
+        "codec": "MPEG-4/AAC",
+        "lossless": false,
+        "rate": 44100,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 256,
+        "seconds": 185.11,
+        "decoded": 185.11
+      },
+      "observedIn": "2026-12-18T11:50:58.165Z"
+    },
+    {
+      "source": "QS",
+      "mode": "cold",
+      "term": "晚风",
+      "title": "晚风",
+      "artist": "鹿晗",
+      "album": "晚风",
+      "startedPlayback": false,
+      "download": {
+        "state": "已完成",
+        "source": "NC",
+        "quality": "FLAC · ≈898 kbps"
+      },
+      "file": {
+        "bytes": 20994009,
+        "codec": "FLAC",
+        "lossless": true,
+        "rate": 48000,
+        "bits": 16,
+        "channels": 2,
+        "kbps": 898,
+        "seconds": 185.11,
+        "decoded": 185.11
+      },
+      "observedIn": "2026-12-18T11:50:58.165Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "cold-off",
+      "term": "橘子酸",
+      "title": "橘子酸",
+      "artist": "又降温了",
+      "album": "橘子酸",
+      "startedPlayback": false,
+      "download": {
+        "state": "失败",
+        "source": "QQ",
+        "reason": "当前来源未开放完整歌曲下载"
+      },
+      "observedIn": "2026-12-18T11:50:58.165Z"
+    },
+    {
+      "source": "QQ",
+      "mode": "cold",
+      "term": "橘子酸",
+      "title": "橘子酸",
+      "artist": "又降温了",
+      "album": "橘子酸",
+      "startedPlayback": false,
+      "download": {
+        "state": "已完成",
+        "source": "KG",
+        "quality": "MP3 · ≈129 kbps"
+      },
+      "file": {
+        "bytes": 2752480,
+        "codec": "MPEG 1 Layer 3",
+        "lossless": false,
+        "rate": 44100,
+        "channels": 2,
+        "kbps": 128,
+        "seconds": 165.62,
+        "decoded": 165.57
+      },
+      "observedIn": "2026-12-18T11:50:58.165Z"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import {effectProfiles} from '../../shared/effectProfiles'
 import { tuneCharacters, tuneScenes } from '../../shared/tune'
 import { audioLevels } from '../../shared/quality'
 import { windowPresets } from '../../core/layout'
@@ -77,6 +78,10 @@ export function update(prefs: Prefs, data: unknown) {
     bindings.forEach((k, i) => (prefs[k] = shortcuts[i]))
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     const raw = Reflect.get(data, k)
+    if(k==='foliaProfiles') {
+      if(raw && typeof raw==='object' && !Array.isArray(raw)) prefs.foliaProfiles=effectProfiles(raw)
+      continue
+    }
     const value = (k === 'uiFont' || k === 'lyricFont') && raw === 'pingfang' ? 'sourcehan' : raw
     if (k === 'spectrumType' && value !== undefined) {
       prefs.spectrumType = spectrumId(value)

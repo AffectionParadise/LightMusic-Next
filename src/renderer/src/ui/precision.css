@@ -1,0 +1,206 @@
+/* The readout owns the line box in both states. Only the surface and digits move. */
+.exact-value {
+  --value-height: 26px;
+  --value-width: 8ch;
+  --value-align: right;
+  --value-ease: cubic-bezier(0.2, 0.8, 0.24, 1);
+  display: inline-block;
+  position: relative;
+  vertical-align: middle;
+  min-width: var(--value-width);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  -webkit-app-region: no-drag;
+}
+.exact-value::before,
+.exact-value .exact-editor {
+  position: absolute;
+  inset: 50% 0 auto auto;
+  translate: 0 -50%;
+  width: max(100%, var(--value-width));
+  height: var(--value-height);
+  box-sizing: border-box;
+  border-radius: 7px;
+}
+.exact-value::before {
+  content: '';
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  opacity: 0;
+  transform: scale(0.76, 0.9);
+  transform-origin: var(--value-align) center;
+  transition:
+    transform 200ms var(--value-ease),
+    box-shadow 160ms ease,
+    opacity 140ms ease,
+    background-color 160ms ease;
+}
+.exact-value:has(.exact-readout:enabled:is(:hover, :focus-visible))::before {
+  transform: scale(0.96, 0.9);
+  opacity: 1;
+}
+.exact-value[data-editing]::before {
+  transform: scale(1);
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    0 0 0 3px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.exact-value button.exact-readout {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: var(--value-height);
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: var(--value-align);
+  line-height: 1;
+  cursor: text;
+  transition:
+    opacity 150ms ease,
+    transform 190ms var(--value-ease),
+    color 140ms ease;
+}
+.exact-value .exact-readout:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.exact-value .exact-readout:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.exact-value[data-editing] .exact-readout {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: none;
+}
+.exact-value .exact-editor {
+  display: flex;
+  align-items: center;
+  padding-inline: 6px;
+  gap: 2px;
+  color: var(--fg);
+  line-height: 1;
+  transition:
+    opacity 140ms ease,
+    transform 190ms var(--value-ease);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+.exact-value .exact-editor input[type='number'] {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  text-align: var(--value-align);
+  color: inherit;
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  appearance: textfield;
+  user-select: text;
+}
+.exact-editor input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.exact-editor > span {
+  font-size: 0.9em;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.dialog .slider-row output:has(.exact-value) {
+  flex: none;
+  width: auto;
+  min-width: 0;
+}
+.slider-row:has(.exact-value) {
+  flex-wrap: wrap;
+}
+.slider-row:has(.exact-value) > span:first-child {
+  flex: 1;
+  min-width: 64px;
+}
+.slider-row:has(.exact-value) > input.lm-slider {
+  max-width: 42%;
+}
+.studio .slider-row:has(.exact-value) > input.lm-slider {
+  max-width: 100%;
+}
+.eq .exact-value {
+  --value-width: 4.4ch;
+  --value-align: center;
+  --value-height: 22px;
+}
+.eq .exact-value :is(.exact-readout, .exact-editor) {
+  padding-inline: 2px;
+}
+:is(.tray-volume, .mini-volume, .volume) .exact-value {
+  --value-width: 6.4ch;
+  --value-height: 22px;
+  --value-align: center;
+}
+.volume output:has(.exact-value) {
+  padding: 4px 6px;
+}
+.volume:focus-within output:has(.exact-value),
+.volume:hover output:has(.exact-value) {
+  pointer-events: auto;
+  display: flex;
+  opacity: 1;
+  translate: 0 0;
+  visibility: visible;
+}
+.progress small:has(.exact-value) {
+  position: relative;
+  pointer-events: auto;
+  z-index: 3;
+}
+.progress small .exact-value {
+  --value-align: center;
+  --value-width: 0px;
+  --value-height: 20px;
+}
+.progress small .exact-readout {
+  padding: 0 2px;
+}
+.progress small .exact-value::before {
+  transform-origin: left center;
+  transition-property: transform, box-shadow, opacity, background-color, width, height;
+}
+.progress small .exact-value[data-editing]::before,
+.progress small .exact-editor {
+  left: 0;
+  width: 10ch;
+  height: 24px;
+}
+.reduce .exact-value::before,
+.reduce .exact-value > * {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .exact-value::before,
+  .exact-value > * {
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .exact-value[data-editing]::before {
+    outline: 2px solid Highlight;
+  }
+}

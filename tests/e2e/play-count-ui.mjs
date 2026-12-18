@@ -178,6 +178,11 @@ try {
   await check('library', '.track.item')
   assert.equal(await $('.track.item .play-count').first().textContent(), '1.2亿')
   assert.equal(await $('.track-badges .play-count').count(), 0)
+  await patch({ showSongPlays: false })
+  await w.waitForFunction(() => !document.querySelector('.track.item .play-count, .titles[data-plays]'))
+  await patch({ showSongPlays: true })
+  await w.waitForFunction(() => document.querySelector('.track.item .play-count')?.textContent === '1.2亿')
+  console.log('PASS play count visibility and restoration without reloading')
   const column = await $('.titles .track-numbers span, .track-numbers .play-count').evaluateAll((nodes) =>
     nodes.map((el) => el.getBoundingClientRect().left)
   )

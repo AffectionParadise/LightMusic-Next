@@ -1,4 +1,5 @@
 import { Library as ActionLibrary } from 'lucide-react'
+import { VolumeValue } from '../../ui/ExactValue'
 import { type SettingKey, settingHelp } from '../settings/settingHelp'
 import { QualityBadge } from '../tracks/TrackBadges'
 import { Layer } from '../../ui/Popups'
@@ -19,7 +20,6 @@ import { miniEdges, miniPanels, type MiniLayout, type MiniPanel } from '../../..
 import { type Theme } from '../../../../core/theme'
 import { active, duration } from '../../../../shared/model'
 import { miniActions } from '../../../../shared/miniActions'
-import { canDownload } from '../../../../shared/download'
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { api } from '../../audio/audio'
@@ -305,9 +305,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
       {p.showSheetButton && enabled.sheets && action('sheets', cn('曲谱', 'Sheet music'), <Icon name="sheetMusic" />)}
       {action(
         'download',
-        enabled.download && !canDownload(t)
-          ? cn('换源下载', 'Download from another source')
-          : cn('下载', 'Download'),
+        cn('下载', 'Download'),
         <Icon name={t?.video ? 'downloadVideo' : 'download'} />
       )}
       <button onClick={() => send({ type: 'main' })}>
@@ -355,6 +353,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
   useEffect(() => {
     const dismiss = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || (!panel && !volume)) return
+      if (e.target instanceof Element && e.target.closest('.exact-editor')) return
       e.preventDefault()
       e.stopPropagation()
       if (panel) {
@@ -429,7 +428,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
             <div className="mini-volume">
               <strong>
                 {p.mute ? cn('静音', 'Muted') : volTitle}
-                <output>{Math.round(p[volumeKey] * 100)}%</output>
+                <output><VolumeValue en={en} value={p[volumeKey]} change={v=>set({[volumeKey]:v,mute:false})}/></output>
               </strong>
               <input
                 aria-label="Mini volume"

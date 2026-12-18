@@ -216,27 +216,30 @@ main option {
   }
 }
 
-/* Use a real circle with a 3px gutter on every side. No SVG viewport or mask
-   touches the curved edges, including during fractional-DPI translations. */
-.dialog input[type='checkbox'] {
+/* Leave multi-select checkboxes native. Keep the thumb 3px from the track edge at any scale. */
+main input[type='checkbox']:not([data-multi]) {
   appearance: none;
   position: relative;
   flex: none;
   margin: 0;
   padding: 0;
-  width: 44px;
-  height: 26px;
+  width: var(--switch-width, 44px);
+  height: var(--switch-height, 26px);
+  border: 0;
+  box-sizing: border-box;
+  vertical-align: middle;
+  background-clip: padding-box;
   border-radius: 999px;
   overflow: visible;
   background: color-mix(in srgb, var(--fg) 28%, var(--base));
   transition: background-color 0.18s;
 }
-.dialog input[type='checkbox']::after {
+main input[type='checkbox']:not([data-multi])::after {
   content: '';
   position: absolute;
   inset: 3px auto auto 3px;
-  width: 20px;
-  height: 20px;
+  width: calc(var(--switch-height, 26px) - 6px);
+  height: calc(var(--switch-height, 26px) - 6px);
   border-radius: 50%;
   background: var(--fg);
   transition:
@@ -244,25 +247,25 @@ main option {
     background-color 0.18s,
     scale 0.12s;
 }
-.dialog input[type='checkbox']:checked {
+main input[type='checkbox']:not([data-multi]):checked {
   background-color: var(--accent);
 }
-.dialog input[type='checkbox']:checked::after {
+main input[type='checkbox']:not([data-multi]):checked::after {
   background: var(--base);
-  transform: translateX(18px);
+  transform: translateX(calc(var(--switch-width, 44px) - var(--switch-height, 26px)));
 }
-.dialog input[type='checkbox']:enabled:hover {
+main input[type='checkbox']:not([data-multi]):enabled:hover {
   outline: 2px solid var(--control-edge);
   outline-offset: 1px;
 }
-.dialog input[type='checkbox']:enabled:active::after {
+main input[type='checkbox']:not([data-multi]):enabled:active::after {
   scale: 0.92;
 }
-.dialog input[type='checkbox']:focus-visible {
+main input[type='checkbox']:not([data-multi]):focus-visible {
   outline: 2px solid var(--control-focus);
   outline-offset: 2px;
 }
-.dialog input[type='checkbox']:disabled {
+main input[type='checkbox']:not([data-multi]):disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -395,13 +398,23 @@ input[type='range']:disabled {
   background-color: var(--accent) !important;
 }
 @media (forced-colors: active) {
-  .dialog input[type='checkbox'],
+  main input[type='checkbox']:not([data-multi]) {
+    forced-color-adjust: none;
+    --fg: ButtonText;
+    --base: ButtonFace;
+    --accent: Highlight;
+    --control-edge: Highlight;
+    background-color: ButtonFace;
+    box-shadow: inset 0 0 0 1px ButtonText;
+  }
+  main input[type='checkbox']:not([data-multi]):checked::after {
+    background: HighlightText;
+  }
   input[type='range'],
   main select:not([multiple]),
   main select:not([multiple])::picker(select) {
     appearance: auto;
   }
-  .dialog input[type='checkbox']::after,
   input[type='range']::before,
   input[type='range']::after {
     content: none;
@@ -411,7 +424,7 @@ input[type='range']:disabled {
   }
   main select:focus-visible,
   input[type='range']:focus-visible,
-  .dialog input[type='checkbox']:focus-visible {
+  main input[type='checkbox']:not([data-multi]):focus-visible {
     outline: 2px solid Highlight;
   }
 }

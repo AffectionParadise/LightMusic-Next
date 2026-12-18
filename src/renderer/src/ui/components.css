@@ -358,6 +358,11 @@
 }
 .pref-card .setting-line > .lm-spinner {
   width: min(136px, 45%);
+  height: 38px;
+  gap: 4px;
+}
+.pref-card .setting-line > .lm-spinner > span {
+  row-gap: 4px;
 }
 .clear-field {
   display: flex;

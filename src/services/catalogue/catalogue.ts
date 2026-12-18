@@ -1,3 +1,4 @@
+import { songFields } from './songFields'
 import { entityPlays, providerPlays } from '../../shared/playCount'
 import { catalogueQuality } from './catalogueQuality'
 import { mvBinding } from '../media/mvBinding'
@@ -75,14 +76,7 @@ export function tracks(data: unknown, map: (t: Row) => Local[]): Results {
     items: [],
     songs: asRows(data)
       .slice(0, 1000)
-      .flatMap((row) => {
-        const songs = map(row)
-        for (const song of songs) {
-          const plays = providerPlays(row, song.video)
-          if (plays !== undefined && song.remote) song.remote.playCount ??= plays
-        }
-        return songs
-      })
+      .flatMap((row) => songFields(map(row), row))
   }
 }
 export function lyricTracks(
@@ -163,26 +157,14 @@ export function qqSong(t: Row) {
       mvId: mvBinding('QQ', song),
       songId: song.id || song.songid,
       qualityType: catalogueQuality('QQ', song),
-      mediaMid: obj(song.file).media_mid || song.strMediaMid,
-      payPlay: obj(song.pay).pay_play,
-      payDown: obj(song.pay).pay_down,
-      canDownload: song.canDownload ?? song.can_download,
-      // Only retain a positive public download decision for a free, matched recording.
-      publicDownloadMid:
-        obj(song.pay).pay_down === 0 &&
-        obj(song.pay).pay_play === 0 &&
-        obj(song.pay).price_track === 0 &&
-        obj(song.action).msgdown === 0 &&
-        song.status === 0
-          ? song.mid || song.songmid
-          : undefined
+      mediaMid: obj(song.file).media_mid || song.strMediaMid
     }
   )
 }
 export function kwSong(t: Row, mv = false) {
   const id = clean(t.DC_TARGETID || t.id || t.musicrid || t.musicId || t.MUSICRID).replace(/^MUSIC_/, '')
   if (mv && !mvBinding('KW', t, id)) return []
-  const rights = obj(t.mvpayinfo)
+  const rights = mv ? obj(t.mvpayinfo) : {}
   const artists = clean(t.ARTIST || t.artist)
     .replace(/\\+u0026/gi, '&')
     .split(/\s*[&＆、]\s*/)
@@ -213,9 +195,7 @@ export function kwSong(t: Row, mv = false) {
       qualityType: mv ? undefined : catalogueQuality('KW', t),
       releaseId: mv ? undefined : t.ALBUMID || t.albumid,
       credits: artists.map((name, i) => ({ id: artistIds[i] || '', name })),
-      payPlay: mv ? undefined : obj(t.payInfo).play,
-      payDown: mv ? Number(rights.down) || Number(rights.play) || 0 : obj(t.payInfo).download,
-      download: mv ? undefined : t.isdownload
+      ...(mv ? { payDown: Number(rights.down) || Number(rights.play) || 0 } : {})
     }
   )
 }

@@ -38,14 +38,20 @@ it('keeps QI search terms and pages intact and checks each play, download and ly
       return new Response('ID3', { headers: { 'content-type': 'audio/mpeg' } })
     expect(url.pathname).toBe('/v1/song/tracklink')
     expect(url.searchParams.get('TSID')).toBe(song.TSID)
-    return Response.json({ errno: 22000, data: { ...song, path: 'https://audio04.dmhmusic.com/demo.mp3' } })
+    return Response.json({
+      errno: 22000,
+      data: { ...song, canDownload: false, path: 'https://audio04.dmhmusic.com/demo.mp3' }
+    })
   })
   vi.stubGlobal('fetch', fetcher)
   const [t] = await querySource('QI', '夜曲 & 旅行', 2, sig())
   expect(t.artist).toBe('示例')
+  expect(t.remote).not.toHaveProperty('isVip')
   expect((await lyrics(t, sig()))?.lyric).toContain('夜曲')
   expect(await (await stream(t, null, sig())).text()).toBe('ID3')
-  await expect(stream(t, null, sig(), 128000, 'download')).rejects.toThrow(NotAvailable)
+  await expect(stream(t, null, sig(), 128000, 'download')).rejects.toMatchObject({
+    detail: 'audio-download'
+  })
   expect(fetcher.mock.calls.filter(([u]) => new URL(u).host === 'audio04.dmhmusic.com')).toHaveLength(1)
 })
 it('keeps QI index modules separate, and respects album and playlist page boundaries', async () => {

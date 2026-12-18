@@ -108,6 +108,7 @@ try {
   await input.press('Enter')
   await w.locator('.entity-detail').waitFor()
   await w.keyboard.press('Alt+ArrowLeft')
+  await w.locator('.lookup-return').click()
   await input.fill('')
   await type.selectOption('album')
   await picker.selectOption('NC')

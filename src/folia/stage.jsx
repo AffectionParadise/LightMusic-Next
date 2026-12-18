@@ -4,54 +4,73 @@ import '../shared/fonts.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { motionValue } from 'framer-motion'
+import { hydrateFoliumParamsForExport, createFoliumParamAccess } from '@/mods/params/paramStore'
+import { sanitizeFoliumParams } from '@/mods/params/params'
+import { getVisualizerTuning } from '@/components/visualizer/tuningRegistry'
 import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
+import { useEffectAssets } from './effectAssets'
 import modules from 'virtual:folia-mods'
 import '@/index.css'
 
 // Expose just the stage registration and per-session preferences. There is
 // no main-process bridge, provider API or filesystem in this document.
-function loadStage(id, load) {
-  return lazy(async () => {
-    const [{ default: activate }, { visualizersRegistry }, helpers] = await Promise.all([
-      load(),
-      import('@/mods/folium/registries/visualizers'),
-      import('@/mods/folium/sharedHelpers')
-    ])
-    const values = new Map()
-    const noop = () => {}
-    await activate({
-      env: { context: 'export' },
-      log: console,
-      events: { on: () => noop },
-      storage: {
-        get: async (key) => values.get(key),
-        set: async (key, value) => {
-          values.set(key, value)
-        },
-        delete: async (key) => {
-          values.delete(key)
-        }
+const sections = new Map()
+async function register(mode, id, load) {
+  const [{ default: activate }, { visualizersRegistry }, helpers] = await Promise.all([
+    load(),
+    import('@/mods/folium/registries/visualizers'),
+    import('@/mods/folium/sharedHelpers')
+  ])
+  const values = new Map()
+  const noop = () => {}
+  await activate({
+    env: { context: 'export' },
+    log: console,
+    events: { on: () => noop },
+    storage: {
+      get: async (key) => values.get(key),
+      set: async (key, value) => {
+        values.set(key, value)
       },
-      registries: {
-        visualizers: { register: (def) => visualizersRegistry.register(id, def) },
-        commands: { register: () => noop },
-        settingsSections: {
-          register: ({ settings }) => {
-            const defaults = Object.fromEntries(settings.map((item) => [item.key, item.defaultValue]))
-            if (id === 'huajian') Object.assign(defaults, { ai: false, prefetch: false })
-            return { settings: { get: () => defaults, onChange: () => noop } }
+      delete: async (key) => {
+        values.delete(key)
+      }
+    },
+    registries: {
+      visualizers: { register: (def) => visualizersRegistry.register(id, def) },
+      commands: { register: () => noop },
+      settingsSections: {
+        register: ({ settings }) => {
+          // Do not expose remote services, API keys, or background prefetch in the offline stage.
+          const fields =
+            id === 'huajian'
+              ? settings.filter((item) => ['motion', 'particles'].includes(item.key))
+              : settings.filter((item) => item.type !== 'secret')
+          const access = createFoliumParamAccess('section:' + mode, sanitizeFoliumParams(fields, id))
+          sections.set(mode, access)
+          return {
+            settings: {
+              ...access,
+              get: () => ({ ...access.get(), ...(id === 'huajian' ? { ai: false, prefetch: false } : {}) })
+            }
           }
         }
-      },
-      theme: helpers.FOLIUM_THEME_HELPERS,
-      lyrics: helpers.FOLIUM_LYRICS_HELPERS
-    })
-    return { default: Renderer }
+      }
+    },
+    theme: helpers.FOLIUM_THEME_HELPERS,
+    lyrics: helpers.FOLIUM_LYRICS_HELPERS
+  })
+  return { default: Renderer }
+}
+const stages = new Map([...modules].map(([mode, args]) => [mode, lazy(() => register(mode, ...args))]))
+function hydrate(mode, profile) {
+  hydrateFoliumParamsForExport({
+    ['visualizer:' + mode.slice(4)]: profile.params || {},
+    ['section:' + mode]: profile.section || {}
   })
 }
-const stages = new Map([...modules].map(([mode, args]) => [mode, loadStage(...args)]))
 const currentTime = motionValue(0)
 const audioPower = motionValue(0)
 const audioBands = {
@@ -85,9 +104,23 @@ function Stage({ port }) {
     }
     port.onmessage = ({ data }) => {
       if (data.config) {
-        const { language, fontKey, ...props } = data.config
+        const { language, fontKey, profile = {}, ...props } = data.config
+        const mode = props.mode
+        if (mode.startsWith('mod:')) hydrate(mode, profile)
+        const adapter = getVisualizerTuning(mode)
+        if (adapter?.storage)
+          props.visualizerTunings = {
+            [mode]: adapter.storage.read(
+              mode === 'tune' ? props.visualizerTunings.tune : profile.tuning || {}
+            )
+          }
+        props.lyricsFontScale = profile.scale ?? 1
+        props.visualizerOpacity = 1
         bindFont('stage', fontKey || 'system')
         if (i18n.language !== language) void i18n.changeLanguage(language)
+        // Config and clock messages share an ordered port. Keep this mount's
+        // timeline until the player supplies a replacement (including []).
+        props.lines ??= lines
         lines = props.lines
         configure(props)
       } else {
@@ -106,12 +139,14 @@ function Stage({ port }) {
       port.close()
     }
   }, [port])
+  const assets = useEffectAssets(settings?.mode)
   if (!settings) return null
   const Visualizer = stages.get(settings.mode) || Renderer
   return (
     <Suspense fallback={null}>
       <Visualizer
         {...settings}
+        {...assets}
         currentTime={currentTime}
         currentLineIndex={index}
         audioPower={audioPower}
@@ -123,8 +158,6 @@ function Stage({ port }) {
         showSubtitleTranslation
         subtitleOverlayBackground
         subtitleUpcomingLyricsBlur
-        lyricsFontScale={1}
-        visualizerOpacity={1}
         staticMode={false}
       />
     </Suspense>
@@ -135,6 +168,31 @@ function connect(event) {
   if (event.source !== parent || event.data !== 'lightmusic-stage' || !event.ports[0]) return
   window.removeEventListener('message', connect)
   const port = event.ports[0]
-  createRoot(document.getElementById('stage')).render(<Stage port={port} />)
+  const root = createRoot(document.getElementById('stage'))
+  if (location.hash === '#controls') {
+    port.onmessage = async ({ data }) => {
+      const { mode, profile, language } = data
+      try {
+        await i18n.changeLanguage(language)
+        i18n.addResource(
+          language,
+          'translation',
+          'options.modVisualizerSettingsDesc',
+          language === 'en'
+            ? 'Preview your changes here. Save to keep them.'
+            : '调整后可实时预览，保存后生效。'
+        )
+        hydrate(mode, profile)
+        if (modules.has(mode)) await register(mode, ...modules.get(mode))
+        const { Inspector } = await import('./Inspector.jsx')
+        root.render(<Inspector {...data} port={port} section={sections.get(mode)} />)
+      } catch (e) {
+        console.error(e)
+        port.postMessage({ failed: true })
+      }
+    }
+    return
+  }
+  root.render(<Stage port={port} />)
 }
 window.addEventListener('message', connect)

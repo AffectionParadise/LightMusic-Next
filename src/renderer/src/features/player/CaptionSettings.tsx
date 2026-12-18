@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { FileText as ActionFileText, FilePlus2 as ActionFilePlus2, Captions as ActionCaptions, Eraser as ActionEraser } from 'lucide-react'
 import { active } from '../../../../shared/model'
 import { captionEncodings } from '../../../../shared/lyricFiles'
@@ -94,8 +95,8 @@ export function CaptionSettings({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
             {cn('清除', 'Clear')}
           </button>
         </div>
-        {tools.busy && <p role="status">{cn('正在解析…', 'Reading…')}</p>}
-        {tools.issue && <p role="alert">{tools.issue}</p>}
+        <Reveal>{tools.busy && <p role="status">{cn('正在解析…', 'Reading…')}</p>}</Reveal>
+        <Reveal>{tools.issue && <p role="alert">{tools.issue}</p>}</Reveal>
 
         <div className="tool-grid">
           {tracks(false)}

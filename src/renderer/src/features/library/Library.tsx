@@ -1,6 +1,8 @@
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { LookupSummary } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
+import { AnnualReport } from '../annual/AnnualReport'
 import { RefreshCw as ReloadMotto } from 'lucide-react'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { helpTip, settingHelp } from '../settings/settingHelp'
@@ -11,6 +13,7 @@ import { LazyTail } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import {
   Compass,
+  CalendarRange,
   Search,
   ChartNoAxesColumn,
   ListMusic,
@@ -43,7 +46,7 @@ import { canAttemptPlayback as canPlay, lyricSources } from '../../../../shared/
 import { Comments } from '../comments/Comments'
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
 import { canComment } from '../../../../shared/comments'
-import { canDownload, canMatchDownload } from '../../../../shared/download'
+import { canRequestDownload } from '../../../../shared/download'
 import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
 import { api } from '../../audio/audio'
@@ -148,6 +151,7 @@ export function Library({
     ['history', cn('播放历史', 'History'), <Icon name="history" />],
     ['queue', cn('播放队列', 'Play queue'), <Icon name="queue" />],
     ['downloads', cn('下载管理', 'Downloads'), <Icon name="downloads" />],
+    ['annual', cn('听歌报告', 'Listening report'), <CalendarRange />],
     ['search', cn('搜索', 'Search'), <Search />]
   ]
   const tabs = s.prefs
@@ -252,6 +256,18 @@ export function Library({
     newSearch.current = false
     v.scrollToOffset(0)
   }, [results, online, catalogue, v])
+  function clearSelection() {
+    const node = scroll.current
+    if (node && document.activeElement?.closest('.track-toolbar')) {
+      // Keep keyboard navigation in view when the focused toolbar becomes inert.
+      const visible = v.getVirtualItems().filter(
+        (item) => item.start >= node.scrollTop && item.end <= node.scrollTop + node.clientHeight
+      )
+      const target = visible.find((item) => chosen.includes(item.index)) ?? visible[0]
+      if (target) node.querySelector<HTMLElement>('[data-row="' + target.index + '"]')?.focus({ preventScroll: true })
+    }
+    choose([])
+  }
   function rememberRow(index: number) {
     const node = scroll.current
     const row = node?.querySelector('[data-row="' + index + '"]')
@@ -284,6 +300,7 @@ export function Library({
     function handler(e: KeyboardEvent) {
       if (
         creditPage ||
+        page === 'annual' ||
         discovering ||
         document.querySelector('.popup-layer:not([inert]) > .backdrop,.popup-menu') ||
         document.querySelector('.library-wrap[hidden]')
@@ -291,12 +308,13 @@ export function Library({
         return
       if (e.ctrlKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
+        if (online) condense(false)
         input.current?.focus()
       }
       if (saved || showingDetail) return
       if (e.key === 'Escape') {
         if (menu) context(null)
-        else if (chosen.length) choose([])
+        else if (chosen.length) clearSelection()
         else find('')
       }
       if (e.target instanceof HTMLInputElement) return
@@ -589,7 +607,7 @@ export function Library({
       list: target
     })
     context(null)
-    choose([])
+    clearSelection()
   }
   const songList = !!list && !saved
   const localSelection = songList && selected.some((i) => !tracks[i].t.source)
@@ -611,9 +629,9 @@ export function Library({
       <aside ref={sidebar} className={'sliding' + (p.showTabText ? '' : ' icons-only')}>
         <i className="slide-mark" aria-hidden="true" />
         <div className="caption">{cn('我的音乐', 'LIBRARY')}</div>
-        {nav.map(([id, name, icon], i) => (
+        {nav.map(([id, name, icon]) => (
           <div key={id}>
-            {i === 5 && <div className="caption">{cn('在线音乐', 'ONLINE')}</div>}
+            {id === 'search' && <div className="caption">{cn('在线音乐', 'ONLINE')}</div>}
             <button
               aria-current={id === selectedPage ? 'page' : undefined}
               aria-label={name}
@@ -706,7 +724,7 @@ export function Library({
             condense(true)
         }}
         className={
-          'content' +
+          'content' + (page === 'annual' ? ' annual-content' : '') +
           (online
             ? ' search-page'
             : discovering
@@ -740,7 +758,9 @@ export function Library({
             submit={(text) => void search(text)}
           />
         )}
-        {discovering ? (
+        {page === 'annual' ? (
+          <AnnualReport s={s} en={en} send={send} open={open} library={() => change('local')} />
+        ) : discovering ? (
           <Discover
             key={albumId || page}
             initialSection={section||page.split(':')[1]}
@@ -807,18 +827,20 @@ export function Library({
                           nextMatch(filter, chosen[0] ?? -1)
                       }}
                     />
-                    {filter && (
-                      <Btn
-                        title={cn('清除输入', 'Clear input')}
-                        click={() => {
-                          find('')
-                          choose([])
-                          input.current?.focus()
-                        }}
-                      >
-                        <Icon name="close" />
-                      </Btn>
-                    )}
+                    <Reveal mode="inline">
+                      {filter && (
+                        <Btn
+                          title={cn('清除输入', 'Clear input')}
+                          click={() => {
+                            find('')
+                            choose([])
+                            input.current?.focus()
+                          }}
+                        >
+                          <Icon name="close" />
+                        </Btn>
+                      )}
+                    </Reveal>
                   </div>
                 )}
               </div>
@@ -862,185 +884,187 @@ export function Library({
               <DownloadList s={s} en={en} send={send} />
             ) : (
               <>
-                {!!(tracks.length || filter || queue) && (!online || !!chosen.length) && (
-                  <div className="row toolbar">
-                    {ids.length ? (
-                      <>
-                        <button
-                          className="pill primary"
-                          disabled={!ids.some((id) => canPlay(s.tracks[id]))}
-                          onClick={() =>
-                            send({
-                              type: 'play',
-                              ids: ids.filter((id) => canPlay(s.tracks[id]))
-                            })
-                          }
-                        >
-                          <Icon name="play" />
-                          {cn('播放所选', 'Play')} · {ids.length}
-                        </button>
-                        <Btn title={cn('追加到队尾', 'Append')} click={() => action('append')}>
-                          <Icon name="append" />
-                        </Btn>
-                        <Btn title={cn('切换收藏', 'Toggle favorite')} click={() => action('like')}>
-                          <Icon name={allLiked ? 'favorited' : 'favorite'} />
-                        </Btn>
-                        {!online && (
-                          <Btn
-                            title={cn('移除', 'Remove')}
-                            click={() => action(queue ? 'unqueue' : 'remove')}
-                          >
-                            <Icon name="listRemove" />
-                          </Btn>
-                        )}
-                        <Btn title={cn('反选当前列表','Invert selection')} click={()=>{
-                          const picked=new Set(selected)
-                          choose(tracks.map((_,i)=>i).filter(i=>!picked.has(i)))
-                        }}><Icon name="reverse"/></Btn>
-                        <button className="pill" onClick={() => choose([])}>
-                          <Icon name="clearSelection" />
-                          {cn('取消选择', 'Cancel')}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button className="pill primary" disabled={!tracks.length} onClick={() => play(0)}>
-                          <Icon name="playList" />
-                          {filter
-                            ? cn('播放筛选结果', 'Play results') + ' · ' + tracks.length
-                            : cn('播放全部', 'Play all')}
-                        </button>
-                        {songList && add}
-                        {songList && (
-                          <Btn
-                            title={cn('检查本地文件', 'Check local files')}
-                            click={() => send({ type: 'checkFiles', list: page })}
-                          >
-                            <Icon name="checkFiles" />
-                          </Btn>
-                        )}
-                        {current && (
-                          <Btn
-                            title={cn('定位当前曲目', 'Locate current track')}
-                            click={() =>
-                              locate(
-                                tracks.findIndex(({ t, i }) =>
-                                  queue ? s.queue[i]?.key === s.current : t.id === current.id
-                                )
-                              )
+                <Reveal mode="block" className="track-toolbar">
+                  {!!(tracks.length || filter || queue) && (!online || !!ids.length) && (
+                    <ActionSwitch selected={!!ids.length} className="row toolbar">
+                      {ids.length ? (
+                        <>
+                          <button
+                            className="pill primary"
+                            disabled={!ids.some((id) => canPlay(s.tracks[id]))}
+                            onClick={() =>
+                              send({
+                                type: 'play',
+                                ids: ids.filter((id) => canPlay(s.tracks[id]))
+                              })
                             }
                           >
-                            <Icon name="locatePlaying" />
+                            <Icon name="play" />
+                            {cn('播放所选', 'Play')} · {ids.length}
+                          </button>
+                          <Btn title={cn('追加到队尾', 'Append')} click={() => action('append')}>
+                            <Icon name="append" />
                           </Btn>
-                        )}
-                        {queue && (
-                          <>
-                            <button
-                              className="pill"
-                              disabled={!!filter}
-                              onClick={() => send({ type: 'dedupe' })}
-                            >
-                              <Icon name="deduplicate" />
-                              {cn('去重', 'Deduplicate')}
-                            </button>
-                            <button
-                              className="pill"
-                              disabled={!!filter}
-                              onClick={() => send({ type: 'reverse' })}
-                            >
-                              <Icon name="reverse" />
-                              {cn('倒序', 'Reverse')}
-                            </button>
-                            <Btn title="Undo" disabled={!s.canUndo} click={() => send({ type: 'undo' })}>
-                              <Icon name="undoOrder" />
-                            </Btn>
-                          </>
-                        )}
-                        <div className="grow" />
-                        {(queue || page === 'history') && (
-                          <Btn
-                            title={cn('清空', 'Clear')}
-                            disabled={!!filter}
-                            click={() => send({ type: queue ? 'clear' : 'clearHistory' })}
-                          >
-                            <Icon name="clear" />
+                          <Btn title={cn('切换收藏', 'Toggle favorite')} click={() => action('like')}>
+                            <Icon name={allLiked ? 'favorited' : 'favorite'} />
                           </Btn>
-                        )}
-                        {list && (
-                          <>
-                            <select
-                              aria-label={cn('歌曲排序', 'Sort tracks')}
-                              {...helpTip('sort', en)}
-                              value={p.sort}
-                              disabled={!!filter}
-                              onChange={(e) => set({ sort: e.target.value })}
-                            >
-                              <option value="">{cn('默认顺序', 'Default')}</option>
-                              {sorts.map(([key, , zh, eng]) => (
-                                <option key={key} value={key}>
-                                  {cn(zh, eng)}
-                                </option>
-                              ))}
-                            </select>
+                          {!online && (
                             <Btn
-                              title={
-                                p.desc
-                                  ? cn('改为升序', 'Sort ascending')
-                                  : cn('改为降序', 'Sort descending')
-                              }
-                              hint={settingHelp('desc', en)}
-                              disabled={!p.sort || !!filter}
-                              click={() => set({ desc: !p.desc })}
+                              title={cn('移除', 'Remove')}
+                              click={() => action(queue ? 'unqueue' : 'remove')}
                             >
-                              <Icon name="sort" />
+                              <Icon name="listRemove" />
                             </Btn>
-                            <select
-                              value=""
-                              aria-label={cn('歌单操作', 'Playlist actions')}
-                              {...helpTip('playlistActions', en)}
-                              onChange={(e) => {
-                                const action = e.target.value
-                                if (action === 'missing')
-                                  choose(tracks.flatMap(({ t }, i) => (t.missing ? [i] : [])))
-                                else if (action === 'refresh')
-                                  send({ type: 'refreshTracks', items: tracks.map(({ t }) => t.id) })
-                                else if (
-                                  action === 'reverse' ||
-                                  action === 'dedupe' ||
-                                  action === 'clear' ||
-                                  action === 'sort'
-                                )
-                                  editList(action)
-                              }}
+                          )}
+                          <Btn title={cn('反选当前列表','Invert selection')} click={()=>{
+                            const picked=new Set(selected)
+                            choose(tracks.map((_,i)=>i).filter(i=>!picked.has(i)))
+                          }}><Icon name="reverse"/></Btn>
+                          <button className="pill" onClick={clearSelection}>
+                            <Icon name="clearSelection" />
+                            {cn('取消选择', 'Cancel')}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="pill primary" disabled={!tracks.length} onClick={() => play(0)}>
+                            <Icon name="playList" />
+                            {filter
+                              ? cn('播放筛选结果', 'Play results') + ' · ' + tracks.length
+                              : cn('播放全部', 'Play all')}
+                          </button>
+                          {songList && add}
+                          {songList && (
+                            <Btn
+                              title={cn('检查本地文件', 'Check local files')}
+                              click={() => send({ type: 'checkFiles', list: page })}
                             >
-                              <option value="" disabled>
-                                {cn('更多', 'More')}
-                              </option>
-                              <option value="sort" disabled={!!filter || !p.sort}>
-                                {cn('保存当前排序', 'Save current order')}
-                              </option>
-                              <option value="reverse" disabled={!!filter}>
+                              <Icon name="checkFiles" />
+                            </Btn>
+                          )}
+                          {current && (
+                            <Btn
+                              title={cn('定位当前曲目', 'Locate current track')}
+                              click={() =>
+                                locate(
+                                  tracks.findIndex(({ t, i }) =>
+                                    queue ? s.queue[i]?.key === s.current : t.id === current.id
+                                  )
+                                )
+                              }
+                            >
+                              <Icon name="locatePlaying" />
+                            </Btn>
+                          )}
+                          {queue && (
+                            <>
+                              <button
+                                className="pill"
+                                disabled={!!filter}
+                                onClick={() => send({ type: 'dedupe' })}
+                              >
+                                <Icon name="deduplicate" />
+                                {cn('去重', 'Deduplicate')}
+                              </button>
+                              <button
+                                className="pill"
+                                disabled={!!filter}
+                                onClick={() => send({ type: 'reverse' })}
+                              >
+                                <Icon name="reverse" />
                                 {cn('倒序', 'Reverse')}
-                              </option>
-                              <option value="dedupe" disabled={!!filter}>
-                                {cn('移除重复项', 'Remove duplicates')}
-                              </option>
-                              <option value="refresh" disabled={!tracks.some(({ t }) => !t.source)}>
-                                {cn('重新读取标签', 'Reload tags')}
-                              </option>
-                              <option value="missing" disabled={!tracks.some(({ t }) => t.missing)}>
-                                {cn('选中失效文件', 'Select missing files')}
-                              </option>
-                              <option value="clear" disabled={!!filter}>
-                                {cn('清空歌单', 'Clear playlist')}
-                              </option>
-                            </select>
-                          </>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
+                              </button>
+                              <Btn title="Undo" disabled={!s.canUndo} click={() => send({ type: 'undo' })}>
+                                <Icon name="undoOrder" />
+                              </Btn>
+                            </>
+                          )}
+                          <div className="grow" />
+                          {(queue || page === 'history') && (
+                            <Btn
+                              title={cn('清空', 'Clear')}
+                              disabled={!!filter}
+                              click={() => send({ type: queue ? 'clear' : 'clearHistory' })}
+                            >
+                              <Icon name="clear" />
+                            </Btn>
+                          )}
+                          {list && (
+                            <>
+                              <select
+                                aria-label={cn('歌曲排序', 'Sort tracks')}
+                                {...helpTip('sort', en)}
+                                value={p.sort}
+                                disabled={!!filter}
+                                onChange={(e) => set({ sort: e.target.value })}
+                              >
+                                <option value="">{cn('默认顺序', 'Default')}</option>
+                                {sorts.map(([key, , zh, eng]) => (
+                                  <option key={key} value={key}>
+                                    {cn(zh, eng)}
+                                  </option>
+                                ))}
+                              </select>
+                              <Btn
+                                title={
+                                  p.desc
+                                    ? cn('改为升序', 'Sort ascending')
+                                    : cn('改为降序', 'Sort descending')
+                                }
+                                hint={settingHelp('desc', en)}
+                                disabled={!p.sort || !!filter}
+                                click={() => set({ desc: !p.desc })}
+                              >
+                                <Icon name="sort" />
+                              </Btn>
+                              <select
+                                value=""
+                                aria-label={cn('歌单操作', 'Playlist actions')}
+                                {...helpTip('playlistActions', en)}
+                                onChange={(e) => {
+                                  const action = e.target.value
+                                  if (action === 'missing')
+                                    choose(tracks.flatMap(({ t }, i) => (t.missing ? [i] : [])))
+                                  else if (action === 'refresh')
+                                    send({ type: 'refreshTracks', items: tracks.map(({ t }) => t.id) })
+                                  else if (
+                                    action === 'reverse' ||
+                                    action === 'dedupe' ||
+                                    action === 'clear' ||
+                                    action === 'sort'
+                                  )
+                                    editList(action)
+                                }}
+                              >
+                                <option value="" disabled>
+                                  {cn('更多', 'More')}
+                                </option>
+                                <option value="sort" disabled={!!filter || !p.sort}>
+                                  {cn('保存当前排序', 'Save current order')}
+                                </option>
+                                <option value="reverse" disabled={!!filter}>
+                                  {cn('倒序', 'Reverse')}
+                                </option>
+                                <option value="dedupe" disabled={!!filter}>
+                                  {cn('移除重复项', 'Remove duplicates')}
+                                </option>
+                                <option value="refresh" disabled={!tracks.some(({ t }) => !t.source)}>
+                                  {cn('重新读取标签', 'Reload tags')}
+                                </option>
+                                <option value="missing" disabled={!tracks.some(({ t }) => t.missing)}>
+                                  {cn('选中失效文件', 'Select missing files')}
+                                </option>
+                                <option value="clear" disabled={!!filter}>
+                                  {cn('清空歌单', 'Clear playlist')}
+                                </option>
+                              </select>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </ActionSwitch>
+                  )}
+                </Reveal>
                 {online && report && (
                   <LookupSummary term={submitted.current} source={source} kind="music" count={results.length}
                     en={en} loading={retrying} original={originalOrder} failures={source === 'ALL' ? s.partial : []}
@@ -1049,8 +1073,8 @@ export function Library({
                       keepOrder(!originalOrder)
                       void search(submitted.current, 1, source, kind, !originalOrder)
                     }}>
-                    {!!tracks.length && !chosen.length && (
-                      <div className="lookup-tools">
+                    <Reveal mode="inline" className="lookup-tools">
+                      {!!tracks.length && !ids.length && (<>
                         <Btn title={cn('播放全部', 'Play all')} click={() => play(0)}>
                           <Icon name="playList" />
                         </Btn>
@@ -1060,16 +1084,18 @@ export function Library({
                             <Icon name="locatePlaying" />
                           </Btn>
                         )}
-                      </div>
-                    )}
+                      </>)}
+                    </Reveal>
                   </LookupSummary>
                 )}
-                {online && message && (
-                  <span className="search-status" role="status">
-                    {message}
-                    {!retrying && (!report || (source !== 'ALL' && !!report.failed.length)) && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
-                  </span>
-                )}
+                <Reveal>
+                  {online && message && (
+                    <span className="search-status" role="status">
+                      {message}
+                      {!retrying && (!report || (source !== 'ALL' && !!report.failed.length)) && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
+                    </span>
+                  )}
+                </Reveal>
                 {!tracks.length ? (
                   online ? null : (
                     <div className="empty">
@@ -1135,7 +1161,7 @@ export function Library({
                                 // Let Chromium start a text selection instead of reordering the row.
                                 e.currentTarget.draggable =
                                   (queue || (!!list && !p.sort)) && !filter &&
-                                  !(e.target as Element).closest('.trackTitle strong, .credit, span[data-tip]')
+                                  !(e.target as Element).closest('.trackTitle strong, .bound-mv, .credit, span[data-tip]')
                               }}
                               onDragStart={(e) =>
                                 e.dataTransfer.setData('application/x-lightmusic-row', String(i))
@@ -1411,18 +1437,12 @@ export function Library({
                   {cn('打开来源网页', 'Open original page')}
                 </button>
               )}
-              {ids.length === 1 && !canDownload(s.tracks[ids[0]]) && canMatchDownload(s.tracks[ids[0]]) && (
-                <button role="menuitem" onClick={() => send({ type: 'downloadAlternative', id: ids[0] })}>
-                  <Icon name="downloadAgain" />
-                  {cn('换源下载', 'Download from another source')}
-                </button>
-              )}
-              {ids.some((id) => canDownload(s.tracks[id])) && (
+              {ids.some((id) => canRequestDownload(s.tracks[id])) && (
                 <button
                   role="menuitem"
                   onClick={() =>
                     ids
-                      .filter((id) => canDownload(s.tracks[id]))
+                      .filter((id) => canRequestDownload(s.tracks[id]))
                       .forEach((id) => send({ type: 'download', id }))
                   }
                 >

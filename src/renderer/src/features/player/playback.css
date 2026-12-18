@@ -377,18 +377,18 @@ main:not(.reduce) .track-download[data-indeterminate]::after {
     grid-area: 1/1;
     gap: 14px;
   }
-  .playback-bar .right {
+  .playback-bar:not(.sidecontrols) .right {
     grid-area: 1/2;
   }
-  .playback-bar .center {
+  .playback-bar:not(.sidecontrols) .center {
     grid-area: 2/1/3/3;
     gap: 18px;
   }
-  .playback-bar .center .play {
+  .playback-bar:not(.sidecontrols) .center .play {
     width: 39px;
     height: 39px;
   }
-  .playback-bar .progress {
+  .playback-bar:not(.sidecontrols) .progress {
     grid-area: 3/1/4/3;
   }
   .playback-bar:not(.sidecontrols) .tip {
@@ -402,7 +402,7 @@ main:not(.reduce) .track-download[data-indeterminate]::after {
   .playback-bar .song span {
     margin-top: 0;
   }
-  .playback-bar .progress input {
+  .playback-bar:not(.sidecontrols) .progress input {
     height: 20px;
   }
   .library .content > .empty {
@@ -421,6 +421,218 @@ main:not(.reduce) .track-download[data-indeterminate]::after {
   .playback-bar[data-mode='sidebar'] {
     grid-template-rows: 24px 42px 34px;
     gap: 3px;
+  }
+}
+/* Immersive artwork keeps the live progress and transport in PlaybackBar. */
+main[data-immersive] .playpage {
+  padding: 0;
+  gap: 0;
+}
+main[data-immersive] .album,
+main[data-immersive] .sidecontrols {
+  --base: oklch(from var(--art-color) 32% min(0.105, calc(c * 1.15)) h);
+  --panel: color-mix(in srgb, var(--base) 94%, white);
+  --fg: #fff;
+  --muted: #ffffffcf;
+  --accent: #fff;
+  --line: #ffffff40;
+  --hover: #ffffff21;
+  --selected: #ffffff2e;
+  color: var(--fg);
+}
+main[data-immersive] .album {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: min(49vw, 105vh);
+  max-width: none;
+  min-width: 350px;
+  align-self: stretch;
+  justify-content: flex-end;
+  margin-top: -40px;
+  padding-bottom: clamp(14px, 4vh, 52px);
+  gap: 0;
+  --controls-width: min(100% - 32px, clamp(308px, 78%, 500px));
+}
+main[data-immersive] .album:only-child {
+  width: 100%;
+  min-width: 0;
+}
+/* Fade only the artwork layers. The ambient canvas and live controls stay independent. */
+main[data-immersive] .album::before,
+main[data-immersive] .album::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+main[data-immersive] .album::before {
+  z-index: -3;
+  background: radial-gradient(
+    ellipse at 65% 70%,
+    oklch(from var(--art-color) 45% min(0.13, c) h),
+    var(--base) 63%,
+    color-mix(in srgb, var(--base) 70%, black)
+  );
+}
+main[data-immersive] .album .cover {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 auto;
+  width: 100%;
+  height: calc(100% - 72px);
+  object-fit: cover;
+  object-position: center 32%;
+  border-radius: 0;
+  margin: 0;
+  box-shadow: none;
+  mask-image: linear-gradient(#000 62%, #000e 72%, #0003 90%, transparent);
+}
+/* Anchor a square at the top left. On tall windows let it reach the track details. */
+main[data-immersive] .album:not(:only-child)::before {
+  mask-image: linear-gradient(to right, #000 48%, #000d 66%, #0004 87%, transparent);
+}
+main[data-immersive] .album:not(:only-child) .cover:not([data-placeholder]) {
+  height: auto;
+  aspect-ratio: 1;
+  min-height: calc(100% - 184px);
+  max-height: 100%;
+  object-position: center;
+  mask-image:
+    linear-gradient(to right, #000 60%, #000f 68%, #000b 74%, #0004 82%, #0001 88%, transparent 94%),
+    linear-gradient(#000 55%, #000f 63%, #000b 72%, #0004 82%, #0001 89%, transparent 95%);
+  mask-composite: intersect;
+}
+main[data-immersive] .album .cover[data-placeholder] {
+  width: min(32%, 28vh);
+  height: auto;
+  inset: max(36px, calc(36% - 90px)) 0 auto;
+  margin-inline: auto;
+  border-radius: 24%;
+  box-shadow: 0 10px 36px #0003;
+  opacity: 0.86;
+  mask-image: none;
+}
+main[data-immersive] .album::after {
+  z-index: -1;
+  background:
+    var(--art-top-shade, linear-gradient(#0008, transparent 86px)),
+    radial-gradient(ellipse 80% 65% at bottom left, #0006, transparent),
+    linear-gradient(
+      to top,
+      color-mix(in srgb, var(--base) 50%, transparent),
+      color-mix(in srgb, var(--base) 70%, transparent) 160px,
+      color-mix(in srgb, var(--base) 52%, transparent) 240px,
+      transparent min(390px, 75%)
+    );
+}
+main[data-immersive] .album:not(:only-child)::after {
+  --art-top-shade: radial-gradient(ellipse 240px 140px at top left, #0005, transparent 100px);
+  mask-image: linear-gradient(to right, #000 58%, #000e 74%, #000b 85%, #0004 94%, transparent);
+}
+main[data-immersive] .album-meta,
+main[data-immersive] .album .bar-slot,
+main[data-immersive] .album .bars {
+  width: var(--controls-width);
+}
+main[data-immersive] .album-meta {
+  text-shadow: 0 1px 6px #0009;
+  margin-bottom: 6px;
+}
+main[data-immersive] .album .song {
+  line-height: 1.32;
+}
+main[data-immersive] .album .song strong {
+  font-size: clamp(20px, 1.85vw, 28px);
+  letter-spacing: -0.01em;
+}
+main[data-immersive] .album .song span {
+  font-size: clamp(14px, 1.2vw, 18px);
+}
+main[data-immersive] .album > .bar-anchor {
+  display: contents;
+}
+main[data-immersive] .album .bars {
+  order: -1;
+  height: clamp(22px, 4vh, 42px);
+  margin-bottom: clamp(8px, 1.8vh, 20px);
+  opacity: 0.72;
+}
+main[data-immersive] .bar-slot {
+  height: 158px;
+}
+main[data-immersive] .sidecontrols {
+  grid-template-rows: 44px 48px 34px;
+}
+main[data-immersive] .sidecontrols .progress {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 24px 20px;
+  gap: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+main[data-immersive] .sidecontrols .seek-rail {
+  grid-area: 1/1/2/-1;
+  margin-inline: -6px;
+}
+main[data-immersive] .sidecontrols .progress small {
+  justify-self: start;
+  text-align: start;
+}
+main[data-immersive] .sidecontrols .time {
+  justify-self: end;
+  justify-content: end;
+}
+main[data-immersive] .seek-rail input:not(:hover, :focus-visible, :active)::-webkit-slider-thumb {
+  opacity: 0;
+}
+main[data-immersive] .sidecontrols .right {
+  color: #ffffffd9;
+}
+main[data-immersive] .sidecontrols .center {
+  padding-inline: 0;
+}
+main[data-immersive] .collapse {
+  left: 16px;
+  top: 12px;
+  transform: none;
+  padding: 7px;
+  border-radius: 50%;
+  color: white;
+  background: #0004;
+}
+.art-switch {
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 13px;
+  background: var(--hover);
+}
+main[data-immersive] header:has(.art-switch) {
+  color: white;
+  --hover: #ffffff26;
+}
+main[data-immersive] .art-switch {
+  margin: 16px 0 0 34px;
+  background: #0004;
+}
+main[data-immersive] .collapse:hover,
+main[data-immersive] .art-switch:hover {
+  background: #0008;
+}
+@media (max-height: 610px) {
+  main[data-immersive] .album {
+    padding-bottom: 6px;
+  }
+  main[data-immersive] .bar-slot {
+    height: 140px;
+  }
+  main[data-immersive] .sidecontrols {
+    grid-template-rows: 44px 42px 34px;
+  }
+  main[data-immersive] .album .song strong {
+    -webkit-line-clamp: 1;
   }
 }
 /* Keep the animated lyric canvas clear, even with extra seek controls enabled. */

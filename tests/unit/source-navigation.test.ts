@@ -72,10 +72,14 @@ it.each([true, false])('QQ recommendations retain the other section on error (so
   expect(ids).toEqual([772, 772])
   if (songs) {
     expect(r.songs.map((t) => t.remote?.id)).toEqual(['nextMID'])
-    expect(r.songs[0].remote?.payDown).toBe(1)
+    expect(r.songs[0].remote).not.toHaveProperty('payDown')
+    r.songs[0].remote!.mediaMid = 'nextMID'
+    const media = vi.fn(async () => qq({ midurlinfo: [{ songmid: 'nextMID', canDownload: false }] }))
+    vi.stubGlobal('fetch', media)
     await expect(stream(r.songs[0], null, signal(), 128000, 'download')).rejects.toBeInstanceOf(
       NotAvailable
     )
+    expect(media).toHaveBeenCalledTimes(1)
   } else expect(r.items).toMatchObject([{ kind: 'playlist', id: '45' }])
 })
 

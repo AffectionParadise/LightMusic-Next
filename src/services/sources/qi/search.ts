@@ -12,9 +12,7 @@ export function decode(data: unknown): Local[] {
     return metadata(remoteTrack('QI', t.TSID, t.title, t.artist, t.albumTitle, t.duration), t.pic, {
       qualityType: catalogueQuality('QI', t),
       credits: credits(t.artist, 'artistCode'),
-      releaseId: t.albumAssetCode,
-      isVip: t.isVip,
-      canDownload: t.canDownload
+      releaseId: t.albumAssetCode
     })
   })
 }

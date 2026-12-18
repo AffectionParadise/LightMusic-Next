@@ -1,7 +1,7 @@
 import { flacPrefix } from '../helpers/media-header'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { publicInfo } from '../../src/main/library/library'
-import { canVerifyPlayback, playbackRestricted } from '../../src/shared/access'
+import { playbackRestricted } from '../../src/shared/access'
 import { remoteTrack } from '../../src/services/media/remote'
 import { canAttemptPlayback } from '../../src/shared/sources'
 import { checkCatalogue } from '../../src/services/media/mediaPolicy'
@@ -37,7 +37,7 @@ const qqReply = (entry: Record<string, unknown>) =>
   })
 afterEach(() => vi.unstubAllGlobals())
 
-describe('Playback requests from the authorization badge', () => {
+describe('Separating song metadata from live media checks', () => {
   it.each([
     ['QI', { isVip: '1' }, false],
     ['QI', { isVip: 1 }, true],
@@ -46,15 +46,16 @@ describe('Playback requests from the authorization badge', () => {
     ['ME', { needPay: true }, false],
     ['ME', { payType: 2 }, false],
     ['QS', { onlyVipPlay: true }, false]
-  ] as const)('tries the original %s without permitting downloads', (source, flags, video) => {
+  ] as const)('ignores stale %s song flags and keeps independent video rules', (source, flags, video) => {
     const t = remoteTrack(source, '123', 'Song', 'Artist', 'Disc', 120)[0]
     Object.assign(t.remote!, flags)
     t.video = video
     const shown = publicInfo(t)
-    expect(shown).toMatchObject({ restricted: true, noDownload: true })
+    expect(shown).toMatchObject({ restricted: video, noDownload: video })
     expect(canAttemptPlayback(shown)).toBe(true)
     expect(() => checkCatalogue(t, 'play')).not.toThrow()
-    expect(() => checkCatalogue(t, 'download')).toThrow(NotAvailable)
+    if (video) expect(() => checkCatalogue(t, 'download')).toThrow(NotAvailable)
+    else expect(() => checkCatalogue(t, 'download')).not.toThrow()
     for (const blocked of [
       { isDrm: true },
       { isTrial: 1 },
@@ -77,7 +78,7 @@ describe('Playback requests from the authorization badge', () => {
     )
     vi.stubGlobal('fetch', fetcher)
     for (info of [
-      {},
+      { canDownload: 0, isTrial: true },
       { isPaid: true },
       { isPaid: false, trial: 1 },
       { isPaid: false, duration: 15 },
@@ -92,39 +93,37 @@ describe('Playback requests from the authorization badge', () => {
     info = { isPaid: false, duration: 120 }
     expect((await stream(t, null, signal, 128000, 'play', false, true)).ok).toBe(true)
     expect(fetcher).toHaveBeenCalledTimes(8)
+    info = { duration: 120, canDownload: false }
     await expect(stream(t, null, signal, 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
-    expect(fetcher).toHaveBeenCalledTimes(8)
+    expect(fetcher).toHaveBeenCalledTimes(9)
   })
 })
 describe('Checking QQ and Kuwo catalogue playback hints', () => {
   it.each(['QQ', 'KW'] as const)(
-    'keeps %s playable in the library without changing download permissions',
+    'requests %s for both uses regardless of the saved masks',
     async (source) => {
       const t = song(source)
-      expect(playbackRestricted(t)).toBe(true)
-      expect(canVerifyPlayback(t)).toBe(true)
-      expect(publicInfo(t)).toMatchObject({ restricted: false, noDownload: true })
-      const fetcher = vi.fn()
-      vi.stubGlobal('fetch', fetcher)
-      expect(musicQuery(t, 128000, { tx: ['128k'], kw: ['128k'] })).toBeUndefined()
-      await expect(stream(t, null, signal, 128000, 'download', false, true)).rejects.toBeInstanceOf(
-        NotAvailable
+      expect(playbackRestricted(t)).toBe(false)
+      expect(publicInfo(t)).toMatchObject({ restricted: false, noDownload: false })
+      const fetcher = vi.fn(async () =>
+        source === 'QQ'
+          ? qqReply({ songmid: 'abc321', purl: 'M500asset.mp3', canDownload: 0 })
+          : Response.json({ code: 200, data: { rid: '123', url: kwUrl, canDownload: 0 } })
       )
-      expect(fetcher).not.toHaveBeenCalled()
-      for (const hard of [
-        { isVip: 1 },
-        { onlyVipPlay: true },
-        { isTrial: 1 },
-        { isDrm: 1 },
-        { isPreview: true },
-        { freeTrialInfo: {} }
-      ]) {
+      vi.stubGlobal('fetch', fetcher)
+      expect(musicQuery(t, 128000, { tx: ['128k'], kw: ['128k'] })?.info.type).toBe('128k')
+      await expect(stream(t, null, signal, 128000, 'download')).rejects.toMatchObject({
+        detail: 'audio-download'
+      })
+      expect(fetcher).toHaveBeenCalledTimes(1)
+      fetcher.mockClear()
+      for (const hard of [{ isTrial: 1 }, { isDrm: 1 }, { isPreview: true }, { freeTrialInfo: {} }]) {
         const blocked = { ...t, remote: { ...t.remote, ...hard } }
         expect(publicInfo(blocked).restricted).toBe(true)
         expect((await javaLinks(blocked, 128000, 'play', signal).next()).done).toBe(true)
       }
       for (const flags of [{ restricted: true }, { video: true }, { path: 'song.mp3' }]) {
-        expect(canVerifyPlayback({ ...t, ...flags })).toBe(false)
+        expect((await javaLinks({ ...t, ...flags }, 128000, 'play', signal).next()).done).toBe(true)
       }
       expect(fetcher).not.toHaveBeenCalled()
     }

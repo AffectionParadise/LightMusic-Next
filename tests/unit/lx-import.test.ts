@@ -198,7 +198,7 @@ describe('LX playback transport', () => {
     expect(httpRequest).not.toHaveBeenCalled()
     expect(request).toHaveBeenCalledTimes(2)
   })
-  it('respects the Kuwo playback mask and skips paid tiers', () => {
+  it('selects LX tiers from the script capabilities despite old Kuwo masks', () => {
     const track = {
       id: 'KW-1',
       title: 'Demo',
@@ -210,9 +210,9 @@ describe('LX playback transport', () => {
       remote: { id: '42', payPlay: '1110' }
     }
     const sources = { kw: ['128k', '320k', 'flac'] }
-    expect(musicQuery(track, 320000, sources)?.info.type).toBe('128k')
-    expect(musicQuery(track, 320000, { kw: ['320k'] })).toBeUndefined()
+    expect(musicQuery(track, 320000, sources)?.info.type).toBe('320k')
+    expect(musicQuery(track, 320000, { kw: ['320k'] })?.info.type).toBe('320k')
     track.remote.payPlay = '1111'
-    expect(musicQuery(track, 128000, sources)).toBeUndefined()
+    expect(musicQuery(track, 999000, sources)?.info.type).toBe('flac')
   })
 })

@@ -18,14 +18,11 @@ export function sound(t: Row) {
       t.sound_id || t.id,
       t.soundstr || t.name,
       t.username || t.author,
-      t.albumTitle,
+      t.albumTitle || t.drama_name || t.album_name,
       Number(t.duration) / 1000
     ),
     t.front_cover || t.cover_image || t.cover,
     {
-      download: t.download,
-      payType: t.pay_type,
-      needPay: t.need_pay || t.episode_vip || t.vip,
       releaseId: t.drama_id,
       credits: t.username && t.user_id ? [{ id: t.user_id, name: clean(t.username) }] : undefined
     }

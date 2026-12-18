@@ -26,27 +26,29 @@ it('keeps download retries separate from normal playback and exhausts fast failu
     return new Response(null, { status: 404 })
   })
   expect((await musicdlLinks(t, 999000, 'download', signal, true).next()).done).toBe(true)
-  expect(hosts).toEqual([])
-  expect((await musicdlLinks(t, 320000, 'download', signal, true).next()).done).toBe(true)
   expect(hosts).toHaveLength(3)
   expect((await musicdlLinks(t, 320000, 'play', signal, true, true).next()).value).toBe(nc)
   expect(hosts[3]).toBe('musicapi.haitangw.net')
   expect(hosts).toHaveLength(9)
-  expect((await musicdlLinks(t, 320000, 'download', signal, true).next()).value).toBe(nc)
+  // A bare playback URL does not identify a downloadable file.
+  expect((await musicdlLinks(t, 320000, 'download', signal, true).next()).done).toBe(true)
   expect(hosts[9]).toBe('api.qijieya.cn')
 })
-it('uses download-specific KG behavior only for the matching public hash', async () => {
+it('checks the returned KG hash instead of relying on a saved public hash', async () => {
   const hash = 'F'.repeat(32)
   const t = song('KG')
   Object.assign(t.remote!, { hash, privilege: 0, publicHash: '0'.repeat(32) })
   const fetcher = vi.fn(async (input: string) => {
     expect(new URL(input).searchParams.get('behavior')).toBe('download')
-    return Response.json({ status: 1, hash, url: 'https://cdn.kugou.com/t.mp3' })
+    return Response.json({
+      status: 1,
+      hash: fetcher.mock.calls.length === 1 ? '0'.repeat(32) : hash,
+      url: 'https://cdn.kugou.com/t.mp3'
+    })
   })
   vi.stubGlobal('fetch', fetcher)
   expect((await musicdlLinks(t, 128000, 'download', signal, false).next()).done).toBe(true)
-  expect(fetcher).not.toHaveBeenCalled()
-  t.remote!.publicHash = hash
+  expect(fetcher).toHaveBeenCalledTimes(1)
   expect((await musicdlLinks(t, 128000, 'download', signal, false).next()).value).toBe(
     'https://cdn.kugou.com/t.mp3'
   )
@@ -120,7 +122,10 @@ it('requests a usable standard version if Kuwo sends the short error track', asy
     if (u.hostname === 'music.nxinxz.com') {
       const tier = u.searchParams.get('level')!
       tiers.push(tier)
-      return Response.json({ code: 200, data: { url: 'https://car-bj.kuwo.cn/' + tier + '.mp3' } })
+      return Response.json({
+        code: 200,
+        data: { canDownload: true, url: 'https://car-bj.kuwo.cn/' + tier + '.mp3' }
+      })
     }
     if (u.pathname === '/exhigh.mp3')
       return new Response('ID3-invalid', {
@@ -133,7 +138,7 @@ it('requests a usable standard version if Kuwo sends the short error track', asy
   )
   expect(tiers).toEqual(['exhigh', 'standard'])
 })
-it('preserves matched download decisions from the actual NC and QQ response shapes', () => {
+it('drops both positive and negative download decisions from NC and QQ listings', () => {
   const privilege = {
     id: 42,
     fee: 0,
@@ -146,7 +151,7 @@ it('preserves matched download decisions from the actual NC and QQ response shap
     ]
   }
   const ncSong = { id: 42, fee: 0, name: 'Title', privilege }
-  expect(decodeSongs('NC', { result: { songs: [ncSong] } })[0].remote?.downloadRates).toEqual([128000])
+  expect(decodeSongs('NC', { result: { songs: [ncSong] } })[0].remote).not.toHaveProperty('downloadRates')
   expect(
     decodeSongs('NC', { result: { songs: [{ ...ncSong, fee: 1 }] } })[0].remote?.downloadRates
   ).toBeUndefined()
@@ -157,7 +162,7 @@ it('preserves matched download decisions from the actual NC and QQ response shap
     status: 0,
     action: { msgdown: 0 }
   }
-  expect(qqSong(raw)[0].remote?.publicDownloadMid).toBe('aa')
+  expect(qqSong(raw)[0].remote).not.toHaveProperty('publicDownloadMid')
   for (const extra of [{ pay: { ...raw.pay, pay_down: 1 } }, { status: 31 }, { action: { msgdown: 1 } }])
     expect(qqSong({ ...raw, ...extra })[0].remote?.publicDownloadMid).toBeUndefined()
 })
@@ -355,9 +360,6 @@ it('does not disclose untrusted IDs, restricted tracks, local paths or unapprove
   vi.stubGlobal('fetch', fetcher)
   for (const flags of [
     { suggestion: true },
-    { payPlay: 1 },
-    { fee: 1 },
-    { privilege: 8 },
     { isTrial: 1 },
     { isEncrypted: 1 },
     { freeTrialInfo: {} },
@@ -376,7 +378,11 @@ it('does not disclose untrusted IDs, restricted tracks, local paths or unapprove
     song('ME')
   ])
     expect((await musicdlLinks(t, 128000, 'play', signal, true).next()).done).toBe(true)
+  expect(fetcher).not.toHaveBeenCalled()
   const t = song('NC')
+  Object.assign(t.remote!, { payPlay: 1, fee: 1, privilege: 8 })
+  vi.stubGlobal('fetch', async () => Response.json({ data: { id: 42, url: nc } }))
+  expect((await musicdlLinks(t, 128000, 'play', signal, true).next()).value).toBe(nc)
   for (const meta of [{}, { canDownload: 1, download: 0 }, { isDownload: true, payDown: 1 }]) {
     expect(
       (
@@ -390,9 +396,8 @@ it('does not disclose untrusted IDs, restricted tracks, local paths or unapprove
       ).done
     ).toBe(true)
   }
-  expect(fetcher).not.toHaveBeenCalled()
-  vi.stubGlobal('fetch', async () => Response.json({ data: { id: 42, url: nc } }))
-  t.remote!.canDownload = true
+  vi.stubGlobal('fetch', async () => Response.json({ data: { id: 42, canDownload: true, url: nc } }))
+  t.remote!.canDownload = false
   expect((await musicdlLinks(t, 128000, 'download', signal, true).next()).value).toBe(nc)
 })
 it('rejects unsupported hosts, placeholder and trial media, including redirect targets', () => {

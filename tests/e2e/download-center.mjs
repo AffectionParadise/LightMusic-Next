@@ -24,6 +24,7 @@ const jobs = [
   id: (i + 1).toString(16).padStart(64, '0'),
   state,
   actualQuality,
+  higherPlaybackQuality: i === 6 ? 'FLAC · ≈618 kbps' : undefined,
   actualSource,
   title,
   bytes,
@@ -116,6 +117,13 @@ try {
     await w.locator('.job .job-name').nth(i).click({ button: 'right' })
     await ctx.waitFor()
   }
+  const warning = w.locator('.dl-meta').filter({ hasText: '低于播放音质' })
+  await warning.waitFor()
+  assert.match(await warning.innerText(), /MP3 · 320 kbps/)
+  await warning.click({ button: 'right' })
+  await ctx.waitFor()
+  assert.match(await ctx.innerText(), /播放 FLAC · ≈618 kbps · 保存 MP3 · 320 kbps/)
+  await dismiss()
   await openRow(0)
   await menuItem('取消下载').waitFor()
   assert.equal(await ctx.locator('.dl-delete').count(), 0)

@@ -92,7 +92,7 @@ it('separates NC profile counts, page counts, comment IDs and playable IDs', asy
     programId: '222',
     resourceId: '88',
     releaseId: '123',
-    noDownload: true
+    noDownload: false
   })
   id = 999
   await expect(page('NC')).rejects.toThrow('schema id')
@@ -126,7 +126,8 @@ it('keeps drama episode order regardless of JSON order, then interviews and musi
   })
   expect(a.more).toBe(true)
   expect(b.songs.map((t) => t.title)).toEqual(['访谈', '音乐'])
-  expect(playbackRestricted(b.songs[0])).toBe(true)
+  expect(playbackRestricted(b.songs[0])).toBe(false)
+  expect(b.songs[0].remote).not.toHaveProperty('needPay')
   expect(b.more).toBe(false)
   expect((await page('ME', 3)).songs).toHaveLength(0)
 })
@@ -172,8 +173,8 @@ it('does not use XM metadata to fabricate a verified episode list', async () => 
   expect(publicInfo(r.songs[0])).toMatchObject({
     credits: [{ id: '98', name: '云' }],
     releaseId: '123',
-    restricted: true,
-    noDownload: true
+    restricted: false,
+    noDownload: false
   })
 })
 it('respects short MG batches and QQ single mixes', async () => {

@@ -1,4 +1,4 @@
-import { currentDownload } from './media/downloadAccess'
+import { sameDownloadFile } from './media/downloadAccess'
 import {
   checkCatalogue,
   mediaHost,
@@ -11,20 +11,20 @@ import { miguInfo } from './catalogue/miguInfo'
 import type { Link } from './sources/contract'
 import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './media/mediaInspection'
 import { sourceAdapter } from './sources/registry'
-import { checkEmbeddedDownload, ggRecording } from './sources/forumPlayback'
+import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { sourceManifest, songChannels } from '../shared/sources'
 import { validMediaRange } from './media/mediaResponse'
-import {
-  canVerifyPlayback,
-  playbackRestricted,
-  catalogueHint,
-  deniesDownload,
-  hasPlaybackBlock
-} from '../shared/access'
+import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
 import { javaLinks, netEaseFileId, type JavaResolverReport } from './integrations/javaResolvers'
 import { audioFile } from './media/meAudio'
-import { qualityMarks, streamTier, type MediaQuality } from '../shared/quality'
+import {
+  audioLevels,
+  qualityMarks,
+  streamTier,
+  type AudioLevel,
+  type MediaQuality
+} from '../shared/quality'
 import { forum, playerTrack } from './catalogue/forum'
 import { type SourceLyrics } from './lyrics/sourceLyrics'
 import { responseBytes } from './media/remote'
@@ -85,7 +85,9 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
         ? 'This episode requires authorization. Check access on the source site.'
         : '本期节目需要授权，请到原站确认收听权限'
     if (e.detail === 'podcast')
-      return en ? 'This episode is missing from the public podcast feed. Listen on Ximalaya.' : '公开订阅中没有该期完整音频，请到喜马拉雅收听'
+      return en
+        ? 'This episode is missing from the public podcast feed. Listen on Ximalaya.'
+        : '公开订阅中没有该期完整音频，请到喜马拉雅收听'
     if (e.detail === 'protected')
       return en
         ? 'MissEvan provided a protected audio stream. Open the source page.'
@@ -176,10 +178,7 @@ async function measureDuration(track: Local, purpose: Purpose, signal: AbortSign
 // consumers resume the generator when none of the ranked links worked.
 export async function alternatives(t: Local, signal: AbortSignal, manual = false): Promise<Local[]> {
   for await (const choices of rankedAlternatives(t, signal, manual ? 'manual' : 'automatic')) {
-    // Unlike the probing generator below, a flat automatic list has no
-    // verification step. Never return uncertain matches as ready to play.
-    const list=manual?choices:choices.filter(c=>!catalogueHint(c.t))
-    if(list.length)return list.slice(0, manual ? 12 : 5).map(({ t }) => t)
+    if (choices.length) return choices.slice(0, manual ? 12 : 5).map(({ t }) => t)
   }
   return []
 }
@@ -190,7 +189,7 @@ export async function* alternativeBatches(
   mode: SwitchMode = 'automatic'
 ): AsyncGenerator<Local[], void> {
   for await (const ranked of rankedAlternatives(t, signal, mode)) {
-    // Only automatic playback compares the delivered qualities of tied recordings.
+    // Downloads compare eligible recordings inside the transfer manager.
     if (mode === 'manual' || mode === 'download') {
       yield ranked.map(({ t }) => t)
       continue
@@ -236,10 +235,7 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
             (!candidate.duration &&
               (candidate.source === 'MG' || candidate.source === 'FS') &&
               sameRecordingCredits(t, candidate))) &&
-          (!playbackRestricted(candidate) ||
-            (mode !== 'download' &&
-              (canVerifyPlayback(candidate)||catalogueHint(candidate)) &&
-              (manual || sameRecording(t, candidate))))
+          !playbackRestricted(candidate)
         )
       }),
       { manual, pending: true }
@@ -385,24 +381,35 @@ export async function preferLosslessStream<T extends { response: Response }>(
   quality: MediaQuality,
   signal: AbortSignal,
   alternative: (probe: AbortSignal) => Promise<T>,
-  track?: Local
+  track?: Local,
+  download = false
 ): Promise<T> {
   const full = (value: T) => /^audio\/(?:x-)?flac\b/i.test(value.response.headers.get('content-type') || '')
-  if ((typeof quality === 'number' && quality < 999000) || full(initial)) return initial
+  const rank = (value: T) => {
+    const tier = track && streamTier(qualityLabel(track, value.response))
+    return tier ? qualityMarks.indexOf(tier) : full(value) ? 3 : -1
+  }
+  const wanted = audioLevels.indexOf(quality as AudioLevel)
+  const initialRank = rank(initial)
+  if (wanted <= 0 || initialRank >= wanted || (wanted < 3 && initialRank < 0)) return initial
   const deadline = new AbortController()
   const timer = setTimeout(() => deadline.abort(), 3200)
   try {
     const other = await alternative(AbortSignal.any([signal, deadline.signal]))
-    const rank = (value: T) => {
-      const tier = track && streamTier(qualityLabel(track, value.response))
-      return tier ? qualityMarks.indexOf(tier) : -1
+    if (signal.aborted || deadline.signal.aborted) {
+      void other.response.body?.cancel().catch(() => {})
+      signal.throwIfAborted()
+      return initial
     }
-    const initialRank = rank(initial)
-    const useOther = full(other) || (initialRank >= 0 && rank(other) > initialRank)
+    const useOther = rank(other) > initialRank && (initialRank >= 0 || full(other))
     void (useOther ? initial : other).response.body?.cancel().catch(() => {})
     return useOther ? other : initial
-  } catch {
-    signal.throwIfAborted()
+  } catch (error) {
+    if (signal.aborted || (download && error instanceof NotAvailable && error.detail !== 'unavailable')) {
+      void initial.response.body?.cancel().catch(() => {})
+      signal.throwIfAborted()
+      throw error
+    }
     return initial
   } finally {
     clearTimeout(timer)
@@ -427,15 +434,7 @@ export async function stream(
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
   if (!adapter) throw new NotAvailable()
-  // Resumed transfers need the same tier check as new downloads. Bounded
-  // duration probes must not trigger a second catalogue request.
-  if (purpose === 'download' && (!range || /^bytes=\d+-$/.test(range))) t = await currentDownload(t, signal)
   checkCatalogue(t, purpose)
-  if (
-    (t.source === 'XM' && Number(t.remote?.isPaid) && !catalogueHint(t)) ||
-    (t.source === 'ME' && purpose === 'download' && Number(t.remote?.download) === 0)
-  )
-    throw new NotAvailable()
   const remember = reuse && purpose === 'play'
   const fileId = purpose === 'download' && javaResolvers ? netEaseFileId(t) : undefined
   const cached = recent.get(t)?.get(quality)
@@ -446,22 +445,7 @@ export async function stream(
     purpose === 'download' && embedded ? await adapter.playbackTarget?.(t, signal, purpose) : undefined
   const target = binding?.track || t
   const proof = cached?.link.recording
-  const sameFile =
-    purpose === 'download' &&
-    !t.video &&
-    !t.path &&
-    !binding?.direct &&
-    proof &&
-    !t.noDownload &&
-    !playbackRestricted(target) &&
-    !target.remote?.suggestion &&
-    !(
-      target.source === 'KW' &&
-      (Number(target.remote?.download) === 0 || Number(target.remote?.payDown))
-    ) &&
-    proof.source === target.source &&
-    proof.id === String(target.remote?.id) &&
-    (!t.duration || Math.abs(proof.seconds - t.duration) <= 3)
+  const sameFile = purpose === 'download' && !binding?.direct && sameDownloadFile(target, proof)
 
   if (
     cached &&
@@ -505,7 +489,7 @@ export async function stream(
           throw error
         })
     if (purpose === 'download' && embedded && via === 'KW' && !link.recording)
-      await checkEmbeddedDownload(track, probe)
+      await checkEmbeddedRecording(track, probe)
     if (t.source === 'GG' && via === 'KW' && link.recording) {
       const preferred = await ggRecording(t, link.recording.id, probe)
       if (preferred && preferred !== link.url) {
@@ -524,7 +508,7 @@ export async function stream(
     }
     return response
   }
-  if (javaResolvers && !direct && !catalogueHint(track)) {
+  if (javaResolvers && !direct) {
     const javaBudget = sourceCandidates.has(t) && purpose === 'play' ? 950 : undefined
     for await (const url of javaLinks(track, quality, purpose, signal, report, javaBudget)) {
       const link: Link = { url, format: '', via, netEaseFileId: report.netEaseFileId }
@@ -532,7 +516,9 @@ export async function stream(
         const response = await openMedia(t, range, signal, link, purpose === 'download')
         const initial = { link, response }
         return accept(
-          purpose === 'play' ? await preferLosslessStream(initial, quality, signal, native, t) : initial
+          track.video || (range && !/^bytes=0-/.test(range))
+            ? initial
+            : await preferLosslessStream(initial, quality, signal, native, t, purpose === 'download')
         )
       } catch (e) {
         signal.throwIfAborted()
@@ -556,7 +542,7 @@ export async function stream(
         error instanceof Error &&
         !/^(?:schema|HTTP) (?:401|402|403|405|412|429|451)$/.test(error.message) &&
         ['offline', 'network', 'timeout', 'format'].includes(serviceError(error)))
-    if (retryable && !direct && !t.video && !t.path && !catalogueHint(track)) {
+    if (retryable && !direct && !t.video && !t.path) {
       for await (const url of musicdlLinks(
         track,
         quality,
@@ -612,7 +598,9 @@ async function openMedia(
         { ...link, url },
         download
       )
-      const delivered = t.video || download ? response : rememberDelivery(response, link, link.enhancement)
+      const delivered = t.video
+        ? response
+        : rememberDelivery(response, download ? {} : link, link.enhancement)
       if (link.via) resolvedSources.set(delivered, link.via)
       if (download && (link.netEaseFileId || link.recording))
         verifiedFiles.set(delivered, link.recording?.seconds ?? t.duration)
@@ -702,7 +690,10 @@ async function fetchMedia(
       }
       const binary = /^application\/octet-stream/i.test(res.headers.get('content-type') || '')
       const fromStart = res.status === 200 || /^bytes 0-/i.test(res.headers.get('content-range') || '')
-      if (fromStart && (direct || binary || !download || musicdl || netEaseFileId || recording)) {
+      if (
+        fromStart &&
+        (!t.video || direct || binary || !download || musicdl || netEaseFileId || recording)
+      ) {
         const post = !download && (t.source === 'HF' || t.source === 'GG') ? t : undefined
         return detectMedia(
           res,

@@ -10,7 +10,7 @@ import {
 } from '../../media/mediaPolicy'
 import { type PlaybackRequest } from '../contract'
 import { qiDirectory } from '../../catalogue/qiDirectory'
-import { catalogueHint, offFlag, onFlag } from '../../../shared/access'
+import { videoCatalogueHint, offFlag, onFlag } from '../../../shared/access'
 import { type Local } from '../../../shared/model'
 import { obj, mediaRows, mediaItem } from '../../media/remote'
 
@@ -40,16 +40,13 @@ async function thousandMedia(
   if (song.video) checkVideoAccess(data, purpose)
   else checkAccess(data, purpose)
   allowed(data.isPaid == null || offFlag(data.isPaid))
-  if (purpose === 'download' && !onFlag(data.canDownload)) {
-    if (song.video) allowed(String(returned) === id && Number(data.duration) > 0)
-    else allowed(offFlag(data.isVip) && offFlag(data.isPaid) && Number(data.duration) > 0)
-  }
-  if (catalogueHint(song)) allowed(offFlag(data.isVip))
+  if (purpose === 'download' && !onFlag(data.canDownload))
+    allowed(String(returned) === id && Number(data.duration) > 0)
+  if (videoCatalogueHint(song)) allowed(offFlag(data.isVip))
   if (!song.video) {
-    allowed(offFlag(data.isVip) && data.path && data.path !== obj(data.trail_audio_info).path)
+    allowed(data.path && data.path !== obj(data.trail_audio_info).path)
     checkLength(song, data.duration)
-    if (purpose === 'play' && String(returned) === id && (onFlag(data.canDownload) || offFlag(data.isPaid)))
-      confirmRecording?.(Number(data.duration), data)
+    if (purpose === 'play' && String(returned) === id) confirmRecording?.(Number(data.duration), data)
     return validatedUrl(data.path)
   }
   const sizes: Record<string, number> = { r2k: 1440, r1080: 1080, r720: 720, r480: 480, r360: 0 }

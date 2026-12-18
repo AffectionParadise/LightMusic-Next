@@ -1,6 +1,8 @@
+import { effectProfile, tunePatch } from '../shared/effectProfiles'
 import { rasterMime, avatarPicture } from '../shared/picture'
 import { responseBytes as boundedBytes } from '../services/media/remote'
 import { libraryPage } from '../core/libraryPage'
+import { isoDay,validQuery } from '../core/listeningRange'
 import { manageCatalogs } from './library/catalogs'
 import { ask, answerDecision, connectDecisions, disconnectDecisions } from './decision'
 import { fontList, importFonts, removeFont, installedFamilies } from './preferences/fontLibrary'
@@ -12,6 +14,7 @@ import { editList, appendUnique } from '../core/lists'
 import {
   app,
   nativeTheme,
+  powerMonitor,
   net,
   nativeImage,
   BrowserWindow,
@@ -25,7 +28,7 @@ import {
   type IpcMainEvent,
   type IpcMainInvokeEvent
 } from 'electron'
-import { acceptsJob, canDownload } from '../shared/download'
+import { acceptsJob } from '../shared/download'
 import { isLyricFormat, readableLyrics } from '../shared/lyricFiles'
 import { join, dirname, extname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -72,6 +75,8 @@ import { update } from './preferences/preferences'
 import { configureLx, restoreLx } from './integrations/lx'
 import { NotAvailable } from '../services/media/mediaPolicy'
 import { resolveLyrics } from '../services/lyrics/songLyrics'
+import { available as captionsAvailable } from '../services/lyrics/captionEngine'
+import type { DeveloperInfo } from '../shared/model'
 import { readLyrics, songFileExtensions } from '../services/lyrics/localLyrics'
 import { AudioCache } from './playback/mediaBuffer'
 import { scan, setupProtocol, convert, playbackStream } from './playback/media'
@@ -415,6 +420,7 @@ function closeMePlayer() {
   s.mePlayback = undefined
 }
 function refresh() {
+  if (!s.playing || s.deferred || s.error) lib.listening.resetClock()
   if (mePlayer && mePlayer.token !== s.session) closeMePlayer()
   mePlayer?.sync(s)
   if (!s.playing || sharedOutput()) {
@@ -428,7 +434,7 @@ function refresh() {
   }
   trayMenu?.refresh()
   s.canUndo = !!previous
-  const next = order.peek(s.queue, s.current, s.prefs.mode, 1, true)
+  const next = s.tools?.remainingTracks === 1 ? undefined : order.peek(s.queue, s.current, s.prefs.mode, 1, true)
   s.nextKey = next
   s.next = s.queue.find((x) => x.key === next)?.id
   broadcast('state', s)
@@ -909,7 +915,10 @@ async function findSources(session: number, token: string, currentOnly: boolean)
   sourceMenu = menu
   if (currentOnly) return []
   const signal = AbortSignal.any([menu.control.signal, AbortSignal.timeout(11500)])
-  const matches = await alternatives(t, signal, true)
+  // Forum entries can omit the length. Match against the original decoded duration,
+  // never a clock from a different recording selected later.
+  const duration = t.duration || lib.data[t.id]?.duration || (!replacement ? s.duration : 0)
+  const matches = await alternatives(duration > 0 ? { ...t, duration } : t, signal, true)
   if (sourceMenu !== menu || s.session !== session) return []
   menu.choices = matches.filter((item) => item.id !== replacement?.id)
   return menu.choices.map(publicInfo)
@@ -1160,6 +1169,7 @@ function playbackStarted() {
   const t = active(s)
   if (!t) return
   s.history = [t.id, ...s.history.filter((id) => t.id !== id)].slice(0, s.prefs.historyLimit)
+  lib.listening.start(s.session, t, s.prefs.historyLimit > 0)
   s.error = ''
   refresh()
 }
@@ -1212,6 +1222,7 @@ function startMePlayback() {
           s.mePlayback = 'ready'
           playbackStarted()
         }
+        recordListening(time, running)
         if (!tools.tick()) broadcast('clock', { session: token, time, duration, bins: [], peak: 0 })
       }
     })
@@ -1345,6 +1356,11 @@ function completedEpisode(){
 function move(step = 1, auto = false, prepared = false) {
   cancelSkip()
   abortProbe()
+  if (auto && tools.onTrackEnd()) {
+    s.playing = false
+    refresh()
+    return
+  }
   if (active(s)?.video && auto) {
     if (s.prefs.videoMode === 'repeat') {
       select(s.current)
@@ -1436,14 +1452,17 @@ function applyTheme(id: string) {
 function checkpoint() {
   previous = s.queue.slice()
 }
-async function confirmClear(label: string, count: number) {
-  if (!count) return false
+async function confirmClear(label: string, count: number, listening = false) {
+  if (!count && !listening) return false
   const en = s.prefs.language === 'en'
   return (await ask({
     kind: 'remove',
     danger: true,
     title: en ? 'Clear ' + label + '?' : '清空' + label + '？',
-    description: en ? 'This will permanently remove ' + count + ' history entries. Your files are kept.'
+    description: listening
+      ? (en ? 'All play history and listening reports for every year will be deleted. Your files are kept.'
+        : '将清空播放历史和所有年份的听歌报告，无法撤销。磁盘上的文件会保留。')
+      : en ? 'This will permanently remove ' + count + ' history entries. Your files are kept.'
       : '将移除 ' + count + ' 条记录，无法撤销。磁盘上的文件会保留。',
     confirm: en ? 'Clear history' : '清空记录'
   })) === 'confirm'
@@ -1672,7 +1691,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         : [...new Set([...liked.ids, ...ids])]
     } else if (c.type === 'remove') {
       if (list) list.ids = list.ids.filter((x) => !ids.includes(x))
-      if (c.list === 'history') s.history = s.history.filter((x) => !ids.includes(x))
+      if (c.list === 'history') {
+        s.history = s.history.filter((x) => !ids.includes(x))
+        lib.listening.clear(new Set(ids))
+      }
     } else if (c.type === 'addTo' && list) list.ids = appendUnique(list.ids, ids)
     else if (c.type === 'unqueue') {
       checkpoint()
@@ -1787,11 +1809,48 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             s.stopping = false
             refresh()
           }
+          lib.listening.resetClock()
           s.time = Math.min(s.duration, Math.max(0, c.time))
           if (!mePlayer) main.webContents.send('seek', { time: s.time, session: s.session })
         }
         break
+      case 'effectProfile': {
+        let raw: unknown
+        try {
+          raw = JSON.parse(c.payload)
+        } catch {
+          return 'Invalid effect settings'
+        }
+        const profile = effectProfile(c.mode, raw)
+        if (!profile) return 'Invalid effect settings'
+        if (c.mode === 'tune') {
+          Object.assign(s.prefs, tunePatch(profile))
+          if (c.keywords !== undefined) s.prefs.tuneKeywords = c.keywords
+        }
+        const profiles = { ...s.prefs.foliaProfiles }
+        if (Object.keys(profile).length) profiles[c.mode] = profile
+        else delete profiles[c.mode]
+        s.prefs.foliaProfiles = profiles
+        refresh()
+        return ''
+      }
       case 'settings': {
+        if (c.patch.historyLimit === 0 && s.prefs.historyLimit && lib.listening.hasData) {
+          const en = s.prefs.language === 'en'
+          const answer = await ask({
+            kind: 'remove',
+            danger: true,
+            title: en ? 'Turn off listening history?' : '关闭播放历史？',
+            description: en
+              ? 'A limit of zero deletes play history and all listening reports. New plays will no longer be recorded.'
+              : '上限设为 0 将删除播放历史和所有年份的听歌报告，并停止记录新的播放。',
+            confirm: en ? 'Clear and turn off' : '清空并关闭'
+          })
+          if (answer !== 'confirm') {
+            refresh()
+            return ''
+          }
+        }
         const audioQuality = preferredAudio(s.prefs)
         const autoUpgrade = s.prefs.autoUpgrade
         const mode = s.prefs.mode,
@@ -1933,7 +1992,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'clearHistory': {
         const old = new Set(s.history)
-        if (!(await confirmClear(s.prefs.language === 'en' ? 'play history' : '播放历史', old.size))) return ''
+        if (!(await confirmClear(s.prefs.language === 'en' ? 'play history' : '播放历史', old.size, lib.listening.hasData))) return ''
+        lib.listening.clear()
         s.history = s.history.filter((id) => !old.has(id))
         break
       }
@@ -1982,6 +2042,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!key || /[\/\\\0]/.test(key) || key === '.' || key === '..') return ''
         if (url.host === 'art' && !art.has(key) && !avatars.has(key) && !galleryArt.has(key))
           return s.prefs.language === 'en' ? 'Image expired' : '图片已失效'
+        // Match the viewer's full-resolution lookup and its original-size fallback.
+        if (url.host === 'art') url.search = '?large'
         const response = await net.fetch(url.href, { signal: AbortSignal.timeout(15000) })
         const bytes = await boundedBytes(response, 32 * 1024 * 1024)
         // Electron nativeImage cannot decode all browser image formats.
@@ -2333,6 +2395,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           lib.add([to])
           for(const entry of s.lists)entry.ids=entry.ids.map(replace)
           s.history=s.history.map(replace)
+          lib.listening.relink(from.id, to.id)
           s.queue=s.queue.map(entry=>({...entry,id:replace(entry.id)}))
           previous=previous?.map(entry=>({...entry,id:replace(entry.id)}))
           delete lib.data[from.id]
@@ -2557,7 +2620,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const t = active(s)
         if (!miniActions(t)[c.action]) return '不可用'
         if (c.action === 'download')
-          return command({ type: canDownload(t) ? 'download' : 'downloadAlternative', id: t.id })
+          return command({ type: 'download', id: t.id })
         bring()
         windows.get('main')?.webContents.send('track-tool', c.action)
         return ''
@@ -2595,6 +2658,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
   if (s.current && !s.queue.some((e) => e.key === s.current)) select('')
   refresh()
   return ''
+}
+function recordListening(position: number, running = true) {
+  if (!running || !s.playing || s.stopping || s.error || !s.prefs.historyLimit) lib.listening.resetClock()
+  else if (lib.listening.tick(s.session, position, s.prefs.speed)) lib.later()
 }
 function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
   const frame = event.senderFrame
@@ -2685,6 +2752,52 @@ function connect() {
     trusted(e, true) && Number.isSafeInteger(revision) ? tools.get(revision) : []
   )
   ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
+  ipcMain.handle('developer-info', (e): DeveloperInfo => {
+    if (!trusted(e, true)) throw Error('窗口不可用')
+    const has = (file: string) => fs.existsSync(join(root, file))
+    const win = process.platform === 'win32'
+    return {
+      version: app.getVersion(),
+      packaged: app.isPackaged,
+      platform: process.platform,
+      arch: process.arch,
+      electron: process.versions.electron,
+      chrome: process.versions.chrome,
+      node: process.versions.node,
+      resources: {
+        icons: has('logo.png') && (!win || has('logo.ico')),
+        themes: catalog.themes.every((theme) => !theme.image || has('theme/images/' + theme.image)),
+        updater: has('update.json') && has('update.cjs'),
+        captions: captionsAvailable(),
+        dictionary: fs.existsSync(join(app.getAppPath(), 'node_modules/kuromoji/dict/base.dat.gz')),
+        ...(win ? { gstreamer: has('gstreamer/bin/gst-launch-1.0.exe') } : {})
+      }
+    }
+  })
+  ipcMain.handle('open-developer-tools', (e) => {
+    if (!trusted(e, true)) throw Error('窗口不可用')
+    if (e.sender.isDevToolsOpened()) e.sender.devToolsWebContents?.focus()
+    else e.sender.openDevTools({ mode: 'detach' })
+  })
+  ipcMain.handle('listening-report', (e, query) => {
+    if (!trusted(e, true) || !validQuery(query)) throw Error('Invalid report request')
+    return lib.listening.report(query)
+  })
+  ipcMain.handle('listening-poster', async (e, range, data) => {
+    if (!trusted(e, true) || !validQuery(range) || typeof range==='number' || range.kind!=='custom' || !(data instanceof Uint8Array) ||
+        data.length > 8 * 1024 * 1024 || data.length < 24) throw Error('Invalid poster request')
+    const bytes = Buffer.from(data)
+    if (bytes.toString('hex', 0, 8) !== '89504e470d0a1a0a' ||
+        bytes.readUInt32BE(16) !== 1200 || bytes.readUInt32BE(20) !== 1600) throw Error('Invalid poster')
+    const { canceled, filePath } = await dialog.showSaveDialog(windows.get('main')!, {
+      defaultPath: 'LightMusic-' + isoDay(range.day) + (range.end===range.day?'':'_'+isoDay(range.end)) + '.png',
+      filters: [{ name: 'PNG', extensions: ['png'] }]
+    })
+    if (canceled || !filePath) return false
+    if (!/\.png$/i.test(filePath)) throw Error('Invalid file type')
+    await fs.promises.writeFile(filePath, bytes)
+    return true
+  })
   ipcMain.handle('command', async (e, c) => {
     if (!trusted(e) || !c || typeof c.type !== 'string') return '无效操作'
     if (
@@ -2744,7 +2857,7 @@ function connect() {
     )
   })
   // Collection information and its track list have independent requests, retries and lifetimes.
-  for (const detailKind of ['playlist', 'artist', 'radio', 'user'] as const) {
+  for (const detailKind of ['playlist', 'artist', 'radio', 'user', 'rank'] as const) {
     ipcMain.on('cancel-' + detailKind + '-info', (e, source, id) => {
       if (!trusted(e, true) || typeof source !== 'string' || typeof id !== 'string') return
       if (summaryTask?.key === entityKey({ kind: detailKind, source, id })) summaryTask.control.abort()
@@ -2754,13 +2867,16 @@ function connect() {
         !trusted(e, true) ||
         typeof source !== 'string' ||
         typeof id !== 'string' ||
-        !(detailKind === 'user'
-          ? validUserId(source, id)
-          : detailKind === 'artist'
-            ? validArtistId(source, id) && source !== 'DB'
-            : detailKind === 'radio'
-              ? source !== 'DB' && validRadioId(source, id)
-              : validPlaylistId(source, id))
+        typeof force !== 'boolean' ||
+        !(detailKind === 'rank'
+          ? /^[\w-]{1,120}$/.test(id) && sourceManifest(source)?.browse.includes('rank')
+          : detailKind === 'user'
+            ? validUserId(source, id)
+            : detailKind === 'artist'
+              ? validArtistId(source, id) && source !== 'DB'
+              : detailKind === 'radio'
+                ? source !== 'DB' && validRadioId(source, id)
+                : validPlaylistId(source, id))
       )
         throw Error('invalid ' + detailKind)
       const key = entityKey({ kind: detailKind, source, id })
@@ -2773,6 +2889,17 @@ function connect() {
       summaryTask = { control, key }
       const signal = AbortSignal.any([control.signal, AbortSignal.timeout(9000)])
       try {
+        if (detailKind === 'rank') {
+          // Most providers only publish chart metadata in their directory.
+          const item =
+            (!force && previous) ||
+            (await browse('rank', '', 1, signal, source, force)).items.find(
+              (entry) => entry.kind === 'rank' && entityKey(entry) === key
+            )
+          signal.throwIfAborted()
+          if (!item) return previous ? { item: previous, tags: [], partial: true } : undefined
+          return catalogueSummary({ item, tags: [], tracks: item.trackCount }, previous)
+        }
         const value =
           detailKind === 'user'
             ? await userInfo(source, id, signal, previous)
@@ -2984,6 +3111,7 @@ function connect() {
     )
       return
     if (s.deferred || mePlayer) return
+    recordListening(c.time)
     s.time = c.time
     s.duration = c.duration || s.duration
     if (tools.tick()) return
@@ -3103,6 +3231,7 @@ else {
         await expireEpisodes(profile,s,lib.data,file=>shell.trashItem(file),()=>podcasts.cleanup)
         lib.later()
       }
+      powerMonitor.on('resume', () => tools.sleep.check())
       s.nativeOutput = process.platform === 'win32'
       if (!s.nativeOutput) s.prefs.output = 'browser'
       if (process.platform === 'darwin') {
@@ -3145,10 +3274,18 @@ else {
       lib.setDownloadFolders(lib.folder || join(app.getPath('downloads'), 'LightMusic'), lib.videoFolder)
       proxy(s.prefs.proxy)
       if (s.prefs.cachePolicy === 'trim') trimCache(cache, s.prefs.cacheLimit)
-      downloads = new Downloads(lib, refresh, (track) =>
-        active(s)?.id === track.id
-          ? { duration: s.duration, replacement, manual: manualSource }
-          : undefined
+      downloads = new Downloads(
+        lib,
+        refresh,
+        (track) =>
+          active(s)?.id === track.id
+            ? {
+                duration: track.duration || (!replacement ? s.duration : 0),
+                replacement,
+                quality: s.actualQuality
+              }
+            : undefined,
+        () => windows.get('main')?.webContents
       )
       restoreCovers()
       setupProtocol(

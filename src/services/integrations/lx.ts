@@ -4,10 +4,9 @@ import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
-import { playbackRestricted } from '../../shared/access'
 import type { Local } from '../../shared/model'
 import type { AudioLevel } from '../../shared/quality'
-import { checkAccess, checkMediaPath } from '../media/mediaSources'
+import { checkCatalogue, checkMediaPath } from '../media/mediaSources'
 
 export const providers: Record<string, string> = { NC: 'wy', QQ: 'tx', KG: 'kg', KW: 'kw', MG: 'mg' }
 const tiers = ['128k', '320k', 'flac', 'flac24bit']
@@ -37,22 +36,11 @@ export function capabilities(value: unknown) {
 export function musicQuery(track: Local, quality: AudioLevel, sources: Record<string, string[]>) {
   const source = providers[track.source || ''],
     r = track.remote
-  if (
-    !source ||
-    !sources[source] ||
-    !r?.id ||
-    track.path ||
-    track.video ||
-    playbackRestricted(track) ||
-    Number(r.payType) > 0 ||
-    [1, 4].includes(Number(r.fee))
-  )
-    return
-  checkAccess(r, 'play')
+  if (!source || !sources[source] || !r?.id || track.path || track.video) return
+  checkCatalogue(track, 'play')
   const rank =
     quality === 128000 || quality === 192000 ? 0 : quality === 320000 ? 1 : quality === 999000 ? 2 : 3
-  const mask = source === 'kw' ? String(r.payPlay || '') : ''
-  const available = sources[source].filter((q) => mask.length !== 4 || mask[3 - tiers.indexOf(q)] !== '1')
+  const available = sources[source]
   const type =
     tiers
       .slice(0, rank + 1)

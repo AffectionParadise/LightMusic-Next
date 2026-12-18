@@ -28,7 +28,6 @@ function kgMedia(t: Row, video = false) {
       hash,
       mvId: video ? undefined : mvBinding('KG', t) || mvBinding('KG', base) || mvBinding('KG', audio),
       qualityType: video ? undefined : catalogueQuality('KG', { ...t, ...audio }),
-      privilege: video ? undefined : (audio.privilege ?? base.privilege ?? t.privilege),
       credits: artists,
       releaseId: base.album_id
     }
