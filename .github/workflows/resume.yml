@@ -19,6 +19,7 @@ jobs:
       sha: ${{ steps.source.outputs.sha }}
       runner: ${{ steps.source.outputs.runner }}
       appleRun: ${{ steps.source.outputs.appleRun }}
+      verifyTag: ${{ steps.source.outputs.verifyTag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -70,6 +71,9 @@ jobs:
             gh api "$previous/artifacts" | jq -e --arg ref "$ref" '
               any(.artifacts[]; .name == "lightmusic-mac-arm64" and .expired == false and .workflow_run.head_sha == $ref)'
             echo "appleRun=$apple" >> "$GITHUB_OUTPUT"
+          fi
+          if jq -e '.verifyTag == true' .github/resume-release.json >/dev/null; then
+            echo "verifyTag=true" >> "$GITHUB_OUTPUT"
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -154,7 +158,29 @@ jobs:
           SHA: ${{ needs.verify.outputs.sha }}
         run: |
           set -euo pipefail
-          if ! gh release create "$tag" --target "$SHA" --title "LightMusic-Next $tag" --notes-file docs/release.md dist/release/* 2>"$RUNNER_TEMP/release-error"; then
+          target=(--target "$SHA")
+          if [[ "${{ needs.verify.outputs.verifyTag }}" == true ]]; then
+            repo="repos/$GITHUB_REPOSITORY"
+            test "$(gh api "$repo/git/ref/tags/$tag" --jq '.object.sha')" = "$SHA"
+            target=(--verify-tag)
+            # A previous attempt may have finished uploading before tag creation failed.
+            drafts="$RUNNER_TEMP/drafts.json"
+            gh api "$repo/releases?per_page=100" | jq --arg tag "$tag" --arg sha "$SHA" '
+              [.[] | select(.tag_name == $tag and .target_commitish == $sha and .draft and
+                .author.login == "github-actions[bot]" and .name == ("LightMusic-Next " + $tag) and
+                (.assets | length) == 14)]' > "$drafts"
+            if jq -e 'length > 0' "$drafts" >/dev/null; then
+              for file in dist/release/*; do
+                hash=$(sha256sum "$file" | cut -d' ' -f1)
+                jq -e --arg name "${file##*/}" --arg digest "sha256:$hash" '
+                  any(.[0].assets[]; .name == $name and .state == "uploaded" and .digest == $digest)' "$drafts"
+              done
+              id=$(jq -er '.[0].id' "$drafts")
+              gh api -X PATCH "$repo/releases/$id" -F draft=false -F prerelease=false --jq .html_url
+              exit 0
+            fi
+          fi
+          if ! gh release create "$tag" "${target[@]}" --title "LightMusic-Next $tag" --notes-file docs/release.md dist/release/* 2>"$RUNNER_TEMP/release-error"; then
             message=$(head -c 600 "$RUNNER_TEMP/release-error" | tr '\n\r' '  ' | sed -E 's~https?://[^ ]+~[URL]~g')
             echo "::error::Release upload failed ${message//%/%25}"
             exit 1
