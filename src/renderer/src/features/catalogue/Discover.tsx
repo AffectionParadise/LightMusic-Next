@@ -64,7 +64,7 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
   )
 }
 
-import { anotherPage, isLookup, repeatedSites, type SearchPage } from '../../../../shared/lookup'
+import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
   focusAt?:number
@@ -240,10 +240,10 @@ function Station({
     view = useRef<HTMLDivElement>(null)
   const captureCover = useEntityMotion(view, result, s.prefs.reduce || s.prefs.reduceListMotion)
   const matches = (text: string) => text.toLowerCase().includes(filter.toLowerCase())
-  const liked = s.lists.find((l) => l.id === 'liked')!
+  const liked = s.lists.find((l) => l.id === 'liked')
   const savedVideos =
     result?.kind === 'saved' && (!saved || saved.kind === 'mv')
-      ? liked.ids.map((id) => s.tracks[id]).filter((t) => t?.video)
+      ? (liked?.ids ?? []).map((id) => s.tracks[id]).filter((t) => t?.video)
       : []
   const section = result?.kind ?? tab.current
   const station = result?.source ?? source
@@ -314,7 +314,7 @@ function Station({
         .map((i) => ids[i])
         .filter(Boolean)
     : ids
-  const favorites = useMemo(() => new Set(liked.ids), [liked.ids])
+  const favorites = useMemo(() => new Set(liked?.ids), [liked?.ids])
   const allLiked = batch.length > 0 && batch.every((id) => favorites.has(id))
   const [avatar,viewAvatar]=useState<Avatar>()
   const appended = useRef<Result | undefined>(undefined)
