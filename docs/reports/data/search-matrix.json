@@ -1,0 +1,900 @@
+{
+  "date": "2026-12-18",
+  "runtime": "Windows, isolated Electron development build and Node.js",
+  "samples": [
+    {
+      "date": "2026-12-18T10:56:56.936Z",
+      "checks": [
+        {
+          "kind": "music",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 30,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "music",
+          "source": "KG",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 30,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "music",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": "limited"
+        },
+        {
+          "kind": "music",
+          "source": "KW",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 30,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "music",
+          "source": "MG",
+          "term": "周杰伦",
+          "rows": 58,
+          "invalid": 0,
+          "album": 58,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 56
+        },
+        {
+          "kind": "music",
+          "source": "QI",
+          "term": "周杰伦",
+          "rows": 7,
+          "invalid": 0,
+          "album": 7,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "music",
+          "source": "HF",
+          "term": "周杰伦",
+          "rows": 20,
+          "invalid": 0,
+          "album": 0,
+          "artistLink": "ok",
+          "page2": 20
+        },
+        {
+          "kind": "music",
+          "source": "GG",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "artistLink": "ok",
+          "page2": 20
+        },
+        {
+          "kind": "music",
+          "source": "FS",
+          "term": "周杰伦",
+          "rows": 10,
+          "invalid": 0,
+          "album": 0,
+          "profile": "format",
+          "userIdLink": "ok",
+          "page2": 10
+        },
+        {
+          "kind": "music",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 17,
+          "artistLink": "empty",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "music",
+          "source": "FA",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "artistLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "music",
+          "source": "LZ",
+          "term": "吉隆坡",
+          "rows": 30,
+          "invalid": 0,
+          "album": 30,
+          "artistLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 6
+        },
+        {
+          "kind": "artist",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "artist",
+          "source": "KG",
+          "term": "周杰伦",
+          "rows": 29,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "artist",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 12,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "artist",
+          "source": "KW",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 22
+        },
+        {
+          "kind": "artist",
+          "source": "MG",
+          "term": "周杰伦",
+          "rows": 6,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "artist",
+          "source": "QI",
+          "term": "周杰伦",
+          "rows": 2,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "artist",
+          "source": "ME",
+          "term": "山新",
+          "rows": 10,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "artist",
+          "source": "DB",
+          "term": "周杰伦",
+          "rows": 1,
+          "invalid": 0,
+          "detail": "restricted",
+          "page2": "restricted"
+        },
+        {
+          "kind": "artist",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 3,
+          "invalid": 0,
+          "scope": "suggestion",
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "album",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "album",
+          "source": "KG",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "album",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "album",
+          "source": "KW",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "album",
+          "source": "MG",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 11
+        },
+        {
+          "kind": "album",
+          "source": "QI",
+          "term": "周杰伦",
+          "rows": 1,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "album",
+          "source": "DB",
+          "term": "周杰伦",
+          "rows": "restricted"
+        },
+        {
+          "kind": "album",
+          "source": "DT",
+          "term": "周杰伦",
+          "rows": 36,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "album",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 1,
+          "invalid": 0,
+          "scope": "suggestion",
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "album",
+          "source": "LZ",
+          "term": "吉隆坡",
+          "rows": 4,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "playlist",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "playlist",
+          "source": "KG",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "playlist",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 29
+        },
+        {
+          "kind": "playlist",
+          "source": "KW",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "playlist",
+          "source": "MG",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "playlist",
+          "source": "FS",
+          "term": "周杰伦",
+          "rows": 15,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 15
+        },
+        {
+          "kind": "playlist",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 5,
+          "invalid": 0,
+          "scope": "suggestion",
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "lyricSearch",
+          "source": "NC",
+          "term": "故事的小黄花",
+          "rows": 30,
+          "invalid": 0,
+          "album": 30,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "lyricSearch",
+          "source": "KG",
+          "term": "故事的小黄花",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "artistIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "lyricSearch",
+          "source": "QQ",
+          "term": "故事的小黄花",
+          "rows": 30,
+          "invalid": 0,
+          "album": 20,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "lyricSearch",
+          "source": "MG",
+          "term": "故事的小黄花",
+          "rows": 30,
+          "invalid": 0,
+          "album": 2,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "programSearch",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 20,
+          "invalid": 0,
+          "album": 20,
+          "profile": "ok",
+          "userIdLink": "ok",
+          "radioIdLink": "ok",
+          "page2": 20
+        },
+        {
+          "kind": "programSearch",
+          "source": "XM",
+          "term": "周杰伦",
+          "rows": "restricted"
+        },
+        {
+          "kind": "programSearch",
+          "source": "ME",
+          "term": "山新",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "profile": "ok",
+          "userIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "mv",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "artistIdLink": "ok",
+          "page2": 19
+        },
+        {
+          "kind": "mv",
+          "source": "KG",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "artistLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "mv",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "artistLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "mv",
+          "source": "KW",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "artistIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "mv",
+          "source": "HK",
+          "term": "周杰伦",
+          "rows": "restricted"
+        },
+        {
+          "kind": "mv",
+          "source": "BI",
+          "term": "周杰伦",
+          "rows": 17,
+          "invalid": 0,
+          "album": 0,
+          "profile": "ok",
+          "userIdLink": "empty",
+          "page2": 19
+        },
+        {
+          "kind": "mv",
+          "source": "YY",
+          "term": "周杰伦",
+          "rows": "network"
+        },
+        {
+          "kind": "radio",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 10,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "radio",
+          "source": "XM",
+          "term": "周杰伦",
+          "rows": "restricted"
+        },
+        {
+          "kind": "radio",
+          "source": "ME",
+          "term": "山新",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "radio",
+          "source": "DB",
+          "term": "周杰伦",
+          "rows": "restricted"
+        },
+        {
+          "kind": "user",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "user",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 54,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "restricted",
+          "page2": 30
+        },
+        {
+          "kind": "user",
+          "source": "XM",
+          "term": "周杰伦",
+          "rows": "restricted"
+        },
+        {
+          "kind": "user",
+          "source": "ME",
+          "term": "山新",
+          "rows": 1,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "user",
+          "source": "FS",
+          "term": "周杰伦",
+          "rows": 2,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "empty",
+          "page2": "end"
+        },
+        {
+          "kind": "user",
+          "source": "HK",
+          "term": "周杰伦",
+          "rows": "restricted"
+        },
+        {
+          "kind": "user",
+          "source": "DB",
+          "term": "周杰伦",
+          "rows": "restricted"
+        },
+        {
+          "kind": "user",
+          "source": "DT",
+          "term": "周杰伦",
+          "rows": 29,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "ok",
+          "page2": 29
+        },
+        {
+          "kind": "user",
+          "source": "BI",
+          "term": "周杰伦",
+          "rows": 20,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "empty",
+          "page2": 20
+        },
+        {
+          "kind": "suggest",
+          "source": "NC",
+          "term": "周杰伦",
+          "rows": 12
+        },
+        {
+          "kind": "suggest",
+          "source": "KG",
+          "term": "周杰伦",
+          "rows": 12
+        },
+        {
+          "kind": "suggest",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 8
+        },
+        {
+          "kind": "suggest",
+          "source": "KW",
+          "term": "周杰伦",
+          "rows": 10
+        },
+        {
+          "kind": "suggest",
+          "source": "MG",
+          "term": "周杰伦",
+          "rows": 2
+        },
+        {
+          "kind": "suggest",
+          "source": "QI",
+          "term": "周杰伦",
+          "rows": 1
+        },
+        {
+          "kind": "suggest",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 10
+        },
+        {
+          "kind": "trends",
+          "source": "NC",
+          "term": "",
+          "rows": 20
+        },
+        {
+          "kind": "trends",
+          "source": "KG",
+          "term": "",
+          "rows": 2
+        },
+        {
+          "kind": "trends",
+          "source": "QQ",
+          "term": "",
+          "rows": 12
+        },
+        {
+          "kind": "trends",
+          "source": "KW",
+          "term": "",
+          "rows": 12
+        },
+        {
+          "kind": "trends",
+          "source": "MG",
+          "term": "",
+          "rows": 12
+        }
+      ]
+    },
+    {
+      "date": "2026-12-18T11:03:25.163Z",
+      "checks": [
+        {
+          "kind": "music",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 30,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "music",
+          "source": "FS",
+          "term": "周杰伦",
+          "rows": 10,
+          "invalid": 0,
+          "album": 0,
+          "profile": "ok",
+          "userIdLink": "ok",
+          "page2": 10
+        },
+        {
+          "kind": "music",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 16,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "artist",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 12,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "artist",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 3,
+          "invalid": 0,
+          "scope": "suggestion",
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "album",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "album",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 1,
+          "invalid": 0,
+          "scope": "suggestion",
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "playlist",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 29
+        },
+        {
+          "kind": "playlist",
+          "source": "FS",
+          "term": "周杰伦",
+          "rows": 15,
+          "invalid": 0,
+          "detail": "ok",
+          "page2": 15
+        },
+        {
+          "kind": "playlist",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 5,
+          "invalid": 0,
+          "scope": "suggestion",
+          "detail": "ok",
+          "page2": "end"
+        },
+        {
+          "kind": "lyricSearch",
+          "source": "QQ",
+          "term": "故事的小黄花",
+          "rows": 30,
+          "invalid": 0,
+          "album": 20,
+          "artistIdLink": "ok",
+          "albumIdLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "mv",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 30,
+          "invalid": 0,
+          "album": 0,
+          "artistLink": "ok",
+          "page2": 30
+        },
+        {
+          "kind": "mv",
+          "source": "BI",
+          "term": "周杰伦",
+          "rows": 17,
+          "invalid": 0,
+          "album": 0,
+          "profile": "ok",
+          "userIdLink": "empty",
+          "page2": 19
+        },
+        {
+          "kind": "user",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 54,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "restricted",
+          "page2": 30
+        },
+        {
+          "kind": "user",
+          "source": "FS",
+          "term": "周杰伦",
+          "rows": 2,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "empty",
+          "page2": "end"
+        },
+        {
+          "kind": "user",
+          "source": "BI",
+          "term": "周杰伦",
+          "rows": 20,
+          "invalid": 0,
+          "profile": "ok",
+          "detail": "empty",
+          "page2": 19
+        },
+        {
+          "kind": "suggest",
+          "source": "QQ",
+          "term": "周杰伦",
+          "rows": 8
+        },
+        {
+          "kind": "suggest",
+          "source": "QS",
+          "term": "周杰伦",
+          "rows": 10
+        },
+        {
+          "kind": "trends",
+          "source": "QQ",
+          "term": "",
+          "rows": 12
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "fixtures": 65,
+    "success": 65,
+    "staleQueries": 20
+  },
+  "timingsMs": {
+    "pairsPerCase": 10,
+    "columns": [
+      "originalP50",
+      "lookupP50",
+      "originalP95",
+      "lookupP95"
+    ],
+    "distinct": [
+      342,
+      198,
+      360,
+      203
+    ],
+    "repeated": [
+      215,
+      138,
+      232,
+      139
+    ],
+    "slow": [
+      695,
+      170,
+      709,
+      175
+    ]
+  }
+}

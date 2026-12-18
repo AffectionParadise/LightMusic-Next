@@ -68,6 +68,8 @@ const files = [
   'docs/parity/comments-parity.md',
   'docs/reports/data/comments-parity.json',
   'docs/reports/search-check.md',
+  'docs/reports/search-refactor.md',
+  'docs/reports/data/search-matrix.json',
   'docs/reports/recommendation-check.md',
   '.github/workflows/release.yml',
   '.github/workflows/verify-updates.yml',
