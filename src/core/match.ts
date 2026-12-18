@@ -183,8 +183,19 @@ function similarity(a: string, b: string) {
   }
   return 1 - row[right.length] / length
 }
+// A single can carry a lyric subtitle on one service and only the release
+// name on another. Require the full alternate title in BOTH album fields.
+// Never strip a version, soundtrack, part number, or arbitrary parenthesis.
+function releaseAlias(a: ReturnType<typeof title>, b: ReturnType<typeof title>, album: string) {
+  if (!album || a.labels.size || b.labels.size || a.credits.size || b.credits.size) return false
+  return !!(
+    (b.other && a.name === b.main && b.name === album) ||
+    (a.other && b.name === a.main && a.name === album)
+  )
+}
 export function alternateKeywords(ref: Track) {
-  const alt = title(ref.title).search
+  const parsed = title(ref.title)
+  const alt = parsed.search || (parsed.other && parsed.name === key(ref.album) ? parsed.main : '')
   return alt
     ? [alt.replace(/[~〜～∼\s]+/g, ' ').trim(), ref.artist.replaceAll('、', ' ')].join(' ').trim()
     : ''
@@ -195,7 +206,8 @@ export function sameRecordingCredits(ref: Track, candidate: Track) {
   const names = artists(ref.artist)
   return !!(
     key(ref.title) &&
-    key(ref.title) === key(candidate.title) &&
+    (key(ref.title) === key(candidate.title) ||
+      releaseAlias(title(ref.title), title(candidate.title), key(ref.album))) &&
     names.size &&
     same(names, artists(candidate.artist)) &&
     key(ref.album) &&
@@ -229,8 +241,10 @@ export function rankSources<T extends Track>(
     }
     const credits = same(a.credits, b.credits)
     if (!credits && a.credits.size && b.credits.size) return -1
-    const exactTitle = a.name === b.name && credits,
-      sameAlbum = !!album && album === key(t.album)
+    const sameAlbum = !!album && album === key(t.album)
+    const exactTitle = credits && (a.name === b.name ||
+      (sameAlbum && ref.duration > 0 && t.duration > 0 && Math.abs(t.duration - ref.duration) <= 1 &&
+        releaseAlias(a, b, album)))
     const members = artists(t.artist),
       missing = !names.size || !members.size
     const exactArtists = !missing && same(names, members)

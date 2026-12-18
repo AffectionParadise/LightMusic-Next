@@ -1,7 +1,7 @@
 import { afterEach, it, expect, vi } from 'vitest'
 import * as netease from '../../src/services/search/searchApi'
 import { duration, timestamp } from '../../src/shared/model'
-import { matchSources, alternateKeywords } from '../../src/core/match'
+import { matchSources, alternateKeywords, sameRecording } from '../../src/core/match'
 import { alternatives, alternativeBatches } from '../../src/services/online'
 import { remoteTrack } from '../../src/services/media/remote'
 const track = (title: string, artist = 'Disney、Shakira', duration = 200, source = 'NC', album = 'Album') =>
@@ -10,6 +10,23 @@ const ref = track('Zoo', undefined, 200, 'KG')
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+it('matches a lyric subtitle confirmed by the single title in both directions', () => {
+  const album = '小熊 (依然依然)'
+  const kg = track('小熊', '金志文', 228, 'KG', album)
+  const kw = track(album, '金志文', 228, 'KW', '小熊（依然依然）')
+  const other = track('小熊', '金志文', 229, 'NC', '男人局')
+  expect(matchSources(kg, [other, kw])).toEqual([kw, other])
+  expect(sameRecording(kg, kw)).toBe(true)
+  expect(sameRecording(kw, kg)).toBe(true)
+  expect(alternateKeywords(kw)).toBe('小熊 金志文')
+  for (const label of ['伴奏', '现场', 'remix', 'Live', 'Part 2', '钢琴版']) {
+    const name = '小熊 (' + label + ')'
+    expect(sameRecording({ ...kg, album: name }, { ...kw, title: name, album: name })).toBe(false)
+  }
+  expect(sameRecording(kg, { ...kw, album: '男人局' })).toBe(false)
+  expect(sameRecording(kg, { ...kw, duration: 224 })).toBe(false)
+  expect(sameRecording(kg, { ...kw, artist: '其他' })).toBe(false)
 })
 it('distinguishes missing lengths from valid zero playback positions', () => {
   expect([0, -1, NaN, Infinity, 171].map(duration)).toEqual(['--:--', '--:--', '--:--', '--:--', '02:51'])
