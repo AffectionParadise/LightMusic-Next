@@ -2,7 +2,7 @@ import { metadata } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
 import { body, clean, json, obj, remoteTrack, rowsOf, credits } from '../../media/remote'
 
-// Unlike offset-based searches, the next page starts at the last returned video ID.
+// The website uses the last sort key. Older results only include a video ID.
 const yyCursors = new Map<string, { at: number; id: string }>()
 async function yyVideos(url: string, q: string, page: number, signal: AbortSignal) {
   const key = (n: number) => JSON.stringify([q, n])
@@ -51,7 +51,8 @@ async function yyVideos(url: string, q: string, page: number, signal: AbortSigna
       )
     )
     signal.throwIfAborted()
-    const last = clean(list.at(-1)?.id)
+    const tail = list.at(-1)
+    const last = clean(tail?.sortId || tail?.id)
     if (cursor === last) return []
     cursor = /^\d{1,24}$/.test(last) ? last : ''
     if (yyCursors.size >= 256) yyCursors.delete(yyCursors.keys().next().value!)

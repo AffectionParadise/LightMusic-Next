@@ -1,6 +1,9 @@
+import { offFlag } from '../../../shared/access'
 import { recommendationParam } from '../../../shared/recommendations'
 import { get, tiles, tracks, metadata, type Context, type Results } from '../../catalogue/catalogue'
-import { search } from './search'
+import { videoPage } from './search'
+import { userInput } from '../../../shared/user'
+import { userInfo } from '../../catalogue/userInfo'
 import { field, obj, remoteTrack } from '../../media/remote'
 
 export async function browse({ source, kind, term, page, signal }: Context): Promise<Results> {
@@ -37,6 +40,12 @@ export async function browse({ source, kind, term, page, signal }: Context): Pro
     )
   }
   if (kind === 'user') {
+    const direct = userInput(term, source)
+    if (direct?.source === 'HK' && (/^\d{10,22}$/.test(term) || /^https?:\/\//i.test(term))) {
+      if (page !== 1) return { items: [], songs: [], more: false }
+      const { item } = await userInfo('HK', direct.id, signal)
+      return { items: [item], songs: [], more: false }
+    }
     const data = obj(
       (
         await get(
@@ -49,7 +58,13 @@ export async function browse({ source, kind, term, page, signal }: Context): Pro
       ).data
     )
     if (data.anti) throw Error('restricted')
-    return tiles('HK', 'user', data.list, (t) => [t.appid || t.id, t.author || t.name, t.intro, t.avatar])
+    const rows = tiles('HK', 'user', data.list, (t) => [
+      t.appid || t.id,
+      t.author || t.name,
+      t.intro,
+      t.avatar
+    ])
+    return { ...rows, more: !offFlag(data.has_more) && !!rows.items.length }
   }
-  return { items: [], songs: await search(term, page, signal) }
+  return videoPage(term, page, signal)
 }

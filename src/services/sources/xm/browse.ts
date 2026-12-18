@@ -1,3 +1,4 @@
+import { albumSelection, searchPage } from './search'
 import { hasPodcastPage, podcastPage } from './podcast'
 import { radioGroups, rankedRadio } from '../../catalogue/radioGroups'
 import {
@@ -96,6 +97,7 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
         return await podcastPage(term, page, kind === 'radioDescId', signal)
       } catch {
         signal.throwIfAborted()
+        if (page === 1 && kind === 'radioId') return albumSelection(term, signal)
         throw error
       }
     }
@@ -127,20 +129,12 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
     return playlistPage(result, page, data.trackTotalCount ?? data.totalCount, list.length)
   }
   const core = kind === 'radio' ? 'album' : 'user'
-  const data = await req(
-    'search/main?kw=' +
-      encodeURIComponent(term) +
-      '&core=' +
-      core +
-      '&condition=relation&spellchecker=true&device=iPhone&rows=30' +
-      (core === 'album' ? '&fq=&paidFilter=false' : '') +
-      '&page=' +
-      page
-  )
-  return tiles('XM', kind === 'radio' ? 'radio' : 'user', obj(data[core]).docs, (t) => [
-    t.id || t.uid,
-    t.title || t.nickname,
-    t.intro,
-    t.coverPath || t.avatarPath
+  const { docs, total } = await searchPage(core, term, page, signal)
+  const result = tiles('XM', kind === 'radio' ? 'radio' : 'user', docs, (t) => [
+    core === 'user' ? t.uid || t.id : t.id || t.albumId,
+    core === 'user' ? t.nickname : t.title,
+    core === 'user' ? t.intro : t.nickname || t.intro,
+    t.coverPath || t.avatarPath || t.cover_path || t.smallPic
   ])
+  return playlistPage(result, page, total, docs.length)
 }

@@ -1,5 +1,6 @@
 import { combineTagged } from '../../catalogue/tagResults'
-import { get, tiles, type Context, type Results } from '../../catalogue/catalogue'
+import { dbPage } from './search'
+import { tiles, type Context, type Results } from '../../catalogue/catalogue'
 import { body } from '../../providers'
 
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
@@ -22,32 +23,9 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     return tiles('DB', 'radio', entries, (t) => [t.id, t.name, '电影', t.pic])
   }
   if (kind === 'album' || kind === 'user' || kind === 'radio') {
-    const search = async (cat: number) => {
-      const r = await get(
-        'https://www.douban.com/j/search?cat=' + cat + '&q=' + q + '&start=' + (page - 1) * 20,
-        signal
-      )
-      if (!Array.isArray(r.items)) throw Error('schema')
-      const prefix = cat === 1001 ? 'book_' : cat === 3114 ? 'game_' : ''
-      const rows = r.items.flatMap((html) => {
-        const $ = load(String(html)),
-          a = $('.result h3 a')
-        const id = a.attr('onclick')?.match(/sid:\s*(\d+)/)?.[1]
-        return id
-          ? [
-              {
-                id: prefix + id,
-                title: a.text(),
-                artist: $('.subject-cast').text(),
-                image: $('img').attr('src')
-              }
-            ]
-          : []
-      })
-      return {
-        ...tiles('DB', kind, rows, (t) => [t.id, t.title, t.artist, t.image]),
-        more: r.items.length >= 20
-      }
+    const search = async (cat: Parameters<typeof dbPage>[0]) => {
+      const { rows, more } = await dbPage(cat, term, page, signal)
+      return { ...tiles('DB', kind, rows, (t) => [t.id, t.title, t.artist, t.image]), more }
     }
     return kind === 'radio'
       ? combineTagged([search(1002), search(1001), search(3114)], signal)
@@ -74,5 +52,11 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       }
     })
   if (!rows.length) throw Error('restricted')
-  return tiles('DB', kind === 'artist' ? 'artist' : 'album', rows, (t) => [t.id, t.name, t.artist, t.pic])
+  const result = tiles('DB', kind === 'artist' ? 'artist' : 'album', rows, (t) => [
+    t.id,
+    t.name,
+    t.artist,
+    t.pic
+  ])
+  return kind === 'artist' ? { ...result, more: !!$('.paginator .next a').length } : result
 }

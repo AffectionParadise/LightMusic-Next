@@ -1,38 +1,97 @@
+import { onFlag, offFlag } from '../../../shared/access'
+import { playCount } from '../../../shared/playCount'
 import { parseItems } from '../../search/sourceSearch'
 import { metadata } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
-import { body, clean, field, json, remoteTrack } from '../../media/remote'
+import { body, clean, field, json, obj, remoteTrack } from '../../media/remote'
+
+type Core = 'track' | 'album' | 'user'
+
+// Keep the Java catalogue when it supplies a page. Its web shell may instead
+// return a status object without documents. The public index has its own schema.
+export async function searchPage(core: Core, term: string, page: number, signal: AbortSignal) {
+  const query = 'kw=' + encodeURIComponent(term) + '&core=' + core
+  const web = await body(
+    'https://www.ximalaya.com/revision/search/main?' +
+      query +
+      '&condition=relation&spellchecker=true&device=iPhone' +
+      (core === 'user' ? '' : '&fq=&paidFilter=false') +
+      '&rows=30&page=' +
+      page,
+    signal
+  )
+  const data = obj(obj(json(web)).data)
+  const legacy = obj(data[core])
+  if (!data.riskLevel && Array.isArray(legacy.docs)) return { docs: legacy.docs, total: legacy.numFound }
+
+  signal.throwIfAborted()
+  return publicPage(core, term, page, signal)
+}
+
+async function publicPage(core: Core, term: string, page: number, signal: AbortSignal) {
+  const query = 'kw=' + encodeURIComponent(term) + '&core=' + core
+  const raw = await body('https://search.ximalaya.com/front/v1?' + query + '&rows=30&page=' + page, signal)
+  const { docs, start, numFound } = obj(obj(json(raw)).response)
+  if (!Array.isArray(docs) || Number(start) !== (page - 1) * 30 || docs.length > 30)
+    throw Error('schema page')
+  return { docs, total: numFound }
+}
 
 export function decode(data: unknown): Local[] {
   const items = field(data, 'data', 'track', 'docs')
   if (field(data, 'data', 'riskLevel')) throw Error('restricted')
   return parseItems(data, items, (t) => {
-    return metadata(
+    const limited = [t.isNoCopyright, t.is_trailer, t.is_trailer_bool].some(onFlag)
+    const songs = metadata(
       remoteTrack(
         'XM',
         t.id || t.trackId,
         t.title || t.trackName,
         t.nickname || t.anchorName,
-        t.albumTitle,
+        t.albumTitle || t.album_title,
         t.duration
       ),
-      t.coverPath || t.cover || t.albumCoverPath,
+      t.coverPath || t.cover || t.albumCoverPath || t.cover_path || t.album_cover_path,
       {
-        isPaid: t.isPaid,
-        canDownload: t.canDownload,
+        isPaid: t.isPaid ?? t.is_paid,
+        canDownload: limited ? false : t.canDownload,
+        playCount: playCount(t.count_play),
         credits: [{ id: t.uid || t.anchorId, name: clean(t.nickname || t.anchorName) }],
-        releaseId: t.albumId
+        releaseId: t.albumId ?? t.album_id
       }
     )
+    if (limited) for (const song of songs) song.restricted = true
+    return songs
   })
 }
+// Two hosts can publish programmes with the same name. Show only exact
+// membership in the public index, never treat it as a complete album.
+export async function albumSelection(id: string, signal: AbortSignal) {
+  const info = obj(
+    json(await body('https://www.ximalaya.com/revision/album/v1/simple?albumId=' + id, signal))
+  )
+  const album = obj(info.data)
+  const detail = obj(album.albumPageMainInfo)
+  const title = clean(detail.albumTitle)
+  const uid = clean(detail.anchorUid)
+  if (
+    info.ret !== 200 ||
+    String(album.albumId) !== id ||
+    !title ||
+    !uid ||
+    !onFlag(detail.isPublic) ||
+    !offFlag(detail.isPaid)
+  )
+    throw Error('restricted')
+  const { docs } = await publicPage('track', title, 1, signal)
+  const matches = docs.filter((row) => String(obj(row).album_id) === id && String(obj(row).uid) === uid)
+  const songs = decode({ data: { track: { docs: matches } } })
+  if (!songs.length) throw Error('restricted')
+  for (const song of songs) song.remote!.catalogueMatch = true
+  return { items: [], songs, more: false }
+}
+
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
-  const term = encodeURIComponent(q)
-  const url =
-    'https://www.ximalaya.com/revision/search/main?kw=' +
-    term +
-    '&core=track&condition=relation&spellchecker=true&device=iPhone&fq=&paidFilter=false&rows=30&page=' +
-    page
-  const text = await body(url, signal)
-  return decode(json(text))
+  const track = await searchPage('track', q, page, signal)
+  return decode({ data: { track } })
 }
