@@ -1,11 +1,12 @@
+import { supplement } from '../../catalogue/songFields'
 import { parseItems } from '../../search/sourceSearch'
 import { providerPlays } from '../../../shared/playCount'
 import { catalogueQuality } from '../../catalogue/catalogueQuality'
 import { sodaCover } from '../../catalogue/sodaCover'
 import { sodaSearchUrl } from '../../search/searchApi'
-import { metadata } from '../../catalogue/catalogue'
+import { metadata, get } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
-import { body, field, json, obj, remoteTrack, rowsOf, credits } from '../../media/remote'
+import { body, clean, field, json, obj, remoteTrack, rowsOf, credits } from '../../media/remote'
 
 // The public backup ignores real_offset. Java requests one bounded result set and slices it locally.
 async function sodaSearchFallback(term: string, page: number, signal: AbortSignal) {
@@ -32,6 +33,34 @@ async function sodaSearchFallback(term: string, page: number, signal: AbortSigna
         onlyVipDownload: flags.only_vip_download
       }
     )
+  })
+}
+// Vehicle search returns an empty collection for many recordings. A collection
+// is not necessarily an album. Only bind a release from the exact track.
+export async function enrich(songs: Local[], signal: AbortSignal) {
+  const missing = new Map<string, Local[]>()
+  for (const t of songs) {
+    const id = String(t.remote?.id)
+    if (t.album || !/^\d{1,24}$/.test(id)) continue
+    missing.set(id, [...(missing.get(id) || []), t])
+  }
+  await supplement([...missing], signal, async ([id, tracks], budget) => {
+    const data = await get(
+      'https://beta-luna.douyin.com/luna/h5/seo_track?track_id=' + id + '&device_platform=web',
+      budget
+    )
+    const track = obj(field(data, 'seo_track', 'track'))
+    if (budget.aborted || String(track.id) !== id) return
+    const album = obj(track.album)
+    const name = typeof album.name === 'string' ? clean(album.name) : ''
+    const albumId = String(album.id)
+    if (!name || !/^[1-9]\d{0,23}$/.test(albumId)) return
+    for (const t of tracks) {
+      if (t.album || !t.remote) continue
+      t.album = t.remote.albumName = name
+      t.remote.releaseId = albumId
+      t.remote.playCount ??= providerPlays(track)
+    }
   })
 }
 export function decode(data: unknown): Local[] {

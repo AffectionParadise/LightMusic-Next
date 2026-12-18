@@ -1,3 +1,4 @@
+import { cataloguePageSize } from '../../shared/catalogue'
 import { sections } from '../../core/behavior'
 import { programInput, validRadioId } from '../../shared/radio'
 import { validUserId } from '../../shared/user'
@@ -152,7 +153,7 @@ export async function plainPage(
   if (kind === 'hotSongs' && hotChart) return discover('rankId', hotChart, page, signal, source)
   if (kind === 'programSearch') {
     const songs = await querySource(source, term, page, signal)
-    return { items: [], songs, more: songs.length >= 30 }
+    return { items: [], songs, more: songs.length >= cataloguePageSize(source, kind) }
   }
   if (kind === 'tags' || kind === 'byTag') return playlistTags(source, kind, term, page, signal)
   if (kind === 'suggest' || kind === 'trends') {

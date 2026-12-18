@@ -1,0 +1,115 @@
+import { expect, it, vi, afterEach } from 'vitest'
+import { lookup, lookupSchema, lookupSources } from '../../src/services/search/lookup'
+import { orderResults } from '../../src/core/searchOrder'
+import { anotherPage, repeatedSites, type SearchPage } from '../../src/shared/lookup'
+import { supplement } from '../../src/services/catalogue/songFields'
+import type { Entity, Local } from '../../src/shared/model'
+const request = { kind: 'album', term: '晴天', source: 'ALL', page: 1 }
+const card = (source: string, id: string, name = '晴天'): Entity => ({
+  source,
+  id,
+  kind: 'album',
+  name,
+  by: '周杰伦'
+})
+const publish = { item: (t: Entity) => t, songs: (t: Local[]) => t }
+const task = () => new AbortController()
+afterEach(() => {
+  vi.useRealTimers()
+})
+it('validates source, category, bounds and strict IPC shape', () => {
+  for (const field of [
+    { term: ' ' },
+    { term: 'a'.repeat(201) },
+    { page: 0 },
+    { page: 501 },
+    { origin: 'unknown' },
+    { source: 'bad' },
+    { kind: 'playlistId' }
+  ])
+    expect(lookupSchema.safeParse({ ...request, ...field }).success).toBe(false)
+  expect(() => lookupSources({ ...request, source: 'XM' })).toThrow('source')
+  expect(() => lookupSources({ ...request, category: '有声书' })).toThrow('category')
+  expect(lookupSources({ ...request, kind: 'programSearch', category: '有声书' })).toEqual(['ME'])
+  expect(lookupSources({ ...request, ended: ['NC'] })).not.toContain('NC')
+})
+it('retains provider order, explicit Java order and stable cross-platform identity', () => {
+  const a = card('NC', '1', '晴天 (Live)'),
+    b = card('NC', '2'),
+    c = card('KG', '2')
+  expect(orderResults([[a, b, b]], '晴天', false)).toEqual([a, b])
+  expect(orderResults([[a, b], [c]], '晴天', true, true)).toEqual([a, c, b])
+  expect(orderResults([[a, b], [c]], '晴天', true)).toEqual([c, b, a])
+  const artist = { ...c, kind: 'artist' }
+  expect(orderResults([[c, artist]], '晴天', true)).toEqual([c, artist])
+})
+it.each(['伴奏', '现场', '翻唱', 'Remix'])(
+  'honors requested version %s and keeps suggestions last',
+  (version) => {
+    const regular = card('NC', '1'),
+      other = card('NC', '2', '晴天 (' + version + ')'),
+      hint = { ...card('QS', '3'), suggestion: true },
+      catalogue = { ...card('DB', '4'), catalogueMatch: true }
+    expect(
+      orderResults(
+        [
+          [hint, catalogue],
+          [regular, other]
+        ],
+        '晴天 ' + version,
+        true
+      )
+    ).toEqual([other, regular, catalogue, hint])
+  }
+)
+it('publishes a bounded stable first screen, then updates metadata and isolates provider failures', async () => {
+  vi.useFakeTimers()
+  const preview = vi.fn()
+  const result = lookup(request, task().signal, publish, preview, async (_, key, signal) => {
+    if (key === 'QQ') throw Error('HTTP 403')
+    if (key === 'NC') {
+      const items = Array.from({ length: 14 }, (_, i) => card(key, String(i), '晴天现场'))
+      await supplement(items.slice(0, 1), signal, async (item) => {
+        await new Promise((r) => setTimeout(r, 270))
+        item.image = 'updated'
+      })
+      return { items, songs: [] }
+    }
+    await new Promise((r) => setTimeout(r, 160))
+    return { items: [card(key, '1')], songs: [] }
+  })
+  await vi.advanceTimersByTimeAsync(101)
+  expect(preview).toHaveBeenCalledOnce()
+  const partial: SearchPage = preview.mock.calls[0][0]
+  expect(partial.items).toHaveLength(8)
+  expect(partial.items[0].image).toBeUndefined()
+  await vi.runAllTimersAsync()
+  const full = await result
+  expect(full.items[0].image).toBe('updated')
+  expect(partial.items[0].image).toBeUndefined()
+  expect(full.items[8].name).toBe('晴天')
+  expect(full.issues.QQ).toBe('restricted')
+  expect(full.failed).toEqual(['QQ'])
+})
+it('cancels unpublished results and prevents stale callbacks', async () => {
+  const controller = task(),
+    preview = vi.fn()
+  const pending = lookup(request, controller.signal, publish, preview, async (_, key) => ({
+    items: [card(key, 'a')],
+    songs: []
+  }))
+  controller.abort()
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(preview).not.toHaveBeenCalled()
+})
+it('stops a repeating source independently of other sources', async () => {
+  const page = await lookup(request, task().signal, publish, vi.fn(), async (_, key) => ({
+    items: ['NC', 'KG'].includes(key) ? [card(key, '1')] : [],
+    songs: []
+  }))
+  const ended = repeatedSites([card('NC', '1')], page)
+  expect(ended).toContain('NC')
+  expect(ended).not.toContain('KG')
+  expect(anotherPage(page, ended)).toBe(true)
+  expect(anotherPage(page, repeatedSites(page.items, page))).toBe(false)
+})

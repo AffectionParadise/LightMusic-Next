@@ -206,8 +206,25 @@ async function netEase(
           : await ncWeapi('dj/program/byradio', { radioId: term, offset, limit: 30, asc: false }, signal)
       programs = rows.parse(data.programs)
       if (kind === 'radioId') {
-        if (programs.some((p) => obj(p.radio).id != null && String(obj(p.radio).id) !== term))
-          throw Error('schema id')
+        if (programs.some((p) => obj(p.radio).id != null && String(obj(p.radio).id) !== term)) {
+          // Curated stations can contain episodes from their original stations.
+          // Confirm the requested station independently and require its exact
+          // descending sequence. Never rewrite an episode's own radio credit.
+          const count = Number(data.count)
+          if (
+            !Number.isSafeInteger(count) ||
+            count < offset + programs.length ||
+            !programs.every((p, i) => p.id != null && Number(p.serialNum) === count - offset - i)
+          )
+            throw Error('schema id')
+          const station = obj((await ncWeapi('djradio/v2/get', { id: term }, signal)).data)
+          if (
+            String(station.id) !== term ||
+            Number(station.programCount) !== count ||
+            (count === 1 && String(station.lastProgramId) !== String(programs[0].id))
+          )
+            throw Error('schema id')
+        }
         total = data.count == null ? undefined : Number(data.count)
         if (!Number.isSafeInteger(total) || (total ?? 0) < 0) total = undefined
         more =

@@ -1,6 +1,6 @@
 import { hints } from './hints'
 import { browse } from './browse'
-import { search, decode } from './search'
+import { search, decode, enrich } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
@@ -9,6 +9,7 @@ export default {
   hints,
   search,
   decode,
+  enrich,
   lyrics,
   media,
   browse,
