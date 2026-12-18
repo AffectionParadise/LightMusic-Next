@@ -158,7 +158,7 @@ Search Settings by label and select a result to jump to it. Use the information 
 | Engine | Buffer history, negotiated output, codecs, events and track tools |
 | About | Project links and manual updates |
 | Shortcuts | Enable, remap or reset in-app bindings |
-| Developer | Inspect the runtime, check key resource files, copy diagnostics or open DevTools and engine diagnostics |
+| Developer | Filter runtime logs, monitor memory and CPU, check runtime and resource files, copy diagnostics or open DevTools and engine diagnostics |
 
 ### Default keyboard shortcuts
 
@@ -174,6 +174,7 @@ These are in-app shortcuts. Text fields, menus and dialogs can take precedence. 
 | Desktop lyrics | `Ctrl+L` |
 | Mini player | `Ctrl+Shift+M` |
 | Show main window | `Ctrl+Shift+H` |
+| Runtime log / Memory monitor (main window) | `Alt+Shift+D` / `Alt+Shift+M` |
 | Video fullscreen | `F11` |
 
 ## Data, backups and updates
