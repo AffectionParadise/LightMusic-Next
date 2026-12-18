@@ -116,14 +116,14 @@ option.source-option {
 .search-field > svg {
   color: var(--muted);
 }
-.search-type option .category-icon,
+.search-type .id-entry svg,
 .search-field > .category-icon,
 .explore-heading .segments .category-icon {
   flex: none;
   width: 17px;
   height: 17px;
 }
-.search-type option .category-icon {
+.search-type .id-entry svg {
   margin-inline-end: 9px;
   color: var(--accent);
 }

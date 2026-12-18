@@ -135,6 +135,8 @@ try {
   ]) {
     await modes.selectOption(other)
     await section.locator('.catalogue-scroll[aria-busy=false] .resource-song').first().waitFor()
+    assert.ok(await section.locator('[data-kind="' + other + '"] .category-icon').isVisible())
+    assert.equal(await section.locator('.lookup-tabs button .category-icon').count(), 1)
     await section.locator('[data-kind=music]').click()
     await w.waitForFunction(
       () => document.querySelector('.track.item') || document.querySelector('.search-status button')
@@ -190,7 +192,8 @@ try {
           const issues = []
           for (const button of bar.querySelectorAll('button[data-kind]')) {
             const glyph = button.querySelector('.category-icon')
-            if (!glyph || rect(glyph).width < 12 || getComputedStyle(glyph).visibility !== 'visible')
+            const active = button.getAttribute('aria-pressed') === 'true'
+            if (active !== !!glyph || (glyph && (rect(glyph).width < 12 || !glyph.checkVisibility())))
               issues.push('icon ' + button.dataset.kind)
           }
           for (const selector of [
@@ -274,8 +277,97 @@ try {
   await source.selectOption('NC')
   await submit('空白')
   assert.equal(await section.locator('.lookup-retry').count(), 0)
-  assert.deepEqual(errors, [])
   console.log('PASS keyboard, menu, collapsed header, partial retry and empty state')
+
+  // The selected ID type must stay visible even when chosen through More.
+  await input.fill('')
+  await modes.selectOption('playlistId')
+  await section.locator('.lookup-return').waitFor()
+  for (const kind of ['playlistId', 'artistId', 'albumId', 'rankId', 'radioId', 'userId']) {
+    const button = section.locator('button[data-kind="' + kind + '"]')
+    if (!(await button.isVisible())) await modes.selectOption(kind)
+    else if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click()
+    await button.locator('.category-icon').waitFor()
+    assert.equal(await section.locator('.lookup-tabs button .category-icon').count(), 1)
+    assert.equal(await section.locator('.lookup-more option .category-icon').count(), 0)
+  }
+  await section.locator('.lookup-return').click()
+  await section.evaluate((el) => {
+    for (const prop of ['width', 'box-sizing', 'flex', 'min-width', 'padding-inline', 'max-width'])
+      el.style.removeProperty(prop)
+  })
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    ipcMain.removeHandler('discover')
+    ipcMain.handle('discover', () => ({
+      items: [],
+      notes: [],
+      songs: [
+        { source: 'NC', id: 'NC0', title: '晴天', artist: '星河乐队', album: '夏日来信', duration: 209 }
+      ]
+    }))
+    ipcMain.removeHandler('recommendation-tags')
+    ipcMain.handle('recommendation-tags', () => ({
+      tags: Array.from({ length: 45 }, (_, i) => '动态标签 ' + i),
+      failed: []
+    }))
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().includes('index.html'))
+      .setContentSize(790, 650)
+  })
+  await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
+  const station = w.getByLabel('推荐音源', { exact: true })
+  const nav = w.locator('.browse-nav')
+  const filters = w.locator('.recommendation-filters')
+  const choose = async (row, name) => {
+    const item = row.getByRole('button', { name, exact: true })
+    if (await item.isVisible()) await item.click()
+    else {
+      await row.locator('.browse-more').click()
+      const menu = w.getByRole('menuitemradio', { name, exact: true })
+      await menu.waitFor()
+      assert.equal(await menu.locator('svg').count(), 0)
+      await menu.click()
+    }
+    const icon = item.locator('.choice-icon')
+    await icon.waitFor()
+    assert.equal(await row.locator('.choice-icon').count(), 1)
+    assert.ok(await item.evaluate((el) => el.matches('[aria-current=page],[aria-pressed=true]')))
+    assert.ok(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), name)
+    return icon.evaluate((svg) => svg.innerHTML)
+  }
+  await station.selectOption('ALL')
+  await nav.locator('.choice-icon').waitFor()
+  const glyphs = new Set()
+  for (const name of [
+    '榜单',
+    '热门歌曲',
+    '新歌',
+    '推荐歌单',
+    '新碟',
+    '新 MV',
+    '精选歌单',
+    '全部歌单',
+    '热门歌手',
+    '飙升',
+    '热门电台',
+    '新晋电台',
+    '节目',
+    '分类',
+    '已收藏'
+  ]) {
+    glyphs.add(await choose(nav, name))
+  }
+  assert.equal(glyphs.size, 15)
+  await choose(nav, '新歌')
+  await filters.locator('.choice-icon').waitFor()
+  const tagIcon = await choose(filters, '动态标签 44')
+  if (shots) await w.screenshot({ path: join(shots, 'recommend-active-tag.png') })
+  assert.notEqual(await choose(filters, '默认分类'), tagIcon)
+  await station.selectOption('DB')
+  await nav.getByText('电影与游戏', { exact: true }).waitFor()
+  assert.ok(!glyphs.has(await choose(nav, '电影与游戏')))
+  assert.deepEqual(errors, [])
+  console.log('PASS selected icons for 6 ID types, 15 recommendation sections, dynamic filters and Douban')
 } finally {
   await app.close()
 }

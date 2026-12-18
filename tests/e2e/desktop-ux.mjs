@@ -127,14 +127,8 @@ try {
     await destination.waitFor({ state: 'detached' })
     if (!n) await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
     await w.locator('.search-type select').selectOption(kind)
-    const icons = await w
-      .locator('.search-type option')
-      .evaluateAll((items) => items.map((x) => [x.value, !!x.querySelector('svg')]))
-    assert.equal(icons.length, 15)
-    assert.ok(
-      icons.every(([, svg]) => svg),
-      JSON.stringify(icons)
-    )
+    assert.equal(await w.locator('.search-type option').count(), 15)
+    assert.equal(await w.locator('.search-type option:not(.id-entry) svg').count(), 0)
     assert.equal(await w.locator('.search-type select').inputValue(), kind)
     assert.equal(
       await w.locator('.lookup-tabs button[aria-pressed="true"]').getAttribute('data-kind'),
@@ -142,14 +136,15 @@ try {
     )
     if (n === 0) {
       await w.locator('.search-type select').click()
-      await w.locator('.search-type option:not([hidden]) svg').first().waitFor({ state: 'visible' })
+      await w.locator('.search-type option:not([hidden])').first().waitFor({ state: 'visible' })
       if (process.env.LIGHTMUSIC_SHOTS) {
         await w.waitForTimeout(220)
         await w.screenshot({ path: join(process.env.LIGHTMUSIC_SHOTS, 'search-category-icons.png') })
       }
       await w.keyboard.press('Escape')
     }
-    console.log(kind, icons.length, 'category icons')
+    assert.equal(await w.locator('.lookup-tabs button .category-icon').count(), 1)
+    console.log(kind, 'only the active category has an icon')
   }
   assert.deepEqual(errors, [])
   console.log('PASS Player shortcuts, sheet music preference and search categories')

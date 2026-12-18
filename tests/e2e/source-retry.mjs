@@ -255,7 +255,7 @@ try {
   await tracks.nth(29).waitFor()
   assert((await tracks.first().innerText()).includes('歌曲 1'))
   await tracks.first().locator('[data-quality="sq"] img:visible').waitFor()
-  const subtitle = await tracks.first().locator('.song > span').innerText()
+  const subtitle = await tracks.first().locator('.track-credits.artists').innerText()
   assert.match(subtitle, /演唱者/)
   assert.doesNotMatch(subtitle, /网易云|^\s*·|·\s*$/)
   assert.equal(await tracks.first().locator('.track-mark[aria-label="网易云"]').count(), 1)
@@ -304,6 +304,8 @@ try {
     await resize([width, height])
     await w.waitForTimeout(380)
     for (const row of [sections, category]) {
+      assert.equal(await row.locator('.choice-icon').count(), 1)
+      assert.ok(await row.locator(':is([aria-current="page"],[aria-pressed="true"]) .choice-icon').isVisible())
       assert.ok(
         await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
         'Overflow in ' + (await row.getAttribute('aria-label'))

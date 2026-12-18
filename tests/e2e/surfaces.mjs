@@ -500,6 +500,10 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await keyword('晴天').waitFor()
   assert.ok(await chips.evaluate((el) => el.scrollHeight > el.clientHeight))
   await checkHistoryLayout()
+  // Opening an overflow row can trigger a scroll, which dismisses pending tooltips.
+  await keyword(longTerm).scrollIntoViewIfNeeded()
+  await w.mouse.move(12, 10)
+  await w.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   await keyword(longTerm).hover()
   await $('.control-hint').filter({ hasText: longTerm }).waitFor()
   await keyword('周杰伦').hover()

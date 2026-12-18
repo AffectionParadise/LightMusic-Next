@@ -200,8 +200,12 @@ function SearchTypes({
     return () => obs.disconnect()
   }, [kind, byId, measureKey, bar])
   const openId = options.find((k) => k.endsWith('Id'))
-  const label = (key: string) =>
-    key === 'radio' && labels[key].length > 6 ? (en ? 'Media' : '电影·图书·游戏') : labels[key]
+  const categoryLabel = (key: string) => (
+    <>
+      {key === kind && <CategoryIcon kind={key} />}
+      {key === 'radio' && labels[key].length > 6 ? (en ? 'Media' : '电影·图书·游戏') : labels[key]}
+    </>
+  )
   return (
     <section
       className="lookup-tabs sliding"
@@ -229,8 +233,7 @@ function SearchTypes({
             else change(key, true)
           }}
         >
-          <CategoryIcon kind={key} />
-          {label(key)}
+          {categoryLabel(key)}
         </button>
       ))}
       <label className="search-type lookup-more">
@@ -248,7 +251,7 @@ function SearchTypes({
             const hidden = byId ? !k.endsWith('Id') : !gateway && (k.endsWith('Id') || visible.includes(k))
             return (
               <option key={k} value={k} hidden={hidden} className={gateway ? 'id-entry' : undefined}>
-                {gateway ? <Hash size={16} className="category-icon" /> : <CategoryIcon kind={k} />}
+                {gateway && <Hash size={16} aria-hidden="true" />}
                 {gateway ? (en ? 'Open by ID…' : '按 ID 打开…') : labels[k]}
               </option>
             )
@@ -259,8 +262,7 @@ function SearchTypes({
         <div className="lookup-measure" aria-hidden="true" data-selected={candidates.indexOf(kind)}>
           {candidates.map((k) => (
             <span key={k} data-active={k === kind}>
-              <CategoryIcon kind={k} />
-              {label(k)}
+              {categoryLabel(k)}
             </span>
           ))}
         </div>

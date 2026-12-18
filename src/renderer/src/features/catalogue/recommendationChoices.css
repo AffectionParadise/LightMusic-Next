@@ -1,4 +1,5 @@
 .recommendation-choices {
+  --choice-icon-size: 17px;
   position: relative;
   display: flex;
   min-width: 0;
@@ -16,27 +17,60 @@
   display: flex;
   width: max-content;
 }
-.choice-measure i::before {
+.choice-measure i::after {
   content: attr(data-label);
 }
 .recommendation-choices .choice-item,
 .choice-measure i {
   font-style: normal;
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
   min-width: 0;
   text-overflow: ellipsis;
   overflow: hidden;
+}
+.choice-item > span,
+.choice-measure i::after {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Use the same space for the selected icon in the row and the width probe. */
+.choice-measure i[data-active='true']::before {
+  content: '';
+  flex: none;
+  width: var(--choice-icon-size);
+}
+.recommendation-choices .choice-icon {
+  flex: none;
+  width: var(--choice-icon-size);
+  height: var(--choice-icon-size);
+  color: var(--accent);
+  stroke-width: 2;
 }
 .browse-nav .choice-item {
   overflow: visible;
 }
 .browse-nav .choice-measure i {
   font-size: 14px;
+  font-weight: 500;
+}
+.browse-nav .choice-measure i[data-active='true'] {
   font-weight: 700;
 }
-.browse-nav .measure-more {
-  padding-right: 20px;
+.recommendation-choices .choice-measure .measure-more {
+  gap: 5px;
+}
+.choice-measure .measure-more::before {
+  content: '';
+  flex: none;
+}
+.recommendation-choices .browse-more svg,
+.choice-measure .measure-more::before {
+  width: 15px;
+  height: 15px;
 }
 .recommendation-choices .browse-more {
   flex: none;
@@ -49,6 +83,7 @@
   display: none;
 }
 .discoveryTitle .recommendation-filters {
+  --choice-icon-size: 15px;
   flex: 1 1 0;
   min-width: min(170px, 100%);
   gap: 6px;
@@ -70,9 +105,6 @@
 }
 .recommendation-filters .choice-measure i {
   font-weight: 600;
-}
-.recommendation-filters .choice-measure .measure-more {
-  padding-right: 31px;
 }
 .discoveryTitle .recommendation-filters .browse-more {
   gap: 5px;

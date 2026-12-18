@@ -127,11 +127,13 @@ export function Discover(props: DiscoverProps) {
 }
 
 function BrowseNav({
+  source,
   available,
   active,
   choose,
   en
 }: {
+  source: string
   available: string[][]
   active: string
   choose: (key: string) => void
@@ -142,7 +144,7 @@ function BrowseNav({
   for (const entry of available) if (!order.includes(entry[0])) sorted.push(entry)
   return (
     <RecommendationChoices
-      sections
+      sectionSource={source}
       label={en ? 'Discover sections' : '推荐分类'}
       items={sorted.map(([id, name]) => [id, name])}
       value={active}
@@ -995,7 +997,7 @@ function Station({
               onChange={changeSource}
             />
           </div>
-          <BrowseNav active={active} available={available} choose={choose} en={en} />
+          <BrowseNav source={source} active={active} available={available} choose={choose} en={en} />
         </>
       )}
       {result && !result.author?.local && profileTabs(result.source, result.kind, result.term).length > 0 && (

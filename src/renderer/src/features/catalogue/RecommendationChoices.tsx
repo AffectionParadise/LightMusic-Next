@@ -1,13 +1,15 @@
 import {
   ChevronDown,
-  ListOrdered,
+  ChartNoAxesColumn,
   Flame,
   Music2,
   ListMusic,
   Disc3,
   Mic2,
-  ListChecks,
-  Library,
+  Sparkles,
+  LibraryBig,
+  Film,
+  ListFilter,
   TrendingUp,
   Radio,
   RadioTower,
@@ -24,7 +26,7 @@ import './recommendationChoices.css'
 
 type Item = readonly [string, string]
 type Props = {
-  sections?: boolean
+  sectionSource?: string
   items: readonly Item[]
   label: string
   value: string
@@ -35,7 +37,23 @@ type Props = {
 
 // Keep the chosen item in the row even when the provider adds late tags.
 // Measure the rendered font, including changes to UI language, scale and font.
-export function RecommendationChoices({ sections, items, label, value, onChange, en, disabled }: Props) {
+export function RecommendationChoices({
+  sectionSource,
+  items,
+  label,
+  value,
+  onChange,
+  en,
+  disabled
+}: Props) {
+  const sections = !!sectionSource
+  const Icon = sections
+    ? sectionSource === 'DB' && value === 'hotRadio'
+      ? Film
+      : (sectionIcons[value] ?? LayoutGrid)
+    : value
+      ? Tag
+      : ListFilter
   const root = useRef<HTMLDivElement>(null)
   const meter = useRef<HTMLDivElement>(null)
   const [layout, arrange] = useState({ count: 0, pin: false })
@@ -97,9 +115,9 @@ export function RecommendationChoices({ sections, items, label, value, onChange,
       <div aria-hidden="true" className="choice-measure">
         <div ref={meter}>
           {sample.map(([key, name]) => (
-            <i key={key} data-label={name} />
+            <i key={key} data-label={name} data-active={key === value} />
           ))}
-          <i data-label={items[selected]?.[1] || ''} />
+          <i data-label={items[selected]?.[1] || ''} data-active="true" />
           <i className="measure-more" data-label={more} />
         </div>
       </div>
@@ -113,7 +131,8 @@ export function RecommendationChoices({ sections, items, label, value, onChange,
           aria-pressed={sections ? undefined : key === value}
           onClick={() => onChange(key)}
         >
-          {name}
+          {key === value && <Icon className="choice-icon" aria-hidden="true" />}
+          <span>{name}</span>
         </button>
       ))}
       {hidden && (
@@ -121,15 +140,7 @@ export function RecommendationChoices({ sections, items, label, value, onChange,
           title={moreTitle}
           disabled={disabled}
           cls="browse-more"
-          content={
-            <OverflowItems
-              sections={sections}
-              items={items}
-              from={layout.count}
-              value={value}
-              onChange={onChange}
-            />
-          }
+          content={<OverflowItems items={items} from={layout.count} value={value} onChange={onChange} />}
         >
           {more}
           <ChevronDown size={14} />
@@ -140,14 +151,14 @@ export function RecommendationChoices({ sections, items, label, value, onChange,
 }
 
 const sectionIcons: Record<string, LucideIcon> = {
-  rank: ListOrdered,
+  rank: ChartNoAxesColumn,
   hotSongs: Flame,
   new: Music2,
   hot: ListMusic,
   newAlbum: Disc3,
   singers: Mic2,
-  recommended: ListChecks,
-  allPlaylists: Library,
+  recommended: Sparkles,
+  allPlaylists: LibraryBig,
   rising: TrendingUp,
   hotRadio: Radio,
   newRadio: RadioTower,
@@ -158,20 +169,17 @@ const sectionIcons: Record<string, LucideIcon> = {
 }
 
 function OverflowItems({
-  sections,
   items,
   from,
   value,
   onChange
-}: Pick<Props, 'sections' | 'items' | 'value' | 'onChange'> & { from: number }) {
+}: Pick<Props, 'items' | 'value' | 'onChange'> & { from: number }) {
   return (
     <>
       {items.slice(from).map(([key, name]) => {
         if (key === value) return null
-        const Symbol = sections ? sectionIcons[key] || LayoutGrid : Tag
         return (
           <button role="menuitemradio" key={key} aria-checked={false} onClick={() => onChange(key)}>
-            <Symbol size={17} aria-hidden />
             <span>{name}</span>
           </button>
         )
