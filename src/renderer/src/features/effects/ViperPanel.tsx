@@ -267,6 +267,7 @@ export function ViperPanel(props: Props) {
                 <ToneCurve
                   rate={engine.sampleRate || 48000}
                   en={en}
+                  viperReference={p.viperReference}
                   viperBass={p.viperBass}
                   viperBassMode={p.viperBassMode}
                   viperBassHz={p.viperBassHz}

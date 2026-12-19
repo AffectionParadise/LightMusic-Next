@@ -492,11 +492,11 @@ async function measure() {
       })
     if ('viperEnabled' in initial.prefs) {
       const v = await import('../../src/shared/viper.ts')
-      const color = (name, patch) =>
+      const color = (name, patch, wait = 370) =>
         add(
           'viper/' + name,
           { viperEnabled: true, viperTrim: 0, viperBass: 0, viperClarity: 0, ...patch },
-          370
+          wait
         )
       for (const cfg of v.viperProfiles) add('profile/' + cfg.en, cfg.values, 400)
       for (const mode of v.viperModes?.viperBassMode ?? v.bassModes)
@@ -548,8 +548,8 @@ async function measure() {
           color('convolver', { viperImpulse: id, viperWet: 100 })
           color('convolver half', { viperImpulse: id, viperWet: 50 })
           if ('viperIrCross' in initial.prefs) {
-            color('IR mono', { viperImpulse: id, viperWet: 100, viperIrCross: 50 })
-            color('IR reverse', { viperImpulse: id, viperWet: 100, viperIrCross: 80 })
+            color('IR half', { viperImpulse: id, viperWet: 100, viperIrCross: 50 })
+            color('IR high', { viperImpulse: id, viperWet: 100, viperIrCross: 80 })
           }
         }
         color('center', { viperCenter: -5 })
@@ -580,7 +580,8 @@ async function measure() {
               viperRoomWidth,
               viperDamping
             })
-          color('room dry', { viperVerb: true, viperDry: 50, viperReverbWet: 0 })
+          // Let the master limiter release after the +3 dB direct path and reverb tail.
+          color('room dry', { viperVerb: true, viperDry: 50, viperReverbWet: 0 }, 1100)
           const fet = { viperFet: true, viperThreshold: -25, viperRatio: 6 }
           for (const [key, value] of Object.entries({
             viperKnee: 15,
@@ -786,14 +787,16 @@ async function measure() {
       'control/punch': db > 0.75 && m.peak > flat.peak * 1.05,
       'return to unity': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.03,
       'burst flat': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05,
-      'viper/viperExciter': harmonic > 0.001,
+      'viper/viperExciter': state.prefs.viperReference
+        ? harmonic > 0.00001 && m.bands[10] > flat.bands[10] * 1.25
+        : harmonic > 0.001,
       'viper/EQ Flat': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.02,
-      'viper/IR mono': side < 0.002,
-      'viper/IR reverse': side > 0.2 && side < 0.97,
+      'viper/IR half': state.prefs.viperReference ? side > 0.28 && side < 0.74 : side < 0.002,
+      'viper/IR high': state.prefs.viperReference ? side > 0.11 && side < 0.29 : side > 0.2 && side < 0.97,
       'viper/left balance': ear(0) > 10 * ear(1),
       'viper/right balance': ear(1) > 10 * ear(0),
       'viper/output boost': near(db, 3),
-      'viper/room dry': near(db, -6.0206),
+      'viper/room dry': near(db, state.prefs.viperReference ? 0 : -6.0206),
       'viper/mono spatial': side < 0.002,
       'viper/dual equalizer': m.peak <= 0.630959 && m.peak > 0.57,
       'viper/shared ceiling': m.peak <= 0.501188 && m.peak > 0.46,

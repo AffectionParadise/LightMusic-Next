@@ -17,6 +17,8 @@ const neutral = {
   ...viperDefaults,
   mono: false,
   viperEnabled: true,
+  // Keep the original voicing tests independent of reference calibration.
+  viperReference: false,
   viperBass: 0,
   viperClarity: 0,
   viperTrim: 0
@@ -69,6 +71,46 @@ function amplitude(x: Float32Array, rate: number, hz: number) {
   }
   return (4 * Math.hypot(a, b)) / x.length
 }
+
+it.each([44100, 48000, 96000, 192000])('matches the differential path and dry reference at %i Hz', (rate) => {
+  const { configure, render } = stage(rate)
+  const hit = new Float32Array(Math.ceil(rate * 0.1))
+  hit[0] = 0.4
+  const spatial = { viperReference: true, viperDelay: 10, viperSurround: 50 }
+  configure(spatial)
+  const [l, r] = render(hit)
+  expect(l[0]).toBeCloseTo(0.4, 5)
+  expect(r[0]).toBeCloseTo(0, 5)
+  expect(r[rate / 100]).toBeCloseTo(0.4, 5)
+  configure({ ...spatial, mono: true })
+  expect(render(hit)[1][0]).toBeCloseTo(0.4, 5)
+  configure({ viperReference: true, viperVerb: true, viperDry: 50, viperReverbWet: 0 })
+  expect(render(hit)[0][0]).toBeCloseTo(0.4, 5)
+  for (const viperRoom of ['near', 'studio', 'stage', 'hall', 'cinema']) {
+    configure({ viperReference: true, viperRoom })
+    const [left, right] = render(hit, new Float32Array(hit.length))
+    expect(left.slice(rate / 200).some((x) => Math.abs(x) > 0.001)).toBe(true)
+    expect(right.every((x) => Math.abs(x) < 1e-6)).toBe(true)
+  }
+})
+
+it('keeps the reference extension subtle and the measured low contour distinct from legacy tuning', () => {
+  const { configure, render } = stage()
+  const x = sine(48000, 5200, 0.24)
+  configure({ viperReference: true, viperExciter: 100 })
+  const [out] = render(x)
+  // The 48 kHz reference has 0.826% THD here. The fifth harmonic lies beyond Nyquist.
+  const thd = Math.hypot(...[2, 3, 4].map((k) => amplitude(out, 48000, 5200 * k))) / amplitude(out, 48000, 5200)
+  expect(Math.abs(thd - 0.00826)).toBeLessThan(0.0005)
+  const bass = sine(48000, 30, 0.025)
+  const model = { viperDynamic: 40, viperMonitor: 'model8' }
+  configure({ ...model, viperReference: true })
+  const calibrated = amplitude(render(bass)[0], 48000, 30) / 0.025
+  expect(calibrated).toBeGreaterThan(3.5)
+  expect(calibrated).toBeLessThan(6.6)
+  configure({ ...model, viperReference: false }, false)
+  expect(amplitude(render(bass)[0], 48000, 30) / 0.025).toBeLessThan(2)
+})
 
 it('crossfades entire DDC banks, separates ear histories and flushes old responses on seek', () => {
   const { configure, render, correct } = stage()

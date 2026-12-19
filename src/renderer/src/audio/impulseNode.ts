@@ -24,8 +24,8 @@ export function impulseNode(ctx: AudioContext, input: AudioNode, output: AudioNo
   let selected = '',
     mix = 0,
     sequence = 0
-  // Cross-channel routing belongs to the wet bus. At 50% both returns
-  // become mono, so a mono toggle needs no channel-count mutation.
+  // The reference driver adds a mirrored send without attenuating the
+  // direct return. Keep both coefficients at 0.5 for a unity mono fold.
   const bus = ctx.createGain()
   bus.channelCountMode = 'explicit'
   bus.channelCount = 2
@@ -39,7 +39,8 @@ export function impulseNode(ctx: AudioContext, input: AudioNode, output: AudioNo
   split.connect(swapped, 1, 0)
   swapped.connect(opposite).connect(output)
   opposite.gain.value = 0
-  let cross = 0
+  let cross = 0,
+    direct = 1
   let active: { convolver: ConvolverNode; wet: GainNode; buffer: AudioBuffer } | undefined
   function fade(param: AudioParam, value: number) {
     const now = ctx.currentTime
@@ -107,15 +108,17 @@ export function impulseNode(ctx: AudioContext, input: AudioNode, output: AudioNo
     const prev = mix
     mix = p.viperWet / 100
     const next = p.mono ? 0.5 : p.viperIrCross / 100
-    if (next !== cross || reset) {
+    const own = p.viperReference && !p.mono ? 1 : 1 - next
+    if (next !== cross || direct !== own || reset) {
+      direct = own
       cross = next
       if (reset) {
         same.gain.cancelScheduledValues(ctx.currentTime)
         opposite.gain.cancelScheduledValues(ctx.currentTime)
-        same.gain.setValueAtTime(1 - cross, ctx.currentTime)
+        same.gain.setValueAtTime(direct, ctx.currentTime)
         opposite.gain.setValueAtTime(cross, ctx.currentTime)
       } else {
-        fade(same.gain, 1 - cross)
+        fade(same.gain, direct)
         fade(opposite.gain, cross)
       }
     }

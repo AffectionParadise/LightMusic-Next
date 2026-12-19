@@ -7,7 +7,8 @@ function tone(
   hz: number,
   db: number,
   shape: 'low' | 'high' | 'bell',
-  q = hz < 500 ? 1.05 : 0.8
+  q = hz < 500 ? 1.05 : 0.8,
+  shelfSlope = 1
 ) {
   const angle = (2 * Math.PI * Math.min(hz, rate * 0.42)) / rate
   const a = 10 ** (db / 40)
@@ -19,7 +20,7 @@ function tone(
     return [(1 + alpha * a) / d, (-2 * cos) / d, (1 - alpha * a) / d, (-2 * cos) / d, (1 - alpha / a) / d]
   }
   const sign = shape === 'low' ? 1 : -1
-  const root = Math.sqrt(2 * a) * sin
+  const root = Math.sqrt(2 * a) * sin * shelfSlope
   const plus = a + 1
   const minus = (a - 1) * sign
   const d = plus + minus * cos + root
@@ -34,7 +35,7 @@ function tone(
 
 export type ViperTone = Pick<
   ViperSettings,
-  'viperBass' | 'viperBassMode' | 'viperBassHz' | 'viperClarity' | 'viperClarityMode'
+  'viperReference' | 'viperBass' | 'viperBassMode' | 'viperBassHz' | 'viperClarity' | 'viperClarityMode'
 >
 
 // The response preview uses these same filters even when processing is bypassed.
@@ -45,29 +46,160 @@ export function viperFilters(p: ViperTone, rate: number) {
   const voice = clarity === 'vocal'
   const detail = clarity === 'xhifi'
   const air = clarity === 'ozone'
+  const calibrated = p.viperReference
+  // 2.3.4 concentrates the low shelf below the nominal turnover and uses
+  // a much higher, shallower upper shelf. Keep the custom styles independent.
+  const bassHz = calibrated && bass === 'natural' ? p.viperBassHz * 0.8 : p.viperBassHz
+  const high = calibrated && (air || clarity === 'natural')
+  const treble = air ? 8200 : 6900 - p.viperClarity * 90
+  const lift = air ? p.viperClarity : p.viperClarity * 1.12 + Math.min(2.4, p.viperClarity * 0.4)
   return {
     bass: tone(
       rate,
-      sub ? Math.max(32, p.viperBassHz * 0.72) : p.viperBassHz,
+      sub ? Math.max(22, p.viperBassHz * 0.72) : bassHz,
       p.viperBass * bassGain,
       sub || bass === 'punch' ? 'bell' : 'low'
     ),
     clarity: tone(
       rate,
-      voice ? 2700 : detail ? 4200 : air ? 6800 : clarity === 'air' ? 8200 : 3700,
-      p.viperClarity * (detail ? 0.5 : air ? 0.75 : 1),
-      voice || detail ? 'bell' : 'high'
+      high ? treble : voice ? 2700 : detail ? 4200 : air ? 6800 : clarity === 'air' ? 8200 : 3700,
+      high ? lift : p.viperClarity * (detail ? 0.5 : air ? 0.75 : 1),
+      voice || detail ? 'bell' : 'high',
+      undefined,
+      high && !air ? 1.37 : 1
     )
   }
 }
 
+// Low-pass for the measured high-frequency roll-off. Cap the corner
+// relative to Nyquist when the OS chooses a lower context sample rate.
+function rolloff(rate: number, hz: number, mix = 1) {
+  const t = Math.tan(Math.PI * Math.min(0.44, hz / rate))
+  const a = 1 / (1 + Math.SQRT2 * t + t * t)
+  const b = t * t * a
+  const d = 2 * (t * t - 1) * a,
+    e = (1 - Math.SQRT2 * t + t * t) * a
+  return [1 + mix * (b - 1), d + mix * (2 * b - d), e + mix * (b - e), d, e]
+}
+
+// Contours fitted at the 40% bass setting. Each row holds the shelf
+// corner and boost, lower-mid correction and a second presence band.
+// Cap extrapolation above the measured range to protect playback headroom.
+const monitorShapes: Record<string, number[]> = {
+  model1: [42, 9, 100, 0.6, 1000, 0],
+  model2: [48, 10, 110, 1.5, 1000, 0],
+  model3: [67, 12, 160, 1.5, 1000, 0],
+  model4: [75, 13, 120, -3, 1000, 0.2],
+  model5: [65, 10, 104, -9, 220, -1],
+  model6: [75, 14, 210, -5, 950, 1.8],
+  model7: [75, 14, 200, -4, 880, 2],
+  model8: [59, 14, 95, -5, 350, -0.6],
+  model9: [53, 14, 90, -2, 240, 0],
+  model10: [68, 14, 94, -11, 970, -2.5],
+  model11: [72, 14, 210, 7, 1020, -6.5],
+  model12: [74, 14, 110, -6, 960, -3.6],
+  model13: [75, 14, 122, -5, 650, -1.5],
+  model14: [93, 13, 205, -4, 970, 1.8],
+  model15: [75, 14, 210, -5, 950, 1.8],
+  model16: [89, 13, 210, -3, 880, 2],
+  model17: [112, 14, 250, -1.7, 880, 2],
+  model18: [124, 13, 250, -1, 900, 2],
+  model19: [124, 13, 240, 0.5, 650, 2]
+}
+
+// Only stable, low-order filters are fitted to the measured response.
+// Never feed sampled driver output or a driver-specific IR into the player.
+function referenceResponse(p: ViperSettings & { mono: boolean }, rate: number, c: number[]) {
+  let trim = 0
+  const filter = (hz: number, db: number, kind: 'low' | 'high' | 'bell', q?: number) => {
+    if (db && hz < rate * 0.48) c.push(...tone(rate, hz, db, kind, q))
+  }
+  const shape = monitorShapes[p.viperMonitor]
+  if (shape && p.viperDynamic) {
+    const [cutoff, boost, notch, mid, presence, high] = shape
+    const mix = Math.min(1.13, p.viperDynamic / 40)
+    filter(cutoff, boost * mix, 'low')
+    filter(notch, mid * mix, 'bell', 1.45)
+    filter(presence, high * mix, 'bell', 1.35)
+  }
+  const bass = p.viperBass
+  if (bass && p.viperBassMode === 'natural') {
+    trim -= 0.7 * Math.min(bass / 4, 1)
+    filter(p.viperBassHz * 1.7, -0.28 * bass, 'bell', 0.88)
+  } else if (bass && p.viperBassMode === 'pure') {
+    const mix = Math.min(1, bass / 6)
+    trim -= 3.65 * mix
+    filter(590, -3 * mix, 'low')
+    filter(p.viperBassHz * 1.95, -13 * mix, 'bell', 1.12)
+    filter(90, Math.max(0, bass - 6) * 0.94, 'low')
+    filter(18000, -2.5 * mix, 'high')
+  } else if (bass && p.viperBassMode === 'subwoofer') {
+    trim -= 6 * Math.min(1, bass / 6)
+    filter(p.viperBassHz, -0.95 * bass, 'bell', 1.1)
+  }
+  if (p.viperClarityMode === 'xhifi' && p.viperClarity) {
+    const v = p.viperClarity
+    filter(180, 0.5 * v, 'high')
+    filter(900, -0.36 * v, 'bell', 1.8)
+    filter(3800, 0.46 * v, 'high')
+  }
+  if (p.viperExciter) {
+    const v = p.viperExciter / 100
+    filter(4300, -1.45 * v, 'bell', 0.8)
+    filter(7950, 3.55 * v, 'high')
+  }
+  if (p.viperField && !p.mono) {
+    const f = p.viperField / 100
+    filter(220, -0.6 * f, 'low')
+    filter(7200, 3.4 * f - 0.9 * Math.min(1, f * 5), 'high')
+    filter(2300, 1.4 * f, 'bell', 0.6)
+  }
+  if (p.viperEq) {
+    // Compensate spectral tilt without changing a uniform EQ curve.
+    const slope = p.viperBands[9] - p.viperBands[4]
+    filter(5400, -0.49 * slope, 'low')
+    filter(10500, 0.3 * (p.viperBands[8] - p.viperBands[6]), 'bell', 1.1)
+  }
+  if (p.viperSpeaker) {
+    trim -= 5
+    filter(470, 8, 'bell', 1.6)
+    filter(2400, -1, 'bell', 0.85)
+    c.push(...rolloff(rate, 13500))
+  }
+  if (p.viperCrossfeed && !p.viperSpeaker && !p.mono) {
+    const x = Math.min(1, p.viperCrossfeed / 30)
+    filter(730, -(0.95 * x + p.viperCrossfeed * 0.011), 'high')
+    c.push(...rolloff(rate, 14600, x))
+  }
+  if (p.viperRoom !== 'off' && !p.mono && !p.viperSpeaker) {
+    const large = p.viperRoom === 'stage' || p.viperRoom === 'hall'
+    if (large) {
+      filter(800, -3.5, 'high')
+      filter(1060, -2.2, 'bell', 1.9)
+      filter(3100, 5.5, 'bell', 2)
+      filter(6750, -9, 'bell', 1.25)
+      filter(10200, -4, 'bell', 2)
+      filter(12500, 3.5, 'bell', 2)
+    } else if (p.viperRoom === 'cinema') {
+      filter(200, -3, 'high')
+      filter(460, -3, 'bell', 1.5)
+      filter(1080, 5, 'bell', 1.6)
+      c.push(...rolloff(rate, 16800))
+      filter(3100, 2.5, 'bell', 1.8)
+    } else if (p.viperRoom === 'studio') trim -= 1
+    else filter(4200, 1.8, 'bell', 1.3)
+  }
+  return trim
+}
+
 // The optional graphic EQ gets its own state. Crossfade whole banks on
 // edits, so moving a pole never interpolates an unstable denominator.
-function voicing(p: ViperSettings, rate: number) {
+function voicing(p: ViperSettings & { mono: boolean }, rate: number) {
   const c: number[] = []
   // Match the public EqualizerSurface preview: first level as broadband
   // gain, then relative high shelves. A uniform curve stays perfectly flat.
-  const gain = p.viperEq ? 10 ** (p.viperBands[0] / 20) : 1
+  const trim = p.viperReference ? referenceResponse(p, rate, c) : 0
+  const gain = 10 ** (((p.viperEq ? p.viperBands[0] : 0) + trim) / 20)
   if (p.viperEq) {
     for (let i = 1; i < p.viperBands.length; i++) {
       const delta = p.viperBands[i] - p.viperBands[i - 1]
@@ -76,10 +208,10 @@ function voicing(p: ViperSettings, rate: number) {
     }
   }
   if (p.viperSpeaker) {
-    const t = Math.tan((Math.PI * p.viperSpeakerLow) / rate)
+    const t = Math.tan((Math.PI * p.viperSpeakerLow * (p.viperReference ? 0.56 : 1)) / rate)
     const a = 1 / (1 + Math.SQRT2 * t + t * t)
     c.push(a, -2 * a, a, 2 * (t * t - 1) * a, (1 - Math.SQRT2 * t + t * t) * a)
-    c.push(...tone(rate, p.viperSpeakerHigh, -2.5, 'high'))
+    c.push(...tone(rate, p.viperSpeakerHigh, p.viperReference ? 1 : -2.5, 'high'))
   }
   return c.length || gain !== 1 ? { key: gain + ':' + c.join(','), gain, coefficients: c } : null
 }
@@ -100,19 +232,26 @@ function roomPlan(p: ViperSettings, rate: number, mono: boolean) {
   return {
     delays,
     damping,
-    feedback: 0.54 + 0.29 * Math.sqrt(area / 1200),
+    feedback: p.viperReference ? 0.63 + (0.24 * p.viperArea) / 10 : 0.54 + 0.29 * Math.sqrt(area / 1200),
     width: mono ? 0 : 0.48 + spread * 0.52,
-    wet: p.viperReverbWet / 100,
-    dry: p.viperDry / 100
+    wet: (p.viperReverbWet / 100) * (p.viperReference ? 2.5 + 0.09 * p.viperArea : 1),
+    dry: p.viperDry / (p.viperReference ? 50 : 100)
   }
 }
 
 export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
   if (!p.viperEnabled) return null
+  const reference = !!p.viperReference
   const spatial = (x: number) => (p.mono ? 0 : x)
   const rooms: Record<string, number> = { near: 0.2, studio: 0.38, stage: 0.55, hall: 0.7, cinema: 1 }
   const room = spatial(p.viperSpeaker ? 0 : rooms[p.viperRoom] || 0)
-  const cross = spatial(p.viperSpeaker ? 0 : p.viperCrossfeed * 0.003)
+  const cross = spatial(
+    p.viperSpeaker
+      ? 0
+      : reference
+        ? Math.min(0.36, p.viperCrossfeed * 0.005 + 0.08 * Math.min(1, p.viperCrossfeed / 30))
+        : p.viperCrossfeed * 0.003
+  )
   const balance = spatial(p.viperBalance / 100)
   const bank = voicing(p, rate)
   const verb = roomPlan(p, rate, p.mono)
@@ -163,6 +302,8 @@ export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
     ...viperFilters(p, rate),
     bank,
     verb,
+    reference: Number(reference),
+    rightDelay: reference ? spatial(Math.min(1, p.viperSurround / 50)) : 0,
     balance,
     knee,
     hysteresis: p.viperKneeGain ? 1 - time(p.viperKneeGain / 2) : 0,
@@ -172,43 +313,52 @@ export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
     autoAttack: Number(p.viperAutoAttack),
     autoRelease: Number(p.viperAutoRelease),
     bassPole: pole(p.viperBassHz),
+    subwoofer: Number(p.viperBassMode === 'subwoofer' && p.viperBass > 0),
     harmonics: p.viperBassMode === 'harmonic' ? p.viperBass / 12 : 0,
-    pure: p.viperBassMode === 'pure' ? p.viperBass / 12 : 0,
+    pure: p.viperBassMode === 'pure' ? p.viperBass / (reference ? 960 : 12) : 0,
     detail: p.viperClarityMode === 'xhifi' ? p.viperClarity / 8 : 0,
-    exciter: p.viperExciter / 100,
-    ozone: p.viperClarityMode === 'ozone' ? p.viperClarity / 16 : 0,
-    tube: p.viperTube / 100,
+    exciter: p.viperExciter / (reference ? 1750 : 100),
+    ozone: !reference && p.viperClarityMode === 'ozone' ? p.viperClarity / 16 : 0,
+    tube: (p.viperTube / 100) * (reference ? 0.06 + 0.94 * Math.max(0, p.viperTube / 50 - 1) : 1),
     analog: p.viperAnalog / 100,
     cross,
-    width,
+    width: reference ? Math.max(0, width - 0.2) * 0.5 : width,
     field,
     depth,
     room,
+    wall: reference && room ? (p.viperRoom === 'studio' ? 0.23 : room * 0.15) : 0,
+    diffuse: reference && room && p.viperRoom !== 'studio' ? Math.min(1, room * 1.4) : 0,
     monoBass,
-    center: linear(center) - 1,
+    center: (linear(center) - 1) * (reference && field ? 0.13 : 1),
     delay: (p.viperDelay * rate) / 1000,
     // Interpret the six profile values as two spectral splits, two
     // detector times and two dynamic weights. The legacy three choices
     // retain their response for existing saved profiles.
-    dynamicPole: pole(model?.[0] ?? (monitor === 'speaker' ? 150 : monitor === 'phones' ? 75 : 110)),
+    dynamicPole: pole(
+      reference && model
+        ? 35
+        : (model?.[0] ?? (monitor === 'speaker' ? 150 : monitor === 'phones' ? 75 : 110))
+    ),
     dynamicHigh: pole(model?.[1] ?? 6000),
-    dynamicAttack: time(model ? model[2] * 0.2 : 5),
+    dynamicAttack: time(model ? model[2] * (reference ? 0.6 : 0.2) : 5),
     dynamicRelease: time(model ? model[3] * 2 : 140),
     dynamic:
       p.viperDynamic *
       (model
-        ? 0.006 + model[4] * 0.0002
+        ? reference
+          ? 0.006 + 0.00003 * model[4]
+          : 0.006 + model[4] * 0.0002
         : monitor === 'speaker'
           ? 0.008
           : monitor === 'phones'
             ? 0.012
             : 0.01),
-    dynamicAir: model ? (p.viperDynamic * model[5]) / 16000 : 0,
+    dynamicAir: model && !reference ? (p.viperDynamic * model[5]) / 16000 : 0,
     agc,
-    rise: time(1250 - 1050 * agc),
-    fall: time(65 - 55 * agc),
-    maxGain: p.viperMaxGain,
-    target: linear(p.viperTarget),
+    rise: time(reference ? 130 - 50 * agc : 1250 - 1050 * agc),
+    fall: time(reference ? 7.2 : 65 - 55 * agc),
+    maxGain: reference ? Math.min(p.viperMaxGain, 2.36 + 0.43 * agc) : p.viperMaxGain,
+    target: linear(p.viperTarget) * (reference ? 1.48 + 0.33 * agc : 1),
     compression: p.viperFet ? 1 - 1 / p.viperRatio : 0,
     threshold: p.viperThreshold,
     attack: time(p.viperAttack),

@@ -167,8 +167,25 @@ class OvertoneBand {
   }
 }
 
-// All detectors are stereo linked. A new track or seek must not inherit the
-// previous recording's gain, compressor release or delayed reflections.
+// Scatter sparse early arrivals without boosting any particular frequency.
+// Each channel has two distinct all-pass times; only the wet input is diffused.
+class RoomDiffuser {
+  constructor(ms, feedback) {
+    this.buffer = new Float32Array(Math.max(1, Math.round(sampleRate * ms / 1000)))
+    this.g = feedback
+    this.reset()
+  }
+  reset() {
+    this.buffer.fill(0)
+    this.pos = 0
+  }
+  tick(x) {
+    const y = this.buffer[this.pos] - this.g * x
+    this.buffer[this.pos] = x + this.g * y
+    if (++this.pos === this.buffer.length) this.pos = 0
+    return y
+  }
+}
 // A four-line feedback delay network. The normalized Hadamard matrix
 // preserves energy, each low-pass and the sub-unity loop gain dissipate it.
 // Changing the room crossfades two fixed geometries instead of resampling a tail.
@@ -177,6 +194,10 @@ class ReflectionTank {
     this.length = Math.ceil(sampleRate * 0.11)
     this.ring = new Float32Array(4 * this.length)
     this.tone = new Float64Array(4)
+    this.diffusers = [
+      new RoomDiffuser(3.37, 0.61), new RoomDiffuser(5.03, -0.53),
+      new RoomDiffuser(3.79, 0.61), new RoomDiffuser(5.47, -0.53)
+    ]
     this.clear(plan)
   }
   clear(plan) {
@@ -184,6 +205,20 @@ class ReflectionTank {
     this.pos = 0
     this.ring.fill(0)
     this.tone.fill(0)
+    for (const d of this.diffusers) d.reset()
+    this.ramp = 0
+    this.dry = plan?.dry ?? 1
+    this.wet = plan?.wet ?? 0
+    this.damping = plan?.damping ?? 0
+    this.width = plan?.width ?? 0
+  }
+  adjust(plan) {
+    const p = this.plan
+    if (!p || !plan || p.feedback !== plan.feedback ||
+        !p.delays.every((d, i) => d === plan.delays[i])) return false
+    this.plan = plan
+    this.ramp = Math.round(0.02 * sampleRate)
+    return true
   }
   tick(l, r) {
     const p = this.plan
@@ -192,23 +227,33 @@ class ReflectionTank {
       this.r = r
       return
     }
+    if (this.ramp) {
+      const k = 1 / this.ramp--
+      this.wet += k * (p.wet - this.wet)
+      this.dry += k * (p.dry - this.dry)
+      this.damping += k * (p.damping - this.damping)
+      this.width += k * (p.width - this.width)
+    }
     const v = this.tone, n = this.length, i = this.pos
     for (let k = 0; k < 4; k++) {
       let j = i - p.delays[k]
       if (j < 0) j += n
-      v[k] += p.damping * (this.ring[j + k * n] - v[k])
+      v[k] += this.damping * (this.ring[j + k * n] - v[k])
     }
     const a = v[0] + v[1], b = v[0] - v[1]
     const c = v[2] + v[3], d = v[2] - v[3]
     const g = 0.5 * p.feedback
-    this.ring[i] = l + g * (a + c)
-    this.ring[i+n] = r + g * (b + d)
-    this.ring[i+2*n] = r + g * (a - c)
-    this.ring[i+3*n] = -l + g * (b - d)
+    const paths = this.diffusers
+    const x = paths[1].tick(paths[0].tick(l))
+    const y = paths[3].tick(paths[2].tick(r))
+    this.ring[i] = x + g * (a + c)
+    this.ring[i+n] = y + g * (b + d)
+    this.ring[i+2*n] = y + g * (a - c)
+    this.ring[i+3*n] = -x + g * (b - d)
     this.pos = i + 1 === n ? 0 : i + 1
-    const center = 0.35 * (a - d), side = 0.35 * p.width * (b + c)
-    this.l = p.dry * l + p.wet * (center + side)
-    this.r = p.dry * r + p.wet * (center - side)
+    const center = 0.35 * (a - d), side = 0.35 * this.width * (b + c)
+    this.l = this.dry * l + this.wet * (center + side)
+    this.r = this.dry * r + this.wet * (center - side)
   }
 }
 class RoomStage {
@@ -232,7 +277,8 @@ class RoomStage {
     if (reset) {
       this.current.clear(plan)
       this.left = 0
-    } else if (!this.left) this.start()
+    } else if (this.left) this.next.adjust(plan)
+    else if (!this.current.adjust(plan)) this.start()
   }
   start() {
     this.next.clear(this.plan)
@@ -264,10 +310,11 @@ class ViperDynamics {
   constructor() {
     const pole = seconds => 1 - Math.exp(-1 / (seconds * sampleRate))
     this.average = pole(0.075)
+    this.fastAverage = pole(0.008)
     this.reset()
   }
   reset() {
-    this.energy = this.bass = this.air = this.detector = 0
+    this.fastEnergy = this.energy = this.bass = this.air = this.detector = 0
     this.level = 1
     this.reduction = 0
   }
@@ -279,14 +326,19 @@ class ViperDynamics {
   gain(l, r, p) {
     const power = (l * l + r * r) * 0.5
     this.energy += this.average * (power - this.energy)
+    this.fastEnergy += this.fastAverage * (power - this.fastEnergy)
     let gain = p.trim
     if (p.agc > 0) {
-      // Do not lift the noise floor during pauses. A loud passage releases
-      // the boost more quickly than a quiet passage can build it.
-      const target = this.energy < 0.000003 ? 1 :
-        Math.min(p.maxGain, p.target / Math.sqrt(this.energy))
+      // The short linked RMS releases boost on sudden loud sections and
+      // returns to unity in pauses, before the long detector can raise hiss.
+      // Leave 1 dB of margin for ordinary ripple in the short window.
+      const slow = Math.max(this.energy, 0.7943 * this.fastEnergy)
+      const powerForGain = slow + p.reference * (this.fastEnergy - slow)
+      const target = this.fastEnergy < 0.000003 ? 1 :
+        Math.min(p.maxGain, p.target / Math.sqrt(powerForGain))
       this.level += (target - this.level) * (target > this.level ? p.rise : p.fall)
-      gain *= 1 + p.agc * (this.level - 1)
+      const weight = p.agc + p.reference * (this.level<1 ? .95*p.agc*(1-p.agc) : 0)
+      gain *= 1 + weight * (this.level - 1)
     } else this.level = 1
     const peak = Math.max(Math.abs(l), Math.abs(r))
     // Link the crest detector and the attenuation across channels. Peak
@@ -316,12 +368,12 @@ class ViperDynamics {
 }
 
 const morphKeys = [
-  'bassPole', 'harmonics', 'pure', 'detail', 'exciter', 'ozone', 'analog', 'tube',
+  'bassPole', 'subwoofer', 'harmonics', 'pure', 'detail', 'exciter', 'ozone', 'analog', 'tube',
   'cross', 'width', 'field', 'depth', 'center', 'monoBass', 'room',
   'dynamicPole', 'dynamic', 'agc', 'maxGain', 'target', 'rise', 'fall',
   'compression', 'threshold', 'attack', 'release', 'ceiling', 'trim',
   'knee', 'hysteresis', 'makeup', 'crest', 'adapt', 'autoAttack', 'autoRelease',
-  'dynamicHigh', 'dynamicAttack', 'dynamicRelease', 'dynamicAir', 'balance'
+  'dynamicHigh', 'dynamicAttack', 'dynamicRelease', 'dynamicAir', 'balance', 'reference', 'rightDelay', 'wall', 'diffuse'
 ]
 class ViperStage {
   constructor() {
@@ -331,6 +383,8 @@ class ViperStage {
     this.exciter = new OvertoneBand()
     this.valve = new HarmonicPath(x => (0.38 - 1.45 * x) * x * x / (1 + 2.5 * x * x))
     this.amp = new HarmonicPath(x => x * x * x / (1 + x * x))
+    this.subRise = 1 - Math.exp(-1 / (0.012 * sampleRate))
+    this.subFall = 1 - Math.exp(-1 / (0.16 * sampleRate))
     this.dynamicLow = new Float64Array(2)
     this.dynamicTop = new Float64Array(2)
     this.presence = new Float64Array(2)
@@ -347,12 +401,20 @@ class ViperStage {
     this.crossPole = 1 - Math.exp(-2 * Math.PI * 700 / sampleRate)
     this.crossDelay = Math.round(sampleRate * 0.00028)
     this.feed = new Float32Array(this.crossDelay)
-    this.side = new Float32Array(Math.ceil(sampleRate * 0.03) + 2)
+    this.side = new Float32Array(Math.ceil(sampleRate * 0.06) + 2)
+    this.right = new Float32Array(this.side.length)
+    this.fieldHigh = new Float32Array(this.side.length)
+    this.fieldPole = 1 - Math.exp(-2 * Math.PI * 220 / sampleRate)
+    this.fieldLag = Math.round(sampleRate * .034)
     this.mid = new Float32Array(this.side.length)
     this.depthNear = Math.round(sampleRate * 0.0023)
     this.depthFar = Math.round(sampleRate * 0.0081)
     this.ear = Math.round(sampleRate * 0.00046)
     this.early = Math.round(sampleRate * 0.0052)
+    this.wall = Math.round(sampleRate * 0.0147)
+    this.shortTap = Math.round(sampleRate * 0.0065)
+    this.longTap = Math.round(sampleRate * 0.0526)
+    this.fieldEarly = Math.round(sampleRate * 0.02)
     this.late = Math.round(sampleRate * 0.0179)
     this.fade = Math.ceil(sampleRate * 0.012)
     this.delayLeft = 0
@@ -389,11 +451,15 @@ class ViperStage {
       this.detailAvg.fill(0)
       this.treble.fill(0)
       this.mid.fill(0)
+      this.fieldHigh.fill(0)
+      this.fieldLow = 0
       this.bassSide = this.reflection = 0
       this.low.fill(0)
       this.sub.fill(0)
+      this.excursion = 0
       this.dc.fill(0)
       this.side.fill(0)
+      this.right.fill(0)
       this.feed.fill(0)
       this.lp = this.pos = this.cursor = 0
       this.mix = reset ? 1 : 0
@@ -414,14 +480,14 @@ class ViperStage {
       p[key] += (this.target[key] - p[key]) / n
     }
   }
-  color(x, ch) {
+  color(x, bass, ch) {
     const p = this.params
     // Isolate bass for the rectified overtone path. Remove DC from only
     // the added harmonics so a neutral setting never high-passes the dry input.
     this.low[ch] += p.bassPole * (x - this.low[ch])
     this.sub[ch] += p.bassPole * (this.low[ch] - this.sub[ch])
     const sub = this.sub[ch]
-    let y = this.clarity.filter(this.bass.filter(x, ch), ch)
+    let y = this.clarity.filter(bass, ch)
     this.presence[ch] += this.detailPole * (y - this.presence[ch])
     const edge = y - this.presence[ch]
     this.detailAvg[ch] += this.detailTime * (Math.abs(edge) - this.detailAvg[ch])
@@ -446,15 +512,14 @@ class ViperStage {
     this.dc[ch] += this.dcPole * (extra - this.dc[ch])
     return y + extra - this.dc[ch]
   }
-  tap(delay) {
-    const ring = this.side
+  tap(delay, ring = this.side) {
     let read = this.pos - delay
     if (read < 0) read += ring.length
     const i = Math.floor(read)
     return ring[i] + (read - i) * (ring[i+1 === ring.length ? 0 : i+1] - ring[i])
   }
-  // The dry signal is never delayed. Delay only the higher side frequencies
-  // for width, and feed the opposite ear a short, low-passed contribution.
+  // The left direct path stays undelayed. The differential mode can
+  // delay the right signal independently of the stereo width stage.
   space(side, mid) {
     const p = this.params
     this.lp += this.crossPole * (side - this.lp)
@@ -468,9 +533,12 @@ class ViperStage {
     // Crossfade fixed read heads. Sliding a single delay tap produces an
     // audible pitch sweep. Coalesce intermediate edits while a fade runs.
     let delayed = this.tap(this.delay)
+    this.right[this.pos] = mid - side
+    let farRight = this.tap(this.delay,this.right)
     if (this.delayLeft) {
       const mix = 1 - --this.delayLeft / this.fade
       delayed += (this.tap(this.toDelay) - delayed) * mix
+      farRight += (this.tap(this.toDelay,this.right) - farRight) * mix
       if (!this.delayLeft) {
         this.delay = this.toDelay
         if (this.target.delay !== this.delay) {
@@ -479,9 +547,14 @@ class ViperStage {
         }
       }
     }
+    // Differential surround in the reference keeps L dry and shifts R.
+    // Keep the two read heads at fixed delays throughout the transition.
+    this.rightDelta = p.rightDelay * (farRight - this.right[this.pos])
     // Model the far ear and two early wall reflections with short, fixed
     // paths. The direct path is undelayed, including when changing room size.
     this.mid[this.pos] = mid
+    this.fieldLow += this.fieldPole * (mid - this.fieldLow)
+    this.fieldHigh[this.pos] = mid - this.fieldLow
     let lateral = 0
     this.reflection = 0
     if (p.room) {
@@ -495,14 +568,32 @@ class ViperStage {
     }
     // Pair the width control with diffuse lateral reflections. Use only
     // the high-passed difference so folding to mono cancels both returns.
+    if (p.room && p.reference) {
+      // Driver impulses have no output on the opposite channel. Retain
+      // early reflections within each channel without its block latency.
+      const start = this.pos + ring.length
+      const a = (start - this.shortTap) % ring.length
+      const b = (start - this.wall) % ring.length
+      const c = (start - this.longTap) % ring.length
+      const wetMid = p.diffuse * (0.21 * this.mid[a] + 0.16 * this.mid[c]) + p.wall * this.mid[b]
+      const wetRight = p.diffuse * (0.21 * this.right[a] + 0.16 * this.right[c]) + p.wall * this.right[b]
+      this.reflection = (1 - p.reference) * this.reflection + wetMid
+      lateral = (1 - p.reference) * lateral + wetMid - wetRight
+    }
     if (p.depth) {
       const near = ring[(this.pos + ring.length - this.depthNear) % ring.length]
       const far = ring[(this.pos + ring.length - this.depthFar) % ring.length]
-      lateral += p.depth * (0.16 * near - 0.105 * far)
+      lateral += p.depth * (1-p.reference) * (0.16 * near - 0.105 * far)
+      const lag = (this.pos + ring.length - this.fieldLag) % ring.length
+      const level = p.reference*p.depth
+      const early = (this.pos + ring.length - this.fieldEarly) % ring.length
+      const first = p.reference * (0.22 * Math.min(1, 4 * p.depth) + 0.14 * p.depth)
+      lateral += level * (0.19 * ring[lag] - 0.08 * near) + first * ring[early]
+      this.reflection += first * this.fieldHigh[early] + level * (-0.14 * this.fieldHigh[lag] - 0.32 * mid)
     }
     if (++this.pos === ring.length) this.pos = 0
     return p.width * (high - delayed) - p.cross * (this.lp + feed) +
-      p.field * (side - this.bassSide) - p.monoBass * this.bassSide + lateral
+      p.field * (1-.89*p.reference) * (side - this.bassSide) - p.monoBass * this.bassSide + lateral
   }
   output(dry, wet) {
     // The final linked peak guard sees the combined signal. Clipping either
@@ -530,13 +621,29 @@ class ViperStage {
         (hf > this.dynamic.air ? p.dynamicAttack : p.dynamicRelease)
       const air = p.dynamicAir / (1 + 48 * this.dynamic.air)
       this.detailLevel = Math.max(this.detailAvg[0], this.detailAvg[1])
-      let l = this.color(left[i] + boost * low[0] + air * dl, 0)
-      let r = this.color(right[i] + boost * low[1] + air * dr, 1)
+      const x = left[i] + boost * low[0] + air * dl
+      const y = right[i] + boost * low[1] + air * dr
+      let a = this.bass.filter(x, 0), b = this.bass.filter(y, 1)
+      if (p.subwoofer) {
+        // Approximate excursion compression on the resonant contribution.
+        // Share one envelope across both channels, leaving the dry attack
+        // and unrelated mids untouched on a sustained bass note.
+        const dx = a - x, dy = b - y
+        const energy = Math.max(dx * dx, dy * dy)
+        this.excursion += (energy - this.excursion) *
+          (energy > this.excursion ? this.subRise : this.subFall)
+        const over = Math.max(0, this.excursion - 0.04)
+        const ease = p.subwoofer * (1 - Math.sqrt(0.12 / (0.12 + over)))
+        a -= dx * ease
+        b -= dy * ease
+      } else this.excursion = 0
+      let l = this.color(x, a, 0)
+      let r = this.color(y, b, 1)
       const mid = (l + r) * 0.5
       const delta = this.space((l - r) * 0.5, mid)
       const center = mid * p.center + this.reflection
       l += center + delta
-      r += center - delta
+      r += center - delta + this.rightDelta
       const gain = this.dynamic.gain(l, r, p)
       left[i] = this.output(left[i], l * gain * (1 - Math.max(0, p.balance)))
       right[i] = this.output(right[i], r * gain * (1 + Math.min(0, p.balance)))

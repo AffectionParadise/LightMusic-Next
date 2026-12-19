@@ -188,6 +188,14 @@ export function ViperTuning({ section, ...props }: Props & { section: number }) 
     <>
       <div className="studio-column">
         <Module
+          icon={AudioLines}
+          title={tr('处理方式', 'Processing')}
+          en={en}
+          reset={reset('viperReference')}
+        >
+          {check('viperReference', tr('原版响应校准', 'Reference tuning'))}
+        </Module>
+        <Module
           icon={Gauge}
           title={tr('场效应压缩', 'FET compression')}
           en={en}

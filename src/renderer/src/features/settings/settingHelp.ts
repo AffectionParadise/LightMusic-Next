@@ -488,8 +488,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Start a gentle treble cut at this frequency.'
   ],
   viperIrCross: [
-    '仅将卷积湿声的一部分送到对侧。单声道暂停，50% 时两边湿声相同。',
-    'Blend only the convolved signal into the other ear. At 50% both wet channels are equal. Inactive in mono.'
+    '将卷积湿声送到对侧。原版响应校准会保留本侧音量，叠加时请留出余量。关闭校准后，50% 会混为单声道。单声道输出时暂停此调节。',
+    'Send wet audio to the opposite ear. Calibration keeps the direct return, so allow headroom. Without calibration 50% blends to mono. Inactive in mono.'
   ],
   viperVerb: [
     '独立的四路立体声混响。与主混响一起使用时，建议先减小湿声。',
@@ -512,8 +512,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Set the level of room reflections independently of the convolver.'
   ],
   viperDry: [
-    '控制进入混响模块的直达声。原声和混响同时设为零会静音。',
-    'Control the direct sound. Setting both dry and wet levels to zero silences the stage.'
+    '校准模式下 50% 为单位增益，100% 可增加约 6 dB。干湿声同时为零会静音。',
+    'With reference tuning, 50% gives unity gain and 100% adds about 6 dB. Setting dry and wet to zero mutes this stage.'
   ],
   viperKnee: [
     '压缩门限附近的过渡宽度。零为硬拐点，宽拐点让压缩逐渐介入。',
@@ -551,6 +551,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '按门限和压缩比计算补偿，自动补偿最多 6 dB。开启自动增益时不额外自动补偿。',
     'Estimate make-up gain from threshold and ratio, up to 6 dB. Automatic gain control takes priority.'
   ],
+  viperReference: [
+    '根据 ViPER4Android 2.3.4.0 的输出调整频响、动态和空间处理。保留低延迟和峰值保护。关闭后使用原有调音，切换前建议先调低音量。',
+    'Tune the response, dynamics and space against ViPER4Android 2.3.4.0. Low latency and peak protection remain active. Turn off for the previous tuning. Reduce volume before switching.'
+  ],
   viperEnabled: [
     '只开关本页增强，保留参数，便于对比。快速方案会开启本页，音效总开关仍优先。轻音独立调音，无需安装 ViPER 驱动。',
     'Bypass this stage to compare without losing adjustments. Quick profiles enable this stage only. The effects master switch remains in control. An independent implementation with no driver.'
@@ -580,8 +584,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Asymmetric soft saturation adds even and odd harmonics. Louder signals receive more coloration. Set to zero to disable.'
   ],
   viperSurround: [
-    '在左右声道的差异部分混入短延迟，保持中央人声稳定。单声道停用，调到零关闭。',
-    'Adds a short reflection to stereo differences while preserving the center. Disabled in mono or at zero.'
+    '校准模式下 50% 对应原版右声道延时，更高时额外扩展声场。关闭校准仅延迟侧声道。单声道停用。',
+    'At 50%, reference tuning delays the right channel. Higher settings add width. With calibration off only the side signal is delayed. Inactive in mono.'
   ],
   viperDelay: [
     '差分环绕开启时生效。时间越长，反射越容易分辨。若声像松散，尝试缩短延迟。',
@@ -600,8 +604,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Synthesizes overtones from the upper mids to brighten dull recordings. Lost content cannot be recovered. Reduce it if cymbals sound harsh.'
   ],
   viperField: [
-    '拓宽中高频的左右声场，保留低音和中央声像。单声道时停用。',
-    'Widens stereo mids and highs while keeping the bass and center stable. Inactive in mono.'
+    '联动声场宽度和纵深。校准模式下加入约 34 毫秒的侧向反射。单声道时停用。',
+    'Adjust width and depth together. Reference tuning adds lateral reflections at about 34 ms. Inactive in mono.'
   ],
   viperCenter: [
     '单独调节左右声道的共同成分。可将中央人声向前推，或为左右乐器留出空间。单声道时停用。',
