@@ -191,9 +191,10 @@ export function ViperTuning({ section, ...props }: Props & { section: number }) 
           icon={AudioLines}
           title={tr('处理方式', 'Processing')}
           en={en}
-          reset={reset('viperReference')}
+          reset={reset('viperReference', 'viperLatency')}
         >
           {check('viperReference', tr('原版响应校准', 'Reference tuning'))}
+          {p.viperReference && check('viperLatency', tr('匹配原版延迟', 'Match driver latency'))}
         </Module>
         <Module
           icon={Gauge}

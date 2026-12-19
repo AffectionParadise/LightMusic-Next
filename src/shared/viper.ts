@@ -67,6 +67,7 @@ export const viperDefaults = {
   viperAutoGain: false,
   viperEnabled: false,
   viperReference: true,
+  viperLatency: false,
   viperBassMode: 'natural',
   viperBassHz: 95,
   viperBass: 3,

@@ -59,6 +59,11 @@ export function setupSound(
   })
   let signal: AudioWorkletNode | undefined,
     config: Record<string, unknown> = {}
+  let padding = 0
+  function refreshLatency() {
+    engine.lookahead = (128 + padding) / ctx.sampleRate
+    engine.latency = ctx.baseLatency + engine.lookahead
+  }
   const ready = ctx.audioWorklet
     .addModule(processURL)
     .then(() => {
@@ -66,8 +71,7 @@ export function setupSound(
         outputChannelCount: [2],
         processorOptions: { lookahead: true }
       })
-      engine.lookahead = 128 / ctx.sampleRate
-      engine.latency = ctx.baseLatency + engine.lookahead
+      refreshLatency()
       comp.ratio.value = 1
       limit.ratio.value = 1
       limit.disconnect()
@@ -101,13 +105,16 @@ export function setupSound(
     current = fx
     if (signal && engine.state === 'active') impulse.configure(fx, reset)
     const { pitch, stereo, karaoke, taps, fir, limiter } = fx
+    const viper = viperPlan(fx, ctx.sampleRate)
+    padding = viper?.padding ?? 0
+    if (signal && engine.state === 'active') refreshLatency()
     config = {
       pitch: fx.tape ? 0 : pitch,
       stereo,
       karaoke,
       limiter,
       taps: fir ? taps : null,
-      viper: viperPlan(fx, ctx.sampleRate),
+      viper,
       reset
     }
     config.threshold = fx.threshold

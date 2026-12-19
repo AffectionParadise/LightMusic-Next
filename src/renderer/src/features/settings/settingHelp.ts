@@ -492,8 +492,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Send wet audio to the opposite ear. Calibration keeps the direct return, so allow headroom. Without calibration 50% blends to mono. Inactive in mono.'
   ],
   viperVerb: [
-    '独立的四路立体声混响。与主混响一起使用时，建议先减小湿声。',
-    'Four coupled delay lines create a separate room. Reduce wet level when combining both reverbs.'
+    '校准模式按原版生成立体声混响。与主混响或回声同时开启时自动预留峰值余量。大房间建议先减小湿声。',
+    'Calibrated stereo reverb reserves peak headroom when layered with main reverb or echo. Start with less wet signal in large rooms.'
   ],
   viperArea: [
     '选择房间面积。大空间的反射更迟，尾音更长。',
@@ -551,6 +551,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '按门限和压缩比计算补偿，自动补偿最多 6 dB。开启自动增益时不额外自动补偿。',
     'Estimate make-up gain from threshold and ratio, up to 6 dB. Automatic gain control takes priority.'
   ],
+  viperLatency: [
+    '按原版 48 kHz 实测的直达峰补足处理延迟，并补偿播放时钟。虚拟耳机可能多出约 80 至 100 毫秒。默认关闭，适合做原版对照。',
+    'Align the direct peak with the 48 kHz driver and adjust the playback clock. Headphone modes may add 80–100 ms. Off by default.'
+  ],
   viperReference: [
     '根据 ViPER4Android 2.3.4.0 的输出调整频响、动态和空间处理。保留低延迟和峰值保护。关闭后使用原有调音，切换前建议先调低音量。',
     'Tune the response, dynamics and space against ViPER4Android 2.3.4.0. Low latency and peak protection remain active. Turn off for the previous tuning. Reduce volume before switching.'
@@ -580,8 +584,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Boosts the selected band. Reduce it if sibilance, hiss or cymbals become distracting.'
   ],
   viperTube: [
-    '用非对称软饱和产生少量偶次和奇次谐波。输入越响，染色越明显。调到零关闭。',
-    'Asymmetric soft saturation adds even and odd harmonics. Louder signals receive more coloration. Set to zero to disable.'
+    '原版响应校准下，50% 对应实测近乎透明的标准档。超过 50% 可逐步增加本地软饱和。调到零关闭。',
+    'With calibration on, 50% matches the nearly transparent driver setting. Increase above 50% to add local soft saturation. Zero disables it.'
   ],
   viperSurround: [
     '校准模式下 50% 对应原版右声道延时，更高时额外扩展声场。关闭校准仅延迟侧声道。单声道停用。',
@@ -616,8 +620,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Narrows bass below about 135 Hz toward the center. Inactive in mono.'
   ],
   viperRoom: [
-    '通过耳间延迟、串音和早期反射模拟耳机前方的声场。空间越大，反射越明显。单声道时停用。',
-    'Simulates speakers over headphones with interaural delay, crossfeed and early reflections. Larger rooms add more reflection. Inactive in mono.'
+    '原版响应校准下，左右耳分别处理频响和早期反射。单声道及扬声器优化时暂停。',
+    'Calibration uses separate filters and early reflections for each ear. Inactive in mono and with speaker optimization.'
   ],
   viperMonitor: [
     '可选择三种通用调音或 19 组设备参数。选择设备模型后，动态强度若为零将调至 33%。',

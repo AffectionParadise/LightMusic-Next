@@ -54,6 +54,52 @@ class DeviceBank {
   }
 }
 
+// Each ear uses its own spectral contour and damped reflection paths.
+// Crossfade complete banks with DeviceCorrection instead of sliding taps.
+class HeadphoneEar {
+  constructor(plan) {
+    this.tone = new DeviceBank(plan)
+    this.taps = plan.taps
+    this.pole = plan.pole
+    this.ring = new Float32Array(Math.ceil(sampleRate * .06))
+    this.reset()
+    this.send = 0
+    this.step = 1 / Math.ceil(sampleRate * .01)
+  }
+  reset() {
+    this.tone.reset()
+    this.ring.fill(0)
+    this.pos = this.low = 0
+    this.send = 1
+  }
+  sample(x) {
+    const ring = this.ring, t = this.taps
+    const dry = this.tone.sample(x, 0)
+    this.low += this.pole * (dry - this.low)
+    if (this.send < 1) this.send = Math.min(1, this.send + this.step)
+    ring[this.pos] = this.send * this.low
+    let y = dry
+    for (let i = 0; i < t.length; i += 2) {
+      const j = this.pos - t[i]
+      y += ring[j < 0 ? j + ring.length : j] * t[i + 1]
+    }
+    if (++this.pos === ring.length) this.pos = 0
+    return y
+  }
+}
+class HeadphonePair {
+  constructor(plan) {
+    this.key = plan.key
+    this.ears = plan.ears.map(ear => new HeadphoneEar(ear))
+  }
+  sample(x, ch) {
+    return this.ears[ch].sample(x)
+  }
+  reset() {
+    for (const ear of this.ears) ear.reset()
+  }
+}
+
 class DeviceCorrection {
   constructor() {
     this.frames = Math.ceil(sampleRate * 0.02)
@@ -62,7 +108,7 @@ class DeviceCorrection {
   }
   configure(plan) {
     if (this.requested?.key === plan?.key) return
-    this.requested = plan ? new DeviceBank(plan) : null
+    this.requested = plan?.ears ? new HeadphonePair(plan) : plan ? new DeviceBank(plan) : null
     if (!this.left) this.start()
   }
   start() {
@@ -186,6 +232,41 @@ class RoomDiffuser {
     return y
   }
 }
+// The reference impulse starts with eight comb arrivals, 23 samples
+// apart between channels, then four diffusion stages. Keep time in seconds
+// across output rates. Allocate only on activation, never per sample.
+class DiffuseChannel {
+  constructor(spread) {
+    const delay = n => new Float32Array(Math.round((n + spread) * sampleRate / 48000))
+    this.lines = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617, 556, 441, 341, 225].map(delay)
+    this.heads = new Uint32Array(12)
+    this.tone = new Float64Array(8)
+  }
+  clear() {
+    for (const line of this.lines) line.fill(0)
+    this.heads.fill(0)
+    this.tone.fill(0)
+  }
+  sample(input, feedback, damping) {
+    const heads = this.heads, low = this.tone
+    let sum = 0
+    for (let i = 0; i < 8; i++) {
+      const line = this.lines[i], pos = heads[i], delayed = line[pos]
+      sum += delayed
+      low[i] = delayed + damping * (low[i] - delayed)
+      line[pos] = input + feedback * low[i]
+      heads[i] = pos + 1 === line.length ? 0 : pos + 1
+    }
+    for (let i = 8; i < 12; i++) {
+      const line = this.lines[i], pos = heads[i], delayed = line[pos]
+      line[pos] = sum + 0.5 * delayed
+      sum = delayed - sum
+      heads[i] = pos + 1 === line.length ? 0 : pos + 1
+    }
+    return sum
+  }
+}
+
 // A four-line feedback delay network. The normalized Hadamard matrix
 // preserves energy, each low-pass and the sub-unity loop gain dissipate it.
 // Changing the room crossfades two fixed geometries instead of resampling a tail.
@@ -209,6 +290,13 @@ class ReflectionTank {
     this.tone.fill(0)
     for (const d of this.diffusers) d.reset()
     this.ramp = 0
+    if (plan?.reference) {
+      this.west ??= new DiffuseChannel(0)
+      this.east ??= new DiffuseChannel(23)
+      this.west.clear()
+      this.east.clear()
+    }
+    this.feedback = plan?.feedback ?? 0
     this.dry = plan?.dry ?? 1
     this.wet = plan?.wet ?? 0
     this.damping = plan?.damping ?? 0
@@ -216,8 +304,9 @@ class ReflectionTank {
   }
   adjust(plan) {
     const p = this.plan
-    if (!p || !plan || p.feedback !== plan.feedback ||
-        !p.delays.every((d, i) => d === plan.delays[i])) return false
+    if (!p || !plan || p.reference !== plan.reference) return false
+    if (!p.reference && (p.feedback !== plan.feedback ||
+        !p.delays.every((d, i) => d === plan.delays[i]))) return false
     this.plan = plan
     this.ramp = Math.round(0.02 * sampleRate)
     return true
@@ -234,7 +323,19 @@ class ReflectionTank {
       this.wet += k * (p.wet - this.wet)
       this.dry += k * (p.dry - this.dry)
       this.damping += k * (p.damping - this.damping)
+      this.feedback += k * (p.feedback - this.feedback)
       this.width += k * (p.width - this.width)
+    }
+    if (p.reference) {
+      if (this.send < 1) this.send = Math.min(1, this.send + this.sendStep)
+      const input = (l + r) * 0.015 * this.send
+      const a = this.west.sample(input, this.feedback, this.damping)
+      const b = this.east.sample(input, this.feedback, this.damping)
+      const mid = 0.5 * (a + b)
+      const side = 0.5 * this.width * (a - b)
+      this.l = l * this.dry + this.wet * (mid + side)
+      this.r = r * this.dry + this.wet * (mid - side)
+      return
     }
     const v = this.tone, n = this.length, i = this.pos
     for (let k = 0; k < 4; k++) {
@@ -386,7 +487,7 @@ const morphKeys = [
   'dynamicPole', 'dynamic', 'agc', 'maxGain', 'target', 'rise', 'fall',
   'compression', 'threshold', 'attack', 'release', 'ceiling', 'trim',
   'knee', 'hysteresis', 'makeup', 'crest', 'adapt', 'autoAttack', 'autoRelease',
-  'dynamicHigh', 'dynamicAttack', 'dynamicRelease', 'dynamicAir', 'balance', 'reference', 'rightDelay', 'wall', 'diffuse'
+  'dynamicHigh', 'dynamicAttack', 'dynamicRelease', 'dynamicAir', 'balance', 'reference', 'rightDelay'
 ]
 class ViperStage {
   constructor() {
@@ -424,9 +525,6 @@ class ViperStage {
     this.depthFar = Math.round(sampleRate * 0.0081)
     this.ear = Math.round(sampleRate * 0.00046)
     this.early = Math.round(sampleRate * 0.0052)
-    this.wall = Math.round(sampleRate * 0.0147)
-    this.shortTap = Math.round(sampleRate * 0.0065)
-    this.longTap = Math.round(sampleRate * 0.0526)
     this.fieldEarly = Math.round(sampleRate * 0.02)
     this.late = Math.round(sampleRate * 0.0179)
     this.fade = Math.ceil(sampleRate * 0.012)
@@ -537,10 +635,6 @@ class ViperStage {
     const t = Math.max(0, (this.liveAge - delay) / this.fade)
     return fallback + (value - fallback) * t * t * (3 - 2 * t)
   }
-  earlyReturn(ring, p) {
-    return p.diffuse * (0.21 * this.tap(this.shortTap, ring) + 0.16 * this.tap(this.longTap, ring)) +
-      p.wall * this.tap(this.wall, ring)
-  }
   // The left direct path stays undelayed. The differential mode can
   // delay the right signal independently of the stereo width stage.
   space(side, mid) {
@@ -591,14 +685,6 @@ class ViperStage {
     }
     // Pair the width control with diffuse lateral reflections. Use only
     // the high-passed difference so folding to mono cancels both returns.
-    if (p.room && p.reference) {
-      // Driver impulses have no output on the opposite channel. Retain
-      // early reflections within each channel without its block latency.
-      const wetMid = this.earlyReturn(this.mid, p)
-      const wetRight = this.earlyReturn(this.right, p)
-      this.reflection = (1 - p.reference) * this.reflection + wetMid
-      lateral = (1 - p.reference) * lateral + wetMid - wetRight
-    }
     if (p.depth) {
       const near = ring[(this.pos + ring.length - this.depthNear) % ring.length]
       const far = ring[(this.pos + ring.length - this.depthFar) % ring.length]
@@ -808,10 +894,58 @@ class LinkedCompressor {
   }
 }
 
-// Waveform-synchronized overlap-add. At unity pitch only the guard adds delay.
+// One stereo ring shared by the modes. Switching read positions with a
+// raised crossfade avoids a pitch glide. Never switch into unwritten audio.
+class ReferenceDelay {
+  constructor() {
+    const length = Math.ceil(sampleRate * 0.22)
+    this.left = new Float32Array(length)
+    this.right = new Float32Array(length)
+    this.fade = Math.ceil(sampleRate * 0.02)
+    this.configure(0, true)
+  }
+  configure(delay, reset) {
+    this.target = Math.max(0, Math.min(this.left.length - 1, delay))
+    if (!reset) return
+    this.left.fill(0)
+    this.right.fill(0)
+    this.pos = this.remaining = this.age = 0
+    this.current = this.next = this.target
+  }
+  process(l, r) {
+    const a = this.left, b = this.right, n = a.length
+    for (let i = 0; i < l.length; i++) {
+      const pos = this.pos
+      a[pos] = l[i]
+      b[pos] = r[i]
+      if (!this.remaining && this.current !== this.target && this.age >= this.target) {
+        this.next = this.target
+        this.remaining = this.fade
+      }
+      if (this.current || this.remaining) {
+        const prev = pos < this.current ? pos + n - this.current : pos - this.current
+        l[i] = a[prev]
+        r[i] = b[prev]
+        if (this.remaining) {
+          const next = pos < this.next ? pos + n - this.next : pos - this.next
+          const t = 1 - --this.remaining / this.fade
+          const w = t * t * (3 - 2 * t)
+          l[i] += (a[next] - l[i]) * w
+          r[i] += (b[next] - r[i]) * w
+          if (!this.remaining) this.current = this.next
+        }
+      }
+      if (this.age < n) this.age++
+      this.pos = pos + 1 === n ? 0 : pos + 1
+    }
+  }
+}
+
+// Waveform-synchronized overlap-add. Reference timing is opt-in.
 class Processor extends AudioWorkletProcessor {
   constructor(options) {
     super()
+    this.alignment = new ReferenceDelay()
     this.guard = new PeakGuard(options?.processorOptions?.lookahead)
     this.compressor = new LinkedCompressor()
     this.morph = new StereoMorph()
@@ -835,14 +969,18 @@ class Processor extends AudioWorkletProcessor {
     this.viper = new ViperStage()
     this.ddc = new DeviceCorrection()
     this.voicing = new DeviceCorrection()
+    this.phones = new DeviceCorrection()
     this.room = new RoomStage()
     this.port.onmessage = ({ data }) => {
       if (data.type === 'ddc') return this.ddc.configure(data.plan)
       if (data.reset) this.ddc.reset()
       this.voicing.configure(data.viper?.bank)
       if (data.reset) this.voicing.reset()
+      this.phones.configure(data.viper?.phones)
+      if (data.reset) this.phones.reset()
       this.room.configure(data.viper?.verb, data.reset)
       this.viper.configure(data.viper, data.reset)
+      this.alignment.configure(data.viper?.padding ?? 0, data.reset)
       this.compressor.configure(data)
       this.morph.configure(data)
       if (data.reset) {
@@ -960,8 +1098,10 @@ class Processor extends AudioWorkletProcessor {
     }
     if (this.ddc.current || this.ddc.left) this.ddc.process(out[0], out[1])
     if (this.voicing.current || this.voicing.left) this.voicing.process(out[0], out[1])
+    if (this.phones.current || this.phones.left) this.phones.process(out[0], out[1])
     if (this.room.left || this.room.current?.plan) this.room.process(out[0], out[1])
     if (this.viper.enabled || this.viper.mix) this.viper.process(out[0], out[1])
+    this.alignment.process(out[0], out[1])
     this.guard.process(out[0], out[1], limiter, this.viper.enabled ? this.viper.params.ceiling : 1)
     return true
   }

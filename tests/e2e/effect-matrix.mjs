@@ -17,7 +17,8 @@ const sweep = process.argv.includes('--sweep')
 if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
 const bassAudit = process.argv.includes('--viper-bass')
 const gainAudit = process.argv.includes('--viper-gain')
-const rack = process.argv.includes('--viper') || bassAudit || gainAudit
+const focus = process.argv.includes('--viper-focus')
+const rack = process.argv.includes('--viper') || bassAudit || gainAudit || focus
 const calibration = process.argv.includes('--ddc')
 assert.ok(!rack || (!calibration && !quickMode()), 'Use --viper alone')
 function quickMode() {
@@ -767,6 +768,35 @@ async function measure() {
         ].includes(c.name)
       )
   }
+  if (focus) {
+    const retained = selected.filter(c => [
+      'viper/tube','viper/dual reverb','viper/mono spatial','viper/speaker priority',
+      'viper/peak ceiling','viper/guard priority','master bypass','return to unity'
+    ].includes(c.name))
+    selected = []
+    const probe = (name, values, wait = 520) => selected.push({
+      name, wait, patch: {viperEnabled:true, viperReference:true, viperTrim:0, viperClarity:0, viperBass:0, ...values}
+    })
+    probe('tube reference',{viperTube:50})
+    probe('tube legacy',{viperTube:50,viperReference:false})
+    for (const viperRoom of ['near','studio','stage','hall','cinema']) {
+      probe('phones/'+viperRoom,{viperRoom})
+      probe('timed/'+viperRoom,{viperRoom,viperLatency:true})
+    }
+    const room = {viperVerb:true,viperDamping:30,viperDry:75,viperReverbWet:40}
+    for (let i = 0; i <= 10; i++)
+      probe('room/'+i,{...room, viperArea:i,viperRoomWidth:i},i >= 8 ? 1500 : 730)
+    probe('dry only',{...room, viperReverbWet:0, viperDry:50},1250)
+    const stack={...room,viperArea:10,viperRoomWidth:10,reverb:30,viperReverbWet:70,viperDry:60}
+    probe('stack/room',{...stack},1600)
+    probe('stack/echo',{...stack,reverb:0,echo:0.35},1500)
+    probe('stack/full',{...stack,echo:0.35,viperRoom:'stage',viperLatency:true},1600)
+    probe('stack/extreme',{...stack,echo:0.6,viperReverbWet:100,viperTrim:6,limiter:true},1600)
+    probe('stack/lower ceiling',{...stack,echo:0.35,viperCeiling:-6},1200)
+    probe('stack/legacy',{...stack,viperReference:false,echo:0.35},1100)
+    probe('stack/recovered',{},1400)
+    selected.push(...retained)
+  }
   const keys = [...new Set(selected.flatMap((c) => Object.keys(c.patch)))]
   const reset = Object.fromEntries(keys.map((k) => [k, initial.prefs[k]]))
   await w.waitForTimeout(380)
@@ -823,6 +853,12 @@ async function measure() {
       'viper/right balance': ear(1) > 10 * ear(0),
       'viper/output boost': near(db, 3),
       'viper/room dry': near(db, state.prefs.viperReference ? 0 : -6.0206),
+      'tube reference': Math.abs(db) < 0.1 && Math.abs(harmonic) < 0.00015,
+      'tube legacy': Math.abs(harmonic) > 0.0003,
+      'dry only': near(db, 0),
+      'viper/dual reverb': response > 1 && m.peak <= 0.841396,
+      'stack/recovered': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.03,
+      'stack/lower ceiling': response > 1 && m.peak <= 0.501188,
       'viper/mono spatial': side < 0.002,
       'viper/dual equalizer': m.peak <= 0.630959 && m.peak > 0.57,
       'viper/shared ceiling': m.peak <= 0.501188 && m.peak > 0.46,
@@ -860,6 +896,13 @@ async function measure() {
       'stack limiter': m.peak <= 0.944061,
       'master bypass': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05
     }
+    if (name.startsWith('timed/')) {
+      const prev = results.at(-1)
+      checks[name] = prev?.name === name.replace('timed/', 'phones/') &&
+        Math.abs(prev.db - db) < tolerance && Math.abs(prev.side - side) < 0.04
+    }
+    if (name.startsWith('stack/') && !(name in checks))
+      checks[name] = m.peak <= 0.841396 && response > 1
     const ok =
       Number.isFinite(response + db + side) &&
       m.peak <= 1.000001 &&
@@ -934,7 +977,7 @@ try {
               : rack
                 ? gainAudit
                   ? '-viper-gain'
-                  : '-viper'
+                  : focus ? '-viper-focus' : '-viper'
                 : quick
                   ? '-quick'
                   : '') +

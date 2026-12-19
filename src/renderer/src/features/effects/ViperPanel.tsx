@@ -164,6 +164,7 @@ export function ViperPanel(props: Props) {
                 const values = {
                   ...preset,
                   viperReference: p.viperReference,
+                  viperLatency: p.viperLatency,
                   viperDry: p.viperReference ? preset.viperDry : preset.viperDry * 2
                 }
                 const picked = Object.entries(values).every(([k, v]) =>

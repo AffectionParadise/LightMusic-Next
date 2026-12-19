@@ -171,25 +171,107 @@ function referenceResponse(p: ViperSettings & { mono: boolean }, rate: number, c
     filter(730, -(0.95 * x + p.viperCrossfeed * 0.011), 'high')
     c.push(...rolloff(rate, 14600, x))
   }
-  if (p.viperRoom !== 'off' && !p.mono && !p.viperSpeaker) {
-    const large = p.viperRoom === 'stage' || p.viperRoom === 'hall'
-    if (large) {
-      filter(800, -3.5, 'high')
-      filter(1060, -2.2, 'bell', 1.9)
-      filter(3100, 5.5, 'bell', 2)
-      filter(6750, -9, 'bell', 1.25)
-      filter(10200, -4, 'bell', 2)
-      filter(12500, 3.5, 'bell', 2)
-    } else if (p.viperRoom === 'cinema') {
-      filter(200, -3, 'high')
-      filter(460, -3, 'bell', 1.5)
-      filter(1080, 5, 'bell', 1.6)
-      c.push(...rolloff(rate, 16800))
-      filter(3100, 2.5, 'bell', 1.8)
-    } else if (p.viperRoom === 'studio') trim -= 1
-    else filter(4200, 1.8, 'bell', 1.3)
-  }
   return trim
+}
+
+// Independent, low-order fits to the left and right magnitude envelopes.
+// Triples are Hz, dB and Q. Pairs are synthetic path lengths (48 kHz
+// samples) and signed return levels. No driver kernels are embedded.
+type Ear = { gain: number; bands: number[]; taps: number[] }
+const headphoneFits: Record<string, Ear[]> = {
+  near: [
+    {
+      gain: 0.3,
+      bands: [
+        7551, -9, 4.8, 63, -5.6, 6.5, 2670, 2.6, 0.95, 33, 3.5, 6.5, 14254, 2.7, 2.1, 265, 1.7, 2.1, 1335,
+        -2.7, 3.2, 8980, -3.3, 6.5, 111, -1.8, 6.5
+      ],
+      taps: [813, -0.04, 1354, -0.08, 1975, 0.04, 2700, -0.04]
+    },
+    {
+      gain: 0.1,
+      bands: [
+        7551, -8.6, 3.2, 63, -6.7, 6.5, 31, 4.2, 6.5, 3364, 2.2, 0.65, 14254, 3.4, 2.1, 44, 3.9, 6.5, 250,
+        1.8, 1.4, 111, -2.6, 6.5, 1414, -2.1, 3.2
+      ],
+      taps: [541, 0.14, 1020, -0.05, 1930, -0.04, 2500, 0.04]
+    }
+  ],
+  studio: [
+    { gain: -0.55, bands: [], taps: [705, 0.39] },
+    { gain: -0.55, bands: [], taps: [705, -0.39] }
+  ],
+  stage: [
+    {
+      gain: -2.6,
+      bands: [
+        1587, -7.2, 1.4, 79, 3.6, 0.42, 6727, -6.8, 2.1, 4000, 5.5, 2.1, 20159, -7.2, 2.1, 26, 4.9, 3.2,
+        10679, -5.9, 6.5, 167, 4.6, 6.5, 70, -2.9, 3.2
+      ],
+      taps: [308, -0.17, 718, 0.105, 1242, 0.115, 1846, -0.075, 2590, 0.05]
+    },
+    {
+      gain: -2.1,
+      bands: [
+        79, 5, 0.95, 6727, -8.2, 6.5, 1682, -5.8, 1.4, 3775, 4.2, 1.4, 10679, -7.5, 3.2, 20159, -5.5, 1.4,
+        12699, 5.7, 3.2, 236, 3.7, 6.5, 5993, -6.3, 6.5
+      ],
+      taps: [263, 0.16, 610, -0.13, 1158, -0.11, 1803, 0.084, 2449, -0.055]
+    }
+  ],
+  hall: [
+    {
+      gain: -2.3,
+      bands: [
+        1498, -8.6, 2.1, 140, 3, 0.42, 7127, -5.2, 2.1, 4238, 6, 3.2, 10679, -9, 4.8, 26, 5.5, 2.1, 20159,
+        -6.5, 2.1, 12699, 5.4, 3.2, 6350, -2.8, 3.2
+      ],
+      taps: [308, -0.105, 817, 0.09, 1118, 0.085, 1703, -0.068, 2749, 0.055]
+    },
+    {
+      gain: -2.1,
+      bands: [
+        1587, -7.8, 2.1, 88, 3.6, 0.42, 6727, -9.2, 4.8, 4000, 4.9, 2.1, 10679, -6, 4.8, 20159, -5.9, 1.4,
+        12699, 6.5, 3.2, 5993, -3.6, 6.5, 11314, -5.7, 6.5
+      ],
+      taps: [263, 0.09, 610, -0.084, 1141, 0.085, 1747, -0.08, 2563, 0.056]
+    }
+  ],
+  cinema: [
+    {
+      gain: -3,
+      bands: [
+        118, 3.9, 0.42, 6727, -7.3, 2.1, 20159, -8.2, 0.95, 1587, -3.4, 0.95, 420, 4.5, 6.5, 315, -5.5, 6.5,
+        3564, 2.5, 1.4, 11314, -8.2, 6.5, 12699, 6.5, 4.8
+      ],
+      taps: [358, -0.18, 796, -0.135, 1235, 0.12, 1824, 0.11, 2527, -0.067]
+    },
+    {
+      gain: -2.1,
+      bands: [
+        70, 7, 2.1, 8000, -6.2, 0.95, 1414, -10.4, 6.5, 223, 7, 6.5, 20159, -6.8, 1.4, 2119, -4.4, 6.5, 250,
+        -4.7, 6.5, 4490, 4.4, 6.5, 1587, 4.2, 6.5
+      ],
+      taps: [313, 0.2, 665, -0.16, 1191, 0.118, 1830, 0.105, 2478, -0.06]
+    }
+  ]
+}
+function headphonePlan(name: string, rate: number) {
+  const ears = headphoneFits[name]?.map(({ gain, bands, taps }) => {
+    const coefficients: number[] = []
+    for (let i = 0; i < bands.length; i += 3) {
+      if (bands[i] < rate * 0.44)
+        coefficients.push(...tone(rate, bands[i], bands[i + 1], 'bell', bands[i + 2]))
+    }
+    const pole = name === 'studio' ? 0.6 : 0.72
+    return {
+      gain: 10 ** (gain / 20),
+      coefficients,
+      pole: 1 - (1 - pole) ** (48000 / rate),
+      taps: taps.map((v, i) => (i % 2 ? v : Math.max(1, Math.round((v * rate) / 48000))))
+    }
+  })
+  return ears && { ears, key: name + ':' + rate }
 }
 
 // The optional graphic EQ gets its own state. Crossfade whole banks on
@@ -218,6 +300,15 @@ function voicing(p: ViperSettings & { mono: boolean }, rate: number) {
 
 function roomPlan(p: ViperSettings, rate: number, mono: boolean) {
   if (!p.viperVerb) return null
+  if (p.viperReference)
+    return {
+      reference: true,
+      feedback: 0.7 + 0.028 * p.viperArea,
+      damping: 0.004 * p.viperDamping,
+      width: mono ? 0 : p.viperRoomWidth / 10,
+      wet: 0.03 * p.viperReverbWet,
+      dry: p.viperDry / 50
+    }
   const area = roomAreas[Math.round(p.viperArea)],
     width = roomWidths[Math.round(p.viperRoomWidth)]
   // Derive the mean path length and the early arrival spread separately.
@@ -232,14 +323,31 @@ function roomPlan(p: ViperSettings, rate: number, mono: boolean) {
   return {
     delays,
     damping,
-    feedback: p.viperReference ? 0.63 + (0.24 * p.viperArea) / 10 : 0.54 + 0.29 * Math.sqrt(area / 1200),
+    feedback: 0.54 + 0.29 * Math.sqrt(area / 1200),
     width: mono ? 0 : 0.48 + spread * 0.52,
-    wet: (p.viperReverbWet / 100) * (p.viperReference ? 2.5 + 0.09 * p.viperArea : 1),
-    dry: p.viperDry / (p.viperReference ? 50 : 100)
+    wet: p.viperReverbWet / 100,
+    dry: p.viperDry / 100
   }
 }
 
-export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
+// Optional matching of the measured 48 kHz direct peak. The shared
+// 128-frame guard already supplies part of the driver's base latency.
+// Pure bass, EQ and headphone processing add independent delays.
+function referenceDelay(p: ViperSettings, rate: number, phones: boolean) {
+  const vhs = p.viperRoom === 'near' ? 3712 : p.viperRoom === 'studio' ? 4607 : 3584
+  const frames =
+    255 +
+    (p.viperEq ? 256 : 0) +
+    (phones ? vhs : 0) +
+    (p.viperBassMode === 'pure' && p.viperBass ? 1055 : 0) +
+    (p.viperImpulse && p.viperWet === 100 ? 3584 : 0)
+  return Math.max(0, Math.round((frames * rate) / 48000) - 128)
+}
+
+export function viperPlan(
+  p: ViperSettings & { mono: boolean; reverb?: number; echo?: number },
+  rate: number
+) {
   if (!p.viperEnabled) return null
   const reference = !!p.viperReference
   const spatial = (x: number) => (p.mono ? 0 : x)
@@ -252,9 +360,15 @@ export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
         ? Math.min(0.36, p.viperCrossfeed * 0.005 + 0.08 * Math.min(1, p.viperCrossfeed / 30))
         : p.viperCrossfeed * 0.003
   )
+  const padding = reference && p.viperLatency ? referenceDelay(p, rate, !!room) : 0
   const balance = spatial(p.viperBalance / 100)
   const bank = voicing(p, rate)
   const verb = roomPlan(p, rate, p.mono)
+  // Both wet buses are in series. Reserve headroom before the shared
+  // peak guard instead of letting feedback repeatedly drive the ceiling.
+  const layers = (p.reverb ?? 0) / 75 + (p.echo ?? 0)
+  const stacked = !!verb && verb.wet > 0 && layers > 0
+  const reserve = stacked ? Math.min(10, 20 * Math.log10(1 + layers * verb.wet * 0.72)) : 0
   const width = spatial(p.viperSurround * 0.004)
   // The nine panel positions pair widths 120…200 with depths 200…800.
   // Keep continuous control below the first pair, down to true bypass.
@@ -263,6 +377,7 @@ export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
   const center = spatial(p.viperCenter)
   const monoBass = spatial(p.viperMonoBass / 100)
   if (!(
+    padding ||
     bank ||
     verb ||
     balance ||
@@ -300,7 +415,9 @@ export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
     : p.viperMakeup
   return {
     ...viperFilters(p, rate),
+    padding,
     bank,
+    phones: room && reference ? headphonePlan(p.viperRoom, rate) : null,
     verb,
     reference: Number(reference),
     rightDelay: reference ? spatial(Math.min(1, p.viperSurround / 50)) : 0,
@@ -319,15 +436,16 @@ export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
     detail: p.viperClarityMode === 'xhifi' ? p.viperClarity / 8 : 0,
     exciter: p.viperExciter / (reference ? 1750 : 100),
     ozone: !reference && p.viperClarityMode === 'ozone' ? p.viperClarity / 16 : 0,
-    tube: (p.viperTube / 100) * (reference ? 0.06 + 0.94 * Math.max(0, p.viperTube / 50 - 1) : 1),
+    // The panel's nominal on position measures as dry in 2.3.4. Keep
+    // adjustable saturation above it with a continuous knee.
+    tube:
+      (p.viperTube / 100) * (reference ? 0.0005 + 0.9995 * Math.max(0, p.viperTube / 50 - 1) ** 1.25 : 1),
     analog: p.viperAnalog / 100,
     cross,
     width: reference ? Math.max(0, width - 0.2) * 0.5 : width,
     field,
     depth,
-    room,
-    wall: reference && room ? (p.viperRoom === 'studio' ? 0.23 : room * 0.15) : 0,
-    diffuse: reference && room && p.viperRoom !== 'studio' ? Math.min(1, room * 1.4) : 0,
+    room: reference ? 0 : room,
     monoBass,
     center: (linear(center) - 1) * (reference && field ? 0.13 : 1),
     delay: (p.viperDelay * rate) / 1000,
@@ -363,7 +481,7 @@ export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
     threshold: p.viperThreshold,
     attack: time(p.viperAttack),
     release: time(p.viperRelease),
-    ceiling: linear(p.viperCeiling),
-    trim: linear(p.viperTrim)
+    ceiling: linear(stacked ? Math.min(-1.5, p.viperCeiling) : p.viperCeiling),
+    trim: linear(p.viperTrim - reserve)
   }
 }
