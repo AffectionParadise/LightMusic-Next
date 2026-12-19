@@ -1,12 +1,13 @@
 /* Space for every group including optional processing panels. */
 .effects .studio-tabs {
-  padding-inline: 20px;
-  gap: 8px;
-  justify-content: space-between;
+  padding-inline: 16px;
+  gap: 4px;
+  justify-content: flex-start;
   flex-wrap: wrap;
   row-gap: 0;
 }
 .effects .studio-tabs button {
+  padding-inline: 7px;
   font-size: 14px;
   gap: 6px;
   flex-shrink: 0;
@@ -258,11 +259,11 @@
 }
 @media (max-width: 965px) {
   .effects .studio-tabs {
-    padding-inline: 14px;
-    gap: 6px;
-    row-gap: 0;
+    padding-inline: 12px;
+    gap: 0 3px;
   }
   .effects .studio-tabs button {
+    padding-inline: 5px;
     font-size: 13px;
     gap: 4px;
   }
