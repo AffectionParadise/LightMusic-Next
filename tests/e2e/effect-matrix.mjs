@@ -1,0 +1,556 @@
+// Run with node tests/e2e/effect-matrix.mjs browser|shared|exclusive wav|pcm|hls
+// A live, muted sweep. Native captures are silenced before the real sink.
+// The exclusive run briefly owns the configured default playback device.
+import { _electron as electron } from 'playwright'
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve, join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { eqPresets } from '../../src/shared/eqPresets.ts'
+import { scenes, devices } from '../../src/shared/listening.ts'
+const output = process.argv[2] || 'browser',
+  format = process.argv[3] || 'wav'
+assert.ok(['browser', 'shared', 'exclusive'].includes(output) && ['wav', 'pcm', 'hls'].includes(format))
+const quick = process.argv.includes('--quick')
+const scratch = resolve('.scratch/runs/effect-matrix')
+mkdirSync(scratch, { recursive: true })
+const profile = mkdtempDisposableSync(join(scratch, 'profile-'))
+const dir = profile.path
+const id = 'd'.repeat(64),
+  rate = 48000,
+  duration = quick ? 20 : 120
+const tones = [60, 120, 250, 500, 1000, 2000, 3000, 4000, 8000, 12000, 16000, 5200, 4300, 2330]
+function fixture() {
+  // One cycle is repeated exactly. Stereo side energy is distinct from center content.
+  const block = Buffer.alloc(4800 * 4)
+  for (let i = 0; i < 4800; i++)
+    for (let ch = 0; ch < 2; ch++) {
+      const s = tones.reduce(
+        (s, f, k) =>
+          s +
+          (k === 0 || k === 4 ? 0.095 : f === 5200 ? 0.085 : 0.034) *
+            Math.sin(
+              (2 * Math.PI * i * f) / rate + 0.51 * k * k + (ch && (k % 3 === 1 || f === 4300) ? 1.48 : 0)
+            ),
+        0
+      )
+      block.writeInt16LE(Math.round(32767 * s), 4 * i + ch * 2)
+    }
+  const file = Buffer.alloc(44 + duration * rate * 4)
+  file.write('RIFF')
+  file.writeUInt32LE(file.length - 8, 4)
+  file.write('WAVEfmt ', 8)
+  file.writeUInt32LE(16, 16)
+  file.writeUInt16LE(1, 20)
+  file.writeUInt16LE(2, 22)
+  file.writeUInt32LE(rate, 24)
+  file.writeUInt32LE(rate * 4, 28)
+  file.writeUInt16LE(4, 32)
+  file.writeUInt16LE(16, 34)
+  file.write('data', 36)
+  file.writeUInt32LE(file.length - 44, 40)
+  file.fill(block, 44)
+  // Last eight seconds are percussive. Punch should react to attacks,
+  // without imposing a static EQ change on the sustained test signal.
+  const bursts = Buffer.from(block)
+  for (let i = 0; i < 4800; i++) {
+    const gain = 0.08 + 1.35 * Math.exp(-i / 530)
+    for (const p of [4 * i, 4 * i + 2]) bursts.writeInt16LE(Math.round(block.readInt16LE(p) * gain), p)
+  }
+  file.fill(bursts, 44 + (duration - 8) * rate * 4)
+  writeFileSync(join(dir, 'tone.wav'), file)
+  if (format === 'wav') return 'tone.wav'
+  const gst = resolve('resources/gstreamer'),
+    bin = join(gst, 'bin')
+  const convert = (extra) =>
+    execFileSync(
+      join(bin, 'gst-launch-1.0.exe'),
+      [
+        '-q',
+        'filesrc',
+        'location=tone.wav',
+        '!',
+        'wavparse',
+        '!',
+        'audioconvert',
+        '!',
+        ...extra.split(' ')
+      ],
+      {
+        windowsHide: true,
+        cwd: dir,
+        timeout: 35000,
+        env: {
+          ...process.env,
+          PATH: bin + ';' + process.env.PATH,
+          GST_PLUGIN_SYSTEM_PATH: join(gst, 'lib/gstreamer-1.0'),
+          GST_PLUGIN_PATH: '',
+          GST_REGISTRY_FORK: 'no',
+          GST_REGISTRY: join(dir, 'gen.bin')
+        }
+      }
+    )
+  if (format === 'pcm') {
+    convert('aiffmux ! filesink location=tone.aiff')
+    return 'tone.aiff'
+  }
+  convert(
+    'avenc_aac bitrate=256000 ! aacparse ! mp4mux fragment-duration=1000 ! filesink location=tone.mp4'
+  )
+  const data = readFileSync(join(dir, 'tone.mp4')),
+    cuts = []
+  for (let i = 0; i + 8 <= data.length;) {
+    const size = data.readUInt32BE(i)
+    assert.ok(size >= 8)
+    if (data.toString('ascii', i + 4, i + 8) === 'moof') cuts.push(i)
+    i += size
+  }
+  assert.ok(cuts.length >= 10)
+  writeFileSync(join(dir, 'init.mp4'), data.subarray(0, cuts[0]))
+  const lines = [
+    '#EXTM3U',
+    '#EXT-X-VERSION:7',
+    '#EXT-X-TARGETDURATION:2',
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    '#EXT-X-MAP:URI="init.mp4"'
+  ]
+  const part = (46 * 1024) / rate
+  for (const [i, start] of cuts.entries()) {
+    const name = i + '.m4s'
+    writeFileSync(join(dir, name), data.subarray(start, cuts[i + 1]))
+    lines.push('#EXTINF:' + (i === cuts.length - 1 ? duration + 1024 / rate - part * i : part) + ',', name)
+  }
+  writeFileSync(join(dir, 'tone.m3u8'), [...lines, '#EXT-X-ENDLIST', ''].join('\n'))
+  return 'tone.m3u8'
+}
+const filename = fixture()
+const track = {
+  id,
+  filename,
+  path: join(dir, filename),
+  format: filename.split('.')[1].toUpperCase(),
+  video: false,
+  title: 'PCM audit',
+  artist: 'Synthetic',
+  duration: format === 'hls' ? 0 : duration,
+  replayGain: -6,
+  albumGain: -3,
+  qualityChecked: true
+}
+writeFileSync(
+  join(dir, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    data: { [id]: track },
+    lists: [{ id: 'local', kind: 'local', title: 'Local', ids: [id] }],
+    queue: [{ id, key: 'test' }],
+    current: 'test',
+    prefs: {
+      output,
+      autoResume: false,
+      volume: 1,
+      videoVolume: 1,
+      autoCheckUpdates: false,
+      reduce: true,
+      onlineLyrics: false,
+      skipFailed: false,
+      transcodeFallback: true,
+      autoSwitch: false,
+      transition: 'normal',
+      suggest: false,
+      hotSearch: false
+    }
+  })
+)
+const env = {
+  ...process.env,
+  LIGHTMUSIC_PROFILE: dir,
+  LIGHTMUSIC_TEST_WINDOWS: 'hidden',
+  LIGHTMUSIC_TEST_OUTPUT: '1'
+}
+delete env.ELECTRON_RUN_AS_NODE
+const results = [],
+  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+try {
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(16000)
+  const native = output !== 'browser'
+  // The injected probe only reads the end of the graph. No DSP is simulated.
+  if (native)
+    await app.evaluate(({ ipcMain }) => {
+      globalThis.samples = []
+      ipcMain.prependListener('pcm', (_e, token, rate, bytes) => {
+        globalThis.samples.push(
+          new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4).slice()
+        )
+        bytes.fill(0)
+        globalThis.rate = rate
+        if (globalThis.samples.length > 32) globalThis.samples.shift()
+      })
+    })
+  await w.addInitScript(() => {
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode && this instanceof GainNode && !window.analyzers) {
+        const ctx = this.context
+        const splitter = ctx.createChannelSplitter(2)
+        connect.call(this, splitter)
+        window.analyzers = [0, 1].map((ch) => {
+          const m = ctx.createAnalyser()
+          m.fftSize = 8192
+          connect.call(splitter, m, ch)
+          return m
+        })
+      }
+      return connect.call(this, to, ...rest)
+    }
+    const media = AudioContext.prototype.createMediaElementSource
+    AudioContext.prototype.createMediaElementSource = function (el) {
+      ;(window.players ??= []).push(el)
+      return media.call(this, el)
+    }
+  })
+  if (format === 'pcm')
+    await w.addInitScript(() => {
+      // Some Chromium builds decode AIFF. Fail only the first media URL to
+      // exercise the application's real GStreamer conversion and PCM replay.
+      const proto = HTMLMediaElement.prototype
+      const src = Object.getOwnPropertyDescriptor(proto, 'src')
+      Object.defineProperty(proto, 'src', {
+        ...src,
+        set(value) {
+          src.set.call(this, String(value).startsWith('light://media/') ? 'data:audio/wav,invalid' : value)
+        }
+      })
+    })
+  await w.reload()
+  await w.locator('main').waitFor()
+  const read = () => w.evaluate(() => window.light.initial())
+  const send = (c) => w.evaluate((c) => window.light.send(c), c)
+  await send({ type: 'play', ids: [id] })
+  for (let i = 0; i < 240; i++) {
+    const state = await read()
+    if (
+      state.error ||
+      state.outputFallback ||
+      ((!native || state.outputInfo) &&
+        (await w.evaluate(() => window.players?.some((el) => el.currentTime > 0.45 && !el.paused))))
+    )
+      break
+    await w.waitForTimeout(60)
+  }
+  const initial = await read()
+  assert.ok(
+    initial.playing && !initial.error && !initial.outputFallback && initial.prefs.output === output,
+    JSON.stringify([initial.error, initial.outputInfo, initial.outputFallback])
+  )
+  if (native) assert.match(initial.outputInfo, /WASAPI/)
+  const src = await w.evaluate(() =>
+    window.players
+      .find((el) => !el.paused)
+      ?.currentSrc.split('/')
+      .slice(0, 3)
+      .join('/')
+  )
+  if (format === 'pcm') assert.equal(src, 'light://pcm')
+  else if (format === 'wav') assert.equal(src, 'light://media')
+  else assert.ok(src.startsWith('blob:') || src.startsWith('light://hls'), src)
+  console.log('ROUTE', format, output, initial.outputInfo || 'Web Audio', src)
+  const capture = async () => {
+    let samples
+    if (native)
+      samples = await app.evaluate(() => [
+        globalThis.rate,
+        Array.from(Float32Array.from(globalThis.samples.slice(-14).flatMap((a) => Array.from(a))))
+      ])
+    else
+      samples = await w.evaluate(() => {
+        const [l, r] = window.analyzers.map((a) => {
+          const buf = new Float32Array(8192)
+          a.getFloatTimeDomainData(buf)
+          return buf
+        })
+        return [
+          window.analyzers[0].context.sampleRate,
+          Array.from({ length: 2 * l.length }, (_, i) => (i % 2 ? r[i >> 1] : l[i >> 1]))
+        ]
+      })
+    const [hz, raw] = samples,
+      n = Math.round(hz / 10)
+    assert.ok(raw.length >= 2 * n)
+    const x = raw.slice(-2 * n)
+    let peak = 0,
+      energy = 0,
+      side = 0
+    for (let i = 0; i < x.length; i += 2) {
+      peak = Math.max(peak, Math.abs(x[i]), Math.abs(x[i + 1]))
+      energy += x[i] ** 2 + x[i + 1] ** 2
+      side += (x[i] - x[i + 1]) ** 2
+    }
+    const bands = [0, 1].flatMap((ch) =>
+      [...tones, 10400].map((f) => {
+        const co = Math.cos((2 * Math.PI * f) / hz),
+          si = Math.sin((2 * Math.PI * f) / hz)
+        let a = 0,
+          b = 0
+        for (let i = ch; i < x.length; i += 2) {
+          const t = a * co - b * si + x[i]
+          b = b * co + a * si
+          a = t
+        }
+        return (Math.hypot(a, b) * 2) / n
+      })
+    )
+    // The exciter generates the second harmonic of the isolated 5.2 kHz tone.
+    const harmonic = Math.max(bands[tones.length], bands.at(-1))
+    bands.pop()
+    bands.splice(tones.length, 1)
+    return { hz, peak, harmonic, rms: Math.sqrt(energy / (2 * n)), side: Math.sqrt(side / n), bands }
+  }
+
+  const cases = []
+  const add = (name, patch, wait = 250) => cases.push({ name, patch, wait })
+  const hot = {
+    eq: Array(10).fill(10),
+    stereo: 75,
+    fir: true,
+    taps: [1.8, 1.5, 1.2],
+    reverb: 30,
+    subBass: 85,
+    punch: 80
+  }
+  if (!quick) {
+    for (const e of eqPresets.slice(1)) add('eq/' + e.id, { eq: e.gains })
+    add('parametric', { parametric: true, centers: [60, 250, 1000, 4000, 12000], peaks: [-4, 5, 3, -6, 3] })
+    add('pitch', { pitch: 5 }, 470)
+    const speed = initial.tracks[id].video ? 'videoSpeed' : 'speed'
+    add('tape', { tape: true, [speed]: 1.25 }, 580)
+    add('flat EQ', { eq: eqPresets[0].gains }, 550)
+    add('pan', { pan: -0.75 }, 390)
+    add('mono', { mono: true })
+    add('width', { stereo: 85 })
+    add('center cancellation', { karaoke: 70 })
+    add('high-pass', { high: 800 })
+    add('low-pass', { low: 1400 })
+    add('FIR', { fir: true, taps: [0.5, 0.5] })
+    add('compress', { compress: true, threshold: -30, ratio: 6 }, 480)
+    add('track gain', { replay: true, albumGain: false }, 850)
+    add('album gain', { replay: true, albumGain: true })
+    if ('smartGain' in initial.prefs) add('smart gain', { replay: true, smartGain: true })
+    for (const key of ['fidelity', 'subBass', 'surround']) add('control/' + key, { [key]: 100 }, 420)
+    for (const e of scenes.slice(1)) add('scene/' + e.id, e.patch, e.id === 'hall' ? 520 : 360)
+    for (const e of devices.slice(1)) add('device/' + e.id, { deviceVoice: e.id })
+    for (const side of [0, 1])
+      add(side ? 'right ear' : 'left ear', {
+        earEnabled: true,
+        earCurve: Array.from({ length: 12 }, (_, i) => (Math.floor(i / 6) === side ? 3 : 0))
+      })
+    if ('viperEnabled' in initial.prefs) {
+      const v = await import('../../src/shared/viper.ts')
+      const color = (name, patch) =>
+        add(
+          'viper/' + name,
+          { viperEnabled: true, viperTrim: 0, viperBass: 0, viperClarity: 0, ...patch },
+          370
+        )
+      for (const cfg of v.viperProfiles) add('profile/' + cfg.en, cfg.values, 400)
+      for (const mode of v.viperModes?.viperBassMode ?? v.bassModes)
+        color('bass-' + mode, { viperBassMode: mode, viperBass: 7 })
+      for (const mode of v.viperModes?.viperClarityMode ?? v.clarityModes)
+        color('clarity-' + mode, { viperClarityMode: mode, viperClarity: 6 })
+      color('tube', { viperTube: 95 })
+      color('crossfeed', { viperCrossfeed: 90 })
+      color('space', { viperSurround: 85, viperDelay: 7 })
+      color('trim', { viperTrim: -7 })
+      if ('viperAnalog' in initial.prefs) {
+        for (const k of ['viperAnalog', 'viperExciter', 'viperField', 'viperMonoBass'])
+          color(k, { [k]: 95 })
+        color('auto gain', { viperAgc: 100, viperTarget: -12 })
+        color('peak ceiling', { viperCeiling: -12 })
+        if ('viperImpulse' in initial.prefs) {
+          // A two-tap, stereo WAV stored in this run's isolated IR library.
+          const impulse = readFileSync(join(dir, 'tone.wav')).subarray(0, 44 + 4096)
+          impulse.writeUInt32LE(impulse.length - 8, 4)
+          impulse.writeUInt32LE(impulse.length - 44, 40)
+          impulse.fill(0, 44)
+          for (const ch of [0, 2]) {
+            impulse.writeInt16LE(26000, 44 + ch)
+            impulse.writeInt16LE(15000, 44 + 4 * 13 + ch)
+          }
+          const id = await w.evaluate(async (raw) => {
+            const bytes = Uint8Array.from(raw).buffer
+            const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
+              b.toString(16).padStart(2, '0')
+            ).join('')
+            const db = await new Promise((resolve, reject) => {
+              const open = indexedDB.open('lightmusic-impulses', 1)
+              open.onupgradeneeded = () => {
+                open.result.createObjectStore('list', { keyPath: 'id' })
+                open.result.createObjectStore('samples')
+              }
+              open.onsuccess = () => resolve(open.result)
+              open.onerror = () => reject(open.error)
+            })
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction('samples', 'readwrite')
+              tx.objectStore('samples').put(bytes, id)
+              tx.oncomplete = resolve
+              tx.onabort = () => reject(tx.error)
+            })
+            db.close()
+            return id
+          }, Array.from(impulse))
+          color('convolver', { viperImpulse: id, viperWet: 100 })
+          color('convolver half', { viperImpulse: id, viperWet: 50 })
+        }
+        color('center', { viperCenter: -5 })
+        color('FET', { viperFet: true, viperThreshold: -34 })
+        for (const viperRoom of ['studio', 'hall', 'cinema']) color(viperRoom, { viperRoom })
+        for (const viperMonitor of ['buds', 'phones', 'speaker'])
+          color(viperMonitor, { viperMonitor, viperDynamic: 90 })
+      }
+    }
+    add('echo', { echo: 0.4, echoDelay: 219, echoFeedback: 30 }, 830)
+    add('reverb', { reverb: 35, room: 70, reverbFeedback: 40 }, 640)
+  }
+  if ('viperEnabled' in initial.prefs)
+    add(
+      'stack enhanced',
+      {
+        ...hot,
+        viperEnabled: true,
+        viperBass: 9,
+        viperClarity: 5,
+        viperTrim: 0,
+        viperTube: 20,
+        limiter: true
+      },
+      650
+    )
+  add('FIR overload', { fir: true, taps: [5, 5, 4], stereo: 100 }, 520)
+  add('FIR limiter', { fir: true, taps: [5, 5, 4], stereo: 100, limiter: true }, 500)
+  add('stack', hot, 500)
+  add('stack limiter', { ...hot, limiter: true }, 500)
+  add('master bypass', { ...hot, effectsOn: false }, 970)
+  const keys = [...new Set(cases.flatMap((c) => Object.keys(c.patch)))]
+  const reset = Object.fromEntries(keys.map((k) => [k, initial.prefs[k]]))
+  await w.waitForTimeout(380)
+  let flat = await capture()
+  console.log('meter', flat.rms)
+  assert.ok(flat.rms > 0.02, JSON.stringify(flat))
+  const failed = []
+  const compare = async ({ name, patch, wait }) => {
+    await send({ type: 'settings', patch: { ...reset, ...patch } })
+    await w.waitForTimeout(wait)
+    const state = await read()
+    assert.ok(
+      !state.outputFallback && state.playing && !state.error && state.prefs.output === output,
+      JSON.stringify([name, state.error, state.outputInfo, state.time])
+    )
+    for (const [k, v] of Object.entries(patch)) assert.deepEqual(state.prefs[k], v, name + ' ' + k)
+    const m = await capture()
+    const response = Math.max(
+      ...m.bands.map((x, i) => Math.abs(20 * Math.log10((x + 1e-5) / (flat.bands[i] + 1e-5))))
+    )
+    const db = 20 * Math.log10(m.rms / flat.rms)
+    const side = m.side / flat.side
+    const harmonic = m.harmonic - flat.harmonic
+    const row = {
+      name,
+      peak: m.peak,
+      db,
+      response,
+      side,
+      harmonic,
+      rate: m.hz,
+      route: state.outputInfo || 'Web Audio'
+    }
+    const tolerance = format === 'hls' ? 0.22 : 0.1
+    const near = (a, b) => Math.abs(a - b) < tolerance
+    const ear = (ch) =>
+      m.bands.slice(tones.length * ch, tones.length * (ch + 1)).reduce((s, x) => s + x * x, 0)
+    const checks = {
+      'control/punch': db > 0.75 && m.peak > flat.peak * 1.05,
+      'burst flat': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05,
+      'viper/viperExciter': harmonic > 0.001,
+      'viper/peak ceiling': m.peak <= 0.252 && m.peak > 0.15,
+      'viper/trim': near(db, -7),
+      'viper/auto gain': db > 0.6,
+      'track gain': near(db, -6),
+      'album gain': near(db, -3),
+      'left ear': ear(0) > 1.35 * ear(1),
+      'right ear': ear(1) > 1.35 * ear(0),
+      pan: ear(0) > 2 * ear(1),
+      mono: side < 0.002,
+      width: Math.abs(side - 1.85) < 0.05,
+      'center cancellation': db < -3 && Math.abs(side - 1) < 0.05,
+      tape: response > 14,
+      pitch: response > 10,
+      'flat EQ': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05,
+      compress: db < -2,
+      'stack enhanced': m.peak <= 0.944061 && db < 12,
+      'FIR overload': m.peak > 0.97,
+      'FIR limiter': m.peak <= 0.944061 && m.peak > 0.9,
+      'stack limiter': m.peak <= 0.944061,
+      'master bypass': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05
+    }
+    const ok =
+      Number.isFinite(response + db + side) &&
+      m.peak <= 1.000001 &&
+      m.rms > 0.0001 &&
+      (checks[name] ?? (response > 0.55 || Math.abs(side - 1) > 0.04))
+    row.ok = ok
+    results.push(row)
+    if (!ok) failed.push(name)
+    if (!ok || name.startsWith('stack') || name.startsWith('FIR ') || name === 'master bypass')
+      console.log(
+        name,
+        'peak',
+        m.peak.toFixed(3),
+        'gain',
+        db.toFixed(2),
+        'max delta',
+        response.toFixed(2),
+        'side',
+        side.toFixed(2),
+        'harmonic',
+        harmonic.toFixed(5)
+      )
+  }
+  for (const c of cases) await compare(c)
+  await send({ type: 'settings', patch: reset })
+  await send({ type: 'seek', session: (await read()).session, time: duration - 6 })
+  for (let i = 0; i < 75; i++) {
+    if (
+      await w.evaluate(
+        (time) => window.players.some((el) => !el.paused && !el.seeking && el.currentTime > time),
+        duration - 5.5
+      )
+    )
+      break
+    await w.waitForTimeout(50)
+  }
+  const steady = flat
+  flat = await capture()
+  assert.ok(flat.rms < steady.rms * 0.65 && flat.rms > 0.02, 'expected the attack section after seeking')
+  await compare({ name: 'burst flat', patch: {}, wait: 380 })
+  await compare({ name: 'control/punch', patch: { punch: 100 }, wait: 530 })
+  console.log(
+    'RESULT',
+    format,
+    output,
+    results.length - failed.length,
+    '/',
+    results.length,
+    'failed',
+    failed
+  )
+  assert.deepEqual(failed, [])
+} finally {
+  await app.close()
+  profile.remove()
+  writeFileSync(
+    join(scratch, format + '-' + output + (quick ? '-quick' : '') + '.json'),
+    JSON.stringify(results, null, 2)
+  )
+}
