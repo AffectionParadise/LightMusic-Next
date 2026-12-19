@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Disposable CI session. Xvfb hosts only KWin's nested screen; the player has no DISPLAY.
 set -euo pipefail
+echo "::notice::Starting isolated compositor with $(id -un)"
 export KWIN_COMPOSE=Q
+trap 'echo "::error::Wayland helper failed near line $LINENO"' ERR
 export XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KDE_FULL_SESSION=true
 export XDG_RUNTIME_DIR="$(mktemp -d)"
 export WAYLAND_DISPLAY=wayland-lightmusic
@@ -22,7 +24,7 @@ EOF
 dbus-update-activation-environment XDG_CURRENT_DESKTOP XDG_SESSION_TYPE KDE_FULL_SESSION XDG_RUNTIME_DIR XDG_DATA_HOME XDG_CONFIG_HOME WAYLAND_DISPLAY DISPLAY
 kwin_wayland --x11-display "$DISPLAY" --socket "$WAYLAND_DISPLAY" --width 1440 --height 960 > "$XDG_RUNTIME_DIR/kwin.log" 2>&1 &
 kwin=$!
-trap 'tail -15 "$XDG_RUNTIME_DIR/kwin.log"; kill "$kwin" 2>/dev/null || true' EXIT
+trap 'echo "::notice::KWin exit $(tail -c 650 "$XDG_RUNTIME_DIR/kwin.log" | tr "\n\r" " ")";tail -15 "$XDG_RUNTIME_DIR/kwin.log"; kill "$kwin" 2>/dev/null || true' EXIT
 for i in {1..80}; do if test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"; then break; fi; sleep .2; done
 test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 export QT_QPA_PLATFORM=wayland

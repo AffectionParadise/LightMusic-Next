@@ -59,12 +59,15 @@ jobs:
                     apt-get update -qq
                     apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 fonts-dejavu-core imagemagick tesseract-ocr kwin-wayland xdg-desktop-portal xdg-desktop-portal-kde qt6-wayland libgl1-mesa-dri
                     dbus-uuidgen --ensure
-                    kwin_wayland --version || true
-                    xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash tests/helpers/wayland-shortcuts.sh
+                    echo "::notice::Debian desktop ready"
+                    export HOME=/tmp/player-home
+                    mkdir -p "$HOME"
+                    chown nobody "$HOME"
+                    runuser -u nobody -m -- xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash tests/helpers/wayland-shortcuts.sh
                   ' ;;
             esac
           }
           test_desktop 2>&1 | tee "$RUNNER_TEMP/desktop.log" || {
-            echo "::error::$(tail -c 1550 "$RUNNER_TEMP/desktop.log" | tr '\n' ' ')"
+            echo "::error::$(tail -c 1200 "$RUNNER_TEMP/desktop.log" | tr '\n\r' ' ')"
             exit 1
           }
