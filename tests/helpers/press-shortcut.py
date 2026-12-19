@@ -1,4 +1,4 @@
-"""Send the single F8 chord already registered by native-shortcuts.cjs."""
+"""Send the single chord already registered by native-shortcuts.cjs."""
 import ctypes as c
 import subprocess
 import sys
@@ -11,10 +11,22 @@ if sys.platform == "darwin":
     cg.CGEventPost.argtypes = [c.c_uint32, c.c_void_p]
     if not cg.CGPreflightPostEventAccess():
         raise PermissionError("macOS does not allow the test runner to post keyboard events")
-    for down in (True, False):
-        event = cg.CGEventCreateKeyboardEvent(None, 100, down)  # kVK_F8
-        cg.CGEventSetFlags(event, 1 << 20)  # Command
+    # A physical chord includes modifier transitions as well as the target key.
+    import time
+    cmd, shift = 1 << 20, 1 << 17
+    def post(code, down, flags):
+        event = cg.CGEventCreateKeyboardEvent(None, code, down)
+        cg.CGEventSetFlags(event, flags)
         cg.CGEventPost(0, event)
+        time.sleep(0.035)
+    try:
+        post(55, True, cmd)
+        post(56, True, cmd | shift)
+        post(40, True, cmd | shift)  # kVK_ANSI_K
+        post(40, False, cmd | shift)
+    finally:
+        post(56, False, cmd)
+        post(55, False, 0)
 elif sys.platform.startswith("linux"):
     subprocess.run(["xdotool", "key", "ctrl+F8"], check=True)
 else:

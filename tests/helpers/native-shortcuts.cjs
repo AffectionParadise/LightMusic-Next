@@ -10,7 +10,7 @@ const { shortcuts } = require('../../src/shared/keys')
 const report = (message) => console.log((process.env.GITHUB_ACTIONS ? '::notice::' : '') + message)
 const calls = []
 const bg = backgroundCommands(id => calls.push(id))
-const nativeKey = process.platform === 'darwin' ? 'Meta+F8' : 'Ctrl+F8'
+const nativeKey = process.platform === 'darwin' ? 'Meta+Shift+K' : 'Ctrl+F8'
 const accelerator = acceleratorFor(nativeKey, process.platform)
 const occupied = 'Ctrl+F9'
 const prefs = { ...shortcuts, shortcutsOn: true, commandKeys: {} }
@@ -34,6 +34,8 @@ app.whenReady().then(async () => {
     assert(globalShortcut.isRegistered(occupied))
     report('PASS real registration, conflict isolation, release and rebind')
     assert(globalShortcut.isRegistered(accelerator))
+    // Allow macOS to enter the application event loop after app.whenReady.
+    await delay(250)
     const win = process.platform === 'win32'
     await promisify(execFile)(win ? process.env.LIGHTMUSIC_PWSH || 'pwsh.exe' : 'python3',
       win ? ['-NoProfile', '-NonInteractive', '-File', 'tests/helpers/press-shortcut.ps1'] : ['tests/helpers/press-shortcut.py'],

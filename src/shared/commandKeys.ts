@@ -1,3 +1,5 @@
+import { scenes } from './listening'
+import { eqPresets } from './eqPresets'
 import { allowedKey, bindings, type Binding, shortcuts } from './keys'
 
 export const settingsDestinations = [
@@ -28,19 +30,22 @@ export const settingsDestinations = [
 export const commandGroups = {
   panel: 'palette execute help settingsFind',
   playback:
-    'toggle play pause previous next stop rewind forward seek volume volumeUp volumeDown mute speed pitch loop endAfterTrack repeatOne sequence repeat shuffle sleep cancelTimer playbackTools mark loopStart loopEnd clearLoop repeatLine chapterEnd',
+    'toggle play pause previous next stop rewind forward seek volume volumeUp volumeDown mute speed pitch loop endAfterTrack repeatOne sequence repeat shuffle sleep cancelTimer playbackTools mark loopStart loopEnd clearLoop repeatLine chapterEnd restart sleepOptions endOfTrack chapters chapterPrevious chapterNext chapterLoop importChapters bookmarks bookmarkPrevious bookmarkNext normalTransition gapless crossfade fadeStop mixRing mixCard videoStop videoRepeat videoNext resumeVideo',
   queue:
-    'find queuePanel queuePage locate saveQueue shuffleQueue dedupe reverse undo clearQueue queueNext queueEnd queueRemove',
+    'find queuePanel queuePage locate saveQueue shuffleQueue dedupe reverse undo clearQueue queueNext queueEnd queueRemove queueKeepOpen',
   track:
-    'like info addToPlaylist comments sheets linkedMv downloadMv download downloadLyric sourceChoice sourcePage reveal saveCover',
+    'like info addToPlaylist comments sheets linkedMv downloadMv download downloadLyric sourceChoice sourcePage reveal saveCover reloadTags currentArtist currentAlbum',
   library:
     'search searchLyrics searchArtist searchAlbum searchPlaylist searchRadio searchProgram searchMv searchUser localSearch filter listAll listInvert listClear playSelected appendSelected insertSelected likeSelected local liked history downloads discover charts playlists albums artists radios mvTop annual create files folder checkFiles homeLibrary podcast',
   lyrics:
-    'lyrics style openLyrics lyricFile lyricMatch exportLrc exportSrt exportVtt exportAss offset translation romaji furigana traditionalLyric wordByWord simulateLyrics onlineLyrics',
+    'lyrics style openLyrics lyricFile lyricMatch exportLrc exportSrt exportVtt exportAss offset translation romaji furigana traditionalLyric wordByWord simulateLyrics onlineLyrics lyricLarger lyricSmaller lyricReset deskLarger deskSmaller deskDual deskCountdown deskTitle loadCaption loadSecondary embeddedCaptions nextCaption nextSecondary captionsOff captionEarlier captionLater captionReset highContrastCaptions',
   sound:
-    'effects spectrum effectsOn spectrumOn adaptiveMix preload smoothPause autoSwitch autoUpgrade preferLossless skipFailed shuffleRoundNoRepeat separateVideoVolume voiceInputPause preventDisplaySleep',
+    ['effects spectrum effectsOn spectrumOn adaptiveMix preload smoothPause autoSwitch autoUpgrade preferLossless skipFailed shuffleRoundNoRepeat separateVideoVolume voiceInputPause preventDisplaySleep keepEffects mono limiter compress replaygainOff replaygainTrack replaygainAlbum replaygainAuto presets signalPath restoreOutput pauseOnDisconnect',
+      ...scenes.map(x => 'sound-' + x.id),
+      ...eqPresets.map(x => 'eq-' + x.id.replaceAll('_', '-'))
+    ].join(' '),
   window:
-    'player home fullscreen main mini desktop island minimize maximize zoomIn zoomOut zoomReset immersiveCover appearance theme reduce compact powerSave remaining miniTop deskTop desktopLock desktopRecenter',
+    'player home fullscreen main mini desktop island minimize maximize zoomIn zoomOut zoomReset immersiveCover appearance theme reduce compact powerSave remaining miniTop deskTop desktopLock desktopRecenter coverBounce coverTilt coverAccent blendCover showSeekButtons showSongSections showChorus showSheetButton followSystem lightMode darkMode',
   tools:
     'downloadFolder videoFolder retryJobs openCacheFolder themeFolder importTheme exportTheme backup updates',
   settings: ['settings', ...settingsDestinations.map((id) => 'settings-' + id)].join(' ')
