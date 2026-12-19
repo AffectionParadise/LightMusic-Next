@@ -549,13 +549,16 @@ const backgroundKeys = backgroundCommands(id=>{
   const main=windows.get('main')
   if(!main||main.isDestroyed())return
   if(!['toggle','play','pause','stop','previous','next','rewind','forward','mute','volumeUp','volumeDown','like','jot','desktop','mini','island','mark','repeatLine','clearLoop','loop','repeat','sequence','repeatOne','shuffle'].includes(id))bring()
+  syncBackgroundKeys()
   main.webContents.send('command-shortcut',id)
 })
 function syncBackgroundKeys(){
   if(exiting||!app.isReady())return
   const failed=backgroundKeys.sync(s.prefs)
-  if((s.shortcutFailures||[]).join()!==failed.join()){
+  const received=backgroundKeys.received
+  if((s.shortcutFailures||[]).join()!==failed.join()||(s.shortcutReceived||[]).join()!==received.join()){
     s.shortcutFailures=failed
+    s.shortcutReceived=received
     broadcast('state',s)
   }
 }

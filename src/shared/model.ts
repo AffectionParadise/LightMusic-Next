@@ -341,6 +341,7 @@ export type Prefs = typeof defaults
 export type LxPlayback = { name: string; used: boolean; httpStatus?: number }
 export type State = {
   shortcutFailures?: string[]
+  shortcutReceived?: string[]
   home?:import('./home').HomeView
   podcasts?: import('./podcast').PodcastView
   stopping?: boolean

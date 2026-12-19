@@ -29,7 +29,16 @@ for i in {1..80}; do if test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"; then break;
 test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment QT_QPA_PLATFORM
-gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop | grep -F 'interface org.freedesktop.portal.GlobalShortcuts'
+sleep 1
+/usr/libexec/xdg-desktop-portal --verbose > "$XDG_RUNTIME_DIR/frontend.log" 2>&1 &
+for i in {1..20}; do
+  if gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop > "$XDG_RUNTIME_DIR/portals" 2>&1 && grep -qF 'interface org.freedesktop.portal.GlobalShortcuts' "$XDG_RUNTIME_DIR/portals"; then break; fi
+  sleep .5
+done
+if ! grep -qF 'interface org.freedesktop.portal.GlobalShortcuts' "$XDG_RUNTIME_DIR/portals"; then
+  echo "::error::No global shortcuts portal $(head -c 250 "$XDG_RUNTIME_DIR/portals" | tr '\n' ' ') $(tail -c 1000 "$XDG_RUNTIME_DIR/frontend.log" | tr '\n' ' ')"
+  exit 1
+fi
 echo "::notice::KWin Wayland socket ready with desktop GlobalShortcuts portal"
 xdotool search --onlyvisible --class 'kwin' windowfocus || xdotool mousemove 700 500 click 1
 dbus-monitor --session "interface='org.freedesktop.portal.GlobalShortcuts'" "interface='org.freedesktop.impl.portal.GlobalShortcuts'" "interface='org.freedesktop.portal.Request'" > "$XDG_RUNTIME_DIR/portal.log" &

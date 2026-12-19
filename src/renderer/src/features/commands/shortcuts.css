@@ -1,0 +1,156 @@
+.shortcut-editor {
+  container-type: inline-size;
+  min-width: 0;
+}
+.shortcut-editor > p {
+  font-size: 0.9em;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 6px 0 14px;
+}
+.shortcut-editor section {
+  margin: 16px 0;
+}
+.shortcut-editor h4 {
+  color: var(--accent);
+  font-size: 1em;
+  margin: 0 0 5px;
+}
+.shortcut-editor h4 small {
+  color: var(--muted);
+  font-weight: 400;
+  margin-inline-start: 5px;
+}
+.shortcut-filters,
+.shortcut-field,
+.shortcut-filters label,
+.shortcut-global,
+.shortcut-scopes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shortcut-filters {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.shortcut-filters label {
+  flex: 1 1 175px;
+  background: var(--hover);
+  padding: 0 9px;
+  color: var(--muted);
+  border-radius: 10px;
+}
+.shortcut-filters label:focus-within {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.shortcut-editor .shortcut-filters input[type='search'] {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  outline: none;
+  height: 34px;
+}
+.shortcut-scopes {
+  background: var(--hover);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.shortcut-scopes button {
+  border: none;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.92em;
+}
+.shortcut-scopes button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.settings .shortcut-editor .shortcut-entry > label {
+  padding: 0;
+  min-height: 0;
+  border: none;
+}
+.settings .shortcut-editor input::placeholder {
+  color: var(--muted);
+}
+.shortcut-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+}
+.shortcut-entry .shortcut-global {
+  font-size: 0.86em;
+  gap: 5px;
+  color: var(--muted);
+}
+.shortcut-global:has(:disabled) {
+  opacity: 0.5;
+}
+.shortcut-global:has(:checked) {
+  color: var(--accent);
+}
+.shortcut-field span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.shortcut-field .control-icon {
+  flex: none;
+  color: var(--muted);
+}
+.shortcut-field input.hotkey {
+  flex: 0 1 155px;
+  min-width: 80px;
+  width: 42%;
+  height: 32px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 0.89em;
+  cursor: pointer;
+}
+.shortcut-field input.hotkey:focus {
+  box-shadow: 0 0 0 1.5px var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.shortcut-entry .shortcut-receipt {
+  grid-column: 1/-1;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.shortcut-entry [role='alert'] {
+  grid-column: 1/-1;
+  font-size: 0.9em;
+  color: var(--fg);
+  padding: 4px 8px;
+  background: var(--hover);
+  border-inline-start: 3px solid var(--accent);
+}
+@container (max-width:400px) {
+  .shortcut-entry {
+    grid-template-columns: 1fr auto auto;
+    gap: 7px;
+  }
+  .shortcut-field {
+    display: contents;
+  }
+  .shortcut-field .control-icon {
+    display: none;
+  }
+  .shortcut-field span {
+    grid-column: 1/-1;
+  }
+  .shortcut-field input.hotkey {
+    width: 100%;
+  }
+}

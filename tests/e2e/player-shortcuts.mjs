@@ -1,3 +1,4 @@
+import { guideWave } from '../helpers/guide-wave.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
@@ -24,13 +25,31 @@ if (wayland) {
   delete env.DISPLAY
 } else if (!mac) delete env.WAYLAND_DISPLAY
 delete env.ELECTRON_RUN_AS_NODE
+const id = 'b'.repeat(64)
+const path = join(profile, 'fixture.wav')
+writeFileSync(path, guideWave(60))
 writeFileSync(
   join(profile, 'library.json'),
   JSON.stringify({
     version: 1,
-    data: {},
-    lists: [],
-    queue: [],
+    data: {
+      [id]: {
+        id,
+        path,
+        filename: 'fixture.wav',
+        format: 'WAV',
+        title: 'Test signal',
+        artist: 'Synthetic',
+        duration: 60,
+        qualityChecked: true
+      }
+    },
+    lists: [
+      { id: 'local', kind: 'local', title: 'Local', ids: [id] },
+      { id: 'liked', kind: 'collection', title: 'Liked', ids: [] }
+    ],
+    queue: [{ id, key: 'test' }],
+    current: 'test',
     prefs: {
       autoCheckUpdates: false,
       onlineLyrics: false,
@@ -63,9 +82,12 @@ async function run() {
     w.evaluate(async () => {
       const s = await window.light.initial()
       return {
+        playing: s.playing,
+        time: s.time,
         mute: s.prefs.mute,
         keys: s.prefs.commandKeys,
         failed: s.shortcutFailures || [],
+        received: s.shortcutReceived || [],
         on: s.prefs.shortcutsOn
       }
     })
@@ -116,16 +138,24 @@ async function run() {
   }
   const start = await state()
   if (!mac) assert.equal((await details()).backend, backend)
-  report('full renderer and IPC ready')
+  await w.evaluate(() => window.light.send({ type: 'toggle' }))
+  await until(async () => {
+    const s = await state()
+    return s.playing && s.time > 0
+  }, 'WAV playback did not start')
+  report('full renderer, IPC and muted WAV playback ready')
   await bind(first)
   await press(0)
   await until(async () => (await state()).mute !== start.mute, 'first OS chord did not mute')
   assert(!(await details()).focused, 'Mute stole focus')
+  assert.deepEqual((await state()).received, ['mute'])
   report('PASS background mute')
   await bind(second)
+  assert.deepEqual((await state()).received, [])
   assert(!(await details()).registered[0], 'old combination still registered')
   await press(1)
   await until(async () => (await state()).mute === start.mute, 'rebound OS chord did not restore volume')
+  assert((await state()).playing)
   report('PASS live rebind and unmute')
   await bind(first, 'palette')
   await press(0)
@@ -148,6 +178,7 @@ async function run() {
   await delay(600)
   assert(!(await details()).registered.some(Boolean))
   assert.equal((await state()).on, false)
+  assert.deepEqual((await state()).received, [])
   report('PASS repeated focus cycle and disable')
 }
 try {

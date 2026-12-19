@@ -272,6 +272,16 @@ export const Shortcuts = memo(
                     {base ? <RotateCcw size={15} /> : <X size={15} />}
                   </button>
                   {error && <div role="alert">{error}</div>}
+                  {global && !error && p.shortcutsOn && (
+                    <small className="shortcut-receipt">
+                      {s.shortcutReceived?.includes(id)
+                        ? tr('本次启动已收到系统按键', 'System hotkey received this session')
+                        : tr(
+                            '等待首次按键 · 请切换到其他应用后试按',
+                            'Waiting for first key · Try from another app'
+                          )}
+                    </small>
+                  )}
                 </div>
               )
             })}

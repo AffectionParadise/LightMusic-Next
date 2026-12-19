@@ -9,6 +9,9 @@ export function backgroundCommands(trigger: (id: string) => void) {
   const registered: string[] = []
   let failures: string[] = []
   let attempted: Prefs['commandKeys'] = {}
+  // Some Wayland portals accept registration but never deliver a key. Only record real
+  // callbacks, and only for the current combination during this app session.
+  const delivered = new Map<string, string>()
   let generation = 0
   function release() {
     generation++
@@ -18,7 +21,14 @@ export function backgroundCommands(trigger: (id: string) => void) {
   }
   return {
     release,
+    get received() {
+      return [...delivered.keys()]
+    },
     sync(p: Prefs) {
+      for (const [id, key] of delivered) {
+        const binding = p.commandKeys[id]
+        if (!p.shortcutsOn || !binding?.global || binding.key !== key) delivered.delete(id)
+      }
       if (!p.shortcutsOn || BrowserWindow.getFocusedWindow()) {
         if (last) release()
         if (!p.shortcutsOn) failures = []
@@ -43,7 +53,9 @@ export function backgroundCommands(trigger: (id: string) => void) {
           if (
             !globalShortcut.isRegistered(accelerator) &&
             globalShortcut.register(accelerator, () => {
-              if (current === generation && !BrowserWindow.getFocusedWindow()) trigger(id)
+              if (current !== generation || BrowserWindow.getFocusedWindow()) return
+              delivered.set(id, item.key)
+              trigger(id)
             })
           ) {
             registered.push(accelerator)
@@ -52,6 +64,7 @@ export function backgroundCommands(trigger: (id: string) => void) {
         } catch {
           /* Invalid on this OS or already taken. Keep the in-app key. */
         }
+        delivered.delete(id)
         failures.push(id)
       }
       return failures
