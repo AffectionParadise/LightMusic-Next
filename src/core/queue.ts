@@ -38,6 +38,8 @@ export type QueuePlan = {
   anchor: string
   pins: string[]
   tail: string[]
+  heard?: string[]
+  ahead?: number
   back: string[]
   forward: string[]
   seen: string[]
@@ -75,6 +77,20 @@ const fresh = (at: string, pins: string[] = []): QueuePlan => ({
 const without = (list: string[], remove: Set<string>) => list.filter((k) => !remove.has(k))
 export class Order {
   private p = fresh('')
+  private pendingStart?: string
+  private validated?: Entry[]
+  loading(key: string) {
+    this.pendingStart = key
+  }
+  started(key: string) {
+    if (!key || this.p.at !== key) return
+    this.pendingStart = undefined
+    this.patch({ heard: (this.p.heard ?? []).concat(key).slice(-2048) })
+  }
+  private previousPath() {
+    const p = this.p
+    return p.at && this.pendingStart !== p.at ? p.back.concat(p.at).slice(-2048) : p.back
+  }
   private roundMode = true
   private queue?: Entry[]
   private mode = -1
@@ -97,6 +113,7 @@ export class Order {
   }
   reset(current: string, priority: string[] = []) {
     this.p = fresh(current, priority)
+    this.validated = undefined
     this.queue = undefined
   }
   private patch(changes: Partial<QueuePlan>) {
@@ -117,7 +134,10 @@ export class Order {
     const occupied = new Set([at, ...pins])
     const seen = clean(input.seen)
     if (at && !seen.includes(at)) seen.push(at)
+    this.validated = q
     this.patch({
+      heard: clean(input.heard, false).slice(-2048),
+      ahead: Math.max(0, Math.min(pins.length, Number.isSafeInteger(input.ahead) ? input.ahead! : 0)),
       pins,
       tail: without(clean(input.tail), occupied),
       seen,
@@ -137,10 +157,20 @@ export class Order {
     const set = new Set(picks)
     const pins = without(p.pins, set),
       tail = without(p.tail, set)
-    if (action === 'next') this.patch({ pins: picks.concat(pins), tail })
-    else if (action === 'pinLast') this.patch({ pins: pins.concat(picks), tail })
-    else if (action === 'tail') this.patch({ pins, tail: tail.concat(picks) })
-    else this.patch({ pins, tail })
+    const ahead = without(p.pins.slice(0, p.ahead ?? 0), set).length
+    const priority =
+      action === 'next' ? picks.concat(pins) : action === 'pinLast' ? pins.concat(picks) : pins
+    const end = action === 'tail' ? tail.concat(picks) : tail
+    const front = p.forward.length ? ahead + (action === 'next' ? picks.length : 0) : 0
+    if (
+      front === (p.ahead ?? 0) &&
+      priority.length === p.pins.length &&
+      end.length === p.tail.length &&
+      priority.every((k, i) => k === p.pins[i]) &&
+      end.every((k, i) => k === p.tail[i])
+    )
+      return
+    this.patch({ pins: priority, tail: end, ahead: front })
   }
   retire(enabled: boolean) {
     this.patch({ retire: enabled ? this.p.at : undefined })
@@ -157,9 +187,17 @@ export class Order {
     const keep = new Set([key])
     this.patch({
       ...fresh(key),
+      heard: p.heard,
+      ...(this.mode === 104
+        ? {
+            deck: p.deck,
+            seen: p.seen.includes(key) ? p.seen : p.seen.concat(key),
+            draw: p.draw === key ? undefined : p.draw
+          }
+        : {}),
       pins: without(p.pins, keep),
       tail: without(p.tail, keep),
-      back: p.at ? p.back.concat(p.at).slice(-2048) : p.back
+      back: this.previousPath()
     })
   }
   private round(keys: string[], avoid: string) {
@@ -176,12 +214,12 @@ export class Order {
   prepare(q: Entry[], cur: string, mode: number) {
     if (this.queue === q && this.p.at === cur && this.mode === mode) return
     if (this.p.at !== cur) this.reset(cur)
-    if (this.queue !== q) this.restore(this.p, q, cur)
+    if (this.validated !== q) this.restore(this.p, q, cur)
     const p = this.p,
       keys = q.map((e) => e.key)
     const i = keys.indexOf(cur)
     const pending = new Set(p.pins.concat(p.tail))
-    const forward = p.forward.filter((k) => !pending.has(k) && k !== cur)
+    const forward = [...new Set(p.forward.filter((k) => !pending.has(k) && k !== cur))]
     const blocked = new Set([...pending, ...forward, cur])
     const seen = new Set(p.seen)
     const start = keys.indexOf(p.anchor)
@@ -214,7 +252,8 @@ export class Order {
       if (p.tail.length) normal = []
     }
     this.p = { ...p, deck, draw }
-    this.remaining = p.pins.concat(forward, normal, p.tail)
+    const front = p.ahead ?? 0
+    this.remaining = p.pins.slice(0, front).concat(forward, p.pins.slice(front), normal, p.tail)
     const fallback = mode === 104 ? (this.held ?? keys[0]) : keys[0]
     this.offered = this.remaining.length ? this.remaining : fallback ? [fallback] : []
     this.prior = p.back.at(-1) ?? keys[(i - 1 + keys.length) % keys.length]
@@ -241,6 +280,7 @@ export class Order {
     if (step < 0) {
       this.patch({
         at: key,
+        ahead: 0,
         back: p.back.slice(0, -1),
         forward: [p.at, ...p.forward].slice(0, 2048),
         retire: undefined,
@@ -255,8 +295,9 @@ export class Order {
     this.patch({
       at: key,
       anchor: manual || replay ? p.anchor : key,
-      back: p.at ? p.back.concat(p.at).slice(-2048) : [],
-      forward: p.forward.filter((k) => k !== key),
+      back: this.previousPath(),
+      ahead: Math.max(0, (p.ahead ?? 0) - Number(p.pins[0] === key)),
+      forward: p.forward[0] === key ? p.forward.slice(1) : p.forward.filter((k) => k !== key),
       seen,
       pins: p.pins.filter((k) => k !== key),
       tail: p.tail.filter((k) => k !== key),

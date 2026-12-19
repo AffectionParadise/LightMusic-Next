@@ -129,7 +129,7 @@ export class QueueEdits {
       version: ++this.revision,
       pins: p.pins,
       tail: p.tail,
-      played: p.back,
+      played: p.heard && p.heard.at(-1) === s.current ? p.heard.slice(0, -1) : (p.heard ?? []),
       upcoming,
       next: this.order.peek(s.queue, s.current, mode),
       previous: this.order.peek(s.queue, s.current, mode, -1),
@@ -176,7 +176,8 @@ export class QueueEdits {
     const canResume = queue.some((e) => e.key === snap.current)
     s.queue = queue
     if (live && !force) {
-      if (s.current === snap.current) this.order.restore(snap.plan, queue, s.current)
+      if (s.current === snap.current)
+        this.order.restore({ ...snap.plan, heard: this.order.plan.heard }, queue, s.current)
       else {
         // A song may have advanced in the meantime. Restore compatible edits
         // without rewinding the listening path or starting a different player.
@@ -205,7 +206,8 @@ export class QueueEdits {
       if (
         s.current &&
         !prior.queue.some((e) => e.key === s.current) &&
-        !['clear', 'replace', 'restore', 'skip', 'unqueue'].includes(prior.label)
+        !(prior.label === 'clear' && !undo) &&
+        !['replace', 'restore', 'skip'].includes(prior.label)
       ) {
         return en ? 'Current track is in this edit. Skip it first.' : '当前曲目在这次修改中，请先切歌'
       }
@@ -255,10 +257,11 @@ export class QueueEdits {
       case 'release': {
         order.schedule(keys, action)
         if (action === 'tail') {
-          selected.delete(current)
-          s.queue = q.filter((e) => !selected.has(e.key)).concat(q.filter((e) => selected.has(e.key)))
+          const byKey = new Map(q.map((e) => [e.key, e]))
+          s.queue = q.filter((e) => !selected.has(e.key)).concat([...selected].map((k) => byKey.get(k)!))
         }
         if (
+          p.ahead === order.plan.ahead &&
           same(order.plan.pins, p.pins) &&
           same(order.plan.tail, p.tail) &&
           same(keysOf(q), keysOf(s.queue))
@@ -318,9 +321,10 @@ export class QueueEdits {
       case 'dedupe': {
         let drop = selected
         if (action === 'keep') {
-          const heard = new Set(p.back)
+          const heard = new Set(p.heard ?? p.back)
           drop = new Set(q.filter((e) => !heard.has(e.key)).map((e) => e.key))
-          for (const k of order.upcoming(q, current, s.prefs.mode)) drop.add(k)
+          for (const k of order.upcoming(q, current, s.prefs.mode)) if (!heard.has(k)) drop.add(k)
+          if (p.pins.length || p.tail.length) order.schedule(p.pins.concat(p.tail), 'release')
         }
         if (action === 'dedupe') {
           const keep = new Map<string, string>(),
@@ -332,7 +336,7 @@ export class QueueEdits {
           drop = new Set(q.filter((e) => keep.get(e.id) !== e.key).map((e) => e.key))
         }
         drop.delete(current)
-        if (!drop.size) return ''
+        if (!drop.size && order.plan === p) return ''
         s.queue = q.filter((e) => !drop.has(e.key))
         break
       }

@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { Bridge } from '../shared/model'
+import type { Bridge, State } from '../shared/model'
+import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
 
 // This listener stays in the isolated preload. No codec or file capability
@@ -52,6 +53,13 @@ function listen<T>(name: string, fn: (v: T) => void) {
     ipcRenderer.removeListener(name, handler)
   }
 }
+const queueReceiver = new QueueReceiver()
+const observers = new Set<(s:State)=>void>()
+listen<QueueUpdate>('state',update=>{
+  const value=queueReceiver.receive(update)
+  if(!value){ipcRenderer.send('queue-resync');return}
+  for(const observer of observers)observer(value)
+})
 let mainVisible = true
 listen<boolean>('main-visible', (visible) => {
   mainVisible = visible
@@ -114,7 +122,10 @@ const bridge: Bridge = {
   endpoints: () => ipcRenderer.invoke('endpoints'),
   send: (cmd) => ipcRenderer.invoke('command', cmd),
   pcm: (token, rate, bytes) => ipcRenderer.send('pcm', token, rate, bytes),
-  onState: (cb) => listen('state', cb),
+  onState: (cb) => {
+    observers.add(cb)
+    return ()=>{observers.delete(cb)}
+  },
   onMainVisible: (cb) => {
     cb(mainVisible)
     return listen('main-visible', cb)

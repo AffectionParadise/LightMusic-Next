@@ -89,6 +89,7 @@ import { audit } from './audit'
 import { sections, startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
 import { entries, chooseQueue } from '../core/queue'
+import { QueueSender } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
 import { update } from './preferences/preferences'
@@ -498,12 +499,19 @@ function putSongs(tracks: import('../shared/model').Local[]) {
   }
   lib.add(tracks)
 }
+const queueSenders = new WeakMap<BrowserWindow,QueueSender>()
+function stateFor(w:BrowserWindow) {
+  if(w.webContents.isLoadingMainFrame())return s
+  let sender=queueSenders.get(w)
+  if(!sender){sender=new QueueSender();queueSenders.set(w,sender)}
+  return sender.send(s)
+}
 function broadcast(channel: string, value: unknown, aux = false) {
   desktopSettings.broadcast(channel, value)
   island?.broadcast(channel, value)
   for (const [role, w] of windows)
     if (!w.isDestroyed() && (!aux || role !== 'main') && (role === 'main' || w.isVisible()))
-      w.webContents.send(channel, role === 'mini' && channel === 'clock'
+      w.webContents.send(channel, channel==='state' && value===s ? stateFor(w) : role === 'mini' && channel === 'clock'
         ? { ...(value as Clock), bins: [], peak: 0 }
         : value)
 }
@@ -693,6 +701,8 @@ function show(role: Role) {
     }
   })
   windows.set(role, w)
+  w.webContents.on('did-start-loading',()=>queueSenders.delete(w))
+  w.webContents.on('did-finish-load',()=>queueSenders.delete(w))
   if (role === 'main') recorder.attach(w.webContents)
   if (main) {
     desktopSettings.attach(w)
@@ -1343,6 +1353,7 @@ function playbackFailure(reason: string) {
   }, 2000)
 }
 function playbackStarted() {
+  if (s.startedSession !== s.session) order.started(s.current)
   queueEdits.failure(s.current,false)
   s.startedSession = s.session
   checkPlaybackQuality()
@@ -1417,6 +1428,7 @@ let nextQuality: { id: string; session: number; label: string; via?: string; lx?
 let lyricRequest: AbortController | undefined
 let manualLyricSession = -1
 function select(key: string, play = true, time = 0, afterFailure = false, prepared = false) {
+  order.loading(key)
   if (mePlayer) closeMePlayer()
   s.stopping = false
   // A promoted decoder already feeds the same mixer. Keep the native process,
@@ -1735,6 +1747,8 @@ let downloadRequest = 0
 let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
 async function command(c: Command, fromDownload = false): Promise<string> {
   if (c.type==='queueEdit') {
+    if (c.version!==undefined && c.version!==s.queueView?.version)
+      return s.prefs.language==='en'?'Queue changed. Try again.':'队列已更新，请重新选择'
     if (c.action==='clear' || c.action==='restore') { downloadRequest++; abortProbe(); interrupted=undefined }
     if(c.action==='retry' && c.keys?.includes(s.current) && s.error && c.version===s.queueView?.version) {
       toggle()
@@ -1940,11 +1954,24 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             ? s.prefs.doubleClick
             : 'source'
       )
-      const replaced = s.queue.length!==selected.queue.length || s.queue.some((e,i)=>e.key!==selected.queue[i]?.key)
-      if (replaced && s.queue.length && !video) queueEdits.remember(s,'replace')
-      if (video) queueEdits.invalidate()
+      const changed = s.queue.length!==selected.queue.length || s.queue.some((e,i)=>e.key!==selected.queue[i]?.key)
+      const replaced = changed && !fromDownload && (!c.doubleClick || s.prefs.doubleClick==='source')
+      if(replaced && !video && order.plan.pins.length) {
+        const en=s.prefs.language==='en'
+        const count=order.plan.pins.length, version=s.queueView?.version, session=s.session
+        const answer=await ask({
+          kind:'remove',
+          title:en?'Replace the queue?':'替换播放队列？',
+          description:en?'This replaces '+count+' pending requests. Use Undo queue change to restore them.':'将替换 '+count+' 项手动点播，可用「撤销队列修改」恢复。',
+          confirm:en?'Replace and play':'替换并播放'
+        })
+        if(answer!=='confirm')return ''
+        if(version!==s.queueView?.version||session!==s.session)return en?'Queue changed. Try again.':'队列已更新，请重新选择'
+      }
+      if (changed && s.queue.length && !video) queueEdits.remember(s,'replace')
+      if (video || !s.queue.length) queueEdits.invalidate()
       s.queue = selected.queue
-      if(replaced) order.reset(selected.key)
+      if(replaced || video) order.reset(selected.key)
       else order.choose(selected.key)
       select(selected.key)
     } else if (c.type === 'append' || c.type === 'insert') {
@@ -3179,6 +3206,11 @@ function connect() {
   ipcMain.handle('captions', (e, revision) =>
     trusted(e, true) && Number.isSafeInteger(revision) ? tools.get(revision) : []
   )
+  ipcMain.on('queue-resync',e=>{
+    if(!trusted(e))return
+    const w=BrowserWindow.fromWebContents(e.sender)
+    if(w){queueSenders.delete(w);e.sender.send('state',stateFor(w))}
+  })
   ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
   ipcMain.on('diagnostic-heap', (e, id, bytes) => {
     if (trusted(e, true)) recorder.heap(id, bytes)

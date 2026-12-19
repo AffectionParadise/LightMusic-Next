@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { QueueReceiver, QueueSender } from '../../src/core/queueTransfer'
 import { Order } from '../../src/core/queue'
 import { moveRows } from '../../src/core/queueView'
 import { QueueEdits, type QueueCommand } from '../../src/core/queueEdits'
@@ -167,6 +168,84 @@ it('keeps the first announced track after changing shuffle policy and appending'
       expect(s.queueView!.next).toBe('E')
     }
   }
+})
+
+it('prioritises the forward path over old requests but honours a fresh interruption', () => {
+  const { s, edit, next } = scenario(103)
+  edit('next', ['D', 'C'])
+  expect(next()).toBe('D')
+  expect(next(-1)).toBe('A')
+  expect(s.queueView!.next).toBe('D')
+  edit('next', ['B'])
+  expect(s.queueView!.upcoming.slice(0, 3)).toEqual(['B', 'D', 'C'])
+  expect([next(), next(), next()]).toEqual(['B', 'D', 'C'])
+})
+it('distinguishes loading, failed skips and real starts, including repeat counts', () => {
+  const { s, desk, next } = scenario(103)
+  desk.order.started('A')
+  expect(next()).toBe('B')
+  desk.order.loading('B')
+  desk.failure('B', true)
+  expect(next()).toBe('C')
+  desk.order.started('C')
+  desk.order.started('C')
+  desk.sync(s)
+  expect(s.queueView!.played).toEqual(['A', 'C'])
+  expect(s.queueView!.failed).toEqual(['B'])
+  expect(next(-1)).toBe('A')
+})
+it('keeps undo across a no-op and never interrupts newer playback on clear undo', () => {
+  const { s, desk, edit } = scenario(103)
+  edit('next', ['B'])
+  const version = s.queueView!.version
+  edit('next', ['B'])
+  expect(s.queueView!.version).toBe(version)
+  edit('undo')
+  expect(s.queueView!.pins).toEqual([])
+  edit('clear')
+  s.queue = [{ id: 'A', key: 'new' }]
+  s.current = 'new'
+  s.playing = true
+  desk.sync(s)
+  expect(edit('undo')).toBeTruthy()
+  expect(s.current).toBe('new')
+  expect(s.playing).toBe(true)
+})
+it('keeps the full original selection order when moving a playing occurrence to the tail', () => {
+  const { s, rows, edit } = scenario(103)
+  edit('tail', ['C', 'A'])
+  expect(rows()).toBe('BDECA')
+  expect(s.queueView!.tail).toEqual(['C'])
+  expect(s.current).toBe('A')
+  expect(s.playing).toBe(true)
+})
+
+it('reconstructs per-window queue deltas after skipped revisions, inserts, reorder and removal', () => {
+  const { s, edit } = scenario(103)
+  s.queue = Array.from({ length: 1500 }, (_, i) => ({ id: 'A', key: String(i) }))
+  const a = new QueueSender(),
+    b = new QueueSender(),
+    x = new QueueReceiver(),
+    y = new QueueReceiver()
+  const pass = (sender: QueueSender, receiver: QueueReceiver) => {
+    const wire = structuredClone(sender.send(s))
+    expect(receiver.receive(wire)).toEqual(s)
+    return wire
+  }
+  pass(a, x)
+  pass(b, y)
+  expect(pass(a, x)).not.toHaveProperty('queue')
+  edit('reverse')
+  const change = pass(a, x)
+  expect(new QueueReceiver().receive(change)).toBeUndefined()
+  edit('addLast', ['A', 'B'])
+  pass(a, x)
+  edit('remove', ['23', '25', '1100'])
+  pass(b, y)
+  pass(a, x)
+  edit('clear')
+  pass(a, x)
+  pass(b, y)
 })
 it('handles 200,000 keys without using one argument per track', () => {
   const q = Array.from({ length: 200000 }, (_, i) => ({ id: 'x', key: 'k' + i }))
