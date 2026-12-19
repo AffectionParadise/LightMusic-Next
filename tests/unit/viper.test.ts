@@ -180,6 +180,28 @@ it('reconstructs the measured lead without moving the main peak or leaking into 
   }
 })
 
+it.each([44100, 48000, 96000])('keeps delayed headphone reflections smooth on live activation at %i Hz', (rate) => {
+  const { configure, render } = stage(rate, true)
+  // Start at a crest. At 48 kHz the first large Studio reflection
+  // repeats a cold start step 1729 samples after activation.
+  const tone = Float32Array.from({ length: 128 * 140 }, (_, i) =>
+    0.13 * Math.cos((2 * Math.PI * i * Math.round(90 * 128 * 140 / rate)) / (128 * 140))
+  )
+  configure({ viperReference: true, viperRoom: 'off' })
+  render(tone)
+  for (const room of ['studio','near','cinema','hall','stage','off'] as const) {
+    configure({ viperReference: true, viperRoom: room, viperLatency: true }, false)
+    const [l, r] = render(tone)
+    for (const channel of [l, r]) {
+      let step = 0
+      for (let i = 1; i < channel.length; i++) {
+        step = Math.max(step, Math.abs(channel[i] - channel[i - 1]))
+      }
+      expect(step, room).toBeLessThan(0.004)
+    }
+  }
+})
+
 it('keeps the live headphone output warm across fast reversals and clears both histories on reset', () => {
   const { configure, render } = stage(48000, true)
   const tone = Float32Array.from({ length: 8192 }, (_, i) => 0.1 * Math.sin((Math.PI * i) / 128))

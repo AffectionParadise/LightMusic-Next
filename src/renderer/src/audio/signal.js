@@ -166,11 +166,29 @@ class HeadphonePair {
     this.a = new Float32Array(128)
     this.b = new Float32Array(128)
   }
+  prime() {
+    // Fade the input as well as the output. A cold FIR sees a step at
+    // sample zero. Every strong reflection repeats it, often *after*
+    // the output crossfade (Studio has a strong return at frame 1729).
+    this.rise = this.remaining = Math.ceil(sampleRate * 0.012)
+  }
   render(l, r) {
+    if (this.remaining) {
+      for (let i = 0; i < l.length; i++) {
+        const t = this.remaining ? 1 - this.remaining-- / this.rise : 1
+        const w = t * t * (3 - 2 * t)
+        this.a[i] = l[i] * w
+        this.b[i] = r[i] * w
+      }
+      // Each input chunk is copied before the FFT writes its output.
+      l = this.a
+      r = this.b
+    }
     this.ears[0].render(l, this.a)
     this.ears[1].render(r, this.b)
   }
   reset() {
+    this.remaining = 0
     for (const ear of this.ears) ear.reset()
   }
 }
@@ -223,6 +241,7 @@ class DeviceCorrection {
 class Headphones extends DeviceCorrection {
   start() {
     super.start()
+    if (this.left) this.next?.prime()
     this.warm = this.next?.lead ?? 0
   }
   process(l, r) {
@@ -935,6 +954,8 @@ class PeakGuard {
     this.window = new Float32Array(128 + span)
     this.bypassTime = Math.round(sampleRate * 0.06)
     this.holdTime = Math.round(sampleRate * 0.045)
+    this.shortHold = Math.round(sampleRate * 0.008)
+    this.fastRelease = 1 - Math.exp(-1 / (sampleRate * 0.032))
     this.release = 1 - Math.exp(-1 / (sampleRate * 0.14))
     this.reset()
   }
@@ -982,7 +1003,14 @@ class PeakGuard {
     const current = delayed ? this.bound : bound
     const start = Math.min(this.gain, current)
     let gain = start
-    if (bound < start || current < this.gain) this.hold = this.holdTime
+    // A small isolated crest should not dim the next note. Keep a
+    // slower envelope for deep overload, especially bass and long tails.
+    // Compute once per stereo quantum. Preserve the unprocessed path.
+    const depth = guard ? Math.max(0, Math.min(1, (0.84 - Math.min(bound, start)) / 0.34)) : 1
+    const slow = depth * depth * (3 - 2 * depth)
+    const release = this.fastRelease + slow * (this.release - this.fastRelease)
+    if (bound < start || current < this.gain)
+      this.hold = Math.round(this.shortHold + slow * (this.holdTime - this.shortHold))
     const restore = this.bypass && !guard && current === 1 && bound === 1
     if (restore) this.hold = 0
     for (let i = 0; i < n; i++) {
@@ -994,7 +1022,7 @@ class PeakGuard {
         const t = guard ? Math.min(1, (i + 1) / (n - span)) : (i + 1) / n
         gain = start + (bound - start) * t * t * (3 - 2 * t)
       } else if (this.hold > 0) this.hold--
-      else gain = Math.min(bound, current, gain + (1 - gain) * this.release)
+      else gain = Math.min(bound, current, gain + (1 - gain) * release)
       if (delayed) {
         const a = this.left[i], b = this.right[i]
         this.left[i] = l[i]

@@ -169,6 +169,24 @@ it('detects a reconstructed peak spanning consecutive render blocks, with no ext
   expect((first + last) * 2 / Math.PI).toBeLessThan(0.96)
 })
 
+it('releases a small crest promptly while sustaining gain reduction on deep overload', () => {
+  const test = (sample: number) => {
+    const fx = processor()
+    fx.configure({ protect: true, reset: true })
+    const x = new Float32Array(block).fill(0.2)
+    for (let b = 0; b < 10; b++) fx.run(x)
+    const pulse = x.slice()
+    pulse[64] = sample
+    fx.run(pulse)
+    const start = fx.run(x)[0][127] / 0.2
+    for (let b = 0; b < 18; b++) fx.run(x)
+    const end = fx.run(x)[0][127] / 0.2
+    return (end - start) / (1 - start)
+  }
+  expect(test(1.01)).toBeGreaterThan(0.6)
+  expect(test(3.2)).toBeLessThan(0.12)
+})
+
 it('restores unprocessed full-scale PCM with a finite fade after protection is disabled', () => {
   const fx = processor()
   const x = new Float32Array(block).fill(1)
