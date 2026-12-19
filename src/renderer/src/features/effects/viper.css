@@ -94,7 +94,8 @@
   height: 22px;
 }
 @media (min-width: 651px) {
-  .viper-panel .studio-column {
+  /* Two paired rows can share heights. A third card needs its own row. */
+  .viper-panel .studio-grid:not(:has(.studio-column > :nth-child(3))) > .studio-column {
     grid-row: 1 / span 2;
     grid-template-rows: subgrid;
   }

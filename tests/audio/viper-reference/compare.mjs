@@ -24,7 +24,7 @@ const ref = read('orig'),
 const expected = read('full').list.map((entry) => entry.name)
 for (const data of [ref, a, b]) {
   assert.deepEqual(Object.keys(data), expected)
-  assert.deepEqual(data.tube, data.tubeCheck)
+  if (expected.includes('tubeCheck')) assert.deepEqual(data.tube, data.tubeCheck)
 }
 const names = expected.filter((k) => k !== 'tubeCheck')
 const groups = {}
@@ -34,7 +34,7 @@ for (const k of names) {
 }
 groups.total = names
 const sum = (keys, d) =>
-  compare(ref.flat, a.flat).map((_, i) => round(avg(keys.map((n) => compare(ref[n], d[n])[i]))))
+  compare(ref[names[0]], a[names[0]]).map((_, i) => round(avg(keys.map((n) => compare(ref[n], d[n])[i]))))
 const summary = {}
 for (const [name, keys] of Object.entries(groups)) {
   const x = sum(keys, a),

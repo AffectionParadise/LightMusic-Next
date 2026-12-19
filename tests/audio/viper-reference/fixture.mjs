@@ -243,6 +243,19 @@ for (const c of list) {
     return [...raw.filter((x) => before.includes(x[0])), raw.find((x) => x[0] === id) ?? v]
   })
 }
+// Limit sweeps use the identical input and AGC settings as the main run.
+if (process.argv.includes('--gains')) {
+  const source = list.splice(0)
+  for (const row of source.filter((c) => c.name.startsWith('agc'))) {
+    for (const limit of [1, 2, 4, 6, 8, 10]) {
+      const test = structuredClone(row)
+      test.name += 'gain' + limit
+      test.patch.viperMaxGain = limit
+      test.commands.find((c) => c[0] === 65568)[1] = limit * 100
+      list.push(test)
+    }
+  }
+}
 const verify = process.argv.includes('--verify')
 const probes = verify ? [110, 730, 4100] : [80, 1000, 5200]
 const magnitude = verify ? 0.16 : 0.24
