@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
+import { compileWorklet } from '../helpers/audio-worklet'
 import { expect, it } from 'vitest'
 import { sound, resetTrackEffects } from '../../src/shared/effects'
 import { defaults } from '../../src/shared/model'
@@ -20,18 +19,12 @@ type Stage = {
   }
   process: (ins: Float32Array[][], outs: Float32Array[][]) => boolean
 }
-const code = readFileSync('src/renderer/src/audio/sceneProcessor.js', 'utf8')
+const loadWorklet = compileWorklet('sceneProcessor')
 function stage(sampleRate = 48000) {
   let Node!: new () => Stage
-  runInNewContext(code, {
-    sampleRate,
-    AudioWorkletProcessor: class {
-      port = {}
-    },
-    registerProcessor: (name: string, cl: typeof Node) => {
-      expect(name).toBe('listening-stage')
-      Node = cl
-    }
+  loadWorklet(sampleRate, (name: string, cl: typeof Node) => {
+    expect(name).toBe('listening-stage')
+    Node = cl
   })
   const fx = new Node()
   let n = 0

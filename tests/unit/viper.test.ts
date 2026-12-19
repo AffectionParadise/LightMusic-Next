@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
+import { compileWorklet } from '../helpers/audio-worklet'
 import { measurePeaks } from '../audio/viper-reference/true-peak.mjs'
 import { expect, it } from 'vitest'
 import { defaults } from '../../src/shared/model'
@@ -8,7 +7,7 @@ import { viperDefaults, viperProfiles, type ViperSettings } from '../../src/shar
 import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { viperPlan } from '../../src/renderer/src/audio/viper'
 
-const source = readFileSync('src/renderer/src/audio/signal.js', 'utf8')
+const loadWorklet = compileWorklet('signal')
 type Config = Partial<ViperSettings> & { mono?: boolean; reverb?: number; echo?: number }
 type Processor = {
   port: { onmessage: (message: { data: Record<string, unknown> }) => void }
@@ -26,14 +25,8 @@ const neutral = {
 }
 function stage(rate = 48000, lookahead = false) {
   let Processor!: new (options: { processorOptions: { lookahead: boolean } }) => Processor
-  runInNewContext(source, {
-    sampleRate: rate,
-    AudioWorkletProcessor: class {
-      port = {}
-    },
-    registerProcessor: (key: string, type: typeof Processor) => {
-      if (key === 'light-signal') Processor = type
-    }
+  loadWorklet(rate, (key: string, type: typeof Processor) => {
+    if (key === 'light-signal') Processor = type
   })
   const fx = new Processor({ processorOptions: { lookahead } })
   const configure = (patch: Config, reset = true, limiter = false) => {

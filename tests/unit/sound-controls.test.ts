@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
+import { compileWorklet } from '../helpers/audio-worklet'
 import { it, expect } from 'vitest'
 import { eqPresets, graphicPreset } from '../../src/shared/eqPresets'
 
@@ -19,17 +18,11 @@ type Shift = {
   port: { onmessage: (e: { data: { pitch: number; reset?: boolean } }) => void }
   process: (input: Float32Array[][], output: Float32Array[][]) => boolean
 }
-const code = readFileSync('src/renderer/src/audio/signal.js', 'utf8')
+const loadWorklet = compileWorklet('signal')
 function newShift(sampleRate: number) {
   let Signal!: new () => Shift
-  runInNewContext(code, {
-    AudioWorkletProcessor: class {
-      port = {}
-    },
-    sampleRate,
-    registerProcessor: (name: string, processor: typeof Signal) => {
-      if (name === 'light-signal') Signal = processor
-    }
+  loadWorklet(sampleRate, (name: string, processor: typeof Signal) => {
+    if (name === 'light-signal') Signal = processor
   })
   return new Signal()
 }

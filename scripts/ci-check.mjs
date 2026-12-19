@@ -36,7 +36,9 @@ async function run(command) {
 }
 await run('npm ci --no-audit --no-fund')
 await run('npm run typecheck')
-await run('npm test')
+// Keep DSP and the other CPU-heavy suites from starving each other
+// on the shared Intel macOS runner. Run the same suite with its usual deadlines.
+await run(key === 'mac-x64' ? 'npm test -- --maxWorkers=2' : 'npm test')
 if (key === 'win-x64') {
   await run('npm run lint')
   await run('npm run test:source-modules')

@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
+import { compileWorklet } from '../helpers/audio-worklet'
 import { measurePeaks } from '../audio/viper-reference/true-peak.mjs'
 import { expect, it } from 'vitest'
 
-const code = readFileSync('src/renderer/src/audio/signal.js', 'utf8')
+const loadWorklet = compileWorklet('signal')
 const block = 128
 
 function processor(sampleRate = 48000) {
@@ -12,14 +11,8 @@ function processor(sampleRate = 48000) {
     process: (input: Float32Array[][], output: Float32Array[][]) => void
   }
   let Signal!: new (options: { processorOptions: { lookahead: boolean } }) => Processor
-  runInNewContext(code, {
-    sampleRate,
-    AudioWorkletProcessor: class {
-      port = {}
-    },
-    registerProcessor(name: string, type: typeof Signal) {
-      if (name === 'light-signal') Signal = type
-    }
+  loadWorklet(sampleRate, (name: string, type: typeof Signal) => {
+    if (name === 'light-signal') Signal = type
   })
   const fx = new Signal({ processorOptions: { lookahead: true } })
   const out = [new Float32Array(block), new Float32Array(block)]
