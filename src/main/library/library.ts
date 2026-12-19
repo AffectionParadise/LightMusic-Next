@@ -15,7 +15,7 @@ import { stat, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { dialog } from 'electron'
 import { type Local, type Track, empty } from '../../shared/model'
 import { backup, decode, resourceFavorites } from '../../core/legacy'
-import { update } from '../preferences/preferences'
+import { restorePreferences, update } from '../preferences/preferences'
 import { sections, styleIds } from '../../core/behavior'
 import { sourceManifest } from '../../shared/sources'
 import { sourceFields } from '../../core/searchHit'
@@ -160,7 +160,7 @@ export class Library {
           if (save[k] !== undefined) Object.assign(s, { [k]: save[k] })
         s.styleStars = styleIds(save.styleStars)
         s.styleRecent = styleIds(save.styleRecent).slice(0, 4)
-        update(s.prefs, save.prefs)
+        restorePreferences(s.prefs, save.prefs)
         if(s.prefs.rememberLibraryPage)s.navigation=libraryPage(save.navigation,s.lists)
         for (const key of ['music', 'discover', ...sections]) {
           const id = save.sourceMemory?.[key]
@@ -529,7 +529,7 @@ export class Library {
       if (packed) {
         setCatalogs(this, [...this.catalogs.values(), ...value.catalogs])
         Object.assign(this.bounds, value.bounds)
-        update(this.s.prefs, value.prefs)
+        restorePreferences(this.s.prefs, value.prefs)
         if (answer !== 'skipDesigns') mergeJavaDesigns(this.s, value.designs)
         if (value.navigation) {
           this.s.prefs.rememberLibraryPage = true

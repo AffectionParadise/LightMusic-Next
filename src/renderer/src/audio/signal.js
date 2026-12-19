@@ -200,7 +200,9 @@ class ReflectionTank {
     ]
     this.clear(plan)
   }
-  clear(plan) {
+  clear(plan, live = false) {
+    this.send = live ? 0 : 1
+    this.sendStep = 1 / Math.ceil(sampleRate * 0.012)
     this.plan = plan
     this.pos = 0
     this.ring.fill(0)
@@ -244,8 +246,11 @@ class ReflectionTank {
     const c = v[2] + v[3], d = v[2] - v[3]
     const g = 0.5 * p.feedback
     const paths = this.diffusers
-    const x = paths[1].tick(paths[0].tick(l))
-    const y = paths[3].tick(paths[2].tick(r))
+    // A new room can return its first echo after the dry crossfade
+    // finishes. Fade its send as well, preserving impulses on a reset.
+    if (this.send < 1) this.send = Math.min(1, this.send + this.sendStep)
+    const x = paths[1].tick(paths[0].tick(l * this.send))
+    const y = paths[3].tick(paths[2].tick(r * this.send))
     this.ring[i] = x + g * (a + c)
     this.ring[i+n] = y + g * (b + d)
     this.ring[i+2*n] = y + g * (a - c)
@@ -281,7 +286,7 @@ class RoomStage {
     else if (!this.current.adjust(plan)) this.start()
   }
   start() {
-    this.next.clear(this.plan)
+    this.next.clear(this.plan, true)
     this.left = this.frames
   }
   process(l, r) {
@@ -334,11 +339,19 @@ class ViperDynamics {
       // Leave 1 dB of margin for ordinary ripple in the short window.
       const slow = Math.max(this.energy, 0.7943 * this.fastEnergy)
       const powerForGain = slow + p.reference * (this.fastEnergy - slow)
-      const target = this.fastEnergy < 0.000003 ? 1 :
-        Math.min(p.maxGain, p.target / Math.sqrt(powerForGain))
+      const requested = this.fastEnergy < 0.000003 ? 1 : p.target / Math.sqrt(powerForGain)
+      // The maximum is a safety limit, not a fixed boost. The reference
+      // lift grows sublinearly and saturates well below the 8x position.
+      let target = Math.min(p.maxGain, requested)
+      if (p.reference && requested > 1) {
+        const boost = (0.69 + 0.11 * p.agc) * Math.log(requested)
+        const limited = 1 + Math.min(boost, (p.maxGain - 1) / p.agc)
+        target += p.reference * (limited - target)
+      }
       this.level += (target - this.level) * (target > this.level ? p.rise : p.fall)
-      const weight = p.agc + p.reference * (this.level<1 ? .95*p.agc*(1-p.agc) : 0)
-      gain *= 1 + weight * (this.level - 1)
+      const down = this.level < 1 ? (1.9 - 0.9 * p.agc) * p.agc * (1 - p.agc) : 0
+      const weight = Math.min(1, p.agc + p.reference * down)
+      gain *= Math.min(p.maxGain, 1 + weight * (this.level - 1))
     } else this.level = 1
     const peak = Math.max(Math.abs(l), Math.abs(r))
     // Link the crest detector and the attenuation across channels. Peak
@@ -433,6 +446,9 @@ class ViperStage {
     if (!plan) return
     const frames = this.mix === 0 ? 0 : this.fade
     if (!frames) {
+      // On a live enable, a long tap can outlast the bypass fade. Keep
+      // the dry signal until each read head has a valid sample history.
+      this.liveAge = reset ? Infinity : 0
       this.delay = this.toDelay = plan.delay
       this.delayLeft = 0
     } else if (plan.delay !== this.delay && !this.delayLeft) {
@@ -512,11 +528,18 @@ class ViperStage {
     this.dc[ch] += this.dcPole * (extra - this.dc[ch])
     return y + extra - this.dc[ch]
   }
-  tap(delay, ring = this.side) {
+  tap(delay, ring = this.side, fallback = 0) {
     let read = this.pos - delay
     if (read < 0) read += ring.length
     const i = Math.floor(read)
-    return ring[i] + (read - i) * (ring[i+1 === ring.length ? 0 : i+1] - ring[i])
+    const value = ring[i] + (read - i) * (ring[i + 1 === ring.length ? 0 : i + 1] - ring[i])
+    if (this.liveAge >= delay + this.fade) return value
+    const t = Math.max(0, (this.liveAge - delay) / this.fade)
+    return fallback + (value - fallback) * t * t * (3 - 2 * t)
+  }
+  earlyReturn(ring, p) {
+    return p.diffuse * (0.21 * this.tap(this.shortTap, ring) + 0.16 * this.tap(this.longTap, ring)) +
+      p.wall * this.tap(this.wall, ring)
   }
   // The left direct path stays undelayed. The differential mode can
   // delay the right signal independently of the stereo width stage.
@@ -534,11 +557,11 @@ class ViperStage {
     // audible pitch sweep. Coalesce intermediate edits while a fade runs.
     let delayed = this.tap(this.delay)
     this.right[this.pos] = mid - side
-    let farRight = this.tap(this.delay,this.right)
+    let farRight = this.tap(this.delay, this.right, mid - side)
     if (this.delayLeft) {
       const mix = 1 - --this.delayLeft / this.fade
       delayed += (this.tap(this.toDelay) - delayed) * mix
-      farRight += (this.tap(this.toDelay,this.right) - farRight) * mix
+      farRight += (this.tap(this.toDelay, this.right, mid - side) - farRight) * mix
       if (!this.delayLeft) {
         this.delay = this.toDelay
         if (this.target.delay !== this.delay) {
@@ -571,12 +594,8 @@ class ViperStage {
     if (p.room && p.reference) {
       // Driver impulses have no output on the opposite channel. Retain
       // early reflections within each channel without its block latency.
-      const start = this.pos + ring.length
-      const a = (start - this.shortTap) % ring.length
-      const b = (start - this.wall) % ring.length
-      const c = (start - this.longTap) % ring.length
-      const wetMid = p.diffuse * (0.21 * this.mid[a] + 0.16 * this.mid[c]) + p.wall * this.mid[b]
-      const wetRight = p.diffuse * (0.21 * this.right[a] + 0.16 * this.right[c]) + p.wall * this.right[b]
+      const wetMid = this.earlyReturn(this.mid, p)
+      const wetRight = this.earlyReturn(this.right, p)
       this.reflection = (1 - p.reference) * this.reflection + wetMid
       lateral = (1 - p.reference) * lateral + wetMid - wetRight
     }
@@ -584,13 +603,13 @@ class ViperStage {
       const near = ring[(this.pos + ring.length - this.depthNear) % ring.length]
       const far = ring[(this.pos + ring.length - this.depthFar) % ring.length]
       lateral += p.depth * (1-p.reference) * (0.16 * near - 0.105 * far)
-      const lag = (this.pos + ring.length - this.fieldLag) % ring.length
-      const level = p.reference*p.depth
-      const early = (this.pos + ring.length - this.fieldEarly) % ring.length
+      const level = p.reference * p.depth
       const first = p.reference * (0.22 * Math.min(1, 4 * p.depth) + 0.14 * p.depth)
-      lateral += level * (0.19 * ring[lag] - 0.08 * near) + first * ring[early]
-      this.reflection += first * this.fieldHigh[early] + level * (-0.14 * this.fieldHigh[lag] - 0.32 * mid)
+      lateral += level * (0.19 * this.tap(this.fieldLag) - 0.08 * near) + first * this.tap(this.fieldEarly)
+      this.reflection += first * this.tap(this.fieldEarly, this.fieldHigh) +
+        level * (-0.14 * this.tap(this.fieldLag, this.fieldHigh) - 0.32 * mid)
     }
+    if (this.liveAge < ring.length + this.fade) this.liveAge++
     if (++this.pos === ring.length) this.pos = 0
     return p.width * (high - delayed) - p.cross * (this.lp + feed) +
       p.field * (1-.89*p.reference) * (side - this.bassSide) - p.monoBass * this.bassSide + lateral

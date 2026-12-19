@@ -16,7 +16,8 @@ assert.ok(['browser', 'shared', 'exclusive'].includes(output) && ['wav', 'pcm', 
 const sweep = process.argv.includes('--sweep')
 if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
 const bassAudit = process.argv.includes('--viper-bass')
-const rack = process.argv.includes('--viper') || bassAudit
+const gainAudit = process.argv.includes('--viper-gain')
+const rack = process.argv.includes('--viper') || bassAudit || gainAudit
 const calibration = process.argv.includes('--ddc')
 assert.ok(!rack || (!calibration && !quickMode()), 'Use --viper alone')
 function quickMode() {
@@ -741,6 +742,31 @@ async function measure() {
       ...selected.filter((c) => ['viper/gain stack', 'master bypass', 'return to unity'].includes(c.name))
     ]
   }
+  // Both the complete matrix and the dedicated ViPER run compare AGC
+  // against the same ReplayGain and compression chain with AGC disabled.
+  const gainIndex = selected.findIndex((c) => c.name === 'viper/gain stack')
+  if (rack) assert.ok(gainIndex >= 0)
+  if (gainIndex >= 0) {
+    const stack = selected[gainIndex]
+    selected.splice(gainIndex, 0, {
+      name: 'viper/gain reference',
+      patch: { ...stack.patch, viperAgc: 0, viperAutoGain: false },
+      wait: 720
+    })
+    stack.wait = 850
+    if (gainAudit)
+      selected = selected.filter((c) =>
+        [
+          'viper/auto gain',
+          'viper/peak ceiling',
+          'viper/gain reference',
+          'viper/gain stack',
+          'viper/dual reverb',
+          'master bypass',
+          'return to unity'
+        ].includes(c.name)
+      )
+  }
   const keys = [...new Set(selected.flatMap((c) => Object.keys(c.patch)))]
   const reset = Object.fromEntries(keys.map((k) => [k, initial.prefs[k]]))
   await w.waitForTimeout(380)
@@ -810,6 +836,12 @@ async function measure() {
       'viper/peak ceiling': m.peak <= 0.252 && m.peak > 0.15,
       'viper/trim': near(db, -7),
       'viper/auto gain': db > 0.6,
+      'viper/gain reference': db < -5 && m.peak < 0.8,
+      'viper/gain stack':
+        results.at(-1)?.name === 'viper/gain reference' &&
+        db - results.at(-1).db > 3 &&
+        db < 3 &&
+        m.peak < 0.9,
       'track gain': near(db, -6),
       'album gain': near(db, -3),
       'left ear': ear(0) > 1.35 * ear(1),
@@ -900,7 +932,9 @@ try {
             : bassAudit
               ? '-viper-bass'
               : rack
-                ? '-viper'
+                ? gainAudit
+                  ? '-viper-gain'
+                  : '-viper'
                 : quick
                   ? '-quick'
                   : '') +

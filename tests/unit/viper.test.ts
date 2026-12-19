@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { defaults } from '../../src/shared/model'
 import { resetTrackEffects } from '../../src/shared/effects'
 import { viperDefaults, viperProfiles, type ViperSettings } from '../../src/shared/viper'
-import { update } from '../../src/main/preferences/preferences'
+import { restorePreferences, update } from '../../src/main/preferences/preferences'
 import { viperPlan } from '../../src/renderer/src/audio/viper'
 
 const source = readFileSync('src/renderer/src/audio/signal.js', 'utf8')
@@ -94,6 +94,18 @@ it.each([44100, 48000, 96000, 192000])('matches the differential path and dry re
   }
 })
 
+it('fills a live 29 ms right delay without dropping the channel or stepping at the first read', () => {
+  const { configure, render } = stage()
+  configure({}, true)
+  const wave = Float32Array.from({ length: 4800 }, (_, i) => 0.24 * Math.cos(2 * Math.PI * 90 * i / 48000))
+  configure({ viperReference: true, viperSurround: 50, viperDelay: 29 }, false)
+  const [, right] = render(wave)
+  for (let i = 0; i < 1392; i++) expect(right[i]).toBeCloseTo(wave[i], 6)
+  expect(right[2400]).toBeCloseTo(wave[2400 - 1392], 6)
+  const step = right.reduce((max, x, i) => Math.max(max, Math.abs(x - right[i ? i - 1 : 0])), 0)
+  expect(step).toBeLessThan(0.005)
+})
+
 it('keeps the reference extension subtle and the measured low contour distinct from legacy tuning', () => {
   const { configure, render } = stage()
   const x = sine(48000, 5200, 0.24)
@@ -133,6 +145,33 @@ it('crossfades entire DDC banks, separates ear histories and flushes old respons
   expect(render(silent)[0].every((x) => x === 0)).toBe(true)
   correct('off')
   expect(render(one)[0][1023]).toBe(one[1023])
+})
+
+it('migrates saved ViPER settings only once and leaves a live toggle alone', () => {
+  const old = { ...defaults }
+  restorePreferences(old, { viperEnabled: true, viperVerb: true, viperDry: 82 })
+  expect(old).toMatchObject({ viperReference: false, viperDry: 82 })
+  const idle = { ...defaults }
+  restorePreferences(idle, { viperEnabled: false, viperDry: 90 })
+  expect(idle).toMatchObject({ viperReference: true, viperDry: 45 })
+  restorePreferences(idle, { ...idle })
+  update(idle, { viperEnabled: true })
+  expect(idle).toMatchObject({ viperReference: true, viperDry: 45 })
+})
+
+it('uses maximum gain as a cap and avoids chasing very quiet passages', () => {
+  const { configure, render } = stage()
+  const low = new Float32Array(48000).fill(0.01)
+  let last = 0
+  for (const viperMaxGain of [1, 2, 4, 6, 10]) {
+    configure({ viperReference: true, viperAgc: 100, viperMaxGain })
+    const peak = render(low)[0].at(-1)!
+    if (viperMaxGain <= 4) expect(peak).toBeGreaterThan(last)
+    else expect(peak).toBeCloseTo(last, 5)
+    expect(peak).toBeLessThanOrEqual(0.01 * viperMaxGain + 1e-6)
+    if (viperMaxGain === 4) expect(peak).toBeLessThan(0.04)
+    last = peak
+  }
 })
 
 it('keeps older profiles dry, validates parameter ranges and resets only track effects', () => {

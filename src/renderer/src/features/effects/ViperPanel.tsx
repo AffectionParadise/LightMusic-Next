@@ -160,7 +160,12 @@ export function ViperPanel(props: Props) {
           <>
             {check('viperEnabled', tr('启用增强', 'Enable stage'))}
             <div className="viper-profiles">
-              {viperProfiles.map(({ zh, en: english, values }) => {
+              {viperProfiles.map(({ zh, en: english, values: preset }) => {
+                const values = {
+                  ...preset,
+                  viperReference: p.viperReference,
+                  viperDry: p.viperReference ? preset.viperDry : preset.viperDry * 2
+                }
                 const picked = Object.entries(values).every(([k, v]) =>
                   k === 'viperBands'
                     ? values.viperBands.every((n, i) => p.viperBands[i] === n)

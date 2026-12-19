@@ -19,6 +19,17 @@ import { validProxy, bindings, allowedKey } from '../../shared/keys'
 import { sourceManifest } from '../../shared/sources'
 import { defaults, type Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
+// Only migrate a complete saved library. An ordinary live settings patch
+// (for example the master toggle by itself) must never change the tuning.
+export function restorePreferences(prefs: Prefs, data: unknown) {
+  update(prefs, data)
+  if (!data || typeof data !== 'object' || 'viperReference' in data || !('viperEnabled' in data)) return
+  // Avoid a 6 dB dry jump or a new tonal balance on an existing active rack.
+  if (prefs.viperEnabled || prefs.viperVerb) prefs.viperReference = false
+  else if (prefs.viperReference && 'viperDry' in data && typeof data.viperDry === 'number' && Number.isFinite(data.viperDry))
+    prefs.viperDry /= 2
+}
+
 export function update(prefs: Prefs, data: unknown) {
   if (!data || typeof data !== 'object') return
   if (typeof Reflect.get(data, 'clearOnExit') === 'boolean' && !('cachePolicy' in data))

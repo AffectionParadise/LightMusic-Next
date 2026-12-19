@@ -357,7 +357,7 @@ export function viperPlan(p: ViperSettings & { mono: boolean }, rate: number) {
     agc,
     rise: time(reference ? 130 - 50 * agc : 1250 - 1050 * agc),
     fall: time(reference ? 7.2 : 65 - 55 * agc),
-    maxGain: reference ? Math.min(p.viperMaxGain, 2.36 + 0.43 * agc) : p.viperMaxGain,
+    maxGain: p.viperMaxGain,
     target: linear(p.viperTarget) * (reference ? 1.48 + 0.33 * agc : 1),
     compression: p.viperFet ? 1 - 1 / p.viperRatio : 0,
     threshold: p.viperThreshold,
