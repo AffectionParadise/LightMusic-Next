@@ -6,7 +6,17 @@ const sha = (b) => createHash('sha256').update(b).digest('hex')
 const sum = (a) => a.reduce((s, v) => s + v, 0)
 const avg = (a) => sum(a) / a.length
 const db = (x) => 20 * Math.log10(Math.max(1e-10, x))
-const report = { sampleRate: 48000, before: '7b42f5d', driver: sha(fs.readFileSync('reference.so')), sets: {} }
+const report = {
+  sampleRate: 48000,
+  before: '7b42f5d',
+  driver: sha(fs.readFileSync('reference.so')),
+  calibration: {
+    input: sha(fs.readFileSync('probe/in.pcm')),
+    responses: Array.from({ length: 5 }, (_, i) => sha(fs.readFileSync('probe/ref/vhs' + i + '.pcm'))),
+    model: sha(fs.readFileSync('headphoneModel.json'))
+  },
+  sets: {}
+}
 function read(path, ref) {
   const raw = fs.readFileSync(path + (ref ? '.pcm' : '.f32'))
   const n = 147456
@@ -81,11 +91,14 @@ for (const set of ['decay','right','main','verify','stereo']) {
           delta+=(data[j][i+delay]-r)**2
           power+=r*r
         }
-        s.errorDb=db(delta/power)/2
+        if (mode !== 'ref') s.errorDb=db(delta/power)/2
         if (name==='combined') s.peaks=measurePeaks(data.map((x)=>x.subarray(99000,143000)))
       }else{
         Object.assign(s,arrival(data[set==='right'?1:0]))
-        if(mode==='matched') assert.equal(s.peak,row.ref.peak,set+'/'+name)
+        if(mode==='matched') {
+          assert.equal(s.peak,row.ref.peak,set+'/'+name)
+          if (name.startsWith('vhs')) assert.equal(s.first,row.ref.first,set+'/'+name)
+        }
         if (set==='main'||set==='verify'){
           if(mode!=='ref')Object.assign(s,compare(reference,data,tones,row.ref.peak,s.peak))
         }else if(name.startsWith('vhs')){
@@ -106,7 +119,7 @@ for(const set of ['main','verify']){
 }
 for(const name of ['vhs0','vhs1','vhs2','vhs3','vhs4','combined']){
   const f=report.sets.stereo.rows[name]
-  console.log(name,...modes.map((v)=>[f[v].correlation,f[v].sideMidDb,f[v].errorDb].map(x=>x.toFixed(3)).join('/')))
+  console.log(name,...modes.map((v)=>[f[v].correlation,f[v].sideMidDb,f[v].errorDb ?? 0].map(x=>x.toFixed(3)).join('/')))
 }
 const text=JSON.stringify(report,(_,x)=>{
  if(typeof x!=='number')return x
