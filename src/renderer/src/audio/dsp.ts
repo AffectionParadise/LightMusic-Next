@@ -114,9 +114,13 @@ export function setupSound(
       karaoke,
       limiter,
       taps: fir ? taps : null,
-      protect: !!(fx.echo || fx.reverb || fx.replay || fx.smartGain || fx.parametric ||
-        fx.eq.some(Boolean) || fx.fidelity || fx.subBass || fx.surround || fx.punch ||
-        fx.soundScene !== 'off' || (p.effectsOn && (p.earEnabled || p.deviceVoice !== 'flat'))),
+      // Track and album corrections can apply even with the effects rack off.
+      protect: !!(
+        notes?.albumAnalysis?.target || (notes?.target && notes.measurement) ||
+        fx.echo || fx.reverb || fx.replay || fx.parametric || fx.eq.some(Boolean) ||
+        fx.fidelity || fx.subBass || fx.surround || fx.punch || fx.soundScene !== 'off' ||
+        (p.effectsOn && (p.earEnabled || p.deviceVoice !== 'flat'))
+      ),
       viper,
       reset
     }
