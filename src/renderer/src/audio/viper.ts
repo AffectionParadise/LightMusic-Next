@@ -182,7 +182,9 @@ let cachedPhones: { key: string; lead: number; ears: Float32Array[] } | undefine
 function headphonePlan(name: string, rate: number, aligned: boolean) {
   const model = headphoneModel[name as keyof typeof headphoneModel]
   if (!model) return null
-  const lead = aligned ? model.lead : 0
+  // Near has a short, energetic precursor. Shifting its phase to make it
+  // causal audibly changes the direct path. Spend 2.67 ms in both modes.
+  const lead = aligned || !model.causal.length ? model.lead : 0
   const key = [name, rate, lead].join('/')
   if (cachedPhones?.key === key) return cachedPhones
   const encoded = !lead && model.causal.length ? model.causal : model.aligned
@@ -308,7 +310,8 @@ export function viperPlan(
         ? Math.min(0.36, p.viperCrossfeed * 0.005 + 0.08 * Math.min(1, p.viperCrossfeed / 30))
         : p.viperCrossfeed * 0.003
   )
-  const padding = reference && p.viperLatency ? referenceDelay(p, rate, !!room) : 0
+  const phones = room && reference ? headphonePlan(p.viperRoom, rate, !!p.viperLatency) : null
+  const padding = reference && p.viperLatency ? referenceDelay(p, rate, !!room) : (phones?.lead ?? 0)
   const balance = spatial(p.viperBalance / 100)
   const bank = voicing(p, rate)
   const verb = roomPlan(p, rate, p.mono)
@@ -369,7 +372,7 @@ export function viperPlan(
     ...viperFilters(p, rate),
     padding,
     bank,
-    phones: room && reference ? headphonePlan(p.viperRoom, rate, !!p.viperLatency) : null,
+    phones,
     verb,
     reference: Number(reference),
     rightDelay: reference ? spatial(Math.min(1, p.viperSurround / 50)) : 0,

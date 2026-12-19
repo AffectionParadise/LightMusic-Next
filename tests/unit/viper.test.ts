@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { measurePeaks } from '../audio/viper-reference/true-peak.mjs'
 import { expect, it } from 'vitest'
 import { defaults } from '../../src/shared/model'
 import { resetTrackEffects } from '../../src/shared/effects'
@@ -151,6 +152,50 @@ it.each([44100, 48000, 88200, 96000, 192000])('aligns the measured direct peaks 
   }
   configure({ viperReference: true, viperRoom: 'hall', viperLatency: false })
   expect(render(hit, right)[0].findIndex((x) => x !== 0)).toBe(128)
+  const near = { ...neutral, viperReference: true, viperRoom: 'near', viperLatency: false } as const
+  configure(near)
+  const [y] = render(hit, right)
+  const lead = Math.round((128 * rate) / 48000)
+  expect(viperPlan(near, rate)?.padding).toBe(lead)
+  expect(y.indexOf(y.reduce((a, b) => Math.max(a, b)))).toBe(128 + lead)
+})
+
+it('reconstructs the measured lead without moving the main peak or leaking into the other ear', () => {
+  const { configure, render } = stage(48000, true)
+  const hit = new Float32Array(12288)
+  hit[4096] = 0.75
+  for (const [viperRoom, peak, pre] of [
+    ['near', 3967, 0.0988],
+    ['studio', 4862, 0.00103],
+    ['stage', 3839, 0],
+    ['hall', 3839, 0],
+    ['cinema', 3839, 0]
+  ] as const) {
+    configure({ viperReference: true, viperRoom, viperLatency: true })
+    const [x, other] = render(hit, new Float32Array(hit.length))
+    expect(other.every((v) => !v)).toBe(true)
+    expect(x.findIndex((v) => Math.abs(v) > 1 / 32768)).toBe(4096 + 3839)
+    const energy = (end: number) => x.subarray(4096, end).reduce((s, t) => s + t * t, 0)
+    expect(energy(4096 + peak) / energy(x.length)).toBeCloseTo(pre, 3)
+  }
+})
+
+it('keeps the live headphone output warm across fast reversals and clears both histories on reset', () => {
+  const { configure, render } = stage(48000, true)
+  const tone = Float32Array.from({ length: 8192 }, (_, i) => 0.1 * Math.sin((Math.PI * i) / 128))
+  const config = { viperReference: true, viperRoom: 'studio', viperLatency: true }
+  configure({ viperReference: true })
+  render(tone)
+  for (const viperRoom of ['studio', 'off', 'near', 'cinema', 'studio']) {
+    configure({ ...config, viperRoom }, false)
+    const [l, r] = render(tone.subarray(0, 768))
+    expect(l.every(Number.isFinite) && r.every(Number.isFinite)).toBe(true)
+    for (let i = 0; i < l.length; i += 128) {
+      expect(l.subarray(i, i + 128).some((v) => Math.abs(v) > 1e-4)).toBe(true)
+    }
+  }
+  configure(config)
+  expect(render(new Float32Array(12288)).every((ch) => ch.every((v) => v === 0))).toBe(true)
 })
 
 it('uses the measured wet arrivals, maintains a long tail and clears it on seek', () => {
@@ -196,8 +241,10 @@ it('reserves more headroom for a longer stacked tail and respects stricter peak 
   for (const viperCeiling of [0, -6]) {
     configure({ ...patch, viperCeiling })
     const [x] = render(sine(48000, 100, 1.8))
-    const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
-    expect(peak).toBeCloseTo(10 ** (Math.min(-1.5, viperCeiling) / 20), 5)
+    const peaks = measurePeaks([x])
+    const limit = 10 ** (Math.min(-1.5, viperCeiling) / 20)
+    expect(peaks.sample).toBeLessThanOrEqual(limit)
+    expect(Math.max(peaks.itu4, peaks.sinc16)).toBeCloseTo(limit, 5)
   }
 })
 

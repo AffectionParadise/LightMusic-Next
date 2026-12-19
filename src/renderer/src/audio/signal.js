@@ -881,6 +881,11 @@ function sincPhase(phase) {
   return c.map(x => x / scale)
 }
 const quarter = sincPhase(0.25), half = sincPhase(0.5)
+// Also cover receivers using the short BS.1770-5 Annex 2 example FIR.
+// Its passband ripple can exceed the long sinc estimate on bright signals.
+// The other two phases are reversed copies of these two.
+const bsOuter = [14, 90, -161, 272, -487, 1125, 7964, -838, 390, -218, 122, -68]
+const bsInner = [-239, 240, -424, 730, -1364, 3810, 6388, -1641, 832, -477, 271, -155]
 function estimatePeak(x, base, peak) {
   // A parabola through the surrounding 4x samples reduces missed
   // extrema between phases. The vertex is inside the centre interval.
@@ -903,7 +908,16 @@ function estimatePeak(x, base, peak) {
       prior = last
       last = y
     }
-    peak = Math.max(peak, Math.abs(a), Math.abs(b), Math.abs(c))
+    let u = 0, v = 0, w = 0, z = 0
+    for (let k = 0; k < 12; k++) {
+      const p = x[i + 10 + k], q = x[i + 21 - k]
+      u += p * bsOuter[k]
+      v += p * bsInner[k]
+      w += q * bsOuter[k]
+      z += q * bsInner[k]
+    }
+    const short = Math.max(Math.abs(u), Math.abs(v), Math.abs(w), Math.abs(z)) / 8192
+    peak = Math.max(peak, Math.abs(a), Math.abs(b), Math.abs(c), short)
   }
   return peak
 }
@@ -917,6 +931,7 @@ class PeakGuard {
     this.left = ahead ? new Float32Array(128) : null
     this.right = ahead ? new Float32Array(128) : null
     this.window = new Float32Array(128 + 2 * support)
+    this.bypassTime = Math.round(sampleRate * 0.06)
     this.holdTime = Math.round(sampleRate * 0.045)
     this.release = 1 - Math.exp(-1 / (sampleRate * 0.14))
     this.reset()
@@ -924,7 +939,7 @@ class PeakGuard {
   reset() {
     this.left?.fill(0)
     this.right?.fill(0)
-    this.hold = this.previousPeak = 0
+    this.bypass = this.hold = this.previousPeak = 0
     this.gain = this.bound = 1
     this.protected = false
     this.limit = 1
@@ -954,7 +969,11 @@ class PeakGuard {
       x.set(r, 32)
       peak = estimatePeak(x, limit * 0.8, peak)
     }
-    this.protected = active
+    // Once both blocks are clean, fade back to exact unity. The ordinary
+    // exponential release never reaches unity and can dim the dry signal.
+    if (!processed && !limiter && this.protected) this.bypass = this.bypassTime
+    if (processed || limiter || samplePeak > 1) this.bypass = 0
+    this.protected = !!(processed || limiter)
     this.limit = maximum
     this.previousPeak = samplePeak
     const bound = peak > limit ? limit / peak : 1
@@ -962,8 +981,12 @@ class PeakGuard {
     const start = Math.min(this.gain, current)
     let gain = start
     if (bound < start || current < this.gain) this.hold = this.holdTime
+    const restore = this.bypass && !guard && current === 1 && bound === 1
+    if (restore) this.hold = 0
     for (let i = 0; i < n; i++) {
-      if (bound < start) {
+      if (restore && this.bypass) {
+        gain += (1 - gain) / this.bypass--
+      } else if (bound < start) {
         // Finish the attack before the interpolation window reaches
         // the right edge of the delayed block.
         const t = guard ? Math.min(1, (i + 1) / (n - 2 * support)) : (i + 1) / n

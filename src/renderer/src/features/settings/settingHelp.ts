@@ -552,8 +552,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Estimate make-up gain from threshold and ratio, up to 6 dB. Automatic gain control takes priority.'
   ],
   viperLatency: [
-    '按原版 48 kHz 实测的直达峰补足处理延迟，并补偿播放时钟。虚拟耳机可能多出约 80 至 100 毫秒。默认关闭，适合做原版对照。',
-    'Align the direct peak with the 48 kHz driver and adjust the playback clock. Headphone modes may add 80–100 ms. Off by default.'
+    '默认保持低延迟。开启后对齐原版实测主峰，并重建录音室的前置响应。虚拟耳机约增加 80 至 100 毫秒，播放时钟会相应补偿。',
+    'Off by default. Align the measured main peak and restore Studio’s pre-peak response. Headphone modes add about 80–100 ms with clock compensation.'
   ],
   viperReference: [
     '根据 ViPER4Android 2.3.4.0 的输出调整频响、动态和空间处理。保留低延迟和峰值保护。关闭后使用原有调音，切换前建议先调低音量。',
@@ -620,8 +620,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Narrows bass below about 135 Hz toward the center. Inactive in mono.'
   ],
   viperRoom: [
-    '原版响应校准下，左右耳分别处理频响和早期反射。单声道及扬声器优化时暂停。',
-    'Calibration uses separate filters and early reflections for each ear. Inactive in mono and with speaker optimization.'
+    '校准模式分别模拟两耳的相位、频响和反射。近场额外保留约 2.7 毫秒的前置响应。单声道及扬声器优化会暂停耳机声场。',
+    'Model phase, frequency response and reflections for each ear. Near keeps a 2.7 ms lead before the main peak. Inactive in mono or with speaker optimization.'
   ],
   viperMonitor: [
     '可选择三种通用调音或 19 组设备参数。选择设备模型后，动态强度若为零将调至 33%。',
@@ -664,8 +664,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Controls recovery after peaks. Increase it to reduce pumping.'
   ],
   viperCeiling: [
-    '左右声道共用峰值上限。混响湿声开启时最多 −0.5 dBFS，与主混响或回声叠加时最多 −1.5 dBFS。设置更低时以你的上限为准。',
-    'Both channels share one peak limit. Wet reverb caps peaks at −0.5 dBFS, or −1.5 dBFS with main reverb or echo. A lower setting takes priority.'
+    '两声道共用增益，限制采样点与采样间的估算峰值。音效处理保留约 0.5 dB 余量，ViPER 混响叠加主混响或回声时保留约 1.5 dB。更低的设置优先。',
+    'Both channels share gain reduction for sample and estimated intersample peaks. Processing reserves about 0.5 dB, or 1.5 dB when ViPER reverb is layered with main reverb or echo. A lower setting takes priority.'
   ],
   viperImpulse: [
     '导入 WAV 或使用 WAV 容器的 IRS。仅在本机资料中保存副本，预设只引用样本。缺少样本时自动旁路卷积。',
@@ -732,8 +732,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Set compression above the threshold. At 4, a 4 dB increase at the input adds about 1 dB to the output.'
   ],
   limiter: [
-    '在音效链末端预读 128 个采样点，左右声道一起降低峰值并保留 0.5 dB 余量。关闭后仍会保护超出满幅的采样。',
-    'Look ahead 128 samples and reduce both channels together for 0.5 dB of sample headroom. With the limiter off, overload protection still catches samples above full scale.'
+    '预读 128 帧，同步调节左右声道并保留约 0.5 dB 峰值余量。关闭后仍保护已处理的音频，未加音效的音频保持原始电平。',
+    'Look ahead 128 frames and link both channels for about 0.5 dB of headroom. With the limiter off, processed audio retains protection while dry playback keeps its original level.'
   ],
   echo: [
     '调整重复声音的音量。设为 0 时听不到回声，间隔与次数由延迟和反馈控制。',

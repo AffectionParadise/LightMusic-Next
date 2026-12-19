@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { measurePeaks } from '../audio/viper-reference/true-peak.mjs'
 import { expect, it } from 'vitest'
 
 const code = readFileSync('src/renderer/src/audio/signal.js', 'utf8')
@@ -54,9 +55,12 @@ for (const limiter of [false, true]) {
     // The -0.5 dBTP ceiling applies to processed stereo even with the
     // optional limiter off. A phase-shifted sine peaks between samples.
     expect(peak).toBeLessThanOrEqual(0.944061)
-    expect(peak).toBeGreaterThan(0.943)
+    const peaks = measurePeaks([Float32Array.from(y)])
+    expect(peaks.itu4).toBeCloseTo(0.944060876, 5)
     const reconstructed = Math.hypot(y.at(-1)!, y.at(-13)!)
-    expect(reconstructed).toBeCloseTo(0.944060876, 4)
+    expect(peaks.sinc16).toBeCloseTo(reconstructed, 4)
+    expect(reconstructed).toBeLessThanOrEqual(0.944061)
+    expect(reconstructed).toBeGreaterThan(0.942)
     const tail = y.slice(-24000)
     const mag = (h: number) =>
       Math.hypot(
@@ -133,6 +137,54 @@ it('contains a full length high-gain FIR and restores silence on seek', () => {
   fx.configure({ taps, reset: true })
   x.fill(0)
   for (let b = 0; b < 4; b++) expect(fx.run(x)[0]).toEqual(x)
+})
+
+it('limits intersample peaks while keeping neutral PCM exact and stereo gains linked', () => {
+  const fx = processor()
+  const x = Float32Array.from({ length: block }, (_, i) => i % 4 < 2 ? 0.85 : -0.85)
+  const y = x.map((v) => -v / 2)
+  fx.run(x, y)
+  expect(fx.run(x, y)[0]).toEqual(x)
+  fx.configure({ limiter: true, reset: true })
+  fx.run(x, y)
+  const [l, r] = fx.run(x, y)
+  // With this phase, the peak of the 12 kHz sinusoid is sqrt(2) times
+  // its sample peak. A sample-only limiter lets 1.20 through unchanged.
+  expect(Math.SQRT2 * Math.max(...l)).toBeLessThan(0.946)
+  expect(Math.SQRT2 * Math.max(...l)).toBeGreaterThan(0.88)
+  expect(r.every((v, i) => v === -l[i] / 2)).toBe(true)
+})
+
+it('detects a reconstructed peak spanning consecutive render blocks, with no extra delay', () => {
+  const fx = processor()
+  fx.configure({ limiter: true, reset: true })
+  const a = new Float32Array(block), b = new Float32Array(block)
+  a[127] = b[0] = 0.92
+  expect(fx.run(a)[0].every((v) => v === 0)).toBe(true)
+  const last = fx.run(b)[0][127]
+  const first = fx.run(new Float32Array(block))[0][0]
+  expect(last).toBeGreaterThan(0.7)
+  expect(first).toBeCloseTo(last, 6)
+  // The two-sample midpoint for ideal sinc reconstruction.
+  expect((first + last) * 2 / Math.PI).toBeLessThan(0.96)
+})
+
+it('restores unprocessed full-scale PCM with a finite fade after protection is disabled', () => {
+  const fx = processor()
+  const x = new Float32Array(block).fill(1)
+  fx.configure({ protect: true })
+  fx.run(x)
+  let last = fx.run(x)[0][127]
+  expect(last).toBeLessThan(0.95)
+  fx.configure({ protect: false })
+  for (let b = 0; b < 35; b++) {
+    const [left] = fx.run(x)
+    for (const value of left) {
+      expect(Math.abs(last - value)).toBeLessThan(0.0001)
+      last = value
+    }
+  }
+  expect(last).toBe(1)
 })
 
 for (const ratio of [1, 2, 4, 8]) {

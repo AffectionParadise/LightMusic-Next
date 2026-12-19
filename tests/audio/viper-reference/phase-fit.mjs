@@ -115,6 +115,6 @@ for (const [i, key] of ['near', 'studio', 'stage', 'hall', 'cinema'].entries()) 
     assert.equal(h.indexOf(Math.max(...h)), lead)
     assert.ok(h[lead] > 0.35 && h[lead] < 1)
   }
-  model[key] = { lead, aligned: ears.map(encode), causal: lead ? causal(ears, lead).map(encode) : [] }
+  model[key] = { lead, aligned: ears.map(encode), causal: key === 'studio' ? causal(ears, lead).map(encode) : [] }
 }
 writeFileSync('headphoneModel.json', JSON.stringify(model, null, 2) + '\n')
