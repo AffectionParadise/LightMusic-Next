@@ -8,7 +8,7 @@ import { restorePreferences, update } from '../../src/main/preferences/preferenc
 import { viperPlan } from '../../src/renderer/src/audio/viper'
 
 const source = readFileSync('src/renderer/src/audio/signal.js', 'utf8')
-type Config = Partial<ViperSettings> & { mono?: boolean }
+type Config = Partial<ViperSettings> & { mono?: boolean; reverb?: number; echo?: number }
 type Processor = {
   port: { onmessage: (message: { data: Record<string, unknown> }) => void }
   process: (input: Float32Array[][], output: Float32Array[][]) => boolean
@@ -23,8 +23,8 @@ const neutral = {
   viperClarity: 0,
   viperTrim: 0
 }
-function stage(rate = 48000) {
-  let Processor!: new () => Processor
+function stage(rate = 48000, lookahead = false) {
+  let Processor!: new (options: { processorOptions: { lookahead: boolean } }) => Processor
   runInNewContext(source, {
     sampleRate: rate,
     AudioWorkletProcessor: class {
@@ -34,7 +34,7 @@ function stage(rate = 48000) {
       if (key === 'light-signal') Processor = type
     }
   })
-  const fx = new Processor()
+  const fx = new Processor({ processorOptions: { lookahead } })
   const configure = (patch: Config, reset = true, limiter = false) => {
     const viper = viperPlan({ ...neutral, ...patch }, rate)
     fx.port.onmessage({ data: { viper, reset, limiter } })
@@ -122,6 +122,81 @@ it('keeps the reference extension subtle and the measured low contour distinct f
   expect(calibrated).toBeLessThan(6.6)
   configure({ ...model, viperReference: false }, false)
   expect(amplitude(render(bass)[0], 48000, 30) / 0.025).toBeLessThan(2)
+})
+
+it.each([44100, 48000, 88200, 96000, 192000])('aligns the measured direct peaks at %i Hz', (rate) => {
+  const { configure, render } = stage(rate, true)
+  const hit = new Float32Array(Math.ceil((rate * 0.11) / 128) * 128)
+  hit[0] = 0.4
+  const right = new Float32Array(hit.length)
+  for (const [patch, frames] of [
+    [{}, 255],
+    [{ viperRoom: 'near' }, 3967],
+    [{ viperRoom: 'studio' }, 4862],
+    [{ viperRoom: 'stage' }, 3839],
+    [{ viperRoom: 'hall' }, 3839],
+    [{ viperRoom: 'cinema' }, 3839],
+    [{ viperEq: true, viperRoom: 'studio' }, 5118],
+    [{ viperEq: true, viperBass: 6, viperBassMode: 'pure', viperRoom: 'hall' }, 5150],
+    [{ viperRoom: 'studio', mono: true }, 255],
+    [{ viperRoom: 'studio', viperSpeaker: true }, 255]
+  ] as [Config, number][]) {
+    configure({ ...patch, viperReference: true, viperLatency: true })
+    const [x] = render(hit, right)
+    const peak = x.reduce((p, v, i) => (Math.abs(v) > Math.abs(x[p]) ? i : p), 0)
+    // The speaker high-pass changes the impulse shape. Its first nonzero
+    // sample shows whether the disabled headphone delay leaked through.
+    const frame = patch.viperSpeaker ? x.findIndex((v) => v !== 0) : peak
+    expect(frame, JSON.stringify(patch)).toBe(Math.round((frames * rate) / 48000))
+  }
+  configure({ viperReference: true, viperRoom: 'hall', viperLatency: false })
+  expect(render(hit, right)[0].findIndex((x) => x !== 0)).toBe(128)
+})
+
+it('uses the measured wet arrivals, maintains a long tail and clears it on seek', () => {
+  const { configure, render } = stage()
+  const room = {
+    viperReference: true, viperVerb: true, viperDry: 0, viperReverbWet: 100,
+    viperRoomWidth: 10, viperArea: 10, viperDamping: 30
+  }
+  configure(room)
+  const x = new Float32Array(48000 * 2)
+  x[0] = 0.4
+  const [a, b] = render(x, new Float32Array(x.length))
+  expect(a.findIndex((v) => Math.abs(v) > 1e-6)).toBe(1116)
+  expect(b.findIndex((v) => Math.abs(v) > 1e-6)).toBe(1139)
+  expect(a.slice(-4800).some((v) => Math.abs(v) > 0.0001)).toBe(true)
+  configure(room)
+  expect(render(new Float32Array(8192)).every((c) => c.every((v) => v === 0))).toBe(true)
+})
+
+it('keeps the original panel tube setting transparent and leaves stronger coloration available', () => {
+  const { configure, render } = stage()
+  const x = sine(48000, 1000, 0.32)
+  const delta = (viperTube: number) => {
+    configure({ viperReference: true, viperTube })
+    return render(x)[0].reduce((max, v, i) => Math.max(max, Math.abs(v - x[i])), 0)
+  }
+  expect(delta(50)).toBeLessThan(0.0002)
+  expect(delta(95)).toBeGreaterThan(0.001)
+})
+
+it('reserves more headroom for a longer stacked tail and respects stricter peak limits', () => {
+  const { configure, render } = stage(48000, true)
+  const patch = {
+    viperReference: true, viperVerb: true, viperArea: 10, viperReverbWet: 100,
+    viperDry: 100, viperTrim: 6, reverb: 30, echo: 0.4
+  }
+  const plan = (options: Config) => viperPlan({ ...neutral, ...patch, ...options }, 48000)!
+  expect(plan({}).trim).toBeLessThan(plan({ viperArea: 1 }).trim)
+  expect(plan({ reverb: 0, echo: 0 }).trim).toBeCloseTo(10 ** (6 / 20))
+  expect(plan({ viperReverbWet: 0 }).ceiling).toBe(1)
+  for (const viperCeiling of [0, -6]) {
+    configure({ ...patch, viperCeiling })
+    const [x] = render(sine(48000, 100, 1.8))
+    const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+    expect(peak).toBeCloseTo(10 ** (Math.min(-1.5, viperCeiling) / 20), 5)
+  }
 })
 
 it('crossfades entire DDC banks, separates ear histories and flushes old responses on seek', () => {

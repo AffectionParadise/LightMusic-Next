@@ -90,7 +90,7 @@ public class Reference {
     Reference bench=new Reference(48000);
     Files.createDirectories(Path.of("ref"));
     byte[] in=Files.readAllBytes(Path.of("in.pcm"));
-    if(in.length!=147456*4)throw new IOException("unexpected audio length");
+    if(in.length!=147456*4 && in.length!=576000*4)throw new IOException("unexpected audio length");
     int first=args.length>0?Integer.parseInt(args[0]):0;
     int count=args.length>1?Integer.parseInt(args[1]):Integer.MAX_VALUE;
     try{

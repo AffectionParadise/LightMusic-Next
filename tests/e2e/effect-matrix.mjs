@@ -407,13 +407,14 @@ async function measure() {
     if (native)
       samples = await app.evaluate(() => [
         globalThis.rate,
-        Array.from(Float32Array.from(globalThis.samples.slice(-14).flatMap((a) => Array.from(a))))
+        Array.from(Float32Array.from(globalThis.samples.splice(0).slice(-14).flatMap((a) => Array.from(a))))
       ])
     else
       samples = await w.evaluate(() => [
         window.end.context.sampleRate,
-        window.sweep.flatMap((block) => Array.from(block))
+        window.sweep.splice(0).flatMap((block) => Array.from(block))
       ])
+    // Consume the capture window. A stalled tap must fail the next check.
     const [hz, raw] = samples,
       n = Math.round(hz / 10)
     assert.ok(raw.length >= 2 * n)
