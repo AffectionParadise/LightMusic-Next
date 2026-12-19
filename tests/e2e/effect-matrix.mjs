@@ -4,6 +4,8 @@
 // A live, muted sweep. Native captures are silenced before the real sink.
 // The exclusive run briefly owns the configured default playback device.
 import { _electron as electron } from 'playwright'
+import { reserveAudioOutput } from '../helpers/audio-output.mjs'
+import { measurePeaks } from '../audio/viper-reference/true-peak.mjs'
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -17,7 +19,8 @@ const sweep = process.argv.includes('--sweep')
 if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
 const bassAudit = process.argv.includes('--viper-bass')
 const gainAudit = process.argv.includes('--viper-gain')
-const focus = process.argv.includes('--viper-focus')
+const spaceAudit = process.argv.includes('--viper-space')
+const focus = spaceAudit || process.argv.includes('--viper-focus')
 const rack = process.argv.includes('--viper') || bassAudit || gainAudit || focus
 const calibration = process.argv.includes('--ddc')
 assert.ok(!rack || (!calibration && !quickMode()), 'Use --viper alone')
@@ -66,6 +69,16 @@ function fixture() {
   file.write('data', 36)
   file.writeUInt32LE(file.length - 44, 40)
   file.fill(block, 44)
+  if (spaceAudit) {
+    // 12 kHz, phased halfway between samples. Identical PCM before
+    // decoding on all three routes, opposite polarity on the right.
+    const probe = Buffer.alloc(16)
+    for (let i = 0; i < 4; i++) {
+      probe.writeInt16LE(i < 2 ? 14745 : -14745, 4 * i)
+      probe.writeInt16LE(i < 2 ? -8847 : 8847, 4 * i + 2)
+    }
+    file.fill(probe, 44 + 80 * rate * 4, 44 + 100 * rate * 4)
+  }
   // Last eight seconds are percussive. Punch should react to attacks,
   // without imposing a static EQ change on the sustained test signal.
   const bursts = Buffer.from(block)
@@ -185,6 +198,7 @@ const env = {
   LIGHTMUSIC_TEST_OUTPUT: '1'
 }
 delete env.ELECTRON_RUN_AS_NODE
+const releaseOutput = await reserveAudioOutput()
 const results = [],
   app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 // Inspect every consecutive sample during both leisurely edits and rapid
@@ -419,6 +433,11 @@ async function measure() {
       n = Math.round(hz / 10)
     assert.ok(raw.length >= 2 * n)
     const x = raw.slice(-2 * n)
+    let reconstructed
+    if (spaceAudit) {
+      const channels = [0, 1].map((ch) => Float32Array.from({ length: n }, (_, i) => x[2 * i + ch]))
+      reconstructed = measurePeaks(channels)
+    }
     let peak = 0,
       energy = 0,
       side = 0
@@ -445,7 +464,7 @@ async function measure() {
     const harmonic = Math.max(bands[tones.length], bands.at(-1))
     bands.pop()
     bands.splice(tones.length, 1)
-    return { hz, peak, harmonic, rms: Math.sqrt(energy / (2 * n)), side: Math.sqrt(side / n), bands }
+    return { hz, peak, reconstructed, harmonic, rms: Math.sqrt(energy / (2 * n)), side: Math.sqrt(side / n), bands }
   }
 
   const cases = []
@@ -818,6 +837,7 @@ async function measure() {
     const row = {
       name,
       peak: m.peak,
+      reconstructed: m.reconstructed,
       db,
       response,
       side,
@@ -848,6 +868,9 @@ async function measure() {
       'viper/right balance': ear(1) > 10 * ear(0),
       'viper/output boost': near(db, 3),
       'viper/room dry': near(db, state.prefs.viperReference ? 0 : -6.0206),
+      'intersample/gain': m.reconstructed?.sinc16 > 0.91 && m.reconstructed.sinc16 < 0.955,
+      'intersample/linked': m.reconstructed?.sinc16 > 0.45 && m.reconstructed.sinc16 < 0.51,
+      'intersample/room': m.reconstructed?.sinc16 > 0.2 && m.reconstructed.sinc16 < 0.86,
       'tube reference': Math.abs(db) < 0.1 && Math.abs(harmonic) < 0.00015,
       'tube legacy': Math.abs(harmonic) > 0.0003,
       'dry only': near(db, 0),
@@ -886,7 +909,7 @@ async function measure() {
       'flat EQ': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05,
       compress: db < -2,
       'stack enhanced': m.peak <= 0.944061 && db < 12,
-      'FIR overload': m.peak > 0.97,
+      'FIR overload': m.peak > 0.87 && m.peak <= 0.944061,
       'FIR limiter': m.peak <= 0.944061 && m.peak > 0.9,
       'stack limiter': m.peak <= 0.944061,
       'master bypass': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05
@@ -902,6 +925,7 @@ async function measure() {
       checks[name] = m.peak <= 0.841396 && response > 1
     const ok =
       Number.isFinite(response + db + side) &&
+      (!spaceAudit || (m.reconstructed.itu4 < 1 && m.reconstructed.sinc16 < 1)) &&
       m.peak <= 1.000001 &&
       m.rms > 0.0001 &&
       (checks[name] ?? (response > 0.55 || Math.abs(side - 1) > 0.04))
@@ -924,6 +948,26 @@ async function measure() {
       )
   }
   for (const c of selected) await compare(c)
+  if (spaceAudit) {
+    await send({ type: 'settings', patch: reset })
+    await send({ type: 'seek', session: initial.session, time: 82 })
+    await w.waitForFunction(() => window.players.some((p) => !p.paused && !p.seeking && p.currentTime > 82.6))
+    flat = await capture()
+    assert.ok(flat.reconstructed.sinc16 > 0.5 && flat.reconstructed.sinc16 < 0.8)
+    const hot = {
+      viperEnabled: true, viperReference: true, viperBass: 0, viperClarity: 0, viperTrim: 6, viperTube: 50
+    }
+    await compare({ name: 'intersample/gain', patch: hot, wait: 730 })
+    await compare({ name: 'intersample/linked', patch: { ...hot, viperCeiling: -6 }, wait: 730 })
+    await compare({
+      name: 'intersample/room', wait: 1400,
+      patch: { ...hot, viperVerb: true, viperArea: 8, viperDry: 85, viperReverbWet: 35, reverb: 20, echo: 0.2 }
+    })
+    await send({ type: 'settings', patch: reset })
+    await send({ type: 'seek', session: initial.session, time: 102 })
+    await w.waitForFunction(() => window.players.some((p) => !p.paused && !p.seeking && p.currentTime > 102.6))
+    flat = await capture()
+  }
   await send({ type: 'settings', patch: reset })
   await send({ type: 'seek', session: (await read()).session, time: duration - 6 })
   for (let i = 0; i < 75; i++) {
@@ -958,6 +1002,7 @@ try {
   await measure()
 } finally {
   await app.close()
+  releaseOutput()
   profile.remove()
   writeFileSync(
     join(
@@ -974,7 +1019,7 @@ try {
               : rack
                 ? gainAudit
                   ? '-viper-gain'
-                  : focus ? '-viper-focus' : '-viper'
+                  : spaceAudit ? '-viper-space' : focus ? '-viper-focus' : '-viper'
                 : quick
                   ? '-quick'
                   : '') +

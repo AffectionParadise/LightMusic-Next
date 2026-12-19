@@ -114,6 +114,9 @@ export function setupSound(
       karaoke,
       limiter,
       taps: fir ? taps : null,
+      protect: !!(fx.echo || fx.reverb || fx.replay || fx.smartGain || fx.parametric ||
+        fx.eq.some(Boolean) || fx.fidelity || fx.subBass || fx.surround || fx.punch ||
+        fx.soundScene !== 'off' || (p.effectsOn && (p.earEnabled || p.deviceVoice !== 'flat'))),
       viper,
       reset
     }

@@ -1,5 +1,6 @@
 import { verifyRouting } from './audio-route.mjs'
 import { _electron as electron } from 'playwright'
+import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -181,6 +182,7 @@ writeFileSync(
 )
 const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_OUTPUT: '1' }
 delete env.ELECTRON_RUN_AS_NODE
+const releaseOutput = await reserveAudioOutput()
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 try {
   app.process().stderr.on('data', (c) => {
@@ -443,4 +445,5 @@ try {
     }
 } finally {
   await app.close()
+  releaseOutput()
 }

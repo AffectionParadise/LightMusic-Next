@@ -51,7 +51,12 @@ for (const limiter of [false, true]) {
     }
     expect(error).toBe(0)
     const peak = Math.max(...y.map(Math.abs))
-    expect(peak).toBeCloseTo(limiter ? 0.944060876 : 1, 5)
+    // The -0.5 dBTP ceiling applies to processed stereo even with the
+    // optional limiter off. A phase-shifted sine peaks between samples.
+    expect(peak).toBeLessThanOrEqual(0.944061)
+    expect(peak).toBeGreaterThan(0.943)
+    const reconstructed = Math.hypot(y.at(-1)!, y.at(-13)!)
+    expect(reconstructed).toBeCloseTo(0.944060876, 4)
     const tail = y.slice(-24000)
     const mag = (h: number) =>
       Math.hypot(

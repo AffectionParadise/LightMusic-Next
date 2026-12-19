@@ -868,6 +868,46 @@ class ViperStage {
   }
 }
 
+// Three fractional phases plus the original samples. The detector is
+// outside the audio path: no resampling of the user's music. Retain both
+// halves of the interpolation window across render boundaries.
+const support = 16
+function sincPhase(phase) {
+  const c = Float64Array.from({ length: support * 2 }, (_, k) => {
+    const w = Math.PI * (k - support + 1 - phase)
+    return (Math.sin(w) / w) * (0.42 + 0.5 * Math.cos(w / support) + 0.08 * Math.cos(2 * w / support))
+  })
+  const scale = c.reduce((a, b) => a + b)
+  return c.map(x => x / scale)
+}
+const quarter = sincPhase(0.25), half = sincPhase(0.5)
+function estimatePeak(x, base, peak) {
+  // A parabola through the surrounding 4x samples reduces missed
+  // extrema between phases. The vertex is inside the centre interval.
+  let prior = 0, last = 0
+  for (let i = 0; i <= 128; i++) {
+    let a = 0, b = 0, c = 0
+    for (let k = 0; k < 32; k++) {
+      const v = x[i + k]
+      a += v * quarter[k]
+      b += v * half[k]
+      c += v * quarter[31 - k]
+    }
+    for (let k = 0; k < 4; k++) {
+      const y = k === 0 ? x[i + 15] : k === 1 ? a : k === 2 ? b : c
+      const v = Math.abs(last)
+      if ((i || k > 1) && v > base && v >= Math.abs(prior) && v >= Math.abs(y)) {
+        const d = Math.abs(2 * last - prior - y)
+        peak = Math.max(peak, v + (d > 1e-12 ? (prior - y) ** 2 / (8 * d) : 0))
+      }
+      prior = last
+      last = y
+    }
+    peak = Math.max(peak, Math.abs(a), Math.abs(b), Math.abs(c))
+  }
+  return peak
+}
+
 // Keep the previous render quantum until both channels of the next one
 // are known. A common gain preserves the stereo image, including anti-phase
 // material. Never put the volume control or a second summing bus after the
@@ -876,6 +916,7 @@ class PeakGuard {
   constructor(ahead) {
     this.left = ahead ? new Float32Array(128) : null
     this.right = ahead ? new Float32Array(128) : null
+    this.window = new Float32Array(128 + 2 * support)
     this.holdTime = Math.round(sampleRate * 0.045)
     this.release = 1 - Math.exp(-1 / (sampleRate * 0.14))
     this.reset()
@@ -883,10 +924,12 @@ class PeakGuard {
   reset() {
     this.left?.fill(0)
     this.right?.fill(0)
-    this.hold = 0
+    this.hold = this.previousPeak = 0
     this.gain = this.bound = 1
+    this.protected = false
+    this.limit = 1
   }
-  process(l, r, limiter, ceiling = 1) {
+  process(l, r, limiter, ceiling = 1, processed = false) {
     let peak = 0
     const n = l.length
     for (let i = 0; i < n; i++) {
@@ -894,17 +937,36 @@ class PeakGuard {
       if (!Number.isFinite(r[i])) r[i] = 0
       peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]))
     }
-    // Without the optional limiter preserve legal full-scale PCM unchanged.
-    const maximum = Math.min(ceiling, limiter ? 0.944060876 : 1)
-    const bound = peak > maximum ? maximum / peak : 1
     const delayed = this.left?.length === n
+    const active = delayed && (processed || limiter)
+    const maximum = Math.min(ceiling, limiter ? 0.944060876 : 1)
+    const guard = active || (delayed && this.protected)
+    const limit = guard ? Math.min(this.limit, maximum) : maximum
+    const samplePeak = peak
+    // The absolute coefficient sum is below three. Quiet blocks cannot
+    // cross the limit and need no interpolation. Bypass remains bit exact.
+    if (guard && Math.max(peak, this.previousPeak) * 3 > limit) {
+      const x = this.window
+      for (let i = 0; i < 32; i++) x[i] = this.left[i + 96]
+      x.set(l, 32)
+      peak = estimatePeak(x, limit * 0.8, peak)
+      for (let i = 0; i < 32; i++) x[i] = this.right[i + 96]
+      x.set(r, 32)
+      peak = estimatePeak(x, limit * 0.8, peak)
+    }
+    this.protected = active
+    this.limit = maximum
+    this.previousPeak = samplePeak
+    const bound = peak > limit ? limit / peak : 1
     const current = delayed ? this.bound : bound
     const start = Math.min(this.gain, current)
     let gain = start
     if (bound < start || current < this.gain) this.hold = this.holdTime
     for (let i = 0; i < n; i++) {
       if (bound < start) {
-        const t = (i + 1) / n
+        // Finish the attack before the interpolation window reaches
+        // the right edge of the delayed block.
+        const t = guard ? Math.min(1, (i + 1) / (n - 2 * support)) : (i + 1) / n
         gain = start + (bound - start) * t * t * (3 - 2 * t)
       } else if (this.hold > 0) this.hold--
       else gain = Math.min(bound, current, gain + (1 - gain) * this.release)
@@ -1216,7 +1278,11 @@ class Processor extends AudioWorkletProcessor {
     if (this.room.left || this.room.current?.plan) this.room.process(out[0], out[1])
     if (this.viper.enabled || this.viper.mix) this.viper.process(out[0], out[1])
     this.alignment.process(out[0], out[1])
-    this.guard.process(out[0], out[1], limiter, this.viper.enabled ? this.viper.params.ceiling : 1)
+    const active = this.viper.enabled || this.viper.mix || this.ddc.current || this.ddc.left ||
+      this.options.protect || this.options.taps || this.options.pitch || this.options.stereo || this.options.karaoke ||
+      this.options.ratio > 1
+    const ceiling = this.viper.enabled ? this.viper.params.ceiling : 1
+    this.guard.process(out[0], out[1], limiter, active ? Math.min(0.944060876, ceiling) : 1, !!active)
     return true
   }
 }
