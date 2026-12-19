@@ -19,13 +19,19 @@ if sys.platform == "darwin":
         cg.CGEventSetFlags(event, flags)
         cg.CGEventPost(0, event)
         time.sleep(0.035)
+    function_key = sys.argv[1:] == ["f8"]
     try:
         post(55, True, cmd)
-        post(56, True, cmd | shift)
-        post(40, True, cmd | shift)  # kVK_ANSI_K
-        post(40, False, cmd | shift)
+        if function_key:
+            post(100, True, cmd | (1 << 23))  # kVK_F8 + SecondaryFn
+            post(100, False, cmd | (1 << 23))
+        else:
+            post(56, True, cmd | shift)
+            post(40, True, cmd | shift)  # kVK_ANSI_K
+            post(40, False, cmd | shift)
     finally:
-        post(56, False, cmd)
+        if not function_key:
+            post(56, False, cmd)
         post(55, False, 0)
 elif sys.platform.startswith("linux"):
     subprocess.run(["xdotool", "key", "ctrl+F8"], check=True)

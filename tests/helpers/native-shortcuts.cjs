@@ -43,10 +43,24 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 40 && !calls.length; i++) await delay(50)
     await delay(150)
     assert.deepEqual(calls, ['palette'])
+    report('PASS ' + accelerator + ' delivered exactly once')
+    if (process.platform === 'darwin') {
+      assert(applyCommandKeys(prefs, { commandKeys: { mute: {key:'Meta+F8', global:true} }, keyMute: 'Meta+F8' }))
+      assert.deepEqual(bg.sync(prefs), [])
+      assert(!globalShortcut.isRegistered(accelerator))
+      assert(globalShortcut.isRegistered('Command+F8'))
+      await delay(250)
+      await promisify(execFile)('python3', ['tests/helpers/press-shortcut.py', 'f8'], {timeout:6000})
+      for (let i=0;i<40 && calls.length===1;i++) await delay(50)
+      await delay(150)
+      assert.deepEqual(calls, ['palette','mute'])
+      report('PASS Command+F8 delivered exactly once after live rebind')
+    }
     prefs.shortcutsOn = false
     assert.deepEqual(bg.sync(prefs), [])
     assert(!globalShortcut.isRegistered(accelerator))
     assert(!globalShortcut.isRegistered(occupied))
+    if (process.platform==='darwin') assert(!globalShortcut.isRegistered('Command+F8'))
     report('PASS OS hotkey delivered exactly once, shortcuts disabled and unregistered')
   } finally {
     bg.release()
