@@ -38,6 +38,7 @@ class ListeningStage extends AudioWorkletProcessor {
     this.options = null
     this.reset()
     this.port.onmessage = ({ data }) => {
+      this.protectedOutput = data.protectedOutput
       if (data.reset) this.reset()
       const p = data.settings
       this.active = !!p
@@ -74,6 +75,8 @@ class ListeningStage extends AudioWorkletProcessor {
   }
   // Keep moderate input linear and approach full scale smoothly at high levels.
   peak(x) {
+    // Preserve the linear signal when the final linked limiter is available.
+    if (this.protectedOutput) return x
     const a = Math.abs(x)
     return a <= 0.84 ? x : Math.sign(x) * (0.84 + 0.14 * Math.tanh((a - 0.84) / 0.14))
   }

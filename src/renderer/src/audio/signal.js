@@ -1,7 +1,108 @@
 // Waveform-synchronized overlap-add. Unity pitch has a zero-delay dry path.
-class Processor extends AudioWorkletProcessor {
+// Keep the previous render quantum until both channels of the next one
+// are known. A common gain preserves the stereo image, including anti-phase
+// material. Never put the volume control or a second summing bus after the
+// protection stage with gain > 1.
+class PeakGuard {
+  constructor(ahead) {
+    this.left = ahead ? new Float32Array(128) : null
+    this.right = ahead ? new Float32Array(128) : null
+    this.holdTime = Math.round(sampleRate * 0.045)
+    this.release = 1 - Math.exp(-1 / (sampleRate * 0.14))
+    this.reset()
+  }
+  reset() {
+    this.left?.fill(0)
+    this.right?.fill(0)
+    this.hold = 0
+    this.gain = this.bound = 1
+  }
+  process(l, r, limiter) {
+    let peak = 0
+    const n = l.length
+    for (let i = 0; i < n; i++) {
+      if (!Number.isFinite(l[i])) l[i] = 0
+      if (!Number.isFinite(r[i])) r[i] = 0
+      peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]))
+    }
+    // Without the optional limiter preserve legal full-scale PCM unchanged.
+    const bound = limiter ? Math.min(1, 0.944060876 / Math.max(peak, 1e-12)) : peak > 1 ? 1 / peak : 1
+    const delayed = this.left?.length === n
+    const current = delayed ? this.bound : bound
+    const start = Math.min(this.gain, current)
+    let gain = start
+    if (bound < start || current < this.gain) this.hold = this.holdTime
+    for (let i = 0; i < n; i++) {
+      if (bound < start) {
+        const t = (i + 1) / n
+        gain = start + (bound - start) * t * t * (3 - 2 * t)
+      } else if (this.hold > 0) this.hold--
+      else gain = Math.min(bound, current, gain + (1 - gain) * this.release)
+      if (delayed) {
+        const a = this.left[i], b = this.right[i]
+        this.left[i] = l[i]
+        this.right[i] = r[i]
+        l[i] = a * gain
+        r[i] = b * gain
+      } else {
+        l[i] *= gain
+        r[i] *= gain
+      }
+    }
+    this.gain = gain
+    this.bound = bound
+  }
+}
+
+// Interpolating coefficients is equivalent to crossfading two FIR outputs
+// with the same history, with just one dot product per channel.
+class StereoMorph {
   constructor() {
+    this.taps = new Float64Array(257)
+    this.steps = new Float64Array(257)
+    this.taps[0] = this.mid = this.side = this.size = 1
+    this.remaining = 0
+    this.identity = [1]
+    this.target = this.identity
+    this.midTarget = this.sideTarget = 1
+  }
+  configure(data) {
+    const mid = 1 - (data.karaoke || 0) / 100
+    const side = 1 + (data.stereo || 0) / 100
+    const taps = data.taps || this.identity
+    if (!data.reset && mid === this.midTarget && side === this.sideTarget &&
+        taps.length === this.target.length && taps.every((x, i) => x === this.target[i])) return
+    this.midTarget = mid
+    this.sideTarget = side
+    this.target = taps
+    this.size = Math.max(this.size, taps.length)
+    const frames = Math.round(sampleRate * 0.015)
+    this.remaining = data.reset ? 0 : frames
+    if (!this.remaining) return this.finish()
+    this.midStep = (mid - this.mid) / frames
+    this.sideStep = (side - this.side) / frames
+    for (let i = 0; i < this.size; i++) this.steps[i] = ((taps[i] ?? 0) - this.taps[i]) / frames
+  }
+  finish() {
+    this.mid = this.midTarget
+    this.side = this.sideTarget
+    this.taps.fill(0)
+    this.taps.set(this.target)
+    this.size = this.target.length
+  }
+  advance() {
+    if (--this.remaining === 0) return this.finish()
+    this.mid += this.midStep
+    this.side += this.sideStep
+    for (let k = 0; k < this.size; k++) this.taps[k] += this.steps[k]
+  }
+}
+
+class Processor extends AudioWorkletProcessor {
+  constructor(options) {
     super()
+    this.guard = new PeakGuard(options?.processorOptions?.lookahead)
+    this.morph = new StereoMorph()
     // Two overlapping grains share a stereo alignment decision. Both read
     // at the requested musical ratio. Only the grain start moves to keep
     // input and output clocks equal, so changing key never changes duration.
@@ -20,7 +121,10 @@ class Processor extends AudioWorkletProcessor {
     this.n = 0
     this.options = {}
     this.port.onmessage = ({ data }) => {
+      this.morph.configure(data)
       if (data.reset) {
+        this.guard.reset()
+        this.n = 0
         for (const a of [...this.memory, ...this.history]) a.fill(0)
         this.blend = 0
         this.ratio = 1
@@ -80,18 +184,17 @@ class Processor extends AudioWorkletProcessor {
   process(inputs, outputs) {
     const input = inputs[0],
       out = outputs[0]
-    if (!input.length) return true
-    const { stereo = 0, karaoke = 0, taps, limiter } = this.options
-    const midGain = 1 - karaoke * 0.01,
-      sideGain = 1 + stereo * 0.01
+    const { limiter } = this.options
+    const morph = this.morph
     for (let i = 0; i < out[0].length; i++) {
-      const l = input[0][i],
+      if (morph.remaining) morph.advance()
+      const l = input[0]?.[i] || 0,
         r = input[1]?.[i] ?? l,
-        mid = (l + r) * 0.5 * midGain,
-        side = (l - r) * 0.5 * sideGain
+        mid = (l + r) * 0.5 * morph.mid,
+        side = (l - r) * 0.5 * morph.side
       const t = this.n++
       // A short crossfade also covers mode changes and live slider edits.
-      if (this.ratio !== this.target && this.blend === 0) {
+      if (this.ratio !== this.target && this.blend === 0 && t >= 2 * this.hop + this.seek + 4) {
         this.ratio = this.target
         this.a = this.b = t - 2 * this.hop - this.seek - 4
         this.step = 0
@@ -118,11 +221,12 @@ class Processor extends AudioWorkletProcessor {
           value += this.blend * (a + (b - a) * this.window[this.step] - value)
         }
         hist[t & 511] = value
-        if (taps) {
+        if (morph.size === 1) value *= morph.taps[0]
+        else {
           value = 0
-          for (let k = 0; k < taps.length; k++) value += taps[k] * hist[(t - k) & 511]
+          for (let k = 0; k < morph.size; k++) value += morph.taps[k] * hist[(t - k) & 511]
         }
-        out[ch][i] = limiter ? Math.min(0.98, Math.max(-0.98, value)) : value
+        out[ch][i] = value
       }
       if (this.ratio !== 1) {
         this.a += this.ratio
@@ -130,6 +234,7 @@ class Processor extends AudioWorkletProcessor {
         this.step++
       }
     }
+    this.guard.process(out[0], out[1], limiter)
     return true
   }
 }

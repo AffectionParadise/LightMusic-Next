@@ -21,9 +21,10 @@ export function listeningNode(ctx: AudioContext, input: AudioNode, output: Audio
   let latest: ReturnType<typeof listeningSettings> = null
   let node: AudioWorkletNode | undefined
   let loading = false
+  let protectedOutput = false
   let signature = 'null'
   function send(reset: boolean) {
-    node?.port.postMessage({ settings: latest, reset })
+    node?.port.postMessage({ settings: latest, reset, protectedOutput })
   }
   async function load() {
     loading = true
@@ -59,6 +60,10 @@ export function listeningNode(ctx: AudioContext, input: AudioNode, output: Audio
       latest = settings
       if (node) send(reset)
       else if (!loading && latest) void load()
+    },
+    protect(enabled: boolean) {
+      protectedOutput = enabled
+      send(false)
     },
     flush: () => send(true)
   }

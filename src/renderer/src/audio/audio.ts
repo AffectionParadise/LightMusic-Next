@@ -2,6 +2,7 @@ import { systemMedia } from './systemMedia'
 import { deviceRoute } from './deviceRoute'
 import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
+import { glide, stereoInput } from './mixing'
 import { sound } from '../../../shared/effects'
 import { available, cancelProbe, attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
 import { active, frequencies, type State, type Bridge, type Clock } from '../../../shared/model'
@@ -86,18 +87,18 @@ export function attachAudio(notify: (c: Clock) => void) {
     analysis = ctx.createAnalyser(),
     amp = ctx.createGain(),
     comp = ctx.createDynamicsCompressor()
-  const echo = ctx.createGain(),
-    delay = ctx.createDelay()
-  delay.delayTime.value = 0.29
+  low.Q.value = high.Q.value = -3.0103
   analysis.fftSize = 1024
   analysis.smoothingTimeConstant = 0.65
-  const dsp = setupSound(ctx, pan, comp, analysis, delay, echo)
+  const dsp = setupSound(ctx, pan, comp, analysis)
   const fade = ctx.createGain()
   let prev: AudioNode = handoff.output
-  for (const node of [...eq, ...dsp.filters, low, high, pan, comp]) {
+  for (const node of [...eq, ...dsp.filters, low, high]) {
     prev.connect(node)
     prev = node
   }
+  const balance = stereoInput(ctx, high, pan)
+  pan.connect(comp)
   analysis.connect(amp)
   const pauseGain = ctx.createGain()
   amp.connect(pauseGain)
@@ -109,9 +110,6 @@ export function attachAudio(notify: (c: Clock) => void) {
     media.pause()
   }
   fade.connect(ctx.destination)
-  pan.connect(delay)
-  delay.connect(echo)
-  echo.connect(comp)
   const samples = new Uint8Array(512)
   let session = -1,
     pcmSession = -1,
@@ -299,7 +297,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const bins = Array.from(samples)
     const c = {
       session,
-      time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : firLag * media.playbackRate)),
+      time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : (firLag + engine.lookahead) * media.playbackRate)),
       duration: Number.isFinite(media.duration) ? media.duration : 0,
       bins,
       peak: Math.round((bins.indexOf(Math.max(...bins)) * ctx.sampleRate) / 1024)
@@ -563,11 +561,10 @@ export function attachAudio(notify: (c: Clock) => void) {
       0.018
     )
     eq.forEach((b, i) => b.gain.setTargetAtTime(fx.parametric ? 0 : fx.eq[i], ctx.currentTime, 0.015))
-    high.frequency.value = fx.high
-    low.frequency.value = fx.low
-    pan.pan.value = fx.pan
-    pan.channelCount = fx.mono ? 1 : 2
-    pan.channelCountMode = 'explicit'
+    // End stops are true bypasses, even at 96/192 kHz.
+    glide(ctx, high.frequency, fx.high <= 20 ? 0 : fx.high)
+    glide(ctx, low.frequency, fx.low >= 20000 ? ctx.sampleRate / 2 : Math.min(ctx.sampleRate / 2, fx.low))
+    balance(fx)
     if (playing && (!next || promoted) && (changed || start) && !(changed && hls && !promoted)) void play()
     if ((!p.preload || mixing || !s.next || s.next === id) && preload.hasAttribute('src')) {
       preload.removeAttribute('src')
@@ -631,6 +628,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     clearTimeout(pauseTimer)
     clearTimeout(advanceTimer)
     clearInterval(timer)
+    dsp.close()
     spectrumBus = undefined
     void ctx.close()
   }

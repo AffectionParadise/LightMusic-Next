@@ -4,6 +4,7 @@ import { targetGain } from '../../../core/loudness'
 import type { PlaybackNotes } from '../../../shared/playbackTools'
 import { sound } from '../../../shared/effects'
 import { listeningNode } from './listeningNode'
+import { glide, spatialBus } from './mixing'
 import processURL from './signal.js?url&no-inline'
 type PlaybackEvent = 'started' | 'ended' | 'failed' | 'waiting' | 'retry'
 export const engine = {
@@ -15,6 +16,7 @@ export const engine = {
   state: 'loading',
   sampleRate: 0,
   latency: 0,
+  lookahead: 0,
   device: '',
   buffered: 0,
   lastTransition: '',
@@ -25,16 +27,13 @@ export function setupSound(
   ctx: AudioContext,
   pan: StereoPannerNode,
   comp: DynamicsCompressorNode,
-  analysis: AnalyserNode,
-  delay: DelayNode,
-  echo: GainNode
+  analysis: AnalyserNode
 ) {
   engine.sampleRate = ctx.sampleRate
   engine.latency = ctx.baseLatency
-  const feedback = ctx.createGain()
-  feedback.gain.value = 0
-  echo.connect(feedback)
-  feedback.connect(delay)
+  engine.state = 'loading'
+  engine.lookahead = 0
+  const space = spatialBus(ctx, pan, comp)
   const gain = ctx.createGain(),
     limit = ctx.createDynamicsCompressor()
   limit.threshold.value = -1
@@ -45,19 +44,6 @@ export function setupSound(
   comp.connect(gain)
   const listening = listeningNode(ctx, gain, limit)
   limit.connect(analysis)
-  const reverb = Array.from({ length: 4 }, (_, i) => {
-    const wet = ctx.createGain(),
-      d = ctx.createDelay(),
-      feedback = ctx.createGain()
-    wet.gain.value = 0
-    feedback.gain.value = 0
-    pan.connect(d)
-    d.connect(feedback)
-    feedback.connect(d)
-    d.connect(wet)
-    wet.connect(comp)
-    return { wet, d, feedback, seconds: [0.023, 0.031, 0.037, 0.043][i] }
-  })
   const filters = Array.from({ length: 5 }, () => {
     const f = ctx.createBiquadFilter()
     f.type = 'peaking'
@@ -68,17 +54,28 @@ export function setupSound(
   const ready = ctx.audioWorklet
     .addModule(processURL)
     .then(() => {
-      signal = new AudioWorkletNode(ctx, 'light-signal', { outputChannelCount: [2] })
+      signal = new AudioWorkletNode(ctx, 'light-signal', {
+        outputChannelCount: [2],
+        processorOptions: { lookahead: true }
+      })
+      engine.lookahead = 128 / ctx.sampleRate
+      engine.latency = ctx.baseLatency + engine.lookahead
+      limit.ratio.value = 1
       limit.disconnect()
       limit.connect(signal)
       signal.connect(analysis)
       signal.port.postMessage(config)
       engine.state = 'active'
+      listening.protect(true)
       signal.onprocessorerror = () => {
         limit.disconnect()
         signal?.disconnect()
         limit.connect(analysis)
+        listening.protect(false)
         engine.state = 'failed'
+        engine.lookahead = 0
+        engine.latency = ctx.baseLatency
+        limit.ratio.value = config.limiter ? 20 : 1
       }
     })
     .catch(() => {
@@ -91,9 +88,9 @@ export function setupSound(
     config = { pitch: fx.tape ? 0 : pitch, stereo, karaoke, limiter, taps: fir ? taps : null, reset }
     signal?.port.postMessage(config)
     filters.forEach((f, i) => {
-      f.frequency.value = Math.min(ctx.sampleRate / 2, fx.centers[i])
-      f.Q.value = Math.max(0.01, fx.centers[i] / fx.widths[i])
-      f.gain.setTargetAtTime(fx.parametric ? fx.peaks[i] : 0, ctx.currentTime, 0.01)
+      glide(ctx, f.frequency, Math.min(ctx.sampleRate / 2, fx.centers[i]))
+      glide(ctx, f.Q, Math.max(0.01, fx.centers[i] / fx.widths[i]))
+      glide(ctx, f.gain, fx.parametric ? fx.peaks[i] : 0)
     })
     const db = tagGain(t, fx.albumGain)
     const album = notes?.albumAnalysis
@@ -108,21 +105,16 @@ export function setupSound(
       ctx.currentTime,
       0.01
     )
-    comp.threshold.value = fx.threshold
-    comp.ratio.value = fx.compress ? fx.ratio : 1
-    limit.ratio.value = limiter ? 20 : 1
-    delay.delayTime.value = fx.echoDelay / 1000
-    feedback.gain.value = fx.echoFeedback / 100
-    echo.gain.value = fx.echo
-    for (const bus of reverb) {
-      bus.d.delayTime.value = (bus.seconds * fx.room) / 45
-      bus.feedback.gain.value = fx.reverb ? fx.reverbFeedback / 100 : 0
-      bus.wet.gain.value = fx.reverb / 300
-    }
+    glide(ctx, comp.threshold, fx.threshold)
+    glide(ctx, comp.ratio, fx.compress ? fx.ratio : 1)
+    limit.ratio.value = limiter && engine.state !== 'active' ? 20 : 1
+    space.configure(fx, reset)
   }
   return {
     ready, filters, configure,
+    close: space.close,
     flush: () => {
+      space.flush()
       listening.flush()
       signal?.port.postMessage({ ...config, reset: true })
     }
