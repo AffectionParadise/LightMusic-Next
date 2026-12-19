@@ -88,7 +88,8 @@ import { fingerprint, relocationCandidates } from '../services/library/fileMatch
 import { audit } from './audit'
 import { sections, startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
-import { Order, entries, chooseQueue } from '../core/queue'
+import { entries, chooseQueue } from '../core/queue'
+import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
 import { update } from './preferences/preferences'
 import { configureLx, restoreLx } from './integrations/lx'
@@ -310,8 +311,7 @@ function syncThrottling() {
     main.setBackgroundThrottling(throttle)
 }
 let activeLookup: { id: number; task: AbortController } | undefined
-let previous: State['queue'] | undefined,
-  query: AbortController | undefined,
+let query: AbortController | undefined,
   catalogueQuery: AbortController | undefined,
   creditQuery: AbortController | undefined,
   videoQuery: AbortController | undefined
@@ -327,7 +327,8 @@ const tools = new PlaybackTools(
   ()=>lib.data,
   profile
 )
-const order = new Order()
+const queueEdits = new QueueEdits()
+const order = queueEdits.order
 const environment = playbackEnvironment(powerSaveBlocker, () => s, toggle, refresh)
 const failures = new Failures()
 const entities = new Map<string, Entity>(),
@@ -564,7 +565,8 @@ function refresh() {
     const recording = replacement ?? lib.data[active(s)?.id ?? '']
     sectionTimeline.sync(s, recording, () => broadcast('state', s))
   }
-  order.setRoundMode(s.prefs.shuffleRoundNoRepeat, s.current)
+  queueEdits.sync(s)
+  lib.queueSave = queueEdits.save
   if (s.startupGpu !== undefined) {
     recorder.observe(s)
     s.gpuSaveFailed = renderGpu.sync(s.prefs.gpuPreference) === false
@@ -583,7 +585,6 @@ function refresh() {
     else if (!desk.isVisible()) present(desk, 'inactive')
   }
   trayMenu?.refresh()
-  s.canUndo = !!previous
   const next = s.tools?.remainingTracks === 1 ? undefined : order.peek(s.queue, s.current, s.prefs.mode, 1, true)
   s.nextKey = next
   s.next = s.queue.find((x) => x.key === next)?.id
@@ -1311,10 +1312,11 @@ const unavailableVideo = () =>
   (s.prefs.language === 'en' ? 'Video is unavailable. Playback unchanged.' : '视频不可用，原播放状态已保留')
 function rememberMusic(playing = s.playing) {
   if (active(s) && !active(s).video)
-    interrupted = { queue: s.queue.slice(), current: s.current, time: s.time, playing }
+    interrupted = { ...queueEdits.snapshot(s), playing }
 }
 function playbackFailure(reason: string) {
   if (failureTimer) return
+  queueEdits.failure(s.current,true)
   const session = s.session
   s.playing = false
   const t = active(s)
@@ -1335,6 +1337,7 @@ function playbackFailure(reason: string) {
   }, 2000)
 }
 function playbackStarted() {
+  queueEdits.failure(s.current,false)
   s.startedSession = s.session
   checkPlaybackQuality()
   failures.reset()
@@ -1486,14 +1489,15 @@ function loadSongLyrics(t?: Local) {
     refresh()
   })()
 }
-let interrupted: { queue: State['queue']; current: string; time: number; playing: boolean } | undefined
+let interrupted: (QueueSnapshot & {playing:boolean}) | undefined
 function finishVideo() {
   if (!active(s)?.video) return
   const before = interrupted
   interrupted = undefined
   if (before) {
     s.queue = before.queue
-    order.reset(before.current)
+    order.restore(before.plan,before.queue,before.current)
+    queueEdits.invalidate()
     select(before.current, before.playing && s.prefs.resumeVideo, before.time)
   } else {
     select('')
@@ -1566,7 +1570,16 @@ function move(step = 1, auto = false, prepared = false) {
     return advanceVideo(key, auto)
   }
   if (target && !s.tracks[target.id]?.video) interrupted = undefined
-  if (!(auto && s.prefs.mode === 101)) order.accept(key, step, s.queue.length)
+  const retiring = order.plan.retire === s.current && step > 0
+  if (!(auto && s.prefs.mode === 101 && !order.plan.once && !retiring)) order.accept(key, step, s.queue.length)
+  if (retiring) {
+    s.queue = s.queue.filter(e=>e.key!==s.current)
+    if (key===s.current) {
+      select('')
+      refresh()
+      return
+    }
+  }
   const previousSession = s.session
   select(key, true, 0, false, prepared)
   if (prepared) {
@@ -1586,7 +1599,9 @@ function toggle() {
   lookup?.abort()
   if (!active(s)) {
     if (!s.queue.length) s.queue = entries(s.lists[0].ids)
-    select(s.queue[0]?.key || '')
+    const first=order.peek(s.queue,'',s.prefs.mode)
+    if(first)order.accept(first,1,s.queue.length)
+    select(first || '')
   } else if (s.deferred && !s.error) {
     // Keep the prepared lyrics and any user-selected recording on first play.
     s.deferred = false
@@ -1665,9 +1680,6 @@ function applyTheme(id: string) {
   s.prefs.theme = id
   s.themeRecent = [id, ...s.themeRecent.filter((i) => i !== id)].slice(0, 10)
 }
-function checkpoint() {
-  previous = s.queue.slice()
-}
 async function confirmClear(label: string, count: number, listening = false) {
   if (!count && !listening) return false
   const en = s.prefs.language === 'en'
@@ -1716,6 +1728,16 @@ function seekInSession(main: BrowserWindow, session: number, time: number) {
 let downloadRequest = 0
 let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
 async function command(c: Command, fromDownload = false): Promise<string> {
+  if (c.type==='queueEdit') {
+    if (c.action==='clear' || c.action==='restore') { downloadRequest++; abortProbe(); interrupted=undefined }
+    if(c.action==='retry' && c.keys?.includes(s.current) && s.error && c.version===s.queueView?.version) {
+      toggle()
+      return ''
+    }
+    const result=queueEdits.edit(s,c,select)
+    refresh()
+    return result
+  }
   // Resolve relative shortcuts against the latest step even when React is still painting.
   if (c.type === 'uiZoom') c = { type: 'settings', patch: zoomPatch(s.prefs, c.direction) }
   let restoring: typeof openedSettings
@@ -1901,7 +1923,6 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!ready) return ready === false ? unavailableVideo() : ''
         rememberMusic()
       } else interrupted = undefined
-      previous = undefined
       const selected = chooseQueue(
         s.queue,
         s.current,
@@ -1913,23 +1934,20 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             ? s.prefs.doubleClick
             : 'source'
       )
+      const replaced = s.queue.length!==selected.queue.length || s.queue.some((e,i)=>e.key!==selected.queue[i]?.key)
+      if (replaced && s.queue.length && !video) queueEdits.remember(s,'replace')
+      if (video) queueEdits.invalidate()
       s.queue = selected.queue
-      order.reset(selected.key)
+      if(replaced) order.reset(selected.key)
+      else order.choose(selected.key)
       select(selected.key)
     } else if (c.type === 'append' || c.type === 'insert') {
-      previous = undefined
-      const next = entries(ids),
-        i = s.queue.findIndex((e) => e.key === s.current) + 1
-      if (c.type === 'insert') {
-        s.queue.splice(i, 0, ...next)
-        order.reset(
-          s.current,
-          next.map((x) => x.key)
-        )
-      } else {
-        s.queue.push(...next)
-        order.reset(s.current)
-      }
+      if (!ids.length) return ''
+      queueEdits.remember(s,c.type)
+      const next = entries(ids)
+      const i = c.type==='insert' ? s.queue.findIndex(e=>e.key===s.current)+1 : s.queue.length
+      s.queue=s.queue.slice(0,i).concat(next,s.queue.slice(i))
+      order.schedule(next.map(e=>e.key),c.type==='insert'?'next':'tail')
     } else if (c.type === 'like') {
       const liked = s.lists.find((l) => l.id === 'liked')!
       liked.ids = ids.every((x) => liked.ids.includes(x))
@@ -1943,8 +1961,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
     } else if (c.type === 'addTo' && list) list.ids = appendUnique(list.ids, ids)
     else if (c.type === 'unqueue') {
-      checkpoint()
-      s.queue = s.queue.filter((x) => !c.ids.includes(x.key))
+      queueEdits.edit(s,{type:'queueEdit',action:'remove',keys:c.ids},select)
     } else if (c.type === 'reorder') {
       const byKey = new Map(s.queue.map((e) => [e.key, e]))
       if (
@@ -1952,8 +1969,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         new Set(c.ids).size === s.queue.length &&
         c.ids.every((k) => byKey.has(k))
       ) {
-        checkpoint()
-        s.queue = c.ids.map((k) => byKey.get(k)!)
+        if (c.ids.some((k,i)=>s.queue[i].key!==k)) {
+          queueEdits.remember(s,'reorder')
+          s.queue = c.ids.map((k) => byKey.get(k)!)
+        }
       }
     }
   } else
@@ -1994,7 +2013,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             return (await advanceVideo(c.id, false)) || ''
           }
           interrupted = undefined
-          order.reset(c.id)
+          order.choose(c.id)
           select(c.id)
         }
         break
@@ -2090,8 +2109,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (restoring && openedSettings !== restoring) return 'Settings session expired'
         const audioQuality = preferredAudio(s.prefs)
         const autoUpgrade = s.prefs.autoUpgrade
-        const mode = s.prefs.mode,
-          quality = s.prefs.mvQuality
+        const quality = s.prefs.mvQuality
         const previousProxy = s.prefs.proxy,
           oldStyle = s.prefs.style
         const routing = () =>
@@ -2204,7 +2222,6 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           // Explicit quality changes must reload the paused video to preserve its frame.
           s.deferred = false
         }
-        if (mode !== s.prefs.mode) order.reset(s.current)
         if (
           ['lock', 'deskTop', 'deskMode', 'deskSize', 'deskTitle', 'deskAlign'].some(
             (key) => key in c.patch
@@ -2215,24 +2232,12 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         break
       }
       case 'undo':
-        if (previous) {
-          s.queue = previous
-          previous = undefined
-        }
-        break
       case 'reverse':
-        checkpoint()
-        s.queue.reverse()
-        break
       case 'clear':
-        checkpoint()
-        s.queue = []
-        break
       case 'dedupe': {
-        checkpoint()
-        const seen = new Map<string, string>()
-        for (const e of s.queue) if (!seen.has(e.id) || e.key === s.current) seen.set(e.id, e.key)
-        s.queue = s.queue.filter((e) => seen.get(e.id) === e.key)
+        if(c.type==='clear') interrupted=undefined
+        const result=queueEdits.edit(s,{type:'queueEdit',action:c.type},select)
+        if(result)return result
         break
       }
       case 'clearHistory': {
@@ -2399,8 +2404,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
               w.setAlwaysOnTop(!backgroundTest && s.prefs.miniTop)
               miniDock?.reset(fit('mini'))
             }
-          previous = undefined
-          order.reset('')
+          queueEdits.reset(s)
           select(s.current, false, s.time)
         }
         refresh()
@@ -2724,7 +2728,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           s.history=s.history.map(replace)
           lib.listening.relink(from.id, to.id)
           s.queue=s.queue.map(entry=>({...entry,id:replace(entry.id)}))
-          previous=previous?.map(entry=>({...entry,id:replace(entry.id)}))
+          queueEdits.replaceId(replace)
           delete lib.data[from.id]
           delete s.tracks[from.id]
           if(active(s)?.id===to.id)select(s.current,false,s.time)
@@ -2742,15 +2746,19 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         }
         return result
       }
-      case 'create':
+      case 'create': {
+        const queueIds = new Map(s.queue.map(e=>[e.key,e.id]))
         if (c.name?.trim())
           s.lists.push({
             id: crypto.randomUUID(),
             title: c.name.trim().slice(0, 100),
-            ids: c.fromQueue ? s.queue.map(entry=>entry.id) : [],
+            ids: c.fromQueue ? c.pending
+              ? (s.queueView?.upcoming ?? []).map(key=>queueIds.get(key)).filter((id):id is string=>!!id)
+              : s.queue.map(entry=>entry.id) : [],
             kind: 'local'
           })
         break
+      }
       case 'rename': {
         const l = s.lists.find((x) => x.id === c.id)
         if (l && c.name?.trim()) l.title = c.name.trim().slice(0, 100)
@@ -3694,6 +3702,9 @@ else {
       audioCache.clear()
       lib = new Library(profile)
       s = lib.s
+      queueEdits.reset(s,lib.queueSave)
+      queueEdits.sync(s)
+      lib.queueSave=queueEdits.save
       localLibrary = new LocalLibrary(lib, cache, refresh, search)
       s.startupGpu = renderGpu.active
       recorder.observe(s)

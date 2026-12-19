@@ -418,6 +418,7 @@ export type State = {
   duration: number
   error: string
   playbackErrorId?: string
+  queueView?: import('../core/queue').QueueView
   canUndo: boolean
   island?: boolean
   desktop: boolean
@@ -482,6 +483,7 @@ export type LxCommand =
   | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
   | { type: 'lxExport'; feedback?: boolean; id?: string }
 export type Command =
+  | import('../core/queueEdits').QueueCommand
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
   | { type: 'storageReport' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
   | { type:'libraryPage'; navigation: import('../core/libraryPage').LibraryPage }
@@ -599,7 +601,7 @@ export type Command =
   | { type: 'exportReadings'; dictionary: string }
   | { type: 'lyricGraphic'; session: number; revision: number }
   | { type: 'lyricText'; session: number }
-  | { type: 'create'; name: string; fromQueue?: boolean }
+  | { type: 'create'; name: string; fromQueue?: boolean; pending?: boolean }
   | {
       type:
         | 'delete'

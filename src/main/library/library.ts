@@ -137,6 +137,7 @@ export class Library {
   bounds: Partial<Record<'main' | 'mini' | 'desktop', import('../../core/layout').Rect>> = {}
   private timer?: NodeJS.Timeout
   readonly resumeDir:string
+  queueSave?: import('../../core/queueEdits').QueueSave
   private file: string
   constructor(dir: string) {
     this.resumeDir=join(dir,'transfer-resume')
@@ -197,6 +198,7 @@ export class Library {
           if (save[k] !== undefined) Object.assign(s, { [k]: save[k] })
         s.styleStars = styleIds(save.styleStars)
         s.styleRecent = styleIds(save.styleRecent).slice(0, 4)
+        this.queueSave = save.queueSave
         restorePreferences(s.prefs, save.prefs)
         this.deviceEffects.load(save.deviceEffects)
         s.deviceEffects = this.deviceEffects.view()
@@ -319,6 +321,7 @@ export class Library {
       ...lists.flatMap((l) => l.ids),
       ...history,
       ...queue.map((e) => e.id),
+      ...Object.values(this.queueSave?.slots ?? {}).flatMap(slot=>slot.queue.map(e=>e.id)),
       ...jobs.map((j) => j.trackId || j.id)
     ])
     const data = Object.fromEntries(Object.entries(this.data).filter(([id]) => retained.has(id)))
@@ -356,6 +359,10 @@ export class Library {
       listening: this.listening,
       current,
       queue,
+      queueSave: this.queueSave && {
+        plan:this.queueSave.plan,
+        slots:Object.fromEntries(Object.entries(this.queueSave.slots).map(([name,v])=>[name,{...v,time:prefs.savePosition?v.time:0}]))
+      },
       prefs,
       time: prefs.savePosition ? time : 0,
       jobs,

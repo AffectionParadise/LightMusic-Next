@@ -14,7 +14,7 @@ export class Failures {
     for (let i = 0; i < 2 * q.length; i++) {
       const next = order.peek(q, from, mode, 1, true)
       if (!next) return
-      if (mode === 104) order.accept(next, 1, q.length)
+      order.accept(next, 1, q.length)
       if (!this.failed.has(next)) return next
       from = next
     }

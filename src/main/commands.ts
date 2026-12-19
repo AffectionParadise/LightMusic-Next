@@ -6,6 +6,7 @@ import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../core/mini'
 import { z } from 'zod'
+import { queueActions } from '../core/queueEdits'
 import { motions, scenes, textures } from '../shared/appearance'
 export const guideImportSchema = z.union([
   z.enum(['files', 'folder']),
@@ -255,7 +256,12 @@ export const commandSchema = z.union([
     }).catchall(z.union([z.number(), z.boolean(), z.string().max(255), z.array(z.number()).min(1).max(257)]))
   }),
   z.object({ type: z.literal('favorite'), key: id }),
-  z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional() }),
+  z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional(), pending:z.boolean().optional() }),
+  z.object({
+    type:z.literal('queueEdit'), action:z.enum(queueActions),
+    keys:z.array(id).max(200000).optional(), anchor:id.optional(),
+    version:z.number().int().nonnegative().optional(), name:z.string().trim().max(48).optional()
+  }).strict(),
   z.object({
     type: z.enum([
       'delete',
