@@ -451,6 +451,226 @@ export const explanations: Record<SettingKey, [string, string]> = {
   deviceVoice: ['按设备类型选择通用调音曲线。仅影响声音，不切换输出设备。','Select a general voicing by device type. The output device stays unchanged.'],
   earEnabled: ['独立启用左右耳的个人偏好曲线。关闭后仍保留数据。','Apply the two personal curves independently of music presets. Switching off keeps the data.'],
   earCurve: ['左右耳各六段，每段可调 ±4 dB。曲线保存在本机，可在声学适配中清除。','Six bands per ear with ±4 dB adjustment. Stored locally and removable in Acoustic tuning.'],
+  ddcEnabled: [
+    '用所选耳机型号的滤波器校正频响。受音效总开关控制，独立于 ViPER 音色和歌曲预设。更换耳机后请重新核对型号。',
+    'Corrects the selected headphones. Follows the effects master switch, independently of ViPER tone and song presets. Check the model after changing headphones.'
+  ],
+  ddcId: [
+    '按品牌和型号选择。原库提供 44.1 和 48 kHz 两组系数，更高采样率使用换算曲线。缺少设备数据时保留原声。',
+    'Choose the exact brand and model. The original library has 44.1 and 48 kHz coefficients. Higher rates use adapted curves. Missing data bypasses correction.'
+  ],
+  ddcHeadroom: [
+    '根据整条校正曲线的最大提升自动降低输入电平，减少叠加增强时的削波。它不会改变各频段的相对增益。',
+    'Attenuates the input by the estimated maximum boost to reduce clipping. Relative gains across the correction curve stay unchanged.'
+  ],
+  viperEq: [
+    '独立十段均衡，可与主均衡器同时工作。重复提升同一频段可能使限幅频繁介入。',
+    'An independent ten-band EQ. Boosting the same band in both equalizers can trigger limiting.'
+  ],
+  viperBands: [
+    '31 Hz 至 16 kHz 的十段增益。单独调节任一频段会保留其余设置。',
+    'Ten gains from 31 Hz to 16 kHz. Editing one leaves the remaining bands intact.'
+  ],
+  viperBalance: [
+    '衰减对侧声道。中间位置保持两侧电平，单声道时暂停。',
+    'Attenuates the opposite channel. Center leaves both sides unchanged. Inactive in mono.'
+  ],
+  viperSpeaker: [
+    '为小音箱衰减极低频并柔化高频。耳机虚拟空间与交叉馈送会暂时旁路。',
+    'Roll off deep bass and soften treble for small speakers. Headphone room and crossfeed pause while enabled.'
+  ],
+  viperSpeakerLow: [
+    '衰减低于此频率的信号，减少小音箱的低频负担。',
+    'Reduce energy below this cutoff on small speakers.'
+  ],
+  viperSpeakerHigh: [
+    '从此频率起轻微衰减高频，缓和尖锐感。',
+    'Start a gentle treble cut at this frequency.'
+  ],
+  viperIrCross: [
+    '仅将卷积湿声的一部分送到对侧。单声道暂停，50% 时两边湿声相同。',
+    'Blend only the convolved signal into the other ear. At 50% both wet channels are equal. Inactive in mono.'
+  ],
+  viperVerb: [
+    '独立的四路立体声混响。与主混响一起使用时，建议先减小湿声。',
+    'Four coupled delay lines create a separate room. Reduce wet level when combining both reverbs.'
+  ],
+  viperArea: [
+    '选择房间面积。大空间的反射更迟，尾音更长。',
+    'Room area controls reflection timing and decay length.'
+  ],
+  viperRoomWidth: [
+    '改变虚拟房间的宽度与左右反射时间差。',
+    'Change the room width and timing differences between reflections.'
+  ],
+  viperDamping: [
+    '让高频在连续反射中衰减。值越大，尾音越柔和。',
+    'Absorb more high frequencies on each reflection for a darker tail.'
+  ],
+  viperReverbWet: [
+    '调整反射声电平，与卷积器湿声独立。',
+    'Set the level of room reflections independently of the convolver.'
+  ],
+  viperDry: [
+    '控制进入混响模块的直达声。原声和混响同时设为零会静音。',
+    'Control the direct sound. Setting both dry and wet levels to zero silences the stage.'
+  ],
+  viperKnee: [
+    '压缩门限附近的过渡宽度。零为硬拐点，宽拐点让压缩逐渐介入。',
+    'Width around the threshold. Zero gives a hard knee, higher values ease into compression.'
+  ],
+  viperKneeGain: [
+    '增加门限附近的增益迟滞，减轻电平反复越过门限时的波动。',
+    'Add gain hysteresis near the knee to reduce chatter at the threshold.'
+  ],
+  viperMakeup: [
+    '在 FET 压缩后补偿电平，默认不补偿。过高可能再次触发限幅。',
+    'Output compensation following FET compression. Excessive gain can trigger the final limiter.'
+  ],
+  viperCrest: [
+    '选择允许峰值高于平均电平的幅度。零保留峰值检测，较大值保留更多短促起音。',
+    'Allow peaks above the average level. Zero uses peak detection. Higher settings let short attacks through.'
+  ],
+  viperAdapt: [
+    '根据信号持续时间自动延长恢复，减轻连续重拍带来的抽吸感。零使用固定恢复时间。',
+    'Extend release on sustained passages. Zero keeps the selected release time fixed.'
+  ],
+  viperAutoAttack: [
+    '根据峰均比调整启动时间。短促起音会保留更多冲击力。',
+    'Vary attack with crest factor to preserve transient impact.'
+  ],
+  viperAutoRelease: [
+    '信号回落后加快恢复，持续强音时放缓，减少电平晃动。',
+    'Release faster after short sounds and slower during sustained peaks.'
+  ],
+  viperAutoKnee: [
+    '根据压缩比自动设置拐点宽度，关闭后恢复手动值。',
+    'Derive knee width from compression ratio. Turn off to restore the manual width.'
+  ],
+  viperAutoGain: [
+    '按门限和压缩比计算补偿，自动补偿最多 6 dB。开启自动增益时不额外自动补偿。',
+    'Estimate make-up gain from threshold and ratio, up to 6 dB. Automatic gain control takes priority.'
+  ],
+  viperEnabled: [
+    '只开关本页增强，保留参数，便于对比。快速方案会开启本页，音效总开关仍优先。轻音独立调音，无需安装 ViPER 驱动。',
+    'Bypass this stage to compare without losing adjustments. Quick profiles enable this stage only. The effects master switch remains in control. An independent implementation with no driver.'
+  ],
+  viperBassMode: [
+    '自然提升整体低频，醇低音+结合基频和泛音，低音炮聚焦目标频率下方。鼓点强调中心频率，谐波适合小扬声器。',
+    'Natural lifts the bass shelf. Pure Bass+ blends fundamentals and overtones. Sub focuses below the selected frequency. Punch emphasizes the center. Harmonic suits small speakers.'
+  ],
+  viperBassHz: [
+    '自然、醇低音+和谐波以此划分低频。鼓点以此为中心，低音炮的峰值位于它下方。越低越突出深低音。',
+    'Sets the shelf cutoff for Natural, Pure+ and Harmonic. Punch peaks here and Sub peaks below it. Lower settings favor deeper bass.'
+  ],
+  viperBass: [
+    '从小幅提升开始。谐波模式还会随强度增加泛音。出现轰鸣或失真时，请降低强度或增加输出衰减。',
+    'Start with a small boost. Harmonic mode also increases overtones. Reduce the amount or trim the output if the bass sounds boomy or distorted.'
+  ],
+  viperClarityMode: [
+    '自然提亮中高频，醇氧+增加高频泛音，XHiFi 在高频较弱时突出细节。人声强调咬字，空气感提升高频。',
+    'Natural adds presence. OZone+ adds upper harmonics. XHiFi emphasizes quiet details. Vocal brings out articulation and Air lifts the top end.'
+  ],
+  viperClarity: [
+    '调整选定频段的提升量。若齿音、底噪或镲片过于突出，可降低强度。',
+    'Boosts the selected band. Reduce it if sibilance, hiss or cymbals become distracting.'
+  ],
+  viperTube: [
+    '用非对称软饱和产生少量偶次和奇次谐波。输入越响，染色越明显。调到零关闭。',
+    'Asymmetric soft saturation adds even and odd harmonics. Louder signals receive more coloration. Set to zero to disable.'
+  ],
+  viperSurround: [
+    '在左右声道的差异部分混入短延迟，保持中央人声稳定。单声道停用，调到零关闭。',
+    'Adds a short reflection to stereo differences while preserving the center. Disabled in mono or at zero.'
+  ],
+  viperDelay: [
+    '差分环绕开启时生效。时间越长，反射越容易分辨。若声像松散，尝试缩短延迟。',
+    'Controls the short reflection when differential surround is active. Shorten it if the image feels unfocused.'
+  ],
+  viperCrossfeed: [
+    '将一侧的低频轻微延迟后送到另一耳，减弱左右分离感。适合耳机和早期硬分轨录音。单声道停用。',
+    'Blends a delayed, low-passed signal into the opposite ear. Useful with headphones and hard-panned recordings. Disabled in mono.'
+  ],
+  viperAnalog: [
+    '模拟复古功放的圆润听感。柔化高频，给中低频加入轻微饱和。强度为零时关闭。',
+    'Inspired by AnalogX. Softens treble and gently saturates the body of the sound. Zero disables it.'
+  ],
+  viperExciter: [
+    '从中高频合成新的泛音，为偏暗的有损录音补充亮度。不能还原丢失的原始信号。若镲片刺耳，请降低强度。',
+    'Synthesizes overtones from the upper mids to brighten dull recordings. Lost content cannot be recovered. Reduce it if cymbals sound harsh.'
+  ],
+  viperField: [
+    '拓宽中高频的左右声场，保留低音和中央声像。单声道时停用。',
+    'Widens stereo mids and highs while keeping the bass and center stable. Inactive in mono.'
+  ],
+  viperCenter: [
+    '单独调节左右声道的共同成分。可将中央人声向前推，或为左右乐器留出空间。单声道时停用。',
+    'Moves the shared center signal forward or back relative to the sides. Inactive in mono.'
+  ],
+  viperMonoBass: [
+    '逐步将约 135 Hz 以下的低频集中到中央，减少偏向一侧的鼓声。单声道时停用。',
+    'Narrows bass below about 135 Hz toward the center. Inactive in mono.'
+  ],
+  viperRoom: [
+    '通过耳间延迟、串音和早期反射模拟耳机前方的声场。空间越大，反射越明显。单声道时停用。',
+    'Simulates speakers over headphones with interaural delay, crossfeed and early reflections. Larger rooms add more reflection. Inactive in mono.'
+  ],
+  viperMonitor: [
+    '可选择三种通用调音或 19 组设备参数。选择设备模型后，动态强度若为零将调至 33%。',
+    'Choose a general voicing or one of 19 device models. Selecting a model raises a zero dynamic level to 33%.'
+  ],
+  viperDynamic: [
+    '低频较弱时增加厚度，低频较强时自动收回增益。可从 33% 开始。零为关闭。',
+    'Adds weight when bass is quiet and backs off on strong notes. Try 33%. Zero disables dynamic bass.'
+  ],
+  viperAgc: [
+    '实时跟随双声道平均电平，提起安静段并压低响段。强度越大，调整越快。与响度匹配叠加时请留意音量。零为关闭。',
+    'Tracks stereo RMS and rides gain between quiet and loud passages. Stronger settings act faster. Check levels when combining with loudness matching. Zero disables AGC.'
+  ],
+  viperMaxGain: [
+    '限制回放增益对安静段的最大放大倍数。太高可能放大底噪。',
+    'Caps the gain applied to quiet passages. High settings can make background noise more audible.'
+  ],
+  viperTarget: [
+    '回放增益跟随的平均电平，以数字满幅为参考。数值越低，目标响度越小。',
+    'Average level for playback gain control in dBFS RMS. Lower values aim for a quieter output.'
+  ],
+  viperFet: [
+    '用快速峰值检测和软拐点压缩突出瞬态。只作用于本页，和「动态与滤波」中的压缩器可叠加。',
+    'A fast, stereo-linked soft-knee compressor for peaks. It can stack with the compressor in Dynamics & filters.'
+  ],
+  viperThreshold: [
+    '峰值靠近门限时逐渐压缩。门限越低，越多声音会受影响。',
+    'Compression starts gradually near the threshold. Lower it to affect more of the recording.'
+  ],
+  viperRatio: [
+    '超过门限后的输入与输出变化之比。例如 4∶1 时输入增加 4 dB，输出约增加 1 dB。',
+    'Sets the ratio above the knee. At 4 to 1, a 4 dB input rise adds about 1 dB to the output.'
+  ],
+  viperAttack: [
+    '缩短启动时间会更快压住鼓点，延长则保留更多起音。',
+    'Shorter attacks catch peaks earlier. Longer attacks preserve the onset of a note.'
+  ],
+  viperRelease: [
+    '控制峰值过去后压缩器恢复的速度。声音忽大忽小时尝试延长。',
+    'Controls recovery after peaks. Increase it to reduce pumping.'
+  ],
+  viperCeiling: [
+    '负值会同步降低两声道峰值。设为零时由整条音效链末端统一保护，播放音量仍会改变最终电平。',
+    'Negative values cap both channels together. At zero the final peak guard handles overloads. Playback volume still changes the final level.'
+  ],
+  viperImpulse: [
+    '导入 WAV 或使用 WAV 容器的 IRS。仅在本机资料中保存副本，预设只引用样本。缺少样本时自动旁路卷积。',
+    'Import WAV or RIFF/WAVE-based IRS. Copies stay in this local profile. Presets reference the sample. Missing files bypass convolution.'
+  ],
+  viperWet: [
+    '控制卷积信号与原声的比例。100% 只听卷积，零旁路。切换时自动平滑过渡。',
+    'Blends the impulse response with the original signal. 100% is fully wet. Zero bypasses convolution. Changes crossfade automatically.'
+  ],
+  viperTrim: [
+    '调整本级输出电平。叠加均衡或其他增强时建议适当衰减，避免频繁触发最终限幅。',
+    'Set the stage output level. Attenuate stacked boosts to keep the final limiter from working continuously.'
+  ],
   effectsOn: [
     '关闭时旁路均衡器、混响等处理，保留参数。可来回切换对比试听。',
     'Bypass the audio effects without losing your settings. Toggle to compare the processed and original sound.'

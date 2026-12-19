@@ -18,6 +18,15 @@ vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
 const alternate: Partial<Prefs> = {
   soundScene: 'cinema',
+  ddcId: 'stock:12345',
+  viperBands: [1, -2, 3, -4, 5, -6, 7, -8, 9, -10],
+  viperBassMode: 'harmonic',
+  viperClarityMode: 'xhifi',
+  viperMonitor: 'phones',
+  viperRoom: 'hall',
+  viperImpulse: 'a'.repeat(64),
+  viperCeiling: -1,
+  viperWet: 50,
   deviceVoice: 'buds',
   earCurve: [-1, 2, 0, -2, 3, 4, 0, 0, -2, 1, 0, 1],
   runtimeLogMode: 'overwrite',

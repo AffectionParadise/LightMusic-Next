@@ -1,3 +1,4 @@
+import { ddcService } from './preferences/ddcLibrary'
 import { effectProfile, tunePatch } from '../shared/effectProfiles'
 import { rasterMime, avatarPicture } from '../shared/picture'
 import { responseBytes as boundedBytes } from '../services/media/remote'
@@ -2710,6 +2711,13 @@ function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
   return [...windows].some(([role, w]) => w.webContents === event.sender && (!main || role === 'main'))
 }
 function connect() {
+  const ddc = ddcService(profile, (url, signal) =>
+    net.fetch(url, { signal, credentials: 'omit', redirect: 'error' })
+  )
+  ipcMain.handle('ddc-library', (e, request: unknown) => {
+    if (!trusted(e, true)) throw Error('Invalid sender')
+    return ddc(request)
+  })
   ipcMain.on('decision-ready', (e) => {
     if (!trusted(e, true)) return
     const target = e.sender

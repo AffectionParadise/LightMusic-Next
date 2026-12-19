@@ -6,6 +6,9 @@ import { sound } from '../../../shared/effects'
 import { listeningNode } from './listeningNode'
 import { glide, spatialBus } from './mixing'
 import processURL from './signal.js?url&no-inline'
+import { viperPlan } from './viper'
+import { impulseNode } from './impulseNode'
+import { deviceCorrection } from './ddcLibrary'
 type PlaybackEvent = 'started' | 'ended' | 'failed' | 'waiting' | 'retry'
 export const engine = {
   events: [] as { time: string; event: PlaybackEvent }[],
@@ -42,7 +45,12 @@ export function setupSound(
   limit.release.value = 0.06
   limit.ratio.value = 1
   comp.connect(gain)
-  const listening = listeningNode(ctx, gain, limit)
+  // Apply the device/ear correction to the combined dry and convolved signal.
+  const irOutput = ctx.createGain()
+  const impulse = impulseNode(ctx, gain, irOutput)
+  const ddc = deviceCorrection(ctx.sampleRate)
+  const listening = listeningNode(ctx, irOutput, limit)
+  let current: typeof sound = sound
   limit.connect(analysis)
   const filters = Array.from({ length: 5 }, () => {
     const f = ctx.createBiquadFilter()
@@ -65,9 +73,11 @@ export function setupSound(
       limit.disconnect()
       limit.connect(signal)
       signal.connect(analysis)
+      ddc.attach(signal)
       signal.port.postMessage(config)
       engine.state = 'active'
       listening.protect(true)
+      impulse.configure(current, false)
       signal.onprocessorerror = () => {
         limit.disconnect()
         signal?.disconnect()
@@ -78,6 +88,7 @@ export function setupSound(
         engine.latency = ctx.baseLatency
         comp.ratio.value = Number(config.ratio) || 1
         limit.ratio.value = config.limiter ? 20 : 1
+        impulse.configure(sound, true)
       }
     })
     .catch(() => {
@@ -85,9 +96,20 @@ export function setupSound(
     })
   function configure(p: Prefs, t: Track | undefined, reset = false, notes?: PlaybackNotes) {
     listening.configure(p, reset)
+    ddc.configure(p)
     const fx = p.effectsOn ? p : sound
+    current = fx
+    if (signal && engine.state === 'active') impulse.configure(fx, reset)
     const { pitch, stereo, karaoke, taps, fir, limiter } = fx
-    config = { pitch: fx.tape ? 0 : pitch, stereo, karaoke, limiter, taps: fir ? taps : null, reset }
+    config = {
+      pitch: fx.tape ? 0 : pitch,
+      stereo,
+      karaoke,
+      limiter,
+      taps: fir ? taps : null,
+      viper: viperPlan(fx, ctx.sampleRate),
+      reset
+    }
     config.threshold = fx.threshold
     config.ratio = fx.compress ? fx.ratio : 1
     signal?.port.postMessage(config)
@@ -116,10 +138,14 @@ export function setupSound(
   }
   return {
     ready, filters, configure,
-    close: space.close,
+    close: () => {
+      ddc.close()
+      space.close()
+    },
     flush: () => {
       space.flush()
       listening.flush()
+      impulse.flush()
       signal?.port.postMessage({ ...config, reset: true })
     }
   }

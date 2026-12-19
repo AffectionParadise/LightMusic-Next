@@ -1,3 +1,549 @@
+// This source is shipped verbatim to AudioWorklet. All delay lines and filter
+// histories belong to one playback graph, with no allocations in the sample loop.
+class StereoTone {
+  constructor() {
+    this.coeff = new Float64Array(5)
+    this.delta = new Float64Array(5)
+    this.state = new Float64Array(8)
+  }
+  configure(target, frames) {
+    this.target = target
+    if (!frames) {
+      this.state.fill(0)
+      this.coeff.set(target)
+    } else {
+      for (let j = 0; j < 5; j++) this.delta[j] = (target[j] - this.coeff[j]) / frames
+    }
+  }
+  advance(last) {
+    if (last) this.coeff.set(this.target)
+    else for (let j = 0; j < 5; j++) this.coeff[j] += this.delta[j]
+  }
+  filter(x, ch) {
+    const c = this.coeff, h = this.state, i = ch * 4
+    const y = c[0] * x + c[1] * h[i] + c[2] * h[i + 1] - c[3] * h[i + 2] - c[4] * h[i + 3]
+    h[i + 1] = h[i]
+    h[i] = x
+    h[i + 3] = h[i + 2]
+    h[i + 2] = y
+    return y
+  }
+}
+
+// Keep complete DDC cascades separate during a change. Interpolating individual
+// poles across two unrelated headphones can produce audible resonances.
+class DeviceBank {
+  constructor(plan) {
+    this.filters = []
+    this.gain = plan.gain
+    this.key = plan.key
+    const c = plan.coefficients
+    for (let i = 0; i < c.length; i += 5) {
+      const filter = new StereoTone()
+      filter.configure(c.slice(i, i + 5), 0)
+      this.filters.push(filter)
+    }
+  }
+  sample(x, channel) {
+    x *= this.gain
+    for (let i = 0; i < this.filters.length; i++) x = this.filters[i].filter(x, channel)
+    return x
+  }
+  reset() {
+    for (const filter of this.filters) filter.state.fill(0)
+  }
+}
+
+class DeviceCorrection {
+  constructor() {
+    this.frames = Math.ceil(sampleRate * 0.02)
+    this.current = this.next = this.requested = null
+    this.left = 0
+  }
+  configure(plan) {
+    if (this.requested?.key === plan?.key) return
+    this.requested = plan ? new DeviceBank(plan) : null
+    if (!this.left) this.start()
+  }
+  start() {
+    this.next = this.requested
+    this.left = this.current === this.next ? 0 : this.frames
+  }
+  reset() {
+    this.current = this.next = this.requested
+    this.current?.reset()
+    this.left = 0
+  }
+  process(l, r) {
+    for (let i = 0; i < l.length; i++) {
+      const a = this.current
+      const x = a ? a.sample(l[i], 0) : l[i]
+      const y = a ? a.sample(r[i], 1) : r[i]
+      if (!this.left) {
+        l[i] = x
+        r[i] = y
+        continue
+      }
+      const b = this.next
+      const t = 1 - --this.left / this.frames
+      const mix = t * t * (3 - 2 * t)
+      l[i] = x + mix * ((b ? b.sample(l[i], 0) : l[i]) - x)
+      r[i] = y + mix * ((b ? b.sample(r[i], 1) : r[i]) - y)
+      if (!this.left) {
+        this.current = b
+        if (this.requested !== b) this.start()
+      }
+    }
+  }
+}
+
+// Run only the added distortion at 2x on standard-rate devices. A pair of
+// polyphase all-pass cascades rejects images before the waveshaper and
+// rejects the upper octave before decimation. The dry path stays undelayed.
+class HarmonicPath {
+  constructor(shape) {
+    this.shape = shape
+    this.history = new Float64Array(26)
+  }
+  reset() {
+    this.history.fill(0)
+  }
+  phase(x, i, a, b, c) {
+    const h = this.history
+    const u = a * x + h[i]
+    h[i] = x - a * u
+    const v = b * u + h[i+1]
+    h[i+1] = u - b * v
+    const w = c * v + h[i+2]
+    h[i+2] = v - c * w
+    return w
+  }
+  even(x, i) {
+    return this.phase(x, i, 0.07986643, 0.54535365, 0.83441189)
+  }
+  odd(x, i) {
+    return this.phase(x, i, 0.28382934, 0.69028690, 0.91717819)
+  }
+  process(x, ch) {
+    if (sampleRate >= 88200) return this.shape(x)
+    const i = ch * 13
+    const a = this.shape(this.even(x, i)), b = this.shape(this.odd(x, i+3))
+    const out = (this.even(a, i+6) + this.history[i+12]) * 0.5
+    this.history[i+12] = this.odd(b, i+9)
+    return out
+  }
+}
+
+// Generate upper partials from a restricted source band. Two cascaded bandpass
+// sections attenuate both bass and content close to Nyquist before squaring.
+class OvertoneBand {
+  constructor() {
+    const angle = 2 * Math.PI * Math.min(5200 / sampleRate, 0.18)
+    const alpha = Math.sin(angle) / 3
+    const c = [alpha / (1 + alpha), 0, -alpha / (1 + alpha),
+      -2 * Math.cos(angle) / (1 + alpha), (1 - alpha) / (1 + alpha)]
+    this.first = new StereoTone()
+    this.second = new StereoTone()
+    this.first.configure(c, 0)
+    this.second.configure(c, 0)
+    this.hp = new Float64Array(4)
+    this.shaper = new HarmonicPath(x => x * x / (0.09 + Math.abs(x)))
+    // Bilinear high-pass with a zero at DC.
+    this.pole = 1 / (1 + Math.tan(Math.PI * Math.min(7600 / sampleRate, 0.32)))
+  }
+  reset() {
+    this.first.state.fill(0)
+    this.second.state.fill(0)
+    this.hp.fill(0)
+    this.shaper.reset()
+  }
+  process(x, ch) {
+    const band = this.second.filter(this.first.filter(x, ch), ch)
+    const rectified = this.shaper.process(band, ch)
+    const y = this.pole * (this.hp[ch] + rectified - this.hp[ch + 2])
+    this.hp[ch + 2] = rectified
+    this.hp[ch] = y
+    return y * 0.56
+  }
+}
+
+// All detectors are stereo linked. A new track or seek must not inherit the
+// previous recording's gain, compressor release or delayed reflections.
+// A four-line feedback delay network. The normalized Hadamard matrix
+// preserves energy, each low-pass and the sub-unity loop gain dissipate it.
+// Changing the room crossfades two fixed geometries instead of resampling a tail.
+class ReflectionTank {
+  constructor(plan) {
+    this.length = Math.ceil(sampleRate * 0.11)
+    this.ring = new Float32Array(4 * this.length)
+    this.tone = new Float64Array(4)
+    this.clear(plan)
+  }
+  clear(plan) {
+    this.plan = plan
+    this.pos = 0
+    this.ring.fill(0)
+    this.tone.fill(0)
+  }
+  tick(l, r) {
+    const p = this.plan
+    if (!p) {
+      this.l = l
+      this.r = r
+      return
+    }
+    const v = this.tone, n = this.length, i = this.pos
+    for (let k = 0; k < 4; k++) {
+      let j = i - p.delays[k]
+      if (j < 0) j += n
+      v[k] += p.damping * (this.ring[j + k * n] - v[k])
+    }
+    const a = v[0] + v[1], b = v[0] - v[1]
+    const c = v[2] + v[3], d = v[2] - v[3]
+    const g = 0.5 * p.feedback
+    this.ring[i] = l + g * (a + c)
+    this.ring[i+n] = r + g * (b + d)
+    this.ring[i+2*n] = r + g * (a - c)
+    this.ring[i+3*n] = -l + g * (b - d)
+    this.pos = i + 1 === n ? 0 : i + 1
+    const center = 0.35 * (a - d), side = 0.35 * p.width * (b + c)
+    this.l = p.dry * l + p.wet * (center + side)
+    this.r = p.dry * r + p.wet * (center - side)
+  }
+}
+class RoomStage {
+  constructor() {
+    this.frames = Math.ceil(sampleRate * 0.045)
+    this.left = 0
+    this.plan = null
+    this.key = 'null'
+  }
+  configure(plan, reset) {
+    plan = plan || null
+    const key = JSON.stringify(plan)
+    if (this.key === key && !reset) return
+    this.key = key
+    this.plan = plan
+    if (!this.current && !plan) return
+    if (!this.current) {
+      this.current = new ReflectionTank(null)
+      this.next = new ReflectionTank(null)
+    }
+    if (reset) {
+      this.current.clear(plan)
+      this.left = 0
+    } else if (!this.left) this.start()
+  }
+  start() {
+    this.next.clear(this.plan)
+    this.left = this.frames
+  }
+  process(l, r) {
+    for (let i = 0; i < l.length; i++) {
+      const a = this.current, b = this.next
+      a.tick(l[i],r[i])
+      if (!this.left) {
+        l[i] = a.l
+        r[i] = a.r
+        continue
+      }
+      b.tick(l[i],r[i])
+      const t = 1 - --this.left / this.frames
+      l[i] = a.l + (b.l - a.l) * t
+      r[i] = a.r + (b.r - a.r) * t
+      if (!this.left) {
+        this.current = b
+        this.next = a
+        if (b.plan !== this.plan) this.start()
+      }
+    }
+  }
+}
+
+class ViperDynamics {
+  constructor() {
+    const pole = seconds => 1 - Math.exp(-1 / (seconds * sampleRate))
+    this.average = pole(0.075)
+    this.reset()
+  }
+  reset() {
+    this.energy = this.bass = this.air = this.detector = 0
+    this.level = 1
+    this.reduction = 0
+  }
+  bassGain(l, r, p) {
+    const power = (l * l + r * r) * 0.5
+    this.bass += (power - this.bass) * (power > this.bass ? p.dynamicAttack : p.dynamicRelease)
+    return p.dynamic / (1 + 48 * this.bass)
+  }
+  gain(l, r, p) {
+    const power = (l * l + r * r) * 0.5
+    this.energy += this.average * (power - this.energy)
+    let gain = p.trim
+    if (p.agc > 0) {
+      // Do not lift the noise floor during pauses. A loud passage releases
+      // the boost more quickly than a quiet passage can build it.
+      const target = this.energy < 0.000003 ? 1 :
+        Math.min(p.maxGain, p.target / Math.sqrt(this.energy))
+      this.level += (target - this.level) * (target > this.level ? p.rise : p.fall)
+      gain *= 1 + p.agc * (this.level - 1)
+    } else this.level = 1
+    const peak = Math.max(Math.abs(l), Math.abs(r))
+    // Link the crest detector and the attenuation across channels. Peak
+    // transients can be given more headroom than sustained material.
+    const rms = Math.sqrt(this.energy)
+    const detect = p.crest > 1 ? Math.max(rms, peak / p.crest) : peak
+    const transient = Math.min(1, Math.max(0, peak / (rms + 0.0001) - 1))
+    const attack = p.attack / (1 + 3 * transient * p.autoAttack)
+    const sustain = Math.min(1, rms / (this.detector + 0.0001))
+    const release = p.release * (1 + p.autoRelease * (1 - sustain)) /
+      (1 + sustain * (p.adapt + p.autoRelease))
+    this.detector += (detect - this.detector) * (detect > this.detector ? attack : release)
+    if (p.compression > 0 && this.detector > 0.0001) {
+      const over = 20 * Math.log10(this.detector) - p.threshold
+      const half = p.knee * 0.5
+      const above = over >= half ? over : over <= -half ? 0 : (over + half) ** 2 / (2 * p.knee)
+      const reduction = p.compression * above
+      // The hold coefficient represents elapsed time, not a fraction of a
+      // single sample. A percentage multiplier collapses most of the range
+      // to a few samples at 48 kHz. Only slow down recovery, never attack.
+      this.reduction = reduction + Math.max(0, this.reduction - reduction) * p.hysteresis
+      gain *= 10 ** (-this.reduction / 20)
+    } else this.reduction = 0
+    gain *= p.makeup
+    return gain
+  }
+}
+
+const morphKeys = [
+  'bassPole', 'harmonics', 'pure', 'detail', 'exciter', 'ozone', 'analog', 'tube',
+  'cross', 'width', 'field', 'depth', 'center', 'monoBass', 'room',
+  'dynamicPole', 'dynamic', 'agc', 'maxGain', 'target', 'rise', 'fall',
+  'compression', 'threshold', 'attack', 'release', 'ceiling', 'trim',
+  'knee', 'hysteresis', 'makeup', 'crest', 'adapt', 'autoAttack', 'autoRelease',
+  'dynamicHigh', 'dynamicAttack', 'dynamicRelease', 'dynamicAir', 'balance'
+]
+class ViperStage {
+  constructor() {
+    this.bass = new StereoTone()
+    this.clarity = new StereoTone()
+    this.dynamic = new ViperDynamics()
+    this.exciter = new OvertoneBand()
+    this.valve = new HarmonicPath(x => (0.38 - 1.45 * x) * x * x / (1 + 2.5 * x * x))
+    this.amp = new HarmonicPath(x => x * x * x / (1 + x * x))
+    this.dynamicLow = new Float64Array(2)
+    this.dynamicTop = new Float64Array(2)
+    this.presence = new Float64Array(2)
+    this.detailAvg = new Float64Array(2)
+    this.treble = new Float64Array(2)
+    this.detailPole = 1 - Math.exp(-2 * Math.PI * 3300 / sampleRate)
+    this.detailTime = 1 - Math.exp(-1 / (0.025 * sampleRate))
+    this.analogPole = 1 - Math.exp(-2 * Math.PI * 6200 / sampleRate)
+    this.monoPole = 1 - Math.exp(-2 * Math.PI * 135 / sampleRate)
+    this.low = new Float64Array(2)
+    this.sub = new Float64Array(2)
+    this.dc = new Float64Array(2)
+    this.dcPole = 1 - Math.exp(-2 * Math.PI * 18 / sampleRate)
+    this.crossPole = 1 - Math.exp(-2 * Math.PI * 700 / sampleRate)
+    this.crossDelay = Math.round(sampleRate * 0.00028)
+    this.feed = new Float32Array(this.crossDelay)
+    this.side = new Float32Array(Math.ceil(sampleRate * 0.03) + 2)
+    this.mid = new Float32Array(this.side.length)
+    this.depthNear = Math.round(sampleRate * 0.0023)
+    this.depthFar = Math.round(sampleRate * 0.0081)
+    this.ear = Math.round(sampleRate * 0.00046)
+    this.early = Math.round(sampleRate * 0.0052)
+    this.late = Math.round(sampleRate * 0.0179)
+    this.fade = Math.ceil(sampleRate * 0.012)
+    this.delayLeft = 0
+    this.mix = 0
+    this.enabled = false
+    this.params = {}
+  }
+  configure(plan, reset) {
+    if (reset) this.mix = 0
+    // Unrelated player updates must not restart a live parameter ramp.
+    if (plan && this.enabled && !reset && this.target.delay === plan.delay &&
+        morphKeys.every(key => this.target[key] === plan[key]) &&
+        plan.bass.every((v, i) => this.target.bass[i] === v) &&
+        plan.clarity.every((v, i) => this.target.clarity[i] === v)) return
+    this.enabled = !!plan
+    if (!plan) return
+    const frames = this.mix === 0 ? 0 : this.fade
+    if (!frames) {
+      this.delay = this.toDelay = plan.delay
+      this.delayLeft = 0
+    } else if (plan.delay !== this.delay && !this.delayLeft) {
+      this.toDelay = plan.delay
+      this.delayLeft = this.fade
+    }
+    if (frames && !this.params.exciter && !this.params.ozone && (plan.exciter || plan.ozone)) this.exciter.reset()
+    if (!frames || (!this.params.tube && plan.tube)) this.valve.reset()
+    if (!frames || (!this.params.analog && plan.analog)) this.amp.reset()
+    if (!frames) {
+      this.dynamic.reset()
+      this.exciter.reset()
+      this.dynamicLow.fill(0)
+      this.dynamicTop.fill(0)
+      this.presence.fill(0)
+      this.detailAvg.fill(0)
+      this.treble.fill(0)
+      this.mid.fill(0)
+      this.bassSide = this.reflection = 0
+      this.low.fill(0)
+      this.sub.fill(0)
+      this.dc.fill(0)
+      this.side.fill(0)
+      this.feed.fill(0)
+      this.lp = this.pos = this.cursor = 0
+      this.mix = reset ? 1 : 0
+    }
+    this.bass.configure(plan.bass, frames)
+    this.clarity.configure(plan.clarity, frames)
+    this.target = plan
+    this.remaining = frames
+    if (!frames) for (const k of morphKeys) this.params[k] = plan[k]
+  }
+  advance() {
+    const n = this.remaining--
+    this.bass.advance(n === 1)
+    this.clarity.advance(n === 1)
+    const p = this.params
+    for (let i = 0; i < morphKeys.length; i++) {
+      const key = morphKeys[i]
+      p[key] += (this.target[key] - p[key]) / n
+    }
+  }
+  color(x, ch) {
+    const p = this.params
+    // Isolate bass for the rectified overtone path. Remove DC from only
+    // the added harmonics so a neutral setting never high-passes the dry input.
+    this.low[ch] += p.bassPole * (x - this.low[ch])
+    this.sub[ch] += p.bassPole * (this.low[ch] - this.sub[ch])
+    const sub = this.sub[ch]
+    let y = this.clarity.filter(this.bass.filter(x, ch), ch)
+    this.presence[ch] += this.detailPole * (y - this.presence[ch])
+    const edge = y - this.presence[ch]
+    this.detailAvg[ch] += this.detailTime * (Math.abs(edge) - this.detailAvg[ch])
+    // Boost quiet detail less aggressively on already bright material.
+    if (p.detail) y += p.detail * edge * 0.88 / (1 + 14 * this.detailLevel)
+    this.treble[ch] += this.analogPole * (y - this.treble[ch])
+    if (p.analog) {
+      const warm = this.treble[ch]
+      y += p.analog * (0.32 * (warm - y) + 0.13 * warm -
+        0.55 * this.amp.process(warm, ch))
+    }
+    if (p.exciter || p.ozone) {
+      // Compress the presence contribution on bright signals. Sharing a
+      // detector prevents changing the image on a hard-panned transient.
+      const air = p.ozone / (1 + 7 * this.detailLevel)
+      const drive = p.exciter + air * (1 - 0.6 * p.exciter)
+      y += drive * this.exciter.process(x, ch)
+    }
+    const extra = p.harmonics * sub * sub / (0.03 + Math.abs(sub)) +
+      p.pure * (0.62 * sub * sub / (0.07 + Math.abs(sub)) - 0.7 * sub * sub * sub / (0.09 + sub * sub)) +
+      (p.tube ? p.tube * this.valve.process(y, ch) : 0)
+    this.dc[ch] += this.dcPole * (extra - this.dc[ch])
+    return y + extra - this.dc[ch]
+  }
+  tap(delay) {
+    const ring = this.side
+    let read = this.pos - delay
+    if (read < 0) read += ring.length
+    const i = Math.floor(read)
+    return ring[i] + (read - i) * (ring[i+1 === ring.length ? 0 : i+1] - ring[i])
+  }
+  // The dry signal is never delayed. Delay only the higher side frequencies
+  // for width, and feed the opposite ear a short, low-passed contribution.
+  space(side, mid) {
+    const p = this.params
+    this.lp += this.crossPole * (side - this.lp)
+    const feed = this.feed[this.cursor]
+    this.feed[this.cursor] = this.lp
+    if (++this.cursor === this.feed.length) this.cursor = 0
+    this.bassSide += this.monoPole * (side - this.bassSide)
+    const high = side - this.lp
+    const ring = this.side
+    ring[this.pos] = high
+    // Crossfade fixed read heads. Sliding a single delay tap produces an
+    // audible pitch sweep. Coalesce intermediate edits while a fade runs.
+    let delayed = this.tap(this.delay)
+    if (this.delayLeft) {
+      const mix = 1 - --this.delayLeft / this.fade
+      delayed += (this.tap(this.toDelay) - delayed) * mix
+      if (!this.delayLeft) {
+        this.delay = this.toDelay
+        if (this.target.delay !== this.delay) {
+          this.toDelay = this.target.delay
+          this.delayLeft = this.fade
+        }
+      }
+    }
+    // Model the far ear and two early wall reflections with short, fixed
+    // paths. The direct path is undelayed, including when changing room size.
+    this.mid[this.pos] = mid
+    let lateral = 0
+    this.reflection = 0
+    if (p.room) {
+      const ear = (this.pos + ring.length - this.ear) % ring.length
+      const early = (this.pos + ring.length - this.early) % ring.length
+      const late = (this.pos + ring.length - this.late) % ring.length
+      this.reflection = p.room * (0.125 * this.mid[ear] + 0.18 * this.mid[early] +
+        0.12 * p.room * this.mid[late] - 0.12 * mid)
+      lateral = p.room * (-0.125 * ring[ear] + 0.21 * ring[early] - 0.16 * p.room * ring[late] -
+        0.15 * (this.lp + feed))
+    }
+    // Pair the width control with diffuse lateral reflections. Use only
+    // the high-passed difference so folding to mono cancels both returns.
+    if (p.depth) {
+      const near = ring[(this.pos + ring.length - this.depthNear) % ring.length]
+      const far = ring[(this.pos + ring.length - this.depthFar) % ring.length]
+      lateral += p.depth * (0.16 * near - 0.105 * far)
+    }
+    if (++this.pos === ring.length) this.pos = 0
+    return p.width * (high - delayed) - p.cross * (this.lp + feed) +
+      p.field * (side - this.bassSide) - p.monoBass * this.bassSide + lateral
+  }
+  output(dry, wet) {
+    // The final linked peak guard sees the combined signal. Clipping either
+    // channel here would permanently distort an overloaded EQ/FIR before it.
+    return dry + this.mix * (wet - dry)
+  }
+  process(left, right) {
+    for (let i = 0; i < left.length; i++) {
+      if (this.remaining) this.advance()
+      if (this.enabled) this.mix = Math.min(1, this.mix + 1 / this.fade)
+      else {
+        this.mix = Math.max(0, this.mix - 1 / this.fade)
+        if (!this.mix) return
+      }
+      const p = this.params, low = this.dynamicLow
+      low[0] += p.dynamicPole * (left[i] - low[0])
+      low[1] += p.dynamicPole * (right[i] - low[1])
+      const top = this.dynamicTop
+      top[0] += p.dynamicHigh * (left[i] - top[0])
+      top[1] += p.dynamicHigh * (right[i] - top[1])
+      const boost = this.dynamic.bassGain(low[0], low[1], p)
+      const dl = left[i] - top[0], dr = right[i] - top[1]
+      const hf = 0.5 * (dl * dl + dr * dr)
+      this.dynamic.air += (hf - this.dynamic.air) *
+        (hf > this.dynamic.air ? p.dynamicAttack : p.dynamicRelease)
+      const air = p.dynamicAir / (1 + 48 * this.dynamic.air)
+      this.detailLevel = Math.max(this.detailAvg[0], this.detailAvg[1])
+      let l = this.color(left[i] + boost * low[0] + air * dl, 0)
+      let r = this.color(right[i] + boost * low[1] + air * dr, 1)
+      const mid = (l + r) * 0.5
+      const delta = this.space((l - r) * 0.5, mid)
+      const center = mid * p.center + this.reflection
+      l += center + delta
+      r += center - delta
+      const gain = this.dynamic.gain(l, r, p)
+      left[i] = this.output(left[i], l * gain * (1 - Math.max(0, p.balance)))
+      right[i] = this.output(right[i], r * gain * (1 + Math.min(0, p.balance)))
+    }
+  }
+}
+
 // Keep the previous render quantum until both channels of the next one
 // are known. A common gain preserves the stereo image, including anti-phase
 // material. Never put the volume control or a second summing bus after the
@@ -16,7 +562,7 @@ class PeakGuard {
     this.hold = 0
     this.gain = this.bound = 1
   }
-  process(l, r, limiter) {
+  process(l, r, limiter, ceiling = 1) {
     let peak = 0
     const n = l.length
     for (let i = 0; i < n; i++) {
@@ -25,7 +571,8 @@ class PeakGuard {
       peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]))
     }
     // Without the optional limiter preserve legal full-scale PCM unchanged.
-    const bound = limiter ? Math.min(1, 0.944060876 / Math.max(peak, 1e-12)) : peak > 1 ? 1 / peak : 1
+    const maximum = Math.min(ceiling, limiter ? 0.944060876 : 1)
+    const bound = peak > maximum ? maximum / peak : 1
     const delayed = this.left?.length === n
     const current = delayed ? this.bound : bound
     const start = Math.min(this.gain, current)
@@ -159,7 +706,17 @@ class Processor extends AudioWorkletProcessor {
     this.history = [new Float32Array(512), new Float32Array(512)]
     this.n = 0
     this.options = {}
+    this.viper = new ViperStage()
+    this.ddc = new DeviceCorrection()
+    this.voicing = new DeviceCorrection()
+    this.room = new RoomStage()
     this.port.onmessage = ({ data }) => {
+      if (data.type === 'ddc') return this.ddc.configure(data.plan)
+      if (data.reset) this.ddc.reset()
+      this.voicing.configure(data.viper?.bank)
+      if (data.reset) this.voicing.reset()
+      this.room.configure(data.viper?.verb, data.reset)
+      this.viper.configure(data.viper, data.reset)
       this.compressor.configure(data)
       this.morph.configure(data)
       if (data.reset) {
@@ -275,7 +832,11 @@ class Processor extends AudioWorkletProcessor {
         this.step++
       }
     }
-    this.guard.process(out[0], out[1], limiter)
+    if (this.ddc.current || this.ddc.left) this.ddc.process(out[0], out[1])
+    if (this.voicing.current || this.voicing.left) this.voicing.process(out[0], out[1])
+    if (this.room.left || this.room.current?.plan) this.room.process(out[0], out[1])
+    if (this.viper.enabled || this.viper.mix) this.viper.process(out[0], out[1])
+    this.guard.process(out[0], out[1], limiter, this.viper.enabled ? this.viper.params.ceiling : 1)
     return true
   }
 }

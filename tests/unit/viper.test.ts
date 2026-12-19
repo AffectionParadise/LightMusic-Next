@@ -1,0 +1,312 @@
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { expect, it } from 'vitest'
+import { defaults } from '../../src/shared/model'
+import { resetTrackEffects } from '../../src/shared/effects'
+import { viperDefaults, viperProfiles, type ViperSettings } from '../../src/shared/viper'
+import { update } from '../../src/main/preferences/preferences'
+import { viperPlan } from '../../src/renderer/src/audio/viper'
+
+const source = readFileSync('src/renderer/src/audio/signal.js', 'utf8')
+type Config = Partial<ViperSettings> & { mono?: boolean }
+type Processor = {
+  port: { onmessage: (message: { data: Record<string, unknown> }) => void }
+  process: (input: Float32Array[][], output: Float32Array[][]) => boolean
+}
+const neutral = {
+  ...viperDefaults,
+  mono: false,
+  viperEnabled: true,
+  viperBass: 0,
+  viperClarity: 0,
+  viperTrim: 0
+}
+function stage(rate = 48000) {
+  let Processor!: new () => Processor
+  runInNewContext(source, {
+    sampleRate: rate,
+    AudioWorkletProcessor: class {
+      port = {}
+    },
+    registerProcessor: (key: string, type: typeof Processor) => {
+      if (key === 'light-signal') Processor = type
+    }
+  })
+  const fx = new Processor()
+  const configure = (patch: Config, reset = true, limiter = false) => {
+    const viper = viperPlan({ ...neutral, ...patch }, rate)
+    fx.port.onmessage({ data: { viper, reset, limiter } })
+  }
+  const render = (left: Float32Array, right = left) => {
+    const a = new Float32Array(left.length),
+      b = new Float32Array(left.length)
+    for (let i = 0; i < left.length; i += 128) {
+      fx.process(
+        [[left.subarray(i, i + 128), right.subarray(i, i + 128)]],
+        [[a.subarray(i, i + 128), b.subarray(i, i + 128)]]
+      )
+    }
+    return [a, b]
+  }
+  const correct = (key: string, coefficients?: number[]) => {
+    fx.port.onmessage({ data: { type: 'ddc', plan: coefficients ? { key, coefficients, gain: 1 } : null } })
+  }
+  return { configure, render, correct }
+}
+function sine(rate: number, hz: number, amplitude = 0.08) {
+  return Float32Array.from(
+    { length: rate / 5 },
+    (_, i) => amplitude * Math.sin((i * 2 * Math.PI * hz) / rate)
+  )
+}
+// Measure only settled samples. All test tones contain whole cycles in 100 ms.
+function amplitude(x: Float32Array, rate: number, hz: number) {
+  let a = 0,
+    b = 0
+  for (let i = x.length / 2; i < x.length; i++) {
+    a += x[i] * Math.cos((2 * Math.PI * i * hz) / rate)
+    b += x[i] * Math.sin((2 * Math.PI * i * hz) / rate)
+  }
+  return (4 * Math.hypot(a, b)) / x.length
+}
+
+it('crossfades entire DDC banks, separates ear histories and flushes old responses on seek', () => {
+  const { configure, render, correct } = stage()
+  const one = new Float32Array(1024).fill(0.2),
+    silent = new Float32Array(1024)
+  configure({})
+  correct('first', [0.5, 0, 0, 0, 0])
+  const [a, b] = render(one, silent)
+  expect(a[0]).toBeCloseTo(0.2, 4)
+  expect(a[1023]).toBeCloseTo(0.1, 5)
+  expect(b.every((x) => x === 0)).toBe(true)
+  correct('second', [0.1, 0, 0, -0.9, 0])
+  render(one.subarray(0, 128))
+  correct('third', [0.3, 0, 0, -0.5, 0])
+  render(one)
+  const [left, right] = render(one, silent)
+  expect(left[1023]).toBeCloseTo(0.12, 5)
+  expect(right[1023]).toBeCloseTo(0, 5)
+  configure({})
+  expect(render(silent)[0].every((x) => x === 0)).toBe(true)
+  correct('off')
+  expect(render(one)[0][1023]).toBe(one[1023])
+})
+
+it('keeps older profiles dry, validates parameter ranges and resets only track effects', () => {
+  const p = structuredClone(defaults)
+  update(p, { replay: true, effectsOn: false })
+  expect(p.viperEnabled).toBe(false)
+  update(p, {
+    viperBass: 17.1,
+    viperDelay: -3,
+    viperCrossfeed: NaN,
+    viperTrim: 6.1,
+    viperClarityMode: 'wide',
+    viperBassMode: 'unknown',
+    viperEnabled: 'on',
+    viperWet: 101,
+    viperImpulse: '../kernel.irs',
+    viperMonitor: 'invalid',
+    viperRoom: 'unknown',
+    viperMaxGain: 25,
+    viperCeiling: 1,
+    viperAttack: 0,
+    viperRatio: -1
+  })
+  expect(p).toMatchObject(viperDefaults)
+  for (const { values } of viperProfiles) {
+    update(p, values)
+    expect(p).toMatchObject(values)
+  }
+  resetTrackEffects(p)
+  expect(p).toMatchObject({ ...viperDefaults, replay: true, effectsOn: false })
+})
+
+it.each([44100, 48000, 88200, 96000, 192000])(
+  'renders the requested filter shape and trim at %i Hz',
+  (rate) => {
+    const { configure, render } = stage(rate)
+    const gain = (config: Config, hz: number) => {
+      configure(config)
+      const x = sine(rate, hz)
+      const [out] = render(x)
+      return 20 * Math.log10(amplitude(out, rate, hz) / amplitude(x, rate, hz))
+    }
+    expect(gain({ viperBass: 8, viperBassHz: 160 }, 40)).toBeCloseTo(8, 1)
+    expect(gain({ viperBass: 8, viperBassHz: 160 }, 2000)).toBeCloseTo(0, 2)
+    expect(gain({ viperBassMode: 'punch', viperBass: 7, viperBassHz: 80 }, 80)).toBeCloseTo(7, 2)
+    expect(gain({ viperClarityMode: 'vocal', viperClarity: 6 }, 2700)).toBeCloseTo(6, 2)
+    expect(gain({ viperClarityMode: 'air', viperClarity: 5 }, 15000)).toBeGreaterThan(4.5)
+    expect(gain({ viperClarity: 5 }, 8000)).toBeGreaterThan(4.5)
+    expect(gain({ viperTrim: -5.5 }, 440)).toBeCloseTo(-5.5, 2)
+  }
+)
+
+it('generates harmonics without retaining DC and bounds hot signals before the final limiter', () => {
+  const { configure, render } = stage()
+  for (const config of [{ viperTube: 80 }, { viperBassMode: 'harmonic', viperBass: 9, viperBassHz: 120 }]) {
+    configure(config)
+    const [y] = render(sine(48000, 60, 0.3))
+    expect(amplitude(y, 48000, 120)).toBeGreaterThan(0.005)
+    expect(amplitude(y, 48000, 0)).toBeLessThan(0.0001)
+    const hot = sine(48000, 80, 4)
+    for (const limiter of [false, true]) {
+      configure(config, true, limiter)
+      const max = render(hot)[0].reduce((m, x) => Math.max(m, Math.abs(x)), 0)
+      expect(max).toBeGreaterThan(0.93)
+      expect(max).toBeLessThanOrEqual(limiter ? 0.980001 : 1)
+    }
+  }
+})
+
+it('keeps the stereo center intact, delays only the side signal and clears feedback on seek', () => {
+  const { configure, render } = stage()
+  const impulse = new Float32Array(2048),
+    zero = new Float32Array(2048)
+  impulse[0] = 0.5
+  configure({ viperSurround: 100, viperDelay: 10 })
+  const [l, r] = render(impulse, zero)
+  expect(Math.abs(r[480])).toBeGreaterThan(0.05)
+  expect(l.every((v, i) => Math.abs(v + r[i] - impulse[i]) < 1e-6)).toBe(true)
+  configure({ viperCrossfeed: 100 })
+  expect(render(impulse, zero)[1][14]).toBeGreaterThan(0.006)
+  configure({ viperCrossfeed: 100, viperSurround: 80 })
+  expect(render(impulse).every((a) => a.every((v, i) => v === impulse[i]))).toBe(true)
+  configure({ viperCrossfeed: 100, viperSurround: 80, mono: true })
+  expect(render(impulse, zero)[1].every((v) => v === 0)).toBe(true)
+  configure({ viperBass: 3, viperSurround: 100, viperTube: 55 })
+  render(impulse.subarray(0, 128), zero.subarray(0, 128))
+  configure({ viperBass: 3, viperSurround: 100, viperTube: 55 })
+  expect(render(zero).every((a) => a.every((v) => v === 0))).toBe(true)
+})
+
+it('keeps both channels bounded through rapid edits at the highest output rate', () => {
+  const { configure, render } = stage(192000)
+  const signal = sine(192000, 110, 0.75)
+  const right = sine(192000, 8000, 0.75)
+  // Change faster than the ramp and wrap the 30 ms delay line several times.
+  for (let i = 0; i < 160; i++) {
+    configure(
+      {
+        ...viperProfiles[i % viperProfiles.length].values,
+        viperBass: 12,
+        viperBassHz: i % 2 ? 40 : 200,
+        viperSurround: 100,
+        viperTube: 100,
+        viperDelay: i % 2 ? 1 : 30
+      },
+      false
+    )
+    const block = (x: Float32Array) => x.subarray(i * 128, (i + 1) * 128)
+    for (const channel of render(block(signal), block(right))) {
+      expect(channel.every((v) => Math.abs(v) <= 1)).toBe(true)
+      expect(channel.some((v) => Math.abs(v) > 0.01)).toBe(true)
+    }
+  }
+})
+
+it('separates the classic bass, clarity and spectral extension modes', () => {
+  const { configure, render } = stage()
+  function response(c: Config, f: number, out = f, level = 0.08) {
+    configure(c)
+    return amplitude(render(sine(48000, f, level))[0], 48000, out) / level
+  }
+  const sub = { viperBassMode: 'subwoofer', viperBassHz: 100, viperBass: 9 }
+  expect(response(sub, 72)).toBeGreaterThan(response(sub, 180) * 1.8)
+  expect(response({ viperBassMode: 'pure', viperBass: 8 }, 60, 120)).toBeGreaterThan(0.01)
+  expect(response({ viperExciter: 100 }, 5200, 10400)).toBeGreaterThan(0.04)
+  expect(response({ viperExciter: 100 }, 100, 200)).toBeLessThan(0.00001)
+  expect(response({ viperClarity: 5, viperClarityMode: 'ozone' }, 5200, 10400)).toBeGreaterThan(0.01)
+  const detail = { viperClarity: 6, viperClarityMode: 'xhifi' }
+  expect(response(detail, 4800)).toBeGreaterThan(response(detail, 4800, 4800, 0.35))
+  expect(response({ viperAnalog: 100 }, 14000)).toBeLessThan(response({ viperAnalog: 100 }, 300))
+  const adaptive = { viperDynamic: 100 }
+  expect(response(adaptive, 50)).toBeGreaterThan(response(adaptive, 50, 50, 0.55) * 1.35)
+  expect(response({ ...adaptive, viperMonitor: 'phones' }, 60)).toBeGreaterThan(
+    response({ ...adaptive, viperMonitor: 'speaker' }, 60)
+  )
+})
+
+it('links the gain detectors, gates silence and limits sample peaks', () => {
+  const { configure, render } = stage()
+  const steady = (level: number) => new Float32Array(48000).fill(level)
+  configure({ viperAgc: 100, viperMaxGain: 2 })
+  const [a, b] = render(steady(0.025), steady(0.0125))
+  expect(a.at(-1)).toBeCloseTo(0.05, 3)
+  expect(b.at(-1)).toBeCloseTo(0.025, 3)
+  configure({ viperAgc: 100 })
+  expect(render(steady(0.0002))[0].at(-1)).toBeCloseTo(0.0002, 6)
+  configure({ viperFet: true, viperThreshold: -20, viperRatio: 4 })
+  const [l, r] = render(steady(0.4), steady(0.1))
+  expect(l.at(-1)).toBeCloseTo(0.1 * 4 ** 0.25, 4)
+  expect(l[0]).toBeGreaterThan(l[1000])
+  expect(r.at(-1)).toBeCloseTo(l[47999] / 4, 5)
+  configure({ viperCeiling: -6 })
+  const loud = render(steady(0.9), steady(0.3))
+  expect(loud[0].every((v) => v <= 10 ** (-6 / 20))).toBe(true)
+  expect(loud[1][0]).toBeCloseTo(10 ** (-6 / 20) / 3, 5)
+})
+
+it('varies center and side independently, folds deep bass and clears room reflections', () => {
+  const { configure, render } = stage()
+  const signal = sine(48000, 40),
+    anti = signal.map((x) => -x)
+  configure({ viperMonoBass: 100 })
+  expect(amplitude(render(signal, anti)[0], 48000, 40)).toBeLessThan(0.03)
+  expect(amplitude(render(signal)[0], 48000, 40)).toBeCloseTo(0.08, 5)
+  configure({ viperCenter: 6 })
+  expect(amplitude(render(signal)[0], 48000, 40)).toBeCloseTo(0.08 * 10 ** 0.3, 5)
+  configure({ viperField: 100 })
+  const side = sine(48000, 2000)
+  expect(
+    amplitude(
+      render(
+        side,
+        side.map((x) => -x)
+      )[0],
+      48000,
+      2000
+    )
+  ).toBeGreaterThan(0.12)
+  const impulse = new Float32Array(1536),
+    zero = new Float32Array(1536)
+  impulse[0] = 0.25
+  configure({ viperRoom: 'cinema' })
+  expect(render(impulse)[0][Math.round(48000 * 0.0052)]).toBeCloseTo(0.25 * 0.18, 5)
+  render(impulse.subarray(0, 128))
+  configure({ viperRoom: 'studio' })
+  expect(render(zero)[0].every((x) => x === 0)).toBe(true)
+  configure({ viperRoom: 'hall', viperCenter: 6, viperMonoBass: 100, mono: true })
+  expect(render(impulse)[0]).toEqual(impulse)
+})
+
+it('finishes the ramp on schedule even when other settings resend the same plan', () => {
+  const { configure, render } = stage()
+  const block = new Float32Array(128).fill(0.25)
+  configure({ viperTrim: -12 })
+  let end = 0
+  // At 48 kHz the 12 ms transition should end inside the fifth block.
+  for (let i = 0; i < 5; i++) {
+    configure({ viperTrim: -3 }, false)
+    const [out] = render(block)
+    expect(out[0]).toBeGreaterThanOrEqual(end)
+    end = out[127]
+  }
+  expect(end).toBeCloseTo(0.25 * 10 ** (-3 / 20), 6)
+})
+
+it('ramps live changes and returns to exact bypass with no latency', () => {
+  const { configure, render } = stage()
+  const dc = new Float32Array(1024).fill(0.3)
+  configure({ viperTrim: -12 }, false)
+  const [wet] = render(dc)
+  expect(wet[0]).toBeCloseTo(0.3, 2)
+  expect(wet.at(-1)).toBeLessThan(0.08)
+  configure({ viperEnabled: false }, false)
+  const [dry] = render(dc)
+  expect(dry[0]).toBeCloseTo(wet[1023], 2)
+  expect(dry.at(-1)).toBe(dc[0])
+  const input = sine(48000, 440)
+  expect(render(input)[0].every((v, i) => v === input[i])).toBe(true)
+})

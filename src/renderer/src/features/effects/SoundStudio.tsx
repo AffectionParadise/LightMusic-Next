@@ -6,6 +6,7 @@ import './listening.css'
 import { useRef, useState, type RefObject } from 'react'
 import { RotateCcw, Save } from 'lucide-react'
 import { sound } from '../../../../shared/effects'
+import { ddcDefaults } from '../../../../shared/ddc'
 import type { Shared } from '../../App'
 import { Icon, type IconName } from '../../ui/Controls'
 import { engine } from '../../audio/dsp'
@@ -14,6 +15,7 @@ import { helpTip } from '../settings/settingHelp'
 import { ToneControls, speedControl } from '../settings/ToneControls'
 import { Advanced, Channels } from './Effects'
 import { Equalizer } from './Equalizer'
+import { ViperPanel } from './ViperPanel'
 import './studio.css'
 
 type Props = Pick<Shared, 's' | 'en' | 'set' | 'send'> & {
@@ -21,7 +23,7 @@ type Props = Pick<Shared, 's' | 'en' | 'set' | 'send'> & {
   bins: number[]
   close: () => void
 }
-export type StudioPage = 'scenes' | 'acoustics' | 'equalizer' | 'space' | 'dynamics' | 'saved'
+export type StudioPage = 'scenes' | 'acoustics' | 'equalizer' | 'space' | 'dynamics' | 'viper' | 'saved'
 
 export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
   const { s, en, set } = shared
@@ -39,6 +41,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
     ['equalizer', p.parametric ? 'eqParametric' : 'eqGraphic', tr('均衡与音调', 'EQ & pitch')],
     ['space', 'spatial', tr('声场与空间', 'Space')],
     ['dynamics', 'dynamics', tr('动态与滤波', 'Dynamics & filters')],
+    ['viper', 'effects', tr('ViPER 风格', 'ViPER style')],
     ['saved', 'fxPreset', tr('我的预设', 'My presets')]
   ]
   const go = (id: StudioPage) => {
@@ -122,6 +125,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
               </div>
             </div>
           )}
+          {page === 'viper' && <ViperPanel {...shared} />}
           <Advanced {...shared} page={page} taps={taps} write={write} loaded={() => go('equalizer')} />
         </div>
         <div className="studio-footer">
@@ -130,7 +134,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
             aria-label={reset}
             {...helpTip('resetEffects', en)}
             onClick={() => {
-              speedControl(shared).resetWith({ ...sound, deviceVoice: 'flat', earEnabled: false })
+              speedControl(shared).resetWith({ ...sound, ...ddcDefaults, deviceVoice: 'flat', earEnabled: false })
               resetTuning((session) => session + 1)
               write(sound.taps.join(', '))
             }}

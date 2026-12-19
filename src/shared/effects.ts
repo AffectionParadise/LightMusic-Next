@@ -1,7 +1,9 @@
 import { sceneDefaults } from './listening'
+import { viperDefaults, viperLimits } from './viper'
 
 export const sound = {
   ...sceneDefaults,
+  ...viperDefaults,
   effectsOn: true,
   pitch: 0,
   stereo: 0,
@@ -41,6 +43,7 @@ export function resetTrackEffects(p: typeof sound) {
   Object.assign(p, sound, { replay, albumGain, autoRate, rate, fade, effectsOn })
 }
 export const limits: Partial<Record<keyof typeof sound, [number, number]>> = {
+  ...viperLimits,
   firLatency: [0, 256],
   pitch: [-12, 12],
   echoDelay: [200, 900],
@@ -56,6 +59,7 @@ export const limits: Partial<Record<keyof typeof sound, [number, number]>> = {
 export const curves = {
   earCurve: [12, -4, 4],
   eq: [10, -12, 12],
+  viperBands: [10, -12, 12],
   peaks: [5, -12, 12],
   centers: [5, 20, 20000],
   widths: [5, 10, 20000],

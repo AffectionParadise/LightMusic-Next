@@ -1,0 +1,206 @@
+.ddc-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ddc-actions button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--well);
+  border: 1px solid var(--edge);
+  padding: 7px 11px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.ddc-actions button:hover {
+  color: var(--signal);
+}
+.ddc-actions .ddc-get,
+.ddc-actions .ddc-get:hover {
+  background: var(--signal);
+  color: var(--contrast);
+}
+.ddc-actions button:disabled {
+  opacity: 0.55;
+}
+.studio .viper-panel [data-section='3'] .fx-module {
+  padding: 12px 16px;
+  min-height: min(399px, 53dvh);
+  position: relative;
+}
+.ddc-count,
+.ddc-status {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ddc-status[data-active='true'] {
+  color: var(--signal);
+}
+.ddc-status[data-active='true']::before {
+  content: '✓';
+  padding-right: 5px;
+}
+.ddc-note,
+.ddc-start p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 9px 0 4px;
+  overflow-wrap: anywhere;
+}
+.studio .ddc-note[role='status'] {
+  color: var(--signal);
+}
+.ddc-start {
+  margin-top: 13px;
+  background: var(--well);
+  padding: 21px;
+  border-radius: 12px;
+  color: var(--signal);
+}
+.ddc-start h3 {
+  font-size: 16px;
+  color: var(--fg);
+  margin: 12px 0 4px;
+}
+.ddc-start small {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ddc-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  margin: 9px 0 7px;
+  padding-inline: 11px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--well);
+}
+.ddc-search .clear-field {
+  flex: 1;
+  min-width: 0;
+}
+.ddc-search:focus-within {
+  border-color: var(--signal);
+}
+.studio .ddc-search input {
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+  padding-left: 1px;
+  border: 0;
+  outline: none;
+  font-size: 13px;
+  height: 34px;
+}
+.ddc-models {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fg) 26%, transparent) transparent;
+  height: clamp(168px, calc(100dvh - 420px), 306px);
+  overscroll-behavior: contain;
+  position: relative;
+  padding-right: 3px;
+}
+.ddc-models button {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr) 17px;
+  width: 100%;
+  min-height: 38px;
+  gap: 9px;
+  text-align: left;
+  padding: 7px 10px;
+  align-items: center;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ddc-models button span {
+  color: var(--muted);
+}
+.ddc-models button b {
+  font-weight: 550;
+}
+.ddc-models button:hover {
+  background: var(--hover);
+}
+.ddc-models button[aria-pressed='true'] {
+  color: var(--signal);
+  background: var(--selected);
+}
+.ddc-models button:focus-visible {
+  outline-offset: -2px;
+}
+.viper-panel [data-pref='ddcId'] .setting-line > span {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.ddc-meta,
+.ddc-curve .ddc-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  margin-block: 10px 5px;
+}
+.ddc-curve {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: stretch;
+  background: var(--well);
+  border-radius: 10px;
+  padding: 11px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.ddc-curve .ddc-scale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.ddc-curve svg {
+  width: 100%;
+  height: 118px;
+  color: var(--signal);
+}
+.ddc-curve .ddc-axis {
+  grid-column: 2;
+  margin: 5px 0 0;
+  font-size: 11px;
+}
+@media (max-width: 850px) {
+  .ddc-actions {
+    grid-column: 1/-1;
+  }
+  .ddc-count,
+  .ddc-status {
+    display: block;
+    position: static;
+    margin-bottom: 4px;
+  }
+  .ddc-curve svg {
+    height: 94px;
+  }
+}
+@media (max-width: 650px) {
+  .studio .viper-panel [data-section='3'] .fx-module {
+    min-height: 0;
+  }
+  .viper-panel .viper-nav .segments button {
+    padding-inline: 1px;
+    min-width: 0;
+  }
+}

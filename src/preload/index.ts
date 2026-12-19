@@ -95,6 +95,7 @@ const bridge: Bridge = {
   cancelSources: (token) => ipcRenderer.send('cancel-sources', token),
   captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
+  ddcLibrary: (request) => ipcRenderer.invoke('ddc-library', request),
   recording: (kind, action, after) => ipcRenderer.invoke('developer-recording', kind, action, after),
   developerInfo: () => ipcRenderer.invoke('developer-info'),
   openDeveloperTools: () => ipcRenderer.invoke('open-developer-tools'),

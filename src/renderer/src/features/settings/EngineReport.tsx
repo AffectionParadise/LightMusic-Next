@@ -1,3 +1,4 @@
+import { correctionFor } from '../../audio/ddcLibrary'
 import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useState } from 'react'
 import {
@@ -190,6 +191,8 @@ function diagnostics(s: State, en: boolean, metrics?: Metrics) {
         p.parametric && (en ? 'Parametric EQ' : '参数均衡'),
         p.replay && (t?.replayGain != null || (p.albumGain && t?.albumGain != null)) && 'ReplayGain',
         advanced && p.fir && 'FIR',
+        advanced && !protectedTrack && p.ddcEnabled && correctionFor(p, engine.sampleRate) && 'ViPER-DDC',
+        p.viperEnabled && engine.state === 'active' && (en ? 'ViPER style' : 'ViPER 风格'),
         p.compress && (en ? 'Compressor' : '压缩'),
         p.limiter && (en ? 'Limiter' : '限幅'),
         p.echo && (en ? 'Echo' : '回声'),

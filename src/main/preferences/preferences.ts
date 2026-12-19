@@ -13,6 +13,8 @@ import { depths } from '../../services/media/wasapi'
 import { spectrumId, spectrumRates } from '../../core/spectrum'
 import { validListeningKey } from '../../shared/listening'
 import { validCurve, curves, limits as effectLimits, type CurveName } from '../../shared/effects'
+import { viperModes } from '../../shared/viper'
+import { validDdcId } from '../../shared/ddc'
 import { validProxy, bindings, allowedKey } from '../../shared/keys'
 import { sourceManifest } from '../../shared/sources'
 import { defaults, type Prefs } from '../../shared/model'
@@ -98,6 +100,8 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'appearanceMode' && !['theme', 'auto', 'light', 'dark'].includes(value)) continue
     if (k === 'cachePolicy' && !['exit', 'trim', 'manual', 'overflow'].includes(value)) continue
     if (k === 'spectrumResponse' && !['smooth', 'balanced', 'fast'].includes(value)) continue
+    if (Object.hasOwn(viperModes, k) && !viperModes[k as keyof typeof viperModes].includes(value)) continue
+    if (k === 'viperImpulse' && value !== '' && (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))) continue
     if (k === 'spectrumFps' && !spectrumRates.includes(value)) continue
     if (
       [
@@ -138,6 +142,7 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'corners' && !['small', 'normal', 'large'].includes(value)) continue
     if (k.startsWith('key') || (k === 'proxy' && (typeof value !== 'string' || !validProxy(value))))
       continue
+    if (k === 'ddcId' && value !== '' && !validDdcId(value)) continue
     if (!validListeningKey(k, value)) continue
     if (Object.hasOwn(curves, k)) {
       if (validCurve(k as CurveName, value)) Reflect.set(prefs, k, value)

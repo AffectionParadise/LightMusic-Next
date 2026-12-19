@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { sound, validCurve } from '../../../../shared/effects'
 import { sceneDefaults, sceneFor } from '../../../../shared/listening'
+import { viperDefaults } from '../../../../shared/viper'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { Slider, ClearField } from '../../ui/Inputs'
@@ -27,7 +28,7 @@ import { PresetCurve } from './Equalizer'
 import type { StudioPage } from './SoundStudio'
 
 type Context = Pick<Shared, 's' | 'en' | 'set' | 'send'>
-function Module({
+export function Module({
   icon: Glyph,
   title,
   children,
@@ -57,7 +58,7 @@ function Module({
   )
 }
 
-function controls({ s, en, set }: Context) {
+export function controls({ s, en, set }: Context) {
   const p = s.prefs
   const tr = (a: string, b: string) => (en ? b : a)
   const range = (
@@ -123,7 +124,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
   if (page === 'scenes' || page === 'acoustics') return null
   const valid =
     !!taps.trim() && !/^[,，]|[,，]$|[,，]\s*[,，]/.test(taps.trim()) && validCurve('taps', values)
-  if (page === 'equalizer') return null
+  if (page === 'equalizer' || page === 'viper') return null
   if (page === 'space')
     return (
       <div className="studio-grid">
@@ -260,6 +261,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
         : v.fidelity || v.subBass || v.surround || v.punch ? tr('自定义增强', 'Enhancements') : '',
       v.reverb ? tr('混响 ', 'Reverb ') + v.reverb + '%' : '',
       v.fir ? 'FIR' : '',
+      v.viperEnabled ? tr('ViPER 风格', 'ViPER style') : '',
       !v.effectsOn ? tr('已关闭', 'Bypassed') : ''
     ]
       .filter(Boolean)
@@ -298,8 +300,8 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
         </form>
         <p>
           {tr(
-            '预设包含场景、均衡、变调和其他音效。速度、设备调音与个人耳纹单独保留。',
-            'Presets include scenes, EQ, pitch and effects. Speed, device voicing and personal curves stay independent.'
+            '预设包含场景、均衡、变调和其他音效。速度、DDC、设备调音与个人耳纹单独保留。',
+            'Presets include scenes, EQ, pitch and effects. Speed, DDC, device voicing and personal curves stay independent.'
           )}
         </p>
       </Module>
@@ -318,7 +320,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
                   const {parametric,eq,peaks,widths,centers}=x.values
                   set({parametric,eq,peaks,widths,centers})
                 }else{
-                  set(Object.assign({}, sceneDefaults, x.values))
+                  set(Object.assign({}, sceneDefaults, viperDefaults, x.values))
                   write(x.values.taps.join(', '))
                 }
                 loaded()

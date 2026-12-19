@@ -3,6 +3,7 @@ import { developerDefaults, type Recording, type RecordAction, type RecordPage }
 import type { AudioLevel, SourceProbe } from './quality'
 import { shortcuts } from './keys'
 import { sound } from './effects'
+import { ddcDefaults, type DdcRequest, type DdcReply } from './ddc'
 import { acousticDefaults } from './listening'
 import type { Picture, Scene } from './appearance'
 import type { Entry } from '../core/queue'
@@ -184,6 +185,7 @@ export const defaults = {
   close: 'ask',
   ...sound,
   ...acousticDefaults,
+  ...ddcDefaults,
   ...shortcuts,
   material: 'none',
   glassTint: 125,
@@ -614,6 +616,7 @@ export type Bridge = {
   cancelSources: (token: string) => void
   captions: (revision:number) => Promise<import('./playbackTools').SubtitleRow[][]>
   initial: () => Promise<State>
+  ddcLibrary: (request: DdcRequest) => Promise<DdcReply>
   listeningReport: (query: number | import('../core/listeningRange').Query) => Promise<import('../core/listening').ListeningReport>
   saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
