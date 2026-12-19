@@ -5,6 +5,7 @@ import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+const review = process.argv.includes('--review')
 const missing = process.argv.includes('--missing')
 const benchSize = Number(process.argv.find((a) => a.startsWith('--benchmark='))?.split('=')[1])
 if (benchSize && ![1000, 10000, 100000].includes(benchSize))
@@ -35,7 +36,12 @@ const tracks = [...'ABCD'].map((key, i) => {
     path,
     filename: key + '.wav',
     format: 'WAV',
-    title: key,
+    title:
+      review && key === 'C'
+        ? 'A (Live)'
+        : review && key === 'B'
+          ? '长标题测试 · Long track name '.repeat(9)
+          : key,
     artist: 'Synthetic',
     duration: 30,
     qualityChecked: true
@@ -55,7 +61,7 @@ writeFileSync(
           id: tracks[i % 4].id,
           key: i === 0 ? 'A' : 'key-' + i
         }))
-      : tracks.map((t) => ({ id: t.id, key: t.title })),
+      : tracks.map((t) => ({ id: t.id, key: t.id[0].toUpperCase() })),
     current: 'A',
     prefs: {
       mode: 104,
@@ -211,6 +217,56 @@ async function run() {
       }
     }, benchSize)
     console.log(metrics)
+
+    return
+  }
+  if (review) {
+    await mode(103)
+    const [A, B, C, D] = await start()
+    await edit('next', [C])
+    await open()
+    const preview = async (name) => {
+      await button(panel, '整理队列').click()
+      const expand = w.getByRole('menuitem', { name: /分组与检查/ })
+      await expand.hover()
+      const action = w.getByRole('menuitem', { name })
+      await action.waitFor()
+      await action.click()
+      await panel.locator('.qb-note').waitFor()
+    }
+    await preview(/预览疑似重复/)
+    assert.equal(await panel.locator('.queue-entry').count(), 2)
+    assert.deepEqual(await sequence(), [A, B, C, D])
+    assert.equal((await state()).queueView.next, C)
+    assert.equal(await panel.locator('.queue-entry').first().getAttribute('draggable'), 'false')
+    await panel.locator('.qb-note').click()
+    await preview(/按音源分组/)
+    assert.equal(await panel.locator('.queue-entry').count(), 4)
+    await panel.locator('.qb-note').click()
+    await preview(/失效与缺失/)
+    assert.equal(await panel.locator('.queue-entry').count(), 0)
+    await panel.locator('.qb-note').click()
+    await button(panel, '接下来').click()
+    for (const zoom of [1.25, 1.5]) {
+      await app.evaluate(
+        ({ BrowserWindow }, zoom) =>
+          BrowserWindow.getAllWindows()
+            .find((win) => win.webContents.getURL().endsWith('#main'))
+            .webContents.setZoomFactor(zoom),
+        zoom
+      )
+      await w.waitForTimeout(400)
+      const fit = await panel.evaluate((el) =>
+        [...el.querySelectorAll('.queue-list,.queue-heading,.queue-bar,.queue-foot')].map((box) => [
+          box.clientHeight,
+          box.scrollWidth - box.clientWidth
+        ])
+      )
+      console.log('zoom', zoom, fit)
+      assert.ok(fit.every(([, delta]) => delta <= 1))
+    }
+    assert.deepEqual(errors, [])
+    console.log('PASS source, versions, missing, plan order, long titles, zoom')
 
     return
   }

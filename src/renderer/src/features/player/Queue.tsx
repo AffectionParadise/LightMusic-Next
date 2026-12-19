@@ -46,6 +46,7 @@ import {
   History
 } from 'lucide-react'
 import { active, duration, type Track } from '../../../../shared/model'
+import { sourceName } from '../../../../shared/catalogue'
 import type { QueueCommand } from '../../../../core/queueEdits'
 import { selectRows } from '../../../../core/queueView'
 import { matchesQueue, parseQueue } from '../commands/commandSyntax'
@@ -63,6 +64,7 @@ type Action = QueueCommand['action']
 type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'>
 export type QueueContext = {
   tab: Tab
+  review?: 'source' | 'versions' | 'issues'
   query: string
   filter: boolean
   selected: string[]
@@ -204,7 +206,12 @@ export function QueueBoard({
   const list = useRef<HTMLDivElement>(null),
     search = useRef<HTMLInputElement>(null),
     root = useRef<HTMLDivElement>(null)
-  const [tab, setTab] = useState<Tab>(initial?.tab ?? (full ? 'all' : 'plan'))
+  const [review, inspect] = useState<QueueContext['review']>(initial?.review)
+  const [tab, changeTab] = useState<Tab>(initial?.tab ?? (full ? 'all' : 'plan'))
+  const setTab = (id: Tab, kind?: QueueContext['review']) => {
+    inspect(kind)
+    changeTab(id)
+  }
   const [query, find] = useState(initial?.query ?? ''),
     [filter, only] = useState(initial?.filter ?? false)
   const [cursor, point] = useState(initial?.cursor ?? current),
@@ -228,7 +235,11 @@ export function QueueBoard({
   )
   const pins = useMemo(() => new Set(view?.pins), [view?.pins])
   const tails = useMemo(() => new Set(view?.tail), [view?.tail])
-  const bad = useMemo(() => new Set(view?.failed), [view?.failed])
+  const bad = useMemo(() => {
+    const failures = new Set(view?.failed)
+    for (const e of queue) if (tracks[e.id]?.missing) failures.add(e.key)
+    return failures
+  }, [view?.failed, queue, tracks])
   const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
   const dup = useMemo(() => all.length - new Set(queue.map((e) => e.id)).size, [queue, all])
   const played = useMemo(
@@ -239,7 +250,41 @@ export function QueueBoard({
     if (video) return all.slice(all.indexOf(current) + 1).filter((k) => byKey.get(k)?.track?.video)
     return view?.upcoming ?? all.filter((k) => k !== current)
   }, [video, view?.upcoming, all, current, byKey])
-  const base = tab === 'played' ? played : tab === 'all' ? all : upcoming
+  // Group only on request. Keep original occurrence keys, even for different
+  // releases with the same title. The preview never merges recordings.
+  const reviewRows = useMemo(() => {
+    if (!review) return
+    const grouped = new Map<string, { label: string; keys: string[]; ids: Set<string> }>()
+    const labels = new Map<string, string>()
+    for (const { key, id } of queue) {
+      const track = tracks[id]
+      if (!track || (review === 'issues' && !bad.has(key))) continue
+      const title = track.title
+        .normalize('NFKC')
+        .replace(
+          /\s*[(（](?:live|remix|现场|伴奏|翻唱|重制|录音室|演唱会|demo|acoustic)[^()]*[)）]\s*$/iu,
+          ''
+        )
+        .trim()
+      const label =
+        review === 'versions'
+          ? title
+          : track.source
+            ? sourceName(track.source)
+            : cn('本地音乐', 'Local music')
+      const code = label.toLocaleLowerCase().replace(/\s+/g, ' ')
+      const group = grouped.get(code) ?? { label, keys: [] as string[], ids: new Set<string>() }
+      group.keys.push(key)
+      group.ids.add(id)
+      grouped.set(code, group)
+    }
+    for (const group of grouped.values()) {
+      if (review === 'versions' && group.ids.size < 2) continue
+      for (const key of group.keys) labels.set(key, group.label)
+    }
+    return { labels, keys: Array.from(labels.keys()) }
+  }, [review, queue, tracks, en, bad])
+  const base = reviewRows?.keys ?? (tab === 'played' ? played : tab === 'all' ? all : upcoming)
   const needle = query.trim(),
     parsed = useMemo(() => parseQueue(query), [query])
   const matches = useMemo(
@@ -256,17 +301,19 @@ export function QueueBoard({
   const keys = filter && needle ? matches : base
   const groupAt = useMemo(() => {
     const headings = new Map<number, string>()
-    if (tab !== 'plan' || video) return headings
+    if (!reviewRows && (tab !== 'plan' || video)) return headings
     const label = (k: string) =>
-      pins.has(k)
-        ? cn('手动点播', 'Requests')
-        : tails.has(k)
-          ? cn('队尾', 'End of queue')
-          : mode === 104
-            ? prefs.shuffleRoundNoRepeat
-              ? cn('本轮随机', 'This shuffle round')
-              : cn('本次抽取', 'Next draw')
-            : cn('按队列顺序', 'In order')
+      reviewRows
+        ? reviewRows.labels.get(k)!
+        : pins.has(k)
+          ? cn('手动点播', 'Requests')
+          : tails.has(k)
+            ? cn('队尾', 'End of queue')
+            : mode === 104
+              ? prefs.shuffleRoundNoRepeat
+                ? cn('本轮随机', 'This shuffle round')
+                : cn('本次抽取', 'Next draw')
+              : cn('按队列顺序', 'In order')
     for (let i = 0; i < keys.length;) {
       const start = i,
         group = label(keys[i])
@@ -276,7 +323,7 @@ export function QueueBoard({
       headings.set(start, group + ' · ' + (i - start))
     }
     return headings
-  }, [keys, pins, tails, tab, mode, en, prefs.shuffleRoundNoRepeat, video])
+  }, [keys, pins, tails, tab, mode, en, prefs.shuffleRoundNoRepeat, video, reviewRows])
   const keyAt = useCallback((i: number) => keys[i], [keys])
   const v = useVirtualizer({
     count: keys.length,
@@ -349,7 +396,7 @@ export function QueueBoard({
     }
   }
   const move = (group: string[], key: string, after: boolean) => {
-    if (!key || group.includes(key) || (!!needle && filter)) return
+    if (review || !key || group.includes(key) || (!!needle && filter)) return
     if (tab === 'plan') {
       const chosen = new Set(group)
       const ordered = upcoming.filter((k) => !chosen.has(k))
@@ -366,7 +413,7 @@ export function QueueBoard({
     only(false)
     setTab('all')
     point(current)
-    if (tab === 'all' && !needle) reveal(current)
+    if (tab === 'all' && !review && !needle) reveal(current)
     else capture.current = true
     list.current?.focus({ preventScroll: true })
   }
@@ -428,7 +475,7 @@ export function QueueBoard({
       remove: () => run('remove'),
       jot: () => onJot?.(selectedIds),
       saveSort: () => {},
-      filtered: !!needle,
+      filtered: !!needle || !!review,
       visible: (action) => {
         if (action === 'play' && keys[0]) send({ type: 'select', id: keys[0] })
         else run(action === 'insert' ? 'next' : 'tail', keys)
@@ -443,6 +490,7 @@ export function QueueBoard({
       tab,
       query,
       filter,
+      review,
       selected: chosen,
       cursor,
       anchor: anchor.current,
@@ -481,6 +529,7 @@ export function QueueBoard({
       if (naming) namePanel(false)
       else if (query) input('')
       else if (picked.size) clear()
+      else if (review) setTab('all')
       else if (!full) open('')
       else return
     } else if (mod && k === 'f') focusSearch()
@@ -627,9 +676,9 @@ export function QueueBoard({
             </small>
             <strong data-tip={now.title}>{now.title}</strong>
             <span>
-              {now.artist}
-              {now.album ? ' · ' + now.album : ''}
-              {next && tab !== 'plan' ? ' · ' + cn('下一首 ', 'Next ') + next.title : ''}
+              {[now.artist, now.album, next && tab !== 'plan' ? cn('下一首 ', 'Next ') + next.title : '']
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </div>
           {single && !stop && !loop && !video && (
@@ -753,6 +802,17 @@ export function QueueBoard({
           )}
         </div>
       )}
+      {review && (
+        <button className="qb-note" onClick={() => setTab('all')}>
+          {review === 'versions'
+            ? cn('疑似重复 · 仅预览', 'Similar versions · preview')
+            : review === 'source'
+              ? cn('按音源分组', 'By source')
+              : cn('失效与缺失', 'Failed or missing')}
+          {' · ' + base.length + '　'}
+          {cn('退出预览', 'Exit preview')} ×
+        </button>
+      )}
       {isSearching && !matches.length && tab !== 'all' && (
         <button className="qb-note" onClick={() => setTab('all')}>
           {cn('在全部队列中查找', 'Find in all tracks')}
@@ -773,13 +833,15 @@ export function QueueBoard({
         {!keys.length ? (
           <div className="queue-empty">
             <Icon name="queue" />
-            {isSearching && filter
-              ? cn('无匹配项', 'No matches')
-              : !all.length
-                ? cn('播放队列为空', 'Queue is empty')
-                : tab === 'played'
-                  ? cn('还没有已播曲目', 'No previously played tracks')
-                  : strategy}
+            {review && !base.length
+              ? cn('没有符合条件的曲目', 'Nothing to review')
+              : isSearching && filter
+                ? cn('无匹配项', 'No matches')
+                : !all.length
+                  ? cn('播放队列为空', 'Queue is empty')
+                  : tab === 'played'
+                    ? cn('还没有已播曲目', 'No previously played tracks')
+                    : strategy}
             {all.length > 0 && tab !== 'all' && (
               <button
                 className="pill"
@@ -822,7 +884,7 @@ export function QueueBoard({
                           : heard.has(key)
                             ? cn('已播', 'Played') + (heard.get(key)! > 1 ? ' ×' + heard.get(key) : '')
                             : ''
-              const movable = tab !== 'played' && !(filter && needle)
+              const movable = !review && tab !== 'played' && !(filter && needle)
               return (
                 <div
                   key={key}
@@ -1185,6 +1247,26 @@ export function QueueBoard({
                   {cn('显示全部选中项', 'Reveal entire selection')}
                 </button>
               )}
+              <Submenu label={cn('分组与检查', 'Group and inspect')} icon="queue">
+                {(['source', 'versions', 'issues'] as const).map((k) => (
+                  <button
+                    key={k}
+                    role="menuitem"
+                    onClick={() => {
+                      input('')
+                      setTab('all', k)
+                      list.current?.scrollTo(0, 0)
+                    }}
+                  >
+                    {k === 'versions' ? <CopyMinus /> : k === 'issues' ? <AlertCircle /> : <ListPlus />}
+                    {k === 'versions'
+                      ? cn('预览疑似重复', 'Preview similar versions')
+                      : k === 'issues'
+                        ? cn('失效与缺失', 'Failed or missing') + ' · ' + bad.size
+                        : cn('按音源分组', 'Group by source')}
+                  </button>
+                ))}
+              </Submenu>
               {!!bad.size && (
                 <button role="menuitem" onClick={() => edit('retry', [...bad])}>
                   <AlertCircle />

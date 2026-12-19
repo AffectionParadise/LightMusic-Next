@@ -157,12 +157,24 @@ try {
   const mini = await created
   mini.setDefaultTimeout(6500)
   await mini.getByRole('button', { name: '播放队列', exact: true }).click()
-  await mini.locator('.mini-list [data-entry]').nth(1).click()
-  await peak(440)
+  const chosen = back.queue.find((e) => e.id === a)
+  assert.ok(chosen)
+  await mini.locator('.mini-list [data-entry="' + chosen.key + '"]').click()
+  // A hidden main renderer does not repaint spectrum peaks. Validate the
+  // active session and advancing clock here, then measure its audio on return.
+  await mini.waitForFunction(async key=>{
+    const s=await window.light.initial()
+    return s.current===key&&s.playing&&s.time>0.2&&!s.error
+  },chosen.key)
+  const switched=await read()
+  assert.equal(switched.current,chosen.key)
+  assert.equal(switched.playing,true)
   await mini.getByRole('button', { name: '音量', exact: true }).click()
   await mini.getByLabel('Mini volume').fill('0.23')
   await w.waitForFunction(async () => (await window.light.initial()).prefs.volume === 0.23)
   await send({ type: 'mini' })
+  await peak(440)
+  assert.equal((await read()).session,switched.session)
   console.log('Style picker, favorites, recent entries, mini queue and volume OK')
   await app.evaluate(() => {
     globalThis.fetch = async (input) => {
