@@ -3290,7 +3290,10 @@ function connect() {
         'seek',
         'settings',
         'unlock',
-        ...(windows.get('mini')?.webContents === e.sender ? ['select', 'miniMenu', 'miniAction'] : [])
+        ...(windows.get('mini')?.webContents === e.sender ? ['select', 'miniMenu', 'miniAction'] : []),
+        ...(windows.get('mini')?.webContents === e.sender &&
+          (c.action==='next'||c.action==='release') && Array.isArray(c.keys) &&
+          c.keys.length===1 && Number.isInteger(c.version) ? ['queueEdit'] : [])
       ].includes(c.type)
     )
       return '不可用'

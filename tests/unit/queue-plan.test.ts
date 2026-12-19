@@ -279,6 +279,18 @@ it.each([false, true])(
     expect(new Set(remaining).size).toBe(remaining.length)
   }
 )
+it('preserves the announced per-draw random candidate through a cold restart', () => {
+  const { s, desk } = scenario(104)
+  s.prefs.shuffleRoundNoRepeat = false
+  desk.sync(s)
+  const announced = s.queueView!.next
+  const saved = structuredClone(desk.save)
+  const restored = new QueueEdits()
+  restored.reset(s, saved)
+  expect(restored.order.plan.draw).toBe(announced)
+  restored.sync(s)
+  expect(s.queueView!.next).toBe(announced)
+})
 it('handles 200,000 keys without using one argument per track', () => {
   const q = Array.from({ length: 200000 }, (_, i) => ({ id: 'x', key: 'k' + i }))
   const keys = q.map((e) => e.key)

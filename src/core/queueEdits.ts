@@ -85,6 +85,7 @@ export class QueueEdits {
       s.current = ''
       s.time = 0
     }
+    this.order.setRoundMode(s.prefs.shuffleRoundNoRepeat, s.current)
     this.order.restore(saved?.plan, s.queue, s.current)
     if (keepSlots) return
     this.slots = Object.create(null)

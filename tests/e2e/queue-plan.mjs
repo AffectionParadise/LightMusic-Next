@@ -5,6 +5,10 @@ import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+const missing = process.argv.includes('--missing')
+const benchSize = Number(process.argv.find((a) => a.startsWith('--benchmark='))?.split('=')[1])
+if (benchSize && ![1000, 10000, 100000].includes(benchSize))
+  throw Error('Expected 1000, 10000 or 100000 entries')
 const folder = mkdtempDisposableSync(join(tmpdir(), 'lm-queue-review-'))
 const root = folder.path
 const tracks = [...'ABCD'].map((key, i) => {
@@ -25,7 +29,7 @@ const tracks = [...'ABCD'].map((key, i) => {
   wav.writeUInt32LE(wav.length - 44, 40)
   for (let k = 44; k < wav.length; k += 2)
     wav.writeInt16LE(Math.round(900 * Math.sin(((k - 44) * (i + 2)) / 134)), k)
-  writeFileSync(path, wav)
+  if (!missing || key !== 'B') writeFileSync(path, wav)
   return {
     id,
     path,
@@ -46,7 +50,12 @@ writeFileSync(
       { id: 'local', kind: 'local', title: '本地音乐', ids: tracks.map((t) => t.id) },
       { id: 'liked', kind: 'collection', title: '我的收藏', ids: [] }
     ],
-    queue: tracks.map((t) => ({ id: t.id, key: t.title })),
+    queue: benchSize
+      ? Array.from({ length: benchSize }, (_, i) => ({
+          id: tracks[i % 4].id,
+          key: i === 0 ? 'A' : 'key-' + i
+        }))
+      : tracks.map((t) => ({ id: t.id, key: t.title })),
     current: 'A',
     prefs: {
       mode: 104,
@@ -66,6 +75,12 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: root, LIGHTMUSIC_TEST_WINDOWS:
 delete env.ELECTRON_RUN_AS_NODE
 let app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 try {
+  await run()
+} finally {
+  await app.close()
+  folder.remove()
+}
+async function run() {
   let w = await app.firstWindow()
   w.setDefaultTimeout(6000)
   await w.waitForSelector('main')
@@ -120,7 +135,7 @@ try {
     await w.locator('.queue-trigger:visible').first().click()
     await w.locator('.queue-panel').waitFor()
   }
-  const panel = w.locator('.queue-panel')
+  let panel = w.locator('.queue-panel')
   const cmd = async (text) => {
     await w.keyboard.press('Control+k')
     const box = w.locator('dialog.command-palette').getByRole('combobox')
@@ -129,6 +144,98 @@ try {
     await box.waitFor({ state: 'hidden' })
   }
   const button = (root, name) => root.getByRole('button', { name, exact: true }).first()
+  if (benchSize) {
+    const metrics = await w.evaluate(async (n) => {
+      const api = window.light
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      const wait = async (f) => {
+        for (let i = 0; i < 4500; i++) {
+          if (f()) return
+          await sleep(1)
+        }
+        throw Error('timeout ' + f)
+      }
+      const by = (selector) => document.querySelector(selector)
+      let measurements = {}
+      let heapPeak = 0
+      async function timed(label, f) {
+        const start = performance.now()
+        await f()
+        ;(measurements[label] ??= []).push(performance.now() - start)
+      }
+      const count = 31
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      for (let i = 0; i < count; i++) {
+        await timed(i ? 'open' : 'cold', async () => {
+          by('.queue-trigger').click()
+          await wait(() => by('.queue-entry'))
+        })
+        await timed('find', async () => {
+          let el = by('.queue-board input')
+          setter.call(el, '#' + (n - 1))
+          el.dispatchEvent(new Event('input', { bubbles: true }))
+          await wait(() => by('.queue-board .filter small')?.textContent === '1/1')
+        })
+        let keys
+        await timed('read', async () => {
+          keys = (await api.initial()).queue.map((e) => e.key)
+        })
+        await timed('move', async () => {
+          await api.send({ type: 'queueEdit', action: 'before', keys: keys.slice(n / 2), anchor: keys[0] })
+          await wait(() => by('.queue-board .filter small')?.textContent === '1/1')
+        })
+        await api.send({ type: 'queueEdit', action: 'undo' })
+        await sleep(20)
+        await timed('remove', async () => {
+          await api.send({ type: 'queueEdit', action: 'remove', keys: keys.slice(n / 2) })
+          await wait(() => Number(by('.queue-heading .muted')?.textContent) === n / 2)
+        })
+        await api.send({ type: 'queueEdit', action: 'undo' })
+        await wait(() => Number(by('.queue-heading .muted')?.textContent) === n)
+        by('.queue-board button[aria-label="关闭队列"]').click()
+        await wait(() => !by('.queue-board'))
+        heapPeak = Math.max(heapPeak, performance.memory.usedJSHeapSize)
+        await sleep(10)
+      }
+      return {
+        n,
+        count,
+        heapPeak: Math.round(heapPeak / 1048576),
+        heap: Math.round(performance.memory.usedJSHeapSize / 1048576),
+        ...Object.fromEntries(
+          Object.entries(measurements).map(([key, x]) => [
+            key,
+            x.sort((a, b) => a - b)[Math.ceil(0.95 * x.length) - 1].toFixed(1)
+          ])
+        )
+      }
+    }, benchSize)
+    console.log(metrics)
+
+    return
+  }
+  if (missing) {
+    await mode(103)
+    const [a, b, c, d] = await start()
+    await send({ type: 'settings', patch: { skipFailed: true, skipLimit: 2 } })
+    await edit('next', [b])
+    await send({ type: 'next' })
+    await wait((s) => s.current === b && !!s.error, 'missing file')
+    await open()
+    await button(panel, '全部').click()
+    assert.ok((await panel.locator('[data-key="' + b + '"]').textContent()).includes('失败'))
+    const after = await wait((s) => s.current === c && s.playing && s.time > 0.2, 'skip missing')
+    assert.ok(!after.queueView.played.includes(b))
+    assert.ok(after.queueView.failed.includes(b))
+    assert.deepEqual(await sequence(), [a, b, c, d])
+    await send({ type: 'previous' })
+    await wait((s) => s.current === a && s.playing, 'back after failure')
+    console.log(
+      'PASS missing local file, bounded skip, failure status, order retained and previous playable'
+    )
+
+    return
+  }
   const [a, b, c, d] = await start()
   const picked = (await state()).nextKey === d ? c : d
   await cmd('queue --next #' + (picked === d ? '4' : '3'))
@@ -322,7 +429,75 @@ try {
   assert.deepEqual((await state()).queueView.saved, [])
   assert.deepEqual(errors, [])
   console.log('PASS sequence and loop boundary, remove after track, snapshot, restart, forget')
-} finally {
-  await app.close()
-  folder.remove()
+  {
+    panel = w.locator('.queue-panel')
+    await edit('clear')
+    await mode(102)
+    const [A, B, C, D] = await start()
+    assert.equal((await state()).current, A)
+    await edit('next', [D])
+    await send({ type: 'toggle' })
+    await edit('skip')
+    let x = await state()
+    assert.equal(x.current, D)
+    assert.equal(x.playing, false)
+    assert.deepEqual(await sequence(), [B, C, D])
+    await edit('undo')
+    x = await state()
+    assert.equal(x.current, D)
+    assert.equal(x.playing, false)
+    await edit('next', [C])
+    const replace = () =>
+      w.evaluate((ids) => window.light.send({ type: 'play', ids: ids.slice(0, 2) }), ids)
+    const cancel = replace()
+    await w.getByText('替换播放队列？', { exact: true }).waitFor()
+    await w.keyboard.press('Escape')
+    await cancel
+    assert.equal((await state()).queueView.next, C)
+    const submit = replace()
+    await button(w, '替换并播放').click()
+    await submit
+    await wait((s) => s.playing && s.queue.length === 2 && !s.error, 'replace')
+    await edit('undo')
+    x = await state()
+    assert.equal(x.current, D)
+    assert.equal(x.playing, false)
+    assert.equal(x.queueView.next, C)
+    console.log('PASS paused skip, protected replacement: cancel, replace and restore')
+    await edit('clear')
+    await start()
+    const playing = await state()
+    await edit('undo')
+    x = await state()
+    assert.equal(x.current, playing.current)
+    assert.equal(x.session, playing.session)
+    assert.equal(x.playing, true)
+    console.log('PASS undo after clear never interrupts newer playback')
+    await edit('next', [x.queue[3].key])
+    await send({ type: 'mini' })
+    let mini
+    for (let i = 0; i < 60; i++) {
+      mini = app.windows().find((win) => win.url().endsWith('#mini'))
+      if (mini) break
+      await w.waitForTimeout(85)
+    }
+    await mini.waitForSelector('.mini-strip, .mini-label, .mini-body, [aria-label="播放队列"]', {
+      timeout: 4000
+    })
+    await send({ type: 'miniMenu', panel: 'queue' })
+    const rows = mini.locator('.mini-queue-row')
+    await rows.first().waitFor({ timeout: 4000 })
+    assert.equal(await rows.nth(1).locator('[data-entry]').getAttribute('data-entry'), x.queue[3].key)
+    await rows.nth(2).locator('.mini-pin').click()
+    await wait((s) => s.queueView.next === x.queue[1].key, 'mini to main')
+    await rows.nth(1).locator('.mini-pin').click()
+    await wait((s) => s.queueView.next === x.queue[3].key, 'mini release')
+    await rows.nth(2).locator('.mini-pin').click()
+    await wait((s) => s.queueView.next === x.queue[1].key, 'mini priority restored')
+    await send({ type: 'main' })
+    await w.waitForTimeout(350)
+    await open()
+    assert.equal(await panel.locator('.queue-entry').first().getAttribute('data-key'), x.queue[1].key)
+    console.log('PASS mini priority reflected by renderer and popup')
+  }
 }
