@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Disposable CI session. Xvfb hosts only KWin's nested screen; the player has no DISPLAY.
+set -euo pipefail
+export XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KDE_FULL_SESSION=true
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+export WAYLAND_DISPLAY=wayland-lightmusic
+export LIBGL_ALWAYS_SOFTWARE=1
+export XDG_DATA_HOME="$XDG_RUNTIME_DIR/data"
+export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config"
+mkdir -p "$XDG_DATA_HOME/applications" "$XDG_CONFIG_HOME/xdg-desktop-portal"
+cat > "$XDG_CONFIG_HOME/xdg-desktop-portal/portals.conf" <<'EOF'
+[preferred]
+default=kde
+EOF
+cat > "$XDG_DATA_HOME/applications/org.lightmusic.desktop.electron.desktop" <<EOF
+[Desktop Entry]
+Name=LightMusic
+Type=Application
+Exec=$PWD/node_modules/electron/dist/electron $PWD
+EOF
+dbus-update-activation-environment XDG_CURRENT_DESKTOP XDG_SESSION_TYPE KDE_FULL_SESSION XDG_RUNTIME_DIR XDG_DATA_HOME XDG_CONFIG_HOME WAYLAND_DISPLAY DISPLAY
+kwin_wayland --x11-display "$DISPLAY" --socket "$WAYLAND_DISPLAY" --width 1440 --height 960 > "$XDG_RUNTIME_DIR/kwin.log" 2>&1 &
+kwin=$!
+trap 'tail -15 "$XDG_RUNTIME_DIR/kwin.log"; kill "$kwin" 2>/dev/null || true' EXIT
+for i in {1..80}; do if test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"; then break; fi; sleep .2; done
+test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+export QT_QPA_PLATFORM=wayland
+dbus-update-activation-environment QT_QPA_PLATFORM
+gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop | grep -F 'interface org.freedesktop.portal.GlobalShortcuts'
+echo "::notice::KWin Wayland socket ready with desktop GlobalShortcuts portal"
+xdotool search --onlyvisible --class 'kwin' windowfocus || xdotool mousemove 700 500 click 1
+dbus-monitor --session "interface='org.freedesktop.portal.GlobalShortcuts'" "interface='org.freedesktop.impl.portal.GlobalShortcuts'" > "$XDG_RUNTIME_DIR/portal.log" &
+monitor=$!
+status=0
+node tests/e2e/player-shortcuts.mjs wayland || status=$?
+kill "$monitor" || true
+grep -E 'member=|preferred_trigger|accelerator|org.lightmusic|CTRL|SHIFT|trigger_description' "$XDG_RUNTIME_DIR/portal.log" | tail -40
+echo "::notice::Portal trace: $(grep -oE 'member=[A-Za-z]+|org.lightmusic.desktop.electron|CTRL[^"]{1,40}' "$XDG_RUNTIME_DIR/portal.log" | tail -36 | tr '\n' ' ')"
+exit "$status"

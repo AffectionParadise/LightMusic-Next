@@ -44,6 +44,14 @@ export function editingShortcut(e: KeyboardEvent) {
     )
 }
 
+// Exiting overlays remain mounted for the fade. Their inert ancestor has
+// already returned focus, so only an interactive layer can own the keyboard.
+export function shortcutOverlayOpen() {
+  return !!document.querySelector(
+    ':is(dialog[open], .popup-menu, .backdrop, .comment-panel, select:open):not([inert], [inert] *)'
+  )
+}
+
 export function blockedShortcut(e: KeyboardEvent) {
   return (
     e.defaultPrevented ||
@@ -51,9 +59,7 @@ export function blockedShortcut(e: KeyboardEvent) {
     e.keyCode === 229 ||
     e.key === 'Dead' ||
     e.getModifierState('AltGraph') ||
-    !!document.querySelector(
-      'dialog[open], .popup-menu, .backdrop:not([inert]), .comment-panel, select:open'
-    )
+    shortcutOverlayOpen()
   )
 }
 

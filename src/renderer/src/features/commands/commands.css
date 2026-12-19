@@ -1,0 +1,289 @@
+dialog.command-palette {
+  container: palette / inline-size;
+  --mark: oklch(from var(--accent) 0.49 min(c, 0.18) h);
+  --sheet: color-mix(in srgb, var(--base) 20%, white);
+  margin: clamp(14px, 12vh, 130px) auto auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  width: min(610px, calc(100vw - 26px));
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  background: var(--sheet);
+  color: var(--fg);
+  border-radius: 20px;
+  box-shadow:
+    0 20px 72px #0004,
+    0 2px 10px #0001;
+  font: inherit;
+  font-size: clamp(14px, var(--size), 17px);
+  -webkit-app-region: no-drag;
+}
+.dark dialog.command-palette {
+  --sheet: color-mix(in srgb, var(--base) 48%, #282a32);
+  --mark: oklch(from var(--accent) 0.81 min(c, 0.15) h);
+}
+.command-palette::backdrop {
+  background: #10121d47;
+  backdrop-filter: blur(5px);
+}
+main:not(.reduce, .still-overlays) .command-palette[open] {
+  animation: command-enter 150ms ease-out;
+}
+@keyframes command-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-7px) scale(0.99);
+  }
+}
+.command-body {
+  display: flex;
+  flex-direction: column;
+  max-height: min(570px, 78vh);
+}
+.command-search,
+.command-heading,
+.command-list [role='option'],
+.command-palette button,
+.command-keys,
+.command-keys span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.command-search {
+  flex: none;
+  padding: 12px 15px 12px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--mark);
+}
+.command-palette .command-search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 1.12em;
+  height: 36px;
+  padding: 0 4px;
+  border: none;
+  color: var(--fg);
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  caret-color: var(--mark);
+}
+.command-search input::placeholder {
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+.command-palette button {
+  justify-content: center;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  gap: 5px;
+  height: 29px;
+  min-width: 29px;
+  padding: 0 6px;
+  font: inherit;
+}
+.command-palette button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  background: var(--hover);
+  color: var(--mark);
+}
+.command-heading,
+.command-keys,
+.command-detail,
+.command-list small {
+  color: var(--muted);
+  font-size: 0.86em;
+}
+.command-groups,
+.command-options {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 9px 12px 4px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.command-groups {
+  mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 30px), transparent);
+  padding-inline-end: 28px;
+}
+.command-groups button,
+.command-options button {
+  flex: none;
+  font-size: 0.89em;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.command-options button {
+  background: var(--hover);
+}
+.command-groups button[aria-pressed='true'],
+.command-options button[aria-pressed='true'] {
+  color: var(--mark);
+  background: color-mix(in srgb, var(--mark) 13%, transparent);
+}
+.command-heading > [role='status'] {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.command-options.parameter-control {
+  padding: 12px 20px 4px;
+  gap: 10px;
+}
+.command-options input[type='range'] {
+  flex: 1;
+  width: auto;
+  min-width: 40px;
+  accent-color: var(--mark);
+}
+.command-options output {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 54px;
+}
+.command-palette .command-fast {
+  font-size: 0.85em;
+}
+@container palette (max-width:480px) {
+  .command-palette .command-fast {
+    display: none;
+  }
+  .command-heading {
+    gap: 2px;
+  }
+  .command-heading button {
+    padding-inline: 3px;
+  }
+}
+.command-heading {
+  flex: none;
+  height: 42px;
+  justify-content: space-between;
+  padding: 0 13px 0 21px;
+}
+.command-list {
+  min-height: 0;
+  padding-inline: 9px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.command-list [role='option'] {
+  padding: 0 13px;
+  min-height: 45px;
+  cursor: pointer;
+  border-radius: 11px;
+  gap: 12px;
+}
+.command-list [role='option'][aria-selected='true'] {
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+  color: var(--mark);
+}
+.command-list [role='option'][aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+.command-label,
+.command-detail {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.command-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: 5px;
+  font-weight: 500;
+  margin-inline-end: auto;
+}
+.command-detail {
+  max-width: 45%;
+}
+.command-list small,
+.command-list .control-icon,
+.command-palette kbd {
+  flex: none;
+}
+.command-palette kbd {
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 5px;
+  padding: 1px 5px;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+}
+.command-keys {
+  flex: none;
+  margin-top: 9px;
+  padding: 11px 19px;
+  border-top: 1px solid var(--line);
+  gap: 20px;
+}
+.command-keys span {
+  gap: 5px;
+}
+.command-keys span:last-child {
+  margin-inline-start: auto;
+}
+.command-empty {
+  padding: 30px 14px;
+  color: var(--muted);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: 0.92em;
+}
+.command-empty strong {
+  color: var(--fg);
+}
+.command-name {
+  font: 0.8em ui-monospace, Consolas, monospace;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 32%;
+}
+@container palette (max-width: 510px) {
+  .command-list .command-name {
+    display: none;
+  }
+  .command-list kbd,
+  .command-list small,
+  .command-heading kbd {
+    display: none;
+  }
+  .command-heading {
+    padding-inline: 13px;
+  }
+  .command-list .command-detail {
+    max-width: 43%;
+  }
+  .command-list [role='option'],
+  .command-keys {
+    gap: 7px;
+    padding-inline: 8px;
+  }
+  .command-search {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .command-palette .command-search input {
+    font-size: 1em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main .command-palette[open] {
+    animation-duration: 0s !important;
+  }
+}

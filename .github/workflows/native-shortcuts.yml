@@ -1,4 +1,4 @@
-name: Native shortcut checks
+name: Full player global shortcuts
 on:
   push:
     branches: ['test/native-shortcuts-*']
@@ -6,35 +6,63 @@ on:
 permissions:
   contents: read
 jobs:
-  desktop:
+  playback:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15, ubuntu-22.04]
+        include:
+          - { os: macos-15, desktop: mac }
+          - { os: ubuntu-22.04, desktop: x11 }
+          - { os: ubuntu-24.04, desktop: wayland }
+    name: player-${{ matrix.desktop }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: bash
+        working-directory: player
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: 61d9e262e3950d358956c2088f687d0d549e9d7c
+          path: player
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          path: checks
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: '26'
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
-      - name: Install test dependencies
-        run: |
-          npm install --no-save --no-audit --no-fund electron@45.7.0 esbuild@0.25.12
-          node node_modules/electron/install.js
-      - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb xauth xdotool libgtk-3-0 libnss3 libasound2
-      - name: Native key delivery and cleanup
-        if: runner.os != 'Linux'
-        run: node tests/e2e/native-shortcuts.mjs
-      - name: Native key delivery and cleanup on X11
+          cache: npm
+          cache-dependency-path: player/package-lock.json
+      - name: Prepare desktop
         if: runner.os == 'Linux'
-        run: xvfb-run -a node tests/e2e/native-shortcuts.mjs
-
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 libgtk-3-0 libnss3
+          if test "${{ matrix.desktop }}" = wayland; then
+            sudo apt-get install -y --no-install-recommends kwin-wayland kwin-x11 xdg-desktop-portal xdg-desktop-portal-kde qtwayland5 libgl1-mesa-dri libasound2t64
+          else
+            sudo apt-get install -y --no-install-recommends openbox libasound2
+          fi
+      - name: Build complete player with shortcut changes
+        run: |
+          cp -R ../checks/src ../checks/tests ../checks/resources .
+          npm ci --no-audit --no-fund
+          node scripts/runtime.mjs
+          npm run build
+      - name: Real OS input through Electron, IPC and player
+        run: |
+          set -o pipefail
+          test_desktop(){
+            case "${{ matrix.desktop }}" in
+              mac) node tests/e2e/player-shortcuts.mjs mac ;;
+              x11) xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash -c 'openbox >/dev/null 2>&1 & sleep 1; node tests/e2e/player-shortcuts.mjs x11' ;;
+              wayland) xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash tests/helpers/wayland-shortcuts.sh ;;
+            esac
+          }
+          test_desktop 2>&1 | tee "$RUNNER_TEMP/desktop.log" || {
+            echo "::error::$(tail -c 1550 "$RUNNER_TEMP/desktop.log" | tr '\n' ' ')"
+            exit 1
+          }

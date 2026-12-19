@@ -1,0 +1,3903 @@
+import { Connections } from './integrations/connections'
+import { effectProfile, tunePatch } from '../shared/effectProfiles'
+import { rasterMime, avatarPicture } from '../shared/picture'
+import { responseBytes as boundedBytes } from '../services/media/remote'
+import { libraryPage } from '../core/libraryPage'
+import { isoDay,validQuery } from '../core/listeningRange'
+import { manageCatalogs, scanOptions } from './library/catalogs'
+import { LocalLibrary } from './library/localLibrary'
+import { matchFields } from '../shared/localLibrary'
+import { ask, answerDecision, connectDecisions, disconnectDecisions } from './decision'
+import { fontList, importFonts, removeFont, installedFamilies } from './preferences/fontLibrary'
+import { setDesktopSearchTransport } from '../services/search/searchApi'
+import { preferredAudio, streamTier, deliveredLevel, type AudioLevel, type SourceProbe } from '../shared/quality'
+import { inspectSourceQuality } from '../core/sourceQuality'
+import { belowPreference, chooseRendition } from '../core/playbackChoice'
+import { editList, appendUnique } from '../core/lists'
+import {
+  app,
+  nativeTheme,
+  powerMonitor,
+  powerSaveBlocker,
+  net,
+  nativeImage,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  Tray,
+  protocol,
+  shell,
+  screen,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent
+} from 'electron'
+import { acceptsJob } from '../shared/download'
+import { isLyricFormat, readableLyrics } from '../shared/lyricFiles'
+import { join, dirname, extname } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import fs from 'node:fs'
+import { z } from 'zod'
+import { acknowledge, checkUpdate } from './updater'
+import { DeveloperRecorder } from './diagnostics/recordings'
+import { commandSchema, guideImportSchema } from './commands'
+import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
+import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
+import { PlaybackTools } from './playback/playbackTools'
+import { empty, active, type Command, type Clock, type State } from '../shared/model'
+import type { Local, LxPlayback } from '../shared/model'
+import { fitWindow, mainBounds } from '../core/layout'
+import { Failures } from '../core/failures'
+import { readTags, editTags, displayLyrics, lyricText, lyricGraphic } from './work'
+import { outputPreference } from '../shared/output'
+import { validV4aExport, exportV4a } from '../shared/v4aExport'
+import { saveV4aFolder } from './preferences/v4aFolder'
+import { endpoints } from '../services/endpoints'
+import { Output } from '../services/media/wasapi'
+import { parseReadings } from '../core/japanese'
+import { localHlsInfo } from '../services/media/localHlsInfo'
+import { releaseStreams } from '../services/media/hls'
+import { resolvePalette } from '../core/palette'
+import { cacheLocation } from './preferences/cacheLocation'
+import { ddcService } from './preferences/ddcLibrary'
+import { analysisRecords, coverFiles, inspectMedia, libraryCopies } from './preferences/storage'
+import { storageLabels, streamLimit, type CleanupResult, type StorageReport } from '../shared/storage'
+import { displayChanges, exportDisplay, readDisplay } from './preferences/displayTransfer'
+import { proxy, trimCache, cacheUsage } from './system'
+import { backgroundCommands } from './windows/commandShortcuts'
+import { desktopWindow } from './windows/desktop'
+import { MePlayer } from './playback/mePlayer'
+import { deskHeight, deskTools, restoreDesk } from '../core/desktop'
+import { dock } from './windows/miniDock'
+import { displayPartition } from './windows/displaySession'
+import { desktopDefaults, zoomPatch } from '../shared/desktop'
+import { DesktopSettings } from './windows/desktopSettings'
+import { musicIsland } from './windows/island'
+import { backgroundTest, present, testWindowOptions } from './windows/testWindow'
+import { playerSwitch } from './playback/playerSwitch'
+import { trayPanel } from './windows/trayPanel'
+import type { TrayAction, TrayView } from '../shared/tray'
+let switching: ReturnType<typeof playerSwitch> | undefined
+let trayMenu: ReturnType<typeof trayPanel> | undefined
+import { miniActions } from '../shared/miniActions'
+import { sheets, sheetImage } from '../services/catalogue/sheets'
+let desktopDock: ReturnType<typeof desktopWindow> | undefined
+let miniDock: ReturnType<typeof dock> | undefined
+import { recycle } from './library/recycle'
+import { fingerprint, relocationCandidates } from '../services/library/fileMatch'
+import { audit } from './audit'
+import { sections, startPreferences } from '../core/behavior'
+import { playbackEnvironment } from './playback/playbackEnvironment'
+import { Order, entries, chooseQueue } from '../core/queue'
+import { Library, publicInfo } from './library/library'
+import { update } from './preferences/preferences'
+import { configureLx, restoreLx } from './integrations/lx'
+import { NotAvailable } from '../services/media/mediaPolicy'
+import { mediaLyrics, resolveLyrics } from '../services/lyrics/songLyrics'
+import { available as captionsAvailable } from '../services/lyrics/captionEngine'
+import type { DeveloperInfo } from '../shared/model'
+import { readLyrics, songFileExtensions } from '../services/lyrics/localLyrics'
+import { AudioCache } from './playback/mediaBuffer'
+import { scan, setupProtocol, convert, playbackStream } from './playback/media'
+import {
+  alternativeBatches,
+  alternatives,
+  deliveredSource,
+  qualityLabel,
+  lyrics,
+  search,
+  serviceError,
+  mediaIssue
+} from '../services/online'
+import { tagOptions, clearTagCache, cachedTagFeeds } from '../services/catalogue/recommendationTags'
+import { discover, kinds, artwork } from '../services/catalogue/discover'
+import { canComment, commentSource, commentTerm, type CommentEntry } from '../shared/comments'
+import { createHash } from 'node:crypto'
+import { entityKey, type Entity } from '../shared/model'
+import { installedSources, sourceManifest } from '../shared/sources'
+import { entityPage } from '../services/catalogue/otherCatalogue'
+import { detailPlays } from '../shared/playCount'
+import { validPlaylistId, type PlaylistInfo } from '../shared/playlist'
+import { validUserId } from '../shared/user'
+import { userInfo } from '../services/catalogue/userInfo'
+import { programInput, programLink, validRadioId } from '../shared/radio'
+import { radioInfo } from '../services/catalogue/radioInfo'
+import { artistInfo } from '../services/catalogue/artistInfo'
+import { isMusicHall } from '../shared/recommendations'
+import { linkedVideo } from '../services/media/mvDetails'
+import { lookup as searchLookup, lookupSchema } from '../services/search/lookup'
+import { isLookup } from '../shared/lookup'
+import { missedPages, restoredPage } from '../core/appendPage'
+import { validArtistId } from '../shared/artist'
+import { playlistInfo } from '../services/catalogue/playlistInfo'
+import { analyzeChorus } from './playback/chorusAnalysis'
+import { SectionTimeline } from './playback/sectionTimeline'
+import { sourcePage } from '../services/providers'
+const summaryCache = new Map<string, { time: number; value: PlaylistInfo }>()
+let summaryTask: { key: string; control: AbortController } | undefined
+const browseCache = new Map<string, { time: number; value: Awaited<ReturnType<typeof discover>> }>()
+async function browse(
+  kind: Parameters<typeof discover>[0],
+  term: string,
+  page: number,
+  signal: AbortSignal,
+  source = 'NC',
+  force = false,
+  category = ''
+) {
+  signal.throwIfAborted()
+  const key = JSON.stringify([source, kind, term, page, category])
+  if (force) browseCache.delete(key)
+  const hit = browseCache.get(key)
+  if (hit && Date.now() - hit.time < 120000) return hit.value
+  const value = await discover(kind, term, page, signal, source, force, category).catch((e) => {
+    throw Error('catalog-' + serviceError(e, signal.aborted))
+  })
+  if (
+    !signal.aborted &&
+    !value.failed?.length &&
+    (value.items.length ||
+      value.songs.length ||
+      value.notes?.length ||
+      value.photos?.length ||
+      (kind === 'comments' && value.total !== undefined))
+  ) {
+    if (browseCache.size >= 30) browseCache.delete(browseCache.keys().next().value!)
+    browseCache.set(key, { time: Date.now(), value })
+  }
+  return value
+}
+// A menu and a dialog can request the same page, including the next page
+// when a reopened dialog fills a batch. The term includes order and cursor.
+const pendingComments = new Map<string, ReturnType<typeof discover>>()
+function commentPage(source: string, term: string, page: number) {
+  const key = JSON.stringify([source, term, page])
+  const pending = pendingComments.get(key)
+  if (pending) return pending
+  const request = browse('comments', term, page, AbortSignal.timeout(6500), source).finally(() => {
+    pendingComments.delete(key)
+  })
+  pendingComments.set(key, request)
+  return request
+}
+import { picture, scenes, type Scene } from '../shared/appearance'
+import { sound, resetTrackEffects } from '../shared/effects'
+import { Downloads } from './downloads/downloads'
+import { loadThemeFolders, loadTheme, saveTheme } from './preferences/themes'
+import {HomeLibrary} from './library/homeLibrary'
+import {expireEpisodes} from '../services/library/episodeRetention'
+import { podcastFailure, Podcasts } from '../services/catalogue/podcast'
+import { gpuStartup } from './preferences/graphics'
+import { defaultProfile } from './preferences/profile'
+import catalog from '../shared/catalog.json'
+
+const root = app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'resources')
+const appTitle = 'LightMusic'
+app.setName(appTitle)
+// Use the same identity as install-desktop.sh for desktop portal permissions.
+if (process.platform === 'linux') app.setDesktopName('org.lightmusic.desktop.electron.desktop')
+if (app.isPackaged) {
+  process.title = appTitle
+  if (process.platform === 'win32') app.setAppUserModelId('org.lightmusic.desktop.electron')
+}
+const icon = nativeImage.createFromPath(join(root, 'logo.png'))
+const dir = dirname(fileURLToPath(import.meta.url))
+const portable = join(dirname(process.execPath), 'LightMusic Data')
+let profile = defaultProfile(app.getPath('appData'))
+if (
+  process.platform === 'win32' &&
+  app.isPackaged &&
+  fs.existsSync(join(dirname(process.execPath), 'portable.flag'))
+) {
+  try {
+    fs.mkdirSync(portable, { recursive: true })
+    fs.accessSync(portable, fs.constants.W_OK)
+    profile = portable
+  } catch {
+    /* fall back to AppData */
+  }
+}
+if (process.env.LIGHTMUSIC_PROFILE) profile = process.env.LIGHTMUSIC_PROFILE
+const renderGpu = gpuStartup(profile,app.commandLine)
+const location = cacheLocation(profile)
+const cache = location.info().active
+const podcasts = new Podcasts(profile, () => s.prefs)
+const home=new HomeLibrary(profile)
+const audioCache = new AudioCache(cache)
+let cleaningStorage = false
+function cacheProtection() {
+  let key = s.current
+  let id = active(s)?.id
+  const current = () => {
+    if (key !== s.current) {
+      key = s.current
+      id = active(s)?.id
+    }
+    return id
+  }
+  return { current, covers: coverFiles(lib.data), audio: audioCache }
+}
+function queryCounts() {
+  return { browse: browseCache.size, details: summaryCache.size, tags: cachedTagFeeds() }
+}
+function clearQueries() {
+  const counts = queryCounts()
+  clearTagCache()
+  summaryTask?.control.abort()
+  summaryCache.clear()
+  browseCache.clear()
+  return counts.browse + counts.details + counts.tags
+}
+app.setPath('userData', profile)
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'light',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true }
+  }
+])
+const dev = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+const base = dev ? new URL(dev).href : pathToFileURL(join(dir, '../renderer/index.html')).href
+type Role = 'main' | 'mini' | 'desktop'
+const windows = new Map<Role, BrowserWindow>()
+let island: ReturnType<typeof musicIsland> | undefined
+const recorder = new DeveloperRecorder(profile, app, () => windows.get('main')?.webContents)
+let exiting = false,
+  tray: Tray | undefined,
+  lib: Library,
+  localLibrary: LocalLibrary,
+  s: State = empty(),
+  downloads: Downloads
+async function addHomeRecording(path: string, entry: { title: string; artist: string; album: string }) {
+  const [item] = await scan([path], { ...s.prefs, minimum: 0, recursive: false }, cache)
+  const list = s.lists.find((l) => l.id === 'local')
+  if (!item || !list || !(item.duration > 0)) throw Error('badData')
+  item.title = entry.title || item.title
+  item.artist = entry.artist || item.artist
+  item.album = entry.album || item.album
+  lib.add([item])
+  list.ids = appendUnique(list.ids, [item.id])
+}
+const desktopSettings = new DesktopSettings({
+  state: () => s,
+  main: () => windows.get('main'),
+  tray: () => !!tray && !tray.isDestroyed(),
+  notify: () => {
+    if (exiting) return
+    const main = windows.get('main')
+    if (main && !main.isDestroyed()) main.webContents.send('state', s)
+    trayMenu?.refresh()
+    if (s.windowing?.wallpaper === 'error') trayActions()
+    lib.later()
+  },
+  url: base + '#wallpaper',
+  preload: join(dir, '../preload/wallpaper.cjs')
+})
+const connections = new Connections(
+  profile,
+  () => s,
+  (patch) => {
+    Object.assign(s.prefs, patch)
+    refresh()
+  },
+  async (path, entry) => {
+    await addHomeRecording(path, entry)
+    refresh()
+  },
+  syncThrottling
+)
+function syncThrottling() {
+  const main = windows.get('main')?.webContents
+  const throttle = s.prefs.backgroundThrottling && !connections.keepMotion && !((s.mini || island) && s.playing)
+  if (!exiting && main && !main.isDestroyed() && main.getBackgroundThrottling() !== throttle)
+    main.setBackgroundThrottling(throttle)
+}
+let activeLookup: { id: number; task: AbortController } | undefined
+let previous: State['queue'] | undefined,
+  query: AbortController | undefined,
+  catalogueQuery: AbortController | undefined,
+  creditQuery: AbortController | undefined,
+  videoQuery: AbortController | undefined
+const tools = new PlaybackTools(
+  () => s,
+  refresh,
+  () => lib.later(),
+  data => {
+    lyricRequest?.abort()
+    manualLyricSession = s.session
+    displayLyrics(s,refresh,data)
+  },
+  ()=>lib.data,
+  profile
+)
+const order = new Order()
+const environment = playbackEnvironment(powerSaveBlocker, () => s, toggle, refresh)
+const failures = new Failures()
+const entities = new Map<string, Entity>(),
+  art = new Map<string, string>()
+// Avatars share the restricted artwork protocol. Bound the transient cache
+// independently so browsing a long thread never evicts a saved album cover.
+const galleryArt = new Map<string, string>()
+function galleryPages(photos?: import('../shared/model').GalleryPhoto[]) {
+  return photos?.map(({ title, src }) => {
+    const key = 'gallery-' + createHash('sha256').update(src).digest('hex')
+    galleryArt.delete(key)
+    if (galleryArt.size >= 2048) galleryArt.delete(galleryArt.keys().next().value!)
+    galleryArt.set(key, src)
+    return { title, src: 'light://art/' + key }
+  })
+}
+const avatars = new Map<string, { src: string; original?: string }>()
+const commentAuthors = new Map<string, Entity>()
+function prepareAvatars(rows: CommentEntry[], source: string): CommentEntry[] {
+  return rows.map((row) => {
+    if (row.author && row.userId && validUserId(source, row.userId)) {
+      const user: Entity = {
+        kind: 'user',
+        source,
+        id: row.userId,
+        name: row.author,
+        by: '',
+        image: row.avatarOriginal || row.avatar
+      }
+      const key = entityKey(user)
+      commentAuthors.delete(key)
+      if (commentAuthors.size >= 1024) commentAuthors.delete(commentAuthors.keys().next().value!)
+      commentAuthors.set(key, user)
+    }
+    let avatar: string | undefined
+    if (row.avatar) {
+      const key =
+        'avatar-' +
+        createHash('sha256')
+          .update(JSON.stringify([row.avatar, row.avatarOriginal]))
+          .digest('hex')
+      avatars.delete(key)
+      if (avatars.size >= 1024) avatars.delete(avatars.keys().next().value!)
+      avatars.set(key, { src: row.avatar, original: row.avatarOriginal })
+      avatar = 'light://art/' + key
+    }
+    return { ...row, avatar, avatarOriginal: undefined, replies: prepareAvatars(row.replies, source) }
+  })
+}
+function recentSummary(key: string) {
+  const hit = summaryCache.get(key)
+  return hit && Date.now() - hit.time < 120000 ? hit.value : undefined
+}
+function cacheSummary(value: PlaylistInfo) {
+  const key = entityKey(value.item)
+  summaryCache.delete(key)
+  if (summaryCache.size >= 96) summaryCache.delete(summaryCache.keys().next().value!)
+  summaryCache.set(key, { time: Date.now(), value })
+}
+// Browse and detail responses are cached independently. Project the current
+// count onto copies so a fallback never becomes a provider-supplied value.
+function catalogueCard(raw: Entity) {
+  const key = entityKey(raw)
+  const summary = recentSummary(key)
+  const plays = detailPlays(raw, summary?.plays ?? summary?.item.plays, raw.plays ?? entities.get(key)?.plays)
+  const item = plays === raw.plays ? raw : { ...raw, plays }
+  cover(item)
+  return item
+}
+function catalogueSummary(value: PlaylistInfo, previous?: Entity): PlaylistInfo {
+  const item = { ...value.item }
+  if (previous) {
+    item.by ||= previous.by
+    item.image ||= previous.image
+  }
+  item.plays = detailPlays(item, value.plays ?? item.plays, previous?.plays)
+  cover(item)
+  return { ...value, item, plays: item.plays }
+}
+function cover(item: Entity) {
+  const key = entityKey(item)
+  const url = item.kind === 'user' ? avatarPicture(item.image) : artwork(item.image)
+  if (url) art.set('tile-' + key, url)
+  entities.set(key, item)
+}
+function registerCover(t: import('../shared/model').Local) {
+  const url = artwork(t.remote?.albumThumbUrl, t.video) || (t.video && artwork(t.remote?.coverImgUrl, true))
+  if (!url) return
+  art.set(t.id, url)
+  t.cover = 'light://art/' + t.id
+}
+// Upgrade pre-existing libraries in small batches, without replacing edited tags.
+async function restoreAudioMetadata() {
+  const cached = new Set(await fs.promises.readdir(cache))
+  const missingCover = (t: Local) =>
+    !!t.path &&
+    /\.m4a$/i.test(t.path) &&
+    ((!t.coverChecked && !t.cover) ||
+      (t.cover?.startsWith('light://cover/') && !cached.has(t.cover.slice('light://cover/'.length))))
+  const pending = Object.values(lib.data).filter(
+    (t): t is Local & { path: string } =>
+      !!t.path &&
+      !t.remote &&
+      !t.video &&
+      !t.missing &&
+      (missingCover(t) ||
+        (!t.qualityChecked && (!t.bitrate || (/\.m4a$/i.test(t.path) && t.lossless === undefined))))
+  )
+  const pathKey = (path: string) => (process.platform === 'win32' ? path.toLowerCase() : path)
+  for (let start = 0; start < pending.length && !exiting; start += 64) {
+    const batch = pending.slice(start, start + 64).filter((t) => lib.data[t.id] === t)
+    if (!batch.length) continue
+    // Invalidate stale image URLs before restoring them under the same content hash.
+    const stale = batch.filter((t) => t.cover && missingCover(t))
+    if (stale.length) {
+      for (const t of stale) {
+        delete t.cover
+        delete t.coverChecked
+        if (s.tracks[t.id]) delete s.tracks[t.id].cover
+      }
+      broadcast('state', s)
+    }
+    const tracks = await scan(
+      batch.map((t) => t.path),
+      { ...s.prefs, recursive: false, minimum: 0 },
+      cache
+    )
+    const scanned = new Map(tracks.map((t) => [pathKey(t.path!), t]))
+    if (exiting) return
+    let changed = false
+    for (const t of batch) {
+      const found = scanned.get(pathKey(t.path))
+      if (!found || lib.data[t.id] !== t) continue
+      if (found.qualityChecked) {
+        t.qualityChecked = true
+        t.bitrate = found.bitrate
+        t.lossless = found.lossless
+        t.bitDepth = found.bitDepth
+        t.sampleRate = found.sampleRate
+        t.channels = found.channels
+        if (!t.duration) t.duration = found.duration
+      }
+      if (found.coverChecked) t.coverChecked = true
+      if (!t.cover && found.cover) t.cover = found.cover
+      if (s.tracks[t.id]) s.tracks[t.id] = publicInfo(t)
+      changed = true
+    }
+    if (changed) refresh()
+    else if (tracks.length) lib.later()
+  }
+}
+function restoreCovers() {
+  void restoreAudioMetadata().catch((e) => console.warn('Audio metadata scan failed', e))
+  for (const item of s.favorites) cover(item)
+  for (const t of Object.values(lib.data)) {
+    if (!t.remote) continue
+    registerCover(t)
+    if (s.tracks[t.id]) s.tracks[t.id].cover = t.cover
+  }
+}
+function putSongs(tracks: import('../shared/model').Local[]) {
+  for (const t of tracks) {
+    if (t.source === 'NC' && t.remote && !t.remote.albumThumbUrl) {
+      t.remote.albumThumbUrl = lib.data[t.id]?.remote?.albumThumbUrl || ''
+    }
+    registerCover(t)
+  }
+  lib.add(tracks)
+}
+function broadcast(channel: string, value: unknown, aux = false) {
+  desktopSettings.broadcast(channel, value)
+  island?.broadcast(channel, value)
+  for (const [role, w] of windows)
+    if (!w.isDestroyed() && (!aux || role !== 'main') && (role === 'main' || w.isVisible()))
+      w.webContents.send(channel, role === 'mini' && channel === 'clock'
+        ? { ...(value as Clock), bins: [], peak: 0 }
+        : value)
+}
+function sharedOutput() {
+  return s.prefs.output === 'browser' || !!s.outputFallback
+}
+function pauseLostOutput() {
+  if (s.playing && s.prefs.pauseOnDisconnect) {
+    s.playing = false
+    s.stopping = false
+    cancelSkip()
+    lookup?.abort()
+    upgradeTask?.abort()
+  }
+}
+function fallbackOutput() {
+  pauseLostOutput()
+  sink.stop()
+  s.outputFallback = true
+  s.outputInfo = ''
+  refresh()
+}
+const sink = new Output(root, cache, fallbackOutput, (info) => {
+  s.outputInfo = info
+  broadcast('state', s)
+})
+let mePlayer: MePlayer | undefined
+function closeMePlayer() {
+  mePlayer?.close()
+  mePlayer = undefined
+  s.mePlayback = undefined
+}
+const sectionTimeline = new SectionTimeline({
+  key: (track) => track.path || (s.lxPlayback?.used ? '' : audioCache.key(track, playbackPrefs(playbackLevel))),
+  async read(track, key, duration, signal) {
+    const input = track.path ? { path: track.path } : await audioCache.completeFile(key, signal)
+    if (input && !signal.aborted) return analyzeChorus(root, cache, input, duration, signal)
+  }
+})
+const backgroundKeys = backgroundCommands(id=>{
+  if(exiting||!s.prefs.shortcutsOn||!s.prefs.commandKeys[id]?.global)return
+  const main=windows.get('main')
+  if(!main||main.isDestroyed())return
+  if(!['toggle','play','pause','stop','previous','next','rewind','forward','mute','volumeUp','volumeDown','like','desktop','mini','island','mark','repeatLine','clearLoop','loop','repeat','sequence','repeatOne','shuffle'].includes(id))bring()
+  main.webContents.send('command-shortcut',id)
+})
+function syncBackgroundKeys(){
+  if(exiting||!app.isReady())return
+  const failed=backgroundKeys.sync(s.prefs)
+  if((s.shortcutFailures||[]).join()!==failed.join()){
+    s.shortcutFailures=failed
+    broadcast('state',s)
+  }
+}
+function refresh() {
+  syncBackgroundKeys()
+  environment.sync()
+  if (!exiting) {
+    const recording = replacement ?? lib.data[active(s)?.id ?? '']
+    sectionTimeline.sync(s, recording, () => broadcast('state', s))
+  }
+  order.setRoundMode(s.prefs.shuffleRoundNoRepeat, s.current)
+  if (s.startupGpu !== undefined) {
+    recorder.observe(s)
+    s.gpuSaveFailed = renderGpu.sync(s.prefs.gpuPreference) === false
+    syncThrottling()
+  }
+  if (!s.playing || s.deferred || s.error) lib.listening.resetClock()
+  if (mePlayer && mePlayer.token !== s.session) closeMePlayer()
+  mePlayer?.sync(s)
+  if (!s.playing || sharedOutput()) {
+    sink.stop()
+    s.outputInfo = ''
+  }
+  const desk = windows.get('desktop')
+  if (desk && s.desktop && !desk.isDestroyed()) {
+    if (s.prefs.hideDeskVideo && active(s)?.video) desk.hide()
+    else if (!desk.isVisible()) present(desk, 'inactive')
+  }
+  trayMenu?.refresh()
+  s.canUndo = !!previous
+  const next = s.tools?.remainingTracks === 1 ? undefined : order.peek(s.queue, s.current, s.prefs.mode, 1, true)
+  s.nextKey = next
+  s.next = s.queue.find((x) => x.key === next)?.id
+  broadcast('state', s)
+  lib.later()
+}
+function fail(msg: string, playbackErrorId?: string) {
+  s.playbackErrorId = playbackErrorId
+  s.error = msg
+  refresh()
+}
+function fit(role: 'main' | 'mini', box = lib.bounds[role]) {
+  return fitWindow(
+    box,
+    screen.getPrimaryDisplay().workArea,
+    screen.getAllDisplays().map((d) => d.workArea),
+    role === 'main' ? 690 : role === 'mini' ? 340 : 320,
+    role === 'main' ? 490 : 88,
+    role !== 'main'
+  )
+}
+function rescueWindows() {
+  for (const [role, w] of windows) {
+    if (w.isDestroyed() || w.isMaximized() || w.isFullScreen()) continue
+    if (role === 'mini') {
+      miniDock?.reset()
+      continue
+    }
+    if (role === 'desktop') {
+      desktopDock?.restore()
+      continue
+    }
+    const bounds = fit(role, w.getNormalBounds())
+    if (bounds) w.setBounds(bounds)
+  }
+}
+function material() {
+  const w = windows.get('main')
+  if (!w) return
+  s.materialActive = false
+  try {
+    if (process.platform === 'darwin') {
+      const enabled = s.prefs.material === 'acrylic'
+      w.setVibrancy(enabled ? 'under-window' : null)
+      w.setBackgroundColor(enabled ? '#00000000' : '#101927')
+      s.materialActive = enabled
+      return
+    }
+    if (process.platform !== 'win32') return
+    const kind = s.prefs.material === 'mica' ? 'mica' : s.prefs.material === 'acrylic' ? 'acrylic' : 'none'
+    w.setBackgroundMaterial(kind)
+    s.materialActive = kind !== 'none' && Number(process.getSystemVersion().split('.')[2]) >= 22621
+    w.setBackgroundColor(s.materialActive ? '#00000000' : '#101927')
+  } catch {
+    s.materialActive = false
+  }
+}
+function show(role: Role) {
+  const old = windows.get(role)
+  if (old) {
+    if (role === 'desktop') {
+      if (!(s.prefs.hideDeskVideo && active(s)?.video)) present(old, 'inactive')
+      return old
+    }
+    present(old, 'focus')
+    return old
+  }
+  // Windows can fill the area outside miniDock's animated window region
+  // with white until the drawer finishes opening. Let the desktop show through.
+  const desk = role === 'desktop',
+    main = role === 'main',
+    transparent = desk || (role === 'mini' && process.platform === 'win32'),
+    bounds = screen.getPrimaryDisplay().workArea
+  const reading = desk ? restoreDesk(bounds, deskHeight(s.prefs)) : undefined
+  const initial = mainBounds(s.prefs.windowSize, bounds)
+  const width = reading?.width ?? (main ? initial.width : Math.min(bounds.width, s.prefs.miniWidth)),
+    height = reading ? reading.height + deskTools : main ? initial.height : 88
+  const w = new BrowserWindow({
+    hasShadow: !desk && s.prefs.shadow,
+    maximizable: main,
+    ...(main && process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 14, y: 14 } } : {}),
+    frame: false,
+    show: false,
+    width,
+    height,
+    icon,
+    title: appTitle,
+    minWidth: main ? 690 : role === 'mini' ? 340 : 1,
+    maxWidth: role === 'mini' ? 640 : undefined,
+    minHeight: main ? 490 : desk ? 1 : height,
+    maxHeight: role === 'mini' ? height : undefined,
+    transparent,
+    backgroundColor: transparent ? '#00000000' : '#101927',
+    skipTaskbar: desk,
+    alwaysOnTop: (desk ? s.prefs.deskTop : false) || (role === 'mini' && s.prefs.miniTop),
+    ...testWindowOptions,
+    ...(desk ? { thickFrame: false } : main && !s.prefs.rememberWindow ? {} : fit(role)),
+    webPreferences: {
+      partition: main ? undefined : displayPartition,
+      preload: join(dir, '../preload/index.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      backgroundThrottling: !main || s.prefs.backgroundThrottling
+    }
+  })
+  windows.set(role, w)
+  if (role === 'main') recorder.attach(w.webContents)
+  if (main) {
+    desktopSettings.attach(w)
+    // Audio keeps running with background throttling disabled, so document.hidden
+    // alone does not tell the spectrum when to stop rendering.
+    const visibility = () => w.webContents.send('main-visible', w.isVisible() && !w.isMinimized())
+    w.on('hide', visibility)
+    w.on('show', visibility)
+    w.on('minimize', visibility)
+    w.on('restore', visibility)
+    w.webContents.on('did-finish-load', visibility)
+  }
+  if (role === 'mini')
+    miniDock = dock(
+      w,
+      () => s.prefs,
+      (b, a) => {
+        lib.bounds.mini = b
+        Object.assign(s.prefs, a)
+        refresh()
+      }
+    )
+  const remember = () => {
+    if (role !== 'main') return
+    if (exiting || w.isDestroyed() || w.isMinimized() || w.isFullScreen() || w.isMaximized()) return
+    lib.bounds[role] = w.getNormalBounds()
+    lib.later()
+  }
+  w.on('moved', remember)
+  w.on('resized', remember)
+  if (main) {
+    const displayMaximized = (maximized: boolean) => {
+      s.maximized = maximized
+      if (!exiting && !w.isDestroyed()) w.webContents.send('state', s)
+    }
+    w.on('maximize', () => displayMaximized(true))
+    w.on('unmaximize', () => displayMaximized(false))
+  }
+  if (desk) {
+    desktopDock = desktopWindow(
+      w,
+      () => windows.get('main'),
+      () => s.prefs,
+      () => lib.bounds.desktop,
+      (b) => {
+        lib.bounds.desktop = b
+        lib.later()
+      }
+    )
+  }
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  w.webContents.on('will-navigate', (e) => e.preventDefault())
+  w.webContents.on('will-attach-webview', (e) => e.preventDefault())
+  if (main) {
+    w.webContents.on('did-start-navigation', (event) => {
+      if (event.isMainFrame && !event.isSameDocument) disconnectDecisions()
+    })
+    w.webContents.on('render-process-gone', disconnectDecisions)
+    w.on('closed', disconnectDecisions)
+  }
+  w.on('close', (e) => {
+    if (exiting) return
+    e.preventDefault()
+    if (main) void closeMain()
+    else toggleWindow(role)
+  })
+  w.on('closed', () => {
+    if (main) sink.stop()
+    if (role === 'mini') {
+      switching?.finish(false)
+      switching = undefined
+      miniDock = undefined
+    }
+    if (desk) desktopDock = undefined
+    windows.delete(role)
+  })
+  if (main) w.webContents.on('render-process-gone', () => sink.stop())
+  w.once('ready-to-show', () => {
+    if (desk && process.platform === 'darwin')
+      w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+    if (main) acknowledge(w)
+    if (role === 'mini' && miniDock) {
+      const player = windows.get('main')!
+      switching = playerSwitch(player, w, miniDock.shift)
+      if (s.mini) switching.switchTo(true, s.prefs.reduce)
+      return
+    }
+    if (
+      main
+        ? !s.mini && !(tray && s.prefs.startup === 'tray')
+        : s[role as 'mini' | 'desktop'] && !(desk && s.prefs.hideDeskVideo && active(s)?.video)
+    ) {
+      present(w, desk ? 'inactive' : 'normal')
+    }
+  })
+  void w.loadURL(base + '#' + role)
+  return w
+}
+function toggleWindow(role: 'mini' | 'desktop') {
+  s[role] = !s[role]
+  if (role === 'mini') {
+    // Leave the main window painted until the first mini frame is ready.
+    if (switching) switching.switchTo(s.mini, s.prefs.reduce)
+    else if (!s.mini) show('main')
+    else if (!windows.has('mini')) show('mini')
+  } else if (s.desktop) show('desktop')
+  else windows.get('desktop')?.hide()
+  refresh()
+}
+function bring() {
+  if (s.mini) toggleWindow('mini')
+  else {
+    const w = show('main')
+    if (w.isMinimized()) w.restore()
+  }
+}
+function traySnapshot(): TrayView {
+  const { prefs: p } = s
+  const t = active(s)
+  const selected =
+    catalog.themes.find((x) => x.id === p.theme) ||
+    s.themes.find((x) => x.id === p.theme) ||
+    catalog.themes[0]
+  const theme = resolvePalette(selected, p, s.dark)
+  return {
+    track: t && { id: t.id, title: t.title, artist: t.artist, cover: t.cover },
+    playing: s.playing,
+    volume: t?.video && p.separateVideoVolume ? p.videoVolume : p.volume,
+    mute: p.mute,
+    available: !!(s.queue.length || s.lists[0]?.ids.length),
+    liked: !!t && !!s.lists.find((l) => l.id === 'liked')?.ids.includes(t.id),
+    island: !!island,
+    wallpaperMode: s.windowing?.wallpaper === 'unsupported' ? undefined : s.wallpaperEnabled,
+    desktop: s.desktop,
+    uiFont: p.uiFont,
+    locked: p.lock,
+    mini: s.mini,
+    en: p.language === 'en',
+    reduce: p.reduce,
+    background: theme.background,
+    foreground: theme.colors.textPrimary,
+    accent: theme.colors.accent
+  }
+}
+function trayCommand(action: TrayAction, value?: number) {
+  if (action === 'wallpaperMode') {
+    if (!s.wallpaperEnabled) bring()
+    void command({ type: 'wallpaperMode' })
+    return
+  }
+  if (action === 'mute') {
+    void command({type:'settings',patch:{mute:!s.prefs.mute}})
+    return
+  }
+  if (action === 'volume') {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1) {
+      const target = active(s)?.video && s.prefs.separateVideoVolume ? 'videoVolume' : 'volume'
+      void command({type:'settings',patch:{[target]:value, mute:false}})
+    }
+    return
+  }
+  if (action === 'settings') {
+    bring()
+    windows.get('main')?.webContents.send('track-tool', 'settings')
+  } else if (action === 'lock') {
+    void command({ type: 'settings', patch: { lock: !s.prefs.lock } })
+  } else if (action === 'like') {
+    const t = active(s)
+    if (t) void command({ type: 'like', ids: [t.id] })
+  } else if (action !== 'dismiss' && action !== 'ready') void command({ type: action })
+}
+function nativeTrayMenu() {
+  const en = s.prefs.language === 'en'
+  return Menu.buildFromTemplate([
+    { label: en ? 'Open LightMusic' : '打开 LightMusic', click: bring },
+    { type: 'separator' },
+    { label: en ? 'Play / Pause' : '播放 / 暂停', click: toggle },
+    { label: en ? 'Previous' : '上一首', click: () => move(-1) },
+    { label: en ? 'Next' : '下一首', click: () => move() },
+    { type: 'separator' },
+    { label: en ? 'Volume' : '音量', submenu: [
+      {label:en?'Toggle mute':'切换静音',click:()=>trayCommand('mute')},
+      ...[0,25,50,75,100].map(n=>({label:n+'%',click:()=>trayCommand('volume',n/100)}))
+    ]},
+    { label: en ? 'Mini player' : '迷你模式', click: () => toggleWindow('mini') },
+    { label: en ? 'Music Island' : '音乐岛', type: 'checkbox', checked: !!island, click: () => trayCommand('island') },
+    { label: en ? 'Live wallpaper' : '动态壁纸', type: 'checkbox', checked: s.wallpaperEnabled, enabled: s.windowing?.wallpaper !== 'unsupported', click: () => trayCommand('wallpaperMode') },
+    { label: en ? 'Desktop lyrics' : '桌面歌词', click: () => toggleWindow('desktop') },
+    { label: en ? 'Unlock lyrics' : '解锁桌面歌词', click: () => void command({ type: 'unlock' }) },
+    { label: en ? 'Recenter lyrics' : '移回桌面歌词', click: () => void command({ type: 'recenter' }) },
+    { type: 'separator' },
+    { label: en ? 'Settings' : '设置', click: () => trayCommand('settings') },
+    { label: en ? 'Quit' : '退出', click: () => app.quit() }
+  ])
+}
+function trayActions() {
+  if (!tray) return
+  tray.setToolTip(appTitle)
+  if (process.platform !== 'win32') tray.setContextMenu(nativeTrayMenu())
+  else if (!trayMenu) {
+    trayMenu = trayPanel(
+      tray,
+      base + '#tray',
+      join(dir, '../preload/index.cjs'),
+      traySnapshot,
+      trayCommand,
+      () => tray?.popUpContextMenu(nativeTrayMenu())
+    )
+  }
+}
+function finishClose(action: 'hide' | 'mini' | 'exit', remember = false) {
+  if (action === 'hide' && !tray) return
+  if (remember) {
+    s.prefs.close = action
+    refresh()
+  }
+  if (action === 'exit') app.quit()
+  else if (action === 'mini') {
+    if (!s.mini) toggleWindow('mini')
+  } else windows.get('main')?.hide()
+}
+function closeMain() {
+  const action = s.prefs.close
+  if (action === 'exit' || action === 'mini' || (action === 'hide' && tray)) return finishClose(action)
+  const main = windows.get('main')
+  if (!main || main.isDestroyed() || main.webContents.isCrashed()) return app.quit()
+  if (!main.isVisible() || main.isMinimized()) bring()
+  main.webContents.send('close-request', !!tray)
+}
+let lastMediaError: { session: number; reason: string; terminal: boolean; meProtected: boolean } | undefined
+const currentMediaError = () => (lastMediaError?.session === s.session ? lastMediaError.reason : '')
+let replacement: Local | undefined, lookup: AbortController | undefined
+// A byte-range probe may succeed even if the decoder's next request fails.
+// Keep failed versions out of automatic retries until the queue item changes.
+const failedVersions = new Set<string>()
+type SourceMenu = {
+  token: string
+  session: number
+  control: AbortController
+  choices: Local[]
+  probes: Map<string, SourceProbe>
+}
+let sourceMenu: SourceMenu | undefined
+
+// A quality check is optional. It must never turn a working stream into a
+// playback failure, override a manual choice, or loop after restoring the original.
+let checkedSession = -1,
+  upgradedSession = -1
+let upgradeTask: AbortController | undefined
+let manualSource = false
+let playbackLevel: AudioLevel | undefined
+function playbackPrefs(level?: AudioLevel) {
+  return level === undefined ? s.prefs : { ...s.prefs, playQuality: level, preferLossless: false }
+}
+// Keep the current stream active until a separate media element has decoded
+// the requested recording at the live playhead. Only automatic upgrades must
+// meet the preferred tier. A manual choice may deliberately lower quality.
+type WarmTrack = {
+  level?: AudioLevel
+  upgrade: boolean
+  id: string
+  track: Local
+  label?: string
+  via?: string
+  lx?: LxPlayback
+  done: (ok: boolean) => void
+}
+let warming: WarmTrack | undefined
+let warmSequence = 0
+function warmTrack(
+  track: Local,
+  signal: AbortSignal,
+  upgrade: boolean,
+  level?: AudioLevel,
+  expected?: AudioLevel
+) {
+  signal.throwIfAborted()
+  const main = windows.get('main')!.webContents
+  const id = 'handoff-' + ++warmSequence
+  const session = s.session
+  return new Promise<WarmTrack | undefined>((resolve) => {
+    const cancel = () => done(false)
+    function done(ok: boolean) {
+      const item = warming
+      if (item?.id !== id) return
+      clearTimeout(timer)
+      signal.removeEventListener('abort', cancel)
+      warming = undefined
+      if (
+        ok &&
+        s.playing &&
+        s.session === session &&
+        (expected === undefined || deliveredLevel(item.label) === expected) &&
+        (!upgrade ||
+          (s.prefs.autoUpgrade &&
+            belowPreference(s.actualQuality, preferredAudio(s.prefs)) &&
+            streamTier(item.label) &&
+            !belowPreference(item.label, preferredAudio(s.prefs))))
+      ) {
+        resolve(item)
+      } else {
+        if (!main.isDestroyed()) main.send('warm-audio', { id, session, cancel: true })
+        resolve(undefined)
+      }
+    }
+    const timer = setTimeout(cancel, 8500)
+    warming = { id, track, done, upgrade, level }
+    signal.addEventListener('abort', cancel, { once: true })
+    main.send('warm-audio', { id, session })
+  })
+}
+
+async function inspectSource(menu: SourceMenu, track: Local) {
+  menu.probes.delete(track.id)
+  let via: string | undefined
+  const signal = AbortSignal.any([menu.control.signal, AbortSignal.timeout(15000)])
+  const result = await inspectSourceQuality(track.source, signal, async (level, attempt) => {
+    const response = await playbackStream(track, 'bytes=0-16383', attempt, playbackPrefs(level))
+    try {
+      const label = qualityLabel(track, response)
+      const provider = deliveredSource(track, response)
+      if (provider !== track.source) via = provider
+      const origin = active(s)
+      if (
+        origin &&
+        track.id !== origin.id &&
+        (track.source === 'HF' || track.source === 'GG') &&
+        origin.duration > 0 &&
+        track.duration > 0 &&
+        Math.abs(origin.duration - track.duration) > Math.max(3, origin.duration * 0.02)
+      )
+        throw Error('different recording')
+      return label
+    } finally {
+      await response.body?.cancel().catch(() => {})
+    }
+  })
+  if (result && sourceMenu === menu) {
+    if (via) result.via = via
+    if (track.duration > 0) result.duration = track.duration
+    menu.probes.set(track.id, result)
+  }
+  return result
+}
+function menuTrack(menu: SourceMenu, id: string) {
+  if (active(s)?.id === id) return lib.data[id]
+  if (replacement?.id === id) return replacement
+  return menu.choices.find((t) => t.id === id)
+}
+
+function checkPlaybackQuality() {
+  const t = active(s)
+  if (
+    !s.prefs.autoUpgrade ||
+    !s.playing ||
+    s.session !== s.startedSession ||
+    checkedSession === s.session ||
+    replacement ||
+    manualSource ||
+    sourceMenu ||
+    !t?.source ||
+    sourceManifest(t.source)?.group === 'program' ||
+    !!t.programId ||
+    t.video ||
+    !t.title ||
+    !t.artist ||
+    !t.album ||
+    !(t.duration > 0) ||
+    !belowPreference(s.actualQuality, preferredAudio(s.prefs))
+  )
+    return
+  checkedSession = s.session
+  void switchSource('upgrade')
+}
+function restoreAfterUpgrade() {
+  if (s.session !== upgradedSession || !replacement || !s.playing) return false
+  select(s.current, true, s.time)
+  checkedSession = s.session
+  refresh()
+  return true
+}
+function cancelSourceMenu() {
+  sourceMenu?.control.abort()
+  sourceMenu = undefined
+}
+async function findSources(session: number, token: string, currentOnly: boolean) {
+  const t = active(s)
+  if (!t?.source || t.video || session !== s.session) return []
+  if (upgradeTask) checkedSession = -1
+  upgradeTask?.abort()
+  cancelSourceMenu()
+  const menu: SourceMenu = { token, session, control: new AbortController(), choices: [], probes: new Map() }
+  sourceMenu = menu
+  if (currentOnly) return []
+  const signal = AbortSignal.any([menu.control.signal, AbortSignal.timeout(11500)])
+  // Forum entries can omit the length. Match against the original decoded duration,
+  // never a clock from a different recording selected later.
+  const duration = t.duration || lib.data[t.id]?.duration || (!replacement ? s.duration : 0)
+  const matches = await alternatives(duration > 0 ? { ...t, duration } : t, signal, true)
+  if (sourceMenu !== menu || s.session !== session) return []
+  menu.choices = matches.filter((item) => item.id !== replacement?.id)
+  return menu.choices.map(publicInfo)
+}
+async function switchSource(
+  request:
+    'failure' | 'upgrade' | { token: string; session: number; id: string; quality?: AudioLevel } = 'failure'
+) {
+  const choice = typeof request === 'string' ? undefined : request
+  const automatic = !choice
+  const upgrade = request === 'upgrade'
+  const t = active(s),
+    session = s.session
+  const en = s.prefs.language === 'en'
+  const expired = en ? 'Track changed. Reopen the source picker.' : '曲目已变更，请重新打开换源窗口'
+  if (!t?.source || t.video) return automatic ? '' : expired
+  const menu = choice ? sourceMenu : undefined
+  let chosen: Local | undefined
+  if (choice) {
+    if (!menu || menu.session !== session || choice.session !== session || menu.token !== choice.token)
+      return expired
+    chosen = menuTrack(menu, choice.id)
+    if (!chosen) return expired
+  }
+  lookup?.abort()
+  const task = (lookup = new AbortController())
+  if (upgrade) upgradeTask = task
+  const cancelled = () => task.signal.aborted || menu?.control.signal.aborted || session !== s.session
+  try {
+    const signals = [task.signal, AbortSignal.timeout(automatic ? 11000 : s.prefs.mediaTimeout * 1000)]
+    if (menu) signals.push(menu.control.signal)
+    const signal = AbortSignal.any(signals)
+    if (automatic && replacement) failedVersions.add(replacement.id)
+    const preferred = preferredAudio(s.prefs)
+    const probeResult = choice && menu?.probes.get(choice.id)
+    const verified = probeResult?.verified.find((o) => o.level === choice?.quality)
+    const expected = verified?.tier
+    // Confirming the exact rendition already playing must not start a second
+    // network request or risk interrupting playback on a slow connection.
+    if (
+      choice &&
+      verified &&
+      chosen === (replacement || lib.data[t.id]) &&
+      s.playing &&
+      s.startedSession === session &&
+      !s.deferred &&
+      !s.error &&
+      !s.lxPlayback?.used &&
+      s.embeddedSource === probeResult?.via &&
+      s.actualQuality === verified.label &&
+      deliveredLevel(s.actualQuality) === expected
+    ) {
+      cancelSourceMenu()
+      failedVersions.clear()
+      manualSource = true
+      playbackLevel = choice.quality
+      return ''
+    }
+    const batches = chosen ? [[chosen]] : alternativeBatches(t, signal, upgrade ? 'upgrade' : 'automatic')
+    for await (const candidates of batches) {
+      if (cancelled() || (automatic && !s.playing)) return automatic ? '' : expired
+      // For a running track the second decoder performs the validation itself.
+      // Avoid another probe in front of the user's choice.
+      const manualHandoff = !!choice && s.playing && s.startedSession === session && !s.deferred && !s.error
+      const probe = async (item: Local, group: AbortSignal, level: AudioLevel) => {
+        const probeMs = item.source === 'QQ' && s.prefs.javaResolvers ? 6500 : 3500
+        const attempt = automatic ? AbortSignal.any([group, AbortSignal.timeout(probeMs)]) : group
+        const r = await playbackStream(item, 'bytes=0-1023', attempt, playbackPrefs(level))
+        const label = qualityLabel(item, r)
+        await r.body?.cancel().catch(() => {})
+        return label
+      }
+      let selection: { track: Local; request?: AudioLevel } | undefined
+      let stage: WarmTrack | undefined
+      if (chosen) {
+        selection = { track: chosen, request: choice?.quality }
+        if (manualHandoff) {
+          stage = await warmTrack(chosen, signal, false, choice?.quality, expected)
+        } else {
+          const label = await probe(chosen, signal, choice?.quality ?? preferred)
+          if (expected !== undefined && deliveredLevel(label) !== expected)
+            return en
+              ? 'The provider changed quality. Recheck the source.'
+              : '音源返回的音质已变化，请重新检测'
+          if (cancelled() || signal.aborted) return expired
+        }
+      } else {
+        const eligible = candidates.filter((c) => !failedVersions.has(c.id))
+        while (eligible.length && !signal.aborted) {
+          selection = await chooseRendition(eligible, preferred, signal, probe, upgrade)
+          if (cancelled() || !s.playing) return ''
+          if (!selection || !upgrade) break
+          if (!s.prefs.autoUpgrade || !belowPreference(s.actualQuality, preferredAudio(s.prefs))) return ''
+          stage = await warmTrack(selection.track, task.signal, true, selection.request)
+          if (cancelled() || !s.playing) return ''
+          if (stage) break
+          // A successful range probe may still downgrade or fail at the live playhead.
+          // Try the remaining exact matches once each, keeping the original deck alive.
+          eligible.splice(eligible.indexOf(selection.track), 1)
+          selection = undefined
+        }
+        if (!selection) {
+          signal.throwIfAborted()
+          continue
+        }
+      }
+      const candidate = selection.track
+      if (manualHandoff && (!stage || cancelled())) {
+        if (menu !== sourceMenu || session !== s.session) return expired
+        if (task.signal.aborted)
+          return en ? 'Switch cancelled. Playback unchanged.' : '换源已取消，当前播放未变'
+        if (expected !== undefined)
+          return en
+            ? 'Could not verify the selected quality. Playback unchanged.'
+            : '未能确认所选音质，已保留当前播放'
+        return en ? 'Could not prepare this source. Playback unchanged.' : '新音源未能就绪，已保留当前播放'
+      }
+      const original = candidate.id === t.id
+      cancelSkip()
+      cancelSourceMenu()
+      if (!automatic) failedVersions.clear()
+      manualSource = !automatic
+      playbackLevel = selection.request
+      replacement = original ? undefined : candidate
+      lastMediaError = undefined
+      if (!s.duration && candidate.duration) s.duration = candidate.duration
+      s.actualSource = replacement?.source
+      s.actualRecording = replacement ? publicInfo(replacement) : undefined
+      s.handoff = stage?.id
+      s.embeddedSource = stage?.via
+      s.lxPlayback = stage?.lx
+      s.actualQuality = stage?.label
+      // A prepared switch keeps the playback clock, lyric scroll and WASAPI
+      // device alive. The unique handoff ID selects the already playing deck.
+      if (!stage) {
+        s.pcmSession = undefined
+        s.session++
+      }
+      s.playing = automatic || s.playing || !!s.error
+      s.error = ''
+      const key = s.session
+      upgradedSession = upgrade ? key : -1
+      s.deferred = false
+      refresh()
+      if (!s.lines.length)
+        void lyrics(candidate)
+          .then((l) => {
+            if (
+              l?.lyric &&
+              key === s.session &&
+              (replacement || lib.data[t.id]) === candidate &&
+              !s.lines.length &&
+              key !== manualLyricSession
+            ) {
+              displayLyrics(s, refresh, l)
+              refresh()
+            }
+          })
+          .catch(() => {})
+      return ''
+    }
+  } catch {
+    if (cancelled()) return automatic ? '' : expired
+  } finally {
+    if (upgradeTask === task) upgradeTask = undefined
+  }
+  if (upgrade) return ''
+  if (cancelled()) return automatic ? '' : expired
+  if (!automatic)
+    return en ? 'This version is unavailable. Try another source.' : '该版本暂时无法播放，请选择其他音源'
+  if (automatic && s.playing)
+    playbackFailure(
+      currentMediaError() ||
+        (s.prefs.language === 'en' ? 'No matching playable recording' : '当前来源不可播放，未找到匹配版本')
+    )
+  return s.prefs.language === 'en' ? 'No matching playable recording' : '未找到可播放的匹配版本'
+}
+let probeId = 0
+let videoProbeIssue = ''
+let pendingProbe: { id: number; trackId: string; done: (value: boolean | undefined) => void } | undefined
+let failureTimer: ReturnType<typeof setTimeout> | undefined
+function cancelSkip() {
+  clearTimeout(failureTimer)
+  failureTimer = undefined
+}
+let pendingMv: AbortController | undefined
+function abortProbe() {
+  pendingMv?.abort()
+  pendingMv = undefined
+  const req = pendingProbe
+  if (!req) return
+  req.done(undefined)
+  const main = windows.get('main')
+  if (main && !main.isDestroyed()) main.webContents.send('probe', { id: req.id })
+}
+function prepareVideo(id: string) {
+  abortProbe()
+  const track = s.tracks[id]
+  return new Promise<boolean | undefined>((resolve) => {
+    const token = ++probeId,
+      session = s.session
+    const timer = setTimeout(() => {
+      done(false)
+    }, 14500)
+    function done(ok: boolean | undefined) {
+      if (pendingProbe?.id !== token) return
+      clearTimeout(timer)
+      pendingProbe = undefined
+      resolve(session === s.session && s.tracks[id] === track ? ok : undefined)
+    }
+    videoProbeIssue = ''
+    pendingProbe = { id: token, trackId: id, done }
+    windows.get('main')!.webContents.send('probe', { id: token, track })
+  })
+}
+const unavailableVideo = () =>
+  videoProbeIssue ||
+  (s.prefs.language === 'en' ? 'Video is unavailable. Playback unchanged.' : '视频不可用，原播放状态已保留')
+function rememberMusic(playing = s.playing) {
+  if (active(s) && !active(s).video)
+    interrupted = { queue: s.queue.slice(), current: s.current, time: s.time, playing }
+}
+function playbackFailure(reason: string) {
+  if (failureTimer) return
+  const session = s.session
+  s.playing = false
+  const t = active(s)
+  fail(reason, t?.source && sourceManifest(t.source)?.group === 'program' ? t.id : undefined)
+  if (!s.prefs.skipFailed || s.queue.length < 2 || [100, 101].includes(s.prefs.mode)) return
+  failureTimer = setTimeout(() => {
+    failureTimer = undefined
+    if (s.session !== session || !s.error || s.playing || !s.prefs.skipFailed || pendingProbe) return
+    const next = failures.next(s.queue, s.current, s.prefs.mode, order, s.prefs.skipLimit)
+    if (!next) return
+    const item = s.queue.find((e) => e.key === next)
+    if (item && s.tracks[item.id]?.video) {
+      void advanceVideo(next, true)
+      return
+    }
+    select(next, true, 0, true)
+    refresh()
+  }, 2000)
+}
+function playbackStarted() {
+  s.startedSession = s.session
+  checkPlaybackQuality()
+  failures.reset()
+  const t = active(s)
+  if (!t) return
+  s.history = [t.id, ...s.history.filter((id) => t.id !== id)].slice(0, s.prefs.historyLimit)
+  lib.listening.start(s.session, t, s.prefs.historyLimit > 0)
+  s.error = ''
+  refresh()
+}
+function startMePlayback() {
+  const track = lib.data[active(s)?.id ?? '']
+  const id = String(track?.remote?.id ?? '')
+  if (track?.source !== 'ME' || track.path || track.video || replacement || !/^[1-9]\d{0,19}$/.test(id))
+    return false
+  // Retire the failed HLS decoder. Delayed errors and clocks from it must
+  // never advance the queue or overwrite the provider's position.
+  const token = ++s.session
+  lastMediaError = undefined
+  s.mePlayback = 'loading'
+  s.outputInfo = ''
+  s.pcmSession = undefined
+  sink.stop()
+  function finish(failed: boolean) {
+    if (token !== s.session || exiting) return
+    closeMePlayer()
+    if (failed) {
+      playbackFailure(
+        s.prefs.language === 'en'
+          ? 'Missevan playback unavailable. Check access on the source page.'
+          : '猫耳授权播放不可用，请到原站核对收听权限或重试'
+      )
+      return
+    }
+    completedEpisode()
+    s.deferred = true
+    s.time = 0
+    // Stop-after-track keeps the same queue entry and session. Otherwise the
+    // renderer's last clock wins over the reset position in the state update.
+    broadcast('clock', { session: token, time: 0, duration: s.duration, bins: [], peak: 0 })
+    move(1, true)
+  }
+  try {
+    mePlayer = new MePlayer(token, id, dir, {
+      finish,
+      clock(time, duration, running) {
+        if (token !== s.session || !mePlayer || exiting) return
+        s.duration = duration
+        const { a, b } = s.tools || {}
+        if (s.playing && a != null && b != null && time >= b) {
+          time = a
+          s.time = a
+          mePlayer.sync(s)
+        }
+        s.time = time
+        if (running && s.playing && s.mePlayback === 'loading') {
+          s.mePlayback = 'ready'
+          playbackStarted()
+        }
+        recordListening(time, running)
+        if (!tools.tick()) broadcast('clock', { session: token, time, duration, bins: [], peak: 0 })
+      }
+    })
+    refresh()
+  } catch {
+    finish(true)
+  }
+  return true
+}
+let nextQuality: { id: string; session: number; label: string; via?: string; lx?: LxPlayback } | undefined
+let lyricRequest: AbortController | undefined
+let manualLyricSession = -1
+function select(key: string, play = true, time = 0, afterFailure = false, prepared = false) {
+  if (mePlayer) closeMePlayer()
+  s.stopping = false
+  // A promoted decoder already feeds the same mixer. Keep the native process,
+  // worklet token and both HLS manifests alive until the overlap has finished.
+  if (prepared) {
+    s.pcmSession ??= s.session
+    releaseStreams(new Set([active(s)?.id ?? '', s.next ?? '']))
+  } else {
+    s.pcmSession = undefined
+    sink.stop()
+    s.outputInfo = ''
+    releaseStreams()
+  }
+  abortProbe()
+  cancelSkip()
+  if (!afterFailure) failures.reset()
+  lookup?.abort()
+  cancelSourceMenu()
+  replacement = undefined
+  s.handoff = undefined
+  manualSource = false
+  playbackLevel = undefined
+  failedVersions.clear()
+  s.actualSource = undefined
+  s.actualRecording = undefined
+  s.embeddedSource = undefined
+  s.lxPlayback = undefined
+  s.actualQuality = undefined
+  const t = lib.data[s.queue.find((e) => e.key === key)?.id ?? '']
+  if (!s.prefs.keepEffects && t && !t.video && key !== s.current && s.current) {
+    resetTrackEffects(s.prefs)
+    lib.deviceEffects.afterTrackReset(s.prefs)
+  }
+  s.songReadings = t ? lib.readings.get(t.id) : undefined
+  s.transitionFrom = undefined
+  time = tools.start(t, key, time)
+  const session = ++s.session
+  s.deferred = !!t?.remote && !play
+  const same = key === s.current && (s.lines.length > 0 || !!s.lyricGraphic) && play
+  Object.assign(s, {
+    current: t ? key : '',
+    lines: same ? s.lines : [],
+    time,
+    duration: t?.duration || 0,
+    playing: !!t && play,
+    playbackErrorId: undefined,
+    error: ''
+  })
+  if (same) {
+    if (manualLyricSession === session - 1) manualLyricSession = session
+    return
+  }
+  loadSongLyrics(t)
+}
+function loadSongLyrics(t?: Local) {
+  const { session, current: key } = s
+  if (session === manualLyricSession) return
+  lyricRequest?.abort()
+  displayLyrics(s, refresh, {})
+  if (!t) return
+  // Restoring a paused online recording defers only its audio connection.
+  const request = (lyricRequest = new AbortController())
+  s.loadingLyrics = true
+  void (async () => {
+    const data = await resolveLyrics(t, s.prefs.onlineLyrics, request.signal, { search, lyrics }, s.prefs.localLyricsPriority).catch(
+      () => undefined
+    )
+    if (
+      request.signal.aborted ||
+      key !== s.current ||
+      session === manualLyricSession ||
+      (s.handoff && s.lines.length)
+    )
+      return
+    displayLyrics(s, refresh, data ? { ...data, translation: data.translation || t.translation } : {})
+    refresh()
+  })()
+}
+let interrupted: { queue: State['queue']; current: string; time: number; playing: boolean } | undefined
+function finishVideo() {
+  if (!active(s)?.video) return
+  const before = interrupted
+  interrupted = undefined
+  if (before) {
+    s.queue = before.queue
+    order.reset(before.current)
+    select(before.current, before.playing && s.prefs.resumeVideo, before.time)
+  } else {
+    select('')
+  }
+  refresh()
+}
+async function advanceVideo(key: string, auto: boolean) {
+  const session = s.session
+  const start = s.queue.findIndex((e) => e.key === key)
+  if (start < 0) return
+  const list = s.queue.slice(start).filter((e) => s.tracks[e.id]?.video)
+  const max = auto && s.prefs.videoMode === 'next' && s.prefs.skipFailed ? 1 + s.prefs.skipLimit : 1
+  for (const item of list.slice(0, max)) {
+    const ok = await prepareVideo(item.id)
+    if (ok === undefined || session !== s.session || !s.queue.some((e) => e.key === item.key)) return
+    if (!ok) continue
+    rememberMusic(!auto && s.playing)
+    select(item.key)
+    order.reset(item.key)
+    refresh()
+    return
+  }
+  if (!auto) return unavailableVideo()
+  s.playing = false
+  fail(s.prefs.language === 'en' ? 'No playable video found' : '没有可继续播放的视频')
+}
+function completedEpisode(){
+  const id=active(s)?.id
+  const receipt=id&&lib.data[id]?.episodeReceipt
+  if(receipt&&s.duration>0&&s.time>=s.duration-Math.min(8,s.duration*.1)){
+    receipt.finished=Date.now()
+    lib.later()
+  }
+}
+function move(step = 1, auto = false, prepared = false) {
+  cancelSkip()
+  abortProbe()
+  if (auto && tools.onTrackEnd()) {
+    s.playing = false
+    refresh()
+    return
+  }
+  if (active(s)?.video && auto) {
+    if (s.prefs.videoMode === 'repeat') {
+      select(s.current)
+      refresh()
+      return
+    }
+    if (s.prefs.videoMode === 'next') {
+      const next = s.queue
+        .slice(s.queue.findIndex((e) => e.key === s.current) + 1)
+        .find((e) => s.tracks[e.id]?.video)
+      if (next) {
+        void advanceVideo(next.key, true)
+        return
+      }
+    }
+    s.playing = false
+    refresh()
+    return
+  }
+  const key = order.peek(s.queue, s.current, s.prefs.mode, step, auto)
+  if (!key) {
+    s.playing = false
+    refresh()
+    return
+  }
+  const target = s.queue.find((e) => e.key === key)
+  if (target && s.tracks[target.id]?.video && key !== s.current) {
+    return advanceVideo(key, auto)
+  }
+  if (target && !s.tracks[target.id]?.video) interrupted = undefined
+  if (!(auto && s.prefs.mode === 101)) order.accept(key, step, s.queue.length)
+  const previousSession = s.session
+  select(key, true, 0, false, prepared)
+  if (prepared) {
+    s.transitionFrom = previousSession
+    if (nextQuality && nextQuality.id === target?.id && nextQuality.session === previousSession) {
+      s.actualQuality = nextQuality.label
+      s.embeddedSource = nextQuality.via
+      s.lxPlayback = nextQuality.lx
+    }
+  }
+  refresh()
+}
+function toggle() {
+  s.stopping = false
+  abortProbe()
+  cancelSkip()
+  lookup?.abort()
+  if (!active(s)) {
+    if (!s.queue.length) s.queue = entries(s.lists[0].ids)
+    select(s.queue[0]?.key || '')
+  } else if (s.deferred && !s.error) {
+    // Keep the prepared lyrics and any user-selected recording on first play.
+    s.deferred = false
+    s.playing = true
+    s.pcmSession = undefined
+    s.session++
+  } else if (s.error || s.deferred) select(s.current, true, s.time)
+  else s.playing = !s.playing
+  if (!s.playing && upgradeTask) checkedSession = -1
+  if (s.playing) checkPlaybackQuality()
+  refresh()
+}
+async function pickMusic(kind: 'files' | 'folder') {
+  const r = await dialog.showOpenDialog(windows.get('main')!, {
+    properties: [kind === 'files' ? 'openFile' : 'openDirectory', 'multiSelections'],
+    filters: [
+      {
+        name: '媒体',
+        extensions: [
+          'mp3',
+          'm4a',
+          'wav',
+          'ogg',
+          'opus',
+          'aac',
+          'flac',
+          'aiff',
+          'aif',
+          'mp4',
+          'm4v',
+          'mov',
+          'webm',
+          'mkv',
+          'm3u8',
+          'flv'
+        ]
+      }
+    ]
+  })
+  return r.canceled ? [] : r.filePaths
+}
+
+async function addFiles(paths: string[], listId = 'local'): Promise<ImportOutcome> {
+  if (!paths.length) return { kind: 'cancelled' }
+  const list = s.lists.find((l) => l.id === listId)
+  if (!list) return { kind: 'listMissing' }
+  const tracks = await scan(paths, s.prefs, cache, scanOptions(lib))
+  if (!s.lists.includes(list)) return { kind: 'listMissing' }
+  if (!tracks.length && paths.length === 1) {
+    try {
+      await fs.promises.access(paths[0], fs.constants.R_OK)
+    } catch {
+      return { kind: 'failed' }
+    }
+    if (!s.lists.includes(list)) return { kind: 'listMissing' }
+  }
+  const result = importOutcome(tracks, list.ids)
+  lib.add(tracks)
+  list.ids = appendUnique(list.ids, tracks.map((t) => t.id))
+  refresh()
+  return result
+}
+
+async function importFiles(paths: string[], listId = 'local') {
+  const result = await addFiles(paths, listId)
+  const en = s.prefs.language === 'en'
+  if (result.kind === 'cancelled') return ''
+  if (result.kind === 'listMissing') return en ? 'Playlist unavailable' : '歌单不可用'
+  if (result.kind !== 'imported') return en ? 'No media found' : '没有可导入的音乐'
+  if (en) return result.added ? 'Added ' + result.added + ' tracks' : 'Updated existing tracks'
+  return result.added ? '已添加 ' + result.added + ' 首曲目' : '曲目已存在，已更新信息'
+}
+function applyTheme(id: string) {
+  if (![...catalog.themes, ...s.themes].some((x) => x.id === id) || s.themeArchive.includes(id))
+    id = 'default'
+  s.prefs.theme = id
+  s.themeRecent = [id, ...s.themeRecent.filter((i) => i !== id)].slice(0, 10)
+}
+function checkpoint() {
+  previous = s.queue.slice()
+}
+async function confirmClear(label: string, count: number, listening = false) {
+  if (!count && !listening) return false
+  const en = s.prefs.language === 'en'
+  return (await ask({
+    kind: 'remove',
+    danger: true,
+    title: en ? 'Clear ' + label + '?' : '清空' + label + '？',
+    description: listening
+      ? (en ? 'All play history and listening reports for every year will be deleted. Your files are kept.'
+        : '将清空播放历史和所有年份的听歌报告，无法撤销。磁盘上的文件会保留。')
+      : en ? 'This will permanently remove ' + count + ' history entries. Your files are kept.'
+      : '将移除 ' + count + ' 条记录，无法撤销。磁盘上的文件会保留。',
+    confirm: en ? 'Clear history' : '清空记录'
+  })) === 'confirm'
+}
+
+async function confirmPreset(name: string, background: boolean, replace: boolean) {
+  const en = s.prefs.language === 'en'
+  const type = background ? (en ? 'background preset' : '背景预设') : (en ? 'effect preset' : '音效预设')
+  const label = replace ? (en ? 'Replace' : '覆盖') : (en ? 'Delete' : '删除')
+  return (await ask({
+    kind: 'settings',
+    danger: true,
+    title: en ? label + ' ' + type + '?' : label + type + '？',
+    description: replace
+      ? en ? 'The saved preset will be replaced with your current settings.' : '当前设置将覆盖同名预设，原有设置无法恢复。'
+      : en ? 'This removes the saved preset. Current settings are kept.' : '只删除已保存的预设，当前设置会保留。',
+    items: [{ title: name }],
+    confirm: label
+  })) === 'confirm'
+}
+
+function seekInSession(main: BrowserWindow, session: number, time: number) {
+  if (session !== s.session || !Number.isFinite(time) || !(s.duration > 0)) return
+  if (sourceMenu) lookup?.abort()
+  else upgradeTask?.abort()
+  if (s.stopping) {
+    s.stopping = false
+    refresh()
+  }
+  lib.listening.resetClock()
+  s.time = Math.min(s.duration, Math.max(0, time))
+  if (!mePlayer) main.webContents.send('seek', { time: s.time, session })
+}
+
+let downloadRequest = 0
+let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
+async function command(c: Command, fromDownload = false): Promise<string> {
+  // Resolve relative shortcuts against the latest step even when React is still painting.
+  if (c.type === 'uiZoom') c = { type: 'settings', patch: zoomPatch(s.prefs, c.direction) }
+  let restoring: typeof openedSettings
+  if (c.type === 'settingsSession') {
+    if (c.action === 'open') {
+      openedSettings = settingsSnapshot(c.id, s)
+      return ''
+    }
+    if (c.action === 'close') {
+      if (openedSettings?.id === c.id) openedSettings = undefined
+      return ''
+    }
+    if (openedSettings?.id !== c.id) return 'Settings session expired'
+    restoring = openedSettings
+    c = { type: 'settings', patch: changedPreferences(restoring.prefs, s.prefs) }
+  }
+  if (
+    [
+      'select',
+      'next',
+      'previous',
+      'play',
+      'closeVideo',
+      'toggle',
+      'cancelProbe',
+      'clear',
+      'legacy',
+      'legacyFolder',
+      'playDownload'
+    ].includes(c.type)
+  )
+    downloadRequest++
+  const main = windows.get('main')!
+  if (c.type === 'playMv' || c.type === 'downloadMv') {
+    const song = Object.hasOwn(lib.data, c.id) ? lib.data[c.id] : undefined
+    if (!song) return unavailableVideo()
+    const play = c.type === 'playMv'
+    const controller = new AbortController()
+    if (play) {
+      abortProbe()
+      pendingMv = controller
+      downloadRequest++
+    }
+    const session = s.session,
+      token = downloadRequest
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(9000)])
+    try {
+      const video = await linkedVideo(song, play ? 'play' : 'download', signal)
+      if (play && (controller.signal.aborted || s.session !== session || token !== downloadRequest))
+        return ''
+      putSongs([video])
+      return command(play ? { type: 'play', ids: [video.id], session } : { type: 'download', id: video.id })
+    } catch (error) {
+      if (controller.signal.aborted || (play && (token !== downloadRequest || session !== s.session)))
+        return ''
+      const en = s.prefs.language === 'en'
+      const reason = mediaIssue(error, en, signal.aborted)
+      if (reason) return reason
+      if (serviceError(error) === 'format')
+        return en ? 'Invalid music video details from the source' : '原站返回的 MV 详情格式或编号不匹配'
+      return en ? 'Unable to load music video details' : '无法获取歌曲 MV 详情'
+    } finally {
+      if (pendingMv === controller) pendingMv = undefined
+    }
+  }
+  if (c.type === 'manageJobs' || c.type === 'clearJobs' || c.type === 'retryJobs') {
+    const action = c.type === 'manageJobs' ? c.action : c.type === 'clearJobs' ? 'remove' : 'retry'
+    const ids = c.type === 'manageJobs' && c.jobIds ? new Set(c.jobIds) : undefined
+    const selected = s.jobs.filter((j) => (!ids || ids.has(j.id)) && acceptsJob(j, action))
+    if (!selected.length) return ''
+    if (action === 'remove') {
+      const message = await downloads.remove(selected)
+      refresh()
+      return message
+    }
+    if (!ids || selected.length > 1) {
+      const en = s.prefs.language === 'en'
+      const cancel = action === 'cancel'
+      const label = cancel ? (en ? 'Cancel downloads' : '取消下载') : (en ? 'Retry' : '重试')
+      const answer = await ask({
+        kind: action,
+        title: en ? (cancel ? 'Cancel ' : 'Retry ') + selected.length + ' downloads?' :
+          (cancel ? '取消 ' : '重试 ') + selected.length + ' 个下载任务？',
+        description: cancel
+          ? en ? 'You can download these items again later.' : '停止所选任务，之后可以重新下载。'
+          : en ? 'Restart interrupted and failed downloads.' : '重新下载已中断或失败的任务。',
+        items: selected.map((j) => ({ title: j.title })),
+        danger: cancel,
+        cancel: cancel ? (en ? 'Keep downloading' : '继续下载') : undefined,
+        confirm: label
+      })
+      if (answer !== 'confirm') return ''
+    }
+    downloads.batch(action, selected)
+    refresh()
+    return ''
+  }
+  if (c.type === 'recycle') {
+    const message = await recycle(lib, c.ids)
+    refresh()
+    return message
+  }
+  if (c.type === 'tags') {
+    const playing = active(s)?.id
+    const before = playing ? lib.data[playing] : undefined
+    const message = await editTags(lib, c.ids, c.patch, cache)
+    const t = playing ? lib.data[playing] : undefined
+    if (
+      t?.path &&
+      t !== before &&
+      active(s)?.id === playing &&
+      (c.patch.lyrics !== undefined || t.title !== before?.title || t.artist !== before?.artist)
+    )
+      loadSongLyrics(t)
+    refresh()
+    return message
+  }
+  if (c.type === 'listEdit') {
+    const list = s.lists.find((l) => l.id === c.id)
+    if (!list) return ''
+    const en = s.prefs.language === 'en'
+    const { sort, desc } = s.prefs
+    if (c.action === 'clear' || c.action === 'reverse' || c.action === 'dedupe') {
+      const verb = {
+        clear: en ? 'Clear' : '清空',
+        reverse: en ? 'Reverse' : '倒序',
+        dedupe: en ? 'Remove duplicates from' : '去重'
+      }[c.action]
+      const ids = list.ids.slice()
+      const answer = await ask({
+        kind: 'playlist',
+        title: en ? verb + ' this playlist?' : verb + '歌单？',
+        description: en ? 'Only this playlist will change. Files on disk are kept.' : '仅调整这份歌单，保留磁盘上的文件和其他歌单。',
+        items: [{
+          title: list.id === 'liked' ? (en ? 'Favorite songs' : '收藏的歌曲') : list.title,
+          badge: ids.length + (en ? ' tracks' : ' 首')
+        }],
+        danger: c.action === 'clear',
+        confirm: c.action === 'dedupe' ? (en ? 'Remove duplicates' : '去重') : verb
+      })
+      if (answer !== 'confirm') return ''
+      if (ids.length !== list.ids.length || ids.some((id, i) => id !== list.ids[i]))
+        return en ? 'Playlist changed. Try again.' : '列表已变化，请重试'
+    }
+    const updated = editList(list.ids, c, s.tracks, sort, desc)
+    if (!s.lists.includes(list) || !updated || s.prefs.sort !== sort || s.prefs.desc !== desc)
+      return en ? 'Playlist changed. Try again.' : '列表已变化，请重试'
+    list.ids = updated
+    if (c.action === 'reverse' || c.action === 'sort') {
+      s.prefs.sort = ''
+      s.prefs.desc = false
+    }
+    refresh()
+    return c.action === 'dedupe'
+      ? (en ? 'Duplicates removed: ' : '已移除重复项 · ') + (c.snapshot.length - updated.length)
+      : ''
+  }
+  if (c.type === 'refreshTracks') {
+    const paths = [...new Set(c.items)].flatMap((id) => (lib.data[id]?.path ? [lib.data[id].path!] : []))
+    const tracks = paths.length ? await scan(paths, { ...s.prefs, minimum: 0 }, cache) : []
+    lib.add(tracks)
+    refresh()
+    return (
+      (s.prefs.language === 'en' ? 'Tracks refreshed · ' : '已重新读取 · ') +
+      tracks.length +
+      ' / ' +
+      paths.length
+    )
+  }
+  if ('ids' in c) {
+    if (!Array.isArray(c.ids) || !c.ids.every((id) => typeof id === 'string')) throw Error()
+    const ids = c.ids.filter((id) => Object.hasOwn(lib.data, id))
+    const list = s.lists.find((l) => l.id === c.list)
+    if (c.type === 'play' && ids.length) {
+      if (c.session !== undefined && c.session !== s.session) return ''
+      cancelSkip()
+      abortProbe()
+      const pos = c.index || 0,
+        target = ids[pos] || ids[0],
+        video = lib.data[target]?.video
+      if (video) {
+        const ready = await prepareVideo(target)
+        if (!ready) return ready === false ? unavailableVideo() : ''
+        rememberMusic()
+      } else interrupted = undefined
+      previous = undefined
+      const selected = chooseQueue(
+        s.queue,
+        s.current,
+        ids,
+        pos,
+        fromDownload && !video && s.prefs.doubleClick === 'source'
+          ? 'insert'
+          : c.doubleClick && !video
+            ? s.prefs.doubleClick
+            : 'source'
+      )
+      s.queue = selected.queue
+      order.reset(selected.key)
+      select(selected.key)
+    } else if (c.type === 'append' || c.type === 'insert') {
+      previous = undefined
+      const next = entries(ids),
+        i = s.queue.findIndex((e) => e.key === s.current) + 1
+      if (c.type === 'insert') {
+        s.queue.splice(i, 0, ...next)
+        order.reset(
+          s.current,
+          next.map((x) => x.key)
+        )
+      } else {
+        s.queue.push(...next)
+        order.reset(s.current)
+      }
+    } else if (c.type === 'like') {
+      const liked = s.lists.find((l) => l.id === 'liked')!
+      liked.ids = ids.every((x) => liked.ids.includes(x))
+        ? liked.ids.filter((x) => !ids.includes(x))
+        : [...new Set([...liked.ids, ...ids])]
+    } else if (c.type === 'remove') {
+      if (list) list.ids = list.ids.filter((x) => !ids.includes(x))
+      if (c.list === 'history') {
+        s.history = s.history.filter((x) => !ids.includes(x))
+        lib.listening.clear(new Set(ids))
+      }
+    } else if (c.type === 'addTo' && list) list.ids = appendUnique(list.ids, ids)
+    else if (c.type === 'unqueue') {
+      checkpoint()
+      s.queue = s.queue.filter((x) => !c.ids.includes(x.key))
+    } else if (c.type === 'reorder') {
+      const byKey = new Map(s.queue.map((e) => [e.key, e]))
+      if (
+        c.ids.length === s.queue.length &&
+        new Set(c.ids).size === s.queue.length &&
+        c.ids.every((k) => byKey.has(k))
+      ) {
+        checkpoint()
+        s.queue = c.ids.map((k) => byKey.get(k)!)
+      }
+    }
+  } else
+    switch (c.type) {
+      case 'cancelProbe':
+        abortProbe()
+        return ''
+      case 'closeVideo':
+        abortProbe()
+        finishVideo()
+        return ''
+      case 'previous':
+        return (await move(-1)) || ''
+      case 'next':
+        return (await move()) || ''
+      case 'switchSource':
+        return switchSource(c)
+      case 'stop': {
+        if (!active(s) || active(s)?.video || s.stopping) return ''
+        const token = s.session
+        if (s.prefs.fadeStop && s.playing) {
+          s.stopping = true
+          lookup?.abort()
+          upgradeTask?.abort()
+          refresh()
+          await new Promise((resolve) => setTimeout(resolve, s.prefs.stopFadeMs + 20))
+          if (token !== s.session || !s.stopping || exiting) return ''
+        }
+        select('')
+        break
+      }
+      case 'toggle':
+        toggle()
+        return ''
+      case 'select':
+        if (s.queue.some((e) => e.key === c.id)) {
+          if (s.tracks[s.queue.find((e) => e.key === c.id)!.id]?.video) {
+            return (await advanceVideo(c.id, false)) || ''
+          }
+          interrupted = undefined
+          order.reset(c.id)
+          select(c.id)
+        }
+        break
+      case 'importReadings': {
+        const pick = await dialog.showOpenDialog(main, {
+          properties: ['openFile'],
+          filters: [{ name: 'UTF-8', extensions: ['txt'] }]
+        })
+        const file = pick.filePaths[0]
+        if (!file || pick.canceled) return ''
+        if (/\.txt$/i.test(file) && (await fs.promises.stat(file)).size <= 16384) {
+          const text = (await fs.promises.readFile(file, 'utf8'))
+            .replace(/^\uFEFF/, '')
+            .replace(/\r\n/g, '\n')
+          if (text.trim() && parseReadings(text)) return JSON.stringify({ dictionary: text })
+        }
+        return s.prefs.language === 'en'
+          ? 'Invalid dictionary or more than 4096 characters'
+          : '词典格式无效或超过 4096 字符'
+      }
+      case 'exportReadings': {
+        if (!c.dictionary.trim() || !parseReadings(c.dictionary))
+          return s.prefs.language === 'en' ? 'Invalid readings' : '读音格式无效'
+        const save = await dialog.showSaveDialog(main, {
+          defaultPath: 'LightMusic-readings.txt',
+          filters: [{ name: 'UTF-8', extensions: ['txt'] }]
+        })
+        if (save.canceled || !save.filePath) return ''
+        if (!/\.txt$/i.test(save.filePath))
+          return s.prefs.language === 'en' ? 'Choose a .txt file' : '请选择 .txt 文件'
+        await fs.promises.writeFile(save.filePath, c.dictionary, 'utf8')
+        return s.prefs.language === 'en' ? 'Dictionary exported' : '词典已导出'
+      }
+      case 'saveReadings': {
+        if ((active(s)?.id ?? '') !== c.track)
+          return s.prefs.language === 'en' ? 'Track changed' : '歌曲已切换，请重新编辑'
+        if (!parseReadings(c.dictionary) || !parseReadings(c.corrections))
+          return s.prefs.language === 'en' ? 'Check the reading format' : '请检查读音格式'
+        s.readingDictionary = c.dictionary
+        if (c.track) {
+          if (c.mode === 'auto' && !c.corrections.trim()) lib.readings.delete(c.track)
+          else lib.readings.set(c.track, { mode: c.mode, corrections: c.corrections })
+          s.songReadings = lib.readings.get(c.track)
+        }
+        displayLyrics(s, refresh)
+        refresh()
+        return ''
+      }
+      case 'lyricGraphic':
+        return c.session === s.session && c.revision === s.lyricGraphic ? lyricGraphic() : ''
+      case 'lyricText':
+        return c.session === s.session && s.lines.length ? lyricText() : ''
+      case 'seek':
+        seekInSession(main, c.session, c.time)
+        break
+      case 'effectProfile': {
+        let raw: unknown
+        try {
+          raw = JSON.parse(c.payload)
+        } catch {
+          return 'Invalid effect settings'
+        }
+        const profile = effectProfile(c.mode, raw)
+        if (!profile) return 'Invalid effect settings'
+        if (c.mode === 'tune') {
+          Object.assign(s.prefs, tunePatch(profile))
+          if (c.keywords !== undefined) s.prefs.tuneKeywords = c.keywords
+        }
+        const profiles = { ...s.prefs.foliaProfiles }
+        if (Object.keys(profile).length) profiles[c.mode] = profile
+        else delete profiles[c.mode]
+        s.prefs.foliaProfiles = profiles
+        refresh()
+        return ''
+      }
+      case 'settings': {
+        if (c.patch.historyLimit === 0 && s.prefs.historyLimit && lib.listening.hasData) {
+          const en = s.prefs.language === 'en'
+          const answer = await ask({
+            kind: 'remove',
+            danger: true,
+            title: en ? 'Turn off listening history?' : '关闭播放历史？',
+            description: en
+              ? 'A limit of zero deletes play history and all listening reports. New plays will no longer be recorded.'
+              : '上限设为 0 将删除播放历史和所有年份的听歌报告，并停止记录新的播放。',
+            confirm: en ? 'Clear and turn off' : '清空并关闭'
+          })
+          if (answer !== 'confirm') {
+            refresh()
+            return restoring ? 'Revert cancelled' : ''
+          }
+        }
+        if (restoring && openedSettings !== restoring) return 'Settings session expired'
+        const audioQuality = preferredAudio(s.prefs)
+        const autoUpgrade = s.prefs.autoUpgrade
+        const mode = s.prefs.mode,
+          quality = s.prefs.mvQuality
+        const previousProxy = s.prefs.proxy,
+          oldStyle = s.prefs.style
+        const routing = () =>
+          [
+            s.prefs.output,
+            s.prefs.autoRate ? 0 : s.prefs.rate,
+            s.prefs.depth,
+            s.prefs.nativeDevice,
+            s.prefs.resampleQuality,
+            s.prefs.lowLatency
+          ].join('/')
+        const oldPreference = outputPreference(s.prefs)
+        const oldOutput = routing()
+        const previousSize = s.prefs.windowSize
+        const diskCache = s.prefs.diskCache
+        update(s.prefs, c.patch)
+        if (Object.keys(c.patch).some((key) => Object.hasOwn(desktopDefaults, key))) desktopSettings.sync()
+        if (diskCache && !s.prefs.diskCache) audioCache.clear()
+        if ('streamCacheLimit' in c.patch || 'cacheLimit' in c.patch)
+          audioCache.setLimit(streamLimit(s.prefs))
+        if ('cacheLimit' in c.patch || 'cachePolicy' in c.patch) {
+          if (s.prefs.cachePolicy === 'trim') trimCache(cache, s.prefs.cacheLimit, active(s)?.id)
+        }
+        if (!s.nativeOutput) s.prefs.output = 'browser'
+        if (s.prefs.windowSize !== previousSize) {
+          const main = windows.get('main')
+          if (main && !main.isDestroyed() && !main.isFullScreen()) {
+            if (main.isMaximized()) main.unmaximize()
+            const current = main.getNormalBounds()
+            const area = screen.getDisplayMatching(current).workArea
+            main.setBounds(mainBounds(s.prefs.windowSize, area, current))
+            lib.bounds.main = main.getNormalBounds()
+          }
+        }
+        if (
+          ['miniEdge', 'miniPosition', 'miniWidth', 'miniHide', 'miniHideDelay', 'miniPeekSize', 'miniQueueRows']
+            .some((key) => Object.hasOwn(c.patch, key))
+        )
+          miniDock?.reset()
+        if (!s.prefs.skipFailed) cancelSkip()
+        if (s.prefs.style !== oldStyle)
+          s.styleRecent = [s.prefs.style, ...s.styleRecent.filter((x) => x !== s.prefs.style)].slice(0, 4)
+        if ('searchLimit' in c.patch || 'historyLimit' in c.patch) lib.limitHistory()
+        if ('shadow' in c.patch) for (const w of windows.values()) w.setHasShadow(s.prefs.shadow)
+        if (outputPreference(s.prefs) !== oldPreference) s.deviceMissing = false
+        if (!s.prefs.restoreOutput && s.deviceMissing) {
+          s.prefs[s.prefs.output === 'browser' ? 'device' : 'nativeDevice'] = ''
+          s.deviceMissing = false
+        }
+        if (routing() !== oldOutput) {
+          s.outputFallback = false
+          sink.stop()
+          s.outputInfo = ''
+        }
+        if ('material' in c.patch) material()
+        if ('language' in c.patch) trayActions()
+        if (s.scenes.home && ('blur' in c.patch || 'shade' in c.patch)) {
+          if ('blur' in c.patch) s.scenes.home.blur = s.prefs.blur
+          if ('shade' in c.patch) s.scenes.home.shade = s.prefs.shade
+        }
+        if (restoring) {
+          s.scenes = structuredClone(restoring.scenes)
+          s.wallpaper = restoring.wallpaper
+        }
+        if (previousProxy !== s.prefs.proxy) {
+          proxy(s.prefs.proxy)
+          summaryTask?.control.abort()
+          summaryCache.clear()
+          browseCache.clear()
+        }
+        if (
+          'script' in c.patch ||
+          'romaji' in c.patch ||
+          'furigana' in c.patch ||
+          'traditionalLyric' in c.patch
+        )
+          displayLyrics(s, refresh)
+        if ('recursive' in c.patch || 'minimum' in c.patch) localLibrary?.sync()
+        if (matchFields.some(field => field in c.patch)) localLibrary?.fill.stop()
+        if ('onlineLyrics' in c.patch || 'localLyricsPriority' in c.patch) {
+          const current = lib.data[active(s)?.id ?? '']
+          if (current?.path) loadSongLyrics(current)
+        }
+        if (c.patch.theme) applyTheme(s.prefs.theme)
+        if ('concurrency' in c.patch) downloads.pump()
+        if (!mePlayer && audioQuality !== preferredAudio(s.prefs) && active(s)?.source && !active(s)?.video) {
+          // Reopen the same recording, including any manually selected replacement.
+          cancelSourceMenu()
+          cancelSkip()
+          lookup?.abort()
+          sink.stop()
+          s.outputInfo = ''
+          s.handoff = undefined
+          playbackLevel = undefined
+          s.actualQuality = undefined
+          s.embeddedSource = undefined
+          s.lxPlayback = undefined
+          s.stopping = false
+          s.pcmSession = undefined
+          s.session++
+          s.deferred = !s.playing
+        }
+        if (autoUpgrade !== s.prefs.autoUpgrade) {
+          upgradeTask?.abort()
+          checkedSession = -1
+          checkPlaybackQuality()
+        }
+        if (quality !== s.prefs.mvQuality && active(s)?.video && active(s)?.source) {
+          select(s.current, s.playing, s.time)
+          // Explicit quality changes must reload the paused video to preserve its frame.
+          s.deferred = false
+        }
+        if (mode !== s.prefs.mode) order.reset(s.current)
+        if (
+          ['lock', 'deskTop', 'deskMode', 'deskSize', 'deskTitle', 'deskAlign'].some(
+            (key) => key in c.patch
+          )
+        )
+          desktopDock?.sync()
+        windows.get('mini')?.setAlwaysOnTop(!backgroundTest && s.prefs.miniTop)
+        break
+      }
+      case 'undo':
+        if (previous) {
+          s.queue = previous
+          previous = undefined
+        }
+        break
+      case 'reverse':
+        checkpoint()
+        s.queue.reverse()
+        break
+      case 'clear':
+        checkpoint()
+        s.queue = []
+        break
+      case 'dedupe': {
+        checkpoint()
+        const seen = new Map<string, string>()
+        for (const e of s.queue) if (!seen.has(e.id) || e.key === s.current) seen.set(e.id, e.key)
+        s.queue = s.queue.filter((e) => seen.get(e.id) === e.key)
+        break
+      }
+      case 'clearHistory': {
+        const old = new Set(s.history)
+        if (!(await confirmClear(s.prefs.language === 'en' ? 'play history' : '播放历史', old.size, lib.listening.hasData))) return ''
+        lib.listening.clear()
+        s.history = s.history.filter((id) => !old.has(id))
+        break
+      }
+      case 'forgetSearch':
+        if (!isLookup(c.kind)) return ''
+        if(c.kind==='music')s.searches=s.searches.filter(x=>x!==c.term)
+        else s.catalogSearches[c.kind]=(s.catalogSearches[c.kind]||[]).filter(x=>x!==c.term)
+        break
+      case 'clearSection': {
+        if (!sections.includes(c.id)) return ''
+        const old = new Set(s.catalogSearches[c.id])
+        const labels: Record<string, [string, string]> = {
+          playlist: ['歌单', 'playlist'], artist: ['歌手', 'artist'], album: ['专辑', 'album'],
+          radio: ['电台', 'radio'], user: ['用户', 'user'], mv: ['MV', 'MV'],
+          lyricSearch: ['歌词', 'lyric'], programSearch: ['节目', 'show']
+        }
+        const name = labels[c.id]
+        if (!name || !(await confirmClear(s.prefs.language === 'en'
+          ? name[1] + ' search history' : name[0] + '搜索历史', old.size))) return ''
+        s.catalogSearches[c.id] = (s.catalogSearches[c.id] || []).filter((q) => !old.has(q))
+        break
+      }
+      case 'rememberSource':
+        if (
+          ['music', 'discover', ...sections].includes(c.id) &&
+          c.name &&
+          (c.name === 'ALL' || sourceManifest(c.name))
+        )
+          s.sourceMemory[c.id] = c.name
+        break
+      case 'starStyle':
+        if (catalog.styles.some((t) => t.id === c.id))
+          s.styleStars = s.styleStars.includes(c.id)
+            ? s.styleStars.filter((v) => v !== c.id)
+            : [c.id, ...s.styleStars]
+        break
+      case 'clearSearch': {
+        const old = new Set(s.searches)
+        if (!(await confirmClear(s.prefs.language === 'en' ? 'song search history' : '歌曲搜索历史', old.size))) return ''
+        s.searches = s.searches.filter((q) => !old.has(q))
+        break
+      }
+      case 'saveImage': {
+        const url = new URL(c.src)
+        const key = decodeURIComponent(url.pathname.slice(1))
+        if (!key || /[\/\\\0]/.test(key) || key === '.' || key === '..') return ''
+        if (url.host === 'art' && !art.has(key) && !avatars.has(key) && !galleryArt.has(key))
+          return s.prefs.language === 'en' ? 'Image expired' : '图片已失效'
+        // Match the viewer's full-resolution lookup and its original-size fallback.
+        if (url.host === 'art') url.search = '?large'
+        const response = await net.fetch(url.href, { signal: AbortSignal.timeout(15000) })
+        const bytes = await boundedBytes(response, 32 * 1024 * 1024)
+        // Electron nativeImage cannot decode all browser image formats.
+        // Preserve animated sources, and never infer an extension from the URL.
+        const ext = /^GIF8[79]a$/.test(bytes.toString('latin1', 0, 6)) && bytes.length >= 14
+          ? 'gif'
+          : rasterMime(bytes) === 'image/webp'
+            ? 'webp'
+            : /^ftyp(avi[fs])$/.test(bytes.toString('latin1', 4, 12))
+              ? 'avif'
+              : 'png'
+        let output: Uint8Array = bytes
+        if (ext === 'png') {
+          const img = nativeImage.createFromBuffer(bytes)
+          if (img.isEmpty() || img.getSize().height * img.getSize().width > 35000000) throw Error('image')
+          output = img.toPNG()
+        }
+        const name = ext.toUpperCase()
+        const result = await dialog.showSaveDialog(main, {
+          defaultPath: 'LightMusic.' + ext,
+          filters: [{ name, extensions: [ext] }]
+        })
+        if (result.canceled || !result.filePath) return ''
+        if (extname(result.filePath).toLowerCase() !== '.' + ext)
+          return s.prefs.language === 'en' ? 'Choose a ' + name + ' file' : '请选择 ' + name + ' 文件'
+        await fs.promises.writeFile(result.filePath, output)
+        return s.prefs.language === 'en' ? 'Image saved' : '图片已保存'
+      }
+      case 'libraryPage': {
+        if (s.prefs.rememberLibraryPage) {
+          const nav = libraryPage(c.navigation, s.lists)
+          if (nav) {
+            s.navigation = nav
+            lib.later()
+          }
+        }
+        return ''
+      }
+      case 'motto': {
+        if (!s.prefs.showMotto) return ''
+        try {
+          const response = await fetch('https://v1.hitokoto.cn/?encode=json&lang=cn&c=d&c=i', {
+            signal: AbortSignal.timeout(5000),
+            redirect: 'error',
+            credentials: 'omit'
+          })
+          const row = JSON.parse((await boundedBytes(response, 16384)).toString())
+          const clean = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 240) : '')
+          const quote = clean(row.hitokoto),
+            author = clean(row.from_who),
+            title = clean(row.from)
+          return quote
+            ? [
+                quote,
+                [author, title && title !== author ? '《' + title.replace(/[《》]/g, '') + '》' : ''].join(
+                  ''
+                )
+              ]
+                .filter(Boolean)
+                .join('  ·  ')
+            : ''
+        } catch {
+          return ''
+        }
+      }
+      case 'librarySettings':
+      case 'catalogRules':
+      case 'catalogIgnore':
+      case 'catalogWatch':
+        return localLibrary.command(c, main)
+      case 'catalogRoots': {
+        const before = lib.catalogs
+        const msg = await manageCatalogs(lib, main, cache, c.action, c.id)
+        if (lib.catalogs !== before) localLibrary.sync()
+        refresh()
+        return msg
+      }
+      case 'files':
+      case 'folder':
+        return importFiles(await pickMusic(c.type), c.list)
+      case 'legacyFolder':
+      case 'legacy': {
+        const result = await lib.import(c.type === 'legacyFolder')
+        if (typeof result === 'string') return result
+        const imported = result.importedLists.find((list) => list.ids.some((id) => guideCandidate(s.tracks[id])))
+        s.lastMigration = {
+          revision: (s.lastMigration?.revision ?? 0) + 1,
+          list: imported?.id,
+          target: imported && firstCandidate(imported.ids.map((id) => s.tracks[id]))?.id
+        }
+        localLibrary.fill.stop()
+        localLibrary.sync()
+        restoreCovers()
+        material()
+        if (result.packed) {
+          audioCache.setLimit(streamLimit(s.prefs))
+          if (!s.prefs.diskCache) audioCache.clear()
+          proxy(s.prefs.proxy)
+          interrupted = undefined
+          if (s.desktop) show('desktop')
+          else windows.get('desktop')?.hide()
+          desktopDock?.restore()
+          desktopDock?.sync()
+          desktopSettings.sync()
+          trayActions()
+          for (const [role, w] of windows)
+            if (role === 'mini') {
+              w.setAlwaysOnTop(!backgroundTest && s.prefs.miniTop)
+              miniDock?.reset(fit('mini'))
+            }
+          previous = undefined
+          order.reset('')
+          select(s.current, false, s.time)
+        }
+        refresh()
+        return result.message
+      }
+      case 'exportDisplay':
+      case 'importDisplay': {
+        const en = s.prefs.language === 'en'
+        const filters = [{ name: 'LightMusic Display', extensions: ['json'] }]
+        if (c.type === 'exportDisplay') {
+          const save = await dialog.showSaveDialog(main, { defaultPath: 'LightMusic-display.json', filters })
+          if (save.canceled || !save.filePath) return ''
+          await fs.promises.writeFile(save.filePath, exportDisplay(s.prefs), { mode: 0o600 })
+          return en ? 'Display preferences saved.' : '已保存显示偏好。'
+        }
+        const pick = await dialog.showOpenDialog(main, { properties: ['openFile'], filters })
+        if (pick.canceled || !pick.filePaths[0]) return ''
+        let changes
+        try {
+          changes = displayChanges(await readDisplay(pick.filePaths[0]), s.prefs)
+        } catch {
+          return en ? 'Choose a valid LightMusic display preferences JSON file (up to 4 MiB).'
+            : '请选择有效的轻音显示偏好 JSON 文件，最大 4 MiB。'
+        }
+        const { patch, counts } = changes
+        if (!Object.keys(patch).length) return en ? 'Your display preferences already match.' : '显示偏好没有变化。'
+        const answer = await ask({
+          kind: 'settings',
+          title: en ? 'Apply display preferences?' : '应用显示偏好？',
+          description: en
+            ? `Changes to appearance · ${counts.appearance}, lyrics · ${counts.lyrics}, spectrum · ${counts.spectrum}. Your library, accounts and audio output will stay the same. Use Revert before closing Settings to undo.`
+            : `将更改外观 ${counts.appearance} 项、歌词 ${counts.lyrics} 项、频谱 ${counts.spectrum} 项。保留曲库、账号与音频输出。关闭设置前可用「还原设置」撤销。`,
+          confirm: en ? 'Apply' : '应用'
+        })
+        if (answer !== 'confirm') return ''
+        await command({ type: 'settings', patch })
+        return en ? 'Display preferences applied.' : '已应用显示偏好。'
+      }
+      case 'backup':
+        if (!(await lib.export())) return ''
+        return s.prefs.language === 'en' ? 'Playlist backup saved.' : '已保存列表备份。'
+      case 'streamMetrics':
+        return JSON.stringify({ ...audioCache.metrics(), outputOpenings: sink.openings })
+      case 'chooseCacheFolder':
+      case 'defaultCacheFolder':
+      case 'cacheLocation': {
+        if (c.type === 'chooseCacheFolder') {
+          const result = await dialog.showOpenDialog(main, {
+            properties: ['openDirectory', 'createDirectory']
+          })
+          if (!result.canceled && result.filePaths[0]) location.choose(result.filePaths[0])
+        } else if (c.type === 'defaultCacheFolder') location.choose('')
+        return JSON.stringify(location.info())
+      }
+      case 'openCacheFolder':
+        return (await shell.openPath(cache)) ? 'error' : ''
+      case 'storageReport': {
+        const [media, web, copies] = await Promise.all([
+          inspectMedia(cache, cacheProtection()).catch(() => null),
+          main.webContents.session.getCacheSize().catch(() => null),
+          libraryCopies(profile)
+        ])
+        return JSON.stringify({
+          media, web, copies, checked: Date.now(), queries: queryCounts(),
+          analysis: analysisRecords(lib.data, s, active(s)?.id)
+        } satisfies StorageReport)
+      }
+      case 'clearStorage': {
+        if (cleaningStorage) return 'busy'
+        cleaningStorage = true
+        try {
+          const { scope } = c
+          const en = s.prefs.language === 'en'
+          const label = storageLabels[scope][en ? 1 : 0]
+          const answer = await ask({
+            kind: 'settings',
+            title: en ? 'Clear ' + label.toLowerCase() + '?' : '清理' + label + '？',
+            description: scope === 'analysis'
+              ? (en ? 'Remove unused track and album measurements. Keep playing tracks, applied loudness targets, markers and tags.'
+                : '删除未使用的单曲与专辑分析。保留当前曲目、已应用响度目标的分析、标记和原始标签。')
+              : scope === 'all'
+                ? (en ? 'Clear eligible audio, unused artwork, web resources and cached queries. Keep music, downloads, analysis, history and backups.'
+                  : '清理可释放的转码和在线音频、闲置封面、网络资源和查询结果。保留原曲、下载、音频分析、历史及备份。')
+                : (en ? 'Only this category will be cleared. Music, downloads, history and backups are kept.'
+                  : '仅清理这一类缓存。保留原曲、下载文件、历史和备份。'),
+            confirm: en ? 'Clear' : '清理'
+          })
+          if (answer !== 'confirm') return ''
+          const result: CleanupResult = { bytes: 0, files: 0, records: 0, failed: 0, web: false }
+          if (scope === 'analysis') {
+            result.records = analysisRecords(lib.data, s, active(s)?.id, true).removable
+            if (result.records) refresh()
+          }
+          if (scope === 'queries' || scope === 'all') result.records = clearQueries()
+          if (scope === 'all' || scope === 'pcm' || scope === 'images' || scope === 'streams') {
+            try {
+              await inspectMedia(cache, cacheProtection(), { scope, result })
+            } catch {
+              result.failed++
+            }
+          }
+          if (scope === 'web' || scope === 'all') {
+            try {
+              await main.webContents.session.clearCache()
+              result.web = true
+            } catch {
+              result.failed++
+            }
+          }
+          return JSON.stringify(result)
+        } finally {
+          cleaningStorage = false
+        }
+      }
+      case 'cacheUsage':
+        return JSON.stringify(await cacheUsage(cache))
+      case 'clearCache': {
+        const en = s.prefs.language === 'en'
+        const answer = await ask({
+          kind: 'settings',
+          title: en ? 'Clear cache?' : '清理缓存？',
+          description: en ? 'Remove cached transcodes, online audio and search results. Downloads and original files are kept.'
+            : '将清理转码、在线音频和查询缓存，保留下载文件和本地原文件。',
+          confirm: en ? 'Clear cache' : '清理缓存'
+        })
+        if (answer !== 'confirm') return ''
+        clearQueries()
+        const freed = audioCache.clear() + trimCache(cache, 0, active(s)?.id)
+        return (s.prefs.language === 'en' ? 'Cleared ' : '已清理 ') + (freed / 1048576).toFixed(1) + ' MiB'
+      }
+      case 'searchWebsite': {
+        const target = c.source === 'HK'
+          ? 'https://haokan.baidu.com/web/search/page?query='
+          : 'https://www.yinyuetai.com/search?keyword='
+        await shell.openExternal(target + encodeURIComponent(c.term))
+        return ''
+      }
+      case 'aboutLink': {
+        const project = 'https://github.com/AffectionParadise/LightMusic-Next'
+        const links = {
+          project,
+          issues: project + '/issues',
+          java: 'https://github.com/AffectionParadise/LightMusic',
+          license: project + '/blob/main/LICENSE',
+          notices: project + '/blob/main/resources/legal/NOTICE.md',
+          guide: project + '/blob/main/' + (s.prefs.language === 'en' ? 'README.en.md' : 'README.md')
+        }
+        await shell.openExternal(links[c.target])
+        return ''
+      }
+      case 'fontList':
+        return JSON.stringify(await fontList(profile))
+      case 'fontSystem':
+        return JSON.stringify(await installedFamilies())
+      case 'fontImport':
+        return JSON.stringify(await importFonts(main, profile, s.prefs.language === 'en'))
+      case 'fontDelete': {
+        await removeFont(profile, c.id)
+        if (s.prefs.uiFont === 'file:' + c.id) s.prefs.uiFont = 'system'
+        if (s.prefs.lyricFont === 'file:' + c.id) s.prefs.lyricFont = 'inherit'
+        break
+      }
+      case 'lxExport':
+        return configureLx(c, main, profile, s)
+      case 'lxVerify':
+      case 'lxSelect':
+      case 'lxDelete':
+      case 'lxImportUrl':
+      case 'lxImport':
+      case 'lxRemove':
+      case 'lxToggle': {
+        const before = s.lxSources?.find((x) => x.enabled)?.id
+        const message = await configureLx(c, main, profile, s)
+        const after = s.lxSources?.find((x) => x.enabled)?.id
+        if (before !== after) {
+          audioCache.clear()
+          const track = active(s)
+          if (s.current && track?.source && !lib.data[track.id]?.path && !track.video)
+            select(s.current, s.playing, s.time)
+        }
+        refresh()
+        return message
+      }
+      case 'openLyrics': {
+        const session = s.session
+        if (!active(s)) return ''
+        const pick = await dialog.showOpenDialog(main, {
+          properties: ['openFile'],
+          filters: [{ name: 'Lyrics', extensions: [...new Set([...songFileExtensions, ...readableLyrics])] }]
+        })
+        if (!pick.filePaths[0] || session !== s.session) return ''
+        const data = await readLyrics(pick.filePaths[0]).catch(() => null)
+        if (session !== s.session) return ''
+        if (!data) return s.prefs.language === 'en' ? 'Cannot read this lyrics file' : '无法读取此歌词文件'
+        lyricRequest?.abort()
+        manualLyricSession = session
+        displayLyrics(s, refresh, data)
+        refresh()
+        return ''
+      }
+      case 'home':
+        return home.run(
+          c,
+          main,
+          lib.data,
+          () => {
+            s.home = home.view
+            refresh()
+          },
+          addHomeRecording,
+          s.prefs.language === 'en',
+          (id, time) => {
+            if (active(s)?.id === id) seekInSession(main, s.session, time)
+          }
+        )
+      case 'podcast': {
+        let added=false
+        const en=s.prefs.language==='en'
+        try{
+          await podcasts.run(c.action,c.id,()=>{
+            s.podcasts=podcasts.view()
+            refresh()
+          },async(path,title,artist,signal,sha256)=>{
+            const [track]=await scan([path],{...s.prefs,minimum:0,recursive:false},cache)
+            signal.throwIfAborted()
+            const list=s.lists.find(l=>l.id==='local')
+            if(!track||!list||!(track.duration>0))throw Error('Invalid episode')
+            track.episodeReceipt=sha256?{sha256}:lib.data[track.id]?.episodeReceipt
+            track.title=title
+            track.artist=artist
+            track.album=artist
+            lib.add([track])
+            list.ids=appendUnique(list.ids,[track.id])
+            added=true
+          })
+          return added?(en?'Added to local music':'已下载到本地音乐'):''
+        }catch(err){
+          return podcastFailure(c.action, err, en)
+        }
+      }
+      case 'updates':
+        await checkUpdate(main, root, profile, s.prefs.language === 'en', (message) => {
+          s.updateMessage = message
+          refresh()
+        })
+        return ''
+      case 'picture': {
+        if (c.name) {
+          const old = s.designs.find((x) => x.name === c.name)
+          if (old && (!(await confirmPreset(old.name, true, !!c.value)) || !s.designs.includes(old))) return ''
+          s.designs = s.designs.filter((x) => x.name !== c.name)
+          if (c.value) s.designs = [{ name: c.name, value: c.value }, ...s.designs].slice(0, 48)
+        } else if (c.value) s.scenes[c.key] = c.value
+        else delete s.scenes[c.key]
+        break
+      }
+      case 'wallpaper': {
+        if (!scenes.includes(c.id as Scene)) break
+        const r = await dialog.showOpenDialog(main, {
+          properties: ['openFile'],
+          filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
+        })
+        const file = r.filePaths[0]
+        if (!file) return ''
+        if ((await fs.promises.stat(file)).size > 33554432) throw Error()
+        const image = nativeImage.createFromPath(file),
+          size = image.getSize()
+        if (image.isEmpty() || size.width * size.height > 35000000) throw Error()
+        const path = join(profile, 'themes')
+        await fs.promises.mkdir(path, { recursive: true })
+        const name = crypto.randomUUID() + '.png'
+        await fs.promises.writeFile(join(path, name), image.toPNG(), { flag: 'wx' })
+        s.wallpaper = name
+        const key = c.id as Scene
+        s.scenes[key] = { ...(s.scenes[key] || s.scenes.home || picture), source: 'custom', image: name }
+        break
+      }
+      case 'checkFiles': {
+        const en = s.prefs.language === 'en'
+        const list = s.lists.find((l) => l.id === (c.list || 'local'))
+        if (!list) return en ? 'Playlist unavailable' : '歌单不可用'
+        const items = [...new Set(list.ids)].map((id) => lib.data[id]).filter((t) => t?.path)
+        if (!items.length) return en ? 'No local files to check' : '歌单中没有可检查的本地文件'
+        const bad = await audit(items)
+        for (const t of items) if (lib.data[t.id] === t) s.tracks[t.id] = publicInfo(t)
+        refresh()
+        if (!bad.length) return en ? 'All files are accessible' : '所有本地文件均可访问'
+        const canRelink=items.some(t=>t.missing&&t.fingerprint&&!t.remote)
+        const result = await ask({
+          kind: 'warning',
+          title: en ? bad.length + ' files are unavailable' : bad.length + ' 个文件无法访问',
+          description: en ? 'The library entries are kept.' : '曲库中仍保留这些记录。',
+          items: bad.map((title) => ({ title })),
+          confirm: canRelink ? (en ? 'Find moved files' : '重新关联文件') : undefined
+        })
+        if (!canRelink || result !== 'confirm') return ''
+        const {filePaths}=await dialog.showOpenDialog(main,{properties:['openDirectory']})
+        if(!filePaths[0])return ''
+        const scanned=await scan(filePaths,{...s.prefs,recursive:true,minimum:0},cache)
+        const pairs=relocationCandidates(items,scanned).filter(({to})=>!lib.data[to.id]).slice(0,20)
+        if(!pairs.length)return en?'No unambiguous matches':'没有唯一匹配的文件'
+        const decision = await ask({
+          kind: 'link',
+          title: en ? 'Relink matching files?' : '重新关联匹配的文件？',
+          description: en ? 'Review each sampled match. Only library paths will change.' : '请核对抽样匹配的原路径和新路径。仅更新曲库记录。',
+          items: pairs.map(({ from, to }) => ({ title: from.path!, detail: '→ ' + to.path })),
+          confirm: en ? 'Relink' : '确认关联'
+        })
+        if (decision !== 'confirm') return ''
+        let changed=0
+        for(const {from,to} of pairs){
+          const check=await fingerprint(to.path!).catch(()=>undefined)
+          if(!check||check.sample!==from.fingerprint?.sample||fs.existsSync(from.path!)||lib.data[from.id]!==from||lib.data[to.id]||!from.missing)continue
+          const replace=(id:string)=>id===from.id?to.id:id
+          to.playbackNotes=from.playbackNotes
+          to.chapters=from.chapters??to.chapters
+          const rules=lib.readings.get(from.id)
+          if(rules){lib.readings.set(to.id,rules);lib.readings.delete(from.id)}
+          lib.add([to])
+          for(const entry of s.lists)entry.ids=entry.ids.map(replace)
+          s.history=s.history.map(replace)
+          lib.listening.relink(from.id, to.id)
+          s.queue=s.queue.map(entry=>({...entry,id:replace(entry.id)}))
+          previous=previous?.map(entry=>({...entry,id:replace(entry.id)}))
+          delete lib.data[from.id]
+          delete s.tracks[from.id]
+          if(active(s)?.id===to.id)select(s.current,false,s.time)
+          changed++
+        }
+        refresh()
+        return en?'Relinked '+changed+' files':'已重新关联 '+changed+' 个文件'
+      }
+      case 'restore': {
+        const result = await lib.restore()
+        if (result === 'restart') {
+          exiting = true
+          app.relaunch()
+          app.exit(0)
+        }
+        return result
+      }
+      case 'create':
+        if (c.name?.trim())
+          s.lists.push({
+            id: crypto.randomUUID(),
+            title: c.name.trim().slice(0, 100),
+            ids: c.fromQueue ? s.queue.map(entry=>entry.id) : [],
+            kind: 'local'
+          })
+        break
+      case 'rename': {
+        const l = s.lists.find((x) => x.id === c.id)
+        if (l && c.name?.trim()) l.title = c.name.trim().slice(0, 100)
+        break
+      }
+      case 'delete':
+        if (!['local', 'liked'].includes(c.id)) s.lists = s.lists.filter((l) => l.id !== c.id)
+        break
+      case 'reveal': {
+        const t = lib.data[c.id]
+        if (t?.path) shell.showItemInFolder(t.path)
+        break
+      }
+      case 'convert':
+        await convert(root, cache, lib.data[c.id])
+        if (s.prefs.cachePolicy === 'trim') trimCache(cache, s.prefs.cacheLimit, c.id)
+        return ''
+      case 'sourcePage': {
+        const item = lib.data[c.id]
+        const entry = entities.get(c.id)
+        const url = item
+          ? await sourcePage(item, AbortSignal.timeout(8000)).catch(() => undefined)
+          : entry && entityPage(entry)
+        if (url) await shell.openExternal(url)
+        else return '无可用的来源页面'
+        return ''
+      }
+      case 'downloadLyric':
+        downloads.add(c.id, 'lyrics')
+        break
+      case 'playDownload': {
+        const request = downloadRequest,
+          session = s.session
+        const path = await downloads.completed(c.id)
+        const unavailable =
+          s.prefs.language === 'en' ? 'Download moved or unavailable' : '下载文件已移走或不可用'
+        if (!path || isLyricFormat(extname(path).slice(1).toLowerCase())) return unavailable
+        const [local] = await scan([path], { ...s.prefs, recursive: false, minimum: 0 }, cache)
+        if (request !== downloadRequest || session !== s.session) return ''
+        if (
+          !local ||
+          lib.published[c.id] !== path ||
+          !local.path ||
+          local.path.toLowerCase() !== path.toLowerCase()
+        )
+          return unavailable
+        lib.add([local])
+        return command({ type: 'play', ids: [local.id], session, doubleClick: true }, true)
+      }
+      case 'relinkFolder':
+        return downloads.relink()
+      case 'relinkDownload':
+        return downloads.relink(c.id)
+      case 'showDownload':
+        return downloads.reveal(c.id)
+      case 'downloadAlternative':
+        downloads.add(c.id, 'music', true)
+        break
+      case 'download':
+        downloads.add(c.id)
+        break
+      case 'retry':
+        downloads.retry(c.id)
+        break
+      case 'cancel':
+        downloads.stop(c.id)
+        break
+      case 'favorite': {
+        const item = entities.get(c.key)
+        if (item) {
+          const index = s.favorites.findIndex((x) => entityKey(x) === entityKey(item))
+          if (index >= 0) s.favorites.splice(index, 1)
+          else s.favorites.unshift(item)
+        }
+        break
+      }
+      case 'themeFolder': {
+        const result = await loadThemeFolders(join(profile, 'themes'))
+        if (!result) return ''
+        s.themes.push(...result.themes)
+        if (result.themes[0]) applyTheme(result.themes[0].id)
+        refresh()
+        return s.prefs.language === 'en'
+          ? 'Imported ' + result.themes.length + ', skipped ' + result.skipped
+          : '导入 ' + result.themes.length + ' 个主题，跳过 ' + result.skipped + ' 个'
+      }
+      case 'importTheme': {
+        const theme = await loadTheme(join(profile, 'themes'))
+        if (theme) {
+          s.themes.push(theme)
+          applyTheme(theme.id)
+        }
+        break
+      }
+      case 'exportFolder':
+      case 'exportTheme': {
+        const theme = [...catalog.themes, ...s.themes].find((x) => x.id === s.prefs.theme)
+        if (theme) await saveTheme(root, join(profile, 'themes'), theme, c.type === 'exportFolder')
+        break
+      }
+      case 'saveEffect': {
+        const name = c.id.trim().slice(0, 40)
+        if (!name) break
+        const old = s.presets.find((p) => p.name === name)
+        if (old && (!(await confirmPreset(name, false, true)) || !s.presets.includes(old))) return ''
+        const values = Object.fromEntries(
+          Object.keys(sound).map((k) => [k, Reflect.get(s.prefs, k)])
+        ) as typeof sound
+        s.presets = [{ name, values }, ...s.presets.filter((x) => x.name !== name)].slice(0, 60)
+        break
+      }
+      case 'dropEffect': {
+        const old = s.presets.find((p) => p.name === c.id)
+        if (old && (await confirmPreset(old.name, false, false))) s.presets = s.presets.filter((p) => p !== old)
+        break
+      }
+      case 'copyTheme': {
+        const base = [...catalog.themes, ...s.themes].find((x) => x.id === c.id)
+        if (!base) return '主题已失效'
+        const id = crypto.randomUUID()
+        const { accent, textPrimary, lyricHighlight, spectrum } = c
+        s.themes.push({
+          id,
+          zh: c.name,
+          en: c.name,
+          colors: { ...base.colors, accent, textPrimary, lyricHighlight, spectrum },
+          mode: c.mode,
+          background: c.background,
+          image: c.image ? base.image : ''
+        })
+        applyTheme(id)
+        break
+      }
+      case 'starTheme': {
+        if ([...catalog.themes, ...s.themes].some((x) => x.id === c.id))
+          s.themeStars = s.themeStars.includes(c.id)
+            ? s.themeStars.filter((i) => i !== c.id)
+            : [c.id, ...s.themeStars]
+        break
+      }
+      case 'archiveTheme': {
+        if (s.themes.some((x) => x.id === c.id)) {
+          s.themeArchive = s.themeArchive.includes(c.id)
+            ? s.themeArchive.filter((i) => i !== c.id)
+            : [c.id, ...s.themeArchive]
+          if (s.prefs.theme === c.id) applyTheme('default')
+        }
+        break
+      }
+      case 'captionCorrection':
+        return tools.correct(c)
+      case 'albumMeasurement':
+        return tools.albumMeasurement({...c,ids:c.members})
+      case 'measurement':
+        return tools.measurement(c)
+      case 'playbackTools':
+        if(c.action==='beginPractice'){
+          if(c.session===s.session&&!s.playing&&!s.error&&!s.deferred&&!s.stopping&&c.value!=null&&Math.abs(c.value-s.time)<.2)toggle()
+          return ''
+        }
+        return tools.command(c, main)
+      case 'subtitle':
+        return tools.load(main, c.id, c.name)
+      case 'defaultVideoFolder':
+        lib.setDownloadFolders(lib.folder, '')
+        break
+      case 'chooseVideoFolder':
+      case 'chooseFolder': {
+        const result = await dialog.showOpenDialog(main, {
+          properties: ['openDirectory', 'createDirectory']
+        })
+        if (!result.canceled && result.filePaths[0]) {
+          const path = result.filePaths[0]
+          if (c.type === 'chooseFolder') lib.setDownloadFolders(path, lib.videoFolder)
+          else lib.setDownloadFolders(lib.folder, path)
+        }
+        break
+      }
+      case 'recenter':
+        if (s.desktop) desktopDock?.restore(true)
+        break
+      case 'videoFolder':
+      case 'downloadFolder': {
+        const folder = (c.type === 'videoFolder' && lib.videoFolder) || lib.folder
+        await fs.promises.mkdir(folder, { recursive: true })
+        return shell.openPath(folder)
+      }
+      case 'miniMenu':
+        if (s.mini) miniDock?.panel(c.panel, s.queue.length)
+        return ''
+      case 'miniAction': {
+        if (!s.mini) return '不可用'
+        if (c.action === 'quit') return command({ type: 'quit' })
+        const t = active(s)
+        if (!miniActions(t)[c.action]) return '不可用'
+        if (c.action === 'download')
+          return command({ type: 'download', id: t.id })
+        bring()
+        windows.get('main')?.webContents.send('track-tool', c.action)
+        return ''
+      }
+      case 'island':
+        if (island) {
+          island.close()
+          return ''
+        }
+        island = musicIsland({
+          url: base,
+          preload: join(dir, '../preload/island.cjs'),
+          lookup: (song, online, preferred, signal) =>
+            mediaLyrics(song, lib.data, online, preferred, signal, { search, lyrics }),
+          state: () => s,
+          send: command,
+          closed: () => {
+            island = undefined
+            s.island = false
+            if (!exiting) refresh()
+          }
+        }, screen.getDisplayMatching(main.getBounds()))
+        s.island = true
+        break
+      case 'mini':
+      case 'desktop':
+        toggleWindow(c.type)
+        return ''
+      case 'unlock':
+        s.prefs.lock = false
+        desktopDock?.sync()
+        break
+      case 'main':
+        bring()
+        return ''
+      case 'closeChoice':
+        finishClose(c.action, c.remember)
+        return ''
+      case 'close':
+        closeMain()
+        return ''
+      case 'quit':
+        app.quit()
+        return ''
+      case 'fullscreen':
+        desktopSettings.fullscreen(main)
+        return ''
+      case 'wallpaperMode': {
+        if (s.windowing?.wallpaper === 'unsupported') return ''
+        if (!s.wallpaperEnabled) {
+          const en = s.prefs.language === 'en'
+          const result = await ask({
+            kind: 'settings',
+            title: en ? 'Enable live wallpaper?' : '开启动态壁纸？',
+            description: en
+              ? 'The current track and lyrics will appear behind desktop icons, including after restart. This may use more power. Turn it off from the tray or Desktop settings.'
+              : '当前歌曲和歌词会显示在桌面图标下方，重启后自动恢复。动态效果会增加耗电，可随时从托盘或桌面设置关闭。',
+            confirm: en ? 'Enable' : '开启壁纸'
+          })
+          if (result !== 'confirm' || exiting) return ''
+          s.wallpaperEnabled = true
+        } else s.wallpaperEnabled = false
+        desktopSettings.sync()
+        trayActions()
+        break
+      }
+      case 'min':
+        desktopSettings.minimize(main)
+        return ''
+      case 'max':
+        if (main.isMaximized()) main.unmaximize()
+        else main.maximize()
+        return ''
+      default:
+        return '操作不可用'
+    }
+  if (s.current && !s.queue.some((e) => e.key === s.current)) select('')
+  refresh()
+  return ''
+}
+function recordListening(position: number, running = true) {
+  if (!running || !s.playing || s.stopping || s.error || !s.prefs.historyLimit) lib.listening.resetClock()
+  else if (lib.listening.tick(s.session, position, s.prefs.speed)) lib.later()
+}
+function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
+  const frame = event.senderFrame
+  if (frame !== event.sender.mainFrame || !frame || frame.url.split('#')[0] !== base.split('#')[0])
+    return false
+  return [...windows].some(([role, w]) => w.webContents === event.sender && (!main || role === 'main'))
+}
+function connect() {
+  const ddc = ddcService(profile, (url, signal) =>
+    net.fetch(url, { signal, credentials: 'omit', redirect: 'error' })
+  )
+  let savingV4a = false
+  ipcMain.handle('export-v4a', async (e, options: unknown) => {
+    if (!trusted(e, true) || savingV4a || !validV4aExport(options)) throw Error('Invalid export')
+    savingV4a = true
+    try {
+      if (options.format === 'folder') {
+        const prefs = structuredClone(s.prefs)
+        const choice = await dialog.showOpenDialog(windows.get('main')!, {
+          properties: ['openDirectory', 'createDirectory']
+        })
+        if (choice.canceled || !choice.filePaths[0]) return false
+        await saveV4aFolder(choice.filePaths[0], options.name, prefs)
+        return true
+      }
+      const { filename, text } = exportV4a(s.prefs, options)
+      const save = await dialog.showSaveDialog(windows.get('main')!, {
+        defaultPath: filename,
+        filters: [{ name: 'ViPER4Android FX', extensions: [options.format] }]
+      })
+      if (save.canceled || !save.filePath) return false
+      if (!save.filePath.toLowerCase().endsWith('.' + options.format)) throw Error()
+      await fs.promises.writeFile(save.filePath, text, { mode: 0o600 })
+      return true
+    } catch {
+      throw Error('ViPER export failed')
+    } finally {
+      savingV4a = false
+    }
+  })
+  ipcMain.handle('device-effects', (e, request: unknown) => {
+    if (!trusted(e, true) || !lib.deviceEffects.handle(s, request)) return false
+    refresh()
+    return true
+  })
+  ipcMain.handle('ddc-library', (e, request: unknown) => {
+    if (!trusted(e, true)) throw Error('Invalid sender')
+    return ddc(request)
+  })
+  ipcMain.handle('integration', (event, action: unknown) => {
+    if (!trusted(event, true)) throw Error('Invalid sender')
+    return connections.run(action)
+  })
+  ipcMain.on('decision-ready', (e) => {
+    if (!trusted(e, true)) return
+    const target = e.sender
+    connectDecisions((request) => {
+      if (request.decision && !exiting) bring()
+      target.send('decision', request)
+    })
+  })
+  ipcMain.on('decision-answer', (e, token, answer) => {
+    if (trusted(e, true)) answerDecision(token, answer)
+  })
+  ipcMain.on('desk-action', (e, event) => {
+    if (trusted(e) && windows.get('desktop')?.webContents === e.sender) desktopDock?.handle(event)
+  })
+  ipcMain.on('probed', (e, id, ok) => {
+    if (trusted(e, true) && pendingProbe && id === pendingProbe.id && typeof ok === 'boolean')
+      pendingProbe.done(ok)
+  })
+  ipcMain.handle('find-sources', (e, session, token, currentOnly) => {
+    if (
+      !trusted(e, true) ||
+      !Number.isSafeInteger(session) ||
+      typeof token !== 'string' ||
+      !token ||
+      token.length > 64
+    )
+      throw Error('Invalid source request')
+    return findSources(session, token, currentOnly === true)
+  })
+  ipcMain.on('audio-warmed', (e, id, ok) => {
+    if (trusted(e, true) && warming && warming.id === id) warming.done(ok === true)
+  })
+  ipcMain.handle('inspect-source', (e, session, token, id) => {
+    const menu = sourceMenu
+    if (
+      !trusted(e, true) ||
+      !menu ||
+      menu.token !== token ||
+      session !== s.session ||
+      session !== menu.session
+    )
+      return
+    const track = menuTrack(menu, id)
+    if (track) return inspectSource(menu, track)
+  })
+  ipcMain.on('cancel-sources', (e, token) => {
+    if (trusted(e, true) && sourceMenu?.token === token) {
+      cancelSourceMenu()
+      checkPlaybackQuality()
+    }
+  })
+  // Renderer notifications can only select the saved endpoint or the system
+  // default. Discard snapshots for a route that the user already changed.
+  ipcMain.on('outputEvent', (e, event, preference) => {
+    if (!trusted(e, true) || preference !== outputPreference(s.prefs)) return
+    const browser = s.prefs.output === 'browser'
+    const key = browser ? 'device' : 'nativeDevice'
+    if (event === 'failed' && !browser) return fallbackOutput()
+    if (event === 'missing' || event === 'restored') {
+      const missing = event === 'missing'
+      if (!s.prefs[key] || !!s.deviceMissing === missing) return
+      s.deviceMissing = missing
+      if (missing) pauseLostOutput()
+      if (missing && !s.prefs.restoreOutput) {
+        s.prefs[key] = ''
+        s.deviceMissing = false
+      }
+    } else if (event === 'default') {
+      if (browser || (s.prefs[key] && !s.deviceMissing)) return
+    } else if (event !== 'retry' || !s.outputFallback || browser) return
+    if (!browser) {
+      sink.stop()
+      s.outputInfo = ''
+      s.outputFallback = false
+    }
+    refresh()
+  })
+  ipcMain.handle('endpoints', (e) => (trusted(e, true) ? endpoints() : []))
+  ipcMain.handle('captions', (e, revision) =>
+    trusted(e, true) && Number.isSafeInteger(revision) ? tools.get(revision) : []
+  )
+  ipcMain.handle('initial', (e) => (trusted(e) ? s : undefined))
+  ipcMain.on('diagnostic-heap', (e, id, bytes) => {
+    if (trusted(e, true)) recorder.heap(id, bytes)
+  })
+  ipcMain.handle('developer-recording', async (e, kind, action, after) => {
+    if (!trusted(e, true) || (kind !== 'memory' && kind !== 'runtime') ||
+        !Number.isSafeInteger(after) || after < 0) throw Error('Invalid recording request')
+    if (action === 'clear') recorder.clear(kind)
+    else if (action === 'folder') {
+      const folder = await recorder.folder(kind)
+      if (await shell.openPath(folder)) throw Error('Cannot open log folder')
+    } else if (action !== 'read') throw Error('Invalid recording action')
+    return recorder.read(kind, after)
+  })
+  ipcMain.handle('developer-info', (e): DeveloperInfo => {
+    if (!trusted(e, true)) throw Error('窗口不可用')
+    const has = (file: string) => fs.existsSync(join(root, file))
+    const win = process.platform === 'win32'
+    return {
+      version: app.getVersion(),
+      packaged: app.isPackaged,
+      platform: process.platform,
+      arch: process.arch,
+      electron: process.versions.electron,
+      chrome: process.versions.chrome,
+      node: process.versions.node,
+      resources: {
+        icons: has('logo.png') && (!win || has('logo.ico')),
+        themes: catalog.themes.every((theme) => !theme.image || has('theme/images/' + theme.image)),
+        updater: has('update.json') && has('update.cjs'),
+        captions: captionsAvailable(),
+        dictionary: fs.existsSync(join(app.getAppPath(), 'node_modules/kuromoji/dict/base.dat.gz')),
+        ...(win ? { gstreamer: has('gstreamer/bin/gst-launch-1.0.exe') } : {})
+      }
+    }
+  })
+  ipcMain.handle('open-developer-tools', (e) => {
+    if (!trusted(e, true)) throw Error('窗口不可用')
+    if (e.sender.isDevToolsOpened()) e.sender.devToolsWebContents?.focus()
+    else e.sender.openDevTools({ mode: 'detach' })
+  })
+  ipcMain.handle('listening-report', (e, query) => {
+    if (!trusted(e, true) || !validQuery(query)) throw Error('Invalid report request')
+    return lib.listening.report(query)
+  })
+  ipcMain.handle('listening-poster', async (e, range, data) => {
+    if (!trusted(e, true) || !validQuery(range) || typeof range==='number' || range.kind!=='custom' || !(data instanceof Uint8Array) ||
+        data.length > 8 * 1024 * 1024 || data.length < 24) throw Error('Invalid poster request')
+    const bytes = Buffer.from(data)
+    if (bytes.toString('hex', 0, 8) !== '89504e470d0a1a0a' ||
+        bytes.readUInt32BE(16) !== 1200 || bytes.readUInt32BE(20) !== 1600) throw Error('Invalid poster')
+    const { canceled, filePath } = await dialog.showSaveDialog(windows.get('main')!, {
+      defaultPath: 'LightMusic-' + isoDay(range.day) + (range.end===range.day?'':'_'+isoDay(range.end)) + '.png',
+      filters: [{ name: 'PNG', extensions: ['png'] }]
+    })
+    if (canceled || !filePath) return false
+    if (!/\.png$/i.test(filePath)) throw Error('Invalid file type')
+    await fs.promises.writeFile(filePath, bytes)
+    return true
+  })
+  ipcMain.handle('command', async (e, c) => {
+    if (!trusted(e) || !c || typeof c.type !== 'string') return '无效操作'
+    if (
+      !trusted(e, true) &&
+      ![
+        'toggle',
+        'previous',
+        'next',
+        'desktop',
+        'mini',
+        'main',
+        'like',
+        'seek',
+        'settings',
+        'unlock',
+        ...(windows.get('mini')?.webContents === e.sender ? ['select', 'miniMenu', 'miniAction'] : [])
+      ].includes(c.type)
+    )
+      return '不可用'
+    const parsed = commandSchema.safeParse(c)
+    if (!parsed.success) return '参数不正确'
+    try {
+      return await command(parsed.data as Command)
+    } catch {
+      return '操作失败，请检查文件格式与权限'
+    }
+  })
+  ipcMain.handle('sheets', (e, id, preview) => {
+    if (!trusted(e, true) || typeof id !== 'string' || !Object.hasOwn(lib.data, id)) throw Error()
+    return sheets(
+      lib.data[id],
+      z
+        .string()
+        .regex(/^\d{1,24}$/)
+        .optional()
+        .parse(preview)
+    )
+  })
+  ipcMain.handle('readTags', (e, ids) => {
+    if (!trusted(e, true)) throw Error()
+    return readTags(lib, z.array(z.string().max(512)).min(1).max(5000).parse(ids))
+  })
+  ipcMain.handle('guide-import', async (event, source: unknown): Promise<ImportOutcome> => {
+    if (!trusted(event, true)) throw Error('Invalid sender')
+    const input = guideImportSchema.parse(source)
+    try {
+      return await addFiles(Array.isArray(input) ? input : await pickMusic(input))
+    } catch {
+      return { kind: 'failed' }
+    }
+  })
+  ipcMain.handle('drop', (e, files, list) =>
+    trusted(e, true)
+      ? importFiles(
+          z.array(z.string().max(32768)).max(20000).parse(files),
+          z.string().max(512).optional().parse(list)
+        )
+      : ''
+  )
+  ipcMain.handle('recommendation-tags', (e, kind, source, force) => {
+    if (!trusted(e, true)) throw Error('窗口不可用')
+    return tagOptions(
+      z.enum(kinds).parse(kind),
+      z.enum(['ALL', ...installedSources]).parse(source),
+      force === true
+    )
+  })
+  // Collection information and its track list have independent requests, retries and lifetimes.
+  for (const detailKind of ['playlist', 'artist', 'radio', 'user', 'rank'] as const) {
+    ipcMain.on('cancel-' + detailKind + '-info', (e, source, id) => {
+      if (!trusted(e, true) || typeof source !== 'string' || typeof id !== 'string') return
+      if (summaryTask?.key === entityKey({ kind: detailKind, source, id })) summaryTask.control.abort()
+    })
+    ipcMain.handle(detailKind + '-info', async (e, source, id, force = false) => {
+      if (
+        !trusted(e, true) ||
+        typeof source !== 'string' ||
+        typeof id !== 'string' ||
+        typeof force !== 'boolean' ||
+        !(detailKind === 'rank'
+          ? /^[\w-]{1,120}$/.test(id) && sourceManifest(source)?.browse.includes('rank')
+          : detailKind === 'user'
+            ? validUserId(source, id)
+            : detailKind === 'artist'
+              ? validArtistId(source, id) && source !== 'DB'
+              : detailKind === 'radio'
+                ? source !== 'DB' && validRadioId(source, id)
+                : validPlaylistId(source, id))
+      )
+        throw Error('invalid ' + detailKind)
+      const key = entityKey({ kind: detailKind, source, id })
+      summaryTask?.control.abort()
+      const previous =
+        entities.get(key) || s.favorites.find((item) => entityKey(item) === key) || commentAuthors.get(key)
+      const hit = !force && recentSummary(key)
+      if (hit) return catalogueSummary(hit, previous)
+      const control = new AbortController()
+      summaryTask = { control, key }
+      const signal = AbortSignal.any([control.signal, AbortSignal.timeout(9000)])
+      try {
+        if (detailKind === 'rank') {
+          // Most providers only publish chart metadata in their directory.
+          const item =
+            (!force && previous) ||
+            (await browse('rank', '', 1, signal, source, force)).items.find(
+              (entry) => entry.kind === 'rank' && entityKey(entry) === key
+            )
+          signal.throwIfAborted()
+          if (!item) return previous ? { item: previous, tags: [], partial: true } : undefined
+          return catalogueSummary({ item, tags: [], tracks: item.trackCount }, previous)
+        }
+        const value =
+          detailKind === 'user'
+            ? await userInfo(source, id, signal, previous)
+            : detailKind === 'artist'
+              ? await artistInfo(source, id, signal)
+              : detailKind === 'radio'
+                ? await radioInfo(source, id, signal)
+                : await playlistInfo(source, id, signal)
+        signal.throwIfAborted()
+        cacheSummary(value)
+        return catalogueSummary(value, previous)
+      } catch {
+        if (control.signal.aborted || !previous) return
+        cover(previous)
+        return { item: previous, tags: [], partial: true }
+      } finally {
+        if (summaryTask?.control === control) summaryTask = undefined
+      }
+    })
+  }
+  ipcMain.handle('discover', async (e, kind, term, page, rawSource = 'NC', retry = false, options = {}) => {
+    const source = z.enum(['ALL', ...installedSources]).parse(rawSource)
+    const countOnly = kind === 'comments' && page === 1 && options?.commentCountOnly === true
+    if (!trusted(e, true)) {
+      // The mini player can only read the total for the currently playing resource.
+      const track = active(s)
+      if (
+        !countOnly ||
+        !trusted(e) ||
+        !s.mini ||
+        windows.get('mini')?.webContents !== e.sender ||
+        !track ||
+        !canComment(track) ||
+        source !== commentSource(track) ||
+        term !== commentTerm(track, false)
+      )
+        throw Error('窗口不可用')
+    }
+    if (['suggest', 'trends', 'comments'].includes(kind)) {
+      const query = z.string().max(200).parse(term)
+      const index = z.number().int().min(1).max(500).parse(page)
+      const data =
+        kind === 'comments'
+          ? await commentPage(source, query, index)
+          : await browse(z.enum(kinds).parse(kind), query, index, AbortSignal.timeout(6500), source)
+      if (countOnly) return { items: [], songs: [], total: data.total }
+      return data.threads ? { ...data, threads: prepareAvatars(data.threads, data.commentSource || source) } : data
+    }
+    if (kind === 'programSearch' && typeof term === 'string') {
+      const direct = programInput(term, source)
+      if (direct) term = programLink(direct)
+    }
+    const tool = kind === 'mv' && options?.tool === true
+    const fromPlayer = options?.fromPlayer === true
+    const category =
+      kind === 'programSearch' && (source === 'ME' || source === 'ALL')
+        ? z
+            .string()
+            .max(100)
+            .parse(options?.category ?? '')
+        : ''
+    const task = new AbortController()
+    if (tool) {
+      videoQuery?.abort()
+      videoQuery = task
+    } else if (fromPlayer) {
+      creditQuery?.abort()
+      creditQuery = task
+    } else {
+      catalogueQuery?.abort()
+      catalogueQuery = task
+    }
+    const data = await browse(
+      z.enum(kinds).parse(kind),
+      z.string().max(200).parse(term),
+      z.number().int().min(1).max(500).parse(page),
+      source === 'ALL' && isMusicHall(kind)
+        ? task.signal
+        : AbortSignal.any([
+            task.signal,
+            AbortSignal.timeout(sections.includes(kind) && source !== 'ALL' ? 12000 : 15000)
+          ]),
+      source,
+      retry === true,
+      category
+    )
+    if (task.signal.aborted) throw Error('查询已取消')
+    if (!tool && !fromPlayer && retry !== true && sections.includes(kind) && term.trim() && page === 1) {
+      s.catalogSearches[kind] = [term, ...(s.catalogSearches[kind] || []).filter((v) => v !== term)].slice(
+        0,
+        s.prefs.searchLimit
+      )
+      if (s.prefs.rememberSources) s.sourceMemory[kind] = source
+    }
+    const items = data.items.map(catalogueCard)
+    let album: PlaylistInfo | undefined
+    if (data.album) {
+      cacheSummary(data.album)
+      album = catalogueSummary(data.album, entities.get(entityKey(data.album.item)))
+    }
+    putSongs(data.songs)
+    refresh()
+    return {
+      items,
+      album,
+      songs: data.songs.map((song) => {
+        const hit = data.lyricHits?.[song.id]
+        return hit ? { ...publicInfo(song), lyricHit: hit } : publicInfo(song)
+      }),
+      photos: galleryPages(data.photos),
+      categories: data.categories,
+      notes: data.notes,
+      failed: data.failed,
+      more: data.more,
+      total: data.total
+    }
+  })
+  ipcMain.on('cancel-lookup',(e,id)=>{
+    if(trusted(e,true)&&activeLookup && id===activeLookup.id)activeLookup.task.abort()
+  })
+  ipcMain.handle('lookup',async(e,rawId,input,rawPreview)=>{
+    if(!trusted(e,true))throw Error('window')
+    const id=z.number().int().positive().safe().parse(rawId)
+    const request=lookupSchema.parse(input)
+    const wantsPreview=z.boolean().optional().parse(rawPreview)
+    const {kind,source,page}=request
+    const episode=kind==='programSearch'?programInput(request.term,source):undefined
+    if(episode){request.term=programLink(episode);request.source=z.enum(installedSources).parse(episode.source)}
+    const {term}=request
+    activeLookup?.task.abort()
+    const task=new AbortController()
+    activeLookup={id,task}
+    try{
+      const data=await searchLookup(request,task.signal,{
+        item:catalogueCard,
+        songs:tracks=>{putSongs(tracks);return tracks.map(publicInfo)}
+      },wantsPreview ? partial=>{
+        if(!task.signal.aborted && !e.sender.isDestroyed()){
+          e.sender.send('lookup-ready',{id,page:partial})
+          refresh()
+        }
+      } : undefined, undefined, {
+        legacy:process.env.LIGHTMUSIC_SEARCH_RANKING==='legacy',
+        legacyPreview:process.env.LIGHTMUSIC_SEARCH_PREVIEW==='legacy',
+        diversity:process.env.LIGHTMUSIC_SEARCH_DIVERSITY!=='0',
+        fuzzy:process.env.LIGHTMUSIC_SEARCH_SPELLING!=='0',
+        pinyin:process.env.LIGHTMUSIC_SEARCH_PINYIN!=='0'
+      })
+      task.signal.throwIfAborted()
+      if(page===1&&!request.retry&&data.responded&&(episode||!/^https?:/i.test(term))){
+        if(s.prefs.rememberSources)s.sourceMemory[kind]=source
+        const music=kind==='music'
+        const history=music?s.searches:s.catalogSearches[kind]||[]
+        const next=[term,...history.filter(x=>x!==term)].slice(0,s.prefs.searchLimit)
+        if(music)s.searches=next
+        else s.catalogSearches[kind]=next
+      }
+      if(kind==='music'){
+        s.partialPages=request.retry?(data.failed.length?s.partialPages??{}:restoredPage(s.partialPages,source,page)):missedPages(page===1?undefined:s.partialPages,page,data.failed)
+        s.partial=Object.keys(s.partialPages)
+      }
+      refresh()
+      return data
+    }finally{if(activeLookup?.task===task)activeLookup=undefined}
+  })
+  ipcMain.handle('search', async (e, q, source, page, retry = false) => {
+    if (!trusted(e, true)) return []
+    const term = z.string().trim().min(1).max(200).parse(q)
+    query?.abort()
+    const task = (query = new AbortController())
+    const partial: string[] = []
+    let cause = ''
+    const rows = await search(
+      term,
+      z.enum(['ALL', ...installedSources]).parse(source),
+      z.number().int().min(1).max(500).parse(page),
+      task.signal,
+      (key, reason) => {
+        cause = reason
+        partial.push(key)
+      }
+    ).catch((e) => {
+      if (!task.signal.aborted && cause && source !== 'ALL') throw Error('search-' + cause)
+      throw e
+    })
+    if (task.signal.aborted) return []
+    if (retry === true) {
+      s.partialPages = restoredPage(s.partialPages, source, page)
+    } else {
+      s.partialPages = missedPages(page === 1 ? undefined : s.partialPages, page, partial)
+      if (page === 1) {
+        if (s.prefs.rememberSources) s.sourceMemory.music = source
+        s.searches = [term, ...s.searches.filter((x) => x !== term)].slice(0, s.prefs.searchLimit)
+      }
+    }
+    s.partial = Object.keys(s.partialPages)
+    putSongs(rows)
+    refresh()
+    return rows.map(publicInfo)
+  })
+  ipcMain.on('pcm', (event, token, rate, bytes) => {
+    if (
+      !trusted(event, true) ||
+      token !== (s.pcmSession ?? s.session) ||
+      !s.playing ||
+      sharedOutput() ||
+      !(bytes instanceof Uint8Array) ||
+      bytes.length !== 4096
+    )
+      return
+    sink.push(
+      token,
+      rate,
+      s.prefs.autoRate ? 0 : s.prefs.rate,
+      s.prefs.depth,
+      s.prefs.output === 'exclusive',
+      bytes,
+      s.deviceMissing ? '' : s.prefs.nativeDevice,
+      s.prefs.resampleQuality,
+      s.prefs.lowLatency
+    )
+  })
+  ipcMain.on('clock', (e, c: Clock) => {
+    if (
+      !trusted(e, true) ||
+      c.session !== s.session ||
+      !Number.isFinite(c.time) ||
+      !Number.isFinite(c.duration) ||
+      !Array.isArray(c.bins) ||
+      c.bins.length > 512
+    )
+      return
+    if (s.deferred || mePlayer) return
+    recordListening(c.time)
+    s.time = c.time
+    connections.sample(c.bins)
+    s.duration = c.duration || s.duration
+    if (sectionTimeline.sample(s, c.time, c.bins)) broadcast('state', s)
+    if (tools.tick()) return
+    broadcast('clock', c, true)
+  })
+  ipcMain.on('report', (e, key, event, msg) => {
+    if (!trusted(e, true) || key !== s.session || s.stopping || mePlayer) return
+    if (event === 'advance') {
+      // Never advance a stale shuffle entry after a seek, manual choice or reorder.
+      const current = active(s)
+      if (
+        s.playing &&
+        !s.deferred &&
+        current &&
+        !current.video &&
+        (sharedOutput() || !!s.outputInfo) &&
+        s.prefs.transition !== 'normal' &&
+        typeof msg === 'string' &&
+        s.nextKey === msg &&
+        order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg &&
+        s.duration > 0 &&
+        s.duration - s.time <=
+          (s.prefs.transition === 'crossfade' ? s.prefs.crossfadeSeconds * s.prefs.speed : 0) + 0.6
+      ){
+        completedEpisode()
+        move(1, true, true)
+      }
+    } else if (event === 'ended') {
+      completedEpisode()
+      const prepared =
+        typeof msg === 'string' &&
+        s.playing &&
+        !active(s)?.video &&
+        s.prefs.transition !== 'normal' &&
+        s.nextKey === msg &&
+        order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg
+      move(1, true, prepared)
+    } else if (event === 'failed') {
+      if (active(s)?.video) {
+        if (s.playing && s.prefs.skipFailed && s.prefs.videoMode === 'next') {
+          const next = failures.next(
+            s.queue.filter((e) => s.tracks[e.id]?.video),
+            s.current,
+            102,
+            order,
+            s.prefs.skipLimit
+          )
+          if (next) {
+            void advanceVideo(next, true)
+            return
+          }
+        }
+        s.playing = false
+        fail('视频当前无法播放，请检查格式或可用画质')
+        return
+      }
+      if (restoreAfterUpgrade()) return
+      upgradeTask?.abort()
+      if (lastMediaError?.session === s.session && lastMediaError.meProtected && startMePlayback()) return
+      const terminal = lastMediaError?.session === s.session && lastMediaError.terminal
+      if (!terminal && s.prefs.autoSwitch && active(s)?.source && !active(s)?.video && s.playing) void switchSource()
+      else {
+        playbackFailure(currentMediaError() || String(msg).slice(0, 140))
+      }
+    } else if (event === 'started') {
+      playbackStarted()
+    }
+  })
+}
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => {
+    if (windows.size) bring()
+  })
+  app.on('browser-window-focus', syncBackgroundKeys)
+  app.on('browser-window-blur', () => setImmediate(syncBackgroundKeys))
+  app.on('before-quit', () => {
+    backgroundKeys.release()
+    recorder.close()
+    localLibrary?.close()
+    environment.close()
+    closeMePlayer()
+    disconnectDecisions()
+    desktopSettings.dispose()
+    connections.stop()
+    home.cancel()
+    podcasts.cancel()
+    tools.close()
+    sink.stop()
+    exiting = true
+    island?.close()
+    switching?.finish(s.mini)
+    trayMenu?.dispose()
+    cancelSkip()
+    abortProbe()
+    query?.abort()
+    activeLookup?.task.abort()
+    catalogueQuery?.abort()
+    creditQuery?.abort()
+    videoQuery?.abort()
+    if (lib) {
+      lyricRequest?.abort()
+      sectionTimeline.stop()
+      audioCache.clear()
+      const { cachePolicy, cacheLimit } = s.prefs
+      if (cachePolicy !== 'manual')
+        trimCache(cache, cachePolicy === 'exit' ? 0 : cacheLimit, '', cachePolicy === 'overflow')
+      downloads.batch('cancel')
+      try {
+        lib.save()
+      } catch {
+        console.error('无法保存曲库，请检查磁盘空间与写入权限')
+      }
+    }
+  })
+  app
+    .whenReady()
+    .then(async () => {
+      setDesktopSearchTransport((url, init) => net.fetch(url, { ...init, credentials: 'omit' }))
+      audioCache.clear()
+      lib = new Library(profile)
+      s = lib.s
+      localLibrary = new LocalLibrary(lib, cache, refresh, search)
+      s.startupGpu = renderGpu.active
+      recorder.observe(s)
+      s.home=home.view
+      await podcasts.init()
+      s.podcasts = podcasts.view()
+      if(podcasts.cleanup){
+        await expireEpisodes(profile,s,lib.data,file=>shell.trashItem(file),()=>podcasts.cleanup)
+        lib.later()
+      }
+      powerMonitor.on('resume', () => tools.sleep.check())
+      s.nativeOutput = process.platform === 'win32'
+      if (!s.nativeOutput) s.prefs.output = 'browser'
+      if (process.platform === 'darwin') {
+        app.dock?.setIcon(icon)
+        Menu.setApplicationMenu(
+          Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }])
+        )
+        app.on('activate', () => {
+          if (windows.size) bring()
+        })
+      }
+      await restoreLx(profile, s)
+      // Earlier libraries classified every local manifest as a movie.
+      const manifests = Object.values(lib.data).filter(
+        (t) => t.format === 'M3U8' && t.video && t.path && !t.missing
+      )
+      const inspect = async (t: Local) => {
+        const info = await localHlsInfo(t.path!).catch(() => undefined)
+        if (!info || info.video || lib.data[t.id] !== t) return
+        Object.assign(t, info)
+        s.tracks[t.id] = publicInfo(t)
+      }
+      const initial = active(s)
+      if (initial?.format === 'M3U8' && lib.data[initial.id]?.path) await inspect(lib.data[initial.id])
+      void (async () => {
+        for (const track of manifests) {
+          if (track.id !== initial?.id) await inspect(track)
+        }
+        if (manifests.length && !exiting) refresh()
+      })()
+      const legacyFiles = Object.values(lib.data).filter((t) => t.path && !t.filename)
+      if (legacyFiles.length)
+        void audit(legacyFiles).then(() => {
+          for (const t of legacyFiles) if (lib.data[t.id] === t) s.tracks[t.id] = publicInfo(t)
+          refresh()
+        })
+      startPreferences(s.prefs)
+      audioCache.setLimit(streamLimit(s.prefs))
+      if (s.prefs.startup !== 'restore') s.mini = s.prefs.startup === 'mini'
+      lib.setDownloadFolders(lib.folder || join(app.getPath('downloads'), 'LightMusic'), lib.videoFolder)
+      proxy(s.prefs.proxy)
+      if (s.prefs.cachePolicy === 'trim') trimCache(cache, s.prefs.cacheLimit)
+      downloads = new Downloads(
+        lib,
+        refresh,
+        (track) =>
+          active(s)?.id === track.id
+            ? {
+                duration: track.duration || (!replacement ? s.duration : 0),
+                replacement,
+                quality: s.actualQuality
+              }
+            : undefined,
+        () => windows.get('main')?.webContents
+      )
+      restoreCovers()
+      localLibrary.sync()
+      setupProtocol(
+        root,
+        cache,
+        (id) => {
+          if (warming?.id === id) return warming.track
+          // A restored original is also served through its staged ID, including
+          // subsequent range requests made by the promoted decoder.
+          if (s.handoff === id) id = active(s)?.id || ''
+          return replacement && active(s)?.id === id ? replacement : lib.data[id]
+        },
+        (id) => id.startsWith('local-')
+          ? artwork(lib.data[id.slice(6)]?.localMatch?.cover)
+          : art.get(id) || avatars.get(id) || galleryArt.get(id) || sheetImage(id),
+        (id) => {
+          if (id && warming?.id === id) return playbackPrefs(warming.level)
+          return id && (id === s.handoff || id === active(s)?.id) ? playbackPrefs(playbackLevel) : s.prefs
+        },
+        (id, track, label, via, lx, session) => {
+          // The first response can arrive after the prepared deck takes over.
+          if (s.transitionFrom != null && session === 'next-' + s.transitionFrom && id === active(s)?.id)
+            session = String(s.session)
+          if (session === 'next-' + s.session && id === s.next) {
+            nextQuality = { id, session: s.session, label, via, lx }
+            return
+          }
+          if (warming?.id === id && warming.track === track) {
+            if (!warming.label || streamTier(label)) Object.assign(warming, { label, via, lx })
+            if (warming.upgrade && belowPreference(label, preferredAudio(s.prefs))) warming.done(false)
+            return
+          }
+          if (id === s.handoff) id = active(s)?.id || ''
+          if (
+            (session != null && session !== String(s.session)) ||
+            (!label && !via && !lx && !s.lxPlayback) ||
+            active(s)?.id !== id ||
+            (replacement || lib.data[id]) !== track ||
+            (s.actualQuality === label &&
+              s.embeddedSource === via &&
+              s.lxPlayback?.used === lx?.used &&
+              s.lxPlayback?.name === lx?.name &&
+              s.lxPlayback?.httpStatus === lx?.httpStatus)
+          )
+            return
+          s.lxPlayback = lx
+          s.embeddedSource = via
+          s.actualQuality = label
+          if (belowPreference(label, preferredAudio(s.prefs)) && restoreAfterUpgrade()) return
+          checkPlaybackQuality()
+          if (
+            label &&
+            !replacement &&
+            !track.video &&
+            track.source &&
+            s.tracks[id] &&
+            (!via || via === track.source)
+          ) {
+            track.lastQuality = s.tracks[id].lastQuality = label
+            lib.later()
+          }
+          broadcast('state', s)
+        },
+        (id, track) => {
+          if (id === s.handoff) id = active(s)?.id || ''
+          const session = s.session
+          const probe = track.video && pendingProbe?.trackId === id ? pendingProbe : undefined
+          return (e, timeout) => {
+            if (
+              e && probe && pendingProbe === probe &&
+              (track.source === 'LZ' || (e instanceof NotAvailable && e.detail === 'video-address'))
+            )
+              videoProbeIssue = mediaIssue(e, s.prefs.language === 'en', timeout)
+            if (s.session !== session || active(s)?.id !== id || (replacement || lib.data[id]) !== track)
+              return
+            lastMediaError = e
+              ? {
+                  session,
+                  reason: mediaIssue(e, s.prefs.language === 'en', timeout),
+                  meProtected: track.source === 'ME' && e instanceof NotAvailable && e.detail === 'protected',
+                  // Never send the title of a protected programme to unrelated music search providers.
+                  terminal: e instanceof NotAvailable && sourceManifest(track.source)?.group === 'program'
+                }
+              : undefined
+          }
+        },
+        audioCache,
+        profile
+      )
+      connect()
+      connections.start()
+      screen.on('display-removed', rescueWindows)
+      screen.on('display-metrics-changed', rescueWindows)
+      if (s.current) select(s.current, s.prefs.autoResume && !active(s)?.video, s.time)
+      s.dark = nativeTheme.shouldUseDarkColors
+      nativeTheme.on('updated', () => {
+        s.dark = nativeTheme.shouldUseDarkColors
+        refresh()
+      })
+      show('main')
+      material()
+      try {
+        const trayIcon =
+          process.platform === 'win32'
+            ? join(root, 'logo.ico')
+            : icon.resize({ width: process.platform === 'darwin' ? 18 : 32, quality: 'best' })
+        tray = new Tray(trayIcon)
+        if (process.platform !== 'win32') tray.on('click', bring)
+        tray.on('double-click', bring)
+      } catch {
+        tray = undefined
+      }
+      desktopSettings.start()
+      trayActions()
+      if (s.desktop) show('desktop')
+      if (s.mini) show('mini')
+      if (app.isPackaged && !process.env.LIGHTMUSIC_PROFILE && s.prefs.autoCheckUpdates) {
+        setTimeout(() => {
+          const main = windows.get('main')
+          if (exiting || !main || main.isDestroyed() || !s.prefs.autoCheckUpdates) return
+          void checkUpdate(
+            main,
+            root,
+            profile,
+            s.prefs.language === 'en',
+            (message) => {
+              s.updateMessage = message
+              if (!exiting) refresh()
+            },
+            { download: s.prefs.autoDownloadUpdates }
+          )
+        }, 12000).unref()
+      }
+    })
+    .catch((e) => {
+      console.error(e)
+      app.exit(1)
+    })
+}
