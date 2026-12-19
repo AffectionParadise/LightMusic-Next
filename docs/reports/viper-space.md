@@ -1,5 +1,7 @@
 # ViPER4Android 双耳相位、前置响应、真峰值与播放中断实测
 
+> 本页保留本轮实测数值。后续针对共享模式启动异常、耳机切换瞬态和叠加波形的处理见 [PCM 启动、快速切换与叠加波形实测](viper-stack.md)。
+
 2026 年 12 月 19 日 · [逐频点、脉冲和连续压力数据](data/viper-space.json) · [实播、切换及恢复明细](data/viper-space-routes.json) · [上一轮测量](viper-focus.md)
 
 ## 怎么听
