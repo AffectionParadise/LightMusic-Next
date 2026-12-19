@@ -1,5 +1,7 @@
 # ViPER4Android 虚拟耳机、混响、电子管与延迟实测
 
+> 本页保留当时的结果。虚拟耳机、峰值保护和中断处理已有[新一轮驱动对照与实播验证](viper-space.md)，近场的默认延迟也随之调整。
+
 2026 年 12 月 19 日 · [同输入驱动测量数据](data/viper-focus.json) · [九条播放路径明细](data/viper-focus-routes.json) · [首轮对照](viper-driver.md)
 
 ## 如何选择
