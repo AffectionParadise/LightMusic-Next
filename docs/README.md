@@ -36,6 +36,7 @@
 - **程序结构** · [架构与调用路径](architecture/architecture.md) · [来源拆装](architecture/source-modules.md) · [播放管线与 Java 的差异](architecture/java-runtime.md)
 - **界面和渲染** · [控件、窗口和资源页](architecture/interaction.md) · [歌词实现说明](guides/apple-music-lyrics.md) · [可交互示例](guides/apple-music-lyrics.html) · [原生录屏对照](guides/lyrics-native.md)
 - **首次使用指南** · [操作说明](guides/widgets.md#首次使用指南) · [设计与实施清单](planning/quick-start.md) · [交互原型](planning/quick-start.html) · [逐项验收记录](reports/quick-start.md)
+- **播放队列** · [现状评估与改进建议](planning/queue-review.md) · [队列交互原型](planning/queue-review.html)
 - **维护计划** · [媒体能力建议](architecture/media-capabilities.md) · [产品规划](planning/product-roadmap.md) · [迁移进度](planning/progress.md) · [旧版记录](planning/release-history.md)。计划和历史文档中的版本、用语、未完成项均保留各自的时间背景。
 
 ## 兼容性与证据

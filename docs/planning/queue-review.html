@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>LightMusic · 播放队列交互提案</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--text:#f2f4fa;--dim:#b0b9cc;--hint:#98a6bc;--line:#ffffff1c;--tint:#ffffff0c;--accent:#8ae4cd;--glow:#8ae4cd16}
+body{margin:0;background:radial-gradient(ellipse at 15% 20%,#21405095,transparent 57%),radial-gradient(ellipse at 94% 67%,#3930519e,transparent 54%),#10151e;min-height:100dvh;color:var(--text);font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{border:0;background:transparent;cursor:pointer;border-radius:9px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:5px 9px;transition:background .16s,color .16s}
+button:hover:not(:disabled){background:var(--tint);color:white}
+button:disabled{opacity:.37;cursor:default}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{display:block;width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,p{margin:0}
+header,.flex,.group,.bar,footer,.status,.views,.brand,.hero,.tools{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.dim,small{color:var(--dim)}
+small,.little,.section,.status{font-size:12px}
+.wrap{width:min(990px,100% - 44px);margin:auto;padding:29px 0}
+header{margin-bottom:21px;flex-wrap:wrap;gap:12px}
+.brand{font-size:17px;font-weight:650;gap:8px;letter-spacing:.15px}
+.brand svg{color:var(--accent);width:24px;height:24px;stroke-width:2.3}
+.brand span{font-size:12px;font-weight:400;letter-spacing:0;color:var(--dim);border-left:1px solid var(--line);padding-left:10px;margin-left:3px}
+.views{padding:3px;background:#0d142278;border-radius:11px;gap:2px}
+.views button{font-size:13px;min-height:28px;color:var(--dim);padding:4px 14px}
+.views button[aria-pressed=true]{background:#394359;color:white;box-shadow:0 2px 6px #0002}
+#reset{font-size:13px;color:var(--dim)}
+#reset svg{width:15px}
+main{margin:auto;max-width:100%;border:1px solid #ffffff20;background:linear-gradient(115deg,#202b39f2,#1e202ffc);box-shadow:0 22px 55px #080b1444;border-radius:23px;overflow:hidden;container-type:inline-size}
+main[data-size=pop]{width:500px}
+main[data-size=mini]{width:352px}
+.pad{padding:23px 28px 0}
+h1{font-size:21px;font-weight:650}
+#count{font-size:13px;color:var(--dim)}
+.bar{gap:7px;margin-bottom:17px;flex-wrap:wrap}
+#mode{background:var(--tint);padding:6px 12px;font-size:13px}
+#mode svg{color:var(--accent);width:16px}
+.hero{padding:18px 20px;gap:17px;background:radial-gradient(ellipse at top left,#34737850,transparent 66%),linear-gradient(112deg,#26435394,#4a435e67);border-radius:15px;border:1px solid #a0dde517}
+.art{position:relative;background:radial-gradient(circle at 64% 35%,var(--sun) 0 10%,transparent 11%),linear-gradient(146deg,var(--sky),var(--sea));overflow:hidden;border-radius:7px;width:39px;aspect-ratio:1;flex:none;box-shadow:inset 0 0 0 1px #fff1}
+.art:after,.art:before{content:'';position:absolute;inset:55% -40% -40% -15%;border-radius:48%;background:var(--sea);transform:rotate(19deg);opacity:.85}
+.art:after{inset:61% -32% -35% 7%;transform:rotate(-26deg);background:#0f183881}
+.hero .art{width:80px;border-radius:11px;box-shadow:0 6px 15px #12192550}
+.tag{font-size:12px;color:var(--accent);display:flex;align-items:center;gap:6px;font-weight:500}
+.tag svg{height:15px;width:15px}
+h2{font-weight:650;font-size:20px;margin:3px 0}
+.title,.by,h2,#nowMeta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.by,#nowMeta{color:var(--dim);font-size:12px}
+#advance{background:var(--accent);color:#11332e;border-radius:20px;padding:8px 15px;font-weight:600}
+#advance:hover:not(:disabled){background:#b0f5e4;color:#102f30}
+.tools{margin-top:13px;gap:6px;flex-wrap:wrap}
+#tabs{display:flex;gap:21px}
+#tabs button{padding:10px 0;color:var(--dim);border-radius:0;border-bottom:2px solid transparent}
+#tabs button[aria-pressed=true]{color:var(--text);border-color:var(--accent);font-weight:650}
+#tabs button:hover{background:none}
+.find{background:#10162270;border:1px solid var(--line);border-radius:20px;display:flex;align-items:center;padding:0 10px;color:var(--dim);width:238px;max-width:100%;gap:7px;min-height:35px}
+.find:focus-within{border-color:var(--accent)}
+.find input{min-width:0;flex:1;border:0;background:transparent;outline:0;color:var(--text);font-size:13px}
+.find input::placeholder{color:var(--hint)}
+.find svg{width:16px}
+#counter{font-size:12px;white-space:nowrap}
+.find button{padding:0;min-height:24px}
+#rows{overflow:auto;max-height:min(536px,max(224px,calc(100dvh - 426px)));padding:2px 18px 9px;scrollbar-width:thin;scrollbar-color:#ffffff38 transparent}
+main[data-size=pop] #rows{max-height:min(312px,max(148px,calc(100dvh - 365px)))}
+main[data-size=mini] #rows{max-height:min(222px,max(134px,calc(100dvh - 400px)))}
+.entry{border-radius:11px;display:grid;grid-template-columns:27px 39px minmax(0,1fr) minmax(85px,22%) auto 46px 32px;gap:13px;align-items:center;min-height:62px;padding:6px 10px}
+.entry:hover{background:var(--tint)}
+.entry.match{box-shadow:inset 0 0 0 1px #8ae4cd90}
+.entry.picked{background:#8ea8ff23}
+.entry.current .title,.entry.pinned .badge{color:var(--accent)}
+.entry .rank{font-size:12px;color:var(--hint);text-align:center}
+.entry .title{font-size:14px;font-weight:550}
+.entry .by{margin-top:2px}
+.narrow{display:none}
+.album{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--dim);font-size:13px}
+.badge{font-size:12px;color:var(--dim);text-align:end;min-width:75px}
+.time{text-align:end;color:var(--dim);font-size:13px}
+.check{display:grid;place-items:center;min-height:30px;padding:0}
+.check svg{display:none}
+.entry:hover .rank,.check:focus .rank,.picked .rank{display:none}
+.entry:hover .check svg,.check:focus svg,.picked .check svg{display:block}
+.picked .check{color:#b9caff}
+.section{font-weight:600;color:var(--dim);letter-spacing:.4px;margin:14px 10px 5px;display:flex;align-items:center;gap:12px}
+.section:after{content:'';height:1px;flex:1;background:var(--line)}
+.pin{color:var(--dim);padding:5px}
+.pin:hover:not(:disabled),.pinned .pin{color:var(--accent);background:var(--glow)}
+mark{color:var(--accent);background:#84ead415;border-radius:3px}
+#empty{padding:32px 10px;text-align:center;color:var(--dim)}
+footer{border-top:1px solid var(--line);padding:12px 28px;color:var(--dim);min-height:59px;gap:7px;flex-wrap:wrap;background:#11172944}
+footer button{background:var(--tint);font-size:13px}
+#prioritize,#undo:not(:disabled){color:var(--accent)}
+#remove,#clear{color:#ffb4b9}
+.status{padding:17px 2px 0;color:var(--dim);align-items:flex-start}
+.status svg{color:var(--accent)}
+.status p:last-child{text-align:right;flex:none}
+#menu{padding:6px;background:#2a3141;border:1px solid var(--line);border-radius:13px;box-shadow:0 9px 28px #070a1755;position:absolute;right:0;top:40px;width:202px;z-index:4}
+#menu button{display:flex;justify-content:flex-start;width:100%;padding:9px 10px;font-size:13px}
+#menu hr{border:0;border-top:1px solid var(--line)}
+#menuBox{position:relative}
+[hidden]{display:none!important}
+@container(max-width:675px){
+ .pad{padding:16px 15px 0}
+ #rows{padding:2px 6px 6px}
+ .album,.badge{display:none}
+ .narrow{display:inline}
+ .entry{grid-template-columns:20px 36px minmax(0,1fr) 41px 28px;gap:9px;min-height:56px;padding:6px 8px}
+ .entry .art{width:36px}
+ .hero .art{width:58px}
+ .hero{gap:11px;padding:12px}
+ h2{font-size:17px}
+ footer{padding:10px 15px}
+ .find{width:170px}
+ h1{font-size:18px}
+ #tabs{gap:14px}
+ .tools{margin-top:8px}
+ .bar{margin-bottom:11px}
+ #upText{display:none}
+ #advance{padding:9px}
+ #undo span{display:none}
+}
+@container(max-width:420px){
+ .pad{padding:12px 11px 0}
+ .hero .art{width:43px}
+ .bar{gap:6px}
+ #mode{font-size:12px;padding:5px 8px}
+ .entry{grid-template-columns:20px 32px minmax(0,1fr) 28px;gap:7px;min-height:51px}
+ .time{display:none}
+ .entry .art{width:32px}
+ #counter{font-size:11px}
+ .find{width:auto;flex:1;padding:0 7px;gap:3px}
+ .tools>.grow{display:none}
+ .find svg{width:14px}
+ #tabs{gap:11px;font-size:13px}
+ footer{padding:9px 11px;font-size:12px}
+ footer button{padding:5px 6px}
+ #count{font-size:12px}
+}
+@media(max-width:650px){
+ .wrap{width:calc(100% - 20px);padding:16px 0}
+ header{margin-bottom:14px}
+ .brand{width:100%}
+ header>.grow{display:none}
+ #reset{margin-left:auto}
+ .status{flex-wrap:wrap;gap:7px}
+ .status p:last-child{width:100%;text-align:left;padding-left:25px}
+}
+@media(prefers-reduced-motion:no-preference){#menu:not([hidden]),.hero .art{animation:appear .16s ease-out}@keyframes appear{from{opacity:0;transform:translateY(3px)}}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6m5-11v16m5-14v12m5-8v4m4-5v6"/></svg>LightMusic <span>播放队列交互提案</span></div>
+ <div class="grow"></div>
+ <div class="views" role="group" aria-label="预览尺寸">
+   <button data-size="wide" aria-pressed="true">完整页</button><button data-size="pop" aria-pressed="false">浮窗</button><button data-size="mini" aria-pressed="false">迷你</button>
+ </div>
+ <button id="reset" data-icon="reset">重置示例</button>
+</header>
+<main data-size="wide">
+ <div class="pad">
+  <div class="bar">
+   <h1>播放队列</h1><span id="count"></span><div class="grow"></div>
+   <button id="mode"></button>
+   <div id="menuBox">
+    <button id="more" data-icon="more" title="整理队列" aria-label="整理队列" aria-expanded="false" aria-controls="menu"></button>
+    <div id="menu" hidden>
+      <button id="reverse" data-icon="reverse">倒序排列全部</button>
+      <button id="dedup" data-icon="copy"></button>
+      <hr>
+      <button id="clear" data-icon="clear">清空待播，保留当前</button>
+    </div>
+   </div>
+  </div>
+  <section class="hero" aria-label="正在播放">
+    <div id="heroArt"></div><div class="grow"><div class="tag" data-icon="levels">正在播放</div><h2 id="song" aria-live="polite"></h2><p id="nowMeta"></p></div>
+    <button id="advance" data-icon="advance" aria-label="模拟下一首" title="模拟下一首"><span id="upText">下一首</span></button>
+  </section>
+  <div class="tools">
+   <div id="tabs" role="group" aria-label="队列视图"><button data-tab="plan" aria-pressed="true">接下来</button><button data-tab="all" aria-pressed="false">全部</button></div>
+   <div class="grow"></div>
+   <div class="find"><span data-icon="find"></span><input id="search" aria-label="查找当前视图" placeholder="查找当前视图" autocomplete="off"><span id="counter" aria-live="polite"></span><button id="nextHit" hidden data-icon="down" aria-label="下一匹配" title="下一匹配"></button></div>
+  </div>
+ </div>
+ <div id="rows"></div>
+ <footer>
+  <span class="grow" id="summary"></span>
+  <button id="cancel" hidden>取消</button>
+  <button id="prioritize" hidden>下一首</button>
+  <button id="remove" hidden>移出</button>
+  <button id="undo" disabled data-icon="undo" title="撤销队列修改" aria-label="撤销队列修改"><span>撤销</span></button>
+ </footer>
+</main>
+<div class="status"><span data-icon="info"></span><p class="grow" role="status" id="status">点《岛屿以北》右侧的箭头，再切换播放模式，观察下一首是否保持不变。</p><p>模拟曲目 · 仅演示一轮 · 不播放音频</p></div>
+</div>
+<script>
+const $=id=>document.getElementById(id)
+const paths={
+ reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',undo:'M9 5l-6 6 6 6M3 11h11q7 0 7 7',
+ find:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',down:'M5 9l7 7 7-7',
+ levels:'M4 9v6m5-11v16m6-13v10m5-8v6',advance:'M5 5l11 7-11 7zM19 5v14',
+ pick:'M5 4h14q1 0 1 1v14q0 1-1 1H5q-1 0-1-1V5q0-1 1-1z',
+ selected:'M5 4h14q1 0 1 1v14q0 1-1 1H5q-1 0-1-1V5q0-1 1-1zM8 12l3 3 5-6',
+ more:'M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2',
+ reverse:'M7 3v18m-4-4 4 4 4-4M17 21V3m-4 4 4-4 4 4',
+ copy:'M10 9h10v11H10zM6 15H4V4h10v2',clear:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 5v5m4-5v5',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5',
+ shuffle:'M3 6h2q4 0 7 6t7 6h2m-4-4 4 4-4 4M3 18h2q3 0 4-2M15 8q1-2 4-2h2m-4-4 4 4-4 4',
+ sequence:'M3 5h17M3 12h11M3 19h7m5-4 6 3-6 3z',
+ pin:'M3 5h11M3 11h7M3 17h7m7 3V9m-4 4 4-4 4 4'
+}
+const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',svg(el.dataset.icon)))
+const music=[
+ ['潮汐公路','夏川','临海来信',236,'#faa580','#27536f','#ffda9d'],
+ ['半岛来信','陆遥','Blue Hour',211,'#88bce3','#30406d','#ffebdd'],
+ ['候鸟','南岸乐队','入冬之前',262,'#98ba94','#17484f','#fbe2a4'],
+ ['缓慢漂浮','青屿','夜航',194,'#b3a2ff','#542f68','#ffe3dc'],
+ ['岛屿以北','余悠','公路日记',248,'#f6cc9a','#ab6355','#fff0af'],
+ ['萤火与星群','夏川','夏天以外',null,'#768ab0','#333a5c','#ffe6bc'],
+ ['六月的风吹过长长的海岸线（音乐厅现场版）','白夜与南方乐团','Live 09',342,'#98d7d5','#1c5462','#d3ebc2']
+]
+const songIds=[0,1,2,3,4,1,5,6]
+const song=k=>music[songIds[k]]
+const cover=k=>'<div class="art" aria-hidden="true" style="--sky:'+song(k)[4]+';--sea:'+song(k)[5]+';--sun:'+song(k)[6]+'"></div>'
+const stamp=t=>t==null?'待定':Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+const initial=()=>({list:[0,1,2,3,4,5,6,7],pins:[3],cur:0,played:[]})
+const draw=[4,2,6,1,7,3,5,0]
+let state=initial(),random=true,tab='plan',selected=new Set(),edits=[],hit=null
+const announce=text=>$('status').textContent=text
+function plan(){
+ const rest=(random?draw:state.list).filter(k=>state.list.includes(k)&&k!==state.cur&&!state.pins.includes(k)&&!state.played.includes(k))
+ return state.pins.concat(rest)
+}
+function visible(){return tab==='all'?state.list:plan()}
+function snapshot(){edits.push(structuredClone(state))}
+function highlight(value){
+ const i=needle()?value.toLowerCase().indexOf(needle()):-1
+ if(i<0)return value
+ const end=i+needle().length
+ return value.slice(0,i)+'<mark>'+value.slice(i,end)+'</mark>'+value.slice(end)
+}
+const needle=()=>$('search').value.toLowerCase().trim()
+const matches=()=>needle()?visible().filter(k=>song(k).slice(0,3).some(t=>t.toLowerCase().includes(needle()))):[]
+const shownPick=()=>visible().filter(k=>selected.has(k))
+function focusHit(){
+ const node=$('line'+hit)
+ if(node)node.scrollIntoView({block:'nearest'})
+}
+function drawRows(){
+ const queue=visible(),next=plan()[0],found=matches()
+ if(!found.includes(hit))hit=found[0]??null
+ $('counter').textContent=needle()?(found.length?(found.indexOf(hit)+1)+'/'+found.length:'无匹配'):''
+ $('nextHit').hidden=found.length<2
+ const rows=[]
+ if(!queue.length)rows.push('<p id="empty">本轮已结束，可切换到「全部」查看队列。</p>')
+ queue.forEach((k,i)=>{
+   const [title,artist,album,time]=song(k),cur=k===state.cur,pinned=state.pins.includes(k),picked=selected.has(k)
+   const badge=cur?'当前':k===next?'下一首':pinned?'手动点播':state.played.includes(k)?'已播放':''
+   if(tab==='plan'&&(i===0||i===state.pins.length))
+    rows.push('<div class="section">'+(pinned?'手动点播 · '+state.pins.length:random?'来自「海边夜行」 · 本轮随机':'来自「海边夜行」 · 顺序播放')+'</div>')
+   const rank=state.list.indexOf(k)+1
+   const info=badge?' · '+badge:''
+   const action=pinned?'取消优先':'移至下一首'
+   const label=title+'，队列第 '+rank+' 项'
+   const detail=needle()&&album.toLowerCase().includes(needle())?' · '+highlight(album):''
+   rows.push('<div id="line'+k+'" data-key="'+k+'" class="entry'+(picked?' picked':'')+(k===hit?' match':'')+(cur?' current':'')+(pinned?' pinned':'')+'">'+
+    '<button class="check" aria-pressed="'+picked+'" aria-label="选择'+label+'" '+(cur?'disabled':'')+'><span class="rank">'+(cur?svg('levels'):i+1)+'</span>'+svg(picked?'selected':'pick')+'</button>'+
+    cover(k)+'<div class="grow"><div class="title" title="'+title+'">'+highlight(title)+'</div><div class="by">'+highlight(artist)+detail+'<span class="narrow">'+info+'</span></div></div>'+
+    '<span class="album">'+highlight(album)+'</span><span class="badge">'+badge+'</span><span class="time">'+stamp(time)+'</span>'+
+    '<button class="pin" title="'+action+'" aria-label="'+action+'，'+label+'" aria-pressed="'+pinned+'" '+(cur?'disabled':'')+'>'+svg(pinned?'undo':'pin')+'</button></div>')
+ })
+ $('rows').innerHTML=rows.join('')
+}
+function render(){
+ const upcoming=plan(),cur=state.cur
+ $('count').textContent=state.list.length+' 首'
+ $('mode').innerHTML=svg(random?'shuffle':'sequence')+(random?'随机播放':'顺序播放')
+ $('mode').title=random?'切换到顺序播放':'切换到随机播放'
+ $('heroArt').innerHTML=cover(cur)
+ $('song').textContent=$('song').title=song(cur)[0]
+ $('nowMeta').textContent=song(cur)[1]+'  ·  '+song(cur)[2]+'  ·  '+stamp(song(cur)[3])
+ $('advance').disabled=!upcoming.length
+ $('clear').disabled=!upcoming.length
+ $('reverse').disabled=state.list.length<2
+ const duplicates=state.list.length-new Set(state.list.map(k=>songIds[k])).size
+ $('dedup').innerHTML=svg('copy')+'去重 · 可移出 '+duplicates+' 项'
+ $('dedup').disabled=!duplicates
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)))
+ drawRows()
+ const pick=shownPick(),hidden=selected.size-pick.length
+ const known=upcoming.reduce((s,k)=>s+(song(k)[3]??0),0),unknown=upcoming.filter(k=>!song(k)[3]).length
+ $('summary').textContent=selected.size?'已选 '+pick.length+(hidden?' · 另有 '+hidden+' 项未显示':''):'待播 '+upcoming.length+' 首 · '+(unknown?'至少 ':'')+stamp(known)+(unknown?' · '+unknown+' 首待定':'')
+ $('cancel').hidden=!selected.size
+ $('prioritize').hidden=$('remove').hidden=!pick.length
+ $('undo').disabled=!edits.length
+}
+function prioritize(keys){
+ if(!keys.length)return
+ const proposed=keys.concat(state.pins.filter(k=>!keys.includes(k)))
+ if(proposed.join()===state.pins.join())return announce('所选条目已经排在最前。')
+ snapshot()
+ state.pins=proposed
+ selected.clear()
+ render()
+ announce('下一首是《'+song(keys[0])[0]+'》。切换播放模式会保留点播顺序。')
+}
+function remove(keys){
+ if(!keys.length)return
+ snapshot()
+ for(const name of ['list','played','pins'])state[name]=state[name].filter(k=>!keys.includes(k))
+ keys.forEach(k=>selected.delete(k))
+ render()
+ announce('已移出 '+keys.length+' 项，当前播放保持不变。可撤销。')
+}
+function closeMenu(){
+ $('menu').hidden=true
+ $('more').setAttribute('aria-expanded','false')
+}
+$('rows').onclick=e=>{
+ const row=e.target.closest('.entry')
+ if(!row)return
+ const k=Number(row.dataset.key)
+ if(k===state.cur)return
+ const pin=e.target.closest('.pin')
+ if(pin){
+   if(state.pins.includes(k)){
+     snapshot();state.pins=state.pins.filter(x=>x!==k);render()
+     announce('已取消优先，条目回到原有播放顺序。')
+   }else prioritize([k])
+ }else{
+   if(selected.has(k))selected.delete(k);else selected.add(k)
+   render()
+ }
+ if(e.detail===0)(document.querySelector('#line'+k+(pin?' .pin':' .check'))||$('mode')).focus()
+}
+$('advance').onclick=()=>{
+ const next=plan()[0]
+ if(next===undefined)return
+ state.played.push(state.cur)
+ state.cur=next
+ state.pins=state.pins.filter(k=>k!==next)
+ selected.delete(next)
+ edits=[]
+ render();$('rows').scrollTop=0
+ announce('已切到《'+song(next)[0]+'》。演示在切歌时重置撤销记录。')
+}
+$('mode').onclick=()=>{random=!random;render();announce('已切换播放模式，手动点播仍然优先。')}
+$('undo').onclick=()=>{
+ if(!edits.length)return
+ state=edits.pop()
+ selected=new Set([...selected].filter(k=>state.list.includes(k)))
+ render();announce('已撤销上一次编辑，当前播放不变。')
+}
+$('remove').onclick=()=>remove(shownPick())
+$('prioritize').onclick=()=>prioritize(shownPick())
+$('cancel').onclick=()=>{selected.clear();render()}
+$('more').onclick=()=>{
+ const open=$('menu').hidden
+ $('menu').hidden=!open
+ $('more').setAttribute('aria-expanded',String(open))
+ if(open)$('menu').querySelector('button:not(:disabled)')?.focus()
+}
+document.addEventListener('click',e=>{
+ if(e.target.closest('#menu button')){closeMenu();$('more').focus()}
+ else if(!e.target.closest('#menuBox'))closeMenu()
+})
+$('clear').onclick=()=>remove(plan())
+$('reverse').onclick=()=>{
+ snapshot();state.list.reverse();render()
+ announce(random?'原队列已倒序，当前随机顺序保持不变。':'原队列已倒序，手动点播优先。')
+}
+$('dedup').onclick=()=>{
+ const seen=new Set(),kept=new Set()
+ for(const k of [state.cur,...state.pins,...state.list]){
+  if(!seen.has(songIds[k]))kept.add(k)
+  seen.add(songIds[k])
+ }
+ remove(state.list.filter(k=>!kept.has(k)))
+}
+function findNext(d){
+ const list=matches()
+ if(!list.length)return
+ hit=list[(list.indexOf(hit)+d+list.length)%list.length]
+ drawRows();focusHit()
+}
+$('search').oninput=()=>{hit=null;drawRows();focusHit()}
+$('search').onkeydown=e=>{
+ if(e.key==='Enter'&&!e.isComposing){e.preventDefault();findNext(e.shiftKey?-1:1)}
+}
+$('nextHit').onclick=()=>findNext(1)
+document.addEventListener('keydown',e=>{
+ if(e.isComposing)return
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();$('search').focus();$('search').select()}
+ if(e.key==='Escape'){
+   if(!$('menu').hidden){closeMenu();$('more').focus()}
+   else if(needle()){$('search').value='';drawRows()}
+   else $('cancel').click()
+ }
+})
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+ tab=b.dataset.tab;render();$('rows').scrollTop=0;focusHit()
+ announce(tab==='all'?'原队列保留入队位置，右侧标记实际下一首。':'按播放顺序显示本轮待播条目，手动点播优先。')
+})
+document.querySelectorAll('button[data-size]').forEach(b=>b.onclick=()=>{
+ document.querySelector('main').dataset.size=b.dataset.size
+ document.querySelectorAll('button[data-size]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))
+ focusHit()
+})
+$('reset').onclick=()=>{
+ state=initial();random=true;tab='plan';selected.clear();edits=[];hit=null
+ $('search').value='';$('rows').scrollTop=0
+ render();announce('已重置示例。两条《半岛来信》是同一首歌的两次入队。')
+}
+render()
+</script>
+</body>
+</html>

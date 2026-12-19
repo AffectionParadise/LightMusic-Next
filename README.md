@@ -244,7 +244,7 @@ npm run dev:snapshot
 | [Folia 入口](src/folia/) · [上游源码](third-party/folia/) | 本地构建歌词舞台与模组 |
 | [资源](resources/) · [脚本](scripts/) · [测试](tests/) | 图标、主题、运行组件、构建和验证 |
 
-[完整目录与主要依赖](docs/project-layout.md) · [调用路径](docs/architecture/architecture.md) · [交互设计与验收](docs/architecture/interaction.md) · [首次使用指南改版提案](docs/planning/quick-start.md) · [Java 文档逐篇对照](docs/parity/java-docs.md)
+[完整目录与主要依赖](docs/project-layout.md) · [调用路径](docs/architecture/architecture.md) · [交互设计与验收](docs/architecture/interaction.md) · [首次使用指南改版提案](docs/planning/quick-start.md) · [播放队列评估与交互提案](docs/planning/queue-review.md) · [Java 文档逐篇对照](docs/parity/java-docs.md)
 
 ## 问题反馈与贡献
 

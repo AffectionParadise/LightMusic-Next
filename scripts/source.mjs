@@ -122,6 +122,8 @@ const files = [
   'docs/planning/product-roadmap.md',
   'docs/planning/quick-start.md',
   'docs/planning/quick-start.html',
+  'docs/planning/queue-review.md',
+  'docs/planning/queue-review.html',
   'docs/reports/quick-start.md',
   'docs/planning/search-redesign.md',
   'docs/parity/settings-parity.md',
