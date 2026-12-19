@@ -1,4 +1,6 @@
 // Run with node tests/e2e/effect-matrix.mjs browser|shared|exclusive wav|pcm|hls
+// Add --quick for routing and overload cases or --sweep for live control
+// transitions on WAV. Every run uses its own disposable application profile.
 // A live, muted sweep. Native captures are silenced before the real sink.
 // The exclusive run briefly owns the configured default playback device.
 import { _electron as electron } from 'playwright'
@@ -11,14 +13,16 @@ import { scenes, devices } from '../../src/shared/listening.ts'
 const output = process.argv[2] || 'browser',
   format = process.argv[3] || 'wav'
 assert.ok(['browser', 'shared', 'exclusive'].includes(output) && ['wav', 'pcm', 'hls'].includes(format))
-const quick = process.argv.includes('--quick')
+const sweep = process.argv.includes('--sweep')
+if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
+const quick = sweep || process.argv.includes('--quick')
 const scratch = resolve('.scratch/runs/effect-matrix')
 mkdirSync(scratch, { recursive: true })
 const profile = mkdtempDisposableSync(join(scratch, 'profile-'))
 const dir = profile.path
 const id = 'd'.repeat(64),
   rate = 48000,
-  duration = quick ? 20 : 120
+  duration = quick ? 30 : 120
 const tones = [60, 120, 250, 500, 1000, 2000, 3000, 4000, 8000, 12000, 16000, 5200, 4300, 2330]
 function fixture() {
   // One cycle is repeated exactly. Stereo side energy is distinct from center content.
@@ -34,7 +38,10 @@ function fixture() {
             ),
         0
       )
-      block.writeInt16LE(Math.round(32767 * s), 4 * i + ch * 2)
+      block.writeInt16LE(
+        Math.round(32767 * (sweep ? 0.13 * Math.sin((2 * Math.PI * 90 * i) / rate + ch * 1.23) : s)),
+        4 * i + ch * 2
+      )
     }
   const file = Buffer.alloc(44 + duration * rate * 4)
   file.write('RIFF')
@@ -57,7 +64,7 @@ function fixture() {
     const gain = 0.08 + 1.35 * Math.exp(-i / 530)
     for (const p of [4 * i, 4 * i + 2]) bursts.writeInt16LE(Math.round(block.readInt16LE(p) * gain), p)
   }
-  file.fill(bursts, 44 + (duration - 8) * rate * 4)
+  if (!sweep) file.fill(bursts, 44 + (duration - 8) * rate * 4)
   writeFileSync(join(dir, 'tone.wav'), file)
   if (format === 'wav') return 'tone.wav'
   const gst = resolve('resources/gstreamer'),
@@ -171,7 +178,96 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE
 const results = [],
   app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
-try {
+// Inspect every consecutive sample during both leisurely edits and rapid
+// reversals. A 90 Hz sine is smooth enough to expose control discontinuities.
+async function checkAutomation(w, send, native) {
+  if (native)
+    await app.evaluate(() => {
+      globalThis.sweep = []
+    })
+  else
+    await w.evaluate(() => {
+      window.sweep = []
+      const tap = new AudioWorkletNode(window.end.context, 'light-tap')
+      window.end.connect(tap)
+      tap.connect(window.end.context.destination)
+      window.testTap = tap
+      tap.port.onmessage = ({ data: { bytes } }) => {
+        window.sweep.push(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4))
+      }
+      tap.port.postMessage(1)
+    })
+  const settings = [
+    {
+      stereo: 100,
+      pan: 0.82,
+      fir: true,
+      taps: [1, 0.6],
+      mono: false,
+      karaoke: 65,
+      echo: 0.32,
+      echoDelay: 260,
+      reverb: 26,
+      room: 90,
+      compress: true,
+      threshold: -24,
+      ratio: 4
+    },
+    {
+      stereo: 0,
+      pan: -0.82,
+      fir: false,
+      mono: true,
+      karaoke: 0,
+      echo: 0.4,
+      echoDelay: 220,
+      reverb: 32,
+      room: 20,
+      compress: false
+    },
+    {
+      stereo: 0,
+      pan: 0,
+      fir: true,
+      taps: [0.3, 0.5],
+      mono: false,
+      karaoke: 0,
+      echo: 0,
+      reverb: 0,
+      compress: false
+    }
+  ]
+
+  await w.waitForTimeout(340)
+  for (let i = 0; i < 60; i++) {
+    await send({ type: 'settings', patch: settings[i % settings.length] })
+    await w.waitForTimeout(i < 12 ? 120 : 16)
+  }
+  await w.waitForTimeout(350)
+  const summarize = () => {
+    const last = [0, 0]
+    let count = 0,
+      peak = 0,
+      step = 0,
+      active = 0
+    for (const block of globalThis.sweep)
+      for (const v of block) {
+        const ch = count % 2
+        if (count >= 2) step = Math.max(step, Math.abs(v - last[ch]))
+        last[ch] = v
+        peak = Math.max(peak, Math.abs(v))
+        if (Math.abs(v) > 0.03) active++
+        count++
+      }
+    return { count, peak, step, active }
+  }
+  const values = native ? await app.evaluate(summarize) : await w.evaluate(summarize)
+  console.log('SWEEP', output, values)
+  results.push(values)
+  assert.ok(values.active > 50000 && values.count > 48000 * 4 && values.peak < 1 && values.step < 0.022)
+}
+
+async function measure() {
   const w = await app.firstWindow()
   w.setDefaultTimeout(16000)
   const native = output !== 'browser'
@@ -184,6 +280,7 @@ try {
           new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4).slice()
         )
         bytes.fill(0)
+        globalThis.sweep?.push(globalThis.samples.at(-1))
         globalThis.rate = rate
         if (globalThis.samples.length > 32) globalThis.samples.shift()
       })
@@ -192,6 +289,7 @@ try {
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (to, ...rest) {
       if (to instanceof AudioDestinationNode && this instanceof GainNode && !window.analyzers) {
+        window.end = this
         const ctx = this.context
         const splitter = ctx.createChannelSplitter(2)
         connect.call(this, splitter)
@@ -256,6 +354,7 @@ try {
   else if (format === 'wav') assert.equal(src, 'light://media')
   else assert.ok(src.startsWith('blob:') || src.startsWith('light://hls'), src)
   console.log('ROUTE', format, output, initial.outputInfo || 'Web Audio', src)
+  if (sweep) return checkAutomation(w, send, native)
   const capture = async () => {
     let samples
     if (native)
@@ -321,19 +420,21 @@ try {
   }
   if (!quick) {
     for (const e of eqPresets.slice(1)) add('eq/' + e.id, { eq: e.gains })
-    add('parametric', { parametric: true, centers: [60, 250, 1000, 4000, 12000], peaks: [-4, 5, 3, -6, 3] })
-    add('pitch', { pitch: 5 }, 470)
-    const speed = initial.tracks[id].video ? 'videoSpeed' : 'speed'
-    add('tape', { tape: true, [speed]: 1.25 }, 580)
-    add('flat EQ', { eq: eqPresets[0].gains }, 550)
-    add('pan', { pan: -0.75 }, 390)
-    add('mono', { mono: true })
-    add('width', { stereo: 85 })
-    add('center cancellation', { karaoke: 70 })
-    add('high-pass', { high: 800 })
-    add('low-pass', { low: 1400 })
-    add('FIR', { fir: true, taps: [0.5, 0.5] })
-    add('compress', { compress: true, threshold: -30, ratio: 6 }, 480)
+  }
+  add('parametric', { parametric: true, centers: [60, 250, 1000, 4000, 12000], peaks: [-4, 5, 3, -6, 3] })
+  add('pitch', { pitch: 5 }, 470)
+  const speed = initial.tracks[id].video ? 'videoSpeed' : 'speed'
+  add('tape', { tape: true, [speed]: 1.25 }, 580)
+  add('flat EQ', { eq: eqPresets[0].gains }, 550)
+  add('pan', { pan: -0.75 }, 390)
+  add('mono', { mono: true })
+  add('width', { stereo: 85 })
+  add('center cancellation', { karaoke: 70 })
+  add('high-pass', { high: 800 })
+  add('low-pass', { low: 1400 })
+  add('FIR', { fir: true, taps: [0.5, 0.5] })
+  add('compress', { compress: true, threshold: -30, ratio: 6 }, 480)
+  if (!quick) {
     add('track gain', { replay: true, albumGain: false }, 850)
     add('album gain', { replay: true, albumGain: true })
     if ('smartGain' in initial.prefs) add('smart gain', { replay: true, smartGain: true })
@@ -410,9 +511,9 @@ try {
           color(viperMonitor, { viperMonitor, viperDynamic: 90 })
       }
     }
-    add('echo', { echo: 0.4, echoDelay: 219, echoFeedback: 30 }, 830)
-    add('reverb', { reverb: 35, room: 70, reverbFeedback: 40 }, 640)
   }
+  add('echo', { echo: 0.4, echoDelay: 219, echoFeedback: 30 }, 830)
+  add('reverb', { reverb: 35, room: 70, reverbFeedback: 40 }, 640)
   if ('viperEnabled' in initial.prefs)
     add(
       'stack enhanced',
@@ -546,11 +647,15 @@ try {
     failed
   )
   assert.deepEqual(failed, [])
+}
+
+try {
+  await measure()
 } finally {
   await app.close()
   profile.remove()
   writeFileSync(
-    join(scratch, format + '-' + output + (quick ? '-quick' : '') + '.json'),
+    join(scratch, format + '-' + output + (sweep ? '-sweep' : quick ? '-quick' : '') + '.json'),
     JSON.stringify(results, null, 2)
   )
 }

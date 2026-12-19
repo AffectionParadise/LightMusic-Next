@@ -13,7 +13,11 @@ export function glide(ctx: AudioContext, param: AudioParam, value: number, secon
     return
   }
   const now = ctx.currentTime
+  const current = param.value
   param.cancelAndHoldAtTime(now)
+  // An ended ramp still has a point in the timeline. Anchor the next
+  // ramp at "now" or Web Audio interpolates from that old end time.
+  param.setValueAtTime(current, now)
   param.linearRampToValueAtTime(value, now + seconds)
 }
 
@@ -38,12 +42,17 @@ export function stereoInput(ctx: AudioContext, input: AudioNode, pan: StereoPann
 // the user changes room size or delay instead of pitching the buffered audio.
 export function spatialBus(ctx: AudioContext, input: AudioNode, output: AudioNode) {
   function create(seconds: number) {
+    const send = ctx.createGain()
     const delay = ctx.createDelay()
     const feedback = ctx.createGain()
     const wet = ctx.createGain()
     delay.delayTime.value = seconds
     glide(ctx, wet.gain, 0)
-    input.connect(delay)
+    // A return ramp alone can finish before the very first delayed
+    // sample arrives. Fade in the signal written into the delay as well.
+    glide(ctx, send.gain, 0)
+    glide(ctx, send.gain, 1)
+    input.connect(send).connect(delay)
     delay.connect(feedback).connect(delay)
     delay.connect(wet).connect(output)
     return {
@@ -53,7 +62,8 @@ export function spatialBus(ctx: AudioContext, input: AudioNode, output: AudioNod
         glide(ctx, wet.gain, level)
       },
       close() {
-        input.disconnect(delay)
+        input.disconnect(send)
+        send.disconnect()
         delay.disconnect()
         feedback.disconnect()
         wet.disconnect()
