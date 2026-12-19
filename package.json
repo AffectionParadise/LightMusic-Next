@@ -43,7 +43,7 @@
     "test:tray": "npm run build && node tests/e2e/appearance.mjs --tray-ui",
     "test:widgets": "npm run build && node tests/e2e/appearance.mjs --widgets",
     "test:icons": "npm run build && node tests/e2e/action-icons.mjs",
-    "test:sound": "npm run build && node tests/e2e/sound-controls-ui.mjs",
+    "test:sound": "npm run build && node tests/e2e/sound-controls-ui.mjs && node tests/e2e/sound-scenes.mjs",
     "test:components": "npm run build && node tests/e2e/appearance.mjs --components",
     "test:forms": "npm run build && node tests/e2e/appearance.mjs --forms",
     "test:settings": "npm run build && node tests/e2e/appearance.mjs --settings-ui && node tests/e2e/preferences-ui.mjs",

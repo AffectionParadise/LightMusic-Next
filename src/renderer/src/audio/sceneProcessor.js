@@ -2,14 +2,13 @@
 // keep the poles fixed while controls move, so gains can ramp without
 // interpolating unstable IIR coefficients. No per-sample allocations.
 class Band {
-  constructor(hz, kind) {
+  constructor(hz) {
     const g = Math.tan(Math.PI * Math.min(hz / sampleRate, 0.45))
-    const k = kind ? Math.SQRT2 : 0.8
+    const k = hz >= 8000 ? 1.55 : 0.8
     this.a = 1 / (1 + g * (g + k))
     this.b = g * this.a
     this.c = g * this.b
     this.k = k
-    this.kind = kind
     this.reset()
   }
   reset() {
@@ -22,7 +21,7 @@ class Band {
     this.s1 = 2 * band - this.s1
     this.s2 = 2 * low - this.s2
     this.mix += (this.target - this.mix) * smoothing
-    return x + this.mix * (this.kind < 0 ? low : this.kind > 0 ? x - low - this.k * band : this.k * band)
+    return x + this.mix * this.k * band
   }
 }
 
@@ -44,7 +43,7 @@ class ListeningStage extends AudioWorkletProcessor {
       this.active = !!p
       if (!p) return
       if (!this.banks) {
-        this.banks = [0, 1].map(() => p.frequencies.map((hz, i) => new Band(hz, i === 5 ? 1 : 0)))
+        this.banks = [0, 1].map(() => p.frequencies.map((hz) => new Band(hz)))
       }
       for (let c = 0; c < 2; c++)
         for (let b = 0; b < 6; b++) this.banks[c][b].target = 10 ** (p.tones[c * 6 + b] / 20) - 1
@@ -56,6 +55,11 @@ class ListeningStage extends AudioWorkletProcessor {
         [29, 47],
         [43, 79]
       ][p.space]
+      if (this.options && p.space !== this.options.space && this.mix > 0) {
+        this.fromA = this.tapA
+        this.fromB = this.tapB
+        this.transition = 1
+      }
       this.tapA = Math.round((times[0] * sampleRate) / 1000)
       this.tapB = Math.round((times[1] * sampleRate) / 1000)
       this.options = p
@@ -64,6 +68,7 @@ class ListeningStage extends AudioWorkletProcessor {
   reset() {
     this.pos = this.mix = this.fast = this.slow = this.power = this.bassPower = 0
     this.lowL = this.lowR = this.width = this.push = this.bass = 0
+    this.transition = this.cinema = this.hall = this.smart = 0
     this.walls.fill(0)
     if (this.banks) for (const bank of this.banks) for (const f of bank) f.reset()
   }
@@ -107,28 +112,31 @@ class ListeningStage extends AudioWorkletProcessor {
       const low = this.lowL * this.lowL + this.lowR * this.lowR
       this.power += this.slowTime * (a * a + b * b - this.power)
       this.bassPower += this.slowTime * (low - this.bassPower)
-      const adaptive = p.smart ? 1 / (1 + (4 * this.bassPower) / (this.power + 1e-7)) : 1
+      this.smart += (Number(p.smart) - this.smart) * smoothing
+      const adaptive = 1 - (this.smart * (4 * this.bassPower)) / (this.power + 4 * this.bassPower + 1e-7)
       const bass = 1.15 * this.bass * adaptive
       a += this.lowL * bass
       b += this.lowR * bass
       const mid = (a + b) * 0.5,
         side = (a - b) * 0.5
-      const rearA = ring[(this.pos + size - this.tapA) % size]
-      const rearB = ring[(this.pos + size - this.tapB) % size]
-      const hall = p.space === 4
-      ring[this.pos] = side + 0.37 * mid + (hall ? 0.36 * rearA + 0.21 * rearB : 0)
+      let rearA = ring[(this.pos + size - this.tapA) % size]
+      let rearB = ring[(this.pos + size - this.tapB) % size]
+      // Crossfade old and new reflection positions, without bending pitch.
+      if (this.transition > 0) {
+        rearA += this.transition * (ring[(this.pos + size - this.fromA) % size] - rearA)
+        rearB += this.transition * (ring[(this.pos + size - this.fromB) % size] - rearB)
+        this.transition = Math.max(0, this.transition - this.ramp)
+      }
+      this.hall += (Number(p.space === 4) - this.hall) * smoothing
+      this.cinema += (Number(p.space === 2) - this.cinema) * smoothing
+      ring[this.pos] = side + 0.37 * mid + this.hall * (0.36 * rearA + 0.21 * rearB)
       this.pos = (this.pos + 1) % size
       let center = mid
       let wide = side + this.width * (0.36 * side + 0.31 * rearA - 0.22 * rearB)
-      if (p.space === 2) {
-        // Stereo-derived center and LFE, front pair and two delayed
-        // surrounds folded back into headphones. No discrete channel claim.
-        const lfe = 0.5 * (this.lowL + this.lowR)
-        center += this.width * (0.08 * mid + 0.14 * lfe)
-        wide += this.width * (0.13 * rearA - 0.19 * rearB)
-      } else if (hall) {
-        center += this.width * 0.13 * (rearA + rearB)
-      }
+      // Stereo-derived center, LFE and two delayed surrounds fold into stereo.
+      const lfe = 0.5 * (this.lowL + this.lowR)
+      center += this.width * (this.cinema * (0.08 * mid + 0.14 * lfe) + this.hall * 0.13 * (rearA + rearB))
+      wide += this.width * this.cinema * (0.13 * rearA - 0.19 * rearB)
       a = center + wide
       b = center - wide
       const level = Math.max(Math.abs(a), Math.abs(b))

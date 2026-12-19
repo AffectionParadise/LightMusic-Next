@@ -176,6 +176,9 @@ function diagnostics(s: State, en: boolean, metrics?: Metrics) {
     .join(' · ')
   const run = p.effectsOn
     ? [
+        (p.soundScene !== 'off' || p.fidelity || p.subBass || p.surround || p.punch) && cn('音效场景', 'Scenes'),
+        p.deviceVoice !== 'flat' && cn('设备调音', 'Device tuning'),
+        p.earEnabled && p.earCurve.some(Boolean) && cn('个人耳纹', 'Personal curve'),
         p.eq.some(Boolean) && 'EQ',
         p.parametric && (en ? 'Parametric EQ' : '参数均衡'),
         p.replay && 'ReplayGain',

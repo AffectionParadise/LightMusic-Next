@@ -18,6 +18,7 @@ import {
   Speaker
 } from 'lucide-react'
 import { sound, validCurve } from '../../../../shared/effects'
+import { sceneDefaults, sceneFor } from '../../../../shared/listening'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { Slider, ClearField } from '../../ui/Inputs'
@@ -119,6 +120,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
     .trim()
     .split(/[,，\s]+/)
     .map(Number)
+  if (page === 'scenes' || page === 'acoustics') return null
   const valid =
     !!taps.trim() && !/^[,，]|[,，]$|[,，]\s*[,，]/.test(taps.trim()) && validCurve('taps', values)
   if (page === 'equalizer') return null
@@ -253,6 +255,9 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
       v.parametric ? tr('参数均衡器', 'Parametric EQ') : tr('十段均衡器', 'Graphic EQ'),
       v.pitch && !v.tape ? tr('变调 ', 'Pitch ') + (v.pitch > 0 ? '+' : '') + v.pitch : '',
       v.mono ? tr('单声道', 'Mono') : '',
+      v.soundScene && v.soundScene !== 'off'
+        ? sceneFor(v.soundScene)[en ? 'en' : 'zh']
+        : v.fidelity || v.subBass || v.surround || v.punch ? tr('自定义增强', 'Enhancements') : '',
       v.reverb ? tr('混响 ', 'Reverb ') + v.reverb + '%' : '',
       v.fir ? 'FIR' : '',
       !v.effectsOn ? tr('已关闭', 'Bypassed') : ''
@@ -293,8 +298,8 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
         </form>
         <p>
           {tr(
-            '预设包含均衡、变调和其他音效参数。播放速度单独保留。',
-            'Presets include EQ, pitch and effects. Playback speed stays independent.'
+            '预设包含场景、均衡、变调和其他音效。速度、设备调音与个人耳纹单独保留。',
+            'Presets include scenes, EQ, pitch and effects. Speed, device voicing and personal curves stay independent.'
           )}
         </p>
       </Module>
@@ -313,7 +318,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
                   const {parametric,eq,peaks,widths,centers}=x.values
                   set({parametric,eq,peaks,widths,centers})
                 }else{
-                  set(x.values)
+                  set(Object.assign({}, sceneDefaults, x.values))
                   write(x.values.taps.join(', '))
                 }
                 loaded()

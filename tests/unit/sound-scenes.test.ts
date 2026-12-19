@@ -141,6 +141,17 @@ it('changes requested bands, separates ears and protects mono', () => {
     tone({ ...sceneFor('auto').patch, soundScene: 'off' }, 45).l
   )
 })
+it.each([125, 250, 500, 1000, 3000, 8000])('matches the personal control gain at %i Hz', (freq) => {
+  const i = [125, 250, 500, 1000, 3000, 8000].indexOf(freq)
+  const earCurve = Array(12).fill(0)
+  earCurve[i] = 4
+  earCurve[i + 6] = -4
+  const node = stage()
+  node.set({ earCurve, earEnabled: true })
+  const { l, r } = node.render(freq)
+  expect(10 * Math.log10(l / r)).toBeCloseTo(8, 1)
+})
+
 it.each([44100, 48000, 96000, 192000])(
   'limits overload and clears delay history on seek at %i Hz',
   (rate) => {

@@ -1,5 +1,8 @@
 import { useMotion } from '../../lib/useMotion'
-import { Check as ActionCheck } from 'lucide-react'
+import { Check as ActionCheck, Headphones, Sparkles } from 'lucide-react'
+import { Acoustics } from './Acoustics'
+import { SoundScenes, StageStatus } from './SoundScenes'
+import './listening.css'
 import { useRef, useState, type RefObject } from 'react'
 import { RotateCcw, Save } from 'lucide-react'
 import { sound } from '../../../../shared/effects'
@@ -18,7 +21,7 @@ type Props = Pick<Shared, 's' | 'en' | 'set' | 'send'> & {
   bins: number[]
   close: () => void
 }
-export type StudioPage = 'equalizer' | 'space' | 'dynamics' | 'saved'
+export type StudioPage = 'scenes' | 'acoustics' | 'equalizer' | 'space' | 'dynamics' | 'saved'
 
 export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
   const { s, en, set } = shared
@@ -27,9 +30,12 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
   const tr = (zh: string, english: string) => (en ? english : zh)
   const [page, select] = useState<StudioPage>('equalizer')
   const [spectrum, display] = useState(true)
+  const [tuningSession, resetTuning] = useState(0)
   const [taps, write] = useState(p.taps.join(', '))
   const area = useRef<HTMLDivElement>(null)
   const tabs: [StudioPage, IconName, string][] = [
+    ['scenes', 'effects', tr('推荐音效', 'Scenes')],
+    ['acoustics', 'spatial', tr('声学适配', 'Acoustics')],
     ['equalizer', p.parametric ? 'eqParametric' : 'eqGraphic', tr('均衡与音调', 'EQ & pitch')],
     ['space', 'spatial', tr('声场与空间', 'Space')],
     ['dynamics', 'dynamics', tr('动态与滤波', 'Dynamics & filters')],
@@ -89,13 +95,16 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
         <nav className="studio-tabs" aria-label={tr('音效分组', 'Effects sections')}>
           {tabs.map(([id, icon, label]) => (
             <button key={id} data-page={id} aria-pressed={page === id} onClick={() => go(id)}>
-              <Icon name={icon} />
+              {id === 'scenes' ? <Sparkles size={17} /> : id === 'acoustics' ? <Headphones size={17} /> : <Icon name={icon} />}
               {label}
               {id === 'saved' && !!s.presets.length && <small>{s.presets.length}</small>}
             </button>
           ))}
         </nav>
         <div className="body studio-body" ref={area}>
+          {p.effectsOn && <StageStatus en={en} />}
+          {page === 'scenes' && <SoundScenes {...shared} />}
+          {page === 'acoustics' && <Acoustics key={tuningSession} {...shared} />}
           {page === 'equalizer' && (
             <div className="studio-mix">
               <Equalizer
@@ -121,7 +130,8 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
             aria-label={reset}
             {...helpTip('resetEffects', en)}
             onClick={() => {
-              speedControl(shared).resetWith(sound)
+              speedControl(shared).resetWith({ ...sound, deviceVoice: 'flat', earEnabled: false })
+              resetTuning((session) => session + 1)
               write(sound.taps.join(', '))
             }}
           >

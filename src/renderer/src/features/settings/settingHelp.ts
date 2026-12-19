@@ -138,8 +138,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Restore default spectrum visibility, style and motion. Audio effects are unchanged.'
   ],
   resetEffects: [
-    '将播放速度恢复到 1 倍，同时重置均衡器和音效参数。已保存的音效预设会保留。',
-    'Return playback to normal speed and reset the equalizer and audio effects. Saved presets are kept.'
+    '恢复原速，重置均衡器、场景和设备调音，停用个人耳纹。已保存的耳纹和音效预设会保留。',
+    'Restore normal speed, reset EQ, scenes and device tuning, and disable personal tuning. Saved curves and presets are kept.'
   ],
   cacheUsage: [
     '总量包含转码文件、图片、在线音频和其他缓存。转码和在线音频分别按设置限制容量，清理后图片仍会占用空间。',

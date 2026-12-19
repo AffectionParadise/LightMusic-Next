@@ -23,6 +23,10 @@ preload.preload = 'metadata'
 // Tap the post-effects signal only while a spectrum is visible. Reading the
 // clock's analyser on every refresh would change its smoothing and peak reports.
 let spectrumBus: { source: AnalyserNode; ready: (token: number) => boolean } | undefined
+export function previewContext() {
+  const ctx = spectrumBus?.source.context
+  return ctx instanceof AudioContext ? ctx : undefined
+}
 export function connectSpectrum(token: number) {
   if (!spectrumBus) return
   const { source, ready } = spectrumBus

@@ -83,16 +83,9 @@ export function listeningSettings(p: ListeningPrefs) {
   if (!p.effectsOn) return null
   const scene = sceneFor(p.soundScene)
   const voice = devices.find((x) => x.id === p.deviceVoice) ?? devices[0]
+  const width = p.mono ? 0 : (p.surround / 100) * (1 - Math.abs(p.pan))
   const ears = p.earEnabled && p.earCurve.some(Boolean)
-  if (
-    scene.id === 'off' &&
-    voice.id === 'flat' &&
-    !ears &&
-    !p.fidelity &&
-    !p.subBass &&
-    !p.surround &&
-    !p.punch
-  )
+  if (scene.id === 'off' && voice.id === 'flat' && !ears && !p.fidelity && !p.subBass && !width && !p.punch)
     return null
   const tones = p.earCurve.map((db, i) => {
     const band = i % earBands.length
@@ -104,7 +97,7 @@ export function listeningSettings(p: ListeningPrefs) {
     frequencies: earBands,
     bass: p.subBass / 100,
     push: p.punch / 100,
-    width: p.mono ? 0 : (p.surround / 100) * (1 - Math.abs(p.pan)),
+    width,
     space: scene.space,
     smart: scene.id === 'auto'
   }
