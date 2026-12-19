@@ -15,7 +15,8 @@ const output = process.argv[2] || 'browser',
 assert.ok(['browser', 'shared', 'exclusive'].includes(output) && ['wav', 'pcm', 'hls'].includes(format))
 const sweep = process.argv.includes('--sweep')
 if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
-const rack = process.argv.includes('--viper')
+const bassAudit = process.argv.includes('--viper-bass')
+const rack = process.argv.includes('--viper') || bassAudit
 const calibration = process.argv.includes('--ddc')
 assert.ok(!rack || (!calibration && !quickMode()), 'Use --viper alone')
 function quickMode() {
@@ -348,7 +349,19 @@ async function measure() {
       Object.defineProperty(proto, 'src', {
         ...src,
         set(value) {
-          src.set.call(this, String(value).startsWith('light://media/') ? 'data:audio/wav,invalid' : value)
+          if (String(value).startsWith('light://media/')) {
+            // Exercise the native-output startup race deterministically. A
+            // second decoder error must not abort the pending PCM conversion.
+            this.addEventListener(
+              'error',
+              () =>
+                queueMicrotask(() => {
+                  if (this.error) this.dispatchEvent(new Event('error'))
+                }),
+              { once: true }
+            )
+            src.set.call(this, 'data:audio/wav,invalid')
+          } else src.set.call(this, value)
         }
       })
     })
@@ -705,6 +718,28 @@ async function measure() {
   // measuring the independent transient reference. A seek resets the DSP
   // but can still drain an already-rendered block from the media graph.
   if (rack) selected.push({ name: 'return to unity', patch: {}, wait: 1050 })
+  if (bassAudit) {
+    const bass = selected.find((c) => c.name === 'viper/bass-subwoofer')
+    assert.ok(bass)
+    selected = [
+      bass,
+      { name: 'subwoofer@30', wait: 460, patch: { ...bass.patch, viperBassHz: 30, viperBass: 17 } },
+      {
+        name: 'subwoofer hot',
+        wait: 460,
+        patch: {
+          ...bass.patch,
+          viperBassHz: 85,
+          viperBass: 17,
+          viperEq: true,
+          viperBands: Array(10).fill(6),
+          viperCeiling: -3,
+          limiter: true
+        }
+      },
+      ...selected.filter((c) => ['viper/gain stack', 'master bypass', 'return to unity'].includes(c.name))
+    ]
+  }
   const keys = [...new Set(selected.flatMap((c) => Object.keys(c.patch)))]
   const reset = Object.fromEntries(keys.map((k) => [k, initial.prefs[k]]))
   await w.waitForTimeout(380)
@@ -767,6 +802,8 @@ async function measure() {
       'viper/scene and ears': m.peak <= 0.944061 && response > 1,
       'viper/small speaker': m.bands[0] < flat.bands[0] * 0.2,
       'viper/speaker priority': m.bands[0] < flat.bands[0] * 0.3,
+      'subwoofer@30': response > 1,
+      'subwoofer hot': m.peak <= 0.707947 && m.peak > 0.65 && response > 1,
       'viper/peak ceiling': m.peak <= 0.252 && m.peak > 0.15,
       'viper/trim': near(db, -7),
       'viper/auto gain': db > 0.6,
@@ -853,7 +890,17 @@ try {
       format +
         '-' +
         output +
-        (sweep ? '-sweep' : calibration ? '-ddc' : rack ? '-viper' : quick ? '-quick' : '') +
+        (sweep
+          ? '-sweep'
+          : calibration
+            ? '-ddc'
+            : bassAudit
+              ? '-viper-bass'
+              : rack
+                ? '-viper'
+                : quick
+                  ? '-quick'
+                  : '') +
         '.json'
     ),
     JSON.stringify(results, null, 2)

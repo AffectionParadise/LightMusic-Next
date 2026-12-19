@@ -361,7 +361,9 @@ it.each([44100, 48000, 96000, 192000])(
     expect(delta(last)).toBeGreaterThan(delta(first) * 1.1)
     expect(delta(run({ viperAgc: 70, viperAutoGain: true }), run({ viperAgc: 70 }))).toBe(0)
     expect(delta(run({ viperAutoKnee: true, viperKnee: 22 }), run({ viperAutoKnee: true }))).toBe(0)
-  }
+  },
+  // Each rate renders twenty full envelopes through the actual worklet in a VM.
+  20000
 )
 
 it('renders independent area, width, damping and mix, fades old rooms and resets the tail', () => {

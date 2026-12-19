@@ -308,11 +308,12 @@ export function attachAudio(notify: (c: Clock) => void) {
   const timer = setInterval(() => {
     if (!media.paused || performance.now() - last < 450) tick()
   }, 40)
+  let converting: number | undefined
   const play = async () => {
     const token = session
     try {
       await ctx.resume()
-      if (token === session && playing && !waitingOutput) await media.play()
+      if (token === session && converting !== token && playing && !waitingOutput) await media.play()
     } catch (e) {
       if (token === session && playing && !media.error && (e as Error).name !== 'AbortError')
         report('failed', '无法播放当前媒体')
@@ -366,12 +367,17 @@ export function attachAudio(notify: (c: Clock) => void) {
       tick()
     }
     media.onerror = async () => {
-      if (!id) return
+      // Opening a native sink may resume the failed URL before conversion
+      // finishes. Ignore duplicate errors for that session and queued errors
+      // from a URL which has already been replaced.
+      if (!id || !media.error || converting === session) return
       const token = session
       if (network && playing && media.error?.code === 2 && (reconnect || retryStream())) return
       if (!fallback && /^[a-f0-9]{64}$/.test(id)) {
         fallback = true
-        const err = await api.send({ type: 'convert', id })
+        converting = token
+        const err = await api.send({ type: 'convert', id }).catch(() => true)
+        if (converting === token) converting = undefined
         if (token !== session) return
         if (!err) {
           media.src = 'light://pcm/' + id
