@@ -8,16 +8,19 @@ const stereo = Buffer.alloc(147456 * 4)
 // Independent, repeatable stereo programme. A moving pan with short
 // attacks tests localisation, then correlated and anti-phase treble.
 let seed = 1701
-const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1)
+const noise = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1
 for (let i = 4096; i < 140000; i++) {
   const t = (i - 4096) / 48000
   const attack = Math.exp(-12 * (t % 0.2))
-  const mono = 0.21 * Math.sin(2 * Math.PI * (74 * t + 95 * t * t)) +
+  const mono =
+    0.21 * Math.sin(2 * Math.PI * (74 * t + 95 * t * t)) +
     attack * (0.13 * Math.sin(2 * Math.PI * 3100 * t) + 0.14 * noise())
   const pan = Math.sin(2 * Math.PI * 0.56 * t)
   for (const c of [0, 1]) {
-    const x = t < 2 ? mono * Math.sqrt(0.5 + (c ? -0.49 : 0.49) * pan) + 0.04 * noise()
-      : 0.55 * Math.sin(i * Math.PI / 2 + Math.PI / 4) * (c && t > 2.4 ? -1 : 1)
+    const x =
+      t < 2
+        ? mono * Math.sqrt(0.5 + (c ? -0.49 : 0.49) * pan) + 0.04 * noise()
+        : 0.55 * Math.sin((i * Math.PI) / 2 + Math.PI / 4) * (c && t > 2.4 ? -1 : 1)
     stereo.writeInt16LE(Math.round(32767 * x), 4 * i + 2 * c)
   }
 }
@@ -30,8 +33,12 @@ for (const set of ['main', 'verify', 'decay', 'right', 'stereo']) {
   data.mode = set
   data.list = data.list.filter((v) => /^(vhs[0-4]|flat|combined)$/.test(v.name))
   fs.writeFileSync(set + '/full.json', JSON.stringify(data, null, 2))
-  fs.writeFileSync(set + '/full.txt', data.list.map(({ name, commands }) =>
-    [name, 1, ...commands.map((v) => v.join(','))].join(' ')).join('\n'))
+  fs.writeFileSync(
+    set + '/full.txt',
+    data.list
+      .map(({ name, commands }) => [name, 1, ...commands.map((v) => v.join(','))].join(' '))
+      .join('\n')
+  )
 }
 
 // Use a separate maximum length sequence for system identification.
@@ -55,6 +62,10 @@ for (const set of ['main', 'verify', 'decay', 'right', 'stereo']) {
       pcm.writeInt16LE((i < 9 * 8191 ? 1 : -1) * cycle[(i + c * 2851) % 8191], i * 4 + 2 * c)
   fs.writeFileSync('probe/in.pcm', pcm)
   fs.writeFileSync('probe/full.json', JSON.stringify(data, null, 2))
-  fs.writeFileSync('probe/full.txt', data.list.map(({ name, commands }) =>
-    [name, 1, ...commands.map((v) => v.join(','))].join(' ')).join('\n'))
+  fs.writeFileSync(
+    'probe/full.txt',
+    data.list
+      .map(({ name, commands }) => [name, 1, ...commands.map((v) => v.join(','))].join(' '))
+      .join('\n')
+  )
 }

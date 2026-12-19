@@ -20,7 +20,8 @@ if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone'
 const bassAudit = process.argv.includes('--viper-bass')
 const gainAudit = process.argv.includes('--viper-gain')
 const interrupt = process.argv.includes('--viper-interrupt')
-const spaceAudit = process.argv.includes('--viper-space')
+const levelAudit = process.argv.includes('--viper-level')
+const spaceAudit = levelAudit || process.argv.includes('--viper-space')
 const focus = spaceAudit || process.argv.includes('--viper-focus')
 const rack = process.argv.includes('--viper') || bassAudit || gainAudit || focus
 const calibration = process.argv.includes('--ddc')
@@ -163,7 +164,13 @@ const track = {
   title: 'PCM audit',
   artist: 'Synthetic',
   duration: format === 'hls' ? 0 : duration,
-  replayGain: -6,
+  replayGain: levelAudit ? 6 : -6,
+  playbackNotes: levelAudit ? {
+    // Simulate stale gain metadata for a recording replaced on disk.
+    marks: [],
+    measurement: { lufs: -22, peak: -9, wave: [0.3] },
+    albumAnalysis: { lufs: -22, peak: -9, count: 1, group: 'peak test' }
+  } : undefined,
   albumGain: -3,
   qualityChecked: true
 }
@@ -468,6 +475,10 @@ async function measure() {
     return { hz, peak, reconstructed, harmonic, rms: Math.sqrt(energy / (2 * n)), side: Math.sqrt(side / n), bands }
   }
 
+  if (levelAudit) {
+    const { checkLevel } = await import('./viper-level.mjs')
+    return checkLevel({ w, read, send, capture, initial, results })
+  }
   const cases = []
   const add = (name, patch, wait = 250) => cases.push({ name, patch, wait })
   const hot = {
@@ -1025,7 +1036,7 @@ try {
               : rack
                 ? gainAudit
                   ? '-viper-gain'
-                  : spaceAudit ? '-viper-space' : focus ? '-viper-focus' : '-viper'
+                  : levelAudit ? '-viper-level' : spaceAudit ? '-viper-space' : focus ? '-viper-focus' : '-viper'
                 : quick
                   ? '-quick'
                   : '') +

@@ -8,10 +8,9 @@ const period = 8191
 const src = readFileSync('probe/in.pcm')
 function identify(index, channel, length) {
   const data = readFileSync('probe/ref/vhs' + index + '.pcm')
-  const x = Float64Array.from({ length: period }, (_, i) =>
-    src.readInt16LE(4 * i + 2 * channel) / 4096)
+  const x = Float64Array.from({ length: period }, (_, i) => src.readInt16LE(4 * i + 2 * channel) / 4096)
   const y = Float64Array.from({ length: period * 2 }, (_, i) => {
-    const pos = 4 * (i % period + period * 7 + 3839) + 2 * channel
+    const pos = 4 * ((i % period) + period * 7 + 3839) + 2 * channel
     return (data.readInt16LE(pos) - data.readInt16LE(pos + 4 * period * 9)) / 8192
   })
   const cross = Float64Array.from({ length: length + 512 }, (_, lag) => {
@@ -28,7 +27,7 @@ function identify(index, channel, length) {
   return cross.slice(0, length).map((v, i) => {
     const a = v - offset
     const taper = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, (length - i) / 64))
-    return taper * a ** 3 / (a * a + 3 * sigma ** 2 + 1e-20)
+    return (taper * a ** 3) / (a * a + 3 * sigma ** 2 + 1e-20)
   })
 }
 
@@ -38,7 +37,10 @@ function fft(re, im, inverse = false) {
   const n = re.length
   for (let i = 1, j = 0; i < n; i++) {
     let k = n >> 1
-    while (j & k) { j ^= k; k >>= 1 }
+    while (j & k) {
+      j ^= k
+      k >>= 1
+    }
     j ^= k
     if (i < j) {
       ;[re[i], re[j]] = [re[j], re[i]]
@@ -47,25 +49,29 @@ function fft(re, im, inverse = false) {
   }
   for (let size = 2; size <= n; size *= 2)
     for (let k = 0; k < size / 2; k++) {
-      const a = (inverse ? 2 : -2) * Math.PI * k / size
-      const c = Math.cos(a), s = Math.sin(a)
+      const a = ((inverse ? 2 : -2) * Math.PI * k) / size
+      const c = Math.cos(a),
+        s = Math.sin(a)
       for (let j = k; j < n; j += size) {
         const b = j + size / 2
-        const u = c * re[b] - s * im[b], v = c * im[b] + s * re[b]
+        const u = c * re[b] - s * im[b],
+          v = c * im[b] + s * re[b]
         re[b] = re[j] - u
         im[b] = im[j] - v
         re[j] += u
         im[j] += v
       }
     }
-  if (inverse) for (let i = 0; i < n; i++) {
-    re[i] /= n
-    im[i] /= n
-  }
+  if (inverse)
+    for (let i = 0; i < n; i++) {
+      re[i] /= n
+      im[i] /= n
+    }
 }
 function causal(ears, lead) {
   const n = 8192
-  const r = new Float64Array(n), j = new Float64Array(n)
+  const r = new Float64Array(n),
+    j = new Float64Array(n)
   for (let i = 0; i < lead + 96; i++) r[i] = (ears[0][i] + ears[1][i]) / 2
   fft(r, j)
   const mag = r.map((v, i) => Math.log(Math.max(1e-6, Math.hypot(v, j[i]))))
@@ -84,7 +90,8 @@ function causal(ears, lead) {
     r.set(ear)
     fft(r, j)
     for (let i = 0; i < n; i++) {
-      const c = Math.cos(angle[i]), s = Math.sin(angle[i])
+      const c = Math.cos(angle[i]),
+        s = Math.sin(angle[i])
       const u = r[i]
       r[i] = u * c - j[i] * s
       j[i] = u * s + j[i] * c
@@ -97,13 +104,13 @@ function causal(ears, lead) {
 // Quantize short blocks on independent scales so weak early reflections
 // retain precision alongside the direct sound.
 function encode(curve) {
-  const bytes = Buffer.alloc(curve.length / 16 * 18)
+  const bytes = Buffer.alloc((curve.length / 16) * 18)
   for (let i = 0, p = 0; i < curve.length; i += 16) {
     const peak = Math.max(...curve.slice(i, i + 16).map(Math.abs))
     const scale = Math.max(1, Math.round(65535 * Math.sqrt(peak)))
     bytes.writeUInt16LE(scale, p)
     p += 2
-    for (let k = 0; k < 16; k++) bytes[p++] = Math.round(curve[i + k] * 127 / (scale / 65535) ** 2)
+    for (let k = 0; k < 16; k++) bytes[p++] = Math.round((curve[i + k] * 127) / (scale / 65535) ** 2)
   }
   return bytes.toString('base64')
 }
@@ -115,6 +122,10 @@ for (const [i, key] of ['near', 'studio', 'stage', 'hall', 'cinema'].entries()) 
     assert.equal(h.indexOf(Math.max(...h)), lead)
     assert.ok(h[lead] > 0.35 && h[lead] < 1)
   }
-  model[key] = { lead, aligned: ears.map(encode), causal: key === 'studio' ? causal(ears, lead).map(encode) : [] }
+  model[key] = {
+    lead,
+    aligned: ears.map(encode),
+    causal: key === 'studio' ? causal(ears, lead).map(encode) : []
+  }
 }
 writeFileSync('headphoneModel.json', JSON.stringify(model, null, 2) + '\n')
