@@ -656,6 +656,8 @@ export function extendedCommands(
     ['onlineLyrics', 'lyricMatch', '在线歌词', 'Online lyrics'],
     ['effectsOn', 'effects', '启用音效', 'Audio effects enabled'],
     ['spectrum', 'spectrum', '显示频谱', 'Show spectrum'],
+    ['spectrumPeak', 'spectrum', '显示频谱峰值', 'Spectrum peak markers'],
+    ['spectrumGradient', 'spectrum', '频谱渐变色', 'Spectrum gradient'],
     ['adaptiveMix', 'soundScenes', '按节奏衔接', 'Beat-aware transitions'],
     ['preload', 'playNext', '预读下一首', 'Preload next track'],
     ['smoothPause', 'playPause', '平滑暂停', 'Smooth pause'],

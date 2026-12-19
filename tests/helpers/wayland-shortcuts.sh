@@ -24,7 +24,7 @@ EOF
 dbus-update-activation-environment XDG_CURRENT_DESKTOP XDG_SESSION_TYPE KDE_FULL_SESSION XDG_RUNTIME_DIR XDG_DATA_HOME XDG_CONFIG_HOME WAYLAND_DISPLAY DISPLAY
 kwin_wayland --x11-display "$DISPLAY" --socket "$WAYLAND_DISPLAY" --width 1440 --height 960 > "$XDG_RUNTIME_DIR/kwin.log" 2>&1 &
 kwin=$!
-trap 'echo "::notice::KWin exit $(tail -c 650 "$XDG_RUNTIME_DIR/kwin.log" | tr "\n\r" " ")";tail -15 "$XDG_RUNTIME_DIR/kwin.log"; kill "$kwin" 2>/dev/null || true' EXIT
+trap 'kill "$kwin" 2>/dev/null || true' EXIT
 for i in {1..80}; do if test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"; then break; fi; sleep .2; done
 test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 export QT_QPA_PLATFORM=wayland
@@ -41,16 +41,16 @@ if ! grep -qF 'interface org.freedesktop.portal.GlobalShortcuts' "$XDG_RUNTIME_D
 fi
 echo "::notice::KWin Wayland socket ready with desktop GlobalShortcuts portal"
 xdotool search --onlyvisible --class 'kwin' windowfocus || xdotool mousemove 700 500 click 1
-dbus-monitor --session "interface='org.freedesktop.portal.GlobalShortcuts'" "interface='org.freedesktop.impl.portal.GlobalShortcuts'" "interface='org.freedesktop.portal.Request'" > "$XDG_RUNTIME_DIR/portal.log" &
+dbus-monitor --session "interface='org.freedesktop.portal.GlobalShortcuts'" > "$XDG_RUNTIME_DIR/portal.log" &
 monitor=$!
 status=0
 node tests/e2e/player-shortcuts.mjs wayland || status=$?
 kill "$monitor" || true
-echo "::notice::Response $(tail -50 "$XDG_RUNTIME_DIR/portal.log" | tr -s ' ' | tr '\n' ' ')"
-echo "::notice::Config $(cat "$XDG_CONFIG_HOME/kglobalshortcutsrc" 2>/dev/null | grep -iE 'lightmusic|shift\+k' | tail -10 | tr '\n' ' ')"
-echo "::notice::Focus $(xdotool getwindowfocus getwindowname) $(xdotool search --onlyvisible --name . getwindowname %@ | tr '\n' ' ')"
-echo "::notice::Screen $(import -window root png:- | tesseract stdin stdout 2>/dev/null | tr '\n' ' ')"
-echo "::notice::KWin $(tail -10 "$XDG_RUNTIME_DIR/kwin.log" | tr '\n' ' ')"
-grep -E 'member=|preferred_trigger|accelerator|org.lightmusic|CTRL|SHIFT|trigger_description' "$XDG_RUNTIME_DIR/portal.log" | tail -40
-echo "::notice::Portal trace: $(grep -oE 'member=[A-Za-z]+|org.lightmusic.desktop.electron|CTRL[^"]{1,40}' "$XDG_RUNTIME_DIR/portal.log" | tail -36 | tr '\n' ' ')"
-exit "$status"
+# Require the system portal's activation signal as well as the end-to-end assertions.
+activations=$(grep -c 'member=Activated' "$XDG_RUNTIME_DIR/portal.log" || true)
+echo "::notice::Desktop portal delivered $activations shortcut activations"
+if [ "$status" -ne 0 ]; then
+  tail -15 "$XDG_RUNTIME_DIR/kwin.log"
+  exit "$status"
+fi
+test "$activations" -ge 4

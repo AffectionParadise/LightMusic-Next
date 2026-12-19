@@ -1,3 +1,4 @@
+import { spectrumEnglish, spectrumNames, spectrumTypes } from '../../../../core/spectrum'
 import { active, timestamp, type Prefs } from '../../../../shared/model'
 import { audioLevels, audioNames, preferredAudio } from '../../../../shared/quality'
 import { eqPresets } from '../../../../shared/eqPresets'
@@ -283,6 +284,68 @@ export function mediaCommands(
   )
   add('closeVideo', 'close', '关闭视频', 'Close video', () => send({ type: 'closeVideo' }), video)
   add('signalPath', 'hifiScene', '查看音频信号链路', 'Audio signal path', () => open('settings:engine'))
+  const windowsOnly = s.nativeOutput ? undefined : tr('需要可用的 WASAPI 输出', 'Requires WASAPI output')
+  for (const [id, output, zh, english] of [
+    ['outputSystem', 'browser', '系统共享', 'System mixer'],
+    ['outputShared', 'shared', 'WASAPI 共享', 'WASAPI shared'],
+    ['outputExclusive', 'exclusive', 'WASAPI 独占', 'WASAPI exclusive']
+  ] as const) {
+    add(
+      id,
+      'hifiScene',
+      '输出 · ' + zh,
+      'Output · ' + english,
+      () => set({ output }),
+      output === 'browser' ? undefined : windowsOnly,
+      p.output === output ? current : undefined
+    )
+  }
+  add(
+    'exclusiveToggle',
+    'hifiScene',
+    '切换 WASAPI 独占与共享',
+    'Toggle WASAPI exclusive',
+    () => set({ output: p.output === 'exclusive' ? 'shared' : 'exclusive' }),
+    windowsOnly
+  )
+  for (const online of [false, true]) {
+    const priority = online ? 'online' : 'local'
+    add(
+      online ? 'onlineLyricsFirst' : 'localLyricsFirst',
+      'lyricMatch',
+      online ? '在线歌词优先' : '本地歌词优先',
+      online ? 'Online lyrics first' : 'Local lyrics first',
+      () => set({ localLyricsPriority: priority }),
+      !p.onlineLyrics ? tr('请先允许联网匹配歌词', 'Enable online lyrics first') : undefined,
+      p.localLyricsPriority === priority ? current : undefined
+    )
+  }
+  spectrumTypes.forEach((spectrumType, i) => {
+    add(
+      'spectrum-' + spectrumType,
+      'spectrum',
+      '频谱 · ' + spectrumNames[i],
+      'Spectrum · ' + spectrumEnglish[i],
+      () => set({ spectrumType, spectrum: true }),
+      undefined,
+      p.spectrum && p.spectrumType === spectrumType ? current : undefined
+    )
+  })
+  for (const [id, spectrumResponse, zh] of [
+    ['Smooth', 'smooth', '平滑'],
+    ['Balanced', 'balanced', '均衡'],
+    ['Fast', 'fast', '快速']
+  ] as const) {
+    add(
+      'spectrum' + id,
+      'spectrum',
+      '频谱响应 · ' + zh,
+      'Spectrum response · ' + id,
+      () => set({ spectrumResponse }),
+      undefined,
+      p.spectrumResponse === spectrumResponse ? current : undefined
+    )
+  }
   const gain = !p.replay ? 'Off' : p.smartGain ? 'Auto' : p.albumGain ? 'Album' : 'Track'
   for (const [mode, zh, english] of [
     ['Off', '关闭', 'Off'],

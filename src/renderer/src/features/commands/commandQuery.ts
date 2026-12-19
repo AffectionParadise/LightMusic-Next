@@ -3,7 +3,7 @@ const prefixes = {
   visualizer: ['可视化', 'visualizer', 'visualiser', 'style', '歌词样式'],
   colorTheme: ['配色', 'theme', '颜色主题', '主题'],
   note: ['笔记', 'note', '歌曲笔记'],
-  openPlaylist: ['打开歌单', 'playlist'],
+  openPlaylist: ['打开歌单', 'openplaylist'],
   playPlaylist: ['播放歌单', 'playplaylist'],
   enqueuePlaylist: ['追加歌单', 'enqueue'],
   insertPlaylist: ['插入歌单', 'insert'],
@@ -36,6 +36,8 @@ export function parameterName(id: Parameter, en: boolean) {
     const item = searchModes[id as keyof typeof searchModes]
     return en ? item[3] : item[1]
   }
+  if (en && ['openPlaylist', 'playPlaylist', 'insertPlaylist', 'enqueuePlaylist'].includes(id))
+    return englishCommand(id)
   const names = prefixes[id as keyof typeof prefixes]
   return en ? names.find((x) => /^[a-z]+$/.test(x))! : names[0]
 }
@@ -44,6 +46,28 @@ export function parameterName(id: Parameter, en: boolean) {
 export const englishCommand = (id: string) =>
   id === 'find' ? 'queue' : id.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
 const phrases: Record<string, string> = {
+  'playback-toggle': 'toggle',
+  'playback-like': 'like',
+  'playback-add-to-playlist': 'addToPlaylist',
+  'playback-mute': 'mute',
+  'playback-volume-up': 'volumeUp',
+  'playback-volume-down': 'volumeDown',
+  'song-notes-mark-moment': 'mark',
+  'song-notes-write': 'note',
+  'hifi-settings': 'settings-output',
+  'hifi-exclusive-toggle': 'exclusiveToggle',
+  'wasapi exclusive': 'outputExclusive',
+  'wasapi shared': 'outputShared',
+  'system mixer': 'outputSystem',
+  'settings-local-library': 'settings-local',
+  'settings-local-library-watch': 'settings-local',
+  'settings-local-library-ignore': 'settings-local',
+  'local-library-auto-match-lyrics-toggle': 'onlineLyrics',
+  'spectrum bars': 'spectrum-ground',
+  'spectrum floating': 'spectrum-above',
+  'spectrum peaks': 'spectrum-hill',
+  'spectrum twin peaks': 'spectrum-mirrorHill',
+  'spectrum twin wave': 'spectrum-mirrorWave',
   'panel local': 'local',
   'local panel': 'local',
   'quality panel': 'quality',
@@ -89,7 +113,8 @@ const phrases: Record<string, string> = {
   'song notes': 'bookmarks',
   'mark this moment': 'mark',
   'open playlist': 'openPlaylist',
-  playlist: 'openPlaylist',
+  playlist: 'searchPlaylist',
+  'local lyrics first': 'localLyricsFirst',
   'play playlist': 'playPlaylist',
   'enqueue playlist': 'enqueuePlaylist',
   'insert playlist': 'insertPlaylist',
@@ -166,8 +191,8 @@ const phrases: Record<string, string> = {
 }
 const phrase = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ')
 const argumentAliases = [
-  ['open playlist', 'playlist'],
-  ['open-playlist', 'playlist'],
+  ['open playlist', 'openplaylist'],
+  ['open-playlist', 'openplaylist'],
   ['play playlist next', 'insert'],
   ['play playlist', 'playplaylist'],
   ['play-playlist', 'playplaylist'],
@@ -175,6 +200,8 @@ const argumentAliases = [
   ['enqueue-playlist', 'enqueue'],
   ['insert playlist', 'insert'],
   ['insert-playlist', 'insert'],
+  ['song-notes-write', 'note'],
+  ['playback-add-to-playlist', 'add'],
   ['song note', 'note'],
   ['song notes', 'notes'],
   ['add note', 'note'],
@@ -209,7 +236,10 @@ const argumentAliases = [
 export function parseQuery(input: string) {
   let text = input.trimStart().replace(/^[>＞]\s*/, '')
   const lower = text.toLowerCase()
-  if (Object.hasOwn(phrases, phrase(text)) || argumentAliases.some(([key]) => lower === key))
+  if (
+    (Object.hasOwn(phrases, phrase(text)) && !argumentAliases.some(([key]) => lower === key + ' ')) ||
+    argumentAliases.some(([key]) => lower === key)
+  )
     return { id: undefined, text: text.trim() }
   const alias = argumentAliases.find(([key]) => lower.startsWith(key + ' '))
   if (alias) text = alias[1] + text.slice(alias[0].length)
