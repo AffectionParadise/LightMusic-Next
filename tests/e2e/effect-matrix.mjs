@@ -15,7 +15,8 @@ const output = process.argv[2] || 'browser',
 assert.ok(['browser', 'shared', 'exclusive'].includes(output) && ['wav', 'pcm', 'hls'].includes(format))
 const sweep = process.argv.includes('--sweep')
 if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
-const quick = sweep || process.argv.includes('--quick')
+const calibration = process.argv.includes('--ddc')
+const quick = sweep || calibration || process.argv.includes('--quick')
 const scratch = resolve('.scratch/runs/effect-matrix')
 mkdirSync(scratch, { recursive: true })
 const profile = mkdtempDisposableSync(join(scratch, 'profile-'))
@@ -533,7 +534,36 @@ async function measure() {
   add('stack', hot, 500)
   add('stack limiter', { ...hot, limiter: true }, 500)
   add('master bypass', { ...hot, effectsOn: false }, 970)
-  const keys = [...new Set(cases.flatMap((c) => Object.keys(c.patch)))]
+  // Exercise optional device correction via the normal, local VDC import.
+  // Keep it separate because the base build does not ship this module.
+  async function corrections() {
+    assert.ok('ddcEnabled' in initial.prefs, 'DDC is unavailable in this build')
+    async function importVdc(name, c) {
+      const reply = await w.evaluate(
+        ({ name, c }) =>
+          window.light.ddcLibrary({
+            action: 'vdc',
+            name: name + '.vdc',
+            text: 'SR_44100:' + c + '\nSR_48000:' + c
+          }),
+        { name, c }
+      )
+      assert.ok(reply.added, reply.error)
+      return reply.added
+    }
+    const filter = await importVdc('Lowpass', '0.05,0,0,0.95,0')
+    const lift = await importVdc('Lift', '1.5,0,0,0,0')
+    const enabled = { ddcEnabled: true, ddcId: lift, ddcHeadroom: false }
+    return [
+      { name: 'ddc filter', patch: { ...enabled, ddcId: filter }, wait: 630 },
+      { name: 'ddc boost', patch: enabled, wait: 420 },
+      { name: 'ddc compensated', patch: { ...enabled, ddcHeadroom: true }, wait: 420 },
+      { name: 'ddc stack', patch: { ...hot, ...enabled, limiter: true }, wait: 630 },
+      { name: 'ddc bypass', patch: { ...enabled, effectsOn: false }, wait: 1100 }
+    ]
+  }
+  const selected = calibration ? await corrections() : cases
+  const keys = [...new Set(selected.flatMap((c) => Object.keys(c.patch)))]
   const reset = Object.fromEntries(keys.map((k) => [k, initial.prefs[k]]))
   await w.waitForTimeout(380)
   let flat = await capture()
@@ -571,6 +601,11 @@ async function measure() {
     const ear = (ch) =>
       m.bands.slice(tones.length * ch, tones.length * (ch + 1)).reduce((s, x) => s + x * x, 0)
     const checks = {
+      'ddc filter': m.bands[8] < flat.bands[8] * 0.1 && m.bands[0] > flat.bands[0] * 0.93,
+      'ddc boost': near(db, 20 * Math.log10(1.5)),
+      'ddc compensated': near(db, 20 * Math.log10(1.5) - 3.6),
+      'ddc stack': m.peak <= 0.944061 && m.peak > 0.9,
+      'ddc bypass': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05,
       'control/punch': db > 0.75 && m.peak > flat.peak * 1.05,
       'burst flat': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05,
       'viper/viperExciter': harmonic > 0.001,
@@ -618,7 +653,7 @@ async function measure() {
         harmonic.toFixed(5)
       )
   }
-  for (const c of cases) await compare(c)
+  for (const c of selected) await compare(c)
   await send({ type: 'settings', patch: reset })
   await send({ type: 'seek', session: (await read()).session, time: duration - 6 })
   for (let i = 0; i < 75; i++) {
@@ -655,7 +690,10 @@ try {
   await app.close()
   profile.remove()
   writeFileSync(
-    join(scratch, format + '-' + output + (sweep ? '-sweep' : quick ? '-quick' : '') + '.json'),
+    join(
+      scratch,
+      format + '-' + output + (sweep ? '-sweep' : calibration ? '-ddc' : quick ? '-quick' : '') + '.json'
+    ),
     JSON.stringify(results, null, 2)
   )
 }

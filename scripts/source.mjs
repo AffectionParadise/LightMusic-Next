@@ -61,6 +61,8 @@ const files = [
   'docs/planning/release-history.md',
   'docs/reports/mv-association-check.md',
   'docs/reports/data/mv-association-check.json',
+  'docs/reports/effect-matrix.md',
+  'docs/reports/data/effect-matrix.json',
   'docs/reports/direct-audio.md',
   'docs/reports/data/direct-audio.json',
   'docs/reports/download-parity.md',
