@@ -189,28 +189,36 @@ const results = [],
   app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 // Inspect every consecutive sample during both leisurely edits and rapid
 // reversals. A 90 Hz sine is smooth enough to expose control discontinuities.
+// Capture interleaved samples from the same render block. Independent
+// analyser reads can straddle a quantum and distort the measured side level.
+async function tapStereo(w, sweep) {
+  await w.evaluate((sweep) => {
+    const tap = new AudioWorkletNode(window.end.context, 'light-tap')
+    window.end.connect(tap)
+    tap.connect(window.end.context.destination)
+    window.testTap = tap
+    const blocks = (window.sweep = [])
+    tap.port.onmessage = ({ data: { bytes } }) => {
+      blocks.push(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4))
+      if (!sweep && blocks.length > 14) blocks.shift()
+    }
+    tap.port.postMessage(1)
+  }, sweep)
+}
+
 async function checkAutomation(w, send, native) {
   if (native)
     await app.evaluate(() => {
       globalThis.sweep = []
     })
-  else
-    await w.evaluate(() => {
-      window.sweep = []
-      const tap = new AudioWorkletNode(window.end.context, 'light-tap')
-      window.end.connect(tap)
-      tap.connect(window.end.context.destination)
-      window.testTap = tap
-      tap.port.onmessage = ({ data: { bytes } }) => {
-        window.sweep.push(new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4))
-      }
-      tap.port.postMessage(1)
-    })
+  else await tapStereo(w, true)
   const settings = [
     {
       viperEnabled: true,
       viperEq: true,
       viperBands: [4, 3, 2, 1, 0, -2, 0, 3, 2, 1],
+      viperLatency: true,
+      viperRoom: 'studio',
       viperVerb: true,
       viperArea: 1,
       viperSurround: 70,
@@ -238,6 +246,8 @@ async function checkAutomation(w, send, native) {
       viperEnabled: true,
       viperEq: true,
       viperBands: [-4, -3, -2, -1, 0, 1, 2, 3, 2, 0],
+      viperLatency: false,
+      viperRoom: 'off',
       viperVerb: true,
       viperArea: 10,
       viperSurround: 90,
@@ -322,18 +332,8 @@ async function measure() {
   await w.addInitScript(() => {
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (to, ...rest) {
-      if (to instanceof AudioDestinationNode && this instanceof GainNode && !window.analyzers) {
+      if (to instanceof AudioDestinationNode && this instanceof GainNode && !window.end)
         window.end = this
-        const ctx = this.context
-        const splitter = ctx.createChannelSplitter(2)
-        connect.call(this, splitter)
-        window.analyzers = [0, 1].map((ch) => {
-          const m = ctx.createAnalyser()
-          m.fftSize = 8192
-          connect.call(splitter, m, ch)
-          return m
-        })
-      }
       return connect.call(this, to, ...rest)
     }
     const media = AudioContext.prototype.createMediaElementSource
@@ -401,6 +401,7 @@ async function measure() {
   else assert.ok(src.startsWith('blob:') || src.startsWith('light://hls'), src)
   console.log('ROUTE', format, output, initial.outputInfo || 'Web Audio', src)
   if (sweep) return checkAutomation(w, send, native)
+  if (!native) await tapStereo(w, false)
   const capture = async () => {
     let samples
     if (native)
@@ -409,17 +410,10 @@ async function measure() {
         Array.from(Float32Array.from(globalThis.samples.slice(-14).flatMap((a) => Array.from(a))))
       ])
     else
-      samples = await w.evaluate(() => {
-        const [l, r] = window.analyzers.map((a) => {
-          const buf = new Float32Array(8192)
-          a.getFloatTimeDomainData(buf)
-          return buf
-        })
-        return [
-          window.analyzers[0].context.sampleRate,
-          Array.from({ length: 2 * l.length }, (_, i) => (i % 2 ? r[i >> 1] : l[i >> 1]))
-        ]
-      })
+      samples = await w.evaluate(() => [
+        window.end.context.sampleRate,
+        window.sweep.flatMap((block) => Array.from(block))
+      ])
     const [hz, raw] = samples,
       n = Math.round(hz / 10)
     assert.ok(raw.length >= 2 * n)

@@ -257,11 +257,30 @@ const headphoneFits: Record<string, Ear[]> = {
   ]
 }
 function headphonePlan(name: string, rate: number) {
-  const ears = headphoneFits[name]?.map(({ gain, bands, taps }) => {
+  const ears = headphoneFits[name]?.map(({ gain, bands, taps }, right) => {
     const coefficients: number[] = []
     for (let i = 0; i < bands.length; i += 3) {
       if (bands[i] < rate * 0.44)
         coefficients.push(...tone(rate, bands[i], bands[i + 1], 'bell', bands[i + 2]))
+    }
+    // Model the narrow lower-mid reflections with separate phase shifts.
+    // All-pass poles keep the direct peak in place and spread the decay.
+    const phase = (hz: number, q: number) => {
+      const angle = (2 * Math.PI * hz) / rate
+      const alpha = Math.sin(angle) / (2 * q)
+      const a1 = (-2 * Math.cos(angle)) / (1 + alpha)
+      const a2 = (1 - alpha) / (1 + alpha)
+      coefficients.push(a2, a1, 1, a1, a2)
+    }
+    if (name === 'stage' || name === 'hall') {
+      const stage = name === 'stage'
+      const depth = right ? (stage ? 0.8 : -3.2) : stage ? -5 : -6.1
+      coefficients.push(...tone(rate, 1000, depth, 'bell', 24))
+      phase(right ? (stage ? 1010 : 1021) : 990, 38)
+    } else if (name === 'cinema') {
+      if (!right) coefficients.push(...tone(rate, 750, -8, 'bell', 19))
+      else coefficients.push(...tone(rate, 1000, 3.2, 'bell', 18))
+      phase(right ? 1004 : 989, 36)
     }
     const pole = name === 'studio' ? 0.6 : 0.72
     return {
@@ -368,7 +387,11 @@ export function viperPlan(
   // peak guard instead of letting feedback repeatedly drive the ceiling.
   const layers = (p.reverb ?? 0) / 75 + (p.echo ?? 0)
   const stacked = !!verb && verb.wet > 0 && layers > 0
-  const reserve = stacked ? Math.min(10, 20 * Math.log10(1 + layers * verb.wet * 0.72)) : 0
+  // RMS build-up of a recirculating signal is proportional to
+  // 1 / sqrt(1 - feedback²). Normalize at the smallest reference room,
+  // then bound the correction so a very wet stack cannot mute the track.
+  const buildup = stacked && reference ? Math.sqrt(0.51 / (1 - verb.feedback ** 2)) : 1
+  const reserve = stacked ? Math.min(16, 20 * Math.log10(1 + layers * verb.wet * 0.72 * buildup)) : 0
   const width = spatial(p.viperSurround * 0.004)
   // The nine panel positions pair widths 120…200 with depths 200…800.
   // Keep continuous control below the first pair, down to true bypass.
