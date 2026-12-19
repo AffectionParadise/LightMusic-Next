@@ -1,0 +1,40 @@
+name: Native shortcut checks
+on:
+  push:
+    branches: ['test/native-shortcuts-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install test dependencies
+        run: |
+          npm install --no-save --no-audit --no-fund electron@45.7.0 esbuild@0.25.12
+          node node_modules/electron/install.js
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool libgtk-3-0 libnss3 libasound2
+      - name: Native key delivery and cleanup
+        if: runner.os != 'Linux'
+        run: node tests/e2e/native-shortcuts.mjs
+      - name: Native key delivery and cleanup on X11
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node tests/e2e/native-shortcuts.mjs
+

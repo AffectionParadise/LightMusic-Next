@@ -1,0 +1,52 @@
+const { app, globalShortcut } = require('electron')
+const assert = require('node:assert/strict')
+const { execFile } = require('node:child_process')
+const { promisify } = require('node:util')
+const { setTimeout: delay } = require('node:timers/promises')
+const { backgroundCommands } = require('../../src/main/windows/commandShortcuts')
+const { acceleratorFor, applyCommandKeys } = require('../../src/shared/commandKeys')
+const { shortcuts } = require('../../src/shared/keys')
+
+const calls = []
+const bg = backgroundCommands(id => calls.push(id))
+const nativeKey = process.platform === 'darwin' ? 'Meta+F8' : 'Ctrl+F8'
+const accelerator = acceleratorFor(nativeKey, process.platform)
+const occupied = 'Ctrl+F9'
+const prefs = { ...shortcuts, shortcutsOn: true, commandKeys: {} }
+app.whenReady().then(async () => {
+  console.log('Electron', process.versions.electron, process.platform, process.arch, accelerator)
+  assert(applyCommandKeys(prefs, { commandKeys: {
+    palette: { key: nativeKey, global: true },
+    like: { key: occupied, global: true },
+    pitch: { key: 'Ctrl+F10' }
+  }}))
+  assert(globalShortcut.register(occupied, () => calls.push('other')))
+  try {
+    assert.deepEqual(bg.sync(prefs), ['like'])
+    assert(globalShortcut.isRegistered(accelerator))
+    assert(!globalShortcut.isRegistered('Ctrl+F10'))
+    bg.release()
+    assert(!globalShortcut.isRegistered(accelerator))
+    assert(globalShortcut.isRegistered(occupied))
+    globalShortcut.unregister(occupied)
+    assert.deepEqual(bg.sync(prefs), [])
+    assert(globalShortcut.isRegistered(occupied))
+    console.log('PASS real registration, conflict isolation, release and rebind')
+    assert(globalShortcut.isRegistered(accelerator))
+    const win = process.platform === 'win32'
+    await promisify(execFile)(win ? process.env.LIGHTMUSIC_PWSH || 'pwsh.exe' : 'python3',
+      win ? ['-NoProfile', '-NonInteractive', '-File', 'tests/helpers/press-shortcut.ps1'] : ['tests/helpers/press-shortcut.py'],
+      { windowsHide: true, timeout: 6000 })
+    for (let i = 0; i < 40 && !calls.length; i++) await delay(50)
+    await delay(150)
+    assert.deepEqual(calls, ['palette'])
+    prefs.shortcutsOn = false
+    assert.deepEqual(bg.sync(prefs), [])
+    assert(!globalShortcut.isRegistered(accelerator))
+    assert(!globalShortcut.isRegistered(occupied))
+    console.log('PASS OS hotkey delivered exactly once, shortcuts disabled and unregistered')
+  } finally {
+    bg.release()
+    globalShortcut.unregister(occupied)
+  }
+}).then(() => app.exit(0), err => { console.error(err); app.exit(1) })
