@@ -7,6 +7,48 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   const bars = page.locator('footer.sidecontrols')
   const option = w.getByRole('menuitemcheckbox', { name: '沉浸式封面' })
   const configure = (patch) => send({ type: 'settings', patch })
+  // Sample the actual CSS transitions at a fixed fraction so a busy renderer
+  // cannot skip the intermediate frame. Keep the wide hit area out of the paint.
+  async function checkArrow(enabled, animated = true) {
+    const frames = await w.evaluate(async (enabled) => {
+      const root = document.querySelector('main')
+      const button = root.querySelector('header .collapse')
+      const sample = () => {
+        const rect = button.getBoundingClientRect()
+        const disc = getComputedStyle(button, '::before')
+        return {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+          background: getComputedStyle(button).backgroundColor,
+          disc: [disc.width, disc.height, disc.borderRadius, disc.backgroundColor]
+        }
+      }
+      const start = sample()
+      await window.light.send({ type: 'settings', patch: { immersiveCover: enabled } })
+      const deadline = performance.now() + 3000
+      while (root.hasAttribute('data-immersive') !== enabled) {
+        if (performance.now() > deadline) throw Error('Cover mode did not change')
+        await new Promise(requestAnimationFrame)
+      }
+      const transitions = button.getAnimations({ subtree: true })
+      for (const t of transitions) t.currentTime = t.effect.getTiming().duration / 3
+      const middle = sample()
+      for (const t of transitions) t.finish()
+      return { start, middle, end: sample() }
+    }, enabled)
+    const { start, middle, end } = frames
+    assert.ok(Math.abs(start.x - end.x) > 100, JSON.stringify(frames))
+    if (animated) {
+      for (const axis of ['x', 'y']) {
+        const progress = (middle[axis] - start[axis]) / (end[axis] - start[axis])
+        assert.ok(progress > 0 && progress < 1, JSON.stringify(frames))
+      }
+      assert.notEqual(middle.disc[3], start.disc[3])
+      assert.notEqual(middle.disc[3], end.disc[3])
+    } else assert.deepEqual(middle, end)
+    assert.equal(middle.background, 'rgba(0, 0, 0, 0)')
+    assert.deepEqual(middle.disc.slice(0, 3), ['35px', '35px', '50%'])
+  }
   const layout = async (width, height, shot, zoom = 1) => {
     await app.evaluate(
       ({ BrowserWindow }, [x, y, scale]) => {
@@ -113,6 +155,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
     }
   }
   assert.equal((await read()).prefs.immersiveCover, false)
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
   await click('Now playing')
   await w.locator('.album-meta .track-more').click()
   assert.equal(await option.getAttribute('aria-checked'), 'false')
@@ -124,6 +167,12 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   await w.locator('.toast').waitFor({ state: 'detached' })
   await w.locator('footer .time').click()
   await layout(1280, 800, 'immersive-wide')
+  await checkArrow(false)
+  await checkArrow(true)
+  await configure({ reduceFeedback: true })
+  await checkArrow(false, false)
+  await checkArrow(true, false)
+  await configure({ reduceFeedback: false })
   const state = await read()
   assert.ok(state.prefs.immersiveCover)
   await layout(1548, 900, 'immersive-reference')
@@ -135,6 +184,18 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   await configure({ spectrum: false, coverTilt: true })
   await bars.locator('.seek-rail input').blur()
   await layout(690, 690, 'immersive-square')
+  await checkArrow(false)
+  await configure({ titlebarSide: 'left', nativeMacTrafficLights: false })
+  await w.locator('header[data-controls=left]').waitFor()
+  await checkArrow(true)
+  const controls = await page.locator('header .window-controls').boundingBox()
+  const arrow = await page.locator('header .collapse').boundingBox()
+  const lyrics = await page.locator('header .art-switch').boundingBox()
+  assert.ok(controls.x + controls.width <= arrow.x && arrow.x + arrow.width <= lyrics.x)
+  await configure({
+    titlebarSide: state.prefs.titlebarSide,
+    nativeMacTrafficLights: state.prefs.nativeMacTrafficLights
+  })
   const cover = page.locator('.album .cover')
   await cover.hover({ position: { x: 100, y: 100 } })
   assert.equal(await cover.evaluate((el) => getComputedStyle(el).scale), '1')
@@ -193,5 +254,5 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   await w.locator('.album-meta').waitFor()
   assert.equal((await read()).prefs.immersiveCover, false)
   assert.equal((await read()).session, changed.session)
-  console.log('PASS immersive artwork, edge fades, settings, compact lyrics, viewer and transport geometry')
+  console.log('PASS immersive artwork, arrow motion and reduced feedback, edge fades, settings, compact lyrics, viewer and transport geometry')
 }

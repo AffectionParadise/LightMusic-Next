@@ -120,7 +120,7 @@ try {
     await window.light.send({ type: 'seek', session: s.session, time: 3 })
   })
   await w.waitForFunction(() => Math.abs(document.querySelector('video')?.currentTime - 3) < 0.2)
-  await w.getByLabel('MV quality').selectOption('480')
+  await w.getByLabel('MV quality').getByText('480p').click()
   await w.waitForFunction(
     () => {
       const v = document.querySelector('video')

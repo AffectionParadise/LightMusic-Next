@@ -64,23 +64,23 @@ export function correctionFor(p: DdcSelection, rate: number) {
 // One library snapshot for the panel and the audio graph. No database queries
 // on the audio thread or while processing frequent player state updates.
 export function deviceCorrection(rate: number) {
-  let node: AudioWorkletNode | undefined
+  let post: ((message: Record<string, unknown>) => void) | undefined
   let previous = '',
     selection: DdcSelection | undefined
   let entries = state.entries
   function send() {
     const p = selection
-    if (!node || !p) return
+    if (!post || !p) return
     const key = p.effectsOn && p.ddcEnabled && p.ddcId ? p.ddcId + '/' + p.ddcHeadroom : ''
     if (previous === key && entries === state.entries) return
     previous = key
     entries = state.entries
-    node.port.postMessage({ type: 'ddc', plan: key ? correctionFor(p, rate) : null })
+    post({ type: 'ddc', plan: key ? correctionFor(p, rate) : null })
   }
   const close = subscribeDdc(send)
   return {
-    attach(worklet: AudioWorkletNode) {
-      node = worklet
+    attach(deliver: (message: Record<string, unknown>) => void) {
+      post = deliver
       send()
     },
     configure(p: DdcSelection) {
@@ -88,6 +88,9 @@ export function deviceCorrection(rate: number) {
       if (p.ddcId && p.ddcEnabled && p.effectsOn) ensureDdc()
       send()
     },
-    close
+    close() {
+      post = undefined
+      close()
+    }
   }
 }

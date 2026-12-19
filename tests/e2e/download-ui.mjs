@@ -69,7 +69,7 @@ try {
           u.hostname === 'm.comment.service.kugou.com' &&
           u.searchParams.get('extdata') === '1'.repeat(32)
         )
-          return Response.json({ list: [{ user_name: '听众', content: '正在播放的合成音' }] })
+          return Response.json({ count: 1024, list: [{ user_name: '听众', content: '正在播放的合成音' }] })
         throw Error('Offline fixture')
       }
     },
@@ -89,12 +89,28 @@ try {
   const id = await w.evaluate(async () => (await window.light.search('合成音', 'KG', 1))[0].id)
   await send({ type: 'play', ids: [id] })
   await send({ type: 'toggle' })
+  await send({ type: 'settings', patch: { miniWidth: 340, miniHide: false, language: 'en' } })
+  const created = app.waitForEvent('window')
+  await send({ type: 'mini' })
+  const mini = await created
+  await mini.getByRole('button', { name: 'More actions' }).click()
+  const miniComments = mini.getByRole('button', { name: 'Comments' })
+  await miniComments.locator('.comment-count').waitFor()
+  assert.equal(await miniComments.locator('.comment-count').textContent(), '999+')
+  assert.ok(await miniComments.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await mini.screenshot({
+    path: resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/screenshots', 'mini-comment-count.png')
+  })
+  await send({ type: 'main' })
+  await send({ type: 'settings', patch: { language: 'zh' } })
   const comments = w.getByRole('dialog', { name: '评论' })
   for (const area of ['.dock-card', '.album-meta']) {
     if (area === '.album-meta') await w.getByRole('button', { name: 'Now playing' }).click()
     await w.locator(area + ' .track-more').click()
+    await w.locator('.popup-menu .track-comments').getByText('999+', { exact: true }).waitFor()
     await w.locator('.popup-menu .track-comments').click()
     await comments.getByText('正在播放的合成音').waitFor({ timeout: 5000 })
+    assert.equal(await comments.locator('.comment-toolbar > span').textContent(), '1,024')
     await w.keyboard.press('Escape')
     await comments.waitFor({ state: 'detached' })
     if (area === '.dock-card') {

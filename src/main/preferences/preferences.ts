@@ -1,3 +1,5 @@
+import { barStyles } from '../../shared/appearance'
+import { validDesktop } from '../../shared/desktop'
 import {validGraphics} from '../../shared/graphics'
 import { validRecording } from '../../shared/developer'
 import {effectProfiles} from '../../shared/effectProfiles'
@@ -6,7 +8,7 @@ import { audioLevels } from '../../shared/quality'
 import { windowPresets } from '../../core/layout'
 import { fontFamily } from '../../shared/fonts'
 import { videoHeights } from '../../shared/sources'
-import { miniEdges } from '../../core/mini'
+import { miniEdges, miniLimits } from '../../core/mini'
 import { sorts } from '../../core/lists'
 import { endpointId } from '../../shared/output'
 import { depths } from '../../services/media/wasapi'
@@ -15,7 +17,8 @@ import { validListeningKey } from '../../shared/listening'
 import { validCurve, curves, limits as effectLimits, type CurveName } from '../../shared/effects'
 import { viperModes } from '../../shared/viper'
 import { validDdcId } from '../../shared/ddc'
-import { validProxy, bindings, allowedKey } from '../../shared/keys'
+import { validProxy } from '../../shared/keys'
+import { applyCommandKeys } from '../../shared/commandKeys'
 import { sourceManifest } from '../../shared/sources'
 import { defaults, type Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
@@ -35,8 +38,8 @@ export function update(prefs: Prefs, data: unknown) {
   if (typeof Reflect.get(data, 'clearOnExit') === 'boolean' && !('cachePolicy' in data))
     prefs.cachePolicy = Reflect.get(data, 'clearOnExit') ? 'exit' : 'trim'
   const limits: Partial<Record<keyof Prefs, number[]>> = {
-    miniPosition: [0, 1000],
-    miniWidth: [340, 640],
+    uiZoomStep: [50, 150],
+    ...miniLimits,
     glassTint: [0, 800],
     barGlass: [0, 2],
     mvQuality: [240, 1440],
@@ -52,6 +55,9 @@ export function update(prefs: Prefs, data: unknown) {
     wheelStep: [40, 600],
     mediaTimeout: [3, 120],
     crossfadeSeconds: [1, 12],
+    pauseFadeMs: [20, 1000],
+    resumeFadeMs: [20, 1000],
+    stopFadeMs: [50, 2000],
     bufferMiB: [1, 64],
     bufferSeconds: [0, 30],
     preloadSeconds: [5, 90],
@@ -63,6 +69,7 @@ export function update(prefs: Prefs, data: unknown) {
     subtitleSize: [12, 56],
     concurrency: [1, 6],
     cacheLimit: [0, 4096],
+    streamCacheLimit: [-1, 4096],
     historyLimit: [0, 10000],
     searchLimit: [0, 500],
     volume: [0, 1],
@@ -87,16 +94,11 @@ export function update(prefs: Prefs, data: unknown) {
     high: [20, 4000],
     low: [1000, 20000]
   }
-  const shortcuts = bindings.map((k) => Reflect.get(data, k) ?? prefs[k])
-  if (
-    shortcuts.every((x) => typeof x === 'string' && allowedKey(x)) &&
-    new Set(shortcuts).size === shortcuts.length
-  )
-    bindings.forEach((k, i) => (prefs[k] = shortcuts[i]))
+  applyCommandKeys(prefs, data)
   for (const k of Object.keys(defaults) as (keyof Prefs)[]) {
     const raw = Reflect.get(data, k)
     if (!validRecording(k, raw)) continue
-    if (!validGraphics(k,raw)) continue
+    if (!validGraphics(k,raw) || !validDesktop(k, raw)) continue
     if(k==='foliaProfiles') {
       if(raw && typeof raw==='object' && !Array.isArray(raw)) prefs.foliaProfiles=effectProfiles(raw)
       continue
@@ -107,8 +109,11 @@ export function update(prefs: Prefs, data: unknown) {
       continue
     }
     if (k === 'crossfadeCurve' && value !== 'power' && value !== 'linear') continue
+    if (k === 'queuePlacement' && !['append', 'insert'].includes(value)) continue
     if (k === 'transition' && !['normal', 'gapless', 'crossfade'].includes(value)) continue
+    if (k === 'barStyle' && !barStyles.includes(value)) continue
     if (k === 'appearanceMode' && !['theme', 'auto', 'light', 'dark'].includes(value)) continue
+    if (k === 'localLyricsPriority' && !['local', 'online'].includes(value)) continue
     if (k === 'cachePolicy' && !['exit', 'trim', 'manual', 'overflow'].includes(value)) continue
     if (k === 'spectrumResponse' && !['smooth', 'balanced', 'fast'].includes(value)) continue
     if (Object.hasOwn(viperModes, k) && !viperModes[k as keyof typeof viperModes].includes(value)) continue
@@ -123,10 +128,15 @@ export function update(prefs: Prefs, data: unknown) {
         'searchLimit',
         'historyLimit',
         'cacheLimit',
+        'streamCacheLimit',
         'bufferMiB',
         'bufferSeconds',
         'preloadSeconds',
         'crossfadeSeconds',
+        'pauseFadeMs',
+        'resumeFadeMs',
+        'stopFadeMs',
+        'smartTarget',
         'pageSize',
         'commentPageSize'
       ].includes(k) &&
@@ -151,7 +161,7 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'tuneKeywords' && (typeof value !== 'string' || value.length > 192)) continue
     if (k === 'foliaColor' && !['original', 'theme', 'cover'].includes(value)) continue
     if (k === 'corners' && !['small', 'normal', 'large'].includes(value)) continue
-    if (k.startsWith('key') || (k === 'proxy' && (typeof value !== 'string' || !validProxy(value))))
+    if (k === 'commandKeys' || k.startsWith('key') || (k === 'proxy' && (typeof value !== 'string' || !validProxy(value))))
       continue
     if (k === 'ddcId' && value !== '' && !validDdcId(value)) continue
     if (!validListeningKey(k, value)) continue
@@ -188,7 +198,7 @@ export function update(prefs: Prefs, data: unknown) {
       continue
     if (k === 'miniEdge' && !miniEdges.some((edge) => edge === value)) continue
     if (
-      ['miniWidth', 'miniPosition', 'concurrency', 'glassTint', 'barGlass'].includes(k) &&
+      (Object.hasOwn(miniLimits, k) || ['concurrency', 'glassTint', 'barGlass'].includes(k)) &&
       !Number.isInteger(value)
     )
       continue

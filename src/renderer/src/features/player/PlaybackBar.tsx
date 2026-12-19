@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import type { BarStyle } from '../../../../shared/appearance'
+import { BarSurface } from './BarSurface'
 
 type Mode = 'full' | 'compact' | 'sidebar'
 
@@ -6,15 +8,81 @@ type Mode = 'full' | 'compact' | 'sidebar'
 // before changing layout, including any unfinished travel in the opposite direction.
 export function PlaybackBar({
   mode,
+  finish,
+  lightTheme,
+  powerSave,
   reduce,
   children
 }: {
   mode: Mode
+  finish: BarStyle
+  lightTheme: boolean
+  powerSave: boolean
   reduce: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLElement>(null)
   const animations = useRef<Animation[]>([])
+  useLayoutEffect(() => {
+    const bar = ref.current!
+    const volume = bar.querySelector<HTMLElement>('.volume')
+    const speaker = volume?.querySelector<HTMLButtonElement>('.btn')
+    if (!volume || !speaker || mode === 'sidebar') return
+    const controller = new AbortController()
+    const options = { signal: controller.signal }
+    const show = () => {
+      delete volume.dataset.dismissed
+    }
+    const dismiss = () => {
+      if (volume.contains(document.activeElement)) speaker.focus({ preventScroll: true })
+      volume.dataset.dismissed = ''
+    }
+    volume.addEventListener(
+      'pointerenter',
+      () => {
+        // Closing a menu over the speaker must not open a second popup.
+        if (document.querySelector('.popup-menu')) volume.dataset.dismissed = ''
+        else show()
+      },
+      options
+    )
+    volume.addEventListener('pointerdown', show, options)
+    volume.addEventListener('focusin', show, options)
+    volume.addEventListener(
+      'pointerleave',
+      (event) => {
+        // A mouse drag can leave focus on the range. Don't dismiss an editor
+        // or interrupt keyboard navigation when the pointer moves away.
+        if (event.pointerType === 'mouse' && !volume.querySelector(':focus-visible, .exact-editor'))
+          dismiss()
+      },
+      options
+    )
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'Tab' && document.activeElement === speaker) show()
+        if (
+          event.key !== 'Escape' ||
+          event.isComposing ||
+          bar.inert ||
+          volume.querySelector('.exact-editor') ||
+          !volume.querySelector('output')?.offsetWidth ||
+          volume.hasAttribute('data-dismissed') ||
+          document.querySelector('.popup-menu')
+        )
+          return
+        event.preventDefault()
+        event.stopPropagation()
+        dismiss()
+      },
+      { ...options, capture: true }
+    )
+    return () => {
+      controller.abort()
+      show()
+    }
+  }, [mode])
   useLayoutEffect(() => {
     const bar = ref.current!
     const root = bar.parentElement!
@@ -106,7 +174,12 @@ export function PlaybackBar({
   }, [mode, reduce])
   return (
     <footer className="playback-bar" ref={ref}>
-      <div className="bar-glass" data-group="glass" aria-hidden="true" />
+      <BarSurface
+        finish={finish}
+        lightTheme={lightTheme}
+        refract={!powerSave && mode !== 'sidebar'}
+        reduce={reduce}
+      />
       {children}
     </footer>
   )

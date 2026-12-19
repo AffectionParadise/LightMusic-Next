@@ -1,3 +1,4 @@
+import { desktopDefaults, type Windowing } from './desktop'
 import { graphicsDefaults } from './graphics'
 import { developerDefaults, type Recording, type RecordAction, type RecordPage } from './developer'
 import type { AudioLevel, SourceProbe } from './quality'
@@ -5,7 +6,7 @@ import { shortcuts } from './keys'
 import { sound } from './effects'
 import { ddcDefaults, type DdcRequest, type DdcReply } from './ddc'
 import { acousticDefaults } from './listening'
-import type { Picture, Scene } from './appearance'
+import type { BarStyle, Picture, Scene } from './appearance'
 import type { Entry } from '../core/queue'
 import type { Line } from '../core/lyrics'
 export const entityKey = (t: Pick<Entity, 'kind' | 'id' | 'source'>) =>
@@ -56,6 +57,7 @@ export type Track = {
   credits?: { id?: string; name: string }[]
   noDownload?: boolean
   restricted?: boolean
+  restrictionHint?: 'login'
   suggestion?: boolean
   catalogueMatch?: boolean
   replayGain?: number
@@ -75,6 +77,7 @@ export type Track = {
   channels?: number
 }
 export type Local = Track & {
+  localMatch?: import('./localLibrary').LocalMatch
   fingerprint?: {sample:string;volume?:string}
   episodeReceipt?:{sha256:string;finished?:number}
   playbackNotes?: import('./playbackTools').PlaybackNotes
@@ -119,8 +122,20 @@ export const spectrumDefaults = {
   spectrumGradient: true,
   spectrumPeak: false,
   spectrumAlpha: 60,
-  spectrumFps: 0,
-  powerSave: false
+  spectrumFps: 0
+}
+export const miniDefaults = {
+  miniTop: true,
+  miniEdge: 'free',
+  miniPosition: 500,
+  miniWidth: 460,
+  miniHide: true,
+  miniHideDelay: 500,
+  miniPeekSize: 10,
+  miniLyric: true,
+  miniLyricSize: 12,
+  miniVolumeStep: 5,
+  miniQueueRows: 5
 }
 export const defaults = {
   volume: 0.55,
@@ -136,6 +151,8 @@ export const defaults = {
   style: 'normal',
   offset: 0,
   ...spectrumDefaults,
+  powerSave: false,
+  ...desktopDefaults,
   ...graphicsDefaults,
   ...developerDefaults,
   deskShade: 0,
@@ -149,6 +166,7 @@ export const defaults = {
   autoDownloadUpdates: false,
   showTabText: true,
   showSongPlays: true,
+  annualTabEnabled: true,
   recommendTabEnabled: true,
   rankTabEnabled: false,
   playlistTabEnabled: false,
@@ -158,6 +176,17 @@ export const defaults = {
   mvTabEnabled: false,
   userTabEnabled: false,
   smoothPause: false,
+  pauseFadeMs: 75,
+  resumeFadeMs: 110,
+  stopFadeMs: 200,
+  transcodeFallback: true,
+  queuePlacement: 'append',
+  shuffleRoundNoRepeat: true,
+  preventDisplaySleep: false,
+  voiceInputPause: false,
+  adaptiveMix: false,
+  mixRing: false,
+  mixCard: false,
   fadeStop: false,
   keepEffects: true,
   windowSize: 'default',
@@ -171,14 +200,14 @@ export const defaults = {
   deskSize: 32,
   deskMode: 'single',
   opacity: 95,
-  miniTop: true,
-  miniEdge: 'free',
-  miniPosition: 500,
-  miniWidth: 460,
+  ...miniDefaults,
   showSeekButtons: false,
+  showSongSections: true,
+  showChorus: true,
+  autoDetectChorus: true,
+  chorusAudio: true,
+  preAnalyzeChorus: true,
   showSheetButton: false,
-  miniHide: true,
-  miniLyric: true,
   deskTop: true,
   historyLimit: 500,
   searchLimit: 30,
@@ -187,8 +216,10 @@ export const defaults = {
   ...acousticDefaults,
   ...ddcDefaults,
   ...shortcuts,
+  commandKeys: {} as import('./commandKeys').CommandKeys,
   material: 'none',
   glassTint: 125,
+  barStyle: 'frosted' as BarStyle,
   barGlass: 1,
   readable: true,
   spectrumColor: 'follow',
@@ -207,6 +238,7 @@ export const defaults = {
   coverAccent: false,
   proxy: '',
   cacheLimit: 512,
+  streamCacheLimit: -1, // Follow the shared limit until a separate budget is requested.
   cachePolicy: 'trim',
   blur: 45,
   shade: 0,
@@ -230,6 +262,11 @@ export const defaults = {
   romaji: false,
   furigana: false,
   onlineLyrics: true,
+  localLyricsPriority: 'local',
+  fillTitle: false,
+  fillArtist: false,
+  fillAlbum: false,
+  fillCover: false,
   script: 'original',
   downloadPattern: '{artist} - {title}',
   customTemplate: '{title} [{id}]',
@@ -302,6 +339,7 @@ export const defaults = {
 export type Prefs = typeof defaults
 export type LxPlayback = { name: string; used: boolean; httpStatus?: number }
 export type State = {
+  shortcutFailures?: string[]
   home?:import('./home').HomeView
   podcasts?: import('./podcast').PodcastView
   stopping?: boolean
@@ -313,6 +351,8 @@ export type State = {
   readingDictionary?: string
   songReadings?: import('../core/japanese').SongReadings
   nativeOutput?: boolean
+  voiceStatus?: 'waiting' | 'paused' | 'unavailable'
+  displayAwake?: boolean
   startupGpu?: string
   gpuSaveFailed?: boolean
   lyricFormat?: string
@@ -334,6 +374,8 @@ export type State = {
   materialActive: boolean
   dark: boolean
   updateMessage: string
+  wallpaperEnabled: boolean
+  windowing?: Windowing
   wallpaper: string
   scenes: Partial<Record<Scene, Picture>>
   designs: { name: string; value: Picture }[]
@@ -343,6 +385,7 @@ export type State = {
   presets: { name: string; values: typeof sound; eqOnly?: boolean; legacyName?: string }[]
   deferred?: boolean
   mePlayback?: 'loading' | 'ready'
+  deviceEffects?: import('./deviceEffects').DeviceEffectsView
   outputInfo?: string
   outputFallback?: boolean
   deviceMissing?: boolean
@@ -350,6 +393,7 @@ export type State = {
   actualSource?: string
   handoff?: string
   actualRecording?: Track
+  songSections?: import('./songSections').SongSection[]
   actualQuality?: string
   tools?: import('./playbackTools').PlaybackTools
   partial: string[]
@@ -366,6 +410,8 @@ export type State = {
   current: string
   prefs: Prefs
   session: number
+  startedSession?: number
+  lastMigration?: { revision: number; list?: string; target?: string }
   playing: boolean
   lines: Line[]
   time: number
@@ -373,6 +419,7 @@ export type State = {
   error: string
   playbackErrorId?: string
   canUndo: boolean
+  island?: boolean
   desktop: boolean
   mini: boolean
   downloadDestination?: string
@@ -389,6 +436,7 @@ export const empty = (): State => ({
   materialActive: false,
   dark: true,
   updateMessage: '',
+  wallpaperEnabled: false,
   wallpaper: '',
   scenes: {},
   designs: [],
@@ -434,9 +482,12 @@ export type LxCommand =
   | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
   | { type: 'lxExport'; feedback?: boolean; id?: string }
 export type Command =
+  | { type: 'clearStorage'; scope: import('./storage').CacheScope }
+  | { type: 'storageReport' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
   | { type:'libraryPage'; navigation: import('../core/libraryPage').LibraryPage }
   | { type:'motto' }
   | { type: 'saveImage'; src: string }
+  | import('./localLibrary').LocalCommand
   | { type: 'catalogRoots'; action: 'add'|'remove'|'scan'; id?: string }
   | import('./home').HomeCommand
   | import('./podcast').PodcastCommand
@@ -489,9 +540,12 @@ export type Command =
         | 'clear'
         | 'clearHistory'
         | 'clearSearch'
+        | 'island'
         | 'mini'
         | 'desktop'
         | 'main'
+        | 'fullscreen'
+        | 'wallpaperMode'
         | 'min'
         | 'max'
         | 'quit'
@@ -533,6 +587,7 @@ export type Command =
   | { type: 'effectProfile'; mode: string; payload: string; keywords?: string }
   | { type: 'settings'; patch: Partial<Prefs> }
   | { type: 'settingsSession'; action: 'open' | 'revert' | 'close'; id: string }
+  | { type: 'uiZoom'; direction: -1 | 0 | 1 }
   | { type: 'seek'; time: number; session: number }
   | {
       type: 'saveReadings'
@@ -595,6 +650,7 @@ export type DeveloperInfo = {
 }
 
 export type Bridge = {
+  integration: (action: import('./connections').ConnectionAction) => Promise<import('./connections').ConnectionView>
   recording: (kind: Recording, action: RecordAction, after: number) => Promise<RecordPage>
   developerInfo: () => Promise<DeveloperInfo>
   openDeveloperTools: () => Promise<void>
@@ -606,6 +662,7 @@ export type Bridge = {
   onMiniLayout: (cb: (layout: import('../core/mini').MiniLayout) => void) => () => void
   onDeskSide: (cb: (underneath: boolean) => void) => () => void
   onCloseRequest: (cb: (hasTray: boolean) => void) => () => void
+  onCommandShortcut: (cb: (id:string) => void) => () => void
   onTool: (cb: (tool: TrackTool | 'settings') => void) => () => void
   sheets: (id: string, sheet?: string) => Promise<import('./sheets').SheetResult>
   readTags: (ids: string[]) => Promise<import('./tags').TagDetails>
@@ -616,6 +673,8 @@ export type Bridge = {
   cancelSources: (token: string) => void
   captions: (revision:number) => Promise<import('./playbackTools').SubtitleRow[][]>
   initial: () => Promise<State>
+  exportV4a: (options: import('./v4aExport').V4aExport) => Promise<boolean>
+  deviceEffects: (request: import('./deviceEffects').DeviceEffectsRequest) => Promise<boolean>
   ddcLibrary: (request: DdcRequest) => Promise<DdcReply>
   listeningReport: (query: number | import('../core/listeningRange').Query) => Promise<import('../core/listening').ListeningReport>
   saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
@@ -671,7 +730,7 @@ export type Bridge = {
     page: number,
     source?: string,
     retry?: boolean,
-    options?: { category?: string; tool?: boolean; fromPlayer?: boolean }
+    options?: { category?: string; tool?: boolean; fromPlayer?: boolean; commentCountOnly?: boolean }
   ) => Promise<
     {
       items: Entity[]
@@ -683,6 +742,7 @@ export type Bridge = {
     } & import('./comments').CommentPage
   >
   search: (q: string, source: string, page: number, retry?: boolean) => Promise<Track[]>
+  guideImport: (source: 'files' | 'folder' | File[]) => Promise<import('../core/quickStart').ImportOutcome>
   drop: (files: File[], list?: string) => Promise<string>
 }
 export const active = (s: State) => s.tracks[s.queue.find((e) => e.key === s.current)?.id ?? '']

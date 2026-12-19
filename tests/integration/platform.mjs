@@ -23,7 +23,7 @@ function envelope(platform, arch, name) {
   const body = Buffer.from(
     JSON.stringify({
       appId: 'org.lightmusic.desktop.electron',
-      kind: 'electron-portable',
+      kind: update.target(platform, arch).kind,
       platform,
       arch,
       version,
@@ -39,7 +39,7 @@ function envelope(platform, arch, name) {
   })
 }
 const prev = '0.20.0'
-assert.equal(releaseFile, 'LightMusic-Electron-' + key + (platform === 'win32' ? '.zip' : '.tar.gz'))
+assert.equal(releaseFile, 'LightMusic-Next-' + key + (platform === 'win32' ? '.exe' : '.tar.gz'))
 assert.equal(update.authenticate(config, prev, envelope(platform, arch, file)).file, file)
 const signed = envelope(platform, arch, releaseFile)
 const manifest = update.authenticate(config, prev, signed)
@@ -68,6 +68,10 @@ try {
   fs.copyFileSync(zip, join(stage, file))
   fs.writeFileSync(join(stage, 'manifest.json'), signed)
   const fresh = await update.extract(stage, config, prev, signed)
+  if (platform === 'win32') {
+    assert.ok(fs.statSync(join(fresh, 'Uninstall LightMusic.exe')).size > 0)
+    assert.equal(fs.existsSync(join(fresh, 'portable.flag')), false)
+  }
   console.log('Extracted', key, version, sha256)
   await assert.rejects(
     update.replace(install, stage, async () => false),

@@ -16,8 +16,8 @@ export const acousticDefaults = {
 type Curve = [number, number, number, number, number, number]
 const neutral: Curve = [0, 0, 0, 0, 0, 0]
 
-function recipe(
-  id: string,
+function recipe<Id extends string>(
+  id: Id,
   zh: string,
   en: string,
   controls: [number, number, number, number],

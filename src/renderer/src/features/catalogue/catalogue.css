@@ -100,6 +100,9 @@
 .video-card .song strong {
   font-size: 14px;
 }
+.video-card.resource-song .song :is(strong, span, .track-credits, .credit) {
+  cursor: pointer;
+}
 .video-poster {
   position: relative;
   width: 100%;

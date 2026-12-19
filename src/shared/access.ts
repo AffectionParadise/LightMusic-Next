@@ -19,6 +19,14 @@ export function playbackRestricted(t: Local) {
   return hasPartialMedia(r) || !!r.freeTrialInfo || !!r.trialInfo || !!r.trial_url || !!r.playAuth
 }
 
+// Expose a display reason only when the provider supplied one. A generic
+// restriction alone does not tell the listener to log in or promise a sample.
+export function restrictionHint(t: Local) {
+  const r = t.remote
+  if (!r || !playbackRestricted(t)) return
+  if (onFlag(r.needLogin) || onFlag(r.loginRequired)) return 'login'
+}
+
 export function deniesTrackDownload(t: Local) {
   return !!(
     t.noDownload ||

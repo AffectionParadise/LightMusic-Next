@@ -1,28 +1,148 @@
 import { answerPrompt } from '../helpers/decision.mjs'
 import { checkDisclosure } from '../helpers/disclosure.mjs'
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
 
-export async function testGuide({ w, click, snap }) {
+export async function testGuide({ app, w, click, snap, read, send, dir }) {
   const guide = w.getByRole('dialog', { name: '首次使用指南' })
   const close = async () => {
     await w.keyboard.press('Escape')
     await w.locator('.settings.backdrop').waitFor({ state: 'detached' })
   }
+  await w.locator('.qs-inline').waitFor()
+  await snap('guide-start')
   await click('首次使用指南')
-  await guide.getByText('添加和播放').waitFor()
+  await guide.getByRole('heading', { name: '先选一首喜欢的歌' }).waitFor()
   await w.mouse.move(18, 20)
   await w.waitForTimeout(400)
   await snap('guide')
+  assert.equal(await w.evaluate(() => document.activeElement.innerText), '选择文件')
+  await w.keyboard.press('Escape')
+  await guide.waitFor({ state: 'detached' })
+  assert.equal(await w.evaluate(() => document.activeElement.getAttribute('aria-label')), '首次使用指南')
+  await click('首次使用指南')
+  await guide.getByRole('button', { name: /在线搜索/ }).click()
+  await w.waitForFunction(() => document.activeElement.matches('.search-page input[role="combobox"]'))
+  await click('本地音乐')
+  await click('首次使用指南')
   await guide.locator('.legacy-link').click()
   await w.getByRole('button', { name: '导入旧版目录', exact: true }).waitFor()
+  await w.waitForFunction(() => {
+    const button = document.querySelector('[data-pref="legacyFolder"] .import-action')
+    if (!button) return false
+    const rect = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+  })
   await close()
   await click('首次使用指南')
+  await guide.locator('summary').click()
   await click('快捷键设置')
   await w.getByText('恢复默认快捷键', { exact: true }).waitFor()
   await close()
+  await send({ type: 'settings', patch: { language: 'en', reduce: true, shortcutsOn: false } })
+  await click('Quick start')
+  const en = w.getByRole('dialog', { name: 'Quick start' })
+  await en.locator('summary').click()
+  await en.getByText('Enable or assign shortcuts in Settings.').waitFor()
+  await en.getByRole('button', { name: 'Lyrics & favorites' }).click()
+  await en.getByRole('button', { name: 'Add a song first' }).click()
+  await send({ type: 'settings', patch: { shortcutsOn: true } })
+  await en.locator('kbd').first().waitFor()
+  await w.mouse.move(18, 20)
+  await snap('guide-en')
+  const zoomedWidth = await w.evaluate(() => {
+    const limit = Math.floor(Math.min(innerWidth / 690, innerHeight / 490) * 100)
+    return innerWidth * 100 / Math.max(100, Math.min(125, limit))
+  })
+  await send({ type: 'settings', patch: { uiZoomEnabled: true, uiZoomStep: 125 } })
+  await w.waitForFunction(width => Math.abs(innerWidth - width) <= 2, zoomedWidth)
+  assert.ok(await en.locator('.body').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await w.keyboard.press('Escape')
+  await en.waitFor({ state: 'detached' })
+  await send({ type: 'settings', patch: { language: 'zh', reduce: false, uiZoomEnabled: false } })
+  await click('首次使用指南')
+  const empty = join(dir, '空目录')
+  mkdirSync(empty)
+  await app.evaluate(({ dialog }, empty) => {
+    const select = dialog.showOpenDialog
+    let count = 0
+    dialog.showOpenDialog = async (...args) => {
+      if (!count++) return { canceled: true, filePaths: [] }
+      if (count === 2) return { canceled: false, filePaths: [empty] }
+      dialog.showOpenDialog = select
+      return select(...args)
+    }
+  }, empty)
+  await guide.getByRole('button', { name: '选择文件' }).click()
+  await guide.getByText(/已取消选择/).waitFor()
+  await guide.getByRole('button', { name: '添加文件夹' }).click()
+  await guide.getByText(/没有可导入的音乐/).waitFor()
+  assert.equal((await read()).lists[0].ids.length, 0)
+  await guide.getByRole('button', { name: '检查子文件夹和最短时长设置' }).click()
+  await w.locator('[data-pref="recursive"]').waitFor()
+  await close()
   await click('首次使用指南')
   await guide.getByRole('button', { name: '选择文件' }).click()
-  console.log('PASS quick start, legacy import and shortcuts links, choose files')
+  await guide.waitFor({ state: 'detached' })
+  const target = w.locator('[data-guide-track]')
+  await target.filter({ hasText: '晚风来信' }).waitFor()
+  await w.waitForFunction(() => document.activeElement.matches('[data-guide-track]'))
+  assert.equal((await read()).playing, false)
+  assert.equal((await read()).lists[0].ids.length, 2)
+  assert.ok(await target.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    return rect.bottom <= document.querySelector('footer').getBoundingClientRect().top &&
+      getComputedStyle(el.querySelector('.hoverPlay')).opacity === '1'
+  }))
+  await w.locator('.guide.backdrop').waitFor({ state: 'detached' })
+  await w.waitForFunction(() => !document.querySelector('.qs-hint').getAnimations().length)
+  await w.mouse.move(18, 20)
+  await snap('guide-play')
+  await w.keyboard.press('Escape')
+  await w.locator('.qs-hint').waitFor({ state: 'detached' })
+  assert.ok(await w.evaluate(() => document.activeElement.matches('[data-row],.library .nav[aria-current]')))
+  await click('主菜单')
+  await w.locator('.popup-menu').getByText('首次使用指南').click()
+  await guide.getByRole('heading', { name: '晚风来信' }).waitFor()
+  await guide.getByRole('button', { name: '打开本地音乐' }).click()
+  await w.waitForFunction(() => document.activeElement.matches('[data-guide-track]'))
+  const before = (await read()).session
+  await w.keyboard.press('Enter')
+  const tip = w.locator('.qs-player')
+  await tip.waitFor()
+  await w.waitForFunction(() => Number(document.querySelector('#audio-system').dataset.clock) > 0.3)
+  const started = await read()
+  assert.equal(started.startedSession, started.session)
+  assert.equal(started.session, before + 1)
+  await w.locator('.open-cover.qs-target[aria-describedby="qs-instructions"]').waitFor()
+  await w.waitForFunction(() => !document.querySelector('.qs-player').getAnimations().length)
+  await snap('guide-lyrics')
+  await tip.getByRole('button', { name: '收藏这首歌' }).dblclick()
+  await tip.getByRole('button', { name: '在我的收藏中查看' }).waitFor()
+  const heart = w.locator('footer .heart-button')
+  await w.waitForFunction(() => document.querySelector('footer .heart-button')?.getAttribute('aria-label') === '取消收藏')
+  assert.equal((await read()).lists.find(l => l.id === 'liked').ids.length, 1)
+  await heart.click()
+  await tip.getByRole('button', { name: '收藏这首歌' }).waitFor()
+  assert.equal((await read()).lists.find(l => l.id === 'liked').ids.length, 0)
+  await w.locator('.open-cover').click()
+  await w.locator('.playpage').waitFor()
+  await w.waitForFunction(() => document.activeElement.matches('header .collapse'))
+  await w.keyboard.press('Escape')
+  await w.locator('.playpage').waitFor({ state: 'hidden' })
+  await w.waitForFunction(() => document.activeElement.matches('footer .open-cover'))
+  await tip.getByRole('button', { name: '完成' }).click()
+  assert.equal((await read()).playing, true)
+  await w.locator('[data-track="秋日回声"]').dblclick()
+  await w.waitForFunction(async () => {
+    const state = await window.light.initial()
+    return state.tracks[state.queue.find(item => item.key === state.current)?.id]?.title === '秋日回声' &&
+      state.startedSession === state.session
+  })
+  assert.equal(await tip.count(), 0)
+  await send({ type: 'stop' })
+  console.log('PASS guided setup, picker cancellation, empty folder, search focus, import, playback, favorites and lyrics')
 }
 
 export async function testPlayerUi({ app, w, click, snap, send, read }) {
@@ -181,6 +301,7 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   await click('主菜单')
   await $('.popup-menu').getByText('首次使用指南').click()
   await frame('guide-small')
+  assert.ok(await $('.guide .body').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
   await w.keyboard.press('Escape')
   await click('Now playing')
   await frame('player-small')
@@ -203,5 +324,15 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   await info.getByRole('slider').scrollIntoViewIfNeeded()
   await w.keyboard.press('Escape')
   await info.waitFor({ state: 'detached' })
+  await send({ type: 'settings', patch: { language: 'en', reduce: true } })
+  await click('Main menu')
+  await $('.popup-menu').getByText('Quick start').click()
+  const guide = w.getByRole('dialog', { name: 'Quick start' })
+  await guide.getByRole('button', { name: 'Play a track', exact: true }).click()
+  await guide.locator('h3').filter({ hasText: '山谷里的风' }).waitFor()
+  assert.ok(await guide.locator('h3').evaluate(el => el.scrollWidth > el.clientWidth))
+  assert.ok(await guide.locator('.body').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await frame('guide-long-en')
+  await w.keyboard.press('Escape')
   console.log('PASS album alignment, tooltips, hover, left/right flyouts, cancel and remove one playlist')
 }

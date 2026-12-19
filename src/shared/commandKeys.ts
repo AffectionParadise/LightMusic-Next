@@ -1,0 +1,170 @@
+import { allowedKey, bindings, type Binding, shortcuts } from './keys'
+
+export const settingsDestinations = [
+  'appearance',
+  'lyrics',
+  'themes',
+  'mini',
+  'desktop',
+  'graphics',
+  'playback',
+  'output',
+  'local',
+  'sources',
+  'search',
+  'downloads',
+  'general',
+  'shortcuts',
+  'network',
+  'connections',
+  'storage',
+  'about',
+  'engine',
+  'developer'
+] as const
+
+// IDs are stable across language, current media, settings pages and restarts.
+// Only these names can come back from a saved shortcut or global accelerator.
+export const commandGroups = {
+  panel: 'palette execute help settingsFind',
+  playback:
+    'toggle play pause previous next stop rewind forward seek volume volumeUp volumeDown mute speed pitch loop endAfterTrack repeatOne sequence repeat shuffle sleep cancelTimer playbackTools mark loopStart loopEnd clearLoop repeatLine chapterEnd',
+  queue:
+    'find queuePanel queuePage locate saveQueue shuffleQueue dedupe reverse undo clearQueue queueNext queueEnd queueRemove',
+  track:
+    'like info addToPlaylist comments sheets linkedMv downloadMv download downloadLyric sourceChoice sourcePage reveal saveCover',
+  library:
+    'search searchLyrics searchArtist searchAlbum searchPlaylist searchRadio searchProgram searchMv searchUser localSearch filter listAll listInvert listClear playSelected appendSelected insertSelected likeSelected local liked history downloads discover charts playlists albums artists radios mvTop annual create files folder checkFiles homeLibrary podcast',
+  lyrics:
+    'lyrics style openLyrics lyricFile lyricMatch exportLrc exportSrt exportVtt exportAss offset translation romaji furigana traditionalLyric wordByWord simulateLyrics onlineLyrics',
+  sound:
+    'effects spectrum effectsOn spectrumOn adaptiveMix preload smoothPause autoSwitch autoUpgrade preferLossless skipFailed shuffleRoundNoRepeat separateVideoVolume voiceInputPause preventDisplaySleep',
+  window:
+    'player home fullscreen main mini desktop island minimize maximize zoomIn zoomOut zoomReset immersiveCover appearance theme reduce compact powerSave remaining miniTop deskTop desktopLock desktopRecenter',
+  tools:
+    'downloadFolder videoFolder retryJobs openCacheFolder themeFolder importTheme exportTheme backup updates',
+  settings: ['settings', ...settingsDestinations.map((id) => 'settings-' + id)].join(' ')
+}
+export type CommandGroup = keyof typeof commandGroups
+export const groups = Object.keys(commandGroups) as CommandGroup[]
+export const commandIds = groups.flatMap((group) => commandGroups[group].split(' '))
+const known = new Set(commandIds)
+export const legacyCommands: Record<Binding, string> = {
+  keyToggle: 'toggle',
+  keyPrev: 'previous',
+  keyNext: 'next',
+  keyRewind: 'rewind',
+  keyForward: 'forward',
+  keyFull: 'fullscreen',
+  keyUp: 'volumeUp',
+  keyDown: 'volumeDown',
+  keyMute: 'mute',
+  keyDesktop: 'desktop',
+  keyMini: 'mini',
+  keyHome: 'main'
+}
+export const legacyBinding = (id: string) => bindings.find((k) => legacyCommands[k] === id)
+export const executeCodes: Record<string, string> = {
+  n: 'next',
+  b: 'previous',
+  l: 'loop',
+  r: 'shuffleQueue',
+  q: 'find',
+  f: 'search',
+  h: 'help',
+  o: 'settings',
+  t: 'theme',
+  d: 'appearance',
+  k: 'mark',
+  m: 'spectrum',
+  g: 'settings-appearance',
+  v: 'volume',
+  c: 'player',
+  e: 'effects',
+  a: 'lyricMatch',
+  s: 'like',
+  w: 'fullscreen',
+  p: 'toggle',
+  j: 'queuePanel',
+  y: 'lyrics'
+}
+
+export type CommandKeys = Record<string, { key: string; global?: boolean }>
+type PreferenceKeys = Record<Binding, string> & { commandKeys: CommandKeys }
+export const defaultPaletteKey = (mac: boolean) => (mac ? 'Meta+K' : 'Ctrl+K')
+export const displayChord = (key: string) => key.replace('Meta+', '⌘').replaceAll('Arrow', '')
+export function commandKey(p: PreferenceKeys, id: string, mac: boolean) {
+  const legacy = legacyBinding(id)
+  if (legacy) return p[legacy]
+  if (Object.hasOwn(p.commandKeys, id)) return p.commandKeys[id].key
+  if (id !== 'palette') return ''
+  const fallback = defaultPaletteKey(mac)
+  // A pre-palette profile may already own Ctrl+K.
+  return bindings.some((k) => p[k] === fallback) ||
+    Object.values(p.commandKeys).some((item) => item.key === fallback)
+    ? ''
+    : fallback
+}
+export function commandForKey(p: PreferenceKeys, key: string, mac: boolean) {
+  if (!key) return
+  const legacy = bindings.find((k) => p[k] === key)
+  if (legacy) return legacyCommands[legacy]
+  if (commandKey(p, 'palette', mac) === key) return 'palette'
+  return Object.keys(p.commandKeys).find((id) => p.commandKeys[id].key === key)
+}
+export function globalAllowed(key: string) {
+  return /^(?:Ctrl|Alt|Meta)\+/.test(key) && allowedKey(key)
+}
+export function validCommandKey(key: string) {
+  return (
+    allowedKey(key) &&
+    ![
+      'Ctrl+I',
+      'Alt+ArrowLeft',
+      'Ctrl+0',
+      'Meta+0',
+      'Meta+W',
+      'Meta+Q',
+      'Meta+A',
+      'Meta+F',
+      'Meta+R',
+      'Alt+Shift+D',
+      'Alt+Shift+M'
+    ].includes(key)
+  )
+}
+
+// Validate the entire patch before changing either side of a shared binding.
+// An empty key means explicitly unbound, absence means use the platform default.
+export function applyCommandKeys(p: PreferenceKeys, data: object) {
+  if (!Object.hasOwn(data, 'commandKeys') && !bindings.some((k) => Object.hasOwn(data, k))) return
+  const next = { ...shortcuts }
+  const used = new Set<string>()
+  for (const k of bindings) {
+    const key = Object.hasOwn(data, k) ? Reflect.get(data, k) : p[k]
+    if (typeof key !== 'string' || (key && (!allowedKey(key) || used.has(key)))) return false
+    next[k] = key
+    if (key) used.add(key)
+  }
+  const raw = Object.hasOwn(data, 'commandKeys') ? Reflect.get(data, 'commandKeys') : p.commandKeys
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length > known.size)
+    return false
+  const result: CommandKeys = {}
+  for (const [id, value] of Object.entries(raw)) {
+    if (!known.has(id) || !value || typeof value !== 'object' || !('key' in value)) return false
+    const key = value.key
+    const legacy = legacyBinding(id)
+    const global = 'global' in value ? value.global : false
+    if (typeof key !== 'string' || typeof global !== 'boolean' || (global && !globalAllowed(key)))
+      return false
+    if (legacy) {
+      if (!global || next[legacy] !== key) continue
+    } else if (key) {
+      if (!validCommandKey(key) || used.has(key)) return false
+      used.add(key)
+    }
+    result[id] = global ? { key, global: true } : { key }
+  }
+  Object.assign(p, next, { commandKeys: result })
+  return true
+}

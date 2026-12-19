@@ -1,0 +1,90 @@
+import type { ReactNode } from 'react'
+import type { Prefs, State } from '../../../../shared/model'
+import { installedSources } from '../../../../shared/sources'
+import { SourcePicker } from '../catalogue/SearchPanel'
+import { lxFields, LxSourceSettings } from './LxSourceSettings'
+import { SettingExplanation } from './SettingExplanation'
+import type { SettingSection } from './SettingsPanel'
+import './sources.css'
+
+type SourceControls = {
+  s: State
+  en: boolean
+  set: (patch: Partial<Prefs>) => void
+  check: (key: keyof Prefs, label: string) => ReactNode
+  range: (key: keyof Prefs, label: string, min: number, max: number) => ReactNode
+}
+
+export function sourceSections({ s, en, set, check, range }: SourceControls): SettingSection[] {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const p = s.prefs
+  const lx = lxFields(en)
+  const searchTitle = cn('默认搜索来源', 'Default search source')
+  return [
+    {
+      title: cn('LX 音源', 'LX sources'),
+      keywords:
+        '脚本 导入与使用 导出 管理 启用 备份 自定义 链接 直链 切换 校验 内置解析 音源库 JS JSON URL HTTPS import and use export script backup resolver LX',
+      entries: [lx.files, lx.link, lx.activate, ...(s.lxSources?.length ? [lx.backup] : [])],
+      body: <LxSourceSettings sources={s.lxSources} source={s.lxSource} en={en} />
+    },
+    {
+      title: cn('搜索来源', 'Search source'),
+      keywords: '默认搜索 音源 记住 分类 来源 default source remember',
+      body: (
+        <>
+          <SettingExplanation
+            pref="defaultSource"
+            title={searchTitle}
+            en={en}
+            action={
+              <div className="source-default">
+                <SourcePicker
+                  value={p.defaultSource}
+                  options={['ALL', ...installedSources]}
+                  en={en}
+                  label={searchTitle}
+                  onChange={(defaultSource) => set({ defaultSource })}
+                />
+              </div>
+            }
+          />
+          {check('rememberSources', cn('记住各分类上次音源', 'Remember source per section'))}
+          <p className="pref-note">
+            {p.rememberSources
+              ? cn('各分类优先使用上次选择的音源。', 'Each section uses its last selection when available.')
+              : cn('默认来源用于搜索，LX 脚本用于获取播放地址。', 'Search uses this default. LX scripts resolve playback URLs.')}
+          </p>
+        </>
+      )
+    },
+    {
+      title: cn('换源与重试', 'Recovery'),
+      keywords:
+        '换源 音源 音质不足 失败 跳过 重试 切换 source retry skip 换源与重试 Recovery Java musicdl 第三方 解析',
+      body: (
+        <>
+          {check('javaResolvers', cn('使用第三方解析服务', 'Use third-party resolvers'))}
+          {check('autoSwitch', cn('播放失败时自动换源', 'Match another source on failure'))}
+          {check('autoUpgrade', cn('音质不足时自动换源', 'Switch sources for better quality'))}
+          {check(
+            'downloadSwitch',
+            cn('下载失败或音质不足时自动换源', 'Match downloads on failure or lower quality')
+          )}
+          {check(
+            'skipFailed',
+            cn('连续播放时跳过失败曲目', 'Skip unplayable tracks during continuous playback')
+          )}
+          {p.skipFailed && range('skipLimit', cn('连续跳过上限', 'Maximum skips'), 1, 20)}
+          {range('connectionRetries', cn('网络重试', 'Network retries'), 0, 5)}
+          <p className="pref-note">
+            {cn(
+              '优先匹配歌名、歌手、录音版本和时长。也可在「音频信息」中手动换源。',
+              'Matches title, artists, recording version and duration. You can also switch sources in Audio information.'
+            )}
+          </p>
+        </>
+      )
+    }
+  ]
+}

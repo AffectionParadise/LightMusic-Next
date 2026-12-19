@@ -4,7 +4,6 @@ import { useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   ArrowDownToLine,
-  ArrowLeftRight,
   ArrowDown,
   ArrowUp,
   Ban,
@@ -20,8 +19,6 @@ import {
   Minus,
   MoreHorizontal,
   ListChecks,
-  ListMinus,
-  RotateCw,
   SquareCheck,
   SquareMinus,
   Play,
@@ -114,7 +111,13 @@ const states: Record<string, string> = {
   失败: 'Failed',
   已跳过: 'Skipped'
 }
-const statusIcons = { all: ListChecks, active: ArrowDownToLine, done: CheckCircle2, retry: CircleAlert, skipped: SkipForward }
+const statusIcons = {
+  all: ListChecks,
+  active: ArrowDownToLine,
+  done: CheckCircle2,
+  retry: CircleAlert,
+  skipped: SkipForward
+}
 const groups = ['all', 'active', 'done', 'retry', 'skipped'] as const
 type Group = (typeof groups)[number]
 function group(j: Job) {
@@ -239,7 +242,7 @@ function JobMenu({
       )}
       {!many && linked && (
         <button role="menuitem" onClick={() => send({ type: 'showDownload', id: j.id })}>
-          <FolderOpen />
+          <Icon name="locateFile" />
           {cn('打开所在位置', 'Show in folder')}
         </button>
       )}
@@ -260,14 +263,14 @@ function JobMenu({
           : j.matchOnly
             ? cn('重新查找其他来源', 'Retry other sources')
             : cn('重新下载', 'Retry download'),
-        <RotateCw />
+        <Icon name={!many && j.matchOnly ? 'matchRecording' : 'downloadAgain'} />
       )}
       {!many && retry && !j.matchOnly && j.kind === 'music' && canMatchDownload(track) && (
         <button
           role="menuitem"
           onClick={() => send({ type: 'downloadAlternative', id: j.trackId || j.id })}
         >
-          <ArrowLeftRight />
+          <Icon name="downloadSource" />
           {cn('换源下载', 'Download from another source')}
         </button>
       )}
@@ -287,7 +290,7 @@ function JobMenu({
         action(
           'remove',
           many ? cn('移除选中记录…', 'Remove selected records…') : cn('移除记录…', 'Remove record…'),
-          <ListMinus />
+          <Icon name="listRemove" />
         )}
     </PopupMenu>
   )
@@ -393,7 +396,9 @@ function DownloadRow({
               {notice && <b>{cn('低于播放音质', 'Below playback quality')} · </b>}
               {j.reason || detail || kind}
             </span>
-            {j.tagWarning && <span>{cn('音频已保存，标签未写入', 'Audio saved without updated tags')}</span>}
+            {j.tagWarning && (
+              <span>{cn('音频已保存，标签未写入', 'Audio saved without updated tags')}</span>
+            )}
             <span className="dl-small-size">{sizeOf(j) > 0 ? describeBytes(sizeOf(j)) : ''}</span>
           </div>
         </div>
@@ -444,16 +449,16 @@ function DownloadRow({
                 cls="dl-match"
                 click={() => send({ type: 'downloadAlternative', id: j.trackId || j.id })}
               >
-                <ArrowLeftRight />
+                <Icon name="downloadSource" />
               </Btn>
             )}
             {retry && (
               <Btn
-                title={cn('重新下载', 'Retry')}
+                title={j.matchOnly ? cn('重新查找其他来源', 'Retry other sources') : cn('重新下载', 'Retry download')}
                 cls="dl-retry"
                 click={() => send({ type: 'retry', id: j.id })}
               >
-                <Icon name="downloadAgain" />
+                <Icon name={j.matchOnly ? 'matchRecording' : 'downloadAgain'} />
               </Btn>
             )}
             {j.fileName && (
@@ -641,17 +646,6 @@ export function DownloadList({ s, en, send }: Props) {
             )
           })}
         </div>
-        <select
-          aria-label={cn('任务状态', 'Job status')}
-          value={scope}
-          onChange={(e) => change(e.target.value as Group)}
-        >
-          {groups.map((key, i) => (
-            <option key={key} value={key}>
-              {terms[i]} ({counts[key]})
-            </option>
-          ))}
-        </select>
         <div className="filter dl-search">
           <Search />
           <input
@@ -734,7 +728,9 @@ export function DownloadList({ s, en, send }: Props) {
                         <button
                           aria-label={title}
                           data-tip={title}
-                          onClick={() => send({ type: 'manageJobs', action, jobIds: valid.map((j) => j.id) })}
+                          onClick={() =>
+                            send({ type: 'manageJobs', action, jobIds: valid.map((j) => j.id) })
+                          }
                         >
                           {glyph}
                           <span>{title}</span>
@@ -743,11 +739,8 @@ export function DownloadList({ s, en, send }: Props) {
                     </Reveal>
                   )
                 })}
-                <button
-                  aria-label={cn('取消选择', 'Clear selection')}
-                  onClick={clearSelection}
-                >
-                  <X />
+                <button aria-label={cn('取消选择', 'Clear selection')} onClick={clearSelection}>
+                  <Icon name="clearSelection" size={16} />
                 </button>
               </div>
             ) : (
@@ -777,7 +770,9 @@ export function DownloadList({ s, en, send }: Props) {
                     j={j}
                     menuOpen={menu?.id === j.id}
                     openMenu={(at) =>
-                      showMenu(menu?.at === at ? null : { id: j.id, at, scrollTop: scroll.current?.scrollTop ?? 0 })
+                      showMenu(
+                        menu?.at === at ? null : { id: j.id, at, scrollTop: scroll.current?.scrollTop ?? 0 }
+                      )
                     }
                     checked={selection.has(j.id)}
                     disabled={!selection.has(j.id) && selected.length >= limit}
@@ -797,7 +792,8 @@ export function DownloadList({ s, en, send }: Props) {
                 change('all')
                 search('')
               }}
-            ><ActionListFilter size={15} aria-hidden="true" className="action-symbol" />
+            >
+              <ActionListFilter size={15} aria-hidden="true" className="action-symbol" />
               {cn('查看全部任务', 'Show all downloads')}
             </button>
           </div>

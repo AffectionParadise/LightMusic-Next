@@ -122,7 +122,7 @@ if (process.argv[2] === '--init') {
       const body = Buffer.from(
         JSON.stringify({
           appId: build.appId,
-          kind: 'electron-portable',
+          kind: update.target(platform, arch).kind,
           platform,
           arch,
           version,

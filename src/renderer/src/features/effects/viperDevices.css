@@ -1,0 +1,138 @@
+.viper-devices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column: 1/-1;
+  gap: 14px;
+  font-size: 13px;
+}
+.device-stack,
+.device-export {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  align-content: start;
+}
+.device-export {
+  padding-block: 10px;
+}
+.device-name {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.device-name .clear-field {
+  flex: 1;
+}
+.device-name .pattern {
+  min-width: 0;
+  color: inherit;
+  background: var(--well);
+  border: 1px solid var(--edge);
+}
+.device-export .segments {
+  width: 100%;
+}
+.device-export .segments button {
+  min-width: 0;
+  padding-inline: 0;
+}
+.device-detail,
+.device-toggle,
+.device-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 7px;
+}
+.device-detail strong,
+.device-detail span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-detail small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  flex: none;
+}
+.device-detail > small {
+  border-radius: 6px;
+  background: var(--selected);
+  color: var(--signal);
+  padding: 4px 7px;
+}
+.device-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.viper-devices p,
+.viper-devices [role='status'] {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.studio .viper-devices [role='status'] {
+  color: var(--signal);
+}
+.viper-devices [role='status']:empty {
+  display: none;
+}
+.device-compat {
+  background: var(--well);
+  padding: 12px 14px;
+  border-radius: 12px;
+  margin: 4px 0;
+}
+.device-compat p {
+  margin-top: 6px;
+}
+.device-actions button,
+.device-bindings button,
+.viper-devices .device-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--well);
+  gap: 6px;
+  flex: none;
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 7px 11px;
+  min-height: 32px;
+}
+.device-bindings button:hover,
+.device-actions button:hover {
+  background: var(--hover);
+}
+.viper-devices .device-main,
+.device-actions .device-main:hover {
+  background: var(--signal);
+  color: var(--contrast);
+}
+.viper-devices .device-main:hover {
+  filter: brightness(1.08);
+}
+.device-bindings {
+  max-height: 142px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.device-bindings .device-detail {
+  border-top: 1px solid var(--edge);
+}
+.device-bindings .device-detail span {
+  flex: 1;
+}
+.device-bindings .device-detail > svg {
+  color: var(--signal);
+  flex: none;
+}
+@media (max-width: 650px) {
+  .viper-devices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

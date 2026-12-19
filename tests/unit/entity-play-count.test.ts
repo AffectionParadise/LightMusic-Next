@@ -68,6 +68,15 @@ it.each([
   expect(entityPlays(source, 'playlist', { play_count: 90, ...row })).toBe(expected)
 })
 
+it('uses positive radio totals before placeholder zeros without inventing a listener count', () => {
+  for (const site of ['NC','XM','ME','QQ','KG']) {
+    expect(entityPlays(site, 'radio', { playCount: 0, listenCount: '1.2万' })).toBe(12000)
+    expect(entityPlays(site, 'radio', { playCount: 16, totalPlayCount: 357 })).toBe(357)
+    expect(entityPlays(site, 'radio', { playCount: 0, stats: { count_play: 9 } })).toBe(9)
+    expect(entityPlays(site, 'radio', { playCount: 0, subCount: 33, programCount: 79 })).toBeUndefined()
+  }
+})
+
 it('preserves confirmed zeroes except for NetEase radio placeholders with a known positive count', () => {
   const station = { kind: 'radio', source: 'NC' } as const
   expect(detailPlays(station, 0, 71056456)).toBe(71056456)

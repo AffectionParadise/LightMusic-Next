@@ -1,8 +1,7 @@
 import { listeningSettings, type ListeningPrefs } from '../../../shared/listening'
+import { onProcessorFailure } from './mixing'
 import stageURL from './sceneProcessor.js?url&no-inline'
 
-// Install on first use. The original link remains audible during module
-// loading and is restored if the processor fails. No clock or new output.
 let failed = false
 const listeners = new Set<() => void>()
 function report(value: boolean) {
@@ -17,36 +16,49 @@ export function subscribeStage(listener: () => void) {
   }
 }
 export function listeningNode(ctx: AudioContext, input: AudioNode, output: AudioNode) {
+  // The worklet returns only the change to each sample. The direct link
+  // stays in place even if the worklet has not started or stops rendering.
   input.connect(output)
   let latest: ReturnType<typeof listeningSettings> = null
   let node: AudioWorkletNode | undefined
+  let registered = false
   let loading = false
   let protectedOutput = false
   let signature = 'null'
+  function discard(target: AudioWorkletNode) {
+    if (node !== target) return
+    node = undefined
+    input.disconnect(target)
+    target.disconnect()
+    target.port.close()
+    report(!!latest)
+  }
   function send(reset: boolean) {
-    node?.port.postMessage({ settings: latest, reset, protectedOutput })
+    if (!node) return
+    try {
+      node.port.postMessage({ settings: latest, reset, protectedOutput })
+    } catch {
+      discard(node)
+    }
   }
   async function load() {
     loading = true
     try {
-      await ctx.audioWorklet.addModule(stageURL)
-      if (ctx.state === 'closed') return
-      node = new AudioWorkletNode(ctx, 'listening-stage', { outputChannelCount: [2] })
-      node.onprocessorerror = () => {
-        if (!node) return
-        input.disconnect(node)
-        node.disconnect()
-        input.connect(output)
-        node = undefined
-        report(true)
+      if (!registered) {
+        await ctx.audioWorklet.addModule(stageURL)
+        registered = true
       }
+      if (!latest || ctx.state === 'closed') return
+      const next = new AudioWorkletNode(ctx, 'listening-stage', { outputChannelCount: [2] })
+      onProcessorFailure(next, () => discard(next))
+      input.connect(next)
+      node = next
+      next.connect(output)
       send(true)
-      input.connect(node)
-      node.connect(output)
-      input.disconnect(output)
-      report(false)
+      if (node === next) report(false)
     } catch {
-      report(true)
+      if (node) discard(node)
+      else if (latest && ctx.state !== 'closed') report(true)
     } finally {
       loading = false
     }
@@ -59,7 +71,8 @@ export function listeningNode(ctx: AudioContext, input: AudioNode, output: Audio
       signature = key
       latest = settings
       if (node) send(reset)
-      else if (!loading && latest) void load()
+      else if (!latest) report(false)
+      else if (!loading) void load()
     },
     protect(enabled: boolean) {
       protectedOutput = enabled

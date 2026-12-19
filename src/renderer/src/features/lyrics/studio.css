@@ -112,7 +112,9 @@
 }
 .fx-sample > span {
   flex: 1;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

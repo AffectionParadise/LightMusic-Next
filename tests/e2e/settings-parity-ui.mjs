@@ -77,8 +77,12 @@ async function exerciseSettings(w) {
   const failures = []
   await w.getByRole('button', { name: '设置', exact: true }).first().click()
   const tabs = w.locator('.pref-grid nav button')
-  for (const n of [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 14, 1, 2, 5, 6, 8, 9, 'spectrum', 'effects']) {
-    if (n === 1 && keys.has('fontSize')) {
+  for (const n of [
+    'appearance', 'lyrics', 'themes', 'mini', 'graphics', 'playback', 'output', 'sources', 'local',
+    'downloads', 'general', 'search', 'network', 'storage', 'shortcuts', 'lyrics', 'themes',
+    'playback', 'sources', 'output', 'downloads', 'general', 'spectrum', 'effects'
+  ]) {
+    if (n === 'lyrics' && keys.has('fontSize')) {
       await set({
         deskBackground: 'soft',
         desktopIndependent: true,
@@ -90,7 +94,7 @@ async function exerciseSettings(w) {
         output: 'shared'
       })
     }
-    const nested = typeof n === 'string'
+    const nested = n === 'spectrum' || n === 'effects'
     if (nested) {
       if (n === 'effects') {
         await w.keyboard.press('Escape')
@@ -98,13 +102,14 @@ async function exerciseSettings(w) {
         if (!(await tabs.first().isVisible()))
           await w.getByRole('button', { name: '设置', exact: true }).first().click()
       }
-      await tabs.nth(2).click()
+      const owner = n === 'effects' ? 'output' : 'appearance'
+      await w.locator('.pref-grid nav [data-page="' + owner + '"]').click()
       await w
         .locator('.pref-page button.link')
         .filter({ hasText: n === 'effects' ? '音效' : '频谱设置' })
         .first()
         .click()
-    } else await tabs.nth(n).click()
+    } else await w.locator('.pref-grid nav [data-page="' + n + '"]').click()
     const page = w.locator(nested ? '.backdrop.' + n : '.pref-page')
     await page.locator('[data-pref]').first().waitFor()
     const baseline = (await read()).prefs
@@ -163,7 +168,11 @@ async function exerciseSettings(w) {
           )
           .first()
         if (!(await input.isVisible())) continue
-        const before = (await read()).prefs[key]
+        // The background editor writes the home scene. Legacy values are its fallback only.
+        const scene = n === 'themes' && (key === 'blur' || key === 'shade')
+        const saved = await read()
+        const valueOf = (state) => scene ? state.scenes.home?.[key] ?? state.prefs[key] : state.prefs[key]
+        const before = valueOf(saved)
         const changed = await input.evaluate((el) => {
           if (el.type === 'number') {
             el.focus()
@@ -197,17 +206,20 @@ async function exerciseSettings(w) {
         await hex.fill('#11cc77')
         await hex.press('Enter')
       }
-        let value = (await read()).prefs[key]
+        let value = valueOf(await read())
         if (value === before) {
           await w.waitForTimeout(100)
-          value = (await read()).prefs[key]
+          value = valueOf(await read())
         }
         if (value === before) failures.push(key)
         else keys.add(key)
         const restore = { [key]: before }
         if (key === 'rememberSort') Object.assign(restore, { sort: baseline.sort, desc: baseline.desc })
-        await set(restore)
-        assert.equal((await read()).prefs[key], before, key)
+        if (scene) {
+          assert.equal((await read()).prefs[key], saved.prefs[key])
+          await w.evaluate((value) => window.light.send({ type: 'picture', key: 'home', value }), saved.scenes.home)
+        } else await set(restore)
+        assert.equal(valueOf(await read()), before, key)
       }
     }
   }
@@ -244,13 +256,14 @@ try {
   const expectPref = async (k, v) => assert.deepEqual((await state()).prefs[k], v, k)
   await w.locator('main').waitFor()
   await click('设置')
+  await w.locator('.pref-grid nav [data-page="graphics"]').click()
   await toggle('reduceListMotion', true)
   await w.locator('main.still-lists').waitFor()
   await toggle('reduceListMotion', false)
   await tabs.nth(2).click()
-  const mode = row('appearanceMode').locator('select')
+  const mode = row('appearanceMode').locator('.segments')
   for (const value of ['light', 'dark', 'auto', 'system', 'theme']) {
-    await mode.selectOption(value)
+    await mode.locator(`[data-value="${value}"]`).click()
     await expectPref('followOS', value === 'system')
     if (value !== 'system') await expectPref('appearanceMode', value)
     if (value === 'light' || value === 'dark') await w.locator('main.' + value).waitFor()
@@ -265,9 +278,17 @@ try {
   await toggle('furigana', true)
   await expectPref('furigana', true)
   await tabs.filter({ hasText: '音频输出' }).click()
-  await toggle('effectsOn', false)
+  await page.getByRole('button', { name: '音效与均衡器' }).click()
+  const effects = w.locator('.effects [data-pref="effectsOn"] input')
+  assert.equal(await effects.isChecked(), true)
+  await effects.click()
+  await w.waitForFunction(async () => !(await window.light.initial()).prefs.effectsOn)
+  assert.equal(await effects.isChecked(), false)
   await expectPref('effectsOn', false)
-  await tabs.nth(7).click()
+  await w.keyboard.press('Escape')
+  await w.locator('.backdrop.effects').waitFor({ state: 'hidden' })
+  if (!(await tabs.first().isVisible())) await click('设置')
+  await w.locator('.pref-grid nav [data-page="local"]').click()
   const select = row('sort').locator('select')
   for (const v of [
     'name',
@@ -292,7 +313,7 @@ try {
   await toggle('rememberSort', true)
   await select.selectOption('artist')
   await option('desc', '降序')
-  await tabs.nth(8).click()
+  await w.locator('.pref-grid nav [data-page="downloads"]').click()
   await option('customTemplate', '自定义')
   const pattern = row('downloadPattern').locator('input')
   await pattern.fill('{title} · {id}')
@@ -307,7 +328,7 @@ try {
   await toggle('verbatimTimeline', false)
   await row('lyricLrcCopy').waitFor({ state: 'hidden' })
   await expectPref('verbatimTimeline', false)
-  await tabs.nth(11).click()
+  await w.locator('.pref-grid nav [data-page="storage"]').click()
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] })
   }, dir)
@@ -322,7 +343,7 @@ try {
   await row('cacheLimit').locator('input').press('Enter')
   await expectPref('cacheLimit', 128)
   console.log('PASS settings UI, sorting, template restore, timing, cache location and audio bypass')
-  await tabs.nth(12).click()
+  await w.locator('.pref-grid nav [data-page="engine"]').click()
   await page.locator('.engine-trend').waitFor()
   assert.equal(await page.locator('.engine-flow > div').count(), 3)
   assert.equal(await page.evaluate((el) => el.scrollWidth > el.clientWidth), false)

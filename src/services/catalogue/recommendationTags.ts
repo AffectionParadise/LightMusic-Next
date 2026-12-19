@@ -76,6 +76,7 @@ export const loaders: Record<string, readonly [string, FeedName][]> = {
 type Slot = { data?: TagFeed; due: number; failures: number; pending?: Promise<void> }
 type Table = Map<string, Map<string, TagParams>>
 const cache = new Map<FeedName, Slot>()
+export const cachedTagFeeds = () => cache.size
 export function clearTagCache() {
   cache.clear()
   clearRadioGroups()

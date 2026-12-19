@@ -1,13 +1,11 @@
 import { Reveal } from '../../ui/Disclosure'
+import { Icon } from '../../ui/Controls'
 import { X as ActionX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
-  Activity,
-  ArrowRightLeft,
   Check,
   CircleAlert,
   LoaderCircle,
-  RefreshCw,
   RotateCcw,
   SearchX
 } from 'lucide-react'
@@ -281,12 +279,12 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
             disabled={!choices || !count || checking || !!pending}
             onClick={() => choices && void inspect(choices)}
           >
-            <Activity size={15} />
+            <Icon name="qualityCheck" size={15} />
             {checking ? Object.keys(measured).length + '/' + count : cn('重新检测', 'Recheck quality')}
           </button>
         </div>
         <button onClick={() => refresh((x) => x + 1)} disabled={!choices || !!pending}>
-          <RefreshCw size={14} />
+          <Icon name="matchRecording" size={15} />
           {cn('重新匹配', 'Refresh')}
         </button>
       </div>
@@ -397,7 +395,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
           disabled={!!pending || !selected}
           onClick={() => void apply(selected)}
         >
-          {!pending && <ArrowRightLeft />}
+          {!pending && <Icon name="sourceSwitch" size={16} />}
           {pending ? cn('正在验证…', 'Checking…') : cn('切换音源', 'Switch source')}
         </button>
       </div>

@@ -1,3 +1,4 @@
+import { miniFrameInterval } from '../../core/mini'
 import { backgroundTest, present } from '../windows/testWindow'
 import { screen, type BrowserWindow } from 'electron'
 
@@ -41,9 +42,9 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
       finish(toMini)
       return
     }
+    const b = mini.getBounds()
+    const { workArea, displayFrequency } = screen.getDisplayMatching(b)
     if (!timer) {
-      const b = mini.getBounds()
-      const { workArea } = screen.getDisplayMatching(b)
       direction = b.y + b.height / 2 < workArea.y + workArea.height / 2 ? 1 : -1
       phase = Number(!toMini)
     }
@@ -59,7 +60,7 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
       if (t === 1 || main.isDestroyed() || mini.isDestroyed()) return finish(toMini)
       phase = from + (target - from) * t * t * (3 - 2 * t)
       paint()
-    }, 8)
+    }, miniFrameInterval(displayFrequency))
   }
   return { switchTo, finish }
 }

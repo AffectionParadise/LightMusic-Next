@@ -2,11 +2,13 @@ import { libraryPage } from '../../core/libraryPage'
 import { ListeningLog } from '../../core/listening'
 import { mergeJavaDesigns } from '../../core/javaDesigns'
 import { catalogs, setCatalogs } from './catalogs'
+import { folderOptions } from '../../services/library/folderRules'
+import type { FolderOptions, ScanStats } from '../../shared/localLibrary'
 import { ask } from '../decision'
 import { providerPlays } from '../../shared/playCount'
 import { parseReadings, type SongReadings } from '../../core/japanese'
 import { catalogueQuality } from '../../services/catalogue/catalogueQuality'
-import { playbackRestricted, deniesTrackDownload } from '../../shared/access'
+import { playbackRestricted, deniesTrackDownload, restrictionHint } from '../../shared/access'
 import { audit } from '../audit'
 import { entityKey } from '../../shared/model'
 import fs from 'node:fs'
@@ -16,13 +18,40 @@ import { dialog } from 'electron'
 import { type Local, type Track, empty } from '../../shared/model'
 import { backup, decode, resourceFavorites } from '../../core/legacy'
 import { restorePreferences, update } from '../preferences/preferences'
+import { DeviceEffects } from '../preferences/deviceEffects'
 import { sections, styleIds } from '../../core/behavior'
 import { sourceManifest } from '../../shared/sources'
 import { sourceFields } from '../../core/searchHit'
 import { videoPart } from '../../shared/related'
 import { boundMv } from '../../services/media/mvBinding'
+
+// Old libraries and playlist imports may still carry audition time ranges.
+// Discard only display metadata. Access flags are required by media policy.
+function cleanSongSections(t: Local) {
+  const remote = t.remote
+  if (!remote || t.video) return
+  if (Array.isArray(remote.songSections) && remote.songSections.some((p) => p?.kind === 'preview')) {
+    const retained = remote.songSections.filter((p) => p?.kind !== 'preview')
+    if (retained.length) remote.songSections = retained
+    else delete remote.songSections
+  }
+  delete remote.try_begin
+  delete remote.try_end
+  const file = remote.file
+  if (file && typeof file === 'object' && !Array.isArray(file)) {
+    const fields = file as Record<string, unknown>
+    delete fields.try_begin
+    delete fields.try_end
+  }
+}
+
 export function publicInfo(t: Local): Track {
-  const { id, title, artist, album, duration, format, cover, missing, video, source } = t
+  const { id, duration, format, missing, video, source } = t
+  const matched = t.path && !video ? t.localMatch : undefined
+  const title = (!t.tagTitle && matched?.title) || t.title
+  const artist = t.artist || matched?.artist || ''
+  const album = t.album || matched?.album || ''
+  const cover = t.cover || (matched?.cover ? 'light://art/local-' + id : undefined)
   const restricted = playbackRestricted(t)
   return {
     id,
@@ -43,6 +72,7 @@ export function publicInfo(t: Local): Track {
     source,
     ...sourceFields(t),
     restricted,
+    restrictionHint: restricted ? restrictionHint(t) : undefined,
     noDownload: deniesTrackDownload(t),
     programId:
       source === 'NC' && /^\d+$/.test(String(t.remote?.programId))
@@ -87,7 +117,10 @@ export function publicInfo(t: Local): Track {
 }
 export class Library {
   readonly listening = new ListeningLog()
+  readonly deviceEffects = new DeviceEffects()
   catalogs = new Map<string,string>()
+  folderSettings: Record<string, FolderOptions> = {}
+  scans: Record<string, ScanStats> = {}
   s = empty()
   readings = new Map<string, SongReadings>()
   data: Record<string, Local> = {}
@@ -114,10 +147,14 @@ export class Library {
         const save = JSON.parse(fs.readFileSync(file, 'utf8'))
         if (save.version !== 1 || !save.data || !Array.isArray(save.lists)) throw Error()
         setCatalogs(this,save.catalogs)
+        this.folderSettings = Object.fromEntries(
+          [...this.catalogs.keys()].map(id => [id, folderOptions(save.folderSettings?.[id])])
+        )
         this.data = save.data
         // Older XM search results persisted a derived catalogue restriction.
         // Only the media endpoint can distinguish a full episode from a trailer.
         for (const song of Object.values(this.data)) {
+          if (song) cleanSongSections(song)
           if (song?.source === 'XM' && !song.video && !song.path && song.restricted && song.remote)
             delete song.restricted
         }
@@ -161,6 +198,8 @@ export class Library {
         s.styleStars = styleIds(save.styleStars)
         s.styleRecent = styleIds(save.styleRecent).slice(0, 4)
         restorePreferences(s.prefs, save.prefs)
+        this.deviceEffects.load(save.deviceEffects)
+        s.deviceEffects = this.deviceEffects.view()
         if(s.prefs.rememberLibraryPage)s.navigation=libraryPage(save.navigation,s.lists)
         for (const key of ['music', 'discover', ...sections]) {
           const id = save.sourceMemory?.[key]
@@ -188,6 +227,7 @@ export class Library {
           delete j.speed
           if (['下载中', '等待中'].includes(j.state)) j.state = '中断'
         }
+        s.wallpaperEnabled = save.wallpaperEnabled === true
         s.desktop = save.desktop === true
         s.mini = save.mini === true
         this.listening.load(save.listening)
@@ -211,10 +251,16 @@ export class Library {
       if (s.catalogSearches[key])
         s.catalogSearches[key] = s.catalogSearches[key].slice(0, s.prefs.searchLimit)
   }
+  tracksRevision = 0
   add(tracks: Local[]) {
+    this.tracksRevision++
     for (const t of tracks) {
+      cleanSongSections(t)
       const old = this.data[t.id]
       t.playbackNotes ??= old?.playbackNotes
+      if (t.path && old?.localMatch && old.path === t.path && t.modified === old.modified &&
+          t.bytes === old.bytes && t.title === old.title && t.artist === old.artist && t.album === old.album)
+        t.localMatch ??= old.localMatch
       t.chapters ??= old?.chapters
       // The track list of a playlist may omit a count supplied by search.
       if (
@@ -244,6 +290,12 @@ export class Library {
           t.remote.albumName ||= t.album
           t.remote.releaseId ||= old.remote.releaseId
           t.remote.albumThumbUrl ||= old.remote.albumThumbUrl
+          if (
+            old.remote.songSections &&
+            t.remote.hash === old.remote.hash &&
+            (!t.duration || !old.duration || Math.abs(t.duration - old.duration) <= 1)
+          )
+            t.remote.songSections ??= old.remote.songSections
         }
         t.lastQuality ??= old.lastQuality
         if (t.source === old.source && old.remote?.id === t.remote.id && !boundMv(t)) {
@@ -273,6 +325,7 @@ export class Library {
     const raw = JSON.stringify({
       version: 1,
       catalogs: [...this.catalogs.values()],
+      folderSettings: this.folderSettings,
       navigation:this.s.prefs.rememberLibraryPage?this.s.navigation:undefined,
       readings: Object.fromEntries(this.readings),
       readingDictionary: this.s.readingDictionary,
@@ -282,12 +335,14 @@ export class Library {
       ),
       favorites: this.s.favorites,
       multiSourceFavorites: true,
+      wallpaperEnabled: this.s.wallpaperEnabled,
       desktop: this.s.desktop,
       mini: this.s.mini,
       scenes: this.s.scenes,
       designs: this.s.designs,
       wallpaper: this.s.wallpaper,
       presets: this.s.presets,
+      deviceEffects: this.deviceEffects.save(),
       themes: this.s.themes,
       themeStars: this.s.themeStars,
       catalogSearches: this.s.catalogSearches,
@@ -329,11 +384,12 @@ export class Library {
       defaultPath: 'LightMusic.json',
       filters: [{ name: 'JSON', extensions: ['json'] }]
     })
-    if (save.filePath)
-      await writeFile(
-        save.filePath,
-        backup(this.s.lists, this.data, this.extra, this.s.favorites, this.s.prefs)
-      )
+    if (save.canceled || !save.filePath) return false
+    await writeFile(
+      save.filePath,
+      backup(this.s.lists, this.data, this.extra, this.s.favorites, this.s.prefs)
+    )
+    return true
   }
   private migrating = false
   async import(directory = false) {
@@ -558,6 +614,7 @@ export class Library {
       this.save()
       return {
         packed,
+        importedLists: value.lists,
         message: tr('已导入 ' + incoming.length + ' 首曲目', 'Tracks imported · ' + incoming.length)
       }
     } catch (e) {

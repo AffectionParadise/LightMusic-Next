@@ -34,7 +34,8 @@
 .choice-item > span,
 .choice-measure i::after {
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
 /* Use the same space for the selected icon in the row and the width probe. */

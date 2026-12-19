@@ -55,9 +55,14 @@ function stage(sampleRate = 48000) {
         a[i] = level * Math.sin((2 * Math.PI * n * freq) / sampleRate)
         b[i] = stereo ? level * Math.sin((2 * Math.PI * n * freq * 1.3) / sampleRate) : a[i]
       }
+      // Match Web Audio: cleared return buffers, then sum with the direct stereo link.
+      left.fill(0)
+      right.fill(0)
       fx.process([[a, b]], [[left, right]])
       if (block < blocks / 2) continue
       for (let i = 0; i < a.length; i++) {
+        left[i] += a[i]
+        right[i] += b[i]
         l += left[i] ** 2
         r += right[i] ** 2
         peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
@@ -67,7 +72,7 @@ function stage(sampleRate = 48000) {
     }
     return { l, r, diff, peak, error }
   }
-  return { set, render }
+  return { set, render, fx }
 }
 it('validates identifiers and both ears, and keeps acoustic tuning when changing tracks', () => {
   const p = structuredClone(defaults)
@@ -114,6 +119,32 @@ it.each(scenes.slice(1))('processes $id and returns to exact stereo passthrough'
   node.set({ ...patch, effectsOn: false })
   expect(node.render(410, 0.9, 32, true).error).toBe(0)
 })
+it('keeps stereo continuous when several scene changes arrive during one reflection fade', () => {
+  const { set, fx } = stage()
+  const last = [0, 0]
+  let step = 0, frame = 0
+  for (let block = 0; block < 90; block++) {
+    set(scenes[block % scenes.length].patch)
+    if (block % 5 === 3) continue // Two settings messages before the next audio block.
+    const input = [0, 1].map((ch) =>
+      Float32Array.from({ length: 128 }, (_, i) =>
+        0.13 * Math.sin((2 * Math.PI * (frame + i) * 90) / 48000 + ch * 1.23)
+      )
+    )
+    const output = [new Float32Array(128), new Float32Array(128)]
+    fx.process([input], [output])
+    frame += 128
+    for (let ch = 0; ch < 2; ch++) {
+      for (let i = 0; i < 128; i++) {
+        const value = input[ch][i] + output[ch][i]
+        if (block || i) step = Math.max(step, Math.abs(value - last[ch]))
+        last[ch] = value
+      }
+    }
+  }
+  expect(step).toBeLessThan(0.022)
+})
+
 it.each(devices.slice(1))('applies device voice $id to both channels', ({ id }) => {
   const node = stage()
   node.set({ deviceVoice: id })

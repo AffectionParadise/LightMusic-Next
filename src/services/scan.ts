@@ -1,6 +1,8 @@
 import { embeddedLyrics } from './lyrics/embeddedLyrics'
 import { localHlsInfo } from './media/localHlsInfo'
-import { fileInfo } from '../core/fileInfo'
+import { fileInfo, localTrackId } from '../core/fileInfo'
+import { compileRules, excluded, readIgnore } from './library/folderRules'
+import { emptyFolder, type FolderOptions, type ScanStats } from '../shared/localLibrary'
 import { parentPort, workerData } from 'node:worker_threads'
 import {fingerprint} from './library/fileMatch'
 import { embeddedChapters } from './media/chapters'
@@ -8,32 +10,44 @@ import { parseFile } from 'music-metadata'
 import { embeddedCover } from './media/embeddedCover'
 import { readdir, stat, realpath } from 'node:fs/promises'
 import { join, extname, basename } from 'node:path'
-import { createHash } from 'node:crypto'
 import type { Local } from '../shared/model'
-const { roots, recursive, minimum, dir } = workerData as {
+const { roots, recursive, minimum, dir, folders, known, detailed } = workerData as {
   roots: string[]
   recursive: boolean
   minimum: number
   dir: string
+  folders?: Record<string, FolderOptions>
+  known?: Record<string, [number, number]>
+  detailed?: boolean
 }
 const seen = new Set<string>(),
   result: Local[] = []
-async function visit(path: string, root = false) {
+const reports: Record<string, ScanStats> = {}
+let config: FolderOptions, stats: ScanStats, appRules: ReturnType<typeof compileRules>
+async function visit(path: string, name = '', inherited: ReturnType<typeof compileRules>[] = []) {
   try {
     path = await realpath(path)
     if (seen.has(path)) return
     seen.add(path)
     const info = await stat(path)
     if (info.isDirectory()) {
-      if (!root && !recursive) return
-      for (const f of await readdir(path, { withFileTypes: true }))
-        if (f.isFile() || (recursive && f.isDirectory())) await visit(join(path, f.name))
+      const text = await readIgnore(path)
+      const layers = text == null ? inherited : [...inherited, compileRules(text,name)]
+      if(text!=null && stats.files.length<100) stats.files.push((name?name+'/':'')+'.foliaignore')
+      const rules = [...layers,appRules]
+      for (const f of await readdir(path, { withFileTypes: true })) {
+        if (!f.isFile() && !(recursive && f.isDirectory())) continue
+        const child = name ? name+'/'+f.name : f.name
+        if (excluded(child,f.isDirectory(),config.ignored,rules)) {stats.ignored++;continue}
+        await visit(join(path, f.name),child,layers)
+      }
       return
     }
     if (!/\.(aiff?|m4[av]|mp[34]|wav|flac|ogg|opus|aac|webm|mkv|mov|flv|m3u8)$/i.test(path)) return
-    const id = createHash('sha256')
-      .update(process.platform === 'win32' ? path.toLowerCase() : path)
-      .digest('hex')
+    const id = localTrackId(path)
+    stats.scanned++
+    const saved = known?.[id]
+    if (saved && saved[0] === info.size && saved[1] === info.mtimeMs) return
     const t: Local = {
       id,
       path,
@@ -90,8 +104,14 @@ async function visit(path: string, root = false) {
     }
     result.push(t)
   } catch {
-    /* Unreadable files are skipped independently. */
+    stats.unreadable++
   }
 }
-for (const path of roots) await visit(path, true)
-parentPort!.postMessage(result)
+for (const path of roots) {
+  config = folders?.[path] ?? emptyFolder()
+  stats = reports[path] = { scanned: 0, ignored: 0, unreadable: 0, files: [], checked: 0 }
+  appRules = compileRules(config.rules)
+  await visit(path)
+  stats.checked = Date.now()
+}
+parentPort!.postMessage(detailed ? { result, reports } : result)

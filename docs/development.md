@@ -51,7 +51,22 @@ npm run dev
 
 ### 后台运行自动化
 
-带独立资料目录和 `--mute-audio` 的测试实例默认透明、跳过任务栏、无法获取焦点。也可用 `LIGHTMUSIC_TEST_WINDOWS=hidden` 明确要求后台绘制。该开关只控制窗口，音频静音由启动参数控制。需要人工检查焦点、鼠标和多显示器时，在单独终端将值改为 `visible`。详见[测试窗口实现](../src/main/windows/testWindow.ts)。
+带独立资料目录和 `--mute-audio` 的测试实例默认透明、跳过任务栏、无法获取焦点。也可用 `LIGHTMUSIC_TEST_WINDOWS=hidden` 明确要求后台绘制。音频静音由启动参数控制。需要人工检查焦点、鼠标和多显示器时，在单独终端将值改为 `visible`。详见[测试窗口实现](../src/main/windows/testWindow.ts)。
+
+Windows 上构建后运行 `node tests/e2e/appearance.mjs --island --smtc` 可检查[音乐岛](guides/widgets.md#跟随-windows-播放器)。用例显式设置 `LIGHTMUSIC_TEST_WINDOWS=hidden`，此时媒体桥只允许选择 `powershell.exe` 发布的会话。测试脚本通过 Windows PowerShell 5.1 临时创建静音播放器，接收真实的系统按钮事件和定位请求。请勿同时启动多个该用例。
+
+要验证真实任务栏的遮挡恢复，使用底部任务栏预留空间足够的 Windows 主屏，构建后单独运行 `node tests/e2e/island-taskbar.mjs`。它会短暂显示独立的静音窗口，检查点击中央、键盘展开、取消拖动、意外隐藏、偏移和置顶失效。测试只调整音乐岛的层级，用原生窗口命中结果确认资源管理器确实遮住了播放条，再检查恢复和前台焦点。请在测试期间保持前台窗口不变。
+
+- 加 `--transitions` 会短暂切换真实的全屏和普通测试窗口，核对播放条与展开卡片的层级、移动、显隐及焦点。通过把测试播放条压到桌面层后方、单独最小化它来复现「显示桌面」的影响。锁屏、解锁、休眠及唤醒事件只发给测试实例。实际显示桌面、系统锁屏与整机睡眠另做手动验收。
+- 加 `--transitions --autohide` 会**临时更改 Windows 系统任务栏设置**。仅在底部任务栏常显、可短暂中断操作时运行。脚本开启自动隐藏，核对播放条只移动一次，并在 `finally` 中恢复和检查原设置。若进程被强制终止，请在「设置 → 个性化 → 任务栏 → 任务栏行为」检查「自动隐藏任务栏」。
+
+[实际桌面验收](reports/island-windows.md)用 `node tests/e2e/island-observe.mjs`。先构建，在 Windows 主屏底部任务栏上留出空位。默认位置若已有相同尺寸的播放条，测试条会向右错开，原窗口的采样记在 `existing` 字段中。看到「轻音 · 音乐岛实测」和终端的 `READY` 后，保持该窗口打开，操作期间不要点击播放条。
+
+1. 手动按 `Win+D`，观察播放条 3 秒，再按一次还原。普通记录窗口应随桌面切换，音乐岛应保持可见。
+2. 手动按 `Win+L`，稍后自行解锁，等 5 秒。检查音乐岛的位置、显隐和键盘焦点。整机睡眠需另外测试。
+3. 关闭记录窗口结束，最长记录 10 分钟。按 `time` 排序查看 `.scratch/runs/island-observe-*/events.jsonl`。对照 `reference` 的最小化与还原、`power` 的锁屏与解锁、`island` 的显隐与焦点事件。缺少相应事件时，不能认定该场景已验证。
+
+记录器请求每 16 毫秒检查一次原生窗口，状态变化时写入 `native` 行，实际间隔受系统调度影响。关注解锁后 `topmost`、`visible` 是否为真、`minimized` 是否为假、`cloaked` 是否为 0，以及 `hit` 是否为 `island`。锁屏时 `noActivate` 表示窗口暂时不能自动获得焦点，解锁稳定后应恢复为假。未点击播放条时，`foreground` 不应切到 `island`。脚本不发送系统快捷键，不记录输入、截图或其他应用的窗口标题。短于采样间隔的画面变化仍需目视核对。
 
 ## 修改资源与字幕引擎
 
@@ -75,6 +90,8 @@ npm run build
 
 听歌报告可运行 `npm run test:annual`。已有最新构建时，直接运行 `node tests/e2e/annual.mjs`。脚本使用独立资料目录和合成音频，检查时间维度、上期比较、跨年自定义区间、播放与暂停、榜单、重启恢复和清除历史。回顾会实际等待一次自动换章，随后检查键盘、减少动效、海报隐私和文件写入。截图与五款示例海报写到 `.scratch/runs/annual/`。详见[实测范围](reports/annual.md)。
 
+按钮和标签的文字边缘由 `npm run test:components` 检查。已有最新构建时可单独运行 [`node tests/e2e/text-edges.mjs`](../tests/e2e/text-edges.mjs)。用例在独立的静音窗口中逐档切换缩放比例，分别使用系统默认字体和内置字体。短文本会对比开启与关闭裁剪时的像素，长文本会检查省略规则和行宽。要复现特定控件，请把对应的标签层级和类名加入用例的 `samples`。
+
 下表每个脚本名都可接在 `npm run` 后。完整定义见 [package.json](../package.json)。真实网络测试会向外部服务发请求，部分用例会在本地保存临时媒体。
 
 | 变更 | 选择的脚本 | 观察结果 |
@@ -86,6 +103,18 @@ npm run build
 | 播放与设备 | `test:player-ui`、`test:transitions`、`test:output-devices`、`test:output-transitions` | 无缝衔接、设备变更、协商失败与恢复 |
 | 来源与网络 | `test:source-modules`、`test:source-retry`、`test:weak`，联网另选 `test:online`、`test:quality-live` | 区分列表可见、可取链、可解码、完整保存和本机复播 |
 | 快照与升级 | `test:snapshot`、`test:updater` | 工作区变化、更新校验、回滚与资料保留 |
+
+### 评论数量与快速切歌
+
+先用 `npm run test:comments-ui` 离线检查计数上限、缺失、失败和加载中重开详情。构建后可运行 [`node tests/live/comment-menus.mjs`](../tests/live/comment-menus.mjs) 联网抽查。脚本使用独立资料和静音窗口，读取公开歌曲和评论，延后部分真实响应，核对切歌时的菜单数字、详情总数与各页请求次数。源站总数为零却返回评论时，菜单和详情都应隐藏总数。
+
+结果写入 `.scratch/runs/reports/comment-menus.json`。同一首歌的不同页分开计数。QQ 音乐每页 25 条，界面每批显示 30 条时会自动请求第二页。歌曲和计数随音源变化，报告只代表本次抽样。
+
+### Windows 音频输出验证
+
+构建后运行 `node tests/e2e/effect-matrix.mjs exclusive wav --formats`，用 `shared` 替换 `exclusive` 可测 WASAPI 共享。加 `--restart` 会逐档重建音频上下文并核对实际处理采样率。默认测试系统默认设备，`--device=1` 可指定应用枚举的第一个 Windows 播放端点。独占测试会短时占用该设备，可能影响其他程序。
+
+[格式测试](../tests/e2e/output-formats.mjs)在合成音频播放期间切换采样率、位深、推荐音效和 ViPER，检查会话、进度、输出重开次数及新收到的 PCM。结果位于 `.scratch/runs/effect-matrix/`，`exact` 表示请求的格式与协商结果相符。测试在写入设备前清零 PCM，物理输出仍需另行回录。设备断开与重连事件另用 `npm run test:output-devices` 模拟。
 
 ## 准备 Java 对照环境
 
@@ -115,8 +144,8 @@ node tests/live/resolver-parity.mjs
 
 ## 打包和交付
 
-1. 在与目标系统和架构匹配的环境安装依赖及 SDK。备份 `dist` 中的发行件和便携资料，按当前平台选用 `npm run dist:win`、`npm run dist:mac` 或 `npm run dist:linux`。Windows 打包结束后还会运行[历史版本保留脚本](../scripts/retain.mjs)。
-2. 对生成的包执行 `npm run test:platform`。Windows x64 可进一步执行 `npm run smoke:packaged -- --layout --styles --wasapi` 检查解压后的界面、歌词样式和实际设备环境。Linux 的图形验收需要可用的显示环境，持续集成使用 Xvfb。
+1. 在与目标系统和架构匹配的环境安装依赖及 SDK。备份 `dist` 中的发行件和便携资料，按当前平台选用 `npm run dist:win`、`npm run dist:mac` 或 `npm run dist:linux`。Windows 生成当前用户安装包 `dist/LightMusic-Next-win-<架构>.exe`，保留同名校验文件。安装向导和自动更新共享[同一份程序文件](../scripts/nsis-stage.nsh)。打包结束后还会运行[历史版本保留脚本](../scripts/retain.mjs)。
+2. 对生成的包执行 `npm run test:platform`。Windows x64 可进一步执行 `npm run smoke:packaged -- --layout --styles --wasapi` 检查从安装包提取的界面、歌词样式和实际设备环境。Linux 的图形验收需要可用的显示环境，持续集成使用 Xvfb。
 3. 在干净的输出目录执行 `node scripts/source.mjs` 生成 `dist/LightMusic-Next-source.zip` 和摘要。Windows 使用 tar.exe，其他系统需要 zip。解压后检查 README、所引图片、脚本、上游源码与许可证是否齐全。
 4. 正式发布前同步版本、标签和 [release.md](release.md) 的首行标题。工作流核对六个平台与架构组合、源码包和摘要。按[签名及回退流程](updating.md)核验清单、取包、重启和失败恢复。已发布说明和清单不随普通文字润色改写。
 

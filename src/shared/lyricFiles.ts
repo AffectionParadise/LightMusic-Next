@@ -1,12 +1,18 @@
 // Prefer word-synchronized and multi-voice files to optional line-only copies.
 export const lyricFormats = [
   'ttml',
+  'amll',
+  'lqe',
   'yrc',
   'qrc',
   'krc',
   'lrcx',
   'mrc',
   'lys',
+  'alrc',
+  'eslrc',
+  'spl',
+  'lyl',
   'elrc',
   'ksc',
   'trc',

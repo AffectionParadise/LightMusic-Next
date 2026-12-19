@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { AudioLines, Check, LoaderCircle, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Icon } from '../../ui/Controls'
+import { AudioLines, Check, LoaderCircle, ShieldCheck } from 'lucide-react'
 import { active, type State } from '../../../../shared/model'
 import { deliveredLevel, qualityName, type VerifiedQuality } from '../../../../shared/quality'
 import { sourceName } from '../../../../shared/catalogue'
@@ -171,7 +172,7 @@ function QualityControl({
             <>
               <hr />
               <button data-keep role="menuitem" disabled={!!pending} onClick={() => retry((n) => n + 1)}>
-                <RefreshCw size={16} />
+                <Icon name="qualityCheck" size={16} />
                 {cn('重新检测', 'Recheck quality')}
               </button>
             </>

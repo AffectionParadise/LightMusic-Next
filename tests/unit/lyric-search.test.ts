@@ -48,13 +48,20 @@ it('keeps a distant keyword in a short excerpt without cutting a surrogate pair'
 it('joins excerpts to valid song IDs across four engines without writing them into the playback library', async () => {
   const request = vi.fn(async (input: string) => {
     switch (new URL(input).pathname) {
+      case '/api/v3/song/detail':
+        return Response.json({ songs: [{ id: 100, h: { br: 320000 } }, { id: 99, sq: { br: 900000 } }] })
       case '/eapi/cloudsearch/pc':
         return Response.json({
           code: 200,
           result: {
             songs: [
               { id: 98, lyrics: ['错误晚风'] },
-              { id: 99, name: '网易云', lyrics: ['[00:01.00]海上的<b>晚风</b>'] },
+              {
+                id: 99,
+                name: '网易云',
+                album: { picUrl: 'https://p1.music.126.net/song.jpg' },
+                lyrics: ['[00:01.00]海上的<b>晚风</b>']
+              },
               { id: 100, name: '空片段' }
             ]
           }
@@ -107,7 +114,9 @@ it('joins excerpts to valid song IDs across four engines without writing them in
     'ALL'
   )
   expect(failed).toEqual([])
-  expect(request).toHaveBeenCalledTimes(4)
+  expect(request).toHaveBeenCalledTimes(5)
+  expect(songs.find((t) => t.title === '网易云')?.remote?.qualityType).toBe(1)
+  expect(songs.find((t) => t.title === '空片段')?.remote?.qualityType).toBe(2)
   const lines = Object.fromEntries(songs.map((t) => [t.title, lyricHits?.[t.id]?.text]))
   expect(lines).toEqual({
     网易云: '海上的晚风',

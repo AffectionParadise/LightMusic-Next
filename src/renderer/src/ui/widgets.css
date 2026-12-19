@@ -65,6 +65,10 @@ main.light {
     translate 130ms,
     display 130ms allow-discrete;
 }
+/* A menu can open while the previous control hint is still fading. */
+main:has(select:open, .popup-menu) .control-hint {
+  visibility: hidden;
+}
 .control-hint[hidden],
 .volume input:not(:hover, :active, :focus-visible) + output {
   opacity: 0;
@@ -192,7 +196,9 @@ main.light {
 :is(.popup-menu, .menu-exit) button span {
   flex: 1;
   white-space: nowrap;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
 :is(.popup-menu, .menu-exit) button .control-icon {
@@ -459,7 +465,8 @@ main.light {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 .trackTitle div {
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
 }
 .trackTitle > img {
   flex: none;
@@ -510,7 +517,9 @@ main.light {
 }
 .tip span {
   text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
 }
 .volume {
@@ -558,10 +567,8 @@ main.light {
     display: none;
     transition:
       opacity 140ms,
-      translate 140ms,
       display 140ms allow-discrete;
     opacity: 0;
-    translate: 0 5px;
     pointer-events: none;
     position: absolute;
     bottom: 100%;
@@ -575,15 +582,46 @@ main.light {
   .playback-bar:not(.sidecontrols) .right .volume:is(:hover, :focus-within) input[type='range'] {
     display: block;
     opacity: 1;
-    translate: 0 0;
     pointer-events: auto;
     @starting-style {
       opacity: 0;
-      translate: 0 5px;
     }
   }
   .playback-bar:not(.sidecontrols) .right .volume output {
     bottom: calc(100% + 27px);
+  }
+}
+
+/* The readout sits above the far end of the horizontal slider. Keep
+   diagonal travel from the speaker to the number inside the hover area. */
+@container dock (width > 1120px) {
+  .playback-bar:not(.sidecontrols) .volume:hover:not([data-dismissed])::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 24px;
+    clip-path: polygon(0 100%, 75% 0, 100% 0, 100% 100%);
+  }
+}
+
+/* Keep the volume hit area stationary. A menu owns the pointer until
+   dismissed, even when the cursor crosses the speaker on the way out. */
+.playback-bar .right .volume > output:has(.exact-value) {
+  translate: none;
+  transition: opacity 130ms, display 130ms allow-discrete;
+}
+main:has(.popup-menu) .playback-bar:not(.sidecontrols) .right .volume,
+.playback-bar:not(.sidecontrols) .right .volume[data-dismissed] {
+  & > output:has(.exact-value) {
+    display: none;
+    transition: none;
+  }
+  @container dock (max-width: 1120px) {
+    &:is(:hover, :focus-within) > input[type='range'] {
+      display: none;
+      transition: none;
+    }
   }
 }
 
@@ -687,7 +725,9 @@ main:has(.popup-layer .backdrop) .toast {
 .queue-foot > span:last-child {
   white-space: nowrap;
   text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
 }
 .queue-foot .pill {
   font-size: 12px;

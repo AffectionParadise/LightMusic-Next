@@ -13,6 +13,7 @@ type Clock = Pick<AudioContext, 'currentTime' | 'state' | 'resume' | 'suspend' |
 export function watchRenderClock(ctx: Clock, target: () => Target | null, play: () => void) {
   let disposed = false
   let pending = false
+  let release: (() => void) | undefined
   let owner: Target | null = null
   let last = -1
   let attempts = 0
@@ -30,6 +31,21 @@ export function watchRenderClock(ctx: Clock, target: () => Target | null, play: 
     const task = target()
     return task && !task.media.seeking ? task : null
   }
+  // A device can change state without settling the Web Audio promise. Release
+  // the slot before the next one-second poll and recheck the actual context.
+  async function settle(operation: Promise<void>) {
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<void>((resolve) => {
+      release = resolve
+      timeout = setTimeout(resolve, 800)
+    })
+    try {
+      await Promise.race([operation, deadline])
+    } finally {
+      clearTimeout(timeout)
+      release = undefined
+    }
+  }
   async function recover(task: Target) {
     // Do not spin on an occupied device. Retry after 1, 2, 4 and 8 s.
     // A route change or forward progress restores the retry budget.
@@ -37,11 +53,14 @@ export function watchRenderClock(ctx: Clock, target: () => Target | null, play: 
     pending = true
     next = Date.now() + 1000 * 2 ** attempts++
     try {
-      if (ctx.state === 'running') await ctx.suspend()
+      if (ctx.state === 'running') await settle(ctx.suspend())
       if (!same(task, current())) return
-      await ctx.resume()
+      await settle(ctx.resume())
+      // The previous sample predates the reset. Allow a full render interval.
+      last = -1
       const live = current()
-      if (live?.started && same(task, live) && live.media.paused) play()
+      if (live && same(task, live) && ctx.state === 'running' && live.media.paused &&
+          (live.started || live.media.readyState >= 3)) play()
     } catch {
       if (attempts === 5) console.warn('Audio render clock has not recovered')
     } finally {
@@ -76,6 +95,7 @@ export function watchRenderClock(ctx: Clock, target: () => Target | null, play: 
   const timer = setInterval(inspect, 1000)
   return () => {
     disposed = true
+    release?.()
     clearInterval(timer)
     ctx.removeEventListener('statechange', inspect)
     devices?.removeEventListener('devicechange', inspect)

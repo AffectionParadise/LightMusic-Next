@@ -12,10 +12,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Captions,
   BookmarkPlus,
-  Play,
   Trash2,
   X,
-  Repeat2,
   SlidersHorizontal,
   FilePenLine
 } from 'lucide-react'
@@ -265,7 +263,7 @@ export function PlaybackToolsPanel({
     ...(t.video && tools.captionLabels.length
       ? [{ id: 'edit', text: cn('校对', 'Edit'), icon: <FilePenLine /> }]
       : []),
-    { id: 'study', text: cn('循环与书签', 'Practice'), icon: <Repeat2 /> },
+    { id: 'study', text: cn('循环与书签', 'Practice'), icon: <Icon name="practiceLoop" /> },
     { id: 'chapters', text: cn('章节', 'Chapters'), icon: <Icon name="chapters" /> },
     ...(!t.video
       ? [{ id: 'discovery', text: cn('相似曲目', 'Similar'), icon: <Icon name="similarTracks" /> }]
@@ -339,8 +337,9 @@ export function PlaybackToolsPanel({
                       send({ type: 'insert', ids: [track.id] })
                       close()
                     }}
+                    aria-label={cn('下一首播放 · ', 'Play next · ') + track.title}
                   >
-                    <Play />
+                    <Icon name="playNext" />
                     <b>
                       {track.title} · {track.artist} · {track.format}
                     </b>
@@ -511,8 +510,8 @@ export function PlaybackToolsPanel({
               <Reveal>{filter && !filtered.length && <p>{cn('没有匹配项', 'No matches')}</p>}</Reveal>
               {filtered.map((x) => (
                 <div className="media-mark" key={x.time}>
-                  <button onClick={() => seek(x.time)}>
-                    <Play />
+                  <button onClick={() => seek(x.time)} title={cn('跳转到 ', 'Seek to ') + fmt(x.time)}>
+                    <Icon name="cueSeek" />
                     {fmt(x.time)} <b>{x.label}</b>
                   </button>
                   {tab === 'chapters' && x.pregap != null && (
@@ -633,7 +632,7 @@ export function PlaybackToolsPanel({
                           >
                             {i === 0 ? <ActionAudioLines size={15} aria-hidden="true" /> :
                               i === 1 ? <ActionSplit size={15} aria-hidden="true" /> :
-                              <ActionRepeat size={15} aria-hidden="true" />}
+                              <Icon name="voiceTurns" size={15} />}
                             {en
                               ? ['Mono', 'Stereo speakers', 'Turns (TDRZ model)'][i]
                               : ['普通转录', '双声道说话人', '轮次（需 TDRZ 模型）'][i]}
@@ -656,7 +655,7 @@ export function PlaybackToolsPanel({
                             title="Whisper"
                             en={en}
                             action={
-                              <button disabled={!tools.offline?.speech} onClick={() => cmd('speech')}><ActionAudioLines size={15} aria-hidden="true" className="action-symbol" />
+                              <button disabled={!tools.offline?.speech} onClick={() => cmd('speech')}><Icon name="transcribe" size={15} />
                                 {cn('语音转录', 'Transcribe')}
                               </button>
                             }
@@ -666,7 +665,7 @@ export function PlaybackToolsPanel({
                             title="Demucs"
                             en={en}
                             action={
-                              <button disabled={!tools.offline?.stems} onClick={() => cmd('stems')}><ActionSplit size={15} aria-hidden="true" className="action-symbol" />
+                              <button disabled={!tools.offline?.stems} onClick={() => cmd('stems')}><Icon name="splitStems" size={15} />
                                 {cn('导出人声和伴奏', 'Export stems')}
                               </button>
                             }

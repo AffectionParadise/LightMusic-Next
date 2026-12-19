@@ -13,7 +13,7 @@ import { Icon } from './Controls'
 // A fractional device-pixel diameter makes Chromium round the two moving
 // edges independently (17/18px at 125%). Keep paint and hit testing in sync.
 function thumbDiameter() {
-  const size = location.hash === '#mini' ? 12 : 14
+  const size = location.hash === '#island-card' ? 9 : location.hash === '#mini' ? 12 : 14
   return Math.round(size * devicePixelRatio) / devicePixelRatio
 }
 export function rangeStyle(fraction: number, origin = 0): CSSProperties {

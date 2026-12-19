@@ -76,7 +76,9 @@
   display: block;
   white-space: nowrap;
   text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
 }
 .video-title strong {
   font-size: clamp(16px, 1.6vw, 25px);
@@ -171,6 +173,19 @@
   border-radius: 8px;
   padding-block: 0;
 }
+.movie-quality .segments {
+  background: #ffffff19;
+  border-radius: 9px;
+}
+.movie-quality .segments button {
+  font-size: 12px;
+  padding: 0 5px;
+  min-width: 0;
+  height: 25px;
+}
+.movie-quality .segments button[aria-pressed='false'] {
+  color: #fff;
+}
 .movie-settings select option {
   background: #1b2230;
   color: #fff;
@@ -229,6 +244,16 @@
   border-radius: 10px;
   background: #070812db;
 }
+@container (max-width:1080px) {
+  .movie-controls:has(.movie-quality),
+  .movie-settings:has(.movie-quality) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .movie-controls:has(.movie-quality) .movie-transport {
+    margin-right: auto;
+  }
+}
 @container (max-width:880px) {
   .movie-settings,
   .movie-transport {
@@ -244,7 +269,8 @@
   .movie-settings select {
     max-width: 75px;
   }
-  .movie-controls:has(select:nth-of-type(2)) {
+  .movie-controls:has(select:nth-of-type(2)),
+  .movie-controls:has(.movie-quality) {
     flex-wrap: wrap;
   }
   .movie-settings {
@@ -276,7 +302,8 @@
 }
 /* Reserve a second control row for multiple audio and subtitle tracks. */
 @media (max-width: 920px) {
-  .video:has(.movie-settings select:nth-of-type(2)) .subtitle {
+  .video:has(.movie-settings select:nth-of-type(2)) .subtitle,
+  .video:has(.movie-quality) .subtitle {
     bottom: 142px;
   }
 }

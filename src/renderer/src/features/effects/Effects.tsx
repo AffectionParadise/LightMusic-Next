@@ -8,13 +8,11 @@ import {
   SlidersHorizontal,
   AudioWaveform,
   Waves,
-  Radio,
   AudioLines,
   Gauge,
-  ListMusic,
+  BookMarked,
   Headphones,
   RotateCcw,
-  Filter,
   Speaker
 } from 'lucide-react'
 import { sound, validCurve } from '../../../../shared/effects'
@@ -22,6 +20,7 @@ import { sceneDefaults, sceneFor } from '../../../../shared/listening'
 import { viperDefaults } from '../../../../shared/viper'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
+import { Icon, type IconName } from '../../ui/Controls'
 import { Slider, ClearField } from '../../ui/Inputs'
 import { SettingExplanation, SettingRow } from '../settings/SettingExplanation'
 import { PresetCurve } from './Equalizer'
@@ -35,7 +34,7 @@ export function Module({
   reset,
   en
 }: {
-  icon: LucideIcon
+  icon: LucideIcon | IconName
   title: string
   children: ReactNode
   reset?: () => void
@@ -45,7 +44,7 @@ export function Module({
   return (
     <section className="fx-module" aria-label={title}>
       <div className="fx-heading">
-        <Glyph aria-hidden size={18} />
+        {typeof Glyph === 'string' ? <Icon name={Glyph} size={18} /> : <Glyph aria-hidden size={18} />}
         <h3>{title}</h3>
         {reset && (
           <button aria-label={label} title={label} onClick={reset}>
@@ -146,7 +145,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
         <div className="studio-column">
           <Module
             title={tr('回声', 'Echo')}
-            icon={Radio}
+            icon="echoTaps"
             en={en}
             reset={reset('echo', 'echoDelay', 'echoFeedback')}
           >
@@ -186,16 +185,19 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
             title={tr('响度匹配', 'Loudness')}
             icon={AudioLines}
             en={en}
-            reset={reset('replay', 'albumGain')}
+            reset={reset('replay', 'albumGain', 'smartGain', 'smartTarget')}
           >
             {check('replay', 'ReplayGain')}
-            {check('albumGain', tr('优先专辑增益', 'Prefer album gain'))}
+            {p.replay && check('smartGain', tr('智能平衡', 'Smart balance'))}
+            {p.replay && p.smartGain
+              ? range('smartTarget', tr('响度上限', 'Loudness ceiling'), -23, -10, 1, ' LUFS')
+              : check('albumGain', tr('优先专辑增益', 'Prefer album gain'))}
           </Module>
         </div>
         <div className="studio-column">
           <Module
             title={tr('频率范围', 'Frequency range')}
-            icon={Filter}
+            icon="frequencyRange"
             en={en}
             reset={reset('high', 'low')}
           >
@@ -305,7 +307,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
           )}
         </p>
       </Module>
-      <Module title={tr('已保存', 'Saved') + ' · ' + s.presets.length} icon={ListMusic}>
+      <Module title={tr('已保存', 'Saved') + ' · ' + s.presets.length} icon={BookMarked}>
         {!s.presets.length && (
           <div className="fx-empty">
             <SlidersHorizontal size={28} />

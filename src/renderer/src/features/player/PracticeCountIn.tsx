@@ -1,7 +1,7 @@
 import { Timer as ActionTimer } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { SpinnerField } from '../../ui/Inputs'
-import { SettingRow, SettingExplanation } from '../settings/SettingExplanation'
+import { ChoiceSetting, SettingExplanation } from '../settings/SettingExplanation'
 import { ToolHeading } from './ToolHeading'
 import type { Shared } from '../../App'
 import { active } from '../../../../shared/model'
@@ -49,7 +49,8 @@ export function PracticeCountIn({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
           className="tool-primary"
           disabled={!left && (!s.duration || s.deferred || !!s.error || +tempo < 20 || +tempo > 300)}
           onClick={left ? cancel : start}
-        ><ActionTimer size={15} aria-hidden="true" className="action-symbol" />
+        >
+          <ActionTimer size={15} aria-hidden="true" className="action-symbol" />
           {left ? cn('取消倒数', 'Cancel count-in') : cn('倒数一小节后播放', 'Play after count-in')}
         </button>
       </ToolHeading>
@@ -69,16 +70,15 @@ export function PracticeCountIn({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
             />
           }
         />
-        <SettingRow pref="practiceBeats" title={cn('每小节', 'Meter')} en={en}>
-          <select value={beats} disabled={!!left} onChange={(e) => setBeats(+e.target.value)}>
-            {[2, 3, 4, 6, 8].map((n) => (
-              <option key={n} value={n}>
-                {n}
-                {cn(' 拍', ' beats')}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
+        <ChoiceSetting
+          pref="practiceBeats"
+          title={cn('每小节', 'Meter')}
+          en={en}
+          value={beats}
+          disabled={() => !!left}
+          options={[2, 3, 4, 6, 8].map((n) => [n, n + cn(' 拍', ' beats')] as const)}
+          change={setBeats}
+        />
       </div>
     </section>
   )

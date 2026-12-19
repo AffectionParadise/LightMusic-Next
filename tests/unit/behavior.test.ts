@@ -110,6 +110,7 @@ it('maps Java config, nested preferences and search histories independently', ()
   expect(p).toMatchObject({
     glassTint: 335,
     material: 'acrylic',
+    barStyle: 'frosted',
     barGlass: 2,
     readable: false,
     followOS: true
@@ -124,6 +125,9 @@ it('maps Java config, nested preferences and search histories independently', ()
   update(p, { glassTint: 900, barGlass: 1.5, desktopText: 'bad', foliaColor: 'other' })
   expect(p).toMatchObject({ desktopText: '#c0ffee', foliaColor: 'cover' })
   expect(p).toMatchObject({ glassTint: 335, barGlass: 2 })
+  update(p, { barStyle: 'liquid' })
+  update(p, { barStyle: 'javascript:bad' })
+  expect(p.barStyle).toBe('liquid')
   expect(data.bounds.desktop).toMatchObject({ width: 684 })
   expect(data.catalogSearches).toEqual({ user: ['user'], album: ['album'], mv: ['mv'] })
   expect(data.sourceMemory).toEqual({ music: 'KG', artist: 'QQ' })

@@ -1,9 +1,10 @@
+import { Maximize as EnterScreen, Minimize as ExitScreen } from 'lucide-react'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import {Countdown} from './features/player/SleepTimer'
 import { VolumeValue } from './ui/ExactValue'
 import { bindFont, cssFont } from '../../shared/registerFont'
 import { largeCover } from '../../shared/picture'
-import { rubyText } from './features/lyrics/RubyText'
+import { MiniByline, MiniProgress, miniPosition, miniTick } from './features/mini/MiniTimeline'
 import { settingHelp } from './features/settings/settingHelp'
 import { supportsSheets } from '../../shared/sheets'
 import { DeveloperOverlay } from './features/settings/Recordings'
@@ -17,16 +18,14 @@ import {
   ArrowLeftRight,
   CircleAlert,
   CircleCheck,
-  FastForward,
   FolderInput,
   Headphones,
   Info,
   LayoutGrid,
-  LoaderCircle,
-  Rewind
+  LoaderCircle
 } from 'lucide-react'
 import { fontFamily, lyricFamily } from '../../shared/fonts'
-import { useInsertionEffect, useEffect, useMemo, useState, type ReactNode, type CSSProperties } from 'react'
+import { useInsertionEffect, useEffect, useMemo, useState, useRef, type ReactNode, type CSSProperties } from 'react'
 import { Icon } from './ui/Controls'
 import { useMotion } from './lib/useMotion'
 import { useScrollMotion } from './lib/Interactions'
@@ -51,7 +50,7 @@ import {
   type Clock
 } from '../../shared/model'
 import { chord, bindings } from '../../shared/keys'
-import { currentLine } from '../../core/lyrics'
+import { commandForKey, commandKey, displayChord, legacyBinding } from '../../shared/commandKeys'
 import catalog from '../../shared/catalog.json'
 import { api, attachAudio, media, role } from './audio/audio'
 import type { Theme } from '../../core/theme'
@@ -63,11 +62,15 @@ import { Video } from './features/video/Video'
 import { useCover, useAutoLight } from './features/settings/Appearance'
 import { resolvePalette } from '../../core/palette'
 import { Ambient } from './ui/Ambient'
-import { Library } from './features/library/Library'
+import { Library, type LibraryRequest, type ListControls } from './features/library/Library'
+import { useQuickStart, guidedStart } from './features/library/useQuickStart'
+import { PlayerHint } from './features/library/QuickStart'
 import { HomePanel } from './features/catalogue/HomePanel'
 import { PodcastPanel } from './features/catalogue/PodcastPanel'
 import { PlaybackToolsPanel } from './features/player/PlaybackTools'
 import { Options } from './features/settings/Options'
+import { CommandPalette } from './features/commands/CommandPalette'
+import { modes, modeLabels, modeEnglish, playerCommands, type PaletteContext } from './features/commands/playerCommands'
 import { ArtworkViewer } from './features/catalogue/Gallery'
 import { imageAction } from './ui/ResourceTools'
 import fallback from '../../../resources/icon/brand/cover.svg'
@@ -82,6 +85,7 @@ export type Shared = {
 export function Btn({
   title,
   hint,
+  pressed,
   children,
   click,
   cls = '',
@@ -89,6 +93,7 @@ export function Btn({
 }: {
   title: string
   hint?: string
+  pressed?: boolean
   children: ReactNode
   click: () => void
   cls?: string
@@ -99,6 +104,7 @@ export function Btn({
       title={hint && !disabled ? undefined : title}
       aria-label={title}
       aria-description={hint}
+      aria-pressed={pressed}
       data-tip={hint ? title + ' · ' + hint : undefined}
       className={'btn ' + cls}
       disabled={disabled}
@@ -108,7 +114,6 @@ export function Btn({
     </button>
   )
 }
-const modes = ['endAfterTrack', 'repeatOne', 'sequence', 'repeat', 'shuffle'] as const
 const toastIcons = {
   playback: CircleAlert,
   error: CircleAlert,
@@ -149,8 +154,6 @@ function ToastIcon({ toast }: { toast: Toast }) {
   const Symbol = toastIcons[toast.kind]
   return <Symbol size={18} />
 }
-const labels = ['播完暂停', '单曲循环', '顺序播放', '列表循环', '随机播放']
-const eng = ['Stop after track', 'Repeat one', 'Sequential', 'Repeat all', 'Shuffle']
 const silent: Clock = { bins: [], time: 0, duration: 0, peak: 0, session: -1 }
 export function App() {
   const [closeTray, promptClose] = useState<boolean>()
@@ -158,17 +161,25 @@ export function App() {
     [clock, tick] = useState(silent),
     [panel, open] = useState(''),
     [creditRequest, requestCredit] = useState<Omit<CatalogueRequest, 'id'>>(),
-    [queueRequest, requestQueue] = useState(0),
+    [pageRequest, requestPage] = useState<LibraryRequest>(),
     [toast, note] = useState<Toast>(),
     [preview, previewTheme] = useState<string | Theme>(''),
     [narrow, stack] = useState(innerWidth < 844)
   const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
   const [ready, setReady] = useState(false)
+  const [mainVisible, setMainVisible] = useState(true)
+  const suspended = role === 'main' && (s.mini || !!s.island) && !mainVisible
   const p = s.prefs,
     en = p.language === 'en',
     t = active(s),
     volumeKey = t?.video && p.separateVideoVolume ? 'videoVolume' : 'volume',
     mode = p.mode - 100
+  const mac = s.windowing?.platform === 'darwin'
+  const paletteKey = commandKey(p, 'palette', mac)
+  const paletteShortcut = p.shortcutsOn && paletteKey
+  const [commandInput, seedPalette] = useState('')
+  const listControls = useRef<ListControls | undefined>(undefined)
+  const shortcut = useRef<(id: string) => void>(() => {})
   const time = clock.session === s.session ? clock.time : s.time,
     total = (clock.session === s.session ? clock.duration : 0) || s.duration || t?.duration || 0
   useInsertionEffect(() => {
@@ -183,6 +194,26 @@ export function App() {
   const [full, expand] = usePlaybackPage(t?.id, motion.overlays || p.powerSave)
   const [browse, setBrowse] = useState(false)
   const [showLyrics, setShowLyrics] = useState(false)
+  const guide = useQuickStart(s, t, clock, role === 'main' && mainVisible && !s.mini, panel, full, !!drag, open, (page) => {
+    open('')
+    setBrowse(false)
+    expand(false)
+    requestPage({ page, guide: true })
+  })
+  const onGuideTrack = guide.onPage && guide.task.target === t?.id && guide.task.session === s.session &&
+    (guide.task.phase === 'explore' || guide.task.phase === 'done')
+  // Windows can minimize the player when its display disappears. Keep the
+  // focused hint mounted until restore, without counting hidden playback.
+  const guidePlayer = onGuideTrack && !panel && !full && !s.mini && !suspended && role === 'main'
+  function readLyrics() {
+    setBrowse(false)
+    expand(true)
+    setShowLyrics(true)
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('header .collapse')?.focus())
+  }
+  const playerHint = guidePlayer && (
+    <PlayerHint key={s.session} s={s} en={en} guide={guide} lyrics={readLyrics} inline={narrow} />
+  )
   const picking = full && browse && !t?.video
   const animated =
     !s.lyricGraphic &&
@@ -246,6 +277,7 @@ export function App() {
         : c.type === 'select'
           ? s.tracks[s.queue.find((e) => e.key === c.id)?.id || '']
           : undefined
+    const failure = target && guide.active ? guide.onPlayFailure(target.id) : undefined
     const loading: Toast | undefined =
       c.type === 'playMv' || (c.type === 'play' && target?.video)
         ? { message: en ? 'Loading video…' : '正在载入视频…', kind: 'loading' }
@@ -255,19 +287,24 @@ export function App() {
     void api
       .send(c)
       .then((m) => {
+        if (m) failure?.(m)
         if (m && target?.video && target.source === 'LZ')
           note({ message: m, kind: 'error', sourceId: target.id })
         else if (m) note(commandToast(c.type, m))
         else if (loading) note((current) => (current === loading ? undefined : current))
       })
-      .catch(() => note({ message: en ? 'Action failed' : '操作失败', kind: 'error' }))
+      .catch(() => {
+        const message = en ? 'Action failed' : '操作失败'
+        failure?.(message)
+        note({ message, kind: 'error' })
+      })
   }
   const set = (patch: Partial<Prefs>) => send({ type: 'settings', patch })
   useEffect(() => {
     const resize = () => stack((v) => innerWidth < (v ? 868 : 844))
     window.addEventListener('resize', resize)
     const stopClose = api.onCloseRequest((tray) => {
-      const modal = document.querySelector<HTMLDialogElement>('dialog:is(.decision, .color-picker)[open]')
+      const modal = document.querySelector<HTMLDialogElement>('dialog:is(.decision, .color-picker, .command-palette)[open]')
       if (modal) modal.requestClose()
       else promptClose(tray)
     })
@@ -279,16 +316,32 @@ export function App() {
             if (el) el.style.translate = pixels ? '0 ' + pixels + 'px' : ''
           })
         : undefined
-    const off = api.onState(store),
-      stop = attachAudio(tick)
+    // Audio, media keys, integrations and auxiliary clocks must keep running
+    // while the hidden main window has no pixels to update.
+    let visible = true, auxiliary = false, latest: Clock | undefined
+    const accept = (state: State) => {
+      auxiliary = state.mini || !!state.island
+      store(state)
+    }
+    const visibility = role === 'main' ? api.onMainVisible((shown) => {
+      visible = shown
+      setMainVisible(shown)
+      if (shown && latest) tick(latest)
+    }) : undefined
+    const off = api.onState(accept)
+    const stop = attachAudio(role === 'mini' ? miniTick : (clock) => {
+      latest = clock
+      if (visible || !auxiliary) tick(clock)
+    })
     void api.initial().then((data) => {
-      if (data) store(data)
+      if (data) accept(data)
       setReady(true)
     })
     return () => {
       stopClose()
       tools()
       movement?.()
+      visibility?.()
       off()
       stop()
       window.removeEventListener('resize', resize)
@@ -310,14 +363,58 @@ export function App() {
   useEffect(() => {
     previewTheme('')
   }, [panel])
+  function launchPalette(input = '') {
+    seedPalette(input)
+    open('commands')
+  }
+  const position = useRef(time)
+  useEffect(() => { position.current = time }, [time])
+  const commandContext: PaletteContext = {
+    position: () => position.current,
+    s, en, send, set, open, time, total, liked: guide.liked,
+    selection: () => full ? undefined : listControls.current,
+    visit(page, query, kind, source) {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+      setBrowse(false)
+      expand(false)
+      if (page !== 'back') requestPage({ page, query, kind, source })
+    },
+    playPage(lyrics) {
+      setBrowse(false)
+      setShowLyrics(lyrics)
+      expand(true)
+    }
+  }
+  function runShortcut(id: string) {
+    if (!p.shortcutsOn || panel || closeTray !== undefined ||
+      document.querySelector('dialog[open], .popup-menu, .backdrop:not([inert]), .comment-panel, select:open')) return
+    if (id === 'palette') return launchPalette()
+    const row = playerCommands(commandContext, { id: undefined, text: '' }, launchPalette).find(a => a.id === id)
+    if (!row) return
+    if (row.disabled) note({ kind: 'info', message: row.disabled })
+    else row.run()
+  }
+  useEffect(() => {
+    shortcut.current = (id) => {
+      if (p.commandKeys[id]?.global) runShortcut(id)
+    }
+  })
+  useEffect(() => {
+    if (role === 'main') return api.onCommandShortcut(id => shortcut.current(id))
+  }, [])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing || closeTray !== undefined) return
-      if (
-        (e.target as HTMLElement).matches('input:not([type=range]),select,textarea') &&
-        e.key !== 'Escape'
-      )
+      if (e.defaultPrevented || e.isComposing || closeTray !== undefined || panel === 'commands') return
+      const value = chord(e)
+      const editing = (e.target as HTMLElement).closest('input:not([type=range]),select,textarea,[contenteditable=true]')
+      const id = role === 'main' && p.shortcutsOn && !panel && commandForKey(p, value, mac)
+      if (id && !legacyBinding(id) && (!editing || (id === 'palette' && (e.ctrlKey || e.metaKey || e.altKey)))) {
+        if (document.querySelector('dialog[open], .popup-menu, .backdrop:not([inert]), .comment-panel, select:open')) return
+        e.preventDefault()
+        if (!e.repeat) runShortcut(id)
         return
+      }
+      if (editing && e.key !== 'Escape') return
       if (e.key === 'Escape') {
         if (document.fullscreenElement && panel) {
           e.preventDefault()
@@ -329,19 +426,38 @@ export function App() {
         if (panel) open('')
         else if (role === 'mini') send({ type: 'mini' })
         else if (picking) setBrowse(false)
-        else expand(false)
+        else if (s.windowing?.fullscreen) send({ type: 'fullscreen' })
+        else if (full) expand(false)
+        else if (
+          ((guide.active && guide.onPage) || document.querySelector('.qs-inline')) &&
+          !document.querySelector('.popup-menu, dialog[open]')
+        ) guide.close()
       } else {
+        if (
+          role === 'main' && (s.windowing?.platform === 'darwin' ? e.metaKey : e.ctrlKey) &&
+          !e.altKey && ['+', '=', '-', '0'].includes(e.key) &&
+          !(value && p.shortcutsOn && bindings.some((k) => p[k] === value))
+        ) {
+          e.preventDefault()
+          send({ type: 'uiZoom', direction: e.key === '0' ? 0 : e.key === '-' ? -1 : 1 })
+          return
+        }
         if (!p.shortcutsOn) return
-        const value = chord(e)
-        const action = bindings.find((k) => p[k] === value)
-        if (action === 'keyFull') return
+        const action = value && bindings.find((k) => p[k] === value)
+        if (action === 'keyFull') {
+          if (role === 'main' && !document.fullscreenElement && !document.querySelector('.video')) {
+            e.preventDefault()
+            if (!e.repeat) send({ type: 'fullscreen' })
+          }
+          return
+        }
         if (action === 'keyPrev' || action === 'keyNext')
           send({ type: action === 'keyPrev' ? 'previous' : 'next' })
         else if (action === 'keyForward' || action === 'keyRewind')
           send({
             type: 'seek',
             session: s.session,
-            time: time + (action === 'keyForward' ? 1 : -1) * (t?.video ? p.videoSeek : p.seekStep)
+            time: (role === 'mini' ? miniPosition(s) : time) + (action === 'keyForward' ? 1 : -1) * (t?.video ? p.videoSeek : p.seekStep)
           })
         else if (action === 'keyUp' || action === 'keyDown')
           set({
@@ -363,7 +479,7 @@ export function App() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [panel, s.session, time, full, picking, p, closeTray])
+  }, [panel, s, time, total, full, picking, p, closeTray])
   useScrollMotion(p.wheelStep, motion.reduce)
   if (!ready) return null
   const coverColor = sampled
@@ -421,7 +537,7 @@ export function App() {
         })
       }
     >
-      {forward ? <FastForward /> : <Rewind />}
+      <Icon name={forward ? 'skipAhead' : 'skipBack'} />
     </Btn>
   )
   const seekButtons = p.showSeekButtons && role === 'main'
@@ -438,11 +554,12 @@ export function App() {
       </Btn>
     </>
   )
-  const liked = s.lists.find((l) => l.id === 'liked')?.ids.includes(t?.id)
+  const liked = guide.liked
   const like = (
     <Btn
       title={liked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Like')}
       cls={liked ? 'on heart-button' : 'heart-button'}
+      pressed={liked}
       click={() => t && send({ type: 'like', ids: [t.id] })}
       disabled={!t}
     >
@@ -452,6 +569,7 @@ export function App() {
   const volume = (
     <div
       className="volume"
+      style={rangeStyle(p[volumeKey])}
       onWheel={(e) => {
         e.stopPropagation()
         set({
@@ -472,7 +590,7 @@ export function App() {
         max={1}
         step={0.01}
         value={p[volumeKey]}
-        aria-label="Volume"
+        aria-label={onGuideTrack ? cn('音量', 'Volume') : 'Volume'}
         aria-valuetext={Math.round(100 * p[volumeKey]) + '%'}
         onKeyDown={(e) => {
           e.stopPropagation()
@@ -484,7 +602,6 @@ export function App() {
             })
           }
         }}
-        style={rangeStyle(p[volumeKey])}
         onChange={(e) => set({ [volumeKey]: +e.target.value, mute: false })}
       />
       <output>
@@ -492,7 +609,7 @@ export function App() {
       </output>
     </div>
   )
-  const names = en ? eng : labels
+  const names = en ? modeEnglish : modeLabels
   const modeItems = modes.map((icon, i) => (
     <Choice
       key={icon}
@@ -632,7 +749,7 @@ export function App() {
     <Progress {...shared} time={time} total={total} video={!!t?.video} drag={drag} dragTo={dragTo} />
   )
   const effects = (
-    <Btn title={cn('音效', 'Effects')} click={() => open('effects')}>
+    <Btn title={cn('音效', 'Effects')} cls="effects-trigger" click={() => open('effects')}>
       <Icon name="effects" />
     </Btn>
   )
@@ -650,8 +767,6 @@ export function App() {
       reduce={immersive || motion.feedback || p.powerSave}
     />
   )
-  const index = currentLine(s.lines, time + p.offset),
-    line = s.lines[index]
   const credits =
     t && role === 'main' ? (
       <TrackLinks
@@ -666,20 +781,15 @@ export function App() {
     ) : t ? (
       trackByline(t)
     ) : null
-  const info = (interactive = false) => (
-    <div className="song">
-      <strong>{t?.title || 'LightMusic'}</strong>
-      <span className={role === 'mini' && p.miniLyric && line?.text ? 'mini-lyric' : undefined}>
-        {role === 'mini' && p.miniLyric && line?.text
-          ? rubyText(line)
-          : t
-            ? interactive
-              ? credits
-              : trackByline(t)
-            : cn('选择一首歌曲', 'Select a track')}
-      </span>
-    </div>
-  )
+  const info = (interactive = false) => {
+    const byline = t ? (interactive ? credits : trackByline(t)) : cn('选择一首歌曲', 'Select a track')
+    return (
+      <div className="song">
+        <strong>{t?.title || 'LightMusic'}</strong>
+        {role === 'mini' ? <MiniByline s={s}>{byline}</MiniByline> : <span>{byline}</span>}
+      </div>
+    )
+  }
   if (role === 'desktop')
     return (
       <DesktopLyrics {...shared} style={style} time={time} total={total}>
@@ -695,7 +805,7 @@ export function App() {
         info={info()}
         cover={cover}
         skip={skip}
-        progress={progress}
+        progress={<MiniProgress {...shared} total={total} video={!!t?.video} />}
         like={like}
       />
     )
@@ -735,7 +845,7 @@ export function App() {
             )}
             {musicPage && (
               <Choice
-                icon="expandCover"
+                icon="immersiveArt"
                 toggle
                 active={p.immersiveCover}
                 hint={settingHelp('immersiveCover', en)}
@@ -776,6 +886,26 @@ export function App() {
       </MenuButton>
     </div>
   )
+  const nativeButtons = s.windowing?.platform === 'darwin' && p.nativeMacTrafficLights
+  const controlsLeft = !nativeButtons && p.titlebarSide === 'left'
+  const controls = !nativeButtons && (
+    <div className="window-controls">
+      <Btn title={cn('最小化', 'Minimize')} click={() => send({ type: 'min' })}>
+        <Icon name="minimize" />
+      </Btn>
+      {!s.windowing?.fullscreen && (
+        <Btn
+          title={s.maximized ? cn('还原窗口', 'Restore window') : cn('最大化', 'Maximize')}
+          click={() => send({ type: 'max' })}
+        >
+          <Icon name={s.maximized ? 'restoreWindow' : 'maximize'} />
+        </Btn>
+      )}
+      <Btn title={cn('关闭', 'Close')} cls="close" click={() => send({ type: 'close' })}>
+        <Icon name="close" />
+      </Btn>
+    </div>
+  )
   return (
     <main
       style={style}
@@ -803,12 +933,16 @@ export function App() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
+        const destination = (e.target as Element).closest<HTMLElement>('[data-import-list]')?.dataset.importList
+        if (e.dataTransfer.files.length && guidedStart && (panel === 'guide' ||
+          (!panel && !full && destination === 'local' && !guide.dismissed &&
+            (guide.active || !s.lists.find(l => l.id === 'local')?.ids.length)))) {
+          void guide.add([...e.dataTransfer.files])
+          return
+        }
         if (e.dataTransfer.files.length)
           void api
-            .drop(
-              [...e.dataTransfer.files],
-              (e.target as Element).closest<HTMLElement>('[data-import-list]')?.dataset.importList
-            )
+            .drop([...e.dataTransfer.files], destination)
             .then((message) => {
               if (message) note(commandToast('files', message))
             })
@@ -820,19 +954,21 @@ export function App() {
         <Ambient
           s={s}
           theme={theme}
+          suspended={suspended}
           scene={animated ? 'visual' : full ? 'player' : 'home'}
           bins={clock.session === s.session ? clock.bins : undefined}
         />
       )}
-      <header>
+      <header data-controls={nativeButtons ? 'native' : controlsLeft ? 'left' : 'right'}>
+        {controlsLeft && controls}
         {switchable && (
           <button className="art-switch" onClick={() => setShowLyrics(!showLyrics)}>
-            <Icon name={showLyrics ? 'expandCover' : 'lyricsOptions'} />
+            <Icon name={showLyrics ? 'coverView' : 'lyricsView'} />
             {showLyrics ? cn('封面', 'Cover') : cn('歌词', 'Lyrics')}
           </button>
         )}
         {full ? (
-          <button className="collapse" onClick={() => expand(false)} aria-label="Back">
+          <button className="collapse" onClick={() => expand(false)} aria-label={onGuideTrack ? cn('返回曲库', 'Back') : 'Back'}>
             <Icon name="hideDetails" />
           </button>
         ) : (
@@ -853,6 +989,11 @@ export function App() {
           menuClass="main-menu"
           content={
             <>
+              <Choice icon="commandPalette" click={() => launchPalette()}>
+                {cn('命令面板', 'Command palette')}
+                {paletteShortcut && <kbd aria-hidden>{displayChord(paletteKey)}</kbd>}
+              </Choice>
+              <hr />
               <div className="menu-heading">{cn('本地音乐', 'Local music')}</div>
               <Choice icon="file" click={() => send({ type: 'files' })}>
                 {cn('添加歌曲文件', 'Add files')}
@@ -868,13 +1009,16 @@ export function App() {
               </Choice>
               <hr />
               <div className="menu-heading">{cn('播放与显示', 'Playback and display')}</div>
+              <Choice icon="musicIsland" active={!!s.island} toggle click={() => send({ type: 'island' })}>
+                {cn('音乐岛', 'Music Island')}
+              </Choice>
               <Choice icon="desktop" active={s.desktop} toggle click={() => send({ type: 'desktop' })}>
                 {cn('桌面歌词', 'Desktop lyrics')}
-                {p.shortcutsOn && <kbd aria-hidden>{p.keyDesktop}</kbd>}
+                {p.shortcutsOn && p.keyDesktop && <kbd aria-hidden>{displayChord(p.keyDesktop)}</kbd>}
               </Choice>
               <Choice icon="mini" click={() => send({ type: 'mini' })}>
                 {cn('迷你模式', 'Mini player')}
-                {p.shortcutsOn && <kbd aria-hidden>{p.keyMini}</kbd>}
+                {p.shortcutsOn && p.keyMini && <kbd aria-hidden>{displayChord(p.keyMini)}</kbd>}
               </Choice>
               <Choice icon="spectrum" click={() => open('spectrum')}>
                 {cn('频谱设置', 'Spectrum settings')}
@@ -902,24 +1046,22 @@ export function App() {
         <Btn title={cn('迷你模式', 'Mini player')} click={() => send({ type: 'mini' })}>
           <Icon name="mini" />
         </Btn>
-        <Btn title={cn('最小化', 'Minimize')} click={() => send({ type: 'min' })}>
-          <Icon name="minimize" />
-        </Btn>
-        <Btn
-          title={s.maximized ? cn('还原窗口', 'Restore window') : cn('最大化', 'Maximize')}
-          click={() => send({ type: 'max' })}
-        >
-          <Icon name={s.maximized ? 'restoreWindow' : 'maximize'} />
-        </Btn>
-        <Btn title={cn('关闭', 'Close')} cls="close" click={() => send({ type: 'close' })}>
-          <Icon name="close" />
-        </Btn>
+        {(!p.hideFullscreenButton || s.windowing?.fullscreen) && (
+          <Btn title={s.windowing?.fullscreen ? cn('退出全屏', 'Exit fullscreen') : cn('全屏', 'Fullscreen')}
+            click={() => send({ type: 'fullscreen' })}>
+            {s.windowing?.fullscreen ? <ExitScreen /> : <EnterScreen />}
+          </Btn>
+        )}
+        {!controlsLeft && controls}
       </header>
       <div hidden={full} className="library-wrap">
         <Library
           key={s.libraryRevision || 0}
           {...shared}
-          queueRequest={queueRequest}
+          guide={guide}
+          playerHint={narrow && playerHint}
+          controls={listControls}
+          pageRequest={pageRequest}
           creditRequest={creditRequest}
           playingPage={() => {
             if (t?.video) expand(true)
@@ -934,7 +1076,7 @@ export function App() {
           clock={clock}
           time={pos}
           duration={total}
-          preview={!!drag}
+          preview={suspended || !!drag}
         />
       )}
       {picking && <CoverBrowser {...shared} credits={credits} time={pos} actions={trackActions} />}
@@ -993,15 +1135,21 @@ export function App() {
               }
             />
           ) : immersive && narrow ? null : (
-            <Lyrics {...shared} time={pos} total={total} preview={!!drag} />
+            <Lyrics {...shared} time={pos} total={total} preview={suspended || !!drag} />
           )}
         </section>
       )}
       {!watching && (
-        <PlaybackBar mode={sidebar ? 'sidebar' : animated ? 'compact' : 'full'} reduce={motion.feedback}>
+        <PlaybackBar
+          mode={sidebar ? 'sidebar' : animated ? 'compact' : 'full'}
+          finish={p.barStyle}
+          lightTheme={theme.mode === 'LIGHT'}
+          powerSave={p.powerSave}
+          reduce={motion.feedback}
+        >
           <div className="dock-card">
             <div className="openSong">
-              <button className="open-cover" aria-label="Now playing" onClick={() => expand(!full)}>
+              <button className="open-cover" aria-label={onGuideTrack ? cn('打开播放页', 'Now playing') : 'Now playing'} onClick={() => guidePlayer ? readLyrics() : expand(!full)}>
                 {cover}
               </button>
               {info()}
@@ -1035,17 +1183,21 @@ export function App() {
                   setBrowse(!picking)
                 }}
               >
-                <LayoutGrid size={18} />
+                {picking ? <Icon name="mainWindow" size={18} /> : <LayoutGrid size={18} />}
               </button>
             )}
             {queue}
           </div>
         </PlaybackBar>
       )}
+      {!narrow && playerHint}
       <Layer fullscreen>
         <Hints />
         <ArtworkViewer en={en} />
       </Layer>
+      {panel === 'commands' && (
+        <CommandPalette {...commandContext} initial={commandInput} close={() => open('')} />
+      )}
       <Layer fullscreen>
         {panel === 'homeLibrary' ? (
           <HomePanel {...shared} />
@@ -1076,14 +1228,24 @@ export function App() {
             expand={() => {
               open('')
               expand(false)
-              requestQueue((n) => n + 1)
+              requestPage({ page: 'queue' })
             }}
           />
         ) : (
-          panel && (
+          panel && panel !== 'commands' && (
             <Options
-              key={panel === 'theme' ? 'theme' : 'options'}
+              key={panel.startsWith('settings:guide-') ? panel : panel === 'theme' ? 'theme' : 'options'}
+              guide={guide}
               {...shared}
+              visit={(page) => {
+                open('')
+                setBrowse(false)
+                expand(page === 'lyrics')
+                if (page === 'lyrics') {
+                  setShowLyrics(true)
+                  requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('header .collapse')?.focus())
+                } else requestPage({ page })
+              }}
               theme={theme}
               bins={clock.session === s.session ? clock.bins : silent.bins}
               panel={panel}

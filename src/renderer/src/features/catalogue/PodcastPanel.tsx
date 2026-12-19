@@ -1,148 +1,375 @@
-import { Rss as ActionRss, X as ActionX, BellOff as ActionBellOff } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  ArrowDownUp,
+  AudioLines,
+  BellOff,
+  CirclePlus,
+  Download,
+  Headphones,
+  Library,
+  ListMusic,
+  Pause,
+  Play,
+  Podcast,
+  RefreshCw,
+  Rss,
+  SearchX,
+  Settings2,
+  Trash2
+} from 'lucide-react'
+import type { Shared } from '../../App'
 import { askUser } from '../../ui/DecisionDialog'
-import { useState } from 'react'
-import { X, Download } from 'lucide-react'
-import { useDialogFocus } from '../../ui/Popups'
-import { Btn, type Shared } from '../../App'
-import type { PodcastCommand } from '../../../../shared/podcast'
-export function PodcastPanel({ en, s, open, send }: Shared) {
-  const cn = (a: string, b: string) => (en ? b : a)
-  const ref = useDialogFocus<HTMLElement>('podcasts')
-  const [address, edit] = useState('')
-  const [query, filter] = useState('')
-  const view = s.podcasts
-  const title = cn('播客订阅', 'Podcasts')
-  const act = (action: PodcastCommand['action'], id = '') => send({ type: 'podcast', action, id })
-  const close = () => open('')
+import { active, timestamp } from '../../../../shared/model'
+import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
+import { MediaLandscape } from './MediaLandscape'
+
+function revealFeed(element: HTMLDivElement | null) {
+  element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+function Cover({ id }: { id: string }) {
   return (
-    <div
-      className="backdrop playback-tools-layer"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close()
-      }}
+    <span className={'hub-cover tone-' + (parseInt(id.slice(0, 4), 16) % 5)} aria-hidden="true">
+      <AudioLines />
+    </span>
+  )
+}
+
+export function PodcastPanel({ en, s, open, send }: Shared) {
+  const cn = (zh: string, eng: string) => (en ? eng : zh)
+  const view = s.podcasts
+  const [tab, choose] = useState(view?.feeds.length ? 0 : 1)
+  const [address, edit] = useState('')
+  const [filter, setFilter] = useState('')
+  const [query, search] = useState('')
+  const [reverse, setReverse] = useState(false)
+  const task = useMediaTask(en, view?.busy)
+  const dates = useMemo(
+    () => new Intl.DateTimeFormat(en ? 'en-US' : 'zh-CN', { dateStyle: 'medium' }),
+    [en]
+  )
+  const episodeRows = useMemo(
+    () =>
+      view?.episodes.map((item) => {
+        const published = Date.parse(item.date)
+        return {
+          ...item,
+          published: Number.isFinite(published) ? dates.format(published) : ''
+        }
+      }) ?? [],
+    [dates, view?.episodes]
+  )
+  if (!view) return null
+  const selected = view.feeds.find((f) => f.id === view.selected)
+  const feeds = view.feeds.filter((f) => f.title.toLowerCase().includes(filter.trim().toLowerCase()))
+  const episodes = episodeRows.filter((item) =>
+    item.title.toLowerCase().includes(query.trim().toLowerCase())
+  )
+  if (reverse) episodes.reverse()
+  const load = (id: string, add = false) =>
+    task.run(
+      { type: 'podcast', action: add ? 'add' : 'open', id },
+      add ? cn('正在订阅…', 'Subscribing…') : cn('正在刷新单集…', 'Refreshing episodes…'),
+      () => {
+        if (add) {
+          edit('')
+          setFilter('')
+          choose(0)
+        }
+        if (add || id !== selected?.id) {
+          search('')
+          setReverse(false)
+        }
+      }
+    )
+  const remove = async (feed: { id: string; title: string }) => {
+    const answer = await askUser({
+      kind: 'audio',
+      title: cn('取消订阅播客？', 'Unsubscribe from podcast?'),
+      description: cn(
+        '此播客将从订阅列表移除，已下载的单集仍保留在本地音乐。',
+        'Downloaded episodes will stay in Local Music.'
+      ),
+      items: [{ title: feed.title }],
+      danger: true,
+      confirm: cn('取消订阅', 'Unsubscribe')
+    })
+    if (answer === 'confirm') {
+      void task.run(
+        { type: 'podcast', action: 'remove', id: feed.id },
+        cn('正在移除…', 'Removing…'),
+        () => {
+          if (view.feeds.length === 1) {
+            setFilter('')
+            choose(1)
+          }
+        }
+      )
+    }
+  }
+  const download = cn('下载到本地音乐', 'Download to Local Music')
+  const current = active(s)?.id
+  return (
+    <MediaDialog
+      en={en}
+      title={cn('播客订阅', 'Podcasts')}
+      icon={Podcast}
+      close={() => open('')}
+      choices={[
+        [Library, cn('我的订阅', 'My shows')],
+        [CirclePlus, cn('添加订阅', 'Add feed')],
+        [Settings2, cn('下载设置', 'Downloads')]
+      ]}
+      active={tab}
+      choose={choose}
+      task={task}
+      cancel={() => send({ type: 'podcast', action: 'cancel', id: '' })}
     >
-      <section
-        className="dialog playback-tools"
-        role="dialog"
-        aria-label={title}
-        aria-modal="true"
-        tabIndex={-1}
-        ref={ref}
-      >
-        <div className="row">
-          <h2>{title}</h2>
-          <div className="grow" />
-          <Btn title={cn('关闭', 'Close')} click={close}>
-            <X />
-          </Btn>
-        </div>
-        <div className="body tool-body scroll">
+      {tab === 1 && (
+        <MediaIntro
+          caption={cn('离线收听', 'Listen offline')}
+          icon={Headphones}
+          hint={cn(
+            '下载单集后，在「本地音乐」里收听。',
+            'Download episodes to listen anytime in Local Music.'
+          )}
+        >
+          <h3>{cn('订阅新播客', 'Follow a podcast')}</h3>
           <p>
             {cn(
-              '仅支持公开 HTTPS 地址，不含账号、参数或密钥。点选订阅刷新节目，下载后在本地音乐播放。取消订阅会保留下载。',
-              'Use public HTTPS feeds without credentials or query parameters. Select to refresh. Downloads stay in Local Music after unsubscribing.'
+              '粘贴节目的公开订阅地址，查看最新单集。',
+              'Paste a public feed URL to see the latest episodes.'
             )}
           </p>
           <form
-            className="media-actions"
             onSubmit={(e) => {
               e.preventDefault()
-              act('add', address)
-              filter('')
+              void load(address.trim(), true)
             }}
           >
-            <input
-              value={address}
-              type="url"
-              maxLength={2000}
-              required
-              placeholder="https://…/feed.xml"
-              autoComplete="off"
-              aria-label="RSS / Atom"
-              onChange={(e) => edit(e.target.value)}
-            />
-            <button disabled={view?.busy} type="submit"><ActionRss size={15} aria-hidden="true" className="action-symbol" />
+            <label className="hub-field">
+              {cn('RSS / Atom 订阅地址', 'RSS / Atom feed URL')}
+              <span className="hub-input">
+                <Rss aria-hidden="true" />
+                <input
+                  value={address}
+                  type="url"
+                  maxLength={2000}
+                  required
+                  placeholder="https://example.org/feed.xml"
+                  autoComplete="off"
+                  aria-label="RSS / Atom"
+                  disabled={task.busy}
+                  onChange={(e) => {
+                    edit(e.target.value)
+                    task.clear()
+                  }}
+                />
+              </span>
+            </label>
+            <p className="hub-help">
+              {cn(
+                '仅支持公开 HTTPS 地址，不能包含账号、密码、查询参数或片段。',
+                'Use HTTPS without credentials, query parameters or fragments.'
+              )}
+            </p>
+            <button className="hub-action strong" disabled={task.busy} type="submit">
+              <CirclePlus />
               {cn('订阅', 'Subscribe')}
             </button>
           </form>
-          <label>
-            <input
-              type="checkbox"
-              checked={!!view?.cleanup}
-              disabled={view?.busy}
-              onChange={(e) => act('cleanup', e.currentTarget.checked ? 'yes' : 'no')}
-            />
-            {cn(
-              '启动时将已播完满 7 天的订阅下载移入系统回收站',
-              'On launch, trash podcast downloads finished at least 7 days ago'
-            )}
-          </label>
+        </MediaIntro>
+      )}
+      {tab === 0 && !view.feeds.length && (
+        <div className="hub-empty podcast-welcome">
+          <div className="podcast-art" aria-hidden="true">
+            <span>
+              <AudioLines />
+            </span>
+            <span>
+              <Headphones />
+            </span>
+            <MediaLandscape home={false} />
+          </div>
+          <h3>{cn('还没有订阅播客', 'No subscriptions yet')}</h3>
           <p>
             {cn(
-              '跳过收藏、其他歌单、队列、导入文件和内容已变化的单集。',
-              'Skips favorites, playlists, queued episodes, imports and modified files.'
+              '添加公开的 RSS 或 Atom 地址，就能在这里查看和下载单集。',
+              'Add a public RSS or Atom feed to browse and download episodes here.'
             )}
           </p>
-          {view?.busy && (
-            <div className="media-actions">
-              <span role="status">{cn('载入中…', 'Loading…')}</span>
-              <button onClick={() => act('cancel')}><ActionX size={15} aria-hidden="true" className="action-symbol" />{cn('取消', 'Cancel')}</button>
-            </div>
-          )}
-          {view?.feeds.map((f) => (
-            <div className="media-mark" key={f.id}>
-              <button
-                disabled={view.busy}
-                aria-pressed={view.selected === f.id}
-                onClick={() => {
-                  act('open', f.id)
-                  filter('')
-                }}
-              >
-                <b>{f.title}</b>
-              </button>
-              <button
-                disabled={view.busy}
-                onClick={async () => {
-                  const answer = await askUser({
-                    kind: 'audio',
-                    title: cn('取消订阅播客？', 'Unsubscribe from podcast?'),
-                    description: cn('将从订阅列表移除此播客，停止接收新节目。', 'Remove this podcast from subscriptions and stop receiving new episodes.'),
-                    items: [{ title: f.title }],
-                    danger: true,
-                    confirm: cn('取消订阅', 'Unsubscribe')
-                  })
-                  if (answer === 'confirm') act('remove', f.id)
-                }}
-              ><ActionBellOff size={15} aria-hidden="true" className="action-symbol" />
-                {cn('取消订阅', 'Unsubscribe')}
-              </button>
-            </div>
-          ))}
-          {!!view?.episodes.length && (
-            <input
-              value={query}
-              onChange={(e) => filter(e.target.value)}
-              placeholder={cn('查找单集', 'Find episodes')}
-            />
-          )}
-          {view?.episodes
-            .filter((item) => item.title.toLowerCase().includes(query.trim().toLowerCase()))
-            .map((item) => (
-              <div className="media-mark" key={item.id}>
-                <button
-                  disabled={view.busy}
-                  title={cn('下载到本地音乐', 'Download') + ' · ' + item.title}
-                  onClick={() => act('get', item.id)}
-                >
-                  <Download />
-                  <b>{item.title}</b>
-                </button>
-                <span>{item.date}</span>
-              </div>
-            ))}
+          <button className="hub-action strong" onClick={() => choose(1)}>
+            <CirclePlus />
+            {cn('添加第一个订阅', 'Add your first feed')}
+          </button>
         </div>
-      </section>
-    </div>
+      )}
+      {tab === 0 && !!view.feeds.length && (
+        <div className="podcast-split">
+          <div className="podcast-shelf">
+            <MediaSearch en={en} label={cn('搜索订阅', 'Find shows')} value={filter} edit={setFilter} />
+            <div className="podcast-feeds scroll">
+              {!feeds.length && <p>{cn('未找到订阅', 'No matching shows')}</p>}
+              {feeds.map((feed) => (
+                <div
+                  key={feed.id}
+                  className="podcast-feed"
+                  ref={selected?.id === feed.id ? revealFeed : undefined}
+                >
+                  <button
+                    disabled={task.busy}
+                    aria-pressed={selected?.id === feed.id}
+                    title={feed.title}
+                    onClick={() => void load(feed.id)}
+                  >
+                    <Cover id={feed.id} />
+                    <b className="hub-line">{feed.title}</b>
+                  </button>
+                  <button
+                    className="hub-icon"
+                    disabled={task.busy}
+                    title={cn('取消订阅', 'Unsubscribe') + ' · ' + feed.title}
+                    onClick={() => void remove(feed)}
+                  >
+                    <BellOff />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+          {selected ? (
+            <div className="hub-browser">
+              <div className="hub-bar">
+                <Cover id={selected.id} />
+                <div className="hub-copy">
+                  <h3 className="hub-line" title={selected.title}>
+                    {selected.title}
+                  </h3>
+                  <p>{cn('共 ' + view.episodes.length + ' 集', view.episodes.length + ' episodes')}</p>
+                </div>
+                <button className="hub-action" disabled={task.busy} onClick={() => void load(selected.id)}>
+                  <RefreshCw />
+                  {cn('刷新', 'Refresh')}
+                </button>
+              </div>
+              <div className="hub-bar">
+                <MediaSearch en={en} label={cn('查找单集', 'Find episodes')} value={query} edit={search} />
+                <button className="hub-action" aria-pressed={reverse} onClick={() => setReverse(!reverse)}>
+                  <ArrowDownUp />
+                  {reverse ? cn('倒序', 'Reversed') : cn('原始顺序', 'Feed order')}
+                </button>
+              </div>
+              <div className="hub-tracks scroll" key={JSON.stringify([selected.id, query, reverse])}>
+                {!episodes.length && (
+                  <MediaEmpty icon={SearchX} title={cn('没有匹配的单集', 'No matching episodes')} />
+                )}
+                {episodes.map((item) => {
+                  const local = s.tracks[item.localId]
+                  const downloaded = local && !local.missing
+                  const duration = downloaded && local.duration > 0 ? local.duration : item.duration
+                  const playing = current === item.localId && s.playing
+                  const play = playing ? cn('暂停', 'Pause') : cn('播放', 'Play')
+                  const retry = view.failed === item.id
+                  const downloading = view.downloading === item.id
+                  const label = downloading
+                    ? cn('下载中…', 'Downloading…')
+                    : retry
+                      ? cn('重试', 'Retry')
+                      : cn('下载', 'Download')
+                  return (
+                    <div className="hub-entry" key={item.id}>
+                      <div className="hub-copy">
+                        <b title={item.title}>{item.title}</b>
+                        <p>
+                          {[
+                            item.published,
+                            duration && timestamp(duration),
+                            item.format,
+                            downloaded && cn('已下载', 'Downloaded')
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      </div>
+                      {downloaded ? (
+                        <button
+                          className="hub-action"
+                          title={play + ' · ' + item.title}
+                          onClick={() =>
+                            send(
+                              current === local.id ? { type: 'toggle' } : { type: 'play', ids: [local.id] }
+                            )
+                          }
+                        >
+                          {playing ? <Pause /> : <Play />}
+                          {play}
+                        </button>
+                      ) : (
+                        <button
+                          className="hub-action"
+                          disabled={task.busy}
+                          title={(retry || downloading ? label : download) + ' · ' + item.title}
+                          onClick={() => {
+                            task.clear()
+                            send({ type: 'podcast', action: 'get', id: item.id })
+                          }}
+                        >
+                          {retry ? <RefreshCw /> : <Download />}
+                          {label}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            <MediaEmpty icon={ListMusic} title={cn('选择播客查看单集', 'Choose a show')}>
+              <p>{cn('点选订阅时会刷新节目列表。', 'Selecting a show refreshes its episodes.')}</p>
+            </MediaEmpty>
+          )}
+        </div>
+      )}
+      {tab === 2 && (
+        <div className="hub-page scroll">
+          <h3>{cn('下载与存储', 'Downloads & storage')}</h3>
+          <div className="hub-setting">
+            <Download />
+            <div className="hub-copy">
+              <b>{cn('本地音乐', 'Local Music')}</b>
+              <p>
+                {cn(
+                  '在「我的订阅」中选择单集下载。每次最多读取 300 集，单集最大 1 GiB。取消订阅会保留已下载的单集。',
+                  'Download individual episodes from My shows. Up to 300 episodes per feed, 1 GiB per episode. Unsubscribing keeps downloads.'
+                )}
+              </p>
+            </div>
+          </div>
+          <label className="hub-setting">
+            <Trash2 />
+            <span className="hub-copy">
+              <b>{cn('自动清理已播完的单集', 'Clean up finished episodes')}</b>
+              <span>
+                {cn(
+                  '启动时将已播完满 7 天的播客下载移入系统回收站。跳过收藏、其他歌单、队列中的单集，以及导入或修改过的文件。',
+                  'On launch, move downloads finished at least 7 days ago to the Trash. Favorites, playlists, queued episodes, imported and changed files are skipped.'
+                )}
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={view.cleanup}
+              disabled={task.busy}
+              onChange={(e) =>
+                void task.run(
+                  { type: 'podcast', action: 'cleanup', id: e.target.checked ? 'yes' : 'no' },
+                  cn('正在保存…', 'Saving…')
+                )
+              }
+            />
+          </label>
+        </div>
+      )}
+    </MediaDialog>
   )
 }

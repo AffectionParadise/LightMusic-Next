@@ -23,6 +23,7 @@ const roots = [
   '@react-three/fiber',
   'tailwindcss',
   'budoux',
+  '@applemusic-like-lyrics/lyric',
   '@applemusic-like-lyrics/ttml',
   '@xmldom/xmldom',
   'dexie',

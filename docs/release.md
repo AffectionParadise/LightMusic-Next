@@ -1,23 +1,27 @@
-# LightMusic-Next 0.22.0
+# LightMusic-Next 0.23.0
+
+## 安装与升级
+
+**从 0.22.0 或更早版本升级时，请先备份资料，再手动安装一次。** 本版更换了发行文件名，Windows 改用当前用户安装包。请完全退出旧版。旧便携版用户在首次启动新版前，请按[资料迁移指南](https://github.com/AffectionParadise/LightMusic-Next/blob/v0.23.0/docs/guides/backup.md)迁移曲库和设置，保留原目录直至验证完成。
+
+选择对应处理器的 x64 或 ARM64 文件。Windows 运行 EXE，macOS 和 Linux 完整解压 tar.gz。Windows 程序没有 Authenticode 签名，ARM64 版部分音频组件需要 x64 兼容支持。macOS 使用本地签名，未经 Apple 公证。
 
 ## 本次更新
 
-- **搜索与发现**　多音源搜索分批显示结果，失败来源可以单独重试。按 ID 打开时，常用分类直接平铺。新增汽水音乐热搜，完善酷狗热搜。榜单详情支持查看封面、来源、简介和曲目数，资料可独立刷新。
-- **播放与歌词**　新增可选的沉浸式封面，改进定时停止和歌词特效编辑。可预览 Folia 场景参数并保存设置。
-- **听歌报告**　在「我的音乐」按日、周、月、季度、年或自定义日期查看收听记录，回顾常听歌曲和歌手，生成分享海报。
-- **下载与资料**　改进下载音质判断、续传校验和音频标签写入。优化歌曲列表、专辑和图集资料展示。
-- **开发者**　在「设置 → 开发者」检查运行环境和关键资源文件，复制诊断摘要，或打开开发者工具。
-
-升级前请备份个人数据。按操作系统和处理器选择发行包并完整解压，保留随包的资源目录。为兼容旧版自动更新，应用包沿用 `LightMusic-Electron-` 前缀，源码包为 `LightMusic-Next-source.zip`。
-
-Windows 提供 ZIP，macOS 和 Linux 提供 tar.gz，各有 x64、ARM64 两版。Windows 程序未做 Authenticode 签名，ARM64 版的部分音频组件需要 x64 兼容支持。macOS 采用本地签名，未获 Apple 公证。
+- **副歌与歌词**　进度条可显示音源给出的副歌和高潮。没有标记时，可结合歌词、完整本地录音或播放缓存提前识别。改进导歌、尾音和后段重唱的区分，支持 AMLL 歌词。
+- **音效与播放**　新增推荐音效、设备调音和左右耳试听，优化音效切换、过载保护和播放中断恢复。改进播客下载和续播。
+- **桌面与控制**　新增桌面、动态壁纸、迷你窗口与音乐岛设置。可按场景调整动画和帧率，通过命令面板快速控制播放。
+- **曲库与搜索**　改进多音源搜索排序、拼音回退和首屏显示。新增本地曲库管理、资料匹配与存储空间管理。
+- **连接与集成**　集中管理 OBS 浏览器源、歌词接口和音乐服务。设置中可查看运行日志和进程资源用量。
 
 ## English
 
-- Search results arrive by provider. Retry failed sources individually, browse Qishui trends and refresh chart details without reloading the tracks.
-- Try the optional immersive cover, updated sleep timer and Folia lyric scene editor.
-- Explore listening reports by date range, revisit favorite tracks and artists, and create a poster.
-- Improved download quality checks, resume handling, audio tags and collection details.
-- Open **Settings → Developer** to inspect the runtime, check bundled files, copy diagnostics or launch DevTools.
+**Upgrading from 0.22.0 or earlier requires one manual installation.** Back up your library and quit the old app first. Windows portable users should follow the [migration guide](https://github.com/AffectionParadise/LightMusic-Next/blob/v0.23.0/docs/guides/backup.md) before opening the installed app for the first time.
 
-Back up your data and extract the entire archive for your OS and CPU. Keep the bundled resources. Desktop archives retain the `LightMusic-Electron-` prefix for compatibility with older updaters. Windows builds lack Authenticode signatures. Some Windows ARM64 components need x64 emulation. macOS builds are ad-hoc signed and unnotarized.
+Choose x64 or ARM64. Run the per-user EXE on Windows or extract the entire tar.gz on macOS and Linux. Windows builds lack Authenticode signatures. Some Windows ARM64 components require x64 emulation. macOS builds are ad-hoc signed and unnotarized.
+
+- View provider chorus and highlight markers on the timeline. When markers are missing, estimate choruses from lyrics, local tracks and complete playback caches. This release improves phrase boundaries and adds AMLL lyric support.
+- Try sound presets, device tuning and left/right listening tests. Improved overload protection, playback recovery, podcast downloads and resume behavior.
+- Customize the desktop, live wallpaper, mini player, Music Island, animations and frame rate. Control playback from the command palette.
+- Find songs faster with revised ranking and pinyin matching. Manage local tracks, metadata matches and storage.
+- Configure OBS output, lyric interfaces and music services in one place. Inspect runtime logs and resource usage in Settings.

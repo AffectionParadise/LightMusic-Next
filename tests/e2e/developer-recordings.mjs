@@ -35,7 +35,7 @@ async function toggle(key, value) {
   await waitPref(key, value)
 }
 async function choose(key, value) {
-  await field(key).locator('select').selectOption(String(value))
+  await field(key).locator(`button[data-value="${value}"]`).click()
   await waitPref(key, value)
 }
 const shot = async (name) => {
@@ -127,7 +127,7 @@ try {
   }
   await checkLogText()
   await shot('runtime')
-  await form.getByLabel('日志级别').selectOption('warn')
+  await form.getByLabel('日志级别').locator('[data-value=warn]').click()
   await form.getByLabel('日志模块').selectOption('Player')
   const query = form.getByLabel('搜索运行日志')
   await query.fill('BUFFER')
@@ -136,7 +136,7 @@ try {
   await w.waitForFunction(() => window.testLogCopy.includes('[Player] Waiting for buffer'))
   assert.ok(!(await w.evaluate(() => window.testLogCopy)).includes('decoder error'))
   await query.fill('')
-  await form.getByLabel('日志级别').selectOption('all')
+  await form.getByLabel('日志级别').locator('[data-value=all]').click()
   await form.locator('.dev-line').first().click()
   await form
     .locator('.dev-line')

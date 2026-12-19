@@ -441,6 +441,37 @@ textarea::selection {
   min-height: 68px;
 }
 
+/* Keep both underlines mounted so entering and leaving tabs can animate together. */
+.section-tabs > button {
+  position: relative;
+  white-space: nowrap;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+.section-tabs > button:is(:hover, [aria-current], [aria-pressed='true']) {
+  color: var(--tab-color, var(--accent));
+}
+.section-tabs > button::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--tab-inset, 0);
+  bottom: 0;
+  height: 3px;
+  border-radius: 5px;
+  pointer-events: none;
+  background: var(--tab-color, var(--accent));
+  box-shadow: 0 -2px 10px color-mix(in srgb, var(--tab-color, var(--accent)) 48%, transparent);
+  opacity: 0;
+  transform: scaleX(0.45);
+  transition:
+    transform 0.23s,
+    opacity 0.23s;
+}
+.section-tabs > button:is([aria-current], [aria-pressed='true'])::after {
+  opacity: 1;
+  transform: none;
+}
+
 .sliding {
   position: relative;
   isolation: isolate;

@@ -24,7 +24,7 @@ export class NotAvailable extends Error {
       | 'unavailable' = 'unavailable',
     readonly vkeysCode?: number
   ) {
-    super('来源未授权完整媒体或仅提供试听')
+    super('来源未提供可用的完整媒体')
   }
 }
 // A successful, unrestricted reply with no link can use another URL service.

@@ -1,0 +1,247 @@
+.source-default {
+  min-width: 0;
+  max-width: 50%;
+}
+.pref-card .source-default .source-picker,
+.pref-card .source-default select.station {
+  width: auto;
+  max-width: 100%;
+  min-height: 0;
+}
+.lx-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 4px 0 8px;
+  gap: 9px;
+}
+.lx-panel p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--muted);
+  font-size: 12px;
+}
+.lx-notice {
+  display: flex;
+  gap: 7px;
+}
+.lx-notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+.lx-import {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.lx-import .explained-setting {
+  flex: 1 1 284px;
+  min-width: 0;
+  border: 0;
+}
+.lx-import .setting-line {
+  padding-block: 0;
+  min-height: 35px;
+}
+.lx-version {
+  display: inline-block;
+  margin-inline-start: 7px;
+  padding: 2px 6px;
+  background: var(--hover);
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  vertical-align: middle;
+  max-width: 100%;
+}
+.lx-panel .source-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lx-panel .source-buttons [aria-expanded='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--hover));
+}
+.lx-panel > .disclosure {
+  margin-top: -9px;
+}
+.lx-url {
+  padding-top: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lx-url .clear-field {
+  flex: 1 1 180px;
+}
+.lx-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  padding: 14px 16px;
+  margin-bottom: 4px;
+  border: 1px solid var(--line);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent), var(--hover);
+  border-radius: 14px;
+}
+.lx-current > svg {
+  box-sizing: content-box;
+  padding: 10px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent);
+}
+.lx-current strong {
+  font-size: 17px;
+  line-height: 1.35;
+}
+.lx-providers,
+.lx-providers > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.lx-providers {
+  margin-top: 3px;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  font-size: 12px;
+}
+.lx-current > div {
+  flex: 1 1 145px;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.lx-current[data-active='true'] {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+.lx-panel .pill,
+.lx-tools,
+.lx-tools strong,
+.lx-tiers {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.lx-tools,
+.lx-tiers {
+  flex-wrap: wrap;
+}
+.lx-tools {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.lx-tools strong {
+  margin-right: auto;
+}
+.lx-tools .clear-field {
+  flex: 1 1 125px;
+  max-width: 245px;
+}
+.lx-auto,
+.lx-detail {
+  font-size: 13px;
+}
+.lx-auto input {
+  accent-color: var(--accent);
+}
+.lx-record {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.lx-record:has([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.lx-record:focus-within {
+  border-color: var(--accent);
+}
+.lx-entry > .pill {
+  margin-right: 8px;
+  padding: 8px;
+}
+.lx-panel [role='alert'] {
+  color: var(--danger);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 135px;
+  overflow: auto;
+}
+.lx-panel .lx-message {
+  color: var(--accent);
+}
+.lx-detail {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px 14px;
+  overflow-wrap: anywhere;
+}
+.lx-tiers b {
+  min-width: 70px;
+}
+.lx-tiers small {
+  background: var(--hover);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+.lx-detail .source-buttons {
+  margin-top: 5px;
+}
+.lx-current small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lx-current[data-active='true'] small {
+  color: var(--accent);
+}
+.lx-list {
+  display: grid;
+  gap: 6px;
+  max-height: min(45vh, 370px);
+  overflow: auto;
+}
+.lx-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.lx-choose {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 12px;
+  text-align: left;
+  border-radius: 11px;
+  padding: 10px 12px;
+}
+.lx-choose:hover {
+  background: var(--hover);
+}
+.lx-choose > span {
+  font-weight: 600;
+}
+.lx-choose b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  grid-area: 1/2/3;
+  font-size: 12px;
+  color: var(--accent);
+}
+.lx-choose span,
+.lx-choose small {
+  overflow-wrap: anywhere;
+}
+.lx-choose small {
+  opacity: 0.8;
+}

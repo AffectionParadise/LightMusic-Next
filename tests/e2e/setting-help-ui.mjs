@@ -98,7 +98,7 @@ try {
     return full > start && el.offsetHeight === start
   }))
   await w.emulateMedia({ reducedMotion: 'no-preference' })
-  await nav.nth(5).click()
+  await w.locator('.pref-grid nav [data-page="sources"]').click()
   await checkDisclosure(w.locator('.lx-panel'), 'button[aria-expanded]', '.disclosure')
   console.log('PASS font preview, reading and picture panels, reduced motion and source URL transitions')
   const search = w.locator('.pref-search input')
@@ -135,7 +135,7 @@ try {
       type: 'settings',
       patch: { language, theme: en ? 'day' : 'default', followOS: false, reduce: true }
     })
-    await nav.nth(7).click()
+    await w.locator('.pref-grid nav [data-page="storage"]').click()
     await anchor.click()
     for (const key of ['legacyFolder', 'legacy', 'backup', 'restore']) {
       const control = setting(key).locator('.setting-info')
@@ -169,12 +169,12 @@ try {
       )
     }
     for (const [tab, key] of [
-      [2, 'designs'],
-      [11, 'cacheUsage'],
-      [12, 'diagnostics'],
-      [12, 'trackTools']
+      ['themes', 'designs'],
+      ['storage', 'cacheUsage'],
+      ['engine', 'diagnostics'],
+      ['playback', 'trackTools']
     ]) {
-      await nav.nth(tab).click()
+      await w.locator('.pref-grid nav [data-page="' + tab + '"]').click()
       const info = setting(key).locator('.setting-info')
       await info.click()
       assert.equal(await info.getAttribute('aria-expanded'), 'true')

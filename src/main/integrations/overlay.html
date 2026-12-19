@@ -1,0 +1,148 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>LightMusic · OBS</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: grid;
+        align-items: center;
+        overflow: hidden;
+        font:
+          600 54px/1.25 'Microsoft YaHei',
+          sans-serif;
+        transition: opacity 0.2s;
+        text-shadow: 0 2px 12px #0009;
+      }
+      main {
+        padding: 4vw;
+        overflow-wrap: anywhere;
+      }
+      header {
+        font-size: 0.42em;
+        letter-spacing: 0.04em;
+        margin-bottom: 0.8em;
+        opacity: 0.8;
+      }
+      aside,
+      footer {
+        font-size: 0.63em;
+        margin-top: 0.34em;
+        opacity: 0.76;
+      }
+      footer {
+        font-size: 0.8em;
+        opacity: 0.55;
+      }
+      main.enter {
+        animation: enter 0.24s ease-out;
+      }
+      @keyframes enter {
+        from {
+          opacity: 0.15;
+          transform: translateY(0.17em);
+        }
+      }
+      iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        main.enter {
+          animation: none;
+        }
+        body {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header></header>
+      <section></section>
+      <aside></aside>
+      <footer></footer>
+    </main>
+    <script>
+      const by = (selector) => document.querySelector(selector)
+      const main = by('main')
+      let frame, port, config, current, clock
+      function configure() {
+        const c = config
+        by('header').textContent = c.showSong ? [c.title, c.artist].filter(Boolean).join('  ·  ') : ''
+        Object.assign(document.body.style, {
+          background: c.transparent ? 'transparent' : '#101724',
+          textAlign: c.alignment,
+          color: c.color,
+          fontSize: c.size + 'px'
+        })
+        main.hidden = !!c.effect
+        if (c.effect) {
+          if (frame) frame.style.opacity = c.effect.profile?.opacity ?? 1
+          if (port) {
+            port.postMessage({ config: c.effect })
+            return
+          }
+          if (frame) return
+          frame = document.createElement('iframe')
+          frame.title = 'Folia'
+          frame.style.opacity = c.effect.profile?.opacity ?? 1
+          frame.onload = () => {
+            if (!frame || !config.effect) return
+            const channel = new MessageChannel()
+            port = channel.port1
+            frame.contentWindow.postMessage('lightmusic-stage', location.origin, [channel.port2])
+            port.postMessage({ config: config.effect })
+            if (clock) port.postMessage(clock)
+          }
+          frame.src = '/folia/index.html'
+          document.body.append(frame)
+        } else {
+          port?.close()
+          frame?.remove()
+          frame = port = null
+        }
+      }
+      function update(c) {
+        clock = c
+        document.body.style.opacity = c.hidden ? '0' : '1'
+        if (port) {
+          if (c.bins) c.bins = Uint8Array.from(c.bins)
+          port.postMessage(c)
+        }
+        if (current === c.index) return
+        current = c.index
+        const line = config.lines[current]
+        by('section').textContent = line?.text || (!config.showSong ? config.title : '')
+        by('aside').textContent = line?.sub || ''
+        by('footer').textContent = config.layout === 'pair' ? config.lines[current + 1]?.text || '' : ''
+        main.classList.remove('enter')
+        void main.offsetWidth
+        main.classList.add('enter')
+      }
+      const events = new EventSource('/events?key=' + encodeURIComponent(location.hash.slice(1)))
+      events.onmessage = (e) => {
+        const msg = JSON.parse(e.data)
+        if (msg.config) {
+          config = msg.config
+          current = undefined
+          configure()
+        }
+        if (config) update(msg.clock)
+      }
+      events.onerror = () => {
+        document.body.style.opacity = '0'
+        current = undefined
+      }
+    </script>
+  </body>
+</html>

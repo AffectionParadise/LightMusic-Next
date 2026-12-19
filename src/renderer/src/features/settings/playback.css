@@ -1,0 +1,128 @@
+.playback-route,
+.playback-route .pill,
+.playback-jump,
+.blend-preview,
+.pref-card > p.playback-gain {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.playback-route,
+.blend-preview {
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent), var(--hover);
+  padding: 12px 14px;
+  margin: 6px 0;
+}
+.playback-route > svg {
+  color: var(--accent);
+  padding: 9px;
+  box-sizing: content-box;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.playback-route .pill {
+  gap: 5px;
+  padding-inline: 11px;
+}
+.playback-route > div,
+.blend-preview > div {
+  flex: 1 1 142px;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+/* Keep both route actions together when the device name needs its own row. */
+.pref-page[data-page='playback'] {
+  container-type: inline-size;
+}
+@container (max-width: 540px) {
+  .playback-route > div {
+    flex-basis: calc(100% - 64px);
+  }
+  .playback-route > button.pill {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+}
+.playback-route small,
+.playback-jump small,
+.blend-preview small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.playback-jump {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 9px;
+  text-align: left;
+  padding: 6px;
+}
+.playback-jump:hover {
+  background: var(--hover);
+}
+.playback-jump small,
+.playback-gain b {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.playback-jump svg,
+.playback-gain svg,
+.playback-gain b {
+  color: var(--accent);
+  flex: none;
+}
+.blend-preview {
+  gap: 14px;
+  margin-block: 12px 6px;
+}
+.blend-preview svg {
+  flex: 1 1 150px;
+  height: 52px;
+  min-width: 0;
+  max-width: 100%;
+}
+.blend-preview svg > * {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke: var(--line);
+}
+.blend-preview polyline {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.blend-preview polyline:last-child {
+  stroke: var(--fg);
+  opacity: 0.72;
+}
+.playback-mix-ring {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  margin: auto;
+  width: min(32vh, 32vw);
+  height: min(32vh, 32vw);
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from -30deg,
+    var(--accent),
+    transparent 35%,
+    var(--accent) 65%,
+    transparent 90%,
+    var(--accent)
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 4px),
+    black calc(100% - 3px),
+    black calc(100% - 1px),
+    transparent
+  );
+}

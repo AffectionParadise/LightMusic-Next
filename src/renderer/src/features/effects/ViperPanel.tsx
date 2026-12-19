@@ -4,8 +4,7 @@ import {
   AudioWaveform,
   Check,
   Headphones,
-  Radio,
-  RotateCcw,
+  ChartSpline,
   Sparkles,
   Waves,
   Disc3,
@@ -25,6 +24,8 @@ import { controls, Module } from './Effects'
 import { DdcPanel, DdcTools } from './DdcPanel'
 import { ImpulsePicker } from './ImpulsePicker'
 import { ViperTuning, ModelMenu } from './ViperTuning'
+import { ViperDevices } from './ViperDevices'
+import { ViperImport } from './ViperImport'
 import './viper.css'
 
 // Magnitude of the two linear filters only. Neither a live spectrum nor a
@@ -180,14 +181,7 @@ export function ViperPanel(props: Props) {
                 )
               })}
             </div>
-            <button
-              className="viper-reset"
-              onClick={() => set(viperDefaults)}
-              aria-label={tr('重置 ViPER 风格', 'Reset ViPER style')}
-            >
-              <RotateCcw size={15} />
-              {tr('重置本页', 'Reset stage')}
-            </button>
+            <ViperImport {...props} />
           </>
         )}
         <div className="viper-nav">
@@ -195,8 +189,8 @@ export function ViperPanel(props: Props) {
             label={tr('蝰蛇音效分组', 'ViPER groups')}
             items={
               en
-                ? ['Tone', 'Dynamics', 'Space', 'DDC', 'EQ', 'Room', 'FET+']
-                : ['音色', '动态', '空间卷积', 'DDC 校正', '均衡', '混响输出', '进阶']
+                ? ['Tone', 'Dynamics', 'Space', 'DDC', 'EQ', 'Room', 'FET+', 'Devices']
+                : ['音色', '动态', '空间卷积', 'DDC 校正', '均衡', '混响输出', '进阶', '设备导出']
             }
             value={section}
             change={(i) => {
@@ -210,13 +204,14 @@ export function ViperPanel(props: Props) {
                   '校正独立于音色方案，受音效总开关控制。',
                   'DDC follows the effects master switch independently of tone profiles.'
                 )
-              : status}
+              : section === 7 ? tr('绑定输出设备或导出当前音色。','Link an output or export your sound.') : status}
           </span>
         </div>
       </section>
       <div className="studio-grid" key={section} data-section={section}>
         {section === 3 && <DdcPanel {...props} />}
-        {section >= 4 && <ViperTuning {...props} section={section} />}
+        {section === 7 && <ViperDevices {...props} />}
+        {section >= 4 && section < 7 && <ViperTuning {...props} section={section} />}
         {section === 0 && (
           <>
             <div className="studio-column">
@@ -265,7 +260,7 @@ export function ViperPanel(props: Props) {
               </Module>
               <Module
                 title={tr('输出与频响', 'Output & response')}
-                icon={Radio}
+                icon={ChartSpline}
                 en={en}
                 reset={reset('viperTrim')}
               >

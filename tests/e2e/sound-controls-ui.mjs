@@ -91,6 +91,7 @@ try {
     await w.waitForTimeout(280)
     await w.screenshot({ path: join(shots, name + '.png') })
   }
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
   await w.waitForSelector('main')
   await send({ type: 'play', ids: [id] })
   await peak(440)
@@ -106,6 +107,34 @@ try {
   await click('音效')
   await w.locator('.tone-card').waitFor()
   await shot('tone-controls')
+  async function checkTabMotion(id, animated) {
+    const result = await w.locator('.studio-tabs').evaluate(async (nav, id) => {
+      const from = nav.querySelector('[aria-pressed=true]')
+      const to = nav.querySelector('[data-page=' + id + ']')
+      const layout = () => [...nav.children].map((b) => [b.offsetLeft, b.offsetTop, b.offsetWidth])
+      const read = () => [from, to].map((b) => {
+        const line = getComputedStyle(b, '::after')
+        return [Number(line.opacity), new DOMMatrix(line.transform === 'none' ? undefined : line.transform).a]
+      })
+      const before = layout()
+      to.click()
+      await new Promise(requestAnimationFrame)
+      // Seek the real transitions to the same frame, including both pseudo-elements.
+      const transitions = nav.getAnimations({ subtree: true })
+      for (const t of transitions) t.currentTime = t.effect.getTiming().duration / 3
+      const during = read()
+      for (const t of transitions) t.finish()
+      return { before, during, end: read(), after: layout() }
+    }, id)
+    assert.deepEqual(result.after, result.before, 'Selecting a tab moved its neighbors')
+    assert.deepEqual(result.end.map(([opacity]) => opacity), [0, 1])
+    if (animated) {
+      for (const [opacity, scale] of result.during) {
+        assert.ok(opacity > 0 && opacity < 1, 'Both indicators should fade')
+        assert.ok(scale > 0.45 && scale < 1, 'Both indicators should scale')
+      }
+    } else assert.deepEqual(result.during, result.end)
+  }
   const bounds = () =>
     w
       .locator('.studio-body')
@@ -207,7 +236,7 @@ try {
   await set({ theme: 'day' })
   await shot('studio-light')
   await checkHoverContrast(w.locator('.studio-done'))
-  await click('声场与空间')
+  await checkTabMotion('space', true)
   await set({ stereo: 30, room: 60, echo: 0.1, reverb: 8 })
   await shot('studio-space')
   await checkLayout(true)
@@ -256,6 +285,13 @@ try {
   await w.locator('.tone-card').getByText('Speed and pitch', { exact: true }).waitFor()
   await shot('tone-english')
   await checkLayout()
+  await checkTabMotion('space', true)
+  await set({ reduceFeedback: true })
+  await w.locator('main.still-feedback').waitFor()
+  await checkTabMotion('equalizer', false)
+  await set({ reduceFeedback: false })
+  await w.locator('main.still-feedback').waitFor({ state: 'detached' })
+  console.log('PASS effects tab transitions, compact placement and reduced feedback')
   await w.locator('.effects-power input').click()
   await expectPrefs({ effectsOn: false })
   await w.locator('.studio[data-bypass=true]').waitFor()

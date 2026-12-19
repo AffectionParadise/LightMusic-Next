@@ -51,15 +51,29 @@ export async function verifyRouting({ w, app, send, state, id, output }) {
     throw Error(JSON.stringify([s.time, s.playing, s.deviceMissing, s.outputFallback, s.outputInfo]))
   }
   const settings = (patch) => send({ type: 'settings', patch })
-  await settings({ [key]: selected, restoreOutput: true, smoothPause: false })
+  await settings({
+    [key]: selected, restoreOutput: true, smoothPause: false,
+    effectsOn: true, soundScene: 'cinema', surround: 76, viperEnabled: true, viperBass: 25
+  })
   await send({ type: 'play', ids: [id] })
   const start = await expect((s) => s.time > 0.3 && s.playing && (!native || s.outputInfo))
   const current = (s) =>
     s.playing && s.session === start.session && s.prefs[key] === selected && (!native || s.outputInfo)
+  const linked = (native ? 'native:' : 'browser:') + selected
+  await expect((s) => s.deviceEffects?.current?.id === linked)
+  await settings({ viperBassHz: 78 })
+  await expect((s) => s.prefs.viperBassHz === 78)
+  assert.equal(await w.evaluate((id) => window.light.deviceEffects({ action: 'bind', id }), linked), true)
   await plug(false)
-  const lost = await expect((s) => current(s) && s.deviceMissing && s.time > start.time + 0.55)
+  const lost = await expect(
+    (s) => current(s) && s.deviceMissing && !s.deviceEffects.active && s.time > start.time + 0.55
+  )
+  assert.notEqual(lost.prefs.viperBassHz, 78)
   await plug(true)
-  const back = await expect((s) => current(s) && !s.deviceMissing && s.time > lost.time + 0.55)
+  const back = await expect(
+    (s) => current(s) && !s.deviceMissing && s.deviceEffects.active === linked && s.time > lost.time + 0.55
+  )
+  assert.equal(back.prefs.viperBassHz, 78)
   if (!native) assert.deepEqual(await w.evaluate(() => window.sinks.slice(-3)), [selected, '', selected])
   if (native) {
     await w.evaluate(

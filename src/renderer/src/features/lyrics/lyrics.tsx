@@ -12,7 +12,7 @@ import {
   type PointerEvent
 } from 'react'
 import { GraphicLyrics } from './GraphicLyrics'
-import { CornerDownLeft } from 'lucide-react'
+import { CornerDownLeft, Play } from 'lucide-react'
 import { withInterludes, lineEnd, lyricWords, type Line } from '../../../../core/lyrics'
 import { paintWords, paintedProgress, type PaintedWord } from '../../../../core/lyricLayout'
 import { active, timestamp, type State } from '../../../../shared/model'
@@ -448,10 +448,13 @@ const LyricRows = memo(function LyricRows({
         {l.time >= 0 && (
           <button
             className="stamp"
+            type="button"
+            aria-label={(en ? 'Seek to ' : '定位到 ') + timestamp(Math.max(0, l.time - p.offset))}
             onClick={(e) => {
               if (e.detail < 2) locate(l)
             }}
           >
+            <Play size={10} fill="currentColor" strokeWidth={1.5} aria-hidden="true" />
             {timestamp(Math.max(0, l.time - p.offset))}
           </button>
         )}

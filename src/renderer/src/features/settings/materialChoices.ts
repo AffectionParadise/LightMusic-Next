@@ -1,5 +1,4 @@
-// Both settings pages edit a single portable preference. Show an imported
-// Mica selection on macOS so it can be cleared even when it is unavailable.
+// Show an imported Mica selection on macOS so it can be cleared even when it is unavailable.
 export function materialChoices(en: boolean, current: string): [string, string][] {
   const choices: [string, string][] = [['none', en ? 'Off' : '关闭']]
   if (/Macintosh/.test(navigator.userAgent)) {

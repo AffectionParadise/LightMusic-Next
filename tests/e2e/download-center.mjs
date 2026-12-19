@@ -194,7 +194,7 @@ try {
       .find((w) => w.webContents.getURL().includes('index.html'))
       .setSize(720, 530)
   )
-  await w.getByLabel('Job status').selectOption('all')
+  await w.getByLabel('Filter downloads').getByRole('button', { name: /^All/ }).click()
   await shot('downloads-narrow')
   await w.locator('.dl-more').first().click()
   await ctx.waitFor()

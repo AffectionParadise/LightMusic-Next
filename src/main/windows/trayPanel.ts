@@ -1,3 +1,4 @@
+import { displayPartition } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { BrowserWindow, ipcMain, screen, type IpcMainEvent, type Tray } from 'electron'
 import { trayActions, type TrayAction, type TrayView } from '../../shared/tray'
@@ -59,7 +60,7 @@ export function trayPanel(
       return
     }
     if (!open) return
-    if (['dismiss', 'main', 'mini', 'settings', 'quit'].includes(action)) dismiss()
+    if (['dismiss', 'main', 'mini', 'island', 'settings', 'wallpaperMode', 'quit'].includes(action)) dismiss()
     if (action !== 'dismiss') run(action, value)
   }
   function failed() {
@@ -103,7 +104,7 @@ export function trayPanel(
         thickFrame: false,
         hasShadow: false,
         ...testWindowOptions,
-        webPreferences: { preload, contextIsolation: true, sandbox: true, nodeIntegration: false }
+        webPreferences: { partition: displayPartition, preload, contextIsolation: true, sandbox: true, nodeIntegration: false }
       })
       panel = win
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

@@ -41,6 +41,7 @@ export interface SourceAdapter {
   // Pages the provider implements in place of a generic profile or search handler.
   directBrowse?: readonly Context['kind'][]
   resolvePage?(t: Local, signal: AbortSignal, page: string | undefined): Promise<string | undefined>
+  songSections?(track: Local, signal: AbortSignal): Promise<import('../../shared/songSections').SongSection[]>
   lyricTimeout?: number
   playbackTarget?(
     t: Local,

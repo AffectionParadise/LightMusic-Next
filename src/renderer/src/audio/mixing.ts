@@ -1,5 +1,18 @@
 import type { sound } from '../../../shared/effects'
 
+// In Electron the onprocessorerror property can handle "error" while the
+// named "processorerror" event reaches only explicit listeners. Handle both
+// once so a late notification cannot detach a replacement node.
+export function onProcessorFailure(node: AudioWorkletNode, recover: () => void) {
+  function fail() {
+    node.removeEventListener('processorerror', fail)
+    node.removeEventListener('error', fail)
+    recover()
+  }
+  node.addEventListener('processorerror', fail)
+  node.addEventListener('error', fail)
+}
+
 const targets = new WeakMap<AudioParam, number>()
 
 // Repeated state notifications must not restart a ramp. Hold the actual

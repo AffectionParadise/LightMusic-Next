@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { sectionFields } from './songSections'
 import { providerPlays } from '../../shared/playCount'
 import type { Local } from '../../shared/model'
 import { clean, obj } from '../media/remote'
@@ -27,6 +28,10 @@ export function songFields(songs: Local[], row: Record<string, unknown>) {
     if (song.album === '[object Object]') song.album = ''
     if (remote.albumName === '[object Object]') remote.albumName = ''
     for (const data of [detail, row]) {
+      if (!remote.songSections) {
+        const sections = sectionFields(song.source, data, song.duration)
+        if (sections.length) remote.songSections = sections
+      }
       const album = obj(data.album || data.albuminfo || data.albumInfo || data.al)
       const name = [
         data.albumName,

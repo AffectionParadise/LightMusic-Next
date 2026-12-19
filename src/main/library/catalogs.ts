@@ -41,6 +41,18 @@ export function setCatalogs(lib: Library, input: unknown) {
   lib.s.catalogRoots = Array.from(lib.catalogs, ([id, path]) => ({ id, name: basename(path) }))
 }
 const pending = new WeakSet<Library>()
+export const managingFolders = (lib: Library) => pending.has(lib)
+
+export function scanOptions(lib: Library) {
+  const roots = lib.catalogs
+  return {
+    folders: Object.fromEntries([...roots].map(([id, path]) => [path, lib.folderSettings[id]])),
+    report: (stats: Record<string, import('../../shared/localLibrary').ScanStats>) => {
+      if (roots !== lib.catalogs) return
+      for (const [id, path] of roots) if (stats[path]) lib.scans[id] = stats[path]
+    }
+  }
+}
 export async function manageCatalogs(
   lib: Library,
   main: BrowserWindow,
@@ -91,6 +103,10 @@ export async function manageCatalogs(
         lib,
         [...current.values()].filter((p) => p !== paths[0])
       )
+      if (id) {
+        delete lib.folderSettings[id]
+        delete lib.scans[id]
+      }
       return ''
     }
     const valid = new Map<string, string>()
@@ -111,11 +127,17 @@ export async function manageCatalogs(
       valid.set(...entry)
     }
     if (current !== lib.catalogs) return ''
-    const tracks = valid.size ? await scan([...valid.values()], s.prefs, cache) : []
+    const tracks = valid.size ? await scan([...valid.values()], s.prefs, cache, scanOptions(lib)) : []
     const local = s.lists.find((row) => row.id === 'local')
     if (!local || current !== lib.catalogs) return ''
     const known = new Set(local.ids),
       added = tracks.filter((t) => !known.has(t.id))
+    let ignored = 0,
+      unreadable = 0
+    for (const key of valid.keys()) {
+      ignored += lib.scans[key]?.ignored || 0
+      unreadable += lib.scans[key]?.unreadable || 0
+    }
     const description =
       tr('新增 ', 'New · ') +
       added.length +
@@ -123,6 +145,8 @@ export async function manageCatalogs(
       (tracks.length - added.length) +
       tr(' 首，离线目录 ', ' · unavailable folders ') +
       unavailable +
+      (ignored ? tr('，已忽略 ', ' · ignored ') + ignored : '') +
+      (unreadable ? tr('，读取失败 ', ' · unreadable ') + unreadable : '') +
       (paths.length > valid.size + unavailable
         ? tr('，重复路径 ', ' · duplicate paths ') + (paths.length - valid.size - unavailable)
         : '')

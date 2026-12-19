@@ -1,8 +1,8 @@
 import { Worker } from 'node:worker_threads'
-export function task<T>(path: URL, workerData: unknown, signal?: AbortSignal) {
+export function task<T>(path: URL, workerData: unknown, signal?: AbortSignal, transferList?: ArrayBuffer[]) {
   return new Promise<T>((resolve, reject) => {
     signal?.throwIfAborted()
-    const worker = new Worker(path, { workerData })
+    const worker = new Worker(path, { workerData, transferList })
     const abort = () => {
       void worker.terminate()
     }

@@ -197,7 +197,8 @@
 .browse-lyric > * {
   min-width: 0;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
 .browse-title .now-actions {

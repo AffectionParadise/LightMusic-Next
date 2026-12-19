@@ -12,7 +12,7 @@ export function resizeMotion(win: BrowserWindow, draw: (rect: Rectangle) => void
   function to(
     rect: Rectangle,
     animate: boolean,
-    drawer?: { from: Rectangle; step: number },
+    drawer?: { from: Rectangle; step: number; interval: number },
     travel = false
   ) {
     if (win.isDestroyed()) return
@@ -65,7 +65,7 @@ export function resizeMotion(win: BrowserWindow, draw: (rect: Rectangle) => void
           height: mix(from.y + from.height, rect.y + rect.height) - y
         })
       },
-      drawer || travel ? 8 : 15
+      drawer?.interval ?? (travel ? 8 : 15)
     )
   }
   return { to, stop, active: () => !!timer }

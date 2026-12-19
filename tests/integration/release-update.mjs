@@ -25,6 +25,12 @@ assert.equal(key, process.env.BUILD_TARGET)
 const config = { ...require('../../resources/update.json') }
 config.url = new URL(feed, config.url).href
 const expected = readFileSync(join('docs', feed), 'utf8').trim()
+// The script can run on a code-only push before the first new feed is published.
+if (update.inspectRelease(config, expected).legacy) {
+  assert.equal(update.authenticate(config, version, expected), null)
+  console.log(key, 'verified the previous signed feed. Awaiting the first new-format release.')
+  process.exit(0)
+}
 const current = update.authenticate(config, '0.0.0', expected)
 assert.equal(current.version, version)
 if (process.env.PREVIOUS_SHA) assert.match(process.env.PREVIOUS_SHA, /^[a-f0-9]{40}$/)
@@ -36,13 +42,37 @@ const response = await fetch(config.url.replace('/main/', '/' + ref + '/'), {
 })
 assert.equal(response.status, 200)
 const previous = await response.text()
-const before = update.authenticate(config, '0.0.0', previous)
+const { manifest: before, legacy: manual } = update.inspectRelease(config, previous)
 assert.ok(update.authenticate(config, before.version, expected))
 console.log(key, 'upgrading', before.version, 'to', version)
 
 const root = mkdtempSync(join(process.env.RUNNER_TEMP, 'lightmusic-'))
 const install = join(root, update.bundle || 'LightMusic')
 const assets = join(install, process.platform === 'darwin' ? 'Contents/Resources' : 'resources', 'assets')
+// Old clients pin their former package names. Exercise a real first install and
+// discovery from that installation, then use the full upgrade path on later releases.
+if (manual) {
+  assert.throws(() => update.authenticate(config, '0.0.0', previous), /旧格式/)
+  const stage = await update.download(install, config, before.version, expected)
+  renameSync(await update.extract(stage, config, before.version, expected), install)
+  const installed = require(join(assets, 'update.cjs'))
+  const pinned = JSON.parse(readFileSync(join(assets, 'update.json'), 'utf8'))
+  pinned.url = new URL(feed, pinned.url).href
+  assert.deepEqual(pinned, config)
+  await launch(version, {}, async () => {
+    for (let attempt = 0; ; attempt++) {
+      const live = await installed.check(pinned, version)
+      if (live.envelope.trim() === expected) {
+        assert.equal(live.m, null)
+        break
+      }
+      if (attempt >= 20) throw Error('The public update feed has not refreshed')
+      await delay(15000)
+    }
+  })
+  console.log('PASS', key, 'manual format migration, real download, launch and new feed check')
+  process.exit(0)
+}
 const initial = await update.download(install, config, '0.0.0', previous)
 renameSync(await update.extract(initial, config, '0.0.0', previous), install)
 const legacy = require(join(assets, 'update.cjs'))
@@ -59,10 +89,9 @@ for (let attempt = 0; ; attempt++) {
   await delay(15000)
 }
 const token = randomBytes(16).toString('hex')
-const binary = join(install, update.exe)
 async function launch(release, env, test) {
   const app = await electron.launch({
-    executablePath: binary,
+    executablePath: join(install, update.exe),
     args: ['--mute-audio', '--disable-gpu'],
     env: { ...process.env, ...env },
     timeout: 45000

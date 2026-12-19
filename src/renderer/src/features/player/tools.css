@@ -6,7 +6,8 @@
 .song-tools h2,
 .song-tools .tool-filter span {
   white-space: nowrap;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   min-width: 0;
 }
@@ -52,7 +53,9 @@
 .tool-row span > * {
   display: block;
   text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
 }
 .tool-row small {

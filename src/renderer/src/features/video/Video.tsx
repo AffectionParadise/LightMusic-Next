@@ -6,7 +6,7 @@ import { settingHelp } from '../settings/settingHelp'
 import { videoHeights } from '../../../../shared/sources'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CaptionOverlay } from '../player/PlaybackTools'
-import { Icon } from '../../ui/Controls'
+import { Icon, Segments } from '../../ui/Controls'
 import { Captions, Crop, LoaderCircle, Maximize, Minimize, PictureInPicture2, Scan, X } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
 import { active, duration, trackByline } from '../../../../shared/model'
@@ -156,7 +156,7 @@ export function Video({
         (e.target as Element).closest('input:not([type=range]),select,textarea,.popup-menu')
       )
         return
-      if (p.shortcutsOn && chord(e) === p.keyFull) {
+      if (p.shortcutsOn && p.keyFull && chord(e) === p.keyFull) {
         e.preventDefault()
         void toggleFullscreen()
       }
@@ -266,18 +266,17 @@ export function Video({
             {options}
             <Tracks s={s} send={send} />
             {t.source && (
-              <select
-                aria-label="MV quality"
+              <div
+                className="movie-quality"
                 title={cn('画质上限', 'Resolution limit') + ' · ' + settingHelp('mvQuality', en)}
-                value={p.mvQuality}
-                onChange={(e) => set({ mvQuality: +e.target.value })}
               >
-                {videoHeights.map((v) => (
-                  <option key={v} value={v}>
-                    {v === 1440 ? '2K (1440p)' : v + 'p'}
-                  </option>
-                ))}
-              </select>
+                <Segments
+                  label="MV quality"
+                  items={videoHeights.map((v) => (v === 1440 ? '2K' : v + 'p'))}
+                  value={videoHeights.indexOf(p.mvQuality)}
+                  change={(index) => set({ mvQuality: videoHeights[index] })}
+                />
+              </div>
             )}
             <Btn
               title={cn('加载字幕', 'Load subtitles')}

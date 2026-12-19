@@ -1,11 +1,22 @@
 import { Reveal } from '../../ui/Disclosure'
 import { useRef } from 'react'
-import { ArrowDownWideNarrow, RefreshCw } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowLeft, RefreshCw } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
 import type { MissingPages } from '../../../../core/appendPage'
 import { sourceIcon } from '../tracks/TrackBadges'
 
+export function ResultBack({ back, en, label }: { back: () => void; en: boolean; label?: string }) {
+  const title = en ? 'Back' : '返回'
+  return (
+    <button type="button" className="btn result-back" title={title} aria-label={label ?? title}
+      aria-keyshortcuts="Alt+ArrowLeft" onClick={back}>
+      <ArrowLeft aria-hidden="true" />
+    </button>
+  )
+}
+
 type Props = {
+  back?: () => void
   children?: React.ReactNode
   term: string
   source: string
@@ -22,6 +33,7 @@ type Props = {
 }
 
 export function LookupSummary({
+  back,
   term,
   source,
   count,
@@ -65,6 +77,7 @@ export function LookupSummary({
   const loaded = tr('已加载 ' + count + ' ' + (units[kind] || '条'), 'Loaded ' + count)
   return (
     <div className="lookup-state">
+      {back && <ResultBack back={back} en={en} />}
       <span className="lookup-term" title={term} dir="auto">
         {term}
       </span>

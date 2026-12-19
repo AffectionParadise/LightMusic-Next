@@ -61,6 +61,7 @@ import playNext from '../../../../resources/icon/player/playNext.svg?inline'
 import speed from '../../../../resources/icon/player/speed.svg?inline'
 import expandCover from '../../../../resources/icon/player/expandCover.svg?inline'
 import spectrum from '../../../../resources/icon/player/spectrum.svg?inline'
+import musicIsland from './musicIsland.svg?inline'
 import back from '../../../../resources/icon/page/back.svg?inline'
 import pageNext from '../../../../resources/icon/page/next.svg?inline'
 import pagePrevious from '../../../../resources/icon/page/previous.svg?inline'
@@ -130,7 +131,93 @@ import dynamics from '../../../../resources/icon/action/dynamics.svg?inline'
 import fxPreset from '../../../../resources/icon/action/fxPreset.svg?inline'
 
 import sleep from '../../../../resources/icon/action/sleep.svg?inline'
+import selectAll from '../../../../resources/icon/action/selectAll.svg?inline'
+import invertSelection from '../../../../resources/icon/action/invertSelection.svg?inline'
+import sortAscending from '../../../../resources/icon/action/sortAscending.svg?inline'
+import saveQueue from '../../../../resources/icon/action/saveQueue.svg?inline'
+import editTags from '../../../../resources/icon/action/editTags.svg?inline'
+import reloadTags from '../../../../resources/icon/action/reloadTags.svg?inline'
+import downloadSource from '../../../../resources/icon/action/downloadSource.svg?inline'
+import matchRecording from '../../../../resources/icon/action/matchRecording.svg?inline'
+import coverView from '../../../../resources/icon/action/coverView.svg?inline'
+import lyricsView from '../../../../resources/icon/action/lyricsView.svg?inline'
+import immersiveArt from '../../../../resources/icon/action/immersiveArt.svg?inline'
+import playPause from '../../../../resources/icon/action/playPause.svg?inline'
+import playerPicker from '../../../../resources/icon/action/playerPicker.svg?inline'
+import lyricMatch from '../../../../resources/icon/action/lyricMatch.svg?inline'
+import nextDisplay from '../../../../resources/icon/action/nextDisplay.svg?inline'
+import soundScenes from '../../../../resources/icon/action/soundScenes.svg?inline'
+import acousticFit from '../../../../resources/icon/action/acousticFit.svg?inline'
+import viperFx from '../../../../resources/icon/action/viperFx.svg?inline'
+import practiceLoop from '../../../../resources/icon/action/practiceLoop.svg?inline'
+import cueSeek from '../../../../resources/icon/action/cueSeek.svg?inline'
+import voiceTurns from '../../../../resources/icon/action/voiceTurns.svg?inline'
+import transcribe from '../../../../resources/icon/action/transcribe.svg?inline'
+import splitStems from '../../../../resources/icon/action/splitStems.svg?inline'
+import bassScene from '../../../../resources/icon/action/bassScene.svg?inline'
+import cinemaScene from '../../../../resources/icon/action/cinemaScene.svg?inline'
+import liveScene from '../../../../resources/icon/action/liveScene.svg?inline'
+import hifiScene from '../../../../resources/icon/action/hifiScene.svg?inline'
+import chinaScene from '../../../../resources/icon/action/chinaScene.svg?inline'
+import warmScene from '../../../../resources/icon/action/warmScene.svg?inline'
+import echoTaps from '../../../../resources/icon/action/echoTaps.svg?inline'
+import frequencyRange from '../../../../resources/icon/action/frequencyRange.svg?inline'
+import relatedItems from '../../../../resources/icon/action/relatedItems.svg?inline'
+
+import stereoSpeakers from '../../../../resources/icon/action/stereoSpeakers.svg?inline'
+import qualityCheck from '../../../../resources/icon/action/qualityCheck.svg?inline'
+
+import commandPalette from '../../../../resources/icon/action/commandPalette.svg?inline'
+import skipAhead from '../../../../resources/icon/action/skipAhead.svg?inline'
+import skipBack from '../../../../resources/icon/action/skipBack.svg?inline'
+
+import volumeUp from '../../../../resources/icon/action/volumeUp.svg?inline'
+import volumeDown from '../../../../resources/icon/action/volumeDown.svg?inline'
+import fullscreen from '../../../../resources/icon/action/fullscreen.svg?inline'
+import backupLibrary from '../../../../resources/icon/action/backupLibrary.svg?inline'
+
 const art = {
+  volumeUp,
+  volumeDown,
+  fullscreen,
+  backupLibrary,
+  commandPalette,
+  skipAhead,
+  skipBack,
+  stereoSpeakers,
+  qualityCheck,
+  echoTaps,
+  frequencyRange,
+  relatedItems,
+  selectAll,
+  invertSelection,
+  sortAscending,
+  saveQueue,
+  editTags,
+  reloadTags,
+  downloadSource,
+  matchRecording,
+  coverView,
+  lyricsView,
+  immersiveArt,
+  playPause,
+  playerPicker,
+  lyricMatch,
+  nextDisplay,
+  soundScenes,
+  acousticFit,
+  viperFx,
+  practiceLoop,
+  cueSeek,
+  voiceTurns,
+  transcribe,
+  splitStems,
+  bassScene,
+  cinemaScene,
+  liveScene,
+  hifiScene,
+  chinaScene,
+  warmScene,
   sleep,
   homeLibrary,
   podcast,
@@ -215,6 +302,7 @@ const art = {
   playNext,
   speed,
   expandCover,
+  musicIsland,
   spectrum,
   back,
   pageNext,
@@ -260,13 +348,13 @@ const art = {
   playAll
 }
 export type IconName = keyof typeof art
-export function Icon({ name, cls = '' }: { name: IconName; cls?: string }) {
+export function Icon({ name, cls = '', size }: { name: IconName; cls?: string; size?: number }) {
   return (
     <i
       aria-hidden="true"
       data-icon={name}
       className={'control-icon ' + cls}
-      style={{ maskImage: 'url("' + art[name] + '")' }}
+      style={{ maskImage: 'url("' + art[name] + '")', width: size, height: size }}
     />
   )
 }
@@ -275,11 +363,13 @@ export function SegmentSetting({
   title,
   value,
   options,
+  disabled,
   change
 }: {
   title: string
   value: string
   options: string[][]
+  disabled?: (value: string) => boolean
   change: (value: string) => void
 }) {
   return (
@@ -288,6 +378,8 @@ export function SegmentSetting({
       <Segments
         label={title}
         items={options.map(([, name]) => name)}
+        keys={options.map(([key]) => key)}
+        disabled={disabled && options.map(([key]) => disabled(key))}
         value={Math.max(
           0,
           options.findIndex(([key]) => key === value)
@@ -303,12 +395,16 @@ export function Segments({
   label,
   items,
   icons,
+  keys,
+  disabled,
   value,
   change
 }: {
   label: string
   items: string[]
   icons?: ReactNode[]
+  keys?: string[]
+  disabled?: boolean[]
   value: number
   change: (i: number) => void
 }) {
@@ -322,22 +418,27 @@ export function Segments({
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
         e.preventDefault()
         e.stopPropagation()
-        const n = items.length
+        const enabled = items.map((_, i) => i).filter((i) => !disabled?.[i])
+        if (!enabled.length) return
+        const n = enabled.length
         const next =
           e.key === 'Home'
-            ? 0
+            ? enabled[0]
             : e.key === 'End'
-              ? n - 1
-              : (value + n + (e.key === 'ArrowRight' ? 1 : -1)) % n
+              ? enabled[n - 1]
+              : enabled[(enabled.indexOf(value) + n + (e.key === 'ArrowRight' ? 1 : -1)) % n]
         change(next)
         e.currentTarget.querySelectorAll('button')[next].focus({ preventScroll: true })
       }}
     >
       {items.map((name, i) => (
         <button
-          key={name}
+          type="button"
+          key={keys?.[i] ?? name}
+          data-value={keys?.[i]}
+          disabled={disabled?.[i]}
           aria-pressed={value === i}
-          tabIndex={value === i ? 0 : -1}
+          tabIndex={(disabled?.[value] ? disabled.findIndex((v) => !v) : value) === i ? 0 : -1}
           onClick={() => change(i)}
         >
           {icons?.[i]}

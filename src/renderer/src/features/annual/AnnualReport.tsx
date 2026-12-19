@@ -9,6 +9,7 @@ import {
   Disc3,
   Sparkles,
   Headphones,
+  Settings,
   Moon,
   Play,
   Sun,
@@ -249,7 +250,7 @@ function Edition({
                       )}
               </p>
               <button onClick={() => (disabled ? open('settings') : library())}>
-                <Headphones />
+                {disabled ? <Settings /> : <Headphones />}
                 {disabled ? t('打开设置', 'Open settings') : t('去听歌', 'Open library')}
               </button>
             </>

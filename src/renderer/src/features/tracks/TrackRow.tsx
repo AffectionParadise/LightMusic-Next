@@ -45,6 +45,7 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   current: boolean
   selected: boolean
   liked: boolean
+  guided?: boolean
   play: () => void
   external?: boolean
   page?: LinkProps['page']
@@ -66,6 +67,7 @@ export function TrackCells({
   selected,
   liked,
   play,
+  guided,
   external,
   page,
   navigate,
@@ -75,13 +77,15 @@ export function TrackCells({
 }: Props) {
   const favorite = liked ? (en ? 'Unlike' : '取消收藏') : en ? 'Favorite' : '收藏'
   const launch = external ? (en ? 'Open source page' : '在来源网站打开') : en ? 'Play' : '播放'
+  const guideLabel = t.video ? (en ? 'Play video' : '播放视频') : (en ? 'Play this track' : '播放这首歌')
   const plays = visiblePlays(t, s.prefs)
   return (
     <>
       <button
         className="number"
-        aria-label={launch + ' ' + t.title}
-        title={external ? launch : 'Play'}
+        aria-label={guided ? guideLabel : launch + ' ' + t.title}
+        aria-describedby={guided ? 'qs-row' : undefined}
+        title={guided ? undefined : launch}
         onClick={(e) => {
           e.stopPropagation()
           if (e.detail < 2) play()

@@ -65,9 +65,13 @@ export async function checkUpdate(
     )
     if (
       !app.isPackaged ||
-      (process.platform === 'darwin' ? !dir.endsWith('.app') : !existsSync(join(dir, 'portable.flag')))
+      (process.platform === 'darwin'
+        ? !dir.endsWith('.app')
+        : windows
+          ? existsSync(join(dir, 'portable.flag'))
+          : !existsSync(join(dir, 'portable.flag')))
     )
-      return progress(t('仅支持便携版更新', 'Portable releases only'))
+      return progress(t('仅支持正式分发版本更新', 'Packaged releases only'))
     const api = createRequire(import.meta.url)(join(root, 'update.cjs')) as Updater
     const current = app.getVersion()
     progress(t('检查更新中…', 'Checking…'))

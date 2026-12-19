@@ -1,5 +1,6 @@
 import type { LyricFormat } from '../../shared/lyricFiles'
 import type { LyricsData } from './lyricFormats'
+import { musicNotation } from './amllLyrics'
 import { decodeLyrics } from './localLyrics'
 
 export type LyricAsset = { format: LyricFormat; bytes: Buffer }
@@ -13,6 +14,9 @@ export type SourceLyrics = LyricsData & {
 export function textFormat(text: string): LyricFormat {
   const head = text.trimStart()
   if (/<(?:tt:)?tt[\s>]/i.test(head)) return 'ttml'
+  const notation = musicNotation(head)
+  if (notation) return notation
+  if (head.startsWith('[') && /^\[\s*\{/.test(head) && head.includes('"words"')) return 'json'
   if (/LyricContent\s*=/.test(head)) return 'qrc'
   if (/^\[kuwo:|<\d+,-\d+>/m.test(head)) return 'lrcx'
   if (/^\[\d+,\d+\]/m.test(head)) {

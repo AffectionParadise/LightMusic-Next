@@ -101,6 +101,7 @@
   color: var(--muted);
 }
 .studio-tabs {
+  --tab-color: var(--signal);
   padding: 0 24px;
   gap: 24px;
   border-bottom: 1px solid var(--edge);
@@ -108,28 +109,12 @@
 }
 .studio-tabs button {
   height: 45px;
-  position: relative;
-  color: var(--muted);
   gap: 7px;
   font-weight: 550;
-  white-space: nowrap;
 }
 .studio-tabs .control-icon {
   width: 17px;
   height: 17px;
-}
-.studio-tabs [aria-pressed='true'] {
-  color: var(--signal);
-}
-.studio-tabs [aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 2.5px;
-  background: currentColor;
-  border-radius: 4px 4px 0 0;
 }
 .studio-tabs small {
   border-radius: 6px;
@@ -263,7 +248,8 @@
   min-width: 0;
   flex: 1;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   text-align: left;
 }
@@ -435,7 +421,7 @@
   margin: 0;
   gap: 8px;
 }
-.fx-heading > svg,
+.fx-heading > :is(svg, .control-icon),
 .tone-header .control-icon {
   color: var(--signal);
 }

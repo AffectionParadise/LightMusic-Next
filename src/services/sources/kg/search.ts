@@ -57,7 +57,7 @@ export function decode(raw: unknown): Local[] {
         releaseId: t.AlbumID || undefined,
         duration: t.Duration || 0,
         albumName: t.AlbumName || ''
-      })
+      }, t)
     })
 }
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {

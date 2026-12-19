@@ -18,18 +18,36 @@ import { Readable } from 'node:stream'
 import { stat, rename, unlink } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { net, protocol } from 'electron'
+import { net, protocol, session } from 'electron'
+import { displayPartition } from '../windows/displaySession'
 import type { Local, Prefs, LxPlayback } from '../../shared/model'
 import { deliveredSource, qualityLabel, stream, preferLosslessStream } from '../../services/online'
 import catalog from '../../shared/catalog.json'
-export function scan(roots: string[], prefs: Prefs, dir: string): Promise<Local[]> {
+type ScanOptions = {
+  folders?: Record<string, import('../../shared/localLibrary').FolderOptions>
+  known?: Record<string, [number, number]>
+  report?: (stats: Record<string, import('../../shared/localLibrary').ScanStats>) => void
+  signal?: AbortSignal
+}
+export function scan(roots: string[], prefs: Prefs, dir: string, options: ScanOptions = {}): Promise<Local[]> {
   return new Promise((resolve, reject) => {
+    const { folders, known, report, signal } = options
+    signal?.throwIfAborted()
     const w = new Worker(new URL('./scan.js', import.meta.url), {
-      workerData: { roots, recursive: prefs.recursive, minimum: prefs.minimum, dir }
+      workerData: { roots, recursive: prefs.recursive, minimum: prefs.minimum, dir, folders, known, detailed: true }
     })
-    w.once('message', resolve)
+    const abort = () => {
+      void w.terminate()
+      reject(signal?.reason)
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    w.once('message', ({ result, reports }) => {
+      if (!signal?.aborted) report?.(reports)
+      resolve(result)
+    })
     w.once('error', reject)
     w.once('exit', (code) => {
+      signal?.removeEventListener('abort', abort)
       if (code) reject(Error('导入失败'))
     })
   })
@@ -86,7 +104,15 @@ export function setupProtocol(
   audioCache?: AudioCache,
   profile?: string
 ) {
-  protocol.handle('light', async (req) => {
+  const displays = session.fromPartition(displayPartition)
+  displays.setPermissionCheckHandler(() => false)
+  displays.setPermissionRequestHandler((_web, _permission, reply) => reply(false))
+  const renderAssets = new Set(['art', 'cover', 'theme', 'font', 'folia'])
+  displays.protocol.handle('light', (req) =>
+    renderAssets.has(new URL(req.url).host) ? handle(req) : new Response(null, { status: 403 })
+  )
+  protocol.handle('light', handle)
+  async function handle(req: Request) {
     const u = new URL(req.url),
       id = u.pathname.slice(1).split('/')[0]
     const headers = new Headers()
@@ -339,7 +365,7 @@ export function setupProtocol(
       return new Response(null, { status: 502 })
     }
     return new Response(null, { status: 404 })
-  })
+  }
 }
 export async function convert(root: string, cache: string, t: Local) {
   if (!t?.path || t.format === 'M3U8' || !/^[a-f0-9]{64}$/.test(t.id)) throw Error('格式不可用')

@@ -1,0 +1,130 @@
+/* Bands share the native track's height and thumb travel. The input still
+   paints its buffer and fill beneath the bands, and its thumb above them. */
+.seek-rail {
+  --section-base: var(--accent);
+  --section-height: 5px;
+  --section-light: 0.82;
+  --section-hot: 0.88;
+  --section-hue: 150;
+}
+:is(.mini, .music-island) .seek-rail {
+  --section-height: 3px;
+}
+/* The immersive rail uses white for its fill. Keep the artwork's hue. */
+main[data-immersive] .sidecontrols .seek-rail {
+  --section-base: var(--art-color, #86bcff);
+}
+.light:not([data-immersive]) .seek-rail {
+  --section-light: 0.54;
+  --section-hot: 0.62;
+}
+.seek-rail .song-sections + input[type='range'] {
+  --thickness: var(--section-height);
+  isolation: auto;
+}
+.seek-rail[data-hover]:has(.song-sections)::before {
+  z-index: 2;
+  box-shadow: 0 0 2px #14142450;
+}
+.seek-rail .song-sections + input[type='range']::-webkit-slider-runnable-track {
+  z-index: 3;
+}
+.song-sections {
+  position: absolute;
+  inset: 0 calc(var(--knob) / 2);
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  /* The same --value drives the smoothly interpolated thumb in compact views. */
+  --played: calc(100% * var(--value));
+  mask-image: linear-gradient(90deg, #000 var(--played), #000a var(--played));
+}
+.song-sections i,
+.tip[data-section] {
+  --section-color: oklch(from var(--section-base) var(--section-light) 0.14 calc(h + var(--section-hue)));
+  --section-end: oklch(from var(--section-base) var(--section-hot) 0.15 calc(h + var(--section-hue) + 44));
+}
+.song-sections i[data-kind='climax'],
+.tip[data-section='climax'] {
+  --section-hue: 103;
+}
+.song-sections i {
+  position: absolute;
+  inset-block: 0;
+  margin-block: auto;
+  height: var(--section-height);
+  min-width: 2px;
+  color: var(--section-color);
+  --fade: min(24%, 14px);
+  background: linear-gradient(
+    90deg in oklab,
+    transparent,
+    currentColor var(--fade),
+    var(--section-end) calc(100% - var(--fade)),
+    transparent
+  );
+  transition: filter 0.18s ease-out;
+}
+.song-sections i[data-estimate] {
+  --fade: min(32%, 19px);
+  opacity: 0.88;
+}
+.song-sections i[data-active] {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 52%, transparent));
+}
+.song-sections i[data-kind='vocal'] {
+  color: var(--fg);
+}
+.song-sections i[data-point] {
+  width: 0;
+  min-width: 0;
+  background: none;
+}
+.song-sections i[data-point]::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  width: calc(var(--section-height) + 2px);
+  aspect-ratio: 1;
+  rotate: 45deg;
+  border-radius: 1.5px;
+  background: currentColor;
+  box-shadow: 0 0 0 1px #10102047;
+}
+.seek-rail .tip[data-section] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 9px;
+  max-width: min(312px, 85vw);
+  left: clamp(min(50%, 116px), var(--preview), max(50%, 100% - 116px));
+}
+.tip[data-section] em {
+  color: color-mix(in oklab, var(--section-color) 82%, var(--fg));
+  white-space: normal;
+  text-wrap: balance;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tip[data-section='vocal'] em {
+  color: var(--fg);
+}
+.tip[data-section] span {
+  grid-column: 1/-1;
+}
+main:not(.still-feedback) .song-sections i {
+  animation: section-in 0.22s ease-out;
+}
+@keyframes section-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (forced-colors: active) {
+  .song-sections i,
+  .song-sections i[data-point]::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

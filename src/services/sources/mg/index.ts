@@ -1,3 +1,5 @@
+import { miguInfo } from '../../catalogue/miguInfo'
+import { sectionFields } from '../../catalogue/songSections'
 import { hints } from './hints'
 import { search, decode } from './search'
 import { lyrics } from './lyrics'
@@ -6,6 +8,13 @@ import { migu as browse } from './browse'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  async songSections(track, signal) {
+    const id = String(track.remote?.id || '')
+    if (!/^[a-z0-9_-]{1,120}$/i.test(id)) return []
+    const info = await miguInfo(id, signal)
+    // chorusStartTime is in milliseconds. Audition offsets are unrelated seconds.
+    return String(info.copyrightId) === id ? sectionFields('MG', info, track.duration) : []
+  },
   hints,
   search,
   decode,

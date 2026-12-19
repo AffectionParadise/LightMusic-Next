@@ -1,5 +1,5 @@
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { LookupSummary } from '../catalogue/LookupSummary'
+import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
 import { AnnualReport } from '../annual/AnnualReport'
@@ -13,6 +13,7 @@ import { LazyTail } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import {
   Compass,
+  ChevronRight,
   CalendarRange,
   Search,
   ChartNoAxesColumn,
@@ -26,7 +27,7 @@ import {
 } from 'lucide-react'
 import { compareTracks, sorts, type ListEdit } from '../../../../core/lists'
 import { moveRows } from '../../../../core/queueView'
-import { useRef, useState, useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useMemo, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { DownloadList, DownloadActions } from './DownloadList'
 import { useSlidingSelection } from '../../lib/Interactions'
@@ -44,6 +45,7 @@ import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/
 import { SearchPanel, sourceMode, searchSources, type CatalogueRequest } from '../catalogue/SearchPanel'
 import { canAttemptPlayback as canPlay, lyricSources } from '../../../../shared/sources'
 import { Comments } from '../comments/Comments'
+import { CommentMenuItem } from '../comments/CommentMenuItem'
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
 import { canComment } from '../../../../shared/comments'
 import { canRequestDownload } from '../../../../shared/download'
@@ -51,6 +53,9 @@ import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
 import { api } from '../../audio/audio'
 import { Btn, type Shared } from '../../App'
+import { StartCard, TrackHint } from './QuickStart'
+import { guidedStart, type Guide } from './useQuickStart'
+import { candidate } from '../../../../core/quickStart'
 type FavoriteKind = 'song' | 'mv' | Entity['kind']
 const favoriteIcons = {
   song: Music2, mv: Clapperboard, playlist: ListMusic, album: Disc3,
@@ -66,6 +71,20 @@ const favoriteTabs: [FavoriteKind, string, string][] = [
   ['radio', '电台', 'Radio'],
   ['user', '用户', 'Users']
 ]
+export type LibraryRequest = { page: string; guide?: boolean; query?: string; kind?: string; source?: string }
+export type ListControls = {
+  count: number
+  selected: number
+  filter: (text: string) => void
+  selectAll: () => void
+  invert: () => void
+  clear: () => void
+  play: () => void
+  append: () => void
+  insert: () => void
+  like: () => void
+}
+
 export function Library({
   s,
   en,
@@ -73,11 +92,17 @@ export function Library({
   set,
   open,
   playingPage,
-  queueRequest,
+  guide,
+  playerHint,
+  controls,
+  pageRequest,
   creditRequest
 }: Shared & {
   playingPage: () => void
-  queueRequest: number
+  guide: Guide
+  playerHint?: React.ReactNode
+  controls?: Ref<ListControls | undefined>
+  pageRequest?: LibraryRequest
   creditRequest?: Omit<CatalogueRequest, 'id'>
 }) {
   const start=useRef(s.prefs.rememberLibraryPage?s.navigation:undefined).current
@@ -150,11 +175,11 @@ export function Library({
     ['liked', cn('我的收藏', 'Favorites'), <Icon name="favorite" />],
     ['history', cn('播放历史', 'History'), <Icon name="history" />],
     ['queue', cn('播放队列', 'Play queue'), <Icon name="queue" />],
-    ['downloads', cn('下载管理', 'Downloads'), <Icon name="downloads" />],
-    ['annual', cn('听歌报告', 'Listening report'), <CalendarRange />],
-    ['search', cn('搜索', 'Search'), <Search />]
+    ['downloads', cn('下载管理', 'Downloads'), <Icon name="downloads" />]
   ]
   const tabs = s.prefs
+  if (tabs.annualTabEnabled) nav.push(['annual', cn('听歌报告', 'Listening report'), <CalendarRange />])
+  nav.push(['search', cn('搜索', 'Search'), <Search />])
   if (tabs.recommendTabEnabled) nav.push(['discover', cn('推荐', 'Discover'), <Compass />])
   if (tabs.rankTabEnabled) nav.push(['discover:rank', cn('榜单', 'Charts'), <ChartNoAxesColumn />])
   if (tabs.playlistTabEnabled) nav.push(['discover:hot', cn('歌单', 'Playlists'), <ListMusic />])
@@ -196,9 +221,45 @@ export function Library({
     context(null)
     scroll.current?.scrollTo(0, 0)
   }
-  useEffect(() => {
-    if (queueRequest) change('queue')
-  }, [queueRequest])
+  // Commit the destination before focusing. The list filter and the online
+  // search box share a ref and the previous input may still be mounted.
+  const lastRequest = useRef(pageRequest)
+  useLayoutEffect(() => {
+    if (!pageRequest || lastRequest.current === pageRequest) return
+    lastRequest.current = pageRequest
+    const destination = pageRequest.page
+    if (!pageRequest.guide || destination !== page) change(destination)
+    if (destination === 'liked' && pageRequest.guide) setFavoriteTab('song')
+    if (destination === 'local' && pageRequest.query) find(pageRequest.query)
+    if (destination === 'queue' && pageRequest.kind === 'locate') {
+      const frame=requestAnimationFrame(()=>locate(s.queue.findIndex(entry=>entry.key===s.current)))
+      return ()=>cancelAnimationFrame(frame)
+    }
+    if (destination === 'queue' || (pageRequest.guide && guide.task.target && destination !== 'search')) return
+    if (destination === 'search') {
+      const next=pageRequest.kind || 'music'
+      const choices=searchSources(next)
+      const remembered=p.rememberSources && s.sourceMemory[next]
+      const selectedSite = pageRequest.source
+      const site = selectedSite && choices.includes(selectedSite) ? selectedSite
+        : next === 'music' ? source
+        : remembered && choices.includes(remembered) ? remembered
+        : choices.includes(catalogSource) ? catalogSource : choices[0]
+      changeKind(next)
+      if (next !== 'music') pickCatalog(site)
+      else pick(site)
+      setCatalogue(undefined)
+      if (pageRequest.query) void search(pageRequest.query, 1, site, next)
+      condense(false)
+    }
+    const frame = requestAnimationFrame(() => {
+      const target = destination === 'search' ? input.current : scroll.current?.querySelector<HTMLElement>('[data-row]')
+      const nav = sidebar.current?.querySelector<HTMLElement>('[aria-current="page"]')
+      const focus = target ?? nav
+      focus?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pageRequest])
   // Player links have their own navigation stack. Keep the underlying list,
   // query, filters and scroll position mounted while looking at the credits.
   const creditSequence = useRef(0)
@@ -256,6 +317,42 @@ export function Library({
     newSearch.current = false
     v.scrollToOffset(0)
   }, [results, online, catalogue, v])
+  const task = guide.task
+  const [guideRow, setGuideRow] = useState<HTMLDivElement | null>(null)
+  const guidePage = creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual' ? '' : page
+  useLayoutEffect(() => guide.setLibraryPage(guidePage), [guidePage, guide.setLibraryPage])
+  const guiding = guidedStart && guide.visibleTask && task.page === guidePage
+  const invite = guidedStart && !guide.dismissed && page === 'local' && !filter && !list?.ids.length &&
+    (task.phase === 'idle' || task.phase === 'choose')
+  const showHint = guiding && !invite && task.phase !== 'idle' && task.phase !== 'explore' && task.phase !== 'done'
+  const highlighted = useMemo(() => {
+    if (!showHint) return -1
+    if (task.target) return tracks.findIndex(({ t }) => t.id === task.target && candidate(t))
+    return task.phase === 'search' ? tracks.findIndex(({ t }) => candidate(t)) : -1
+  }, [showHint, task.target, task.phase, tracks])
+  const guidedTrack = tracks[highlighted]?.t
+  const targetHidden = useMemo(() => !!filter && !!task.target && !guidedTrack && !!list?.ids.includes(task.target),
+    [filter, task.target, guidedTrack, list])
+  const queueWarning = useMemo(() => {
+    if (!guidedTrack || active(s)?.id === guidedTrack.id || queue || !s.queue.length) return false
+    const items = tracks.filter(({ t }) => canPlay(t))
+    return items.length !== s.queue.length || items.some(({ t }, i) => t.id !== s.queue[i].id)
+  }, [guidedTrack, queue, tracks, s.queue, s.current])
+  const lastFocus = useRef<Guide['task'] | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (!guidedTrack || task.failed || task.phase !== 'pick' || lastFocus.current === task || !scroll.current) return
+    const focused = document.activeElement
+    if (focused !== document.body && !focused?.closest('.qs-start, .qs-hint, .library .nav, .guide, header')) return
+    v.scrollToIndex(highlighted, { align: 'center' })
+    const frame = requestAnimationFrame(() => {
+      const row = scroll.current?.querySelector<HTMLElement>('[data-guide-track]')
+      if (row && (document.activeElement === focused || document.activeElement === document.body)) {
+        lastFocus.current = task
+        row.focus({ preventScroll: true })
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [guidedTrack?.id, highlighted, task, v])
   function clearSelection() {
     const node = scroll.current
     if (node && document.activeElement?.closest('.track-toolbar')) {
@@ -312,7 +409,14 @@ export function Library({
         input.current?.focus()
       }
       if (saved || showingDetail) return
+      if (online && !catalogSearch && (report || message) && e.altKey && e.key === 'ArrowLeft' &&
+        !e.defaultPrevented && !e.isComposing) {
+        e.preventDefault()
+        backToSearch()
+        return
+      }
       if (e.key === 'Escape') {
+        if (e.defaultPrevented || e.isComposing) return
         if (menu) context(null)
         else if (chosen.length) clearSelection()
         else find('')
@@ -330,7 +434,7 @@ export function Library({
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [tracks, chosen, menu, page, saved, showingDetail, creditPage])
+  }, [tracks, chosen, menu, page, saved, showingDetail, creditPage, online, catalogSearch, report, message])
   useEffect(() => {
     const nextKind = sourceMode(initialSource)
     const typed = nextKind !== 'music'
@@ -352,6 +456,13 @@ export function Library({
       send({ type: 'sourcePage', id: row.id })
       return
     }
+    if (guiding && guide.active && row && candidate(row)) {
+      if (!guide.start(row.id)) return
+      if (row.id === active(s)?.id) {
+        if (!s.playing || s.error || s.deferred) send({ type: 'toggle' })
+        return
+      }
+    }
     if (queue) {
       const item = s.queue[tracks[i]?.i]
       if (item) send({ type: 'select', id: item.key })
@@ -368,6 +479,7 @@ export function Library({
   }
   function clearResults() {
     scrollMark.current = 0
+    find('')
     condense(false)
     returnTo.current = null
     setRetrying(false)
@@ -383,6 +495,11 @@ export function Library({
     setMore(false)
     hint('')
     context(null)
+  }
+  function backToSearch() {
+    clearResults()
+    scroll.current?.scrollTo(0, 0)
+    input.current?.focus()
   }
   function changeKind(key: string, quick = false) {
     if (key === kind) return
@@ -464,6 +581,8 @@ export function Library({
     setPage(next)
   }
   async function search(term: string, n = 1, src = kind === 'music' ? source : catalogSource, mode = kind, order = originalOrder) {
+    if (n === 1) find('')
+    if (guiding && guide.active && mode === 'music' && n === 1) guide.beginSearch()
     scrollMark.current = 0
     condense(false)
     setRetrying(false)
@@ -609,6 +728,32 @@ export function Library({
     context(null)
     clearSelection()
   }
+  useImperativeHandle(controls, (): ListControls | undefined => {
+    if (creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual') return
+    return {
+      count: tracks.length,
+      selected: ids.length,
+      filter(text) {
+        choose([])
+        find(text)
+        if (queue) nextMatch(text)
+        else scroll.current?.scrollTo(0, 0)
+      },
+      selectAll: () => choose(tracks.map((_, i) => i)),
+      invert: () => {
+        const selected = new Set(chosen)
+        choose(tracks.map((_, i) => i).filter(i => !selected.has(i)))
+      },
+      clear: clearSelection,
+      play: () => {
+        const playable = ids.filter(id => canPlay(s.tracks[id]))
+        if (playable.length) send({ type: 'play', ids: playable })
+      },
+      append: () => action('append'),
+      insert: () => action('insert'),
+      like: () => action('like')
+    }
+  })
   const songList = !!list && !saved
   const localSelection = songList && selected.some((i) => !tracks[i].t.source)
   const current = active(s)
@@ -743,7 +888,7 @@ export function Library({
             kind={kind}
             q={q}
             source={catalogSearch ? catalogSource : source}
-            hasResults={!!(catalogue || results.length || message)}
+            hasResults={!!(catalogue || report || results.length || message)}
             changeKind={changeKind}
             restore={restoreKeyword}
             changeSource={changeSource}
@@ -783,7 +928,7 @@ export function Library({
               en={en}
               playingPage={playingPage}
               request={catalogue}
-              back={catalogSearch ? clearResults : () => setCatalogue(undefined)}
+              back={catalogSearch ? backToSearch : () => setCatalogue(undefined)}
             />
           )
         ) : (
@@ -902,10 +1047,13 @@ export function Library({
                             <Icon name="play" />
                             {cn('播放所选', 'Play')} · {ids.length}
                           </button>
-                          <Btn title={cn('追加到队尾', 'Append')} click={() => action('append')}>
-                            <Icon name="append" />
+                          <Btn
+                            title={s.prefs.queuePlacement === 'insert' ? cn('下一首播放', 'Play next') : cn('追加到队尾', 'Append')}
+                            click={() => action(s.prefs.queuePlacement === 'insert' ? 'insert' : 'append')}
+                          >
+                            <Icon name={s.prefs.queuePlacement === 'insert' ? 'playNext' : 'append'} />
                           </Btn>
-                          <Btn title={cn('切换收藏', 'Toggle favorite')} click={() => action('like')}>
+                          <Btn title={allLiked ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')} click={() => action('like')}>
                             <Icon name={allLiked ? 'favorited' : 'favorite'} />
                           </Btn>
                           {!online && (
@@ -919,7 +1067,9 @@ export function Library({
                           <Btn title={cn('反选当前列表','Invert selection')} click={()=>{
                             const picked=new Set(selected)
                             choose(tracks.map((_,i)=>i).filter(i=>!picked.has(i)))
-                          }}><Icon name="reverse"/></Btn>
+                          }}>
+                            <Icon name="invertSelection" />
+                          </Btn>
                           <button className="pill" onClick={clearSelection}>
                             <Icon name="clearSelection" />
                             {cn('取消选择', 'Cancel')}
@@ -974,7 +1124,7 @@ export function Library({
                                 <Icon name="reverse" />
                                 {cn('倒序', 'Reverse')}
                               </button>
-                              <Btn title="Undo" disabled={!s.canUndo} click={() => send({ type: 'undo' })}>
+                              <Btn title={cn('撤销队列修改', 'Undo queue change')} disabled={!s.canUndo} click={() => send({ type: 'undo' })}>
                                 <Icon name="undoOrder" />
                               </Btn>
                             </>
@@ -1015,7 +1165,7 @@ export function Library({
                                 disabled={!p.sort || !!filter}
                                 click={() => set({ desc: !p.desc })}
                               >
-                                <Icon name="sort" />
+                                <Icon name={p.desc ? 'sortAscending' : 'sort'} />
                               </Btn>
                               <select
                                 value=""
@@ -1066,13 +1216,14 @@ export function Library({
                   )}
                 </Reveal>
                 {online && report && (
-                  <LookupSummary term={submitted.current} source={source} kind="music" count={results.length}
+                  <LookupSummary back={backToSearch} term={submitted.current} source={source} kind="music" count={results.length}
                     en={en} loading={retrying} original={originalOrder} failures={source === 'ALL' ? s.partial : []}
                     pending={s.partialPages} issues={report.issues} retry={retrySite}
                     sort={() => {
                       keepOrder(!originalOrder)
                       void search(submitted.current, 1, source, kind, !originalOrder)
                     }}>
+                    {filter && <button className="link" onClick={() => find('')}>{cn('清除筛选','Clear filter')} · {filter}</button>}
                     <Reveal mode="inline" className="lookup-tools">
                       {!!tracks.length && !ids.length && (<>
                         <Btn title={cn('播放全部', 'Play all')} click={() => play(0)}>
@@ -1090,14 +1241,31 @@ export function Library({
                 )}
                 <Reveal>
                   {online && message && (
-                    <span className="search-status" role="status">
-                      {message}
-                      {!retrying && (!report || (source !== 'ALL' && !!report.failed.length)) && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
-                    </span>
+                    <div className="search-feedback">
+                      {!report && <ResultBack back={backToSearch} en={en} />}
+                      <span className="search-status" role="status">
+                        {message}
+                        {!retrying && (!report || ((source !== 'ALL' || (guiding && guide.active && !report.responded)) && !!report.failed.length)) && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
+                      </span>
+                    </div>
                   )}
                 </Reveal>
+                {playerHint}
+                {showHint && <TrackHint
+                  guide={guide} en={en} s={s} online={online} track={guidedTrack}
+                  row={guideRow}
+                  filtered={targetHidden} clear={() => find('')} locate={() => locate(highlighted)}
+                  play={() => { if (highlighted >= 0) play(highlighted) }}
+                  blocked={online && !guidedTrack ? tracks[0]?.t : undefined}
+                  locked={online && !!report && Object.values(report.issues).includes('restricted')}
+                  replaceQueue={queueWarning} searching={retrying}
+                />}
                 {!tracks.length ? (
-                  online ? null : (
+                  online ? null : invite ? (
+                    <div className="empty qs-empty">
+                      <StartCard s={s} en={en} guide={guide} open={() => open('guide')} />
+                    </div>
+                  ) : (
                     <div className="empty">
                       <div className="discArt">
                         <div>
@@ -1122,8 +1290,15 @@ export function Library({
                       {songList && !filter && (
                         <>
                           <div className="row">{add}</div>
-                          <button className="link" onClick={() => open('guide')}><ActionBookOpen size={15} aria-hidden="true" className="action-symbol" />
-                            {cn('首次使用指南', 'Quick start')}
+                          <button
+                            className="guide-launch"
+                            onClick={() => open('guide')}
+                            aria-label={cn('首次使用指南', 'Quick start')}
+                          >
+                            <ActionBookOpen aria-hidden="true" />
+                            <strong>{cn('首次使用指南', 'Quick start')}</strong>
+                            <small>{cn('3 步学会播放和看歌词', 'Play music and find lyrics in 3 steps')}</small>
+                            <ChevronRight aria-hidden="true" />
                           </button>
                         </>
                       )}
@@ -1150,6 +1325,12 @@ export function Library({
                               data-plays={showPlays || undefined}
                               data-track={t.title}
                               data-row={i}
+                              data-guide-track={i === highlighted || undefined}
+                              ref={i === highlighted ? setGuideRow : undefined}
+                              role={i === highlighted ? 'group' : undefined}
+                              aria-label={i === highlighted ? t.title || cn('未命名曲目', 'Untitled track') : undefined}
+                              aria-describedby={i === highlighted ? 'qs-row' : undefined}
+                              aria-keyshortcuts={i === highlighted ? 'Enter' : undefined}
                               aria-current={on ? 'true' : undefined}
                               style={{ transform: 'translateY(' + item.start + 'px)', height: item.size }}
                               tabIndex={0}
@@ -1264,6 +1445,7 @@ export function Library({
                               <TrackCells
                                 s={s} send={send} en={en} track={t} index={i}
                                 current={on} selected={chosen.includes(i)} liked={liked.has(t.id)}
+                                guided={i === highlighted}
                                 play={() => play(i)} external={online && !canPlay(t)}
                                 navigate={online ? (target) => {
                                   rememberRow(i)
@@ -1336,10 +1518,11 @@ export function Library({
           </button>
           <button role="menuitem" onClick={() => action('like')}>
             <Icon name={allLiked ? 'favorited' : 'favorite'} />
-            {cn('切换收藏', 'Toggle favorite')}
+            {allLiked ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')}
           </button>
           <button role="menuitem" onClick={()=>choose(tracks.map((_,i)=>i))}>
-            <Icon name="playList"/>{cn('全选当前列表','Select all visible tracks')}
+            <Icon name="selectAll" />
+            {cn('全选当前列表', 'Select all visible tracks')}
           </button>
           <ResourceMenu item={tracks[menu.i].t} en={en}/>
           {s.lists.length > 2 && (
@@ -1358,7 +1541,7 @@ export function Library({
               role="menuitem"
               onClick={() => edit(selected.map((i) => tracks[i].t).filter((t) => !t.source && !t.video))}
             >
-              <Icon name="edit" />
+              <Icon name="editTags" />
               {cn('编辑文件标签', 'Edit file tags')}
             </button>
           )}
@@ -1415,7 +1598,7 @@ export function Library({
                             ? 'videoParts'
                             : kind === 'songVideosId'
                               ? 'relatedVideos'
-                              : 'related'
+                              : 'relatedItems'
                         }
                       />
                       <span>{name}</span>
@@ -1423,10 +1606,11 @@ export function Library({
                   ) : null
                 })}
               {canComment(tracks[menu.i].t) && (
-                <button role="menuitem" onClick={() => setComments(tracks[menu.i].t)}>
-                  <Icon name="comment" />
-                  {cn(tracks[menu.i].t.video ? '视频评论' : '歌曲评论', 'Comments')}
-                </button>
+                <CommentMenuItem
+                  target={tracks[menu.i].t}
+                  label={cn(tracks[menu.i].t.video ? '视频评论' : '歌曲评论', 'Comments')}
+                  onClick={() => setComments(tracks[menu.i].t)}
+                />
               )}
               {tracks[menu.i].t.source && (
                 <button
@@ -1482,7 +1666,7 @@ export function Library({
           )}
           {localSelection && !tracks[menu.i].t.source && (
             <button role="menuitem" onClick={() => send({ type: 'refreshTracks', items: ids })}>
-              <Icon name="refresh" />
+              <Icon name="reloadTags" />
               {cn('重新读取标签', 'Reload tags')}
             </button>
           )}

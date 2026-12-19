@@ -174,7 +174,12 @@ export async function testComponents({ app, w, send, read, snap, click }) {
   console.log('PASS EQ graph, pointer capture and rollback, keyboard controls, stepper and hold')
 
   await click('歌词选项')
-  await $('.popup-menu').getByText('歌词样式').click()
+  const lyricsStyle = $('.popup-menu').getByRole('menuitem', { name: '歌词样式' })
+  assert.ok(await lyricsStyle.getAttribute('aria-description'))
+  await lyricsStyle.hover()
+  await w.waitForTimeout(650)
+  assert.ok(await $('.control-hint').evaluate((el) => el.hidden), 'menu commands must not show tooltips')
+  await lyricsStyle.click()
   const field = $('.clear-field input').first()
   await field.fill('abc')
   await field.press('Escape')

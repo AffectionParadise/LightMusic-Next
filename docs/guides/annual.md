@@ -4,6 +4,8 @@
 
 打开 **我的音乐 → 听歌报告**。默认显示今年的统计。切换时间范围后，封面、趋势、榜单、沉浸回顾和导出海报会使用同一段记录。
 
+入口默认显示，可在 **设置 → 外观 → 侧栏与快捷入口** 中关闭「听歌报告」。隐藏入口会保留统计和历史记录。
+
 ![听歌报告的示例数据，唱片下方是季度对比和曲目足迹](../screenshots/annual.png)
 
 *界面和海报使用[自动化用例](../../tests/e2e/annual.mjs)生成的虚构曲目与模拟统计。应用内只显示当前资料目录中的记录。*
@@ -87,11 +89,13 @@
 ## 管理本机记录
 
 - **第一次打开没有数字**　旧版播放历史只有去重后的曲目编号，缺少收听日期与时长。播放一首音频后重新打开报告即可查看新记录。播放期间报告会定期刷新。
-- **调整最近播放数量**　在 **设置 → 本地音乐 → 历史** 调整上限。大于零时，上限只控制最近列表长度。较早的曲目从列表自动退出后仍保留累计时长。
+- **调整最近播放数量**　在 **设置 → 本地曲库 → 历史** 调整上限。大于零时，上限只控制最近列表长度。较早的曲目从列表自动退出后仍保留累计时长。
 - **删除记录**　从播放历史手动移除曲目，会同步删除该曲的收听记录。点报告标题旁的问号，可确认清空播放历史和所有年份的报告。已有听歌统计时，将历史上限设为零会先请求确认。确认后清空并停用两项记录。恢复正值后，从下一次开始播放时重新累计。
 - **更换电脑**　退出应用后按[迁移指南](backup.md)复制整个资料目录。统计按曲目、日期、时段汇总在 `library.json` 中。歌单 JSON 不含听歌统计。以前的备份和已经导出的海报需要单独管理。
 
 ## Listening report
+
+To hide the shortcut, turn off **Listening report** under **Settings → Appearance → Sidebar & shortcuts**. Hiding it keeps your listening history and statistics.
 
 Choose **Library → Listening report**. Select a day, week, month, quarter, year, all time or a custom range. Weeks begin on Monday. Click the date between the arrows to open the picker. Choose **Custom** to open the calendar without changing your report. Pick the endpoints in either order or choose the last 7, 30 or 90 days, then click **Apply**. The range includes both dates. Press Esc to discard edits. Use the arrow keys to move and Page Up or Page Down to turn pages. Under Day, Week or Month, the pencil lets you type a date or month. Press Enter to jump to it. The previous period is the preceding calendar period or an equally long custom range. A period still in progress only contains time already recorded. Click a chart bar to find and replay its top track. **Tracks** and **Artists** rank up to ten entries by listening time. **Play top tracks** queues available songs.
 

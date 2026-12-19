@@ -1,0 +1,200 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { empty } from '../../src/shared/model'
+import { islandSnapshot } from '../../src/shared/island'
+import { mediaLyrics } from '../../src/services/lyrics/songLyrics'
+import {
+  islandMedia,
+  position,
+  provider,
+  timeline,
+  type LyricsLookup
+} from '../../src/main/windows/islandMedia'
+import type { MediaReport, MediaTrack } from '../../src/main/integrations/windowsMedia'
+
+const song: MediaTrack = {
+  id: 1,
+  revision: 1,
+  title: '晚风来信',
+  artist: '林屿',
+  album: '山海之间',
+  position: 12,
+  duration: 60,
+  rate: 1,
+  updated: 1000,
+  playing: false,
+  toggle: true,
+  seek: true,
+  previous: false,
+  next: true
+}
+const players = [
+  { id: 1, name: 'cloudmusic.exe' },
+  { id: 2, name: 'QQMusic.exe' }
+]
+const base = islandSnapshot(empty())
+const lyric = '[00:01]第一句\n[00:12]第二句'
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+function fixture(lookup: LyricsLookup = async () => undefined) {
+  vi.useFakeTimers()
+  const changed = vi.fn(),
+    tick = vi.fn(),
+    request = vi.fn(),
+    close = vi.fn()
+  let publish!: (report?: MediaReport) => void
+  const channel = islandMedia(lookup, changed, tick, (receive) => {
+    publish = receive
+    return { request, close }
+  })
+  return { channel, publish, changed, tick, request, close, view: () => channel.snapshot(base) }
+}
+
+it('uses the provider clock, respects playback speed, pauses, seeks and the last frame', () => {
+  const first = timeline({ ...song, playing: true, rate: 1.5 }, 2000)
+  expect(position(first, 3000)).toBe(15)
+  const paused = timeline(song, 3000, first)
+  expect(position(paused, 6000)).toBe(15)
+  const resumed = timeline({ ...song, playing: true }, 6000, paused)
+  expect(position(resumed, 6500)).toBe(15.5)
+  const seek = timeline({ ...song, position: 1, updated: 7000, playing: true }, 7000, resumed)
+  expect(position(seek, 8000)).toBe(2)
+  expect(position(seek, 90000)).toBe(60)
+})
+
+it('pins a player, guards transport capabilities and clears state on disconnect', () => {
+  const { channel, publish, view, request, close, tick } = fixture()
+  expect(provider('NetEase.CloudMusic_123!App')).toBe('NC')
+  expect(provider('Tencent.QQMusic')).toBe('QQ')
+  expect(provider('other.exe')).toBe('auto')
+  publish({ players, track: song, cover: 'iVBORw0KGgo=' })
+  expect(view()).toMatchObject({
+    media: { online: false, player: { name: '网易云音乐' } },
+    track: { cover: 'data:image/png;base64,iVBORw0KGgo=' }
+  })
+  const first = channel.session
+  expect(first).toBeLessThan(0)
+  for (const x of [NaN, -1, Infinity, 61, undefined]) channel.act('seek', x)
+  channel.act('previous')
+  channel.act('like')
+  channel.act('mute')
+  channel.select(99)
+  expect(request).not.toHaveBeenCalled()
+  channel.act('seek', 38)
+  expect(request).toHaveBeenCalledWith({ action: 'seek', revision: 1, pin: 0, time: 38 })
+  channel.select(2)
+  expect(channel.session).not.toBe(first)
+  expect(view().track).toBeUndefined()
+  publish({ players, track: song })
+  expect(view().available).toBe(false)
+  publish({
+    players,
+    track: { ...song, id: 2, playing: true, revision: 2 },
+    cover: Buffer.from('<svg/>').toString('base64')
+  })
+  expect(view().track?.cover).toBeUndefined()
+  expect(view().media?.player?.name).toBe('QQ 音乐')
+  vi.advanceTimersByTime(220)
+  expect(tick).toHaveBeenCalledTimes(2)
+  channel.act('next')
+  expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'next', revision: 2, pin: 2 }))
+  publish({ players: [] })
+  expect(view()).toMatchObject({
+    track: undefined,
+    playing: false,
+    available: false,
+    media: { pin: 2, status: 'waiting' }
+  })
+  publish()
+  expect(view().media?.status).toBe('unavailable')
+  channel.close()
+  expect(close).toHaveBeenCalledOnce()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('shows a rejected command briefly and cancels its notice when the session changes', () => {
+  const { channel, publish, view } = fixture()
+  publish({ players, track: song })
+  publish({ players, track: song, accepted: false })
+  expect(view().media?.status).toBe('rejected')
+  publish({ players, track: song })
+  expect(view().media?.status).toBe('rejected')
+  vi.advanceTimersByTime(2500)
+  expect(view().media?.status).toBe('connected')
+  publish({ players, track: song, accepted: false })
+  publish({ players: [] })
+  vi.advanceTimersByTime(2500)
+  expect(view().media?.status).toBe('waiting')
+  channel.close()
+})
+
+it('drops late lyrics, keeps the current artwork across polls and never uses an absent timeline', async () => {
+  let finish!: (data: { lyric: string }) => void
+  const lookup = vi
+    .fn<LyricsLookup>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    .mockResolvedValue({ lyric, translation: '[00:12]Translation' })
+  const { channel, publish, view, changed } = fixture(lookup)
+  publish({ players, track: song, cover: 'iVBORw0KGgo=' })
+  await vi.advanceTimersByTimeAsync(301)
+  expect(lookup).toHaveBeenCalledWith(song, false, 'NC', expect.any(AbortSignal))
+  changed.mockClear()
+  publish({ players, track: song })
+  expect(changed).not.toHaveBeenCalled()
+  expect(view().track?.cover).toBeTruthy()
+  const next = { ...song, title: '下一首', revision: 2, updated: 2000 }
+  publish({ players, track: next })
+  expect(lookup.mock.calls[0][3].aborted).toBe(true)
+  expect(view().track?.cover).toBeUndefined()
+  channel.act('online')
+  await vi.advanceTimersByTimeAsync(301)
+  expect(lookup).toHaveBeenLastCalledWith(next, true, 'NC', expect.any(AbortSignal))
+  finish({ lyric: '[00:12]旧歌' })
+  await vi.advanceTimersByTimeAsync(1)
+  expect(view().lines[1]).toMatchObject({ text: '第二句', time: 12, sub: 'Translation' })
+  publish({ players, track: { ...next, updated: 0 } })
+  expect(view()).toMatchObject({ lines: [], duration: 0, media: { seek: false } })
+  channel.close()
+})
+
+it('holds the old timeline across partial song changes and accepts artwork arriving later', () => {
+  const { channel, publish, view } = fixture()
+  publish({ players, track: song, cover: 'iVBORw0KGgo=' })
+  const next = { ...song, revision: 2, title: 'New song' }
+  publish({ players, track: next })
+  publish({ players, track: next })
+  expect(view()).toMatchObject({ time: 0, duration: 0, loadingLyrics: false, track: { cover: undefined } })
+  const synced = { ...next, position: 3, updated: 3000 }
+  publish({ players, track: synced })
+  expect(view()).toMatchObject({ time: 3, duration: 60, loadingLyrics: true })
+  const session = channel.session
+  publish({ players, track: synced, cover: '/9j/' })
+  expect(view().track?.cover).toBe('data:image/jpeg;base64,/9j/')
+  publish({ players, track: synced, cover: null })
+  expect(view().track?.cover).toBeUndefined()
+  expect(channel.session).toBe(session)
+  channel.close()
+})
+
+it('requires explicit online matching, excludes unsafe queries and checks recording identity', async () => {
+  const signal = new AbortController().signal
+  const valid = { ...song, id: 't', source: 'NC', format: '', remote: {} }
+  const services = {
+    search: vi.fn(async () => [{ ...valid, duration: 110 }, valid]),
+    lyrics: vi.fn(async () => ({ lyric }))
+  }
+  const resolve = (title: string, online: boolean) =>
+    mediaLyrics({ ...song, title }, {}, online, 'NC', signal, services)
+  await resolve(song.title, false)
+  await resolve('C:\\Private\\song.mp3', true)
+  expect(services.search).not.toHaveBeenCalled()
+  expect(await resolve(song.title, true)).toMatchObject({ lyric })
+  expect(services.search).toHaveBeenCalledWith('晚风来信 林屿', 'NC', 1, expect.any(AbortSignal))
+  expect(services.lyrics).toHaveBeenCalledWith(valid, expect.any(AbortSignal))
+})

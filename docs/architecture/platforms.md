@@ -6,11 +6,11 @@
 
 | 平台 | x64 | ARM64 | 启动与数据目录 |
 | --- | --- | --- | --- |
-| Windows | `win-x64.zip` | `win-arm64.zip` | 完整解压后运行 `LightMusic.exe`。便携包优先写入程序旁的 `LightMusic Data`，目录不可写时使用 `%APPDATA%\LightMusic-Next`。 |
+| Windows | `win-x64.exe` | `win-arm64.exe` | 运行当前用户的安装向导。资料在 `%APPDATA%\LightMusic-Next`。首次从便携版迁移请先[备份](../guides/backup.md)。 |
 | macOS | `mac-x64.tar.gz` | `mac-arm64.tar.gz` | Intel 选 x64，Apple Silicon 选 ARM64。解压后将 `LightMusic.app` 放入可写的应用目录。资料在 `~/Library/Application Support/LightMusic-Next`。 |
 | Linux | `linux-x64.tar.gz` | `linux-arm64.tar.gz` | 用 `tar -xzf` 解压后运行 `./LightMusic/lightmusic`。资料在 `$XDG_CONFIG_HOME/LightMusic-Next`，默认 `~/.config/LightMusic-Next`。 |
 
-表中列出文件名末尾的系统与架构。0.21.0 的应用包保留 `LightMusic-Electron-` 前缀，以便旧客户端直接升级。本地构建文件和源码包使用 `LightMusic-Next-` 前缀。以所选版本在 **Assets** 中的完整文件名为准。只需下载一个匹配的程序包和校验文件。源码压缩包供构建或审阅使用。
+表中列出文件名末尾的系统与架构，发行包统一使用 `LightMusic-Next-` 前缀。以所选版本在 **Assets** 中的完整文件名为准。只需下载一个匹配的程序包和校验文件。源码压缩包供构建或审阅使用。
 
 ## 系统差异
 
@@ -27,7 +27,7 @@ Windows 使用 `Get-FileHash`，macOS 使用 `shasum -a 256`，Linux 使用 `sha
 
 ## Windows x64 历史目录清理
 
-在 Windows x64 上执行 `npm ci`，随后执行 `npm run dist:win`、`npm run smoke:packaged` 和 `node scripts/source.mjs`。输出位于 dist 根目录。构建用的 win-unpacked 目录不适合存储个人曲库，请将应用解压到独立目录使用。
+在 Windows x64 上执行 `npm ci`，随后执行 `npm run dist:win`、`npm run smoke:packaged` 和 `node scripts/source.mjs`。输出位于 dist 根目录。构建用的 win-unpacked 目录不适合存储个人曲库，请运行 EXE 安装包。
 
 - 用 PowerShell 7 运行 `./tests/integration/clean-dist.ps1`，可以在临时项目验证版本、预览、校验、用户数据与目录链接保护。
 - `npm run clean:preview` 只列出可清理版本和大小。`npm run clean:dist` 执行清理。Windows 打包成功后会运行[版本保留脚本](../../scripts/retain.mjs)。
@@ -36,4 +36,4 @@ Windows 使用 `Get-FileHash`，macOS 使用 `shasum -a 256`，Linux 使用 `sha
 
 ## 复核发行版
 
-在下载目录中运行 `Get-FileHash .\LightMusic-Electron-win-x64.zip -Algorithm SHA256`，和同一 Release 的 .sha256 文件比较。GitHub 构建与本机构建可能因文件时间和压缩工具不同而产生不同哈希。更新签名只对应发布的那一份 ZIP。
+在下载目录中运行 `Get-FileHash .\LightMusic-Next-win-x64.exe -Algorithm SHA256`，和同一 Release 的 .sha256 文件比较。GitHub 构建与本机构建可能因文件时间和压缩工具不同而产生不同哈希。更新签名只对应发布的那一份安装包。

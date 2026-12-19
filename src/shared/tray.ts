@@ -8,6 +8,8 @@ export type TrayView = {
   available: boolean
   liked: boolean
   mini: boolean
+  island: boolean
+  wallpaperMode?: boolean
   desktop: boolean
   locked: boolean
   uiFont?: string
@@ -29,6 +31,8 @@ export const trayActions = [
   'next',
   'like',
   'mini',
+  'island',
+  'wallpaperMode',
   'desktop',
   'lock',
   'recenter',

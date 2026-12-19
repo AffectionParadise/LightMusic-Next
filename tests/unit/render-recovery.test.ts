@@ -32,6 +32,49 @@ it('retries an occupied output with backoff, without starting a second session',
   stop()
 })
 
+it('resumes a frozen output even if Chromium suspends it without settling the promise', async () => {
+  const { clock, stop } = fixture()
+  clock.suspend.mockImplementationOnce(() => {
+    clock.state = 'suspended'
+    clock.dispatchEvent(new Event('statechange'))
+    return new Promise<void>(() => {})
+  })
+  await vi.advanceTimersByTimeAsync(3100)
+  expect(clock.resume).toHaveBeenCalledOnce()
+  expect(clock.state).toBe('running')
+  stop()
+})
+
+it('retries an unresolved resume at startup and starts the still-current media', async () => {
+  const { state, clock, media, play, stop } = fixture()
+  state.started = false
+  media.paused = true
+  clock.state = 'suspended'
+  clock.resume.mockImplementationOnce(() => new Promise<void>(() => {}))
+  clock.dispatchEvent(new Event('statechange'))
+  await vi.advanceTimersByTimeAsync(2500)
+  expect(clock.resume).toHaveBeenCalledTimes(2)
+  expect(play).toHaveBeenCalledOnce()
+  stop()
+})
+
+it('releases the recovery slot after a stalled operation without reviving an old session', async () => {
+  const { clock, media, state, play, stop } = fixture()
+  let release!: () => void
+  clock.resume.mockImplementationOnce(() => new Promise<void>(resolve => { release = resolve }))
+  clock.state = 'suspended'
+  clock.dispatchEvent(new Event('statechange'))
+  state.session++
+  media.paused = true
+  await vi.advanceTimersByTimeAsync(2500)
+  expect(clock.state).toBe('running')
+  expect(play).toHaveBeenCalledOnce()
+  release()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(play).toHaveBeenCalledOnce()
+  stop()
+})
+
 it.each(['seek', 'pause', 'switch', 'route', 'close'])('cancels stale clock recovery on %s', async (why) => {
   const { clock, media, state, stop, play } = fixture()
   let resolve!: () => void

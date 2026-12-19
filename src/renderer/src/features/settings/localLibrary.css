@@ -1,0 +1,213 @@
+.pref-page[data-page='local'] {
+  container: local-library / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.library-overview,
+.library-folder,
+.library-match {
+  border-radius: 14px;
+  margin: 10px 0;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--hover) 84%, transparent);
+  border: 1px solid var(--line);
+}
+.library-overview {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 12%, transparent), var(--hover));
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 15px;
+}
+.library-overview > svg,
+.library-folder-head > svg {
+  color: var(--accent);
+  flex: none;
+}
+.library-overview strong {
+  font-size: 17px;
+  font-weight: 630;
+}
+.library-overview p,
+.library-folder p,
+.library-match p,
+.library-buttons small,
+.library-editor li,
+.library-progress {
+  margin: 4px 0 0;
+  line-height: 1.6;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.library-buttons,
+.library-folder-head,
+.library-excluded,
+.library-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.library-buttons {
+  margin: 10px 0 2px;
+  justify-content: flex-end;
+}
+.library-buttons .pill,
+.library-match .pill,
+.library-excluded .pill {
+  min-height: 30px;
+  font-size: 12px;
+  padding-inline: 12px;
+  white-space: normal;
+}
+.library-folder-head strong {
+  flex: 1;
+  min-width: 64px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-size: 14px;
+}
+.library-folder-head .library-watch {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+}
+.library-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.library-state::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.library-state:is([data-state='watching'], [data-state='scanning'])::before {
+  background: #30bc91;
+}
+.library-state:is([data-state='offline'], [data-state='error'])::before {
+  background: #f0a748;
+}
+.library-buttons .library-rules-button,
+.library-buttons small {
+  margin-right: auto;
+}
+.library-rules-button svg:last-child {
+  transition: transform 0.2s ease;
+}
+.library-rules-button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.library-editor {
+  padding-top: 8px;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.library-editor textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 94px;
+  max-height: 240px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--hover);
+  color: inherit;
+  font:
+    13px/1.55 Consolas,
+    monospace;
+  margin-top: 8px;
+}
+.library-editor textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.library-editor ul {
+  padding: 0 0 0 18px;
+  max-height: 132px;
+  overflow: auto;
+}
+.library-editor .setting-line {
+  flex-wrap: wrap;
+}
+.library-excluded {
+  font-size: 13px;
+  padding-block: 6px;
+}
+.library-excluded span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.library-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 26px;
+}
+.library-match {
+  padding-block: 4px;
+}
+.library-progress {
+  justify-content: space-between;
+  padding-block: 8px;
+}
+.library-progress progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+.pref-page[data-page='local'] .library-feedback {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--hover);
+  font-size: 12px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+@container local-library (max-width:520px) {
+  .library-overview,
+  .library-folder,
+  .library-match {
+    padding-inline: 11px;
+  }
+  .library-buttons {
+    gap: 6px;
+  }
+  .library-buttons .pill {
+    padding-inline: 9px;
+  }
+  .library-fields {
+    column-gap: 16px;
+  }
+  .library-overview strong {
+    font-size: 15px;
+  }
+  .library-folder-head {
+    gap: 6px;
+  }
+}
+@container local-library (max-width:400px) {
+  .library-fields {
+    grid-template-columns: 1fr;
+  }
+  .library-overview {
+    grid-template-columns: auto 1fr;
+  }
+  .library-overview .pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .library-match .setting-line {
+    flex-wrap: wrap;
+  }
+}

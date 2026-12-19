@@ -1,0 +1,742 @@
+.backdrop.media-layer {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.dialog.media-hub {
+  container-type: inline-size;
+  width: min(850px, 94%);
+  height: min(558px, 91%);
+  max-height: 94vh;
+  padding: 0;
+  font-size: 14px;
+  text-align: left;
+  background: color-mix(in srgb, var(--base) 60%, var(--panel));
+  --hub-rule: color-mix(in srgb, var(--fg) 10%, transparent);
+  --hub-pad: clamp(16px, 3.3cqi, 28px);
+}
+.media-hub
+  :is(.hub-header, .hub-bar, .hub-buttons, .hub-action, .hub-input, .hub-entry, .hub-notice, .hub-summary) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.media-hub :is(.hub-header, .hub-notice, .hub-bar, .hub-summary, .hub-buttons) {
+  flex: none;
+}
+.media-hub :is(.hub-header, .hub-notice) {
+  padding: 0 var(--hub-pad);
+  border-bottom: 1px solid var(--hub-rule);
+}
+.media-hub .hub-header {
+  min-height: 68px;
+  gap: 22px;
+}
+.media-hub .hub-header h2,
+.hub-poster strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.media-hub .hub-header h2 {
+  margin-right: auto;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.hub-header h2 svg,
+.hub-input:focus-within > svg,
+.hub-setting > svg,
+.hub-transfer svg {
+  color: var(--accent);
+}
+.hub-nav {
+  align-self: stretch;
+  display: flex;
+  gap: 14px;
+}
+.media-hub .hub-nav button {
+  padding: 0 6px;
+  position: relative;
+  color: var(--muted);
+  font-weight: 500;
+  gap: 7px;
+}
+.media-hub .hub-nav button:is([aria-pressed='true'], :enabled:hover) {
+  color: var(--accent);
+}
+.hub-nav button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 6px 0;
+  background: currentColor;
+  border-radius: 4px;
+  height: 3px;
+}
+.media-hub :is(button, .hub-input) svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+.media-hub .hub-header .btn {
+  margin-right: -8px;
+}
+.media-hub .hub-header .btn svg {
+  width: 20px;
+  height: 20px;
+}
+.media-hub .hub-notice {
+  padding-block: 6px;
+  font-size: 13px;
+  background: var(--hover);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.hub-notice[role='alert'] {
+  color: var(--danger);
+}
+.hub-notice button {
+  margin-left: auto;
+  min-width: 28px;
+  min-height: 26px;
+}
+.hub-spinner {
+  animation: hub-spin 1s linear infinite;
+}
+@keyframes hub-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.media-hub .hub-buttons {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.media-hub .hub-action {
+  display: inline-flex;
+  min-height: 36px;
+  padding: 7px 14px;
+  flex: none;
+  max-width: 100%;
+  border-radius: 9px;
+  background: var(--hover);
+  font-size: 13px;
+  gap: 7px;
+}
+.media-hub .hub-action.quiet {
+  background: none;
+  color: var(--muted);
+}
+.media-hub .hub-action:not(.strong):is(:enabled:hover, [aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--selected);
+}
+.media-hub .hub-action.strong {
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 600;
+  transition: box-shadow 150ms;
+}
+.media-hub .hub-action.strong:enabled:hover {
+  box-shadow: 0 0 0 3px var(--selected);
+}
+.media-hub .hub-action.strong:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: -4px;
+}
+.media-hub :is(.hub-intro, .hub-page, .hub-tracks, .podcast-feeds) {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.hub-intro {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 39% minmax(0, 1fr);
+  padding: var(--hub-pad);
+  gap: 5cqi;
+}
+.hub-poster {
+  position: relative;
+  border-radius: 15px;
+  overflow: hidden;
+  color: #fff;
+  min-height: 354px;
+  background: #24194a;
+}
+.hub-poster > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.hub-poster > div {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 46px 24px 24px;
+  background: linear-gradient(transparent, #0a091557);
+  color: #ffffffdc;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.hub-poster strong {
+  font-size: 17px;
+  margin-bottom: 5px;
+  color: white;
+}
+.hub-form {
+  align-self: center;
+  padding: 12px 2cqi 12px 0;
+}
+.media-hub h3 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.4;
+}
+.media-hub .hub-form h3 {
+  font-size: 24px;
+  letter-spacing: 0.01em;
+}
+.hub-form h3 + p,
+.hub-page > h3 + p {
+  margin-top: 8px;
+}
+.hub-form form {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+.hub-form .hub-buttons {
+  margin-top: 14px;
+}
+.media-hub .hub-form form > .hub-action {
+  margin-top: 4px;
+  min-height: 43px;
+  font-size: 15px;
+}
+.media-hub label.hub-field,
+.media-hub label.hub-remember {
+  min-height: 0;
+  font-size: 13px;
+  justify-content: flex-start;
+  border: none;
+  cursor: pointer;
+}
+.media-hub label.hub-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-weight: 600;
+  cursor: text;
+}
+.media-hub label.hub-remember {
+  gap: 10px;
+  color: var(--muted);
+}
+.media-hub .hub-input {
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 9px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--base) 80%, transparent);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 400;
+}
+.media-hub .hub-input:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--selected);
+}
+.media-hub .hub-input input {
+  width: 100%;
+  flex: 1;
+  padding: 0;
+  min-height: 36px;
+  color: var(--fg);
+  outline: none;
+}
+.media-hub .hub-field input {
+  min-height: 42px;
+}
+.media-hub .hub-input input::placeholder {
+  color: var(--muted);
+}
+.hub-input input::-webkit-search-cancel-button {
+  display: none;
+}
+.hub-input button {
+  padding: 4px;
+  margin-right: -6px;
+}
+.media-hub .hub-help {
+  font-size: 13px;
+  margin-top: -7px;
+}
+.hub-help svg,
+.hub-copy p svg {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.hub-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  text-align: center;
+  gap: 10px;
+  padding: 32px 14px;
+  overflow: auto;
+}
+.hub-empty > svg {
+  color: var(--accent);
+  margin-bottom: 4px;
+  flex: none;
+}
+.media-hub .hub-empty h3 {
+  color: var(--fg);
+  font-size: 17px;
+}
+.hub-empty .hub-action {
+  margin-top: 8px;
+}
+.media-hub .podcast-welcome h3 {
+  font-size: 21px;
+}
+.podcast-welcome p {
+  max-width: 31em;
+  text-wrap: balance;
+}
+.media-hub .podcast-welcome .hub-action {
+  min-height: 42px;
+  padding-inline: 20px;
+  margin-top: 14px;
+  font-size: 14px;
+  border-radius: 11px;
+}
+.podcast-art {
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin: 4px 0 16px;
+  width: min(100%, 246px);
+  height: clamp(82px, 16vh, 118px);
+  flex: none;
+}
+.podcast-art > svg,
+.podcast-art span {
+  grid-area: 1 / 1;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 18%;
+  box-shadow:
+    0 8px 24px #0b102630,
+    inset 0 0 0 1px #ffffff26;
+}
+.podcast-art > svg {
+  position: absolute;
+  width: auto;
+  overflow: hidden;
+}
+.podcast-art span {
+  height: 74%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(145deg, #36b7ab, #0d5367);
+  transform: translate(-85%, 5%) rotate(-14deg);
+}
+.podcast-art span + span {
+  background: linear-gradient(135deg, #faad76, #bb4364);
+  transform: translate(85%, 5%) rotate(14deg);
+}
+.podcast-art span svg {
+  width: 33%;
+  height: auto;
+  stroke-width: 1.7;
+  transform: translateX(-23%);
+}
+.podcast-art span + span svg {
+  transform: translateX(23%);
+}
+.hub-browser,
+.podcast-shelf {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hub-browser {
+  flex: 1;
+  padding: var(--hub-pad) var(--hub-pad) 0;
+  overflow: auto;
+}
+.hub-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hub-copy > b {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.media-hub .hub-copy :is(p, span),
+.hub-summary {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 3px;
+  line-height: 1.55;
+}
+.hub-line {
+  display: block;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hub-tracks {
+  flex: 1 0 98px;
+  margin-inline: -10px;
+  padding: 0 10px 14px;
+  border-top: 1px solid var(--hub-rule);
+}
+.hub-entry {
+  min-height: 64px;
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--hub-rule);
+}
+.hub-entry:last-child {
+  border-bottom: 0;
+}
+.hub-entry .hub-copy > b[title] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+}
+.hub-entry .hub-action {
+  background: none;
+  color: var(--accent);
+}
+.hub-entry:hover .hub-action:not(.strong):enabled {
+  background: var(--selected);
+}
+.hub-summary {
+  justify-content: space-between;
+  margin-bottom: -6px;
+}
+.hub-summary b {
+  color: var(--fg);
+  flex: none;
+}
+.hub-server p {
+  color: var(--accent);
+}
+.hub-badge,
+.hub-cover {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 43px;
+  width: 43px;
+  border-radius: 11px;
+  background: var(--selected);
+  color: var(--accent);
+}
+.hub-entry .hub-badge {
+  color: var(--muted);
+  background: var(--hover);
+}
+.hub-entry .hub-badge svg {
+  width: 18px;
+}
+.podcast-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 31% minmax(0, 1fr);
+}
+.podcast-shelf {
+  padding: var(--hub-pad) 14px 0;
+  border-right: 1px solid var(--hub-rule);
+  background: color-mix(in srgb, var(--fg) 2.5%, transparent);
+}
+.podcast-shelf > .hub-input {
+  flex: none;
+  margin-inline: 4px;
+}
+.podcast-feeds {
+  padding-bottom: 12px;
+  margin-right: -8px;
+  padding-right: 8px;
+}
+.podcast-feeds > p {
+  padding: 6px;
+  text-align: center;
+}
+.podcast-feed {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  margin-bottom: 4px;
+  padding-right: 4px;
+}
+.podcast-feed > button:first-child {
+  flex: 1;
+  padding: 10px 4px 10px 9px;
+  text-align: left;
+  justify-content: start;
+  gap: 10px;
+}
+.podcast-feed:hover {
+  background: var(--hover);
+}
+.podcast-feed:has([aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--selected);
+}
+.podcast-feed .hub-icon {
+  color: var(--muted);
+  width: 30px;
+  height: 32px;
+  flex: none;
+}
+.podcast-feed .hub-icon:enabled:hover {
+  color: var(--danger);
+}
+.hub-cover {
+  background: radial-gradient(circle at 100% 0%, #ffffff66, transparent 72%), #6445c7;
+  color: white;
+  width: 52px;
+  height: 52px;
+}
+.hub-cover.tone-1 {
+  background-color: #0b807b;
+}
+.hub-cover.tone-2 {
+  background-color: #b04c3b;
+}
+.hub-cover.tone-3 {
+  background-color: #2859a6;
+}
+.hub-cover.tone-4 {
+  background-color: #a7396d;
+}
+.podcast-feed .hub-cover {
+  width: 35px;
+  height: 35px;
+  border-radius: 8px;
+}
+.media-hub .podcast-feed .hub-cover svg {
+  width: 20px;
+  height: 20px;
+}
+.hub-page {
+  padding: var(--hub-pad) 5cqi;
+  flex: 1;
+}
+.media-hub .hub-setting {
+  display: flex;
+  gap: 18px;
+  align-items: start;
+  border: none;
+  border-top: 1px solid var(--hub-rule);
+  padding: 24px 0 8px;
+  margin-top: 18px;
+}
+.hub-setting .hub-copy span {
+  display: block;
+}
+.hub-setting > svg {
+  width: 21px;
+  flex: none;
+}
+.hub-setting input {
+  align-self: center;
+}
+.hub-device,
+.hub-transfer button {
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  border: 1px solid var(--hub-rule);
+  border-radius: 14px;
+  padding: 22px;
+}
+.hub-device {
+  margin-top: 18px;
+}
+.hub-device .hub-buttons {
+  margin-top: 16px;
+}
+.hub-device .hub-action {
+  flex: 1 0 auto;
+}
+.hub-transfer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 24px;
+}
+.hub-transfer button {
+  flex-direction: column;
+  align-items: start;
+  text-align: left;
+  justify-content: flex-start;
+}
+.hub-transfer button:enabled:hover {
+  background: var(--selected);
+}
+.media-hub .hub-transfer svg {
+  width: 25px;
+  height: 25px;
+  margin-bottom: 10px;
+}
+.hub-transfer b {
+  font-size: 16px;
+}
+.hub-transfer span {
+  color: var(--muted);
+  line-height: 1.6;
+}
+@container (max-width: 730px) {
+  .media-hub .hub-header {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 8px;
+  }
+  .hub-nav {
+    order: 1;
+    width: 100%;
+    min-height: 44px;
+    justify-content: space-around;
+    gap: 0;
+  }
+  .hub-intro {
+    gap: 4cqi;
+    grid-template-columns: 36% minmax(0, 1fr);
+  }
+  .hub-form {
+    padding: 0;
+  }
+  .hub-form form {
+    margin-top: 16px;
+    gap: 12px;
+  }
+  .media-hub .hub-form h3 {
+    font-size: 21px;
+  }
+  .media-hub .hub-field input {
+    min-height: 38px;
+  }
+  .hub-poster > div {
+    padding: 36px 16px 16px;
+  }
+  .hub-browser {
+    gap: 12px;
+  }
+  .podcast-shelf {
+    padding-inline: 8px;
+  }
+  .podcast-feed .hub-cover {
+    display: none;
+  }
+  .media-hub .hub-action {
+    padding-inline: 10px;
+  }
+}
+@container (max-width: 600px) {
+  .hub-intro {
+    display: flex;
+    flex-direction: column;
+    padding-block: 12px;
+  }
+  .hub-form {
+    width: 100%;
+    max-width: 410px;
+  }
+  .media-hub .hub-form h3 {
+    font-size: 18px;
+  }
+  .hub-form h3 + p {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+  .hub-form form {
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .media-hub label.hub-field {
+    gap: 5px;
+  }
+  .media-hub .hub-field input {
+    min-height: 34px;
+  }
+  .media-hub .hub-form form > .hub-action {
+    margin-top: 0;
+    min-height: 36px;
+  }
+  .hub-poster {
+    order: 1;
+    min-height: auto;
+    flex: none;
+  }
+  .hub-poster > svg {
+    display: none;
+  }
+  .hub-poster > div {
+    position: static;
+    padding: 10px 16px;
+  }
+  .hub-poster strong {
+    font-size: 14px;
+  }
+  .hub-nav button svg,
+  .hub-entry .hub-badge {
+    display: none;
+  }
+  .hub-nav button {
+    font-size: 13px;
+  }
+  .hub-bar .hub-cover {
+    display: none;
+  }
+  .hub-transfer {
+    grid-template-columns: 1fr;
+  }
+  .hub-server,
+  .hub-summary,
+  .hub-page .hub-entry {
+    flex-wrap: wrap;
+  }
+  .hub-server .hub-copy {
+    min-width: 120px;
+  }
+}
+@container (max-width: 480px) {
+  .podcast-split {
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .podcast-shelf {
+    flex-direction: row;
+    border-right: none;
+    padding: 10px;
+    align-items: center;
+    gap: 8px;
+  }
+  .podcast-shelf > .hub-input {
+    max-width: 34%;
+  }
+  .podcast-feeds {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+  }
+  .podcast-feed {
+    flex: none;
+    max-width: 210px;
+    margin: 0;
+  }
+}

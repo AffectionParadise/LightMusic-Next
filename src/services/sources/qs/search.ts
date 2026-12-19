@@ -1,3 +1,4 @@
+import { sectionFields } from '../../catalogue/songSections'
 import { supplement } from '../../catalogue/songFields'
 import { parseItems } from '../../search/sourceSearch'
 import { providerPlays } from '../../../shared/playCount'
@@ -33,6 +34,15 @@ async function sodaSearchFallback(term: string, page: number, signal: AbortSigna
     )
   })
 }
+export async function trackDetail(id: string, signal: AbortSignal) {
+  const data = await get(
+    'https://beta-luna.douyin.com/luna/h5/seo_track?track_id=' + id + '&device_platform=web',
+    signal
+  )
+  const track = obj(field(data, 'seo_track', 'track'))
+  if (!signal.aborted && String(track.id) === id) return track
+}
+
 // Vehicle search returns an empty collection for many recordings. A collection
 // is not necessarily an album. Only bind a release from the exact track.
 export async function enrich(songs: Local[], signal: AbortSignal) {
@@ -43,12 +53,12 @@ export async function enrich(songs: Local[], signal: AbortSignal) {
     missing.set(id, [...(missing.get(id) || []), t])
   }
   await supplement([...missing], signal, async ([id, tracks], budget) => {
-    const data = await get(
-      'https://beta-luna.douyin.com/luna/h5/seo_track?track_id=' + id + '&device_platform=web',
-      budget
-    )
-    const track = obj(field(data, 'seo_track', 'track'))
-    if (budget.aborted || String(track.id) !== id) return
+    const track = await trackDetail(id, budget)
+    if (!track) return
+    for (const t of tracks) {
+      const parts = sectionFields('QS', track, t.duration)
+      if (t.remote && parts.length) t.remote.songSections = parts
+    }
     const artists = credits(track.artists)
     if (artists.some((artist) => /^[1-9]\d{0,23}$/.test(artist.id)))
       for (const t of tracks) {

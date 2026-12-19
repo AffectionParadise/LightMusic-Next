@@ -1,3 +1,6 @@
+import { sectionFields } from '../../catalogue/songSections'
+import { obj, rowsOf } from '../../media/remote'
+import { request } from '../../search/sourceSearch'
 import { hints } from './hints'
 import { browse, albumFields } from './browse'
 import { search, decode } from './search'
@@ -6,6 +9,20 @@ import { media } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  async songSections(track, signal) {
+    const hash = String(track.remote?.hash || '').toUpperCase()
+    if (!/^[A-F0-9]{32}$/.test(hash)) return []
+    const data = obj(
+      await request(
+        'https://expendablekmrcdn.kugou.com/v1/audio_climax/audio?data=' +
+          encodeURIComponent(JSON.stringify([{ hash }])),
+        signal
+      )
+    )
+    if (data.status !== 1) return []
+    const climax = rowsOf(data.data).filter((row) => String(row.hash).toUpperCase() === hash)
+    return sectionFields('KG', { climax }, track.duration)
+  },
   hints,
   albumFields,
   search,

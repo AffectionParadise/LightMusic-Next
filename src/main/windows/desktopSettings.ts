@@ -1,0 +1,358 @@
+import { displayPartition } from './displaySession'
+import { app, BrowserWindow, screen } from 'electron'
+import { active, empty, type State, type Prefs, type Clock } from '../../shared/model'
+import { graphicsDefaults } from '../../shared/graphics'
+import {
+  displayKey,
+  fitZoom,
+  selectDisplay,
+  type Windowing,
+  type DesktopDisplay
+} from '../../shared/desktop'
+import { backgroundTest, present, testWindowOptions } from './testWindow'
+import { placeOnDesktop } from './wallpaperLayer'
+
+const mac = process.platform === 'darwin'
+const win = process.platform === 'win32'
+const stageKeys: (keyof Prefs)[] = [
+  ...(Object.keys(graphicsDefaults) as (keyof typeof graphicsDefaults)[]),
+  'language',
+  'theme',
+  'uiFont',
+  'lyricFont',
+  'style',
+  'speed',
+  'offset',
+  'foliaProfiles',
+  'foliaColor',
+  'tuneCharacter',
+  'tuneScene',
+  'tuneKeywordColors',
+  'tuneKeywords',
+  'reduce',
+  'powerSave',
+  'readable',
+  'blur',
+  'shade',
+  'appearanceMode',
+  'followOS',
+  'blendCover',
+  'coverAccent',
+  'translation',
+  'romaji',
+  'furigana',
+  'wallpaperStyle',
+  'wallpaperShade',
+  'wallpaperIdle'
+]
+// Allowlist the current stage, excluding file paths, source URLs, history and network settings.
+export function stageState(s: State) {
+  const stage = empty()
+  const song = active(s)
+  if (song) {
+    const { title, artist, album, duration, format, cover, video } = song
+    stage.current = 'stage'
+    const id = 'song-' + s.session
+    stage.tracks[id] = { id, title, artist, album, duration, format, cover, video }
+    stage.queue = [{ id, key: 'stage' }]
+  }
+  for (const key of stageKeys) Reflect.set(stage.prefs, key, s.prefs[key])
+  const { session, time, duration, playing, lines, scenes, dark, wallpaper, lyricGraphic } = s
+  const themes = s.themes.filter((t) => t.id === s.prefs.theme)
+  return Object.assign(stage, {
+    session,
+    time,
+    duration,
+    playing,
+    lines,
+    scenes,
+    dark,
+    wallpaper,
+    lyricGraphic,
+    themes
+  })
+}
+
+type Source = {
+  state: () => State
+  main: () => BrowserWindow | undefined
+  tray: () => boolean
+  notify: () => void
+  url: string
+  preload: string
+}
+
+export class DesktopSettings {
+  private stage?: BrowserWindow
+  private layerCheck?: () => boolean
+  private watchdog?: NodeJS.Timeout
+  private timer?: NodeJS.Timeout
+  private dockHidden = false
+  private status: Windowing['wallpaper'] = 'off'
+  private target = ''
+  private started = false
+  private ready = false
+  private unsupported = false
+  private appliedZoom = 100
+  private hiddenTaskbar = false
+  private nativeButtons?: boolean
+  constructor(private source: Source) {}
+
+  start() {
+    this.started = true
+    const backend = app.commandLine.getSwitchValue('ozone-platform')
+    this.unsupported =
+      !win &&
+      !mac &&
+      (process.platform !== 'linux' ||
+        backend === 'wayland' ||
+        !process.env.DISPLAY ||
+        (backend !== 'x11' &&
+          (process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY)))
+    if (this.unsupported) this.status = 'unsupported'
+    screen.on('display-added', this.schedule)
+    screen.on('display-removed', this.schedule)
+    screen.on('display-metrics-changed', this.schedule)
+    this.sync()
+  }
+  attach(w: BrowserWindow) {
+    w.on('move', this.schedule)
+    w.on('resize', this.schedule)
+    // Restoring to the same bounds need not emit a resize event.
+    w.on('restore', this.schedule)
+    w.on('show', this.schedule)
+    w.on('enter-full-screen', this.schedule)
+    w.on('leave-full-screen', this.schedule)
+    w.on('minimize', () => {
+      if (this.shouldHide()) w.hide()
+    })
+    w.webContents.on('did-finish-load', () => {
+      this.appliedZoom = Math.round(w.webContents.getZoomFactor() * 100)
+      this.sync()
+    })
+  }
+  private schedule = () => {
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => this.sync(), 110)
+  }
+  private shouldHide() {
+    const p = this.source.state().prefs
+    return this.source.tray() && (p.minimizeToTray || (!mac && p.hideTaskbarIcon))
+  }
+  minimize(w: BrowserWindow) {
+    if (this.shouldHide()) w.hide()
+    else w.minimize()
+  }
+  fullscreen(w: BrowserWindow) {
+    if (mac && w.isSimpleFullScreen()) w.setSimpleFullScreen(false)
+    else if (w.isFullScreen()) w.setFullScreen(false)
+    else if (mac && !this.source.state().prefs.nativeMacFullscreen) w.setSimpleFullScreen(true)
+    else w.setFullScreen(true)
+    this.schedule()
+  }
+  sync() {
+    const w = this.source.main()
+    if (!this.started || !w || w.isDestroyed()) return
+    const s = this.source.state(),
+      p = s.prefs,
+      tray = this.source.tray()
+    const [width, height] = w.getContentSize()
+    // Windows reports a 0 × 0 client area while minimized. Ignore transient sizes
+    // without suspending tray, screen and wallpaper updates.
+    const zoom = !w.isMinimized() && width > 0 && height > 0 ? fitZoom(p, width, height) : this.appliedZoom
+    if (zoom !== this.appliedZoom) {
+      w.webContents.setZoomFactor(zoom / 100)
+      this.appliedZoom = zoom
+    }
+    const skip = tray && p.hideTaskbarIcon
+    if (!mac && !backgroundTest && skip !== this.hiddenTaskbar) {
+      w.setSkipTaskbar(skip)
+      this.hiddenTaskbar = skip
+    }
+    if (mac && this.nativeButtons !== p.nativeMacTrafficLights) {
+      w.setWindowButtonVisibility(p.nativeMacTrafficLights)
+      this.nativeButtons = p.nativeMacTrafficLights
+    }
+    const primary = screen.getPrimaryDisplay().id
+    const displays = screen.getAllDisplays().map((d) => ({
+      id: d.id,
+      label: d.label,
+      bounds: d.bounds,
+      primary: d.id === primary,
+      scale: d.scaleFactor
+    }))
+    if (!displays.length) return
+    const { display, fallback } = selectDisplay(
+      displays,
+      p.wallpaperDisplay,
+      win ? screen.getDisplayMatching(w.getBounds()).id : primary
+    )
+    const selected = displayKey(display)
+    const fullscreen = w.isFullScreen() || (mac && w.isSimpleFullScreen())
+    const previous = JSON.stringify(s.windowing)
+    s.windowing = {
+      platform: process.platform,
+      fullscreen,
+      zoom,
+      tray,
+      displays,
+      selected,
+      fallback,
+      wallpaper: this.status
+    }
+    if (!this.unsupported) {
+      const target = selected + '@' + display.scale
+      if (!s.wallpaperEnabled) this.stopLayer()
+      else if (target !== this.target) {
+        this.stopLayer()
+        this.target = target
+        this.status = 'starting'
+        void this.launch(display)
+      } else this.visibility()
+    }
+    s.windowing.wallpaper = this.status
+    if (JSON.stringify(s.windowing) !== previous) this.source.notify()
+  }
+
+  private async launch(d: DesktopDisplay) {
+    let w: BrowserWindow | undefined
+    try {
+      const b = d.bounds
+      const stage = new BrowserWindow({
+        ...b,
+        show: false,
+        frame: false,
+        focusable: false,
+        skipTaskbar: true,
+        fullscreenable: false,
+        movable: false,
+        resizable: false,
+        hasShadow: false,
+        backgroundColor: '#10151f',
+        ...(process.platform === 'linux' ? { type: 'desktop' } : {}),
+        ...testWindowOptions,
+        webPreferences: {
+          partition: displayPartition,
+          sandbox: true,
+          contextIsolation: true,
+          nodeIntegration: false,
+          backgroundThrottling: false,
+          preload: this.source.preload
+        }
+      })
+      this.stage = w = stage
+      stage.setIgnoreMouseEvents(true)
+      stage.setBounds(b)
+      const web = stage.webContents
+      web.setWindowOpenHandler(() => ({ action: 'deny' }))
+      web.on('will-navigate', (e) => e.preventDefault())
+      web.on('will-attach-webview', (e) => e.preventDefault())
+      const fail = () => {
+        if (this.stage === stage) this.fail()
+      }
+      web.once('render-process-gone', fail)
+      stage.once('closed', fail)
+      this.watchdog = setTimeout(fail, 15000)
+      web.ipc.on('wallpaper-ready', (e) => {
+        if (this.stage !== stage || e.senderFrame !== web.mainFrame || web.getURL() !== this.source.url)
+          return
+        this.ready = true
+        this.push()
+        if (this.status !== 'starting') return
+        // Attach before first show. No desktop shell changes during isolated tests.
+        const placed = backgroundTest ? Promise.resolve(undefined) : placeOnDesktop(stage, b)
+        void placed
+          .then((check) => {
+            if (this.stage !== stage) return
+            this.layerCheck = check
+            clearTimeout(this.watchdog)
+            this.status = 'active'
+            this.visibility()
+            this.publish()
+            if (check)
+              this.watchdog = setInterval(() => {
+                if (this.stage === stage && !this.layerCheck?.()) this.fail()
+              }, 3000)
+          })
+          .catch(fail)
+      })
+      await stage.loadURL(this.source.url)
+    } catch {
+      if (!w || this.stage === w) this.fail()
+    }
+  }
+  private publish() {
+    const s = this.source.state()
+    if (s.windowing) s.windowing.wallpaper = this.status
+    this.source.notify()
+  }
+  private visibility() {
+    if (!this.stage || !this.ready || this.status === 'starting' || this.stage.isDestroyed()) return
+    const s = this.source.state()
+    const hide = !s.playing && s.prefs.wallpaperIdle === 'hide'
+    if (hide && this.status !== 'hidden') {
+      this.push()
+      this.stage.webContents.setBackgroundThrottling(true)
+      this.stage.hide()
+    } else if (!hide && !this.stage.isVisible()) {
+      this.stage.webContents.setBackgroundThrottling(false)
+      present(this.stage, 'inactive')
+    }
+    this.status = hide ? 'hidden' : 'active'
+    this.dock(!hide && s.prefs.wallpaperMacDock && this.source.tray())
+  }
+  private dock(hide: boolean) {
+    if (!mac || backgroundTest || !app.dock) return
+    if (hide && !this.dockHidden && app.dock.isVisible()) {
+      this.dockHidden = true
+      app.dock.hide()
+    } else if (!hide && this.dockHidden) {
+      this.dockHidden = false
+      void app.dock.show().catch(() => {})
+    }
+  }
+  private push() {
+    if (this.ready && this.stage && !this.stage.isDestroyed())
+      this.stage.webContents.send('state', stageState(this.source.state()))
+  }
+  broadcast(channel: string, value: unknown) {
+    if (!this.stage || !this.ready || this.stage.isDestroyed()) return
+    if (channel === 'state') {
+      this.visibility()
+      const s = this.source.state()
+      if (s.windowing) s.windowing.wallpaper = this.status
+      if (this.status !== 'hidden') this.push()
+    } else if (
+      channel === 'clock' &&
+      this.status === 'active' &&
+      (value as Clock).session === this.source.state().session
+    )
+      this.stage.webContents.send('clock', value)
+  }
+  private fail() {
+    this.stopLayer()
+    this.status = 'error'
+    this.source.state().wallpaperEnabled = false
+    this.publish()
+  }
+  private stopLayer() {
+    if (this.status === 'off' || this.status === 'unsupported' || this.status === 'error') return
+    clearTimeout(this.watchdog)
+    this.dock(false)
+    this.target = ''
+    this.status = 'off'
+    const w = this.stage
+    this.stage = undefined
+    this.ready = false
+    this.layerCheck = undefined
+    if (w && !w.isDestroyed()) w.destroy()
+  }
+  dispose() {
+    this.started = false
+    clearTimeout(this.timer)
+    screen.off('display-added', this.schedule)
+    screen.off('display-removed', this.schedule)
+    screen.off('display-metrics-changed', this.schedule)
+    this.stopLayer()
+  }
+}

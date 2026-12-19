@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>轻音 · 首次使用指南交互原型</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:light dark; --paper:light-dark(#eff3f7,#10141b); --ink:light-dark(#172634,#e5edf6); --dim:light-dark(#52667b,#afbed2) }
+body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.6 'Segoe UI','Microsoft YaHei UI',sans-serif }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:22px; letter-spacing:-.5px; line-height:1.4 }
+h2 { font-size:20px }
+h3 { font-size:17px }
+button,select,input { font:inherit; color:inherit; border:1px solid transparent; background:none; border-radius:9px; padding:7px 12px; min-height:36px }
+button,select { cursor:pointer }
+button:hover:not(:disabled),select:hover { background:#829fbd22 }
+button:disabled { opacity:.46; cursor:default }
+:focus-visible { outline:3px solid #49a8ff; outline-offset:3px }
+select,.outline { border-color:color-mix(in srgb,currentColor 25%,transparent) }
+select { background:var(--paper) }
+.wrap { width:min(1096px,94%); margin:clamp(16px,4vw,54px) auto }
+header,.row,.title,.bar,.nav,.steps,.track,.tools,.badge { display:flex; align-items:center; gap:10px }
+header,.title,.bar,.track { justify-content:space-between }
+header,.row,.tools { flex-wrap:wrap }
+header { margin:0 0 22px }
+header small,.caption { color:var(--dim); font-size:13px }
+header small { font-weight:600; letter-spacing:.06em }
+.tools label { display:flex; align-items:center; gap:10px }
+#app,dialog { color-scheme:dark; --fg:#f3f7ff; --muted:#b8c9dc; --primary:#93caff; --line:#b2ceea29; background:#192536; color:var(--fg) }
+#app { border-radius:20px; box-shadow:0 18px 54px #0b1e3426; overflow:clip; background:radial-gradient(ellipse at 88% 0%,#24435e,transparent 68%),#152132 }
+#app:has(.prompt) .shell { min-height:364px }
+.shell { min-height:476px; display:grid; grid-template-columns:180px minmax(0,1fr) }
+aside { background:#0e192772; border-right:1px solid var(--line); padding:25px 14px }
+.brand { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:650; padding:0 9px 30px }
+.brand b { background:var(--primary); color:#112641; width:30px; text-align:center; border-radius:10px }
+.nav { flex-direction:column; align-items:stretch; gap:5px }
+.nav button { color:var(--muted); text-align:left; padding:10px 14px }
+.nav button[aria-current] { background:#82bfff24; color:#cce6ff; font-weight:600; box-shadow:inset 3px 0 #9acfff }
+.content { padding:22px clamp(18px,3.3vw,46px) 30px; min-width:0; display:flex; flex-direction:column }
+.title { margin-bottom:18px; flex-wrap:wrap; gap:6px }
+.quiet { color:var(--muted); font-size:13px }
+.link { color:#b3dbff; padding-inline:6px }
+.primary,.primary:hover:not(:disabled) { background:var(--primary); color:#0f2943; border-color:transparent; font-weight:650; padding-inline:18px; border-radius:24px }
+.primary:hover:not(:disabled) { background:#b3ddff }
+.steps { color:var(--muted); font-size:13px; padding:0; margin:0 0 20px; list-style:none }
+.steps li { display:flex; align-items:center; gap:7px }
+.steps li+li { flex:1 }
+.steps li+li:before { content:''; flex:1; height:1px; background:var(--line); margin-right:4px }
+.steps b { display:inline-grid; place-items:center; width:23px; height:23px; border:1px solid #7091ad; border-radius:50%; font-size:12px }
+.steps [aria-current] { font-weight:600; color:#c2e4ff }
+.steps [aria-current] b { color:#112842; background:var(--primary); box-shadow:0 0 0 4px #86c4ff24 }
+.hero { border-radius:17px; background:linear-gradient(110deg,#2d445b,#2b4059 60%,#365379); padding:clamp(20px,3vw,34px); display:grid; grid-template-columns:1fr auto; align-items:center; gap:18px; border:1px solid var(--line) }
+.hero h3 { font-size:clamp(21px,2.2vw,28px); letter-spacing:-.03em }
+.hero p { max-width:24em; text-wrap:balance; color:#d5e2ef; margin:7px 0 22px; line-height:1.75 }
+.sleeve { width:clamp(122px,14vw,158px); aspect-ratio:1; position:relative; margin-right:32px; transform:rotate(-9deg) }
+.sleeve:before { position:absolute; content:''; inset:4% -24% 4% 32%; border-radius:100%; background:repeating-radial-gradient(#151929 0 2px,#303a52 2px 3px); box-shadow:5px 12px 22px #0005 }
+.art { display:block; width:100%; height:100%; border-radius:12%; position:relative; box-shadow:0 10px 24px #081a383f }
+.alt { filter:hue-rotate(94deg) }
+.choices { padding-top:15px; justify-content:space-between; gap:0 12px }
+.note { color:var(--muted); font-size:13px }
+.notice { margin-top:12px; color:#ffdfac }
+.task { padding:15px 18px; background:#314960; border-radius:13px; border:1px solid #81c2ff4d; margin-bottom:20px }
+.task p { color:#d8e6f3; margin-top:4px }
+.task .row { margin-top:9px }
+.track { border-radius:12px; padding:11px 14px; margin-bottom:8px; gap:14px; background:#adcfff0b }
+.track .art { width:46px; height:46px; flex:none }
+.name { flex:1; min-width:0; overflow-wrap:anywhere }
+.name small { display:block; color:var(--muted); font-size:12px }
+.mark { box-shadow:0 0 0 2px #86c8ff; background:#81c9ff15 }
+.bar { background:#0d1725b8; padding:16px 25px; grid-template-columns:1fr auto 1fr; display:grid; border-top:1px solid var(--line) }
+.bar .row { flex-wrap:nowrap }
+.cover { padding:0; width:54px; height:54px; flex:none; border-radius:10px }
+.bar .side { justify-self:end; color:var(--muted); font-variant-numeric:tabular-nums }
+.heart { font-size:24px; padding:0 8px; color:#ffb9c4 }
+.round { border-radius:50%; width:42px; height:42px; padding:0; font-size:17px }
+.prompt { padding:15px 20px; background:#294769; margin:0 20px 15px; border-radius:14px; position:relative; display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap }
+.prompt.to-cover:after { content:''; position:absolute; top:100%; left:24px; border:9px solid transparent; border-top-color:#294769 }
+.prompt p { color:#d7e7fa }
+.prompt .row { gap:6px }
+.words { text-align:center; margin:auto; display:grid; gap:15px; justify-items:center; color:var(--muted) }
+.words .art { width:115px; height:115px }
+.words strong { font-size:20px; color:#fff }
+form { display:flex; gap:10px; margin-bottom:20px }
+input { border-color:#92bae07a; min-width:0; flex:1; background:#09182980 }
+dialog { border:1px solid var(--line); border-radius:18px; width:min(410px,92%); padding:24px }
+dialog::backdrop { background:#050f1f99 }
+dialog p { margin:12px 0 20px; color:var(--muted) }
+.caption { margin-top:18px; display:flex; gap:15px; justify-content:space-between; flex-wrap:wrap }
+.caption a { color:inherit }
+.sr { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+@media(max-width:940px) {
+  .shell { display:block; min-height:440px }
+  aside,.nav { display:flex; flex-direction:row; align-items:center; flex-wrap:wrap }
+  aside { padding:10px 15px; border:0 }
+  .brand { padding:0 15px 0 0 }
+  .nav button { padding:6px 10px }
+  .content { min-height:380px }
+}
+@media(max-width:700px) {
+  .sleeve,.brand,.track .length { display:none }
+  .bar .side { font-size:0 }
+  .bar .side button { font-size:13px }
+  .hero { display:block }
+  .steps li:not([aria-current]) { display:none }
+  .steps li[aria-current]:before { content:'共 3 步'; flex:none; background:none; height:auto; order:3; color:var(--muted); font-weight:400 }
+  .bar { display:flex; flex-wrap:wrap; padding:14px 18px }
+  .bar .row:first-child { flex:1; min-width:160px }
+  .track { flex-wrap:wrap; gap:10px }
+  .name { min-width:80px }
+  .prompt { margin-inline:12px }
+  .track .art { width:38px; height:38px }
+  .title h2 { font-size:18px }
+  input { font-size:16px }
+}
+@media(pointer:coarse) { button,select { min-height:44px } }
+@media(prefers-reduced-motion:no-preference) {
+  .hero,.task,.prompt { animation:enter .14s ease-out }
+  @keyframes enter { from {opacity:.4;transform:translateY(4px)} }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#343776"/><stop offset=".45" stop-color="#ec8b93"/><stop offset=".65" stop-color="#f6be8d"/><stop offset="1" stop-color="#3e5b94"/></linearGradient>
+    <symbol id="lake" viewBox="0 0 160 160">
+      <path fill="url(#sky)" d="M0 0H160V160H0Z"/>
+      <circle cx="101" cy="66" r="24" fill="#fff4cf"/>
+      <path fill="#9a607e" d="M0 41 28 64 51 73 67 87 91 95 115 82 160 51V101H0Z"/>
+      <path fill="#574e81" d="M0 55 27 71 39 90 58 95 77 102H0ZM160 64 129 86 120 95 95 102H160Z"/>
+      <path fill="#e8a59b" d="M0 102H160V105H0Z"/>
+      <path stroke="#ffd397" stroke-width="2" d="M83 103h32m-28 5h22m-4 4H88m4 6h15m-12 5h7"/>
+      <path fill="#283859" d="M0 83 23 97 46 103 0 107ZM160 87 124 107 160 111ZM0 127 27 135 63 138 107 160H0Z"/>
+      <path fill="#192746" d="M160 117 137 129 119 131 65 148 25 160H160Z"/>
+      <path stroke="#fff4de" fill="none" d="M26 32q4 0 6 4 3-3 8-2m1 9q3-1 6 2 2-3 5-3"/>
+    </symbol>
+  </defs>
+</svg>
+<div class="wrap">
+  <header>
+    <div><small>LIGHTMUSIC　/　交互评审</small><h1>第一次在轻音听歌</h1></div>
+    <div class="tools">
+      <label>演示场景
+        <select id="scenario">
+          <option value="start">本地首播</option><option value="empty">空文件夹</option>
+          <option value="error">播放失败</option><option value="noLyrics">暂无歌词</option>
+          <option value="online">在线搜索与受限来源</option><option value="legacy">旧版迁移</option>
+          <option value="existing">已有歌曲与收藏</option>
+        </select>
+      </label>
+      <button class="outline" id="reset">重置演示</button>
+    </div>
+  </header>
+  <main id="app" aria-label="轻音引导演示"></main>
+  <div id="status" class="sr" role="status"></div>
+  <dialog id="picker" aria-labelledby="pickerTitle"></dialog>
+  <div class="caption"><span>离线原型 · 曲目及操作均为模拟，不读取个人文件、不联网、不发声。按 Esc 返回或收起。</span><a href="quick-start.md">查看实施文档 ↗</a></div>
+</div>
+<script>
+const app = document.getElementById('app')
+const picker = document.getElementById('picker')
+const scenario = document.getElementById('scenario')
+const statusText = document.getElementById('status')
+const songs = ['晚风来信', '秋日回声']
+const times = ['03:18', '03:42']
+const pages = { local:'本地音乐', online:'在线搜索', legacy:'导入与备份', imported:'旧版歌单', favorites:'我的收藏', lyrics:'播放页' }
+const art = (id = 0) => '<svg class="art ' + (id ? 'alt' : '') + '" viewBox="0 0 160 160" aria-hidden="true"><use href="#lake"/></svg>'
+const button = (id, label, cls = '', attrs = '') =>
+  '<button type="button" data-action="' + id + '" class="' + cls + '" ' + attrs + '>' + label + '</button>'
+const row = content => '<div class="row">' + content + '</div>'
+const task = (title, text, actions = '') =>
+  '<section class="task"><h3>' + title + '</h3><p>' + text + '</p>' + (actions ? row(actions) : '') + '</section>'
+const sample = [0, 1]
+let page, previous, local, liked, current, target, guide, phase, notice, fail, dry, timer, playing, hasImport, query, searched, restricted, muted, emptyFolder
+function reset() {
+  clearTimeout(timer)
+  const mode = scenario.value
+  page = mode === 'online' ? 'online' : mode === 'legacy' ? 'legacy' : 'local'
+  previous = 'local'
+  guide = true
+  phase = 'pick'
+  target = 0
+  current = null
+  playing = hasImport = searched = muted = false
+  query = ''
+  fail = mode === 'error'
+  dry = mode === 'noLyrics'
+  restricted = mode === 'online'
+  local = ['error','noLyrics','existing'].includes(mode) ? [...sample] : []
+  liked = new Set(mode === 'existing' ? [0] : [])
+  emptyFolder = mode === 'empty'
+  notice = emptyFolder ? '这个文件夹里没有找到可导入的音乐。' : ''
+  if (dry || mode === 'existing') {
+    current = 0
+    playing = true
+    phase = 'explore'
+  }
+  draw()
+}
+function steps(n) {
+  return '<ol class="steps" aria-label="入门步骤">' +
+    ['选择音乐','播放','歌词与收藏'].map((name,i) =>
+      '<li' + (i === n ? ' aria-current="step"' : '') + '><b>' +
+      (i < n ? '✓' : i+1) + '</b>' + name + '</li>').join('') + '</ol>'
+}
+function welcome() {
+  return (guide ? steps(0) : '') +
+    '<section class="hero"><div><h3>' + (guide ? '先选一首喜欢的歌' : '把喜欢的音乐带进来') +
+    '</h3><p>从电脑中选择，或把歌曲拖到这里。<br>添加后由你决定何时播放。</p>' +
+    row(button('files','♫　添加歌曲文件','primary') + button('folder','添加文件夹','outline')) +
+    '</div><div class="sleeve">' + art() + '</div></section>' +
+    (notice ? '<div class="notice">' + notice + (emptyFolder ? button('folder','换个文件夹','link') + button('scan','检查扫描设置','link') : '') + '</div>' : '') +
+    '<div class="row choices"><div><span class="note">没有本地音乐？</span>' +
+    button('online','在线搜索 →','link') + '</div>' + button('legacy','从旧版迁移 →','link') + '</div>'
+}
+function list(ids) {
+  const selecting = guide && ['pick','error','starting'].includes(phase)
+  let text = ''
+  if (selecting && ids.length) {
+    text += steps(1)
+    if (phase === 'starting') text += task('正在准备《' + songs[target] + '》…','可以继续浏览，准备好后会显示播放状态。')
+    else if (phase === 'error') text += task('这首歌暂时无法播放','请检查文件或网络，再试一次。',button('another','换一首','outline'))
+    else if (target === null) text += task('换一首试试','点任意一行的播放按钮，也可以双击歌名。')
+    else text += task(notice || '选一首歌播放','点《' + songs[target] + '》这一行的播放按钮，也可以选中后按 Enter。',button('another','换一首','link'))
+  }
+  if (page === 'online' && restricted && ids.length)
+    text += task('同名现场版 · 仅原站提供','这条结果需要到原站查看。下面还有可尝试播放的版本。',button('version','换个版本','outline'))
+  if (!ids.length) return task('这里还没有歌曲','打开本地音乐，试着收藏一首歌。',button('local','本地音乐','outline'))
+  return text + ids.map(id => {
+    const chosen = selecting && target === id
+    const label = phase === 'starting' && chosen ? '准备中…' : phase === 'error' && chosen ? '重试播放' : id === current ? (playing ? '暂停' : '继续播放') : chosen ? '播放这首歌' : '播放'
+    return '<div class="track ' + (chosen ? 'mark' : '') + '" data-song="' + id + '">' + art(id) +
+      '<div class="name"><strong>' + songs[id] + '</strong><small>林屿　·　' + (id ? '秋日手记' : '山海之间') + '</small></div>' +
+      '<span class="length note">' + times[id] + '</span>' +
+      button('play' + id,label,chosen ? 'primary' : 'outline', chosen && phase === 'starting' ? 'disabled' : '') + '</div>'
+  }).join('')
+}
+function content() {
+  if (page === 'lyrics') return '<section class="words">' + art(current) +
+    '<h3>' + songs[current] + '　·　林屿</h3>' +
+    (dry ? '<p>暂未找到歌词</p>' : '<p>沿着海岸慢慢走</p><strong>星光沿着指尖流动</strong><p>把晚风写进信封</p>') +
+    button('back','返回歌曲列表　Esc','outline') + '</section>'
+  if (page === 'legacy') return (guide ? steps(0) : '') +
+    task('带回旧版轻音的歌单和收藏','音乐文件需要另行复制。完整导入会替换队列与历史，本原型仅演示合并。') +
+    row(button('preview','导入旧版目录','primary') + button('local','返回本地音乐','outline')) +
+    '<p class="notice">' + notice + '</p>'
+  if (page === 'online') {
+    const results = sample.filter(id => songs[id].includes(query) || query === '林屿')
+    return (!searched && guide ? steps(0) + task('想听哪首歌？','输入歌名或歌手，按 Enter 搜索。试试「林屿」或「晚风来信」。') : '') +
+      '<form id="lookup"><input aria-label="歌名或歌手" placeholder="歌名或歌手" required maxlength="60"><button class="primary">搜索</button></form>' +
+      (searched ? (results.length ? list(results) : task('没有找到匹配的歌曲','换个关键词试试。离线演示可搜索「林屿」。',button('local','改用本地文件','outline'))) : button('local','改用本地文件','link'))
+  }
+  if (page === 'favorites') return list([...liked])
+  if (page === 'imported') return list(sample)
+  return local.length ? list(local) : welcome()
+}
+function coach() {
+  if (!guide || current === null || page === 'lyrics' || !['explore','done','help'].includes(phase)) return ''
+  const saved = liked.has(current)
+  let title = '《' + songs[current] + '》' + (playing ? (muted ? '播放中，当前已静音' : '正在播放') : '已暂停')
+  let text = dry ? '暂未找到歌词。可以先收藏这首歌。' : '点击底栏封面看歌词，按 Esc 返回。'
+  let actions = saved ? button('favorites','在我的收藏中查看','outline') : button('save',dry ? '收藏这首歌' : '先收藏',dry ? 'primary' : 'outline')
+  if (phase === 'done') {
+    title = saved ? '已加入我的收藏' : dry ? '已取消收藏' : '下次也可以点封面看歌词'
+    text = '试着自己播放另一首歌。'
+    actions += button('independent','自己试试','link')
+  } else if (phase === 'help') {
+    title = '检查音量和输出设备'
+    text = '先看底栏是否静音，再到「设置 → 音频输出」检查设备。'
+    actions = button('continue','返回提示','outline')
+  } else actions += button('help','听不到声音？','link')
+  const point = phase === 'explore' && !dry
+  return '<section class="prompt' + (point ? ' to-cover' : '') + '"><div><small>第 3 步，共 3 步　·　歌词与收藏</small><h3>' + title + '</h3><p>' + text + '</p></div>' +
+    row(actions + button('dismiss','完成','outline')) + '</section>'
+}
+function bar() {
+  const live = current !== null
+  const saved = liked.has(current)
+  const highlight = guide && live && phase === 'explore' && page !== 'lyrics' && !dry
+  const off = live ? '' : 'disabled'
+  return '<div class="bar">' + row(
+    button('cover',art(current),'cover' + (highlight ? ' mark' : ''),'aria-label="打开播放页" ' + off) +
+    '<div class="name"><strong>' + (live ? songs[current] : '轻音') + '</strong><small>' + (live ? '林屿' : '选择一首歌曲') + '</small></div>' +
+    button('heart',saved ? '♥' : '♡','heart','aria-pressed="' + saved + '" aria-label="' + (saved ? '取消收藏' : '收藏') + '" ' + off)) +
+    row(button('toggle',playing ? 'Ⅱ' : '▶','primary round','aria-label="' + (playing ? '暂停' : '继续播放') + '" ' + off)) +
+    '<div class="side">' + (live ? '00:08 / ' + times[current] : '00:00 / 00:00') + '　' + button('mute',muted ? '已静音' : '音量','outline' + (guide && phase === 'help' ? ' mark' : ''),'aria-pressed="' + muted + '"') + '</div></div>'
+}
+function draw(focus) {
+  const prompt = coach()
+  const nav = ['local','favorites','online',...(hasImport ? ['imported'] : [])].map(id =>
+    button(id,pages[id],'',page === id ? 'aria-current="page"' : '')).join('')
+  app.innerHTML = '<div class="shell"><aside><div class="brand"><b>♫</b>轻音</div><nav class="nav">' + nav +
+    '</nav></aside><section class="content"><div class="title"><h2>' + pages[page] + '</h2>' +
+    (prompt ? '' : button(guide ? 'dismiss' : 'open',guide ? '先自己探索　×' : '首次使用指南','quiet')) +
+    '</div>' + content() + '</section></div>' + prompt + bar()
+  const input = app.querySelector('input')
+  if (input) input.value = query
+  if (focus) app.querySelector(focus === 'query' ? 'input' : '[data-action="' + focus + '"]')?.focus()
+  statusText.textContent = app.querySelector('.prompt h3,.task h3,.notice,.hero h3')?.textContent || pages[page]
+}
+function promptUser(title,description,action,label) {
+  picker.innerHTML = '<h2 id="pickerTitle">' + title + '</h2><p>' + description + '</p>' +
+    row(button(action,label,'primary') + button('cancel','取消','outline'))
+  picker.showModal()
+}
+function acceptFiles() {
+  local = [...sample]
+  page = 'local'
+  target = 0
+  phase = 'pick'
+  notice = '已添加 2 首到本地音乐'
+  draw('play0')
+}
+function play(id) {
+  clearTimeout(timer)
+  if (current === id) return act('toggle')
+  if (phase === 'done') guide = false
+  target = id
+  phase = 'starting'
+  draw()
+  // This prototype simulates the outcome of a media request. The application
+  // must instead wait for the matching playback session and advancing clock.
+  timer = setTimeout(() => {
+    if (fail) {
+      fail = false
+      phase = 'error'
+      draw('play' + id)
+      return
+    }
+    current = id
+    playing = true
+    phase = 'explore'
+    draw('play' + id)
+  }, 560)
+}
+function act(id) {
+  if (picker.open) picker.close()
+  if (id === 'files' || id === 'folder') {
+    promptUser(id === 'folder' ? '选择示例文件夹' : '选择示例歌曲','《晚风来信》和《秋日回声》将加入本地音乐。此处模拟系统选择器。','accept','添加这两首歌')
+    return
+  }
+  if (id === 'accept') return acceptFiles()
+  if (id === 'preview') return promptUser('确认合并旧版歌单','示例资料包含 1 个歌单和 2 首歌曲。合并保留当前队列和历史。','merge','仅合并列表与收藏')
+  if (id === 'scan') return promptUser('检查扫描设置','请检查是否包含子文件夹，以及歌曲是否短于最短时长。演示不会修改实际设置。','folder','重新选择')
+  if (id === 'cancel') {
+    emptyFolder = false
+    notice = '已取消选择。可以重新选择。'
+    statusText.textContent = notice
+    if (page === 'legacy') draw('preview')
+    else if (!local.length) draw('files')
+    return
+  }
+  if (id === 'merge') { hasImport = true; id = 'imported' }
+  if (Object.hasOwn(pages,id) && id !== 'lyrics') {
+    clearTimeout(timer)
+    page = id
+    notice = id === 'imported' ? '已合并旧版歌单' : ''
+    target = id === 'favorites' ? [...liked][0] ?? null : 0
+    phase = 'pick'
+    if (id === 'online') { searched = false; restricted = true }
+    if (id === 'favorites') guide = false
+    draw(id === 'online' ? 'query' : id === 'legacy' ? 'preview' : id === 'local' && !local.length ? 'files' : 'play' + target)
+    return
+  }
+  if (id === 'play0' || id === 'play1') return play(Number(id.slice(-1)))
+  if (id === 'another') {
+    target = null
+    phase = 'pick'
+    notice = ''
+    return draw(app.querySelector('[data-action="play1"]') ? 'play1' : 'play0')
+  }
+  if (id === 'version') { restricted = false; return draw('play' + target) }
+  if (id === 'toggle') { playing = !playing; return draw('toggle') }
+  if (id === 'cover' && page !== 'lyrics') {
+    previous = page
+    page = 'lyrics'
+    return draw('back')
+  }
+  if (id === 'back' || id === 'cover') {
+    page = previous
+    if (phase === 'explore' && !dry) phase = 'done'
+    return draw('cover')
+  }
+  if (id === 'heart' || id === 'save') {
+    if (liked.has(current) && id === 'heart') liked.delete(current)
+    else liked.add(current)
+    if (guide && phase === 'explore') phase = 'done'
+    return draw('heart')
+  }
+  if (id === 'dismiss' || id === 'independent') {
+    guide = false
+    return draw(id === 'independent' ? 'play' + (1 - current) : 'open')
+  }
+  if (id === 'open') {
+    guide = true
+    if (page === 'lyrics') page = previous
+    if (phase !== 'starting') phase = current === null ? 'pick' : 'explore'
+    return draw(current !== null ? 'cover' : page === 'online' ? 'query' : page === 'legacy' ? 'preview' : local.length ? 'play' + target : 'files')
+  }
+  if (id === 'help') { phase = 'help'; return draw('mute') }
+  if (id === 'continue') { phase = 'explore'; return draw('cover') }
+  if (id === 'mute') { muted = !muted; return draw('mute') }
+}
+document.addEventListener('click', event => {
+  const control = event.target.closest('[data-action]')
+  if (control) act(control.dataset.action)
+})
+app.addEventListener('dblclick',event => {
+  const track = event.target.closest('[data-song]')
+  if (track && !event.target.closest('button')) play(Number(track.dataset.song))
+})
+app.addEventListener('submit',event => {
+  event.preventDefault()
+  query = app.querySelector('input').value.trim()
+  if (!query) return
+  clearTimeout(timer)
+  target = sample.find(id => songs[id].includes(query) || query === '林屿') ?? null
+  phase = 'pick'
+  notice = '先核对歌手和版本'
+  searched = true
+  draw(target === null ? 'query' : 'play' + target)
+})
+app.addEventListener('input', event => { query = event.target.value })
+document.addEventListener('dragover',event => event.preventDefault())
+document.addEventListener('drop',event => {
+  event.preventDefault()
+  if (page === 'local' && !local.length && !picker.open) acceptFiles()
+})
+document.addEventListener('keydown',event => {
+  if (event.key !== 'Escape' || picker.open || event.isComposing) return
+  if (page === 'lyrics') act('back')
+  else if (guide) act('dismiss')
+})
+picker.addEventListener('cancel',event => { event.preventDefault(); act('cancel') })
+scenario.addEventListener('change',reset)
+document.getElementById('reset').addEventListener('click',reset)
+reset()
+</script>
+</body>
+</html>

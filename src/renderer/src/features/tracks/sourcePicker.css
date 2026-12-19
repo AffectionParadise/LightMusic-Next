@@ -55,7 +55,9 @@
   flex: 1;
 }
 .source-descr > * {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -175,7 +177,9 @@
   font-size: 11px;
   white-space: nowrap;
   max-width: 100%;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }

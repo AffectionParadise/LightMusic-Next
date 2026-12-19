@@ -1,11 +1,18 @@
+import { sectionFields } from '../../catalogue/songSections'
 import { hints } from './hints'
 import { browse } from './browse'
-import { search, decode, enrich } from './search'
+import { search, decode, enrich, trackDetail } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  async songSections(track, signal) {
+    const id = String(track.remote?.id || '')
+    if (!/^[1-9]\d{0,23}$/.test(id)) return []
+    const row = await trackDetail(id, signal)
+    return row ? sectionFields('QS', row, track.duration) : []
+  },
   hints,
   search,
   decode,

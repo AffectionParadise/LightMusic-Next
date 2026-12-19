@@ -64,9 +64,6 @@
   color: var(--accent);
   font-weight: 600;
 }
-.download-tools select {
-  display: none;
-}
 .dl-search.filter {
   --reveal-gap: 8px;
   display: flex;
@@ -276,8 +273,10 @@
 .dl-menu-info strong,
 .dl-menu-info small {
   display: block;
+  min-width: 0;
   white-space: nowrap;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
 .dl-menu-info strong {
@@ -374,7 +373,9 @@
   white-space: nowrap;
   max-width: 100%;
   text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
 }
 .job .job-name strong {
   font-size: 14px;
@@ -429,7 +430,9 @@
   font-size: 11.5px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
 }
 .dl-size small {
   margin-top: 5px;
@@ -510,13 +513,26 @@
   color: var(--accent);
 }
 @container downloads (max-width:720px) {
-  .dl-tabs {
-    display: none;
+  .download-tools {
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  .download-tools select {
-    display: inline-flex;
-    width: min(48%, 198px);
-    max-width: 50%;
+  .dl-search.filter,
+  .dl-tabs {
+    width: 100%;
+  }
+  .dl-tabs {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .dl-tabs button {
+    flex: 1 0 auto;
+    padding-inline: 5px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .dl-tabs button > svg {
+    display: none;
   }
   .download-center .dl-grid {
     grid-template-columns: 26px minmax(0, 1fr) 130px 100px;

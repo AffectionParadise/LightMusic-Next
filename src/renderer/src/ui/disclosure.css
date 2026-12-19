@@ -56,6 +56,7 @@ details[open]::details-content,
 .disclosure-label {
   display: inline-grid;
   overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
 }
 .disclosure-label > span {
   grid-area: 1 / 1;

@@ -174,9 +174,14 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
             onChange={() => set({ spectrumPeak: !p.spectrumPeak })}
           />
         </SettingRow>
-        <SettingRow pref="powerSave" title={cn('节能模式', 'Power saving')} en={en}>
-          <input type="checkbox" checked={p.powerSave} onChange={() => set({ powerSave: !p.powerSave })} />
-        </SettingRow>
+        {limit && (
+          <p className="pref-note">
+            {cn(
+              '当前限制为 12 FPS。可在「设置 → 动画与性能」调整节能模式和减少动画。',
+              'Limited to 12 FPS. Adjust power saving and reduced motion in Settings → Motion & performance.'
+            )}
+          </p>
+        )}
       </div>
     </div>
   )

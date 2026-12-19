@@ -20,6 +20,7 @@ import {
   ListMusic,
   Music2,
   Clapperboard,
+  Film,
   Podcast,
   Radio,
   UserRound,
@@ -70,8 +71,9 @@ const searchIcons: Record<string, LucideIcon> = {
   mv: Clapperboard,
   rank: ChartNoAxesColumn
 }
-function CategoryIcon({ kind }: { kind: string }) {
-  const Glyph = searchIcons[kind.replace(/Id$/, '')] ?? Music2
+function CategoryIcon({ kind, source }: { kind: string; source: string }) {
+  const category = kind.replace(/Id$/, '')
+  const Glyph = category === 'radio' && source === 'DB' ? Film : searchIcons[category] ?? Search
   return <Glyph aria-hidden="true" className="category-icon" size={17} />
 }
 
@@ -155,12 +157,14 @@ export function SourcePicker({
 }
 
 function SearchTypes({
+  source,
   kind,
   labels,
   en,
   change,
   restore
 }: {
+  source: string
   kind: string
   labels: Record<string, string>
   en: boolean
@@ -225,7 +229,7 @@ function SearchTypes({
   )
   const categoryLabel = (key: string) => (
     <>
-      {key === kind && <CategoryIcon kind={key} />}
+      {key === kind && <CategoryIcon source={source} kind={key} />}
       {key === 'radio' && labels[key].length > 6 ? (en ? 'Media' : '电影·图书·游戏') : labels[key]}
     </>
   )
@@ -669,11 +673,11 @@ export function SearchPanel({
           </Reveal>
           <button
             className="search-submit"
-            aria-label="Search"
+            aria-label={byId || deep ? cn('打开', 'Open') : cn('搜索', 'Search')}
             disabled={!inputTerm && !(music && ['LZ', 'FA'].includes(source))}
           >
             <span>{byId || deep ? cn('打开', 'Open') : cn('搜索', 'Search')}</span>
-            <ArrowRight size={17} />
+            {byId || deep ? <ArrowRight size={17} /> : <Search size={17} />}
           </button>
           <Layer fadeOnly>
             {visible && (
@@ -694,7 +698,7 @@ export function SearchPanel({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(item)}
                   >
-                    <CategoryIcon kind={kind} />
+                    <CategoryIcon source={source} kind={kind} />
                     <span>{item}</span>
                     <small>
                       {history.includes(item)
@@ -728,6 +732,7 @@ export function SearchPanel({
           )}
         </Reveal>
         <SearchTypes
+          source={source}
           kind={kind}
           labels={kinds}
           en={en}
@@ -767,7 +772,7 @@ export function SearchPanel({
           <Reveal>
             {!tips.length && !history.length && !deep && (
               <div className="lookup-guide">
-                <CategoryIcon kind={kind} />
+                <CategoryIcon source={source} kind={kind} />
                 <span>{textHint}</span>
               </div>
             )}

@@ -130,6 +130,14 @@ try {
     await w.keyboard.press('Escape')
     assert.equal(all.count, 7)
     assert.ok(all.loaded && all.selected)
+    await field.fill('默认搜索来源')
+    await field.press('Enter')
+    const source = w.getByLabel('默认搜索来源', { exact: true })
+    await source.waitFor()
+    assert.equal(await w.locator('.pref-page').getAttribute('data-page'), 'sources')
+    await w.locator('.pref-anchors button').first().click()
+    await w.waitForFunction(() => document.querySelector('.pref-page')?.scrollTop === 0)
+    await snap('sources-' + theme)
   }
   await send({ type: 'settings', patch: { theme: priorTheme, followOS, playQuality, downloadQuality } })
   console.log('PASS seven audio quality icons, selected values and both themes')
@@ -149,23 +157,39 @@ try {
   await field.fill('换源')
   assert.deepEqual(await w.locator('.pref-results button strong').allTextContents(), [
     '播放失败时自动换源',
-    '下载地址不可用时自动换源',
-    '音质不足时自动换源'
+    '音质不足时自动换源',
+    '下载失败或音质不足时自动换源'
   ])
   await snap('lookup')
   await field.press('Enter')
   await w.locator('.pref-anchors [aria-current]').filter({ hasText: '换源' }).waitFor()
+  assert.equal(await w.locator('.pref-page').getAttribute('data-page'), 'sources')
+  await field.fill('LX')
+  await field.press('Enter')
+  await w.locator('.pref-anchors [aria-current]').filter({ hasText: 'LX 音源' }).waitFor()
+  await field.fill('链接导入')
+  assert.deepEqual(await w.locator('.pref-results button strong').allTextContents(), ['链接导入'])
+  await field.press('Enter')
+  const importLink = w.locator('.lx-panel').getByRole('button', { name: '链接导入' })
+  assert.equal(await importLink.getAttribute('aria-expanded'), 'false')
+  assert.equal(await importLink.evaluate((el) => {
+    const page = el.closest('.pref-page').getBoundingClientRect()
+    const rect = el.getBoundingClientRect()
+    return rect.top >= page.top && rect.bottom <= page.bottom
+  }), true)
   await field.fill('xyz123nomatch')
   assert.equal(await w.locator('.pref-results button').count(), 0)
   await field.press('Escape')
   await w.locator('.pref-page').waitFor()
   await field.fill('关闭主窗口')
   await field.press('Enter')
-  await w.locator('.pref-anchors [aria-current]').filter({ hasText: '关闭主窗口' }).waitFor()
+  await w.locator('.pref-anchors [aria-current]').filter({ hasText: '窗口与托盘' }).waitFor()
+  assert.equal(await w.locator('.pref-page').getAttribute('data-page'), 'desktop')
   const dialog = w.locator('.close-prompt')
   await field.focus()
   await send({ type: 'close' })
   await dialog.waitFor()
+  assert.match(await dialog.innerText(), /设置 → 桌面 → 窗口与托盘 → 关闭主窗口/)
   await w.keyboard.press('Tab')
   assert(await dialog.evaluate((el) => el.contains(document.activeElement)))
   await w.keyboard.press('Escape')

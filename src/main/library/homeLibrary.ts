@@ -64,7 +64,8 @@ export class HomeLibrary {
     data: Record<string, Local>,
     refresh: () => void,
     add: (path: string, entry: HomeAudio) => Promise<void>,
-    en: boolean
+    en: boolean,
+    applyPosition: (id: string, time: number) => void
   ) {
     const { action, value = '' } = c
     const cn = (a: string, b: string) => (en ? b : a)
@@ -140,9 +141,12 @@ export class HomeLibrary {
         const n = p.item.playbackNotes
         if (data[p.item.id] !== p.item || p.before !== JSON.stringify([n?.position, n?.marks]))
           return cn('本地进度已变，请重新预览', 'Progress changed. Preview again.')
+        const previous = n?.position
         Object.assign((p.item.playbackNotes ??= { marks: [] }), { position: p.position, marks: p.marks })
         this.pending!.delete(value)
         this.view.preview = this.view.preview?.filter((r) => r.key !== value)
+        // Keep a paused track from writing its old playhead over the imported position on stop.
+        if (p.position != null && p.position !== previous) applyPosition(p.item.id, p.position)
       } else {
         const server = this.server
         if (!server) throw Error()
@@ -164,6 +168,8 @@ export class HomeLibrary {
     } catch (err) {
       if (job.signal.aborted)
         return action === 'browse' && c.page ? cn('已取消加载', 'Loading cancelled') : ''
+      if (action === 'remote' && this.server && !this.server.latestSessions.some(s => s.id === value))
+        return cn('该设备已离线或不再允许遥控，请刷新设备', 'This device is offline or no longer controllable. Refresh devices.')
       if (err instanceof Error && err.message === 'vault')
         return cn('系统密钥库不可用，请取消记住连接', 'Secure storage unavailable. Turn off Remember.')
       if (['preview', 'export'].includes(action))
@@ -176,6 +182,8 @@ export class HomeLibrary {
         'Check Jellyfin URL, certificate, user token and permissions.'
       )
     } finally {
+      // The pre-command check may have removed a device, including on a rejected command.
+      if (action === 'remote' && this.server) this.view.sessions = this.server.latestSessions
       this.controller = undefined
       this.view.busy = false
       refresh()

@@ -1,7 +1,7 @@
 'use strict'
 const fs = require('node:fs')
 const { join, dirname, basename, resolve } = require('node:path')
-const { execFileSync, spawn } = require('node:child_process')
+const { execFile, execFileSync, spawn } = require('node:child_process')
 const { createHash, createPublicKey, verify, randomBytes } = require('node:crypto')
 const { setTimeout: delay } = require('node:timers/promises')
 const windows = process.platform === 'win32'
@@ -10,12 +10,12 @@ function target(platform = process.platform, arch = process.arch) {
   const system = { win32: 'win', linux: 'linux', darwin: 'mac' }[platform]
   if (!system || !['arm64', 'x64'].includes(arch)) throw Error('Unsupported desktop target')
   const key = system + '-' + arch
-  const suffix = key + (platform === 'win32' ? '.zip' : '.tar.gz')
+  const suffix = key + (platform === 'win32' ? '.exe' : '.tar.gz')
   return {
     key,
     file: 'LightMusic-Next-' + suffix,
-    // 0.19.1 and 0.20.0 pin this name in both the signed manifest and the download URL.
-    releaseFile: 'LightMusic-Electron-' + suffix,
+    releaseFile: 'LightMusic-Next-' + suffix,
+    kind: platform === 'win32' ? 'electron-nsis' : 'electron-portable',
     feed: 'latest-' + key + '.json'
   }
 }
@@ -26,7 +26,7 @@ const exe = mac ? 'Contents/MacOS/LightMusic' : windows ? 'LightMusic.exe' : 'li
 const resources = mac ? 'Contents/Resources' : 'resources'
 const essential = [
   exe,
-  ...(mac ? ['Contents/Info.plist'] : ['portable.flag']),
+  ...(mac ? ['Contents/Info.plist'] : windows ? [] : ['portable.flag']),
   resources + '/app.asar',
   resources + '/assets/folia/LICENSE',
   resources + '/assets/update.cjs'
@@ -50,7 +50,9 @@ function version(s) {
   must(typeof s === 'string' && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(s), '无效版本')
   return s.split('.').reduce((a, b) => a * 1000000n + BigInt(b), 0n)
 }
-function authenticate(config, current, envelope, platform = process.platform, arch = process.arch) {
+// Identify signed pre-migration releases for the one-time manual upgrade.
+// Only authenticate() may return a manifest for download or staging.
+function inspectRelease(config, envelope, platform = process.platform, arch = process.arch) {
   const key = createPublicKey(config.publicKey)
   const { payload, signature } = JSON.parse(envelope)
   const body = Buffer.from(payload, 'base64')
@@ -59,13 +61,15 @@ function authenticate(config, current, envelope, platform = process.platform, ar
     '发布签名无效'
   )
   const m = JSON.parse(body)
-  const { file, releaseFile } = target(platform, arch)
+  const delivery = target(platform, arch)
+  const priorFile =
+    ['LightMusic', 'Electron', delivery.key].join('-') + (platform === 'win32' ? '.zip' : '.tar.gz')
+  const legacy = m.file === priorFile && m.kind === 'electron-portable'
   must(
     m.appId === 'org.lightmusic.desktop.electron' &&
-      m.kind === 'electron-portable' &&
       m.platform === platform &&
       m.arch === arch &&
-      [file, releaseFile].includes(m.file),
+      (legacy || (m.file === delivery.file && m.kind === delivery.kind)),
     '更新平台或类型不匹配'
   )
   must(
@@ -77,10 +81,17 @@ function authenticate(config, current, envelope, platform = process.platform, ar
       m.notes.length <= 8000,
     '发布清单无效'
   )
-  return version(m.version) > version(current) ? m : null
+  version(m.version)
+  return { manifest: m, legacy }
+}
+function authenticate(config, current, envelope, platform = process.platform, arch = process.arch) {
+  const { manifest, legacy } = inspectRelease(config, envelope, platform, arch)
+  if (version(manifest.version) <= version(current)) return null
+  must(!legacy, '旧格式发行包不支持自动安装')
+  return manifest
 }
 function asset(config, m) {
-  const filename = m.file === target().releaseFile ? m.file : artifact
+  const filename = artifact
   if (!config.releaseRoot) return new URL(filename, source(config))
   const root = new URL(config.releaseRoot)
   must(
@@ -184,10 +195,40 @@ async function verifyStage(stage, config, current, expected) {
   return m
 }
 async function extract(stage, config, current, expected) {
+  await verifyStage(stage, config, current, expected)
+  if (!windows) return unpackArchive(stage)
+  const fresh = freshPath(stage)
+  must(!fs.existsSync(fresh), '暂存目录已使用')
+  const installer = join(stage, artifact)
+  const handle = await fs.promises.open(installer, 'r')
+  try {
+    const header = Buffer.alloc(2)
+    await handle.read(header)
+    must(header.toString() === 'MZ', '无效安装程序')
+  } finally {
+    await handle.close()
+  }
+  await new Promise((ok, fail) => {
+    execFile(
+      installer,
+      ['/S'],
+      {
+        cwd: stage,
+        timeout: 240000,
+        windowsHide: true,
+        env: { ...process.env, LIGHTMUSIC_STAGE: '1' }
+      },
+      (error) => (error ? fail(error) : ok())
+    )
+  })
+  layout(fresh)
+  must(!fs.existsSync(join(fresh, 'portable.flag')), '无效安装类型')
+  return fresh
+}
+function unpackArchive(stage) {
   // Windows tar can lose non-ASCII characters in command-line arguments.
   // Pass the Unicode directory through CreateProcess's working directory instead.
   const zip = artifact
-  await verifyStage(stage, config, current, expected)
   const tar = windows ? join(process.env.SystemRoot, 'System32', 'tar.exe') : '/usr/bin/tar'
   const run = (args) =>
     execFileSync(tar, args, {
@@ -397,11 +438,13 @@ module.exports = {
   essential,
   freshPath,
   ack,
+  inspectRelease,
   authenticate,
   check,
   download,
   verifyStage,
   extract,
+  unpackArchive,
   replace,
   prepare,
   asset

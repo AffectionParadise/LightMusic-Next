@@ -1,11 +1,14 @@
 import { Reveal } from '../../ui/Disclosure'
-import { graphicsSections } from './GraphicsSettings'
-import { useMotion } from '../../lib/useMotion'
-import { Music2 as ActionMusic2, Clapperboard as ActionClapperboard, Check as ActionCheck, X as ActionX } from 'lucide-react'
+import {
+  Music2 as ActionMusic2,
+  Clapperboard as ActionClapperboard,
+  Check as ActionCheck,
+  X as ActionX
+} from 'lucide-react'
 import { EffectStudio } from '../lyrics/EffectStudio'
 import { SlidersHorizontal } from 'lucide-react'
 import { ResourceButton } from '../../ui/ResourceTools'
-import { FolderPlus as RootAdd, FolderSync as RootScan, FolderMinus as RootRemove } from 'lucide-react'
+import { localSections, useLocalSettings } from './LocalLibrarySettings'
 import { askUser } from '../../ui/DecisionDialog'
 import { sorts } from '../../../../core/lists'
 import { sourceIcon } from '../tracks/TrackBadges'
@@ -13,29 +16,35 @@ import { audioLevels, audioNames, qualityMarks } from '../../../../shared/qualit
 import { videoHeights } from '../../../../shared/sources'
 import { supportsSheets } from '../../../../shared/sheets'
 import type { Theme } from '../../../../core/theme'
-import { useState, useEffect, type ReactNode } from 'react'
-import { LxSourceSettings } from './LxSourceSettings'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { connectionSections, useConnections } from './Connections'
+import { desktopSections } from './DesktopSettings'
+import { graphicsSections } from './GraphicsSettings'
+import { storageSections, useStorage } from './StorageSettings'
+import { useMotion } from '../../lib/useMotion'
+import { miniSections } from './MiniSettings'
+import { playbackSections } from './PlaybackSettings'
+import { sourceSections } from './SourceSettings'
 import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
 import { ThemeEditor } from './ThemeEditor'
 import { helpTip } from './settingHelp'
-import { QuickStart } from '../library/LibraryDialogs'
-import { channels, installedSources } from '../../../../shared/sources'
+import { QuickStart, type GuidePage } from '../library/LibraryDialogs'
+import { StartCard } from '../library/QuickStart'
+import { guidedStart, type Guide } from '../library/useQuickStart'
 import {
   Star,
   Check,
   ChevronRight,
-  ArrowUpFromLine,
-  ArrowDownToLine,
   Trash2,
   Save,
   Info,
-  FolderInput,
   FolderOutput,
   RotateCcw,
   Archive,
   ArchiveRestore,
   FileOutput,
   FileInput,
+  FolderInput,
   Link2
 } from 'lucide-react'
 import { active, spectrumDefaults, type Prefs } from '../../../../shared/model'
@@ -49,10 +58,10 @@ import { EngineReport, EngineChecks } from './EngineReport'
 import { SoundStudio } from '../effects/SoundStudio'
 import { Shortcuts, Network, ReadingEditor } from './SettingsParts'
 import { RevertSettings } from './RevertSettings'
-import { Background, About, backgroundFields } from './Appearance'
+import { Background, About, PaletteSettings, backgroundFields, paletteFields } from './Appearance'
 import { Ambient } from '../../ui/Ambient'
 import { windowPresets } from '../../../../core/layout'
-import { SettingsPanel, FontPicker } from './SettingsPanel'
+import { SettingsPanel, FontPicker, settingsPages, type SettingsTab } from './SettingsPanel'
 import { useDialogFocus } from '../../ui/Popups'
 import { Icon, Segments, SegmentSetting } from '../../ui/Controls'
 import { DesktopChoices, DesktopLyricPreview } from '../lyrics/DesktopLyrics'
@@ -64,6 +73,8 @@ export function Options({
   send,
   set,
   open,
+  visit,
+  guide,
   panel,
   theme,
   bins,
@@ -74,6 +85,8 @@ export function Options({
   theme: Theme
   bins: number[]
   panel: string
+  visit: (page: GuidePage) => void
+  guide: Guide
   themePreview: string | Theme
   preview: (v: string | Theme) => void
   time: number
@@ -116,13 +129,7 @@ export function Options({
   const all: Theme[] = [...catalog.themes, ...s.themes]
   const original = all.find((x) => x.id === (draft?.id ?? chosen)) || all[0]
   const listIds =
-    scope === 1
-      ? s.themeStars
-      : scope === 2
-        ? recent
-        : scope === 3
-          ? s.themeArchive
-          : all.map((t) => t.id)
+    scope === 1 ? s.themeStars : scope === 2 ? recent : scope === 3 ? s.themeArchive : all.map((t) => t.id)
   const filtered = listIds.flatMap((id) =>
     all.filter((t) => t.id === id && s.themeArchive.includes(id) === (scope === 3))
   )
@@ -134,6 +141,8 @@ export function Options({
     lyricFile:
       cn('查看歌词文件', 'View lyrics file') + (s.lyricFormat ? ' · ' + s.lyricFormat.toUpperCase() : ''),
     spectrum: cn('频谱设置', 'Spectrum settings'),
+    equalizer: cn('音效与均衡器', 'Effects & equalizer'),
+    themeLibrary: cn('选择与编辑主题', 'Browse and edit themes'),
     effects: cn('音效', 'Effects'),
     saveQueue: cn('将队列另存为歌单', 'Save queue as playlist'),
     create: cn('新建歌单', 'New playlist'),
@@ -141,7 +150,8 @@ export function Options({
     sourceChoice: cn('手动换源', 'Switch source'),
     info: t?.video ? cn('视频信息', 'Video details') : cn('音频信息', 'Track information')
   }
-  const dialog = useDialogFocus<HTMLElement>(kind)
+  // The empty-library launcher disappears after a successful import.
+  const dialog = useDialogFocus<HTMLElement>(kind, kind === 'guide' ? '.library .nav[aria-current]' : undefined)
   const [lyricSource, showLyricSource] = useState('')
   useEffect(() => {
     if (kind !== 'lyricFile') return
@@ -154,10 +164,18 @@ export function Options({
       cancelled = true
     }
   }, [kind, s.session, s.lines.length, s.lyricFormat])
-  const [tab, changeTab] = useState(0)
+  const linkedTab = Object.hasOwn(settingsPages, id) ? id as SettingsTab : id === 'guide-local' ? 'local' : id === 'guide-storage' ? 'storage' :
+    id === 'guide-shortcuts' ? 'shortcuts' : id === 'guide-output' ? 'output' : 'appearance'
+  const sectionRequest = useRef<string | undefined>(
+    id === 'guide-storage' ? 'legacyFolder' : id === 'guide-local' ? 'recursive' : undefined
+  )
+  const [tab, changeTab] = useState<SettingsTab>(linkedTab)
+  const connections = useConnections(kind === 'settings' && tab === 'connections')
+  const storage = useStorage(kind === 'settings' && tab === 'storage', p)
+  const localStore = useLocalSettings(kind === 'settings' && tab === 'local', s, en)
   const motion = useMotion(p)
   useEffect(() => {
-    if (kind !== 'settings' || tab !== 6 || p.output === 'browser') return
+    if (kind !== 'settings' || tab !== 'output' || p.output === 'browser') return
     let done = false
     const enumerate = () =>
       void window.light
@@ -176,50 +194,7 @@ export function Options({
   const presets = ['{title} - {artist}', '{artist} - {title}']
   const customName = !presets.includes(p.downloadPattern)
   const sharedParts = { s, set, en, send }
-  const headings = en
-    ? [
-        'Appearance',
-        'Lyrics',
-        'Themes',
-        'Mini player',
-        'Motion & performance',
-        'Playback',
-        'Audio output',
-        'Local music',
-        'Downloads',
-        'General',
-        'Search',
-        'Network & cache',
-        'Engine',
-        'About',
-        'Shortcuts',
-        'Developer'
-      ]
-    : [
-        '外观',
-        '歌词',
-        '主题与配色',
-        '迷你模式',
-        '动画与性能',
-        '播放',
-        '音频输出',
-        '本地音乐',
-        '下载',
-        '常规',
-        '搜索与推荐',
-        '网络与缓存',
-        '播放引擎',
-        '关于',
-        '快捷键',
-        '开发者'
-      ]
   const close = () => open('')
-  const rangeValue = (k: keyof Prefs) =>
-    k === 'blur' || k === 'shade'
-      ? (s.scenes.home?.[k] ?? p[k])
-      : k === 'deskShade'
-        ? p.deskShade || 65
-        : p[k]
   const explain = (k: keyof Prefs, label: string, control: ReactNode) => (
     <SettingExplanation key={k} pref={k} title={label} en={en}>
       {control}
@@ -234,26 +209,36 @@ export function Options({
         min={min}
         max={max}
         step={step}
-        value={Number(rangeValue(k))}
+        value={Number(k === 'deskShade' ? p.deskShade || 65 : p[k])}
         neutral={k === 'speed' || k === 'videoSpeed' ? 1 : min < 0 && max > 0 ? 0 : undefined}
         change={(n) => set({ [k]: n })}
       />
     )
-  const check = (k: keyof Prefs, label: string) =>
+  const check = (k: keyof Prefs, label: string, disabled = false) =>
     explain(
       k,
       label,
       <label>
         <span>{label}</span>
-        <input type="checkbox" checked={!!p[k]} onChange={() => set({ [k]: !p[k] })} />
+        <input type="checkbox" disabled={disabled} checked={!!p[k]} onChange={() => set({ [k]: !p[k] })} />
       </label>
     )
   const quality = (
     k: 'playQuality' | 'downloadQuality' | 'mvQuality' | 'mvDownloadQuality',
     label: string
   ) => {
-    const mark =
-      k === 'playQuality' || k === 'downloadQuality' ? qualityMarks[audioLevels.indexOf(p[k])] : undefined
+    if (k === 'mvQuality' || k === 'mvDownloadQuality')
+      return explain(
+        k,
+        label,
+        <SegmentSetting
+          title={label}
+          value={String(p[k])}
+          options={videoHeights.map((n) => [String(n), n === 1440 ? '2K' : n + 'p'])}
+          change={(value) => set({ [k]: Number(value) })}
+        />
+      )
+    const mark = qualityMarks[audioLevels.indexOf(p[k])]
     return explain(
       k,
       label,
@@ -265,30 +250,21 @@ export function Options({
           style={mark ? sourceIcon(mark, 'quality') : undefined}
           value={p[k]}
           onChange={(e) => {
-            const value = e.target.value
-            if (k === 'playQuality' || k === 'downloadQuality') {
-              const tier = audioLevels.find((level) => String(level) === value)
-              if (tier !== undefined) set({ [k]: tier })
-            } else set({ [k]: Number(value) })
+            const tier = audioLevels.find((level) => String(level) === e.target.value)
+            if (tier !== undefined) set({ [k]: tier })
           }}
         >
-          {k.startsWith('mv')
-            ? videoHeights.map((n) => (
-                <option key={n} value={n}>
-                  {n === 1440 ? '2K (1440p)' : n + 'p'}
-                </option>
-              ))
-            : audioLevels.map((v, i) => (
-                <option
-                  key={v}
-                  value={v}
-                  className="source-option"
-                  aria-label={v === 'hires' ? 'Hi-Res' : undefined}
-                  style={sourceIcon(qualityMarks[i], 'quality')}
-                >
-                  {cn(audioNames[i][0], audioNames[i][1])}
-                </option>
-              ))}
+          {audioLevels.map((v, i) => (
+            <option
+              key={v}
+              value={v}
+              className="source-option"
+              aria-label={v === 'hires' ? 'Hi-Res' : undefined}
+              style={sourceIcon(qualityMarks[i], 'quality')}
+            >
+              {cn(audioNames[i][0], audioNames[i][1])}
+            </option>
+          ))}
         </select>
       </label>
     )
@@ -331,8 +307,7 @@ export function Options({
     navigator.mediaDevices.addEventListener('devicechange', enumerate)
     return () => navigator.mediaDevices.removeEventListener('devicechange', enumerate)
   }, [])
-  if (kind === 'effects')
-    return <SoundStudio {...sharedParts} dialog={dialog} bins={bins} close={close} />
+  if (kind === 'effects') return <SoundStudio {...sharedParts} dialog={dialog} bins={bins} close={close} />
 
   return (
     <div
@@ -381,20 +356,18 @@ export function Options({
               }
             />
           )}
-          {kind === 'guide' && (
+          {kind === 'guide' && guidedStart && <StartCard s={s} en={en} guide={guide} />}
+          {kind === 'guide' && !guidedStart && (
             <QuickStart
+              s={s}
               en={en}
-              prefs={p}
-              add={(type) => {
-                close()
-                send({ type })
-              }}
-              legacy={() => {
-                changeTab(7)
-                open('settings')
-              }}
-              settings={() => {
-                changeTab(14)
+              time={time}
+              send={send}
+              visit={visit}
+              settings={(tab) => {
+                if (tab === 'storage') sectionRequest.current = 'legacyFolder'
+                if (tab === 'local') sectionRequest.current = 'recursive'
+                changeTab(tab)
                 open('settings')
               }}
             />
@@ -404,12 +377,21 @@ export function Options({
               onSubmit={(e) => {
                 e.preventDefault()
                 if (name.trim()) {
-                  send(list ? { type: 'rename', id, name } : { type: 'create', name, fromQueue: kind==='saveQueue' })
+                  send(
+                    list
+                      ? { type: 'rename', id, name }
+                      : { type: 'create', name, fromQueue: kind === 'saveQueue' }
+                  )
                   close()
                 }
               }}
             >
-              {kind==='saveQueue' && <p>{s.queue.length} {cn('项，保留当前顺序与重复歌曲','entries, keeping duplicates in playback order')}</p>}
+              {kind === 'saveQueue' && (
+                <p>
+                  {s.queue.length}{' '}
+                  {cn('项，保留当前顺序与重复歌曲', 'entries, keeping duplicates in playback order')}
+                </p>
+              )}
               <input
                 className="name"
                 aria-label={cn('歌单名称', 'Playlist name')}
@@ -421,20 +403,27 @@ export function Options({
               />
               <div className="row">
                 {list && (
-                  <button type="button" className="pill delete-list" onClick={async () => {
-                    const answer = await askUser({
-                      kind: 'playlist',
-                      danger: true,
-                      title: cn('移除该歌单？', 'Remove playlist?'),
-                      description: cn('移除后无法撤销。磁盘上的文件和其他歌单都会保留。', 'This cannot be undone. Your files and other playlists will stay intact.'),
-                      items: [{ title: list.title, badge: list.ids.length + cn(' 首', ' tracks') }],
-                      confirm: cn('移除歌单', 'Remove playlist')
-                    })
-                    if (answer === 'confirm') {
-                      send({ type: 'delete', id })
-                      close()
-                    }
-                  }}>
+                  <button
+                    type="button"
+                    className="pill delete-list"
+                    onClick={async () => {
+                      const answer = await askUser({
+                        kind: 'playlist',
+                        danger: true,
+                        title: cn('移除该歌单？', 'Remove playlist?'),
+                        description: cn(
+                          '移除后无法撤销。磁盘上的文件和其他歌单都会保留。',
+                          'This cannot be undone. Your files and other playlists will stay intact.'
+                        ),
+                        items: [{ title: list.title, badge: list.ids.length + cn(' 首', ' tracks') }],
+                        confirm: cn('移除歌单', 'Remove playlist')
+                      })
+                      if (answer === 'confirm') {
+                        send({ type: 'delete', id })
+                        close()
+                      }
+                    }}
+                  >
                     <Trash2 size={16} aria-hidden />
                     {cn('删除', 'Delete')}
                   </button>
@@ -495,7 +484,9 @@ export function Options({
                   </>
                 )}
               </div>
-              <Reveal>{!filtered.length && <p>{cn('这个分类还没有主题', 'No themes in this category')}</p>}</Reveal>
+              <Reveal>
+                {!filtered.length && <p>{cn('这个分类还没有主题', 'No themes in this category')}</p>}
+              </Reveal>
               <div className="themes">
                 {filtered.map((th) => (
                   <button
@@ -525,7 +516,12 @@ export function Options({
             </>
           )}
           {editing && (
-            <EffectStudio key={editMode} mode={editMode} {...{ s, en, theme, bins, time, close }} back={backToStyles} />
+            <EffectStudio
+              key={editMode}
+              mode={editMode}
+              {...{ s, en, theme, bins, time, close }}
+              back={backToStyles}
+            />
           )}
           {kind === 'style' && !editing && (
             <>
@@ -533,7 +529,8 @@ export function Options({
               <div className="row style-tools">
                 {p.style !== 'normal' && (
                   <button className="style-tune-current" onClick={() => editStyle(p.style)}>
-                    <SlidersHorizontal size={15} />{cn('调整当前效果', 'Tune current')}
+                    <SlidersHorizontal size={15} />
+                    {cn('调整当前效果', 'Tune current')}
                   </button>
                 )}
                 <Segments
@@ -590,18 +587,32 @@ export function Options({
                   </div>
                 ))}
               </div>
-              <Reveal>{!styleRows.length && <p>{cn('暂无符合条件的样式', 'No matching styles')}</p>}</Reveal>
+              <Reveal>
+                {!styleRows.length && <p>{cn('暂无符合条件的样式', 'No matching styles')}</p>}
+              </Reveal>
             </>
           )}
           {kind === 'settings' && (
             <SettingsPanel
               tab={tab}
               changeTab={changeTab}
+              sectionRequest={sectionRequest}
+              initialQuery={panel.startsWith('settings:query:') ? panel.slice('settings:query:'.length) : undefined}
               en={en}
-              headings={headings}
               reduce={motion.settings}
-              pages={[
-                [
+              pages={{
+                graphics: graphicsSections(sharedParts),
+                desktop: desktopSections({
+                  ...sharedParts,
+                  check,
+                  range,
+                  segmented,
+                  lyrics: () => {
+                    sectionRequest.current = 'desktop'
+                    changeTab('lyrics')
+                  }
+                }),
+                appearance: [
                   {
                     title: cn('字体', 'Fonts'),
                     entries: [cn('界面字体', 'Interface font'), cn('歌词字体', 'Lyrics font')],
@@ -622,7 +633,7 @@ export function Options({
                   {
                     title: cn('窗口与列表', 'Window & list'),
                     keywords:
-                      '滚轮 侧栏 导航 图标 尺寸 自适应 阴影 圆角 紧凑 窗口与列表 Window & list Sidebar size',
+                      '滚轮 尺寸 记住 位置 自适应 阴影 圆角 紧凑 窗口与列表 Window & list size bounds',
                     body: (
                       <>
                         {selectOne('windowSize', cn('主窗口尺寸', 'Window size'), [
@@ -634,10 +645,9 @@ export function Options({
                               : width + ' × ' + (Number(width) * 5) / 8
                           ])
                         ])}
-                        {check('showTabText', cn('显示侧栏文字', 'Show sidebar labels'))}
+                        {check('rememberWindow', cn('记住主窗口位置和大小', 'Remember window bounds'))}
                         {check('showSongPlays', cn('显示歌曲播放量', 'Show song play counts'))}
                         {check('compact', cn('紧凑列表', 'Compact rows'))}
-                        {check('reduceListMotion', cn('减少列表动画', 'Reduce list motion'))}
                         {check('shadow', cn('窗口阴影', 'Window shadow'))}
                         {segmented('corners', cn('界面圆角', 'Corner radius'), [
                           ['small', cn('小', 'Small')],
@@ -649,39 +659,68 @@ export function Options({
                     )
                   },
                   {
-                    title: cn('播放页', 'Now playing'),
-                    keywords: '沉浸式封面 专辑 布局 播放页 immersive cover artwork layout',
-                    body: check('immersiveCover', cn('沉浸式封面', 'Immersive cover'))
-                  },
-                  {
-                    title: cn('动效', 'Motion'),
-                    keywords: '封面 减少动画 动效 Motion',
+                    title: cn('进度条标记', 'Timeline markers'),
+                    keywords:
+                      '控制按钮 高潮 副歌 开唱 进度条 自动识别 提前分析 本地 缓存 歌词 音频分析 频谱 cache offline chorus climax vocal timeline detection audio analysis',
                     body: (
                       <>
+                        {check('showSongSections', cn('显示歌曲片段标记', 'Show song markers'))}
+                        {check('showChorus', cn('显示副歌', 'Show choruses'), !p.showSongSections)}
+                        {check(
+                          'autoDetectChorus',
+                          cn('缺少标记时自动识别副歌', 'Detect missing choruses'),
+                          !p.showSongSections || !p.showChorus
+                        )}
+                        {check(
+                          'chorusAudio',
+                          cn('结合播放音频分析', 'Use playback audio'),
+                          !p.showSongSections || !p.showChorus || !p.autoDetectChorus
+                        )}
+                        {check(
+                          'preAnalyzeChorus',
+                          cn('提前分析本地歌曲和完整缓存', 'Analyze local and cached songs in advance'),
+                          !p.showSongSections || !p.showChorus || !p.autoDetectChorus || !p.chorusAudio
+                        )}
+                      </>
+                    )
+                  },
+                  {
+                    title: cn('控制按钮', 'Controls'),
+                    keywords: '曲谱 快进 快退 控制按钮 Controls',
+                    body: (
+                      <>
+                        {check('showSeekButtons', cn('显示快进和快退按钮', 'Show seek buttons'))}
+                        {check(
+                          'showSheetButton',
+                          cn('在更多操作中显示曲谱', 'Show sheet music in More actions')
+                        )}
+                      </>
+                    )
+                  },
+                  {
+                    title: cn('播放页', 'Now playing'),
+                    keywords: '沉浸式封面 专辑 布局 动效 频谱 immersive cover artwork layout spectrum',
+                    entries: [{ label: title.spectrum, aliases: '显示频谱 show spectrum' }],
+                    body: (
+                      <>
+                        {check('immersiveCover', cn('沉浸式封面', 'Immersive cover'))}
                         {check('coverBounce', cn('暂停时缩放封面', 'Animate cover on pause'))}
                         {check('coverTilt', cn('封面随指针倾斜', 'Tilt cover on hover'))}
-                        {check('reduce', cn('减少动画', 'Reduce motion'))}
-                        <button className="pill" onClick={() => changeTab(4)}>
-                          <SlidersHorizontal size={15}/>{cn('动画与性能设置', 'Motion and performance settings')}
+                        <button className="link" onClick={() => open('spectrum')}>
+                          {title.spectrum}
+                          <ChevronRight />
                         </button>
                       </>
                     )
                   },
                   {
-                    title: cn('背景', 'Backdrop'),
-                    keywords: '背景 遮罩 模糊 背景 Backdrop',
-                    body: (
-                      <>
-                        {range('blur', cn('背景模糊', 'Blur'), 0, 100)}
-                        {range('shade', cn('背景遮罩', 'Shade'), 0, 95)}
-                      </>
-                    )
-                  },
-                  {
-                    title: cn('侧栏快捷入口', 'Sidebar shortcuts'),
+                    title: cn('侧栏与快捷入口', 'Sidebar & shortcuts'),
                     keywords: '推荐 榜单 歌单 专辑 歌手 电台 MV 用户 导航 侧栏 Sidebar shortcuts',
                     body: (
                       <>
+                        {check('showTabText', cn('显示侧栏文字', 'Show sidebar labels'))}
+                        {check('showMotto', cn('侧栏显示一言', 'Sidebar quotes'))}
+                        {check('annualTabEnabled', cn('听歌报告', 'Listening report'))}
                         {check('recommendTabEnabled', cn('推荐', 'Discover'))}
                         {check('rankTabEnabled', cn('榜单', 'Charts'))}
                         {check('playlistTabEnabled', cn('歌单', 'Playlists'))}
@@ -694,17 +733,24 @@ export function Options({
                     )
                   }
                 ],
-                [
+                lyrics: [
                   {
                     title: cn('显示', 'Display'),
                     keywords:
                       '本地歌词 联网匹配 online match local lyrics 文字 副歌词 翻译 繁体 罗马音 假名 注音 furigana 日语 读音 词典 修正 dictionary Japanese 歌词字号 逐字 歌词对齐 显示 Display',
                     body: (
                       <>
-                        {check(
-                          'onlineLyrics',
-                          cn('本地歌词缺失时联网匹配', 'Find missing local lyrics online')
-                        )}
+                        <button
+                          type="button"
+                          className="link"
+                          onClick={() => {
+                            localStore.jumpToLyrics()
+                            changeTab('local')
+                          }}
+                        >
+                          {cn('本地曲库 · 歌词来源', 'Local library · Lyrics priority')}
+                          <ChevronRight size={15} aria-hidden />
+                        </button>
                         {check('translation', cn('显示翻译', 'Show translation'))}
                         {check('furigana', cn('日语假名注音', 'Japanese furigana'))}
                         {check('romaji', cn('显示罗马音', 'Show romanization'))}
@@ -725,9 +771,10 @@ export function Options({
                     )
                   },
                   {
-                    title: cn('Folia 动效','Folia effects'),
+                    title: cn('Folia 动效', 'Folia effects'),
                     keywords:
-                      'Folia 动效 参数 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors '+catalog.styles.map(l=>l.zh+' '+l.en).join(' '),
+                      '歌词样式 lyric style Folia 动效 参数 调谐 像素 歌词 角色 场景 关键字 着色 tune pixel lyrics scene character keyword colors ' +
+                      catalog.styles.map((l) => l.zh + ' ' + l.en).join(' '),
                     body: (
                       <>
                         <SettingExplanation
@@ -736,7 +783,8 @@ export function Options({
                           title={cn('歌词动效参数', 'Lyric effect settings')}
                           action={
                             <button className="style-tune-current" onClick={() => open('style')}>
-                              <SlidersHorizontal size={16} />{cn('样式与参数', 'Styles and controls')}
+                              <SlidersHorizontal size={16} />
+                              {cn('样式与参数', 'Styles and controls')}
                             </button>
                           }
                         />
@@ -767,7 +815,7 @@ export function Options({
                   {
                     title: cn('桌面歌词', 'Desktop lyrics'),
                     keywords:
-                      '锁定 置顶 模拟 逐字 回位 倒计时 透明度 配色 desktop lyrics recenter always on top lock 桌面歌词 Desktop lyrics',
+                      '悬浮歌词 锁定 置顶 模拟 逐字 回位 倒计时 透明度 配色 floating desktop lyrics recenter always on top lock 桌面歌词 Desktop lyrics',
                     body: (
                       <>
                         <div className="desktop-options">
@@ -855,161 +903,52 @@ export function Options({
                     )
                   }
                 ],
-                [
+                themes: [
                   {
-                    title: cn('主题与样式', 'Themes & styles'),
-                    keywords: '频谱 音效 风格 主题 均衡器 spectrum effects 主题与样式 Themes & styles',
+                    title: cn('主题与材质', 'Themes & material'),
+                    entries: [
+                      title.themeLibrary,
+                      ...Object.entries(paletteFields(en)).map(([pref, label]) =>
+                        pref === 'barStyle'
+                          ? {
+                              pref,
+                              label,
+                              aliases: '液态玻璃 磨砂 极光 渐变 纯色 liquid glass frosted aurora solid'
+                            }
+                          : label
+                      )
+                    ],
+                    keywords:
+                      '明暗 跟随系统 封面 融合 自动 深色 浅色 blend dark light 系统材质 背景材质 system material mica acrylic 云母 毛玻璃 亚克力 主题色 配色 folia spectrum',
                     body: (
                       <>
-                        {['theme', 'effects', 'style', 'spectrum'].map((k) => (
-                          <button className="link" key={k} onClick={() => open(k)}>
-                            {title[k]}
-                            <ChevronRight />
-                          </button>
-                        ))}
+                        <button className="link" onClick={() => open('theme')}>
+                          {title.themeLibrary}
+                          <ChevronRight />
+                        </button>
+                        <PaletteSettings {...sharedParts} />
                       </>
                     )
                   },
                   {
-                    title: cn('背景与配色', 'Colors & backdrop'),
+                    title: cn('背景编辑器', 'Background editor'),
                     entries: Object.values(backgroundFields(en)),
                     keywords:
-                      '明暗 跟随系统 封面 融合 自动 深色 浅色 blend dark light 系统材质 背景材质 system material blur opacity mica acrylic 云母 毛玻璃 亚克力 透明度 模糊 图片 壁纸 主题色 渐变 窗口 高级 配色 背景 folia 背景与配色 Colors & backdrop',
-                    body: (
-                      <>
-                        <Background {...sharedParts} theme={theme} bins={bins} />
-                      </>
-                    )
+                      '背景与配色 模糊 遮罩 图片 壁纸 渐变 场景 透明度 blur shade opacity wallpaper scene backdrop',
+                    body: <Background {...sharedParts} theme={theme} bins={bins} />
                   }
                 ],
-                [
-                  {
-                    title: cn('迷你窗口', 'Mini window'),
-                    keywords: '贴边 收起 置顶 宽度 迷你窗口 Mini window',
-                    body: (
-                      <>
-                        {range('miniWidth', cn('迷你窗宽度', 'Mini player width'), 340, 640, 1)}
-                        {check('miniLyric', cn('迷你窗显示歌词', 'Mini player lyrics'))}
-                        {check('miniHide', cn('迷你窗贴边收起', 'Collapse mini player at screen edge'))}
-                        {check('miniTop', cn('迷你窗口置顶', 'Mini player always on top'))}
-                      </>
-                    )
-                  },
-                  {
-                    title: cn('控制按钮', 'Controls'),
-                    keywords: '曲谱 快进 快退 控制按钮 Controls',
-                    body: (
-                      <>
-                        {check('showSeekButtons', cn('显示快进和快退按钮', 'Show seek buttons'))}
-                        {check(
-                          'showSheetButton',
-                          cn('在更多操作中显示曲谱', 'Show sheet music in More actions')
-                        )}
-                      </>
-                    )
-                  }
-                ],
-                graphicsSections(sharedParts),
-                [
-                  {
-                    title: cn('播放行为', 'Behavior'),
-                    keywords:
-                      '停止播放 淡出 关闭当前歌曲 fade stop 双击 歌曲 自动继续 预加载 频谱 快进 淡化 无缝播放 交叉淡化 淡化曲线 等功率 等增益 歌曲衔接 gapless crossfade 记住进度 播放行为 Behavior',
-                    body: (
-                      <>
-                        {selectOne('doubleClick', cn('双击歌曲时', 'Double-click a track'), [
-                          ['source', cn('跟随来源列表', 'Follow source')],
-                          ['replace', cn('替换队列', 'Replace queue')],
-                          ['next', cn('插入下一首并播放', 'Insert next and play')],
-                          ['append', cn('追加到队尾并播放', 'Append and play')]
-                        ])}
-                        {segmented('transition', cn('歌曲衔接', 'Track transition'), [
-                          ['normal', cn('普通', 'Normal')],
-                          ['gapless', cn('无缝', 'Gapless')],
-                          ['crossfade', cn('交叉淡化', 'Crossfade')]
-                        ])}
-                        {p.transition === 'crossfade' &&
-                          range('crossfadeSeconds', cn('交叉淡化时长（秒）', 'Crossfade (s)'), 1, 12)}
-                        {p.transition === 'crossfade' &&
-                          segmented('crossfadeCurve', cn('淡化曲线', 'Fade curve'), [
-                            ['power', cn('等功率', 'Equal power')],
-                            ['linear', cn('等增益', 'Equal gain')]
-                          ])}
-                        {p.transition === 'normal' &&
-                          check('preload', cn('预加载下一首本地音乐', 'Preload next local track'))}
-                        {check('smoothPause', cn('平滑播放与暂停', 'Smooth play and pause'))}
-                        {check('fadeStop', cn('停止播放时淡出', 'Fade on stop'))}
-                        {check('keepEffects', cn('切歌时保留音效参数', 'Keep effects between songs'))}
-                        {check('autoResume', cn('启动时自动继续播放', 'Resume playback at startup'))}
-                        {check('spectrum', cn('显示频谱', 'Spectrum'))}
-                        {p.transition === 'normal' &&
-                          range('fade', cn('曲首曲尾淡化 ms', 'Fade duration ms'), 0, 5000, 100)}
-                        {range('seekStep', cn('快进步长（秒）', 'Seek step (s)'), 1, 60)}
-                        {check('savePosition', cn('记住播放进度', 'Remember position'))}
-                        {check('remaining', cn('显示歌曲剩余时间', 'Show time left in song'))}
-                        {check(
-                          'replay',
-                          cn('使用 ReplayGain 平衡音量', 'Normalize volume with ReplayGain')
-                        )}
-                      </>
-                    )
-                  },
-                  {
-                    title: cn('换源与重试', 'Recovery'),
-                    keywords:
-                      '换源 音源 失败 跳过 重试 切换 source retry skip 换源与重试 Recovery Java musicdl 第三方 解析',
-                    body: (
-                      <>
-                        {check('javaResolvers', cn('使用第三方解析服务', 'Use third-party resolvers'))}
-                        {check('autoSwitch', cn('播放失败时自动换源', 'Match another source on failure'))}
-                        {check(
-                          'downloadSwitch',
-                          cn('下载失败或音质不足时自动换源', 'Match downloads on failure or lower quality')
-                        )}
-                        {check(
-                          'skipFailed',
-                          cn('连续播放时跳过失败曲目', 'Skip unplayable tracks during continuous playback')
-                        )}
-                        {p.skipFailed && range('skipLimit', cn('连续跳过上限', 'Maximum skips'), 1, 20)}
-                        {range('connectionRetries', cn('网络重试', 'Network retries'), 0, 5)}
-                        <p className="pref-note">
-                          {cn(
-                            '优先匹配歌名、歌手、录音版本和时长。也可在「音频信息」中手动换源。',
-                            'Matches title, artists, recording version and duration. You can also switch sources in Audio information.'
-                          )}
-                        </p>
-                      </>
-                    )
-                  },
+                mini: miniSections({ ...sharedParts, check, time, theme }),
+                playback: [
+                  ...playbackSections({ s, en, set, check, range, segmented, go: changeTab }),
                   {
                     title: cn('音质', 'Quality'),
-                    keywords:
-                      '无损 母带 全景声 音质 自动换源 音质不足 Quality Hi-Res HR Master Atmosphere upgrade switch source',
+                    keywords: '无损 母带 全景声 音质 Quality Hi-Res HR Master Atmosphere',
                     body: (
                       <>
                         {quality('playQuality', cn('播放音质偏好', 'Playback quality'))}
                         {check('preferLossless', cn('播放时优先无损', 'Prefer lossless playback'))}
-                        {check(
-                          'autoUpgrade',
-                          cn('音质不足时自动换源', 'Switch sources for better quality')
-                        )}
-
                         {quality('mvQuality', cn('MV 播放画质上限', 'MV resolution limit'))}
-                      </>
-                    )
-                  },
-                  {
-                    title: cn('LX 音源', 'LX source'),
-                    keywords:
-                      '脚本 导入 导出 管理 启用 备份 自定义 链接 直链 URL HTTPS import export script LX 音源 LX source',
-                    body: (
-                      <>
-                        <SettingExplanation
-                          pref="lxSource"
-                          title={cn('导入与使用', 'Import and use')}
-                          en={en}
-                        />
-                        <LxSourceSettings sources={s.lxSources} source={s.lxSource} en={en} />
                       </>
                     )
                   },
@@ -1044,18 +983,62 @@ export function Options({
                         {range('subtitleSize', cn('字幕字号', 'Subtitle size'), 12, 56)}
                       </>
                     )
-                  }
-                ],
-                [
+                  },
                   {
-                    title: cn('输出设备', 'Devices'),
-                    keywords:
-                      '设备 旁路 音效 bypass effects 低延迟 重采样 独占 共享 wasapi latency 输出格式 输出设备 Devices',
+                    title: cn('曲目工具', 'Track tools'),
+                    keywords: 'MV 曲谱 音频信息 曲目工具 Track tools',
                     body: (
                       <>
-                        {check('effectsOn', cn('启用音效处理', 'Enable audio effects'))}
+                        <SettingExplanation
+                          pref="trackTools"
+                          title={cn('工具可用范围', 'Tool availability')}
+                          en={en}
+                        />
+                        {t && (
+                          <div className="row wrap">
+                            {!t.video && (
+                              <button className="pill" onClick={() => open('mv:' + t.id)}>
+                                <Icon name="videoSearch" />
+                                {cn('查找 MV', 'Find music videos')}
+                              </button>
+                            )}
+                            {supportsSheets(t) && (
+                              <button className="pill" onClick={() => open('sheets:' + t.id)}>
+                                <Icon name="sheetMusic" />
+                                {cn('查看曲谱', 'Sheet music')}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {!t && (
+                          <p className="pref-note">
+                            {cn('播放歌曲时可查看曲目工具。', 'Play a song to see its tools.')}
+                          </p>
+                        )}
+                      </>
+                    )
+                  }
+                ],
+                output: [
+                  {
+                    title: cn('输出设备', 'Devices'),
+                    entries: [
+                      {
+                        label: title.equalizer,
+                        aliases:
+                          '启用音效处理 effectsOn enable audio effects ViPER 风格 蝰蛇音效 V4A DDC 设备校正 耳机校正 ViPERDDC.db VDC 交叉馈送 differential surround crossfeed 卷积器 脉冲响应 convolver IRS XHiFi 频谱扩展 回放增益'
+                      }
+                    ],
+                    keywords:
+                      '设备 旁路 bypass effects 低延迟 重采样 独占 共享 wasapi latency 输出格式 输出设备 Devices',
+                    body: (
+                      <>
+                        <button className="link" onClick={() => open('effects')}>
+                          {title.equalizer}
+                          <ChevronRight />
+                        </button>
                         {s.nativeOutput &&
-                          selectOne('output', cn('输出模式', 'Output mode'), [
+                          segmented('output', cn('输出模式', 'Output mode'), [
                             ['browser', cn('系统共享', 'Shared')],
                             ['shared', cn('WASAPI 共享', 'WASAPI shared')],
                             ['exclusive', cn('WASAPI 独占', 'WASAPI exclusive')]
@@ -1097,8 +1080,8 @@ export function Options({
                             ])}
                             <p>
                               {cn(
-                                '协商失败时回退到系统共享输出。',
-                                'Falls back to shared playback on error.'
+                                '设备不支持请求的格式时，优先在当前设备和模式下自动协商。仍无法播放时回退到系统共享输出。',
+                                'If the requested format is unsupported, try a compatible format on the same device in the same mode before falling back to system shared output.'
                               )}
                             </p>
                             <p>{s.outputInfo}</p>
@@ -1124,76 +1107,27 @@ export function Options({
                           'autoRate',
                           cn('自动选择采样率（重启生效）', 'Automatic sample rate (restart)')
                         )}
-                        {!p.autoRate && (
-                          <SettingRow pref="rate" title={cn('处理采样率', 'Processing rate')} en={en}>
-                            <select value={p.rate} onChange={(e) => set({ rate: +e.target.value })}>
-                              {[44100, 48000, 88200, 96000, 192000].map((n) => (
-                                <option key={n} value={n}>
-                                  {n} Hz
-                                </option>
-                              ))}
-                            </select>
-                          </SettingRow>
-                        )}
+                        {!p.autoRate &&
+                          explain(
+                            'rate',
+                            cn('处理采样率', 'Processing rate'),
+                            <SegmentSetting
+                              title={cn('处理采样率', 'Processing rate')}
+                              value={String(p.rate)}
+                              options={[44100, 48000, 88200, 96000, 192000].map((n) => [
+                                String(n),
+                                n / 1000 + ' kHz'
+                              ])}
+                              change={(value) => set({ rate: Number(value) })}
+                            />
+                          )}
                       </>
                     )
                   }
                 ],
-                [
-                  {
-                    title: cn('扫描', 'Scanning'),
-                    keywords: '本地音乐 递归 复扫 音乐目录 扫描 文件夹 时长 扫描 Scanning Folders',
-                    body: (
-                      <>
-                        {check('recursive', cn('扫描子文件夹', 'Scan subfolders'))}
-                        {range('minimum', cn('最短时长（秒）', 'Minimum seconds'), 0, 600)}
-                        <p>
-                          {cn(
-                            '登记音乐目录后可重复扫描，更新标签并添加新曲目。移除目录或设备离线均会保留原歌单和文件。',
-                            'Rescan registered folders to refresh tags and add new tracks. Removing or disconnecting a folder keeps tracks and files.'
-                          )}
-                        </p>
-                        <div className="row">
-                          <button
-                            className="pill"
-                            onClick={() => send({ type: 'catalogRoots', action: 'add' })}
-                          >
-                            <RootAdd size={16} />
-                            {cn('登记目录', 'Add folder')}
-                          </button>
-                          <button
-                            className="pill"
-                            disabled={!s.catalogRoots.length}
-                            onClick={() => send({ type: 'catalogRoots', action: 'scan' })}
-                          >
-                            <RootScan size={16} />
-                            {cn('复扫全部', 'Rescan all')}
-                          </button>
-                        </div>
-                        {s.catalogRoots.map(({ id, name }) => (
-                          <div key={id} className="row">
-                            <span className="grow" style={{ overflowWrap: 'anywhere' }}>
-                              {name}
-                            </span>
-                            <button
-                              className="pill"
-                              onClick={() => send({ type: 'catalogRoots', action: 'scan', id })}
-                            >
-                              <RootScan size={15} />
-                              {cn('复扫', 'Rescan')}
-                            </button>
-                            <button
-                              className="pill"
-                              onClick={() => send({ type: 'catalogRoots', action: 'remove', id })}
-                            >
-                              <RootRemove size={15} />
-                              {cn('移除目录', 'Forget folder')}
-                            </button>
-                          </div>
-                        ))}
-                      </>
-                    )
-                  },
+                sources: sourceSections({ s, en, set, check, range }),
+                local: [
+                  ...localSections({ store: localStore, en, set, check, range }),
                   {
                     title: cn('列表排序', 'List sorting'),
                     keywords: '排序 字段 升序 降序 sort order direction ascending descending',
@@ -1246,83 +1180,9 @@ export function Options({
                     title: cn('历史', 'History'),
                     keywords: '播放历史 历史 History',
                     body: <>{range('historyLimit', cn('播放历史上限', 'History limit'), 0, 10000)}</>
-                  },
-                  {
-                    title: cn('导入与备份', 'Import & backup'),
-                    keywords:
-                      'Java 迁移 旧版 config.lmd.bak JSON 恢复 快照 合并 歌单 收藏 回滚 历史 导入与备份 Import backup restore migration snapshot merge rollback',
-                    body: (
-                      <>
-                        <p>
-                          {cn(
-                            '完整导入会替换队列和历史。只合并歌单与收藏可保留当前播放和设置。可回滚到最近两次导入前。',
-                            'Full import replaces your queue and history. Merge only lists and favorites to keep playback and settings. Two pre-import snapshots are available after two imports.'
-                          )}
-                        </p>
-                        {(
-                          [
-                            [
-                              'legacyFolder',
-                              FolderInput,
-                              cn('导入旧版目录', 'Import legacy folder'),
-                              cn(
-                                '选择含 config.lmd 的旧版目录',
-                                'Migrate from a Java folder with config.lmd'
-                              )
-                            ],
-                            [
-                              'legacy',
-                              ArrowDownToLine,
-                              cn('导入 LMD / JSON', 'Import LMD / JSON'),
-                              cn(
-                                '合并文件中 ID 相同的歌单',
-                                'Merge playlists with matching IDs from a file'
-                              )
-                            ],
-                            [
-                              'backup',
-                              ArrowUpFromLine,
-                              cn('备份列表', 'Backup'),
-                              cn(
-                                '导出 JSON，音乐文件需另行复制',
-                                'Export JSON and copy music files separately'
-                              )
-                            ],
-                            [
-                              'restore',
-                              RotateCcw,
-                              cn('回滚导入', 'Rollback'),
-                              cn(
-                                '选择导入前快照并重启',
-                                'Choose a pre-import snapshot and restart'
-                              )
-                            ]
-                          ] as const
-                        ).map(([action, ActionIcon, label, summary]) => (
-                          <SettingExplanation
-                            key={action}
-                            pref={action}
-                            title={label}
-                            en={en}
-                            action={
-                              <button
-                                type="button"
-                                className="pill import-action"
-                                onClick={() => send({ type: action })}
-                              >
-                                <ActionIcon size={16} aria-hidden />
-                                {label}
-                              </button>
-                            }
-                          >
-                            <span className="import-summary">{summary}</span>
-                          </SettingExplanation>
-                        ))}
-                      </>
-                    )
                   }
                 ],
-                [
+                downloads: [
                   {
                     title: cn('下载位置', 'Folders'),
                     keywords: '歌曲 下载目录 路径 MV 文件夹 下载位置 Folders',
@@ -1342,7 +1202,8 @@ export function Options({
                               <button
                                 className="folder-path"
                                 onClick={() => send({ type: 'downloadFolder' })}
-                              ><ActionMusic2 size={15} aria-hidden="true" className="action-symbol" />
+                              >
+                                <ActionMusic2 size={15} aria-hidden="true" className="action-symbol" />
                                 {cn('音频和歌词', 'Audio and lyrics')} · {s.downloadDestination || '…'}
                               </button>
                             </div>
@@ -1357,7 +1218,12 @@ export function Options({
                                 <Icon name="videoFolder" />
                                 {cn('选择 MV 下载位置', 'Choose MV folder')}
                               </button>
-                              <button className="folder-path" onClick={() => send({ type: 'videoFolder' })}><ActionClapperboard size={15} aria-hidden="true" className="action-symbol" />
+                              <button className="folder-path" onClick={() => send({ type: 'videoFolder' })}>
+                                <ActionClapperboard
+                                  size={15}
+                                  aria-hidden="true"
+                                  className="action-symbol"
+                                />
                                 MV · {s.videoDestination || cn('跟随音频目录', 'Same as audio')}
                               </button>
                               {s.videoDestination && (
@@ -1458,10 +1324,10 @@ export function Options({
                     )
                   }
                 ],
-                [
+                general: [
                   {
                     title: cn('启动', 'Startup'),
-                    keywords: '启动界面 托盘 迷你 主窗口 记住 位置 大小 排序 启动 Startup',
+                    keywords: '启动界面 托盘 迷你 主窗口 记住曲库页面 启动 Startup',
                     body: (
                       <>
                         {segmented('startup', cn('启动界面', 'Start in'), [
@@ -1470,9 +1336,10 @@ export function Options({
                           ['mini', cn('迷你模式', 'Mini player')],
                           ['tray', cn('托盘', 'Tray')]
                         ])}
-                        {check('rememberLibraryPage',cn('记住曲库页面和收藏分类','Remember library page and favorites tab'))}
-                        {check('showMotto',cn('侧栏显示一言','Sidebar quotes'))}
-                        {check('rememberWindow', cn('记住主窗口位置和大小', 'Remember window bounds'))}
+                        {check(
+                          'rememberLibraryPage',
+                          cn('记住曲库页面和收藏分类', 'Remember library page and favorites tab')
+                        )}
                       </>
                     )
                   },
@@ -1488,26 +1355,6 @@ export function Options({
                         ])}
                         {p.volumeMode === 'fixed' &&
                           range('fixedVolume', cn('固定音量', 'Fixed volume'), 0, 1, 0.01)}
-                      </>
-                    )
-                  },
-                  {
-                    title: cn('关闭主窗口', 'On close'),
-                    keywords: '退出 托盘 关闭 询问 迷你 确认 关闭主窗口 On close',
-                    body: (
-                      <>
-                        {segmented('close', cn('关闭主窗口', 'On close'), [
-                          ['ask', cn('询问', 'Ask')],
-                          ['hide', cn('托盘', 'Tray')],
-                          ['mini', cn('迷你模式', 'Mini player')],
-                          ['exit', cn('退出', 'Quit')]
-                        ])}
-                        <p className="pref-note">
-                          {cn(
-                            '选择「询问」可在关闭时临时决定是否退出，并可记住这次选择。',
-                            'Choose Ask to decide each time, with the option to remember your choice.'
-                          )}
-                        </p>
                       </>
                     )
                   },
@@ -1533,7 +1380,7 @@ export function Options({
                             'Download updates automatically and ask before installation'
                           )
                         )}
-                        <button className="pill" onClick={() => changeTab(13)}>
+                        <button className="pill" onClick={() => changeTab('about')}>
                           <Info size={16} aria-hidden />
                           {cn('关于与更新', 'About and updates')}
                         </button>
@@ -1541,40 +1388,34 @@ export function Options({
                     )
                   }
                 ],
-                [
+                search: [
                   {
-                    title: cn('来源', 'Sources'),
-                    keywords: '默认搜索 音源 记住 分类 来源 Sources',
-                    body: (
-                      <>
-                        {selectOne('defaultSource', cn('默认搜索来源', 'Default search source'), [
-                          ['ALL', cn('全部', 'All')],
-                          ...installedSources.map((id): [string, string] => [id, channels[id]])
-                        ])}
-                        {check('rememberSources', cn('记住各分类上次音源', 'Remember source per section'))}
-                      </>
-                    )
-                  },
-                  {
-                    title: cn('建议与历史', 'Suggestions'),
-                    keywords:
-                      '分页 每页 条数 每批 评论 page size 搜索提示 热搜 历史 建议 建议与历史 Suggestions',
+                    title: cn('建议与历史', 'Suggestions & history'),
+                    keywords: '搜索提示 热搜 历史 建议 建议与历史 Suggestions history',
                     body: (
                       <>
                         {check('hotSearch', cn('显示热搜', 'Trending searches'))}
                         {check('suggest', cn('显示搜索建议', 'Search suggestions'))}
-
-                        {range('searchLimit', cn('搜索历史上限', 'Search limit'), 0, 500)}
+                        {range('searchLimit', cn('搜索历史上限', 'Search history limit'), 0, 500)}
+                      </>
+                    )
+                  },
+                  {
+                    title: cn('每批加载数量', 'Batch sizes'),
+                    keywords: '分页 每页 条数 每批 评论 推荐 搜索结果 page size comments results',
+                    body: (
+                      <>
                         {range('pageSize', cn('搜索与推荐每批条数', 'Results per batch'), 10, 50, 5)}
                         {range('commentPageSize', cn('评论每批条数', 'Comments per batch'), 10, 50, 5)}
                       </>
                     )
                   }
                 ],
-                [
+                storage: storageSections(sharedParts, storage),
+                network: [
                   {
-                    title: cn('连接', 'Connection'),
-                    keywords: '超时 连接 网络缓冲 预读 时长 内存 磁盘缓存 Buffer Disk Connection',
+                    title: cn('连接与缓冲', 'Connection & buffer'),
+                    keywords: '超时 连接 网络缓冲 预读 时长 内存 Buffer Connection',
                     body: (
                       <>
                         {range(
@@ -1584,34 +1425,18 @@ export function Options({
                           120
                         )}
                         {range('bufferMiB', cn('网络缓冲容量（MiB）', 'Network buffer (MiB)'), 1, 64)}
-                        {range(
-                          'preloadSeconds',
-                          cn('提前准备下一曲（秒）', 'Prepare next track (s)'),
-                          5,
-                          90
-                        )}
                         {range('bufferSeconds', cn('预读时长（秒）', 'Read-ahead (s)'), 0, 30)}
-                        {check('diskCache', cn('临时缓存在线音频到磁盘', 'Cache online audio on disk'))}
                       </>
                     )
                   },
                   {
-                    title: cn('代理与缓存', 'Proxy & cache'),
-                    entries: [
-                      cn('媒体缓存', 'Media cache'),
-                      cn('在线代理', 'Online proxy'),
-                      cn('转码缓存清理', 'PCM cleanup')
-                    ],
-                    keywords:
-                      'proxy http https 代理 PCM 转码 缓存 目录 路径 folder 上限 清理 代理与缓存 Proxy & cache',
-                    body: (
-                      <>
-                        <Network {...sharedParts} />
-                      </>
-                    )
+                    title: cn('在线代理', 'Online proxy'),
+                    keywords: 'proxy http https 在线代理',
+                    body: <Network {...sharedParts} />
                   }
                 ],
-                [
+                connections: connectionSections(en, s, open, connections),
+                engine: [
                   {
                     title: cn('运行状态', 'Diagnostics'),
                     keywords:
@@ -1620,46 +1445,11 @@ export function Options({
                   },
                   {
                     title: cn('解码与日志', 'Codecs & events'),
-                    keywords:
-                      '解码 检测 能力 MSE 报告 诊断 日志 播放事件 codec check log events report',
+                    keywords: '解码 检测 能力 MSE 报告 诊断 日志 播放事件 codec check log events report',
                     body: <EngineChecks s={s} en={en} />
-                  },
-                  {
-                    title: cn('曲目工具', 'Track tools'),
-                    keywords: 'MV 曲谱 音频信息 曲目工具 Track tools',
-                    body: (
-                      <>
-                        <SettingExplanation
-                          pref="trackTools"
-                          title={cn('工具可用范围', 'Tool availability')}
-                          en={en}
-                        />
-                        {t && (
-                          <div className="row wrap">
-                            {!t.video && (
-                              <button className="pill" onClick={() => open('mv:' + t.id)}>
-                                <Icon name="videoSearch" />
-                                {cn('查找 MV', 'Find music videos')}
-                              </button>
-                            )}
-                            {supportsSheets(t) && (
-                              <button className="pill" onClick={() => open('sheets:' + t.id)}>
-                                <Icon name="sheetMusic" />
-                                {cn('查看曲谱', 'Sheet music')}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                        {!t && (
-                          <p className="pref-note">
-                            {cn('播放歌曲时可查看曲目工具。', 'Play a song to see its tools.')}
-                          </p>
-                        )}
-                      </>
-                    )
                   }
                 ],
-                [
+                about: [
                   {
                     title: cn('项目与支持', 'Project & support'),
                     keywords:
@@ -1671,16 +1461,16 @@ export function Options({
                     )
                   }
                 ],
-                [
+                shortcuts: [
                   {
                     title: cn('启用方式', 'Activation'),
                     keywords: '快捷键 开关 启用方式 Activation',
-                    body: <>{check('shortcutsOn', cn('启用应用内快捷键', 'Enable shortcuts'))}</>
+                    body: <>{check('shortcutsOn', cn('启用快捷键', 'Enable shortcuts'))}</>
                   },
                   {
                     title: cn('按键绑定', 'Key bindings'),
                     keywords:
-                      '快捷键 播放 暂停 上一首 下一首 恢复默认 全屏 音量 迷你 hotkey shortcuts reset keys 按键绑定 Key bindings',
+                      '命令面板 全局 按键 快捷键 播放 暂停 上一首 下一首 恢复默认 全屏 音量 迷你 command palette global hotkey shortcuts reset keys 按键绑定 Key bindings',
                     body: (
                       <>
                         <Shortcuts {...sharedParts} />
@@ -1688,31 +1478,43 @@ export function Options({
                     )
                   }
                 ],
-                [
+                developer: [
                   {
                     title: cn('运行日志', 'Runtime log'),
-                    keywords: '控制台 记录 采集 搜索 筛选 级别 模块 日志 写入本地文件 追加 覆盖 log console capture filter append overwrite Alt Shift D',
-                    entries: [cn('采集运行日志','Capture runtime logs'),cn('日志写入本地文件','Write logs to file'),cn('日志写入模式','Log file mode')],
+                    keywords:
+                      '控制台 记录 采集 搜索 筛选 级别 模块 日志 写入本地文件 追加 覆盖 log console capture filter append overwrite Alt Shift D',
+                    entries: [
+                      cn('采集运行日志', 'Capture runtime logs'),
+                      cn('日志写入本地文件', 'Write logs to file'),
+                      cn('日志写入模式', 'Log file mode')
+                    ],
                     body: <RecordingPanel {...sharedParts} kind="runtime" />
                   },
                   {
                     title: cn('内存监控', 'Memory'),
-                    keywords: '进程 性能 曲线 工作集 JS 堆 CPU 内存监控 采样间隔 采样写入本地文件 追加 覆盖 memory monitor heap sample interval Alt Shift M',
-                    entries: [cn('监控内存与 CPU','Monitor memory and CPU'),cn('采样写入本地文件','Write samples to file'),cn('采样间隔','Sample interval'),cn('采样写入模式','Sample file mode')],
+                    keywords:
+                      '进程 性能 曲线 工作集 JS 堆 CPU 内存监控 采样间隔 采样写入本地文件 追加 覆盖 memory monitor heap sample interval Alt Shift M',
+                    entries: [
+                      cn('监控内存与 CPU', 'Monitor memory and CPU'),
+                      cn('采样写入本地文件', 'Write samples to file'),
+                      cn('采样间隔', 'Sample interval'),
+                      cn('采样写入模式', 'Sample file mode')
+                    ],
                     body: <RecordingPanel {...sharedParts} kind="memory" />
                   },
                   {
                     title: cn('运行环境', 'Runtime'),
-                    keywords: '开发者 资源检查 诊断摘要 架构 版本 Developer resources diagnostics Electron Chromium Node.js GStreamer',
+                    keywords:
+                      '开发者 资源检查 诊断摘要 架构 版本 Developer resources diagnostics Electron Chromium Node.js GStreamer',
                     body: <RuntimeReport en={en} />
                   },
                   {
                     title: cn('调试工具', 'Debugging'),
                     keywords: '开发者工具 控制台 调试 播放引擎 DevTools console debugging engine',
-                    body: <DeveloperTools en={en} engine={() => changeTab(12)} />
+                    body: <DeveloperTools en={en} engine={() => changeTab('engine')} />
                   }
                 ]
-              ]}
+              }}
             />
           )}
           {kind === 'spectrum' && <SpectrumSettings s={s} en={en} set={set} />}
@@ -1727,22 +1529,25 @@ export function Options({
               <RotateCcw size={16} aria-hidden />
               {cn('恢复默认', 'Reset')}
             </button>
-            <button className="pill primary" onClick={close}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
+            <button className="pill primary" onClick={close}>
+              <ActionCheck size={15} aria-hidden="true" className="action-symbol" />
               {cn('完成', 'Done')}
             </button>
           </div>
         )}
         {kind === 'settings' && (
           <div className="end" data-live={cn('更改即时生效', 'Changes apply immediately')}>
-            <RevertSettings en={en} close={close} />
-            <button className="pill primary" onClick={close}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
+            <RevertSettings en={en} close={close} revertConnections={connections.revert} />
+            <button className="pill primary" onClick={close}>
+              <ActionCheck size={15} aria-hidden="true" className="action-symbol" />
               {cn('完成', 'Done')}
             </button>
           </div>
         )}
         {kind === 'theme' && draft && (
           <div className="end">
-            <button className="pill" onClick={() => preview('')}><ActionX size={15} aria-hidden="true" className="action-symbol" />
+            <button className="pill" onClick={() => preview('')}>
+              <ActionX size={15} aria-hidden="true" className="action-symbol" />
               {cn('取消', 'Cancel')}
             </button>
             <button
@@ -1810,7 +1615,13 @@ export function Options({
               <FileOutput size={16} aria-hidden />
               {cn('导出当前主题', 'Export active')}
             </button>
-            {theme.image&&<ResourceButton en={en} label={cn('导出主题背景','Save theme background')} src={'light://theme/'+theme.image}/>}
+            {theme.image && (
+              <ResourceButton
+                en={en}
+                label={cn('导出主题背景', 'Save theme background')}
+                src={'light://theme/' + theme.image}
+              />
+            )}
             {s.themes.some((t) => t.id === chosen) && (scope !== 3 || s.themeArchive.includes(chosen)) && (
               <button
                 className="pill"

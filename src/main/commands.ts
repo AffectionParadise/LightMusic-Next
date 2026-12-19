@@ -1,10 +1,16 @@
 import {homeActions,remoteKeys} from '../shared/home'
 import { mediaActions } from '../shared/playbackTools'
+import { cacheScopes } from '../shared/storage'
+import { ruleLimit } from '../shared/localLibrary'
 import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../core/mini'
 import { z } from 'zod'
 import { motions, scenes, textures } from '../shared/appearance'
+export const guideImportSchema = z.union([
+  z.enum(['files', 'folder']),
+  z.array(z.string().min(1).max(32768)).min(1).max(20000)
+])
 const id = z.string().max(512)
 const color = z.string().regex(/^#[a-f0-9]{6}$/i)
 const unit = z.enum([
@@ -18,9 +24,12 @@ const unit = z.enum([
   'clear',
   'clearHistory',
   'clearSearch',
+  'island',
   'mini',
   'desktop',
   'main',
+  'fullscreen',
+  'wallpaperMode',
   'min',
   'max',
   'quit',
@@ -60,18 +69,25 @@ const unit = z.enum([
   'openLyrics',
   'updates'
 ])
+const catalogId = z.string().regex(/^[0-9a-f]{64}$/)
 export const commandSchema = z.union([
+  z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry'])}).strict(),
+  z.object({type:z.literal('catalogWatch'),id:catalogId.optional(),enabled:z.boolean()}).strict(),
+  z.object({type:z.literal('catalogRules'),id:catalogId,rules:z.string().max(ruleLimit)}).strict(),
+  z.object({type:z.literal('catalogIgnore'),id:catalogId,restore:z.string().min(1).max(2048).optional()}).strict(),
   z.object({
     type: z.literal('settingsSession'),
     action: z.enum(['open', 'revert', 'close']),
     id: z.string().uuid()
   }).strict(),
+  z.object({ type: z.literal('clearStorage'), scope: z.enum(cacheScopes) }).strict(),
+  z.object({ type: z.enum(['storageReport', 'openCacheFolder', 'exportDisplay', 'importDisplay']) }).strict(),
   z.object({type:z.literal('forgetSearch'),kind:z.string().max(32),term:z.string().min(1).max(200)}).strict(),
   z.object({type:z.literal('effectProfile'),mode:z.string().max(128),payload:z.string().max(32768),keywords:z.string().max(192).optional()}).strict(),
   z.object({type:z.literal('libraryPage'),navigation:z.object({page:id,favorite:id,section:id.optional()})}),
   z.object({type:z.literal('motto')}),
   z.object({type:z.literal('saveImage'),src:z.string().max(650).regex(/^light:\/\/(cover|theme|art)\/[^/?#\\\s]+$/)}).strict(),
-  z.object({type:z.literal('catalogRoots'),action:z.enum(['add','scan','remove']),id:z.string().regex(/^[0-9a-f]{64}$/).optional()}).strict(),
+  z.object({type:z.literal('catalogRoots'),action:z.enum(['add','scan','remove']),id:catalogId.optional()}).strict(),
   z.object({type:z.literal('home'),action:z.enum(homeActions),value:z.string().max(240).optional(),page:z.number().int().min(0).max(100000).optional(),key:z.enum(remoteKeys).optional(),address:z.string().max(2048).optional(),token:z.string().max(512).optional(),save:z.boolean().optional()}),
   z.object({type:z.literal('podcast'),action:z.enum(['add','open','remove','get','cancel','cleanup']),id:z.string().max(2048)}),
  z.object({type:z.literal('captionCorrection'),revision:z.number().int(),index:z.number().int().nonnegative(),secondary:z.boolean(),start:z.number().min(0).max(604800),end:z.number().min(0).max(604800),text:z.string().trim().min(1).max(2048)}),
@@ -232,10 +248,11 @@ export const commandSchema = z.union([
   }),
   z.object({
     type: z.literal('settings'),
-    patch: z.record(
-      z.string(),
-      z.union([z.number(), z.boolean(), z.string().max(255), z.array(z.number()).min(1).max(257)])
-    )
+    patch: z.object({
+      commandKeys: z.record(z.string().max(64), z.strictObject({
+        key: z.string().max(48), global: z.boolean().optional()
+      })).optional()
+    }).catchall(z.union([z.number(), z.boolean(), z.string().max(255), z.array(z.number()).min(1).max(257)]))
   }),
   z.object({ type: z.literal('favorite'), key: id }),
   z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional() }),
@@ -294,5 +311,6 @@ export const commandSchema = z.union([
     revision: z.number().int().positive()
   }),
   z.object({ type: z.literal('lyricText'), session: z.number().int() }),
+  z.object({ type: z.literal('uiZoom'), direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]) }),
   z.object({ type: z.literal('seek'), time: z.number(), session: z.number().int() })
 ])

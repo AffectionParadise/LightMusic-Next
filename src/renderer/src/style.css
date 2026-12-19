@@ -2,6 +2,9 @@
   box-sizing: border-box;
 }
 body {
+  /* Give overhanging glyphs paint space without changing the ellipsis width.
+     Use a plain length here. Chromium resolves max() to zero for this property. */
+  --text-clip-margin: 0.2em;
   font:
     14px 'Segoe UI',
     'Microsoft YaHei UI',
@@ -287,10 +290,32 @@ header .brand {
   letter-spacing: -0.4px;
 }
 .collapse {
+  --collapse-motion: 300ms cubic-bezier(0.4, 0, 0.2, 1);
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
+  top: 50%;
+  transform: translate(-50%, -50%);
   padding: 8px 26px;
+  border-radius: 999px;
+  transition:
+    left var(--collapse-motion),
+    top var(--collapse-motion),
+    transform var(--collapse-motion),
+    padding var(--collapse-motion),
+    color 160ms;
+}
+/* Keep the circular backdrop independent of the wider standard-mode hit area. */
+.collapse::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  margin: auto;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  pointer-events: none;
+  transition: background-color 180ms var(--ease-out);
 }
 .collapse svg {
   width: 25px;
@@ -470,7 +495,9 @@ aside {
 }
 .job strong {
   white-space: nowrap;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   max-width: 40%;
 }
@@ -547,7 +574,9 @@ aside {
 .song > *,
 .nav span,
 .context button {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
   text-overflow: ellipsis;
   display: block;
@@ -737,7 +766,8 @@ footer {
   --shine: color-mix(in srgb, var(--sung) 45%, white);
   height: 100%;
   overflow-y: auto;
-  padding: 0 0.6em 0 clamp(48px, 4.6vw, 72px);
+  --stamp-width: 60px;
+  padding: 0 0.6em 0 max(var(--stamp-width), clamp(48px, 4.6vw, 72px));
   overflow-anchor: none;
   position: relative;
   mask-image: linear-gradient(transparent, #0009 11%, #000 24%, #000 74%, #000a 88%, transparent);
@@ -900,13 +930,26 @@ footer {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   position: absolute;
-  left: -48px;
+  right: 100%;
   top: 50%;
   transform: translateY(-50%);
-  width: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  white-space: nowrap;
+  direction: ltr;
+  width: var(--stamp-width);
   height: 32px;
   opacity: 0;
   transition: opacity 180ms ease;
+}
+.stamp svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  pointer-events: none;
 }
 .line:hover .stamp,
 .line:focus-within .stamp,
@@ -1281,7 +1324,9 @@ footer {
   border-radius: 8px;
 }
 .themes span > span {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1393,7 +1438,7 @@ footer {
     padding-inline: 4vw;
   }
   .lyric-scroll {
-    padding-left: 50px;
+    padding-left: var(--stamp-width);
   }
 }
 @media (max-height: 610px) {
@@ -1682,4 +1727,27 @@ button > svg.action-symbol {
   vertical-align: -0.16em;
   margin-inline-end: 0.32em;
   pointer-events: none;
+}
+
+header .window-controls {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+header[data-controls="left"] .window-controls {
+  margin-inline-end: 12px;
+}
+header[data-controls="native"] {
+  padding-left: 94px;
+}
+main[data-immersive] header[data-controls="left"] .collapse {
+  left: 141px;
+}
+main[data-immersive] header[data-controls="native"] .collapse {
+  left: 88px;
+}
+@media (max-width: 740px) {
+  main.full:not([data-immersive]) header .collapse {
+    padding-inline: 12px;
+  }
 }

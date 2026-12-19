@@ -1,0 +1,170 @@
+import { createRequire } from 'node:module'
+import type { BrowserWindow } from 'electron'
+
+const requireNative = createRequire(import.meta.url)
+const shellWindow = /^(?:Shell_(?:Secondary)?TrayWnd|WorkerW|Progman|SHELLDLL_DefView)$/i
+const noActivate = 0x13 // SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+const layerOnly = noActivate | 0x0200 | 0x0400 // SWP_NOOWNERZORDER | SWP_NOSENDCHANGING
+const topmost = 0x0008 // WS_EX_TOPMOST
+function handle(win: BrowserWindow) {
+  const bytes = win.getNativeWindowHandle()
+  return bytes.length === 8 ? bytes.readBigUInt64LE() : bytes.readUInt32LE()
+}
+function shell() {
+  const ffi = requireNative('koffi') as typeof import('koffi')
+  const user = ffi.load('user32.dll')
+  const foreground = user.func('intptr_t __stdcall GetForegroundWindow()')
+  const eventProc = ffi.proto(
+    'void __stdcall IslandWinEvent(intptr_t, uint32, intptr_t, int32, int32, uint32, uint32)'
+  )
+  const subscribe = user.func(
+    'intptr_t __stdcall SetWinEventHook(uint32, uint32, intptr_t, IslandWinEvent *, uint32, uint32, uint32)'
+  )
+  const unsubscribe = user.func('int __stdcall UnhookWinEvent(intptr_t)')
+  function watchForeground(changed: () => void) {
+    // Only a change notification. No window identity or input is retained.
+    // Dispatch out of context on this thread, including switches to our own windows.
+    const callback = ffi.register(changed, ffi.pointer(eventProc))
+    const hook = subscribe(3, 3, 0, callback, 0, 0, 0) // EVENT_SYSTEM_FOREGROUND
+    if (!hook) {
+      ffi.unregister(callback)
+      return
+    }
+    return () => {
+      if (unsubscribe(hook)) ffi.unregister(callback)
+    }
+  }
+  const monitor = user.func('intptr_t __stdcall MonitorFromWindow(intptr_t, uint32)')
+  const monitorInfo = user.func('int __stdcall GetMonitorInfoW(intptr_t, void *)')
+  const style = user.func('int32 __stdcall GetWindowLongW(intptr_t, int)')
+  const setStyle = user.func('int32 __stdcall SetWindowLongW(intptr_t, int, int32)')
+  function blockActivation(win: BrowserWindow, block: boolean) {
+    // Electron's setFocusable also deactivates windows and changes taskbar
+    // participation. Change only WS_EX_NOACTIVATE on the island's own HWND.
+    const hwnd = handle(win)
+    const mask = 0x08000000
+    const current = style(hwnd, -20)
+    const next = block ? current | mask : current & ~mask
+    if (next !== current) setStyle(hwnd, -20, next)
+    return !!(style(hwnd, -20) & mask) === block
+  }
+  const appbar = ffi.load('shell32.dll').func('uintptr_t __stdcall SHAppBarMessage(uint32, void *)')
+  // POINT is two 32-bit LONGs passed by value, including for negative monitor origins.
+  const at = user.func('intptr_t __stdcall WindowFromPoint(int64_t)')
+  const bounds = user.func('int __stdcall GetWindowRect(intptr_t, void *)')
+  const ancestor = user.func('intptr_t __stdcall GetAncestor(intptr_t, uint32)')
+  const getName = user.func('int __stdcall GetClassNameW(intptr_t, void *, int)')
+  const show = user.func('int __stdcall ShowWindow(intptr_t, int)')
+  const position = user.func('int __stdcall SetWindowPos(intptr_t, intptr_t, int, int, int, int, uint32)')
+  const rect = Buffer.alloc(16),
+    point = Buffer.alloc(8),
+    name = Buffer.alloc(128)
+  const info = Buffer.alloc(40)
+  info.writeUInt32LE(info.length)
+  const yielded = new WeakMap<BrowserWindow, number | bigint>()
+  function explorer(hwnd: number | bigint) {
+    const size = getName(hwnd, name, 64)
+    return shellWindow.test(name.toString('utf16le', 0, size * 2))
+  }
+  function fullscreen(hwnd: number | bigint) {
+    const active = foreground()
+    if (!active || BigInt(active) === BigInt(hwnd)) return
+    const display = monitor(hwnd, 2)
+    if (!display || monitor(active, 2) !== display || !monitorInfo(display, info) || !bounds(active, rect))
+      return
+    // A maximized window usually extends beyond the display by its resize
+    // borders. Require all four edges, not just a large intersection.
+    for (let i = 0; i < 16; i += 4) {
+      if (Math.abs(rect.readInt32LE(i) - info.readInt32LE(i + 4)) > 1) return
+    }
+    if (!explorer(active)) return active
+  }
+  function sync(strip: BrowserWindow) {
+    const hwnd = handle(strip)
+    const full = fullscreen(hwnd)
+    if (full) {
+      // Lower once instead of repeatedly hiding and showing on Alt+Tab.
+      if (yielded.get(strip) !== full && strip.isVisible() && !strip.isMinimized()) {
+        if (position(hwnd, full, 0, 0, 0, 0, noActivate)) yielded.set(strip, full)
+      }
+      return false
+    }
+    const returning = yielded.delete(strip)
+    if (strip.isMinimized())
+      show(hwnd, 4) // SW_SHOWNOACTIVATE
+    else if (!strip.isVisible()) strip.showInactive()
+    // Explorer can remove WS_EX_TOPMOST behind Electron's back.
+    if (returning || !(style(hwnd, -20) & topmost)) {
+      position(hwnd, -1, 0, 0, 0, 0, noActivate)
+      // After Show Desktop, WM_WINDOWPOSCHANGING can leave a background
+      // window non-topmost even though SetWindowPos returned success.
+      // Verify the resulting style before retrying just the layer change.
+      if (!(style(hwnd, -20) & topmost)) position(hwnd, -1, 0, 0, 0, 0, layerOnly)
+      return true
+    }
+    // GetWindowRect and WindowFromPoint use the same calling thread's DPI context.
+    if (!bounds(hwnd, rect)) return true
+    point.writeInt32LE(Math.floor((rect.readInt32LE() + rect.readInt32LE(8)) / 2))
+    point.writeInt32LE(Math.floor((rect.readInt32LE(4) + rect.readInt32LE(12)) / 2), 4)
+    const top = ancestor(at(point.readBigInt64LE()), 2)
+    if (top && BigInt(top) !== BigInt(hwnd) && explorer(top)) position(hwnd, -1, 0, 0, 0, 0, layerOnly)
+    return true
+  }
+  function autoHideHeight(strip: BrowserWindow, scale: number) {
+    const display = monitor(handle(strip), 2)
+    if (!display || !monitorInfo(display, info)) return 0
+    // APPBARDATA uses pointer-sized HWND and LPARAM fields.
+    const request = Buffer.alloc(process.arch === 'ia32' ? 36 : 48)
+    const edge = request.length === 36 ? 12 : 20
+    request.writeUInt32LE(request.length)
+    request.writeUInt32LE(3, edge) // ABE_BOTTOM
+    info.copy(request, edge + 4, 4, 20)
+    const bar = appbar(11, request) // ABM_GETAUTOHIDEBAREX for this monitor
+    if (!bar || !bounds(bar, rect)) return 0
+    const height = Math.ceil((rect.readInt32LE(12) - rect.readInt32LE(4)) / scale)
+    return height > 0 && height <= 200 ? height : 0
+  }
+  return { sync, autoHideHeight, watchForeground, blockActivation }
+}
+let check: ReturnType<typeof shell> | undefined
+export function blockIslandActivation(win: BrowserWindow, block: boolean) {
+  if (win.isDestroyed()) return
+  try {
+    check ??= shell()
+    if (check.blockActivation(win, block)) return
+  } catch {
+    // Keep the normal showInactive path if native style changes are unavailable.
+  }
+  if (!block && !win.isFocusable()) {
+    win.setFocusable(true)
+    win.setSkipTaskbar(true)
+  }
+}
+export function watchIslandForeground(changed: () => void) {
+  try {
+    check ??= shell()
+    return check.watchForeground(changed)
+  } catch {
+    // The normal recovery timer also works without native notifications.
+    return undefined
+  }
+}
+export function restoreTaskbarLayer(strip: BrowserWindow) {
+  if (strip.isDestroyed()) return false
+  try {
+    check ??= shell()
+    return check.sync(strip)
+  } catch {
+    if (!strip.isVisible() && !strip.isMinimized()) strip.showInactive()
+    if (!strip.isAlwaysOnTop()) strip.setAlwaysOnTop(true, 'pop-up-menu')
+    return true
+  }
+}
+export function autoHideHeight(strip: BrowserWindow, scale: number) {
+  try {
+    check ??= shell()
+    return check.autoHideHeight(strip, scale)
+  } catch {
+    return 0
+  }
+}

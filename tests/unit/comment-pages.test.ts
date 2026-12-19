@@ -133,6 +133,23 @@ it('paginates hot radio comments and retains nested replies beyond three', async
   expect(data.threads?.[0].replies[5].replies[0].text).toBe('nested')
   expect(data.more).toBe(false)
 })
+it('does not show a placeholder zero or stop paging when QQ returns comments without a total', async () => {
+  const commentlist = [{ nick: 'listener', rootcommentcontent: 'hello' }]
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ morecomment: 1, comment: { commenttotal: 0, commentlist } }))
+    .mockResolvedValueOnce(Response.json({ morecomment: '0', comment: { commenttotal: '0', commentlist } }))
+    .mockResolvedValueOnce(Response.json({ morecomment: 0, comment: { commenttotal: 0, commentlist: [] } }))
+  vi.stubGlobal('fetch', request)
+  const first = await comments('QQ', 'new.song.88', 1, signal())
+  expect(first.threads).toHaveLength(1)
+  expect(first.total).toBeUndefined()
+  expect(first.more).toBe(true)
+  const end = await comments('QQ', 'new.song.88', 2, signal())
+  expect(end.total).toBeUndefined()
+  expect(end.more).toBe(false)
+  expect((await comments('QQ', 'new.song.89', 1, signal())).total).toBe(0)
+})
 it('preserves QQ reply, original author, time, likes and quoted content', async () => {
   vi.stubGlobal('fetch', async () =>
     Response.json({
@@ -357,6 +374,18 @@ it('requests the legacy live video page before the LZ comment form', async () =>
     action: 'zaxu_ajax_comment_rc'
   })
   expect(data.threads?.[0]).toMatchObject({ author: '作者', text: 'live' })
+})
+it('keeps a confirmed zero distinct from absent or malformed Kuwo comment counts', async () => {
+  for (const [response, count] of [
+    [{ total: '0' }, 0],
+    [{ data: [] }, undefined],
+    [{ rows: [], total: null }, undefined],
+    [{ rows: [], total: [999] }, undefined],
+    [{ rows: [], total: '1000' }, 1000]
+  ] as const) {
+    vi.stubGlobal('fetch', async () => Response.json(response))
+    expect((await comments('KW', 'new.song.53', 1, signal())).total).toBe(count)
+  }
 })
 it('maps legacy Kuwo avatars to the public HTTPS image host and rejects unrelated ports', async () => {
   const rows = [

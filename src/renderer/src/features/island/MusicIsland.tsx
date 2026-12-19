@@ -1,0 +1,592 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode
+} from 'react'
+import {
+  AppWindow,
+  Check,
+  ChevronDown,
+  Maximize,
+  Minimize,
+  PanelBottom,
+  PanelBottomOpen,
+  RectangleHorizontal,
+  RectangleVertical,
+  X
+} from 'lucide-react'
+import { currentLine, lineEnd } from '../../../../core/lyrics'
+import { defaults } from '../../../../shared/model'
+import type {
+  IslandAction,
+  IslandBridge,
+  IslandClock,
+  IslandLayout,
+  IslandState
+} from '../../../../shared/island'
+import { fontFamily, lyricFamily } from '../../../../shared/fonts'
+import { bindFont, cssFont } from '../../../../shared/registerFont'
+import { sample } from '../../lib/artwork'
+import { useMotion } from '../../lib/useMotion'
+import { Icon } from '../../ui/Controls'
+import { Progress } from '../../ui/Progress'
+import { DeskLine } from '../lyrics/DeskLine'
+import fallback from '../../../../../resources/icon/brand/cover.svg'
+import './island.css'
+
+const bridge = window.light as unknown as IslandBridge
+const compact = location.hash === '#island'
+type View = { s: IslandState; layout: IslandLayout }
+
+// Keep cover decoding, controls and focus management outside clock renders.
+let clock: IslandClock | undefined
+const listeners = new Set<() => void>()
+function subscribe(update: () => void) {
+  listeners.add(update)
+  return () => {
+    listeners.delete(update)
+  }
+}
+export function MusicIsland() {
+  const [s, update] = useState<IslandState>()
+  const [layout, resize] = useState<IslandLayout>()
+  useEffect(
+    () =>
+      bridge.watch(
+        (next) => {
+          clock = undefined
+          update(next)
+        },
+        (c) => {
+          clock = c
+          for (const notify of listeners) notify()
+        },
+        resize
+      ),
+    []
+  )
+  return s && layout ? <Surface s={s} layout={layout} /> : null
+}
+
+function useTint(cover?: string) {
+  const [colors, tint] = useState<CSSProperties>()
+  useEffect(() => {
+    tint(undefined)
+    if (!cover) return
+    let current = true
+    void sample(cover)
+      .then(({ pair, colors }) => {
+        if (!current) return
+        const [a, b] = pair || colors
+        tint({
+          '--art-a': 'rgb(' + a.join(',') + ')',
+          '--art-b': 'rgb(' + (b || a).join(',') + ')'
+        } as CSSProperties)
+      })
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [cover])
+  return colors
+}
+
+function Surface({ s, layout }: View) {
+  const { track, prefs: p, playing, session } = s
+  const en = p.language === 'en'
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const act = (action: IslandAction) => bridge.act(action, session)
+  const { portrait, expanded, canDock, docked, multi } = layout
+  const focus = !compact && layout.focus
+  const mode = compact ? 'strip' : focus ? 'focus' : portrait ? 'portrait' : 'wide'
+  const motion = useMotion({ ...defaults, ...p })
+  const still = motion.reduce || p.powerSave
+  const root = useRef<HTMLElement>(null)
+  const wasExpanded = useRef(false)
+  const picker = useRef<HTMLDialogElement>(null)
+  const { media } = s
+  const source = media?.player?.name || (media ? 'Windows' : 'LightMusic')
+  const selectSource = (id: number) => {
+    picker.current?.close()
+    bridge.act('source', session, id)
+  }
+  const pickLabel = cn('选择播放器', 'Choose player')
+  const volume = useRef(s.mute ? -1 : s.volume)
+  const [adjusting, showVolume] = useState(false)
+  const tint = useTint(track?.cover)
+  const title = track?.title || source
+  const byline =
+    track?.artist || track?.album || (track || media ? source : cn('选择一首歌曲', 'Select a track'))
+  useLayoutEffect(() => {
+    bindFont('island-ui', p.uiFont)
+    bindFont('island-lyrics', p.lyricFont)
+    document.documentElement.lang = en ? 'en' : 'zh-CN'
+  }, [p.uiFont, p.lyricFont, en])
+  useEffect(() => {
+    const value = s.mute ? -1 : s.volume
+    if (!compact || volume.current === value) return
+    volume.current = value
+    showVolume(true)
+    const timer = window.setTimeout(() => showVolume(false), 1100)
+    return () => window.clearTimeout(timer)
+  }, [s.volume, s.mute])
+  useLayoutEffect(() => {
+    const el = root.current!
+    if (compact && wasExpanded.current && !expanded)
+      el.querySelector<HTMLButtonElement>('[data-action="expand"]')?.focus({ preventScroll: true })
+    wasExpanded.current = expanded
+    if (!focus) return
+    let timer: number
+    const wake = () => {
+      delete el.dataset.idle
+      clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        el.dataset.idle = 'true'
+      }, 2400)
+    }
+    wake()
+    window.addEventListener('pointermove', wake)
+    window.addEventListener('keydown', wake)
+    return () => {
+      clearTimeout(timer)
+      delete el.dataset.idle
+      window.removeEventListener('pointermove', wake)
+      window.removeEventListener('keydown', wake)
+      el.querySelector<HTMLButtonElement>('[data-action="focus"]')?.focus()
+    }
+  }, [focus, expanded])
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || picker.current?.open) return
+      if (focus) bridge.act('focus', session)
+      else bridge.act(expanded ? 'collapse' : 'close', session)
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [session, focus, expanded])
+
+  const art = (
+    <img
+      key={track?.cover}
+      src={track?.cover || fallback}
+      alt=""
+      draggable={false}
+      onError={(e) => {
+        if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
+      }}
+    />
+  )
+  function button(
+    action: IslandAction,
+    label: string,
+    icon: ReactNode,
+    disabled = false,
+    pressed?: boolean
+  ) {
+    return (
+      <button
+        className="island-action"
+        data-action={action}
+        aria-label={label}
+        title={label}
+        aria-pressed={pressed}
+        disabled={disabled}
+        onClick={() => act(action)}
+      >
+        {icon}
+      </button>
+    )
+  }
+  const transport = (
+    <div className="island-transport">
+      {button(
+        'previous',
+        cn('上一首', 'Previous'),
+        <Icon name="previous" />,
+        !track || media?.previous === false
+      )}
+      {button(
+        'toggle',
+        playing ? cn('暂停', 'Pause') : cn('播放', 'Play'),
+        <Icon name={playing ? 'pauseSolid' : 'playSolid'} />,
+        !s.available
+      )}
+      {button('next', cn('下一首', 'Next'), <Icon name="next" />, !track || media?.next === false)}
+    </div>
+  )
+  const level = Math.round(s.volume * 100) + '%'
+  const caption = <Timeline s={s} layout={layout} still={still || motion.lyrics} />
+  return (
+    <main
+      ref={root}
+      className={'music-island' + (still ? ' reduce' : '')}
+      data-mode={mode}
+      aria-label={cn('音乐岛', 'Music Island')}
+      style={
+        {
+          ...tint,
+          '--ui-type': cssFont(fontFamily(p.uiFont) || 'Segoe UI'),
+          '--lyric-type': cssFont(lyricFamily(p) || 'Segoe UI Variable Display')
+        } as CSSProperties
+      }
+      onWheel={(e) => {
+        if (!media && e.deltaY && !focus && !(e.target as Element).closest('input, dialog'))
+          act(e.deltaY < 0 ? 'louder' : 'quieter')
+      }}
+    >
+      {compact ? (
+        <>
+          <div className="island-disc" title={cn('拖动封面移动音乐岛', 'Drag the cover to move')}>
+            {art}
+          </div>
+          <button
+            className="island-expand"
+            data-action="expand"
+            aria-expanded={expanded}
+            aria-label={
+              expanded ? cn('收起音乐卡片', 'Collapse music card') : cn('展开音乐卡片', 'Expand music card')
+            }
+            aria-description={[title, track?.artist].filter(Boolean).join(' · ')}
+            onClick={() => act('expand')}
+          >
+            {adjusting && !media ? (
+              <span className="island-volume" role="status">
+                <Icon name={s.mute || !s.volume ? 'mute' : 'volume'} />
+                {s.mute ? cn('静音', 'Muted') : cn('音量 ', 'Volume ') + level}
+              </span>
+            ) : (
+              caption
+            )}
+          </button>
+          {transport}
+        </>
+      ) : (
+        <>
+          {!focus && (
+            <button
+              className="island-cover"
+              title={cn('打开主窗口', 'Open main window')}
+              aria-label={cn('打开主窗口', 'Open main window')}
+              onClick={() => act('main')}
+            >
+              {art}
+              <span>
+                <strong dir="auto">{title}</strong>
+                <small dir="auto">{byline}</small>
+              </span>
+            </button>
+          )}
+          <div className="island-tools">
+            {layout.windows ? (
+              <button
+                className="island-source"
+                data-action="source"
+                title={pickLabel + ' · ' + source}
+                aria-haspopup="dialog"
+                aria-label={pickLabel + ' · ' + source}
+                onClick={() => picker.current?.showModal()}
+              >
+                <Icon name="playerPicker" />
+                <span>{source}</span>
+                <ChevronDown />
+              </button>
+            ) : (
+              <span className="island-source">
+                <Icon name="spectrum" />
+                LightMusic
+              </span>
+            )}
+            {focus &&
+              multi &&
+              button('display', cn('移到下一块屏幕', 'Move to next display'), <Icon name="nextDisplay" />)}
+            {!focus &&
+              canDock &&
+              button(
+                'dock',
+                layout.autoHide
+                  ? docked
+                    ? cn('取消贴靠任务栏', 'Undock from taskbar')
+                    : cn('贴靠在自动隐藏的任务栏上方', 'Dock above the auto-hidden taskbar')
+                  : docked
+                    ? cn('移出任务栏', 'Move off taskbar')
+                    : cn('贴到任务栏（可能遮挡图标）', 'Place over taskbar (may cover icons)'),
+                docked ? <PanelBottomOpen /> : <PanelBottom />,
+                false,
+                docked
+              )}
+            {!focus &&
+              button(
+                'portrait',
+                portrait ? cn('切换横卡', 'Landscape card') : cn('切换竖卡', 'Portrait card'),
+                portrait ? <RectangleHorizontal /> : <RectangleVertical />
+              )}
+            {button(
+              'focus',
+              focus ? cn('退出专注模式', 'Exit focus mode') : cn('专注模式', 'Focus mode'),
+              focus ? <Minimize /> : <Maximize />
+            )}
+            {!focus && button('collapse', cn('收起音乐卡片', 'Collapse music card'), <ChevronDown />)}
+            {!focus && button('close', cn('关闭音乐岛', 'Close Music Island'), <X />)}
+          </div>
+          {layout.windows && (
+            <dialog
+              ref={picker}
+              className="island-picker"
+              aria-label={pickLabel}
+              onClick={(e) => {
+                if (e.target === picker.current) picker.current.close()
+              }}
+            >
+              <div>
+                <header>
+                  {pickLabel}
+                  <button aria-label={cn('关闭', 'Close')} onClick={() => picker.current?.close()}>
+                    <X />
+                  </button>
+                </header>
+                {[
+                  { id: -1, name: 'LightMusic' },
+                  {
+                    id: 0,
+                    name:
+                      media?.status === 'unavailable'
+                        ? cn('重新连接 Windows', 'Reconnect Windows')
+                        : cn('Windows · 自动跟随', 'Windows · Auto')
+                  },
+                  ...(media?.players || [])
+                ].map(({ id, name }) => {
+                  const selected = id === (media?.pin ?? -1)
+                  return (
+                    <button
+                      key={id}
+                      data-player={id}
+                      aria-pressed={selected}
+                      onClick={() => selectSource(id)}
+                    >
+                      <span>{name}</span>
+                      {selected && <Check />}
+                    </button>
+                  )
+                })}
+                {media && (
+                  <button
+                    className="island-lookup"
+                    aria-pressed={media.online}
+                    data-action="online"
+                    onClick={() => act('online')}
+                  >
+                    <span>
+                      {cn('联网匹配歌词', 'Find lyrics online')}
+                      <small>
+                        {cn(
+                          '本地未匹配时，向音源发送歌名和歌手。',
+                          'Send title and artist to providers if local lyrics are missing.'
+                        )}
+                      </small>
+                    </span>
+                    <span className="island-switch" aria-hidden>
+                      {media.online && <Check />}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </dialog>
+          )}
+          {caption}
+          <div className="island-bottom">
+            {media ? (
+              <small>{media.pin ? cn('固定', 'Pinned') : cn('自动', 'Auto')}</small>
+            ) : (
+              button(
+                'like',
+                s.liked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Like'),
+                <Icon name={s.liked ? 'favorited' : 'favorite'} />,
+                !track,
+                s.liked
+              )
+            )}
+            {transport}
+            {media ? (
+              <button
+                className="island-action"
+                aria-label={cn('歌词匹配设置', 'Lyric matching')}
+                title={cn('歌词匹配设置', 'Lyric matching')}
+                aria-haspopup="dialog"
+                onClick={() => picker.current?.showModal()}
+              >
+                <Icon name="lyricMatch" />
+              </button>
+            ) : (
+              button(
+                'mute',
+                (s.mute ? cn('取消静音', 'Unmute') : cn('静音', 'Mute')) + ' · ' + level,
+                <Icon name={s.mute || !s.volume ? 'mute' : 'volume'} />,
+                false,
+                s.mute
+              )
+            )}
+          </div>
+        </>
+      )}
+    </main>
+  )
+}
+
+function Timeline({ s, layout, still }: View & { still: boolean }) {
+  const { track, lines, session, playing, prefs: p } = s
+  const en = p.language === 'en'
+  const sample = useSyncExternalStore(subscribe, () =>
+    playing && clock?.session === session ? clock : undefined
+  )
+  const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
+  const time = sample?.time ?? s.time,
+    total = sample?.duration || s.duration
+  const at = (drag?.session === session ? drag.time : time) + p.offset
+  const index = currentLine(lines, at)
+  const line = !s.error && lines[index]?.text.trim() ? lines[index] : undefined
+  const end = line ? lineEnd(lines, index, total, p.offset) : 0
+  const subtitle = line && ((p.translation && line.sub) || (p.romaji && line.roman))
+  const media = s.media
+  const connection =
+    media &&
+    {
+      connecting: en ? 'Connecting to Windows…' : '正在连接 Windows…',
+      waiting: en ? 'Waiting for a media session' : '等待播放器开启系统媒体控制',
+      unavailable: en ? 'Windows media unavailable' : 'Windows 媒体会话不可用',
+      rejected: en ? 'Player declined the request' : '播放器未接受操作',
+      connected: !s.duration ? (en ? 'Timeline unavailable' : '播放器未提供时间轴') : ''
+    }[media.status]
+  const status =
+    connection ||
+    (s.error
+      ? en
+        ? 'Playback failed'
+        : '播放失败'
+      : s.loadingLyrics
+        ? en
+          ? 'Loading lyrics…'
+          : '正在载入歌词…'
+        : !track
+          ? en
+            ? 'Select a track'
+            : '选择一首歌曲'
+          : index < 0 && lines[0]?.time >= 0
+            ? en
+              ? 'Intro'
+              : '前奏'
+            : en
+              ? 'No synced lyrics'
+              : '暂无同步歌词')
+  const title = track?.title || (media ? media.player?.name || 'Windows' : 'LightMusic')
+  const center = layout.portrait || layout.focus
+  const live = (
+    <div
+      className="island-current"
+      key={session + '-' + index}
+      data-timed={!!line}
+      data-highlight={p.wordByWord}
+      title={compact ? undefined : line?.text || title}
+    >
+      <DeskLine
+        line={line}
+        title={title}
+        time={at}
+        end={end}
+        reduce={still}
+        simulate={p.wordByWord && p.simulateLyrics}
+        align={!compact && center ? 'center' : 'left'}
+      />
+    </div>
+  )
+  if (compact)
+    return (
+      <>
+        <div className="island-readout">
+          {live}
+          {total > 0 && (
+            <span className="island-elapsed" aria-hidden>
+              <i style={{ scale: Math.min(1, Math.max(0, time / total)) + ' 1' }} />
+            </span>
+          )}
+        </div>
+        {media ? (
+          <Icon name="spectrum" />
+        ) : (
+          <span className="island-levels" aria-hidden>
+            {[0.4, 0.72, 1, 0.6, 0.35].map((base, i) => (
+              <i
+                key={i}
+                style={{ scale: '1 ' + (still || !sample ? base : 0.13 + 0.87 * sample.levels[i]) }}
+              />
+            ))}
+          </span>
+        )}
+      </>
+    )
+  function neighbor(i: number) {
+    const row = lines[i]
+    if (!row?.text || row.time < 0 || !total) return <span />
+    const time = Math.min(total, Math.max(0, row.time - p.offset))
+    return (
+      <button
+        className="island-neighbor"
+        disabled={media?.seek === false}
+        dir="auto"
+        title={row.text}
+        onClick={() => bridge.act('seek', session, time)}
+      >
+        {row.text}
+      </button>
+    )
+  }
+  return (
+    <>
+      <div className="island-lines" data-align={center ? 'center' : 'left'}>
+        {!layout.focus && neighbor(index - 1)}
+        <div className="island-lead">
+          {live}
+          {media?.status === 'rejected' && line && (
+            <div className="island-translation" role="status">
+              {connection}
+            </div>
+          )}
+          {subtitle && media?.status !== 'rejected' && (
+            <div className="island-translation" dir="auto">
+              {subtitle}
+            </div>
+          )}
+          {!line && (
+            <div className="island-translation">
+              {track?.artist ? track.artist + ' · ' : ''}
+              {status}
+            </div>
+          )}
+          {!track && !media && (
+            <button className="island-browse" onClick={() => bridge.act('main', session)}>
+              <AppWindow />
+              {en ? 'Browse music' : '去主窗口选歌'}
+            </button>
+          )}
+        </div>
+        {!layout.focus && neighbor(index + 1)}
+      </div>
+      <Progress
+        s={s}
+        en={en}
+        time={time}
+        total={total}
+        readOnly={media?.seek === false}
+        video={!!track?.video}
+        drag={drag}
+        dragTo={dragTo}
+        send={(c) => bridge.act('seek', c.session, c.time)}
+        set={() => bridge.act('remaining', session)}
+        smooth={!still}
+      />
+    </>
+  )
+}

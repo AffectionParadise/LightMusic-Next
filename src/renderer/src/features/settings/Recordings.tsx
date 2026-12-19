@@ -10,7 +10,7 @@ import {
 } from '../../../../shared/developer'
 import { Layer, useDialogFocus } from '../../ui/Popups'
 import { Reveal } from '../../ui/Disclosure'
-import { SettingRow } from './SettingExplanation'
+import { ChoiceSetting, SettingRow } from './SettingExplanation'
 import { LogViewer } from './LogViewer'
 import { MemoryChart } from './MemoryChart'
 import './recordings.css'
@@ -112,18 +112,14 @@ function RecordingView({ kind, s, set, en, expanded }: View) {
   const controls = (
     <div className="dev-output">
       {!runtime && (
-        <SettingRow pref="memoryInterval" title={cn('采样间隔', 'Sample interval')} en={en}>
-          <select
-            value={p.memoryInterval}
-            onChange={(e) => set({ memoryInterval: Number(e.target.value) })}
-          >
-            {sampleIntervals.map((t) => (
-              <option value={t} key={t}>
-                {t + cn(' 秒', ' s')}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
+        <ChoiceSetting
+          pref="memoryInterval"
+          title={cn('采样间隔', 'Sample interval')}
+          en={en}
+          value={p.memoryInterval}
+          options={sampleIntervals.map((t) => [t, t + cn(' 秒', ' s')] as const)}
+          change={(memoryInterval) => set({ memoryInterval })}
+        />
       )}
       <SettingRow pref={file} title={title} en={en}>
         <input type="checkbox" checked={p[file]} onChange={(e) => set({ [file]: e.target.checked })} />
@@ -131,12 +127,19 @@ function RecordingView({ kind, s, set, en, expanded }: View) {
       <Reveal>
         {p[file] && (
           <div className="dev-disk">
-            <SettingRow pref={mode} title={modeTitle} en={en}>
-              <select value={p[mode]} onChange={(e) => set({ [mode]: e.target.value })}>
-                <option value="append">{cn('追加', 'Append')}</option>
-                <option value="overwrite">{cn('覆盖', 'Overwrite')}</option>
-              </select>
-            </SettingRow>
+            <ChoiceSetting
+              pref={mode}
+              title={modeTitle}
+              en={en}
+              value={p[mode]}
+              options={
+                [
+                  ['append', cn('追加', 'Append')],
+                  ['overwrite', cn('覆盖', 'Overwrite')]
+                ] as const
+              }
+              change={(value) => set({ [mode]: value })}
+            />
             <p className="dev-note">
               {cn(
                 '每天一个文件，最多 16 MiB，保留 7 天。覆盖仅在本次启动首次写入时清空当天文件。',

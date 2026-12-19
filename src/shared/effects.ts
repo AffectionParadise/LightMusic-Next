@@ -15,6 +15,8 @@ export const sound = {
   reverbFeedback: 36,
   replay: false,
   albumGain: true,
+  smartGain: false,
+  smartTarget: -14,
   threshold: -18,
   ratio: 2.5,
   limiter: false,
@@ -39,8 +41,8 @@ export const sound = {
 }
 // Changing recordings should not reset ReplayGain, routing, fade preferences or the effects master switch.
 export function resetTrackEffects(p: typeof sound) {
-  const { replay, albumGain, autoRate, rate, fade, effectsOn } = p
-  Object.assign(p, sound, { replay, albumGain, autoRate, rate, fade, effectsOn })
+  const { replay, albumGain, smartGain, smartTarget, autoRate, rate, fade, effectsOn } = p
+  Object.assign(p, sound, { replay, albumGain, smartGain, smartTarget, autoRate, rate, fade, effectsOn })
 }
 export const limits: Partial<Record<keyof typeof sound, [number, number]>> = {
   ...viperLimits,
@@ -51,6 +53,7 @@ export const limits: Partial<Record<keyof typeof sound, [number, number]>> = {
   reverb: [0, 45],
   room: [18, 95],
   reverbFeedback: [0, 65],
+  smartTarget: [-23, -10],
   threshold: [-36, -3],
   ratio: [1, 8],
   fade: [0, 5000],

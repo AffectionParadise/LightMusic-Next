@@ -234,6 +234,11 @@ try {
   await check('video-small', '.video-poster')
   await size(1180, 760)
   await check('mv', '.video-poster')
+  const captions = $('.video-card .song').first()
+  assert.equal(await captions.locator('strong').first().evaluate((el) => getComputedStyle(el).cursor), 'pointer')
+  assert.ok(await captions.locator('span, .credit').evaluateAll((nodes) =>
+    nodes.every((el) => getComputedStyle(el).cursor !== 'text')
+  ))
   await patch({ language: 'en' })
   await w.waitForFunction(
     () => document.querySelector('.video-poster .play-count')?.textContent === '123.5M'

@@ -1,0 +1,114 @@
+import { EventEmitter } from 'node:events'
+import { spawn } from 'node:child_process'
+import { PassThrough } from 'node:stream'
+import { afterEach, expect, it, vi } from 'vitest'
+import { Output } from '../../src/services/media/wasapi'
+
+vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
+afterEach(() => {
+  vi.useRealTimers()
+  vi.resetAllMocks()
+})
+
+function setup() {
+  vi.useFakeTimers()
+  const child = () => Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    stdin: new PassThrough(),
+    kill: vi.fn()
+  })
+  const children: ReturnType<typeof child>[] = []
+  vi.mocked(spawn).mockImplementation(() => {
+    const proc = child()
+    children.push(proc)
+    return proc as unknown as ReturnType<typeof spawn>
+  })
+  const fallback = vi.fn()
+  const report = vi.fn()
+  const output = new Output('.', '.', fallback, report)
+  const device = '{0.0.0.00000000}.{00000000-0000-0000-0000-000000000001}'
+  const push = (rate = 96000, depth = 'S24LE') =>
+    output.push(7, 48000, rate, depth, true, Buffer.alloc(4096, 1), device, 8, true)
+  const reject = (proc: ReturnType<typeof child>) => {
+    proc.stdin.emit('error', Error('EPIPE'))
+    proc.emit('exit', 1)
+    proc.stderr.write('gst_capsfilter_pre')
+    proc.stderr.write('pare_buf (): EMPTY')
+    proc.emit('close', 1)
+  }
+  return { output, children, push, reject, report, fallback, device }
+}
+
+const caps = ':endpoint.GstPad:sink: caps = audio/x-raw, format=(string)S24_32LE, rate=(int)'
+
+it('negotiates 24-bit packing on the same endpoint, waits for complete caps and keeps the stream open', () => {
+  const { output, children, push, reject, report, fallback, device } = setup()
+  push()
+  expect(children[0].stdin.read()).toEqual(Buffer.alloc(4096))
+  reject(children[0])
+  const args = vi.mocked(spawn).mock.calls[1][1]
+  expect(args).toEqual(expect.arrayContaining([
+    'audio/x-raw,channels=2,rate=96000,format=S24_32LE',
+    'device=' + device, 'exclusive=true', 'low-latency=true', 'quality=8'
+  ]))
+  children[1].stdout.write(caps + '96')
+  expect(report).not.toHaveBeenCalled()
+  children[1].stdout.write('000\r\n')
+  expect(report).toHaveBeenCalledWith('WASAPI · 96000 Hz · S24_32LE')
+  push()
+  expect(children[1].stdin.read()).toEqual(Buffer.alloc(4096, 1))
+  vi.advanceTimersByTime(13000)
+  expect(fallback).not.toHaveBeenCalled()
+  expect(output.openings).toBe(1)
+  expect(children).toHaveLength(2)
+  output.stop()
+})
+
+it('bounds format retries, including automatic rate and depth', () => {
+  const { children, push, reject, fallback } = setup()
+  push(88200, 'S16LE')
+  for (let i = 0; i < 4; i++) reject(children[i])
+  expect(vi.mocked(spawn).mock.calls.map(([, args]) =>
+    (args as string[]).find((v) => v.startsWith('audio/x-raw,channels=2'))
+  )).toEqual([
+    'audio/x-raw,channels=2,rate=88200,format=S16LE',
+    'audio/x-raw,channels=2,rate=88200',
+    'audio/x-raw,channels=2,format=S16LE',
+    'audio/x-raw,channels=2'
+  ])
+  expect(fallback).toHaveBeenCalledTimes(1)
+  push(0, 'auto')
+  reject(children[4])
+  expect(children).toHaveLength(5)
+  expect(fallback).toHaveBeenCalledTimes(2)
+})
+
+it('ignores late events from a superseded output and gives the whole negotiation a single deadline', () => {
+  const { children, push, reject, report, fallback } = setup()
+  push()
+  push(44100)
+  children[0].stdout.write(caps + '96000\n')
+  reject(children[0])
+  vi.advanceTimersByTime(11900)
+  reject(children[1])
+  expect(children).toHaveLength(3)
+  expect(report).not.toHaveBeenCalled()
+  expect(fallback).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(100)
+  expect(children[2].kill).toHaveBeenCalledOnce()
+  expect(fallback).toHaveBeenCalledOnce()
+})
+
+it('does not retry a missing endpoint or renegotiate a failed live stream', () => {
+  const { children, push, reject, fallback } = setup()
+  push()
+  children[0].stderr.write('GstWasapi2Sink:endpoint: Failed to open device')
+  children[0].emit('close', 1)
+  expect(fallback).toHaveBeenCalledOnce()
+  push()
+  children[1].stdout.write(caps + '96000\n')
+  reject(children[1])
+  expect(children).toHaveLength(2)
+  expect(fallback).toHaveBeenCalledTimes(2)
+})

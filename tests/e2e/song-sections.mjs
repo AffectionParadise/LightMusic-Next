@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict'
+
+export async function testSongSections({ app, w, click, snap, send, read }) {
+  if ((await read()).playing) await send({ type: 'toggle' })
+  const set = (patch) => send({ type: 'settings', patch })
+  const seek = w.locator('footer .seek-rail input')
+  const parts = w.locator('footer .song-sections')
+  await parts.waitFor()
+  await w.locator('.toast').waitFor({ state: 'hidden' })
+  assert.deepEqual((await read()).songSections, [
+    { kind: 'vocal', start: 4 },
+    { kind: 'chorus', start: 14, end: 26 },
+    { kind: 'climax', start: 40, end: 52 }
+  ])
+  const inspect = async (page, name) => {
+    const rail = page.locator('.seek-rail').first()
+    const band = rail.locator('[data-kind="chorus"]')
+    await band.waitFor()
+    await band.evaluate((el) => Promise.allSettled(el.getAnimations().map((a) => a.finished)))
+    const box = await rail.locator('input').boundingBox()
+    const inset = await rail.evaluate(
+      (el) => parseFloat(getComputedStyle(el).getPropertyValue('--knob')) / 2
+    )
+    const mark = await band.boundingBox()
+    const travel = box.width - 2 * inset
+    assert.ok(Math.abs(mark.x - box.x - inset - (14 * travel) / 60) < 1)
+    assert.ok(Math.abs(mark.width - (12 * travel) / 60) < 1)
+    const height = await rail
+      .locator('input')
+      .evaluate((el) => parseFloat(getComputedStyle(el, '::before').height))
+    for (const part of [band, rail.locator('[data-kind="climax"]')]) {
+      const bounds = await part.boundingBox()
+      assert.ok(Math.abs(bounds.y + bounds.height / 2 - box.y - box.height / 2) < 1)
+      assert.ok(Math.abs(bounds.height - height) < 0.5)
+      assert.match(await part.evaluate((el) => getComputedStyle(el).backgroundImage), /linear-gradient/)
+    }
+    // Measure the rendered rail too. A correct gradient hidden behind the
+    // played fill would still pass the geometry and style assertions.
+    const pixels = await app.evaluate(
+      ({ nativeImage }, { png, inset }) => {
+        const image = nativeImage.createFromBuffer(Buffer.from(png, 'base64'))
+        const { width, height } = image.getSize()
+        const row = image.toBitmap()
+        return [10, 20, 46, 56].map((time) => {
+          const x = Math.round(inset + ((width - 2 * inset) * time) / 60)
+          const index = (Math.floor(height / 2) * width + x) * 4
+          return [...row.subarray(index, index + 3)]
+        })
+      },
+      { png: (await rail.screenshot({ scale: 'css' })).toString('base64'), inset }
+    )
+    const contrast = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
+    assert.ok(contrast(pixels[0], pixels[1]) > 24, name + ' chorus ' + JSON.stringify(pixels))
+    assert.ok(contrast(pixels[2], pixels[3]) > 24, name + ' climax ' + JSON.stringify(pixels))
+    const at = (s) => [box.x + inset + (travel * s) / 60, box.y + box.height / 2]
+    await page.mouse.move(...at(19))
+    const tip = rail.locator('.tip[data-section="chorus"]')
+    await tip.waitFor()
+    await tip.evaluate((el) => Promise.allSettled(el.getAnimations().map((a) => a.finished)))
+    assert.match(await tip.innerText(), /00:14–00:26/)
+    assert.ok(
+      await tip.evaluate((el) => {
+        const b = el.getBoundingClientRect()
+        return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth
+      })
+    )
+    await snap(name, page)
+    await page.mouse.move(...at(4))
+    await rail.locator('.tip[data-section="vocal"]').waitFor()
+    await page.mouse.move(...at(46))
+    await rail.locator('.tip[data-section="climax"]').waitFor()
+    return at
+  }
+  const at = await inspect(w, 'sections')
+  await w.mouse.move(...at(15))
+  await w.mouse.down()
+  await w.mouse.move(...at(22), { steps: 4 })
+  await w.mouse.up()
+  await w.waitForFunction(async () => Math.abs((await window.light.initial()).time - 22) < 0.3)
+  await w.mouse.move(8, 24)
+  await snap('sections-active', w)
+  await w.mouse.click(...at(32))
+  await w.waitForFunction(async () => Math.abs((await window.light.initial()).time - 32) < 0.3)
+  await w.mouse.move(8, 24)
+  await snap('sections-track', w.locator('footer .progress'))
+  await seek.press('Shift+ArrowLeft')
+  await w.waitForFunction(async () => Math.abs((await window.light.initial()).time - 14) < 0.1)
+  await seek.press('Shift+ArrowRight')
+  await w.waitForFunction(async () => Math.abs((await window.light.initial()).time - 40) < 0.1)
+  const before = await read()
+  await click('设置')
+  const search = w.getByRole('textbox', { name: '搜索设置' })
+  await search.fill('显示副歌')
+  await search.press('Enter')
+  const field = (key) => w.locator('[data-pref="' + key + '"] input[type="checkbox"]')
+  await field('showChorus').scrollIntoViewIfNeeded()
+  for (const key of ['showChorus', 'showSongSections']) {
+    const row = w.locator('[data-pref="' + key + '"]')
+    const toggle = row.locator('.setting-info')
+    await toggle.press('Enter')
+    const description = row.locator('.setting-description[aria-hidden="false"] p')
+    await description.waitFor()
+    assert.match(await description.innerText(), /高潮.*开唱/)
+    assert.doesNotMatch(await description.innerText(), /试听|preview/i)
+    await toggle.press('Enter')
+  }
+  assert.doesNotMatch(await seek.getAttribute('aria-description') || '', /试听|preview/i)
+  await field('showChorus').click()
+  await parts.locator('[data-kind="chorus"]').waitFor({ state: 'detached' })
+  assert.ok(await parts.locator('[data-kind="climax"]').isVisible())
+  assert.ok(await field('autoDetectChorus').isDisabled())
+  await field('showChorus').click()
+  await parts.locator('[data-kind="chorus"]').waitFor()
+  await field('autoDetectChorus').click()
+  await w.locator('[data-pref="chorusAudio"] input:disabled').waitFor()
+  await field('autoDetectChorus').click()
+  await w.locator('[data-pref="chorusAudio"] input:enabled').waitFor()
+  await snap('sections-settings')
+  await w.keyboard.press('Escape')
+  await search.waitFor({ state: 'hidden' })
+  await set({ showSongSections: false })
+  await parts.waitFor({ state: 'detached' })
+  assert.equal((await read()).session, before.session)
+  await set({ showSongSections: true, language: 'en', appearanceMode: 'light' })
+  await w.locator('main.light').waitFor()
+  await inspect(w, 'sections-en')
+  assert.match(await seek.getAttribute('aria-description'), /Chorus 00:14/)
+  assert.doesNotMatch(await seek.getAttribute('aria-description'), /preview/i)
+  await set({ language: 'zh', appearanceMode: 'dark' })
+  await click('Now playing')
+  await w.locator('footer[data-mode="sidebar"]:not([data-moving])').waitFor()
+  await inspect(w, 'sections-sidebar')
+  await set({ immersiveCover: true })
+  await w.locator('main[data-immersive] footer.sidecontrols:not([data-moving])').waitFor()
+  await inspect(w, 'sections-immersive')
+  await set({ immersiveCover: false })
+  await w.locator('main:not([data-immersive]) footer.sidecontrols').waitFor()
+  await click('Back')
+  const open = app.waitForEvent('window')
+  await send({ type: 'mini' })
+  const mini = await open
+  mini.setDefaultTimeout(5000)
+  await mini.locator('.mini-strip').waitFor()
+  await inspect(mini, 'sections-mini')
+  await send({ type: 'main' })
+  await w.locator('[data-track="秋日回声"]').dblclick()
+  await parts.waitFor({ state: 'detached' })
+  assert.equal((await read()).songSections, undefined)
+  console.log(
+    'PASS inline gradients, both sides of the thumb, calibrated timeline, hover, drag, keyboard, setting, themes, sidebar, mini, cleanup'
+  )
+}

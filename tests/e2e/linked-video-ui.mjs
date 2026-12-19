@@ -196,6 +196,31 @@ try {
   assert.equal((await read()).session, session)
   assert(await w.evaluate(() => window.light.send({ type: 'playMv', id: 'unlisted-video' })))
   assert.equal((await read()).session, session)
+  const quality = w.getByRole('group', { name: 'MV quality' })
+  assert.equal(await quality.getByRole('button').count(), 5)
+  assert.equal(await quality.locator('[aria-pressed=true]').count(), 1)
+  await w.evaluate(() => {
+    window.collapsedVideo = document.querySelector('video')
+  })
+  await back()
+  const play = w.locator('.playback-bar .play')
+  const playing = async () => {
+    await play.locator('[data-icon=pauseSolid]').waitFor()
+    const time = await w.evaluate(() => window.collapsedVideo.currentTime)
+    await w.waitForFunction((start) => {
+      const v = window.collapsedVideo
+      return !v.paused && v.currentTime > start + 0.15
+    }, time)
+  }
+  await playing()
+  await play.click()
+  await play.locator('[data-icon=playSolid]').waitFor()
+  await w.waitForFunction(() => window.collapsedVideo.paused)
+  assert.equal((await read()).playing, false)
+  await play.click()
+  await playing()
+  assert.equal((await read()).session, session)
+  console.log('PASS collapsed MV retains playback and the transport shows the actual play state')
   await w.evaluate(() => window.light.send({ type: 'closeVideo' }))
   await app.evaluate(() => {
     globalThis.fetch = async () => {

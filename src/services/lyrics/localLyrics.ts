@@ -15,6 +15,7 @@ import {
   type LyricsData
 } from './lyricFormats'
 
+import { amllJson, musicLyrics, musicNotation } from './amllLyrics'
 import { musicXml, packedSong, scoreText, singingGame } from './scoreLyrics'
 import { convert,encodedCaptions } from './captionEngine'
 import { asLyrics, extraText, midiLyrics } from './extraText'
@@ -423,7 +424,16 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   if (['mid', 'midi', 'kar'].includes(ext)) return midiLyrics(buf)
   const raw = decode(buf).replace(/\r\n?/g, '\n').trim()
   if (!raw || raw.includes('\0')) throw Error('Invalid text')
-  if (['itt', 'tt', 'ismt'].includes(ext) && /<(?:tt:)?tt[\s>]/i.test(raw)) return ttml(raw)
+  if (['itt', 'tt', 'ismt', 'amll', 'ttml', 'xml', 'dfxp', 'txt', 'lrc'].includes(ext) &&
+    /<(?:tt:)?tt[\s>]/i.test(raw)) return ttml(raw)
+  if (ext === 'amll' || (ext === 'json' && raw.includes('"words"'))) {
+    const data = amllJson(raw)
+    if (data) return data
+    if (ext === 'amll') throw Error('Unsupported AMLL lyrics')
+  }
+  const notation = ext === 'lrc' || ext === 'txt' ? musicNotation(raw) : ext
+  const parsed = notation && musicLyrics(raw, notation)
+  if (parsed) return parsed
   if (ext === 'musicxml' || (ext === 'xml' && /<score-partwise\b/i.test(raw))) return musicXml(raw)
   if (['cho', 'chopro', 'chordpro', 'abc', 'ly', 'mei'].includes(ext)) return scoreText(raw, ext)
   if (ext === 'txt' && /^#BPM:/im.test(raw) && /^[:*RF]\s+-?\d+/m.test(raw)) return singingGame(raw)
@@ -476,23 +486,6 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     case 'mrc': {
       const sourceText = miguDocument(raw)
       return { lyric: normalizeTimed(sourceText, true), sourceText }
-    }
-    case 'lys': {
-      const rows: Cue[] = []
-      for (const line of raw.split('\n')) {
-        const parts = [...line.matchAll(/([^()]*)\((\d+),(\d+)\)/g)]
-        if (!parts.length) continue
-        const start = Number(parts[0][2]),
-          last = parts.at(-1)!
-        rows.push({
-          start,
-          end: Number(last[2]) + Number(last[3]),
-          text: parts
-            .map((p) => '<' + (Number(p[2]) - start) + ',' + p[3] + '>' + p[1].replace(/^\[\d+\]/, ''))
-            .join('')
-        })
-      }
-      return cues(rows)
     }
     case 'qrc':
     case 'xml':
@@ -592,7 +585,7 @@ export async function sidecar(
     }
     return best
   }
-  let data: LyricsData | undefined = (await first(songFileExtensions)) ?? (await first([legacyLyric]))
+  let data: LyricsData | undefined = (await first(['amll.ttml', 'amll.json', ...songFileExtensions])) ?? (await first([legacyLyric]))
   signal?.throwIfAborted()
   // Choose the main clock first. Companion files also work with embedded lyrics.
   if (embedded && (!data || lyricQuality(data) < 3)) {

@@ -356,8 +356,7 @@ try {
     await app.evaluate(({ ipcMain, BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#main'))
       win.setContentSize(960, 565)
-      ipcMain.removeHandler('search')
-      ipcMain.handle('search', (_e, _q, _s, page) =>
+      const songs = (page) =>
         page === 1
           ? Array.from({ length: 37 }, (_, i) => ({
               id: 's-' + i,
@@ -371,9 +370,7 @@ try {
               format: 'NC'
             }))
           : []
-      )
-      ipcMain.removeHandler('discover')
-      ipcMain.handle('discover', (_e, kind, term, page) => {
+      const catalogue = (kind, term, page) => {
         if (kind === 'comments') {
           const second = page === 2 && term.endsWith('.cursor1')
           const n = page === 1 ? 25 : second ? 13 : 0
@@ -403,7 +400,19 @@ try {
           songs: [],
           more: false
         }
-      })
+      }
+      // Interactive song and artist searches use lookup. Comment cursors still use discover.
+      ipcMain.removeHandler('lookup')
+      ipcMain.handle('lookup', (_event, _id, { kind, term, page, source }) => ({
+        ...(kind === 'music' ? { items: [], songs: songs(page) } : catalogue(kind, term, page)),
+        responded: 1,
+        ended: [source],
+        failed: [],
+        issues: {},
+        more: false
+      }))
+      ipcMain.removeHandler('discover')
+      ipcMain.handle('discover', (_event, kind, term, page) => catalogue(kind, term, page))
     })
     await send({
       type: 'settings',

@@ -60,7 +60,9 @@
 .photo-view header span {
   margin-right: auto;
   text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
 }
 .photo-view button {

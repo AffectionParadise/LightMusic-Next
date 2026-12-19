@@ -29,12 +29,12 @@ function manifest(extra = {}) {
   const data = Buffer.from(
     JSON.stringify({
       appId: 'org.lightmusic.desktop.electron',
-      kind: 'electron-portable',
+      kind: 'electron-nsis',
       platform: 'win32',
       arch: 'x64',
       version: '0.3.0',
       notes: 'test',
-      file: 'LightMusic-Next-win-x64.zip',
+      file: 'LightMusic-Next-win-x64.exe',
       sha256: createHash('sha256').update(body).digest('hex'),
       size: body.length,
       ...extra
@@ -99,8 +99,17 @@ try {
     globalThis.fetch = originalFetch
   }
   assert.equal(update.authenticate(config, '1.0.0', envelope), null)
+  const legacy = manifest({
+    file: ['LightMusic', 'Electron', 'win-x64.zip'].join('-'),
+    kind: 'electron-portable'
+  })
+  assert.equal(update.inspectRelease(config, legacy).legacy, true)
+  assert.equal(update.authenticate(config, '0.3.0', legacy), null)
+  assert.throws(() => update.authenticate(config, version, legacy), /旧格式/)
   for (const patch of [
     { kind: 'java' },
+    { kind: 'electron-portable' },
+    { file: 'LightMusic-Next-win-x64.zip' },
     { arch: 'arm64' },
     { platform: 'linux' },
     { file: '../file.zip' },
@@ -122,7 +131,8 @@ try {
   for (const files of [['Java.jar'], [...paths, '../escape'], [...paths, 'LightMusic Data/library.json']]) {
     body = make(files)
     const stage = await update.download(install, config, version, manifest())
-    await assert.rejects(update.extract(stage, config, version))
+    await assert.rejects(update.extract(stage, config, version), /无效安装程序/)
+    assert.throws(() => update.unpackArchive(stage))
     assert.ok(!existsSync(join(root, 'escape')))
   }
   body = archive
@@ -136,7 +146,8 @@ try {
   )
   const staged = async () => {
     const s = await download()
-    await update.extract(s, config, version)
+    await update.verifyStage(s, config, version, envelope)
+    update.unpackArchive(s)
     return s
   }
   await assert.rejects(

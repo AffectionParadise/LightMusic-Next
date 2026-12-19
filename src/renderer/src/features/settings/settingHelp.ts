@@ -8,6 +8,7 @@ export type SettingKey =
   | 'readingMode'
   | 'effectPreset'
   | 'eqPreset'
+  | 'wallpaperMode'
   | 'desktop'
   | 'scene'
   | 'recipes'
@@ -47,6 +48,12 @@ export type SettingKey =
   | 'resetSpectrum'
   | 'resetEffects'
   | 'cacheUsage'
+  | 'catalogWatch'
+  | 'catalogIgnore'
+  | 'catalogRules'
+  | 'fillLocal'
+  | 'restoreLocal'
+  | 'displayTransfer'
   | 'decoderCheck'
   | 'engineLog'
   | 'diagnostics'
@@ -138,12 +145,16 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Restore default spectrum visibility, style and motion. Audio effects are unchanged.'
   ],
   resetEffects: [
-    '恢复原速，重置均衡器、场景和设备调音，停用个人耳纹。已保存的耳纹和音效预设会保留。',
-    'Restore normal speed, reset EQ, scenes and device tuning, and disable personal tuning. Saved curves and presets are kept.'
+    '恢复原速，重置均衡器、场景、DDC 和设备调音，停用个人耳纹。保留设备库、脉冲样本、耳纹和音效预设。',
+    'Reset speed, EQ, scenes, DDC and device tuning. Personal tuning is disabled. Device libraries, impulses, curves and presets are kept.'
+  ],
+  displayTransfer: [
+    '导出内置主题选择、界面动效、歌词排版、Folia 效果参数和频谱样式。自定义主题文件、背景图片、字体、路径、账号、音频输出与曲库需另行管理。导入前可查看变更数量，关闭设置前可还原。',
+    'Transfers built-in theme selection, motion, lyrics, Folia effects and spectrum style. Custom theme files, background images, fonts, paths, accounts, audio output and library data stay separate. Review changes before importing. Revert before closing Settings to undo.'
   ],
   cacheUsage: [
-    '总量包含转码文件、图片、在线音频和其他缓存。转码和在线音频分别按设置限制容量，清理后图片仍会占用空间。',
-    'The total includes converted audio, images, online audio and other cache files. The size limit applies separately to converted and online audio. Images remain after cleanup.'
+    '总量仅统计当前媒体目录中的文件。可释放空间排除了使用中的音频、受保护的封面和其他文件。清理前会重新核对，实际结果可能变化。',
+    'Totals cover files in the active media folder. Reclaimable space excludes active audio, protected artwork and other files. Eligibility is checked again before cleanup.'
   ],
   decoderCheck: [
     '检查当前 Chromium 对常见音频和视频格式的支持。MSE 表示可用于分段媒体。检测不读取本地文件，具体文件能否播放还取决于编码参数。',
@@ -230,8 +241,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Saving the current order updates the playlist. Removing duplicates and clearing the list leave music files on disk.'
   ],
   autoCheckUpdates: [
-    'Windows x64 便携版启动后向 GitHub 查询已签名的更新清单。有新版才提示，关闭后仍可在「关于」手动检查。',
-    'The Windows x64 portable build checks the signed GitHub feed after startup. You can always check manually in About.'
+    '启动后从 GitHub 检查适用于当前系统和处理器的签名更新清单。有新版才提示，关闭后仍可在「关于」手动检查。',
+    'Check the signed GitHub feed for your system and processor at startup. You can always check manually in About.'
   ],
   autoDownloadUpdates: [
     '启动检查发现新版后，自动下载并核对签名、长度和 SHA-256。只在确认后重启安装。需要安装目录的上级目录可写。',
@@ -269,7 +280,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   lyricRenderScale: ["调整支持该选项的 Folia 画布像素密度，不改变字号。2× 的目标像素数约为 1× 的四倍。样式的单独设置优先。","Set pixel density, not font size, on compatible Folia canvases. 2× targets four times as many pixels. Per-style overrides take priority."],
   lyricAntialias: ["自动沿用各样式默认值。开启可平滑部分 WebGL 图形边缘，可能增加显存占用。单个样式的覆盖优先。","Auto uses each style’s default. Smoothing WebGL edges can use more graphics memory. Style overrides take priority."],
   glowQuantize: ["限制发光半径的变化，减轻部分系统长时间播放时的字形缓存压力。自动仅在 Linux 开启，边缘可能略有变化。","Limit changes to glow radii to reduce glyph cache pressure during long sessions. Auto enables this on Linux. Glow edges can change slightly."],
-  backgroundThrottling: ["允许系统在主窗口隐藏或最小化时降低页面计时器和绘制频率。若后台播放或歌词更新不稳定，请关闭。","Allow timers and rendering to slow down while the main window is hidden or minimized. Turn off if background playback or lyrics are interrupted."],
+  backgroundThrottling: ['主窗口隐藏或最小化时允许系统降低计时和绘制频率。迷你模式播放时保留音频时钟，暂停隐藏主窗口的进度和歌词动画。', 'Allow system throttling when hidden or minimized. Mini playback keeps audio timing active and suspends progress and lyric animation in the hidden main window.'],
   gpuPreference: ["选择下次启动时向 Windows 请求的图形处理器。请从托盘退出后重开。系统指定的显卡和启动参数可能优先。","Request a GPU on the next Windows launch. Quit from the tray and reopen. System graphics settings or launch flags can take priority."],
   reduceListMotion: [
     '跳过列表行和详情封面的过渡，保留歌词、背景及其他界面的动画。全局「减少动画」仍优先。',
@@ -291,6 +302,26 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '手动滚动歌词后，等待这段时间再回到当前行。设为 0 时，需手动恢复跟随。',
     'After scrolling, wait this long before returning to the current line. Set to 0 to resume manually.'
   ],
+  miniHideDelay: [
+    '鼠标离开已停靠的窗口后，等待这段时间再收起。打开面板或使用键盘时，窗口会保持展开。',
+    'Wait this long after the pointer leaves a docked player. Open panels and keyboard use keep it visible.'
+  ],
+  miniPeekSize: [
+    '收起后在屏幕边缘保留一条可见区域。把指针移到这里即可展开。屏幕交界处不会自动收起。',
+    'Leave a strip at the edge to hover over and reopen the player. The player stays open along adjoining displays.'
+  ],
+  miniLyricSize: [
+    '只调整迷你窗口当前歌词的字号。没有可显示的歌词时，第二行仍以原字号显示歌曲信息。',
+    'Adjust only the current lyric in the mini player. Track details keep their usual size when lyrics are unavailable.'
+  ],
+  miniVolumeStep: [
+    '在迷你播放条上滚动一次调整的音量百分点。设为 0 可关闭滚轮调音，仍可点击音量按钮。',
+    'Percentage points per wheel step over the mini bar. Set to 0 to disable the wheel and keep using the volume button.'
+  ],
+  miniQueueRows: [
+    '展开播放队列时最多显示的歌曲行数。可用空间不足时会缩短面板，滚动可查看其余歌曲。',
+    'Maximum visible queue rows. The panel adapts to available screen space. Scroll to see more tracks.'
+  ],
   miniHide: [
     '将迷你窗口拖到屏幕边缘，移开指针后窗口会收起。把指针移回边缘即可展开。',
     'Dock the mini player at the screen edge. It collapses when you move away and opens when you return.'
@@ -298,6 +329,58 @@ export const explanations: Record<SettingKey, [string, string]> = {
   doubleClick: [
     '跟随来源列表时，从当前列表开始播放，下载管理中只播放双击的曲目。插入下一首或追加到队尾会保留队列中的其他歌曲。',
     'Follow source plays the current list, or just the selected download. Insert and append keep other tracks in the queue.'
+  ],
+  queuePlacement: [
+    '决定列表工具栏和在线歌曲的入队按钮将新条目放在哪里。保留多选顺序。右键明确选择下一首或队尾时以菜单为准。',
+    'Choose where toolbar and online queue buttons place tracks, preserving selection order. Explicit Play next and Append actions take priority.'
+  ],
+  shuffleRoundNoRepeat: [
+    '随机播放时，每个队列条目一轮播放一次。关闭后每次随机抽取，尽量不连续重复同一条目。手动选歌或编辑队列会重新排程。',
+    'Visit each queue entry once per shuffle round. When off, draw each next item separately, avoiding immediate repeats. Edits or manual choices restart the plan.'
+  ],
+  transcodeFallback: [
+    '本地音频无法直接解码时，尝试在本机生成可播放的缓存副本，原文件保持不变。关闭后不再自动尝试新的转换。',
+    'If local audio cannot be decoded, try converting a cached copy on this device. Originals stay intact. Turning this off prevents new automatic conversions.'
+  ],
+  preventDisplaySleep: [
+    '在播放期间请求系统保持显示器唤醒。暂停、停止、播放错误或退出时释放请求，不修改系统电源方案。',
+    'Request an awake display during playback. Pausing, stopping, errors and quitting release the request without changing power plans.'
+  ],
+  voiceInputPause: [
+    '仅 Windows。每隔约两秒检查系统的麦克风占用标记，不打开麦克风。仅自动恢复本功能暂停的同一首歌。系统未记录的应用可能无法识别。',
+    'Windows only. Check microphone usage flags about every two seconds without opening the mic. Resume only the session this feature paused. Some applications may not report usage.'
+  ],
+  pauseFadeMs: [
+    '暂停前在这段时间内将音量降到零。时长越短，定位越精确。',
+    'Fade to silence before pausing. Shorter durations give more precise pauses.'
+  ],
+  resumeFadeMs: [
+    '从暂停恢复到原音量的时间。仅在原曲继续播放时生效。',
+    'Ramp back to the previous level when resuming the same track.'
+  ],
+  stopFadeMs: [
+    '停止时先淡出，再卸载歌曲。淡出期间切换到新歌会取消原来的停止操作。',
+    'Fade before unloading the track. Switching tracks cancels a pending stop.'
+  ],
+  adaptiveMix: [
+    '根据两曲 BPM，在时长上限内按前曲每四拍一小节安排重叠。速度相差大时缩短过渡，缺少 BPM 时沿用固定时长。不会改变播放速度。',
+    'Use both tempos to fit four-beat bars of the outgoing track under the overlap limit. Dissimilar tempos shorten the overlap. Missing BPM uses the fixed duration. Speed stays unchanged.'
+  ],
+  mixRing: [
+    '交叉淡化实际重叠至少五秒时，在屏幕中央显示圆环。按任意键可提前隐藏，播放不受影响。',
+    'Show a central ring for overlaps of at least five seconds. Any key dismisses it without stopping the blend.'
+  ],
+  mixCard: [
+    '长过渡期间高亮底部的歌曲信息卡片。仅在卡片可见且未减少控件反馈动效时显示。',
+    'Highlight the now-playing card during long overlaps when the card is visible and feedback motion is enabled.'
+  ],
+  smartGain: [
+    '配合 ReplayGain 使用。优先使用已测响度，其次读取单曲标签，仅降低过响的歌曲。',
+    'With ReplayGain, use measured loudness or the track tag to attenuate loud songs only.'
+  ],
+  smartTarget: [
+    '智能模式的响度上限。数值越低，衰减越多。单独设置的曲目或专辑响度目标优先。',
+    'A lower ceiling attenuates loud tracks more. Custom track and album targets take priority.'
   ],
   transition: [
     '无缝播放提前解码下一首，交叉淡化会在曲尾混合两首歌。支持系统共享、WASAPI 共享与独占、可预读的点播音频分段流。视频、直播或预备失败时采用普通切歌。',
@@ -468,8 +551,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'An independent ten-band EQ. Boosting the same band in both equalizers can trigger limiting.'
   ],
   viperBands: [
-    '31 Hz 至 16 kHz 的十段增益。单独调节任一频段会保留其余设置。',
-    'Ten gains from 31 Hz to 16 kHz. Editing one leaves the remaining bands intact.'
+    '31 Hz 至 16 kHz 的十段增益。相邻频段之间平滑过渡。所有频段设为同一数值时，只改变整体电平。',
+    'Ten levels from 31 Hz to 16 kHz with smooth transitions. A uniform curve changes only the overall level.'
   ],
   viperBalance: [
     '衰减对侧声道。中间位置保持两侧电平，单声道时暂停。',
@@ -564,8 +647,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Bypass this stage to compare without losing adjustments. Quick profiles enable this stage only. The effects master switch remains in control. An independent implementation with no driver.'
   ],
   viperBassMode: [
-    '自然提升整体低频，醇低音+结合基频和泛音，低音炮聚焦目标频率下方。鼓点强调中心频率，谐波适合小扬声器。',
-    'Natural lifts the bass shelf. Pure Bass+ blends fundamentals and overtones. Sub focuses below the selected frequency. Punch emphasizes the center. Harmonic suits small speakers.'
+    '自然提升整体低频，醇低音+结合基频和泛音。低音炮突出深低音，持续强音时收回部分增强。鼓点强调中心频率，谐波适合小扬声器。',
+    'Natural lifts the bass shelf. Pure Bass+ blends fundamentals and overtones. Sub eases its boost on sustained loud bass. Punch emphasizes the center. Harmonic suits small speakers.'
   ],
   viperBassHz: [
     '自然、醇低音+和谐波以此划分低频。鼓点以此为中心，低音炮的峰值位于它下方。越低越突出深低音。',
@@ -604,8 +687,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Inspired by AnalogX. Softens treble and gently saturates the body of the sound. Zero disables it.'
   ],
   viperExciter: [
-    '从中高频合成新的泛音，为偏暗的有损录音补充亮度。不能还原丢失的原始信号。若镲片刺耳，请降低强度。',
-    'Synthesizes overtones from the upper mids to brighten dull recordings. Lost content cannot be recovered. Reduce it if cymbals sound harsh.'
+    '从中高频合成泛音，重点补充 7.6 kHz 以上的亮度。不能还原丢失的原始信号。若镲片刺耳，请降低强度。',
+    'Synthesizes overtones from the upper mids, focusing on frequencies above 7.6 kHz. Lost content cannot be recovered. Reduce it if cymbals sound harsh.'
   ],
   viperField: [
     '联动声场宽度和纵深。校准模式下加入约 34 毫秒的侧向反射。单声道时停用。',
@@ -680,7 +763,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Set the stage output level. Attenuate stacked boosts to keep the final limiter from working continuously.'
   ],
   effectsOn: [
-    '关闭时旁路均衡器、混响等处理，保留参数。可来回切换对比试听。',
+    '关闭时保留参数，暂停均衡器、混响等处理。切换开关可对比处理前后的声音。',
     'Bypass the audio effects without losing your settings. Toggle to compare the processed and original sound.'
   ],
   speed: [
@@ -760,8 +843,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Higher feedback sustains the reverb tail. Lower it for clearer, faster passages.'
   ],
   replay: [
-    '读取文件中的 ReplayGain 标签，减小不同曲目的响度差异。没有标签时保持原音量。',
-    'Use ReplayGain tags to even out loudness across songs. Untagged tracks keep their original level.'
+    '智能模式按已有响度分析或标签衰减，单曲和专辑模式读取 ReplayGain 标签。专辑标签缺失时使用单曲标签。自定义响度目标优先。',
+    'Smart uses analysis or tags to attenuate. Album falls back to the track ReplayGain tag. Custom loudness targets take priority.'
   ],
   albumGain: [
     '启用 ReplayGain 后优先使用专辑增益，保留同一专辑内的强弱对比。缺失时使用单曲增益。',
@@ -788,7 +871,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Boost or cut at each center frequency. Positive values boost, negative values cut, and 0 dB leaves the band unchanged.'
   ],
   fir: [
-    '用一组系数对相邻采样加权，改变频率响应。启用前建议调低音量再试听。',
+    '用一组系数对相邻采样加权，改变频率响应。尝试新滤波器前，建议先调低音量。',
     'Shape the frequency response with a weighted sum of audio samples. Turn the volume down before testing a new filter.'
   ],
   firLatency: [
@@ -832,8 +915,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Fade the spectrum fill vertically. The separate gradient palette retains its horizontal color blend.'
   ],
   fadeStop: [
-    '从「更多操作」停止播放时，声音在约 0.2 秒内淡出。停止会卸载当前歌曲并保留队列，暂停仍保留当前位置。',
-    'Fade out for about 0.2 seconds when you choose Stop in More actions. Stopping unloads the song and keeps the queue. Pausing retains your position.'
+    '从「更多操作」停止播放时，声音按设定时长淡出。停止会卸载当前歌曲并保留队列，暂停仍保留当前位置。',
+    'Fade for the selected duration when you choose Stop in More actions. Stopping unloads the song and keeps the queue. Pausing retains your position.'
   ],
   smoothPause: [
     '在系统共享输出下，音乐暂停和恢复时短暂淡出、淡入，减少突兀的音量变化。',
@@ -842,6 +925,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   keepEffects: [
     '关闭后，切换歌曲会重置均衡器和音效参数。保留响度增益、输出设置、淡化时长与已保存的预设。',
     'Turn off to reset EQ and effect parameters when changing songs. Gain normalization, output, fades and saved presets are kept.'
+  ],
+  annualTabEnabled: [
+    '在侧栏的「我的音乐」中显示听歌报告。隐藏入口会保留播放历史和统计数据。',
+    'Show the listening report in the library sidebar. Hiding it preserves listening history and statistics.'
   ],
   recommendTabEnabled: [
     '在侧栏显示推荐首页。隐藏入口不会影响搜索和收藏。',
@@ -897,8 +984,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Match the display for smooth motion or cap the frame rate to reduce load. Power saving and reduced motion take priority.'
   ],
   powerSave: [
-    '将频谱刷新上限降至 12 帧每秒，适合使用电池时开启。',
-    'Limit the spectrum to 12 frames per second to save battery power.'
+    '将频谱限制在每秒 12 帧，Folia 动效限制在每秒 30 帧以内。关闭后恢复各自的帧率设置。',
+    'Limit the spectrum to 12 FPS and Folia effects to at most 30 FPS. Turn off to restore their individual limits.'
   ],
   volume: [
     '调整音乐的播放音量。使用独立音量时，视频有自己的音量设置。',
@@ -942,9 +1029,31 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Show a translation below the main lyrics when available. You can show romanization at the same time.'
   ],
   onlineLyrics: [
-    '先读取同名歌词和歌曲内嵌歌词。都不可用时，用歌名和歌手在线搜索，核对版本和时长，仅在播放时显示结果。关闭后本地歌曲不再联网查词。',
-    'Try matching files and embedded lyrics first. If none work, search by title and artist and check the version and duration. Matches are temporary. Turn off to keep lyric lookup offline for local tracks.'
+    '允许用歌名和歌手在线查找本地歌曲的歌词，仅在播放时显示。关闭后只读取同名歌词和内嵌歌词，在线歌曲不受影响。',
+    'Use the title and artist to look up lyrics during local playback. Off uses only matching files and embedded lyrics. Online tracks are unaffected.'
   ],
+  localLyricsPriority: [
+    '本地优先会先读同名文件与内嵌歌词。在线优先会先匹配版本和时长，未命中时回到本地。手动打开的歌词优先保留。',
+    'Local first checks sidecar files and embedded lyrics. Online first matches version and duration, then falls back to local lyrics. Manually opened lyrics take priority.'
+  ],
+  catalogWatch: [
+    '开启后在启动和目录内容变化时检查新增或更改的媒体。关闭后仍可手动复扫。离线或无法监听时请重新连接设备，再点「重新连接」。',
+    'Check for new or changed media on startup and when files change. You can always rescan manually. Reconnect an offline device, then use Reconnect.'
+  ],
+  catalogRules: [
+    '每行一条，支持 *、? 和 **。末尾加 / 匹配目录，# 开头为注释，! 开头重新包含。已跳过的目录不会继续扫描。优先采用此处规则，保留磁盘上的 .foliaignore。',
+    'One pattern per line. Use *, ? or **, a trailing / for directories, # for comments and ! to include again. Skipped folders are never opened. App rules take precedence over .foliaignore files on disk.'
+  ],
+  catalogIgnore: [
+    '选定子目录后，该目录及下级内容将跳过扫描。恢复后可重新扫描。仅影响当前登记目录，不移除现有曲目。',
+    'Skip the selected subfolder and its contents for this root. Restore and rescan to include it again. Existing tracks are kept.'
+  ],
+  fillTitle: ['本地文件没有标题标签时，用匹配结果补全曲库显示的歌名。不会修改文件名。','Use a matched title when the title tag is missing. File names stay unchanged.'],
+  fillArtist: ['缺少歌手时，尝试从「歌手 - 歌名」文件名提取线索。没有可靠线索的曲目会跳过。','For a missing artist, look for an Artist - Title file name. Skip ambiguous names.'],
+  fillAlbum: ['只补充缺失的专辑名。同一录音可能有多个发行版本，补全后请核对。','Fill missing album names. The same recording can have multiple releases, so check the result.'],
+  fillCover: ['只使用匹配来源提供的封面。已有封面优先，在线图片需要网络连接。','Use artwork from a matched result only if no local cover exists. Loading the picture requires a connection.'],
+  fillLocal: ['选择字段后手动启动。仅发送歌名和歌手，核对版本与时长。结果保存在轻音曲库内。停止任务会保留已完成的结果。','Select fields and start manually. Only title and artist are sent. Matches are checked by version and duration. Stopping keeps completed results in the library.'],
+  restoreLocal: ['清除本地曲库中的在线补全结果，恢复原标签或文件名显示。不会修改磁盘文件、歌词或播放记录。','Discard online additions and show original tags or file names again. Files, lyrics and playback history stay unchanged.'],
   furigana: [
     '在日语汉字上方显示平假名。优先使用原文注音和音源读音，缺失时用本地词典推断。可独立于罗马音显示，Folia 模式下使用假名副行。',
     'Show hiragana above kanji. Prefer supplied ruby and pronunciation tracks, then use the offline dictionary. Works independently of romanization. Folia uses a kana subtitle.'
@@ -985,6 +1094,20 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '为歌词单独指定字体，或跟随界面字体。下方示例可预览中英文和数字。',
     'Choose a separate font for lyrics or follow the interface font. The sample previews text and numbers.'
   ],
+  uiZoomEnabled: ['仅改变主窗口内的字号、间距和控件大小。关闭后回到 100%，保留上次选择。','Scale text, spacing and controls in the main window. Turning this off restores 100% and keeps the last preset.'],
+  uiZoomStep: ['小窗口会限制放大比例，拉大窗口即可恢复。迷你窗口与桌面歌词保持原来的大小。','Small windows limit magnification. Enlarge the window to restore your selection. The mini player and floating lyrics keep their size.'],
+  minimizeToTray: ['最小化时将主窗口收进托盘。双击托盘图标或选择「打开 LightMusic」即可返回。','Hide the main window in the tray when minimized. Double-click its icon or choose Open LightMusic to return.'],
+  hideTaskbarIcon: ['隐藏主窗口的任务栏入口。最小化时自动收进托盘，未检测到托盘时保留任务栏入口。','Remove the main taskbar entry and minimize to the tray. The entry stays visible when no tray is available.'],
+  titlebarSide: ['调整最小化、最大化和关闭按钮的位置，不改变侧栏方向。','Move minimize, maximize and close controls without moving the sidebar.'],
+  hideFullscreenButton: ['精简标题栏。仍可用已启用的全屏快捷键进入全屏，退出按钮在全屏时保留。','Simplify the title bar. The fullscreen shortcut still works when enabled and the exit button remains available in fullscreen.'],
+  nativeMacTrafficLights: ['使用系统的红黄绿窗口按钮，位置由 macOS 决定。','Use the standard macOS traffic lights, positioned by the system.'],
+  nativeMacFullscreen: ['轻音的全屏命令使用独立空间。关闭后在当前空间铺满屏幕，系统绿灯仍遵循 macOS 行为。','Use a separate Space for the app fullscreen command. Turn off to fill the current Space. The system green button keeps its macOS behavior.'],
+  wallpaperMode: ['在桌面图标下显示当前歌曲，主窗口仍可独立使用。停止壁纸后恢复原桌面，不改写系统壁纸文件。','Show the current song behind desktop icons while keeping the player usable. Turning this off reveals your original wallpaper.'],
+  wallpaperStyle: ['跟随播放页时沿用已选的 Folia 效果和参数。纯歌词显示当前行和译文或下一行，没有时间轴时显示歌曲信息。','Follow uses the selected Folia effect and its settings. Lyrics shows the current line with translation or the next line, falling back to track details without timed lyrics.'],
+  wallpaperShade: ['调高后压暗整个壁纸画面，使桌面文件名更易辨认。','Darken the wallpaper to improve the contrast of desktop icon labels.'],
+  wallpaperIdle: ['暂停时保留画面、淡化内容，或隐藏整个壁纸窗口。继续播放后自动恢复。','Keep the frame, dim the content or hide the entire wallpaper while paused. Playback restores it automatically.'],
+  wallpaperDisplay: ['自动模式在 Windows 跟随主窗口，其他系统使用主屏幕。指定屏幕断开后暂用自动模式，接回时恢复。','Auto follows the window on Windows and uses the primary display elsewhere. Disconnected choices revert to Auto until they return.'],
+  wallpaperMacDock: ['仅在壁纸可见并能使用托盘时隐藏轻音的 Dock 图标，不修改系统 Dock 偏好。','Hide only the LightMusic Dock icon while the wallpaper is visible and the tray is available. System Dock preferences are unchanged.'],
   desktop: [
     '在独立的浮动窗口显示当前歌词。可拖动到其他屏幕，用移回屏幕找回窗口。',
     'Show lyrics in a floating window. Drag it across displays or use Recenter to bring it back.'
@@ -1083,12 +1206,32 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Remember the edge where the mini player docks. Drag away to position it freely.'
   ],
   miniPosition: [
-    '记录迷你播放器沿屏幕边缘停靠的位置。',
-    "Remember the mini player's position along the screen edge."
+    '沿停靠边缘从左到右或从上到下调整。双击滑块回到 50% 居中，也可直接拖动窗口。',
+    'Adjust along the edge from left to right or top to bottom. Double-click the slider to center, or drag the player directly.'
   ],
   miniWidth: [
     '加宽迷你窗口可显示更长的曲名和歌词，缩窄可减少遮挡。',
     'Widen the mini player for longer titles and lyrics or narrow it to cover less of the screen.'
+  ],
+  showChorus: [
+    '控制音源提供和自动识别的副歌。关闭后仍显示高潮和开唱。',
+    'Show reported and estimated choruses. Highlights and vocal entries remain visible when disabled.'
+  ],
+  autoDetectChorus: [
+    '没有副歌或高潮标记时，从带时间的重复歌词中寻找副歌。结果标注为推测，线索不足时留空。',
+    'When no chorus or highlight is supplied, look for repeated passages in timed lyrics. Estimates are labeled and uncertain results are omitted.'
+  ],
+  chorusAudio: [
+    '用声音的频谱和强弱变化校验重复歌词。缺少歌词时也能寻找重复乐段。关闭后只分析同步歌词。',
+    'Use spectral patterns and dynamics to check repeated lyrics or find repeats without lyrics. Disable to use timed lyrics alone.'
+  ],
+  preAnalyzeChorus: [
+    '在后台分析当前歌曲的本地文件或已写完的播放缓存，无需等到副歌重唱。不会额外下载。关闭后或文件不可用时，只分析已播放的音频。',
+    'Analyze the current local file or complete playback cache in the background, before the chorus repeats. No extra downloads. When disabled or unavailable, only audio already played is analyzed.'
+  ],
+  showSongSections: [
+    '进度条内的渐变色段表示副歌或高潮。菱形表示仅有起点的片段或开唱。悬停查看时间，聚焦进度条后按 Shift + ← / → 跳转。关闭后停止补查。',
+    'Gradients on the seek bar mark choruses and highlights. Diamonds mark single cues or vocal entries. Hover for times or focus the slider and use Shift + ← / → to jump. Turn off to stop lookups.'
   ],
   showSeekButtons: [
     '在播放控件中加入快退、快进按钮，每次移动的秒数由快进步长决定。',
@@ -1118,9 +1261,13 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '调整叠在系统材质上的主题底色。调高会减少透出的背景细节。',
     'Adjust the theme tint over the system backdrop. A stronger tint shows less of the background.'
   ],
+  barStyle: [
+    '选择常规底栏和 Folia 紧凑底栏的背景。液态玻璃的折射、高光与阴影随背景变化。滑过相邻按钮时玻璃会短暂融合，按下时伸展，松开后回弹。弹窗沿用常规样式。进度和音量滑块会放大下方轨道。减少动效会关闭指针跟随和回弹，省电时仅保留柔化和静态高光。极光渐变跟随强调色，纯色完全遮住背景。封面下的侧栏控件保持透明。',
+    'Style the full and compact Folia bars. Liquid glass adapts refraction, highlights and shadows to the backdrop. Glass joins briefly as you move between neighboring buttons, stretches on press and springs back on release. Popups keep their standard appearance. Seek and volume thumbs magnify the track. Reduced motion turns off pointer tracking and bounce. Power saver uses blur and static highlights. Aurora follows the accent. Solid blocks the background. Controls under the cover stay transparent.'
+  ],
   barGlass: [
-    '改变工具栏底色的浓度。背景复杂时可选浓郁，让按钮更清晰。',
-    'Set the density of toolbar backgrounds. Dense helps controls stand out over busy images.'
+    '调整播放底栏的主题底色浓度。背景复杂时可选浓郁。纯色模式下此设置保留，切回其他样式后生效。',
+    'Set the player bar tint. Dense improves contrast over busy artwork. Solid ignores the tint and keeps it for other styles.'
   ],
   readable: [
     '允许背景根据画面明暗调整可读性。可在各场景中单独控制自适应。',
@@ -1168,16 +1315,20 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Cover uses artwork for the background and accent. Blend mixes the accents and keeps the theme background. Missing artwork falls back to theme colors.'
   ],
   proxy: [
-    '填写 HTTP 或 HTTPS 代理地址后点击应用。留空可恢复直连，不保存用户名或密码。',
-    'Apply an HTTP or HTTPS proxy for online services. Clear to connect directly. Credentials are not stored.'
+    '填写 HTTP 或 HTTPS 代理地址后点击应用代理。播客刷新和单集下载也使用此设置，代理失败时不会自动直连。留空并应用可恢复直连。不支持用户名或密码。',
+    'Apply an HTTP or HTTPS proxy for online services. Podcast refreshes and downloads also use it and will not fall back to a direct connection. Clear and apply to connect directly. Credentials are not supported.'
   ],
   cacheLocation: [
     '重启后在所选文件夹的 LightMusic Media Cache 子目录保存转码、在线音频和图片缓存。旧文件不会移动或删除。目录不可用时回到默认位置。',
     'After restart, store converted audio, streams and artwork in a LightMusic Media Cache subfolder. Old files stay in place. If unavailable, the default folder is used.'
   ],
   cacheLimit: [
-    '可输入 0 到 4096 MiB，失焦或回车后应用。转码和在线音频分别使用此上限，0 表示不保留可清理的缓存。仅手动模式下，只有在线音频会按容量淘汰旧文件。图片不计入这两项。',
-    'Enter 0–4096 MiB and press Enter or leave the field. Each audio cache uses this limit. Zero retains no eligible files. In manual mode it applies only to online audio. Artwork is excluded.'
+    '可输入 0 到 4096 MiB，失焦或回车后应用。转码和在线音频默认分别使用此上限。0 表示按相应策略清空可清理的缓存。封面另计。',
+    'Enter 0–4096 MiB and press Enter or leave the field. Converted and online audio each use this limit by default. Zero clears eligible files according to the selected policy. Artwork is excluded.'
+  ],
+  streamCacheLimit: [
+    '关闭时在线音频沿用默认上限，容量与转码音频分开计算。开启后可输入 0 到 4096 MiB。降低上限会淘汰旧缓存，0 表示不缓存在线音频。',
+    'Online audio has its own budget. Turn this on to override the default limit with 0–4096 MiB. Reducing it evicts older files. Zero disables online caching.'
   ],
   cachePolicy: [
     '按上限优先清理较旧的转码文件。超限清空只在退出时超过上限才全部清空。退出清空每次退出都清空。仅手动会停止自动清理转码文件。在线音频缓存始终受容量限制。',
@@ -1288,9 +1439,13 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '在搜索面板展示热门搜索词，点击可快速发起搜索。',
     'Show trending terms in the search panel for quick searches.'
   ],
+  commandKeys: [
+    '为命令面板和各项操作设置快捷键。全局按键在应用失去焦点后仍可使用，退格键解除绑定。',
+    'Assign keys to the palette and its commands. Global bindings work while the app is in the background. Backspace clears a key.'
+  ],
   shortcutsOn: [
-    '启用应用窗口内的键盘操作。点选下方按键框可录入新组合，避免重复。',
-    'Enable shortcuts while the app has focus. Select a key field to record a unique combination.'
+    '同时控制应用内和已勾选的全局快捷键。关闭后保留绑定，仍可从主菜单打开命令面板。',
+    'Enable in-app and selected global shortcuts. Turning this off keeps your bindings and the main menu entry.'
   ],
   immersiveCover: [
     '在普通播放页铺开封面，将曲目信息和播放控件叠在封面下方。窄窗口可在封面和歌词之间切换。沉浸时暂停缩放和指针倾斜暂不生效。',
@@ -1338,7 +1493,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '按设置的步长跳过一段，音乐和视频可分别调整步长。',
     'Seek forward using the step configured for music or video.'
   ],
-  keyFull: ['观看视频时进入全屏，再按一次退出。', 'Enter or leave fullscreen while watching a video.'],
+  keyFull: ['切换主窗口全屏。观看视频时优先切换视频全屏。', 'Toggle window fullscreen, or video fullscreen when watching a video.'],
   keyUp: ['逐步调高播放器音量。', 'Raise the player volume one step at a time.'],
   keyDown: ['逐步调低播放器音量。', 'Lower the player volume one step at a time.'],
   keyMute: [

@@ -1,5 +1,4 @@
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
-import { ListPlus, ListChecks } from 'lucide-react'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { duration } from '../../../../shared/model'
@@ -139,7 +138,10 @@ export function Queue({
     <div
       className="backdrop queue-screen"
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) close()
+        if (e.target !== e.currentTarget) return
+        // Don't let the backdrop take focus after the dialog returns it.
+        e.preventDefault()
+        close()
       }}
     >
       <section
@@ -166,14 +168,14 @@ export function Queue({
           <span className="muted">{keys.length}</span>
           <span className="grow" />
           <Btn title={cn('反选队列', 'Invert selection')} disabled={!keys.length} click={invert}>
-            <ListChecks />
+            <Icon name="invertSelection" />
           </Btn>
           <Btn
             title={cn('队列另存为歌单', 'Save queue as playlist')}
             disabled={!keys.length}
             click={() => open('saveQueue')}
           >
-            <ListPlus />
+            <Icon name="saveQueue" />
           </Btn>
           <Btn
             title={cn('定位当前曲目', 'Locate current track')}

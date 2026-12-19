@@ -8,6 +8,7 @@ $dist = Join-Path $project 'dist'
 if (!(Test-Path -LiteralPath $dist -PathType Container)) { return }
 $current = [version](Get-Content -Raw -LiteralPath (Join-Path $project 'package.json') -Encoding UTF8 | ConvertFrom-Json).version
 $win = 'LightMusic-Next-win-x64.zip'
+$installer = 'LightMusic-Next-win-x64.exe'
 $source = 'LightMusic-Next-source.zip'
 function Assert-LocalEntry($item, $parent) {
   if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
@@ -69,10 +70,10 @@ function Test-ExtractedFiles($folder, $items) {
 }
 Assert-LocalEntry (Get-Item -LiteralPath $dist -Force) $project
 # Never discard an older build if the new archive hasn't finished.
-Test-ArchivePair $dist $win
-$stamp = Get-Item -LiteralPath (Join-Path $dist "$win.version") -Force
+Test-ArchivePair $dist $installer
+$stamp = Get-Item -LiteralPath (Join-Path $dist "$installer.version") -Force
 Assert-LocalEntry $stamp $dist
-$hash = (Get-Content -Raw -LiteralPath (Join-Path $dist "$win.sha256")).Split(' ')[0]
+$hash = (Get-Content -Raw -LiteralPath (Join-Path $dist "$installer.sha256")).Split(' ')[0]
 if ((Get-Content -Raw -LiteralPath $stamp.FullName).Trim() -ne "$current $hash") { throw 'Build this version before pruning' }
 $total = 0L
 foreach ($dir in Get-ChildItem -LiteralPath $dist -Directory -Force) {
@@ -81,12 +82,14 @@ foreach ($dir in Get-ChildItem -LiteralPath $dist -Directory -Force) {
     Assert-LocalEntry $dir $dist
     $folder = $dir.FullName
     $names = @(Get-ChildItem -LiteralPath $folder -Force -Name)
-    if (@($names | Where-Object { $_ -notin @($win,"$win.sha256",$source,"$source.sha256",'win-unpacked') }).Count) {
+    $binary = if ($installer -in $names) { $installer } else { $win }
+    if ($binary -eq $installer -and 'win-unpacked' -in $names) { throw 'Unverified extracted files' }
+    if (@($names | Where-Object { $_ -notin @($binary,"$binary.sha256",$source,"$source.sha256",'win-unpacked') }).Count) {
       throw 'Unknown files or directories'
     }
     if ('win-unpacked' -in $names -and !(Test-Path -LiteralPath (Join-Path $folder 'win-unpacked') -PathType Container)) { throw 'Unexpected layout' }
     $items = @(Get-CheckedTree $folder)
-    Test-ArchivePair $folder $win
+    Test-ArchivePair $folder $binary
     if ($source -in $names -or "$source.sha256" -in $names) { Test-ArchivePair $folder $source }
     Test-ExtractedFiles $folder $items
     $size = ($items | Where-Object { !$_.PSIsContainer } | Measure-Object -Property Length -Sum).Sum

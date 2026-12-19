@@ -17,6 +17,7 @@ function timestamp(value: unknown) {
   if (Number.isFinite(n) && n > 0 && n < 100000000000000) return n < 1e11 ? n * 1000 : n
 }
 function totalCount(value: unknown) {
+  if (typeof value !== 'string' && typeof value !== 'number') return
   return /^\d{1,15}$/.test(String(value)) ? Number(value) : undefined
 }
 function entry(
@@ -202,7 +203,9 @@ export async function comments(
     next?: string
   ): Results => {
     if (!Array.isArray(list)) throw Error('schema')
-    const total = totalCount(count)
+    const reported = totalCount(count)
+    // Some providers send a placeholder zero alongside actual comments.
+    const total = reported === 0 && (list.length > 0 || more) ? undefined : reported
     const threads = rowsOf(list.slice(0, 100))
       .map((r) => entry(fn(r), r))
       .filter((x): x is CommentEntry => !!x)
@@ -302,7 +305,8 @@ export async function comments(
         headers: { Referer: 'https://kuwo.cn/' + referer + '/' + id }
       })
       const r = obj(json((await responseBytes(response)).toString('utf8')))
-      if ('data' in r || (r.rows == null && Number(r.total) === 0)) return finish([], false, 0)
+      // An empty response without a count does not confirm zero comments.
+      if ('data' in r || (r.rows == null && Number(r.total) === 0)) return finish([], false, totalCount(r.total))
       return result(r.rows, (t) => [t.u_name, t.msg, t.like_num, [t.reply]], undefined, r.total)
     }
     case 'KG': {
@@ -384,6 +388,9 @@ export async function comments(
           size
       )
       const data = obj(r.comment)
+      // QQ can return multiple full pages with commenttotal=0. In that case
+      // its paging flag is independent of the unavailable total.
+      const hasMore = totalCount(r.morecomment)
       return result(
         data.commentlist,
         (t) => [
@@ -402,7 +409,7 @@ export async function comments(
               ]
             : []
         ],
-        undefined,
+        hasMore === 0 || hasMore === 1 ? hasMore === 1 : undefined,
         data.commenttotal
       )
     }

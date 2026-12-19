@@ -6,9 +6,10 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        external: ['kuromoji', 'node-taglib-sharp', 'undici', 'cheerio'],
+        external: ['koffi', 'kuromoji', 'node-taglib-sharp', 'undici', 'cheerio'],
         input: {
           metadata: 'src/services/metadata.ts',
+          chorusWorker: 'src/services/chorusWorker.ts',
           language: 'src/services/language.ts',
           index: 'src/main/index.ts',
           scan: 'src/services/scan.ts'
@@ -19,7 +20,12 @@ export default defineConfig({
   preload: {
     build: {
       rollupOptions: {
-        input: { index: 'src/preload/index.ts', meTransport: 'src/preload/meTransport.ts' },
+        input: {
+          index: 'src/preload/index.ts',
+          wallpaper: 'src/preload/wallpaper.ts',
+          island: 'src/preload/island.ts',
+          meTransport: 'src/preload/meTransport.ts'
+        },
         output: { format: 'cjs', entryFileNames: '[name].cjs' }
       }
     }

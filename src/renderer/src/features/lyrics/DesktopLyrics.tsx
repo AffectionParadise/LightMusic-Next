@@ -138,7 +138,8 @@ function DesktopToolbar({
         <div className="desk-actions">
           <button
             className="btn"
-            title={cn('置顶', 'Keep on top')}
+            aria-label={cn('置顶', 'Keep on top')}
+            title={p.deskTop ? cn('取消置顶', 'Unpin') : cn('置顶', 'Keep on top')}
             aria-pressed={p.deskTop}
             onClick={() => set({ deskTop: !p.deskTop })}
           >

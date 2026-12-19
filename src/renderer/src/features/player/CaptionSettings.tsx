@@ -1,11 +1,16 @@
 import { Reveal } from '../../ui/Disclosure'
-import { FileText as ActionFileText, FilePlus2 as ActionFilePlus2, Captions as ActionCaptions, Eraser as ActionEraser } from 'lucide-react'
+import {
+  FileText as ActionFileText,
+  FilePlus2 as ActionFilePlus2,
+  Captions as ActionCaptions,
+  Eraser as ActionEraser
+} from 'lucide-react'
 import { active } from '../../../../shared/model'
 import { captionEncodings } from '../../../../shared/lyricFiles'
 import type { ToolCommand } from '../../../../shared/playbackTools'
 import type { Shared } from '../../App'
 import { Spinner } from '../../ui/Inputs'
-import { SettingExplanation, SettingRow } from '../settings/SettingExplanation'
+import { ChoiceSetting, SettingExplanation, SettingRow } from '../settings/SettingExplanation'
 import { helpTip } from '../settings/settingHelp'
 import { ToolHeading } from './ToolHeading'
 
@@ -74,24 +79,28 @@ export function CaptionSettings({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
       <section className="tool-section">
         <ToolHeading pref="captionFiles" title={cn('字幕轨道', 'Caption tracks')} en={en} />
         <div className="media-actions">
-          <button {...helpTip('loadPrimary', en)} onClick={() => send({ type: 'subtitle', id: t.id })}><ActionFileText size={15} aria-hidden="true" className="action-symbol" />
+          <button {...helpTip('loadPrimary', en)} onClick={() => send({ type: 'subtitle', id: t.id })}>
+            <ActionFileText size={15} aria-hidden="true" className="action-symbol" />
             {cn('加载主字幕', 'Load primary')}
           </button>
           <button
             {...helpTip('loadSecondary', en)}
             onClick={() => send({ type: 'subtitle', id: t.id, name: 'secondary' })}
-          ><ActionFilePlus2 size={15} aria-hidden="true" className="action-symbol" />
+          >
+            <ActionFilePlus2 size={15} aria-hidden="true" className="action-symbol" />
             {cn('添加副字幕', 'Add secondary')}
           </button>
           {!t.source && (
             <button
               {...helpTip('loadEmbedded', en)}
               onClick={() => send({ type: 'subtitle', id: t.id, name: 'embedded' })}
-            ><ActionCaptions size={15} aria-hidden="true" className="action-symbol" />
+            >
+              <ActionCaptions size={15} aria-hidden="true" className="action-symbol" />
               {cn('读取内嵌字幕', 'Read embedded tracks')}
             </button>
           )}
-          <button {...helpTip('clearCaptions', en)} onClick={() => cmd('clearCaptions')}><ActionEraser size={15} aria-hidden="true" className="action-symbol" />
+          <button {...helpTip('clearCaptions', en)} onClick={() => cmd('clearCaptions')}>
+            <ActionEraser size={15} aria-hidden="true" className="action-symbol" />
             {cn('清除', 'Clear')}
           </button>
         </div>
@@ -109,15 +118,14 @@ export function CaptionSettings({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
           {field('offset', cn('共同偏移（秒）', 'Offset (s)'))}
           {field('secondaryOffset', cn('副字幕偏移（秒）', 'Secondary offset (s)'))}
           {field('scale', cn('字幕时间倍率', 'Clock ratio'))}
-          <SettingRow pref="captionSafeArea" title={cn('底部安全区', 'Bottom margin')} en={en}>
-            <select value={n.safeArea || 0} onChange={(e) => cmd('safeArea', +e.target.value)}>
-              {[0, 8, 15, 25, 40].map((v) => (
-                <option value={v} key={v}>
-                  {v ? v + '%' : cn('自动', 'Auto')}
-                </option>
-              ))}
-            </select>
-          </SettingRow>
+          <ChoiceSetting
+            pref="captionSafeArea"
+            title={cn('底部安全区', 'Bottom margin')}
+            en={en}
+            value={n.safeArea || 0}
+            options={[0, 8, 15, 25, 40].map((v) => [v, v ? v + '%' : cn('自动', 'Auto')] as const)}
+            change={(value) => cmd('safeArea', value)}
+          />
           <SettingRow pref="highContrastCaptions" title={cn('高对比字幕', 'High contrast')} en={en}>
             <input
               type="checkbox"

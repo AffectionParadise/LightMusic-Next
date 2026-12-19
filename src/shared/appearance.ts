@@ -1,3 +1,6 @@
+export const barStyles = ['frosted', 'liquid', 'aurora', 'solid'] as const
+export type BarStyle = (typeof barStyles)[number]
+
 export const scenes = ['home', 'player', 'visual', 'dialog', 'mini'] as const
 export type Scene = (typeof scenes)[number]
 // Stable values also used by the main process IPC validator. "tide" is the

@@ -1,7 +1,7 @@
 import { imageAction } from '../../ui/ResourceTools'
 import { PlayCount } from './PlayCount'
 import { settingHelp } from '../settings/settingHelp'
-import { ChevronDown, FolderOpen, Headphones, RotateCcw } from 'lucide-react'
+import { ChevronDown, Headphones, RotateCcw } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
 import { sourceName } from '../../../../shared/catalogue'
 import { active, duration, timestamp, trackByline } from '../../../../shared/model'
@@ -105,7 +105,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
           {format && <b>{format}</b>}
           {!origin ? (
             <button onClick={() => send({ type: 'reveal', id: t.id })}>
-              <FolderOpen />
+              <Icon name="locateFile" />
               {cn('打开所在位置', 'Show in folder')}
             </button>
           ) : (

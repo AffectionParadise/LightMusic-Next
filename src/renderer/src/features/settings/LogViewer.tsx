@@ -1,4 +1,5 @@
 import { useRef, useState, useMemo } from 'react'
+import { Segments } from '../../ui/Controls'
 import { Check, Copy, Search, Trash2, X, Pause, Play } from 'lucide-react'
 import { formatLine, type LogLine, type Level } from '../../../../shared/developer'
 
@@ -8,6 +9,7 @@ const levelNames: Record<Level, [string, string]> = {
   error: ['错误', 'Error'],
   debug: ['调试', 'Debug']
 }
+const levels = ['all', ...Object.keys(levelNames)] as (Level | 'all')[]
 type Props = { lines: LogLine[]; clear: () => void; en: boolean }
 export function LogViewer({ lines, en, clear }: Props) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
@@ -99,21 +101,16 @@ export function LogViewer({ lines, en, clear }: Props) {
             </button>
           )}
         </div>
-        <select
-          aria-label={cn('日志级别', 'Log level')}
-          value={level}
-          onChange={(e) => {
-            showLevel(e.target.value as Level | 'all')
+        <Segments
+          label={cn('日志级别', 'Log level')}
+          items={levels.map((k) => (k === 'all' ? cn('全部', 'All') : levelNames[k][en ? 1 : 0]))}
+          keys={levels}
+          value={levels.indexOf(level)}
+          change={(index) => {
+            showLevel(levels[index])
             reset()
           }}
-        >
-          <option value="all">{cn('全部级别', 'All levels')}</option>
-          {(Object.keys(levelNames) as Level[]).map((k) => (
-            <option key={k} value={k}>
-              {levelNames[k][en ? 1 : 0]}
-            </option>
-          ))}
-        </select>
+        />
         <select
           aria-label={cn('日志模块', 'Log module')}
           value={scope}

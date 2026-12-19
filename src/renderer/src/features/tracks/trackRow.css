@@ -114,7 +114,8 @@
   display: block;
   max-width: 100%;
   text-align: start;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -282,7 +283,8 @@
     line-height: 21px;
     min-width: 0;
     white-space: nowrap;
-    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: var(--text-clip-margin);
     text-overflow: ellipsis;
   }
   .track-line.track.item > :is(.track-by, .artists) {

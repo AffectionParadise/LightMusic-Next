@@ -1,0 +1,1123 @@
+import { ColorButton } from '../../ui/ColorPicker'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
+import {
+  AudioLines,
+  Cable,
+  Cast,
+  Check,
+  ChevronRight,
+  Cloud,
+  Copy,
+  Download,
+  Eraser,
+  XCircle,
+  HardDrive,
+  LibraryBig,
+  MessagesSquare,
+  Plug,
+  Radio,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Upload,
+  MonitorPlay,
+  Unplug,
+  KeyRound,
+  type LucideIcon
+} from 'lucide-react'
+import {
+  connectionDefaults,
+  type ConnectionAction,
+  type Account,
+  type ConnectionOptions,
+  type ConnectionView,
+  type ServiceState,
+  type Endpoint
+} from '../../../../shared/connections'
+import type { Shared } from '../../App'
+import type { SettingSection } from './SettingsPanel'
+import { Reveal } from '../../ui/Disclosure'
+import { askUser } from '../../ui/DecisionDialog'
+import './connections.css'
+
+type Group = 'obs' | 'lyrics' | 'stage' | 'discord' | Account
+type Tr = (zh: string, en: string) => string
+const messages: Record<string, [string, string]> = {
+  auth: ['账号或授权无效，请检查用户名、密码或令牌。', 'Verify your account, password or token.'],
+  vault: [
+    '系统密钥库不可用，请取消记住连接后重试。',
+    'Secure storage unavailable. Turn off Remember and retry.'
+  ],
+  address: ['请输入 HTTPS 地址。本机服务也支持 HTTP。', 'Enter an HTTPS URL. Localhost also accepts HTTP.'],
+  network: ['连接失败，请检查服务地址、证书和网络。', 'Check the address, certificate and network.'],
+  invalid: ['请检查端口、数字范围或应用 ID。', 'Check the port, range or application ID.'],
+  save: ['无法保存设置，请检查资料目录的写入权限。', 'Could not write to the profile folder.'],
+  busy: ['操作尚未完成，请稍后重试。', 'An operation is still in progress.'],
+  inactive: ['服务尚未就绪，请稍后重试。', 'The service is not ready yet.'],
+  server: ['服务未响应预期请求，请确认接口类型和权限。', 'Check the API and account permissions.'],
+  badData: ['服务返回的数据无法读取或格式不兼容。', 'The response was invalid or incompatible.'],
+  style: [
+    '请先在上传端选择双方都支持的 Folia 动效。',
+    'Choose a supported Folia style on the sending device first.'
+  ],
+  cancelled: ['已取消', 'Cancelled'],
+  connected: ['已验证并连接', 'Connection verified'],
+  disconnected: ['已断开连接', 'Disconnected'],
+  synced: ['视觉设置已同步', 'Visual settings synced'],
+  imported: ['已添加到本地音乐', 'Added to Local music'],
+  copied: ['已复制到剪贴板', 'Copied to clipboard'],
+  renewed: ['已更新，请重新复制并替换旧值。', 'Updated. Copy the new value to your client.']
+}
+const states: Record<ServiceState, [string, string]> = {
+  off: ['未启用', 'Off'],
+  starting: ['连接中', 'Connecting'],
+  active: ['已就绪', 'Ready'],
+  busy: ['处理中', 'Working'],
+  failed: ['连接失败', 'Unavailable'],
+  denied: ['授权失败', 'Rejected'],
+  occupied: ['端口占用', 'Port busy']
+}
+export function useConnections(visible: boolean) {
+  const [view, show] = useState<ConnectionView>()
+  const [feedback, tell] = useState<{ group: Group; code: string; error: boolean }>()
+  const current = useRef(0)
+  const original = useRef<ConnectionOptions | undefined>(undefined)
+  useEffect(() => {
+    if (!visible) return
+    let live = true,
+      fetching = false
+    const poll = async () => {
+      if (fetching) return
+      fetching = true
+      const stamp = current.current
+      try {
+        const v = await window.light.integration({ type: 'status' })
+        if (live && stamp === current.current) {
+          original.current ??= v.config
+          show(v)
+        }
+      } catch {
+        if (live) tell({ group: 'obs', code: 'network', error: true })
+      } finally {
+        fetching = false
+      }
+    }
+    void poll()
+    const timer = setInterval(poll, 1400)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [visible])
+  useEffect(() => {
+    if (!feedback || feedback.error) return
+    const id = setTimeout(() => tell(undefined), 3800)
+    return () => clearTimeout(id)
+  }, [feedback])
+  const send = async (group: Group, action: ConnectionAction) => {
+    current.current++
+    tell(undefined)
+    try {
+      const result = await window.light.integration(action)
+      current.current++
+      show(result)
+      const code = result.error || result.notice
+      if (code) tell({ group, code, error: !!result.error && result.error !== 'cancelled' })
+      return !result.error
+    } catch {
+      tell({ group, code: 'network', error: true })
+      return false
+    }
+  }
+  const revert = () => {
+    if (original.current && JSON.stringify(original.current) !== JSON.stringify(view?.config))
+      return send('obs', { type: 'configure', patch: original.current })
+    return true
+  }
+  return { view, send, feedback, revert }
+}
+type Model = ReturnType<typeof useConnections> & { tr: Tr; normal: boolean; en: boolean }
+function Button({
+  icon: Icon,
+  children,
+  click,
+  disabled,
+  primary
+}: {
+  icon: LucideIcon
+  children: ReactNode
+  click: () => void
+  disabled?: boolean
+  primary?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      className={'pill' + (primary ? ' primary' : '')}
+      disabled={disabled}
+      onClick={click}
+    >
+      <Icon aria-hidden size={15} />
+      {children}
+    </button>
+  )
+}
+function Entry({ label, children, help }: { label: string; children: ReactNode; help?: string }) {
+  return (
+    <div className="cx-entry">
+      <div>
+        <b>{label}</b>
+        {help && <small>{help}</small>}
+      </div>
+      {children}
+    </div>
+  )
+}
+function Field({
+  label,
+  value,
+  commit,
+  min = 1024,
+  max = 65535
+}: {
+  label: string
+  value: number
+  commit: (n: number) => void
+  min?: number
+  max?: number
+}) {
+  const [draft, set] = useState(String(value))
+  useEffect(() => set(String(value)), [value])
+  const num = Number(draft)
+  const invalid = !draft || !Number.isInteger(num) || num < min || num > max
+  return (
+    <div className="cx-number">
+      <input
+        type="number"
+        aria-label={label}
+        aria-invalid={invalid}
+        min={min}
+        max={max}
+        step={1}
+        value={draft}
+        onChange={(e) => set(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          }
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            set(String(value))
+          }
+        }}
+        onBlur={() => {
+          if (invalid) set(String(value))
+          else if (num !== value) commit(num)
+        }}
+      />
+      {invalid && (
+        <small>
+          {min} – {max}
+        </small>
+      )}
+    </div>
+  )
+}
+function Choices({
+  label,
+  items,
+  value,
+  select
+}: {
+  label: string
+  items: [string, string][]
+  value: string
+  select: (k: string) => void
+}) {
+  return (
+    <div className="cx-choices" role="group" aria-label={label}>
+      {items.map(([k, text]) => (
+        <button type="button" aria-pressed={value === k} key={k} onClick={() => select(k)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+function Card({
+  m,
+  id,
+  title,
+  detail,
+  icon: Icon,
+  children,
+  enabled,
+  toggle,
+  extra
+}: {
+  m: Model
+  id: Group
+  title: string
+  detail: string
+  icon: LucideIcon
+  children: ReactNode
+  enabled: boolean
+  toggle: (v: boolean) => void
+  extra?: ReactNode
+}) {
+  const { tr, view, feedback, send } = m
+  const account = id === 'navidrome' || id === 'sync'
+  const status = account
+    ? view?.accounts[id].busy
+      ? 'busy'
+      : view?.accounts[id].host
+        ? 'active'
+        : 'off'
+    : (view?.services[id] ?? 'off')
+  const bad = ['failed', 'denied', 'occupied'].includes(status)
+  const note = feedback?.group === id ? feedback : undefined
+  const state =
+    status === 'active' && account
+      ? tr('已连接', 'Connected')
+      : enabled && account && status === 'off'
+        ? tr('待连接', 'Not connected') + (view?.accounts[id].saved ? tr(' · 已保存', ' · Saved') : '')
+        : tr(...states[status])
+  return (
+    <section className="cx" data-connection={id} aria-label={title}>
+      <div className="cx-head">
+        <i>
+          <Icon aria-hidden size={21} />
+        </i>
+        <div>
+          <div className="cx-title">
+            <strong>{title}</strong>
+            <span data-state={status}>{state}</span>
+            {extra}
+          </div>
+          <small>{detail}</small>
+        </div>
+        <input
+          type="checkbox"
+          aria-label={title}
+          checked={enabled}
+          disabled={!view || status === 'busy'}
+          onChange={(e) => toggle(e.target.checked)}
+        />
+      </div>
+      <Reveal>
+        {enabled && (
+          <div className="cx-body">
+            {children}
+            {bad && !account && (
+              <div className="cx-alert" role="alert">
+                {status === 'occupied'
+                  ? tr(
+                      '当前端口已被占用，请换一个端口或释放端口后重试。',
+                      'Try a free port, or release the current one and retry.'
+                    )
+                  : id === 'discord'
+                    ? tr(
+                        '请打开 Discord 桌面客户端，确认应用 ID 并允许显示活动。',
+                        'Open Discord, check your application ID and enable activity sharing.'
+                      )
+                    : id === 'stage' && view?.config.source !== 'api'
+                      ? tr(
+                          '请启动本机服务并核对端口，将每 4 秒自动重连。',
+                          'Check the local service and port. Retrying every 4 seconds.'
+                        )
+                      : tr('监听失败，请检查本机端口。', 'Unable to listen. Check the local port.')}
+                <Button
+                  icon={RefreshCw}
+                  click={() =>
+                    send(id, id === 'discord' ? { type: 'retryDiscord' } : { type: 'retry', target: id })
+                  }
+                >
+                  {tr('重试', 'Retry')}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </Reveal>
+      <Reveal>
+        {note && (
+          <div role="status" className={note.error ? 'cx-error' : 'cx-note'}>
+            {tr(...(messages[note.code] ?? messages.network))}
+          </div>
+        )}
+      </Reveal>
+    </section>
+  )
+}
+
+function AccountCard({ m, id }: { m: Model; id: Account }) {
+  const { view, send, tr } = m,
+    a = view?.accounts[id],
+    sync = id === 'sync'
+  const [expanded, expand] = useState(false),
+    [pending, busy] = useState(false)
+  const [address, host] = useState(''),
+    [username, user] = useState(''),
+    [secret, password] = useState(''),
+    [remember, save] = useState(false),
+    [query, search] = useState('')
+  const working = pending || a?.busy
+  async function run(action: ConnectionAction) {
+    busy(true)
+    try {
+      if (await send(id, action)) {
+        if (action.type === 'connect' || action.type === 'reconnect') {
+          password('')
+          expand(true)
+        }
+        if (action.type === 'disconnect' || action.type === 'forget') {
+          password('')
+          host('')
+          user('')
+          save(false)
+          expand(false)
+          search('')
+        }
+      }
+    } finally {
+      busy(false)
+    }
+  }
+  const connect = () => run({ type: 'connect', target: id, address, secret, username, remember })
+  const title = sync ? tr('Folia 同步服务器', 'Folia sync server') : 'Navidrome'
+  return (
+    <Card
+      m={m}
+      id={id}
+      title={title}
+      icon={sync ? Cloud : LibraryBig}
+      enabled={!!a?.host || expanded}
+      toggle={(on) => {
+        if (on) expand(true)
+        else if (a?.host) void run({ type: 'disconnect', target: id })
+        else {
+          password('')
+          expand(false)
+        }
+      }}
+      detail={
+        sync
+          ? tr(
+              '手动同步歌词动效、缩放、不透明度和翻译显示。每次传输前确认。',
+              'Sync style, scale, opacity and translation. Confirm each transfer.'
+            )
+          : tr(
+              '搜索自己的 Subsonic 音乐库，将获准下载的歌曲保存到本地音乐。',
+              'Search your Subsonic library and import permitted downloads into Local music.'
+            )
+      }
+    >
+      {a?.host ? (
+        <>
+          <div className="cx-url">
+            <Check size={15} />
+            <code>{a.host}</code>
+            <Button icon={Unplug} disabled={working} click={() => run({ type: 'disconnect', target: id })}>
+              {tr('断开', 'Disconnect')}
+            </Button>
+          </div>
+          {sync ? (
+            <>
+              <div className="cx-actions">
+                <Button icon={Download} disabled={working} click={() => run({ type: 'pull' })}>
+                  {tr('从服务器应用', 'Apply from server')}
+                </Button>
+                <Button icon={Upload} disabled={working || m.normal} click={() => run({ type: 'push' })}>
+                  {tr('上传当前效果', 'Upload current style')}
+                </Button>
+              </div>
+              <small>
+                {a.updated
+                  ? tr('本次同步时间 ', 'Last synced ') + new Date(a.updated).toLocaleString()
+                  : m.normal
+                    ? tr('使用 Folia 样式后可以上传。', 'Choose a Folia style to upload.')
+                    : tr(
+                        '只同步视觉选项，不传输歌曲、歌词或账号。',
+                        'Only visual settings are transferred.'
+                      )}
+              </small>
+            </>
+          ) : (
+            <>
+              <form
+                className="cx-find"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void run({ type: 'browse', value: query })
+                }}
+              >
+                <input
+                  aria-label={tr('搜索服务器歌曲', 'Search server songs')}
+                  placeholder={tr('输入歌曲或歌手', 'Song or artist')}
+                  value={query}
+                  maxLength={180}
+                  onChange={(e) => search(e.target.value)}
+                />
+                <button className="pill" disabled={working}>
+                  <Search size={14} />
+                  {tr('搜索', 'Search')}
+                </button>
+              </form>
+              <div className="cx-songs scroll">
+                {a.items?.length ? (
+                  a.items.map((song, i) => (
+                    <div key={song.id + i}>
+                      <div>
+                        <b>{song.title}</b>
+                        <small>{[song.artist, song.album].filter(Boolean).join(' · ')}</small>
+                      </div>
+                      <Button
+                        icon={Download}
+                        disabled={working}
+                        click={() => run({ type: 'import', value: song.id })}
+                      >
+                        {tr('导入', 'Import')}
+                      </Button>
+                    </div>
+                  ))
+                ) : (
+                  <small>
+                    {tr('当前没有结果，试试其他关键词。', 'No results. Try a different query.')}
+                  </small>
+                )}
+              </div>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <form
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!working) void connect()
+            }}
+          >
+            <label>
+              <span>{tr('服务地址', 'Server URL')}</span>
+              <input
+                required
+                type="url"
+                placeholder="https://…"
+                value={address}
+                maxLength={1024}
+                onChange={(e) => host(e.target.value)}
+              />
+            </label>
+            {!sync && (
+              <label>
+                <span>{tr('用户名', 'Username')}</span>
+                <input required maxLength={140} value={username} onChange={(e) => user(e.target.value)} />
+              </label>
+            )}
+            <label>
+              <span>{sync ? tr('访问令牌', 'Access token') : tr('密码', 'Password')}</span>
+              <input
+                required
+                type="password"
+                autoComplete="new-password"
+                maxLength={2048}
+                value={secret}
+                onChange={(e) => password(e.target.value)}
+              />
+            </label>
+            <label>
+              <span>{tr('用系统密钥库记住此连接', 'Remember in system key store')}</span>
+              <input type="checkbox" checked={remember} onChange={(e) => save(e.target.checked)} />
+            </label>
+            <small>
+              {tr(
+                '使用可信的 HTTPS 服务或本机 HTTP。默认仅本次使用，记住后仍需手动重连。',
+                'Use trusted HTTPS or local HTTP. Session only by default. Saved accounts reconnect manually.'
+              )}
+            </small>
+            <div className="cx-actions">
+              <button
+                disabled={working || !address || !secret || (!sync && !username)}
+                className="pill primary"
+              >
+                <Plug size={15} />
+                {tr('验证并连接', 'Verify & connect')}
+              </button>
+              {a?.saved && (
+                <Button
+                  icon={RefreshCw}
+                  disabled={working}
+                  click={() => run({ type: 'reconnect', target: id })}
+                >
+                  {tr('使用已保存连接', 'Reconnect saved')}
+                </Button>
+              )}
+            </div>
+          </form>
+        </>
+      )}
+      {a?.saved && (
+        <Button
+          icon={KeyRound}
+          disabled={working}
+          click={async () => {
+            if (
+              (await askUser({
+                kind: 'remove',
+                title: tr('忘记保存的连接？', 'Forget saved connection?'),
+                description: tr(
+                  '将断开服务并从本机移除保存的登录信息。',
+                  'Disconnect and remove the saved login from this device.'
+                ),
+                confirm: tr('忘记', 'Forget'),
+                danger: true
+              })) === 'confirm'
+            )
+              void run({ type: 'forget', target: id })
+          }}
+        >
+          {tr('忘记已保存的连接', 'Forget saved login')}
+        </Button>
+      )}
+      {working && (
+        <Button icon={XCircle} click={() => send(id, { type: 'cancel', target: id })}>
+          {tr('取消请求', 'Cancel request')}
+        </Button>
+      )}
+    </Card>
+  )
+}
+function tool(m: Model, id: Group) {
+  const { view, tr, send } = m,
+    c = view?.config ?? connectionDefaults
+  const change = (patch: Partial<ConnectionOptions>) => send(id, { type: 'configure', patch })
+  function toggle(key: keyof ConnectionOptions, label: string, help: string) {
+    return (
+      <Entry label={label} help={help}>
+        <input
+          type="checkbox"
+          aria-label={label}
+          checked={!!c[key]}
+          onChange={(e) => change({ [key]: e.target.checked })}
+        />
+      </Entry>
+    )
+  }
+  function number(key: keyof ConnectionOptions, label: string, help: string, min?: number, max?: number) {
+    return (
+      <Entry label={label} help={help}>
+        <Field
+          label={label}
+          value={Number(c[key])}
+          min={min}
+          max={max}
+          commit={(n) => change({ [key]: n })}
+        />
+      </Entry>
+    )
+  }
+  function options(key: keyof ConnectionOptions, label: string, items: [string, string][], help?: string) {
+    return (
+      <Entry label={label} help={help}>
+        <Choices label={label} items={items} value={String(c[key])} select={(k) => change({ [key]: k })} />
+      </Entry>
+    )
+  }
+  return { c, tr, change, toggle, number, options }
+}
+function Address({ id, m }: { id: Endpoint; m: Model }) {
+  const { c, number, tr } = tool(m, id)
+  const key = (id + 'Port') as 'obsPort' | 'stagePort' | 'lyricsPort'
+  const active = m.view?.services[id] === 'active'
+  const url =
+    'http://127.0.0.1:' + c[key] + (id === 'lyrics' ? '/v1/lyric' : id === 'obs' ? '/obs#••••••' : '')
+  return (
+    <>
+      {number(
+        key,
+        tr('本机端口', 'Local port'),
+        tr(
+          '仅监听 127.0.0.1。修改后立即重连。',
+          'Listens on 127.0.0.1 only. Changing the port restarts the service.'
+        )
+      )}
+      <div className="cx-url">
+        <code>{url}</code>
+        {id === 'stage' && (
+          <Button icon={Copy} disabled={!active} click={() => m.send(id, { type: 'copyStageAddress' })}>
+            {tr('复制地址', 'Copy URL')}
+          </Button>
+        )}
+        <Button icon={Copy} disabled={!active} click={() => m.send(id, { type: 'copy', target: id })}>
+          {id === 'stage' ? tr('复制令牌', 'Copy token') : tr('复制地址', 'Copy URL')}
+        </Button>
+        {id !== 'lyrics' && (
+          <Button
+            icon={RotateCcw}
+            disabled={!active}
+            click={async () => {
+              if (
+                (await askUser({
+                  kind: 'settings',
+                  title: tr('更新访问令牌？', 'Rotate access token?'),
+                  description: tr(
+                    '现有连接将失效。请在使用此服务的应用中更新地址或令牌。',
+                    'Existing clients will need the new address or token.'
+                  ),
+                  confirm: tr('更新', 'Rotate'),
+                  danger: true
+                })) === 'confirm'
+              )
+                void m.send(id, { type: 'rotate', target: id })
+            }}
+          >
+            {tr('重置令牌', 'Rotate')}
+          </Button>
+        )}
+      </div>
+    </>
+  )
+}
+function Output({ m }: { m: Model }) {
+  const { c, tr, change, number, toggle, options } = tool(m, 'obs')
+  const folia = c.layout === 'folia' && !m.normal
+  const view = m.view
+  return (
+    <Card
+      m={m}
+      id="obs"
+      title={tr('OBS 浏览器源', 'OBS browser source')}
+      icon={Cast}
+      enabled={c.obs}
+      toggle={(v) => change({ obs: v })}
+      extra={
+        c.obs ? (
+          <small>
+            {view?.clients || 0} {tr('个客户端', 'clients')}
+          </small>
+        ) : null
+      }
+      detail={tr(
+        '输出独立歌词画面。主窗口最小化或切换页面时，直播继续。',
+        'A separate lyric feed keeps running when you switch pages or minimize the player.'
+      )}
+    >
+      <Address m={m} id="obs" />
+      <div
+        className="cx-monitor"
+        data-clear={c.transparent}
+        style={{ color: c.color, textAlign: c.alignment }}
+      >
+        <div>
+          <span>{view?.external ? tr('外部舞台', 'External stage') : tr('本机播放', 'Local player')}</span>
+          <Button
+            icon={MonitorPlay}
+            disabled={view?.services.obs !== 'active'}
+            click={() => m.send('obs', { type: 'preview' })}
+          >
+            {tr('打开实时预览', 'Live preview')}
+          </Button>
+        </div>
+        <b style={{ fontSize: Math.min(36, Math.max(15, c.size * 0.42)) }}>
+          {view?.line || view?.title || tr('等待播放', 'Waiting for playback')}
+        </b>
+      </div>
+      {options(
+        'layout',
+        tr('画面布局', 'Layout'),
+        [
+          ['line', tr('单行', 'Single')],
+          ['pair', tr('当前与下一行', 'Current & next')],
+          ['folia', 'Folia']
+        ],
+        c.layout === 'folia'
+          ? tr(
+              '跟随播放页的 Folia 样式与参数。普通样式或无时间轴时使用单行。',
+              'Uses the player’s Folia style and tuning. Falls back to one line for normal or untimed lyrics.'
+            )
+          : undefined
+      )}
+      <Reveal>
+        {!folia && (
+          <div>
+            {options('alignment', tr('文字对齐', 'Text alignment'), [
+              ['left', tr('左', 'Left')],
+              ['center', tr('居中', 'Center')],
+              ['right', tr('右', 'Right')]
+            ])}
+            {number(
+              'size',
+              tr('字号（像素）', 'Font size (px)'),
+              tr('按 OBS 画布像素设置主歌词大小。', 'Main lyric size in browser source pixels.'),
+              18,
+              144
+            )}
+            {toggle(
+              'showSong',
+              tr('显示曲名与歌手', 'Song and artist'),
+              tr('在歌词上方显示当前曲目信息。', 'Show playback metadata above lyrics.')
+            )}
+          </div>
+        )}
+      </Reveal>
+      {options('secondary', tr('副歌词', 'Secondary line'), [
+        ['translation', tr('翻译', 'Translation')],
+        ['roman', tr('罗马音', 'Romaji')],
+        ['off', tr('关闭', 'Off')]
+      ])}
+      <Entry
+        label={tr('文字颜色', 'Text color')}
+        help={tr(
+          '普通布局使用此颜色，Folia 效果可自定配色。',
+          'Plain layouts use this color. Effects may override it.'
+        )}
+      >
+        <ColorButton
+          title={tr('文字颜色', 'Text color')}
+          en={m.en}
+          field="obsColor"
+          value={c.color}
+          change={(color) => change({ color })}
+        />
+      </Entry>
+      {number(
+        'delay',
+        tr('补偿延迟（毫秒）', 'Output delay (ms)'),
+        tr(
+          '正值延后画面，负值提前。只影响直播输出。',
+          'Positive values delay the image. Only affects broadcast output.'
+        ),
+        -5000,
+        5000
+      )}
+      {toggle(
+        'transparent',
+        tr('透明背景', 'Transparent background'),
+        tr('关闭后使用深色底，适合单独投屏。', 'Turn off for a dark backdrop on a separate display.')
+      )}
+      {toggle(
+        'hidePaused',
+        tr('暂停时隐藏', 'Hide on pause'),
+        tr('暂停时淡出直播画面，继续播放后恢复。', 'Fade out while paused and restore on resume.')
+      )}
+      {toggle(
+        'keepMotion',
+        tr('直播时保持主窗口动画', 'Keep player animation active'),
+        tr(
+          '有客户端连接时暂停后台节流，断开后恢复原设置。会增加功耗。',
+          'Suspend background throttling while connected. This uses more power.'
+        )
+      )}
+      <details>
+        <summary>
+          <SlidersHorizontal size={15} />
+          {tr('在 OBS 中添加浏览器源', 'Add a browser source in OBS')}
+        </summary>
+        <ol>
+          <li>
+            {tr(
+              '复制上方完整地址。地址含令牌，仅供本机使用。',
+              'Copy the full URL. It contains a token for local use only.'
+            )}
+          </li>
+          <li>
+            {tr(
+              '在 OBS 来源中添加“浏览器”，取消“本地文件”，粘贴地址。',
+              'Add a Browser source, turn off Local file, then paste the URL.'
+            )}
+          </li>
+          <li>
+            {tr(
+              '单行建议 1920 × 320，Folia 建议 1920 × 1080。保持轻音运行。',
+              'Try 1920 × 320 for one line or 1920 × 1080 for Folia. Keep LightMusic open.'
+            )}
+          </li>
+        </ol>
+      </details>
+    </Card>
+  )
+}
+function Input({ m }: { m: Model }) {
+  const { c, tr, change, number, toggle, options } = tool(m, 'stage')
+  return (
+    <Card
+      m={m}
+      id="stage"
+      title={tr('外部舞台模式', 'External stage')}
+      enabled={c.stage}
+      toggle={(v) => change({ stage: v })}
+      icon={Radio}
+      detail={tr(
+        '让 OBS 与歌词接口跟随外部播放器。等待输入时使用本机歌词，不改变播放队列。',
+        'Route external lyrics to OBS and the lyric API. Local lyrics remain available until input arrives. Your queue stays intact.'
+      )}
+    >
+      {options('source', tr('输入来源', 'Input source'), [
+        ['api', 'Stage API'],
+        ['now', 'Now Playing'],
+        ['cap', 'PlayerCap']
+      ])}
+      <Reveal>
+        {c.source === 'api' && (
+          <>
+            <Address m={m} id="stage" />
+            <small>
+              {tr(
+                '使用 Bearer 令牌提交歌词到 POST /stage/lyrics，进度更新发送到 /stage/lyrics/clock。',
+                'Use a Bearer token with POST /stage/lyrics and /stage/lyrics/clock.'
+              )}
+            </small>
+          </>
+        )}
+      </Reveal>
+      <Reveal>
+        {c.source === 'now' &&
+          number(
+            'nowPort',
+            'Now Playing',
+            tr(
+              '连接本机 /api/ws/lyric，自动跟随切歌和播放进度。',
+              'Follow tracks and playback over the local /api/ws/lyric socket.'
+            )
+          )}
+      </Reveal>
+      <Reveal>
+        {c.source === 'cap' && (
+          <>
+            {number(
+              'capPort',
+              'PlayerCap',
+              tr('连接本机服务。默认端口为 8765。', 'Connect to the local service on port 8765 by default.')
+            )}
+            <Entry
+              label={tr('跟随播放器', 'Follow player')}
+              help={tr('选项由 PlayerCap 的服务状态提供。', 'Players are listed by the connected service.')}
+            >
+              <select
+                value={c.player}
+                aria-label={tr('跟随播放器', 'Follow player')}
+                onChange={(e) => change({ player: e.target.value })}
+              >
+                <option value="">{tr('自动', 'Automatic')}</option>
+                {[...new Set([c.player, ...(m.view?.players ?? [])])].filter(Boolean).map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </Entry>
+            {options(
+              'basis',
+              tr('时间轴', 'Timeline'),
+              [
+                ['play_time', 'play_time'],
+                ['timestamp', 'timestamp']
+              ],
+              tr(
+                'play_time 包含播放器补偿，timestamp 使用原始时间。',
+                'play_time includes the player offset. timestamp uses original timings.'
+              )
+            )}
+            {toggle(
+              'sticky',
+              tr('保留最后的歌词', 'Keep last lyrics'),
+              tr(
+                '播放器清空或断开时，停留在最后一行。',
+                'Keep the last line if the player clears or disconnects.'
+              )
+            )}
+          </>
+        )}
+      </Reveal>
+      <div className="cx-url">
+        <AudioLines size={16} />
+        <code>
+          {m.view?.external
+            ? m.view.title || tr('已接收歌词', 'Lyrics received')
+            : tr('等待外部输入', 'Waiting for input')}
+        </code>
+        <Button icon={Eraser} disabled={!m.view?.external} click={() => m.send('stage', { type: 'clear' })}>
+          {tr('清空输入', 'Clear input')}
+        </Button>
+      </div>
+    </Card>
+  )
+}
+function Discord({ m }: { m: Model }) {
+  const { tr, c, toggle, change } = tool(m, 'discord')
+  const [editing, edit] = useState(false),
+    [id, update] = useState('')
+  const valid = /^\d{16,24}$/.test(id.trim())
+  return (
+    <Card
+      m={m}
+      id="discord"
+      title="Discord Rich Presence"
+      enabled={editing || c.discord}
+      toggle={(v) => {
+        edit(v)
+        update(c.appId)
+        if (!v) void change({ discord: false })
+      }}
+      icon={MessagesSquare}
+      detail={tr(
+        '在 Discord 桌面端分享正在收听的歌曲。暂停时清除动态。',
+        'Share your current song with the Discord desktop app. Clears when paused.'
+      )}
+    >
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (valid && (await change({ appId: id.trim(), discord: true }))) edit(false)
+        }}
+      >
+        <label>
+          <span>{tr('应用 ID', 'Application ID')}</span>
+          <input
+            inputMode="numeric"
+            aria-label="Discord Application ID"
+            maxLength={24}
+            value={editing ? id : c.appId}
+            onChange={(e) => {
+              edit(true)
+              update(e.target.value)
+            }}
+          />
+        </label>
+        <small>
+          {tr(
+            '使用你在 Discord 开发者门户创建的应用 ID。无需提供密钥或用户令牌。',
+            'Enter your application ID from the Discord developer portal. No client secret or user token is needed.'
+          )}
+        </small>
+        {editing && (
+          <button disabled={!valid} className="pill primary">
+            <Plug size={14} />
+            {tr('应用并连接', 'Apply & connect')}
+          </button>
+        )}
+      </form>
+      {toggle(
+        'shareArtist',
+        tr('分享歌手', 'Share artist'),
+        tr('将歌手姓名添加到活动状态。', 'Include the artist in the activity.')
+      )}
+      {toggle(
+        'shareAlbum',
+        tr('分享专辑', 'Share album'),
+        tr('在歌手旁显示专辑名称。', 'Include the album title.')
+      )}
+      {toggle(
+        'showTime',
+        tr('显示已播放时间', 'Show elapsed time'),
+        tr('根据当前位置和播放速度计算。', 'Calculated from the playback position and speed.')
+      )}
+    </Card>
+  )
+}
+function LyricsApi({ m }: { m: Model }) {
+  const { c, tr, change, toggle } = tool(m, 'lyrics')
+  return (
+    <Card
+      m={m}
+      id="lyrics"
+      icon={Cable}
+      title={tr('本机歌词接口', 'Local lyric API')}
+      enabled={c.lyrics}
+      toggle={(v) => change({ lyrics: v })}
+      detail={tr(
+        '允许本机应用免令牌读取当前歌词 JSON。接口只读，默认端口为 32109。',
+        'Local apps can read lyric JSON without a token. Read only, on port 32109 by default.'
+      )}
+    >
+      <Address m={m} id="lyrics" />
+      {toggle(
+        'translations',
+        tr('输出翻译和罗马音', 'Translation and romaji'),
+        tr(
+          '未提供的字段会省略。此开关不影响播放页。',
+          'Omit missing fields. The player display stays unchanged.'
+        )
+      )}
+      {toggle(
+        'words',
+        tr('保留逐字时间', 'Word timing'),
+        tr(
+          '提供音源已有的逐字时间。关闭后仅返回行时间。',
+          'Include available word timings, or use line timings only.'
+        )
+      )}
+    </Card>
+  )
+}
+export function connectionSections(
+  en: boolean,
+  s: Shared['s'],
+  open: Shared['open'],
+  model: ReturnType<typeof useConnections>
+): SettingSection[] {
+  const tr: Tr = (a, b) => (en ? b : a)
+  const m = { ...model, tr, en, normal: s.prefs.style === 'normal' }
+  return [
+    {
+      title: tr('直播输出', 'Broadcast'),
+      keywords:
+        'OBS 浏览器源 直播 透明背景 推流 投屏 浏览器源 字号 颜色 延迟 browser source transparent streaming overlay delay',
+      entries: [tr('OBS 浏览器源', 'OBS browser source')],
+      body: <Output m={m} />
+    },
+    {
+      title: tr('歌词接口', 'Lyric API'),
+      keywords: '接口 API 32109 只读 JSON 翻译 逐字 罗马音 lyric',
+      body: <LyricsApi m={m} />
+    },
+    {
+      title: tr('舞台输入', 'Stage input'),
+      keywords: '舞台模式 外部 输入 PlayerCap Stage API Now Playing timestamp WebSocket 8765 9863',
+      body: <Input m={m} />
+    },
+    {
+      title: tr('音乐服务', 'Music services'),
+      keywords: 'Navidrome Subsonic Jellyfin 自建 媒体库 家庭音乐库 局域网 服务器 本地音乐',
+      entries: ['Navidrome', 'Jellyfin'],
+      body: (
+        <>
+          <AccountCard m={m} id="navidrome" />
+          <section className="cx">
+            <div className="cx-head">
+              <i>
+                <HardDrive size={20} />
+              </i>
+              <div>
+                <strong>Jellyfin</strong>
+                <small>
+                  {s.home?.host ||
+                    tr(
+                      '管理家庭音乐库、设备遥控与播放书签。',
+                      'Manage your library, remote devices and bookmarks.'
+                    )}
+                </small>
+              </div>
+              <Button icon={ChevronRight} click={() => open('homeLibrary')}>
+                {tr('管理', 'Manage')}
+              </Button>
+            </div>
+          </section>
+        </>
+      )
+    },
+    {
+      title: tr('同步与动态', 'Sync & presence'),
+      keywords: 'Folia 视觉 动效 同步服务器 R2 sync server Discord Rich Presence 动态 分享 配置',
+      entries: [tr('Folia 同步服务器', 'Folia sync server'), 'Discord Rich Presence'],
+      body: (
+        <>
+          <AccountCard m={m} id="sync" />
+          <Discord m={m} />
+        </>
+      )
+    }
+  ]
+}

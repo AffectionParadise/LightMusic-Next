@@ -63,6 +63,16 @@ export function sinkProcess(
     }
   )
 }
+// Try the exact request first. Both 24-bit layouts carry the same precision.
+// Relax the format before the sample rate, keeping the endpoint and mode.
+function candidates(rate: number, depth: string) {
+  const formats = [depth]
+  if (depth === 'S24LE') formats.push('S24_32LE')
+  if (depth === 'S24_32LE') formats.push('S24LE')
+  if (depth !== 'auto') formats.push('auto')
+  return (rate ? [rate, 0] : [0]).flatMap((hz) => formats.map((format) => ({ hz, format })))
+}
+
 export class Output {
   openings = 0
   private proc?: ReturnType<typeof sinkProcess>
@@ -103,45 +113,66 @@ export class Output {
       this.stop()
       this.identity = identity
       this.openings++
-      const proc = (this.proc = sinkProcess(
-        this.root,
-        this.cache,
-        input,
-        rate,
-        depth,
-        exclusive,
-        false,
-        device,
-        quality,
-        lowLatency
-      ))
+      const choices = candidates(rate, depth)
       const fail = () => {
-        if (proc === this.proc) {
-          this.stop()
-          this.fallback()
-        }
+        this.stop()
+        this.fallback()
       }
+      // One deadline for the entire negotiation. A closed pipe often arrives
+      // before the caps diagnostic. Wait for close to drain stderr first.
       this.watchdog = setTimeout(fail, 12000)
-      proc.on('exit', fail)
-      proc.on('error', fail)
-      proc.stdin.on('error', fail)
-      proc.stderr.on('data', (b) => {
-        if (process.env.LIGHTMUSIC_TEST_OUTPUT === '1') console.error('WASAPI', b.toString().slice(0, 100))
-      })
-      let log = ''
-      proc.stdout.on('data', (b) => {
-        if (this.proc !== proc) return
-        log = (log + b.toString()).slice(-8192)
-        const line = log.split(/\r?\n/).find((l) => l.includes(':endpoint.GstPad:sink: caps = audio/x-raw'))
-        const fmt = line?.match(/format=\(string\)([A-Za-z0-9_]+)/)?.[1]
-        const hz = line?.match(/rate=\(int\)(\d+)/)?.[1]
-        if (fmt && hz) {
-          this.ready = true
-          clearTimeout(this.watchdog)
-          this.report('WASAPI · ' + hz + ' Hz · ' + fmt)
-          log = ''
-        }
-      })
+      const open = (index: number) => {
+        const { hz, format } = choices[index]
+        const proc = (this.proc = sinkProcess(
+          this.root,
+          this.cache,
+          input,
+          hz,
+          format,
+          exclusive,
+          false,
+          device,
+          quality,
+          lowLatency
+        ))
+        let diagnostic = ''
+        let log = ''
+        proc.on('error', () => {
+          if (proc === this.proc) fail()
+        })
+        proc.stdin.on('error', () => {
+          if (proc === this.proc && this.ready) fail()
+        })
+        proc.on('close', () => {
+          if (proc !== this.proc) return
+          if (
+            !this.ready &&
+            index + 1 < choices.length &&
+            /gst_capsfilter_prepare_buf|not-negotiated|could not link .*caps/i.test(diagnostic)
+          ) {
+            open(index + 1)
+          } else fail()
+        })
+        proc.stderr.on('data', (b) => {
+          if (proc !== this.proc) return
+          if (!this.ready) diagnostic = (diagnostic + b.toString()).slice(-8192)
+          if (process.env.LIGHTMUSIC_TEST_OUTPUT === '1') console.error('WASAPI', b.toString().slice(0, 100))
+        })
+        proc.stdout.on('data', (b) => {
+          if (this.proc !== proc || this.ready) return
+          const lines = (log + b.toString()).split(/\r?\n/)
+          log = lines.pop()!.slice(-8192)
+          const line = lines.find((l) => l.includes(':endpoint.GstPad:sink: caps = audio/x-raw'))
+          const fmt = line?.match(/format=\(string\)([A-Za-z0-9_]+)/)?.[1]
+          const actual = line?.match(/rate=\(int\)(\d+)/)?.[1]
+          if (fmt && actual) {
+            this.ready = true
+            clearTimeout(this.watchdog)
+            this.report('WASAPI · ' + actual + ' Hz · ' + fmt)
+          }
+        })
+      }
+      open(0)
     }
     if (!this.ready) {
       if (this.proc && this.proc.stdin.writable && this.proc.stdin.writableLength < 8192)

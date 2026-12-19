@@ -45,11 +45,16 @@ try {
               }
             }
           })
+        if (u.hostname === 'api.bilibili.com' && u.pathname === '/x/v2/reply' && u.searchParams.get('oid') === '314') {
+          globalThis.partRequests.push('reply-314')
+          return Response.json({ code: 0, data: { page: { count: 17 }, replies: [] } })
+        }
         if (u.hostname === 'api.bilibili.com' && u.pathname.endsWith('/view')) {
           globalThis.partRequests.push('view-' + u.searchParams.get('bvid'))
           return Response.json({
             code: 0,
             data: {
+              aid: 314,
               cid: 543,
               pages: [
                 { page: 1, cid: 543 },
@@ -377,6 +382,7 @@ try {
   await videoCard.locator('.video-poster').focus()
   await videoCard.hover()
   await videoCard.locator('.resource-more').click()
+  await w.locator('.popup-menu .comment-count').filter({ hasText: /^17$/ }).waitFor()
   await w.getByRole('menuitem', { name: '视频分集', exact: true }).click()
   await w.getByText('P2 · 结尾', { exact: true }).first().waitFor()
   assert.equal(await w.locator('.resource-song').count(), 2)
@@ -384,6 +390,7 @@ try {
   await second.locator('.video-poster').focus()
   await second.hover()
   await second.locator('.resource-more').click()
+  await w.locator('.popup-menu .comment-count').filter({ hasText: /^17$/ }).waitFor()
   await w.getByRole('menuitem', { name: '下载视频', exact: true }).click()
   const videoJob = await completedDownload(w)
   assert.ok(videoJob.fileName, 'Completed video must expose its file name')
@@ -391,7 +398,11 @@ try {
   assert.equal(videoJob.total, clip.length)
   assert.equal(videoJob.kind, 'video')
   assert.equal(videoJob.title, 'P2 · 结尾')
+  // Both menus share the video comment count. Download must independently
+  // check part identity and rights before requesting the selected CID.
   assert.deepEqual(await app.evaluate(() => globalThis.partRequests), [
+    'view-BV11223344',
+    'reply-314',
     'view-BV11223344',
     'play-544',
     'primary',

@@ -1,21 +1,43 @@
+import { songSections } from '../../../shared/songSections'
+import { sectionAt, sectionLabel, SongSections } from './SongSections'
+import { useProgressMotion } from './useProgressMotion'
 import { ExactValue } from './ExactValue'
 import { Layer } from './Popups'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { duration, timestamp } from '../../../shared/model'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { duration, timestamp, type Command, type Prefs, type State } from '../../../shared/model'
 import { currentLine } from '../../../core/lyrics'
-import type { Shared } from '../App'
 import { rangePosition, rangeStyle } from './Inputs'
 import { media, role } from '../audio/audio'
 
 type Drag = { session: number; time: number } | null
-type Props = Shared & {
+type Props = {
+  s: Pick<State, 'session' | 'playing' | 'stopping' | 'lines' | 'songSections'> & {
+    prefs: Pick<Prefs, 'remaining' | 'videoRemaining' | 'seekStep' | 'videoSeek' | 'offset'>
+  }
+  send: (command: Extract<Command, { type: 'seek' }>) => void
+  set: (prefs: Partial<Prefs>) => void
+  en: boolean
   time: number
   total: number
   video: boolean
+  smooth?: boolean
+  readOnly?: boolean
   drag: Drag
   dragTo: (drag: Drag) => void
 }
-export function Progress({ s, send, set, en, time, total: length, video, drag, dragTo }: Props) {
+export function Progress({
+  s,
+  send,
+  set,
+  en,
+  time,
+  total: length,
+  video,
+  drag,
+  dragTo,
+  readOnly = false,
+  smooth = false
+}: Props) {
   const total = Number.isFinite(length) && length > 0 ? length : 0
   const p = s.prefs,
     session = s.session
@@ -25,7 +47,26 @@ export function Progress({ s, send, set, en, time, total: length, video, drag, d
   const [hover, preview] = useState<number | null>(null)
   const [pending, hold] = useState<number | null>(null)
   const shown = drag ? pos : (pending ?? pos)
+  useProgressMotion(
+    input,
+    session,
+    shown,
+    total,
+    smooth && s.playing && !s.stopping && !drag && pending === null
+  )
   const target = drag ? pos : hover
+  const hitWindow = useRef(0)
+  const parts = useMemo(
+    () => (!video && total ? songSections(s.songSections, total) : []),
+    [video, total, s.songSections]
+  )
+  const currentPart = sectionAt(parts, shown, 0.5)
+  const focus = target == null ? currentPart : sectionAt(parts, target, hitWindow.current)
+  const description = useMemo(() => {
+    if (!parts.length) return
+    return parts.map((part) => sectionLabel(part, en)).join(', ') +
+      (en ? '. Shift + Left or Right to jump between starts.' : '。按 Shift 加左右方向键定位片段起点。')
+  }, [parts, en])
   const ratio = (v: number) => Math.min(1, Math.max(0, v / (total || 1)))
   const percent = (v: number) => 100 * ratio(v) + '%'
   const step = video ? p.videoSeek : p.seekStep
@@ -55,12 +96,13 @@ export function Progress({ s, send, set, en, time, total: length, video, drag, d
     '--preview-fraction': ratio(target ?? 0)
   } as CSSProperties
   function seek(v: number) {
-    if (!total) return
+    if (!total || readOnly) return
     const next = Math.max(0, Math.min(total, v))
     hold(next)
     send({ type: 'seek', session, time: next })
   }
   function at(e: PointerEvent<HTMLInputElement>) {
+    if (parts.length) hitWindow.current = 5 * total / Math.max(1, e.currentTarget.clientWidth)
     return rangePosition(e) * total
   }
   function cancel() {
@@ -109,19 +151,21 @@ export function Progress({ s, send, set, en, time, total: length, video, drag, d
           min={0}
           max={total}
           step={0.01}
-          disabled={!total}
+          disabled={!total || readOnly}
           unit="s"
           label={en ? 'Position in seconds' : '播放位置（秒）'}
           change={seek}
         />
       </small>
       <div className="seek-rail" style={bar} data-hover={(!!total && !drag && hover !== null) || undefined}>
+        <SongSections parts={parts} total={total} focus={focus} />
         <input
           ref={input}
           type="range"
           aria-label="Progress"
-          disabled={!total}
-          aria-valuetext={timestamp(shown)}
+          disabled={!total || readOnly}
+          aria-description={description}
+          aria-valuetext={timestamp(shown) + (currentPart ? ' · ' + sectionLabel(currentPart, en) : '')}
           min={0}
           max={total || 1}
           step=".01"
@@ -153,6 +197,15 @@ export function Progress({ s, send, set, en, time, total: length, video, drag, d
             if (owner.current !== null) cancel()
           }}
           onKeyDown={(e) => {
+            if (e.shiftKey && parts.length && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+              e.preventDefault()
+              e.stopPropagation()
+              const next = e.key === 'ArrowRight'
+                ? parts.find((part) => part.start > shown + 0.1)
+                : parts.findLast((part) => part.start < shown - 0.1)
+              if (next) seek(next.start)
+              return
+            }
             if (e.key === 'PageUp' || e.key === 'PageDown') {
               e.preventDefault()
               e.stopPropagation()
@@ -175,10 +228,13 @@ export function Progress({ s, send, set, en, time, total: length, video, drag, d
           {total > 0 && target !== null && (
             <div
               className="tip"
+              data-section={focus?.kind}
               role="tooltip"
               style={{ '--preview-fraction': ratio(target) } as CSSProperties}
             >
-              <strong>{timestamp(target)}</strong> <span>{lyric || duration(total)}</span>
+              <strong>{timestamp(target)}</strong>
+              {focus && <em>{sectionLabel(focus, en)}</em>}
+              {(lyric || !focus) && <span>{lyric || duration(total)}</span>}
             </div>
           )}
         </Layer>

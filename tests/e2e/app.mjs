@@ -60,7 +60,7 @@ async function launch() {
   await w.waitForSelector('main')
 }
 const snap = async (name, page = w) =>
-  page.screenshot({ path: join(shots, (packaged ? 'portable-' : '') + name + '.png') })
+  page.screenshot({ path: join(shots, (packaged ? 'packaged-' : '') + name + '.png') })
 const read = () => w.evaluate(() => window.light.initial())
 const send = (c) => w.evaluate((c) => window.light.send(c), c)
 const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
@@ -70,7 +70,7 @@ try {
   await launch()
   await snap('home')
   await w.getByText('首次使用指南', { exact: true }).click()
-  await w.getByText('添加和播放', { exact: true }).waitFor()
+  await w.getByRole('dialog', { name: '首次使用指南' }).getByRole('heading', { name: '先选一首喜欢的歌' }).waitFor()
   await w
     .locator('.guide .dialog')
     .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
@@ -85,7 +85,8 @@ try {
   await w.locator('[data-track]').first().dblclick()
   await peak(440)
   await w.waitForFunction(() => Number(document.querySelector('#audio-system').dataset.clock) > 1.1)
-  await click('Now playing')
+  await w.locator('.qs-player').waitFor()
+  await w.getByRole('button', { name: '打开播放页', exact: true }).click()
   await w.locator('.line.now').waitFor()
   console.log('audio 440Hz, lyrics', await w.locator('.line.now').textContent())
   const styles = ['ground', 'above', 'line', 'curve', 'hill', 'wave', 'mirrorHill', 'mirrorWave']
@@ -201,7 +202,12 @@ try {
   await click('设置')
   await snap('settings')
   const nav = w.locator('.pref-grid nav button')
-  assert.equal(await nav.count(), 14)
+  const pages = await nav.evaluateAll((buttons) => buttons.map((button) => button.dataset.page))
+  assert.equal(new Set(pages).size, pages.length)
+  for (const id of [
+    'appearance', 'lyrics', 'themes', 'mini', 'playback', 'output', 'sources', 'local',
+    'downloads', 'general', 'search', 'network', 'engine', 'about', 'shortcuts', 'developer'
+  ]) assert.ok(pages.includes(id), 'Missing settings page ' + id)
   await w.locator('.pref-grid nav').getByText('关于', { exact: true }).click()
   assert.equal(await w.locator('.about-links button').count(), 6)
   if (packaged)
@@ -214,7 +220,7 @@ try {
       }
     })
   await w.getByText('检查更新', { exact: true }).click()
-  await w.getByText(packaged ? '更新失败，当前安装未更改' : '仅支持便携版更新').waitFor()
+  await w.getByText(packaged ? '更新失败，当前安装未更改' : '仅支持正式分发版本更新').waitFor()
   await nav.nth(2).click()
   const background = join(dir, '背景图片.png')
   await w.screenshot({ path: background })
@@ -248,7 +254,7 @@ try {
     }
   })
   await w.getByText('完成', { exact: true }).last().click()
-  console.log('PASS 14 preference groups, update status, wallpaper load & reset')
+  console.log('PASS', pages.length, 'preference groups, update status, wallpaper load & reset')
   await click('歌词选项')
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
   assert.equal(await w.locator('[data-style]').count(), 58)

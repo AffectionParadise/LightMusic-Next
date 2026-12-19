@@ -1,39 +1,59 @@
 import { useSyncExternalStore } from 'react'
 import {
-  Activity,
+  type LucideIcon,
   AudioLines,
   Check,
   Disc3,
-  Headphones,
-  Leaf,
   MicVocal,
-  Piano,
   Landmark,
   Orbit,
   MoveHorizontal,
   Mountain,
   Wind,
   Users,
-  Disc,
   Smartphone,
   Power,
-  Radio,
+  LayoutGrid,
   RotateCcw,
   Sparkles,
-  Speaker,
   SlidersHorizontal,
   Waves
 } from 'lucide-react'
 import type { Shared } from '../../App'
+import { Icon, type IconName } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import { stageFailed, subscribeStage } from '../../audio/listeningNode'
-import { featured, sceneDefaults, sceneFor, studioScenes } from '../../../../shared/listening'
+import { featured, sceneDefaults, sceneFor, studioScenes, type scenes } from '../../../../shared/listening'
 import { SettingExplanation } from '../settings/SettingExplanation'
 
 type Props = Pick<Shared, 'en' | 'set' | 's'>
-const glyphs = [Power, Sparkles, Disc3, Waves, Headphones, AudioLines, MicVocal, Activity, Speaker, Leaf]
+type SceneId = (typeof scenes)[number]['id']
+const glyphs = {
+  off: Power,
+  auto: Sparkles,
+  club: Disc3,
+  panorama: Waves,
+  cinema: 'cinemaScene',
+  deep: 'bassScene',
+  voice: MicVocal,
+  live: 'liveScene',
+  speaker: 'stereoSpeakers',
+  silk: 'chinaScene',
+  hifi: 'hifiScene',
+  hall: Landmark,
+  air: Orbit,
+  wide: MoveHorizontal,
+  vr: Mountain,
+  pure: Wind,
+  front: Users,
+  warm: 'warmScene',
+  mobile: Smartphone
+} satisfies Record<SceneId, IconName | LucideIcon>
 
-const extras = [Piano, Landmark, Orbit, MoveHorizontal, Mountain, Wind, Users, Disc, Smartphone]
+function SceneGlyph({ id, size }: { id: SceneId; size: number }) {
+  const Glyph = glyphs[id]
+  return typeof Glyph === 'string' ? <Icon name={Glyph} size={size} /> : <Glyph size={size} aria-hidden />
+}
 
 export function StageStatus({ en }: Pick<Props, 'en'>) {
   const failed = useSyncExternalStore(subscribeStage, stageFailed)
@@ -84,8 +104,7 @@ export function SoundScenes({ s, set, en }: Props) {
           <h3>{tr('精选音效', 'Featured')}</h3>
         </div>
         <div className="listen-grid">
-          {featured.map((item, i) => {
-            const Glyph = glyphs[i]
+          {featured.map((item) => {
             const selected = current === item && !custom
             return (
               <button
@@ -94,7 +113,7 @@ export function SoundScenes({ s, set, en }: Props) {
                 aria-pressed={selected}
                 onClick={() => set(item.patch)}
               >
-                <Glyph size={23} aria-hidden />
+                <SceneGlyph id={item.id} size={23} />
                 <span>{item[key]}</span>
                 {selected && <Check size={15} aria-hidden />}
               </button>
@@ -102,12 +121,11 @@ export function SoundScenes({ s, set, en }: Props) {
           })}
         </div>
         <div className="fx-heading listen-more">
-          <Radio size={18} />
+          <LayoutGrid size={18} />
           <h3>{tr('更多音效', 'More scenes')}</h3>
         </div>
         <div className="listen-list">
-          {studioScenes.map((item, i) => {
-            const Glyph = extras[i]
+          {studioScenes.map((item) => {
             return (
               <button
                 key={item.id}
@@ -115,7 +133,7 @@ export function SoundScenes({ s, set, en }: Props) {
                 aria-pressed={current === item}
                 onClick={() => set(item.patch)}
               >
-                {current === item ? <Check size={16} /> : <Glyph size={15} />}
+                {current === item ? <Check size={16} /> : <SceneGlyph id={item.id} size={15} />}
                 {item[key]}
               </button>
             )

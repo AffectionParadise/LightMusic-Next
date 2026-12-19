@@ -5,6 +5,7 @@ import type { Job, Track } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { PopupMenu } from '../../ui/Popups'
+import { CommentMenuItem } from '../comments/CommentMenuItem'
 
 type Props = Pick<Shared, 'send' | 'open' | 'en'> & {
   track?: Track
@@ -91,7 +92,7 @@ export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
   const job = useMemo(() => jobs.find((item) => item.id === track?.id), [jobs, track?.id])
   const busy = job && acceptsJob(job, 'cancel')
   const done = job?.state === '已完成' && !!job.fileName
-  const retry = job && acceptsJob(job, 'retry')
+  const retry = job && !job.matchOnly && acceptsJob(job, 'retry')
   const percent = busy && job.total ? Math.min(100, Math.floor((job.bytes / job.total) * 100)) : null
   const download = track?.video ? cn('下载视频', 'Download video') : cn('下载歌曲', 'Download track')
   const comments = track?.video ? cn('视频评论', 'Video comments') : cn('歌曲评论', 'Track comments')
@@ -114,7 +115,7 @@ export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
   else if (busy) {
     label = job.state === '等待中' ? cn('等待下载', 'Queued') : cn('下载中', 'Downloading')
     if (percent !== null) label += ' ' + percent + '%'
-  } else if (retry && !job.matchOnly) label = cn('重试下载', 'Retry download')
+  } else if (retry) label = cn('重试下载', 'Retry download')
 
   const reason = done || busy ? undefined : noDownload
   return (
@@ -133,24 +134,18 @@ export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
         onClick={() => {
           if (!track) return
           if (done) send({ type: 'showDownload', id: track.id })
-          else send({ type: retry && !job.matchOnly ? 'retry' : 'download', id: track.id })
+          else send({ type: retry ? 'retry' : 'download', id: track.id })
         }}
       >
         <Icon name={done ? 'locateFile' : retry ? 'downloadAgain' : track?.video ? 'downloadVideo' : 'download'} />
         <span>{label}</span>
       </button>
-      <button
-        role="menuitem"
-        className="track-comments"
-        aria-label={comments}
-        aria-description={noComments}
-        title={noComments || comments}
-        disabled={!!noComments}
+      <CommentMenuItem
+        target={track}
+        label={comments}
+        unavailable={noComments}
         onClick={() => track && open('comments:' + track.id)}
-      >
-        <Icon name="comment" />
-        <span>{comments}</span>
-      </button>
+      />
       <MvActions track={track} en={en} send={send} />
     </>
   )

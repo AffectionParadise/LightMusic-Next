@@ -88,6 +88,12 @@ it('previews only unambiguous progress without copying paths, tags or access tok
   expect(change.position).toBe(8)
   expect(change.marks.map((m) => m.label)).toEqual(['A', 'B'])
   expect(other.playbackNotes.position).toBe(7)
+  const rounded = { ...other, playbackNotes: { position: 7.9999997, marks: [{ time: 2, label: 'A' }] } }
+  expect(compareNotes(raw, [rounded]).size).toBe(0)
+  rounded.playbackNotes.marks = []
+  expect(Array.from(compareNotes(raw, [rounded]).values())[0].position).toBe(7.9999997)
+  rounded.playbackNotes.position = 7.99
+  expect(Array.from(compareNotes(raw, [rounded]).values())[0].position).toBe(8)
   expect(compareNotes(raw, [other, t]).size).toBe(0)
   expect(() => compareNotes(raw.replace('"position":8', '"position":-1'), [other])).toThrow()
 })

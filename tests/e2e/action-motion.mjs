@@ -197,6 +197,13 @@ try {
   await settled('.lookup-chrome')
   const field = w.locator('.lookup-field')
   const list = w.locator('.search-page > .scroll:has(.track.item)')
+  const heading = w.locator('.lookup-heading h1')
+  await heading.evaluate((el) => {
+    el.addEventListener('transitionrun', (e) => {
+      if (e.target === el && e.propertyName === 'opacity')
+        el.dataset.fades = String(Number(el.dataset.fades || 0) + 1)
+    })
+  })
   const initial = await field.boundingBox()
   await field.evaluate((el) => {
     el.addEventListener('transitionrun', (event) => {
@@ -208,6 +215,8 @@ try {
   })
   await w.locator('.search-page[data-condensed]').waitFor()
   await settled('.lookup-chrome')
+  assert.equal(await heading.getAttribute('data-fades'), '1')
+  assert.equal(await heading.isVisible(), false)
   const collapsed = await field.boundingBox()
   const source = await w.locator('.lookup-heading .source-picker').boundingBox()
   assert.equal(await field.getAttribute('data-moved'), 'true')
@@ -215,6 +224,8 @@ try {
   await w.keyboard.press('Control+f')
   await w.locator('.search-page[data-condensed]').waitFor({ state: 'detached' })
   await settled('.lookup-chrome')
+  assert.equal(await heading.getAttribute('data-fades'), '2')
+  assert.equal(await heading.isVisible(), true)
   assert.deepEqual(await field.boundingBox(), initial)
   await list.evaluate((el) => {
     el.scrollTop = 0

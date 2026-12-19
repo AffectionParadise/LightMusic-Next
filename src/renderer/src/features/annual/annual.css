@@ -495,7 +495,9 @@
 }
 .annual-bucket button span {
   white-space: nowrap;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
 .annual-period {
@@ -624,7 +626,9 @@
 .annual-title small {
   white-space: nowrap;
   text-overflow: ellipsis;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
 }
 .annual-title b {
   font-weight: 600;

@@ -1,3 +1,4 @@
+import { Wallpaper } from 'lucide-react'
 import { rangeStyle } from '../../ui/Inputs'
 import { VolumeValue } from '../../ui/ExactValue'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
@@ -138,15 +139,31 @@ export function TrayMenu() {
           <output><VolumeValue en={en} value={view.volume} change={v=>send('volume',v)}/></output>
         </div>
         <div className="tray-list">
-          <button className="tray-open" onClick={() => send('main')}>
-            <Icon name="mainWindow" />
-            {cn('打开 LightMusic', 'Open LightMusic')}
-          </button>
-          <button aria-pressed={view.mini} onClick={() => send('mini')}>
-            <Icon name="mini" />
-            {cn('迷你模式', 'Mini player')}
-            {view.mini && <Check className="tray-check" />}
-          </button>
+          <div className="tray-lyrics">
+            <button className="tray-open" onClick={() => send('main')}>
+              <Icon name="mainWindow" />
+              {cn('打开 LightMusic', 'Open LightMusic')}
+            </button>
+            {view.wallpaperMode !== undefined && (
+              <button className="tray-tool" title={cn('动态壁纸', 'Live wallpaper')}
+                aria-label={cn('动态壁纸', 'Live wallpaper')} aria-pressed={view.wallpaperMode}
+                onClick={() => send('wallpaperMode')}>
+                <Wallpaper />
+              </button>
+            )}
+          </div>
+          <div className="tray-lyrics">
+            <button aria-pressed={view.mini} onClick={() => send('mini')}>
+              <Icon name="mini" />
+              {cn('迷你模式', 'Mini player')}
+              {view.mini && <Check className="tray-check" />}
+            </button>
+            <button className="tray-tool" title={cn('音乐岛', 'Music Island')}
+              aria-label={cn('音乐岛', 'Music Island')} aria-pressed={view.island}
+              onClick={() => send('island')}>
+              {view.island ? <Check /> : <Icon name="musicIsland" />}
+            </button>
+          </div>
           <div className="tray-lyrics">
             <button aria-pressed={desktop} onClick={() => send('desktop')}>
               <Icon name="desktop" />

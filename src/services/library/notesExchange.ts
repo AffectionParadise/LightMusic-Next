@@ -58,7 +58,9 @@ export function compareNotes(data: string, library: Local[]) {
       )
         combined.push(m)
     }
-    const next = position && (!item.duration || position < item.duration) ? position : n?.position
+    // A seek can quantize the decoded position. Keep the current playhead for sub-ms drift.
+    const changed = position != null && (n?.position == null || Math.abs(position - n.position) >= 0.001)
+    const next = changed && position && (!item.duration || position < item.duration) ? position : n?.position
     if (next === n?.position && combined.length === (n?.marks?.length || 0)) continue
     result.set(key, {
       item,

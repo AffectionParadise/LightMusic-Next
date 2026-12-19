@@ -1,4 +1,5 @@
 import { Undo2 as ActionUndo2, LocateFixed as ActionLocateFixed, Check as ActionCheck } from 'lucide-react'
+import { Segments } from '../../ui/Controls'
 import { useEffect, useState, useMemo } from 'react'
 import type { SubtitleRow } from '../../../../shared/playbackTools'
 import type { Shared } from '../../App'
@@ -65,21 +66,16 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
       <section className="tool-section">
         <ToolHeading pref="captionReview" title={cn('校对轨道', 'Review track')} en={en} />
         <div className="media-actions">
-          <select
+          <Segments
+            label={cn('校对轨道', 'Review track')}
+            items={[cn('主字幕', 'Primary'), cn('副字幕', 'Secondary')]}
             value={Number(secondary)}
-            aria-label={cn('校对轨道', 'Review track')}
-            onChange={(e) => {
-              select(!!+e.target.value)
+            disabled={[tools.primary < 0, tools.secondary < 0]}
+            change={(index) => {
+              select(!!index)
               setLimit(10)
             }}
-          >
-            <option value={0} disabled={tools.primary < 0}>
-              {cn('主字幕', 'Primary')}
-            </option>
-            <option value={1} disabled={tools.secondary < 0}>
-              {cn('副字幕', 'Secondary')}
-            </option>
-          </select>
+          />
           <input
             aria-label={cn('查找字幕', 'Find cues')}
             placeholder={cn('查找字幕', 'Find cues')}
@@ -92,7 +88,8 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
           <button
             disabled={!tools.undoCount}
             onClick={() => send({ type: 'playbackTools', session: s.session, action: 'undoCaption' })}
-          ><ActionUndo2 size={15} aria-hidden="true" className="action-symbol" />
+          >
+            <ActionUndo2 size={15} aria-hidden="true" className="action-symbol" />
             {cn('撤销', 'Undo')} · {tools.undoCount || 0}
           </button>
         </div>
@@ -167,10 +164,12 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
                     (n.scale || 1)
                   send({ type: 'seek', time: Math.max(0, time), session: s.session })
                 }}
-              ><ActionLocateFixed size={15} aria-hidden="true" className="action-symbol" />
+              >
+                <ActionLocateFixed size={15} aria-hidden="true" className="action-symbol" />
                 {cn('跳转', 'Seek')}
               </button>
-              <button type="submit" className="tool-primary"><ActionCheck size={15} aria-hidden="true" className="action-symbol" />
+              <button type="submit" className="tool-primary">
+                <ActionCheck size={15} aria-hidden="true" className="action-symbol" />
                 {cn('应用', 'Apply')}
               </button>
             </div>

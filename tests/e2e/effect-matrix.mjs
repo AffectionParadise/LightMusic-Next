@@ -1,6 +1,9 @@
 // Run with node tests/e2e/effect-matrix.mjs browser|shared|exclusive wav|pcm|hls
 // Add --quick for routing and overload cases or --sweep for live control
-// transitions on WAV. Every run uses its own disposable application profile.
+// transitions on WAV. --scene-sweep cycles all recommended scenes on WAV.
+// --formats tests WASAPI rate/depth changes. --restart recreates the DSP
+// clock at each rate. --device=N selects a Windows endpoint (1-based).
+// Every run uses its own disposable application profile.
 // A live, muted sweep. Native captures are silenced before the real sink.
 // The exclusive run briefly owns the configured default playback device.
 import { _electron as electron } from 'playwright'
@@ -10,12 +13,20 @@ import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'n
 import { resolve, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { verifyFormats } from './output-formats.mjs'
 import { eqPresets } from '../../src/shared/eqPresets.ts'
 import { scenes, devices } from '../../src/shared/listening.ts'
 const output = process.argv[2] || 'browser',
   format = process.argv[3] || 'wav'
 assert.ok(['browser', 'shared', 'exclusive'].includes(output) && ['wav', 'pcm', 'hls'].includes(format))
-const sweep = process.argv.includes('--sweep')
+const formats = process.argv.includes('--formats')
+const restart = process.argv.includes('--restart')
+const deviceIndex = Number(process.argv.find((s) => s.startsWith('--device='))?.slice(9) ?? 0)
+assert.ok(Number.isInteger(deviceIndex) && deviceIndex >= 0 && (!deviceIndex || output !== 'browser'))
+if (restart) assert.ok(formats)
+if (formats) assert.ok(output !== 'browser' && format === 'wav')
+const sceneSweep = process.argv.includes('--scene-sweep')
+const sweep = sceneSweep || process.argv.includes('--sweep')
 if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
 const bassAudit = process.argv.includes('--viper-bass')
 const gainAudit = process.argv.includes('--viper-gain')
@@ -240,7 +251,7 @@ async function checkAutomation(w, send, native) {
       globalThis.sweep = []
     })
   else await tapStereo(w, true)
-  const settings = [
+  const settings = sceneSweep ? scenes.map((item) => item.patch) : [
     {
       viperEnabled: true,
       viperEq: true,
@@ -319,11 +330,15 @@ async function checkAutomation(w, send, native) {
   const summarize = () => {
     const last = [0, 0]
     let count = 0,
+      zeroRun = 0,
+      longestZeroRun = 0,
       peak = 0,
       step = 0,
       active = 0
     for (const block of globalThis.sweep)
       for (const v of block) {
+        zeroRun = v === 0 ? zeroRun + 1 : 0
+        longestZeroRun = Math.max(longestZeroRun, zeroRun)
         const ch = count % 2
         if (count >= 2) step = Math.max(step, Math.abs(v - last[ch]))
         last[ch] = v
@@ -331,11 +346,13 @@ async function checkAutomation(w, send, native) {
         if (Math.abs(v) > 0.03) active++
         count++
       }
-    return { count, peak, step, active }
+    return { count, peak, step, active, longestZeroRun }
   }
   const values = native ? await app.evaluate(summarize) : await w.evaluate(summarize)
   console.log('SWEEP', output, values)
   results.push(values)
+  // A full render block of digital silence is never part of this stereo tone.
+  assert.ok(values.longestZeroRun < 2 * 128, 'effect switch muted a render block')
   assert.ok(values.active > 50000 && values.count > 48000 * 4 && values.peak < 1 && values.step < 0.022)
 }
 
@@ -423,6 +440,11 @@ async function measure() {
   await w.locator('main').waitFor()
   const read = () => w.evaluate(() => window.light.initial())
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
+  if (deviceIndex) {
+    const endpoints = await w.evaluate(() => window.light.endpoints())
+    assert.ok(endpoints[deviceIndex - 1], 'Unknown endpoint index')
+    await send({ type: 'settings', patch: { nativeDevice: endpoints[deviceIndex - 1].id } })
+  }
   await send({ type: 'play', ids: [id] })
   for (let i = 0; i < 240; i++) {
     const state = await read()
@@ -453,7 +475,25 @@ async function measure() {
   else if (format === 'wav') assert.equal(src, 'light://media')
   else assert.ok(src.startsWith('blob:') || src.startsWith('light://hls'), src)
   console.log('ROUTE', format, output, initial.outputInfo || 'Web Audio', src)
-  if (sweep) return checkAutomation(w, send, native)
+  if (formats)
+    return verifyFormats({ app, w, send, read, initial, id, results, output, deviceIndex, restart })
+  // A frozen analyser or the last buffered WASAPI packets can still look
+  // healthy. Require a live clock on the same session and device as well.
+  let lastTime = initial.time
+  const checkPlayback = (state, name) => {
+    assert.ok(
+      state.session === initial.session && state.playing && state.time > lastTime &&
+        !state.outputFallback && !state.error && state.prefs.output === output &&
+        (!native || state.outputInfo === initial.outputInfo),
+      JSON.stringify({ name, lastTime, time: state.time, error: state.error, output: state.outputInfo })
+    )
+    lastTime = state.time
+  }
+  if (sweep) {
+    await checkAutomation(w, send, native)
+    checkPlayback(await read(), 'live switching')
+    return
+  }
   if (!native) await tapStereo(w, false)
   const capture = async () => {
     let samples
@@ -888,10 +928,7 @@ async function measure() {
     await send({ type: 'settings', patch: { ...reset, ...patch } })
     await w.waitForTimeout(wait)
     const state = await read()
-    assert.ok(
-      !state.outputFallback && state.playing && !state.error && state.prefs.output === output,
-      JSON.stringify([name, state.error, state.outputInfo, state.time])
-    )
+    checkPlayback(state, name)
     for (const [k, v] of Object.entries(patch)) assert.deepEqual(state.prefs[k], v, name + ' ' + k)
     const m = await capture()
     const response = Math.max(
@@ -1078,8 +1115,9 @@ try {
         output +
         (interrupt ? '-interruption' : '') +
         (startAudit ? (natural ? '-live' : rejectFirstRead ? '-retry' : '-cold') : '') +
-        (sweep
-          ? '-sweep'
+        (deviceIndex ? '-device-' + deviceIndex : '') +
+        (formats ? '-formats' + (restart ? '-restart' : '') : sweep
+          ? sceneSweep ? '-scene-sweep' : '-sweep'
           : calibration
             ? '-ddc'
             : bassAudit

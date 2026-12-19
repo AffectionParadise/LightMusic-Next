@@ -42,7 +42,9 @@ for (const restart of [false, true]) {
     )
   }
   const choose = async (key, value) => {
-    await row(key).locator('select').selectOption(String(value))
+    const select = row(key).locator('select')
+    if (await select.count()) await select.selectOption(String(value))
+    else await row(key).locator(`button[data-value="${value}"]`).click()
     await waitPref(key, value)
   }
   const resize = async (width, height) => {
@@ -212,9 +214,22 @@ for (const restart of [false, true]) {
     await choose('lyricAntialias', 'off')
     await choose('glowQuantize', 'on')
     if (process.platform === 'win32') {
-      await choose('material', 'acrylic')
-      await choose('material', 'none')
+      await w.locator('.pref-grid nav [data-page="themes"]').click()
+      await row('material').getByRole('button', { name: 'Acrylic' }).click()
+      await waitPref('material', 'acrylic')
+      await w.locator('.pref-grid nav [data-page="graphics"]').click()
+      await click('恢复本页默认值')
+      await waitPref('visualizerFps', 0)
+      await waitPref('material', 'acrylic')
+      await w.locator('.pref-grid nav [data-page="themes"]').click()
+      await row('material').getByRole('button', { name: '关闭', exact: true }).click()
+      await waitPref('material', 'none')
       assert.equal((await state()).materialActive, false)
+      await w.locator('.pref-grid nav [data-page="graphics"]').click()
+      await choose('visualizerFps', 30)
+      await choose('lyricRenderScale', 0.75)
+      await choose('lyricAntialias', 'off')
+      await choose('glowQuantize', 'on')
       await choose('gpuPreference', 'low-power')
     }
     await w.keyboard.press('Escape')

@@ -1,0 +1,85 @@
+.desktop-stage {
+  isolation: isolate;
+  pointer-events: none;
+}
+.desktop-stage-content {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  transition: opacity 0.45s ease;
+  overflow: hidden;
+}
+.desktop-stage-content[data-dim='true'] {
+  opacity: 0.55;
+}
+.desktop-stage:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / var(--desk-shade));
+  transition: background 0.25s;
+}
+.desktop-stage-content .folia {
+  width: 100%;
+  height: 100%;
+}
+.desktop-now {
+  width: 72vw;
+  display: grid;
+  grid-template-columns: min(25vw, 48vh) minmax(0, 1fr);
+  align-items: center;
+  gap: 4vw;
+  text-shadow: 0 2px 24px #0002;
+}
+.desktop-now img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 9%;
+  box-shadow: 0 2.2vmin 6vmin #0004;
+}
+.desktop-now small,
+.wallpaper-line span,
+.wallpaper-line strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+}
+.desktop-now small {
+  opacity: 0.72;
+  margin-bottom: 1.5em;
+  font-size: 2.3vmin;
+}
+.wallpaper-line strong {
+  font-size: 4.9vmin;
+  line-height: 1.36;
+  letter-spacing: -0.025em;
+  -webkit-line-clamp: 4;
+}
+.wallpaper-line span {
+  font-size: 2.7vmin;
+  opacity: 0.72;
+  margin-top: 0.65em;
+}
+.desktop-stage:not(.reduce) :is(.desktop-now, .wallpaper-line) {
+  animation: desktop-lyric-in 0.42s cubic-bezier(0.2, 0.65, 0.2, 1);
+}
+@keyframes desktop-lyric-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.2vmin);
+  }
+}
+@media (orientation: portrait) {
+  .desktop-now {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+  }
+  .desktop-now img {
+    width: 44vw;
+  }
+}

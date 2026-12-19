@@ -22,7 +22,11 @@ try {
   if ($LASTEXITCODE) { throw 'Fixture archive failed' }
   $hash = (Get-FileHash -LiteralPath "$dist/$zip").Hash
   Save-FixtureFile "dist/$zip.sha256" "$hash  $zip"
-  Save-FixtureFile "dist/$zip.version" "0.20.0 $hash"
+  $installer = 'LightMusic-Next-win-x64.exe'
+  Save-FixtureFile "dist/$installer" 'fixture'
+  $setupHash = (Get-FileHash -LiteralPath "$dist/$installer").Hash
+  Save-FixtureFile "dist/$installer.sha256" "$setupHash  $installer"
+  Save-FixtureFile "dist/$installer.version" "0.20.0 $setupHash"
   foreach ($v in '0.8.0','0.9.0','0.10.0','0.11.0','0.12.0','0.13.0','0.14.0','0.20.0','0.21.0','notes') {
     New-Item -Path "$dist/$v" -ItemType Directory | Out-Null
     Copy-Item -LiteralPath "$dist/$zip","$dist/$zip.sha256" -Destination "$dist/$v"
@@ -37,11 +41,11 @@ try {
   $link = "$dist/0.14.0/win-unpacked"
   New-Item -ItemType Junction -Path $link -Target "$dist/notes" | Out-Null
   try {
-    Save-FixtureFile "dist/$zip.version" "0.19.0 $hash"
+    Save-FixtureFile "dist/$installer.version" "0.19.0 $setupHash"
     $blocked = $false
     try { & $cleaner -Apply } catch { $blocked = $_.Exception.Message -like '*Build this version*' }
     if (!$blocked) { throw 'Missing current-build guard' }
-    Save-FixtureFile "dist/$zip.version" "0.20.0 $hash"
+    Save-FixtureFile "dist/$installer.version" "0.20.0 $setupHash"
     & $cleaner
     Assert-Retained 'dist/0.8.0/win-unpacked/LightMusic.exe'
     Assert-Retained "dist/0.9.0/$zip"

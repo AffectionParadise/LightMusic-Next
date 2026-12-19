@@ -1,5 +1,6 @@
 import { picture } from '../../shared/picture'
 import { sourceIndex } from '../../shared/sources'
+import { sectionFields } from '../catalogue/songSections'
 import { songFields } from '../catalogue/songFields'
 import { createHash } from 'node:crypto'
 import { type Local, type Track } from '../../shared/model'
@@ -35,8 +36,10 @@ export function make(
     artist: string
     duration: number
     albumName: string
-  }
+  },
+  row?: Record<string, unknown>
 ): Local {
+  const sections = row && sectionFields(source, row, s.duration)
   return {
     id: source + '-' + createHash('sha256').update(s.id).digest('hex'),
     title: s.name,
@@ -45,7 +48,7 @@ export function make(
     duration: s.duration,
     format: source,
     source,
-    remote: { ...s, source: sourceIndex(source) }
+    remote: { ...s, source: sourceIndex(source), ...(sections?.length ? { songSections: sections } : {}) }
   }
 }
 export async function request(url: string, signal: AbortSignal) {

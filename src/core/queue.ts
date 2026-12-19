@@ -33,6 +33,12 @@ export function chooseQueue(
 export class Order {
   private path: string[] = []
   private cursor = -1
+  private roundMode = true
+  setRoundMode(value: boolean, current: string) {
+    if (this.roundMode === value) return
+    this.roundMode = value
+    this.reset(current)
+  }
   constructor(private random = Math.random) {}
   reset(current: string, priority: string[] = []) {
     this.path = current ? [current, ...priority] : []
@@ -57,6 +63,17 @@ export class Order {
     if (mode !== 104) return keys[(i + step + keys.length) % keys.length]
     const valid = new Set(keys)
     if (this.path[this.cursor] !== cur || this.path.some((k) => !valid.has(k))) this.reset(cur)
+    if (!this.roundMode) {
+      // Remember a drawn item across repeated peeks, preloading, and back/forward.
+      const candidates = keys.length > 1 ? keys.filter((key) => key !== cur) : keys
+      const draw = () => candidates[Math.floor(this.random() * candidates.length)]
+      if (this.cursor + step < 0) {
+        this.path.unshift(draw())
+        this.cursor++
+      }
+      if (this.cursor + step >= this.path.length) this.path.push(draw())
+      return this.path[this.cursor + step]
+    }
     const queued = new Set(this.path)
     if (this.path.length < q.length)
       this.path.push(

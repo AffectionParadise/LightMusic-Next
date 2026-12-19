@@ -2,8 +2,10 @@ import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
+import { connect as secureSocket } from 'node:tls'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
+import { validProxy } from '../../shared/keys'
 import type { Local } from '../../shared/model'
 import type { AudioLevel } from '../../shared/quality'
 import { checkCatalogue, checkMediaPath } from '../media/mediaSources'
@@ -120,12 +122,40 @@ const optionsSchema = z.object({
   body: z.unknown().optional(),
   form: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional()
 })
+// CONNECT to the checked address, never to a second DNS resolution at the proxy.
+// The original hostname is still used for TLS verification, SNI and the Host header.
+function proxySocket(proxy: string, address: string, signal: AbortSignal) {
+  const failed = () => Object.assign(new Error('Proxy unavailable'), { code: 'EPROXY' })
+  if (!validProxy(proxy)) throw failed()
+  const url = new URL(proxy)
+  const request = url.protocol === 'https:' ? httpsRequest : httpRequest
+  const target = address + ':443'
+  return new Promise<import('node:stream').Duplex>((resolve, reject) => {
+    const tunnel = request(url, {
+      method: 'CONNECT',
+      path: target,
+      headers: { Host: target },
+      agent: false,
+      signal
+    })
+    tunnel.once('error', () => reject(signal.aborted ? signal.reason : failed()))
+    tunnel.once('connect', (response, socket, head) => {
+      if (signal.aborted || response.statusCode !== 200 || head.length) {
+        socket.destroy()
+        reject(signal.aborted ? signal.reason : failed())
+      } else resolve(socket)
+    })
+    tunnel.end()
+  })
+}
+
 async function open(
   u: URL,
   signal: AbortSignal,
   method: string,
   headers: Record<string, string>,
-  body?: string
+  body?: string,
+  proxy = ''
 ) {
   signal.throwIfAborted()
   // DNS lookup has no native AbortSignal support.
@@ -142,8 +172,19 @@ async function open(
   if (!publicAddress(address)) throw new LxImportError('address')
   signal.throwIfAborted()
   const request = u.protocol === 'http:' ? httpRequest : httpsRequest
+  const tunnel = proxy ? await proxySocket(proxy, address, signal) : undefined
+  if (signal.aborted) {
+    tunnel?.destroy()
+    throw signal.reason
+  }
   const req = request(u, {
-    agent: false,
+    ...(tunnel
+      ? {
+          // Without an Agent, ClientRequest otherwise adds :80 to the HTTPS Host header.
+          defaultPort: 443,
+          createConnection: () => secureSocket({ socket: tunnel, servername: u.hostname })
+        }
+      : { agent: false as const }),
     method,
     headers,
     signal,
@@ -159,8 +200,9 @@ async function open(
 }
 
 // Non-LX consumers share the same pinned public DNS and HTTPS checks.
-export function publicGet(raw:string,signal:AbortSignal){
-  return open(publicUrl(raw),signal,'GET',{'User-Agent':'LightMusic','Accept-Encoding':'identity'})
+export function publicGet(raw: string, signal: AbortSignal, proxy = '') {
+  const headers = { 'User-Agent': 'LightMusic', 'Accept-Encoding': 'identity' }
+  return open(publicUrl(raw), signal, 'GET', headers, undefined, proxy)
 }
 export const lxMaxBytes = 1024 * 1024
 export class LxImportError extends Error {

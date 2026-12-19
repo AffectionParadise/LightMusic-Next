@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 import { settingHelp, type SettingKey } from './settingHelp'
+import { SegmentSetting } from '../../ui/Controls'
 import { ColorButton } from '../../ui/ColorPicker'
 
 type HelpProps = {
@@ -21,6 +22,33 @@ export function ColorSetting({
       title={props.title}
       action={<ColorButton field={pref} {...props} />}
     />
+  )
+}
+
+// Use for small, fixed lists. Keep dynamic device, file and source lists searchable.
+export function ChoiceSetting<T extends string | number>({
+  value,
+  options,
+  change,
+  disabled,
+  ...props
+}: HelpProps & {
+  value: T
+  options: readonly (readonly [T, string])[]
+  change: (key: T) => void
+  disabled?: (key: T) => boolean
+}) {
+  const match = (raw: string) => options.find(([id]) => String(id) === raw)![0]
+  return (
+    <SettingExplanation {...props}>
+      <SegmentSetting
+        title={props.title}
+        value={String(value)}
+        options={options.map(([id, text]) => [String(id), text])}
+        disabled={disabled && ((raw) => disabled(match(raw)))}
+        change={(raw) => change(match(raw))}
+      />
+    </SettingExplanation>
   )
 }
 
@@ -64,7 +92,7 @@ export function SettingExplanation({
     ? (expanded ? 'Hide help for ' : 'Show help for ') + title
     : (expanded ? '收起' : '展开') + '「' + title + '」说明'
   return (
-    <div className="explained-setting" data-pref={pref}>
+    <div className="explained-setting" data-pref={pref} data-setting-label={title}>
       <div className="setting-line">
         {children ?? <span>{title}</span>}
         <button

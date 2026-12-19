@@ -1,4 +1,5 @@
 .mini {
+  container: mini-player / inline-size;
   flex-direction: column;
   overflow: clip;
   align-items: stretch;
@@ -134,12 +135,12 @@
 .mini .tip {
   max-width: calc(100vw - 100px);
 }
-@media (max-width: 499px) {
+@container mini-player (max-width: 499px) {
   .mini-strip .heart-button {
     display: none;
   }
 }
-@media (max-width: 425px) {
+@container mini-player (max-width: 425px) {
   .mini-strip {
     padding-inline: 9px;
     gap: 3px;
@@ -274,7 +275,9 @@
 .mini-list small,
 .mini-list strong {
   display: block;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

@@ -1,0 +1,472 @@
+import { _electron as electron } from 'playwright'
+import { mkdtempDisposableSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-dialogs-'))
+const track = {
+  id: 'QQ-notes',
+  title: '风从海上来',
+  artist: '轻音',
+  album: '夏日',
+  duration: 180,
+  format: 'QQ',
+  source: 'QQ',
+  remote: { id: 'notes' },
+  playbackNotes: { position: 16, marks: [{ time: 10, label: '开场' }] }
+}
+writeFileSync(
+  join(profile.path, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    prefs: { reduce: true, autoUpgrade: false, followOS: false, theme: 'day' },
+    lists: [
+      { id: 'local', title: '本地音乐', kind: 'local', ids: [track.id] },
+      { id: 'liked', title: '我的收藏', kind: 'collection', ids: [] }
+    ],
+    data: { [track.id]: track }
+  })
+)
+const app = await electron.launch({
+  args: [resolve(process.env.LIGHTMUSIC_TEST_APP || '.'), '--mute-audio'],
+  env: { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+})
+try {
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(6000)
+  await w.waitForSelector('main')
+  const progress = join(profile.path, 'progress.json')
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showSaveDialog = async () => ({ filePath: file })
+    dialog.showOpenDialog = async () => ({ filePaths: [file] })
+    const https = process.getBuiltinModule('node:https')
+    const dns = process.getBuiltinModule('node:dns/promises')
+    const { EventEmitter } = process.getBuiltinModule('node:events')
+    const { Readable } = process.getBuiltinModule('node:stream')
+    dns.lookup = async (host) => {
+      if (host !== 'radio.test') throw Error('Unexpected host')
+      return { address: '8.8.8.8', family: 4 }
+    }
+    let attempt = 0
+    https.request = (url, options) => {
+      const req = new EventEmitter()
+      req.end = () => {
+        if (url.hostname !== 'radio.test') return req.emit('error', Error('Unexpected host'))
+        if (url.pathname === '/slow') {
+          options.signal.addEventListener('abort', () => req.emit('error', options.signal.reason))
+          return
+        }
+        if (url.pathname === '/episode.wav') {
+          const wav = Buffer.alloc(44 + 16000 * 12)
+          wav.write('RIFF')
+          wav.writeUInt32LE(wav.length - 8, 4)
+          wav.write('WAVEfmt ', 8)
+          wav.writeUInt32LE(16, 16)
+          wav.writeUInt16LE(1, 20)
+          wav.writeUInt16LE(1, 22)
+          wav.writeUInt32LE(8000, 24)
+          wav.writeUInt32LE(16000, 28)
+          wav.writeUInt16LE(2, 32)
+          wav.writeUInt16LE(16, 34)
+          wav.write('data', 36)
+          wav.writeUInt32LE(wav.length - 44, 40)
+          // First an interrupted response, then a full-length but undecodable file.
+          attempt++
+          if (attempt === 2) wav.fill(0)
+          const res = Readable.from([wav])
+          res.headers = { 'content-type': 'audio/wav', 'content-length': String(wav.length) }
+          res.statusCode = 200
+          res.complete = attempt !== 1
+          req.emit('response', res)
+          return
+        }
+        const title = [
+          '山野电台',
+          '一间录音室',
+          '环游声音的世界',
+          '周末散步指南',
+          'An extra long podcast title '.repeat(5)
+        ][Number(url.pathname.slice(1))]
+        const episodes = [
+          '日落以前，听一场海边的音乐会',
+          '慢火车上的城市漫游',
+          '声音收藏家与他的老唱片',
+          '山野之间，寻一处安静角落',
+          '从清晨开始的故事'
+        ].map(
+          (name, i) =>
+            '<item><title>' +
+            name +
+            '</title><pubDate>2026-06-0' +
+            (9 - i) +
+            '</pubDate><itunes:duration>32:10</itunes:duration><enclosure url="https://radio.test/' +
+            i +
+            '.mp3"/></item>'
+        )
+        if (url.pathname === '/1')
+          episodes[0] = episodes[0].replace('0.mp3', 'episode.wav').replace('32:10', '00:18')
+        if (url.pathname === '/4')
+          episodes[0] = episodes[0].replace('日落以前，听一场海边的音乐会', 'LongEpisodeTitle'.repeat(12))
+        const body = '<rss><channel><title>' + title + '</title>' + episodes.join('') + '</channel></rss>'
+        const res = Readable.from([Buffer.from(body)])
+        res.complete = true
+        res.headers = { 'content-type': 'application/rss+xml' }
+        res.statusCode = 200
+        req.emit('response', res)
+      }
+      return req
+    }
+    process.getBuiltinModule('node:module').syncBuiltinESMExports()
+    globalThis.remoteActions = []
+    globalThis.fetch = async (input, init) => {
+      const url = new URL(input.url || input)
+      const id = 'a'.repeat(32)
+      if (url.hostname !== 'library.test') return new Response(null, { status: 403 })
+      if (url.pathname === '/Users/Me') return Response.json({ Id: id })
+      if (url.pathname === '/Items')
+        return Response.json({
+          Items: url.searchParams.get('searchTerm')
+            ? []
+            : ['风从海上来', '星河旅途', '凌晨三点的街角', '等风抵达'].map((Name, i) => ({
+                Type: 'Audio',
+                Id: String(i).padStart(32, '0'),
+                Name,
+                Artists: ['轻音'],
+                Album: '夏日',
+                CanDownload: i !== 1
+              }))
+        })
+      if (url.pathname === '/Sessions' && globalThis.deviceGone) return Response.json([])
+      if (url.pathname === '/Sessions')
+        return Response.json([
+          {
+            UserId: 'b'.repeat(32),
+            Id: 'c'.repeat(32),
+            DeviceName: '其他账户',
+            SupportsRemoteControl: true
+          },
+          {
+            UserId: id,
+            Id: id,
+            DeviceName: '客厅音响',
+            SupportsRemoteControl: true,
+            NowPlayingItem: { Name: '风从海上来' }
+          }
+        ])
+      if (url.pathname.startsWith('/Sessions/' + id + '/Playing/') && init.method === 'POST') {
+        globalThis.remoteActions.push(url.pathname.split('/').at(-1))
+        return new Response(null, { status: 204 })
+      }
+      return new Response(null, { status: 404 })
+    }
+  }, progress)
+  const panel = w.locator('.media-hub')
+  const button = (name) => panel.getByRole('button', { name, exact: true })
+  async function checkPrimary(name) {
+    const action = button(name)
+    await action.hover()
+    const contrast = await action.evaluate((button) => {
+      const ctx = document.createElement('canvas').getContext('2d')
+      function luminance(value) {
+        ctx.fillStyle = value
+        ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (channel) => {
+          const c = channel / 255
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+        })
+        return r * 0.2126 + g * 0.7152 + b * 0.0722
+      }
+      const { color, backgroundColor } = getComputedStyle(button)
+      const bg = luminance(backgroundColor),
+        fg = luminance(color)
+      return {
+        hovered: button.matches(':hover'),
+        ratio: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
+      }
+    })
+    assert.ok(contrast.hovered, name)
+    console.log(name, 'hover contrast', contrast.ratio.toFixed(2))
+    assert.ok(contrast.ratio >= 4.5, name + ' hover contrast ' + contrast.ratio)
+  }
+  const open = async (name, menu = '主菜单') => {
+    await w.getByRole('button', { name: menu, exact: true }).click()
+    await w.getByRole('menuitem', { name, exact: true }).click()
+    await panel.waitFor()
+  }
+  const state = () => w.evaluate(() => window.light.initial())
+  async function waitForState(check) {
+    for (let i = 0; i < 60; i++) {
+      if (check(await state())) return
+      await w.waitForTimeout(100)
+    }
+    assert.fail('Expected media state was not reached')
+  }
+  const shot = async (name) => {
+    await waitForState((s) => !s.podcasts.busy && !s.home.busy)
+    if (process.env.LIGHTMUSIC_DIALOG_SHOTS) {
+      await w.locator('.toast').waitFor({ state: 'detached' })
+      mkdirSync(process.env.LIGHTMUSIC_DIALOG_SHOTS, { recursive: true })
+      const path = join(process.env.LIGHTMUSIC_DIALOG_SHOTS, name + '.png')
+      if (name === 'long-title' || name === 'home-zoom') {
+        const data = await app.evaluate(async ({ BrowserWindow }) => {
+          const win = BrowserWindow.getAllWindows().find((win) =>
+            win.webContents.getURL().includes('index.html')
+          )
+          return (await win.webContents.capturePage()).toPNG().toString('base64')
+        })
+        writeFileSync(path, Buffer.from(data, 'base64'))
+      } else await panel.screenshot({ path })
+    }
+    const clipped = await panel.evaluate((root) =>
+      [
+        root,
+        ...root.querySelectorAll(
+          'button, .hub-intro, .hub-page, .hub-form, .hub-browser, .hub-nav, .hub-tracks'
+        )
+      ]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => [el.className, el.textContent.slice(0, 24), el.clientWidth, el.scrollWidth])
+    )
+    assert.deepEqual(clipped, [], name)
+    for (const field of await panel.locator('.hub-field .hub-input').all()) {
+      assert.ok(await field.evaluate((el) => el.clientWidth >= el.parentElement.clientWidth - 3), name)
+    }
+  }
+  await open('播客订阅')
+  await shot('podcast')
+  await button('我的订阅').click()
+  const theme = async (dark) => {
+    await w.evaluate(
+      (dark) =>
+        window.light.send({
+          type: 'settings',
+          patch: { theme: dark ? 'default' : 'day', appearanceMode: dark ? 'dark' : 'light', reduce: true }
+        }),
+      dark
+    )
+  }
+  await theme(true)
+  await button('添加第一个订阅').hover()
+  await shot('empty-dark')
+  await checkPrimary('添加第一个订阅')
+  await theme(false)
+  await checkPrimary('添加第一个订阅')
+  await shot('empty-light')
+  await button('添加第一个订阅').click()
+  await checkPrimary('订阅')
+  const address = panel.getByLabel('RSS / Atom')
+  await address.fill('http://radio.test/1')
+  await button('订阅').click()
+  await panel.getByRole('alert').waitFor()
+  assert.equal(await address.inputValue(), 'http://radio.test/1')
+  await address.fill('https://radio.test/slow')
+  await button('订阅').click()
+  await button('取消').click()
+  await panel.getByRole('status').waitFor({ state: 'detached' })
+  assert.equal((await state()).podcasts.feeds.length, 0)
+  for (const i of [0, 1, 2, 3]) {
+    await button('添加订阅').click()
+    await address.fill('https://radio.test/' + i)
+    await button('订阅').click()
+    await panel.getByLabel('查找单集').waitFor()
+  }
+  await shot('episodes')
+  assert.equal(await panel.getByText(/32:10.*MP3/).count(), 5)
+  await panel.getByLabel('搜索订阅').fill('录音')
+  assert.equal(await panel.locator('.podcast-feed').count(), 1)
+  await button('一间录音室').click()
+  await panel.getByRole('heading', { name: '一间录音室' }).waitFor()
+  await panel.getByLabel('搜索订阅').fill('')
+  const episodeId = (await state()).podcasts.episodes[0].localId
+  const metadata = panel.locator('.hub-entry p').first()
+  assert.match(await metadata.textContent(), /00:18 · WAV/)
+  await button('下载').first().click()
+  for (let failure = 0; failure < 2; failure++) {
+    await button('重试').waitFor()
+    assert.ok(!(await state()).tracks[episodeId])
+    assert.deepEqual(readdirSync(join(profile.path, 'podcasts')), [])
+    assert.equal(await button('重试').count(), 1)
+    await button('重试').click()
+  }
+  await button('播放').click()
+  await waitForState(
+    (s) =>
+      s.queue.find((e) => e.key === s.current)?.id === episodeId && s.playing && s.time > 0.1 && !s.error
+  )
+  await button('暂停').click()
+  await waitForState((s) => !s.playing)
+  await button('刷新').click()
+  await button('播放').waitFor()
+  assert.match(await metadata.textContent(), /00:12 · WAV · 已下载/)
+  await shot('downloaded')
+  await button('原始顺序').click()
+  assert.match(await panel.locator('.hub-entry').first().innerText(), /清晨/)
+  await panel.getByLabel('查找单集').fill('唱片')
+  assert.equal(await panel.locator('.hub-entry').count(), 1)
+  await panel.getByTitle('取消订阅 · 一间录音室').click()
+  await w.locator('dialog[open] [data-answer="confirm"]').click()
+  await panel.getByText('选择播客查看单集').waitFor()
+  assert.equal((await state()).tracks[episodeId].duration, 12)
+  await button('下载设置').click()
+  await panel.getByRole('checkbox').click()
+  await waitForState((s) => s.podcasts.cleanup)
+  await shot('storage')
+  await button('关闭').click()
+  await panel.waitFor({ state: 'detached' })
+  console.log(
+    'PASS subscription, cancellation, filters, order, interrupted and corrupt downloads, retries, playback clock, pause, unsubscribe and retention'
+  )
+
+  await open('家庭媒体库')
+  await shot('home')
+  await checkPrimary('连接服务器')
+  await button('遥控设备').click()
+  await checkPrimary('前往连接')
+  await button('前往连接').click()
+  await button('进度与书签').click()
+  await button('导出进度').click()
+  await waitForState((s) => !s.home.busy)
+  const notes = JSON.parse(readFileSync(progress, 'utf8'))
+  assert.equal(notes.records[0].position, 16)
+  notes.records[0].position = 75
+  notes.records[0].marks = [{ time: 55, label: '过门' }]
+  writeFileSync(progress, JSON.stringify(notes))
+  await button('预览导入').click()
+  await button('采用进度并合并书签').waitFor()
+  await shot('progress')
+  const exportRecord = async (name) => {
+    const file = join(profile.path, name + '.json')
+    await app.evaluate(({ dialog }, target) => {
+      dialog.showSaveDialog = async () => ({ filePath: target })
+    }, file)
+    await button('导出进度').click()
+    await waitForState((s) => !s.home.busy)
+    return JSON.parse(readFileSync(file, 'utf8')).records[0]
+  }
+  assert.equal((await exportRecord('before')).position, 16)
+  await button('采用进度并合并书签').click()
+  await panel.getByText('没有待合并的差异').waitFor()
+  const updated = await exportRecord('after')
+  assert.equal(updated.position, 75)
+  assert.equal(updated.marks.length, 2)
+  await button('关闭预览').click()
+  await button('Jellyfin').click()
+  const server = panel.getByLabel('服务器地址')
+  const token = panel.getByLabel('用户令牌')
+  await server.fill('https://unavailable.test')
+  await token.fill('only-a-test')
+  await button('连接服务器').click()
+  await panel.getByRole('alert').waitFor()
+  assert.equal(await token.inputValue(), '')
+  await server.fill('https://library.test')
+  await token.fill('only-a-test')
+  await button('连接服务器').click()
+  const search = panel.getByLabel('搜索家庭媒体库')
+  await search.waitFor()
+  await shot('connected')
+  await checkPrimary('搜索')
+  await search.fill('absent')
+  await search.press('Enter')
+  await button('查看全部').click()
+  await panel.getByText('星河旅途', { exact: true }).waitFor()
+  await button('遥控设备').click()
+  await button('播放或暂停').waitFor()
+  await shot('remote')
+  await checkPrimary('播放或暂停')
+  assert.equal(await panel.getByText('其他账户').count(), 0)
+  const commands = ['PreviousTrack', 'PlayPause', 'NextTrack', 'Stop']
+  for (const name of ['上一首', '播放或暂停', '下一首', '停止']) {
+    await button(name).click()
+    await waitForState((s) => !s.home.busy)
+  }
+  assert.deepEqual(await app.evaluate(() => globalThis.remoteActions), commands)
+  await app.evaluate(() => {
+    globalThis.deviceGone = true
+  })
+  await button('下一首').click()
+  await panel.getByRole('alert').waitFor()
+  assert.match(await panel.getByRole('alert').innerText(), /已离线/)
+  assert.deepEqual(await app.evaluate(() => globalThis.remoteActions), commands)
+  assert.equal((await state()).home.sessions.length, 0, 'a disconnected session must leave the device list')
+  assert.equal(await panel.getByText('客厅音响', { exact: true }).count(), 0)
+  await app.evaluate(() => {
+    globalThis.deviceGone = false
+  })
+  await button('刷新设备').click()
+  await button('播放或暂停').waitFor()
+  await button('Jellyfin').click()
+  await button('断开').click()
+  await server.waitFor()
+  await w.keyboard.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  assert.equal(await w.evaluate(() => document.activeElement.getAttribute('aria-label')), '主菜单')
+  console.log(
+    'PASS export, preview, merge, server error, token reset, search reset, device and Escape focus'
+  )
+
+  await w.evaluate(() =>
+    window.light.send({
+      type: 'settings',
+      patch: { language: 'en', theme: 'default', appearanceMode: 'dark', reduce: true }
+    })
+  )
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('index.html'))
+    win.setSize(710, 540)
+  })
+  await open('Home library', 'Main menu')
+  await shot('home-small')
+  await checkPrimary('Connect')
+  assert.ok(await panel.locator('.hub-intro').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  await button('Progress & bookmarks').click()
+  await shot('transfer-small')
+  await button('Close').click()
+  await open('Podcasts', 'Main menu')
+  await button('山野电台').click()
+  await panel.getByLabel('Find episodes').waitFor()
+  await shot('episodes-small')
+  await button('Add feed').click()
+  await shot('podcast-small')
+  await checkPrimary('Subscribe')
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().includes('index.html'))
+      .webContents.setZoomFactor(1.25)
+  })
+  await address.fill('https://radio.test/4')
+  await button('Subscribe').click()
+  await panel.getByLabel('Find episodes').waitFor()
+  await shot('long-title')
+  assert.ok(
+    await panel
+      .locator('.hub-entry b')
+      .first()
+      .evaluate(
+        (el) =>
+          el.clientHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight) + 1 && el.title.length > 120
+      )
+  )
+  assert.ok(
+    await panel.locator('.podcast-feed [aria-pressed=true]').evaluate((button) => {
+      const bounds = button.closest('.podcast-feeds').getBoundingClientRect()
+      const selected = button.getBoundingClientRect()
+      return selected.top >= bounds.top - 1 && selected.bottom <= bounds.bottom + 1
+    })
+  )
+  await button('Close').click()
+  await open('Home library', 'Main menu')
+  await shot('home-zoom')
+  assert.ok(
+    await button('Connect').evaluate(
+      (el) => el.getBoundingClientRect().bottom <= el.closest('.hub-intro').getBoundingClientRect().bottom
+    )
+  )
+  await button('Remote').click()
+  await button('Go to connection').click()
+  await button('Connect').scrollIntoViewIfNeeded()
+  console.log('PASS English narrow layout, dark mode, long titles and 125% zoom')
+} finally {
+  await app.close()
+  profile.remove()
+}

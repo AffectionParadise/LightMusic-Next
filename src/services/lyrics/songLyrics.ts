@@ -36,26 +36,44 @@ export async function resolveLyrics(
   t: Local,
   allowOnline: boolean,
   signal: AbortSignal,
-  providers: Providers
+  providers: Providers,
+  priority = 'local'
 ): Promise<LyricsData | undefined> {
   signal.throwIfAborted()
-  if (t.path) {
-    const local = await sidecar(t.path, signal, () => embedded(t))
-    signal.throwIfAborted()
-    if (local) return local
-    if (!allowOnline || t.video) return
-  }
+  if (!t.path) return onlineLyrics(t, signal, providers)
+  const local = () => sidecar(t.path!, signal, () => embedded(t))
+  const online = () => onlineLyrics(t, signal, providers)
+  const preferOnline = priority === 'online' && allowOnline && !t.video
+  const data = await (preferOnline ? online() : local())
+  signal.throwIfAborted()
+  if (data || !allowOnline || t.video) return data
+  const fallback = await (preferOnline ? local() : online())
+  signal.throwIfAborted()
+  return fallback
+}
+
+async function onlineLyrics(t: Local, signal: AbortSignal, providers: Providers) {
   if (t.remote) {
     const direct = await providers.lyrics(t, signal).catch(() => undefined)
     signal.throwIfAborted()
     if (direct && lyricQuality(direct)) return direct
   }
   if (!t.path) return embedded(t)
-  const ref = reference(t)
+  const ref = reference(t.localMatch ? {
+    ...t,
+    title: t.localMatch.title || t.title,
+    artist: t.artist || t.localMatch.artist || '',
+    album: t.album || t.localMatch.album || ''
+  } : t)
   if (!ref) return
+  return lookupLyrics(ref, signal, providers)
+}
+
+async function lookupLyrics(ref: Local, signal: AbortSignal, providers: Providers, playerSource?: string) {
   const budget = AbortSignal.any([signal, AbortSignal.timeout(12500)])
   const query = ref.title + ' ' + ref.artist
-  for (const source of ['QQ', 'NC', 'KG', 'KW', 'MG']) {
+  const sources = playerSource === 'NC' ? ['NC', 'QQ', 'KG', 'KW', 'MG'] : ['QQ', 'NC', 'KG', 'KW', 'MG']
+  for (const source of sources) {
     if (budget.aborted) break
     const window = AbortSignal.any([budget, AbortSignal.timeout(4200)])
     const matches = await providers.search(query, source, 1, window).catch(() => [])
@@ -64,6 +82,36 @@ export async function resolveLyrics(
     if (!hit || hit.score < 6 || window.aborted) continue
     const data = await providers.lyrics(hit.t, window).catch(() => undefined)
     signal.throwIfAborted()
-    if (data && lyricQuality(data)) return data
+    if (data && (playerSource ? timedText(data) : lyricQuality(data))) return data
   }
+}
+
+function timedText(data: LyricsData) {
+  return !data.graphic && lyricQuality(data) >= 2
+}
+
+// SMTC supplies credits, not a library path, provider id or timed text. Only
+// open files already present in the user's library, never paths from a player.
+export async function mediaLyrics(
+  song: Pick<Local, 'title' | 'artist' | 'album' | 'duration'>,
+  library: Record<string, Local>,
+  online: boolean,
+  preferred: string,
+  signal: AbortSignal,
+  providers: Providers
+) {
+  signal.throwIfAborted()
+  const { title, artist, album, duration } = song
+  const ref = reference({ title, artist, album, duration, id: '', format: '' })
+  if (!ref || !ref.duration || [title, artist].some((s) => s.trim().startsWith('/'))) return
+  const local = Object.values(library).filter(
+    (t) => t.path && !t.missing && !t.video && (!t.duration || Math.abs(t.duration - ref.duration) <= 3)
+  )
+  const hit = rankSources({ ...ref, source: 'SMTC' }, local)[0]
+  if (hit && hit.score >= 6) {
+    const data = await resolveLyrics(hit.t, false, signal, providers).catch(() => undefined)
+    signal.throwIfAborted()
+    if (data && timedText(data)) return data
+  }
+  if (online) return lookupLyrics(ref, signal, providers, preferred)
 }

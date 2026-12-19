@@ -151,6 +151,9 @@ export class HomeServer {
       }))
     return this.sessions
   }
+  get latestSessions() {
+    return this.sessions
+  }
   async control(id: string, key: (typeof remoteKeys)[number], signal: AbortSignal) {
     if (!remoteKeys.includes(key) || !this.sessions.some((s) => s.id === id)) throw Error('Session missing')
     if (!(await this.devices(signal)).some((s) => s.id === id)) throw Error('Session changed')
@@ -165,42 +168,47 @@ export class HomeServer {
     const entry = this.items.find((i) => i.id === id && i.download)
     if (!entry) throw Error('Unavailable recording')
     const res = await this.request('Items/' + id + '/Download', signal)
-    const ext = types.get((res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase())
-    const limit = 512 * 1024 * 1024
-    const expected = Number(res.headers.get('content-length'))
-    if (!ext || !res.body || res.status !== 200 || expected > limit) {
-      await res.body?.cancel()
-      throw Error('Unsupported response')
-    }
-    const dir = join(root, 'home-library')
-    await mkdir(dir, { recursive: true })
-    if (!(await lstat(dir)).isDirectory()) throw Error()
-    const digest = createHash('sha256').update([this.base.href, this.uid, id].join('\n')).digest('hex')
-    const path = join(dir, digest + '.' + ext),
-      tmp = path + '.' + randomUUID() + '.part'
-    let bytes = 0
-    try {
-      await pipeline(
-        readStream(res.body),
-        async function* (stream) {
-          for await (const chunk of stream) {
-            if ((bytes += chunk.length) > limit) throw Error('File too large')
-            yield chunk
-          }
-        },
-        createWriteStream(tmp, { flags: 'wx', mode: 0o600 }),
-        { signal }
-      )
-      if (!bytes || (expected && expected !== bytes)) throw Error('Incomplete')
-      signal.throwIfAborted()
-      await link(tmp, path).catch(async (err) => {
-        if (err.code !== 'EEXIST') throw err
-        const prev = await lstat(path)
-        if (!prev.isFile() || prev.size !== bytes) throw Error('Existing file')
-      })
-    } finally {
-      await unlink(tmp).catch(() => {})
-    }
+    const path = await saveHomeAudio(res, [this.base.href, this.uid, id].join('\n'), root, signal)
     return { entry, path }
   }
+}
+
+export async function saveHomeAudio(res: Response, key: string, root: string, signal: AbortSignal) {
+  const ext = types.get((res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase())
+  const limit = 512 * 1024 * 1024
+  const expected = Number(res.headers.get('content-length'))
+  if (!ext || !res.body || res.status !== 200 || expected > limit) {
+    await res.body?.cancel()
+    throw Error('Unsupported response')
+  }
+  const dir = join(root, 'home-library')
+  await mkdir(dir, { recursive: true })
+  if (!(await lstat(dir)).isDirectory()) throw Error()
+  const digest = createHash('sha256').update(key).digest('hex')
+  const path = join(dir, digest + '.' + ext),
+    tmp = path + '.' + randomUUID() + '.part'
+  let bytes = 0
+  try {
+    await pipeline(
+      readStream(res.body),
+      async function* (stream) {
+        for await (const chunk of stream) {
+          if ((bytes += chunk.length) > limit) throw Error('File too large')
+          yield chunk
+        }
+      },
+      createWriteStream(tmp, { flags: 'wx', mode: 0o600 }),
+      { signal }
+    )
+    if (!bytes || (expected && expected !== bytes)) throw Error('Incomplete')
+    signal.throwIfAborted()
+    await link(tmp, path).catch(async (err) => {
+      if (err.code !== 'EEXIST') throw err
+      const prev = await lstat(path)
+      if (!prev.isFile() || prev.size !== bytes) throw Error('Existing file')
+    })
+  } finally {
+    await unlink(tmp).catch(() => {})
+  }
+  return path
 }

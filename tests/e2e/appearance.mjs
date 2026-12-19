@@ -10,11 +10,15 @@ import { testWidgets } from './widgets.mjs'
 import { testDesktop } from './desktop-ui.mjs'
 import { testComponents } from './components.mjs'
 import { testMini } from './mini-ui.mjs'
+import { testIsland, testEmptyIsland } from './island.mjs'
+import { testEmptyMiniSettings, testMiniSettings } from './mini-settings.mjs'
 import { testListeningControls } from './listening-controls.mjs'
 import { testForms } from './forms.mjs'
 import { spectrumTrack, testSpectrum } from './spectrum-ui.mjs'
 import { testVocalParts } from './lyric-vocals-ui.mjs'
 import { testLyrics } from './lyrics-ui.mjs'
+import { playChorusSample, repeatedAudio, repeatedLyrics } from './chorus-detection.mjs'
+import { testSongSections } from './song-sections.mjs'
 import { testSurfaces } from './surfaces.mjs'
 import { testGuide, testPlayerUi } from './player-ui.mjs'
 import { testImmersiveCover } from './immersive-cover.mjs'
@@ -40,6 +44,9 @@ for (let i = 0; i < pcm.length / 2; i++) {
     i * 2
   )
 }
+const earlyTest = process.argv.includes('--early-chorus')
+const detectTest = earlyTest || process.argv.includes('--detect-chorus')
+if (detectTest) repeatedAudio(pcm, rate)
 if (process.argv.includes('--spectrum')) spectrumTrack(pcm, rate)
 const header = Buffer.alloc(44)
 header.write('RIFF')
@@ -74,12 +81,16 @@ withCover(second, 'autumn')
 const covers = process.argv.includes('--cover-picker')
 const paths = [track + '.wav', second + '.wav']
 const immersive = process.argv.includes('--immersive')
+const island = process.argv.includes('--island')
+const smtc = island && process.platform === 'win32' && process.argv.includes('--smtc')
 if (immersive) {
   writeFileSync(
     second + '.lrc',
     '[00:00]风吹过山口\n[00:06]松林在身后轻轻摇晃\n[00:12]你指向远处的云\n' +
       '[00:17]夕阳落在你的肩上\n[00:22]把影子拉得很长\n[00:28]沿着小路回家\n[00:34]一路都是秋天'
   )
+}
+if (immersive || island) {
   const bare = join(dir, '没有封面 · ' + '长标题测试'.repeat(6) + '.wav')
   header.writeUInt32LE(36 + pcm.length, 4)
   writeFileSync(bare, Buffer.concat([header, pcm]))
@@ -93,8 +104,29 @@ if (covers) {
     paths.push(song + '.wav')
   }
 }
+const sectionTest = process.argv.includes('--sections')
+if (sectionTest) {
+  writeFileSync(track + '.cue', [
+    'FILE "晚风来信.wav" WAVE',
+    '  TRACK 01 AUDIO', '    TITLE "开唱"', '    INDEX 01 00:04:00',
+    '  TRACK 02 AUDIO', '    TITLE "Chorus 1"', '    INDEX 01 00:14:00',
+    '  TRACK 03 AUDIO', '    TITLE "间奏"', '    INDEX 01 00:26:00',
+    '  TRACK 04 AUDIO', '    TITLE "高潮"', '    INDEX 01 00:40:00',
+    '  TRACK 05 AUDIO', '    TITLE "尾奏"', '    INDEX 01 00:52:00'
+  ].join('\n'))
+}
 const lyricTest = process.argv.includes('--lyrics')
 if (lyricTest) writeFileSync(second + '.lrc', '这首歌没有时间轴\n可以手动阅读')
+if (island) {
+  writeFileSync(track + '.trans.lrc', '[00:04]Cloud shadows fall across the water\n[00:18]Here we meet')
+  writeFileSync(second + '.lrc', '没有同步时间的歌词')
+  if (smtc) {
+    const next = join(dir, '云上车站')
+    withCover(next, 'autumn')
+    writeFileSync(next + '.lrc', '[00:00]风声过站\n[00:03]路灯照亮云层\n[00:08]我们踏上月台')
+    paths.push(next + '.wav')
+  }
+}
 if (lyricTest || process.argv.includes('--desktop')) {
   writeFileSync(track + '.trans.lrc', '[00:04]云影随风')
   writeFileSync(track + '.roman.lrc', '[00:04]yun de ying zi')
@@ -102,14 +134,23 @@ if (lyricTest || process.argv.includes('--desktop')) {
 writeFileSync(
   track + '.lrc',
   '[00:00.00]风把暮色送到窗前\n[00:04.00]云的影子落在海面\n[00:08.00]<0,600>等<600,550>到<1150,900>晚风<2050,1300>寄来<3350,2000>一封信\n[00:14.00]星光沿着指尖流动\n[00:18.00]我们在此刻相遇\n[00:22.00]顺着微光一直向前\n[00:30.00]清晨在山谷醒来' +
-    (lyricTest ? '\n[00:40]Wi\n[00:44]春の空' : '')
+    (lyricTest ? '\n[00:40]Wi\n[00:44]春の空' : '') +
+    (island ? '\n[00:40]' + '晚风漫过星光下的山谷，'.repeat(6) + '\n[00:55]天亮了' : '')
 )
+if (detectTest) {
+  writeFileSync(track + '.lrc', repeatedLyrics)
+  writeFileSync(second + '.lrc', '无时间轴的样本')
+}
 assert.ok((await parseFile(track + '.wav')).common.picture?.length)
 const env = { ...process.env, LIGHTMUSIC_PROFILE: join(dir, 'profile') }
+if (smtc) env.LIGHTMUSIC_TEST_WINDOWS = 'hidden'
 delete env.ELECTRON_RUN_AS_NODE
 const scale =
+  sectionTest ||
   covers ||
+  island ||
   process.argv.includes('--mini') ||
+  process.argv.includes('--mini-settings') ||
   process.argv.includes('--desktop') ||
   process.argv.includes('--forms') ||
   process.argv.includes('--spectrum')
@@ -117,7 +158,14 @@ const scale =
     : 1
 const app = await electron.launch({
   executablePath: process.env.PACKAGED_EXE || undefined,
-  args: [...(process.env.PACKAGED_EXE ? [] : [resolve('.')]), '--mute-audio', '--force-device-scale-factor=' + scale],
+  args: [
+    ...(process.env.PACKAGED_EXE ? [] : [resolve('.')]),
+    '--mute-audio',
+    // The guide and live chorus tests need a continuous Web Audio clock
+    // even if the workstation's default output disconnects.
+    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') ? ['--disable-audio-output'] : []),
+    '--force-device-scale-factor=' + scale
+  ],
   env
 })
 try {
@@ -161,26 +209,43 @@ try {
   await app.evaluate(({ dialog }, filePaths) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths })
   }, paths)
+  if (process.argv.includes('--mini-settings')) await testEmptyMiniSettings({ w, click })
+  if (island) await testEmptyIsland({ app, w, click, read })
   const playerUi = process.argv.includes('--player-ui')
-  if (playerUi) await testGuide({ w, click, snap })
+  if (playerUi) await testGuide({ app, w, click, snap, read, send, dir })
   else await click('添加歌曲文件')
-  if (playerUi || covers || immersive || process.argv.includes('--media-tools')) {
+  if (playerUi || covers || immersive || island || process.argv.includes('--media-tools')) {
     await w.locator('[data-track="晚风来信"]').waitFor()
     const id = Object.values((await read()).tracks).find((t) => t.title === '晚风来信').id
     const selected = immersive || process.argv.includes('--media-tools') ? Object.keys((await read()).tracks) : [id]
+    if (smtc) selected.push(Object.values((await read()).tracks).find((t) => t.title === '云上车站').id)
     const writing = send({ type: 'tags', ids: selected, patch: { artist: '林屿', album: '山海之间' } })
     await answerPrompt(w, 'edit')
     await writing
   }
+  if (detectTest && !earlyTest) await send({ type: 'settings', patch: { preAnalyzeChorus: false } })
   await w.locator('[data-track="晚风来信"]').dblclick()
   await w.waitForFunction(() =>
     document.querySelector('main > .ambient').dataset.art.includes('light://cover')
   )
   await w.waitForTimeout(1100)
+  if (sectionTest || detectTest || process.argv.includes('--surfaces')) {
+    const hint = w.locator('.qs-player')
+    if (await hint.isVisible()) {
+      await hint.getByRole('button', { name: '完成', exact: true }).click()
+      await hint.waitFor({ state: 'hidden' })
+    }
+  }
   await w.mouse.move(20, 24)
   await snap('library')
-  if (immersive) {
+  if (detectTest) {
+    await playChorusSample({app, w, read, send, snap, earlyTest})
+  } else if (sectionTest) {
+    await testSongSections({ app, w, click, snap, send, read })
+  } else if (immersive) {
     await testImmersiveCover({ app, w, click, snap, shots, send, read })
+  } else if (island) {
+    await testIsland({ app, w, click, read, send, snap, errors })
   } else if (process.argv.includes('--listening-controls')) {
     await testListeningControls({w,click,send,read,snap})
   } else if (process.argv.includes('--media-tools')) {
@@ -460,6 +525,8 @@ try {
     console.log(
       'Verified cover grid, keyboard and pointer playback of duplicate tracks, small view and library switch'
     )
+  } else if (process.argv.includes('--mini-settings')) {
+    await testMiniSettings({ app, w, send, read, snap, click })
   } else if (process.argv.includes('--settings-ui')) {
     await testSettings({ app, w, send, read, snap, click })
   } else if (process.argv.includes('--tray-ui')) {
@@ -501,6 +568,28 @@ try {
     await snap('timed-lyrics')
     assert.equal(await dots.count(), 0)
     console.log('PASS manual TTML import, paused interlude, seek and timed words')
+    const amllFile = join(dir, 'scene.amll')
+    writeFileSync(amllFile, JSON.stringify({ lines: [
+      { startTime: 17000, endTime: 20000, translatedLyric: 'Blue sky', words: [
+        { word: '蓝', startTime: 17000, endTime: 18000 },
+        { word: '天', startTime: 18000, endTime: 20000 }
+      ] },
+      { isBG: true, isDuet: true, words: [{ word: '啊', startTime: 17100, endTime: 18200 }] }
+    ] }))
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
+    }, amllFile)
+    await send({ type: 'openLyrics' })
+    await w.locator('.line.now').getByText('Blue sky', { exact: true }).waitFor()
+    const active = w.locator('.line.now')
+    assert.equal(await active.locator('[data-voice="lead"] .word').count(), 2)
+    assert.equal(await active.locator('.backing-lyric .word').first().textContent(), '啊')
+    assert.equal((await read()).lyricFormat, 'amll')
+    await w.waitForFunction(() => {
+      const word = document.querySelector('.line.now [data-voice="lead"] .word')
+      return word && Math.round(parseFloat(word.style.getPropertyValue('--progress'))) === 30
+    })
+    await snap('amll-lyrics')
     await testVocalParts({ w, app, send, read, snap })
   } else if (process.argv.includes('--mini')) {
     await testMini({ app, w, send, read, snap, click })
@@ -597,7 +686,9 @@ try {
     }
     assert.equal(paints.size, 8)
     await presets.nth(3).click()
-    await w.locator('.pref-grid nav button').first().click()
+    await w.locator('.pref-grid nav [data-page="appearance"]').click()
+    assert.equal(await w.locator('[data-pref="blur"]').count(), 0)
+    await w.locator('.pref-grid nav [data-page="themes"]').click()
     assert.equal(await w.getByRole('slider', { name: /背景模糊/ }).inputValue(), '10')
     await w.keyboard.press('Escape')
     await w.mouse.move(20, 24)

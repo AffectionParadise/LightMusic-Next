@@ -39,6 +39,8 @@ try {
     const cancelled = new Set()
     ipcMain.on('cancel-lookup', (_, id) => cancelled.add(id))
     ipcMain.handle('lookup', async (_, id, { kind, source, term, retry }) => {
+      if (term === '离线') throw Error('offline')
+      if (term === '慢请求') await new Promise((resolve) => { globalThis.finishSlowLookup = resolve })
       // Let React clean up the outgoing category after the new request starts.
       if (kind === 'music') {
         await new Promise((resolve) => setTimeout(resolve, 80))
@@ -196,6 +198,15 @@ try {
   assert.equal(await input.inputValue(), 'https://unknown.invalid/unsupported')
   await source.selectOption('NC')
   await submit('晴天')
+  const back = section.locator('.result-back')
+  async function checkBack(kind) {
+    assert.equal(await back.count(), 1, kind)
+    assert.ok(await back.locator('svg').isVisible(), kind)
+    const bounds = await back.boundingBox()
+    const term = await state.boundingBox()
+    assert.ok(bounds.width >= 20 && bounds.x + bounds.width <= term.x, kind + ' back before term')
+  }
+  await checkBack('music')
   for (const other of [
     'artist',
     'album',
@@ -208,6 +219,7 @@ try {
   ]) {
     await modes.selectOption(other)
     await section.locator('.catalogue-scroll[aria-busy=false] .resource-song').first().waitFor()
+    await checkBack(other)
     assert.ok(await section.locator('[data-kind="' + other + '"] .category-icon').isVisible())
     assert.equal(await section.locator('.lookup-tabs button .category-icon').count(), 1)
     await section.locator('[data-kind=music]').click()
@@ -222,6 +234,20 @@ try {
     assert.equal(await state.innerText(), '晴天')
   }
   console.log('PASS switching back to songs without cancelling the next lookup')
+  await back.click()
+  await state.waitFor({ state: 'detached' })
+  assert.equal(await input.inputValue(), '晴天')
+  assert.equal(await source.inputValue(), 'NC')
+  assert.ok(await input.evaluate((el) => el === document.activeElement))
+  await submit('晴天')
+  await modes.selectOption('programSearch')
+  await section.locator('.catalogue-scroll[aria-busy=false] .resource-song').first().waitFor()
+  await w.keyboard.press('Alt+ArrowLeft')
+  await back.waitFor({ state: 'detached' })
+  assert.equal(await input.inputValue(), '晴天')
+  await section.locator('[data-kind=music]').click()
+  await submit('晴天')
+  console.log('PASS one visible back arrow across all keyword categories, click and Alt+Left')
   await input.fill('新草稿')
   await input.press('Escape')
   assert.equal(await input.inputValue(), '')
@@ -344,7 +370,24 @@ try {
   await source.selectOption('NC')
   await submit('空白')
   assert.equal(await section.locator('.lookup-retry').count(), 0)
+  await checkBack('empty')
+  await w.keyboard.press('Alt+ArrowLeft')
+  await state.waitFor({ state: 'detached' })
+  assert.equal(await input.inputValue(), '空白')
   console.log('PASS keyboard, menu, collapsed header, partial retry and empty state')
+  await section.locator('[data-kind=music]').click()
+  await input.fill('离线')
+  await input.press('Enter')
+  await section.locator('.search-status .link').waitFor()
+  await back.click()
+  await input.fill('慢请求')
+  await input.press('Enter')
+  await section.locator('.search-feedback .result-back').click()
+  await app.evaluate(() => globalThis.finishSlowLookup())
+  await submit('新查询')
+  assert.equal(await state.innerText(), '新查询')
+  await back.click()
+  console.log('PASS failed lookup and cancelling while a request is pending')
 
   // The selected ID type must stay visible even when chosen through More.
   await input.fill('')
@@ -357,6 +400,16 @@ try {
     await button.locator('.category-icon').waitFor()
     assert.equal(await section.locator('.lookup-tabs button .category-icon').count(), 1)
     assert.equal(await section.locator('.lookup-more option .category-icon').count(), 0)
+    if (await source.locator('option[value=NC]').count()) await source.selectOption('NC')
+    await input.fill('123456')
+    await input.press('Enter')
+    await section.locator('.catalogue-scroll[aria-busy=false]').waitFor()
+    assert.equal(await back.count(), 1, kind)
+    await back.click()
+    await back.waitFor({ state: 'detached' })
+    assert.equal(await input.inputValue(), '123456', kind)
+    assert.equal(await button.getAttribute('aria-pressed'), 'true', kind)
+    await input.fill('')
   }
   await section.locator('.lookup-return').click()
   await section.evaluate((el) => {

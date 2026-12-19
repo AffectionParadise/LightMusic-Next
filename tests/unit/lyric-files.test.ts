@@ -17,6 +17,12 @@ const sami = '<SAMI><BODY><SYNC Start=1000><P>风<SYNC Start=2000><P>&nbsp;</BOD
 const ass = 'Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\k70}风'
 const samples: Record<LyricFormat, string> = {
   ttml,
+  amll: JSON.stringify({ lines: [{ words: [{ startTime: 1000, endTime: 1700, word: '风' }] }] }),
+  lqe: '[Lyricify Quick Export]\n[version:1.0]\n\n[lyrics: format@Lyricify Syllable]\n[4]风(1000,700)',
+  lyl: '[type:LyricifyLines]\n[1000,1700]风',
+  eslrc: '[00:01.000]风[00:01.700]',
+  alrc: '[00:01.000]<00:01.000>风<00:01.700>',
+  spl: '[00:01.000]风<00:01.700>',
   dfxp: ttml,
   xml: ttml,
   yrc: '[1000,700](1000,700,0)风',
@@ -60,7 +66,7 @@ it.each(lyricFormats)('reads advertised %s files and preserves the original file
 })
 it('recognizes provider payloads without trusting endpoint file names', async () => {
   expect(lyricFormats).not.toContain('lml')
-  for (const type of ['yrc', 'qrc', 'krc', 'lrcx', 'lrc', 'json', 'ttml', 'vtt', 'srt', 'txt'] as const) {
+  for (const type of ['yrc', 'qrc', 'krc', 'lrcx', 'lyl', 'lqe', 'lys', 'eslrc', 'lrc', 'json', 'ttml', 'vtt', 'srt', 'txt'] as const) {
     expect((await sourceLyrics(samples[type])).format).toBe(type)
   }
   for (const type of ['yrc', 'qrc', 'krc', 'lrcx', 'mrc'] as const) {

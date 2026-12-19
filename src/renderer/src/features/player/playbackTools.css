@@ -19,7 +19,8 @@
 .media-tool-title {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--muted);
@@ -120,8 +121,11 @@
   row-gap: 10px;
   margin-top: 10px;
 }
-.playback-tools .tool-grid .setting-line {
+.playback-tools .tool-grid .setting-line:not(:has(.segment-setting)) {
   flex-wrap: nowrap;
+}
+.playback-tools .tool-grid .explained-setting:has(.segment-setting) {
+  grid-column: 1 / -1;
 }
 .playback-tools .setting-line > label > span {
   overflow-wrap: anywhere;
@@ -221,7 +225,9 @@
 .playback-tools .media-mark b {
   text-overflow: ellipsis;
   white-space: nowrap;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   font-weight: 500;
 }
 .playback-tools .media-mark span {

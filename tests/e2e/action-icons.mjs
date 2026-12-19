@@ -33,6 +33,7 @@ try {
   }
   await w.getByRole('button', { name: '主菜单', exact: true }).click()
   for (const [label, glyph] of [
+    ['命令面板', 'commandPalette'],
     ['家庭媒体库', 'homeLibrary'],
     ['播客订阅', 'podcast'],
     ['添加文件夹', 'addFolder'],
@@ -44,6 +45,24 @@ try {
   await w.keyboard.press('Escape')
   await verifyIcon('button', '新建歌单', 'newPlaylist')
   await verifyIcon('button', '音效', 'effects')
+  await w.locator('footer .queue-trigger').click()
+  await verifyIcon('button', '反选队列', 'invertSelection')
+  await verifyIcon('button', '队列另存为歌单', 'saveQueue')
+  await w.getByRole('button', { name: '关闭队列', exact: true }).click()
+  await w.getByRole('button', { name: '音效', exact: true }).click()
+  await w.locator('.studio-tabs').waitFor()
+  const tabs = w.locator('.studio-tabs button')
+  const actual = await tabs.evaluateAll((buttons) =>
+    buttons.map((button) => [button.dataset.page, button.querySelector('[data-icon]')?.dataset.icon])
+  )
+  assert.deepEqual(Object.fromEntries(actual), {
+    scenes: 'soundScenes', acoustics: 'acousticFit', equalizer: 'eqGraphic', space: 'spatial',
+    dynamics: 'dynamics', viper: 'viperFx', saved: 'fxPreset'
+  })
+  await w.locator('.studio-tabs button[data-page="scenes"]').click()
+  for (const [key, icon] of [['deep', 'bassScene'], ['silk', 'chinaScene'], ['cinema', 'cinemaScene']])
+    await w.locator('[data-scene="' + key + '"] [data-icon="' + icon + '"]').waitFor()
+  await w.locator('.studio-close').click()
   const windowEvent = (event) =>
     app.evaluate(({ BrowserWindow }, name) => {
       BrowserWindow.getAllWindows()
@@ -74,10 +93,13 @@ try {
         await img.decode()
         const canvas = document.createElement('canvas')
         const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0, 16, 16)
+        const small = ctx.getImageData(0, 0, 16, 16).data.filter((_, j) => j % 4 === 3)
+        ctx.clearRect(0, 0, 24, 24)
         ctx.drawImage(img, 0, 0, 24, 24)
         const pixels = ctx.getImageData(0, 0, 24, 24).data.filter((_, j) => j % 4 === 3)
         const area = pixels.reduce((a, v) => a + v / 255, 0)
-        return { name, area, signature: pixels.join(',') }
+        return { name, area, small: small.reduce((a, v) => a + v / 255, 0), signature: pixels.join(',') }
       })
     )
   }, icons)
@@ -92,12 +114,13 @@ try {
   await w.waitForTimeout(350)
   await w.screenshot({ path: join(out, 'action-icons.png'), scale: 'css' })
   const drawn = new Map()
-  for (const { name, area, signature } of results) {
+  for (const { name, area, small, signature } of results) {
+    assert(small > 4 && small < 235, name + ' unreadable at 16 px')
     assert(area > 8 && area < 525, name + ' empty or completely filled')
     assert(!drawn.has(signature), name + ' duplicates ' + drawn.get(signature))
     drawn.set(signature, name)
   }
-  console.log('PASS', results.length, 'SVG masks rendered at 24 px')
+  console.log('PASS', results.length, 'SVG masks rendered at 16 and 24 px')
 } finally {
   await app.close()
 }

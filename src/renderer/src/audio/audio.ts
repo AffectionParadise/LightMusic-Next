@@ -2,9 +2,10 @@ import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
 import { pcmStartup } from './pcmStartup'
 import { deviceRoute } from './deviceRoute'
+import { mixPlan } from '../../../core/playbackControl'
 import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
-import { glide, stereoInput } from './mixing'
+import { glide, onProcessorFailure, stereoInput } from './mixing'
 import { sound } from '../../../shared/effects'
 import { available, cancelProbe, attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
 import { active, frequencies, type State, type Bridge, type Clock } from '../../../shared/model'
@@ -117,8 +118,10 @@ export function attachAudio(notify: (c: Clock) => void) {
     pcmSession = -1,
     id = '',
     playing = false,
+    allowConversion = true,
     last = -1000,
     started = false,
+    isVideo = false,
     desired = 0,
     device = ''
   let tap: AudioWorkletNode | undefined,
@@ -133,6 +136,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   const routeTo = async (target: string) => {
     const key = ++route
     device = target
+    outputs.changing()
     tap?.port.postMessage(-1)
     try {
       const output = ctx as AudioContext & { setSinkId: (s: string | { type: 'none' }) => Promise<void> }
@@ -152,13 +156,13 @@ export function attachAudio(notify: (c: Clock) => void) {
             if (playing && device === 'native' && data.token === pcmSession)
               api.pcm(pcmSession, ctx.sampleRate, data.bytes)
           }
-          tap.onprocessorerror = () => {
+          onProcessorFailure(tap, () => {
             console.error('PCM processing failed')
             tap?.disconnect()
             if (tap) fade.disconnect(tap)
             tap = undefined
             if (device === 'native') outputs.failed(true)
-          }
+          })
         }
         fade.disconnect(ctx.destination)
         if ('setSinkId' in ctx) await output.setSinkId({ type: 'none' }).catch(() => {})
@@ -167,7 +171,8 @@ export function attachAudio(notify: (c: Clock) => void) {
       } else {
         fade.connect(ctx.destination)
         if ('setSinkId' in ctx) await output.setSinkId(target)
-        if (key === route && target) outputs.connected()
+        else if (target) throw Error('Output routing unavailable')
+        if (key === route) outputs.connected(target)
       }
     } catch (e) {
       console.error('Output failed', e instanceof Error ? e.name : 'invalid')
@@ -323,11 +328,10 @@ export function attachAudio(notify: (c: Clock) => void) {
         report('failed', '无法播放当前媒体')
     }
   }
-  // Chromium can pause a pending play() when React detaches its video.
-  // A pause event isn't guaranteed while loading. Reconcile on canplay,
-  // scoped to the current request and only before the first playing event.
+  // Detaching a visible MV can pause Chromium even after playback started.
+  // Respect explicit pauses, output changes and end-of-stream in either view.
   function resumeDetached() {
-    if (playing && !started && !waitingOutput && !media.isConnected && media.paused &&
+    if (playing && (!started || isVideo) && !waitingOutput && !media.isConnected && media.paused &&
         media.readyState >= 3 && !media.error && !media.ended && id) void play()
   }
   function bindPlayback() {
@@ -375,7 +379,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   async function handleMediaError() {
     if (!playing || !id || !media.error || pcm.busy()) return
     if (network && !pcm.reading() && media.error.code === 2 && (reconnect || retryStream())) return
-    if (/^[a-f0-9]{64}$/.test(id)) {
+    if (allowConversion && /^[a-f0-9]{64}$/.test(id)) {
       const token = session
       const element = media
       const result = await pcm.open(id, token, started)
@@ -413,10 +417,11 @@ export function attachAudio(notify: (c: Clock) => void) {
     const p = s.prefs,
       token = s.session
     pcmSession = s.pcmSession ?? token
+    allowConversion = p.transcodeFallback
     const changed = token !== session || committed !== s.handoff
     const promoted =
       changed && s.playing && s.transitionFrom === session
-        ? handoff.promote(session, s.current, p.transition, p.crossfadeSeconds, p.crossfadeCurve)
+        ? handoff.promote(session, s.current, p, advance?.seconds ?? p.crossfadeSeconds)
         : undefined
     if (changed && s.transitionFrom === session)
       engine.lastTransition = !promoted ? 'stale' : media.ended ? 'buffer' : p.transition
@@ -442,6 +447,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const track = active(s),
       fx = p.effectsOn ? p : sound
     const hls = track?.format === 'M3U8' || (track?.source === 'ME' && !track.video && !s.actualSource)
+    isVideo = !!track?.video
     network = !!track?.source
     cap = p.connectionRetries
     timeout = p.mediaTimeout * 1000
@@ -461,7 +467,7 @@ export function attachAudio(notify: (c: Clock) => void) {
             key: s.nextKey,
             id: upcoming.id,
             mode: p.transition,
-            seconds: p.crossfadeSeconds,
+            seconds: mixPlan(p, practice?.notes.measurement?.bpm ?? track.bpm, upcoming.bpm).seconds,
             remote: !!upcoming.source,
             hls: upcoming.format === 'M3U8' || upcoming.source === 'ME',
             settings: p
@@ -551,12 +557,12 @@ export function attachAudio(notify: (c: Clock) => void) {
       pauseGain.gain.cancelScheduledValues(ctx.currentTime)
       if (smooth && start) {
         pauseGain.gain.setValueAtTime(media.paused ? 0 : pauseGain.gain.value, ctx.currentTime)
-        pauseGain.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.11)
+        pauseGain.gain.linearRampToValueAtTime(1, ctx.currentTime + p.resumeFadeMs / 1000)
       } else pauseGain.gain.setValueAtTime(1, ctx.currentTime)
     }
     if (s.stopping && !stopping) {
       pauseGain.gain.cancelAndHoldAtTime(ctx.currentTime)
-      pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.2)
+      pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + p.stopFadeMs / 1000)
     } else if (!s.stopping && stopping) {
       pauseGain.gain.cancelScheduledValues(ctx.currentTime)
       pauseGain.gain.setValueAtTime(1, ctx.currentTime)
@@ -565,8 +571,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (!playing) {
       if (wasPlaying && smooth && !media.paused && !media.ended) {
         pauseGain.gain.cancelAndHoldAtTime(ctx.currentTime)
-        pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.075)
-        pauseTimer = window.setTimeout(finishPause, 85)
+        pauseGain.gain.linearRampToValueAtTime(0, ctx.currentTime + p.pauseFadeMs / 1000)
+        pauseTimer = window.setTimeout(finishPause, p.pauseFadeMs + 10)
       } else if (!pauseTimer) media.pause()
     } else if (!next && (start || changed)) {
       if (!changed && media.error && network) media.load()

@@ -2,6 +2,8 @@
 
 [文档中心](../README.md) · [用户操作与截图](../guides/widgets.md) · [运行架构](architecture.md) · [Java 设计对照](../parity/java-docs.md)
 
+固定为 2～5 项的单选优先使用分段控制器（`Segments`，设置行用 `ChoiceSetting`）。支持方向键、Home 和 End，跳过禁用项。窄窗口允许整组换行。设备、来源、轨道等动态列表及选项较多的列表保留下拉选择。
+
 本页供设计评审、实现和复测共用。各节给出当前入口与修改时应检查的行为。文末是回归清单，具体机器上的测试结果另见[验收记录](../reports/verification.md)。
 
 ## 按作用范围安排控件

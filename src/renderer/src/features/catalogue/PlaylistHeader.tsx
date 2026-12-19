@@ -399,7 +399,7 @@ export function CollectionHeader({
               )}
               {related && (
                 <button className="artist-related" onClick={related}>
-                  <Icon name="related" />
+                  <Icon name="relatedItems" />
                   {radio
                     ? cn('相似广播剧', 'Related dramas')
                     : artist

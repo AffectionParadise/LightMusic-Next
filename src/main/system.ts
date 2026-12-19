@@ -1,6 +1,6 @@
 import { ProxyAgent, setGlobalDispatcher, getGlobalDispatcher } from 'undici'
 import { validProxy } from '../shared/keys'
-import { opendir, lstat } from 'node:fs/promises'
+import { inspectMedia } from './preferences/storage'
 import { join } from 'node:path'
 import { unlinkSync, readdirSync, lstatSync } from 'node:fs'
 const direct = getGlobalDispatcher()
@@ -14,21 +14,8 @@ export function proxy(url: string) {
 }
 // Do not follow links or count user files outside the app's managed cache.
 export async function cacheUsage(dir: string) {
-  const sizes = { pcm: 0, images: 0, other: 0, streams: 0 }
-  for await (const entry of await opendir(dir)) {
-    if (!entry.isFile()) continue
-    const file = await lstat(join(dir, entry.name)).catch(() => undefined)
-    if (!file?.isFile() || file.nlink !== 1) continue
-    const key = /^stream-[a-f0-9-]{36}\.tmp$/.test(entry.name)
-      ? 'streams'
-      : /^[a-f0-9]{64}\.wav$/.test(entry.name)
-        ? 'pcm'
-        : /\.(jpe?g|webp|png|gif|avif)$/i.test(entry.name)
-          ? 'images'
-          : 'other'
-    sizes[key] += file.size
-  }
-  return sizes
+  const { pcm, images, other, streams } = await inspectMedia(dir)
+  return { pcm: pcm.bytes, images: images.bytes, other: other.bytes, streams: streams.bytes }
 }
 export function trimCache(dir: string, mib: number, keep = '', clearIfOver = false) {
   const files = readdirSync(dir)

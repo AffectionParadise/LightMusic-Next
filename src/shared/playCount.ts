@@ -62,6 +62,24 @@ function nested(value: unknown, key: string) {
 // Search and metadata endpoints sometimes expose both a period counter and
 // the lifetime total. Only apply these preferences to the corresponding entity.
 export function entityPlays(source: string, kind: Entity['kind'], row: Record<string, unknown>) {
+  // Station lists often contain an empty period counter in front of the
+  // lifetime total. Never substitute subscribers, episode counts or duration.
+  if (kind === 'radio') {
+    for (const value of [
+      row.totalPlayCount,
+      row.total_play_count,
+      row.totalPlayNum,
+      row.total_play_num,
+      row.totalListenCount,
+      row.total_listen_count,
+      row.playCountAll,
+      source === 'ME' ? row.view_count : undefined
+    ]) {
+      const count = playCount(value)
+      if (count) return count
+    }
+    return standardPlays(row, true) ?? (playCount(row.playCountStr) || undefined)
+  }
   let preferred: unknown
   if (kind === 'playlist') {
     switch (source) {
@@ -88,7 +106,7 @@ export function entityPlays(source: string, kind: Entity['kind'], row: Record<st
       }
     }
   }
-  if (source === 'ME' && (kind === 'playlist' || kind === 'radio')) preferred = row.view_count
+  if (source === 'ME' && kind === 'playlist') preferred = row.view_count
   // KG's album search and v3 detail supply zero placeholders even on older
   // catalogue releases. Prefer a positive total and omit an unknown count.
   if (source === 'KG' && kind === 'album') {
@@ -109,25 +127,33 @@ export function kugouVideoPlays(row: Record<string, unknown>) {
   return playCount(row.history_heat) ?? playCount(row.historyheat) ?? playCount(row.HistoryHeat)
 }
 
-export function providerPlays(row: Record<string, unknown>, video = false) {
+const nestedCounts = [
+  ['opNumItem', 'playNum'],
+  ['statistics', 'play_count'],
+  ['statistics', 'playCount'],
+  ['stats', 'play_count'],
+  ['stats', 'count_play'],
+  ['stat', 'play_count'],
+  ['statistic', 'play']
+] as const
+function standardPlays(row: Record<string, unknown>, positiveOnly = false) {
   for (const key of names) {
     const n = playCount(row[key])
-    if (n !== undefined) return n
+    if (n !== undefined && (!positiveOnly || n > 0)) return n
   }
+  for (const [group, key] of nestedCounts) {
+    const n = playCount(nested(row[group], key))
+    if (n !== undefined && (!positiveOnly || n > 0)) return n
+  }
+}
+export function providerPlays(row: Record<string, unknown>, video = false) {
+  const n = standardPlays(row)
+  if (n !== undefined || !video) return n
   return (
-    playCount(nested(row.opNumItem, 'playNum')) ??
-    playCount(nested(row.statistics, 'play_count')) ??
-    playCount(nested(row.statistics, 'playCount')) ??
-    playCount(nested(row.stats, 'play_count')) ??
-    playCount(nested(row.stats, 'count_play')) ??
-    playCount(nested(row.stat, 'play_count')) ??
-    playCount(nested(row.statistic, 'play')) ??
-    (video
-      ? (playCount(row.mvPlayCnt) ??
-        playCount(nested(row.stat, 'view')) ??
-        kugouVideoPlays(row) ??
-        playCount(row.play))
-      : undefined)
+    playCount(row.mvPlayCnt) ??
+    playCount(nested(row.stat, 'view')) ??
+    kugouVideoPlays(row) ??
+    playCount(row.play)
   )
 }
 // NetEase's djradio/v2/get can send a placeholder 0 even when both the

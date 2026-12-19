@@ -19,9 +19,11 @@ import {
   CloudDownload,
   FolderOpen,
   Globe,
+  HardDrive,
   Info,
   Keyboard,
   Monitor,
+  MonitorCog,
   Palette,
   PictureInPicture2,
   PlayCircle,
@@ -29,6 +31,8 @@ import {
   Settings2,
   Cpu,
   CodeXml,
+  Cable,
+  RadioTower,
   TextQuote,
   X
 } from 'lucide-react'
@@ -39,45 +43,57 @@ import { FilePlus2, RefreshCw, Trash2 } from 'lucide-react'
 import { useSlidingSelection } from '../../lib/Interactions'
 import type { Shared } from '../../App'
 
-const icons = [
-  Monitor,
-  TextQuote,
-  Palette,
-  PictureInPicture2,
-  Gauge,
-  PlayCircle,
-  Headphones,
-  FolderOpen,
-  CloudDownload,
-  Settings2,
-  Search,
-  Globe,
-  Cpu,
-  Info,
-  Keyboard,
-  CodeXml
-]
-const groups = new Map([
-  [0, ['界面', 'Interface']],
-  [5, ['音乐', 'Music']],
-  [9, ['应用', 'Application']],
-  [12, ['高级', 'Advanced']]
-])
-type Section = { title: string; keywords: string; body: ReactNode; entries?: string[] }
-export type SettingSection = Section
+// A page keeps its identity when the navigation order or language changes.
+export const settingsPages = {
+  appearance: [Monitor, '外观', 'Appearance'],
+  lyrics: [TextQuote, '歌词', 'Lyrics'],
+  themes: [Palette, '主题与配色', 'Themes'],
+  mini: [PictureInPicture2, '迷你模式', 'Mini player'],
+  desktop: [MonitorCog, '桌面', 'Desktop'],
+  graphics: [Gauge, '动画与性能', 'Motion & performance'],
+  playback: [PlayCircle, '播放控制', 'Playback'],
+  output: [Headphones, '音频输出', 'Audio output'],
+  local: [FolderOpen, '本地曲库', 'Local library'],
+  sources: [RadioTower, '音源', 'Sources'],
+  search: [Search, '搜索与推荐', 'Search'],
+  downloads: [CloudDownload, '下载', 'Downloads'],
+  general: [Settings2, '常规', 'General'],
+  shortcuts: [Keyboard, '快捷键', 'Shortcuts'],
+  network: [Globe, '网络连接', 'Network'],
+  connections: [Cable, '连接与集成', 'Connections'],
+  storage: [HardDrive, '存储与备份', 'Storage & backup'],
+  about: [Info, '关于', 'About'],
+  engine: [Cpu, '播放引擎', 'Engine'],
+  developer: [CodeXml, '开发者', 'Developer']
+} as const
+export type SettingsTab = keyof typeof settingsPages
+const tabs = Object.keys(settingsPages) as SettingsTab[]
+const groups: Partial<Record<SettingsTab, [string, string]>> = {
+  appearance: ['界面', 'Interface'],
+  playback: ['音乐', 'Music'],
+  general: ['应用', 'Application'],
+  engine: ['高级', 'Advanced']
+}
+type SearchItem = { label: string; pref?: string; aliases?: string }
+export type SettingSection = {
+  title: string
+  keywords: string
+  body: ReactNode
+  entries?: (string | SearchItem)[]
+}
 type Props = {
-  pages: Section[][]
-  headings: string[]
-  tab: number
-  changeTab: (value: number) => void
+  initialQuery?: string
+  pages: Record<SettingsTab, SettingSection[]>
+  sectionRequest?: { current: string | undefined }
+  tab: SettingsTab
+  changeTab: (value: SettingsTab) => void
   reduce: boolean
   en: boolean
 }
 
 // Inspect declarative labels only. Inactive pages (including audio previews)
 // should never mount just to populate the search index.
-type SearchHit = { tab: number; index: number; title: string; word?: string }
-type SearchItem = { label: string; pref: string }
+type SearchHit = { tab: SettingsTab; index: number; title: string; word?: string }
 function labels(content: ReactNode, words: string[], settings: SearchItem[]) {
   Children.forEach(content, (child) => {
     if (typeof child === 'string') words.push(child)
@@ -85,7 +101,7 @@ function labels(content: ReactNode, words: string[], settings: SearchItem[]) {
       const { title, children, pref } = child.props
       if (title) words.push(title)
       if (title && pref) settings.push({ label: title, pref })
-      if (children) labels(children, words, settings)
+      if (children && child.type !== 'button') labels(children, words, settings)
     }
   })
 }
@@ -96,8 +112,48 @@ function normalize(value: string) {
     .replace(/[\s·/、_-]/g, '')
 }
 
-export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: Props) {
-  const [query, search] = useState('')
+function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => string, terms: string[]) {
+  const query = terms.join('')
+  const matches = (text: string) => {
+    const value = normalize(text)
+    return terms.every((term) => value.includes(term))
+  }
+  const exact: SearchHit[] = []
+  const partial: SearchHit[] = []
+  const related: SearchHit[] = []
+  const destinations: SearchHit[] = []
+  for (const tab of tabs) {
+    const name = heading(tab)
+    pages[tab].forEach(({ title, entries, body, keywords }, index) => {
+      const location = { tab, index, title }
+      if ((!index && normalize(name) === query) || normalize(title) === query)
+        destinations.push(location)
+      const words: string[] = []
+      const items: SearchItem[] = []
+      labels(body, words, items)
+      for (const entry of entries ?? []) items.push(typeof entry === 'string' ? { label: entry } : entry)
+      // A nested component may also expose its label through a declarative row.
+      // Keep the scope local so identical labels in different contexts stay accessible.
+      const seen = new Set<string>()
+      for (const { label, pref = '', aliases = '' } of items) {
+        const key = normalize(label)
+        if (seen.has(key) || !matches([label, pref, aliases].join(' '))) continue
+        seen.add(key)
+        const bucket = key === query ? exact : partial
+        bucket.push({ ...location, word: label })
+      }
+      if (!seen.size && matches([name, title, keywords, ...words].join(' '))) related.push(location)
+    })
+  }
+  if (exact.length) return exact
+  // Short section names such as “显示” should not hide matching controls.
+  // Page names also take precedence over internal keys (Desktop vs desktop lyrics).
+  return destinations.length ? [...destinations, ...partial] : [...partial, ...related]
+}
+
+export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionRequest, initialQuery = '' }: Props) {
+  const heading = (id: SettingsTab) => settingsPages[id][en ? 2 : 1]
+  const [query, search] = useState(initialQuery)
   const [selection, highlight] = useState(0)
   const [current, mark] = useState(0)
   const nav = useSlidingSelection('settings' + tab + en)
@@ -108,24 +164,7 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
   const pending = useRef<{ index: number; word?: string } | undefined>(undefined)
   const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean)
   const searching = terms.length > 0
-  const hits = searching
-    ? pages.flatMap((sections, i) =>
-        sections.flatMap<SearchHit>((section, j) => {
-          const words: string[] = []
-          const settings: SearchItem[] = section.entries?.map((label) => ({ label, pref: '' })) ?? []
-          labels(section.body, words, settings)
-          const matches = (label: string) => {
-            const value = normalize(label)
-            return terms.every((term) => value.includes(term))
-          }
-          const location = { tab: i, index: j, title: section.title }
-          const found = settings.filter(({ label, pref }) => matches(label + ' ' + pref))
-          if (found.length) return found.map(({ label }) => ({ ...location, word: label }))
-          if (!matches([headings[i], section.title, section.keywords, ...words].join(' '))) return []
-          return [{ ...location, word: undefined }]
-        })
-      )
-    : []
+  const hits = searching ? searchSettings(pages, heading, terms) : []
   const cn = (zh: string, english: string) => (en ? english : zh)
   function jump(index: number, word?: string, smooth = true) {
     const scroller = page.current
@@ -135,26 +174,39 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
     if (word) {
       const key = normalize(word)
       const elements = Array.from(
-        section.querySelectorAll<HTMLElement>('[data-pref],label,button,summary,h3,[aria-label]')
+        section.querySelectorAll<HTMLElement>('[data-setting-label],label,button,summary,h3,[aria-label]')
       )
       target =
+        elements.find((el) => normalize(el.dataset.settingLabel || '') === key) ??
         elements.find((el) => normalize(el.getAttribute('aria-label') || el.textContent || '') === key) ??
         elements.find((el) => normalize(el.textContent || '').includes(key))
       if (target?.matches('input,select')) target = target.closest('label') || target
+      target = target?.closest<HTMLElement>('[data-pref]') || target
       const details = target?.closest('details')
       if (details) details.open = true
+      const control = 'input:enabled,select:enabled,textarea:enabled,button:enabled:not(.setting-info),summary'
+      const focus = target?.matches(control)
+        ? target
+        : target?.querySelector<HTMLElement>(control) ?? target?.querySelector<HTMLElement>('.setting-info')
+      focus?.focus({ preventScroll: true })
     }
     const row = target || section
-    const top =
-      row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 5
-    scroller.scrollTo({ top, behavior: reduce || !smooth ? 'instant' : 'smooth' })
+    const preview = section.querySelector<HTMLElement>('.picture-preview, .desk-preview')
+    const inset =
+      preview &&
+      (preview.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      getComputedStyle(preview).position === 'sticky'
+        ? preview.offsetHeight + 8
+        : 0
+    const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    scroller.scrollTo({ top: top - inset - 5, behavior: reduce || !smooth ? 'instant' : 'smooth' })
     mark(index)
     if (word && !reduce)
       row.animate([{ backgroundColor: 'var(--selected)' }, { backgroundColor: 'transparent' }], {
         duration: 950
       })
   }
-  function go(i: number, index = 0, word?: string) {
+  function go(i: SettingsTab, index = 0, word?: string) {
     if (tab === i && !searching) {
       jump(index)
       return
@@ -183,7 +235,12 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
     }
     const target = pending.current
     pending.current = undefined
-    jump(target?.index ?? 0, target?.word, false)
+    const pref = sectionRequest?.current
+    if (sectionRequest) sectionRequest.current = undefined
+    const linked = pref && scroller
+      ? Array.from(scroller.children).findIndex((section) => section.querySelector('[data-pref="' + CSS.escape(pref) + '"]'))
+      : -1
+    jump(target?.index ?? Math.max(0, linked), target?.word, false)
     nav.current?.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' })
     return () => observer.disconnect()
   }, [tab, searching])
@@ -211,9 +268,10 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
           <Search size={16} />
           <input
             ref={field}
+            autoFocus={!!initialQuery}
             type="text"
             aria-label={cn('搜索设置', 'Search settings')}
-            placeholder={cn('搜索设置', 'Search settings')}
+            placeholder={cn('搜索设置', 'Search')}
             maxLength={80}
             value={query}
             onChange={(e) => {
@@ -259,9 +317,9 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
         </div>
         <nav ref={nav} aria-label={cn('设置分类', 'Settings categories')} className="sliding">
           <i className="slide-mark" aria-hidden="true" />
-          {headings.flatMap((title, i) => {
-            const Icon = icons[i],
-              group = groups.get(i)
+          {tabs.flatMap((i) => {
+            const Icon = settingsPages[i][0],
+              group = groups[i]
             return [
               group && (
                 <div key={'group' + i} className="pref-category">
@@ -270,12 +328,13 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
               ),
               <button
                 key={i}
+                data-page={i}
                 aria-current={!searching && tab === i ? 'page' : undefined}
                 className={tab === i ? 'chosen' : ''}
                 onClick={() => go(i)}
               >
                 <Icon size={17} aria-hidden />
-                {title}
+                {heading(i)}
               </button>
             ]
           })}
@@ -289,7 +348,7 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
             </h3>
             <div className="pref-results" ref={list}>
               {hits.map((hit, i) => {
-                const Icon = icons[hit.tab]
+                const Icon = settingsPages[hit.tab][0]
                 return (
                   <button
                     key={hit.tab + '-' + hit.index + '-' + hit.word}
@@ -301,7 +360,7 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
                     <span>
                       <strong>{hit.word || hit.title}</strong>
                       <small>
-                        {headings[hit.tab]}
+                        {heading(hit.tab)}
                         {hit.word && ' / ' + hit.title}
                       </small>
                     </span>
@@ -318,10 +377,10 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
           </>
         ) : (
           <>
-            <h3>{headings[tab]}</h3>
+            <h3>{heading(tab)}</h3>
             {pages[tab].length > 1 && (
               <div
-                className="pref-anchors"
+                className="pref-anchors section-tabs"
                 ref={anchors}
                 role="group"
                 aria-label={cn('页内导航', 'Jump to section')}
@@ -343,6 +402,7 @@ export function SettingsPanel({ pages, headings, tab, changeTab, en, reduce }: P
             )}
             <div
               className="pref-page"
+              data-page={tab}
               key={tab}
               ref={page}
               onScroll={(e) => {

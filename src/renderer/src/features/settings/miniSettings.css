@@ -1,0 +1,185 @@
+.pref-page[data-page='mini'] {
+  container: mini-settings / inline-size;
+}
+.mini-preview,
+.mini-docking {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(
+      ellipse at 15% 15%,
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      transparent 72%
+    ),
+    color-mix(in srgb, var(--base) 41%, transparent);
+}
+.mini-preview {
+  padding: 12px 16px 16px;
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, var(--fg) 9%, transparent) 0.75px, transparent 1px),
+    linear-gradient(117deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent);
+  background-size:
+    14px 14px,
+    cover;
+}
+.mini-preview-heading,
+.mini-preview-heading span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mini-preview-heading {
+  margin-bottom: 13px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.mini-preview-heading span + span {
+  margin-left: auto;
+  color: var(--accent);
+}
+.mini-preview-fit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 88px;
+  pointer-events: none;
+}
+.mini.mini-sample {
+  height: 88px;
+  flex: none;
+  border-radius: 14px;
+  box-shadow:
+    0 6px 15px #0002,
+    0 1px 4px #0001,
+    0 0 0 1px var(--line);
+}
+.mini-sample .mini-strip,
+.mini-sample .mini-strip * {
+  -webkit-app-region: no-drag;
+  animation: none;
+}
+.mini-sample .mini-strip .cover {
+  display: block;
+  object-fit: cover;
+}
+.mini-sample .btn {
+  display: grid;
+  place-items: center;
+}
+.mini-sample-time {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--control-edge);
+}
+.mini-sample-time div {
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.mini-sample-time div::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.mini-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 3px;
+}
+.mini-presets button {
+  min-height: 30px;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mini-presets button:hover {
+  background: var(--hover);
+}
+.mini-presets button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+  border-color: currentColor;
+  font-weight: 650;
+}
+.mini-docking {
+  display: flex;
+  align-items: center;
+  padding: 14px;
+  gap: 18px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.mini-docking p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.mini-screen {
+  flex: none;
+  position: relative;
+  width: 140px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  border: 2px solid var(--control-edge);
+  background:
+    linear-gradient(151deg, transparent 47%, var(--hover) 48%, transparent 80%),
+    linear-gradient(30deg, var(--selected), var(--hover));
+}
+.mini-screen div {
+  position: absolute;
+  height: 11px;
+  border-radius: 5px;
+  background: var(--accent);
+  box-shadow: 0 2px 4px #0002;
+}
+.mini-screen div::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-left: 5px solid var(--base);
+  border-right: 8px double var(--base);
+}
+.mini-anchor .segments {
+  width: min(100%, 340px);
+}
+.mini-anchor .segments button {
+  padding-inline: 2px;
+}
+.mini-reset {
+  margin: 4px 0 6px;
+}
+@container mini-settings (max-width: 420px) {
+  .mini-docking {
+    gap: 10px;
+    padding: 9px;
+  }
+  .mini-screen {
+    width: 100px;
+  }
+  .mini-presets button span {
+    display: none;
+  }
+  .mini-preview {
+    padding: 10px;
+  }
+  .mini-preview-heading {
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .mini-preview-fit {
+    min-height: 70px;
+  }
+}

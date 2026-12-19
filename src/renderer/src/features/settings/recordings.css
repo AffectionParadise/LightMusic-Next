@@ -28,7 +28,7 @@
 .dev-bar small,
 .dev-bar button,
 .dev-query,
-.dev-query > div,
+.dev-query > div:not(.segments),
 .dev-overlay header {
   display: flex;
   align-items: center;
@@ -95,11 +95,11 @@
 }
 .dev-query {
   display: grid;
-  grid-template-columns: minmax(120px, 1.7fr) minmax(95px, 1fr) minmax(95px, 1fr);
+  grid-template-columns: minmax(120px, 2fr) minmax(95px, 1fr);
   margin: 12px 0 8px;
 }
 .dev-recorder .dev-query select,
-.dev-recorder .dev-query > div,
+.dev-recorder .dev-query > div:not(.segments),
 .dev-monitor select {
   min-width: 0;
   border: 1px solid transparent;
@@ -112,12 +112,21 @@
   width: 100%;
   max-width: 100%;
 }
-.dev-query > div {
+.dev-query > div:not(.segments) {
   padding: 0 10px;
   color: var(--muted);
 }
-.dev-query > div:focus-within {
+.dev-query > div:not(.segments):focus-within {
   border-color: var(--accent);
+}
+.dev-query .segments {
+  width: 100%;
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.dev-query .segments button {
+  min-width: 0;
+  font-size: 12px;
 }
 .dev-query input {
   width: 100%;
@@ -323,8 +332,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
-  .dev-query > div {
-    grid-column: 1/-1;
+  .dev-query .segments button {
+    font-size: 11px;
   }
   .dev-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -40,6 +40,11 @@ ipcRenderer.on('diagnostic-heap', (_, id: number) => {
   ipcRenderer.send('diagnostic-heap', id, perf.memory?.usedJSHeapSize ?? null)
 })
 
+// Let Chromium paint the resized mini surface before the native clip opens.
+ipcRenderer.on('mini-frame', (_, id: number) => {
+  requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('mini-frame', id)))
+})
+
 function listen<T>(name: string, fn: (v: T) => void) {
   const handler = (_: unknown, v: T) => fn(v)
   ipcRenderer.on(name, handler)
@@ -83,6 +88,7 @@ const bridge: Bridge = {
   onMiniLayout: (cb) => listen('mini-layout', cb),
   onDeskSide: (cb) => listen('desk-side', cb),
   onCloseRequest: (cb) => listen('close-request', cb),
+  onCommandShortcut: (cb) => listen('command-shortcut', cb),
   onTool: (cb) => listen('track-tool', cb),
   onPlayerOffset: (cb) => listen('player-offset', cb),
   sheets: (id, sheet) => ipcRenderer.invoke('sheets', id, sheet),
@@ -95,7 +101,10 @@ const bridge: Bridge = {
   cancelSources: (token) => ipcRenderer.send('cancel-sources', token),
   captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
+  exportV4a: (options) => ipcRenderer.invoke('export-v4a', options),
+  deviceEffects: (request) => ipcRenderer.invoke('device-effects', request),
   ddcLibrary: (request) => ipcRenderer.invoke('ddc-library', request),
+  integration: (action) => ipcRenderer.invoke('integration', action),
   recording: (kind, action, after) => ipcRenderer.invoke('developer-recording', kind, action, after),
   developerInfo: () => ipcRenderer.invoke('developer-info'),
   openDeveloperTools: () => ipcRenderer.invoke('open-developer-tools'),
@@ -129,6 +138,10 @@ const bridge: Bridge = {
   cancelPlaylistInfo: (source, id) => ipcRenderer.send('cancel-playlist-info', source, id),
   discover: (...args) => ipcRenderer.invoke('discover', ...args),
   search: (...args) => ipcRenderer.invoke('search', ...args),
+  guideImport: (source) => ipcRenderer.invoke(
+    'guide-import',
+    Array.isArray(source) ? source.map((file) => webUtils.getPathForFile(file)) : source
+  ),
   drop: (files, list) =>
     ipcRenderer.invoke(
       'drop',

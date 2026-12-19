@@ -8,7 +8,7 @@ import { recommendationParam } from '../../../shared/recommendations'
 import { type SubPage } from '../../../shared/profiles'
 import { z } from 'zod'
 import { remoteTrack, field, rowsOf, obj, clean } from '../../providers'
-import { decode } from './search'
+import { decode, enrich } from './search'
 import type { Entity } from '../../../shared/model'
 import { type BrowseKind as Kind, cataloguePageSize } from '../../../shared/catalogue'
 import { resultCount, playlistPage, metadata, type Results as Result } from '../../catalogue/catalogue'
@@ -133,6 +133,8 @@ async function netEase(
     const data = await ncSearch(term, 1006, page, signal)
     const entries = rows.parse(data.songs || [])
     const result = songs(entries)
+    await enrich(result.songs, signal, true)
+    signal.throwIfAborted()
     // decode discards malformed records. Join by service ID, never by position.
     const byId = new Map(entries.map((row) => [String(row.id), row.lyrics]))
     const lyricHits: NonNullable<Result['lyricHits']> = {}

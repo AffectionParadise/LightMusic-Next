@@ -96,12 +96,33 @@ try {
       if (u.pathname.endsWith('/user/playlist'))
         return ok({ more: false, playlist: [{ id: 21, name: '来自评论用户的歌单', trackCount: 12 }] })
       if (u.hostname === 'kbangserver.kuwo.cn')
-        return ok({ musiclist: [{ id: 7291, name: '暮色中的鼓点', artist: '青空' }] })
-      if (u.hostname === 'comment.kuwo.cn')
+        return ok({
+          musiclist: ['暮色中的鼓点', '零条', '正好上限', '超过上限', '无总数', '暂时失败'].map((name, i) => ({
+            id: 7291 + i,
+            name,
+            artist: '青空'
+          }))
+        })
+      if (u.hostname === 'comment.kuwo.cn') {
+        const sid = Number(u.searchParams.get('sid'))
+        globalThis.lastCommentId = sid
+        if (sid === 7296) throw Error('Comments unavailable')
+        if (sid === 7295) return ok({ rows: [{ u_name: '路人', msg: '没有总数' }] })
+        if (sid === 7294) {
+          const page = Number(u.searchParams.get('page'))
+          globalThis.pages.push(page)
+          if (page === 2) await globalThis.pageGate
+          const rows = Array.from({ length: 25 }, (_, i) => ({ u_name: '听众', msg: page + '-' + i }))
+          return ok({ total: 1000, rows })
+        }
+        if (sid >= 7292) return ok({ total: [0, 999][sid - 7292], rows: [] })
+        globalThis.commentCalls++
+        await globalThis.commentGate
         return ok({
           total: 1,
           rows: [{ u_id: 80, u_name: '小树', msg: '鼓点好听', like_num: 3, u_pic: image(2) }]
         })
+      }
       if (u.pathname === '/api/toplist')
         return ok({ list: [{ name: '测试榜单', id: 8, coverImgUrl: image(3) }] })
       if (u.pathname === '/api/mv/first') return ok({ data: videos })
@@ -149,6 +170,8 @@ try {
         const page = Number(params.get('pageNo')),
           hot = params.get('sortType') === '2'
         const cursor = hot ? 'normalHot#' + (page - 1) * 30 : page === 1 ? '0' : '1700000000111'
+        if (params.get('threadId') === 'A_PL_0_8')
+          return ok({ data: { comments: [], totalCount: 2360, hasMore: false } })
         if (params.get('cursor') !== cursor || params.get('threadId') !== 'R_SO_4_9001')
           throw Error('wrong cursor')
         return ok({
@@ -210,8 +233,27 @@ try {
     }
   }, images)
   const click = (name, area = w) => area.getByRole('button', { name, exact: true }).first().click()
+  const menuCount = async (label, text) => {
+    const item = w.getByRole('menuitem', { name: label, exact: true })
+    const value = item.locator('.comment-count')
+    await value.waitFor()
+    assert.equal(await value.textContent(), text)
+    assert.ok(
+      await item.evaluate((el) => {
+        const number = el.querySelector('.comment-count').getBoundingClientRect()
+        return (
+          el.querySelector('span').getBoundingClientRect().right <= number.left &&
+          number.right <= el.getBoundingClientRect().right &&
+          el.scrollWidth <= el.clientWidth
+        )
+      })
+    )
+  }
   await click('推荐')
   await w.getByText('测试榜单').first().waitFor()
+  await click('更多操作', w.locator('.tile').first())
+  await menuCount('查看评论', '999+')
+  await w.keyboard.press('Escape')
   await click('收藏资源', w.locator('.tile').first())
   const chooseCategory = async (name) => {
     const button = w.getByRole('button', { name, exact: true }).first()
@@ -239,6 +281,7 @@ try {
   console.log('PASS artist, album and nested history')
   await click('收藏', w.locator('.resource-song').first())
   await click('更多操作', w.locator('.resource-song').first())
+  await menuCount('歌曲评论', '31')
   await w.getByRole('menuitem', { name: '歌曲评论' }).click()
   const panel = w.getByRole('dialog', { name: '评论' })
   await panel.getByText('新评1').waitFor()
@@ -419,6 +462,9 @@ try {
   assert.equal(await nav.locator('button').count(), 8)
   await w.locator('[data-track="晚风来信"]').waitFor()
   assert.equal(await w.locator('[data-track]').count(), 1)
+  await w.locator('[data-track="晚风来信"]').click({ button: 'right' })
+  await menuCount('歌曲评论', '31')
+  await w.keyboard.press('Escape')
   await click('MV', nav)
   await cards.first().waitFor()
   assert.equal(await cards.count(), 4)
@@ -477,8 +523,56 @@ try {
   await w.getByLabel('推荐音源', { exact: true }).selectOption('KW')
   await chooseCategory('新歌')
   await w.getByText('暮色中的鼓点').first().waitFor()
+  await app.evaluate(() => {
+    globalThis.pages = []
+    globalThis.pageGate = new Promise((resolve) => {
+      globalThis.finishPage = resolve
+    })
+  })
+  for (const [i, text] of ['0', '999', '999+', null, null].entries()) {
+    await click('更多操作', w.locator('.resource-song').nth(i + 1))
+    if (text !== null) {
+      await menuCount('歌曲评论', text)
+      if (text === '999+') {
+        await snap('comment-count')
+        const open = w.getByRole('menuitem', { name: '歌曲评论', exact: true })
+        await open.click()
+        await panel.locator('.lazy-tail[data-state=busy]').waitFor()
+        await w.keyboard.press('Escape')
+        await panel.waitFor({ state: 'detached' })
+        await click('更多操作', w.locator('.resource-song').nth(i + 1))
+        await open.click()
+        await panel.locator('.lazy-tail[data-state=busy]').waitFor()
+        await app.evaluate(() => globalThis.finishPage())
+        await panel.getByText('2-4', { exact: true }).waitFor({ state: 'attached' })
+        assert.deepEqual(await app.evaluate(() => globalThis.pages), [1, 2])
+      }
+    } else {
+      const item = w.getByRole('menuitem', { name: '歌曲评论', exact: true })
+      await item.waitFor()
+      await w.evaluate(() => window.light.initial())
+      assert.equal(await app.evaluate(() => globalThis.lastCommentId), 7292 + i)
+      assert.equal(await item.locator('.comment-count').count(), 0)
+      assert.ok(await item.isEnabled())
+    }
+    await w.keyboard.press('Escape')
+  }
+  console.log('PASS menu totals on cards and tracks, 0, 999, 999+, missing and failed counts')
+  await app.evaluate(() => {
+    globalThis.commentCalls = 0
+    globalThis.commentGate = new Promise((resolve) => {
+      globalThis.releaseComments = resolve
+    })
+  })
   await click('更多操作', w.locator('.resource-song').first())
-  await w.getByRole('menuitem', { name: '歌曲评论' }).click()
+  const pending = w.getByRole('menuitem', { name: '歌曲评论', exact: true })
+  await pending.waitFor()
+  assert.equal(await pending.locator('.comment-count').count(), 0)
+  await pending.click()
+  await panel.getByText('正在加载评论…').waitFor()
+  await app.evaluate(() => globalThis.releaseComments())
+  await panel.locator('.comment-toolbar').getByText('1', { exact: true }).waitFor()
+  assert.equal(await app.evaluate(() => globalThis.commentCalls), 1)
   await click('小树', panel)
   await panel.waitFor({ state: 'detached' })
   await w.locator('.playlist-name h2').filter({ hasText: '小树' }).waitFor()
@@ -493,6 +587,10 @@ try {
   await preview.waitFor({ state: 'detached' })
   await click('Back')
   await w.getByText('暮色中的鼓点').first().waitFor()
+  await click('更多操作', w.locator('.resource-song').first())
+  await menuCount('歌曲评论', '1')
+  assert.equal(await app.evaluate(() => globalThis.commentCalls), 1)
+  await w.keyboard.press('Escape')
   console.log('PASS Kuwo comment-only profile, avatar and Back at narrow width')
   assert.deepEqual(errors, [])
   console.log('PASS MV posters, selection, library favorite tabs, filtering, history and removal')

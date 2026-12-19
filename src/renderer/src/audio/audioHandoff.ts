@@ -1,3 +1,4 @@
+import { transitionCue } from './transitionCue'
 import { transitionDuration, transitionGains } from '../../../core/transition'
 import { attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
 import type { Bridge, Prefs } from '../../../shared/model'
@@ -27,7 +28,10 @@ export function audioHandoff(
   let pending = '',
     poll = 0,
     retire = 0
+  let endCue: (() => void) | undefined
   function release() {
+    endCue?.()
+    endCue = undefined
     clearTimeout(retire)
     retire = 0
     const el = spare.el
@@ -138,7 +142,8 @@ export function audioHandoff(
     prepared.requested = true
     return prepared.key
   }
-  function promote(from: number, key: string, mode: string, seconds: number, curve: string) {
+  function promote(from: number, key: string, prefs: Prefs, seconds: number) {
+    const { transition: mode, crossfadeCurve: curve } = prefs
     if (
       !prepared?.requested ||
       prepared.key !== key ||
@@ -176,6 +181,8 @@ export function audioHandoff(
     const prior = live
     live = spare
     spare = prior
+    // Include a five-second plan even when one scheduling tick elapsed before promotion.
+    if (overlap >= 5 && duration >= 4.9) endCue = transitionCue(duration, prefs)
     retire = window.setTimeout(release, (duration + preroll) * 1000 + 50)
     return live.el
   }

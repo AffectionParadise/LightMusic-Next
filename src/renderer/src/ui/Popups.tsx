@@ -90,12 +90,19 @@ export function Layer({
       easing: 'ease-in',
       fill: 'forwards'
     }
-    const fade = surface.animate([{ opacity: 0 }], timing)
+    // Capture both entry animations before starting the exit. Inheriting
+    // live opacity from popup-in would brighten a half-open queue again.
+    const fade = surface.animate([{ opacity: getComputedStyle(surface).opacity }, { opacity: 0 }], timing)
+    const target = panel || surface
+    const css = getComputedStyle(target)
+    const hold = panel ? { opacity: css.opacity } : {}
     const slide = fadeOnly
       ? undefined
-      : (panel || surface).animate(
+      : target.animate(
           [
+            { ...hold, translate: css.translate, scale: css.scale },
             {
+              ...hold,
               translate: comments ? '0 3px' : surface.matches('.queue-screen') ? '12px 4px' : '0 6px',
               scale: comments ? 1 : panel ? 0.985 : 1
             }
@@ -190,7 +197,7 @@ function watchSize(el: HTMLElement, place?: () => void) {
 }
 
 // The same focus boundary works for the modal dialogs and the temporary queue.
-export function useDialogFocus<T extends HTMLElement>(key: string) {
+export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: string) {
   const ref = useRef<T>(null)
   const closing = useLayerClosing()
   useLayoutEffect(() => {
@@ -224,8 +231,9 @@ export function useDialogFocus<T extends HTMLElement>(key: string) {
       document.removeEventListener('keydown', trap)
       for (const item of behind) item.inert = false
       if (last?.isConnected && !el.contains(last)) last.focus({ preventScroll: true })
+      else if (fallback) document.querySelector<HTMLElement>(fallback)?.focus({ preventScroll: true })
     }
-  }, [key, closing])
+  }, [key, closing, fallback])
   return ref
 }
 
@@ -246,7 +254,7 @@ function fadeMenu(el: HTMLElement) {
       { opacity, translate },
       { opacity: 0, translate: '0 ' + y + 'px' }
     ],
-    { duration: 130, easing: 'ease-out' }
+    { duration: 130, easing: 'ease-out', fill: 'forwards' }
   )
   anim.onfinish = anim.oncancel = () => copy.remove()
 }
@@ -474,7 +482,11 @@ export function Choice({
     >
       <Icon name={icon} />
       <span>{children}</span>
-      {toggle ? <i aria-hidden="true" className="menu-switch" /> : active && <Icon name="apply" cls="menu-check" />}
+      {toggle ? (
+        <i aria-hidden="true" className="menu-switch" />
+      ) : (
+        active && <Icon name="apply" cls="menu-check" />
+      )}
     </button>
   )
 }
@@ -540,7 +552,11 @@ export function Hints() {
       owner = null
     }
     function point(e: Event) {
-      const target = (e.target as Element).closest<HTMLElement>('[data-tip]')
+      const source = e.target as Element
+      // Options can inherit the select's hint. Keep both native pickers
+      // and custom menus clear while leaving aria-description intact.
+      if (source.closest('option, optgroup, select:open, .popup-menu')) return hide()
+      const target = source.closest<HTMLElement>('[data-tip]')
       if (target === owner) return
       hide()
       if (
@@ -556,7 +572,8 @@ export function Hints() {
             !target.isConnected ||
             !target.offsetWidth ||
             !target.dataset.tip ||
-            target.matches('[aria-expanded=true]')
+            target.matches('[aria-expanded=true]') ||
+            document.querySelector('select:open, .popup-menu')
           )
             return
           el.textContent = target.dataset.tip

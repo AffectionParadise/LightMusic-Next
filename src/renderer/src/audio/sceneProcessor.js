@@ -1,4 +1,4 @@
-// A stereo insert with a sample-identical dry path. State-variable filters
+// Return the difference from the direct stereo path. State-variable filters
 // keep the poles fixed while controls move, so gains can ramp without
 // interpolating unstable IIR coefficients. No per-sample allocations.
 class Band {
@@ -56,15 +56,23 @@ class ListeningStage extends AudioWorkletProcessor {
         [29, 47],
         [43, 79]
       ][p.space]
-      if (this.options && p.space !== this.options.space && this.mix > 0) {
-        this.fromA = this.tapA
-        this.fromB = this.tapB
-        this.transition = 1
-      }
-      this.tapA = Math.round((times[0] * sampleRate) / 1000)
-      this.tapB = Math.round((times[1] * sampleRate) / 1000)
+      this.nextA = Math.round((times[0] * sampleRate) / 1000)
+      this.nextB = Math.round((times[1] * sampleRate) / 1000)
+      if (!this.transition) this.moveTaps()
       this.options = p
     }
+  }
+  // Keep both read heads fixed throughout a crossfade. Several selections
+  // can arrive in one render block. Only the latest destination is pending.
+  moveTaps() {
+    if (this.tapA === this.nextA && this.tapB === this.nextB) return
+    if (this.mix > 0) {
+      this.fromA = this.tapA
+      this.fromB = this.tapB
+      this.transition = 1
+    }
+    this.tapA = this.nextA
+    this.tapB = this.nextB
   }
   reset() {
     this.pos = this.mix = this.fast = this.slow = this.power = this.bassPower = 0
@@ -88,11 +96,8 @@ class ListeningStage extends AudioWorkletProcessor {
       r = input[1] || l
     const left = output[0],
       right = output[1]
-    if (!this.options || (!this.active && this.mix === 0)) {
-      left.set(l)
-      right.set(r)
-      return true
-    }
+    // Web Audio clears output buffers before each call. Zero is exact bypass.
+    if (!this.options || (!this.active && this.mix === 0)) return true
     const p = this.options,
       ring = this.walls,
       size = ring.length
@@ -129,6 +134,7 @@ class ListeningStage extends AudioWorkletProcessor {
         rearA += this.transition * (ring[(this.pos + size - this.fromA) % size] - rearA)
         rearB += this.transition * (ring[(this.pos + size - this.fromB) % size] - rearB)
         this.transition = Math.max(0, this.transition - this.ramp)
+        if (!this.transition) this.moveTaps()
       }
       this.hall += (Number(p.space === 4) - this.hall) * smoothing
       this.cinema += (Number(p.space === 2) - this.cinema) * smoothing
@@ -147,8 +153,8 @@ class ListeningStage extends AudioWorkletProcessor {
       this.slow += this.slowTime * (level - this.slow)
       const attack = Math.min(1, Math.max(0, (this.fast - this.slow) / (this.slow + 0.03)))
       const gain = (1 + this.push * (0.1 + 0.36 * attack)) / (1 + this.push * 0.7 * this.slow)
-      left[i] = l[i] + this.mix * (this.peak(a * gain) - l[i])
-      right[i] = r[i] + this.mix * (this.peak(b * gain) - r[i])
+      left[i] = this.mix * (this.peak(a * gain) - l[i])
+      right[i] = this.mix * (this.peak(b * gain) - r[i])
     }
     if (!this.active && this.mix === 0) {
       this.reset()

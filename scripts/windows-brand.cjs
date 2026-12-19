@@ -1,10 +1,11 @@
 // electron-builder's Windows resource editor is disabled in the offline, unsigned build.
-const fs = require('node:fs')
-const { join } = require('node:path')
-const { NtExecutable, NtExecutableResource, Resource, Data } = require('resedit')
-const { version, productName } = require('../package.json')
-module.exports = async function afterPack({ electronPlatformName, appOutDir }) {
+module.exports = async function afterPack({ electronPlatformName, appOutDir, packager }) {
   if (electronPlatformName !== 'win32') return
+  const fs = await import('node:fs')
+  const { join } = await import('node:path')
+  const { NtExecutable, NtExecutableResource, Resource, Data } = await import('resedit')
+  // Use the effective metadata, including version overrides used by upgrade tests.
+  const { version, productName } = packager.appInfo
   const filename = productName + '.exe'
   const path = join(appOutDir, filename)
   const exe = NtExecutable.from(fs.readFileSync(path))

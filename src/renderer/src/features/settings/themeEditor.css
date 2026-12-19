@@ -36,7 +36,8 @@
   font-size: 16px;
   max-width: 100%;
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

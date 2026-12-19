@@ -41,8 +41,8 @@ export function ClosePrompt({
         kind: 'close',
         title,
         description: cn(
-          '可在「设置 → 常规 → 关闭主窗口」中更改。',
-          'Change this in Settings → General → On close.'
+          '可在「设置 → 桌面 → 窗口与托盘 → 关闭主窗口」中更改。',
+          'Change this in Settings → Desktop → Window & tray → On close.'
         ),
         confirm: choices.find((choice) => choice[0] === action)?.[2],
         danger: action === 'exit'

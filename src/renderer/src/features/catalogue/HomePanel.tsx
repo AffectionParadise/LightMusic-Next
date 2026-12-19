@@ -1,277 +1,488 @@
-import { Server as ActionServer, MonitorSpeaker as ActionMonitorSpeaker, BookMarked as ActionBookMarked, X as ActionX, Unplug as ActionUnplug, PlugZap as ActionPlugZap, KeyRound as ActionKeyRound, Plug as ActionPlug, Search as ActionSearch, RefreshCw as ActionRefreshCw, SkipBack as ActionSkipBack, Play as ActionPlay, SkipForward as ActionSkipForward, Square as ActionSquare, FileOutput as ActionFileOutput, FileInput as ActionFileInput, GitMerge as ActionGitMerge } from 'lucide-react'
+import { useState } from 'react'
+import {
+  ArrowRight,
+  BookMarked,
+  CheckCheck,
+  CircleCheck,
+  CloudOff,
+  Download,
+  FileInput,
+  FileOutput,
+  GitMerge,
+  House,
+  KeyRound,
+  LockKeyhole,
+  MonitorSpeaker,
+  Music2,
+  Plug,
+  PlugZap,
+  RefreshCw,
+  Search,
+  SearchX,
+  Server,
+  ShieldCheck,
+  Unplug,
+  X
+} from 'lucide-react'
+import type { Shared } from '../../App'
+import { Icon, type IconName } from '../../ui/Controls'
 import { LazyTail } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
-import { useState } from 'react'
-import { X, Download } from 'lucide-react'
-import { Btn, type Shared } from '../../App'
-import { useDialogFocus } from '../../ui/Popups'
 import { remoteKeys, type HomeCommand } from '../../../../shared/home'
+import { timestamp } from '../../../../shared/model'
+import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
+
+const stamp = (seconds?: number) => (seconds == null ? '—' : timestamp(seconds))
+const remoteActions = {
+  PreviousTrack: ['previous', '上一首', 'Previous'],
+  PlayPause: ['playPause', '播放或暂停', 'Play / pause'],
+  NextTrack: ['next', '下一首', 'Next'],
+  Stop: ['stopPlayback', '停止', 'Stop']
+} satisfies Record<(typeof remoteKeys)[number], [IconName, string, string]>
 
 export function HomePanel({ s, en, open, send }: Shared) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
-  const ref = useDialogFocus<HTMLElement>('home')
-  const [tab, set] = useState(0)
-  const [query, search] = useState(s.home?.query || '')
   const h = s.home
+  const [tab, choose] = useState(0)
+  const [query, search] = useState(h?.query || '')
+  const task = useMediaTask(en, h?.busy)
   if (!h) return null
-  const title = cn('家庭媒体库', 'Home library')
-  const act = (action: HomeCommand['action'], opts: Omit<HomeCommand, 'type' | 'action'> = {}) =>
-    send({ type: 'home', action, ...opts })
-  const close = () => open('')
-  const stamp = (n?: number) =>
-    n == null ? '—' : Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0')
-  return (
-    <div
-      className="backdrop playback-tools-layer"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close()
+  const act = (
+    action: HomeCommand['action'],
+    opts: Omit<HomeCommand, 'type' | 'action'> = {},
+    status = cn('处理中…', 'Working…')
+  ) => task.run({ type: 'home', action, ...opts }, status)
+  const refresh = () => act('sessions', {}, cn('正在查找设备…', 'Finding devices…'))
+  const connect = cn('正在连接服务器…', 'Connecting…')
+  const browse = (value: string) => act('browse', { value: value.trim() }, cn('正在搜索…', 'Searching…'))
+  const forget = h.saved && (
+    <button
+      type="button"
+      className="hub-action quiet"
+      disabled={task.busy}
+      onClick={async () => {
+        const answer = await askUser({
+          kind: 'settings',
+          title: cn('清除保存的凭证？', 'Forget saved credentials?'),
+          description: cn(
+            '将断开当前连接，并清除保存的凭证。下次连接时需要重新输入用户令牌。',
+            'This disconnects the server and removes the saved credentials. You will need the token to reconnect.'
+          ),
+          danger: true,
+          confirm: cn('清除凭证', 'Forget credentials')
+        })
+        if (answer === 'confirm') {
+          search('')
+          void act('forget')
+        }
       }}
     >
-      <section
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        tabIndex={-1}
-        aria-label={title}
-        className="dialog playback-tools"
-      >
-        <div className="row">
-          <h2>{title}</h2>
-          <div className="grow" />
-          <Btn title={cn('关闭', 'Close')} click={close}>
-            <X />
-          </Btn>
-        </div>
-        <nav>
-          {['Jellyfin', cn('遥控设备', 'Remote'), cn('进度与书签', 'Progress & bookmarks')].map((v, i) => (
-            <button
-              key={i}
-              aria-pressed={tab === i}
-              onClick={() => {
-                set(i)
-                if (i === 1 && h.host) act('sessions')
-              }}
-            >{[<ActionServer key="0" size={15} aria-hidden="true" className="action-symbol" />,<ActionMonitorSpeaker key="1" size={15} aria-hidden="true" className="action-symbol" />,<ActionBookMarked key="2" size={15} aria-hidden="true" className="action-symbol" />][i]}
-              {v}
-            </button>
-          ))}
-        </nav>
-        <div className="body tool-body scroll">
-          {h.busy && (
-            <button onClick={() => act('cancel')}><ActionX size={15} aria-hidden="true" className="action-symbol" />{cn('处理中，点击取消', 'Working · Cancel')}</button>
+      <KeyRound />
+      {cn('清除保存的凭证', 'Forget credentials')}
+    </button>
+  )
+  return (
+    <MediaDialog
+      en={en}
+      title={cn('家庭媒体库', 'Home library')}
+      icon={House}
+      close={() => open('')}
+      choices={[
+        [Server, 'Jellyfin'],
+        [MonitorSpeaker, cn('遥控设备', 'Remote')],
+        [BookMarked, cn('进度与书签', 'Progress & bookmarks')]
+      ]}
+      active={tab}
+      choose={(index) => {
+        choose(index)
+        if (index === 1 && h.host) void refresh()
+      }}
+      task={task}
+      cancel={() => send({ type: 'home', action: 'cancel' })}
+    >
+      {tab === 0 && !h.host && (
+        <MediaIntro
+          home
+          caption={cn('你的私人曲库', 'Your private library')}
+          icon={Music2}
+          hint={cn(
+            '浏览家里的音乐，保存到本地，或遥控自己的播放设备。',
+            'Browse music, save tracks locally and control your own devices.'
           )}
-          {tab !== 2 && (
-            <div className="media-actions">
-              {h.host ? (
-                <>
-                  <b>{h.host}</b>
-                  <button disabled={h.busy} onClick={() => act('disconnect')}><ActionUnplug size={15} aria-hidden="true" className="action-symbol" />
-                    {cn('断开', 'Disconnect')}
-                  </button>
-                </>
-              ) : (
-                h.saved && (
-                  <button disabled={h.busy} onClick={() => act('reconnect')}><ActionPlugZap size={15} aria-hidden="true" className="action-symbol" />
-                    {cn('连接已保存的服务器', 'Reconnect')}
-                  </button>
-                )
-              )}
-              {h.saved && (
-                <button disabled={h.busy} onClick={async () => {
-                  const answer = await askUser({
-                    kind: 'settings',
-                    title: cn('清除保存的凭证？', 'Forget saved credentials?'),
-                    description: cn('下次连接服务器时需要重新输入访问令牌。', 'You will need the access token to reconnect.'),
-                    danger: true,
-                    confirm: cn('清除凭证', 'Forget credentials')
-                  })
-                  if (answer === 'confirm') act('forget')
-                }}><ActionKeyRound size={15} aria-hidden="true" className="action-symbol" />
-                  {cn('清除保存的凭证', 'Forget credentials')}
-                </button>
-              )}
+        >
+          <h3>{cn('连接 Jellyfin', 'Connect to Jellyfin')}</h3>
+          <p>
+            {cn(
+              '仅连接你信任的 HTTPS 服务器，使用本人的用户令牌。',
+              'Use your own token with a trusted HTTPS server.'
+            )}
+          </p>
+          {h.saved && (
+            <div className="hub-buttons">
+              <button
+                className="hub-action"
+                disabled={task.busy}
+                onClick={() => void act('reconnect', {}, connect)}
+              >
+                <PlugZap />
+                {cn('连接已保存的服务器', 'Reconnect')}
+              </button>
+              {forget}
             </div>
           )}
-          {tab === 0 && !h.host && (
-            <>
-              <p>
-                {cn(
-                  '仅连接你信任的 HTTPS 服务，使用本人的 Jellyfin 用户令牌。默认退出即清除，可选由系统密钥库保护。',
-                  'Use your own user token with a trusted HTTPS server. Credentials are session-only unless saved with OS protection.'
-                )}
-              </p>
-              <form
-                className="tool-body"
-                autoComplete="off"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const form = new FormData(e.currentTarget)
-                  act('connect', {
-                    address: String(form.get('url')).trim(),
-                    token: String(form.get('token')).trim(),
-                    save: form.has('save')
-                  })
-                  e.currentTarget.reset()
-                  search('')
-                }}
-              >
+          <form
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (task.busy) return
+              const form = new FormData(e.currentTarget)
+              void act(
+                'connect',
+                {
+                  address: String(form.get('url')).trim(),
+                  token: String(form.get('token')).trim(),
+                  save: form.has('save')
+                },
+                connect
+              )
+              const token = e.currentTarget.elements.namedItem('token')
+              if (token instanceof HTMLInputElement) token.value = ''
+              search('')
+            }}
+          >
+            <label className="hub-field">
+              {cn('服务器地址', 'Server address')}
+              <span className="hub-input">
+                <Server aria-hidden="true" />
                 <input
                   required
                   type="url"
                   name="url"
                   maxLength={2048}
+                  disabled={task.busy}
+                  onChange={task.clear}
                   placeholder="https://jellyfin.example.org"
                   aria-label={cn('服务器地址', 'Server address')}
                 />
+              </span>
+            </label>
+            <label className="hub-field">
+              {cn('用户令牌', 'User token')}
+              <span className="hub-input">
+                <LockKeyhole aria-hidden="true" />
                 <input
                   required
                   type="password"
                   name="token"
                   autoComplete="off"
                   maxLength={512}
-                  placeholder={cn('用户令牌', 'User token')}
+                  disabled={task.busy}
+                  onChange={task.clear}
+                  placeholder={cn('输入 Jellyfin 用户令牌', 'Enter your Jellyfin token')}
                   aria-label={cn('用户令牌', 'User token')}
                 />
-                <label>
-                  <input type="checkbox" name="save" />{' '}
-                  {cn(
-                    '记住连接，替换之前保存的凭证',
-                    'Remember this connection, replacing saved credentials'
-                  )}
-                </label>
-                <button disabled={h.busy}><ActionPlug size={15} aria-hidden="true" className="action-symbol" />{cn('连接服务器', 'Connect')}</button>
-              </form>
-            </>
-          )}
-          {tab === 0 && h.host && (
-            <>
-              <form
-                className="media-actions"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  act('browse', { value: query })
-                }}
-              >
-                <input
-                  aria-label={cn('搜索家庭媒体库', 'Search home library')}
-                  maxLength={240}
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                />
-                <button disabled={h.busy}><ActionSearch size={15} aria-hidden="true" className="action-symbol" />{cn('搜索', 'Search')}</button>
-              </form>
+              </span>
+            </label>
+            <label className="hub-remember">
+              <input type="checkbox" name="save" disabled={task.busy} />
+              {h.saved
+                ? cn('记住连接，替换已保存的凭证', 'Remember and replace saved credentials')
+                : cn('使用系统密钥库记住连接', 'Remember with system secure storage')}
+            </label>
+            <button disabled={task.busy} className="hub-action strong" type="submit">
+              <Plug />
+              {cn('连接服务器', 'Connect')}
+            </button>
+          </form>
+        </MediaIntro>
+      )}
+      {tab === 0 && h.host && (
+        <div className="hub-browser">
+          <div className="hub-bar hub-server">
+            <span className="hub-badge">
+              <Server />
+            </span>
+            <div className="hub-copy">
+              <h3 className="hub-line" title={h.host}>
+                {h.host}
+              </h3>
               <p>
-                {cn(
-                  '按服务器下载权限保存到本地音乐。单个音频上限 512 MiB。',
-                  'Download permitted audio to Local Music. Limit 512 MiB per file.'
-                )}
+                <CircleCheck size={14} />
+                {cn('已连接', 'Connected')} · Jellyfin
               </p>
-              {!h.items.length && <p>{cn('没有找到音频', 'No audio found')}</p>}
-              {h.items.map((item) => (
-                <div className="media-actions" key={item.id}>
-                  <div className="grow">
-                    <b>{item.title}</b>
-                    <p>{[item.artist, item.album].filter(Boolean).join(' · ')}</p>
-                  </div>
+            </div>
+            {forget}
+            <button
+              className="hub-action"
+              disabled={task.busy}
+              onClick={() => {
+                search('')
+                void act('disconnect')
+              }}
+            >
+              <Unplug />
+              {cn('断开', 'Disconnect')}
+            </button>
+          </div>
+          <form
+            className="hub-bar"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void browse(query)
+            }}
+          >
+            <MediaSearch
+              en={en}
+              label={cn('搜索家庭媒体库', 'Search home library')}
+              value={query}
+              edit={search}
+              reset={() => {
+                if (h.query) void browse('')
+              }}
+            />
+            <button disabled={task.busy} className="hub-action strong">
+              <Search />
+              {cn('搜索', 'Search')}
+            </button>
+          </form>
+          <div className="hub-summary">
+            <b>{cn('已加载 ' + h.items.length + ' 首', h.items.length + ' tracks loaded')}</b>
+            <span>
+              {cn('仅限允许下载的音频，单个文件最大 512 MiB', 'Permitted audio only, up to 512 MiB each')}
+            </span>
+          </div>
+          <div className="hub-tracks tool-body scroll" key={JSON.stringify([h.host, h.query])}>
+            {!h.items.length && (
+              <MediaEmpty icon={SearchX} title={cn('没有找到音频', 'No audio found')}>
+                {h.query && (
                   <button
-                    disabled={h.busy || !item.download}
-                    onClick={() => act('download', { value: item.id })}
+                    className="hub-action"
+                    disabled={task.busy}
+                    onClick={() => {
+                      search('')
+                      void browse('')
+                    }}
                   >
-                    <Download size={16} />
-                    {cn('保存到本地', 'Save locally')}
+                    {cn('查看全部', 'Show all')}
                   </button>
-                </div>
-              ))}
-              {h.more && (
-                <LazyTail
-                  key={JSON.stringify([h.host, h.query, h.page])}
-                  en={en}
-                  auto={!h.busy}
-                  load={async () => {
-                    if (h.busy) return
-                    const error = await window.light.send({
-                      type: 'home',
-                      action: 'browse',
-                      value: h.query,
-                      page: h.page + 1
-                    })
-                    if (error) throw Error(error)
-                  }}
-                />
-              )}
-            </>
-          )}
-          {tab === 1 && (
-            <>
-              <p>
-                {cn(
-                  '只列出当前账户可遥控的本人设备。操作会直接影响该设备的播放。',
-                  'Control your own active devices. Commands affect playback on the selected device.'
                 )}
-              </p>
-              <button disabled={!h.host || h.busy} onClick={() => act('sessions')}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />
-                {h.host
-                  ? cn('刷新设备', 'Refresh devices')
-                  : cn('请先连接 Jellyfin', 'Connect to Jellyfin first')}
-              </button>
-              {h.sessions.map((device) => (
-                <div key={device.id}>
-                  <p>
-                    {device.device} · {device.title}
+              </MediaEmpty>
+            )}
+            {h.items.map((item) => (
+              <div className="hub-entry" key={item.id}>
+                <span className="hub-badge">
+                  <Music2 />
+                </span>
+                <div className="hub-copy">
+                  <b title={item.title}>{item.title || cn('未命名音频', 'Untitled audio')}</b>
+                  <p className="hub-line">
+                    {[
+                      !item.download && cn('服务器不允许下载', 'Download unavailable'),
+                      item.artist,
+                      item.album
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
-                  <div className="media-actions">
-                    {remoteKeys.map((key, i) => (
-                      <button
-                        disabled={h.busy}
-                        key={key}
-                        onClick={() => act('remote', { value: device.id, key })}
-                      >{[<ActionSkipBack key="0" size={15} aria-hidden="true" className="action-symbol" />,<ActionPlay key="1" size={15} aria-hidden="true" className="action-symbol" />,<ActionSkipForward key="2" size={15} aria-hidden="true" className="action-symbol" />,<ActionSquare key="3" size={15} aria-hidden="true" className="action-symbol" />][i]}
-                        {en
-                          ? ['Previous', 'Play / pause', 'Next', 'Stop'][i]
-                          : ['上一首', '播放或暂停', '下一首', '停止'][i]}
-                      </button>
-                    ))}
-                  </div>
                 </div>
-              ))}
-            </>
-          )}
-          {tab === 2 && (
-            <>
+                <button
+                  className="hub-action"
+                  disabled={task.busy || !item.download}
+                  title={
+                    item.download
+                      ? cn('保存到本地音乐', 'Save to Local Music')
+                      : cn('服务器不允许下载', 'Download unavailable')
+                  }
+                  onClick={() => {
+                    task.clear()
+                    send({ type: 'home', action: 'download', value: item.id })
+                  }}
+                >
+                  {item.download ? <Download /> : <LockKeyhole />}
+                  {cn('保存到本地', 'Save locally')}
+                </button>
+              </div>
+            ))}
+            {h.more && (
+              <LazyTail
+                key={JSON.stringify([h.host, h.query, h.page])}
+                en={en}
+                auto={!task.busy}
+                load={async () => {
+                  if (task.busy) return
+                  const error = await window.light.send({
+                    type: 'home',
+                    action: 'browse',
+                    value: h.query,
+                    page: h.page + 1
+                  })
+                  if (error) throw Error(error)
+                }}
+              />
+            )}
+          </div>
+        </div>
+      )}
+      {tab === 1 && !h.host && (
+        <MediaEmpty icon={CloudOff} title={cn('尚未连接服务器', 'Server disconnected')}>
+          <p>
+            {cn(
+              '连接 Jellyfin 后，即可遥控当前账户下的设备。',
+              'Connect to Jellyfin to control your devices.'
+            )}
+          </p>
+          <button className="hub-action strong" onClick={() => choose(0)}>
+            <Plug />
+            {cn('前往连接', 'Go to connection')}
+          </button>
+        </MediaEmpty>
+      )}
+      {tab === 1 && h.host && (
+        <div className="hub-page scroll">
+          <div className="hub-bar">
+            <div className="hub-copy">
+              <h3>{cn('我的设备', 'My devices')}</h3>
               <p>
                 {cn(
-                  '将进度文件带到另一台设备，预览后按曲目合并。文件含书签文字和播放进度，请妥善保存。仅匹配唯一指纹或同一来源编号。',
-                  'Transfer the file yourself. It contains bookmark text and progress. Only unique file fingerprints or matching provider IDs qualify.'
+                  '仅显示本人可遥控的设备。操作会直接改变对应设备的播放。',
+                  'Controls affect playback on the selected device on your account.'
                 )}
               </p>
-              <div className="media-actions">
-                <button disabled={h.busy} onClick={() => act('export')}><ActionFileOutput size={15} aria-hidden="true" className="action-symbol" />
-                  {cn('导出进度', 'Export progress')}
-                </button>
-                <button disabled={h.busy} onClick={() => act('preview')}><ActionFileInput size={15} aria-hidden="true" className="action-symbol" />
-                  {cn('预览导入', 'Preview import')}
-                </button>
-                {h.preview && <button onClick={() => act('dismiss')}><ActionX size={15} aria-hidden="true" className="action-symbol" />{cn('关闭预览', 'Dismiss')}</button>}
+            </div>
+            <button className="hub-action" disabled={task.busy} onClick={() => void refresh()}>
+              <RefreshCw />
+              {cn('刷新设备', 'Refresh devices')}
+            </button>
+          </div>
+          {!h.sessions.length && !task.busy && !task.error && (
+            <MediaEmpty icon={MonitorSpeaker} title={cn('暂无可遥控的设备', 'No controllable devices')}>
+              <p>
+                {cn(
+                  '在其他设备上打开 Jellyfin 客户端，然后刷新设备。',
+                  'Open Jellyfin on another device, then refresh.'
+                )}
+              </p>
+            </MediaEmpty>
+          )}
+          {h.sessions.map((device) => (
+            <div className="hub-device" key={device.id} role="group" aria-label={device.device}>
+              <div className="hub-bar">
+                <span className="hub-badge">
+                  <MonitorSpeaker />
+                </span>
+                <div className="hub-copy">
+                  <b>{device.device}</b>
+                  <p>{device.title || cn('当前没有播放内容', 'Nothing playing')}</p>
+                </div>
               </div>
-              {h.preview && !h.preview.length && <p>{cn('没有待合并的差异', 'No pending changes')}</p>}
-              {h.preview?.map((p) => (
-                <div key={p.key} className="media-actions">
-                  <div className="grow">
-                    <b>{p.title}</b>
+              <div className="hub-buttons">
+                {remoteKeys.map((key) => {
+                  const [icon, zh, english] = remoteActions[key]
+                  return (
+                    <button
+                      disabled={task.busy}
+                      key={key}
+                      className={'hub-action' + (key === 'PlayPause' ? ' strong' : '')}
+                      onClick={() => void act('remote', { value: device.id, key })}
+                    >
+                      <Icon name={icon} size={16} />
+                      {cn(zh, english)}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {tab === 2 && (
+        <div className="hub-page scroll">
+          <h3>{cn('跨设备传递进度', 'Transfer listening progress')}</h3>
+          <p>
+            {cn(
+              '在原设备导出文件，带到另一台设备预览，再逐首合并。无需连接 Jellyfin。',
+              'Export a file on one device, then preview and merge each track on another. No Jellyfin connection needed.'
+            )}
+          </p>
+          <div className="hub-transfer">
+            <button
+              aria-label={cn('导出进度', 'Export progress')}
+              disabled={task.busy}
+              onClick={() => void act('export')}
+            >
+              <FileOutput />
+              <b>{cn('导出进度', 'Export progress')}</b>
+              <span>
+                {cn(
+                  '将播放进度和书签文字保存为文件，请妥善保管。',
+                  'Save progress and bookmark text to a file. Keep it private.'
+                )}
+              </span>
+            </button>
+            <button
+              aria-label={cn('预览导入', 'Preview import')}
+              disabled={task.busy}
+              onClick={() => void act('preview')}
+            >
+              <FileInput />
+              <b>{cn('预览导入', 'Preview import')}</b>
+              <span>
+                {cn(
+                  '仅匹配唯一文件指纹或相同来源编号的曲目。',
+                  'Match by unique fingerprint or the same provider ID.'
+                )}
+              </span>
+            </button>
+          </div>
+          {h.preview && (
+            <>
+              <div className="hub-bar">
+                <b className="hub-copy">
+                  {cn('待合并', 'Pending')} · {h.preview.length}
+                </b>
+                <button
+                  className="hub-action quiet"
+                  disabled={task.busy}
+                  onClick={() => void act('dismiss')}
+                >
+                  <X />
+                  {cn('关闭预览', 'Dismiss')}
+                </button>
+              </div>
+              {!h.preview.length && (
+                <MediaEmpty icon={CheckCheck} title={cn('没有待合并的差异', 'No pending changes')} />
+              )}
+              {h.preview.map((item) => (
+                <div className="hub-entry" key={item.key}>
+                  <div className="hub-copy">
+                    <b>{item.title}</b>
                     <p>
-                      {stamp(p.current)} → {stamp(p.position)} · {cn('书签', 'Marks')} {p.localMarks} →{' '}
-                      {p.marks}
+                      {cn('进度', 'Progress')} {stamp(item.current)} <ArrowRight size={14} />{' '}
+                      {stamp(item.position)}
+                      {' · '}
+                      {cn('书签', 'Bookmarks')} {item.localMarks} <ArrowRight size={14} /> {item.marks}
                     </p>
                   </div>
-                  <button disabled={h.busy} onClick={() => act('merge', { value: p.key })}><ActionGitMerge size={15} aria-hidden="true" className="action-symbol" />
+                  <button
+                    className="hub-action"
+                    disabled={task.busy}
+                    onClick={() => void act('merge', { value: item.key })}
+                  >
+                    <GitMerge />
                     {cn('采用进度并合并书签', 'Apply and merge')}
                   </button>
                 </div>
               ))}
             </>
           )}
+          {!h.preview && (
+            <p className="hub-help">
+              <ShieldCheck size={16} />
+              {cn('确认合并前，本地进度和书签不会改变。', 'Nothing changes until you confirm a merge.')}
+            </p>
+          )}
         </div>
-      </section>
-    </div>
+      )}
+    </MediaDialog>
   )
 }

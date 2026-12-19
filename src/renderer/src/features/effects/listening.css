@@ -111,10 +111,10 @@
 .listen-grid button:first-child {
   background: var(--well);
 }
-.listen-grid button > svg:first-child {
+.listen-grid button > :is(svg, .control-icon):first-child {
   color: oklch(47% 0.14 var(--h));
 }
-.dark .listen-grid button > svg:first-child {
+.dark .listen-grid button > :is(svg, .control-icon):first-child {
   color: oklch(81% 0.115 var(--h));
 }
 .listen-grid button > svg:last-child {
@@ -137,7 +137,7 @@
   justify-content: flex-start;
   text-align: start;
 }
-.listen-list button > svg {
+.listen-list button > :is(svg, .control-icon) {
   flex: none;
   color: var(--signal);
 }
@@ -267,8 +267,10 @@
     font-size: 13px;
     gap: 4px;
   }
-  .effects .studio-tabs button:not([aria-pressed='true']) > :is(.control-icon, svg) {
-    display: none;
+  /* A selection change must not move neighboring tabs or wrap the row. */
+  .effects .studio-tabs button > :is(.control-icon, svg) {
+    width: 15px;
+    height: 15px;
   }
   .listen-grid {
     grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));

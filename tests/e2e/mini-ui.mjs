@@ -72,6 +72,133 @@ async function checkPlayerSwitch(app, w, player, send, read) {
   await w.evaluate(() => window.watchOffset.disconnect())
   await app.evaluate(() => clearInterval(globalThis.recordPlayer))
 }
+async function checkMiniPlayback(w, mini, send, read) {
+  const { session, time, prefs } = await read()
+  const set = (patch) => send({ type: 'settings', patch })
+  await set({ miniLyric: true, backgroundThrottling: true, powerSave: false, followSystemMotion: false })
+  await send({ type: 'seek', session, time: 4.1 })
+  await send({ type: 'toggle' })
+  await mini.waitForFunction(
+    () => Number(document.querySelector('.mini-strip .seek-rail input')?.value) > 4.3
+  )
+  await w.evaluate(() => {
+    window.hiddenUpdates = 0
+    window.hiddenObserver = new MutationObserver(() => window.hiddenUpdates++)
+    window.hiddenObserver.observe(document.querySelector('#audio-system'), {
+      attributeFilter: ['data-clock']
+    })
+  })
+  const perf = await mini.evaluate(async () => {
+    const rail = document.querySelector('.mini-strip .seek-rail')
+    let ticks = 0,
+      bins = 0,
+      frames = 0,
+      moves = 0,
+      backwards = 0
+    const stop = window.light.onClock((c) => {
+      ticks++
+      bins += c.bins.length
+    })
+    const start = performance.now()
+    const position = () => Number(rail.style.getPropertyValue('--value'))
+    const first = position()
+    let last = first
+    const open = setTimeout(() => window.light.send({ type: 'miniMenu', panel: 'queue' }), 250)
+    const close = setTimeout(() => window.light.send({ type: 'miniMenu', panel: null }), 940)
+    await new Promise((resolve) => {
+      function frame() {
+        const value = position()
+        frames++
+        if (value > last) moves++
+        if (value < last) backwards++
+        last = value
+        if (performance.now() - start < 1600) requestAnimationFrame(frame)
+        else resolve()
+      }
+      requestAnimationFrame(frame)
+    })
+    clearTimeout(open)
+    clearTimeout(close)
+    stop()
+    return {
+      ticks,
+      bins,
+      frames,
+      moves,
+      backwards,
+      elapsed: performance.now() - start,
+      advance: (last - first) * Number(rail.querySelector('input').max)
+    }
+  })
+  const hidden = await w.evaluate(() => {
+    window.hiddenObserver.disconnect()
+    return window.hiddenUpdates
+  })
+  console.log('Mini playback samples', perf, 'hidden main clock updates', hidden)
+  assert.equal(hidden, 0)
+  assert.equal(perf.bins, 0)
+  assert.equal(perf.backwards, 0)
+  assert.ok(
+    perf.advance > 1 && perf.ticks > 15,
+    'Playback did not advance while the main player was hidden'
+  )
+  // Compare visible steps to the actual display cadence, not a fixed hardware FPS.
+  assert.ok(
+    perf.moves >= Math.min(perf.frames * 0.6, perf.ticks * 1.35),
+    'Progress is stepping at the media clock rate'
+  )
+  await send({ type: 'toggle' })
+  const slider = mini.locator('.mini-strip .seek-rail input')
+  await send({ type: 'seek', session, time: 14.3 })
+  await mini.waitForFunction(
+    () => Math.abs(Number(document.querySelector('.mini-strip .seek-rail input')?.value) - 14.3) < 0.02
+  )
+  await mini.locator('.mini-lyric').filter({ hasText: '星光沿着指尖流动' }).waitFor()
+  await mini.waitForTimeout(180)
+  assert.ok(Math.abs(Number(await slider.inputValue()) - 14.3) < 0.02, 'Paused progress drifted')
+  await slider.press('ArrowRight')
+  const target = Math.min(60, 14.3 + prefs.seekStep)
+  await mini.waitForFunction(async (expected) =>
+    Math.abs((await window.light.initial()).time - expected) < 0.05, target)
+  const dockY = await mini.evaluate(() => screenY)
+  await send({ type: 'main' })
+  await w.waitForFunction((expected) =>
+    Math.abs(Number(document.getElementById('audio-system').dataset.clock) - expected) < 0.05, target)
+  await send({ type: 'mini' })
+  await mini.locator('.mini-strip').waitFor()
+  // The strip stays mounted during a switch. Wait for the window to return
+  // to its dock before measuring the drawer's screen coordinates.
+  await mini.waitForFunction((y) => screenY === y, dockY)
+  await send({ type: 'seek', session, time })
+  await set({
+    miniLyric: prefs.miniLyric,
+    backgroundThrottling: prefs.backgroundThrottling,
+    powerSave: prefs.powerSave,
+    followSystemMotion: prefs.followSystemMotion
+  })
+}
+
+// Renderer frames exclude Windows' fill outside the animated region. Expose
+// the backing surface below the player to verify that it supports transparency.
+async function checkMiniBacking(app, mini) {
+  const clip = await mini.addStyleTag({ content: '.mini { clip-path: inset(0 0 4px 0) }' })
+  try {
+    await mini.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    )
+    const alpha = await app.evaluate(async ({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#mini'))
+      const [width, height] = win.getContentSize()
+      const frame = await win.webContents.capturePage({ x: Math.floor(width / 2), y: height - 8, width: 2, height: 8 })
+      const pixels = frame.toBitmap()
+      return [pixels[3], pixels.at(-1)]
+    })
+    assert.deepEqual(alpha, [255, 0], 'Expected an opaque player over a transparent window')
+  } finally {
+    await clip.evaluate((node) => node.remove())
+  }
+}
+
 export async function testMini({ app, w, send, read, snap, click }) {
   const set = (patch) => send({ type: 'settings', patch })
   await click('暂停')
@@ -104,6 +231,8 @@ export async function testMini({ app, w, send, read, snap, click }) {
   await mini.locator('.mini-strip').waitFor()
   await shot('strip')
   await checkPlayerSwitch(app, w, mini, send, read)
+  await checkMiniPlayback(w, mini, send, read)
+  if (process.platform === 'win32') await checkMiniBacking(app, mini)
   const base = await mini.evaluate(() => innerHeight)
   await mini.evaluate(() => {
     window.sizes = []
@@ -118,10 +247,57 @@ export async function testMini({ app, w, send, read, snap, click }) {
       window.framesSeen?.push(window.measure())
     })
   })
+  // Windows reveals a pre-sized surface. Observe the native region as well
+  // as the renderer viewport, which should only grow once in that case.
+  if (process.platform === 'win32') await app.evaluate(({ BrowserWindow, screen }) => {
+    const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#mini'))
+    const shape = win.setShape
+    const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
+    const heights = []
+    const edges = []
+    let surface
+    function sample() {
+      if (!surface || !heights.length) return
+      const { pixels, width, height } = surface
+      const bottom = heights.at(-1) === null ? height : Math.round(heights.at(-1) * scale)
+      if (bottom > height) return
+      const row = pixels.subarray(4 * width * (bottom - 1), 4 * width * bottom)
+      let white = 0
+      for (let i = 0; i < row.length; i += 4)
+        if (Math.min(row[i], row[i + 1], row[i + 2]) > 240) white++
+      edges.push({ bottom: bottom / scale, white: white / width })
+    }
+    win.setShape = function (rects) {
+      shape.call(this, rects)
+      heights.push(rects[0]?.height ?? null)
+      sample()
+    }
+    win.webContents.beginFrameSubscription(false, (frame) => {
+      surface = { ...frame.getSize(), pixels: frame.toBitmap() }
+      sample()
+    })
+    globalThis.stopMiniCapture = () => {
+      win.webContents.endFrameSubscription()
+      win.setShape = shape
+      delete globalThis.stopMiniCapture
+      return { heights, edges }
+    }
+  })
   await btn('更多操作')
   await shot('tools')
   assert.equal(await mini.getByText('歌词样式').count(), 0)
-  const sizes = await mini.evaluate(() => window.sizes)
+  const viewport = await mini.evaluate(() => window.sizes)
+  const sizes = [...viewport]
+  if (process.platform === 'win32') {
+    const { heights, edges } = await app.evaluate(() => globalThis.stopMiniCapture())
+    assert.deepEqual([...new Set(viewport)], [viewport.at(-1)], 'exposed intermediate window size')
+    assert.equal(heights[0], base)
+    assert.equal(heights.at(-1), null, 'native clip still installed')
+    sizes.unshift(...heights.slice(0, -1))
+    assert.ok(edges.some(edge => edge.bottom > base && edge.bottom < viewport.at(-1) - 1), 'no intermediate edge')
+    assert.ok(edges.some(edge => Math.abs(edge.bottom - viewport.at(-1)) <= 1), 'no final edge')
+    assert.ok(edges.every(edge => edge.white < 0.9), 'white bottom edge: ' + JSON.stringify(edges))
+  }
   assert.ok(
     sizes.some((h) => h > base && h < sizes.at(-1)),
     JSON.stringify(sizes)

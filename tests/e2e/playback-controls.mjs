@@ -1,0 +1,178 @@
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+const dir = mkdtempSync(join(tmpdir(), 'lightmusic-controls-'))
+const ids = ['a'.repeat(64), 'b'.repeat(64)]
+const duration = 16,
+  rate = 48000
+function tone(id, frequency) {
+  const path = join(dir, id + '.wav')
+  const data = Buffer.alloc(rate * 2 * duration + 44)
+  data.write('RIFF')
+  data.writeUInt32LE(data.length - 8, 4)
+  data.write('WAVEfmt ', 8)
+  data.writeUInt32LE(16, 16)
+  data.writeUInt16LE(1, 20)
+  data.writeUInt16LE(1, 22)
+  data.writeUInt32LE(rate, 24)
+  data.writeUInt32LE(rate * 2, 28)
+  data.writeUInt16LE(2, 32)
+  data.writeUInt16LE(16, 34)
+  data.write('data', 36)
+  data.writeUInt32LE(data.length - 44, 40)
+  for (let i = 0; i < rate * duration; i++)
+    data.writeInt16LE(Math.round(10000 * Math.sin((i * 2 * Math.PI * frequency) / rate)), 44 + i * 2)
+  writeFileSync(path, data)
+  return {
+    id,
+    path,
+    filename: id + '.wav',
+    title: 'Test ' + frequency,
+    artist: 'Test',
+    album: 'Tones',
+    format: 'WAV',
+    duration,
+    bpm: 120,
+    qualityChecked: true
+  }
+}
+
+const tracks = ids.map((id, i) => tone(id, 440 * (i + 1)))
+const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/playback-controls')
+mkdirSync(shots, { recursive: true })
+writeFileSync(
+  join(dir, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    data: Object.fromEntries(tracks.map((t) => [t.id, t])),
+    lists: [
+      { id: 'local', kind: 'local', title: '本地音乐', ids },
+      { id: 'liked', kind: 'collection', title: '我喜欢', ids: [] }
+    ],
+    queue: ids.map((id, i) => ({ key: 'item-' + i, id })),
+    current: 'item-0',
+    time: 0,
+    prefs: {
+      mode: 102,
+      autoResume: false,
+      hotSearch: false,
+      suggest: false,
+      followSystemMotion: false,
+      reduce: false,
+      reduceFeedback: false,
+      followOS: false
+    }
+  })
+)
+const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const launch = () =>
+  electron.launch({ args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=1'], env })
+let app = await launch()
+try {
+  const w = await app.firstWindow()
+  const errors = []
+  w.on('pageerror', (e) => errors.push(e.message))
+  w.setDefaultTimeout(9000)
+  await w.waitForSelector('main')
+  const send = (c) => w.evaluate((c) => window.light.send(c), c)
+  const state = () => w.evaluate(() => window.light.initial())
+  const set = (patch) => send({ type: 'settings', patch })
+  const page = w.locator('.pref-page')
+  const tab = w.locator('.pref-grid nav [data-page="playback"]')
+  const open = () => w.getByRole('button', { name: '设置', exact: true }).first().click()
+  const snap = async (name) => {
+    await w.waitForTimeout(400)
+    await w.screenshot({ path: join(shots, name + '.png') })
+  }
+  await set({
+    transition: 'crossfade',
+    crossfadeSeconds: 7,
+    adaptiveMix: true,
+    mixCard: true,
+    mixRing: true,
+    smartTarget: -16,
+    smartGain: true,
+    replay: true,
+    pauseFadeMs: 145,
+    resumeFadeMs: 170,
+    smoothPause: true,
+    stopFadeMs: 390,
+    fadeStop: true,
+    preventDisplaySleep: true,
+    queuePlacement: 'insert',
+    transcodeFallback: false
+  })
+  await open()
+  await tab.click()
+  await page.getByText('3 小节 · 6 s', { exact: true }).waitFor()
+  await snap('playback-control')
+  await page.locator('.playback-route button').first().click()
+  assert.equal(await page.getAttribute('data-page'), 'output')
+  await tab.click()
+  await page.locator('.playback-route button').last().click()
+  assert.equal(await page.getAttribute('data-page'), 'engine')
+  await tab.click()
+  await page.locator('.playback-jump').click()
+  assert.equal(await page.getAttribute('data-page'), 'sources')
+  await tab.click()
+  const search = w.locator('.pref-search input')
+  await search.fill('停止淡出')
+  await search.press('Enter')
+  await page.locator('[data-pref="stopFadeMs"]').waitFor()
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().endsWith('#main'))
+      .setContentSize(690, 490)
+  })
+  await set({ theme: 'day', language: 'en' })
+  await tab.click()
+  await page.getByText('3 bars · 6 s', { exact: true }).waitFor()
+  await snap('playback-compact')
+  assert.equal(await page.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+  await w.getByRole('button', { name: 'Done', exact: true }).first().click()
+  await send({ type: 'play', ids, index: 0 })
+  await w.waitForFunction(async () => (await window.light.initial()).time > 0.4)
+  assert.equal((await state()).displayAwake, true)
+  await send({ type: 'toggle' })
+  assert.equal((await state()).displayAwake, false)
+  await w.waitForTimeout(220)
+  await send({ type: 'toggle' })
+  await send({ type: 'seek', time: 8.5, session: (await state()).session })
+  await w.locator('.playback-mix-ring').waitFor()
+  const result = await state()
+  assert.equal(result.transitionFrom, result.session - 1)
+  assert.equal(result.current, 'item-1')
+  const cue = await w.locator('.playback-mix-ring').evaluate((el) => ({
+    duration: el.getAnimations()[0].effect.getComputedTiming().duration,
+    background: getComputedStyle(el).backgroundImage,
+    dock: document.querySelector('.dock-card').getAnimations().length
+  }))
+  assert.match(cue.background, /gradient/)
+  assert.ok(cue.duration > 5300 && cue.duration <= 6000 && cue.dock > 0)
+  await w.keyboard.press('Shift')
+  await w.locator('.playback-mix-ring').waitFor({ state: 'detached' })
+  assert.equal((await state()).playing, true)
+  const start = Date.now()
+  await send({ type: 'stop' })
+  assert.ok(Date.now() - start >= 390)
+  assert.equal((await state()).displayAwake, false)
+  assert.deepEqual(errors, [])
+  await app.close()
+  app = await launch()
+  const restarted = await app.firstWindow()
+  await restarted.waitForSelector('main')
+  const p = await restarted.evaluate(async () => (await window.light.initial()).prefs)
+  assert.deepEqual(
+    [p.smartTarget, p.adaptiveMix, p.stopFadeMs, p.queuePlacement, p.transcodeFallback],
+    [-16, true, 390, 'insert', false]
+  )
+  console.log(
+    'PASS adaptive overlap, cue dismissal, display lock, stop ramp, navigation, narrow layout and persistence',
+    cue.duration
+  )
+} finally {
+  await app.close()
+}

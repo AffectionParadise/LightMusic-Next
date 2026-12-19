@@ -1,5 +1,5 @@
 import { Reveal } from '../../ui/Disclosure'
-import { LookupSummary } from './LookupSummary'
+import { LookupSummary, ResultBack } from './LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { ResourceMenu } from '../../ui/ResourceTools'
@@ -17,14 +17,12 @@ import { LazyTail } from '../../ui/LazyTail'
 import { appendPage, missedPages, restoredPage, type MissingPages } from '../../../../core/appendPage'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowLeft,
   Heart,
   ArrowUpRight,
   ListFilter,
   LayoutGrid,
   RefreshCw,
   Play,
-  ListPlus,
   Download,
   ExternalLink,
   Ellipsis,
@@ -42,6 +40,7 @@ import { active as activeTrack, duration, entityKey } from '../../../../shared/m
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
 import { canComment, type CommentTarget, type CommentAuthor } from '../../../../shared/comments'
 import { Comments } from '../comments/Comments'
+import { CommentMenuItem } from '../comments/CommentMenuItem'
 import { api } from '../../audio/audio'
 import { SourcePicker, type CatalogueRequest } from './SearchPanel'
 import { useMotion } from '../../lib/useMotion'
@@ -695,7 +694,7 @@ function Station({
         document.querySelector('.popup-layer:not([inert]) > .backdrop')
       )
         return
-      if ((history.current.length || request || album) && e.altKey && e.key === 'ArrowLeft') {
+      if ((history.current.length || request || album) && !e.defaultPrevented && !e.isComposing && e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault()
         pop()
       }
@@ -778,9 +777,7 @@ function Station({
       <>
         {tile ? (
           canComment(t) && (
-            <Choice icon="comment" click={() => setComments(t)}>
-              {cn('查看评论', 'Comments')}
-            </Choice>
+            <CommentMenuItem target={t} label={cn('查看评论', 'Comments')} onClick={() => setComments(t)} />
           )
         ) : (
           <TrackShortcuts track={t} jobs={s.jobs} en={en} send={send} open={open} />
@@ -835,7 +832,7 @@ function Station({
               )
             }
           >
-            <Icon name="related" />
+            <Icon name="relatedItems" />
             <span>{title}</span>
           </button>
         )}
@@ -892,6 +889,7 @@ function Station({
     result?.kind.endsWith('Id') && (!result.name || result.name === result.term)
       ? entityPageTitle(result.kind, result.source, result.term, en)
       : ''
+  const queueNext = s.prefs.queuePlacement === 'insert'
   const playLabel = selected.length ? cn('播放选中', 'Play selected') : cn('播放全部', 'Play all')
   const entityKind = result?.kind.match(/^(playlist|album|rank|radio)Id$/)?.[1] as
     Entity['kind'] | undefined
@@ -1020,11 +1018,7 @@ function Station({
       <div
         className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
       >
-        {detail && (
-          <Btn title="Back" click={pop}>
-            <ArrowLeft />
-          </Btn>
-        )}
+        {detail && <ResultBack back={pop} en={en} label="Back" />}
         <Reveal mode="inline" className="catalogue-busy">{loading && <LoaderCircle size={16} />}</Reveal>
         {result?.ended && !entityPage ? (
           <LookupSummary term={result.term} kind={result.kind} source={result.source}
@@ -1175,10 +1169,14 @@ function Station({
               {entityPage && <span>{playLabel}</span>}
             </Btn>
             <Btn
-              title={selected.length ? cn('选中项入队', 'Append selected') : cn('全部入队', 'Append')}
-              click={() => send({ type: 'append', ids: playableBatch })}
+              title={
+                queueNext
+                  ? selected.length ? cn('选中项下一首播放', 'Play selected next') : cn('全部下一首播放', 'Play all next')
+                  : selected.length ? cn('选中项追加到队尾', 'Append selected') : cn('全部追加到队尾', 'Append all')
+              }
+              click={() => send({ type: queueNext ? 'insert' : 'append', ids: playableBatch })}
             >
-              <ListPlus />
+              <Icon name={queueNext ? 'playNext' : 'append'} />
             </Btn>
             <Reveal mode="inline">
               {!!selected.length && (
@@ -1563,7 +1561,7 @@ function Station({
               <><button role="menuitem" onClick={()=>{
                 const picked=new Set(selected)
                 selectRows(ids.map((_,i)=>i).filter(i=>!picked.has(i)))
-              }}><Icon name="reverse"/>{cn('反选当前列表','Invert selection')}</button>{resourceActions(currentRow)}</>
+              }}><Icon name="invertSelection" />{cn('反选当前列表','Invert selection')}</button>{resourceActions(currentRow)}</>
             ) : (
               <button
                 role="menuitem"
@@ -1719,10 +1717,10 @@ function Station({
                 </Btn>
                 {playable(t.id) && (
                   <Btn
-                    title={cn('添加到播放队列', 'Append')}
-                    click={() => send({ type: 'append', ids: [t.id] })}
+                    title={queueNext ? cn('下一首播放', 'Play next') : cn('追加到队尾', 'Append')}
+                    click={() => send({ type: queueNext ? 'insert' : 'append', ids: [t.id] })}
                   >
-                    <ListPlus />
+                    <Icon name={queueNext ? 'playNext' : 'append'} />
                   </Btn>
                 )}
                 {resourceMenu(t)}

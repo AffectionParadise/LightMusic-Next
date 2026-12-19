@@ -89,7 +89,7 @@ const snap = async (name) => {
     []
   )
 }
-// Feed an analyser from the actual insert, never a replacement audio engine.
+// Measure both channels at the limiter, after the scene return and the direct path.
 async function meter() {
   await w.waitForTimeout(360)
   return w.evaluate(() =>
@@ -108,10 +108,12 @@ try {
     const link = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (...args) {
       const result = link.apply(this, args)
-      if (this instanceof AudioWorkletNode && args[0] instanceof DynamicsCompressorNode && !window.meters) {
+      if (this instanceof AudioWorkletNode && args[0] instanceof DynamicsCompressorNode) {
+        window.sceneNode = this
+        if (window.meters) return result
         const ctx = this.context,
           split = ctx.createChannelSplitter(2)
-        link.call(this, split)
+        link.call(args[0], split)
         window.meters = [0, 1].map((ch) => {
           const m = ctx.createAnalyser()
           m.fftSize = 4096
@@ -138,6 +140,60 @@ try {
   const flat = await meter()
   assert.ok(flat[0] > 0.02 && bass[0] > flat[0] * 1.18, JSON.stringify({ bass, flat }))
   await w.locator('.effects-power input').click()
+  await expectPrefs({ effectsOn: true })
+  const before = await w.evaluate(() => window.light.initial())
+  // No error event is guaranteed if the return goes silent. Even before the
+  // renderer handles processorerror, the original signal must still reach the limiter.
+  await w.evaluate(() => window.sceneNode.disconnect())
+  const bypass = await meter()
+  assert.ok(bypass.every((level, i) => Math.abs(level - flat[i]) < 0.005), JSON.stringify({ bypass, flat }))
+  await w.evaluate(() => window.sceneNode.dispatchEvent(new Event('processorerror')))
+  await w.locator('.listen-alert').waitFor()
+  await scene('off')
+  await w.locator('.listen-alert').waitFor({ state: 'hidden' })
+  await scene('deep')
+  const recovered = await meter()
+  assert.ok(recovered.every((level, i) => level > flat[i] * 1.18), JSON.stringify({ recovered, flat }))
+
+  await w.evaluate(() => {
+    window.sceneNode.dispatchEvent(new ErrorEvent('error'))
+    window.sceneNode.dispatchEvent(new Event('processorerror'))
+  })
+  await w.locator('.listen-alert').waitFor()
+  await scene('cinema')
+  await w.locator('.listen-alert').waitFor({ state: 'hidden' })
+  const suspend = () => w.evaluate(() => window.meters[0].context.suspend())
+  await suspend()
+  await scene('auto')
+  await w.waitForFunction(() => window.meters[0].context.state === 'running')
+  const position = await w.evaluate(async () => (await window.light.initial()).time)
+  await w.waitForFunction((t) => +document.querySelector('#audio-system').dataset.clock > t + 0.25, position)
+  // Simulate a driver whose clock stops but whose state still reads "running".
+  // Only mask the status flag. Both the render clock and audio are real.
+  const frozenAt = await w.evaluate(async () => {
+    const ctx = window.meters[0].context
+    Object.defineProperty(ctx, 'state', { value: 'running', configurable: true })
+    await ctx.suspend()
+    return ctx.currentTime
+  })
+  await w.waitForFunction((t) => window.meters[0].context.currentTime > t + 0.25, frozenAt)
+  await w.evaluate(() => { delete window.meters[0].context.state })
+  const after = await w.evaluate(() => window.light.initial())
+  assert.equal(after.session, before.session)
+  assert.ok(after.playing && !after.error && position >= before.time)
+  assert.ok((await meter()).every((level) => level > 0.02))
+
+  await send({ type: 'toggle' })
+  await w.waitForFunction(async () => !(await window.light.initial()).playing)
+  await suspend()
+  await scene('hall')
+  await w.waitForTimeout(320)
+  assert.equal(await w.evaluate(() => window.meters[0].context.state), 'suspended')
+  assert.equal(await w.evaluate(async () => (await window.light.initial()).playing), false)
+  await send({ type: 'toggle' })
+  await w.waitForFunction(() => window.meters[0].context.state === 'running')
+  assert.ok((await meter()).every((level) => level > 0.02))
+  console.log('PASS silent scene return, processor error, context interruption, frozen clock and explicit pause')
   const items = await w.locator('.scene-page [data-scene]').all()
   assert.equal(items.length, 19)
   for (const item of items) {
@@ -252,6 +308,56 @@ try {
     return !p.earEnabled && p.earCurve.every((v) => v === 0)
   })
   console.log('PASS bilingual narrow layout, restart and clearing personal tuning')
+  // Observe the real post-DSP analyser. Fail the final connection once,
+  // then check the same bypass when a running master processor fails.
+  win.on('pageerror', (e) => errors.push(e.message))
+  await win.addInitScript(() => {
+    const link = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (...args) {
+      if (this instanceof AudioWorkletNode && args[0] instanceof AnalyserNode) {
+        window.master = this
+        window.outputMeter = args[0]
+        if (!sessionStorage.getItem('masterLinked')) {
+          sessionStorage.setItem('masterLinked', 'yes')
+          window.linkFailed = true
+          throw new DOMException('Test connection failure', 'InvalidAccessError')
+        }
+      }
+      return link.apply(this, args)
+    }
+  })
+  for (const startup of [true, false]) {
+    await win.reload()
+    await win.waitForFunction(() => !!window.outputMeter)
+    assert.equal(await win.evaluate(() => !!window.linkFailed), startup)
+    await win.evaluate((id) => window.light.send({ type: 'play', ids: [id] }), id)
+    // Library state can still contain the saved position during reload.
+    // Require samples from this context before taking either reading.
+    await win.waitForFunction(() =>
+      window.outputMeter.context.currentTime > 0.45 && +document.querySelector('#audio-system').dataset.clock > 0.45
+    )
+    const start = await win.evaluate(async () => {
+      const state = await window.light.initial()
+      return { session: state.session, time: state.time, render: window.outputMeter.context.currentTime }
+    })
+    if (!startup) await win.evaluate(() => window.master.dispatchEvent(new Event('processorerror')))
+    await win.evaluate(() => window.light.send({ type: 'settings', patch: { subBass: 60, compress: true } }))
+    await win.waitForFunction(
+      ({ time, render }) => window.outputMeter.context.currentTime > render + 0.45 &&
+        +document.querySelector('#audio-system').dataset.clock > time + 0.45,
+      start
+    )
+    const level = await win.evaluate(() => {
+      const samples = new Float32Array(window.outputMeter.fftSize)
+      window.outputMeter.getFloatTimeDomainData(samples)
+      return Math.max(...samples)
+    })
+    assert.ok(level > 0.03, 'lost master audio after ' + (startup ? 'connection failure' : 'processor error'))
+    const end = await win.evaluate(() => window.light.initial())
+    assert.ok(end.playing && !end.error && end.session === start.session)
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS master DSP connection failure and live error keep the same session audible')
 } finally {
   await restart.close()
 }

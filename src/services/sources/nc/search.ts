@@ -37,12 +37,12 @@ function netEaseCover(song: Record<string, unknown>) {
     .find(Boolean)
 }
 
-// Search often returns only album.picId. Use one detail request for the
-// missing thumbnails, matching by ID even if a result is unavailable or repeated.
-export async function enrich(tracks: Local[], signal: AbortSignal) {
+// Lyric search can include a full cover but omit every bitrate. Fill both
+// fields in one bounded request and match partial or reordered replies by ID.
+export async function enrich(tracks: Local[], signal: AbortSignal, includeQuality = false) {
   const missing = new Set(
     tracks
-      .filter((t) => !t.remote?.albumThumbUrl)
+      .filter((t) => !t.remote?.albumThumbUrl || (includeQuality && t.remote.qualityType == null))
       .map((t) => String(t.remote?.id))
       .filter((id) => /^[1-9]\d{0,22}$/.test(id))
   )
@@ -53,6 +53,7 @@ export async function enrich(tracks: Local[], signal: AbortSignal) {
       'https://music.163.com/api/v3/song/detail?c=' + encodeURIComponent(JSON.stringify(ids)),
       AbortSignal.any([signal, AbortSignal.timeout(2200)])
     )
+    if (signal.aborted) return
     const covers = new Map<string, string>()
     const qualities = new Map<string, number>()
     for (const song of rowsOf(obj(detail).songs)) {
@@ -64,11 +65,12 @@ export async function enrich(tracks: Local[], signal: AbortSignal) {
       if (cover) covers.set(id, cover)
     }
     for (const { remote } of tracks) {
-      if (remote && qualities.has(String(remote.id))) remote.qualityType = qualities.get(String(remote.id))
+      if (remote && remote.qualityType == null && qualities.has(String(remote.id)))
+        remote.qualityType = qualities.get(String(remote.id))
       if (remote && !remote.albumThumbUrl) remote.albumThumbUrl = covers.get(String(remote.id)) || ''
     }
   } catch {
-    // Artwork is optional. A detail timeout must not hide a playable result.
+    // Missing metadata or a detail timeout must not hide a playable result.
   }
 }
 
@@ -87,7 +89,7 @@ export function decode(raw: unknown): Local[] {
       releaseId: (t.album || t.al)?.id || undefined,
       albumThumbUrl: netEaseCover(t) || '',
       duration: (t.duration || t.dt || 0) / 1000
-    })
+    }, t)
   )
 }
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {

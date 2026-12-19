@@ -2,10 +2,12 @@ import { useMotion } from '../../lib/useMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { ImagePlus as ActionImagePlus } from 'lucide-react'
 import { helpTip } from './settingHelp'
-import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
+import { ChoiceSetting, ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
 import { version, devDependencies } from '../../../../../package.json'
 import mark from '../../../../../resources/icon/brand/mark.svg?inline'
 import {
+  Check,
+  Play,
   ArrowUpRight,
   Trash2,
   BookOpen,
@@ -14,7 +16,6 @@ import {
   Scale,
   Heart,
   GitBranch,
-  RefreshCw,
   RotateCcw,
   Save,
   Layers
@@ -22,6 +23,8 @@ import {
 import './about.css'
 import { useEffect, useState } from 'react'
 import {
+  barStyles,
+  type BarStyle,
   scenes,
   advanced,
   motions,
@@ -38,7 +41,7 @@ import {
 } from '../../../../shared/appearance'
 import { Ambient } from '../../ui/Ambient'
 import { materialChoices } from './materialChoices'
-import { SegmentSetting } from '../../ui/Controls'
+import { Icon as ActionIcon, SegmentSetting } from '../../ui/Controls'
 import { Slider, ClearField } from '../../ui/Inputs'
 import { sample } from '../../lib/artwork'
 import { brightness } from '../../../../core/palette'
@@ -100,18 +103,187 @@ export function useAutoLight(src: string) {
   return src ? light : undefined
 }
 
-export function backgroundFields(en: boolean) {
+export function paletteFields(en: boolean) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   return {
-    appearanceMode: cn('明暗模式', 'Appearance'),
+    appearanceMode: cn('明暗模式', 'Light & dark mode'),
     coverAccent: cn('配色来源', 'Color source'),
     material: cn('系统背景材质', 'Window material'),
     glassTint: cn('材质底色浓度', 'Material tint'),
+    barStyle: cn('播放底栏背景', 'Player bar background'),
     barGlass: cn('播放底栏遮罩', 'Player bar tint'),
     readable: cn('背景可读性保护', 'Background contrast protection'),
     spectrumColor: cn('频谱配色', 'Spectrum colors'),
-    foliaColor: cn('Folia 歌词配色', 'Folia lyric colors'),
-    editor: cn('背景编辑器', 'Background editor'),
+    foliaColor: cn('Folia 歌词配色', 'Folia lyric colors')
+  }
+}
+
+export function PaletteSettings({ s, set, en }: Part) {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const fields = paletteFields(en)
+  const finishes: Record<BarStyle, string> = {
+    frosted: cn('磨砂玻璃', 'Frosted'),
+    liquid: cn('液态玻璃', 'Liquid glass'),
+    aurora: cn('极光渐变', 'Aurora'),
+    solid: cn('纯色', 'Solid')
+  }
+  return (
+    <>
+      <ChoiceSetting
+        pref="appearanceMode"
+        title={fields.appearanceMode}
+        en={en}
+        value={s.prefs.followOS ? 'system' : s.prefs.appearanceMode}
+        options={
+          [
+            ['theme', cn('跟随主题', 'Theme')],
+            ['auto', cn('自动', 'Auto')],
+            ['light', cn('浅色', 'Light')],
+            ['dark', cn('深色', 'Dark')],
+            ['system', cn('跟随系统', 'System')]
+          ] as const
+        }
+        change={(value) =>
+          set(value === 'system' ? { followOS: true } : { followOS: false, appearanceMode: value })
+        }
+      />
+      <SettingExplanation pref="coverAccent" title={fields.coverAccent} en={en}>
+        <SegmentSetting
+          title={fields.coverAccent}
+          value={!s.prefs.coverAccent ? 'theme' : s.prefs.blendCover ? 'blend' : 'cover'}
+          options={[
+            ['theme', cn('主题', 'Theme')],
+            ['cover', cn('封面', 'Cover')],
+            ['blend', cn('融合', 'Blend')]
+          ]}
+          change={(v) => set({ coverAccent: v !== 'theme', blendCover: v === 'blend' })}
+        />
+      </SettingExplanation>
+      <SettingExplanation pref="material" title={fields.material} en={en}>
+        <SegmentSetting
+          title={fields.material}
+          value={s.prefs.material}
+          change={(material) => set({ material })}
+          options={materialChoices(en, s.prefs.material)}
+        />
+      </SettingExplanation>
+      {s.prefs.material !== 'none' && !s.materialActive && (
+        <p>{cn('当前环境不支持，使用应用背景', 'Unavailable on this system. Using app background.')}</p>
+      )}
+      {s.prefs.material !== 'none' && (
+        <>
+          <SettingExplanation pref="glassTint" title={fields.glassTint} en={en}>
+            <Slider
+              label={fields.glassTint}
+              min={0}
+              max={80}
+              step={0.1}
+              unit="%"
+              neutral={12.5}
+              value={s.prefs.glassTint / 10}
+              change={(value) => set({ glassTint: Math.round(value * 10) })}
+            />
+          </SettingExplanation>
+          <div className="material-sample" title={cn('主题底色叠加示意', 'Theme tint preview')} />
+          <div className="material-note">
+            <small>
+              {cn(
+                '上方为底色叠加示意。数值越高，主题底色越浓。模糊由系统控制。',
+                'Preview of the theme tint. Higher values deepen the tint. The system controls blur.'
+              )}
+            </small>
+            <button disabled={s.prefs.glassTint === 125} onClick={() => set({ glassTint: 125 })}>
+              <RotateCcw size={16} aria-hidden />
+              {cn('恢复默认', 'Reset')}
+            </button>
+          </div>
+        </>
+      )}
+      <SettingExplanation
+        pref="barStyle"
+        title={fields.barStyle}
+        en={en}
+        action={
+          <div className="bar-choices" role="radiogroup" aria-label={fields.barStyle}>
+            {barStyles.map((finish) => (
+              <label key={finish}>
+                <input
+                  type="radio"
+                  name="bar-style"
+                  value={finish}
+                  checked={s.prefs.barStyle === finish}
+                  onChange={() => set({ barStyle: finish })}
+                />
+                <span className="bar-thumbnail" aria-hidden>
+                  <span className="bar-surface" data-finish={finish}>
+                    <Play size={10} fill="currentColor" />
+                  </span>
+                  <Check className="bar-selected" size={15} strokeWidth={3} />
+                </span>
+                {finishes[finish]}
+              </label>
+            ))}
+          </div>
+        }
+      />
+      <Reveal>
+        {s.prefs.barStyle !== 'solid' && (
+          <SettingExplanation pref="barGlass" title={fields.barGlass} en={en}>
+            <SegmentSetting
+              title={fields.barGlass}
+              value={String(s.prefs.barGlass)}
+              change={(v) => set({ barGlass: Number(v) })}
+              options={[
+                ['0', cn('轻透', 'Light')],
+                ['1', cn('均衡', 'Balanced')],
+                ['2', cn('浓郁', 'Dense')]
+              ]}
+            />
+          </SettingExplanation>
+        )}
+      </Reveal>
+      <SettingRow pref="readable" title={fields.readable} en={en}>
+        <input
+          type="checkbox"
+          checked={s.prefs.readable}
+          onChange={(e) => set({ readable: e.target.checked })}
+        />
+      </SettingRow>
+      <ChoiceSetting
+        pref="spectrumColor"
+        title={fields.spectrumColor}
+        en={en}
+        value={s.prefs.spectrumColor}
+        options={
+          [
+            ['follow', cn('跟随强调色', 'Accent')],
+            ['theme', cn('主题', 'Theme')],
+            ['cover', cn('封面取色', 'Cover')],
+            ['gradient', cn('渐变', 'Gradient')],
+            ['mono', cn('单色', 'Mono')]
+          ] as const
+        }
+        change={(spectrumColor) => set({ spectrumColor })}
+      />
+      <SettingExplanation pref="foliaColor" title={fields.foliaColor} en={en}>
+        <SegmentSetting
+          title={fields.foliaColor}
+          value={s.prefs.foliaColor}
+          change={(foliaColor) => set({ foliaColor })}
+          options={[
+            ['original', cn('原版', 'Original')],
+            ['theme', cn('主题', 'Theme')],
+            ['cover', cn('封面取色', 'From cover')]
+          ]}
+        />
+      </SettingExplanation>
+    </>
+  )
+}
+
+export function backgroundFields(en: boolean) {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  return {
     scene: cn('应用到', 'Scene'),
     recipes: cn('背景预设', 'Presets'),
     designs: cn('个人背景预设', 'Saved backgrounds'),
@@ -120,8 +292,8 @@ export function backgroundFields(en: boolean) {
     texture: cn('渲染样式', 'Texture'),
     motion: cn('运动方式', 'Motion'),
     adaptive: cn('自动调整对比度', 'Adaptive contrast'),
-    blur: cn('模糊', 'Blur'),
-    shade: cn('遮罩', 'Shade'),
+    blur: cn('背景模糊', 'Backdrop blur'),
+    shade: cn('背景遮罩', 'Backdrop shade'),
     color: cn('色彩与质感', 'Color and finish'),
     saturation: cn('饱和度', 'Saturation'),
     hue: cn('色相', 'Hue'),
@@ -140,7 +312,7 @@ export function backgroundFields(en: boolean) {
   }
 }
 
-export function Background({ s, set, en, send, theme, bins }: Part & { theme: Theme; bins: number[] }) {
+export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; bins: number[] }) {
   const fields = backgroundFields(en)
   const [key, choose] = useState<Scene>('home'),
     [name, label] = useState('')
@@ -206,130 +378,22 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
   )
   return (
     <>
-      <SettingRow pref="appearanceMode" title={fields.appearanceMode} en={en}>
-        <select
-          value={s.prefs.followOS ? 'system' : s.prefs.appearanceMode}
-          onChange={(e) =>
-            set(
-              e.target.value === 'system'
-                ? { followOS: true }
-                : { followOS: false, appearanceMode: e.target.value }
-            )
-          }
-        >
-          <option value="theme">{cn('跟随主题', 'Theme default')}</option>
-          <option value="auto">{cn('自动', 'Automatic')}</option>
-          <option value="light">{cn('浅色', 'Light')}</option>
-          <option value="dark">{cn('深色', 'Dark')}</option>
-          <option value="system">{cn('跟随系统', 'System')}</option>
-        </select>
-      </SettingRow>
-      <SettingExplanation pref="coverAccent" title={fields.coverAccent} en={en}>
-        <SegmentSetting
-          title={fields.coverAccent}
-          value={!s.prefs.coverAccent ? 'theme' : s.prefs.blendCover ? 'blend' : 'cover'}
-          options={[
-            ['theme', cn('主题', 'Theme')],
-            ['cover', cn('封面', 'Cover')],
-            ['blend', cn('融合', 'Blend')]
-          ]}
-          change={(v) => set({ coverAccent: v !== 'theme', blendCover: v === 'blend' })}
-        />
-      </SettingExplanation>
-      <SettingExplanation pref="material" title={fields.material} en={en}>
-        <SegmentSetting
-          title={fields.material}
-          value={s.prefs.material}
-          change={(material) => set({ material })}
-          options={materialChoices(en, s.prefs.material)}
-        />
-      </SettingExplanation>
-      {s.prefs.material !== 'none' && !s.materialActive && (
-        <p>{cn('当前环境不支持，使用应用背景', 'Unavailable on this system. Using app background.')}</p>
-      )}
-      {s.prefs.material !== 'none' && (
-        <>
-          <SettingExplanation pref="glassTint" title={fields.glassTint} en={en}>
-            <Slider
-              label={fields.glassTint}
-              min={0}
-              max={80}
-              step={0.1}
-              unit="%"
-              neutral={12.5}
-              value={s.prefs.glassTint / 10}
-              change={(value) => set({ glassTint: Math.round(value * 10) })}
-            />
-          </SettingExplanation>
-          <div className="material-sample" title={cn('主题底色叠加示意', 'Theme tint preview')} />
-          <div className="material-note">
-            <small>
-              {cn(
-                '上方为底色叠加示意。数值越高，主题底色越浓。模糊由系统控制。',
-                'Preview of the theme tint. Higher values deepen the tint. The system controls blur.'
-              )}
-            </small>
-            <button disabled={s.prefs.glassTint === 125} onClick={() => set({ glassTint: 125 })}>
-              <RotateCcw size={16} aria-hidden />
-              {cn('恢复默认', 'Reset')}
-            </button>
-          </div>
-        </>
-      )}
-      <SettingExplanation pref="barGlass" title={fields.barGlass} en={en}>
-        <SegmentSetting
-          title={fields.barGlass}
-          value={String(s.prefs.barGlass)}
-          change={(v) => set({ barGlass: Number(v) })}
-          options={[
-            ['0', cn('轻透', 'Light')],
-            ['1', cn('均衡', 'Balanced')],
-            ['2', cn('浓郁', 'Dense')]
-          ]}
-        />
-      </SettingExplanation>
-      <SettingRow pref="readable" title={fields.readable} en={en}>
-        <input
-          type="checkbox"
-          checked={s.prefs.readable}
-          onChange={(e) => set({ readable: e.target.checked })}
-        />
-      </SettingRow>
-      <SettingRow pref="spectrumColor" title={fields.spectrumColor} en={en}>
-        <select value={s.prefs.spectrumColor} onChange={(e) => set({ spectrumColor: e.target.value })}>
-          <option value="follow">{cn('跟随强调色设置', 'Follow accent settings')}</option>
-          <option value="theme">{cn('主题', 'Theme')}</option>
-          <option value="cover">{cn('封面取色', 'From cover')}</option>
-          <option value="gradient">{cn('渐变', 'Gradient')}</option>
-          <option value="mono">{cn('单色', 'Monochrome')}</option>
-        </select>
-      </SettingRow>
-      <SettingExplanation pref="foliaColor" title={fields.foliaColor} en={en}>
-        <SegmentSetting
-          title={fields.foliaColor}
-          value={s.prefs.foliaColor}
-          change={(foliaColor) => set({ foliaColor })}
-          options={[
-            ['original', cn('原版', 'Original')],
-            ['theme', cn('主题', 'Theme')],
-            ['cover', cn('封面取色', 'From cover')]
-          ]}
-        />
-      </SettingExplanation>
-      <h3>{fields.editor}</h3>
-      <SettingRow pref="scene" title={fields.scene} en={en}>
-        <select value={key} onChange={(e) => choose(e.target.value as Scene)}>
-          {scenes.map((id, i) => (
-            <option key={id} value={id}>
-              {
-                (en
-                  ? ['Home', 'Playback', 'Folia', 'Dialogs', 'Mini player']
-                  : ['主界面', '普通播放页', 'Folia', '对话框', '迷你模式'])[i]
-              }
-            </option>
-          ))}
-        </select>
-      </SettingRow>
+      <ChoiceSetting
+        pref="scene"
+        title={fields.scene}
+        en={en}
+        value={key}
+        options={scenes.map(
+          (id, i) =>
+            [
+              id,
+              (en
+                ? ['Home', 'Playback', 'Folia', 'Dialogs', 'Mini player']
+                : ['主界面', '普通播放页', 'Folia', '对话框', '迷你模式'])[i]
+            ] as const
+        )}
+        change={choose}
+      />
       <div className="picture-preview">
         <Ambient s={s} theme={theme} scene={key} preview bins={bins} />
         <span>{cn('实时预览', 'Live preview')}</span>
@@ -352,17 +416,23 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
           )
         })}
       </div>
-      <SettingRow pref="source" title={fields.source} en={en}>
-        <select value={style.source} onChange={(e) => apply({ source: e.target.value })}>
-          {['theme', 'solid', 'cover', 'gradient', 'custom'].map((x, i) => (
-            <option key={x} value={x} disabled={x === 'custom' && !s.wallpaper && !style.image}>
-              {en
-                ? ['Theme', 'Color', 'Album cover', 'Theme gradient', 'Local image'][i]
-                : ['主题图片', '颜色', '当前封面', '主题渐变', '本地图片'][i]}
-            </option>
-          ))}
-        </select>
-      </SettingRow>
+      <ChoiceSetting
+        pref="source"
+        title={fields.source}
+        en={en}
+        value={style.source}
+        options={
+          [
+            ['theme', cn('主题图片', 'Theme')],
+            ['solid', cn('颜色', 'Color')],
+            ['cover', cn('当前封面', 'Cover')],
+            ['gradient', cn('主题渐变', 'Gradient')],
+            ['custom', cn('本地图片', 'Local image')]
+          ] as const
+        }
+        disabled={(source) => source === 'custom' && !s.wallpaper && !style.image}
+        change={(source) => apply({ source })}
+      />
       {style.source === 'solid' && (
         <ColorSetting
           pref="color"
@@ -376,7 +446,8 @@ export function Background({ s, set, en, send, theme, bins }: Part & { theme: Th
         className="pill"
         {...helpTip('wallpaper', en)}
         onClick={() => send({ type: 'wallpaper', id: key })}
-      ><ActionImagePlus size={15} aria-hidden="true" className="action-symbol" />
+      >
+        <ActionImagePlus size={15} aria-hidden="true" className="action-symbol" />
         {fields.choosePicture}
       </button>
       <SettingRow pref="texture" title={fields.texture} en={en}>
@@ -522,7 +593,7 @@ export function About({ s, send, en }: Part) {
           </p>
         </div>
         <button className="pill" onClick={() => send({ type: 'updates' })}>
-          <RefreshCw size={15} />
+          <ActionIcon name="updateApp" size={15} />
           {tr('检查更新', 'Check for updates')}
         </button>
       </div>

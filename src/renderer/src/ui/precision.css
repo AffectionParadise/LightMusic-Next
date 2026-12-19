@@ -132,12 +132,22 @@
 .slider-row:has(.exact-value) {
   flex-wrap: wrap;
 }
-.slider-row:has(.exact-value) > span:first-child {
+/* In explained rows the info button follows the title and absorbs the spare space. */
+.slider-row:has(.exact-value):not(.setting-line > *) > span:first-child {
   flex: 1;
   min-width: 64px;
 }
 .slider-row:has(.exact-value) > input.lm-slider {
   max-width: 42%;
+}
+/* Let long setting names borrow room from the track before breaking a line. */
+.pref-card .setting-line > .slider-row > span:first-child {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+.pref-card .setting-line > .slider-row > input.lm-slider {
+  flex-shrink: 1;
+  min-width: 0;
 }
 .studio .slider-row:has(.exact-value) > input.lm-slider {
   max-width: 100%;

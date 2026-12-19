@@ -28,6 +28,12 @@ try {
           return new Response(Buffer.from(images[Number(u.pathname.slice(1)) % images.length], 'base64'), {
             headers: { 'Content-Type': 'image/jpeg' }
           })
+        if (u.pathname === '/api/v3/song/detail' && count === 1) {
+          // Search already supplies artwork. Detail results are partial and reordered.
+          return Response.json({
+            songs: [{ id: 101, h: { br: 320000 } }, { id: 100, sq: { br: 900000 } }]
+          })
+        }
         if (u.pathname !== '/eapi/cloudsearch/pc') return new Response(null, { status: 403 })
         count++
         const lines = [
@@ -89,6 +95,8 @@ try {
   await row.first().waitFor()
   await focus()
   await w.waitForTimeout(400)
+  await row.first().locator('[data-quality=sq]').waitFor()
+  await row.nth(1).locator('[data-quality=hq]').waitFor()
   await w.screenshot({ path: join(target, 'results.png') })
   assert.equal(await row.first().locator('mark').innerText(), '晚风')
   assert.equal(await row.nth(1).locator('mark').count(), 2)

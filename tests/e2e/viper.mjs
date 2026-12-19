@@ -123,6 +123,13 @@ async function shot(name) {
         .map((el) => [el.className, el.innerText, el.scrollWidth, el.clientWidth])
     )
   assert.deepEqual(overflow, [])
+  const overlap = await studio.locator('.viper-panel .studio-column').evaluateAll((columns) =>
+    columns.some((column) => {
+      const boxes = [...column.children].map((child) => child.getBoundingClientRect())
+      return boxes.some((box, i) => i > 0 && box.top < boxes[i - 1].bottom - 1)
+    })
+  )
+  assert.equal(overlap, false, 'Effect controls overlap in ' + name)
 }
 const ddcFile = process.env.LIGHTMUSIC_DDC_DB
 const ddcOnline = process.env.LIGHTMUSIC_DDC_DOWNLOAD === '1'
@@ -192,6 +199,47 @@ try {
   await w.getByRole('button', { name: '音效', exact: true }).first().click()
   await tab('viper')
   const calibration = await exerciseDdc()
+  const profileFile = w.locator('.viper-actions input[type=file]')
+  const xml = Buffer.from(`<?xml version="1.0" encoding="utf-8"?>
+    <map>
+      <boolean name="viper4android.headphonefx.enable" value="true"/>
+      <boolean name="viper4android.headphonefx.fidelity.bass.enable" value="true"/>
+      <string name="viper4android.headphonefx.fidelity.bass.freq">78</string>
+      <string name="viper4android.headphonefx.fidelity.bass.gain">600</string>
+      <boolean name="viper4android.headphonefx.viperddc.enable" value="true"/>
+    </map>`)
+  const pickProfile = (buffer) =>
+    profileFile.setInputFiles({ name: 'Demo.headset.xml', mimeType: 'application/xml', buffer })
+  const importPanel = w.locator('.viper-import')
+  await pickProfile(Buffer.from('<map/>'))
+  await importPanel.getByText(/未更改音效/).waitFor()
+  await pickProfile(xml)
+  await importPanel.getByRole('button', { name: '取消' }).click()
+  await wait({ viperEnabled: false, ddcId: calibration })
+  assert.equal(await w.evaluate(() => document.activeElement.textContent.trim()), '导入 V4A')
+  await pickProfile(xml)
+  await importPanel.getByText(/需在本机另行选择/).waitFor()
+  await shot('viper-import')
+  await importPanel.getByRole('button', { name: '应用预设' }).click()
+  await wait({ viperEnabled: true, viperBassHz: 78, viperBass: 17, ddcId: calibration, ddcEnabled: false })
+  // The calibrated 78 Hz shelf rolls off below the 94 Hz probe. A/B the
+  // very same imported settings, keeping the original shelf check intact.
+  await wait({ viperReference: true })
+  await section(6)
+  await row('viperLatency').locator('input').click()
+  await wait({ viperLatency: true })
+  await row('viperLatency').locator('input').press('Space')
+  await wait({ viperLatency: false })
+  await section(0)
+  await patch({ viperReference: false })
+  await peak(94)
+  await patch({ viperReference: true })
+  await peak(984)
+  await patch({ viperReference: false })
+  await peak(94)
+  await importPanel.getByRole('button', { name: '恢复导入前' }).click()
+  await wait({ viperEnabled: false, ddcId: calibration })
+  await peak(984)
   assert.ok(
     await w.locator('.studio-tabs').evaluate((el) => parseFloat(getComputedStyle(el).columnGap) <= 4)
   )
@@ -314,6 +362,18 @@ try {
   await row('viperEnabled').locator('.setting-info').click()
   await section(1)
   await shot('viper-narrow-dynamics')
+  await profileFile.setInputFiles({
+    name: 'Demo.prf',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('profile_name=Demo\nviper4android.headphonefx.tube.enable=boolean=true')
+  })
+  const cancelProfile = importPanel.getByRole('button', { name: 'Cancel' })
+  await cancelProfile.waitFor()
+  await importPanel.getByText(/1 parameter$/).waitFor()
+  await shot('viper-narrow-import')
+  await cancelProfile.press('Escape')
+  await importPanel.waitFor({ state: 'hidden' })
+  await wait({ viperTube: 13, viperImpulse: identity })
   await section(4)
   await shot('viper-narrow-eq')
   await section(5)
@@ -323,11 +383,9 @@ try {
   await wait({ viperReference: false })
   await row('viperReference').locator('input').press('Space')
   await wait({ viperReference: true })
-  await row('viperLatency').locator('input').click()
-  await wait({ viperLatency: true })
-  await row('viperLatency').locator('input').press('Space')
-  await wait({ viperLatency: false })
   await shot('viper-narrow-fet')
+  await section(7)
+  await shot('viper-narrow-devices')
   await section(3)
   await wait({ ddcId: calibration, ddcEnabled: false })
   await shot('ddc-narrow')
@@ -401,6 +459,7 @@ try {
   await w.getByRole('button', { name: '移除这个 VDC' }).click()
   await w.getByRole('button', { name: '确认移除', exact: true }).click()
   await wait({ ddcId: '', ddcEnabled: false })
+  await exerciseDevices()
   console.log(
     'PASS DDC',
     official ? '446 original devices + VDC' : 'synthetic VDC',
@@ -415,6 +474,7 @@ try {
     console.error(
       'Last player state',
       await w.evaluate(() => ({
+        devices: document.querySelector('.viper-devices')?.innerText,
         audio: document.querySelector('#audio-system')?.dataset.peak,
         status: document.querySelector('.viper-nav [role=status]')?.textContent,
         impulse: document.querySelector('.viper-ir [role=status]')?.textContent
@@ -425,4 +485,103 @@ try {
 } finally {
   if (app) await close()
   rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+}
+
+async function exerciseDevices() {
+  await section(7)
+  const simulate = (label) =>
+    w.evaluate((label) => {
+      const endpoints = ['Studio Headphones', 'Desktop Speakers'].map((label, i) => ({
+        kind: 'audiooutput',
+        label,
+        groupId: 'test-' + i,
+        deviceId: 'output-' + i
+      }))
+      const current = endpoints.find((d) => d.label === label)
+      Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', {
+        configurable: true,
+        value: async () => [{ ...current, deviceId: 'default' }, ...endpoints]
+      })
+      navigator.mediaDevices.dispatchEvent(new Event('devicechange'))
+    }, label)
+  const phones = 'Studio Headphones',
+    speakers = 'Desktop Speakers'
+  await simulate(phones)
+  const panel = w.locator('.viper-devices')
+  await panel.locator('.device-detail strong').filter({ hasText: phones }).waitFor()
+  await patch({ viperEnabled: true, viperBassHz: 78, viperBass: 6, viperTrim: -6 })
+  await wait({ viperEnabled: true, viperBassHz: 78 })
+  const link = panel.locator('.device-actions .device-main')
+  await link.click()
+  await panel.getByText('已保存设备配置').waitFor()
+  await simulate(speakers)
+  await panel.locator('.device-detail strong').filter({ hasText: speakers }).waitFor()
+  await wait({ viperEnabled: false })
+  await patch({ viperEnabled: true, viperBassHz: 66, viperBass: 8 })
+  await wait({ viperBassHz: 66 })
+  await link.click()
+  await panel.locator('.device-bindings .device-detail').nth(1).waitFor()
+  await simulate(phones)
+  await wait({ viperBassHz: 78, viperBass: 6, viperTrim: -6 })
+  await panel.locator('.device-detail strong').filter({ hasText: phones }).waitFor()
+  await shot('viper-devices')
+  await patch({ viperBass: 8 })
+  await panel.getByRole('button', { name: '重新载入' }).click()
+  await wait({ viperBass: 6 })
+  const saveDialog = async (filePath, canceled = false) =>
+    app.evaluate(
+      ({ dialog }, { filePath, canceled }) => {
+        dialog.showSaveDialog = async (_window, options) => {
+          if (!filePath.endsWith(options.defaultPath)) throw Error('Unexpected profile name')
+          return { canceled, filePath }
+        }
+      },
+      { filePath, canceled }
+    )
+  const save = panel.locator('.device-export .device-main')
+  await app.evaluate(({ dialog }, root) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [root] })
+  }, root)
+  await save.click()
+  await panel.getByText('预设已导出').waitFor()
+  for (const route of ['headset', 'bluetooth', 'usb', 'speaker']) {
+    const contents = readFileSync(
+      join(root, 'LightMusic', 'com.vipercn.viper4android_v2.' + route + '.xml'),
+      'utf8'
+    )
+    assert.ok(contents.includes(route === 'speaker' ? 'speakerfx.enable' : 'headphonefx.enable'))
+  }
+  await save.click()
+  await panel.getByText(/未使用的预设名称/).waitFor()
+  await panel.getByRole('button', { name: 'XML', exact: true }).click()
+  const xml = join(root, 'com.vipercn.viper4android_v2.headset.xml')
+  await saveDialog(xml, true)
+  await save.click()
+  await panel.getByText(/已取消，未写入文件/).waitFor()
+  assert.throws(() => readFileSync(xml), { code: 'ENOENT' })
+  await saveDialog(xml)
+  await save.click()
+  await panel.getByText('预设已导出').waitFor()
+  assert.match(readFileSync(xml, 'utf8'), /fidelity\.bass\.freq">78</)
+  await panel.getByRole('button', { name: 'PRF', exact: true }).click()
+  const name = panel.getByRole('textbox', { name: '预设名称' })
+  await name.fill('bad/name')
+  assert.equal(await save.isDisabled(), true)
+  await name.fill('试听')
+  const legacy = join(root, '试听.prf')
+  await saveDialog(legacy)
+  await save.click()
+  await panel.getByText('预设已导出').waitFor()
+  assert.match(readFileSync(legacy, 'utf8'), /fidelity\.bass\.gain=string=100/)
+  await close()
+  const stored = JSON.parse(readFileSync(file, 'utf8')).deviceEffects
+  assert.equal(stored.bindings.length, 2)
+  await launch()
+  await simulate(speakers)
+  await wait({ viperEnabled: true, viperBassHz: 66, viperBass: 8 })
+  await simulate(phones)
+  await wait({ viperBassHz: 78, viperBass: 6 })
+  console.log(
+    'PASS output profile recall across simulated hotplug and restart, XML, PRF and save cancellation'
+  )
 }

@@ -121,24 +121,356 @@ main.visual-page .folia {
   inset: 0;
   z-index: -1;
   pointer-events: none;
+}
+.bar-surface {
+  --bar-tint: calc(58% + var(--bar-strength, 0%));
   border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
   border-radius: inherit;
   background:
     linear-gradient(168deg, #ffffff13, transparent 55%),
-    color-mix(in srgb, var(--base) calc(58% + var(--bar-strength, 0%)), transparent);
+    color-mix(in srgb, var(--base) var(--bar-tint), transparent);
   backdrop-filter: blur(30px) saturate(165%);
   box-shadow:
     0 12px 32px #03051b2e,
     0 2px 8px #03051b18,
     inset 0 1px #ffffff0d;
 }
-.light .bar-glass {
+.light .bar-surface {
   background:
     linear-gradient(160deg, #ffffff60, #ffffff0c),
     color-mix(in srgb, var(--base) calc(61% + var(--bar-strength, 0%)), transparent);
   box-shadow:
     0 8px 30px #1326541c,
     inset 0 1px #fff9;
+}
+/* Keep the optics on a single plane below the live playback controls. */
+.playback-bar[data-mode='full']:has(> [data-finish='liquid']) {
+  border-radius: 31px;
+}
+.playback-bar[data-mode='compact']:has(> [data-finish='liquid']) {
+  border-radius: 26px;
+}
+.playback-bar:not(.sidecontrols):has(> [data-finish='liquid']) {
+  color: var(--fg);
+  --muted: color-mix(in srgb, var(--fg) 79%, transparent);
+}
+.playback-bar:has(> [data-finish='liquid']) .open-cover .cover {
+  border-radius: 15px;
+}
+.playback-bar[data-mode='compact']:has(> [data-finish='liquid']) .open-cover .cover {
+  border-radius: 14px;
+}
+.bar-surface[data-finish='liquid'] {
+  --bar-tint: calc(31% + var(--bar-strength, 0%));
+  --glass-range: saturate(148%) contrast(80%) brightness(82%);
+  --glass-shade: #01041736;
+  --glass-reflex: #ffffff21;
+  --glass-depth: #02091c18;
+  border: none;
+  background:
+    linear-gradient(177deg, #ffffff13, transparent 44%, #ffffff04 80%, #ffffff0b),
+    color-mix(in srgb, var(--base) var(--bar-tint), transparent);
+  backdrop-filter: blur(12px) var(--glass-range);
+  box-shadow:
+    0 8px 22px -4px var(--glass-shade),
+    0 2px 5px -1px var(--glass-shade),
+    inset 0 1px 1px #ffffff56,
+    inset 0 4px 6px -2px var(--glass-reflex),
+    inset 0 -2px 2px -1px #ffffff3d,
+    inset 0 -7px 12px -5px var(--glass-depth);
+}
+.light .bar-surface[data-finish='liquid'] {
+  --bar-tint: calc(46% + var(--bar-strength, 0%));
+  --glass-range: saturate(155%) contrast(70%) brightness(119%);
+  --glass-shade: #15214623;
+  --glass-reflex: #ffffff63;
+  --glass-depth: #1b2a4411;
+}
+.bar-glass[data-finish='liquid'][data-lens] {
+  /* Leave room for the silhouette to expand beyond the resting edge. */
+  --bar-tint: calc(24% + var(--bar-strength, 0%));
+  --glass-range: saturate(125%) contrast(94%);
+  --glass-reflex: #ffffff18;
+  inset: calc(-1 * var(--bar-bleed));
+  clip-path: url(#bar-clip);
+  backdrop-filter: var(--glass-range) blur(.85px) url(#bar-rim);
+  box-shadow: none;
+  transition: none;
+}
+.light .bar-glass[data-finish='liquid'][data-lens] {
+  --bar-tint: calc(36% + var(--bar-strength, 0%));
+  --glass-range: saturate(130%) contrast(88%) brightness(108%);
+  --glass-reflex: #ffffff55;
+}
+.bar-glass[data-lens]::after {
+  opacity: .76;
+}
+/* The cutout tracks the lens without shading the backdrop it samples. */
+.playback-bar:not([data-moving]):has(> [data-lens])::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  pointer-events: none;
+  z-index: -2;
+  backdrop-filter: url(#bar-depth);
+  mask-image: url(#bar-mask);
+}
+.bar-surface[data-finish='liquid']:not([data-lens])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  background:
+    radial-gradient(ellipse 29% 110% at 3% 0, #fffffff0, transparent 85%),
+    radial-gradient(ellipse 22% 125% at 99% 100%, #ffffffc4, transparent),
+    linear-gradient(112deg, #ffffff52, #ffffff17 29%, #ffffff72 62%, #ffffff12 84%, #ffffff4a);
+}
+.bar-glass[data-finish='liquid']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 32px 78% at 0 50%, var(--glass-reflex), transparent 90%),
+    radial-gradient(ellipse 32px 78% at 100% 50%, var(--glass-reflex), transparent 90%),
+    radial-gradient(ellipse 40% 78% at 4% -47%, #ffffff42, transparent 96%),
+    radial-gradient(ellipse 35% 65% at 96% 138%, #ffffff35, transparent),
+    linear-gradient(to bottom, var(--glass-reflex), transparent 15%, transparent 83%, var(--glass-reflex));
+}
+.bar-optics,
+.bar-light {
+  position: absolute;
+  inset: 0;
+}
+.bar-glass:not([data-lens]) :is(.bar-optics, .bar-light) {
+  visibility: hidden;
+}
+.bar-light {
+  --lift: 0;
+  --light-x: 50%;
+  --light-y: 50%;
+  --trail-x: 50%;
+  --trail-y: 50%;
+  --glide: 0;
+  opacity: 0;
+  transition: opacity 360ms ease-out;
+}
+.bar-light[data-lit] {
+  opacity: 1;
+  transition-duration: 95ms;
+}
+.bar-light svg {
+  /* The near rim catches a sharp glint. A wider, dimmer reflection
+     travels along the far rim and catches up as the pointer slows. */
+  mask-image:
+    radial-gradient(ellipse calc(116px + 42px * var(--lift)) 82% at var(--light-x) var(--light-y),
+      black 4%, #0009 43%, transparent 100%),
+    radial-gradient(ellipse calc(184px + 90px * var(--glide)) 68% at var(--trail-x) calc(100% - var(--trail-y)),
+      #0008, transparent);
+}
+.bar-light::after {
+  content: '';
+  position: absolute;
+  width: 296px;
+  height: 194px;
+  left: 0;
+  top: 0;
+  translate: calc((var(--trail-x) + var(--light-x)) / 2 - 50%) calc(var(--trail-y) - 50%);
+  scale: calc(1 - var(--lift) * .42 + var(--glide) * .38) calc(1 - var(--lift) * .26 - var(--glide) * .18);
+  opacity: calc(.09 + var(--lift) * .115 + var(--glide) * .04);
+  background: radial-gradient(ellipse, #fff, #ffffff85 30%, transparent 69%);
+}
+/* The lens shares --value and --knob with the rail. Only its paint
+   stretches, so focus, hit testing and section markers stay calibrated. */
+@supports (left: anchor(left)) {
+  .playback-bar:not([data-moving]):has(> [data-lens] #bar-thumb) {
+    :is(.seek-rail, .volume) {
+      --thumb-force: 0;
+      --thumb-slide: 0;
+      --thumb-size: 1;
+      --thumb-rim: #ffffffad;
+      --thumb-depth: #03082454;
+
+      &::after {
+        content: '';
+        position: absolute;
+        z-index: 4;
+        pointer-events: none;
+        top: 50%;
+        left: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--value));
+        translate: -50% -50%;
+        width: 36px;
+        height: 22px;
+        border-radius: 999px;
+        visibility: hidden;
+        opacity: 0;
+        scale: .39 .63;
+        --stretch: abs(var(--thumb-slide));
+        transform: scale(
+          calc(1 + .38 * var(--thumb-force) + .18 * var(--stretch)),
+          calc(1 + .24 * var(--thumb-force) - .13 * var(--stretch))
+        );
+        background:
+          radial-gradient(ellipse 42% 36% at calc(27% + 22% * var(--thumb-slide)) 6%, #fffd, transparent),
+          radial-gradient(ellipse 36% 32% at calc(82% - 20% * var(--thumb-slide)) 98%, #fffb, transparent),
+          linear-gradient(162deg, #ffffff54, #ffffff08 49%, #ffffff3b);
+        backdrop-filter: saturate(168%) url(#bar-thumb);
+        box-shadow:
+          0 3px 7px -1px var(--thumb-depth),
+          0 1px 2px #03062d42,
+          inset 0 1px 1px #fffe,
+          inset 0 -1px 1px var(--thumb-rim),
+          inset 1px 0 2px #fff7,
+          inset -1px 0 2px #fff7,
+          inset 0 -3px 4px #ffffff24;
+        transition: scale 240ms cubic-bezier(.22, .85, .24, 1), opacity 160ms, visibility 0s 240ms;
+      }
+      & > input[type='range']:enabled::-webkit-slider-thumb {
+        transition: opacity 135ms ease-out;
+      }
+      &:is(:has(> input[type='range']:enabled:is(:hover, :focus-visible)), [data-gripping]) {
+        &::after {
+          visibility: visible;
+          opacity: 1;
+          scale: calc(.72 * var(--thumb-size)) calc(.81 * var(--thumb-size));
+          transition: scale 270ms cubic-bezier(.2, 1.6, .32, 1), opacity 110ms;
+        }
+        & > input[type='range']::-webkit-slider-thumb {
+          opacity: 0;
+        }
+      }
+      &:has(> input[type='range']:focus-visible)::after {
+        outline: 2px solid var(--control-focus);
+        outline-offset: 2px;
+      }
+    }
+    /* The volume input can leave the toolbar and move into a popover. */
+    .volume {
+      --thumb-size: .89;
+      & > input[type='range'] {
+        anchor-name: --bar-volume;
+      }
+      &::after {
+        position-anchor: --bar-volume;
+        top: anchor(center);
+        left: calc(anchor(left) + var(--knob) / 2 + (anchor-size(width) - var(--knob)) * var(--value));
+      }
+    }
+    @container dock (max-width: 1120px) {
+      .volume:not(:hover, :focus-within)::after {
+        display: none;
+      }
+    }
+  }
+}
+/* Share one contour across a pair of buttons while the two refracting
+   surfaces move independently underneath. Keep all glyphs above the glass. */
+.bar-buttons {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --button-depth: #01041a5c;
+  --button-veil: .26;
+}
+.light .bar-buttons {
+  --button-depth: #1b2c5140;
+  --button-veil: .42;
+}
+.bar-buttons > i {
+  position: absolute;
+  top: -24px;
+  left: -24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  backdrop-filter: saturate(165%) contrast(106%) url(#bar-button);
+}
+.bar-buttons svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  opacity: var(--bloom);
+}
+.bar-buttons use:first-of-type {
+  fill-opacity: calc(var(--button-veil) + var(--force) * .14);
+  stroke-width: 1.15;
+  filter: drop-shadow(0 1px 1px var(--button-depth)) drop-shadow(0 3px 4px var(--button-depth));
+}
+.bar-buttons use:last-of-type {
+  fill-opacity: calc(.38 + var(--force) * .28);
+  stroke-width: calc(1.6px + .9px * var(--force));
+}
+.playback-bar[data-moving] > .bar-buttons {
+  display: none;
+}
+.playback-bar:not([data-moving]):has(> [data-lens] #bar-button) {
+  .btn:enabled:hover:not(.play, [aria-expanded='true'], [aria-pressed='true']) {
+    background: transparent;
+  }
+  .btn.play:enabled {
+    position: relative;
+    isolation: isolate;
+    scale: none;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 50%;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
+      background: var(--fg);
+      box-shadow: 0 3px 10px #06102126;
+      mask: radial-gradient(closest-side, black 62%, #000a 88%, transparent) center / 220% 220%;
+      mask-clip: no-clip;
+      transition: opacity .18s, mask-size .2s, scale .32s cubic-bezier(.22, 1.55, .36, 1);
+    }
+    &:hover::before {
+      opacity: .76;
+      mask-size: 100% 100%;
+      scale: 1.12;
+    }
+    &:active::before {
+      opacity: .59;
+      scale: 1.29 1.18;
+      transition-duration: .1s;
+    }
+  }
+}
+.bar-surface[data-finish='aurora'] {
+  --haze: oklch(from var(--accent) l c calc(h + 78));
+  background:
+    radial-gradient(80% 190% at 2% -20%, color-mix(in srgb, var(--accent) 44%, transparent), transparent 74%),
+    radial-gradient(65% 200% at 96% 140%, color-mix(in srgb, var(--haze) 33%, transparent), transparent 80%),
+    color-mix(in srgb, var(--base) calc(76% + var(--bar-strength, 0%)), transparent);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 8px 26px #060a251f, inset 0 1px #ffffff24;
+}
+.bar-surface[data-finish='solid'] {
+  background: var(--base);
+  backdrop-filter: none;
+  box-shadow: 0 3px 12px #080e1919;
+}
+main:not(.still-feedback) .bar-surface {
+  transition: border-color .22s, box-shadow .22s;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  main .bar-glass.bar-surface[data-finish],
+  main .bar-surface[data-finish] {
+    background: var(--base);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  .bar-surface[data-finish]::before,
+  .bar-glass[data-finish]::after,
+  .bar-light { display: none; }
 }
 .playback-bar .dock-card,
 .playback-bar .right,
@@ -596,11 +928,12 @@ main[data-immersive] .sidecontrols .center {
 main[data-immersive] .collapse {
   left: 16px;
   top: 12px;
-  transform: none;
+  transform: translate(0, 0);
   padding: 7px;
-  border-radius: 50%;
   color: white;
-  background: #0004;
+}
+main[data-immersive] .collapse::before {
+  background-color: #0004;
 }
 .art-switch {
   gap: 5px;
@@ -617,9 +950,9 @@ main[data-immersive] .art-switch {
   margin: 16px 0 0 34px;
   background: #0004;
 }
-main[data-immersive] .collapse:hover,
+main[data-immersive] .collapse:hover::before,
 main[data-immersive] .art-switch:hover {
-  background: #0008;
+  background-color: #0008;
 }
 @media (max-height: 610px) {
   main[data-immersive] .album {
@@ -701,8 +1034,9 @@ main[data-immersive] .art-switch:hover {
   display: none;
 }
 @media (forced-colors: active) {
-  .bar-glass {
+  main .bar-glass.bar-surface[data-finish],
+  main .bar-surface[data-finish] {
     background: Canvas;
-    border-color: ButtonText;
+    border: 1px solid ButtonText;
   }
 }

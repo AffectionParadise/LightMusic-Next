@@ -1,10 +1,9 @@
 import type { Prefs, Track } from '../../../shared/model'
-import { tagGain } from '../../../core/discovery'
-import { targetGain } from '../../../core/loudness'
+import { playbackGain } from '../../../core/playbackControl'
 import type { PlaybackNotes } from '../../../shared/playbackTools'
 import { sound } from '../../../shared/effects'
 import { listeningNode } from './listeningNode'
-import { glide, spatialBus } from './mixing'
+import { glide, onProcessorFailure, spatialBus } from './mixing'
 import processURL from './signal.js?url&no-inline'
 import { viperPlan } from './viper'
 import { impulseNode } from './impulseNode'
@@ -64,40 +63,62 @@ export function setupSound(
     engine.lookahead = (128 + padding) / ctx.sampleRate
     engine.latency = ctx.baseLatency + engine.lookahead
   }
+  let linked = false
+  function bypass(state: 'failed' | 'unavailable') {
+    if (ctx.state === 'closed') return
+    const failed = signal
+    signal = undefined
+    // Restore the original route first, even if installation stopped halfway.
+    limit.connect(analysis)
+    if (failed) {
+      if (linked) limit.disconnect(failed)
+      failed.disconnect()
+      failed.port.close()
+    }
+    ddc.close()
+    engine.state = state
+    engine.lookahead = 0
+    engine.latency = ctx.baseLatency
+    comp.ratio.value = Number(config.ratio) || 1
+    limit.ratio.value = config.limiter ? 20 : 1
+    listening.protect(false)
+    impulse.configure(sound, true)
+  }
+  function post(message: Record<string, unknown>) {
+    try {
+      signal?.port.postMessage(message)
+    } catch {
+      bypass('failed')
+    }
+  }
   const ready = ctx.audioWorklet
     .addModule(processURL)
     .then(() => {
-      signal = new AudioWorkletNode(ctx, 'light-signal', {
+      if (ctx.state === 'closed') return
+      const next = new AudioWorkletNode(ctx, 'light-signal', {
         outputChannelCount: [2],
         processorOptions: { lookahead: true }
       })
+      signal = next
+      onProcessorFailure(next, () => {
+        if (signal === next) bypass('failed')
+      })
+      next.port.postMessage(config)
+      ddc.attach(post)
+      if (signal !== next) return
+      // Keep the direct path until both ends of the worklet are connected.
+      next.connect(analysis)
+      limit.connect(next)
+      linked = true
+      limit.disconnect(analysis)
       refreshLatency()
       comp.ratio.value = 1
       limit.ratio.value = 1
-      limit.disconnect()
-      limit.connect(signal)
-      signal.connect(analysis)
-      ddc.attach(signal)
-      signal.port.postMessage(config)
       engine.state = 'active'
       listening.protect(true)
       impulse.configure(current, false)
-      signal.onprocessorerror = () => {
-        limit.disconnect()
-        signal?.disconnect()
-        limit.connect(analysis)
-        listening.protect(false)
-        engine.state = 'failed'
-        engine.lookahead = 0
-        engine.latency = ctx.baseLatency
-        comp.ratio.value = Number(config.ratio) || 1
-        limit.ratio.value = config.limiter ? 20 : 1
-        impulse.configure(sound, true)
-      }
     })
-    .catch(() => {
-      engine.state = 'unavailable'
-    })
+    .catch(() => bypass('unavailable'))
   function configure(p: Prefs, t: Track | undefined, reset = false, notes?: PlaybackNotes) {
     listening.configure(p, reset)
     ddc.configure(p)
@@ -126,25 +147,14 @@ export function setupSound(
     }
     config.threshold = fx.threshold
     config.ratio = fx.compress ? fx.ratio : 1
-    signal?.port.postMessage(config)
+    post(config)
     filters.forEach((f, i) => {
       glide(ctx, f.frequency, Math.min(ctx.sampleRate / 2, fx.centers[i]))
       glide(ctx, f.Q, Math.max(0.01, fx.centers[i] / fx.widths[i]))
       glide(ctx, f.gain, fx.parametric ? fx.peaks[i] : 0)
     })
-    const db = tagGain(t, fx.albumGain)
-    const album = notes?.albumAnalysis
-    gain.gain.setTargetAtTime(
-      album?.target
-        ? 10 ** (targetGain(album, album.target) / 20)
-        : notes?.target && notes.measurement
-          ? 10 ** (targetGain(notes.measurement, notes.target) / 20)
-          : fx.replay
-            ? 10 ** (db / 20)
-            : 1,
-      ctx.currentTime,
-      0.01
-    )
+    const { db } = playbackGain(p, t, notes)
+    gain.gain.setTargetAtTime(10 ** (db / 20), ctx.currentTime, 0.01)
     glide(ctx, comp.threshold, fx.threshold)
     if (engine.state !== 'active') comp.ratio.value = fx.compress ? fx.ratio : 1
     limit.ratio.value = limiter && engine.state !== 'active' ? 20 : 1
@@ -160,7 +170,7 @@ export function setupSound(
       space.flush()
       listening.flush()
       impulse.flush()
-      signal?.port.postMessage({ ...config, reset: true })
+      post({ ...config, reset: true })
     }
   }
 }

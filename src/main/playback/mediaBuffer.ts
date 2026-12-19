@@ -77,6 +77,20 @@ export class AudioCache {
   }
   private entries = new Map<string, Entry>()
   private pending = new Map<string, Entry>()
+  private readers = new Set<ReturnType<typeof createReadStream>>()
+  busy(path: string) {
+    for (const item of this.pending.values()) if (item.path === path) return true
+    for (const reader of this.readers) if (reader.path === path) return true
+    return false
+  }
+  forget(path: string) {
+    for (const [key, item] of this.entries) {
+      if (item.path === path) {
+        this.entries.delete(key)
+        return
+      }
+    }
+  }
   constructor(private dir: string) {}
   private capacity = 256 * MiB
   setLimit(mib: number) {
@@ -87,6 +101,7 @@ export class AudioCache {
     let used = [...this.pending.values(), ...this.entries.values()].reduce((n, e) => n + e.size, size)
     for (const [k, e] of this.entries) {
       if (used <= this.capacity) break
+      if (this.busy(e.path)) continue
       this.entries.delete(k)
       used -= e.size
       void unlink(e.path).catch(() => {})
@@ -130,6 +145,37 @@ export class AudioCache {
       return ''
     return JSON.stringify([t.source, t.id, preferredAudio(p), p.javaResolvers])
   }
+  // Analysis may only observe a committed full entry. It never opens
+  // a network request, consumes a playback hit or changes LRU order.
+  private completed = new Set<(key: string) => void>()
+  async completeFile(key: string, signal: AbortSignal) {
+    if (!key || signal.aborted) return
+    if (!this.entries.has(key)) {
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          this.completed.delete(onReady)
+          signal.removeEventListener('abort', finish)
+          resolve()
+        }
+        const onReady = (ready: string) => {
+          if (key === ready) finish()
+        }
+        this.completed.add(onReady)
+        signal.addEventListener('abort', finish, { once: true })
+      })
+    }
+    const entry = this.entries.get(key)
+    if (!entry || signal.aborted) return
+    const info = await lstat(entry.path).catch(() => undefined)
+    if (
+      !signal.aborted &&
+      info?.isFile() &&
+      info.nlink === 1 &&
+      info.size === entry.size &&
+      this.entries.get(key) === entry
+    )
+      return { path: entry.path, size: entry.size }
+  }
   async hit(key: string, range: string | null) {
     const e = this.entries.get(key)
     if (!e) return
@@ -139,7 +185,8 @@ export class AudioCache {
     const end = m?.[1] && m[2] ? Math.min(+m[2], e.size - 1) : e.size - 1
     if (start > end || start < 0) return
     const stat = await lstat(e.path).catch(() => undefined)
-    if (!stat?.isFile() || stat.nlink !== 1 || stat.size !== e.size || this.entries.get(key) !== e) {
+    if (this.entries.get(key) !== e) return
+    if (!stat?.isFile() || stat.nlink !== 1 || stat.size !== e.size) {
       this.entries.delete(key)
       return
     }
@@ -153,7 +200,13 @@ export class AudioCache {
     this.entries.delete(key)
     this.entries.set(key, e)
     this.hits++
-    const body = Readable.toWeb(createReadStream(e.path, { start, end })) as ReadableStream<Uint8Array>
+    const reader = createReadStream(e.path, { start, end })
+    this.readers.add(reader)
+    reader.once('close', () => {
+      this.readers.delete(reader)
+      this.reserve(0)
+    })
+    const body = Readable.toWeb(reader) as ReadableStream<Uint8Array>
     return { response: new Response(body, { status: m ? 206 : 200, headers }), label: e.label, via: e.via }
   }
   async begin(key: string, r: Response, label: string, via?: string): Promise<Writer | undefined> {
@@ -197,8 +250,10 @@ export class AudioCache {
       await file.close().catch(() => {
         ok = false
       })
-      if (ok && count === size && active() && this.reserve(0)) this.entries.set(key, entry)
-      else await unlink(entry.path).catch(() => {})
+      if (ok && count === size && active() && this.reserve(0)) {
+        this.entries.set(key, entry)
+        for (const notify of this.completed) notify(key)
+      } else await unlink(entry.path).catch(() => {})
       if (active()) this.pending.delete(key)
     }
     return {

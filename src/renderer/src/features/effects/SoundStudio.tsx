@@ -1,5 +1,5 @@
 import { useMotion } from '../../lib/useMotion'
-import { Check as ActionCheck, Headphones, Sparkles } from 'lucide-react'
+import { Check as ActionCheck } from 'lucide-react'
 import { Acoustics } from './Acoustics'
 import { SoundScenes, StageStatus } from './SoundScenes'
 import './listening.css'
@@ -36,12 +36,12 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
   const [taps, write] = useState(p.taps.join(', '))
   const area = useRef<HTMLDivElement>(null)
   const tabs: [StudioPage, IconName, string][] = [
-    ['scenes', 'effects', tr('推荐音效', 'Scenes')],
-    ['acoustics', 'spatial', tr('声学适配', 'Acoustics')],
+    ['scenes', 'soundScenes', tr('推荐音效', 'Scenes')],
+    ['acoustics', 'acousticFit', tr('声学适配', 'Acoustics')],
     ['equalizer', p.parametric ? 'eqParametric' : 'eqGraphic', tr('均衡与音调', 'EQ & pitch')],
     ['space', 'spatial', tr('声场与空间', 'Space')],
     ['dynamics', 'dynamics', tr('动态与滤波', 'Dynamics & filters')],
-    ['viper', 'effects', tr('ViPER 风格', 'ViPER style')],
+    ['viper', 'viperFx', tr('ViPER 风格', 'ViPER style')],
     ['saved', 'fxPreset', tr('我的预设', 'My presets')]
   ]
   const go = (id: StudioPage) => {
@@ -55,7 +55,10 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
     <div
       className="backdrop effects"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close()
+        if (e.target !== e.currentTarget) return
+        // Don't let the backdrop take focus after the dialog returns it.
+        e.preventDefault()
+        close()
       }}
     >
       <section
@@ -95,10 +98,10 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
             <Icon name="close" />
           </button>
         </div>
-        <nav className="studio-tabs" aria-label={tr('音效分组', 'Effects sections')}>
+        <nav className="studio-tabs section-tabs" aria-label={tr('音效分组', 'Effects sections')}>
           {tabs.map(([id, icon, label]) => (
             <button key={id} data-page={id} aria-pressed={page === id} onClick={() => go(id)}>
-              {id === 'scenes' ? <Sparkles size={17} /> : id === 'acoustics' ? <Headphones size={17} /> : <Icon name={icon} />}
+              <Icon name={icon} />
               {label}
               {id === 'saved' && !!s.presets.length && <small>{s.presets.length}</small>}
             </button>

@@ -13,7 +13,9 @@
 .tile strong,
 .tile small {
   white-space: nowrap;
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   max-width: 100%;
 }
@@ -84,7 +86,8 @@
 .track-credits.artists .credit {
   min-width: 0;
   display: block;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
 }
 .track-credits .more-credits {

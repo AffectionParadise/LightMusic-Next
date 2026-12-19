@@ -7,20 +7,17 @@ import { Layer } from '../../ui/Popups'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   AudioLines,
-  Captions,
   ChevronRight,
   Ellipsis,
-  Heart,
-  MessageCircle,
   Music2,
-  Pin,
   Power,
   X
 } from 'lucide-react'
-import { miniEdges, miniPanels, type MiniLayout, type MiniPanel } from '../../../../core/mini'
+import { miniEdges, miniPanels, miniWheelVolume, miniWidths, type MiniLayout, type MiniPanel } from '../../../../core/mini'
 import { type Theme } from '../../../../core/theme'
 import { active, duration } from '../../../../shared/model'
 import { miniActions } from '../../../../shared/miniActions'
+import { CommentCount } from '../comments/CommentMenuItem'
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { api } from '../../audio/audio'
@@ -46,9 +43,9 @@ function MiniQueue({ s, send, en }: Shared) {
   const first = Math.max(0, Math.floor(top / 44) - 4)
   useLayoutEffect(() => {
     if (!list.current) return
-    list.current.scrollTop = Math.max(0, (index - 2) * 44)
+    list.current.scrollTop = Math.max(0, (index - Math.floor(s.prefs.miniQueueRows / 2)) * 44)
     scroll(list.current.scrollTop)
-  }, [index])
+  }, [index, s.prefs.miniQueueRows])
   useLayoutEffect(() => {
     if (target === null || !list.current) return
     const button = list.current.querySelector<HTMLButtonElement>('[data-row="' + target + '"]')
@@ -205,7 +202,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
               key={edge}
               title={settingHelp('miniEdge', en)}
               aria-pressed={p.miniEdge === edge}
-              onClick={() => set({ miniEdge: edge, miniPosition: 500 })}
+              onClick={() => set({ miniEdge: edge, miniPosition: p.miniEdge === 'free' ? 500 : p.miniPosition })}
             >
               {edges[i]}
             </button>
@@ -216,7 +213,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           <strong>{p.miniWidth} px</strong>
         </div>
         <div className="mini-segments">
-          {[340, 400, 460, 540, 640].map((width) => (
+          {miniWidths.map((width) => (
             <button
               key={width}
               title={settingHelp('miniWidth', en)}
@@ -232,7 +229,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           cn('窗口置顶', 'Always on top'),
           p.miniTop,
           () => set({ miniTop: !p.miniTop }),
-          <Pin />
+          <Icon name="pin" />
         )}
         {flag(
           'miniHide',
@@ -258,6 +255,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
       >
         {icon}
         {label}
+        {name === 'comments' && enabled.comments && t && <CommentCount target={t} />}
         {name === 'style' && <ChevronRight />}
       </button>
     )
@@ -271,7 +269,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           cn('显示歌词', 'Show lyrics'),
           p.miniLyric,
           () => set({ miniLyric: !p.miniLyric }),
-          <Captions />
+          <Icon name="lyricsView" />
         )}
         {flag(
           'desktop',
@@ -297,12 +295,12 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
         disabled={!t}
         onClick={() => send({ type: 'like', ids: [t.id] })}
       >
-        <Heart fill={liked ? 'currentColor' : 'none'} />
+        <Icon name={liked ? 'favorited' : 'favorite'} />
         {liked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Favorite')}
       </button>
       {action('info', t?.video ? cn('视频信息', 'Video details') : cn('歌曲信息', 'Track details'), <Icon name={t?.video ? 'videoInfo' : 'songInfo'} />)}
       {action('mv', cn('查找 MV', 'Find videos'), <Icon name="videoSearch" />)}
-      {action('comments', cn('评论', 'Comments'), <MessageCircle />)}
+      {action('comments', cn('评论', 'Comments'), <Icon name="comment" />)}
       {p.showSheetButton && enabled.sheets && action('sheets', cn('曲谱', 'Sheet music'), <Icon name="sheetMusic" />)}
       {action(
         'download',
@@ -403,15 +401,10 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
     >
       <div
         className="mini-strip"
-        onWheel={(e) =>
-          set({
-            [volumeKey]: Math.max(
-              0,
-              Math.min(1, Math.round(100 * p[volumeKey] - Math.sign(e.deltaY) * 5) / 100)
-            ),
-            mute: false
-          })
-        }
+        onWheel={(e) => {
+          const value = miniWheelVolume(p[volumeKey], e.deltaY, p.miniVolumeStep)
+          if (value !== undefined) set({ [volumeKey]: value, mute: false })
+        }}
       >
         <Ambient s={s} theme={theme} scene="mini" />
         <button
@@ -463,7 +456,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
         {trigger('queue', cn('播放队列', 'Queue'), <Icon name="queue" />)}
         {trigger('tools', cn('更多操作', 'More actions'), <Ellipsis />)}
         <button title={cn('展开', 'Expand')} className="btn mini-expand" onClick={expand}>
-          <Icon name="expandCover" />
+          <Icon name="mainWindow" />
         </button>
         {progress}
       </div>

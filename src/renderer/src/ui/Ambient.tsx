@@ -22,10 +22,11 @@ function levels(bins: number[]) {
   return sample
 }
 
-type Props = { s: State; theme: Theme; scene: Scene; bins?: number[]; preview?: boolean }
-export function Ambient({ s, theme, scene, bins, preview = false }: Props) {
+type Props = { s: State; theme: Theme; scene: Scene; bins?: number[]; suspended?: boolean; preview?: boolean }
+export function Ambient({ s, theme, scene, bins, suspended = false, preview = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const current = useRef({ playing: false, at: 0, levels: still })
+  const asleep = useRef(suspended)
   const wake = useRef<() => void>(() => {})
   const phase = useRef({ time: 0, texture: 0 })
   const cached = useRef<{ key: string; art: Artwork } | null>(null)
@@ -45,9 +46,10 @@ export function Ambient({ s, theme, scene, bins, preview = false }: Props) {
   const playing = s.playing || preview
   const key = JSON.stringify(s.prefs.readable ? p : { ...p, adaptive: false })
   useEffect(() => {
+    asleep.current = suspended
     current.current.playing = playing
     wake.current()
-  }, [playing])
+  }, [playing, suspended])
   useEffect(() => {
     if (!reduce && p.motion === 'audio' && bins) {
       current.current.levels = levels(bins)
@@ -99,7 +101,7 @@ export function Ambient({ s, theme, scene, bins, preview = false }: Props) {
     const identity = JSON.stringify([source, texture, base, fg])
     const fade = reduce || preview || el.dataset.art === identity ? 0 : settings.fade
     function queue() {
-      if (!disposed && visible && !document.hidden && art && !id) id = requestAnimationFrame(draw)
+      if (!disposed && !asleep.current && visible && !document.hidden && art && !id) id = requestAnimationFrame(draw)
     }
     function visibility() {
       cancelAnimationFrame(id)

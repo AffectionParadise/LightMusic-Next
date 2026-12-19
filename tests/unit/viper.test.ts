@@ -370,6 +370,61 @@ it.each([44100, 48000, 88200, 96000, 192000])(
   }
 )
 
+it.each([44100, 48000])('keeps the calibrated 78 Hz shelf concentrated in the sub-bass at %i Hz', (rate) => {
+  const { configure, render } = stage(rate)
+  const level = (hz: number) => {
+    configure({ viperReference: true, viperBassMode: 'natural', viperBassHz: 78, viperBass: 17 })
+    const [out] = render(sine(rate, hz, 0.02))
+    return 20 * Math.log10(amplitude(out, rate, hz) / 0.02)
+  }
+  expect(level(40)).toBeGreaterThan(10)
+  expect(level(100)).toBeLessThan(1)
+  expect(Math.abs(level(1000))).toBeLessThan(1)
+})
+
+it.each([44100, 48000])('suppresses foldback from the nonlinear paths at %i Hz', (rate) => {
+  const { configure, render } = stage(rate)
+  for (const [patch, frequency, order] of [
+    [{ viperTube: 100 }, 14000, 2],
+    [{ viperAnalog: 100 }, 13000, 3],
+    [{ viperExciter: 100 }, 7800, 4]
+  ] as const) {
+    configure(patch)
+    const [out] = render(sine(rate, frequency, 0.6))
+    const alias = amplitude(out, rate, rate - frequency * order)
+    expect(20 * Math.log10(alias / 0.6)).toBeLessThan(-48)
+    expect(amplitude(out, rate, frequency)).toBeGreaterThan(0.3)
+    configure(patch)
+    expect(render(new Float32Array(1024))[0].every((x) => x === 0)).toBe(true)
+  }
+})
+
+it('applies adjacent EQ differences, preserves the center in field reflections and links detail', () => {
+  const { configure, render } = stage()
+  const eq = { viperEq: true, viperBands: [0, 0, 0, 0, 0, 8, 8, 8, 8, 8] }
+  for (const [f, db] of [
+    [40, 0],
+    [1000, 4],
+    [16000, 8]
+  ]) {
+    configure(eq)
+    expect(20 * Math.log10(amplitude(render(sine(48000, f))[0], 48000, f) / 0.08)).toBeCloseTo(db, 2)
+  }
+  const impulse = new Float32Array(1024)
+  impulse[0] = 0.25
+  configure({ viperField: 100 })
+  const [l, r] = render(impulse, new Float32Array(1024))
+  expect(Math.abs(r[Math.round(48000 * 0.0023)])).toBeGreaterThan(0.01)
+  expect(l.every((v, i) => Math.abs(v + r[i] - impulse[i]) < 1e-6)).toBe(true)
+  configure({ viperClarityMode: 'xhifi', viperClarity: 8 })
+  const x = sine(48000, 4600, 0.2)
+  const [left, right] = render(
+    x,
+    x.map((v) => v * 0.25)
+  )
+  expect(left.every((v, i) => Math.abs(v - right[i] * 4) < 1e-6)).toBe(true)
+})
+
 it('generates harmonics without retaining DC and bounds hot signals before the final limiter', () => {
   const { configure, render } = stage()
   for (const config of [{ viperTube: 80 }, { viperBassMode: 'harmonic', viperBass: 9, viperBassHz: 120 }]) {
@@ -433,6 +488,28 @@ it('keeps both channels bounded through rapid edits at the highest output rate',
   }
 })
 
+it('eases sustained subwoofer resonance without ducking vocals or changing channel balance', () => {
+  const { configure, render } = stage()
+  function response(level: number) {
+    configure({ viperBassMode: 'subwoofer', viperBassHz: 100, viperBass: 12, viperTrim: -12 })
+    const voice = sine(48000, 2000, 0.1)
+    const chord = sine(48000, 70, level).map((x, i) => x + voice[i])
+    const [l, r] = render(
+      chord,
+      chord.map((x) => x / 2)
+    )
+    expect(l.every((x, i) => Math.abs(x - r[i] * 2) < 1e-6)).toBe(true)
+    expect(amplitude(l, 48000, 2000)).toBeCloseTo(0.1 * 10 ** (-12 / 20), 3)
+    return amplitude(l, 48000, 70)
+  }
+  const quiet = response(0.02),
+    medium = response(0.2),
+    loud = response(0.5)
+  expect(quiet).toBeCloseTo(0.02, 3)
+  expect(loud).toBeGreaterThan(medium)
+  expect(loud / 0.5).toBeLessThan(0.6)
+})
+
 it('separates the classic bass, clarity and spectral extension modes', () => {
   const { configure, render } = stage()
   function response(c: Config, f: number, out = f, level = 0.08) {
@@ -453,6 +530,25 @@ it('separates the classic bass, clarity and spectral extension modes', () => {
   expect(response({ ...adaptive, viperMonitor: 'phones' }, 60)).toBeGreaterThan(
     response({ ...adaptive, viperMonitor: 'speaker' }, 60)
   )
+})
+
+it.each([44100, 48000])('releases AGC boost on loud entries and gaps at %i Hz', (rate) => {
+  const { configure, render } = stage(rate)
+  const block = (level: number, seconds: number) =>
+    render(new Float32Array(Math.round(rate * seconds)).fill(level))[0]
+  configure({ viperAgc: 100, viperMaxGain: 6, viperTarget: -18 })
+  block(0.025, 1)
+  expect(block(0.35, 0.25)[Math.round(rate * 0.03)]).toBeLessThan(0.17)
+  const boosted = block(0.025, 1)
+  expect(boosted.at(-1)).toBeGreaterThan(0.115)
+  expect(block(0.0002, 0.25)[Math.round(rate * 0.15)]).toBeCloseTo(0.0002, 6)
+  configure({ viperReference: true, viperAgc: 100, viperMaxGain: 6, viperTarget: -18 })
+  block(0.025, 1)
+  const onset = block(0.35, 0.25)[Math.round(rate * 0.03)]
+  expect(onset).toBeGreaterThan(0.18)
+  expect(onset).toBeLessThan(0.27)
+  block(0.025, 1)
+  expect(block(0.0002, 0.25)[Math.round(rate * 0.15)]).toBeCloseTo(0.0002, 6)
 })
 
 it('links the gain detectors, gates silence and limits sample peaks', () => {
@@ -591,6 +687,28 @@ it.each([44100, 48000, 96000, 192000])(
   },
   // Each rate renders twenty full envelopes through the actual worklet in a VM.
   20000
+)
+
+it.each([44100, 48000])(
+  'diffuses reflections and preserves ringing when changing wet level at %i Hz',
+  (rate) => {
+    const { configure, render } = stage(rate)
+    const patch = { viperVerb: true, viperArea: 8, viperDamping: 22, viperReverbWet: 80, viperDry: 0 }
+    const impulse = new Float32Array(8192)
+    impulse[0] = 0.4
+    const tail = (wet: number, viperReference = false) => {
+      configure({ ...patch, viperReference })
+      const [early] = render(impulse)
+      expect(
+        early.slice(0, Math.floor(rate * 0.16)).filter((x) => Math.abs(x) > 1e-5).length
+      ).toBeGreaterThan(2000)
+      if (wet !== 80) configure({ ...patch, viperReference, viperReverbWet: wet }, false)
+      const [late] = render(new Float32Array(24576))
+      return late.slice(4352).reduce((sum, x) => sum + x * x, 0)
+    }
+    expect(tail(40) / tail(80)).toBeCloseTo(0.25, 4)
+    expect(tail(40, true) / tail(80, true)).toBeCloseTo(0.25, 4)
+  }
 )
 
 it('renders independent area, width, damping and mix, fades old rooms and resets the tail', () => {

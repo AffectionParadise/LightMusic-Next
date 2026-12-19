@@ -1,0 +1,272 @@
+import { _electron as electron } from 'playwright'
+import { join, resolve } from 'node:path'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const profile = mkdtempSync(join(tmpdir(), 'lm-desktop-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+writeFileSync(
+  join(profile, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    data: {},
+    lists: [
+      { id: 'local', title: '本地音乐', kind: 'local', ids: [] },
+      { id: 'liked', title: '我喜欢', kind: 'collection', ids: [] }
+    ],
+    queue: [],
+    prefs: { autoCheckUpdates: false, onlineLyrics: false, autoResume: false, hotSearch: false }
+  })
+)
+const errors = []
+let app, page
+async function launch() {
+  app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+  page = await app.firstWindow()
+  page.setDefaultTimeout(7000)
+  const check = (w) => w.on('pageerror', (e) => errors.push(e.message))
+  check(page)
+  app.on('window', check)
+  await page.locator('header').first().waitFor()
+}
+const read = () => page.evaluate(() => window.light.initial())
+const send = (c) => page.evaluate((cmd) => window.light.send(cmd), c)
+const patch = (p) => send({ type: 'settings', patch: p })
+const native = (role = 'main') =>
+  app.evaluate(({ BrowserWindow }, role) => {
+    const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#' + role))
+    return (
+      w && {
+        visible: w.isVisible(),
+        minimized: w.isMinimized(),
+        zoom: w.webContents.getZoomFactor(),
+        fullscreen: w.isFullScreen(),
+        focus: w.isFocusable()
+      }
+    )
+  }, role)
+async function until(fn) {
+  for (let i = 0; i < 100; i++) {
+    if (await fn()) return
+    await delay(65)
+  }
+  throw Error('Timeout ' + fn + ' · ' + JSON.stringify((await read()).windowing) + ' · ' + errors.join(','))
+}
+async function shot(name) {
+  if (!process.env.LIGHTMUSIC_SHOTS) return
+  await page.mouse.move(1, 1)
+  await delay(400)
+  await page
+    .locator('.settings .dialog')
+    .screenshot({ path: join(process.env.LIGHTMUSIC_SHOTS, name + '.png'), scale: 'css' })
+}
+const resize = (width, height) =>
+  app.evaluate(
+    ({ BrowserWindow }, size) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.webContents.getURL().endsWith('#main'))
+        .setContentSize(...size),
+    [width, height]
+  )
+const near = (x, y) => Math.abs(x - y) < 0.001
+try {
+  await launch()
+  assert.equal((await read()).wallpaperEnabled, false)
+  assert.ok((await read()).windowing.displays.length)
+  if (process.platform === 'win32') {
+    // Minimized Chromium windows can report a 0 × 0 client area and restore
+    // without a resize. Let pending resize handlers run on both sides.
+    await resize(1110, 790)
+    for (const scale of [100, 125, 80]) {
+      const prefs = scale === 100 ? { uiZoomEnabled: false } : { uiZoomEnabled: true, uiZoomStep: scale }
+      await patch(prefs)
+      await until(async () => near((await native()).zoom, scale / 100))
+      await send({ type: 'min' })
+      await until(async () => (await native()).minimized)
+      await delay(300)
+      assert.ok(near((await native()).zoom, scale / 100), 'Minimizing changed ' + scale + '% zoom')
+      assert.equal((await read()).windowing.zoom, scale)
+      await send({ type: 'main' })
+      await until(async () => !(await native()).minimized)
+      await delay(300)
+      assert.ok(near((await native()).zoom, scale / 100), 'Restoring changed ' + scale + '% zoom')
+      assert.equal((await read()).windowing.zoom, scale)
+    }
+    // A change made while minimized must be picked up on restore even if the
+    // restored window has exactly the same size as before.
+    await send({ type: 'min' })
+    await until(async () => (await native()).minimized)
+    await patch({ uiZoomEnabled: false })
+    await send({ type: 'main' })
+    await until(async () => !(await native()).minimized && near((await native()).zoom, 1))
+  }
+  await page.getByRole('button', { name: '设置', exact: true }).click()
+  await page.locator('.pref-grid nav button[data-page=desktop]').click()
+  const panel = page.locator('.pref-page[data-page=desktop]')
+  await panel.waitFor()
+  await shot('desktop-settings')
+  await panel.getByRole('button', { name: '歌词样式与位置' }).click()
+  await page.locator('.pref-page[data-page=lyrics]').waitFor()
+  await until(async () =>
+    page.locator('.pref-page[data-page=lyrics] [data-pref=desktop]').evaluate((el) => {
+      const scroll = el.closest('.pref-page').getBoundingClientRect()
+      const rect = el.getBoundingClientRect()
+      return rect.top >= scroll.top && rect.bottom <= scroll.bottom
+    })
+  )
+  await page.locator('.pref-search input').fill('界面缩放')
+  await page.locator('.pref-results button').filter({ hasText: '界面缩放' }).first().click()
+  await panel.waitFor()
+  if ((await read()).windowing.tray && process.platform !== 'darwin') {
+    const task = panel.locator('[data-pref=hideTaskbarIcon] input')
+    const min = panel.locator('[data-pref=minimizeToTray] input')
+    await task.click()
+    await until(async () => (await min.isChecked()) && (await min.isDisabled()))
+    await task.click()
+    await until(async () => !(await min.isChecked()) && (await min.isEnabled()))
+  }
+  await panel.locator('.desk-steps button').filter({ hasText: '80%' }).click()
+  await until(async () => near((await native()).zoom, 0.8))
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+=' : 'Control+=')
+  await until(async () => near((await native()).zoom, 0.9))
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+0' : 'Control+0')
+  await until(async () => near((await native()).zoom, 1))
+  assert.equal((await read()).prefs.uiZoomStep, 90)
+  await patch({ uiZoomStep: 150, uiZoomEnabled: true })
+  await resize(690, 490)
+  await until(async () => near((await native()).zoom, 1) && (await read()).prefs.uiZoomStep === 150)
+  await resize(1110, 790)
+  await until(async () => near((await native()).zoom, 1.5))
+  await patch({ uiZoomEnabled: false, titlebarSide: 'left', hideFullscreenButton: true })
+  await page.locator('header[data-controls=left]').waitFor()
+  await page.locator('.pref-anchors button').filter({ hasText: '动态壁纸' }).click()
+  await shot('desktop-wallpaper')
+  const mode = panel.locator('[data-pref=wallpaperMode] input')
+  if ((await read()).windowing.wallpaper === 'unsupported') {
+    assert.ok(await mode.isDisabled())
+  } else {
+    await mode.click()
+    await page.locator('.decision-actions [data-answer=cancel]').click()
+    assert.equal((await read()).wallpaperEnabled, false)
+    await mode.click()
+    await page.locator('.decision-actions [data-answer=confirm]').click()
+    await until(async () => (await read()).windowing.wallpaper === 'active')
+    const stage = app.windows().find((w) => w.url().endsWith('#wallpaper'))
+    assert.ok(stage)
+    await stage.locator('.desktop-now').waitFor({ state: 'attached', timeout: 6000 })
+    assert.equal(await stage.evaluate(() => typeof window.light.send), 'undefined')
+    assert.equal((await native('wallpaper')).focus, false)
+    await patch({ wallpaperIdle: 'hide' })
+    await until(
+      async () => (await read()).windowing.wallpaper === 'hidden' && !(await native('wallpaper')).visible
+    )
+    // Local silence and synchronized lyrics exercise the real clock and Folia iframe offline.
+    const file = join(profile, '晚风.wav')
+    const wav = Buffer.alloc(44 + 16000 * 30)
+    wav.write('RIFF')
+    wav.writeUInt32LE(wav.length - 8, 4)
+    wav.write('WAVEfmt ', 8)
+    wav.writeUInt32LE(16, 16)
+    wav.writeUInt16LE(1, 20)
+    wav.writeUInt16LE(1, 22)
+    wav.writeUInt32LE(8000, 24)
+    wav.writeUInt32LE(16000, 28)
+    wav.writeUInt16LE(2, 32)
+    wav.writeUInt16LE(16, 34)
+    wav.write('data', 36)
+    wav.writeUInt32LE(wav.length - 44, 40)
+    writeFileSync(file, wav)
+    writeFileSync(join(profile, '晚风.lrc'), '[00:00.00]晚风轻轻吹过\n[00:15.00]听见远处的歌')
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, file)
+    await send({ type: 'files' })
+    const ids = Object.keys((await read()).tracks)
+    assert.equal(ids.length, 1)
+    await send({ type: 'play', ids, index: 0 })
+    await until(
+      async () =>
+        (await read()).windowing.wallpaper === 'active' &&
+        (await stage.locator('.wallpaper-line strong').textContent()) === '晚风轻轻吹过'
+    )
+    await send({ type: 'seek', session: (await read()).session, time: 16 })
+    await until(
+      async () => (await stage.locator('.wallpaper-line strong').textContent()) === '听见远处的歌'
+    )
+    await patch({ style: 'tune' })
+    await stage
+      .frameLocator('iframe.folia')
+      .locator('#stage > *')
+      .first()
+      .waitFor({ state: 'attached', timeout: 7000 })
+    await patch({ wallpaperStyle: 'cover' })
+    await until(async () => (await stage.locator('.wallpaper-line strong').textContent()) === '晚风')
+    await send({ type: 'toggle' })
+    await until(async () => (await read()).windowing.wallpaper === 'hidden')
+    await patch({ wallpaperIdle: 'keep', wallpaperDisplay: '-1@1,2,3,4', wallpaperShade: 48 })
+    await until(
+      async () => (await read()).windowing.fallback && (await read()).windowing.wallpaper === 'active'
+    )
+    await panel.locator('.desk-map button').first().click()
+    await until(async () => !(await read()).windowing.fallback)
+    await patch({ uiZoomStep: 80, uiZoomEnabled: true })
+    await until(async () => near((await native()).zoom, 0.8))
+    assert.ok(near((await native('wallpaper')).zoom, 1), 'Wallpaper zoom leaked')
+    await send({ type: 'desktop' })
+    await until(async () => !!(await native('desktop')))
+    assert.ok(near((await native('desktop')).zoom, 1), 'Desktop lyrics zoom leaked')
+    await send({ type: 'desktop' })
+    await send({ type: 'mini' })
+    await until(async () => !!(await native('mini')))
+    assert.ok(near((await native('mini')).zoom, 1))
+    await send({ type: 'main' })
+    await until(async () => !(await read()).mini)
+    await app.close()
+    await launch()
+    await until(async () => (await read()).windowing.wallpaper === 'active')
+    assert.equal((await read()).prefs.wallpaperShade, 48)
+    assert.ok(near((await native()).zoom, 0.8))
+    assert.ok(near((await native('wallpaper')).zoom, 1))
+    if (process.platform === 'win32' && (await read()).windowing.tray) {
+      await app.evaluate(({ Tray }) => {
+        const tooltip = Tray.prototype.setToolTip
+        Tray.prototype.setToolTip = function (tip) {
+          globalThis.desktopTestTray = this
+          Tray.prototype.setToolTip = tooltip
+          return tooltip.call(this, tip)
+        }
+      })
+      await patch({ language: 'en' })
+      const menu = app.waitForEvent('window', { timeout: 6000 })
+      await app.evaluate(() => globalThis.desktopTestTray.emit('right-click', {}))
+      const tray = await menu
+      await tray.waitForURL(/#tray$/)
+      const button = tray.getByRole('button', { name: 'Live wallpaper' })
+      await button.waitFor({ timeout: 5000 })
+      assert.equal(await button.getAttribute('aria-pressed'), 'true')
+      assert.ok(near((await native('tray')).zoom, 1))
+      await button.click()
+      await patch({ language: 'zh' })
+    } else await send({ type: 'wallpaperMode' })
+    await until(async () => !(await native('wallpaper')) && (await read()).windowing.wallpaper === 'off')
+  }
+  await patch({ uiZoomEnabled: false, hideFullscreenButton: false })
+  await page.keyboard.press('F11')
+  await until(async () => (await native()).fullscreen && (await read()).windowing.fullscreen)
+  await page.keyboard.press('Escape')
+  await until(async () => !(await native()).fullscreen)
+  if ((await read()).windowing.tray) {
+    await patch({ minimizeToTray: true })
+    await send({ type: 'min' })
+    await until(async () => !(await native()).visible)
+    await send({ type: 'main' })
+    await until(async () => (await native()).visible)
+  }
+  assert.deepEqual(errors, [])
+  console.log('Desktop settings, resize, zoom isolation, wallpaper, restart, window controls passed')
+} finally {
+  await app?.close()
+}

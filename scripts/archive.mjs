@@ -8,7 +8,7 @@ const win = process.platform === 'win32'
 const mac = process.platform === 'darwin'
 const key = update.target().key
 const name = update.artifact
-const zip = resolve('dist', name)
+const artifact = resolve('dist', name)
 const base = resolve(
   'dist',
   key.replace('-x64', '') + (mac ? '' : '-unpacked'),
@@ -17,8 +17,12 @@ const base = resolve(
 if (!existsSync(join(base, update.exe)))
   throw Error('Missing native executable: ' + base + '/' + update.exe)
 for (const file of readdirSync(base, { recursive: true })) {
+  const native = /(?:^|\/)resources\/app\.asar\.unpacked\/node_modules(?:\/koffi(?:\/.*)?)?$/i.test(
+    file.replaceAll('\\', '/')
+  )
   if (
-    /\.jar$|\.jre$|^LightMusic Data|config\.lmd|LightMusic-Java|node_modules|library\.json|lx-source\.json|\.dpapi$|\.env$/i.test(
+    (!native && /node_modules/i.test(file)) ||
+    /\.jar$|\.jre$|^LightMusic Data|config\.lmd|LightMusic-Java|library\.json|lx-source\.json|\.dpapi$|\.env$/i.test(
       file
     )
   )
@@ -29,38 +33,32 @@ const run = (file, args, options = {}) =>
 if (mac) {
   if (!process.env.CSC_LINK) run('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', base])
   run('/usr/bin/codesign', ['--verify', '--deep', '--strict', base])
-  run('/usr/bin/tar', ['-czf', zip, '-C', dirname(base), basename(base)], {
+  run('/usr/bin/tar', ['-czf', artifact, '-C', dirname(base), basename(base)], {
     env: { ...process.env, COPYFILE_DISABLE: '1' }
   })
+} else if (win) {
+  if (!existsSync(artifact) || existsSync(join(base, 'portable.flag'))) throw Error('Expected NSIS installer')
 } else {
+  writeFileSync(join(base, 'portable.flag'), 'LightMusic data is stored under XDG_CONFIG_HOME.\n')
+  writeFileSync(join(base, 'lightmusic.png'), readFileSync('resources/logo.png'))
   writeFileSync(
-    join(base, 'portable.flag'),
-    win
-      ? 'Store user data in LightMusic Data beside the executable.\n'
-      : 'LightMusic portable distribution. User data is stored under XDG_CONFIG_HOME.\n'
+    join(base, 'install-desktop.sh'),
+    readFileSync('scripts/install-desktop.sh', 'utf8').replaceAll('\r\n', '\n'),
+    { mode: 0o755 }
   )
-  if (win) run(join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-cf', zip, '-C', base, '.'])
-  else {
-    writeFileSync(join(base, 'lightmusic.png'), readFileSync('resources/logo.png'))
-    writeFileSync(
-      join(base, 'install-desktop.sh'),
-      readFileSync('scripts/install-desktop.sh', 'utf8').replaceAll('\r\n', '\n'),
-      { mode: 0o755 }
-    )
-    const folder = join(dirname(base), update.bundle)
-    if (existsSync(folder)) throw Error('Unexpected directory ' + folder)
-    renameSync(base, folder)
-    try {
-      run('/usr/bin/tar', ['-czf', zip, '-C', dirname(folder), update.bundle])
-    } finally {
-      renameSync(folder, base)
-    }
+  const folder = join(dirname(base), update.bundle)
+  if (existsSync(folder)) throw Error('Unexpected directory ' + folder)
+  renameSync(base, folder)
+  try {
+    run('/usr/bin/tar', ['-czf', artifact, '-C', dirname(folder), update.bundle])
+  } finally {
+    renameSync(folder, base)
   }
 }
 const hash = createHash('sha256')
-for await (const bytes of createReadStream(zip)) hash.update(bytes)
+for await (const bytes of createReadStream(artifact)) hash.update(bytes)
 const sum = hash.digest('hex')
-writeFileSync(zip + '.sha256', sum + '  ' + name + '\n')
+writeFileSync(artifact + '.sha256', sum + '  ' + name + '\n')
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
-writeFileSync(zip + '.version', version + ' ' + sum + '\n')
+writeFileSync(artifact + '.version', version + ' ' + sum + '\n')
 console.log(name, sum)

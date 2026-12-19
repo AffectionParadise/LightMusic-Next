@@ -1,3 +1,6 @@
+import { sectionFields } from '../../catalogue/songSections'
+import { obj, rowsOf } from '../../media/remote'
+import { request } from '../../search/sourceSearch'
 import { browse } from './browse'
 import { search, decode, enrich } from './search'
 import { lyrics } from './lyrics'
@@ -5,6 +8,19 @@ import { link } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
+  async songSections(track, signal) {
+    const id = String(track.remote?.id || '')
+    if (!/^[1-9]\d{0,22}$/.test(id) || track.remote?.programId) return []
+    const data = obj(
+      await request(
+        'https://music.163.com/api/song/chorus?ids=' + encodeURIComponent('[' + id + ']'),
+        signal
+      )
+    )
+    if (data.code !== 200) return []
+    const chorus = rowsOf(data.chorus ?? data.data).filter((row) => String(row.id) === id)
+    return sectionFields('NC', { chorus }, track.duration)
+  },
   directBrowse: ['userWeekId', 'userAllId', 'programSearch', 'tags', 'byTag', 'suggest', 'trends'],
   async resolvePage(t, signal, page) {
     if (t.video) {

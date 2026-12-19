@@ -8,13 +8,28 @@ import {
   FileDown,
   FileOutput,
   ShieldCheck,
+  ShieldAlert,
   ChevronDown,
-  Radio,
+  Check,
+  RadioTower,
   Library
 } from 'lucide-react'
 import type { LxCommand, State } from '../../../../shared/model'
+import { SourceBadge } from '../tracks/TrackBadges'
+import { SettingExplanation } from './SettingExplanation'
 import { ClearField } from '../../ui/Inputs'
 import { Disclosure, Reveal } from '../../ui/Disclosure'
+
+const platforms: Record<string, string> = { wy: 'NC', tx: 'QQ', kg: 'KG', kw: 'KW', mg: 'MG' }
+
+export function lxFields(en: boolean) {
+  return {
+    files: en ? 'Import files' : '导入文件',
+    link: en ? 'Import from URL' : '链接导入',
+    activate: en ? 'Enable the last valid source after import' : '导入后启用最后一个有效音源',
+    backup: en ? 'Export all' : '导出全部'
+  }
+}
 
 export function LxSourceSettings({
   source,
@@ -43,6 +58,7 @@ export function LxSourceSettings({
     mg: cn('咪咕', 'Migu')
   }
   const providers = (keys: string[]) => keys.map((k) => names[k] || k).join(' · ')
+  const fields = lxFields(en)
   const items = sources.filter((x) =>
     [x.name, x.author, x.version, x.id, providers(x.providers), ...x.providers]
       .join(' ')
@@ -111,19 +127,35 @@ export function LxSourceSettings({
   return (
     <section ref={panel} className="lx-panel" aria-busy={!!busy}>
       <div className="lx-current" role="status" data-active={!!source?.enabled}>
-        <Radio size={23} aria-hidden />
+        <RadioTower size={23} aria-hidden />
         <div>
           <small>
             {source?.enabled
               ? cn('正在使用 LX', 'LX enabled')
               : source
-                ? cn('已停用 · 当前使用内置解析', 'Disabled · built-in resolver')
-                : cn('内置解析', 'Built-in resolver')}
+                ? cn('LX 已停用 · 当前使用内置解析', 'LX disabled · Built-in resolver active')
+                : cn('当前解析方式', 'Current resolver')}
           </small>
           <strong dir="auto">
-            {source ? [source.name, source.version].join(' ') : cn('还没有添加音源', 'No sources yet')}
+            {source ? (
+              <>
+                {source.name}
+                {source.version && <span className="lx-version">{source.version}</span>}
+              </>
+            ) : cn('内置解析', 'Built-in resolver')}
           </strong>
-          {source && <p>{providers(source.providers)}</p>}
+          {source ? (
+            <div className="lx-providers">
+              {source.providers.map((key) => (
+                <span key={key}>
+                  {platforms[key] && <SourceBadge source={platforms[key]} en={en} />}
+                  {names[key] || key}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p>{cn('可随时切换 LX 脚本，解析失败时自动回退到内置音源。', 'Switch LX scripts at any time. Built-in sources handle failures.')}</p>
+          )}
         </div>
         {source && (
           <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxToggle' })}>
@@ -132,47 +164,52 @@ export function LxSourceSettings({
           </button>
         )}
       </div>
-      <div className="source-buttons">
-        <button
-          className="pill primary"
-          disabled={!!busy}
-          onClick={() => void run({ type: 'lxImport', activate })}
-        >
-          <FileCode2 size={16} aria-hidden />
-          {cn('导入文件', 'Import files')}
-        </button>
-        <button
-          className="pill"
-          ref={link}
-          aria-expanded={expanded}
-          disabled={!!busy}
-          onClick={() => {
-            if (expanded) closeLink()
-            else {
-              setError('')
-              expand(true)
-            }
-          }}
-        >
-          <Link2 size={16} aria-hidden />
-          {cn('链接导入', 'Import from URL')}
-        </button>
-        {!!sources.length && (
-          <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxExport' })}>
-            <FileOutput size={16} aria-hidden />
-            {cn('导出全部', 'Export all')}
+      <div className="lx-import">
+        <div className="source-buttons">
+          <button
+            className="pill primary"
+            disabled={!!busy}
+            onClick={() => void run({ type: 'lxImport', activate })}
+          >
+            <FileCode2 size={16} aria-hidden />
+            {fields.files}
           </button>
-        )}
+          <button
+            className="pill"
+            ref={link}
+            aria-expanded={expanded}
+            disabled={!!busy}
+            onClick={() => {
+              if (expanded) closeLink()
+              else {
+                setError('')
+                expand(true)
+              }
+            }}
+          >
+            <Link2 size={16} aria-hidden />
+            {fields.link}
+          </button>
+        </div>
+        <SettingExplanation pref="lxSource" title={fields.activate} en={en}>
+          <label className="lx-auto">
+            <span>{fields.activate}</span>
+            <input
+              type="checkbox"
+              checked={activate}
+              disabled={!!busy}
+              onChange={(e) => selectAfter(e.target.checked)}
+            />
+          </label>
+        </SettingExplanation>
       </div>
-      <label className="lx-auto">
-        {cn('导入后启用最后一个有效音源', 'Enable the last valid source after import')}
-        <input
-          type="checkbox"
-          checked={activate}
-          disabled={!!busy}
-          onChange={(e) => selectAfter(e.target.checked)}
-        />
-      </label>
+      <p className="lx-notice">
+        <ShieldAlert size={15} aria-hidden />
+        {cn(
+          '支持多选 JS 或导入本应用的 JSON 备份。仅导入可信脚本，校验时会执行代码，播放时可能向公网发送歌曲信息。HTTP 请求不加密。',
+          'Select JS files or a JSON backup from this app. Only import trusted scripts. They run during validation and may send track details to public servers during playback. HTTP is unencrypted.'
+        )}
+      </p>
       <Disclosure>
         {expanded && (
           <form
@@ -235,7 +272,7 @@ export function LxSourceSettings({
           <div className="lx-tools">
             <strong>
               <Library size={16} aria-hidden />
-              {cn('音源库', 'Library')} · {sources.length}
+              {cn('音源库', 'Library')} · {search.trim() ? items.length + ' / ' : ''}{sources.length}
             </strong>
             <ClearField
               className="pattern"
@@ -245,6 +282,10 @@ export function LxSourceSettings({
               change={filter}
               clearLabel={cn('清空', 'Clear')}
             />
+            <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxExport' })}>
+              <FileOutput size={16} aria-hidden />
+              {fields.backup}
+            </button>
           </div>
           <div className="lx-list" aria-label={cn('已添加的 LX 音源', 'Saved LX sources')}>
             {!items.length && <p>{cn('没有匹配的音源', 'No matching sources')}</p>}
@@ -258,10 +299,14 @@ export function LxSourceSettings({
                     onClick={() => !x.enabled && void run({ type: 'lxSelect', id: x.id })}
                   >
                     <span dir="auto">
-                      {x.name} {x.version}
+                      {x.name}
+                      {x.version && <span className="lx-version">{x.version}</span>}
                     </span>
-                    <small>{providers(x.providers)}</small>
-                    <b>{x.enabled ? cn('使用中', 'Active') : cn('切换使用', 'Use')}</b>
+                    <small>{[x.author, providers(x.providers)].filter(Boolean).join(' · ')}</small>
+                    <b>
+                      {x.enabled && <Check size={15} aria-hidden />}
+                      {x.enabled ? cn('使用中', 'Active') : cn('切换使用', 'Use')}
+                    </b>
                   </button>
                   <button
                     className="pill"
@@ -331,12 +376,6 @@ export function LxSourceSettings({
           </div>
         </>
       )}
-      <p>
-        {cn(
-          '支持多选 JS 或导入本应用的 JSON 备份。脚本在校验时运行，播放时可将歌曲信息发送至公网，HTTP 请求不加密。解析失败会回退到内置音源。',
-          'Select JS files or a JSON backup from this app. Scripts run during validation and can send song details to public servers during playback. HTTP is unencrypted. Built-in sources handle failures.'
-        )}
-      </p>
     </section>
   )
 }

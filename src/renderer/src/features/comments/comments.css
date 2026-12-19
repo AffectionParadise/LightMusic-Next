@@ -1,3 +1,12 @@
+.comment-count {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.9em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .comment-backdrop {
   animation: comment-fade 125ms ease-out;
   background: #070e1970;
@@ -51,7 +60,9 @@
   box-shadow: 0 4px 12px #0002;
 }
 .comment-title :is(h2, p) {
-  overflow: hidden;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -164,7 +175,10 @@ button.comment-avatar:is(:enabled:hover, :focus-visible) {
   max-width: 48%;
   font-size: 14px;
   color: var(--fg);
-  overflow: hidden;
+  min-width: 0;
+  display: block;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

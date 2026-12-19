@@ -1,3 +1,5 @@
+import { Wallpaper } from './features/desktop/Wallpaper'
+import { MusicIsland } from './features/island/MusicIsland'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { TrayMenu } from './features/tray/TrayMenu'
@@ -16,4 +18,11 @@ import './features/mini/mini.css'
 import './fonts.css'
 import './features/settings/settings.css'
 import './ui/buttonMotion.css'
-createRoot(document.getElementById('root')!).render(location.hash === '#tray' ? <TrayMenu /> : <App />)
+const surfaces: Record<string, typeof App> = {
+  '#wallpaper': Wallpaper,
+  '#island': MusicIsland,
+  '#island-card': MusicIsland,
+  '#tray': TrayMenu
+}
+const Surface = surfaces[location.hash] ?? App
+createRoot(document.getElementById('root')!).render(<Surface />)

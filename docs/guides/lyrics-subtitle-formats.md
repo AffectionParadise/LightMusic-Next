@@ -8,7 +8,7 @@
 
 | 场景 | 可选文件 | 处理范围 |
 | --- | --- | --- |
-| 歌曲旁的歌词、手动加载歌词 | `.ttml .yrc .qrc .krc .lrcx .mrc .lys .elrc .ksc .trc .dfxp .xml .json .lrc .srt .vtt .webvtt .sbv .smi .sami .ass .ssa .txt` | 优先逐字、逐行、纯文本，同档按列表顺序选择。通用 JSON/XML 需包含可识别的歌词结构 |
+| 歌曲旁的歌词、手动加载歌词 | `.ttml .amll .lqe .yrc .qrc .krc .lrcx .mrc .lys .alrc .eslrc .spl .lyl .elrc .ksc .trc .dfxp .xml .json .lrc .srt .vtt .webvtt .sbv .smi .sami .ass .ssa .txt` | 优先逐字、逐行、纯文本，同档按列表顺序选择。通用 JSON/XML 需包含可识别的歌词结构 |
 | 卡拉 OK 与乐谱歌词 | `.mid .midi .kar .txt .jsonl .cho .chordpro .chopro .musicxml .mxl .mei .ly .abc .cdg .zip` | 读取常见歌词事件、音节或谱面文字。CD+G 与单份 CDG 压缩包按音频时钟绘制图形 |
 | 遗留歌词文件 | `.lml` | 兼容旧文件的只读后备入口 |
 | 视频页「播放工具 → 字幕」 | SRT、VTT、ASS、SSA、TTML、SAMI、SBV、逐字歌词、表格、时间线、转录标注和其他文本方言 | 双轨叠加、单句校对、偏移与漂移修正、另存 SRT / WebVTT / LRC。ASS 等按文本级呈现 |
@@ -43,6 +43,9 @@
 | 酷狗 KRC | `.krc`、krc1 | 行内相对起点、持续时间和附加语言数据。已解出的文本与封装文件应分别识别 |
 | 酷我 LRCX、平台歌词列表 | `.lrcx`、lrclist、JSON | 包含文本与时间，部分客户端使用响应封装 |
 | 咪咕 MRC 及相关文本 | `.mrc`、平台响应 | 逐字数据可能以文本或编码后的载荷出现，导入前按版本核验 |
+| AMLL | `.amll .json .ttml` | [歌词行数组、翻译、音译、和声和对唱](lyrics-and-sources.md#amll-与-lyricify) |
+| LRC A2、EsLyric、SPL | `.alrc .eslrc .spl` | 行内时间标记 |
+| Lyricify Lines、Quick Export | `.lyl .lqe` | 逐行歌词或带多轨的快速导出 |
 | Lyricify Syllable、LYS | `.lys` | 音节位置、时长和声部标记，转为单轨时会丢失人声关系 |
 | KSC、TRC | `.ksc .trc` | KSC 以行区间、文字组和时长列表组织，TRC 可附逐字时长。组合字符不能按字节切分 |
 | Apple Music 歌词、AMLL 生态 TTML | `.ttml .xml` | 行、词、音节、演唱者、背景人声、翻译和音译。某些扩展只在特定应用间互通 |

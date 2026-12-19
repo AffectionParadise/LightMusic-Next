@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkGlass, checkGlassThumb } from './bar-glass.mjs'
 import { readFileSync } from 'node:fs'
 
 export async function testSurfaces({ app, w, send, read, snap, click }) {
@@ -73,8 +74,70 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   assert.ok(delta > 1)
   assert.match(await $('.bar-glass').evaluate((el) => getComputedStyle(el).backdropFilter), /blur/)
   const seek = await $('.progress input').elementHandle()
+  const glass = $('.bar-glass')
+  const finish = async (value) => {
+    await $('.bar-glass[data-finish="' + value + '"]').waitFor()
+    assert.equal((await read()).prefs.barStyle, value)
+  }
+  await finish('frosted')
+  await click('设置')
+  const search = w.getByRole('textbox', { name: '搜索设置' })
+  await search.fill('液态玻璃')
+  await search.press('Enter')
+  const choices = w.getByRole('radiogroup', { name: '播放底栏背景' })
+  const liquid = choices.getByRole('radio', { name: '液态玻璃' })
+  // This controlled input is confirmed by a state update from the main process.
+  // Check the radio after the matching finish has been painted.
+  const chooseFinish = async (radio, value) => {
+    await radio.click()
+    await finish(value)
+    assert.ok(await radio.isChecked())
+  }
+  await chooseFinish(liquid, 'liquid')
+  await $('.bar-glass[data-lens]').waitFor()
+  assert.match(await glass.evaluate((el) => getComputedStyle(el).backdropFilter), /bar-rim/)
+  assert.ok(await choices.locator('.bar-thumbnail').evaluateAll((items) =>
+    items.length === 4 && items.every((el) => el.offsetWidth > 64 && el.offsetHeight > 42)))
+  await snap('bar-previews')
+  await liquid.press('ArrowRight')
+  await finish('aurora')
+  assert.match(await glass.evaluate((el) => getComputedStyle(el).backgroundImage), /radial-gradient/)
+  await chooseFinish(choices.getByRole('radio', { name: '纯色' }), 'solid')
+  assert.equal(await glass.evaluate((el) => getComputedStyle(el).backdropFilter), 'none')
+  await $('[data-pref="barGlass"]').waitFor({ state: 'hidden' })
+  await chooseFinish(liquid, 'liquid')
+  await w.keyboard.press('Escape')
+  await choices.waitFor({ state: 'hidden' })
+  await finish('liquid')
+  await settings({ powerSave: true })
+  await $('.bar-glass svg').waitFor({ state: 'detached' })
+  await settings({ powerSave: false })
+  await $('.bar-glass[data-lens]').waitFor()
+  await checkGlass({ app, w, settings, snap })
+  await snap('bar-liquid')
+  const { language, appearanceMode } = (await read()).prefs
+  await resize(690, 490)
+  await settings({ language: 'en', appearanceMode: 'light' })
+  await $('main.light').waitFor()
+  await wait(250)
+  await snap('bar-light')
+  await checkGlassThumb({ app, w, settings, snap }, 'volume')
+  await click('Settings')
+  const find = w.getByRole('textbox', { name: 'Search settings' })
+  await find.fill('Liquid glass')
+  await find.press('Enter')
+  const group = w.getByRole('radiogroup', { name: 'Player bar background' })
+  await group.scrollIntoViewIfNeeded()
+  assert.equal(await group.getByRole('radio', { name: 'Liquid glass' }).isChecked(), true)
+  assert.ok(await group.evaluate((el) => el.clientWidth >= el.scrollWidth))
+  await snap('bar-small')
+  await w.keyboard.press('Escape')
+  await group.waitFor({ state: 'hidden' })
+  await settings({ language, appearanceMode })
+  await resize(1190, 770)
   await click('Now playing')
   await settle('sidebar')
+  assert.equal(await glass.evaluate((el) => getComputedStyle(el).opacity), '0')
   await snap('sidebar')
   const slot = await $('.bar-slot').boundingBox(),
     side = await dock.boundingBox()
@@ -91,6 +154,16 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
     'undefined'
   )
   await settle('compact')
+  await $('.bar-glass[data-lens]').waitFor()
+  await w.waitForFunction(() => {
+    const surface = document.querySelector('.bar-glass')
+    const map = surface?.querySelector('feImage')
+    return map && Number(map.getAttribute('height')) === surface.offsetHeight &&
+      Number(map.getAttribute('width')) === surface.offsetWidth
+  })
+  await snap('bar-liquid-compact')
+  await settings({ barStyle: 'frosted' })
+  await finish('frosted')
   assert.ok(
     await $('iframe.folia').evaluate((el) => {
       const b = el.getBoundingClientRect()
@@ -270,7 +343,12 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   await list.evaluate((el) => {
     el.scrollTop = 158
   })
-  await wait(200)
+  // Wait for the search header to finish shrinking. During the movement
+  // Playwright can scroll the credit into view again before pointerdown.
+  await $('.search-page[data-condensed]').waitFor()
+  await w.waitForFunction(() =>
+    !document.querySelector('.lookup-field').getAnimations().some((a) => a.playState === 'running')
+  )
   const offset = await list.evaluate((el) => el.scrollTop)
   assert.ok(offset > 0)
   await $('[data-row="4"]').getByTitle('查看歌手 · 夏至').click()
@@ -460,6 +538,7 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
     '周杰伦',
     longTerm,
     'City of Stars',
+    '那艺娜',
     '夜に駆ける',
     '孙燕姿',
     '孤勇者',
@@ -474,6 +553,17 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
   const remove = (term) => keyword('删除搜索记录 ' + term)
   const checkHistoryLayout = async () => {
     assert.ok(await chips.evaluate((list) => list.scrollWidth <= list.clientWidth))
+    // Glyphs can extend past their advance width even when scrollWidth fits.
+    assert.ok(
+      await keyword('那艺娜').locator('span').evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const text = range.getBoundingClientRect()
+        const clip = el.getBoundingClientRect()
+        return text.left - clip.left >= 1 && clip.right - text.right >= 1
+      }),
+      'Short history keywords need room for the outer strokes of the first and last characters'
+    )
     assert.ok(
       await chips.locator('.lookup-chip').evaluateAll((rows) =>
         rows.every((row) => {

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, Check, Gauge, Leaf, Sparkles, Square, RotateCcw } from 'lucide-react'
 import { graphicsDefaults, pixelScales, renderRates } from '../../../../shared/graphics'
-import { defaults, type Prefs } from '../../../../shared/model'
+import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { useMotion } from '../../lib/useMotion'
 import type { SettingSection } from './SettingsPanel'
-import { SettingRow } from './SettingExplanation'
-import { materialChoices } from './materialChoices'
+import { ChoiceSetting, SettingRow } from './SettingExplanation'
 import { StageCheck } from './StageCheck'
 import './graphics.css'
 
@@ -223,7 +222,6 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
   const p = s.prefs
   const cn = (zh: string, english: string) => (en ? english : zh)
   const windows = !!s.nativeOutput
-  const mac = /Macintosh/.test(navigator.userAgent)
   const flag = (pref: keyof Prefs, zh: string, english: string) => (
     <SettingRow pref={pref} title={cn(zh, english)} en={en}>
       <input type="checkbox" checked={!!p[pref]} onChange={(e) => set({ [pref]: e.target.checked })} />
@@ -231,6 +229,17 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
   )
   function choice(pref: keyof Prefs, zh: string, english: string, values: [string | number, string][]) {
     const title = cn(zh, english)
+    if (values.length <= 5)
+      return (
+        <ChoiceSetting
+          pref={pref}
+          title={title}
+          en={en}
+          value={p[pref] as string | number}
+          options={values}
+          change={(value) => set({ [pref]: value })}
+        />
+      )
     return (
       <SettingRow pref={pref} title={title} en={en}>
         <select
@@ -312,7 +321,7 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
     },
     {
       title: cn('系统与后台', 'System & background'),
-      keywords: 'GPU 显卡 集成 独立 背景节流 后台 限速 系统材质 毛玻璃 Windows Mica Acrylic GPU throttling',
+      keywords: 'GPU 显卡 集成 独立 背景节流 后台 限速 Windows GPU throttling',
       body: (
         <>
           {flag('backgroundThrottling', '允许后台节流', 'Allow background throttling')}
@@ -335,18 +344,6 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
                   )}
             </p>
           )}
-          {(windows || mac) &&
-            choice('material', '系统背景材质', 'Window material', materialChoices(en, p.material))}
-          {(windows || mac) && p.material !== 'none' && (
-            <p className="graphics-caption">
-              {s.materialActive
-                ? cn('系统材质已启用，关闭后显示应用背景。', 'System material replaces the app background.')
-                : cn(
-                    '当前系统未启用该材质，已保留应用背景。',
-                    'Material unavailable. Using the app background.'
-                  )}
-            </p>
-          )}
           <div className="graphics-reset">
             <button
               className="pill"
@@ -355,8 +352,7 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
                   ...graphicsDefaults,
                   reduce: false,
                   reduceListMotion: false,
-                  powerSave: false,
-                  material: defaults.material
+                  powerSave: false
                 })
               }
             >
