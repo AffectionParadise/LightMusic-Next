@@ -1,4 +1,5 @@
 import { dynamicModels, roomAreas, roomWidths, type ViperSettings } from '../../../shared/viper'
+import headphoneModel from './headphoneModel.json' with { type: 'json' }
 
 // Normalized biquad coefficients [b0, b1, b2, a1, a2]. Calculate at the actual
 // processing rate, not the source rate or a requested output device rate.
@@ -174,123 +175,51 @@ function referenceResponse(p: ViperSettings & { mono: boolean }, rate: number, c
   return trim
 }
 
-// Independent, low-order fits to the left and right magnitude envelopes.
-// Triples are Hz, dB and Q. Pairs are synthetic path lengths (48 kHz
-// samples) and signed return levels. No driver kernels are embedded.
-type Ear = { gain: number; bands: number[]; taps: number[] }
-const headphoneFits: Record<string, Ear[]> = {
-  near: [
-    {
-      gain: 0.3,
-      bands: [
-        7551, -9, 4.8, 63, -5.6, 6.5, 2670, 2.6, 0.95, 33, 3.5, 6.5, 14254, 2.7, 2.1, 265, 1.7, 2.1, 1335,
-        -2.7, 3.2, 8980, -3.3, 6.5, 111, -1.8, 6.5
-      ],
-      taps: [813, -0.04, 1354, -0.08, 1975, 0.04, 2700, -0.04]
-    },
-    {
-      gain: 0.1,
-      bands: [
-        7551, -8.6, 3.2, 63, -6.7, 6.5, 31, 4.2, 6.5, 3364, 2.2, 0.65, 14254, 3.4, 2.1, 44, 3.9, 6.5, 250,
-        1.8, 1.4, 111, -2.6, 6.5, 1414, -2.1, 3.2
-      ],
-      taps: [541, 0.14, 1020, -0.05, 1930, -0.04, 2500, 0.04]
+// Models fitted from independent broadband measurements. Decode on the
+// control thread and reuse the current pair through unrelated edits.
+let cachedPhones: { key: string; lead: number; ears: Float32Array[] } | undefined
+
+function headphonePlan(name: string, rate: number, aligned: boolean) {
+  const model = headphoneModel[name as keyof typeof headphoneModel]
+  if (!model) return null
+  const lead = aligned ? model.lead : 0
+  const key = [name, rate, lead].join('/')
+  if (cachedPhones?.key === key) return cachedPhones
+  const encoded = !lead && model.causal.length ? model.causal : model.aligned
+  const ratio = rate / 48000
+  const offset = Math.round(lead * ratio)
+  const ears = encoded.map((code: string) => {
+    const data = atob(code)
+    const h = new Float32Array((data.length / 18) * 16)
+    for (let i = 0, p = 0; i < h.length; i += 16) {
+      const scale = ((data.charCodeAt(p) + 256 * data.charCodeAt(p + 1)) / 65535) ** 2 / 127
+      p += 2
+      for (let k = 0; k < 16; k++) {
+        const a = data.charCodeAt(p++)
+        h[i + k] = (a > 127 ? a - 256 : a) * scale
+      }
     }
-  ],
-  studio: [
-    { gain: -0.55, bands: [], taps: [705, 0.39] },
-    { gain: -0.55, bands: [], taps: [705, -0.39] }
-  ],
-  stage: [
-    {
-      gain: -2.6,
-      bands: [
-        1587, -7.2, 1.4, 79, 3.6, 0.42, 6727, -6.8, 2.1, 4000, 5.5, 2.1, 20159, -7.2, 2.1, 26, 4.9, 3.2,
-        10679, -5.9, 6.5, 167, 4.6, 6.5, 70, -2.9, 3.2
-      ],
-      taps: [308, -0.17, 718, 0.105, 1242, 0.115, 1846, -0.075, 2590, 0.05]
-    },
-    {
-      gain: -2.1,
-      bands: [
-        79, 5, 0.95, 6727, -8.2, 6.5, 1682, -5.8, 1.4, 3775, 4.2, 1.4, 10679, -7.5, 3.2, 20159, -5.5, 1.4,
-        12699, 5.7, 3.2, 236, 3.7, 6.5, 5993, -6.3, 6.5
-      ],
-      taps: [263, 0.16, 610, -0.13, 1158, -0.11, 1803, 0.084, 2449, -0.055]
-    }
-  ],
-  hall: [
-    {
-      gain: -2.3,
-      bands: [
-        1498, -8.6, 2.1, 140, 3, 0.42, 7127, -5.2, 2.1, 4238, 6, 3.2, 10679, -9, 4.8, 26, 5.5, 2.1, 20159,
-        -6.5, 2.1, 12699, 5.4, 3.2, 6350, -2.8, 3.2
-      ],
-      taps: [308, -0.105, 817, 0.09, 1118, 0.085, 1703, -0.068, 2749, 0.055]
-    },
-    {
-      gain: -2.1,
-      bands: [
-        1587, -7.8, 2.1, 88, 3.6, 0.42, 6727, -9.2, 4.8, 4000, 4.9, 2.1, 10679, -6, 4.8, 20159, -5.9, 1.4,
-        12699, 6.5, 3.2, 5993, -3.6, 6.5, 11314, -5.7, 6.5
-      ],
-      taps: [263, 0.09, 610, -0.084, 1141, 0.085, 1747, -0.08, 2563, 0.056]
-    }
-  ],
-  cinema: [
-    {
-      gain: -3,
-      bands: [
-        118, 3.9, 0.42, 6727, -7.3, 2.1, 20159, -8.2, 0.95, 1587, -3.4, 0.95, 420, 4.5, 6.5, 315, -5.5, 6.5,
-        3564, 2.5, 1.4, 11314, -8.2, 6.5, 12699, 6.5, 4.8
-      ],
-      taps: [358, -0.18, 796, -0.135, 1235, 0.12, 1824, 0.11, 2527, -0.067]
-    },
-    {
-      gain: -2.1,
-      bands: [
-        70, 7, 2.1, 8000, -6.2, 0.95, 1414, -10.4, 6.5, 223, 7, 6.5, 20159, -6.8, 1.4, 2119, -4.4, 6.5, 250,
-        -4.7, 6.5, 4490, 4.4, 6.5, 1587, 4.2, 6.5
-      ],
-      taps: [313, 0.2, 665, -0.16, 1191, 0.118, 1830, 0.105, 2478, -0.06]
-    }
-  ]
-}
-function headphonePlan(name: string, rate: number) {
-  const ears = headphoneFits[name]?.map(({ gain, bands, taps }, right) => {
-    const coefficients: number[] = []
-    for (let i = 0; i < bands.length; i += 3) {
-      if (bands[i] < rate * 0.44)
-        coefficients.push(...tone(rate, bands[i], bands[i + 1], 'bell', bands[i + 2]))
-    }
-    // Model the narrow lower-mid reflections with separate phase shifts.
-    // All-pass poles keep the direct peak in place and spread the decay.
-    const phase = (hz: number, q: number) => {
-      const angle = (2 * Math.PI * hz) / rate
-      const alpha = Math.sin(angle) / (2 * q)
-      const a1 = (-2 * Math.cos(angle)) / (1 + alpha)
-      const a2 = (1 - alpha) / (1 + alpha)
-      coefficients.push(a2, a1, 1, a1, a2)
-    }
-    if (name === 'stage' || name === 'hall') {
-      const stage = name === 'stage'
-      const depth = right ? (stage ? 0.8 : -3.2) : stage ? -5 : -6.1
-      coefficients.push(...tone(rate, 1000, depth, 'bell', 24))
-      phase(right ? (stage ? 1010 : 1021) : 990, 38)
-    } else if (name === 'cinema') {
-      if (!right) coefficients.push(...tone(rate, 750, -8, 'bell', 19))
-      else coefficients.push(...tone(rate, 1000, 3.2, 'bell', 18))
-      phase(right ? 1004 : 989, 36)
-    }
-    const pole = name === 'studio' ? 0.6 : 0.72
-    return {
-      gain: 10 ** (gain / 20),
-      coefficients,
-      pole: 1 - (1 - pole) ** (48000 / rate),
-      taps: taps.map((v, i) => (i % 2 ? v : Math.max(1, Math.round((v * rate) / 48000))))
-    }
+    if (ratio === 1) return h
+    // Anchor the direct impulse exactly. Resample its reflections with
+    // a band-limited kernel, leaving ultrasonic content on the dry path.
+    const direct = h[lead]
+    h[lead] = 0
+    const cutoff = Math.min(1, ratio)
+    const out = Float32Array.from({ length: Math.ceil(h.length * ratio) }, (_, i) => {
+      const pos = lead + (i - offset) / ratio
+      let y = 0
+      const radius = 12 / cutoff
+      const end = Math.min(h.length - 1, Math.floor(pos + radius))
+      for (let j = Math.max(0, Math.ceil(pos - radius)); j <= end; j++) {
+        const w = Math.PI * (pos - j) * cutoff
+        y += h[j] * (w === 0 ? 1 : Math.sin(w) / w) * (0.5 + 0.5 * Math.cos(w / 12))
+      }
+      return (y * cutoff) / ratio
+    })
+    out[offset] += direct
+    return out
   })
-  return ears && { ears, key: name + ':' + rate }
+  return (cachedPhones = { key, lead: offset, ears })
 }
 
 // The optional graphic EQ gets its own state. Crossfade whole banks on
@@ -440,7 +369,7 @@ export function viperPlan(
     ...viperFilters(p, rate),
     padding,
     bank,
-    phones: room && reference ? headphonePlan(p.viperRoom, rate) : null,
+    phones: room && reference ? headphonePlan(p.viperRoom, rate, !!p.viperLatency) : null,
     verb,
     reference: Number(reference),
     rightDelay: reference ? spatial(Math.min(1, p.viperSurround / 50)) : 0,
