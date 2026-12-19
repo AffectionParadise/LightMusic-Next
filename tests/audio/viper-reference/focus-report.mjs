@@ -69,7 +69,7 @@ const report = {
   reference: 'ViPER4Android 2.3.4.0 NEON normal',
   sampleRate: 48000,
   baseline: 'f6d3328',
-  calibration: '8d6ec5d',
+  calibration: '46d6391',
   driverSha256: sha(fs.readFileSync('reference.so')),
   sets: {}
 }

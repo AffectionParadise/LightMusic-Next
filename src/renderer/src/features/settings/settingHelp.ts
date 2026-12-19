@@ -496,12 +496,12 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Calibrated stereo reverb reserves peak headroom when layered with main reverb or echo. Start with less wet signal in large rooms.'
   ],
   viperArea: [
-    '选择房间面积。大空间的反射更迟，尾音更长。',
-    'Room area controls reflection timing and decay length.'
+    '在校准模式下，面积越大，反射声衰减越慢。原有调音还会改变反射时间。',
+    'With calibration, larger rooms decay more slowly. Legacy tuning also changes reflection timing.'
   ],
   viperRoomWidth: [
-    '改变虚拟房间的宽度与左右反射时间差。',
-    'Change the room width and timing differences between reflections.'
+    '校准模式下，宽度控制两侧反射声的分离程度。设为零时两侧湿声相同。',
+    'With calibration, width sets the separation between reflected channels. At zero both wet channels match.'
   ],
   viperDamping: [
     '让高频在连续反射中衰减。值越大，尾音越柔和。',
@@ -664,8 +664,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Controls recovery after peaks. Increase it to reduce pumping.'
   ],
   viperCeiling: [
-    '负值会同步降低两声道峰值。设为零时由整条音效链末端统一保护，播放音量仍会改变最终电平。',
-    'Negative values cap both channels together. At zero the final peak guard handles overloads. Playback volume still changes the final level.'
+    '左右声道共用峰值上限。混响湿声开启时最多 −0.5 dBFS，与主混响或回声叠加时最多 −1.5 dBFS。设置更低时以你的上限为准。',
+    'Both channels share one peak limit. Wet reverb caps peaks at −0.5 dBFS, or −1.5 dBFS with main reverb or echo. A lower setting takes priority.'
   ],
   viperImpulse: [
     '导入 WAV 或使用 WAV 容器的 IRS。仅在本机资料中保存副本，预设只引用样本。缺少样本时自动旁路卷积。',
