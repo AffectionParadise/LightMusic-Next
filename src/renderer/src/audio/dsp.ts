@@ -60,6 +60,7 @@ export function setupSound(
       })
       engine.lookahead = 128 / ctx.sampleRate
       engine.latency = ctx.baseLatency + engine.lookahead
+      comp.ratio.value = 1
       limit.ratio.value = 1
       limit.disconnect()
       limit.connect(signal)
@@ -75,6 +76,7 @@ export function setupSound(
         engine.state = 'failed'
         engine.lookahead = 0
         engine.latency = ctx.baseLatency
+        comp.ratio.value = Number(config.ratio) || 1
         limit.ratio.value = config.limiter ? 20 : 1
       }
     })
@@ -86,6 +88,8 @@ export function setupSound(
     const fx = p.effectsOn ? p : sound
     const { pitch, stereo, karaoke, taps, fir, limiter } = fx
     config = { pitch: fx.tape ? 0 : pitch, stereo, karaoke, limiter, taps: fir ? taps : null, reset }
+    config.threshold = fx.threshold
+    config.ratio = fx.compress ? fx.ratio : 1
     signal?.port.postMessage(config)
     filters.forEach((f, i) => {
       glide(ctx, f.frequency, Math.min(ctx.sampleRate / 2, fx.centers[i]))
@@ -106,7 +110,7 @@ export function setupSound(
       0.01
     )
     glide(ctx, comp.threshold, fx.threshold)
-    glide(ctx, comp.ratio, fx.compress ? fx.ratio : 1)
+    if (engine.state !== 'active') comp.ratio.value = fx.compress ? fx.ratio : 1
     limit.ratio.value = limiter && engine.state !== 'active' ? 20 : 1
     space.configure(fx, reset)
   }

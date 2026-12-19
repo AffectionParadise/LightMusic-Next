@@ -139,9 +139,13 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
             {tr('全部重置', 'Reset all')}
           </button>
           <span className="studio-status" role="status">
-            {p.effectsOn
-              ? tr('调整即时生效', 'Changes apply live')
-              : tr('音效已关闭，速度仍生效', 'Bypassed · Speed stays active')}
+            {s.mePlayback
+              ? tr('受保护音轨不支持本地音效', 'Protected audio bypasses effects')
+              : !p.effectsOn
+                ? tr('音效已关闭，速度仍生效', 'Bypassed · Speed stays active')
+                : engine.state === 'failed' || engine.state === 'unavailable'
+                  ? tr('仅基础音效可用', 'Basic effects only')
+                  : tr('调整即时生效', 'Changes apply live')}
           </span>
           {page !== 'saved' && (
             <button className="studio-save" onClick={() => go('saved')}>

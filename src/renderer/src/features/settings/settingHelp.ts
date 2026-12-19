@@ -492,20 +492,20 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Attenuate frequencies above the cutoff. Lower it to soften harsh treble. Very low settings dull the sound.'
   ],
   compress: [
-    '减小强弱声之间的差距。开启后用压缩阈值和压缩比控制力度。',
-    'Narrow the gap between loud and quiet passages. Use threshold and ratio to control the effect.'
+    '左右声道一起衰减强音，保留声像。降低阈值或提高压缩比会让强音更轻，处理后不自动补响。',
+    'Reduce loud passages on both channels together, without automatic make-up gain. Lower the threshold or raise the ratio for more compression.'
   ],
   threshold: [
-    '声音超过此电平才开始压缩。阈值越低，受压缩的片段越多。',
-    'The compressor acts above this level. A lower threshold brings more of the music into compression.'
+    '在阈值上下各 3 dB 的范围内平滑进入压缩。阈值越低，受压缩的片段越多。',
+    'Compression fades in over a 6 dB range centered on the threshold. Lower the threshold to compress more of the music.'
   ],
   ratio: [
     '控制超过阈值部分的压缩力度。设为 4 时，输入每增加 4 dB，输出约增加 1 dB。',
     'Set compression above the threshold. At 4, a 4 dB increase at the input adds about 1 dB to the output.'
   ],
   limiter: [
-    '抑制突发峰值，减少多种音效叠加时的削波失真。频繁触发时可降低均衡器增益。',
-    'Tame peaks to reduce clipping when effects stack. If it kicks in often, lower the EQ boosts.'
+    '在音效链末端预读 128 个采样点，左右声道一起降低峰值并保留 0.5 dB 余量。关闭后仍会保护超出满幅的采样。',
+    'Look ahead 128 samples and reduce both channels together for 0.5 dB of sample headroom. With the limiter off, overload protection still catches samples above full scale.'
   ],
   echo: [
     '调整重复声音的音量。设为 0 时听不到回声，间隔与次数由延迟和反馈控制。',

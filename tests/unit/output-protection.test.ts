@@ -129,3 +129,29 @@ it('contains a full length high-gain FIR and restores silence on seek', () => {
   x.fill(0)
   for (let b = 0; b < 4; b++) expect(fx.run(x)[0]).toEqual(x)
 })
+
+for (const ratio of [1, 2, 4, 8]) {
+  it('compresses above threshold without boosting the quiet channel, ratio=' + ratio, () => {
+    const fx = processor()
+    const dc = (db: number) => new Float32Array(block).fill(10 ** (db / 20))
+    const quiet = dc(-30),
+      loud = dc(-6),
+      right = dc(-26)
+    fx.configure({ threshold: -18, ratio, reset: true })
+    fx.run(quiet)
+    expect(fx.run(quiet)[0]).toEqual(quiet)
+    for (let b = 0; b < 80; b++) fx.run(loud, right)
+    const [a, b] = fx.run(loud, right)
+    expect(20 * Math.log10(a[127])).toBeCloseTo(-18 + 12 / ratio, 4)
+    expect(b[127] / a[127]).toBeCloseTo(0.1, 5)
+    fx.configure({ ratio: 1 })
+    let last = a[127]
+    for (let j = 0; j < 60; j++) {
+      for (const sample of fx.run(loud, right)[0]) {
+        expect(sample - last).toBeLessThan(0.002)
+        last = sample
+      }
+    }
+    expect(last).toBe(loud[0])
+  })
+}

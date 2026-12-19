@@ -1,4 +1,3 @@
-// Waveform-synchronized overlap-add. Unity pitch has a zero-delay dry path.
 // Keep the previous render quantum until both channels of the next one
 // are known. A common gain preserves the stereo image, including anti-phase
 // material. Never put the volume control or a second summing bus after the
@@ -98,10 +97,50 @@ class StereoMorph {
   }
 }
 
+// Stereo peak detector, 6 dB soft knee. Attenuation only: a change in
+// threshold must never silently add make-up gain to quiet passages.
+class LinkedCompressor {
+  constructor() {
+    this.attack = 1 - Math.exp(-1 / (0.004 * sampleRate))
+    this.release = 1 - Math.exp(-1 / (0.115 * sampleRate))
+    this.disable = 1 - Math.exp(-1 / (0.009 * sampleRate))
+    this.reset()
+  }
+  reset() {
+    this.gain = 1
+    this.peak = 0
+  }
+  configure({ reset, ratio = 1, threshold = -18 }) {
+    if (reset) this.reset()
+    this.slope = 1 - 1 / Math.max(1, ratio)
+    this.threshold = threshold
+    this.knee = 10 ** ((threshold - 3) / 20)
+  }
+  level(l, r) {
+    if (!this.slope) {
+      this.peak = 0
+      if (this.gain >= 0.999999) return (this.gain = 1)
+      this.gain += (1 - this.gain) * this.disable
+      return this.gain
+    }
+    this.peak = Math.max(Math.abs(l), Math.abs(r), this.peak * (1 - this.release))
+    let target = 1
+    if (this.peak > this.knee) {
+      const over = 20 * Math.log10(this.peak) - this.threshold
+      const reduction = over >= 3 ? over : (over + 3) ** 2 / 12
+      target = 10 ** (-this.slope * reduction / 20)
+    }
+    this.gain += (target - this.gain) * (target < this.gain ? this.attack : this.release)
+    return this.gain
+  }
+}
+
+// Waveform-synchronized overlap-add. At unity pitch only the guard adds delay.
 class Processor extends AudioWorkletProcessor {
   constructor(options) {
     super()
     this.guard = new PeakGuard(options?.processorOptions?.lookahead)
+    this.compressor = new LinkedCompressor()
     this.morph = new StereoMorph()
     // Two overlapping grains share a stereo alignment decision. Both read
     // at the requested musical ratio. Only the grain start moves to keep
@@ -121,6 +160,7 @@ class Processor extends AudioWorkletProcessor {
     this.n = 0
     this.options = {}
     this.port.onmessage = ({ data }) => {
+      this.compressor.configure(data)
       this.morph.configure(data)
       if (data.reset) {
         this.guard.reset()
@@ -190,8 +230,9 @@ class Processor extends AudioWorkletProcessor {
       if (morph.remaining) morph.advance()
       const l = input[0]?.[i] || 0,
         r = input[1]?.[i] ?? l,
-        mid = (l + r) * 0.5 * morph.mid,
-        side = (l - r) * 0.5 * morph.side
+        level = this.compressor.level(l, r) * 0.5,
+        mid = (l + r) * level * morph.mid,
+        side = (l - r) * level * morph.side
       const t = this.n++
       // A short crossfade also covers mode changes and live slider edits.
       if (this.ratio !== this.target && this.blend === 0 && t >= 2 * this.hop + this.seek + 4) {

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { SettingExplanation } from './SettingExplanation'
 import { engine } from '../../audio/dsp'
+import { stageFailed } from '../../audio/listeningNode'
 import type { State } from '../../../../shared/model'
 import { channels } from '../../../../shared/sources'
 import './engine-report.css'
@@ -124,8 +125,11 @@ function diagnostics(s: State, en: boolean, metrics?: Metrics) {
   const p = s.prefs
   const cn = (zh: string, english: string) => (en ? english : zh)
   const t = s.actualRecording || s.tracks[s.queue.find((e) => e.key === s.current)?.id || '']
+  const protectedTrack = !!s.mePlayback
+  const advanced = engine.state === 'active'
+  const listening = !stageFailed()
   const route =
-    s.outputFallback || p.output === 'browser'
+    protectedTrack || s.outputFallback || p.output === 'browser'
       ? cn('系统共享', 'System mixer')
       : p.output === 'exclusive'
         ? cn('WASAPI 独占', 'WASAPI exclusive')
@@ -160,8 +164,8 @@ function diagnostics(s: State, en: boolean, metrics?: Metrics) {
   ]
     .filter(Boolean)
     .join(' · ')
-  const latency = engine.sampleRate ? (engine.latency * 1000).toFixed(1) + ' ms' : '—'
-  const buffer = t ? engine.buffered.toFixed(1) + ' s' : '—'
+  const latency = !protectedTrack && engine.sampleRate ? (engine.latency * 1000).toFixed(1) + ' ms' : '—'
+  const buffer = !protectedTrack && t ? engine.buffered.toFixed(1) + ' s' : '—'
   const quality =
     s.actualQuality || (t?.bitrate ? Math.round(t.bitrate / 1000) + ' kbps' : t?.format) || '—'
   const prefetch = metrics?.budget
@@ -169,29 +173,32 @@ function diagnostics(s: State, en: boolean, metrics?: Metrics) {
     : '—'
   const transition = transitions[engine.lastTransition]?.[en ? 1 : 0] || cn('暂无记录', 'No data')
   const fallback = [
-    s.outputFallback && cn('WASAPI 不可用，已回退到系统共享', 'WASAPI unavailable. Using system mixer.'),
+    !protectedTrack && !listening && p.effectsOn && cn('场景和声学适配不可用', 'Scenes and acoustic tuning unavailable'),
+    !protectedTrack && p.effectsOn && !advanced && engine.state !== 'loading' &&
+      cn('仅基础音效可用，变调、声场和 FIR 已旁路', 'Basic effects only. Pitch, stereo processing and FIR bypassed.'),
+    !protectedTrack && s.outputFallback && cn('WASAPI 不可用，已回退到系统共享', 'WASAPI unavailable. Using system mixer.'),
     s.deviceMissing && cn('所选设备已断开，临时使用默认设备', 'Device disconnected. Using default device.')
   ]
     .filter(Boolean)
     .join(' · ')
-  const run = p.effectsOn
+  const selected = p.effectsOn
     ? [
-        (p.soundScene !== 'off' || p.fidelity || p.subBass || p.surround || p.punch) && cn('音效场景', 'Scenes'),
-        p.deviceVoice !== 'flat' && cn('设备调音', 'Device tuning'),
-        p.earEnabled && p.earCurve.some(Boolean) && cn('个人耳纹', 'Personal curve'),
-        p.eq.some(Boolean) && 'EQ',
+        listening && (p.soundScene !== 'off' || p.fidelity || p.subBass || p.surround || p.punch) && cn('音效场景', 'Scenes'),
+        listening && p.deviceVoice !== 'flat' && cn('设备调音', 'Device tuning'),
+        listening && p.earEnabled && p.earCurve.some(Boolean) && cn('个人耳纹', 'Personal curve'),
+        !p.parametric && p.eq.some(Boolean) && 'EQ',
         p.parametric && (en ? 'Parametric EQ' : '参数均衡'),
-        p.replay && 'ReplayGain',
-        p.fir && 'FIR',
+        p.replay && (t?.replayGain != null || (p.albumGain && t?.albumGain != null)) && 'ReplayGain',
+        advanced && p.fir && 'FIR',
         p.compress && (en ? 'Compressor' : '压缩'),
         p.limiter && (en ? 'Limiter' : '限幅'),
         p.echo && (en ? 'Echo' : '回声'),
         p.reverb && (en ? 'Reverb' : '混响'),
         p.mono && (en ? 'Mono' : '单声道'),
-        !p.tape && p.pitch && (en ? 'Pitch' : '变调'),
+        advanced && !p.tape && p.pitch && (en ? 'Pitch' : '变调'),
         p.tape && (en ? 'Tape' : '磁带模式'),
-        p.karaoke && (en ? 'Karaoke' : '人声消除'),
-        p.stereo && (en ? 'Stereo' : '立体声'),
+        advanced && p.karaoke && (en ? 'Karaoke' : '人声消除'),
+        advanced && p.stereo && (en ? 'Stereo' : '立体声'),
         p.pan && (en ? 'Balance' : '平衡'),
         (p.high !== 20 || p.low !== 20000) && (en ? 'Filter' : '滤波')
       ]
@@ -201,7 +208,10 @@ function diagnostics(s: State, en: boolean, metrics?: Metrics) {
       ? 'Bypassed'
       : '已旁路'
 
-  const chain = 'Chromium → Web Audio · ' + rate(engine.sampleRate) + ' → ' + route
+  const run = protectedTrack ? cn('受保护音轨不经过本地音效', 'Protected audio bypasses local effects') : selected
+  const chain = protectedTrack
+    ? cn('猫耳官方播放器', 'Maoer player') + ' → ' + route
+    : 'Chromium → Web Audio · ' + rate(engine.sampleRate) + ' → ' + route
 
   return {
     cn,
@@ -276,8 +286,8 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
               <Cpu />
               {cn('信号处理', 'Processing')}
             </span>
-            <strong>{rate(engine.sampleRate)}</strong>
-            <small>Web Audio · DSP {p.effectsOn ? dsp : cn('旁路', 'Bypass')}</small>
+            <strong>{s.mePlayback ? cn('猫耳官方播放器', 'Maoer player') : rate(engine.sampleRate)}</strong>
+            <small>{s.mePlayback ? cn('本地处理已旁路', 'Local DSP bypassed') : 'Web Audio · DSP ' + (p.effectsOn ? dsp : cn('旁路', 'Bypass'))}</small>
           </div>
           <ArrowRight />
           <div>
@@ -286,7 +296,7 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
               {cn('输出', 'Output')}
             </span>
             <strong>{route}</strong>
-            <small>{outputDetail}</small>
+            <small>{s.mePlayback ? cn('由官方播放器输出', 'Managed by provider') : outputDetail}</small>
           </div>
         </div>
         <Reveal>
@@ -374,7 +384,7 @@ export function EngineChecks({ s, en }: { s: State; en: boolean }) {
         chain,
         state,
         fallback,
-        'DSP · ' + engine.state + ' · ' + run,
+        'DSP · ' + (s.mePlayback ? 'bypass' : engine.state) + ' · ' + run,
         'Base latency · ' + latency,
         'Buffered · ' + buffer,
         'Retries · ' + engine.attempt,
