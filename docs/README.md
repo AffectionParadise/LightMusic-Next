@@ -40,7 +40,7 @@
 | --- | --- |
 | 与 Java 版的关系 | [文档主题逐篇对照](parity/java-docs.md) · [迁移进度与逐项实测](parity/java-next-implementation.md) · [喜马拉雅与猫耳播放实测](parity/java-next-spoken.md) · [功能与界面迁移报告](parity/java-next-comparison.md) · [功能复核](parity/java-audit.md) · [设置明细](parity/settings-parity.md) · [早期迁移记录](parity/parity.md) |
 | 搜索、推荐和评论 | [全部音源相关度排序方案](planning/search-relevance.md) · [搜索界面与宽窄屏布局](planning/search-ui.md) · [九个入口复测](reports/search-recovery.md) · [搜索重构与逐源验证](reports/search-refactor.md) · [早期搜索实测](reports/search-check.md) · [搜索评估与整改建议](planning/search-redesign.md) · [动态标签](reports/recommendation-check.md) · [评论](parity/comments-parity.md) · [分站历史](architecture/sources.md) |
-| ViPER 风格 | [功能及算法对照、叠加与复测](reports/viper-parity.md) · [九条音频路径的逐项数据](reports/data/viper-parity.json) · [原版驱动输出与校准结果](reports/viper-driver.md) |
+| ViPER 风格 | [功能及算法对照、叠加与复测](reports/viper-parity.md) · [九条音频路径的逐项数据](reports/data/viper-parity.json) · [原版驱动输出与校准结果](reports/viper-driver.md) · [虚拟耳机、混响、电子管与延迟实测](reports/viper-focus.md) |
 | 音效与输出 | [直放、转码、HLS 与三种输出模式实测](reports/effect-matrix.md) · [逐项测量数据](reports/data/effect-matrix.json) |
 | 歌曲和 MV | [原音源下载与本机回放](reports/direct-audio.md) · [歌曲下载与换源复测](reports/download-recovery.md) · [无损偏好下逐源比较播放与下载](reports/download-parity.md) · [Java 取链、在线实播、完整下载与本机回放](reports/resolver-parity.md) · [关联 MV 实测](reports/mv-association-check.md) · [音质核验](reports/quality-verification.md) · [历史取流对照](reports/java-search-media-check.md) · [早期播放抽样](reports/media-playback-check.md) |
 | 外部解析 | [LX 脚本](reports/lx-source-audit.md) · [musicdl 下载及故障恢复](reports/musicdl-download-check.md) |
