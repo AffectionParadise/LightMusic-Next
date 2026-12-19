@@ -20,7 +20,10 @@ if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone'
 const bassAudit = process.argv.includes('--viper-bass')
 const gainAudit = process.argv.includes('--viper-gain')
 const interrupt = process.argv.includes('--viper-interrupt')
-const startAudit = process.argv.includes('--pcm-start') || process.argv.includes('--pcm-cold')
+// --pcm-live keeps the genuine media URL. It requires a Chromium build
+// without native AIFF support, so it cannot pass on a different decoder.
+const natural = process.argv.includes('--pcm-live')
+const startAudit = natural || process.argv.includes('--pcm-start') || process.argv.includes('--pcm-cold')
 const rejectFirstRead = process.argv.includes('--pcm-start')
 if (startAudit) assert.equal(format, 'pcm')
 const levelAudit = process.argv.includes('--viper-level')
@@ -368,7 +371,8 @@ async function measure() {
     }
   })
   if (format === 'pcm')
-    await w.addInitScript((rejectFirst) => {
+    await w.addInitScript(({ rejectFirst, natural }) => {
+      const observed = new WeakSet()
       const events = window.pcmEvents = []
       let count = 0
       const record = name => events.push({ name, ms: Math.round(performance.now()) })
@@ -391,6 +395,15 @@ async function measure() {
           }
           if (String(value).startsWith('light://media/')) {
             record('source')
+            if (natural) {
+              if (!observed.has(this)) {
+                observed.add(this)
+                this.addEventListener('error', (e) => {
+                  if (e.isTrusted && this.error) record('native-error')
+                }, { once: true })
+              }
+              return src.set.call(this, value)
+            }
             // Exercise the native-output startup race deterministically. A
             // second decoder error must not abort the pending PCM conversion.
             this.addEventListener(
@@ -405,7 +418,7 @@ async function measure() {
           } else src.set.call(this, value)
         }
       })
-    }, rejectFirstRead)
+    }, { rejectFirst: rejectFirstRead, natural })
   await w.reload()
   await w.locator('main').waitFor()
   const read = () => w.evaluate(() => window.light.initial())
@@ -497,6 +510,7 @@ async function measure() {
     const events = await w.evaluate(() => window.pcmEvents)
     const names = events.map((e) => e.name)
     assert.equal(names.filter((n) => n === 'pcm').length, rejectFirstRead ? 2 : 1)
+    if (natural) assert.ok(names.includes('native-error') && names.indexOf('native-error') < names.indexOf('pcm'))
     assert.ok(names.includes('loadedmetadata') && names.includes('playing'))
     // The browser tap was just attached. Wait for a complete first window.
     await w.waitForTimeout(350)
@@ -1063,7 +1077,7 @@ try {
         '-' +
         output +
         (interrupt ? '-interruption' : '') +
-        (startAudit ? (rejectFirstRead ? '-retry' : '-cold') : '') +
+        (startAudit ? (natural ? '-live' : rejectFirstRead ? '-retry' : '-cold') : '') +
         (sweep
           ? '-sweep'
           : calibration
