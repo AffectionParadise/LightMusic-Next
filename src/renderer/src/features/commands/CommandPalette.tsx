@@ -13,7 +13,7 @@ import { chord } from '../../../../shared/keys'
 import { askUser } from '../../ui/DecisionDialog'
 import { groupNames } from './ShortcutEditor'
 import { PaletteTools } from './PaletteTools'
-import { parseQueue, matchesQueue, moveMatches } from './commandSyntax'
+import { parseQueue, matchesQueue } from './commandSyntax'
 import { loadPhonetics, parseQuery } from './commandQuery'
 import { playerCommands, type Action, type PaletteContext } from './playerCommands'
 import './commands.css'
@@ -111,7 +111,8 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
         : flag === 'end'
           ? tr('移至队尾', 'Move to end')
           : tr('移出队列', 'Remove')
-    const title = action + ' · ' + tracks.length
+    const affected=tracks.filter(row=>flag==='end'||row.key!==s.current)
+    const title = action + ' · ' + affected.length + (affected.length<tracks.length?tr('（保留当前）',' (keep current)'):'')
     return {
       id: 'batch',
       icon: flag === 'next' ? 'playNext' : flag === 'end' ? 'append' : 'listRemove',
@@ -119,7 +120,8 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
       en: title,
       detail: '--' + flag,
       run: async () => {
-        const ids = tracks.map((row) => row.key)
+        const ids = affected.map((row) => row.key)
+        if(!ids.length)return
         if (flag === 'remove') {
           const result = await askUser({
             kind: 'remove',
@@ -130,8 +132,8 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
             ),
             confirm: tr('移除', 'Remove')
           })
-          if (result === 'confirm') send({ type: 'unqueue', ids })
-        } else send({ type: 'reorder', ids: moveMatches(s.queue, s.current, ids, flag) })
+          if (result === 'confirm') send({type:'queueEdit',action:'remove',keys:ids,version:s.queueView?.version})
+        } else send({type:'queueEdit',action:flag==='next'?'next':'tail',keys:ids,version:s.queueView?.version})
       }
     }
   }

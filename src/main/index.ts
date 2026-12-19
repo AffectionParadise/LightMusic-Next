@@ -819,6 +819,7 @@ function traySnapshot(): TrayView {
   const theme = resolvePalette(selected, p, s.dark)
   return {
     track: t && { id: t.id, title: t.title, artist: t.artist, cover: t.cover },
+    upcoming: s.tracks[s.queue.find(e=>e.key===s.queueView?.next)?.id??'']?.title,
     playing: s.playing,
     volume: t?.video && p.separateVideoVolume ? p.videoVolume : p.volume,
     mute: p.mute,
@@ -838,6 +839,11 @@ function traySnapshot(): TrayView {
   }
 }
 function trayCommand(action: TrayAction, value?: number) {
+  if(action==='queue'){
+    bring()
+    windows.get('main')?.webContents.send('track-tool','queue')
+    return
+  }
   if (action === 'wallpaperMode') {
     if (!s.wallpaperEnabled) bring()
     void command({ type: 'wallpaperMode' })

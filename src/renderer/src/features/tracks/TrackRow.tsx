@@ -52,6 +52,9 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   navigate?: LinkProps['navigate']
   more?: (x: number, y: number) => void
   remove?: () => void
+  queueTitle?: ReactNode
+  queueStatus?: ReactNode
+  queueAction?: ReactNode
   children?: ReactNode
 }
 
@@ -72,6 +75,7 @@ export function TrackCells({
   page,
   navigate,
   more,
+  queueTitle,queueStatus,queueAction,
   remove,
   children
 }: Props) {
@@ -111,7 +115,7 @@ export function TrackCells({
         />
         <div>
           <span className="track-name">
-            <strong data-tip={t.title}>{t.title}</strong>
+            <strong data-tip={t.title}>{queueTitle??t.title}</strong>{queueStatus}
             {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}
           </span>
           <TrackBadges track={t} en={en} quality={current ? s.actualQuality : undefined} />
@@ -142,6 +146,7 @@ export function TrackCells({
         >
           <Icon name={liked ? 'favorited' : 'favorite'} cls={liked ? 'on' : ''} />
         </button>
+        {queueAction}
         {more && (
           <button
             className={page ? 'search-row-more resource-more' : 'search-row-more'}

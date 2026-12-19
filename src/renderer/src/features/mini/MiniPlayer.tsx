@@ -1,5 +1,5 @@
 import { useMotion } from '../../lib/useMotion'
-import { Library as ActionLibrary } from 'lucide-react'
+import { Library as ActionLibrary, ListStart, Undo2 } from 'lucide-react'
 import { VolumeValue } from '../../ui/ExactValue'
 import { type SettingKey, settingHelp } from '../settings/settingHelp'
 import { QualityBadge } from '../tracks/TrackBadges'
@@ -39,7 +39,10 @@ function MiniQueue({ s, send, en }: Shared) {
   const list = useRef<HTMLDivElement>(null)
   const [top, scroll] = useState(0)
   const [target, focusRow] = useState<number | null>(null)
-  const index = s.queue.findIndex((entry) => entry.key === s.current)
+  const byKey = new Map(s.queue.map(e=>[e.key,e]))
+  const keys = new Set([s.current,...(s.queueView?.upcoming??[]),...byKey.keys()])
+  const queue = Array.from(keys,k=>byKey.get(k)!).filter(Boolean)
+  const index = queue.findIndex((entry) => entry.key === s.current)
   const first = Math.max(0, Math.floor(top / 44) - 4)
   useLayoutEffect(() => {
     if (!list.current) return
@@ -71,7 +74,7 @@ function MiniQueue({ s, send, en }: Shared) {
         const current = Number((e.target as HTMLElement).closest('button')?.dataset.row)
         if (!Number.isInteger(current)) return
         const next = (
-          { ArrowUp: current - 1, ArrowDown: current + 1, Home: 0, End: s.queue.length - 1 } as Record<
+          { ArrowUp: current - 1, ArrowDown: current + 1, Home: 0, End: queue.length - 1 } as Record<
             string,
             number
           >
@@ -79,7 +82,7 @@ function MiniQueue({ s, send, en }: Shared) {
         if (next === undefined) return
         e.preventDefault()
         e.stopPropagation()
-        const row = Math.max(0, Math.min(s.queue.length - 1, next))
+        const row = Math.max(0, Math.min(queue.length - 1, next))
         if (row < first || row >= first + 16) {
           e.currentTarget.scrollTop = row * 44
           scroll(e.currentTarget.scrollTop)
@@ -87,13 +90,14 @@ function MiniQueue({ s, send, en }: Shared) {
         focusRow(row)
       }}
     >
-      <div style={{ height: s.queue.length * 44, paddingTop: first * 44 }}>
-        {s.queue.slice(first, first + 16).map((entry, i) => {
+      <div style={{ height: queue.length * 44, paddingTop: first * 44 }}>
+        {queue.slice(first, first + 16).map((entry, i) => {
           const track = s.tracks[entry.id],
             current = entry.key === s.current
+          const pinned = s.queueView?.pins.includes(entry.key)
           return (
+            <div className="mini-queue-row" key={entry.key}>
             <button
-              key={entry.key}
               data-row={first + i}
               data-entry={entry.key}
               aria-current={current ? 'true' : undefined}
@@ -112,13 +116,19 @@ function MiniQueue({ s, send, en }: Shared) {
               />
               <span>
                 <strong>{track?.title}</strong>
-                {track?.artist && <small>{track.artist}</small>}
+                <small>{entry.key===s.queueView?.next ? (en?'Next · ':'下一首 · ') : ''}{track?.artist}</small>
               </span>
               {track && (
                 <QualityBadge track={track} quality={current ? s.actualQuality : undefined} en={en} />
               )}
               <time>{duration(track?.duration || 0)}</time>
             </button>
+            {!current&&<button className="mini-pin" aria-pressed={pinned}
+              title={pinned?(en?'Release priority':'取消优先'):(en?'Play next':'下一首播放')}
+              onClick={()=>send({type:'queueEdit',action:pinned?'release':'next',keys:[entry.key],version:s.queueView?.version})}>
+              {pinned?<Undo2 size={15}/>:<ListStart size={15}/>}
+            </button>}
+            </div>
           )
         })}
       </div>

@@ -272,6 +272,8 @@ export function extendedCommands(
     () => send({ type: 'undo' }),
     s.canUndo ? undefined : unavailable
   )
+  add('redoQueue','undoOrder','重做队列修改','Redo queue edit',()=>send({type:'queueEdit',action:'redo',version:s.queueView?.version}),s.queueView?.canRedo?undefined:unavailable)
+  add('clearUpcoming','queue','清空待播，保留当前','Clear upcoming',()=>send({type:'queueEdit',action:'keep',version:s.queueView?.version}),needQueue)
   add(
     'clearQueue',
     'clear',
@@ -284,7 +286,7 @@ export function extendedCommands(
         description: tr('只移除队列中的曲目，保留本地文件。', 'Files on disk are kept.'),
         confirm: tr('清空', 'Clear')
       })
-      if (ok === 'confirm') send({ type: 'clear' })
+      if (ok === 'confirm') send({ type:'queueEdit',action:'clear',version:s.queueView?.version })
     },
     needQueue
   )

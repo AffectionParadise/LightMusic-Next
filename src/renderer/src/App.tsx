@@ -292,6 +292,17 @@ export function App() {
           note({ message: m, kind: 'error', sourceId: target.id })
         else if (m) note(commandToast(c.type, m))
         else if (loading) note((current) => (current === loading ? undefined : current))
+        else if (c.type==='queueEdit' || c.type==='insert' || c.type==='append') {
+          const action=c.type==='queueEdit'?c.action:c.type
+          const message:Record<string,string>={
+            next:cn('已设为下一首','Playing next'), insert:cn('已设为下一首','Playing next'),
+            pinLast:cn('已加到点播末尾','Added to requests'), addLast:cn('已加到点播末尾','Added to requests'),
+            append:cn('已追加到队尾','Appended'), tail:cn('已移至队尾','Moved to end'),
+            keep:cn('已清空待播','Cleared upcoming'), undo:cn('已撤销队列修改','Queue edit undone'),
+            redo:cn('已重做队列修改','Queue edit redone')
+          }
+          if(message[action])note(commandToast(c.type,message[action]))
+        }
       })
       .catch(() => {
         const message = en ? 'Action failed' : '操作失败'
@@ -754,7 +765,7 @@ export function App() {
     </Btn>
   )
   const queue = (
-    <Btn title={cn('播放队列', 'Play queue')} cls="queue-trigger" click={() => open('queue')}>
+    <Btn title={cn('播放队列', 'Play queue')} hint={s.queueView?.next ? cn('下一首 · ','Next · ')+(s.tracks[s.queue.find(e=>e.key===s.queueView?.next)?.id??'']?.title??'') : String(s.queue.length)} cls="queue-trigger" click={() => open('queue')}>
       <Icon name="queue" />
     </Btn>
   )
@@ -1225,10 +1236,10 @@ export function App() {
         ) : panel === 'queue' ? (
           <Queue
             {...shared}
-            expand={() => {
+            expand={(queueContext) => {
               open('')
               expand(false)
-              requestPage({ page: 'queue' })
+              requestPage({ page: 'queue',queueContext })
             }}
           />
         ) : (

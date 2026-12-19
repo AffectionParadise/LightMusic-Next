@@ -268,7 +268,11 @@
   flex: 1;
   min-width: 0;
 }
-.mini-list > div > button > small {
+.mini-queue-row{display:flex;align-items:center;min-width:0}
+.mini-queue-row>button:first-child{min-width:0;flex:1}
+.mini-list .mini-pin{width:28px;padding:0;flex:none;justify-content:center}
+.mini-list .mini-pin[aria-pressed=true]{color:var(--accent)}
+.mini-queue-row > button > small {
   width: 24px;
   font-size: 11px;
 }

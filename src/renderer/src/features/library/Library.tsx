@@ -53,6 +53,7 @@ import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
 import { api } from '../../audio/audio'
 import { Btn, type Shared } from '../../App'
+import { QueueBoard,type QueueContext,type QueueControls } from '../player/Queue'
 import { StartCard, TrackHint } from './QuickStart'
 import { guidedStart, type Guide } from './useQuickStart'
 import { candidate } from '../../../../core/quickStart'
@@ -71,7 +72,7 @@ const favoriteTabs: [FavoriteKind, string, string][] = [
   ['radio', '电台', 'Radio'],
   ['user', '用户', 'Users']
 ]
-export type LibraryRequest = { page: string; guide?: boolean; query?: string; kind?: string; source?: string }
+export type LibraryRequest = { page: string; queueContext?:QueueContext; guide?: boolean; query?: string; kind?: string; source?: string }
 export type ListControls = {
   count: number
   selected: number
@@ -190,6 +191,7 @@ export function Library({
   if (tabs.userTabEnabled) nav.push(['find-user', cn('用户', 'Users'), <Users />])
   const list = s.lists.find((x) => x.id === page),
     title = nav.find((x) => x[0] === page)?.[1] || list?.title
+  const queueApi=useRef<QueueControls>(null)
   const queue = page === 'queue',
     online = page === 'search',
     catalogSearch = online && kind !== 'music',
@@ -396,6 +398,7 @@ export function Library({
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       if (
+        queue ||
         creditPage ||
         page === 'annual' ||
         discovering ||
@@ -729,6 +732,7 @@ export function Library({
     clearSelection()
   }
   useImperativeHandle(controls, (): ListControls | undefined => {
+    if(queue&&!creditPage)return queueApi.current??undefined
     if (creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual') return
     return {
       count: tracks.length,
@@ -849,7 +853,13 @@ export function Library({
           />
         </section>
       )}
-      <section
+      {queue?<section hidden={!!creditPage} className="content qb-content">
+        <QueueBoard api={queueApi} s={s} en={en} send={send} open={open}
+          initial={pageRequest?.page==='queue'?pageRequest.queueContext:undefined}
+          locate={pageRequest?.page==='queue'&&pageRequest.kind==='locate'}
+          comments={setComments}
+          details={(track,kind)=>showCredit({kind,term:kind==='artist'?track.artist:track.album||'',source:track.source||'ALL',id:++creditSequence.current})}/>
+      </section>:<section
         hidden={!!creditPage}
         data-condensed={online && condensed || undefined}
         onFocusCapture={(e) => {
@@ -1479,7 +1489,7 @@ export function Library({
             )}
           </>
         )}
-      </section>
+      </section>}
       <Layer portal>
         {comments && (
           <Comments
@@ -1511,6 +1521,9 @@ export function Library({
           <button role="menuitem" onClick={() => action('insert')}>
             <Icon name="playNext" />
             {cn('下一首播放', 'Play next')}
+          </button>
+          <button role="menuitem" onClick={()=>{send({type:'queueEdit',action:'addLast',keys:ids});context(null);clearSelection()}}>
+            <Icon name="append"/>{cn('加到点播末尾','End of requests')}
           </button>
           <button role="menuitem" onClick={() => action('append')}>
             <Icon name="append" />

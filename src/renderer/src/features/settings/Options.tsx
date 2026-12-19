@@ -96,6 +96,7 @@ export function Options({
     cn = (a: string, b: string) => (en ? b : a)
   const [kind, id] = panel.split(':'),
     list = s.lists.find((l) => l.id === id)
+  const [pending,savePending]=useState(false)
   const [name, text] = useState(list?.title || ''),
     [nativeDevices, nativeOutputs] = useState<import('../../../../shared/output').Endpoint[]>([]),
     [devices, outputs] = useState<MediaDeviceInfo[]>([])
@@ -380,17 +381,17 @@ export function Options({
                   send(
                     list
                       ? { type: 'rename', id, name }
-                      : { type: 'create', name, fromQueue: kind === 'saveQueue' }
+                      : { type: 'create', name, fromQueue: kind === 'saveQueue',pending:kind==='saveQueue'&&pending }
                   )
                   close()
                 }
               }}
             >
               {kind === 'saveQueue' && (
-                <p>
-                  {s.queue.length}{' '}
-                  {cn('项，保留当前顺序与重复歌曲', 'entries, keeping duplicates in playback order')}
-                </p>
+                <div className="qb-save-options">
+                 <button type="button" aria-pressed={!pending} onClick={()=>savePending(false)}>{cn('全部 · 保留原顺序和重复项','All · keep order and repeats')} · {s.queue.length}</button>
+                 <button type="button" disabled={!s.queueView?.upcoming.length} aria-pressed={pending} onClick={()=>savePending(true)}>{cn('已确定待播 · 不含当前','Up next · excluding current')} · {s.queueView?.upcoming.length??0}</button>
+                </div>
               )}
               <input
                 className="name"

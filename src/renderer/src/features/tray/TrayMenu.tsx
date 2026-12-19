@@ -115,7 +115,7 @@ export function TrayMenu() {
           >
             <Icon name={playing ? 'pauseSolid' : 'playSolid'} />
           </button>
-          <button disabled={!track} aria-label={cn('下一首', 'Next')} onClick={() => send('next')}>
+          <button disabled={!track} aria-label={cn('下一首', 'Next')} title={view.upcoming} onClick={() => send('next')}>
             <Icon name="next" />
           </button>
         </div>
@@ -144,6 +144,9 @@ export function TrayMenu() {
               <Icon name="mainWindow" />
               {cn('打开 LightMusic', 'Open LightMusic')}
             </button>
+            <button className="tray-tool" aria-label={cn('播放队列','Play queue')}
+              title={view.upcoming?cn('下一首 · ','Next · ')+view.upcoming:cn('播放队列','Play queue')}
+              onClick={()=>send('queue')}><Icon name="queue"/></button>
             {view.wallpaperMode !== undefined && (
               <button className="tray-tool" title={cn('动态壁纸', 'Live wallpaper')}
                 aria-label={cn('动态壁纸', 'Live wallpaper')} aria-pressed={view.wallpaperMode}
