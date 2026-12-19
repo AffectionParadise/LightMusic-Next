@@ -19,6 +19,7 @@ const sweep = process.argv.includes('--sweep')
 if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
 const bassAudit = process.argv.includes('--viper-bass')
 const gainAudit = process.argv.includes('--viper-gain')
+const interrupt = process.argv.includes('--viper-interrupt')
 const spaceAudit = process.argv.includes('--viper-space')
 const focus = spaceAudit || process.argv.includes('--viper-focus')
 const rack = process.argv.includes('--viper') || bassAudit || gainAudit || focus
@@ -817,6 +818,10 @@ async function measure() {
   let flat = await capture()
   console.log('meter', flat.rms)
   assert.ok(flat.rms > 0.02, JSON.stringify(flat))
+  if (interrupt) {
+    const { checkInterruption } = await import('./viper-interruption.mjs')
+    return checkInterruption({ w, read, send, capture, initial, native, results, flat })
+  }
   const failed = []
   const compare = async ({ name, patch, wait }) => {
     await send({ type: 'settings', patch: { ...reset, ...patch } })
@@ -1010,6 +1015,7 @@ try {
       format +
         '-' +
         output +
+        (interrupt ? '-interruption' : '') +
         (sweep
           ? '-sweep'
           : calibration

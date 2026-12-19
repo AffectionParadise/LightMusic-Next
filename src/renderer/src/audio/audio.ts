@@ -1,4 +1,5 @@
 import { systemMedia } from './systemMedia'
+import { watchRenderClock } from './renderRecovery'
 import { deviceRoute } from './deviceRoute'
 import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
@@ -391,6 +392,15 @@ export function attachAudio(notify: (c: Clock) => void) {
   bindPlayback()
   let committed: string | undefined,
     stopping = false
+  let outputEpoch = 0
+  const stopRenderWatch = watchRenderClock(
+    ctx,
+    () =>
+      playing && id && !waitingOutput && !stopping && !media.ended && !media.error
+        ? { session, route, media, started, epoch: outputEpoch }
+        : null,
+    () => void play()
+  )
   function apply(s: State) {
     system.update(s)
     // Keep the browser decoder dormant while the main process owns the clock.
@@ -424,6 +434,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const wasPlaying = playing
     const start = s.playing && (!playing || resume)
     playing = s.playing
+    if (changed || start || !playing) outputEpoch++
     const track = active(s),
       fx = p.effectsOn ? p : sound
     const hls = track?.format === 'M3U8' || (track?.source === 'ME' && !track.video && !s.actualSource)
@@ -608,6 +619,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   })
   const stop = api.onSeek((c) => {
     if (c.session === session) {
+      outputEpoch++
       handoff.stopOverlap()
       if (pauseTimer) finishPause()
       dsp.flush()
@@ -634,6 +646,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     clearTimeout(pauseTimer)
     clearTimeout(advanceTimer)
     clearInterval(timer)
+    stopRenderWatch()
     dsp.close()
     spectrumBus = undefined
     void ctx.close()
