@@ -6,6 +6,7 @@ import {
   RotateCw,
   Trash2,
   CircleHelp,
+  ArrowLeft,
   Disc3,
   Sparkles,
   Headphones,
@@ -41,7 +42,7 @@ function Artwork({ year }: { year: string }) {
   return <canvas aria-hidden="true" ref={ref} width={1400} height={1232} />
 }
 
-export function AnnualReport(props: Props) {
+export function AnnualReport(props: Props & { back?: () => void }) {
   const { s, en } = props
   const { reduce } = useMotion(s.prefs)
   const [query, choose] = useState<Query>(() => ({ kind: 'year', day: localDay() }))
@@ -81,6 +82,12 @@ export function AnnualReport(props: Props) {
   return (
     <div className="annual">
       <div className="annual-head">
+        {props.back && (
+          <button aria-label={t('返回播放历史', 'Back to playback history')}
+            data-tip={t('返回播放历史', 'Back to playback history')} onClick={props.back}>
+            <ArrowLeft />
+          </button>
+        )}
         <h1>{t('听歌报告', 'Listening report')}</h1>
         <button
           aria-label={t('统计说明', 'How it works')}

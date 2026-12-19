@@ -115,6 +115,7 @@ export function Library({
     [creditPage, showCredit] = useState<CatalogueRequest>(),
     [catalogSource, pickCatalog] = useState(initialSource),
     [comments, setComments] = useState<Track>()
+  const [reportFromHistory, setReportFromHistory] = useState(false)
   const [page, go] = useState(start?.page==='find-user'?'search':start?.page||'local'),
     [favoriteTab, setFavoriteTab] = useState<FavoriteKind>(start?.favorite||'song'),
     [filter, find] = useState(''),
@@ -207,6 +208,7 @@ export function Library({
   }, [liked, s.favorites, s.tracks])
   const saved = page === 'liked' && favoriteTab !== 'song'
   function change(id: string) {
+    if (id !== page) setReportFromHistory(page === 'history' && id === 'annual')
     showCredit(undefined)
     if (id === 'liked' && page !== id)
       setFavoriteTab(favoriteTabs.find(([k]) => favoriteCounts.has(k))?.[0] || 'song')
@@ -385,8 +387,9 @@ export function Library({
     })
   }, [online, catalogue])
   useEffect(() => {
-    if (!title && !albumId) change('local')
-  }, [title, albumId])
+    // A hidden navigation item can still be opened from playback history.
+    if (!title && !albumId && page !== 'annual') change('local')
+  }, [title, albumId, page])
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       if (
@@ -887,7 +890,7 @@ export function Library({
           />
         )}
         {page === 'annual' ? (
-          <AnnualReport s={s} en={en} send={send} open={open} library={() => change('local')} />
+          <AnnualReport back={reportFromHistory || !tabs.annualTabEnabled ? () => change('history') : undefined} s={s} en={en} send={send} open={open} library={() => change('local')} />
         ) : discovering ? (
           <Discover
             key={albumId || page}

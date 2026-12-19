@@ -927,8 +927,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Turn off to reset EQ and effect parameters when changing songs. Gain normalization, output, fades and saved presets are kept.'
   ],
   annualTabEnabled: [
-    '在侧栏的「我的音乐」中显示听歌报告。隐藏入口会保留播放历史和统计数据。',
-    'Show the listening report in the library sidebar. Hiding it preserves listening history and statistics.'
+    '控制侧栏是否显示听歌报告。隐藏后仍可从播放历史查看报告，历史与统计数据会保留。',
+    'Show the report in the sidebar. You can still open it from playback history when hidden. History and statistics are kept.'
   ],
   recommendTabEnabled: [
     '在侧栏显示推荐首页。隐藏入口不会影响搜索和收藏。',
