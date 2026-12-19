@@ -1,5 +1,6 @@
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
+import { pcmStartup } from './pcmStartup'
 import { deviceRoute } from './deviceRoute'
 import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
@@ -116,7 +117,6 @@ export function attachAudio(notify: (c: Clock) => void) {
     pcmSession = -1,
     id = '',
     playing = false,
-    fallback = false,
     last = -1000,
     started = false,
     desired = 0,
@@ -309,12 +309,15 @@ export function attachAudio(notify: (c: Clock) => void) {
   const timer = setInterval(() => {
     if (!media.paused || performance.now() - last < 450) tick()
   }, 40)
-  let converting: number | undefined
+  const pcm = pcmStartup(async (id) => !(await api.send({ type: 'convert', id })))
   const play = async () => {
     const token = session
     try {
       await ctx.resume()
-      if (token === session && converting !== token && playing && !waitingOutput) await media.play()
+      if (token !== session || pcm.busy() || !playing || waitingOutput) return
+      // Paused items may have failed to preload before the first play.
+      if (media.error && !network) return void handleMediaError()
+      await media.play()
     } catch (e) {
       if (token === session && playing && !media.error && (e as Error).name !== 'AbortError')
         report('failed', '无法播放当前媒体')
@@ -367,27 +370,28 @@ export function attachAudio(notify: (c: Clock) => void) {
         media.currentTime = Math.min(desired, media.duration)
       tick()
     }
-    media.onerror = async () => {
-      // Opening a native sink may resume the failed URL before conversion
-      // finishes. Ignore duplicate errors for that session and queued errors
-      // from a URL which has already been replaced.
-      if (!id || !media.error || converting === session) return
+    media.onerror = handleMediaError
+  }
+  async function handleMediaError() {
+    if (!playing || !id || !media.error || pcm.busy()) return
+    if (network && !pcm.reading() && media.error.code === 2 && (reconnect || retryStream())) return
+    if (/^[a-f0-9]{64}$/.test(id)) {
       const token = session
-      if (network && playing && media.error?.code === 2 && (reconnect || retryStream())) return
-      if (!fallback && /^[a-f0-9]{64}$/.test(id)) {
-        fallback = true
-        converting = token
-        const err = await api.send({ type: 'convert', id }).catch(() => true)
-        if (converting === token) converting = undefined
-        if (token !== session) return
-        if (!err) {
-          media.src = 'light://pcm/' + id
-          if (playing) void play()
-          return
-        }
+      const element = media
+      const result = await pcm.open(id, token, started)
+      if (!result || token !== session || element !== media) return
+      if (result === 'conversion-error' || result === 'read-error') {
+        if (playing) report('failed', result === 'conversion-error' ? '音频转码失败' : '转码后的音频无法读取')
+        return
       }
-      report('failed', '无法播放，请检查文件或音源可用性')
+      element.src = result
+      // Clear the failed decoder before a device-ready notification
+      // can try to play the previous URL again.
+      element.load()
+      if (playing && !waitingOutput) void play()
+      return
     }
+    report('failed', '无法播放，请检查文件或音源可用性')
   }
   bindPlayback()
   let committed: string | undefined,
@@ -498,7 +502,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       session = token
       id = s.deferred ? '' : active(s)?.id || ''
       started = false
-      fallback = false
+      pcm.reset()
       desired = s.time
       if (next) {
         started = !promoted
@@ -646,6 +650,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     clearTimeout(pauseTimer)
     clearTimeout(advanceTimer)
     clearInterval(timer)
+    pcm.reset()
     stopRenderWatch()
     dsp.close()
     spectrumBus = undefined

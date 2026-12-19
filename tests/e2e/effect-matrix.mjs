@@ -20,6 +20,9 @@ if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone'
 const bassAudit = process.argv.includes('--viper-bass')
 const gainAudit = process.argv.includes('--viper-gain')
 const interrupt = process.argv.includes('--viper-interrupt')
+const startAudit = process.argv.includes('--pcm-start') || process.argv.includes('--pcm-cold')
+const rejectFirstRead = process.argv.includes('--pcm-start')
+if (startAudit) assert.equal(format, 'pcm')
 const levelAudit = process.argv.includes('--viper-level')
 const spaceAudit = levelAudit || process.argv.includes('--viper-space')
 const focus = spaceAudit || process.argv.includes('--viper-focus')
@@ -365,7 +368,10 @@ async function measure() {
     }
   })
   if (format === 'pcm')
-    await w.addInitScript(() => {
+    await w.addInitScript((rejectFirst) => {
+      const events = window.pcmEvents = []
+      let count = 0
+      const record = name => events.push({ name, ms: Math.round(performance.now()) })
       // Some Chromium builds decode AIFF. Fail only the first media URL to
       // exercise the application's real GStreamer conversion and PCM replay.
       const proto = HTMLMediaElement.prototype
@@ -373,7 +379,18 @@ async function measure() {
       Object.defineProperty(proto, 'src', {
         ...src,
         set(value) {
+          if (String(value).startsWith('light://pcm/')) {
+            record('pcm')
+            if (rejectFirst && ++count === 1) {
+              record('rejected')
+              src.set.call(this, 'data:audio/wav,invalid')
+              return
+            }
+            for (const name of ['loadedmetadata','playing'])
+              this.addEventListener(name, () => record(name), { once: true })
+          }
           if (String(value).startsWith('light://media/')) {
+            record('source')
             // Exercise the native-output startup race deterministically. A
             // second decoder error must not abort the pending PCM conversion.
             this.addEventListener(
@@ -388,7 +405,7 @@ async function measure() {
           } else src.set.call(this, value)
         }
       })
-    })
+    }, rejectFirstRead)
   await w.reload()
   await w.locator('main').waitFor()
   const read = () => w.evaluate(() => window.light.initial())
@@ -406,6 +423,7 @@ async function measure() {
     await w.waitForTimeout(60)
   }
   const initial = await read()
+  if (startAudit) console.log('PCM events', await w.evaluate(() => window.pcmEvents))
   assert.ok(
     initial.playing && !initial.error && !initial.outputFallback && initial.prefs.output === output,
     JSON.stringify([initial.error, initial.outputInfo, initial.outputFallback])
@@ -475,6 +493,24 @@ async function measure() {
     return { hz, peak, reconstructed, harmonic, rms: Math.sqrt(energy / (2 * n)), side: Math.sqrt(side / n), bands }
   }
 
+  if (startAudit) {
+    const events = await w.evaluate(() => window.pcmEvents)
+    const names = events.map((e) => e.name)
+    assert.equal(names.filter((n) => n === 'pcm').length, rejectFirstRead ? 2 : 1)
+    assert.ok(names.includes('loadedmetadata') && names.includes('playing'))
+    // The browser tap was just attached. Wait for a complete first window.
+    await w.waitForTimeout(350)
+    await capture()
+    await w.waitForTimeout(450)
+    const samples = await capture()
+    const state = await read()
+    assert.ok(samples.rms > 0.02 && samples.peak < 1 && state.time > initial.time)
+    assert.ok(state.playing && !state.error && !state.outputFallback)
+    assert.equal(state.session, initial.session)
+    assert.equal(state.outputInfo, initial.outputInfo)
+    results.push({ ok: true, events, rms:samples.rms, peak:samples.peak, route:state.outputInfo || 'Web Audio' })
+    return
+  }
   if (levelAudit) {
     const { checkLevel } = await import('./viper-level.mjs')
     return checkLevel({ w, read, send, capture, initial, results })
@@ -1027,6 +1063,7 @@ try {
         '-' +
         output +
         (interrupt ? '-interruption' : '') +
+        (startAudit ? (rejectFirstRead ? '-retry' : '-cold') : '') +
         (sweep
           ? '-sweep'
           : calibration
