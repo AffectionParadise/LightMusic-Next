@@ -4,7 +4,7 @@
 
 ## 原版功能与测量项目
 
-对照 [ViPER’s Audio 公开的 Android 4.x–5.x 控制面板](https://github.com/vipersaudio/viper4android_fx/tree/master/android_4.x-5.x)、[原版参数和预设表](https://github.com/vipersaudio/viper4android_fx/blob/master/android_4.x-5.x/res/values/arrays.xml)及[飞傲对 ViPER 音效的说明](https://www.fiio.com/newsinfo/7620.html)。原版面板提供档位和预设值，不能据此还原驱动内部的传递函数。表中测量项对应数据文件中去掉 `viper/` 前缀的项目。FET 和复古功放另按扩展项测试。未取得同输入下原版驱动的逐样本输出，因此不声称两者声学等价。
+对照 [ViPER’s Audio 公开的 Android 4.x–5.x 控制面板](https://github.com/vipersaudio/viper4android_fx/tree/master/android_4.x-5.x)、[原版参数和预设表](https://github.com/vipersaudio/viper4android_fx/blob/master/android_4.x-5.x/res/values/arrays.xml)及[飞傲对 ViPER 音效的说明](https://www.fiio.com/newsinfo/7620.html)。原版面板提供档位和预设值，不能据此还原驱动内部的传递函数。表中测量项对应数据文件中去掉 `viper/` 前缀的项目。FET 和复古功放另按扩展项测试。本页保留校准前的功能和回归记录。后续取得的同输入驱动输出、校准开关及更新后的结果见[原版驱动实测报告](viper-driver.md)。
 
 | 原版功能 | LightMusic 的实现及差异 | 测量项 |
 | --- | --- | --- |

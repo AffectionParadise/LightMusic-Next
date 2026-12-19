@@ -111,7 +111,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ### 播放、歌词与下载
 
-从底栏打开 **音效 → ViPER 风格**，可分别调节十段均衡、卷积、房间反射、设备校正和动态压缩。[查看原版功能对照和九条音频路径的实测结果](docs/reports/viper-parity.md)
+从底栏打开 **音效 → ViPER 风格**，可分别调节十段均衡、卷积、房间反射、设备校正和动态压缩。[查看原版功能对照和九条音频路径的实测结果](docs/reports/viper-parity.md) · [原版驱动输出与校准结果](docs/reports/viper-driver.md)
 
 #### 控制播放
 

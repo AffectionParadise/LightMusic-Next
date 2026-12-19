@@ -113,7 +113,7 @@ For an external drive, scan the library while the drive is available. If paths c
 
 ### Playback, lyrics and downloads
 
-Open **Effects → ViPER style** on the playback bar for a separate ten-band EQ, convolution, room reflections, device correction and dynamics. See the [feature comparison and measurements across nine audio paths](docs/reports/viper-parity.md).
+Open **Effects → ViPER style** on the playback bar for a separate ten-band EQ, convolution, room reflections, device correction and dynamics. See the [feature comparison and measurements across nine audio paths](docs/reports/viper-parity.md) and [measurements against the original driver](docs/reports/viper-driver.md).
 
 Choose **More actions → Immersive cover** in the standard player to place track details and controls over the artwork. Lyrics stay alongside the cover in wide windows. In a narrow window, switch between **Lyrics** and **Cover** at the top left. [Wide layout](docs/screenshots/immersive-wide.png) · [Narrow layout](docs/screenshots/immersive-autumn.png)
 
