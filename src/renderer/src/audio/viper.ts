@@ -504,7 +504,9 @@ export function viperPlan(
     threshold: p.viperThreshold,
     attack: time(p.viperAttack),
     release: time(p.viperRelease),
-    ceiling: linear(stacked ? Math.min(-1.5, p.viperCeiling) : p.viperCeiling),
+    // Even a single resonant tank can exhaust the full-scale margin.
+    // Keep its nominal gain and catch only the peaks in the final guard.
+    ceiling: linear(Math.min(p.viperCeiling, stacked ? -1.5 : verb?.wet ? -0.5 : 0)),
     trim: linear(p.viperTrim - reserve)
   }
 }

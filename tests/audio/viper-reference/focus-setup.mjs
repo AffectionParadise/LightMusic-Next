@@ -23,11 +23,11 @@ for (const mode of ['main', 'verify', 'steady', 'decay']) {
 const orig = JSON.parse(fs.readFileSync('decay/full.json'))
 for (const [name, choices] of [
   ['right', ['flat', 'vhs0', 'vhs1', 'vhs2', 'vhs3', 'vhs4', 'combined']],
-  ['tail', ['wet10', 'wet5', 'space10-10-80']],
-  ['held', ['room10', 'room5', 'combined']],
+  ['tail', ['wet5', 'wet10', 'space10-10-80', 'wet9', 'space10-0-30', 'space10-5-30', 'space10-10-0']],
+  ['held', ['room5', 'room10', 'combined']],
   ['order', ['flat', 'tube']]
 ]) {
-  const list = orig.list.filter((c) => choices.includes(c.name))
+  const list = choices.map((key) => orig.list.find((c) => c.name === key))
   if (name === 'order')
     for (const v of [0, 1, 50, 100]) {
       const t = structuredClone(list[1])

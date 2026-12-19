@@ -191,6 +191,8 @@ it('reserves more headroom for a longer stacked tail and respects stricter peak 
   expect(plan({}).trim).toBeLessThan(plan({ viperArea: 1 }).trim)
   expect(plan({ reverb: 0, echo: 0 }).trim).toBeCloseTo(10 ** (6 / 20))
   expect(plan({ viperReverbWet: 0 }).ceiling).toBe(1)
+  expect(plan({ reverb: 0, echo: 0 }).ceiling).toBeCloseTo(10 ** (-0.5 / 20))
+  expect(plan({ reverb: 0, echo: 0, viperCeiling: -6 }).ceiling).toBeCloseTo(10 ** (-6 / 20))
   for (const viperCeiling of [0, -6]) {
     configure({ ...patch, viperCeiling })
     const [x] = render(sine(48000, 100, 1.8))

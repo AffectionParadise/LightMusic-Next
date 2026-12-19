@@ -896,6 +896,8 @@ async function measure() {
       checks[name] = prev?.name === name.replace('timed/', 'phones/') &&
         Math.abs(prev.db - db) < tolerance && Math.abs(prev.side - side) < 0.04
     }
+    if (name.startsWith('room/'))
+      checks[name] = m.peak <= 0.944061 && (response > 0.55 || Math.abs(side - 1) > 0.04)
     if (name.startsWith('stack/') && !(name in checks))
       checks[name] = m.peak <= 0.841396 && response > 1
     const ok =
