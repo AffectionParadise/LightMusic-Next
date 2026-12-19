@@ -63,6 +63,8 @@ const files = [
   'docs/reports/data/mv-association-check.json',
   'docs/reports/effect-matrix.md',
   'docs/reports/data/effect-matrix.json',
+  'docs/reports/viper-parity.md',
+  'docs/reports/data/viper-parity.json',
   'docs/reports/direct-audio.md',
   'docs/reports/data/direct-audio.json',
   'docs/reports/download-parity.md',

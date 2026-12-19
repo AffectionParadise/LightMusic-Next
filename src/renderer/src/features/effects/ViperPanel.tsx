@@ -263,7 +263,7 @@ export function ViperPanel(props: Props) {
                 en={en}
                 reset={reset('viperTrim')}
               >
-                {slider('viperTrim', tr('输出电平', 'Output level'), ' dB', 0.5)}
+                {slider('viperTrim', tr('输出电平', 'Output level'), ' dB', 0.1)}
                 <ToneCurve
                   rate={engine.sampleRate || 48000}
                   en={en}
@@ -302,7 +302,7 @@ export function ViperPanel(props: Props) {
                   en ? ['Buds', 'Headphones', 'Speaker'] : ['耳塞', '头戴', '音箱']
                 )}
                 {slider('viperDynamic', tr('动态低音', 'Dynamic bass'))}
-                {slider('viperCeiling', tr('输出限幅', 'Peak ceiling'), ' dBFS', 0.5)}
+                {slider('viperCeiling', tr('输出限幅', 'Peak ceiling'), ' dBFS', 0.1)}
               </Module>
             </div>
             <div className="studio-column">

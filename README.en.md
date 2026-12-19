@@ -113,6 +113,8 @@ For an external drive, scan the library while the drive is available. If paths c
 
 ### Playback, lyrics and downloads
 
+Open **Effects → ViPER style** on the playback bar for a separate ten-band EQ, convolution, room reflections, device correction and dynamics. See the [feature comparison and measurements across nine audio paths](docs/reports/viper-parity.md).
+
 Choose **More actions → Immersive cover** in the standard player to place track details and controls over the artwork. Lyrics stay alongside the cover in wide windows. In a narrow window, switch between **Lyrics** and **Cover** at the top left. [Wide layout](docs/screenshots/immersive-wide.png) · [Narrow layout](docs/screenshots/immersive-autumn.png)
 
 **Find a track.** Open the queue from the playback bar. The four-square button opens the cover browser. Use `Ctrl+F` within either view. Hover over the timeline to preview time and lyrics, release a drag to seek or press `Esc` to cancel. The effects panel offers 24 graphic EQ curves, 18 [sound scenes](docs/guides/widgets.md#推荐音效与声学适配), device tuning and six bands per ear. Adjust pitch separately or use tape mode to link pitch and speed. Use the track menu's playback tools to loop a phrase or a chapter.
