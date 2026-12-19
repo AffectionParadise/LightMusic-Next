@@ -178,7 +178,7 @@ try {
   await menu.waitFor()
   await shot('tone-presets')
   assert.ok((await menu.locator('.preset-curve').first().boundingBox()).width >= 40)
-  assert.equal(await menu.getByRole('menuitemradio').count(), 23)
+  assert.equal(await menu.getByRole('menuitemradio').count(), 24)
   await menu.getByText('流行', { exact: true }).click()
   const pop = [1, 3, 2, 0, -1, 0, 2, 2, 1, 1]
   await expectPrefs({ eq: pop, pitch: 12, speed: 1.25, tape: false })

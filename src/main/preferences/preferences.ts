@@ -11,6 +11,7 @@ import { sorts } from '../../core/lists'
 import { endpointId } from '../../shared/output'
 import { depths } from '../../services/media/wasapi'
 import { spectrumId, spectrumRates } from '../../core/spectrum'
+import { validListeningKey } from '../../shared/listening'
 import { validCurve, curves, limits as effectLimits, type CurveName } from '../../shared/effects'
 import { validProxy, bindings, allowedKey } from '../../shared/keys'
 import { sourceManifest } from '../../shared/sources'
@@ -137,6 +138,7 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'corners' && !['small', 'normal', 'large'].includes(value)) continue
     if (k.startsWith('key') || (k === 'proxy' && (typeof value !== 'string' || !validProxy(value))))
       continue
+    if (!validListeningKey(k, value)) continue
     if (Object.hasOwn(curves, k)) {
       if (validCurve(k as CurveName, value)) Reflect.set(prefs, k, value)
       continue

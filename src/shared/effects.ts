@@ -1,4 +1,7 @@
+import { sceneDefaults } from './listening'
+
 export const sound = {
+  ...sceneDefaults,
   effectsOn: true,
   pitch: 0,
   stereo: 0,
@@ -51,6 +54,7 @@ export const limits: Partial<Record<keyof typeof sound, [number, number]>> = {
   rate: [8000, 192000]
 }
 export const curves = {
+  earCurve: [12, -4, 4],
   eq: [10, -12, 12],
   peaks: [5, -12, 12],
   centers: [5, 20, 20000],

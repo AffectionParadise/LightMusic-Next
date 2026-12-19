@@ -3,6 +3,7 @@ import { developerDefaults, type Recording, type RecordAction, type RecordPage }
 import type { AudioLevel, SourceProbe } from './quality'
 import { shortcuts } from './keys'
 import { sound } from './effects'
+import { acousticDefaults } from './listening'
 import type { Picture, Scene } from './appearance'
 import type { Entry } from '../core/queue'
 import type { Line } from '../core/lyrics'
@@ -182,6 +183,7 @@ export const defaults = {
   searchLimit: 30,
   close: 'ask',
   ...sound,
+  ...acousticDefaults,
   ...shortcuts,
   material: 'none',
   glassTint: 125,

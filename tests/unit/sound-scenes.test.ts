@@ -1,0 +1,156 @@
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { expect, it } from 'vitest'
+import { sound, resetTrackEffects } from '../../src/shared/effects'
+import { defaults } from '../../src/shared/model'
+import {
+  acousticDefaults,
+  devices,
+  featured,
+  listeningSettings,
+  scenes,
+  sceneFor,
+  type ListeningPrefs
+} from '../../src/shared/listening'
+import { update } from '../../src/main/preferences/preferences'
+
+type Stage = {
+  port: {
+    onmessage: (e: { data: { settings: ReturnType<typeof listeningSettings>; reset: boolean } }) => void
+  }
+  process: (ins: Float32Array[][], outs: Float32Array[][]) => boolean
+}
+const code = readFileSync('src/renderer/src/audio/sceneProcessor.js', 'utf8')
+function stage(sampleRate = 48000) {
+  let Node!: new () => Stage
+  runInNewContext(code, {
+    sampleRate,
+    AudioWorkletProcessor: class {
+      port = {}
+    },
+    registerProcessor: (name: string, cl: typeof Node) => {
+      expect(name).toBe('listening-stage')
+      Node = cl
+    }
+  })
+  const fx = new Node()
+  let n = 0
+  function set(p: Partial<ListeningPrefs>, reset = false) {
+    fx.port.onmessage({
+      data: { settings: listeningSettings({ ...sound, ...acousticDefaults, ...p }), reset }
+    })
+  }
+  function render(freq = 440, level = 0.15, blocks = 52, stereo = false) {
+    const a = new Float32Array(128),
+      b = new Float32Array(128)
+    const left = new Float32Array(128),
+      right = new Float32Array(128)
+    let l = 0,
+      r = 0,
+      diff = 0,
+      peak = 0,
+      error = 0
+    for (let block = 0; block < blocks; block++) {
+      for (let i = 0; i < a.length; i++, n++) {
+        a[i] = level * Math.sin((2 * Math.PI * n * freq) / sampleRate)
+        b[i] = stereo ? level * Math.sin((2 * Math.PI * n * freq * 1.3) / sampleRate) : a[i]
+      }
+      fx.process([[a, b]], [[left, right]])
+      if (block < blocks / 2) continue
+      for (let i = 0; i < a.length; i++) {
+        l += left[i] ** 2
+        r += right[i] ** 2
+        peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
+        error += Math.abs(left[i] - a[i]) + Math.abs(right[i] - b[i])
+        diff += Math.abs(left[i] - right[i])
+      }
+    }
+    return { l, r, diff, peak, error }
+  }
+  return { set, render }
+}
+it('validates identifiers and both ears, and keeps acoustic tuning when changing tracks', () => {
+  const p = structuredClone(defaults)
+  expect(listeningSettings(p)).toBeNull()
+  update(p, {
+    soundScene: 'nonexistent',
+    deviceVoice: 42,
+    earCurve: [1],
+    subBass: -1,
+    punch: 101,
+    fidelity: Infinity,
+    surround: NaN
+  })
+  expect(listeningSettings(p)).toBeNull()
+  for (const invalid of [4.1, -4.1, NaN, '0', null]) {
+    update(p, { earCurve: Array(12).fill(invalid) })
+    expect(p.earCurve).toEqual(acousticDefaults.earCurve)
+  }
+  const earCurve = Array(12).fill(2)
+  update(p, { ...sceneFor('club').patch, earEnabled: true, earCurve, deviceVoice: 'open' })
+  expect(p.subBass).toBe(80)
+  resetTrackEffects(p)
+  expect(p).toMatchObject({
+    soundScene: 'off',
+    subBass: 0,
+    earCurve,
+    earEnabled: true,
+    deviceVoice: 'open'
+  })
+  expect(listeningSettings({ ...p, effectsOn: false })).toBeNull()
+})
+it('has a neutral bypass and unique presets', () => {
+  expect(new Set(scenes.map((s) => s.id)).size).toBe(19)
+  expect(featured).toHaveLength(10)
+  expect(sceneFor('invalid').id).toBe('off')
+  expect(stage().render(800, 0.99, 16, true).error).toBe(0)
+})
+it.each(scenes.slice(1))('processes $id and returns to exact stereo passthrough', ({ patch }) => {
+  const node = stage()
+  node.set(patch)
+  const audio = node.render(146, 0.3, 52, true)
+  expect(audio.error).toBeGreaterThan(1)
+  expect(audio.peak).toBeLessThanOrEqual(0.981)
+  node.set({ ...patch, effectsOn: false })
+  expect(node.render(410, 0.9, 32, true).error).toBe(0)
+})
+it.each(devices.slice(1))('applies device voice $id to both channels', ({ id }) => {
+  const node = stage()
+  node.set({ deviceVoice: id })
+  const result = node.render(250)
+  expect(result.error).toBeGreaterThan(1)
+  expect(result.l).toBe(result.r)
+})
+it('changes requested bands, separates ears and protects mono', () => {
+  const tone = (p: Partial<ListeningPrefs>, f: number) => {
+    const n = stage()
+    n.set(p)
+    return n.render(f)
+  }
+  const ref = tone({}, 50)
+  expect(tone({ subBass: 100 }, 50).l).toBeGreaterThan(2.8 * ref.l)
+  expect(tone({ subBass: 100 }, 3000).l).toBeLessThan(1.1 * ref.l)
+  expect(tone({ fidelity: 100 }, 12000).l).toBeGreaterThan(1.4 * ref.l)
+  expect(tone({ punch: 80 }, 440).error).toBeGreaterThan(5)
+  const ears = tone({ earEnabled: true, earCurve: [0, 0, 0, 4, 0, 0, 0, 0, 0, -4, 0, 0] }, 1000)
+  expect(ears.l / ears.r).toBeGreaterThan(5)
+  expect(tone({ surround: 100 }, 440).diff).toBeGreaterThan(1)
+  expect(tone({ surround: 100, mono: true }, 440).diff).toBe(0)
+  expect(tone({ surround: 100, pan: 1 }, 440).diff).toBe(0)
+  expect(tone(sceneFor('auto').patch, 45).l).toBeLessThan(
+    tone({ ...sceneFor('auto').patch, soundScene: 'off' }, 45).l
+  )
+})
+it.each([44100, 48000, 96000, 192000])(
+  'limits overload and clears delay history on seek at %i Hz',
+  (rate) => {
+    const node = stage(rate)
+    const max = { ...sceneFor('hall').patch, subBass: 100, fidelity: 100, surround: 100, punch: 100 }
+    node.set(max)
+    const v = node.render(63, 2, 64, true)
+    expect(v.peak).toBeGreaterThan(0.9)
+    expect(v.peak).toBeLessThan(0.981)
+    node.set(max, true)
+    expect(node.render(440, 0, 150).peak).toBe(0)
+  }
+)

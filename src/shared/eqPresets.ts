@@ -1,4 +1,4 @@
-// Graphic curves from the Java player (EqualizerData), low to high in dB.
+// Java player (EqualizerData) curves followed by the Next ballad curve, low to high in dB.
 export const eqPresets = [
   { id: 'flat', zh: '平坦', en: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
   { id: 'pop', zh: '流行', en: 'Pop', gains: [1, 3, 2, 0, -1, 0, 2, 2, 1, 1] },
@@ -27,7 +27,8 @@ export const eqPresets = [
   { id: 'bass_cut', zh: '低音减弱', en: 'Bass cut', gains: [-6, -5, -3, -1, 0, 0, 0, 0, 0, 0] },
   { id: 'treble_boost', zh: '高音增强', en: 'Treble boost', gains: [0, 0, 0, 0, 0, 0, 1, 2, 4, 4] },
   { id: 'treble_cut', zh: '高音减弱', en: 'Treble cut', gains: [0, 0, 0, 0, 0, 0, -1, -2, -4, -5] },
-  { id: 'loudness', zh: '低音量补偿', en: 'Low-volume loudness', gains: [4, 4, 2, 0, -1, -1, 0, 1, 3, 3] }
+  { id: 'loudness', zh: '低音量补偿', en: 'Low-volume loudness', gains: [4, 4, 2, 0, -1, -1, 0, 1, 3, 3] },
+  { id: 'ballad', zh: '慢歌', en: 'Ballad', gains: [-2, -1, 0, 1, 1, 2, 2, 1, 0, -1] }
 ] as const
 
 export function graphicPreset(gains: readonly number[]) {

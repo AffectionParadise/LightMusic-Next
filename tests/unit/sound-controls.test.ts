@@ -3,9 +3,10 @@ import { runInNewContext } from 'node:vm'
 import { it, expect } from 'vitest'
 import { eqPresets, graphicPreset } from '../../src/shared/eqPresets'
 
-it('identifies the 23 Java graphic curves by gain, without storing a stale preset selection', () => {
-  expect(eqPresets).toHaveLength(23)
-  expect(new Set(eqPresets.map((p) => p.id)).size).toBe(23)
+it('identifies the 23 Java graphic curves and the ballad curve by gain, without storing a stale preset selection', () => {
+  expect(eqPresets).toHaveLength(24)
+  expect(eqPresets.at(-1)?.id).toBe('ballad')
+  expect(new Set(eqPresets.map((p) => p.id)).size).toBe(24)
   for (const [i, p] of eqPresets.entries()) {
     expect(p.gains).toHaveLength(10)
     expect(p.gains.every((g) => Math.abs(g) <= 12)).toBe(true)

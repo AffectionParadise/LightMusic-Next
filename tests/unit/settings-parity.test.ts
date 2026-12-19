@@ -17,6 +17,9 @@ import catalog from '../../src/shared/catalog.json'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
 const alternate: Partial<Prefs> = {
+  soundScene: 'cinema',
+  deviceVoice: 'buds',
+  earCurve: [-1, 2, 0, -2, 3, 4, 0, 0, -2, 1, 0, 1],
   runtimeLogMode: 'overwrite',
   memoryLogMode: 'append',
   memoryInterval: 5,

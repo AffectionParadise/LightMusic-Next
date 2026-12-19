@@ -443,6 +443,14 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '在线播放和下载等待响应的时间。音频首播缓冲期间，持续收到数据时可延长至设定值的 4 倍，最长 120 秒。',
     'Timeout for online playback and downloads. While audio data keeps arriving, initial buffering may take up to four times this value, capped at 120 seconds.'
   ],
+  soundScene: ['选择场景会载入四项增强参数，保留均衡器、变调和设备适配。','Scenes load four enhancement controls and preserve EQ, pitch and device tuning.'],
+  fidelity: ['适当收敛低中频并提亮细节。过高时齿音可能变强，无法恢复已丢失的频率。','Reduces low-mid masking and adds presence and air. High levels can emphasize sibilance.'],
+  subBass: ['加强 80 Hz 以下的低频，智能音效会根据低音能量减少过量提升。','Lifts bass below 80 Hz. Smart mode backs off when bass is already strong.'],
+  surround: ['利用中侧声道和短反射扩展双声道声场。单声道时停用，极端左右平衡会减弱效果。','Expands stereo with mid/side and early reflections. Mono disables it and hard panning reduces it.'],
+  punch: ['突出短促起音并收敛持续的强音。高强度可能使响度起伏更明显。','Emphasizes attacks and controls sustained peaks. High values can make level changes more audible.'],
+  deviceVoice: ['按设备类型选择通用调音曲线。仅影响声音，不切换输出设备。','Select a general voicing by device type. The output device stays unchanged.'],
+  earEnabled: ['独立启用左右耳的个人偏好曲线。关闭后仍保留数据。','Apply the two personal curves independently of music presets. Switching off keeps the data.'],
+  earCurve: ['左右耳各六段，每段可调 ±4 dB。曲线保存在本机，可在声学适配中清除。','Six bands per ear with ±4 dB adjustment. Stored locally and removable in Acoustic tuning.'],
   effectsOn: [
     '关闭时旁路均衡器、混响等处理，保留参数。可来回切换对比试听。',
     'Bypass the audio effects without losing your settings. Toggle to compare the processed and original sound.'
@@ -576,8 +584,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Set the processing rate after restart. Higher rates use more resources and cannot recover detail missing from the source.'
   ],
   eqPreset: [
-    '23 组内置曲线可切换到十段均衡器。手动修改后显示为自定义。也可以只载入已保存音效中的均衡器，保留变调、速度和其他音效。',
-    'Choose one of 23 graphic curves or load just the equalizer from a saved effect. Manual edits show as Custom. Pitch, speed and other effects stay unchanged.'
+    '24 组内置曲线可切换到十段均衡器。手动修改后显示为自定义。也可以只载入已保存音效中的均衡器，保留变调、速度和其他音效。',
+    'Choose one of 24 graphic curves or load just the equalizer from a saved effect. Manual edits show as Custom. Pitch, speed and other effects stay unchanged.'
   ],
   effectPreset: [
     '保存当前音效组合，同名保存会覆盖旧预设。点击名称可替换当前音效参数。',

@@ -3,6 +3,7 @@ import { tagGain } from '../../../core/discovery'
 import { targetGain } from '../../../core/loudness'
 import type { PlaybackNotes } from '../../../shared/playbackTools'
 import { sound } from '../../../shared/effects'
+import { listeningNode } from './listeningNode'
 import processURL from './signal.js?url&no-inline'
 type PlaybackEvent = 'started' | 'ended' | 'failed' | 'waiting' | 'retry'
 export const engine = {
@@ -42,7 +43,7 @@ export function setupSound(
   limit.release.value = 0.06
   limit.ratio.value = 1
   comp.connect(gain)
-  gain.connect(limit)
+  const listening = listeningNode(ctx, gain, limit)
   limit.connect(analysis)
   const reverb = Array.from({ length: 4 }, (_, i) => {
     const wet = ctx.createGain(),
@@ -84,6 +85,7 @@ export function setupSound(
       engine.state = 'unavailable'
     })
   function configure(p: Prefs, t: Track | undefined, reset = false, notes?: PlaybackNotes) {
+    listening.configure(p, reset)
     const fx = p.effectsOn ? p : sound
     const { pitch, stereo, karaoke, taps, fir, limiter } = fx
     config = { pitch: fx.tape ? 0 : pitch, stereo, karaoke, limiter, taps: fir ? taps : null, reset }
@@ -118,5 +120,11 @@ export function setupSound(
       bus.wet.gain.value = fx.reverb / 300
     }
   }
-  return { ready, filters, configure, flush: () => signal?.port.postMessage({ ...config, reset: true }) }
+  return {
+    ready, filters, configure,
+    flush: () => {
+      listening.flush()
+      signal?.port.postMessage({ ...config, reset: true })
+    }
+  }
 }
