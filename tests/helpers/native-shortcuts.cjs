@@ -7,6 +7,7 @@ const { backgroundCommands } = require('../../src/main/windows/commandShortcuts'
 const { acceleratorFor, applyCommandKeys } = require('../../src/shared/commandKeys')
 const { shortcuts } = require('../../src/shared/keys')
 
+const report = (message) => console.log((process.env.GITHUB_ACTIONS ? '::notice::' : '') + message)
 const calls = []
 const bg = backgroundCommands(id => calls.push(id))
 const nativeKey = process.platform === 'darwin' ? 'Meta+F8' : 'Ctrl+F8'
@@ -31,7 +32,7 @@ app.whenReady().then(async () => {
     globalShortcut.unregister(occupied)
     assert.deepEqual(bg.sync(prefs), [])
     assert(globalShortcut.isRegistered(occupied))
-    console.log('PASS real registration, conflict isolation, release and rebind')
+    report('PASS real registration, conflict isolation, release and rebind')
     assert(globalShortcut.isRegistered(accelerator))
     const win = process.platform === 'win32'
     await promisify(execFile)(win ? process.env.LIGHTMUSIC_PWSH || 'pwsh.exe' : 'python3',
@@ -44,9 +45,13 @@ app.whenReady().then(async () => {
     assert.deepEqual(bg.sync(prefs), [])
     assert(!globalShortcut.isRegistered(accelerator))
     assert(!globalShortcut.isRegistered(occupied))
-    console.log('PASS OS hotkey delivered exactly once, shortcuts disabled and unregistered')
+    report('PASS OS hotkey delivered exactly once, shortcuts disabled and unregistered')
   } finally {
     bg.release()
     globalShortcut.unregister(occupied)
   }
-}).then(() => app.exit(0), err => { console.error(err); app.exit(1) })
+}).then(() => app.exit(0), err => {
+  console.error(err)
+  if (process.env.GITHUB_ACTIONS) console.log('::error::' + String(err.message).replace(/\r?\n/g, ' ').slice(0, 600))
+  app.exit(1)
+})
