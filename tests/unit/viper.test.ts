@@ -310,3 +310,114 @@ it('ramps live changes and returns to exact bypass with no latency', () => {
   const input = sine(48000, 440)
   expect(render(input)[0].every((v, i) => v === input[i])).toBe(true)
 })
+
+it.each([44100, 48000, 96000, 192000])(
+  'distinguishes each FET control at %i Hz using matched input and a fixed baseline',
+  (rate) => {
+    const { configure, render } = stage(rate)
+    // Cross the knee in both directions. The last third exposes the recovery
+    // phase and makes a percentage accidentally applied per sample detectable.
+    const x = Float32Array.from({ length: Math.floor(rate * 0.36) }, (_, i) => {
+      const t = i / rate
+      return (t < 0.1 ? 0.117 : t < 0.18 ? 0.52 : 0.07) * Math.sin(2 * Math.PI * 1000 * t)
+    })
+    const reference = {
+      viperFet: true,
+      viperThreshold: -20,
+      viperAttack: 6,
+      viperRatio: 5,
+      viperRelease: 65
+    }
+    const run = (patch: Config = {}) => {
+      configure({ ...reference, ...patch })
+      const [a, b] = render(
+        x,
+        x.map((n) => n / 2)
+      )
+      expect(a.every((v, i) => Number.isFinite(v) && Math.abs(v - 2 * b[i]) < 1e-6)).toBe(true)
+      return a
+    }
+    const base = run()
+    const delta = (a: Float32Array, b = base) => a.reduce((d, n, i) => Math.max(d, Math.abs(n - b[i])), 0)
+    for (const patch of [
+      { viperKnee: 0 },
+      { viperKnee: 18 },
+      { viperAutoKnee: true },
+      { viperMakeup: 3 },
+      { viperAutoGain: true },
+      { viperCrest: 8 },
+      { viperAutoAttack: true },
+      { viperAutoRelease: true },
+      { viperAdapt: 500 },
+      { viperKneeGain: 50 },
+      { viperAttack: 1 },
+      { viperRelease: 300 },
+      { viperRatio: 12 },
+      { viperThreshold: -15 }
+    ])
+      expect(delta(run(patch)), Object.keys(patch)[0]).toBeGreaterThan(0.0003)
+    const first = run({ viperKneeGain: 25 }),
+      last = run({ viperKneeGain: 85 })
+    expect(delta(last)).toBeGreaterThan(delta(first) * 1.1)
+    expect(delta(run({ viperAgc: 70, viperAutoGain: true }), run({ viperAgc: 70 }))).toBe(0)
+    expect(delta(run({ viperAutoKnee: true, viperKnee: 22 }), run({ viperAutoKnee: true }))).toBe(0)
+  }
+)
+
+it('renders independent area, width, damping and mix, fades old rooms and resets the tail', () => {
+  const { configure, render } = stage()
+  const impulse = new Float32Array(48000)
+  impulse[0] = 0.4
+  const zero = new Float32Array(impulse.length)
+  const config = {
+    viperVerb: true,
+    viperDry: 0,
+    viperReverbWet: 100,
+    viperArea: 4,
+    viperRoomWidth: 4,
+    viperDamping: 30
+  }
+  const response = (p: Config = {}) => {
+    configure({ ...config, ...p })
+    return render(impulse)
+  }
+  const [a, b] = response()
+  const energy = (x: Float32Array) => x.reduce((s, n) => s + n * n, 0)
+  expect(a[0]).toBe(0)
+  expect(energy(a)).toBeGreaterThan(0.01)
+  expect(energy(a.slice(-4800))).toBeLessThan(0.00001)
+  expect(energy(a.map((n, i) => n - b[i]))).toBeGreaterThan(0.001)
+  for (const patch of [{ viperArea: 10 }, { viperRoomWidth: 9 }, { viperDamping: 0 }]) {
+    const [changed] = response(patch)
+    expect(energy(a.map((n, i) => n - changed[i]))).toBeGreaterThan(0.001)
+  }
+  const [monoL, monoR] = response({ mono: true })
+  expect(monoL.every((n, i) => n === monoR[i])).toBe(true)
+  const [mix] = response({ viperDry: 50, viperReverbWet: 50 })
+  expect(mix[0]).toBeCloseTo(0.2, 6)
+  expect(energy(mix.slice(1)) / energy(a)).toBeCloseTo(0.25, 4)
+  render(impulse.slice(0, 1024))
+  configure({ ...config, viperArea: 10 }, false)
+  configure(config, true)
+  expect(energy(render(zero)[0])).toBe(0)
+})
+
+it('preserves a flat graphic EQ gain, cascades DDC only once and observes the lower ceiling', () => {
+  const { configure, render, correct } = stage()
+  const x = sine(48000, 1000, 0.04)
+  const eq = { viperEq: true, viperBands: Array(10).fill(6) }
+  correct('scalar', [1.5, 0, 0, 0, 0])
+  configure(eq)
+  expect(amplitude(render(x)[0], 48000, 1000)).toBeCloseTo(0.04 * 1.5 * 10 ** 0.3, 5)
+  correct('off')
+  for (const [ceiling, limiter, expected] of [
+    [-4, true, -4],
+    [0, true, -0.5],
+    [-7, false, -7]
+  ] as const) {
+    configure({ ...eq, viperCeiling: ceiling, viperTrim: 6 }, true, limiter)
+    const [l, r] = render(sine(48000, 1000, 0.73), sine(48000, 1000, 0.365))
+    expect(20 * Math.log10(Math.max(...l))).toBeCloseTo(expected, 3)
+    expect(l.every((n, i) => Math.abs(n - r[i] * 2) < 1e-5)).toBe(true)
+  }
+})

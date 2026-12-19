@@ -15,8 +15,13 @@ const output = process.argv[2] || 'browser',
 assert.ok(['browser', 'shared', 'exclusive'].includes(output) && ['wav', 'pcm', 'hls'].includes(format))
 const sweep = process.argv.includes('--sweep')
 if (sweep) assert.equal(format, 'wav', 'The step bound requires a lossless tone')
+const rack = process.argv.includes('--viper')
 const calibration = process.argv.includes('--ddc')
-const quick = sweep || calibration || process.argv.includes('--quick')
+assert.ok(!rack || (!calibration && !quickMode()), 'Use --viper alone')
+function quickMode() {
+  return sweep || process.argv.includes('--quick')
+}
+const quick = calibration || quickMode()
 const scratch = resolve('.scratch/runs/effect-matrix')
 mkdirSync(scratch, { recursive: true })
 const profile = mkdtempDisposableSync(join(scratch, 'profile-'))
@@ -200,6 +205,18 @@ async function checkAutomation(w, send, native) {
     })
   const settings = [
     {
+      viperEnabled: true,
+      viperEq: true,
+      viperBands: [4, 3, 2, 1, 0, -2, 0, 3, 2, 1],
+      viperVerb: true,
+      viperArea: 1,
+      viperSurround: 70,
+      viperDelay: 3,
+      viperFet: true,
+      viperKneeGain: 50,
+      viperAutoGain: true,
+      viperAgc: 80,
+      viperBalance: -35,
       stereo: 100,
       pan: 0.82,
       fir: true,
@@ -215,6 +232,18 @@ async function checkAutomation(w, send, native) {
       ratio: 4
     },
     {
+      viperEnabled: true,
+      viperEq: true,
+      viperBands: [-4, -3, -2, -1, 0, 1, 2, 3, 2, 0],
+      viperVerb: true,
+      viperArea: 10,
+      viperSurround: 90,
+      viperDelay: 29,
+      viperFet: true,
+      viperKneeGain: 90,
+      viperAutoGain: true,
+      viperAgc: 0,
+      viperBalance: 65,
       stereo: 0,
       pan: -0.82,
       fir: false,
@@ -227,6 +256,7 @@ async function checkAutomation(w, send, native) {
       compress: false
     },
     {
+      viperEnabled: false,
       stereo: 0,
       pan: 0,
       fir: true,
@@ -504,12 +534,104 @@ async function measure() {
           }, Array.from(impulse))
           color('convolver', { viperImpulse: id, viperWet: 100 })
           color('convolver half', { viperImpulse: id, viperWet: 50 })
+          if ('viperIrCross' in initial.prefs) {
+            color('IR mono', { viperImpulse: id, viperWet: 100, viperIrCross: 50 })
+            color('IR reverse', { viperImpulse: id, viperWet: 100, viperIrCross: 80 })
+          }
         }
         color('center', { viperCenter: -5 })
         color('FET', { viperFet: true, viperThreshold: -34 })
-        for (const viperRoom of ['studio', 'hall', 'cinema']) color(viperRoom, { viperRoom })
-        for (const viperMonitor of ['buds', 'phones', 'speaker'])
+        for (const viperRoom of v.viperModes.viperRoom.slice(1)) color(viperRoom, { viperRoom })
+        for (const viperMonitor of v.viperModes.viperMonitor)
           color(viperMonitor, { viperMonitor, viperDynamic: 90 })
+        if (v.fireCurves) {
+          for (const curve of v.fireCurves)
+            color('EQ ' + curve.en, { viperEq: true, viperBands: curve.values })
+          color('EQ custom', { viperEq: true, viperBands: [0, 0, -3, 0, 0, 5, 0, 0, 0, -2] })
+          for (const viperCrossfeed of [30, 60, 100]) color('Cure ' + viperCrossfeed, { viperCrossfeed })
+          color('left balance', { viperBalance: -75 })
+          color('right balance', { viperBalance: 75 })
+          color('output boost', { viperTrim: 3 })
+          color('small speaker', { viperSpeaker: true, viperSpeakerLow: 180, viperSpeakerHigh: 5000 })
+          color('speaker priority', { viperSpeaker: true, viperRoom: 'cinema', viperCrossfeed: 100 })
+          for (const [n, viperArea, viperRoomWidth, viperDamping] of [
+            ['booth', 0, 0, 20],
+            ['lounge', 5, 5, 48],
+            ['auditorium', 10, 10, 80]
+          ])
+            color(n, {
+              viperVerb: true,
+              viperDry: 70,
+              viperReverbWet: 60,
+              viperArea,
+              viperRoomWidth,
+              viperDamping
+            })
+          color('room dry', { viperVerb: true, viperDry: 50, viperReverbWet: 0 })
+          const fet = { viperFet: true, viperThreshold: -25, viperRatio: 6 }
+          for (const [key, value] of Object.entries({
+            viperKnee: 15,
+            viperMakeup: 5,
+            viperKneeGain: 90,
+            viperAdapt: 650,
+            viperCrest: 6,
+            viperAutoAttack: true,
+            viperAutoRelease: true,
+            viperAutoKnee: true,
+            viperAutoGain: true
+          }))
+            color('FET ' + key, { ...fet, [key]: value })
+          color('mono spatial', {
+            mono: true,
+            viperBalance: 75,
+            viperField: 80,
+            viperRoom: 'hall',
+            viperSurround: 80
+          })
+          color('gain stack', {
+            ...fet,
+            viperAutoGain: true,
+            viperAgc: 100,
+            viperMaxGain: 8,
+            compress: true,
+            threshold: -18,
+            ratio: 3,
+            replay: true,
+            albumGain: false
+          })
+          color('dual reverb', {
+            reverb: 30,
+            echo: 0.35,
+            viperVerb: true,
+            viperReverbWet: 70,
+            viperDry: 60,
+            viperRoom: 'stage'
+          })
+          color('dual equalizer', {
+            eq: Array(10).fill(6),
+            viperEq: true,
+            viperBands: Array(10).fill(8),
+            viperBass: 16,
+            viperClarity: 12,
+            viperCeiling: -4,
+            limiter: true
+          })
+          color('shared ceiling', { ...hot, viperCeiling: -6, limiter: true })
+          color('guard priority', { ...hot, viperCeiling: 0, limiter: true })
+          color('scene and ears', {
+            soundScene: 'cinema',
+            surround: 75,
+            punch: 72,
+            deviceVoice: 'buds',
+            earEnabled: true,
+            earCurve: Array(12).fill(2),
+            viperRoom: 'cinema',
+            viperBass: 11,
+            viperClarity: 6,
+            viperVerb: true,
+            limiter: true
+          })
+        }
       }
     }
   }
@@ -562,7 +684,27 @@ async function measure() {
       { name: 'ddc bypass', patch: { ...enabled, effectsOn: false }, wait: 1100 }
     ]
   }
-  const selected = calibration ? await corrections() : cases
+  let selected = calibration ? await corrections() : cases
+  if (rack) {
+    assert.ok('viperEq' in initial.prefs && 'ddcEnabled' in initial.prefs)
+    const ddc = await corrections()
+    selected = cases.filter((c) => /^(viper\/|profile\/|stack enhanced|master bypass)/.test(c.name))
+    selected.push(...ddc, {
+      name: 'viper/DDC + EQ + FIR',
+      patch: {
+        ...ddc[3].patch,
+        viperEnabled: true,
+        viperEq: true,
+        viperBands: Array(10).fill(4),
+        viperCeiling: -3
+      },
+      wait: 700
+    })
+  }
+  // Confirm the limiter has released on the sustained signal before
+  // measuring the independent transient reference. A seek resets the DSP
+  // but can still drain an already-rendered block from the media graph.
+  if (rack) selected.push({ name: 'return to unity', patch: {}, wait: 1050 })
   const keys = [...new Set(selected.flatMap((c) => Object.keys(c.patch)))]
   const reset = Object.fromEntries(keys.map((k) => [k, initial.prefs[k]]))
   await w.waitForTimeout(380)
@@ -607,8 +749,24 @@ async function measure() {
       'ddc stack': m.peak <= 0.944061 && m.peak > 0.9,
       'ddc bypass': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05,
       'control/punch': db > 0.75 && m.peak > flat.peak * 1.05,
+      'return to unity': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.03,
       'burst flat': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.05,
       'viper/viperExciter': harmonic > 0.001,
+      'viper/EQ Flat': Math.abs(db) < 0.1 && Math.abs(side - 1) < 0.02,
+      'viper/IR mono': side < 0.002,
+      'viper/IR reverse': side > 0.2 && side < 0.97,
+      'viper/left balance': ear(0) > 10 * ear(1),
+      'viper/right balance': ear(1) > 10 * ear(0),
+      'viper/output boost': near(db, 3),
+      'viper/room dry': near(db, -6.0206),
+      'viper/mono spatial': side < 0.002,
+      'viper/dual equalizer': m.peak <= 0.630959 && m.peak > 0.57,
+      'viper/shared ceiling': m.peak <= 0.501188 && m.peak > 0.46,
+      'viper/guard priority': m.peak <= 0.944061 && m.peak > 0.9,
+      'viper/DDC + EQ + FIR': m.peak <= 0.707947 && m.peak > 0.64,
+      'viper/scene and ears': m.peak <= 0.944061 && response > 1,
+      'viper/small speaker': m.bands[0] < flat.bands[0] * 0.2,
+      'viper/speaker priority': m.bands[0] < flat.bands[0] * 0.3,
       'viper/peak ceiling': m.peak <= 0.252 && m.peak > 0.15,
       'viper/trim': near(db, -7),
       'viper/auto gain': db > 0.6,
@@ -692,7 +850,11 @@ try {
   writeFileSync(
     join(
       scratch,
-      format + '-' + output + (sweep ? '-sweep' : calibration ? '-ddc' : quick ? '-quick' : '') + '.json'
+      format +
+        '-' +
+        output +
+        (sweep ? '-sweep' : calibration ? '-ddc' : rack ? '-viper' : quick ? '-quick' : '') +
+        '.json'
     ),
     JSON.stringify(results, null, 2)
   )

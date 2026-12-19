@@ -39,6 +39,8 @@ type SliderProps = {
   neutral?: number
   change: (n: number) => void
   vertical?: boolean
+  /** Increasing physical values for equally spaced zero-based slider positions. */
+  scale?: readonly number[]
   unit?: string
   active?: (on: boolean) => void
 }
@@ -52,6 +54,7 @@ export function Slider({
   step = 1,
   neutral,
   vertical,
+  scale,
   change,
   unit = '',
   active
@@ -102,6 +105,13 @@ export function Slider({
     }
   }, [])
   const n = draft ?? value
+  const displayed = scale?.[Math.round(n)] ?? n
+  const setPhysicalValue = (amount: number) => {
+    if (!scale) return change(amount)
+    change(
+      scale.reduce((best, x, i) => (Math.abs(x - amount) < Math.abs(scale[best] - amount) ? i : best), 0)
+    )
+  }
   const fraction = (x: number) => Math.max(0, Math.min(1, (x - min) / (max - min)))
   const style = rangeStyle(fraction(n), fraction(neutral ?? min))
   const field = (
@@ -112,7 +122,7 @@ export function Slider({
       className="lm-slider"
       aria-label={label}
       step={step}
-      aria-valuetext={n + unit}
+      aria-valuetext={displayed + unit}
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       min={min}
       max={max}
@@ -190,14 +200,14 @@ export function Slider({
     <output onFocus={() => active?.(true)} onBlur={() => active?.(false)}>
       <ExactValue
         label={label}
-        min={min}
-        max={max}
+        min={scale?.[0] ?? min}
+        max={scale?.at(-1) ?? max}
         step={step}
         disabled={disabled}
-        value={n}
-        change={change}
+        value={displayed}
+        change={setPhysicalValue}
         unit={suffix}
-        display={(vertical || signed) && n > 0 ? '+' + n + suffix : undefined}
+        display={(vertical || signed) && displayed > 0 ? '+' + displayed + suffix : undefined}
       />
     </output>
   )

@@ -70,6 +70,20 @@ export function ViperTuning({ section, ...props }: Props & { section: number }) 
   const { p, range, check, reset, tr } = controls(props)
   const slider = (k: keyof typeof viperLimits, label: string, unit = '%', step = 1) =>
     range(k, label, viperLimits[k][0], viperLimits[k][1], step, unit, viperDefaults[k])
+  const dimension = (key: 'viperArea' | 'viperRoomWidth', label: string, scale: number[], unit: string) => (
+    <SettingExplanation pref={key} title={label} en={en}>
+      <Slider
+        label={label}
+        scale={scale}
+        unit={unit}
+        min={0}
+        max={scale.length - 1}
+        neutral={viperDefaults[key]}
+        value={Math.round(p[key])}
+        change={(i) => set({ [key]: i })}
+      />
+    </SettingExplanation>
+  )
   if (section === 4)
     return (
       <div className="viper-fire">
@@ -133,16 +147,8 @@ export function ViperTuning({ section, ...props }: Props & { section: number }) 
             reset={reset('viperVerb', 'viperArea', 'viperRoomWidth', 'viperDamping')}
           >
             {check('viperVerb', tr('数字混响', 'Digital reverb'))}
-            {slider(
-              'viperArea',
-              tr('房间面积', 'Floor area') + ' · ' + roomAreas[Math.round(p.viperArea)] + ' m²',
-              ''
-            )}
-            {slider(
-              'viperRoomWidth',
-              tr('房间宽度', 'Room width') + ' · ' + roomWidths[Math.round(p.viperRoomWidth)] + ' m',
-              ''
-            )}
+            {dimension('viperArea', tr('房间面积', 'Floor area'), roomAreas, ' m²')}
+            {dimension('viperRoomWidth', tr('房间宽度', 'Room width'), roomWidths, ' m')}
             {slider('viperDamping', tr('高频阻尼', 'Damping'))}
           </Module>
           <Module

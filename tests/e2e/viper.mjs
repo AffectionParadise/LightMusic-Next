@@ -204,6 +204,10 @@ try {
   await section(5)
   await row('viperVerb').locator('input').click()
   await wait({ viperVerb: true })
+  const area = row('viperArea').locator('input[type=range]')
+  await area.press('End')
+  await wait({ viperArea: 10 })
+  assert.equal(await area.getAttribute('aria-valuetext'), '1200 m²')
   await shot('viper-room')
   await section(6)
   await row('viperFet').locator('input').click()
@@ -335,10 +339,19 @@ try {
   await wait({ viperEnabled: true, viperTube: 13, ddcId: calibration, ddcEnabled: true })
   await w.getByRole('button', { name: '设置', exact: true }).click()
   const find = w.locator('.pref-search input')
-  await find.fill('蝰蛇音效')
-  assert.deepEqual(await w.locator('.pref-results strong').allTextContents(), ['音效与均衡器'])
-  await find.press('Enter')
-  await w.locator('.pref-page[data-page="output"]').getByRole('button', { name: '音效与均衡器' }).click()
+  await find.waitFor()
+  // The legacy settings layout exposes Effects under Themes & styles.
+  // The searchable layout also indexes the Chinese and English ViPER aliases.
+  if (await w.locator('.pref-page[data-page]').count()) {
+    await find.fill('蝰蛇音效')
+    assert.deepEqual(await w.locator('.pref-results strong').allTextContents(), ['音效与均衡器'])
+    await find.press('Enter')
+    await w.locator('.pref-page[data-page="output"]').getByRole('button', { name: '音效与均衡器' }).click()
+  } else {
+    await find.fill('主题与样式')
+    await find.press('Enter')
+    await w.locator('.pref-page').getByRole('button', { name: '音效', exact: true }).click()
+  }
   await tab('viper')
   await section(2)
   await w.getByText('Dual tap.irs').waitFor()
