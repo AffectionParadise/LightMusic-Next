@@ -29,11 +29,16 @@ dbus-update-activation-environment QT_QPA_PLATFORM
 gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop | grep -F 'interface org.freedesktop.portal.GlobalShortcuts'
 echo "::notice::KWin Wayland socket ready with desktop GlobalShortcuts portal"
 xdotool search --onlyvisible --class 'kwin' windowfocus || xdotool mousemove 700 500 click 1
-dbus-monitor --session "interface='org.freedesktop.portal.GlobalShortcuts'" "interface='org.freedesktop.impl.portal.GlobalShortcuts'" > "$XDG_RUNTIME_DIR/portal.log" &
+dbus-monitor --session "interface='org.freedesktop.portal.GlobalShortcuts'" "interface='org.freedesktop.impl.portal.GlobalShortcuts'" "interface='org.freedesktop.portal.Request'" > "$XDG_RUNTIME_DIR/portal.log" &
 monitor=$!
 status=0
 node tests/e2e/player-shortcuts.mjs wayland || status=$?
 kill "$monitor" || true
+echo "::notice::Response $(tail -50 "$XDG_RUNTIME_DIR/portal.log" | tr -s ' ' | tr '\n' ' ')"
+echo "::notice::Config $(cat "$XDG_CONFIG_HOME/kglobalshortcutsrc" 2>/dev/null | grep -iE 'lightmusic|shift\+k' | tail -10 | tr '\n' ' ')"
+echo "::notice::Focus $(xdotool getwindowfocus getwindowname) $(xdotool search --onlyvisible --name . getwindowname %@ | tr '\n' ' ')"
+echo "::notice::Screen $(import -window root png:- | tesseract stdin stdout 2>/dev/null | tr '\n' ' ')"
+echo "::notice::KWin $(tail -10 "$XDG_RUNTIME_DIR/kwin.log" | tr '\n' ' ')"
 grep -E 'member=|preferred_trigger|accelerator|org.lightmusic|CTRL|SHIFT|trigger_description' "$XDG_RUNTIME_DIR/portal.log" | tail -40
 echo "::notice::Portal trace: $(grep -oE 'member=[A-Za-z]+|org.lightmusic.desktop.electron|CTRL[^"]{1,40}' "$XDG_RUNTIME_DIR/portal.log" | tail -36 | tr '\n' ' ')"
 exit "$status"

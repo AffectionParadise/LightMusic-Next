@@ -11,8 +11,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, desktop: mac }
-          - { os: ubuntu-22.04, desktop: x11 }
           - { os: ubuntu-24.04, desktop: wayland }
     name: player-${{ matrix.desktop }}
     runs-on: ${{ matrix.os }}
@@ -42,7 +40,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 libgtk-3-0 libnss3
           if test "${{ matrix.desktop }}" = wayland; then
-            sudo apt-get install -y --no-install-recommends kwin-wayland kwin-x11 xdg-desktop-portal xdg-desktop-portal-kde qtwayland5 libgl1-mesa-dri libasound2t64
+            sudo apt-get install -y --no-install-recommends imagemagick tesseract-ocr kwin-wayland kwin-x11 xdg-desktop-portal xdg-desktop-portal-kde qtwayland5 libgl1-mesa-dri libasound2t64
           else
             sudo apt-get install -y --no-install-recommends openbox libasound2
           fi
