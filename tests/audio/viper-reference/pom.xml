@@ -1,0 +1,18 @@
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>local.measurement</groupId>
+  <artifactId>reference</artifactId>
+  <version>1</version>
+  <dependencies>
+    <dependency>
+      <groupId>com.github.zhkl0228</groupId>
+      <artifactId>unidbg-android</artifactId>
+      <version>0.9.9</version>
+    </dependency>
+    <dependency>
+      <groupId>com.github.zhkl0228</groupId>
+      <artifactId>unidbg-unicorn2</artifactId>
+      <version>0.9.9</version>
+    </dependency>
+  </dependencies>
+</project>
