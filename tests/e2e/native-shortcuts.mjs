@@ -11,7 +11,7 @@ const root = mkdtempSync(join(tmpdir(), 'lightmusic-keys-'))
 try {
   const entry = join(root, 'keys.cjs')
   await build({
-    entryPoints: ['tests/helpers/native-shortcuts.cjs'],
+    entryPoints: ['tests/helpers/native-shortcuts.mjs'],
     platform: 'node',
     bundle: true,
     external: ['electron'],
@@ -20,7 +20,10 @@ try {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   const child = spawnSync(electron, [entry, '--user-data-dir=' + root, '--mute-audio'], {
-    env, stdio: 'inherit', timeout: 30000, windowsHide: true
+    env,
+    stdio: 'inherit',
+    timeout: 30000,
+    windowsHide: true
   })
   if (child.error) throw child.error
   assert.equal(child.status, 0, 'native shortcut test failed')

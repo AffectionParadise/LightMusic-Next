@@ -30,20 +30,20 @@ export const settingsDestinations = [
 export const commandGroups = {
   panel: 'palette execute help settingsFind',
   playback:
-    'toggle play pause previous next stop rewind forward seek volume volumeUp volumeDown mute speed pitch loop endAfterTrack repeatOne sequence repeat shuffle sleep cancelTimer playbackTools mark loopStart loopEnd clearLoop repeatLine chapterEnd restart sleepOptions endOfTrack chapters chapterPrevious chapterNext chapterLoop importChapters bookmarks bookmarkPrevious bookmarkNext normalTransition gapless crossfade fadeStop mixRing mixCard videoStop videoRepeat videoNext resumeVideo',
+    'toggle play pause previous next stop rewind forward seek volume volumeUp volumeDown mute speed pitch loop endAfterTrack repeatOne sequence repeat shuffle sleep cancelTimer playbackTools mark loopStart loopEnd clearLoop repeatLine chapterEnd restart sleepOptions endOfTrack chapters chapterPrevious chapterNext chapterLoop importChapters bookmarks bookmarkPrevious bookmarkNext normalTransition gapless crossfade fadeStop mixRing mixCard videoStop videoRepeat videoNext resumeVideo videoFit videoStats pip videoFocus videoOnly closeVideo',
   queue:
     'find queuePanel queuePage locate saveQueue shuffleQueue dedupe reverse undo clearQueue queueNext queueEnd queueRemove queueKeepOpen',
   track:
-    'like info addToPlaylist comments sheets linkedMv downloadMv download downloadLyric sourceChoice sourcePage reveal saveCover reloadTags currentArtist currentAlbum',
+    'like info addToPlaylist comments sheets linkedMv downloadMv download downloadLyric sourceChoice sourcePage reveal saveCover reloadTags currentArtist currentAlbum quality quality-standard quality-high quality-super quality-lossless quality-hires quality-atmosphere quality-master',
   library:
     'search searchLyrics searchArtist searchAlbum searchPlaylist searchRadio searchProgram searchMv searchUser localSearch filter listAll listInvert listClear playSelected appendSelected insertSelected likeSelected local liked history downloads discover charts playlists albums artists radios mvTop annual create files folder checkFiles homeLibrary podcast',
   lyrics:
     'lyrics style openLyrics lyricFile lyricMatch exportLrc exportSrt exportVtt exportAss offset translation romaji furigana traditionalLyric wordByWord simulateLyrics onlineLyrics lyricLarger lyricSmaller lyricReset deskLarger deskSmaller deskDual deskCountdown deskTitle loadCaption loadSecondary embeddedCaptions nextCaption nextSecondary captionsOff captionEarlier captionLater captionReset highContrastCaptions',
-  sound:
-    ['effects spectrum effectsOn spectrumOn adaptiveMix preload smoothPause autoSwitch autoUpgrade preferLossless skipFailed shuffleRoundNoRepeat separateVideoVolume voiceInputPause preventDisplaySleep keepEffects mono limiter compress replaygainOff replaygainTrack replaygainAlbum replaygainAuto presets signalPath restoreOutput pauseOnDisconnect',
-      ...scenes.map(x => 'sound-' + x.id),
-      ...eqPresets.map(x => 'eq-' + x.id.replaceAll('_', '-'))
-    ].join(' '),
+  sound: [
+    'effects spectrum effectsOn spectrumOn adaptiveMix preload smoothPause autoSwitch autoUpgrade preferLossless skipFailed shuffleRoundNoRepeat separateVideoVolume voiceInputPause preventDisplaySleep keepEffects mono limiter compress replaygainOff replaygainTrack replaygainAlbum replaygainAuto presets signalPath restoreOutput pauseOnDisconnect',
+    ...scenes.map((x) => 'sound-' + x.id),
+    ...eqPresets.map((x) => 'eq-' + x.id.replaceAll('_', '-'))
+  ].join(' '),
   window:
     'player home fullscreen main mini desktop island minimize maximize zoomIn zoomOut zoomReset immersiveCover appearance theme reduce compact powerSave remaining miniTop deskTop desktopLock desktopRecenter coverBounce coverTilt coverAccent blendCover showSeekButtons showSongSections showChorus showSheetButton followSystem lightMode darkMode',
   tools:
@@ -119,8 +119,11 @@ export function commandForKey(p: PreferenceKeys, key: string, mac: boolean) {
 }
 // A background binding must not take common editing commands away from other apps.
 export function globalAllowed(key: string) {
-  return /^(?:Ctrl|Alt|Meta)\+/.test(key) && validCommandKey(key) &&
+  return (
+    /^(?:Ctrl|Alt|Meta)\+/.test(key) &&
+    validCommandKey(key) &&
     !/^(Ctrl|Meta)\+(Shift\+)?(C|X|V|Z|Y|Insert)$/.test(key)
+  )
 }
 export function acceleratorFor(key: string, platform: string) {
   return key.replace('Meta+', platform === 'darwin' ? 'Command+' : 'Super+').replace('Arrow', '')
@@ -129,6 +132,7 @@ export function validCommandKey(key: string) {
   return (
     allowedKey(key) &&
     ![
+      'Shift+F10',
       'Ctrl+I',
       'Meta+I',
       'Meta+M',
@@ -149,6 +153,28 @@ export function validCommandKey(key: string) {
   )
 }
 
+// On profile import, retire only obsolete bindings. A newly reserved shortcut
+// must not cause unrelated valid commands to revert to their defaults.
+export function migrateShortcutPrefs(data: object) {
+  const next = { ...data } as Record<string, unknown>
+  for (const name of bindings) {
+    const key = next[name]
+    if (typeof key === 'string' && !validCommandKey(key)) next[name] = ''
+  }
+  const raw = next.commandKeys
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const kept: CommandKeys = {}
+    for (const [id, item] of Object.entries(raw)) {
+      if (!known.has(id) || !item || typeof item.key !== 'string') continue
+      const key = validCommandKey(item.key) ? item.key : ''
+      if (item.global === true && globalAllowed(key)) kept[id] = { key, global: true }
+      else if (!legacyBinding(id)) kept[id] = { key }
+    }
+    next.commandKeys = kept
+  }
+  return next
+}
+
 // Validate the entire patch before changing either side of a shared binding.
 // An empty key means explicitly unbound, absence means use the platform default.
 export function applyCommandKeys(p: PreferenceKeys, data: object) {
@@ -157,7 +183,7 @@ export function applyCommandKeys(p: PreferenceKeys, data: object) {
   const used = new Set<string>()
   for (const k of bindings) {
     const key = Object.hasOwn(data, k) ? Reflect.get(data, k) : p[k]
-    if (typeof key !== 'string' || (key && ((!validCommandKey(key) && key !== p[k]) || used.has(key)))) return false
+    if (typeof key !== 'string' || (key && (!validCommandKey(key) || used.has(key)))) return false
     next[k] = key
     if (key) used.add(key)
   }

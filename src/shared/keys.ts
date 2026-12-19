@@ -14,12 +14,17 @@ export const shortcuts = {
 }
 export type Binding = keyof typeof shortcuts
 export const bindings = Object.keys(shortcuts) as Binding[]
-export function chord(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'> & {code?: string}) {
+export function chord(
+  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'> & { code?: string }
+) {
   // Option-modified letters, shifted digits and non-Latin layouts can report
   // a symbol instead of the accelerator's letter or digit.
   const typed = e.key.length === 1 ? e.key.toUpperCase() : e.key
-  const key = /^[A-Z0-9]$/.test(typed) ? typed :
-    /^(Key[A-Z]|Digit[0-9])$/.test(e.code ?? '') ? e.code!.slice(-1) : typed
+  const key = /^[A-Z0-9]$/.test(typed)
+    ? typed
+    : /^(Key[A-Z]|Digit[0-9])$/.test(e.code ?? '')
+      ? e.code!.slice(-1)
+      : typed
   if (!/^(?:Arrow(Up|Down|Right|Left)|[A-Z0-9]|F(?:[1-9]|1[0-2])|Home|End|PageDown|PageUp)$/.test(key))
     return ''
   return [e.ctrlKey && 'Ctrl', e.metaKey && 'Meta', e.altKey && 'Alt', e.shiftKey && 'Shift', key]
@@ -27,14 +32,29 @@ export function chord(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'a
     .join('+')
 }
 export function editingShortcut(e: KeyboardEvent) {
-  return e.composedPath().some(node => node instanceof HTMLElement && (
-    node.isContentEditable || node.matches('input, select, textarea, [role="textbox"], [role="searchbox"], [role="combobox"], [role="spinbutton"], [role="slider"], [role="listbox"]')
-  ))
+  return e
+    .composedPath()
+    .some(
+      (node) =>
+        node instanceof HTMLElement &&
+        (node.isContentEditable ||
+          node.matches(
+            'input, select, textarea, [role="textbox"], [role="searchbox"], [role="combobox"], [role="spinbutton"], [role="slider"], [role="listbox"]'
+          ))
+    )
 }
 
 export function blockedShortcut(e: KeyboardEvent) {
-  return e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key === 'Dead' ||
-    e.getModifierState('AltGraph') || !!document.querySelector('dialog[open], .popup-menu, .backdrop:not([inert]), .comment-panel, select:open')
+  return (
+    e.defaultPrevented ||
+    e.isComposing ||
+    e.keyCode === 229 ||
+    e.key === 'Dead' ||
+    e.getModifierState('AltGraph') ||
+    !!document.querySelector(
+      'dialog[open], .popup-menu, .backdrop:not([inert]), .comment-panel, select:open'
+    )
+  )
 }
 
 export function allowedKey(key: string) {
