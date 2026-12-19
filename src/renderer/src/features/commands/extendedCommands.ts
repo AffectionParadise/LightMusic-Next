@@ -1,3 +1,5 @@
+import { sorts } from '../../../../core/lists'
+import { collectionCommands } from './collectionCommands'
 import { mediaCommands } from './mediaCommands'
 import { active, timestamp, type Prefs } from '../../../../shared/model'
 import { canComment } from '../../../../shared/comments'
@@ -50,6 +52,19 @@ export function extendedCommands(
   const text = parsed.text
   const tool = (action: ToolCommand['action'], value?: number, label?: string) =>
     send({ type: 'playbackTools', session: s.session, action, value, label })
+  if (
+    parsed.id &&
+    [
+      'visualizer',
+      'colorTheme',
+      'note',
+      'openPlaylist',
+      'playPlaylist',
+      'enqueuePlaylist',
+      'insertPlaylist'
+    ].includes(parsed.id)
+  )
+    return collectionCommands(ctx, parsed, edit)
   if (parsed.id === 'presets' || parsed.id === 'bookmarks' || parsed.id === 'chapters')
     return mediaCommands(ctx, parsed, edit)
   if (parsed.id === 'addToPlaylist') {
@@ -415,6 +430,112 @@ export function extendedCommands(
     '过滤',
     true
   )
+  const needPlaylist = !selection?.playlist
+    ? tr('先打开本地音乐或歌单', 'Open local music or a playlist first')
+    : undefined
+  const clearFilter =
+    needPlaylist || (selection?.filtered ? tr('请先清除筛选', 'Clear the filter first') : undefined)
+  const sorted = clearFilter || (!p.sort ? tr('先选择排序字段', 'Select a sort field first') : undefined)
+  const needsRows = needList || (!selection?.count ? tr('没有曲目', 'No tracks') : undefined)
+  const visible = String(selection?.count ?? 0)
+  add(
+    'playVisible',
+    'playAll',
+    '播放当前列表中的曲目',
+    'Play visible tracks',
+    () => selection?.visible('play'),
+    needsRows,
+    visible
+  )
+  add(
+    'enqueueVisible',
+    'append',
+    '追加当前列表到队尾',
+    'Enqueue visible tracks',
+    () => selection?.visible('append'),
+    needsRows,
+    visible
+  )
+  add(
+    'insertVisible',
+    'playNext',
+    '下一首播放当前列表',
+    'Play visible tracks next',
+    () => selection?.visible('insert'),
+    needsRows,
+    visible
+  )
+  add(
+    'sort-default',
+    'undoOrder',
+    '恢复默认顺序',
+    'Restore default order',
+    () => set({ sort: '' }),
+    clearFilter
+  )
+  for (const [id, , zh, english] of sorts) {
+    add(
+      'sort-' + id,
+      p.desc ? 'sort' : 'sortAscending',
+      '按' + zh + '排序',
+      'Sort by ' + english,
+      () => set({ sort: id }),
+      clearFilter,
+      p.sort === id ? tr('当前', 'Current') : undefined
+    )
+  }
+  add(
+    'sortDirection',
+    p.desc ? 'sortAscending' : 'sort',
+    '切换排序方向',
+    'Reverse sort direction',
+    () => set({ desc: !p.desc }),
+    sorted
+  )
+  add('sortAscending', 'sortAscending', '升序排列', 'Sort ascending', () => set({ desc: false }), sorted)
+  add('sortDescending', 'sort', '降序排列', 'Sort descending', () => set({ desc: true }), sorted)
+  add(
+    'saveSort',
+    'saveQueue',
+    '保存当前歌单排序',
+    'Save playlist order',
+    async () => {
+      if (
+        (await askUser({
+          kind: 'playlist',
+          title: tr('保存当前顺序？', 'Save this order?'),
+          description: tr(
+            '将用当前排序更新「' + selection?.playlist + '」的原始顺序。',
+            'Replace the original order in “' + selection?.playlist + '” with the current sort.'
+          ),
+          confirm: tr('保存', 'Save')
+        })) === 'confirm'
+      )
+        selection?.saveSort()
+    },
+    sorted
+  )
+  add(
+    'removeSelected',
+    'listRemove',
+    '从歌单移除所选曲目',
+    'Remove selection from playlist',
+    async () => {
+      if (
+        (await askUser({
+          kind: 'remove',
+          title: tr(
+            '从「' + selection?.playlist + '」移除 ' + selection?.selected + ' 首曲目？',
+            'Remove ' + selection?.selected + ' tracks from “' + selection?.playlist + '”?'
+          ),
+          description: tr('本地文件和其他歌单会保留。', 'Files and other playlists are kept.'),
+          confirm: tr('移除', 'Remove')
+        })) === 'confirm'
+      )
+        selection?.remove()
+    },
+    needPlaylist || needSelection
+  )
   const selected = String(selection?.selected ?? 0)
   add(
     'listAll',
@@ -502,7 +623,7 @@ export function extendedCommands(
       needTools || (!timed || !format ? unavailable : undefined)
     )
   }
-  list.push(...mediaCommands(ctx, parsed, edit))
+  list.push(...collectionCommands(ctx, parsed, edit), ...mediaCommands(ctx, parsed, edit))
   const toggles: [ToggleKey, IconName, string, string][] = [
     ['queueKeepOpen', 'queue', '选歌后保留命令面板', 'Keep queue palette open'],
     ['keepEffects', 'effects', '切歌时保留音效', 'Keep effects between tracks'],

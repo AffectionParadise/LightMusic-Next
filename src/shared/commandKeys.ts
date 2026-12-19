@@ -1,3 +1,5 @@
+import { sorts } from '../core/lists'
+import catalog from './catalog.json'
 import { scenes } from './listening'
 import { eqPresets } from './eqPresets'
 import { allowedKey, bindings, type Binding, shortcuts } from './keys'
@@ -25,6 +27,9 @@ export const settingsDestinations = [
   'developer'
 ] as const
 
+export const visualizerCommand = (id: string) => 'visualizer-' + id.replaceAll(':', '-')
+export const themeCommand = (id: string) => 'theme-' + id
+
 // IDs are stable across language, current media, settings pages and restarts.
 // Only these names can come back from a saved shortcut or global accelerator.
 export const commandGroups = {
@@ -34,9 +39,12 @@ export const commandGroups = {
   queue:
     'find queuePanel queuePage locate saveQueue shuffleQueue dedupe reverse undo clearQueue queueNext queueEnd queueRemove queueKeepOpen',
   track:
-    'like info addToPlaylist comments sheets linkedMv downloadMv download downloadLyric sourceChoice sourcePage reveal saveCover reloadTags currentArtist currentAlbum quality quality-standard quality-high quality-super quality-lossless quality-hires quality-atmosphere quality-master',
-  library:
-    'search searchLyrics searchArtist searchAlbum searchPlaylist searchRadio searchProgram searchMv searchUser localSearch filter listAll listInvert listClear playSelected appendSelected insertSelected likeSelected local liked history downloads discover charts playlists albums artists radios mvTop annual create files folder checkFiles homeLibrary podcast',
+    'jot unjot note like info addToPlaylist comments sheets linkedMv downloadMv download downloadLyric sourceChoice sourcePage reveal saveCover reloadTags currentArtist currentAlbum quality quality-standard quality-high quality-super quality-lossless quality-hires quality-atmosphere quality-master',
+  library: [
+    'sort-default sortDirection sortAscending sortDescending saveSort removeSelected playVisible enqueueVisible insertVisible',
+    ...sorts.map(([id]) => 'sort-' + id),
+    'scratchpad jotSelected playLater openPlaylist playPlaylist enqueuePlaylist insertPlaylist search searchLyrics searchArtist searchAlbum searchPlaylist searchRadio searchProgram searchMv searchUser localSearch filter listAll listInvert listClear playSelected appendSelected insertSelected likeSelected local liked history downloads discover charts playlists albums artists radios mvTop annual create files folder checkFiles homeLibrary podcast'
+  ].join(' '),
   lyrics:
     'lyrics style openLyrics lyricFile lyricMatch exportLrc exportSrt exportVtt exportAss offset translation romaji furigana traditionalLyric wordByWord simulateLyrics onlineLyrics lyricLarger lyricSmaller lyricReset deskLarger deskSmaller deskDual deskCountdown deskTitle loadCaption loadSecondary embeddedCaptions nextCaption nextSecondary captionsOff captionEarlier captionLater captionReset highContrastCaptions',
   sound: [
@@ -44,8 +52,12 @@ export const commandGroups = {
     ...scenes.map((x) => 'sound-' + x.id),
     ...eqPresets.map((x) => 'eq-' + x.id.replaceAll('_', '-'))
   ].join(' '),
-  window:
-    'player home fullscreen main mini desktop island minimize maximize zoomIn zoomOut zoomReset immersiveCover appearance theme reduce compact powerSave remaining miniTop deskTop desktopLock desktopRecenter coverBounce coverTilt coverAccent blendCover showSeekButtons showSongSections showChorus showSheetButton followSystem lightMode darkMode',
+  window: [
+    'visualizer visualizerPrevious visualizerNext colorTheme themePrevious themeNext',
+    ...catalog.styles.map(({ id }) => visualizerCommand(id)),
+    ...catalog.themes.map(({ id }) => themeCommand(id)),
+    'player home fullscreen main mini desktop island minimize maximize zoomIn zoomOut zoomReset immersiveCover appearance theme reduce compact powerSave remaining miniTop deskTop desktopLock desktopRecenter coverBounce coverTilt coverAccent blendCover showSeekButtons showSongSections showChorus showSheetButton followSystem lightMode darkMode'
+  ].join(' '),
   tools:
     'downloadFolder videoFolder retryJobs openCacheFolder themeFolder importTheme exportTheme backup updates',
   settings: ['settings', ...settingsDestinations.map((id) => 'settings-' + id)].join(' ')
@@ -91,7 +103,10 @@ export const executeCodes: Record<string, string> = {
   w: 'fullscreen',
   p: 'toggle',
   j: 'queuePanel',
-  y: 'lyrics'
+  y: 'lyrics',
+  u: 'jot',
+  i: 'note',
+  z: 'visualizer'
 }
 
 export type CommandKeys = Record<string, { key: string; global?: boolean }>

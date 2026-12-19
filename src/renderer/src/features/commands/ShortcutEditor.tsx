@@ -148,6 +148,14 @@ export const Shortcuts = memo(
             'Focus a field and press a combination. Backspace clears it. Global keys also work when LightMusic is in the background.'
           )}
         </p>
+        {s.windowing?.platform === 'linux' && (
+          <p>
+            {tr(
+              'Wayland 需要桌面支持全局快捷键。请在系统提示时允许绑定，切到其他应用后试按。若没有响应，请检查系统快捷键设置与门户版本，或使用 X11 会话。',
+              'Wayland needs desktop support for global shortcuts. Approve any system prompt, then test in another app. If nothing happens, check system shortcuts and the desktop portal version or use an X11 session.'
+            )}
+          </p>
+        )}
         <div className="shortcut-filters">
           <label>
             <Search size={16} aria-hidden />

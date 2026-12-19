@@ -84,6 +84,12 @@ export type ListControls = {
   append: () => void
   insert: () => void
   like: () => void
+  jot: () => void
+  playlist?: string
+  filtered: boolean
+  saveSort: () => void
+  remove: () => void
+  visible: (type: 'play' | 'append' | 'insert') => void
 }
 
 export function Library({
@@ -755,7 +761,16 @@ export function Library({
       },
       append: () => action('append'),
       insert: () => action('insert'),
-      like: () => action('like')
+      like: () => action('like'),
+      jot: () => send({ type: 'jot', ids }),
+      playlist: list?.title,
+      filtered: !!filter,
+      saveSort: () => editList('sort'),
+      remove: () => action('remove'),
+      visible: (type) => {
+        const playable = tracks.filter(({ t }) => canPlay(t)).map(({ t }) => t.id)
+        if (playable.length) send({ type, ids: playable })
+      }
     }
   })
   const songList = !!list && !saved

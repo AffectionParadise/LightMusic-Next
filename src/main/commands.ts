@@ -1,0 +1,316 @@
+import {homeActions,remoteKeys} from '../shared/home'
+import { mediaActions } from '../shared/playbackTools'
+import { cacheScopes } from '../shared/storage'
+import { ruleLimit } from '../shared/localLibrary'
+import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
+import { audioLevels } from '../shared/quality'
+import { miniPanels } from '../core/mini'
+import { z } from 'zod'
+import { motions, scenes, textures } from '../shared/appearance'
+export const guideImportSchema = z.union([
+  z.enum(['files', 'folder']),
+  z.array(z.string().min(1).max(32768)).min(1).max(20000)
+])
+const id = z.string().max(512)
+const color = z.string().regex(/^#[a-f0-9]{6}$/i)
+const unit = z.enum([
+  'toggle',
+  'next',
+  'stop',
+  'previous',
+  'undo',
+  'reverse',
+  'dedupe',
+  'clear',
+  'clearHistory',
+  'clearSearch',
+  'island',
+  'mini',
+  'desktop',
+  'main',
+  'fullscreen',
+  'wallpaperMode',
+  'min',
+  'max',
+  'quit',
+  'close',
+  'legacy',
+  'legacyFolder',
+  'closeVideo',
+  'cancelProbe',
+  'backup',
+  'restore',
+  'unlock',
+  'downloadFolder',
+  'importTheme',
+  'themeFolder',
+  'exportFolder',
+  'exportTheme',
+  'chooseFolder',
+  'chooseVideoFolder',
+  'videoFolder',
+  'defaultVideoFolder',
+  'clearJobs',
+  'relinkFolder',
+  'retryJobs',
+  'recenter',
+  'streamMetrics',
+  'importReadings',
+  'cacheUsage',
+  'cacheLocation',
+  'chooseCacheFolder',
+  'defaultCacheFolder',
+  'clearCache',
+  'fontList',
+  'fontImport',
+  'fontSystem',
+  'lxRemove',
+  'lxToggle',
+  'openLyrics',
+  'updates'
+])
+const catalogId = z.string().regex(/^[0-9a-f]{64}$/)
+export const commandSchema = z.union([
+  z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry'])}).strict(),
+  z.object({type:z.literal('catalogWatch'),id:catalogId.optional(),enabled:z.boolean()}).strict(),
+  z.object({type:z.literal('catalogRules'),id:catalogId,rules:z.string().max(ruleLimit)}).strict(),
+  z.object({type:z.literal('catalogIgnore'),id:catalogId,restore:z.string().min(1).max(2048).optional()}).strict(),
+  z.object({
+    type: z.literal('settingsSession'),
+    action: z.enum(['open', 'revert', 'close']),
+    id: z.string().uuid()
+  }).strict(),
+  z.object({ type: z.literal('clearStorage'), scope: z.enum(cacheScopes) }).strict(),
+  z.object({ type: z.enum(['storageReport', 'openCacheFolder', 'exportDisplay', 'importDisplay']) }).strict(),
+  z.object({type:z.literal('forgetSearch'),kind:z.string().max(32),term:z.string().min(1).max(200)}).strict(),
+  z.object({type:z.literal('effectProfile'),mode:z.string().max(128),payload:z.string().max(32768),keywords:z.string().max(192).optional()}).strict(),
+  z.object({type:z.literal('libraryPage'),navigation:z.object({page:id,favorite:id,section:id.optional()})}),
+  z.object({type:z.literal('motto')}),
+  z.object({type:z.literal('saveImage'),src:z.string().max(650).regex(/^light:\/\/(cover|theme|art)\/[^/?#\\\s]+$/)}).strict(),
+  z.object({type:z.literal('catalogRoots'),action:z.enum(['add','scan','remove']),id:catalogId.optional()}).strict(),
+  z.object({type:z.literal('home'),action:z.enum(homeActions),value:z.string().max(240).optional(),page:z.number().int().min(0).max(100000).optional(),key:z.enum(remoteKeys).optional(),address:z.string().max(2048).optional(),token:z.string().max(512).optional(),save:z.boolean().optional()}),
+  z.object({type:z.literal('podcast'),action:z.enum(['add','open','remove','get','cancel','cleanup']),id:z.string().max(2048)}),
+ z.object({type:z.literal('captionCorrection'),revision:z.number().int(),index:z.number().int().nonnegative(),secondary:z.boolean(),start:z.number().min(0).max(604800),end:z.number().min(0).max(604800),text:z.string().trim().min(1).max(2048)}),
+ z.object({type:z.literal('measurement'),session:z.number().int(),lufs:z.number().min(-100).max(30),peak:z.number().min(-100).max(30),wave:z.array(z.number().min(0).max(100)).length(240),bpm:z.number().int().min(30).max(300).optional(),musicalKey:z.string().regex(/^[A-G][#b]?m?$/).optional()}),
+ z.object({type:z.literal('albumMeasurement'),session:z.number().int(),lufs:z.number().min(-100).max(30),peak:z.number().min(-100).max(30),members:z.array(id).min(2).max(100)}),
+  z.object({
+    type: z.literal('playbackTools'),
+    session: z.number().int(),
+    action: z.enum(mediaActions),
+    value: z.number().finite().optional(),
+    label: z.string().max(160).optional()
+  }),
+  z.object({ type: unit }),
+  z
+    .object({
+      type: z.literal('switchSource'),
+      session: z.number().int().nonnegative(),
+      token: z.string().min(1).max(64),
+      quality: z.literal(audioLevels).optional(),
+      id: id.min(1)
+    })
+    .strict(),
+  z
+    .object({
+      type: z.enum(['lxSelect', 'lxDelete', 'lxVerify', 'fontDelete']),
+      id: z.string().regex(/^[a-f0-9]{64}$/)
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('lxImportUrl'),
+      url: z.string().trim().min(1).max(8192),
+      feedback: z.boolean().optional(),
+      activate: z.boolean().optional()
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('lxImport'),
+      feedback: z.boolean().optional(),
+      activate: z.boolean().optional()
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('lxExport'),
+      feedback: z.boolean().optional(),
+      id: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional()
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('closeChoice'),
+      action: z.enum(['hide', 'mini', 'exit']),
+      remember: z.boolean()
+    })
+    .strict(),
+  z.object({
+    type: z.literal('searchWebsite'),
+    source: z.enum(['HK', 'YY']),
+    term: z.string().trim().min(1).max(200)
+  }).strict(),
+  z.object({
+    type: z.literal('aboutLink'),
+    target: z.enum(['project', 'issues', 'java', 'license', 'notices', 'guide'])
+  }),
+  z.object({ type: z.literal('miniMenu'), panel: z.enum(miniPanels).nullable() }),
+  z.object({
+    type: z.literal('miniAction'),
+    action: z.enum(['info', 'comments', 'sheets', 'mv', 'style', 'download', 'quit'])
+  }),
+  z.object({ type: z.enum(['files', 'folder', 'checkFiles']), list: id.optional() }),
+  z.object({ type: z.literal('refreshTracks'), items: z.array(id).min(1).max(20000) }),
+  z.object({
+    type: z.literal('listEdit'),
+    id,
+    snapshot: z.array(id).max(200000),
+    action: z.enum(['clear', 'reverse', 'dedupe', 'remove', 'move', 'sort']),
+    positions: z.array(z.number().int().nonnegative()).max(200000).optional(),
+    target: z.number().int().nonnegative().optional()
+  }),
+  z
+    .object({
+      type: z.literal('manageJobs'),
+      action: z.enum(['cancel', 'remove', 'retry']),
+      jobIds: z.array(id.min(1)).min(1).max(10000).optional()
+    })
+    .strict(),
+  z.object({
+    type: z.literal('picture'),
+    key: z.enum(scenes),
+    name: z.string().trim().min(1).max(40).optional(),
+    value: z
+      .object({
+        image: z
+          .string()
+          .regex(/^[a-f0-9-]{36}\.png$/)
+          .optional(),
+        source: z.enum(['theme', 'solid', 'cover', 'gradient', 'custom']),
+        blur: z.number().min(0).max(100),
+        shade: z.number().min(0).max(95),
+        hue: z.number().min(0).max(360),
+        motion: z.enum(motions),
+        texture: z.enum(textures).optional(),
+        color: color.optional(),
+        adaptive: z.boolean().optional(),
+        contrast: z.number().min(-100).max(100).optional(),
+        temperature: z.number().min(-100).max(100).optional(),
+        vignette: z.number().min(0).max(100).optional(),
+        grain: z.number().min(0).max(20).optional(),
+        zoom: z.number().min(100).max(150).optional(),
+        speed: z.number().min(10).max(200).optional(),
+        strength: z.number().min(0).max(100).optional(),
+        fade: z.number().min(0).max(2000).optional(),
+        fps: z.number().min(10).max(60).optional(),
+        brightness: z.number().min(0).max(200),
+        saturation: z.number().min(0).max(200)
+      })
+      .optional()
+  }),
+  z.object({
+    type: z.literal('tags'),
+    ids: z.array(id).min(1).max(5000),
+    patch: z
+      .object({
+        ...Object.fromEntries(
+          tagFields.map(([key]) => [
+            key,
+            z
+              .string()
+              .max(tagLength(key))
+              .refine((v) => !v.includes('\0') && validNumber(key, v))
+              .optional()
+          ])
+        ),
+        cover: z
+          .string()
+          .max(Math.ceil(maxArt / 3) * 4 + 24)
+          .refine((v) => !v || /^data:image\/(jpeg|png);base64,[a-z0-9+/]+=*$/i.test(v))
+          .optional()
+      })
+      .strict()
+  }),
+  z.object({
+    type: z.literal('copyTheme'),
+    id,
+    name: z.string().trim().min(1).max(80),
+    accent: color,
+    background: color,
+    textPrimary: color,
+    lyricHighlight: color,
+    spectrum: color,
+    image: z.boolean(),
+    mode: z.enum(['LIGHT', 'DARK', 'AUTO'])
+  }),
+  z.object({
+    type: z.literal('settings'),
+    patch: z.object({
+      commandKeys: z.record(z.string().max(64), z.strictObject({
+        key: z.string().max(48), global: z.boolean().optional()
+      })).optional()
+    }).catchall(z.union([z.number(), z.boolean(), z.string().max(255), z.array(z.number()).min(1).max(257)]))
+  }),
+  z.object({ type: z.literal('favorite'), key: id }),
+  z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional() }),
+  z.object({
+    type: z.enum([
+      'delete',
+      'rename',
+      'select',
+      'reveal',
+      'download',
+      'downloadAlternative',
+      'playMv',
+      'downloadMv',
+      'downloadLyric',
+      'sourcePage',
+      'relinkDownload',
+      'showDownload',
+      'playDownload',
+      'cancel',
+      'retry',
+      'convert',
+      'archiveTheme',
+      'starTheme',
+      'starStyle',
+      'clearSection',
+      'rememberSource',
+      'wallpaper',
+      'saveEffect',
+      'dropEffect',
+      'subtitle'
+    ]),
+    id,
+    name: z.string().max(200).optional()
+  }),
+  z.object({
+    type: z.enum(['play', 'append', 'insert', 'unqueue', 'remove', 'recycle', 'like', 'addTo', 'jot', 'reorder']),
+    ids: z.array(id).max(200000),
+    list: id.optional(),
+    index: z.number().int().min(0).optional(),
+    doubleClick: z.boolean().optional(),
+    session: z.number().int().optional()
+  }),
+  z
+    .object({
+      type: z.literal('saveReadings'),
+      track: id,
+      mode: z.enum(['auto', 'japanese', 'provided']),
+      corrections: z.string().max(4096),
+      dictionary: z.string().max(4096)
+    })
+    .strict(),
+  z.object({ type: z.literal('exportReadings'), dictionary: z.string().min(1).max(4096) }).strict(),
+  z.object({
+    type: z.literal('lyricGraphic'),
+    session: z.number().int(),
+    revision: z.number().int().positive()
+  }),
+  z.object({ type: z.literal('lyricText'), session: z.number().int() }),
+  z.object({ type: z.literal('uiZoom'), direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]) }),
+  z.object({ type: z.literal('seek'), time: z.number(), session: z.number().int() })
+])

@@ -211,7 +211,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
               ? 'queueEnd'
               : 'queueRemove'
           : 'find'
-        : id === 'addToPlaylist' || id === 'presets' || id === 'bookmarks' || id === 'chapters'
+        : id && id !== 'execute'
           ? id
           : item.id
       save({

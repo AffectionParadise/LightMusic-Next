@@ -548,7 +548,7 @@ const backgroundKeys = backgroundCommands(id=>{
   if(exiting||!s.prefs.shortcutsOn||!s.prefs.commandKeys[id]?.global)return
   const main=windows.get('main')
   if(!main||main.isDestroyed())return
-  if(!['toggle','play','pause','stop','previous','next','rewind','forward','mute','volumeUp','volumeDown','like','desktop','mini','island','mark','repeatLine','clearLoop','loop','repeat','sequence','repeatOne','shuffle'].includes(id))bring()
+  if(!['toggle','play','pause','stop','previous','next','rewind','forward','mute','volumeUp','volumeDown','like','jot','desktop','mini','island','mark','repeatLine','clearLoop','loop','repeat','sequence','repeatOne','shuffle'].includes(id))bring()
   main.webContents.send('command-shortcut',id)
 })
 function syncBackgroundKeys(){
@@ -1943,6 +1943,16 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         s.history = s.history.filter((x) => !ids.includes(x))
         lib.listening.clear(new Set(ids))
       }
+    } else if (c.type === 'jot' && ids.length) {
+      // Find by stable identity so a user's own similarly named playlist stays independent.
+      const saved = s.lists.find((l) => l.id === 'scratchpad')
+      if (saved) saved.ids = appendUnique(saved.ids, ids)
+      else s.lists.push({
+        id: 'scratchpad',
+        title: s.prefs.language === 'en' ? 'Listen later' : '稍后再听',
+        ids: [...new Set(ids)],
+        kind: 'local'
+      })
     } else if (c.type === 'addTo' && list) list.ids = appendUnique(list.ids, ids)
     else if (c.type === 'unqueue') {
       checkpoint()

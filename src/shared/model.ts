@@ -520,7 +520,7 @@ export type Command =
   | { type: 'forgetSearch'; kind: string; term: string }
   | { type: 'favorite'; key: string }
   | {
-      type: 'play' | 'append' | 'insert' | 'unqueue' | 'remove' | 'recycle' | 'like' | 'addTo' | 'reorder'
+      type: 'play' | 'append' | 'insert' | 'unqueue' | 'remove' | 'recycle' | 'like' | 'addTo' | 'jot' | 'reorder'
       ids: string[]
       list?: string
       index?: number
