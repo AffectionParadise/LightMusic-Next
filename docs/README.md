@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | 整理音乐、找歌、收藏公开歌单 | [曲库、搜索与推荐](guides/library.md) | [按来源查入口](architecture/source-matrix.md) · [队列和菜单](guides/widgets.md) |
 | 播放、练习、看 MV、保存文件 | [播放与下载](guides/playback.md) · [沉浸式封面](guides/playback.md#沉浸式封面) | [章节、家庭媒体库、字幕与离线工具](architecture/media-implementation.md) |
-| 调整软件行为 | [设置速查](guides/settings.md) | [动画与性能](guides/settings.md#动画与性能) · [运行日志与内存监控](guides/settings.md#运行日志与内存监控) · [开发者与资源检查](guides/settings.md#开发者与资源检查) · [默认按键](../README.md#默认快捷键) · [快捷键与控件](guides/widgets.md#均衡器和输入控件) |
+| 调整软件行为 | [设置速查](guides/settings.md) | [动画与性能](guides/settings.md#动画与性能) · [运行日志与内存监控](guides/settings.md#运行日志与内存监控) · [开发者与资源检查](guides/settings.md#开发者与资源检查) · [默认按键](../README.md#默认快捷键) · [推荐音效与声学适配](guides/widgets.md#推荐音效与声学适配) · [快捷键与控件](guides/widgets.md#均衡器和输入控件) |
 | 给歌曲加注音、译文或逐字效果 | [歌词读取与格式优先级](guides/lyrics-and-sources.md) | [桌面歌词](guides/widgets.md#桌面歌词) · [Folia 参数](../third-party/folia/README.md#按效果调节) · [样式清单](../third-party/folia/README.md#歌词样式一览) · [定时停止与精确输入](guides/playback.md#定时停止与精确输入) |
 | 找字幕格式或转换方案 | [按场景选择格式](guides/lyrics-subtitle-formats.md) | [按后缀和软件名查找](guides/subtitle-format-index.md) · [样本回读](parity/caption-compatibility.md) |
 | 换主题、字体、背景和频谱 | [外观与动效](guides/appearance.md) | [迷你窗口](guides/widgets.md#迷你播放器) · [交互规范](architecture/interaction.md) |

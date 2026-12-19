@@ -115,7 +115,7 @@ For an external drive, scan the library while the drive is available. If paths c
 
 Choose **More actions → Immersive cover** in the standard player to place track details and controls over the artwork. Lyrics stay alongside the cover in wide windows. In a narrow window, switch between **Lyrics** and **Cover** at the top left. [Wide layout](docs/screenshots/immersive-wide.png) · [Narrow layout](docs/screenshots/immersive-autumn.png)
 
-**Find a track.** Open the queue from the playback bar. The four-square button opens the cover browser. Use `Ctrl+F` within either view. Hover over the timeline to preview time and lyrics, release a drag to seek or press `Esc` to cancel. The effects panel has 23 graphic EQ presets. Adjust pitch separately or use tape mode to link pitch and speed. Use the track menu's playback tools to loop a phrase or a chapter.
+**Find a track.** Open the queue from the playback bar. The four-square button opens the cover browser. Use `Ctrl+F` within either view. Hover over the timeline to preview time and lyrics, release a drag to seek or press `Esc` to cancel. The effects panel offers 24 graphic EQ curves, 18 [sound scenes](docs/guides/widgets.md#推荐音效与声学适配), device tuning and six bands per ear. Adjust pitch separately or use tape mode to link pitch and speed. Use the track menu's playback tools to loop a phrase or a chapter.
 
 **Add lyrics.** Put `Rain.ttml` or `Rain.lrc` next to `Rain.flac`. The reader favors word timing over line timing and plain text. At equal precision a matching sidecar wins. Extra tracks can use `Rain.trans.lrc`, `Rain.roma.lrc` and `Rain.kana.lrc`. Japanese readings from QRC or TTML take priority over local inference. [Lyrics, quality and LX guide](docs/guides/lyrics-and-sources.md#english)
 

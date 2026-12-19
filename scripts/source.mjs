@@ -155,6 +155,8 @@ const files = [
     'forms-picker',
     'forms-light-picker',
     'forms-sound',
+    'sound-scenes',
+    'sound-personal',
     'forms-progress',
     'forms-player',
     'forms-mini',
