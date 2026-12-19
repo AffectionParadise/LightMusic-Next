@@ -35,15 +35,11 @@ jobs:
           cache: npm
           cache-dependency-path: player/package-lock.json
       - name: Prepare desktop
-        if: runner.os == 'Linux'
+        if: matrix.desktop == 'x11'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 libgtk-3-0 libnss3
-          if test "${{ matrix.desktop }}" = wayland; then
-            sudo apt-get install -y --no-install-recommends imagemagick tesseract-ocr kwin-wayland kwin-x11 xdg-desktop-portal xdg-desktop-portal-kde qtwayland5 libgl1-mesa-dri libasound2t64
-          else
-            sudo apt-get install -y --no-install-recommends openbox libasound2
-          fi
+          sudo apt-get install -y --no-install-recommends openbox libasound2
       - name: Build complete player with shortcut changes
         run: |
           cp -R ../checks/src ../checks/tests ../checks/resources .
@@ -57,7 +53,15 @@ jobs:
             case "${{ matrix.desktop }}" in
               mac) node tests/e2e/player-shortcuts.mjs mac ;;
               x11) xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash -c 'openbox >/dev/null 2>&1 & sleep 1; node tests/e2e/player-shortcuts.mjs x11' ;;
-              wayland) xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash tests/helpers/wayland-shortcuts.sh ;;
+              wayland)
+                docker run --rm -e GITHUB_ACTIONS=true -e DEBIAN_FRONTEND=noninteractive \
+                  -v "$PWD:/player" -v "$(command -v node):/usr/local/bin/node:ro" -w /player debian:trixie bash -ec '
+                    apt-get update -qq
+                    apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 fonts-dejavu-core imagemagick tesseract-ocr kwin-wayland xdg-desktop-portal xdg-desktop-portal-kde qt6-wayland libgl1-mesa-dri
+                    dbus-uuidgen --ensure
+                    kwin_wayland --version || true
+                    xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash tests/helpers/wayland-shortcuts.sh
+                  ' ;;
             esac
           }
           test_desktop 2>&1 | tee "$RUNNER_TEMP/desktop.log" || {

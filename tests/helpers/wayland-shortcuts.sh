@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Disposable CI session. Xvfb hosts only KWin's nested screen; the player has no DISPLAY.
 set -euo pipefail
+export KWIN_COMPOSE=Q
 export XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KDE_FULL_SESSION=true
 export XDG_RUNTIME_DIR="$(mktemp -d)"
 export WAYLAND_DISPLAY=wayland-lightmusic
