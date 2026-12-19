@@ -247,6 +247,38 @@ it('reconstructs per-window queue deltas after skipped revisions, inserts, reord
   pass(a, x)
   pass(b, y)
 })
+it('continues sequential playback after removing the original interrupted anchor', () => {
+  const { edit, next } = scenario(102)
+  edit('next', ['D'])
+  expect(next()).toBe('D')
+  edit('remove', ['A'])
+  expect(next()).toBe('B')
+  expect(next()).toBe('C')
+  expect(next()).toBe('E')
+  edit('done')
+  expect(next(1, true)).toBeUndefined()
+})
+it.each([false, true])(
+  'preserves the reserved draw on append, including across the shuffle boundary (%s)',
+  (round) => {
+    const { s, desk, next } = scenario(104, 'ABC')
+    s.prefs.shuffleRoundNoRepeat = round
+    desk.sync(s)
+    if (round) {
+      next()
+      next()
+    }
+    const reserved = s.queueView!.next
+    s.queue = s.queue.concat({ key: 'X', id: 'A' })
+    desk.order.schedule(['X'], 'tail')
+    desk.sync(s)
+    expect(s.queueView!.next).toBe(reserved)
+    expect(next()).toBe(reserved)
+    const remaining = round ? [next(), next(), next()] : [next()]
+    expect(remaining.at(-1)).toBe('X')
+    expect(new Set(remaining).size).toBe(remaining.length)
+  }
+)
 it('handles 200,000 keys without using one argument per track', () => {
   const q = Array.from({ length: 200000 }, (_, i) => ({ id: 'x', key: 'k' + i }))
   const keys = q.map((e) => e.key)

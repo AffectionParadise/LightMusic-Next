@@ -26,7 +26,6 @@ import {
   Users
 } from 'lucide-react'
 import { compareTracks, sorts, type ListEdit } from '../../../../core/lists'
-import { moveRows } from '../../../../core/queueView'
 import { useRef, useState, useEffect, useLayoutEffect, useMemo, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { DownloadList, DownloadActions } from './DownloadList'
@@ -233,10 +232,6 @@ export function Library({
     if (!pageRequest.guide || destination !== page) change(destination)
     if (destination === 'liked' && pageRequest.guide) setFavoriteTab('song')
     if (destination === 'local' && pageRequest.query) find(pageRequest.query)
-    if (destination === 'queue' && pageRequest.kind === 'locate') {
-      const frame=requestAnimationFrame(()=>locate(s.queue.findIndex(entry=>entry.key===s.current)))
-      return ()=>cancelAnimationFrame(frame)
-    }
     if (destination === 'queue' || (pageRequest.guide && guide.task.target && destination !== 'search')) return
     if (destination === 'search') {
       const next=pageRequest.kind || 'music'
@@ -271,7 +266,7 @@ export function Library({
   const [batches, setBatches] = useState(1)
   const batch = batchWindow(p.pageSize, batches, results.length)
   const tracks = useMemo(() => {
-    const ids = list?.ids || (queue ? s.queue.map((e) => e.id) : page === 'history' ? s.history : [])
+    const ids = list?.ids || (page === 'history' ? s.history : [])
     const values = online
       ? results
       : ids.map((id) => s.tracks[id]).filter((t) => t && (page !== 'liked' || !t.video))
@@ -279,7 +274,6 @@ export function Library({
       .map((t, i) => ({ t, i }))
       .filter(
         ({ t }) =>
-          queue ||
           [t.title, t.artist, t.album].join(' ').toLocaleLowerCase().includes(filter.toLocaleLowerCase())
       )
     if (list && p.sort) {
@@ -292,8 +286,6 @@ export function Library({
     page,
     s.tracks,
     list,
-    queue,
-    s.queue,
     s.history,
     results,
     p.sort,
@@ -466,10 +458,7 @@ export function Library({
         return
       }
     }
-    if (queue) {
-      const item = s.queue[tracks[i]?.i]
-      if (item) send({ type: 'select', id: item.key })
-    } else {
+    {
       const valid = (row: (typeof tracks)[number]) => canPlay(row.t)
       send({
         type: 'play',
@@ -693,21 +682,6 @@ export function Library({
     anchor.current = index
     v.scrollToIndex(index, { align: 'center' })
   }
-  function nextMatch(value: string, after = -1) {
-    if (!value.trim()) return
-    const matches = tracks
-      .map(({ t }, i) =>
-        [t.title, t.artist, t.album]
-          .join(' ')
-          .toLocaleLowerCase()
-          .includes(value.trim().toLocaleLowerCase())
-          ? i
-          : -1
-      )
-      .filter((i) => i >= 0)
-    if (matches.length) locate(matches.find((i) => i > after) ?? matches[0])
-    else choose([])
-  }
   const selected = chosen.filter((i) => tracks[i]),
     ids = selected.map((i) => tracks[i].t.id),
     allLiked = ids.length > 0 && ids.every((id) => liked.has(id))
@@ -717,7 +691,7 @@ export function Library({
     choose([])
     context(null)
   }
-  const action = (type: 'append' | 'insert' | 'like' | 'remove' | 'unqueue' | 'addTo', target = page) => {
+  const action = (type: 'append' | 'insert' | 'like' | 'remove' | 'addTo', target = page) => {
     if (type === 'remove' && list)
       return editList(
         'remove',
@@ -725,7 +699,7 @@ export function Library({
       )
     send({
       type,
-      ids: type === 'unqueue' ? selected.map((i) => s.queue[tracks[i].i].key) : ids,
+      ids,
       list: target
     })
     context(null)
@@ -740,8 +714,7 @@ export function Library({
       filter(text) {
         choose([])
         find(text)
-        if (queue) nextMatch(text)
-        else scroll.current?.scrollTo(0, 0)
+        scroll.current?.scrollTo(0, 0)
       },
       selectAll: () => choose(tracks.map((_, i) => i)),
       invert: () => {
@@ -967,19 +940,12 @@ export function Library({
                     <input
                       ref={input}
                       placeholder={
-                        queue
-                          ? cn('查找队列 · 回车下一个', 'Find in queue · Enter for next')
-                          : cn('搜索列表', saved ? 'Filter favorites' : 'Filter tracks')
+                        cn('搜索列表', saved ? 'Filter favorites' : 'Filter tracks')
                       }
                       value={filter}
                       onChange={(e) => {
                         choose([])
                         find(e.target.value)
-                        if (queue) nextMatch(e.target.value)
-                      }}
-                      onKeyDown={(e) => {
-                        if (!e.nativeEvent.isComposing && queue && e.key === 'Enter')
-                          nextMatch(filter, chosen[0] ?? -1)
                       }}
                     />
                     <Reveal mode="inline">
@@ -1040,7 +1006,7 @@ export function Library({
             ) : (
               <>
                 <Reveal mode="block" className="track-toolbar">
-                  {!!(tracks.length || filter || queue) && (!online || !!ids.length) && (
+                  {!!(tracks.length || filter) && (!online || !!ids.length) && (
                     <ActionSwitch selected={!!ids.length} className="row toolbar">
                       {ids.length ? (
                         <>
@@ -1069,7 +1035,7 @@ export function Library({
                           {!online && (
                             <Btn
                               title={cn('移除', 'Remove')}
-                              click={() => action(queue ? 'unqueue' : 'remove')}
+                              click={() => action('remove')}
                             >
                               <Icon name="listRemove" />
                             </Btn>
@@ -1107,44 +1073,19 @@ export function Library({
                               title={cn('定位当前曲目', 'Locate current track')}
                               click={() =>
                                 locate(
-                                  tracks.findIndex(({ t, i }) =>
-                                    queue ? s.queue[i]?.key === s.current : t.id === current.id
-                                  )
+                                  tracks.findIndex(({t})=>t.id===current.id)
                                 )
                               }
                             >
                               <Icon name="locatePlaying" />
                             </Btn>
                           )}
-                          {queue && (
-                            <>
-                              <button
-                                className="pill"
-                                disabled={!!filter}
-                                onClick={() => send({ type: 'dedupe' })}
-                              >
-                                <Icon name="deduplicate" />
-                                {cn('去重', 'Deduplicate')}
-                              </button>
-                              <button
-                                className="pill"
-                                disabled={!!filter}
-                                onClick={() => send({ type: 'reverse' })}
-                              >
-                                <Icon name="reverse" />
-                                {cn('倒序', 'Reverse')}
-                              </button>
-                              <Btn title={cn('撤销队列修改', 'Undo queue change')} disabled={!s.canUndo} click={() => send({ type: 'undo' })}>
-                                <Icon name="undoOrder" />
-                              </Btn>
-                            </>
-                          )}
                           <div className="grow" />
-                          {(queue || page === 'history') && (
+                          {page === 'history' && (
                             <Btn
                               title={cn('清空', 'Clear')}
                               disabled={!!filter}
-                              click={() => send({ type: queue ? 'clear' : 'clearHistory' })}
+                              click={() => send({ type: 'clearHistory' })}
                             >
                               <Icon name="clear" />
                             </Btn>
@@ -1321,8 +1262,8 @@ export function Library({
                       <div style={{ height: v.getTotalSize(), position: 'relative' }}>
                         {v.getVirtualItems().map((item) => {
                           const i = item.index,
-                            { t, i: at } = tracks[i]
-                          const on = queue ? s.queue[at]?.key === s.current : t.id === current?.id
+                            { t } = tracks[i]
+                          const on = t.id === current?.id
                           return (
                             <div
                               key={item.key}
@@ -1344,14 +1285,14 @@ export function Library({
                               aria-current={on ? 'true' : undefined}
                               style={{ transform: 'translateY(' + item.start + 'px)', height: item.size }}
                               tabIndex={0}
-                              draggable={(queue || (!!list && !p.sort)) && !filter}
+                              draggable={(!!list && !p.sort) && !filter}
                               onMouseDown={(e) => {
                                 if (e.shiftKey && e.button === 0) e.preventDefault()
                               }}
                               onPointerDown={(e) => {
                                 // Let Chromium start a text selection instead of reordering the row.
                                 e.currentTarget.draggable =
-                                  (queue || (!!list && !p.sort)) && !filter &&
+                                  (!!list && !p.sort) && !filter &&
                                   !(e.target as Element).closest('.trackTitle strong, .bound-mv, .credit, span[data-tip]')
                               }}
                               onDragStart={(e) =>
@@ -1359,23 +1300,13 @@ export function Library({
                               }
                               onDragOver={(e) => e.preventDefault()}
                               onDrop={(e) => {
-                                if (filter || (!queue && (!list || p.sort))) return
+                                if (filter || !list || p.sort) return
                                 const from = e.dataTransfer.getData('application/x-lightmusic-row')
                                 if (!/^\d+$/.test(from) || +from >= tracks.length) return
                                 e.stopPropagation()
                                 e.preventDefault()
                                 const positions = selected.includes(+from) ? selected : [+from]
-                                if (list) return editList('move', positions, i)
-                                const keys = s.queue.map((x) => x.key)
-                                send({
-                                  type: 'reorder',
-                                  ids: moveRows(
-                                    keys,
-                                    positions.map((j) => keys[j]),
-                                    keys[i]
-                                  )
-                                })
-                                choose([])
+                                editList('move', positions, i)
                               }}
                               onKeyDown={(e) => {
                                 if (e.target !== e.currentTarget) return
@@ -1672,7 +1603,7 @@ export function Library({
             </button>
           )}
           {!online && (
-            <button role="menuitem" onClick={() => action(queue ? 'unqueue' : 'remove')}>
+            <button role="menuitem" onClick={() => action('remove')}>
               <Icon name="listRemove" />
               {cn('从列表移除', 'Remove')}
             </button>

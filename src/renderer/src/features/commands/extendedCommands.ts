@@ -263,7 +263,7 @@ export function extendedCommands(
     two
   )
   add('reverse', 'reverse', '倒序排列队列', 'Reverse queue', () => send({ type: 'reverse' }), two)
-  add('dedupe', 'deduplicate', '队列去重', 'Remove queue duplicates', () => send({ type: 'dedupe' }), two)
+  add('dedupe', 'deduplicate', '队列去重', 'Remove queue duplicates', () => send({type:'queueEdit',action:'dedupe',version:s.queueView?.version}), new Set(s.queue.map(e=>e.id)).size===s.queue.length?unavailable:undefined)
   add(
     'undo',
     'undoOrder',
@@ -283,7 +283,7 @@ export function extendedCommands(
       const ok = await askUser({
         kind: 'remove',
         title: tr('清空播放队列？', 'Clear the queue?'),
-        description: tr('只移除队列中的曲目，保留本地文件。', 'Files on disk are kept.'),
+        description: tr('将停止播放并移出 '+s.queue.length+' 项，保留本地文件。撤销后暂停。','Stop and remove '+s.queue.length+' entries. Files are kept. Undo restores paused playback.'),
         confirm: tr('清空', 'Clear')
       })
       if (ok === 'confirm') send({ type:'queueEdit',action:'clear',version:s.queueView?.version })
@@ -291,7 +291,7 @@ export function extendedCommands(
     needQueue
   )
   for (const [id, icon, zh, english, flag] of [
-    ['queueNext', 'playNext', '队列批量移至下一首', 'Move matches to play next', 'next'],
+    ['queueNext', 'playNext', '队列批量优先播放', 'Play matches next', 'next'],
     ['queueEnd', 'append', '队列批量移至末尾', 'Move matches to the end', 'end'],
     ['queueRemove', 'listRemove', '从队列批量移除', 'Remove queue matches', 'remove']
   ] as const)

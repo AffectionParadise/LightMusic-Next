@@ -30,7 +30,7 @@ export const commandGroups = {
   playback:
     'toggle play pause previous next stop rewind forward seek volume volumeUp volumeDown mute speed pitch loop endAfterTrack repeatOne sequence repeat shuffle sleep cancelTimer playbackTools mark loopStart loopEnd clearLoop repeatLine chapterEnd',
   queue:
-    'find queuePanel queuePage locate saveQueue shuffleQueue dedupe reverse undo clearQueue queueNext queueEnd queueRemove',
+    'find queuePanel queuePage locate saveQueue shuffleQueue dedupe reverse undo redoQueue clearUpcoming clearQueue queueNext queueEnd queueRemove',
   track:
     'like info addToPlaylist comments sheets linkedMv downloadMv download downloadLyric sourceChoice sourcePage reveal saveCover',
   library:

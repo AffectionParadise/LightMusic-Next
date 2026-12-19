@@ -353,7 +353,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
   await btn('播放队列')
   await mini.locator('.mini-list [data-quality="sq"] img:visible').first().waitFor()
   await shot('queue')
-  const expected = (await read()).queue[1].key
+  const expected = (await read()).queueView.next
   await mini.locator('.mini-list button').first().focus()
   await mini.keyboard.press('ArrowDown')
   await mini.keyboard.press('Enter')

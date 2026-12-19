@@ -153,10 +153,12 @@ type BoardProps = Props & {
   initial?: QueueContext
   locate?: boolean
   api?: Ref<QueueControls>
+  onJot?: (ids: string[]) => void
   comments?: (t: Track) => void
   details?: (track: Track, what: 'artist' | 'album') => void
 }
 const toKeys = (values: string[]) => Array.from(new Set(values))
+const groupHeight = 24
 const modes = ['单曲播放', '单曲循环', '顺序播放', '列表循环', '随机播放']
 const english = ['Play once', 'Repeat one', 'In order', 'Repeat all', 'Shuffle']
 const modeIcon = [Music2, Repeat1, ListEnd, Repeat, Shuffle]
@@ -186,6 +188,7 @@ export function QueueBoard({
   initial,
   locate,
   api,
+  onJot,
   comments,
   details
 }: BoardProps) {
@@ -251,18 +254,44 @@ export function QueueBoard({
   )
   const hits = useMemo(() => new Set(matches), [matches])
   const keys = filter && needle ? matches : base
+  const groupAt = useMemo(() => {
+    const headings = new Map<number, string>()
+    if (tab !== 'plan' || video) return headings
+    const label = (k: string) =>
+      pins.has(k)
+        ? cn('手动点播', 'Requests')
+        : tails.has(k)
+          ? cn('队尾', 'End of queue')
+          : mode === 104
+            ? prefs.shuffleRoundNoRepeat
+              ? cn('本轮随机', 'This shuffle round')
+              : cn('本次抽取', 'Next draw')
+            : cn('按队列顺序', 'In order')
+    for (let i = 0; i < keys.length;) {
+      const start = i,
+        group = label(keys[i])
+      do {
+        i++
+      } while (i < keys.length && label(keys[i]) === group)
+      headings.set(start, group + ' · ' + (i - start))
+    }
+    return headings
+  }, [keys, pins, tails, tab, mode, en, prefs.shuffleRoundNoRepeat, video])
   const keyAt = useCallback((i: number) => keys[i], [keys])
   const v = useVirtualizer({
     count: keys.length,
     getScrollElement: () => list.current,
-    estimateSize: () => size,
+    estimateSize: (i) => size + (groupAt.has(i) ? groupHeight : 0),
     getItemKey: keyAt,
     overscan: 5
   })
+  useLayoutEffect(() => {
+    v.measure()
+  }, [size, groupAt])
   const exists = useMemo(() => new Set(all), [all])
   const picked = useMemo(() => new Set(chosen.filter((k) => exists.has(k))), [chosen, exists])
   const selected = useMemo(() => keys.filter((k) => picked.has(k)), [keys, picked])
-  const selectedIds = selected.map((k) => byKey.get(k)!.track.id)
+  const selectedIds = useMemo(() => selected.map((k) => byKey.get(k)!.track.id), [selected, byKey])
   const index = keys.indexOf(cursor)
   const indexBefore = useRef(0)
   const hit = matches.indexOf(cursor)
@@ -288,7 +317,11 @@ export function QueueBoard({
   const pick = (key: string, shift = false, toggle = false) => {
     if (!key) return
     point(key)
-    select(selectRows(keys, key, anchor.current, selected, shift, toggle))
+    const next = selectRows(keys, key, anchor.current, selected, shift, toggle)
+    if ((shift || toggle) && picked.size > selected.length) {
+      const visible = new Set(keys)
+      select(chosen.filter((k) => exists.has(k) && !visible.has(k)).concat(next))
+    } else select(next)
     if (!shift) anchor.current = key
   }
   const reveal = (key: string, center = true) => {
@@ -321,6 +354,7 @@ export function QueueBoard({
       const chosen = new Set(group)
       const ordered = upcoming.filter((k) => !chosen.has(k))
       const pos = ordered.indexOf(key) + Number(after)
+      if (pos === upcoming.indexOf(group[0]) && group.every((k, i) => upcoming[pos + i] === k)) return
       const priority = ordered.slice(0, pos).concat(group)
       edit('next', priority.concat(ordered.slice(pos).filter((k) => pins.has(k))))
     } else edit(after ? 'after' : 'before', group, { anchor: key })
@@ -347,8 +381,10 @@ export function QueueBoard({
   useLayoutEffect(() => {
     list.current?.focus({ preventScroll: true })
     const first = initial?.top ? keys.indexOf(initial.top) : -1
-    if (first >= 0) v.scrollToOffset(first * size + (initial?.offset ?? 0))
-    else if (index >= 0) v.scrollToIndex(index, { align: 'center' })
+    if (first >= 0) {
+      const before = [...groupAt.keys()].filter((i) => i < first).length
+      v.scrollToOffset(first * size + before * groupHeight + (initial?.offset ?? 0))
+    } else if (index >= 0) v.scrollToIndex(index, { align: 'center' })
     if (locate) locateCurrent()
   }, [])
   useLayoutEffect(() => {
@@ -374,30 +410,35 @@ export function QueueBoard({
   useLayoutEffect(() => {
     if (menu?.key && !exists.has(menu.key)) popup(undefined)
   }, [exists, menu?.key])
-  useImperativeHandle(api, () => ({
-    count: keys.length,
-    selected: selected.length,
-    filter: input,
-    selectAll: () => select(keys),
-    invert,
-    clear,
-    play: () => {
-      if (selected[0]) send({ type: 'select', id: selected[0] })
-    },
-    append: () => run('tail'),
-    insert: () => run('next'),
-    like: () => send({ type: 'like', ids: selectedIds }),
-    remove: () => run('remove'),
-    jot: () => {},
-    saveSort: () => {},
-    filtered: !!needle,
-    visible: (action) => {
-      if (action === 'play' && keys[0]) send({ type: 'select', id: keys[0] })
-      else run(action === 'insert' ? 'next' : 'tail', keys)
+  const controls = useRef<QueueControls | null>(null)
+  useImperativeHandle(api, () => {
+    const commands: QueueControls = {
+      count: keys.length,
+      selected: selected.length,
+      filter: input,
+      selectAll: () => select(keys),
+      invert,
+      clear,
+      play: () => {
+        if (selected[0]) send({ type: 'select', id: selected[0] })
+      },
+      append: () => run('tail'),
+      insert: () => run('next'),
+      like: () => send({ type: 'like', ids: selectedIds }),
+      remove: () => run('remove'),
+      jot: () => onJot?.(selectedIds),
+      saveSort: () => {},
+      filtered: !!needle,
+      visible: (action) => {
+        if (action === 'play' && keys[0]) send({ type: 'select', id: keys[0] })
+        else run(action === 'insert' ? 'next' : 'tail', keys)
+      }
     }
-  }))
+    return Object.assign((controls.current ??= commands), commands)
+  })
   function handoff() {
     const y = list.current?.scrollTop ?? 0
+    const top = v.getVirtualItems().find((row) => row.end > y)
     expand?.({
       tab,
       query,
@@ -405,8 +446,8 @@ export function QueueBoard({
       selected: chosen,
       cursor,
       anchor: anchor.current,
-      top: keys[Math.floor(y / size)],
-      offset: y % size
+      top: keys[top?.index ?? 0],
+      offset: y - (top?.start ?? 0)
     })
   }
   function show(e: MouseEvent, type: NonNullable<typeof menu>['type']) {
@@ -490,27 +531,35 @@ export function QueueBoard({
     ['played', cn('已播', 'Played')]
   ]
   const stop = s.tools?.remainingTracks === 1
-  const strategy = stop
-    ? cn('本曲结束后停止', 'Stop after this track')
-    : video
-      ? ({
-          next: cn('连续观看', 'Play next video'),
-          repeat: cn('视频循环', 'Repeat video'),
-          stop: cn('播完停止', 'Stop after video')
-        }[prefs.videoMode] ?? '')
-      : view?.retire
-        ? cn('播完移出', 'Remove after playing')
-        : view?.once
-          ? cn('本次接着播', 'Continue once')
-          : mode === 100
-            ? cn('本曲结束后停止', 'Play once')
-            : mode === 101
-              ? cn('单曲循环中', 'Repeat one')
-              : !upcoming.length && mode === 102
-                ? cn('播完停止', 'End of queue')
-                : !upcoming.length && all.length
-                  ? cn('下一轮', 'Next round')
-                  : cn('正在播放', 'Now playing')
+  const loop = s.tools?.a != null && s.tools.b != null
+  const heard = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const key of view?.played ?? []) counts.set(key, (counts.get(key) ?? 0) + 1)
+    return counts
+  }, [view?.played])
+  const strategy = loop
+    ? cn('A–B 循环中', 'A–B loop')
+    : stop
+      ? cn('本曲结束后停止', 'Stop after this track')
+      : video
+        ? ({
+            next: cn('连续观看', 'Play next video'),
+            repeat: cn('视频循环', 'Repeat video'),
+            stop: cn('播完停止', 'Stop after video')
+          }[prefs.videoMode] ?? '')
+        : view?.retire
+          ? cn('播完移出', 'Remove after playing')
+          : view?.once
+            ? cn('本次接着播', 'Continue once')
+            : mode === 100
+              ? cn('本曲结束后停止', 'Play once')
+              : mode === 101
+                ? cn('单曲循环中', 'Repeat one')
+                : !upcoming.length && mode === 102
+                  ? cn('播完停止', 'End of queue')
+                  : !upcoming.length && all.length
+                    ? cn('下一轮', 'Next round')
+                    : cn('正在播放', 'Now playing')
   const nextKey = video ? upcoming[0] : view?.next
   const next = nextKey && byKey.get(nextKey)?.track
   const time =
@@ -580,9 +629,10 @@ export function QueueBoard({
             <span>
               {now.artist}
               {now.album ? ' · ' + now.album : ''}
+              {next && tab !== 'plan' ? ' · ' + cn('下一首 ', 'Next ') + next.title : ''}
             </span>
           </div>
-          {single && !stop && !video && (
+          {single && !stop && !loop && !video && (
             <button className="pill qb-once" onClick={() => edit('once')} aria-pressed={!!view?.once}>
               {view?.once ? cn('取消接播', 'Cancel') : cn('接播一次', 'Once')}
             </button>
@@ -749,7 +799,8 @@ export function QueueBoard({
           </div>
         ) : (
           <div style={{ height: v.getTotalSize(), position: 'relative' }}>
-            {renderRows.map(({ index: i, start, size }) => {
+            {renderRows.map(({ index: i, start }) => {
+              const heading = groupAt.get(i)
               const key = keys[i],
                 row = byKey.get(key),
                 track = row?.track
@@ -768,7 +819,9 @@ export function QueueBoard({
                         ? cn('点播', 'Priority')
                         : tails.has(key)
                           ? cn('队尾', 'Last')
-                          : ''
+                          : heard.has(key)
+                            ? cn('已播', 'Played') + (heard.get(key)! > 1 ? ' ×' + heard.get(key) : '')
+                            : ''
               const movable = tab !== 'played' && !(filter && needle)
               return (
                 <div
@@ -777,7 +830,9 @@ export function QueueBoard({
                   aria-rowindex={i + 1}
                   data-index={i}
                   data-key={key}
-                  aria-label={[i + 1, track.title, track.artist, status].filter(Boolean).join(' · ')}
+                  aria-label={[i + 1, heading, track.title, track.artist, status]
+                    .filter(Boolean)
+                    .join(' · ')}
                   id={(full ? 'q-page-' : 'q-pop-') + i}
                   data-track={track.title}
                   aria-selected={p}
@@ -786,7 +841,10 @@ export function QueueBoard({
                   data-hit={(key === cursor && hits.has(key)) || undefined}
                   data-placement={drop?.key === key ? (drop.after ? 'after' : 'before') : undefined}
                   className={'queue-entry' + (p ? ' selected' : '') + (on ? ' current' : '')}
-                  style={{ transform: 'translateY(' + start + 'px)', height: size }}
+                  style={{
+                    transform: 'translateY(' + (start + (heading ? groupHeight : 0)) + 'px)',
+                    height: size
+                  }}
                   onClick={(e) => {
                     if ((e.target as Element).closest('button,a')) return
                     pick(key, e.shiftKey, e.ctrlKey || e.metaKey)
@@ -828,6 +886,15 @@ export function QueueBoard({
                     over(undefined)
                   }}
                 >
+                  {heading && (
+                    <span
+                      aria-hidden="true"
+                      className="qb-group"
+                      style={{ height: groupHeight, top: -groupHeight }}
+                    >
+                      {heading}
+                    </span>
+                  )}
                   <div
                     role="gridcell"
                     className={'track track-line item' + (on ? ' current' : '') + (p ? ' selected' : '')}
@@ -841,7 +908,7 @@ export function QueueBoard({
                       current={on}
                       liked={liked.has(track.id)}
                       selected={p}
-                      index={i}
+                      index={tab === 'all' ? row.i : i}
                       send={(cmd) => {
                         if (cmd.type === 'playMv' && !full) open('')
                         send(cmd)
@@ -883,6 +950,17 @@ export function QueueBoard({
               {other > 0 ? ' · ' + other + cn(' 项未显示', ' hidden') : ''}
               <span className="qb-clock"> · {time}</span>
             </span>
+            <button
+              className="btn"
+              disabled={!selected.length}
+              title={cn('批量操作', 'Selection actions')}
+              onClick={(e) => {
+                const box = e.currentTarget.getBoundingClientRect()
+                rowMenu(selected[0], box.left, box.top)
+              }}
+            >
+              <Ellipsis />
+            </button>
             <button className="pill" onClick={clear} title={cn('取消选择', 'Deselect')}>
               <X />
               {cn('取消选择', 'Deselect')}
@@ -897,7 +975,9 @@ export function QueueBoard({
               onClick={() => run('remove')}
             >
               <Icon name="listRemove" />
-              {cn('移出队列', 'Remove')}
+              {selected.includes(current)
+                ? cn('移出其余 ' + (selected.length - 1) + ' 项', 'Remove others')
+                : cn('移出队列', 'Remove')}
             </button>
           </>
         ) : (
@@ -996,6 +1076,24 @@ export function QueueBoard({
                     {cn('立即移出并切歌', 'Remove and skip')}
                   </button>
                 </>
+              )}
+              {menuTrack?.source && group.length === 1 && group[0] === current && !video && (
+                <button role="menuitem" onClick={() => open('sourceChoice')}>
+                  <Icon name="sourceSwitch" />
+                  {cn('选择播放版本', 'Switch source')}
+                </button>
+              )}
+              {menuTrack && !menuTrack.source && group.length === 1 && bad.has(group[0]) && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    const job = s.jobs.find((j) => j.trackId === menuTrack.id && j.kind !== 'lyrics')
+                    send(job ? { type: 'relinkDownload', id: job.id } : { type: 'relinkFolder' })
+                  }}
+                >
+                  <Icon name="addFolder" />
+                  {cn('重新定位文件', 'Relink file')}
+                </button>
               )}
               {group.some((k) => bad.has(k)) && (
                 <button

@@ -1579,6 +1579,10 @@ function move(step = 1, auto = false, prepared = false) {
   }
   const key = order.peek(s.queue, s.current, s.prefs.mode, step, auto)
   if (!key) {
+    if (auto && s.current && order.plan.retire === s.current) {
+      s.queue=s.queue.filter(e=>e.key!==s.current)
+      select('',false)
+    }
     s.playing = false
     refresh()
     return

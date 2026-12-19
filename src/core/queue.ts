@@ -122,6 +122,7 @@ export class Order {
   }
   // Filter every persisted reference against the live queue, including partial imports.
   restore(input: QueuePlan | undefined, q: Entry[], at: string) {
+    const previous = input === this.p ? this.validated : undefined
     this.reset(at)
     if (input?.version !== 1 || input.at !== at) return
     const valid = new Set(q.map((e) => e.key))
@@ -134,6 +135,18 @@ export class Order {
     const occupied = new Set([at, ...pins])
     const seen = clean(input.seen)
     if (at && !seen.includes(at)) seen.push(at)
+    let anchor = valid.has(input.anchor) || input.anchor === '' ? input.anchor : at
+    if (previous && input.anchor && !valid.has(input.anchor)) {
+      const old = previous.findIndex((e) => e.key === input.anchor)
+      if (old >= 0) {
+        anchor = ''
+        for (let i = old - 1; i >= 0; i--)
+          if (valid.has(previous[i].key)) {
+            anchor = previous[i].key
+            break
+          }
+      }
+    }
     this.validated = q
     this.patch({
       heard: clean(input.heard, false).slice(-2048),
@@ -141,7 +154,7 @@ export class Order {
       pins,
       tail: without(clean(input.tail), occupied),
       seen,
-      anchor: valid.has(input.anchor) ? input.anchor : at,
+      anchor,
       back: clean(input.back, false).slice(-2048),
       forward: clean(input.forward, false).slice(0, 2048),
       deck: clean(input.deck),
@@ -234,7 +247,11 @@ export class Order {
       const additions = keys.filter((k) => !seen.has(k) && !existing.has(k))
       if (additions.length) deck = deck.concat(this.round(additions, cur))
       normal = deck.filter((k) => !blocked.has(k) && !seen.has(k))
-      if (!normal.length && !pending.size && !forward.length && keys.length && i >= 0) {
+      if (!normal.length && p.tail.length && draw && !blocked.has(draw) && seen.has(draw)) {
+        // The first track of the next round may already be preloaded.
+        this.newRound = true
+        normal = [draw]
+      } else if (!normal.length && !pending.size && !forward.length && keys.length && i >= 0) {
         this.newRound = true
         if (!deck.length || deck.every((k) => seen.has(k))) {
           // Reserve the first key of the following round without advancing it.
@@ -245,11 +262,11 @@ export class Order {
       }
     } else if (mode === 104) {
       const candidates = keys.filter((k) => !blocked.has(k))
+      // Honour an announced draw once before consuming the explicit tail.
+      // Drawing again with a non-empty tail would starve those requests.
       if (!draw || !candidates.includes(draw))
-        draw = candidates[Math.floor(this.random() * candidates.length)]
+        draw = p.tail.length ? undefined : candidates[Math.floor(this.random() * candidates.length)]
       normal = draw ? [draw] : []
-      // An explicitly queued tail must be reachable even without a finite round.
-      if (p.tail.length) normal = []
     }
     this.p = { ...p, deck, draw }
     const front = p.ahead ?? 0
@@ -269,6 +286,7 @@ export class Order {
     if (!q.length) return
     this.prepare(q, cur, mode)
     if (step < 0) return this.prior
+    if (auto && this.p.retire && mode === 102 && !this.remaining.length) return
     if (auto && cur && !this.p.once && !this.p.retire) {
       if (mode === 100 || (mode === 102 && !this.remaining.length)) return
       if (mode === 101) return cur

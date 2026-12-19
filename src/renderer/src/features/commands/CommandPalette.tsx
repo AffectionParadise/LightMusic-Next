@@ -107,7 +107,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     const flag = filter.action!
     const action =
       flag === 'next'
-        ? tr('移到下一首', 'Play next')
+        ? tr('优先播放', 'Play next')
         : flag === 'end'
           ? tr('移至队尾', 'Move to end')
           : tr('移出队列', 'Remove')
@@ -118,7 +118,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
       icon: flag === 'next' ? 'playNext' : flag === 'end' ? 'append' : 'listRemove',
       zh: title,
       en: title,
-      detail: '--' + flag,
+      detail: ['--'+flag,...affected.slice(0,3).map(({track,index})=>'#'+(index+1)+' '+track.title)].join(' · '),
       run: async () => {
         const ids = affected.map((row) => row.key)
         if(!ids.length)return
