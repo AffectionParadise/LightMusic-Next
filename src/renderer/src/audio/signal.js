@@ -871,9 +871,10 @@ class ViperStage {
 // Three fractional phases plus the original samples. The detector is
 // outside the audio path: no resampling of the user's music. Retain both
 // halves of the interpolation window across render boundaries.
-const support = 16
+const support = 32
+const span = 2 * support
 function sincPhase(phase) {
-  const c = Float64Array.from({ length: support * 2 }, (_, k) => {
+  const c = Float64Array.from({ length: span }, (_, k) => {
     const w = Math.PI * (k - support + 1 - phase)
     return (Math.sin(w) / w) * (0.42 + 0.5 * Math.cos(w / support) + 0.08 * Math.cos(2 * w / support))
   })
@@ -892,14 +893,15 @@ function estimatePeak(x, base, peak) {
   let prior = 0, last = 0
   for (let i = 0; i <= 128; i++) {
     let a = 0, b = 0, c = 0
-    for (let k = 0; k < 32; k++) {
-      const v = x[i + k]
-      a += v * quarter[k]
-      b += v * half[k]
-      c += v * quarter[31 - k]
+    for (let k = 0; k < support; k++) {
+      const p = x[i + k], q = x[i + span - 1 - k]
+      const u = quarter[k], v = quarter[span - 1 - k]
+      a += p * u + q * v
+      b += (p + q) * half[k]
+      c += q * u + p * v
     }
     for (let k = 0; k < 4; k++) {
-      const y = k === 0 ? x[i + 15] : k === 1 ? a : k === 2 ? b : c
+      const y = k === 0 ? x[i + support - 1] : k === 1 ? a : k === 2 ? b : c
       const v = Math.abs(last)
       if ((i || k > 1) && v > base && v >= Math.abs(prior) && v >= Math.abs(y)) {
         const d = Math.abs(2 * last - prior - y)
@@ -910,7 +912,7 @@ function estimatePeak(x, base, peak) {
     }
     let u = 0, v = 0, w = 0, z = 0
     for (let k = 0; k < 12; k++) {
-      const p = x[i + 10 + k], q = x[i + 21 - k]
+      const p = x[i + support - 6 + k], q = x[i + support + 5 - k]
       u += p * bsOuter[k]
       v += p * bsInner[k]
       w += q * bsOuter[k]
@@ -930,7 +932,7 @@ class PeakGuard {
   constructor(ahead) {
     this.left = ahead ? new Float32Array(128) : null
     this.right = ahead ? new Float32Array(128) : null
-    this.window = new Float32Array(128 + 2 * support)
+    this.window = new Float32Array(128 + span)
     this.bypassTime = Math.round(sampleRate * 0.06)
     this.holdTime = Math.round(sampleRate * 0.045)
     this.release = 1 - Math.exp(-1 / (sampleRate * 0.14))
@@ -962,11 +964,11 @@ class PeakGuard {
     // cross the limit and need no interpolation. Bypass remains bit exact.
     if (guard && Math.max(peak, this.previousPeak) * 3 > limit) {
       const x = this.window
-      for (let i = 0; i < 32; i++) x[i] = this.left[i + 96]
-      x.set(l, 32)
+      for (let i = 0; i < span; i++) x[i] = this.left[i + n - span]
+      x.set(l, span)
       peak = estimatePeak(x, limit * 0.8, peak)
-      for (let i = 0; i < 32; i++) x[i] = this.right[i + 96]
-      x.set(r, 32)
+      for (let i = 0; i < span; i++) x[i] = this.right[i + n - span]
+      x.set(r, span)
       peak = estimatePeak(x, limit * 0.8, peak)
     }
     // Once both blocks are clean, fade back to exact unity. The ordinary
@@ -989,7 +991,7 @@ class PeakGuard {
       } else if (bound < start) {
         // Finish the attack before the interpolation window reaches
         // the right edge of the delayed block.
-        const t = guard ? Math.min(1, (i + 1) / (n - 2 * support)) : (i + 1) / n
+        const t = guard ? Math.min(1, (i + 1) / (n - span)) : (i + 1) / n
         gain = start + (bound - start) * t * t * (3 - 2 * t)
       } else if (this.hold > 0) this.hold--
       else gain = Math.min(bound, current, gain + (1 - gain) * this.release)

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { measurePeaks } from './true-peak.mjs'
+import { measureStress } from './phase-stress.mjs'
 const sha = (b) => createHash('sha256').update(b).digest('hex')
 const sum = (a) => a.reduce((s, v) => s + v, 0)
 const avg = (a) => sum(a) / a.length
@@ -17,6 +18,10 @@ const report = {
   },
   sets: {}
 }
+// The fit is generated in the measurement directory, while the render
+// uses the model shipped by the player. Reject a stale or mismatched fit.
+const shipped = new URL('../../../src/renderer/src/audio/headphoneModel.json', import.meta.url)
+assert.deepEqual(JSON.parse(fs.readFileSync(shipped)), JSON.parse(fs.readFileSync('headphoneModel.json')))
 function read(path, ref) {
   const raw = fs.readFileSync(path + (ref ? '.pcm' : '.f32'))
   const n = 147456
@@ -121,6 +126,26 @@ for(const name of ['vhs0','vhs1','vhs2','vhs3','vhs4','combined']){
   const f=report.sets.stereo.rows[name]
   console.log(name,...modes.map((v)=>[f[v].correlation,f[v].sideMidDb,f[v].errorDb ?? 0].map(x=>x.toFixed(3)).join('/')))
 }
+for (const name of ['vhs0', 'vhs1', 'vhs2', 'vhs3', 'vhs4']) {
+  for (const mode of ['after', 'matched']) {
+    for (const set of ['main', 'verify']) {
+      const m = report.sets[set].rows[name][mode]
+      assert.ok(m.gainDb < 0.15 && m.phaseDeg < 1, set + '/' + name + ' single ear')
+      assert.ok(m.relativePhaseDeg < 1 && m.levelDiffDb < 0.2, set + '/' + name + ' stereo')
+    }
+    const row = report.sets.stereo.rows[name]
+    assert.ok(Math.abs(row[mode].sideMidDb - row.ref.sideMidDb) < 0.05 && row[mode].errorDb < -30)
+  }
+  for (const side of ['decay', 'right']) {
+    const m = report.sets[side].rows[name]
+    assert.ok(Math.abs(m.matched.prePercent - m.ref.prePercent) < 0.1)
+  }
+}
+const combined = report.sets.stereo.rows.combined
+assert.ok(combined.before.peaks.sinc16 > 1, 'missing the original intersample overload')
+for (const mode of ['after', 'matched'])
+  assert.ok(Object.values(combined[mode].peaks).every((v) => v < 1))
+report.stress = measureStress()
 const text=JSON.stringify(report,(_,x)=>{
  if(typeof x!=='number')return x
  assert.ok(Number.isFinite(x))
