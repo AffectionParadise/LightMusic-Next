@@ -1470,12 +1470,12 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Remember the field and direction selected here or in the list menu. Turn off to restore import order and keep later changes for this session only.'
   ],
   hotSearch: [
-    '搜索框为空时显示当前音源返回的全部热搜，点击词条即可搜索。选择全部音源时合并去重，各榜单交替排列。',
-    'Show the full list of trending searches from the selected source. All sources interleaves the charts and removes duplicates.'
+    '搜索框为空时显示当前音源的热搜，点击词条即可搜索。超过五行时可展开或收起。选择全部音源时合并去重，各榜单交替排列。',
+    'When the search box is empty, select a trending term to search. Expand or collapse charts longer than five rows. All sources interleaves the charts and removes duplicates.'
   ],
   hotSearchColumns: [
-    '默认两列。三列可在同一屏显示更多热搜。两种布局都保留全部词条，从上到下、从左到右排列。',
-    'Use three columns to fit more terms on screen. Both layouts show the full list, ordered down each column from left to right.'
+    '默认两列，收起时最多显示 10 条，三列最多显示 15 条。点击「显示全部热搜」查看完整榜单，排名从上到下、从左到右排列。',
+    'Preview up to 10 terms in two columns (default) or 15 in three. Select “Show all trends” for the full chart. Rankings run down each column from left to right.'
   ],
   commandKeys: [
     '为命令面板和各项操作设置快捷键。全局按键在应用失去焦点后仍可使用，退格键解除绑定。',

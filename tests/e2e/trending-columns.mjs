@@ -37,10 +37,11 @@ try {
           globalThis.startQQ(true)
         })
       const notes = Array.from(
-        { length: 31 },
+        { length: source === 'ALL' ? 173 : source === 'KW' ? 15 : 31 },
         (_, i) => source + ' 热门歌曲' + i + ' · Live Acoustic Session'
       )
-      return { items: [], songs: [], notes: [...notes, '', notes[0]] }
+      const failed = source === 'ALL' ? ['NC'] : []
+      return { items: [], songs: [], notes: [...notes, '', notes[0]], failed }
     })
   })
   await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
@@ -48,7 +49,9 @@ try {
   await picker.selectOption('QS')
   const grid = w.locator('.trending-terms')
   const group = w.locator('.search-caption .segments')
-  const layout = async (columns) => {
+  const section = w.locator('.trending-section')
+  const toggle = section.locator('.search-caption button[aria-expanded]')
+  const layout = async (columns, expanded = true) => {
     await w
       .locator('.trending-terms[data-columns="' + columns + '"] button')
       .last()
@@ -62,20 +65,35 @@ try {
           el.scrollWidth <= el.clientWidth + 1 && buttons.every((b) => b.scrollWidth <= b.clientWidth + 1)
       }
     })
-    const lengths = columns === 2 ? [16, 15] : [11, 10, 10]
+    const lengths = expanded ? (columns === 2 ? [16, 15] : [11, 10, 10]) : Array(columns).fill(5)
     assert.deepEqual(
       actual.columns,
       lengths.flatMap((n, i) => Array(n).fill(i))
     )
     assert.ok(actual.fits)
+    assert.equal(await toggle.getAttribute('aria-expanded'), String(expanded))
+    assert.equal(await toggle.getAttribute('aria-controls'), await grid.getAttribute('id'))
   }
+  await layout(2, false)
+  const requests = await app.evaluate(() => globalThis.trendRequests)
+  await section.getByText('汽水音乐 · 10 / 31 条').waitFor()
+  await group.getByRole('button', { name: '3 列' }).click()
+  await layout(3, false)
+  await section.getByText('汽水音乐 · 15 / 31 条').waitFor()
+  const preview = await grid.locator('button span').allTextContents()
+  await section.getByRole('button', { name: '显示全部热搜' }).press('Enter')
+  await layout(3)
+  assert.deepEqual((await grid.locator('button span').allTextContents()).slice(0, 15), preview)
+  await section.getByRole('button', { name: '收起热搜' }).click()
+  await layout(3, false)
+  await toggle.press('Space')
+  await group.getByRole('button', { name: '2 列' }).click()
   await layout(2)
   await w.locator('.trending-section small').filter({ hasText: '汽水音乐 · 31 条' }).waitFor()
   const twoColumnHeight = await grid.evaluate((el) => el.offsetHeight)
-  const count = await app.evaluate(() => globalThis.trendRequests)
   await group.getByRole('button', { name: '2 列' }).press('ArrowRight')
   await layout(3)
-  assert.equal(await app.evaluate(() => globalThis.trendRequests), count)
+  assert.equal(await app.evaluate(() => globalThis.trendRequests), requests)
   assert.ok((await grid.evaluate((el) => el.offsetHeight)) < twoColumnHeight)
   const win = await app.browserWindow(w)
   await win.evaluate((win) => win.setContentSize(690, 490))
@@ -87,12 +105,13 @@ try {
   await w.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   )
-  await grid.evaluate((el) => {
+  await section.evaluate((el) => {
     el.style.width = '350px'
   })
   assert.equal(await grid.evaluate((el) => el.clientWidth), 350)
+  assert.ok(await section.evaluate((el) => el.scrollWidth <= el.clientWidth))
   await layout(3)
-  await grid.evaluate((el) => {
+  await section.evaluate((el) => {
     el.style.removeProperty('width')
   })
   await layout(3)
@@ -113,8 +132,42 @@ try {
     return row?.closest('.trending-terms') && bar && row.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top
   })
   assert.equal(await grid.locator('button b').last().innerText(), '31')
+  await w.keyboard.press('Tab')
+  const bottom = section.getByRole('button', { name: 'Collapse and return to top' })
+  assert.ok(await bottom.evaluate((el) => document.activeElement === el))
+  await w.keyboard.press('Enter')
+  await layout(3, false)
+  assert.ok(await toggle.evaluate((el) => document.activeElement === el))
+  assert.ok(
+    await toggle.evaluate((el) => el.getBoundingClientRect().top >= el.closest('.scroll').getBoundingClientRect().top)
+  )
+  const showAll = section.getByRole('button', { name: 'Show all trends' })
+  await showAll.click()
+  await picker.selectOption('ALL')
+  await section.getByText('Some sources did not respond').waitFor()
+  await layout(3, false)
+  await showAll.click()
+  assert.equal(await grid.locator('button b').last().innerText(), '173')
+  await bottom.focus()
+  assert.ok(
+    await bottom.evaluate((el) =>
+      el.getBoundingClientRect().bottom <= document.querySelector('footer.playback-bar').getBoundingClientRect().top
+    )
+  )
+  await bottom.click()
+  await layout(3, false)
+  await picker.selectOption('KW')
+  await section.getByText(/15 terms/).waitFor()
+  assert.equal(await grid.locator('button').count(), 15)
+  assert.equal(await toggle.count(), 0)
+  await group.getByRole('button', { name: '2 columns' }).click()
+  await layout(2, false)
+  await group.getByRole('button', { name: '3 columns' }).click()
+  await section.getByText(/15 terms/).waitFor()
+  assert.equal(await toggle.count(), 0)
   await picker.selectOption('NC')
   await w.getByText('No trending searches yet').waitFor()
+  assert.equal(await toggle.count(), 0)
   await picker.selectOption('QQ')
   assert.equal(
     await app.evaluate(() =>
@@ -124,8 +177,9 @@ try {
   )
   await picker.selectOption('KG')
   await w.getByText('Could not load trends').waitFor()
+  assert.equal(await toggle.count(), 0)
   await w.locator('.trending-status button').click()
-  await layout(3)
+  await layout(3, false)
   await app.evaluate(() => globalThis.releaseQQ())
   await w.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -134,6 +188,8 @@ try {
   await settings({ hotSearch: false })
   await grid.waitFor({ state: 'detached' })
   await settings({ hotSearch: true })
+  await layout(3, false)
+  await showAll.click()
   await layout(3)
   assert.ok((await grid.locator('button span').last().innerText()).startsWith('KG 热门歌曲30'))
   await app.close()
@@ -141,7 +197,7 @@ try {
   const next = await app.firstWindow()
   await next.waitForSelector('main')
   assert.equal(await next.evaluate(async () => (await window.light.initial()).prefs.hotSearchColumns), 3)
-  console.log('PASS 2/3 columns, keyboard, narrow window, settings sync, English and restart')
+  console.log('PASS trend preview, expand/collapse, 2/3 columns, keyboard, sources, narrow window, English and restart')
 } finally {
   await app.close()
 }

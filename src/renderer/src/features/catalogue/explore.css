@@ -200,8 +200,18 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   color: var(--muted);
   font-size: 14px;
 }
-.search-caption > .segments {
+.trending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   margin-left: auto;
+}
+.trending-section > .trending-toggle {
+  display: flex;
+  width: fit-content;
+  margin: 10px auto;
 }
 .search-caption > button {
   margin-left: auto;

@@ -25,10 +25,16 @@ try {
   const hot = w.locator('.trending-terms button span')
   await hot.first().waitFor({ timeout: 15000 })
   const expected = await w.evaluate(async () => (await window.light.discover('trends', '', 1, 'KG')).notes)
+  assert.deepEqual(await hot.allTextContents(), expected.slice(0, 10))
+  if (expected.length > 10) await w.getByRole('button', { name: '显示全部热搜' }).click()
   const words = await hot.allTextContents()
   assert.ok(words.length > 0)
   assert.deepEqual(words, expected)
   assert.equal(new Set(words).size, words.length)
+  if (expected.length > 10) {
+    await w.getByRole('button', { name: '收起热搜' }).click()
+    assert.deepEqual(await hot.allTextContents(), expected.slice(0, 10))
+  }
   await settings(false)
   await hot.first().waitFor({ state: 'detached' })
   await settings(true)

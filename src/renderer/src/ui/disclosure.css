@@ -92,12 +92,12 @@ details > summary:where(:not(:has(> svg.lucide-chevron-down)))::before {
 details[open] > summary::before {
   rotate: 45deg;
 }
-:is(.comment-expand, .playlist-description [aria-expanded], .lx-entry [aria-expanded]) svg,
+:is(.comment-expand, .trending-toggle, .playlist-description [aria-expanded], .lx-entry [aria-expanded]) svg,
 .comment-panel summary svg:last-child,
 .info-output summary svg:last-child {
   transition: rotate var(--disclosure-time) var(--ease-out);
 }
-:is(.comment-expand, .playlist-description button, .lx-entry button)[aria-expanded='true'] svg,
+:is(.comment-expand, .trending-toggle, .playlist-description button, .lx-entry button)[aria-expanded='true'] svg,
 .comment-panel details[open] > summary svg:last-child,
 .info-output[open] summary svg:last-child {
   rotate: 180deg;
