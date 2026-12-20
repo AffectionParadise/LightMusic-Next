@@ -1,4 +1,4 @@
-import { asRows, get, qqRequest, tiles, type Results } from './catalogue'
+import { asRows, get, qqRequest, qqPlaylistTile, tiles, type Results } from './catalogue'
 import { clean, field, rowsOf, obj, body, json } from '../media/remote'
 import { kgCatalogue } from './kgCatalogue'
 import { kgTag } from './taggedKugou'
@@ -121,10 +121,7 @@ export async function playlistTags(
       { titleid: Number(id), caller: '0', category_id: Number(id), size: 30, page: page - 1, use_page: 1 },
       signal
     )
-    return tiles(source, 'playlist', field(data, 'content', 'v_item'), (r) => {
-      const t = obj(r.basic)
-      return [t.tid, t.title, obj(t.creator).nick, t.cover_url_medium || t.cover_url_big || t.cover]
-    })
+    return tiles(source, 'playlist', field(data, 'content', 'v_item'), qqPlaylistTile)
   }
   if (source === 'QQ') {
     const data = await qqRequest(
@@ -133,12 +130,7 @@ export async function playlistTags(
       { id: Number(id), sin: (page - 1) * 30, size: 30, order: 5, cur_page: page },
       signal
     )
-    return tiles(source, 'playlist', data.v_playlist, (t) => [
-      t.tid,
-      t.title,
-      obj(t.creator_info).nick,
-      t.cover_url_medium || t.cover_url_big
-    ])
+    return tiles(source, 'playlist', data.v_playlist, qqPlaylistTile)
   }
   if (source === 'ME') {
     const data = await get(

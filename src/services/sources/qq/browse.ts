@@ -16,6 +16,8 @@ import {
   qqRequest,
   qqSong,
   qqCover,
+  qqPlaylistCover,
+  qqPlaylistTile,
   qqSuggestions,
   type Row,
   type Context,
@@ -37,12 +39,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       order: 5,
       cur_page: page
     })
-    return tiles('QQ', 'playlist', data.v_playlist, (t) => [
-      t.tid,
-      t.title,
-      obj(t.creator_info).nick,
-      t.cover_url_medium || t.cover_url_big
-    ])
+    return tiles('QQ', 'playlist', data.v_playlist, qqPlaylistTile)
   }
   if (kind === 'newRadio') {
     const groups = asRows((await req('pf.radiosvr', 'GetRadiolist', { ct: '24' })).radio_list)
@@ -103,7 +100,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       'QQ',
       'playlist',
       (await req('playlist.HotRecommendServer', 'get_hot_recommend', { async: 1, cmd: 2 })).v_hot,
-      (t) => [t.content_id, t.title, t.username || obj(t.creator).nick, t.cover]
+      (t) => [t.content_id, t.title, t.username || obj(t.creator).nick, qqPlaylistCover(t)]
     )
   if (kind === 'playlistId') {
     if (!/^[1-9]\d*$/.test(term) || !Number.isSafeInteger(Number(term))) throw Error('id')

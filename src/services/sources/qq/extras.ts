@@ -1,6 +1,7 @@
 import {
   asRows,
   qqRequest,
+  qqPlaylistCover,
   qqSong,
   tracks,
   tiles,
@@ -149,16 +150,13 @@ async function feed(signal: AbortSignal) {
       'QQ',
       'playlist',
       rows.map((row) => obj(obj(row.Playlist).basic)),
-      (t) => {
-        const cover = obj(t.cover)
-        return [
-          t.tid,
-          t.title,
-          obj(t.creator).nick,
-          cover.big_url || cover.medium_url || cover.default_url,
-          { trackCount: resultCount(t.song_cnt) }
-        ]
-      }
+      (t) => [
+        t.tid,
+        t.title,
+        obj(t.creator).nick,
+        qqPlaylistCover(t),
+        { trackCount: resultCount(t.song_cnt) }
+      ]
     ),
     more: false
   }
@@ -238,7 +236,7 @@ export async function extraPage({ kind, term, page, signal }: Context): Promise<
         t.tid,
         t.title,
         t.creator,
-        t.cover,
+        qqPlaylistCover(t),
         { trackCount: resultCount(t.songNum) }
       ]),
       more: !!rows.length && Number(d.hasMore) === 1

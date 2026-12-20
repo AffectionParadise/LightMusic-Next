@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { qqSong, type Row } from '../../src/services/catalogue/catalogue'
+import { picture, qqSong, type Row } from '../../src/services/catalogue/catalogue'
 import { comments } from '../../src/services/catalogue/comments'
 import { discover, type Kind } from '../../src/services/catalogue/discover'
 import { playlistInfo } from '../../src/services/catalogue/playlistInfo'
+import { clearTagCache } from '../../src/services/catalogue/recommendationTags'
 import { enrich, qqDetail } from '../../src/services/catalogue/qqTracks'
 import { sheetImage, sheets } from '../../src/services/catalogue/sheets'
 import { qqMediaId } from '../../src/services/media/mediaRequests'
@@ -33,6 +34,73 @@ function mock(read: (method: string, query: Row) => unknown) {
   return calls
 }
 afterEach(() => vi.unstubAllGlobals())
+
+it('keeps QQ playlist artwork from both halves of recommendations, hot lists and the feed', async () => {
+  const path = '/music_cover/Ab3_xyz-9/600'
+  const cover = 'http://p.qpic.cn' + path + '?123456'
+  const expected = 'https://qpic.y.qq.com' + path
+  mock((method) => {
+    if (method === 'get_hot_recommend')
+      return { v_hot: [{ content_id: 1, title: '精选', cover }] }
+    if (method === 'GetRecommendFeed')
+      return { List: [{ Playlist: { basic: { tid: 3, title: '更多', cover: { big_url: cover } } } }] }
+    return {
+      v_playlist: [{ tid: 2, title: '广场', cover_url_big: cover, cover_url_medium: '//p.qpic.cn' + path }]
+    }
+  })
+  expect((await page('recommended', '')).items).toMatchObject([
+    { id: '1', image: expected },
+    { id: '2', image: expected }
+  ])
+  expect((await page('hot', '')).items).toMatchObject([{ id: '2', image: expected }])
+  expect((await page('qqFeed', '')).items).toMatchObject([{ id: '3', image: expected }])
+})
+
+it('reads nested QQ category covers and falls back to the next valid size per playlist', async ({ onTestFinished }) => {
+  onTestFinished(clearTagCache)
+  const big = 'https://music-file.y.qq.com/songlist/u/large.jpg'
+  const medium = 'https://qpic.y.qq.com/music_cover/medium/600'
+  const fallback = 'https://qpic.y.qq.com/music_cover/default/300'
+  const small = 'https://qpic.y.qq.com/music_cover/small/150'
+  const invalid = 'https://example.org/not-qq.jpg'
+  const covers = [
+    { big_url: big, medium_url: medium },
+    { big_url: invalid, medium_url: medium },
+    { default_url: fallback, small_url: small },
+    { small_url: small },
+    { big_url: invalid, layerUrl: big }
+  ]
+  mock((method) => {
+    if (method === 'get_all_categories') return { v_group: [{ v_item: [{ name: '流行', id: 3152 }] }] }
+    return {
+      content: {
+        v_item: covers.map((cover, i) => ({ basic: { tid: i + 1, title: '歌单' + i, cover } }))
+      }
+    }
+  })
+  for (const kind of ['recommended', 'hot', 'byTag'] as const) {
+    const { items } = await page(kind, '流行')
+    expect(items.map((item) => item.image)).toEqual([big, medium, fallback, small, undefined])
+  }
+})
+
+it('only maps QQ music cover paths and retains the normal picture checks', () => {
+  const path = '/music_cover/abc123/300'
+  const expected = 'https://qpic.y.qq.com' + path
+  expect(picture('//p.qpic.cn' + path + '?123#fragment')).toBe(expected)
+  expect(picture(expected)).toBe(expected)
+  for (const url of [
+    'https://p.qpic.cn/other/abc123/300',
+    'https://p.qpic.cn/music_cover/abc123/300/more',
+    'https://p.qpic.cn/music_cover/abc123%2Fextra/300',
+    'https://p.qpic.cn.invalid' + path,
+    'https://other.qpic.cn' + path,
+    'https://user@p.qpic.cn' + path,
+    'https://p.qpic.cn:8080' + path,
+    'ftp://p.qpic.cn' + path
+  ])
+    expect(picture(url)).toBeUndefined()
+})
 
 it('repairs sparse rows by identity, never by position, and preserves the original local identity and title', async () => {
   const calls = mock((_, p) => ({

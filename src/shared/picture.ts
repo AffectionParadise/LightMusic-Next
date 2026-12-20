@@ -103,6 +103,9 @@ function providerImage(value: unknown, avatar: boolean) {
       .replace(/^http:/, 'https:')
       .replace('{size}', '400')
   )
+  // QQ playlist feeds also use a shared CDN. Only map its music covers to QQ Music.
+  if (u?.hostname === 'p.qpic.cn' && /^\/music_cover\/[\w-]+\/\d+$/.test(u.pathname))
+    u.hostname = 'qpic.y.qq.com'
   if (
     !u ||
     u.protocol !== 'https:' ||

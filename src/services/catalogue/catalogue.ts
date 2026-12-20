@@ -128,6 +128,24 @@ export async function qqRequest(module: string, method: string, param: Row, sign
   if (r.code !== 0 || obj(r.req).code !== 0) throw Error('schema ' + String(obj(r.req).code))
   return obj(obj(r.req).data)
 }
+// The plaza uses flat URLs, while category and feed cards nest the sizes in cover.
+export function qqPlaylistCover(t: Row) {
+  const cover = obj(t.cover)
+  return (
+    picture(t.cover_url_big) ||
+    picture(cover.big_url) ||
+    picture(t.cover_url_medium) ||
+    picture(cover.medium_url) ||
+    picture(t.cover) ||
+    picture(cover.default_url) ||
+    picture(t.cover_url_small) ||
+    picture(cover.small_url)
+  )
+}
+export const qqPlaylistTile: Mapping = (row) => {
+  const t = obj(row.basic || row)
+  return [t.tid, t.title, obj(t.creator).nick || obj(t.creator_info).nick, qqPlaylistCover(t)]
+}
 export function qqCover(id: unknown, singer = false) {
   if (id && /^[a-z0-9]+$/i.test(String(id)))
     return 'https://y.gtimg.cn/music/photo_new/' + (singer ? 'T001' : 'T002') + 'R300x300M000' + id + '.jpg'

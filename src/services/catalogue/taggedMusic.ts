@@ -3,6 +3,7 @@ import {
   get,
   metadata,
   qqRequest,
+  qqPlaylistTile,
   tiles,
   tracks,
   seconds,
@@ -244,15 +245,7 @@ export async function qqTag({ page, signal }: Context, key: string, p: string, p
         { titleid: Number(p), caller: '0', category_id: Number(p), page: page - 1, size: 30, use_page: 1 },
         signal
       )
-  return tiles('QQ', 'playlist', all ? data.v_playlist : field(data, 'content', 'v_item'), (t) => {
-    const v = obj(t.basic || t)
-    return [
-      v.tid,
-      v.title,
-      obj(v.creator || v.creator_info).nick,
-      v.cover_url_medium || v.cover_url_big || v.cover
-    ]
-  })
+  return tiles('QQ', 'playlist', all ? data.v_playlist : field(data, 'content', 'v_item'), qqPlaylistTile)
 }
 
 export async function biliTag({ page, signal }: Context, key: string, p: string) {
