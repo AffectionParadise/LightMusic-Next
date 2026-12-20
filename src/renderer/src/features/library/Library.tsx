@@ -38,6 +38,8 @@ import { SlidingMark } from '../../ui/SlidingMark'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
 import { Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
+import { ListPlayback } from './ListPlayback'
 import { TrackCells, TrackHeading, trackHeight, visiblePlays } from '../tracks/TrackRow'
 import { userInput } from '../../../../shared/user'
 import { programInput, programLink, radioInput } from '../../../../shared/radio'
@@ -105,6 +107,7 @@ export function Library({
   pageRequest?: LibraryRequest
   creditRequest?: Omit<CatalogueRequest, 'id'>
 }) {
+  const sidebarMenu = useItemMenu()
   const [start] = useState(() => launchPage(s))
   const [section,rememberSection]=useState(start?.section)
   const fixedStart = useRef(!s.prefs.rememberLibraryPage && !!s.prefs.fixedPage)
@@ -223,6 +226,69 @@ export function Library({
   const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
   const saved = fav.on && (fav.mixed || favoriteTab !== 'song')
   const available=(t:Track)=>fav.on?favoritePlayable(t):canPlay(t)&&(page!=='local'||!t.missing)
+  function navigate(id: string) {
+    if (id === 'find-user') {
+      change('search')
+      changeKind('user')
+      requestAnimationFrame(() => input.current?.focus())
+    } else {
+      if (id === 'search' && selectedPage === 'find-user') changeKind('music')
+      change(id)
+    }
+  }
+  function navigationMenu(id: string, name: string, playlist = false) {
+    return sidebarMenu.render(id, name, () => {
+      const group = s.lists.find((l) => l.id === id)
+      const playable = group?.ids.filter((key) => {
+        const t = s.tracks[key]
+        return t && !t.missing && (id === 'liked' ? !t.video && favoritePlayable(t) : canPlay(t))
+      })
+      return (
+        <>
+          <Choice icon="open" click={() => navigate(id)}>{cn('打开', 'Open')}</Choice>
+          {playable && <ListPlayback ids={playable} send={send} en={en} />}
+          {id === 'liked' && (
+            <>
+              <Choice icon="recentLikes" click={() => { change(id); fav.show('recent') }}>
+                {cn('最近收藏', 'Recently saved')}
+              </Choice>
+              <Choice icon="pinnedItems" click={() => { change(id); fav.show('pins') }}>
+                {cn('查看置顶', 'View pinned')}
+              </Choice>
+            </>
+          )}
+          {(id === 'local' || playlist) && (
+            <>
+              <hr />
+              <Choice icon="file" click={() => send({ type: 'files', list: id })}>
+                {cn('添加文件', 'Add files')}
+              </Choice>
+              <Choice icon="addFolder" click={() => send({ type: 'folder', list: id })}>
+                {cn('添加文件夹', 'Add folder')}
+              </Choice>
+            </>
+          )}
+          {playlist ? (
+            <Choice icon="managePlaylist" click={() => open('rename:' + id)}>
+              {cn('管理歌单', 'Edit playlist')}
+            </Choice>
+          ) : (
+            <>
+              <hr />
+              {id === 'local' && (
+                <Choice icon="librarySettings" click={() => open('settings:local')}>
+                  {cn('本地曲库设置', 'Local library settings')}
+                </Choice>
+              )}
+              <Choice icon="appearanceSettings" click={() => open('settings:query:' + cn('侧栏', 'Sidebar'))}>
+                {cn('侧栏与快捷入口', 'Sidebar & shortcuts')}
+              </Choice>
+            </>
+          )}
+        </>
+      )
+    })
+  }
   function change(id: string, linked = false) {
     // Re-selecting the active library is not a request to clear its filter or selection.
     if (id === 'local' && page === id && !linked && !catalogue && !creditPage) return
@@ -1060,17 +1126,10 @@ export function Library({
               aria-label={name}
               data-tip={!p.showTabText ? name : undefined}
               className={'nav ' + (id === selectedPage ? 'selected' : '')}
-              onClick={() => {
-                if (id === 'find-user') {
-                  change('search')
-                  changeKind('user')
-                  requestAnimationFrame(() => input.current?.focus())
-                } else {
-                  if (id === 'search' && selectedPage === 'find-user') changeKind('music')
-                  change(id)
-                }
-              }}
+              {...sidebarMenu.bind(id)}
+              onClick={() => navigate(id)}
             >
+              {navigationMenu(id, name)}
               {icon}
               {p.showTabText && name}
               {id==='downloads'&&<DownloadStatus jobs={s.jobs} en={en} small={!p.showTabText}/>}
@@ -1098,8 +1157,10 @@ export function Library({
               aria-description={description}
               data-tip={l.title + ' · ' + description}
               aria-current={l.id === page ? 'page' : undefined}
+              {...sidebarMenu.bind(l.id)}
               onClick={() => change(l.id)}
             >
+              {navigationMenu(l.id, l.title, true)}
               {p.showTabText ? (
                 <>
                   <Icon name="playlistFolder" />
@@ -1359,7 +1420,7 @@ export function Library({
               </div>
             )}
             {fav.on&&<>
-              <FavoriteTabs view={fav} en={en}/>
+              <FavoriteTabs {...favProps} />
               <FavoriteTools {...favProps} selected={ids} choose={choose} locate={locate}/>
             </>}
             {fav.on&&!fav.rows.length&&!saved?<FavoriteEmpty {...favProps} visit={visitFavorite}/>:fav.on&&fav.mixed?

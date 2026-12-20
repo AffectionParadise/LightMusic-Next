@@ -6,7 +6,8 @@ import { api } from '../../audio/audio'
 import { Btn, type Send } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
-import { useDialogFocus } from '../../ui/Popups'
+import { Choice, useDialogFocus } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { instrumentName, KugouScore, ScoreChords } from './KugouScore'
 
 type Props = { track: Track; en: boolean; close: () => void; send: Send; scoreInstrument?: number }
@@ -241,6 +242,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
   const [rows, list] = useState<Sheet[]>()
   const [failed, fail] = useState(false)
   const [revision, retry] = useState(0)
+  const menu = useItemMenu()
   const [selected, select] = useState<Edition>()
   const [focusMode, focus] = useState(false)
   const [reading, read] = useState(false)
@@ -317,6 +319,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
     function escape(e: KeyboardEvent) {
       if (
         e.key !== 'Escape' ||
+        document.querySelector('.popup-menu') ||
         (e.target instanceof HTMLInputElement && e.target.type === 'search' && !!e.target.value) ||
         e.defaultPrevented ||
         e.isComposing ||
@@ -456,12 +459,24 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
                   <button
                     key={t.id}
                     className="tool-row"
+                    {...menu.bind(t.id)}
                     aria-pressed={!!active}
                     onClick={(e) => {
                       last.current = e.currentTarget
                       choose(t)
                     }}
                   >
+                    {menu.render(t.id, t.name, (row) => (
+                      <>
+                        <Choice icon="sheetMusic" click={() => {
+                          last.current = row as HTMLButtonElement
+                          choose(t)
+                        }}>{cn('打开曲谱', 'Open score')}</Choice>
+                        <Choice icon="external" click={() => send({ type: 'sourcePage', id: track.id })}>
+                          {cn('打开来源网页', 'Open source page')}
+                        </Choice>
+                      </>
+                    ))}
                     {t.cover ? <img src={t.cover} loading="lazy" alt="" /> : null}
                     <span>
                       <small>{t.instrument ? instrumentName(t.instrument, en) : t.version}</small>

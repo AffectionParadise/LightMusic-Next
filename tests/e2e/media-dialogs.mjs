@@ -288,7 +288,9 @@ try {
   assert.equal(await panel.locator('.podcast-feed').count(), 1)
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: false } }))
-  await button('一间录音室').click()
+  await button('一间录音室').click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '取消订阅', exact: true }).waitFor()
+  await w.getByRole('menuitem', { name: '打开', exact: true }).click()
   await panel.getByRole('heading', { name: '一间录音室' }).waitFor()
   await w.waitForFunction(() =>
     document.getAnimations().some((a) => a.id === 'entity-cover' && a.effect.target.matches('.hub-cover'))

@@ -34,6 +34,8 @@ import { active, entityKey, type State } from '../../../../shared/model'
 import type { Send } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
+import { useItemMenu } from '../../ui/useItemMenu'
+import { ListPlayback } from './ListPlayback'
 import { Choice, MenuButton, Layer, useDialogFocus, useToastAnchor } from '../../ui/Popups'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './favorites.css'
@@ -240,7 +242,7 @@ export function useFavorites(
 }
 type View = ReturnType<typeof useFavorites>
 type Props = { s: State; send: Send; en: boolean; view: View }
-export function FavoriteTabs({ view: v, en }: Pick<Props, 'view' | 'en'>) {
+export function FavoriteTabs({ view: v, en, send, s }: Props) {
   const kinds: readonly Scope[] = v.term ? ['all', ...categories] : categories
   const current = v.mode === 'recent' || v.mode === 'pins' ? undefined : v.scope
   return (
@@ -256,6 +258,13 @@ export function FavoriteTabs({ view: v, en }: Pick<Props, 'view' | 'en'>) {
         return { id, label: label(id, en), icon: icons[id], count, description: countText(id, count, en) }
       })}
       onChange={v.select}
+      actions={(id) => {
+        if (id !== 'song' && id !== 'mv') return null
+        const items = v.matched.filter((r) => r.kind === id)
+        const ordered = orderFavorites(items, s.favoriteViews?.[id] ?? 'manual', !!v.term)
+        const ids = ordered.flatMap((r) => r.track && favoritePlayable(r.track) ? [r.track.id] : [])
+        return <ListPlayback ids={ids} send={send} en={en} />
+      }}
     />
   )
 }
@@ -717,6 +726,7 @@ export function FavoriteResults({
   detail: (kind: string, id: string, src: string, name: string, cover: HTMLImageElement | null) => void
   playingPage: () => void
 }) {
+  const menu = useItemMenu()
   const scroller = useRef<HTMLDivElement>(null)
   const virtual = useVirtualizer({
     count: v.rows.length,
@@ -741,29 +751,47 @@ export function FavoriteResults({
             .join(' · ')
           const external =
             e && ((r.source === 'DB' && /^(?:book|game)_/.test(e.id)) || !supports(r.source, e.kind + 'Id'))
+          const playable = favoritePlayable(t)
+          function visit(cover: HTMLImageElement | null) {
+            if (e) {
+              if (external) send({ type: 'sourcePage', id: entityKey(e) })
+              else detail(e.kind + 'Id', e.id, r.source, e.name, cover)
+            } else if (t && playable) {
+              send({ type: 'play', ids: [t.id] })
+              if (t.video) playingPage()
+            } else {
+              v.select(r.kind)
+              v.point(r.key)
+            }
+          }
+          const remove = () => send({ type: 'favoriteRemove', keys: [r.key] })
+          const actions = (
+            <>
+              <FavoritePinChoice favoriteKey={r.key} s={s} send={send} en={en} />
+              <Choice icon={external ? 'external' : playable ? 'play' : 'open'} click={() => visit(null)}>
+                {external ? tr('打开来源网页', 'Open source page') : playable ? tr('播放', 'Play')
+                  : e ? tr('查看详情', 'View details') : tr('在分类中查看', 'Show in category')}
+              </Choice>
+              {t && playable && (
+                <Choice icon="append" click={() => send({ type: 'append', ids: [t.id] })}>
+                  {tr('追加到队尾', 'Append')}
+                </Choice>
+              )}
+              <hr />
+              <Choice icon="selectionUnlike" click={remove}>{tr('取消收藏', 'Remove favorite')}</Choice>
+            </>
+          )
           return (
             <div
               key={r.key}
+              {...menu.bind(r.key)}
               data-favorite-key={r.key}
               className="fav-result"
               style={{ transform: 'translateY(' + i.start + 'px)', height: i.size }}
             >
               <button
                 className="fav-open"
-                onClick={(event) => {
-                  if (e) {
-                    if (external) send({ type: 'sourcePage', id: entityKey(e) })
-                    else detail(e.kind + 'Id', e.id, r.source, e.name, event.currentTarget.querySelector('img'))
-                  } else if (t) {
-                    if (!favoritePlayable(t)) {
-                      v.select(r.kind)
-                      v.point(r.key)
-                      return
-                    }
-                    send({ type: 'play', ids: [t.id] })
-                    if (t.video) playingPage()
-                  }
-                }}
+                onClick={(event) => visit(event.currentTarget.querySelector('img'))}
               >
                 <img
                   data-entity-key={e ? entityKey(e) : undefined}
@@ -786,11 +814,12 @@ export function FavoriteResults({
                 {v.mode === 'recent' && <small className="fav-date">{date}</small>}
                 <span className="fav-type">{label(r.kind, en)}</span>
               </button>
+              {menu.render(r.key, r.title, () => actions)}
               <MenuButton
                 title={tr('更多操作 · ', 'More actions · ') + r.title}
                 hint={tr('更多操作', 'More actions')}
                 cls="resource-more"
-                content={<FavoritePinChoice favoriteKey={r.key} s={s} send={send} en={en} />}
+                content={actions}
               >
                 <Icon name="entityActions" size={17} />
               </MenuButton>
@@ -799,7 +828,7 @@ export function FavoriteResults({
                 aria-label={tr('取消收藏', 'Remove favorite') + ' · ' + r.title}
                 aria-pressed="true"
                 data-tip={tr('取消收藏', 'Remove favorite')}
-                onClick={() => send({ type: 'favoriteRemove', keys: [r.key] })}
+                onClick={remove}
               >
                 <Icon name="favorited" size={17} />
               </button>

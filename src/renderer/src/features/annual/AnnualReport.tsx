@@ -1,5 +1,7 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { SegmentNav } from '../../ui/SegmentNav'
+import { Choice } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { recordHistory } from '../../../../shared/playHistory'
 import { useMotion } from '../../lib/useMotion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -288,6 +290,7 @@ function Edition({
   begin
 }: Props & { report: ListeningReport; begin: () => void }) {
   const t = (zh: string, eng: string) => (en ? eng : zh)
+  const menu = useItemMenu()
   const [artists, setArtist] = useState(!!bookmark.artists)
   const tab = (next: boolean) => {
     bookmark.artists = next
@@ -635,6 +638,17 @@ function Edition({
                   const track = 'id' in row
                   const index = track ? ids.indexOf(row.id) : -1
                   const title = track ? row.title : row.name
+                  const itemKey = track ? 'track:' + row.id : 'artist:' + row.name
+                  const visitKey = (track ? 'track-' : 'artist-') + title + '-' + i
+                  const details = () => {
+                    bookmark.anchor = visitKey
+                    visitHistory?.({
+                      range: r.query,
+                      track: track ? row.id : undefined,
+                      artist: track ? undefined : row.name,
+                      total: row.ms
+                    })
+                  }
                   const desc = track
                     ? row.artist
                     : row.count + t(' 首', row.count === 1 ? ' track' : ' tracks')
@@ -663,7 +677,22 @@ function Edition({
                     </>
                   )
                   return (
-                    <li key={track ? row.id : row.name} className="annual-history-rank">
+                    <li key={itemKey} className="annual-history-rank"
+                      {...((track || visitHistory) && menu.bind(itemKey))}>
+                      {menu.render(itemKey, title, () => (
+                        <>
+                          {track && (
+                            <Choice icon="play" disabled={index < 0} click={() => play(index)}>
+                              {t('播放', 'Play')}
+                            </Choice>
+                          )}
+                          {visitHistory && (
+                            <Choice icon="rangeHistory" click={details}>
+                              {t('查看播放明细', 'View plays')}
+                            </Choice>
+                          )}
+                        </>
+                      ))}
                       {track ? (
                         <button
                           className="annual-row"
@@ -687,15 +716,8 @@ function Edition({
                           className="annual-history"
                           aria-label={t('查看播放明细', 'View plays') + ' · ' + title}
                           data-tip={t('查看播放明细', 'View plays')}
-                          data-visit={(track ? 'track-' : 'artist-') + title + '-' + i}
-                          onClick={() =>
-                            visitHistory({
-                              range: r.query,
-                              track: track ? row.id : undefined,
-                              artist: track ? undefined : row.name,
-                              total: row.ms
-                            })
-                          }
+                          data-visit={visitKey}
+                          onClick={details}
                         >
                           <Glyph name="rangeHistory" size={16} />
                         </button>

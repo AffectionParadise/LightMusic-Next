@@ -96,7 +96,9 @@ try {
   const card = w.locator('.library-folder')
   await card.waitFor()
   const id = (await read()).catalogRoots[0].id
-  await button('忽略规则').click()
+  await card.locator('.library-folder-head').click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '复扫' }).waitFor()
+  await w.getByRole('menuitem', { name: '忽略规则' }).click()
   const editor = card.locator('textarea')
   await editor.fill('Drafts/')
   await button('保存规则').click()

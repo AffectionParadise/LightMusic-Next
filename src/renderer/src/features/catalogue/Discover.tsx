@@ -51,6 +51,7 @@ import { PlaylistHeader, CollectionHeader, CommentProfile, entityPageTitle } fro
 import { TrackShortcuts } from '../tracks/TrackShortcuts'
 import { TrackLinks } from '../tracks/TrackLinks'
 import { Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { Btn, type Shared } from '../../App'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
@@ -278,6 +279,7 @@ function Station({
   const filter = localFilter
   const filterBy = setLocalFilter
   const [selected, selectRows] = useState<number[]>([])
+  const tileMenu = useItemMenu()
   const [context, showContext] = useState<{ index: number; id: string; x: number; y: number }>()
   const anchor = useRef(0),
     filterInput = useRef<HTMLInputElement>(null)
@@ -1048,7 +1050,7 @@ function Station({
   }
   const canPlay = !!playableBatch.length
   const downloadable = batch.filter((id) => canRequestDownload(s.tracks[id]))
-  function openTile(t: Entity, card: HTMLButtonElement) {
+  function openTile(t: Entity, card: HTMLElement) {
     const station = t.source || 'NC',
       kind = t.kind + 'Id'
     if ((station === 'DB' && /^(?:book|game)_/.test(t.id)) || !supports(station, kind))
@@ -1834,6 +1836,7 @@ function Station({
             </button>
           ))}
           {cards.map((t, index) => {
+            const key = entityKey(t)
             const hero = feature && index < 3
             const art = t.image ? 'light://art/tile-' + entityKey(t) : undefined
             const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
@@ -1873,7 +1876,13 @@ function Station({
                     {cn('更多榜单', 'More charts')}
                   </h2>
                 )}
-                <div className={'tile' + (hero ? ' chart-feature' : '')} data-result-id={entityKey(t)} data-favorite-key={result?.kind==='saved'?resourceKey(t):undefined} data-favorite-kind={result?.kind==='saved'?t.kind:undefined}>
+                <div
+                  {...tileMenu.bind(key)}
+                  className={'tile' + (hero ? ' chart-feature' : '')}
+                  data-result-id={key}
+                  data-favorite-key={savedKey(t)}
+                  data-favorite-kind={result?.kind === 'saved' ? t.kind : undefined}
+                >
                   <button
                     onMouseDown={selectLinkText}
                     onClick={(e) => {
@@ -1929,6 +1938,19 @@ function Station({
                     <small>{subtitle}</small>
                     {hero && <ArrowUpRight size={18} aria-hidden />}
                   </button>
+                  {tileMenu.render(key, t.name, (row) => (
+                    <>
+                      <Choice icon={external ? 'external' : 'open'} click={() => openTile(t, row)}>
+                        {external ? cn('打开来源网页', 'Open source page') : cn('查看详情', 'View details')}
+                      </Choice>
+                      {resourceActions(t)}
+                      <hr />
+                      <Choice icon={favorite(t) ? 'selectionUnlike' : 'favorite'}
+                        click={() => send({ type: 'favorite', key })}>
+                        {favorite(t) ? cn('取消收藏', 'Remove favorite') : cn('收藏资源', 'Favorite')}
+                      </Choice>
+                    </>
+                  ))}
                   {resourceMenu(t)}
                   <Btn
                     pressed={favorite(t)}

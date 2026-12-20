@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
 import { Icon, type IconName } from './Controls'
-import { MenuButton } from './Popups'
+import { Choice, MenuButton } from './Popups'
+import { useItemMenu } from './useItemMenu'
 import { SlidingMark } from './SlidingMark'
 import './pageTabs.css'
 
@@ -22,6 +23,7 @@ type Props<K extends string> = {
   onChange: (id: K) => void
   navigation?: boolean
   moreClassName?: string
+  actions?: (id: K) => ReactNode
 }
 
 // Move focus only. Switching views can clear a selection or start a network request.
@@ -48,10 +50,12 @@ export function PageTabs<K extends string>({
   items,
   current,
   onChange,
+  actions,
   navigation,
   moreClassName = ''
 }: Props<K>) {
   const nav = useRef<HTMLElement>(null)
+  const menu = useItemMenu()
   const [limit, setLimit] = useState(items.length)
   const selected = items.findIndex(({ id }) => id === current)
   const folded = limit < items.length
@@ -97,6 +101,22 @@ export function PageTabs<K extends string>({
     return () => observer.disconnect()
   }, [signature, selected, folded, en])
 
+  const choices = (except?: K) => items.map(({ id, label: name, icon: Glyph, count }) =>
+    id !== except && (
+      <button
+        key={id}
+        role="menuitem"
+        aria-label={count == null ? name : name + ' · ' + count}
+        aria-current={id === current ? 'page' : undefined}
+        onClick={() => onChange(id)}
+      >
+        {typeof Glyph === 'string' ? <Icon name={Glyph} size={17} /> : <Glyph size={17} aria-hidden />}
+        <span>{name}</span>
+        {id === current && <Check size={15} aria-hidden />}
+        {count != null && <small>{count}</small>}
+      </button>
+    )
+  )
   return (
     <nav
       ref={nav}
@@ -110,6 +130,7 @@ export function PageTabs<K extends string>({
       {items.map(({ id, icon: Glyph, label: name, count, description }, i) => (
         <button
           key={id}
+          {...menu.bind(id)}
           type="button"
           aria-current={navigation && id === current ? 'page' : undefined}
           aria-pressed={navigation ? undefined : id === current}
@@ -118,6 +139,14 @@ export function PageTabs<K extends string>({
           data-hidden={(i >= limit && id !== current) || undefined}
           onClick={() => onChange(id)}
         >
+          {menu.render(id, name, () => (
+            <>
+              <Choice icon="open" click={() => onChange(id)}>{(en ? 'Open · ' : '打开 · ') + name}</Choice>
+              {actions?.(id)}
+              {items.length > 1 && <hr />}
+              {choices(id)}
+            </>
+          ), 'library-actions page-tab-menu')}
           <span className="page-tab-content">
             {typeof Glyph === 'string' ? <Icon name={Glyph} size={17} /> : <Glyph size={17} aria-hidden />}
             {name}
@@ -130,20 +159,7 @@ export function PageTabs<K extends string>({
         cls={'page-tab-more ' + moreClassName}
         menuClass="library-actions page-tab-menu"
         title={en ? 'More categories' : '更多分类'}
-        content={items.map(({ id, label: name, icon: Glyph, count }) => (
-          <button
-            key={id}
-            role="menuitem"
-            aria-label={count == null ? name : name + ' · ' + count}
-            aria-current={id === current ? 'page' : undefined}
-            onClick={() => onChange(id)}
-          >
-            {typeof Glyph === 'string' ? <Icon name={Glyph} size={17} /> : <Glyph size={17} aria-hidden />}
-            <span>{name}</span>
-            {id === current && <Check size={15} aria-hidden />}
-            {count != null && <small>{count}</small>}
-          </button>
-        ))}
+        content={choices()}
       >
         <span className="page-tab-content">
           {en ? 'More' : '更多'}

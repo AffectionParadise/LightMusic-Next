@@ -9,7 +9,8 @@ import type { Track } from '../../../../shared/model'
 import { channels, firstParty } from '../../../../shared/sources'
 import { ScoreLibrary } from './ScoreLibrary'
 import { Comments, type OpenAuthor } from '../comments/Comments'
-import { useDialogFocus } from '../../ui/Popups'
+import { Choice, useDialogFocus } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import '../player/tools.css'
 
 type Props = {
@@ -33,6 +34,7 @@ export function TrackTools(props: Props) {
 }
 function Browser({ track, en, tool, close, send }: Props) {
   const dialog = useDialogFocus<HTMLElement>(tool)
+  const menu = useItemMenu()
   const cn = (a: string, b: string) => (en ? b : a)
   const [loading, busy] = useState(true),
     [failed, fail] = useState(false),
@@ -71,6 +73,12 @@ function Browser({ track, en, tool, close, send }: Props) {
       generation.current++
     }
   }, [track.id, query, source, revision])
+  function playVideo(t: Track, i: number) {
+    if (!firstParty.includes(t.source || '')) return send({ type: 'sourcePage', id: t.id })
+    const local = (v: Track) => firstParty.includes(v.source || '')
+    send({ type: 'play', ids: videos.filter(local).map((v) => v.id), index: videos.slice(0, i).filter(local).length })
+    close()
+  }
   async function moreVideos() {
     const key = generation.current
     const data = await api.discover('mv', query, number + 1, source, false, { tool: true })
@@ -89,7 +97,7 @@ function Browser({ track, en, tool, close, send }: Props) {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (!dialog.current || dialog.current.closest('[inert]')) return
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !document.querySelector('.popup-menu')) {
         e.preventDefault()
         close()
       }
@@ -151,20 +159,23 @@ function Browser({ track, en, tool, close, send }: Props) {
           ) : videos.length ? (
             videos.map((t, i) => (
               <button
-                key={t.id + i}
+                key={t.id}
                 className="tool-row"
-                onClick={() => {
-                  if (!firstParty.includes(t.source || '')) send({ type: 'sourcePage', id: t.id })
-                  else {
-                    send({
-                      type: 'play',
-                      ids: videos.filter((v) => firstParty.includes(v.source || '')).map((v) => v.id),
-                      index: videos.slice(0, i).filter((v) => firstParty.includes(v.source || '')).length
-                    })
-                    close()
-                  }
-                }}
+                {...menu.bind(t.id)}
+                onClick={() => playVideo(t, i)}
               >
+                {menu.render(t.id, t.title, () => firstParty.includes(t.source || '') ? (
+                  <>
+                    <Choice icon="playVideo" click={() => playVideo(t, i)}>{cn('播放', 'Play')}</Choice>
+                    <Choice icon="append" click={() => send({ type: 'append', ids: [t.id] })}>
+                      {cn('追加到队尾', 'Append')}
+                    </Choice>
+                  </>
+                ) : (
+                  <Choice icon="external" click={() => playVideo(t, i)}>
+                    {cn('打开来源网页', 'Open source page')}
+                  </Choice>
+                ))}
                 {t.cover && <img loading="lazy" src={t.cover} alt="" />}
                 <span>
                   <strong>{t.title}</strong>

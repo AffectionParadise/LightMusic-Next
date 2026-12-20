@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Controls'
 import { bindMenuHighlight } from './menuHighlight'
 
-type Point = { x: number; y: number }
+type Point = { x: number; y: number; origin?: HTMLElement }
 type Anchor = HTMLElement | Point
 // Choose an edge once per message. Opening or dismissing an unrelated
 // dialog must not move an active toast across the entire window.
@@ -314,7 +314,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
     document.querySelectorAll('.menu-exit').forEach((copy) => copy.remove())
     const items = () =>
       Array.from(el.querySelectorAll<HTMLButtonElement>('button:enabled')).filter((x) => x.offsetHeight)
-    const trigger = anchor instanceof HTMLElement ? anchor : (document.activeElement as HTMLElement)
+    const trigger = anchor instanceof HTMLElement ? anchor : anchor.origin ?? (document.activeElement as HTMLElement)
     const nested = el.classList.contains('child-menu')
     const position = () => place(el, anchor, nested, align)
     const unwatch = watchSize(el, position)
@@ -334,6 +334,10 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
       const node = e.target as Node
       if (!nested && node instanceof Element && node.closest('.child-menu')) return
       if (!el.contains(node) && (!(anchor instanceof HTMLElement) || !anchor.contains(node))) exit()
+    }
+    function dismissForContext(e: MouseEvent) {
+      // The trigger normally toggles its own menu on click. A right click opens the row menu instead.
+      if (anchor instanceof HTMLElement && anchor.contains(e.target as Node)) exit()
     }
     function navigate(e: KeyboardEvent) {
       if (e.isComposing) return
@@ -376,6 +380,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
     window.addEventListener('resize', position)
     window.addEventListener('blur', exit)
     document.addEventListener('pointerdown', outside, true)
+    document.addEventListener('contextmenu', dismissForContext, true)
     document.addEventListener('wheel', outside, true)
     document.addEventListener('keydown', navigate, true)
     return () => {
@@ -387,6 +392,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
       window.removeEventListener('resize', position)
       window.removeEventListener('blur', exit)
       document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('contextmenu', dismissForContext, true)
       document.removeEventListener('wheel', outside, true)
       document.removeEventListener('keydown', navigate, true)
       if (el.contains(document.activeElement) && trigger?.isConnected)
@@ -400,6 +406,12 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
       aria-label={label}
       className={'context popup-menu ' + cls}
       onWheel={(e) => e.stopPropagation()}
+      onClickCapture={(e) => {
+        // Navigation snapshots focus synchronously. Restore the item before its command runs.
+        if (!(anchor instanceof HTMLElement) && anchor.origin?.isConnected &&
+            (e.target as Element).closest('button:enabled:not([data-keep])'))
+          anchor.origin.focus({ preventScroll: true })
+      }}
       onClick={(e) => {
         e.stopPropagation()
         if ((e.target as Element).closest('button:enabled:not([data-keep])')) close()

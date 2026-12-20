@@ -170,6 +170,7 @@ async function togglePin(row, pinned, via = 'more') {
   assert.equal(await mark.count(), Number(pinned))
   const more = row.locator('button.resource-more')
   if (via === 'context') await row.click({ button: 'right' })
+  else if (via === 'shortcut') await row.locator('button').first().press('Shift+F10')
   else if (via === 'keyboard') await more.press('ArrowDown')
   else {
     await row.hover()
@@ -426,8 +427,8 @@ try {
     for (const kind of ['歌单', '专辑', '歌手', '榜单', '电台', '用户', 'MV']) {
       await category(kind)
       const row = w.locator(kind === 'MV' ? '.video-card' : '.tile')
-      await togglePin(row, false)
-      await togglePin(row, true, kind === 'MV' ? 'context' : 'keyboard')
+      await togglePin(row, false, 'context')
+      await togglePin(row, true, kind === 'MV' ? 'more' : 'shortcut')
     }
     console.log('PASS F04 pin and unpin from every resource menu, keyboard and video context menu')
   } else if (scale) {
@@ -493,6 +494,27 @@ try {
     await snap('songs')
     const tabs = w.locator('.favorite-tabs')
     await verifyTabs('歌曲', 'tabs')
+    const initialQueue = (await read()).queue
+    const popup = w.locator('.popup-menu')
+    for (const entry of await w.locator('aside .nav').all()) {
+      await entry.click({ button: 'right' })
+      await popup.getByRole('menuitem', { name: '打开', exact: true }).waitFor()
+      assert.equal(await popup.count(), 1)
+      await w.keyboard.press('Escape')
+      await popup.waitFor({ state: 'detached' })
+      assert.ok(await entry.evaluate((b) => b === document.activeElement))
+      await song.waitFor()
+    }
+    for (const tab of await tabs.locator('button[aria-label]:not(.page-tab-more)').all()) {
+      if (!(await tab.isVisible())) continue
+      await tab.press('Shift+F10')
+      await popup.getByRole('menuitem', { name: /^打开 · / }).waitFor()
+      assert.equal(await popup.getAttribute('aria-label'), await tab.getAttribute('aria-label'))
+      await w.keyboard.press('Escape')
+      assert.ok(await tab.evaluate((b) => b === document.activeElement))
+    }
+    assert.deepEqual((await read()).queue, initialQueue)
+    console.log('PASS sidebar and category context menus, focus and no navigation')
     assert.equal(await button('歌曲', tabs).locator('small').innerText(), '2')
     assert.equal(await tabs.locator('small').count(), 4)
     await button('歌曲', tabs).press('ArrowRight')
@@ -595,6 +617,12 @@ try {
     await button('撤销', w.locator('.favorite-toast')).click()
     await tile.waitFor()
     await togglePin(tile, false)
+    const tileActions = tile.locator('.resource-more')
+    await tileActions.click()
+    await tileActions.click({ button: 'right' })
+    await popup.getByRole('menuitem', { name: '查看详情' }).waitFor()
+    assert.equal(await popup.count(), 1)
+    await w.keyboard.press('Escape')
     console.log('PASS F03 F04 song and resource pressed state, undo and pin')
     await search.fill('落日')
     await w.locator('.fav-result').first().waitFor()
@@ -603,7 +631,7 @@ try {
     assert.equal(await button('全部', tabs).locator('small').innerText(), '2')
     assert.equal(await button('歌曲', tabs).locator('small').innerText(), '1')
     const mixedList = w.locator('.fav-result[data-favorite-key="e:playlist-101"]')
-    await togglePin(mixedList, true)
+    await togglePin(mixedList, true, 'context')
     await togglePin(mixedList, false, 'keyboard')
     await snap('search')
     await category('歌曲')
@@ -640,6 +668,10 @@ try {
       (await window.light.initial()).lists.some((l) => l.title === '清晨歌单')
     )
     assert.deepEqual((await read()).lists.at(-1).ids, ['a'])
+    await button('清晨歌单', w.locator('aside')).click({ button: 'right' })
+    await w.getByRole('menuitem', { name: '管理歌单', exact: true }).waitFor()
+    await w.keyboard.press('Escape')
+    await song.waitFor()
     await button('取消选择').click()
     await w.getByLabel('歌曲排序', { exact: true }).selectOption('title')
     await w.waitForFunction(async () => (await window.light.initial()).favoriteViews?.song === 'title')
@@ -661,7 +693,9 @@ try {
     await w.waitForFunction(
       () => document.activeElement.closest('[data-track]')?.dataset.track === '落日列车'
     )
-    await manage('最近收藏')
+    const likedNav = w.locator('aside .nav[aria-label="我的收藏"]')
+    await likedNav.press('Shift+F10')
+    await w.getByRole('menuitem', { name: '最近收藏', exact: true }).click()
     await w.locator('.fav-result').first().waitFor()
     assert.match(await w.locator('.fav-result').first().innerText(), /落日列车/)
     assert.match(await w.locator('.fav-result').last().innerText(), /时间未知/)
@@ -692,7 +726,7 @@ try {
     const savedLists = w.locator('.tile')
     await savedLists.nth(1).waitFor()
     const otherList = w.locator('.tile[data-favorite-key="e:QQ-playlist-101"]')
-    await togglePin(otherList, false)
+    await togglePin(otherList, false, 'shortcut')
     assert.equal(await savedLists.locator('[data-icon="pinned"]').count(), 2)
     await togglePin(otherList, true)
     await button('取消收藏', savedLists.first()).click()
@@ -793,6 +827,14 @@ try {
     await w.locator('.fav-result').first().waitFor()
     await layout()
     await verifyTabs('All', 'tabs-en')
+    const narrowItem = w.locator('.fav-result').first()
+    await narrowItem.click({ button: 'right' })
+    await w.getByRole('menuitem', { name: 'Pin', exact: true }).waitFor()
+    assert.ok(await w.locator('.popup-menu').evaluate((m) => {
+      const r = m.getBoundingClientRect()
+      return r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+    }))
+    await w.keyboard.press('Escape')
     await snap('narrow')
     const last = w.locator('.fav-result .fav-heart').last()
     await last.focus()

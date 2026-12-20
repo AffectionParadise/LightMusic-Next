@@ -2,6 +2,8 @@ import { choice, recall, remember, useRecord, useText } from '../../ui/browseMem
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { viewId } from '../../../../core/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
+import { Choice } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { iconHint } from '../../ui/Tooltip'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -58,6 +60,11 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
   }, [feedKey])
   useRecord('detail', 'podcasts.selected', view?.selected ? viewId(view.selected) : '', !!view?.selected)
   const task = useMediaTask(en, view?.busy)
+  const menu = useItemMenu()
+  function openFeed(id: string, el: HTMLElement) {
+    if (id !== view?.selected) covers.capture(el.querySelector<HTMLElement>('.hub-cover'))
+    void load(id)
+  }
   const browser = useRef<HTMLDivElement>(null)
   useBrowsePosition(browser, tab === 0 && view?.episodes.length ? feedKey + '.' + viewId(query) : '', undefined, '.hub-tracks')
   const resume = useRef(recall('detail', 'podcasts.selected'))
@@ -240,20 +247,29 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                 <div
                   key={feed.id}
                   className="podcast-feed"
+                  {...menu.bind(feed.id)}
                   ref={selected?.id === feed.id ? revealFeed : undefined}
                 >
                   <button
                     disabled={task.busy}
                     aria-pressed={selected?.id === feed.id}
                     data-tip={feed.title}
-                    onClick={(event) => {
-                      if (feed.id !== selected?.id) covers.capture(event.currentTarget.querySelector<HTMLElement>('.hub-cover'))
-                      void load(feed.id)
-                    }}
+                    onClick={(event) => openFeed(feed.id, event.currentTarget)}
                   >
                     <Cover id={feed.id} />
                     <b className="hub-line">{feed.title}</b>
                   </button>
+                  {menu.render(feed.id, feed.title, (row) => (
+                    <>
+                      <Choice icon={selected?.id === feed.id ? 'podcastSync' : 'open'} disabled={task.busy}
+                        click={() => openFeed(feed.id, row)}>
+                        {selected?.id === feed.id ? cn('刷新', 'Refresh') : cn('打开', 'Open')}
+                      </Choice>
+                      <button role="menuitem" disabled={task.busy} onClick={() => void remove(feed)}>
+                        <BellOff /><span>{cn('取消订阅', 'Unsubscribe')}</span>
+                      </button>
+                    </>
+                  ))}
                   <button
                     className="hub-icon"
                     disabled={task.busy}

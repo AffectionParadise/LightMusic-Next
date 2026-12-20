@@ -33,6 +33,7 @@ import { labels } from './HistoryFilters'
 import { sourceName } from './useHistory'
 import { clock, amount, timestamp, Art } from './HistoryDetail'
 import type { HistoryMemory, Menu } from './HistoryPage'
+import { itemMenuEvents } from '../../ui/useItemMenu'
 
 type Layout = ReturnType<typeof historyLayout>
 type WindowItem = { index: number; size: number; start: number; sticky: boolean }
@@ -388,7 +389,10 @@ export function HistoryList({
                   ? t('昨天', 'Yesterday')
                   : isoDay(day)
           return (
-            <div className="hist-day" data-heading={item.index} data-sticky={item.sticky} style={style}>
+            <div
+              className="hist-day" data-heading={item.index} data-sticky={item.sticky} style={style}
+              {...itemMenuEvents((anchor) => menu({ anchor, group: line.rows }))}
+            >
               <ListCheckbox
                 title={t('选择整组', 'Select group') + ' · ' + title}
                 checked={checked === line.rows.length}

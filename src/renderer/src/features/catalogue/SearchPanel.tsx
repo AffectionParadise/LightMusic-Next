@@ -28,6 +28,7 @@ import type { Shared } from '../../App'
 import { api } from '../../audio/audio'
 import { sourceIcon } from '../tracks/TrackBadges'
 import { Layer } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import './search.css'
 import { installedSources } from '../../../../shared/sources'
 const openers: Record<string, typeof albumInput> = {
@@ -167,6 +168,7 @@ function SearchTypes({
   change: (key: string, quick?: boolean) => void
   restore: () => void
 }) {
+  const menu = useItemMenu()
   const [slots, setSlots] = useState(7)
   const byId = kind.endsWith('Id')
   const options = Object.keys(labels).filter((k) => searchSources(k).some((s) => s !== 'ALL'))
@@ -252,10 +254,31 @@ function SearchTypes({
           type="button"
           className={key === kind ? 'chosen' : undefined}
           aria-pressed={key === kind}
+          {...menu.bind(key)}
           data-kind={key}
           data-tip={labels[key]}
           onClick={() => change(key, !byId)}
         >
+          {menu.render(key, labels[key], () => (
+            <>
+              {[key, ...candidates.filter((k) => k !== key)].map((k) => (
+                <button role="menuitem" key={k} onClick={() => change(k, !byId)}>
+                  <CategoryIcon source={source} kind={k} />
+                  <span>{labels[k]}</span>
+                </button>
+              ))}
+              {openId && (
+                <button role="menuitem" onClick={() => change(openId, false)}>
+                  <Hash /><span>{en ? 'Open by ID…' : '按 ID 打开…'}</span>
+                </button>
+              )}
+              {byId && (
+                <button role="menuitem" onClick={restore}>
+                  <ArrowLeft /><span>{en ? 'Back to search' : '返回搜索'}</span>
+                </button>
+              )}
+            </>
+          ))}
           {categoryLabel(key)}
         </button>
       ))}

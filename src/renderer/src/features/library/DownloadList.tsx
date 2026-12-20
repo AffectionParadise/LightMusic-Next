@@ -58,7 +58,8 @@ import { Btn, type Shared } from '../../App'
 import { ListCheckbox } from '../../ui/ListCheckbox'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
-import { MenuButton, PopupMenu } from '../../ui/Popups'
+import { Choice, MenuButton, PopupMenu } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import './downloads.css'
 type Props = Pick<Shared, 's' | 'en' | 'send'>
 
@@ -633,6 +634,7 @@ function DownloadRow({
 
 export function DownloadList({ s, en, send }: Props) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
+  const groupMenu = useItemMenu()
   const [menu, showMenu] = useState<JobAnchor | null>(null)
   const [scope, filter] = useState<Group>(() => choice('tab', 'downloads.group', groups, 'all'))
   useRecord('tab', 'downloads.group', scope)
@@ -1094,6 +1096,13 @@ export function DownloadList({ s, en, send }: Props) {
                 scope === 'all' && !order && (!item.index || group(visible[item.index - 1]) !== group(j))
               const members = batches.get(batch) || []
               const collapsed = members.length > 1 && folded.has(batch)
+              function toggleGroup() {
+                const next = new Set(folded)
+                if (collapsed) next.delete(batch)
+                else next.add(batch)
+                fold(next)
+              }
+              const selectGroup = () => select(new Set(members.map((x) => x.id)))
               const movable = !order && canManage(j, 'move') && !collapsed
               return (
                 <div
@@ -1112,16 +1121,19 @@ export function DownloadList({ s, en, send }: Props) {
                     </div>
                   )}
                   {members.length > 1 && members[0] === j && (
-                    <div className="dl-group">
-                      <button
-                        aria-expanded={!collapsed}
-                        onClick={() => {
-                          const next = new Set(folded)
-                          if (collapsed) next.delete(batch)
-                          else next.add(batch)
-                          fold(next)
-                        }}
-                      >
+                    <div className="dl-group" {...groupMenu.bind(batch)}>
+                      {groupMenu.render(batch, j.batchName || cn('批量下载', 'Batch'), () => (
+                        <>
+                          <button role="menuitem" onClick={toggleGroup}>
+                            {collapsed ? <ChevronRight /> : <ChevronDown />}
+                            <span>{collapsed ? cn('展开分组', 'Expand group') : cn('收起分组', 'Collapse group')}</span>
+                          </button>
+                          <Choice icon="selectGroup" disabled={members.length > limit} click={selectGroup}>
+                            {cn('选择整组', 'Select group')}
+                          </Choice>
+                        </>
+                      ))}
+                      <button aria-expanded={!collapsed} onClick={toggleGroup}>
                         {collapsed ? <ChevronRight /> : <ChevronDown />}
                         <b>{j.batchName || cn('批量下载', 'Batch')}</b>
                         <span>
@@ -1130,7 +1142,7 @@ export function DownloadList({ s, en, send }: Props) {
                       </button>
                       <button
                         disabled={members.length > limit}
-                        onClick={() => select(new Set(members.map((x) => x.id)))}
+                        onClick={selectGroup}
                       >
                         <Icon name="selectGroup" />
                         {cn('选择整组', 'Select group')}

@@ -157,7 +157,9 @@ try {
   assert.equal(await w.locator('.job[data-state="active"]').count(), 0)
   await batch.getByText('批次一').click()
   await batch.locator('[data-icon=selectGroup]').waitFor()
-  await batch.getByText('选择整组').click()
+  await batch.getByText('批次一').click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '收起分组', exact: true }).waitFor()
+  await w.getByRole('menuitem', { name: '选择整组', exact: true }).click()
   await w
     .getByRole('button', { name: '继续所选', exact: true })
     .locator('[data-icon=resumeSelection]')

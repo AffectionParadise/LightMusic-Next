@@ -13,7 +13,8 @@ import {
 } from 'lucide-react'
 import { MusicNumber, FieldMessage, useMusicValidation } from './MusicFields'
 import './smartPanel.css'
-import { Layer } from '../../ui/Popups'
+import { Choice, Layer } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { defaultRule, readRules, ruleKey, orders, type MusicRule } from '../../../../core/musicRules'
 import type { MusicRow } from '../../../../core/localMusic'
 import { FilterFields, MusicDialog, type MusicProps } from './MusicTools'
@@ -28,6 +29,7 @@ function load() {
 function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRows }: Props) {
   const [rows] = useState(currentRows)
   const tr = (a: string, b: string) => (en ? b : a)
+  const menu = useItemMenu()
   const [saved, setSaved] = useState(load)
   const [draft, change] = useState<MusicRule>({
     ...defaultRule,
@@ -175,7 +177,15 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
                 <small>{tr('保存的歌单将在这里显示。', 'Saved playlists appear here.')}</small>
               )}
               {saved.map((r, i) => (
-                <div className="smart-saved-row" key={r.name} data-editing={editing === i || undefined}>
+                <div className="smart-saved-row" key={r.name} data-editing={editing === i || undefined}
+                  {...menu.bind(r.name)}>
+                  {menu.render(r.name, r.name, () => (
+                    <>
+                      <Choice icon="open" click={() => apply(r)}>{tr('打开', 'Open')}</Choice>
+                      <Choice icon="editRules" click={() => startEditing(i)}>{tr('编辑规则', 'Edit rules')}</Choice>
+                      <Choice icon="deleteRule" danger click={() => confirm(i)}>{tr('删除', 'Delete')}</Choice>
+                    </>
+                  ))}
                   <button
                     type="button"
                     className="smart-name"

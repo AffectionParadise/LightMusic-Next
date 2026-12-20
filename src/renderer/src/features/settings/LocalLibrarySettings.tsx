@@ -1,4 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   ChevronDown,
@@ -142,6 +143,7 @@ export function useLocalSettings(enabled: boolean, s: State, en: boolean) {
 function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: string; view: FolderView }) {
   const tr = (zh: string, eng: string) => (en ? eng : zh)
   const { run, busy, feedback, edit, drafts } = store
+  const menu = useItemMenu()
   const [open, expand] = useState(false)
   const text = drafts[id] ?? view.rules
   const dirty = text !== view.rules
@@ -156,9 +158,24 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
   }
   const scan = () => void run(id, { type: 'catalogRoots', action: 'scan', id })
   const setText = (value: string) => edit((current) => ({ ...current, [id]: value }))
+  const forget = () => void run(id, { type: 'catalogRoots', action: 'remove', id })
   const rules = tr('忽略规则', 'Ignore rules')
   return (
-    <article className="library-folder" aria-label={name}>
+    <article className="library-folder" aria-label={name} {...menu.bind(id)}>
+      {menu.render(id, name, () => (
+        <>
+          <button role="menuitem" onClick={() => expand(!open)}>
+            <ListFilter /><span>{open ? tr('收起忽略规则', 'Hide ignore rules') : rules}</span>
+          </button>
+          <button role="menuitem" disabled={!!busy} onClick={scan}>
+            <FolderSync /><span>{tr('复扫', 'Rescan')}</span>
+          </button>
+          <hr />
+          <button role="menuitem" className="recycle" disabled={!!busy} onClick={forget}>
+            <FolderMinus /><span>{tr('移除目录', 'Forget')}</span>
+          </button>
+        </>
+      ))}
       <div className="library-folder-head">
         <Folder size={19} aria-hidden />
         <strong>{name}</strong>
@@ -217,7 +234,7 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
           type="button"
           className="pill"
           disabled={!!busy}
-          onClick={() => void run(id, { type: 'catalogRoots', action: 'remove', id })}
+          onClick={forget}
         >
           <FolderMinus size={15} aria-hidden />
           {tr('移除目录', 'Forget')}

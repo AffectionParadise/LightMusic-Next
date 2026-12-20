@@ -8,6 +8,10 @@ import { duration } from '../../../../shared/model'
 import { tileCover } from '../../../../shared/picture'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
+import { Choice } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
+import { ListPlayback } from './ListPlayback'
+import { canAttemptPlayback } from '../../../../shared/sources'
 import { Reveal } from '../../ui/Disclosure'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import type { ArtworkMotion } from '../../lib/entityMotion'
@@ -148,7 +152,8 @@ export function MusicNavigation(props: BrowseProps) {
     </>
   )
 }
-export function MusicGrid({ music: m, en, reset, s, covers }: BrowseProps) {
+export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps) {
+  const menu = useItemMenu()
   const ref = useRef<HTMLDivElement>(null)
   usePaneMotion(ref, m.view, useMotion(s.prefs).collections)
   const [{ width, bottom }, resize] = useState({ width: 0, bottom: 0 })
@@ -224,6 +229,14 @@ export function MusicGrid({ music: m, en, reset, s, covers }: BrowseProps) {
           >
             {m.groups.slice(start * columns, (start + 1) * columns).map((group, index) => {
               const i = start * columns + index
+              const events = menu.bind(group.key)
+              function enter(card: HTMLElement) {
+                m.restoreGroup.current = undefined
+                covers.capture(card.querySelector<HTMLElement>('.music-art'))
+                m.groupOffset.current = ref.current?.scrollTop ?? 0
+                m.pick(group.key)
+                reset()
+              }
               const detail = [group.detail, group.year, group.rows.length + (en ? ' tracks' : ' 首')]
                 .filter(Boolean)
                 .join(' · ')
@@ -233,14 +246,11 @@ export function MusicGrid({ music: m, en, reset, s, covers }: BrowseProps) {
                   data-group={i}
                   className="music-card"
                   data-tip={group.name + ' · ' + detail}
-                  onClick={(event) => {
-                    m.restoreGroup.current = undefined
-                    covers.capture(event.currentTarget.querySelector<HTMLElement>('.music-art'))
-                    m.groupOffset.current = ref.current?.scrollTop ?? 0
-                    m.pick(group.key)
-                    reset()
-                  }}
+                  onClick={(event) => enter(event.currentTarget)}
+                  onContextMenu={events.onContextMenu}
                   onKeyDown={(e) => {
+                    events.onKeyDown(e)
+                    if (e.defaultPrevented) return
                     const step = (
                       {
                         ArrowDown: columns,
@@ -262,6 +272,22 @@ export function MusicGrid({ music: m, en, reset, s, covers }: BrowseProps) {
                     )
                   }}
                 >
+                  {menu.render(group.key, group.name, (card) => {
+                    const files = group.rows.filter(({ t }) => !t.missing)
+                    const ids = files.filter(({ t }) => canAttemptPlayback(t)).map(({ t }) => t.id)
+                    const file = files.find(({ t }) => !t.source)?.t
+                    return (
+                      <>
+                        <Choice icon="open" click={() => enter(card)}>{en ? 'Open' : '打开'}</Choice>
+                        <ListPlayback ids={ids} en={en} send={send} />
+                        {file && m.view === 'folders' && (
+                          <Choice icon="locateFile" click={() => send({ type: 'reveal', id: file.id })}>
+                            {en ? 'Show in folder' : '打开所在位置'}
+                          </Choice>
+                        )}
+                      </>
+                    )
+                  })}
                   <Artwork group={group} round={m.view === 'artists'} />
                   <strong>{group.name}</strong>
                   <small>{detail}</small>

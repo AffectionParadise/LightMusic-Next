@@ -18,7 +18,8 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { MenuButton } from '../../ui/Popups'
+import { Choice, MenuButton } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import './recommendationChoices.css'
 
 type Item = readonly [string, string]
@@ -43,6 +44,7 @@ export function RecommendationChoices({
   en,
   disabled
 }: Props) {
+  const menu = useItemMenu()
   const sections = !!sectionSource
   const Icon = choiceIcon(sectionSource, value)
   const root = useRef<HTMLDivElement>(null)
@@ -120,6 +122,7 @@ export function RecommendationChoices({
         <button
           key={key}
           className="choice-item"
+          {...(sections && !disabled && menu.bind(key))}
           disabled={disabled}
           data-tip={name}
           tabIndex={sections ? undefined : key === value || (selected < 0 && i === 0) ? 0 : -1}
@@ -127,6 +130,12 @@ export function RecommendationChoices({
           aria-pressed={sections ? undefined : key === value}
           onClick={() => onChange(key)}
         >
+          {sections && !disabled && menu.render(key, name, () => (
+            <>
+              <Choice icon="open" click={() => onChange(key)}>{(en ? 'Open · ' : '打开 · ') + name}</Choice>
+              <OverflowItems sectionSource={sectionSource} items={items} from={0} value={key} onChange={onChange} />
+            </>
+          ))}
           {key === value && (typeof Icon === 'string'
             ? <ControlIcon name={Icon} cls="choice-icon" />
             : <Icon className="choice-icon" aria-hidden="true" />)}
