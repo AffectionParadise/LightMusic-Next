@@ -144,8 +144,21 @@ export async function testLyrics({ w, send, read, snap, click }) {
   const secondary = (key) => row.locator('p[data-track="' + key + '"]')
   assert.equal(await secondary('sub').textContent(), '云影随风')
   const toggle = (title) => $('.popup-menu').getByText(title, { exact: true }).click()
+  await w.evaluate(() => {
+    const body = document.querySelector('.line.now .line-body')
+    window.scriptChanges = []
+    window.scriptObserver = new MutationObserver(() => {
+      const text = body.querySelector('div')?.textContent
+      if (text && !text.includes('雲')) window.scriptChanges.push(text)
+    })
+    window.scriptObserver.observe(body, { childList: true, subtree: true, characterData: true })
+  })
   await toggle('罗马音')
   await secondary('roman').waitFor()
+  assert.deepEqual(await w.evaluate(() => {
+    window.scriptObserver.disconnect()
+    return window.scriptChanges
+  }), [], 'annotation refresh temporarily reverted the main lyric')
   await w.waitForFunction(() =>
     document.querySelector('.line.now .line-body > div')?.textContent.includes('雲')
   )

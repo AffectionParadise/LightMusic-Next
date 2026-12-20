@@ -69,6 +69,7 @@ export async function editTags(lib: Library, ids: string[], patch: TagPatch, cac
 }
 let conversion: AbortController | undefined
 let raw: Line[] = []
+let renderedScript: string | undefined
 let sourceText = ''
 let graphic: Buffer | undefined
 let graphicRevision = 0
@@ -84,6 +85,7 @@ export function displayLyrics(
   source?: Partial<import('../services/lyrics/lyricFormats').LyricsData>
 ) {
   if (source) {
+    renderedScript = undefined
     s.loadingLyrics = false
     s.lyricFormat = source.format
     graphic = source.graphic
@@ -112,11 +114,22 @@ export function displayLyrics(
         : undefined
     }
   }
-  s.lines = raw.map(prepare)
-  const needsJapanese = s.lines.some(
+  const prepared = raw.map(prepare)
+  const needsJapanese = prepared.some(
     (l) => (generate && needsReading(l, allowHan)) || (furigana && needsFurigana(l, allowHan))
   )
-  if (!raw.length || (!traditionalLyric && script === 'original' && !needsJapanese)) return
+  const target = traditionalLyric ? 'tw' : script
+  if (!raw.length || (target === 'original' && !needsJapanese)) {
+    s.lines = prepared
+    renderedScript = target
+    return
+  }
+  // An annotation-only change must not publish the unconverted document for
+  // one worker round trip. New documents and script changes never reuse it.
+  if (renderedScript !== target) {
+    s.lines = prepared
+    renderedScript = undefined
+  }
   // A deferred stream can start while the same lyric document is converting.
   // Changing the document or the language settings aborts this exact job.
   const ctrl = (conversion = new AbortController())
@@ -124,7 +137,7 @@ export function displayLyrics(
   void task<Line[]>(
     new URL('./language.js', import.meta.url),
     {
-      lines: s.lines,
+      lines: prepared,
       script,
       romaji: generate,
       furigana,
@@ -137,12 +150,15 @@ export function displayLyrics(
   )
     .then((lines) => {
       if (!ctrl.signal.aborted) {
+        renderedScript = target
         s.lines = lines
         refresh()
       }
     })
     .catch(() => {
       if (!ctrl.signal.aborted) {
+        s.lines = prepared
+        renderedScript = undefined
         s.error = '歌词转换失败，已保留原文'
         refresh()
       }
