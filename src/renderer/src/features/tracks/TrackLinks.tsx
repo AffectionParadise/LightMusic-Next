@@ -30,7 +30,8 @@ export function TrackLinks({
     : { artist: '歌手', album: '专辑', user: author ? '作者' : '主播', radio: '电台' }
   function link(type: keyof typeof labels, name: string, id?: string, menu = false) {
     if (!name || name === '—' || name === '-') return name
-    if (currentEntity(page, source, type, id, name)) return name
+    if (currentEntity(page, source, type, id, name))
+      return columns ? name : <span className="credit-label">{name}</span>
     const direct = id && source !== 'ALL' && supports(source, type + 'Id')
     const title = (en ? (direct ? '' : 'Find ') : direct ? '查看' : '搜索') + labels[type] + ' · ' + name
     return (

@@ -511,9 +511,22 @@ main:not(.still-feedback) .bar-surface {
   inset: 0;
   content: '';
 }
-:is(.song, .browse-meta, .video-title) .credit {
+/* An inline button is one unit to the outer ellipsis. Give each name its
+   own column, keeping short names and the spaces around separators intact. */
+:is(.song > span, .browse-meta, .video-title span):has(> .credit) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
+  white-space: pre;
+}
+:is(.song, .browse-meta, .video-title) :is(.credit, .credit-label) {
   position: relative;
-  display: inline;
+  display: block;
+  margin: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--text-clip-margin);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font: inherit;
   color: inherit;
   text-align: inherit;

@@ -10,7 +10,7 @@ const t = {
   id,
   title: '陌上',
   artist: '夏至',
-  album: '星空来信',
+  album: '星空来信（夏日音乐节闭幕演出现场录音纪念专辑 · 完整收录版）',
   format: 'NC',
   source: 'NC',
   duration: 235,
@@ -47,7 +47,7 @@ const errors = []
 w.on('pageerror', (e) => errors.push(e.message))
 try {
   await $('main').waitFor()
-  await app.evaluate(({ BrowserWindow }) => {
+  await app.evaluate(({ BrowserWindow }, album) => {
     BrowserWindow.getAllWindows()
       .find((win) => win.webContents.getURL().endsWith('#main'))
       .setContentSize(1140, 720)
@@ -56,10 +56,10 @@ try {
       const songs = [{ id: 89, name: '新歌', ar: [{ name: '夏至' }], dt: 235000 }]
       if (url.pathname.endsWith('/artist/songs')) return Response.json({ code: 200, songs })
       if (url.pathname.endsWith('/album/91'))
-        return Response.json({ code: 200, songs, album: { id: 91, name: '星空来信' } })
+        return Response.json({ code: 200, songs, album: { id: 91, name: album } })
       return new Response('', { status: 404 })
     }
-  })
+  }, t.album)
   const menu = $('.popup-menu')
   const opacity = () => menu.locator('.menu-highlight').evaluate((el) => getComputedStyle(el).opacity)
   const leave = async () => {
@@ -89,10 +89,33 @@ try {
       return [s.catalogSearches, s.sourceMemory]
     })
   const before = await snapshot()
-  for (const title of ['查看歌手 · 夏至', '查看专辑 · 星空来信']) {
+  const albumTitle = '查看专辑 · ' + t.album
+  const checkAlbum = async (row) => {
+    const album = row.getByRole('button', { name: albumTitle, exact: true })
+    assert.equal(await album.getAttribute('data-tip'), albumTitle)
+    assert.equal(await album.textContent(), t.album)
+    // An overflowing inline button can be replaced in its entirety by the row's ellipsis.
+    const layout = await album.evaluate((el) => {
+      const artist = el.parentElement.querySelector('.credit')
+      const box = el.getBoundingClientRect()
+      const prefix = document.createRange()
+      prefix.setStart(el.firstChild, 0)
+      prefix.setEnd(el.firstChild, 4)
+      const visible = prefix.getBoundingClientRect()
+      return {
+        artistFits: artist.scrollWidth <= artist.clientWidth,
+        inside: box.right <= el.parentElement.getBoundingClientRect().right + 1,
+        prefix: visible.width > 0 && visible.left >= box.left - 1 && visible.right <= box.right + 1,
+        truncated: el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis'
+      }
+    })
+    assert.deepEqual(layout, { artistFits: true, inside: true, prefix: true, truncated: true })
+  }
+  for (const title of ['查看歌手 · 夏至', albumTitle]) {
     assert.equal(await $('footer .openSong .credit').count(), 0)
-    assert.equal(await $('footer .openSong .song span').innerText(), '夏至 · 星空来信')
+    assert.equal(await $('footer .openSong .song span').innerText(), '夏至 · ' + t.album)
     await $('footer .open-cover').click()
+    await checkAlbum($('.album-meta'))
     const more = $('.album-meta .track-more')
     await more.click()
     await menu.waitFor()
@@ -114,6 +137,10 @@ try {
     assert.equal(await input.inputValue(), '未提交的歌词搜索')
     assert.deepEqual(await snapshot(), before)
   }
+  const win = await app.browserWindow(w)
+  await win.evaluate((win) => win.setContentSize(865, 650))
+  await $('footer .cover-trigger').click()
+  await checkAlbum($('.browse-meta'))
   assert.deepEqual(errors, [])
   console.log('Pointer and keyboard menus, static footer and independent player credits passed')
 } catch (e) {
