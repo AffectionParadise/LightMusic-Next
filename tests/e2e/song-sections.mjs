@@ -135,7 +135,7 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
   await inspect(w, 'sections-immersive')
   await set({ immersiveCover: false })
   await w.locator('main:not([data-immersive]) footer.sidecontrols').waitFor()
-  await click('Back')
+  await click('返回')
   const open = app.waitForEvent('window')
   await send({ type: 'mini' })
   const mini = await open

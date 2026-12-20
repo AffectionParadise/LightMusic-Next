@@ -27,6 +27,7 @@ import {
 import { fontFamily, lyricFamily } from '../../shared/fonts'
 import { useInsertionEffect, useEffect, useMemo, useState, useRef, type ReactNode, type CSSProperties } from 'react'
 import { Icon, PlaybackToggleIcon } from './ui/Controls'
+import { iconHint } from './ui/Tooltip'
 import { privateMode } from '../../shared/playHistory'
 import { useMotion } from './lib/useMotion'
 import { useInputModality, useScrollMotion } from './lib/Interactions'
@@ -1049,7 +1050,7 @@ export function App() {
           <button
             className="collapse"
             onClick={() => expand(false)}
-            aria-label={onGuideTrack ? cn('返回曲库', 'Back') : 'Back'}
+            {...iconHint(cn(onGuideTrack ? '返回曲库' : '返回', 'Back'))}
             onTransitionRun={trackReturnMotion}
             onTransitionCancel={trackReturnMotion}
             onTransitionEnd={trackReturnMotion}

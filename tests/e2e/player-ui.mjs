@@ -216,7 +216,7 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
       )
     })
   )
-  await click('Back')
+  await click('返回')
   await click('新建歌单')
   await w.getByLabel('歌单名称').fill('城市夜行')
   await frame('playlist-create')

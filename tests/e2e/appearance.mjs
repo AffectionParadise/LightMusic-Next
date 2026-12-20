@@ -516,7 +516,7 @@ try {
     await w.keyboard.press('Escape')
     await w.keyboard.press('Escape')
     await w.locator('.playpage').waitFor()
-    await click('Back')
+    await click('返回')
     await w.locator('.library-wrap:not([hidden])').waitFor()
     await click('选歌')
     await wall.waitFor()

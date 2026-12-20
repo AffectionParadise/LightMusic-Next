@@ -138,7 +138,7 @@ try {
   await w.getByRole('menuitem', { name: '重试下载', exact: true }).click()
   await w.locator('.popup-menu .track-download[aria-busy="true"]:disabled').waitFor({ timeout: 5000 })
   await w.keyboard.press('Escape')
-  await w.getByRole('button', { name: 'Back', exact: true }).click()
+  await w.getByRole('button', { name: '返回', exact: true }).click()
   await w.locator('.dock-card .track-more').click()
   await w.locator('.popup-menu .track-download[aria-busy="true"]:disabled').waitFor()
   await app.evaluate(() => globalThis.finishDownload())

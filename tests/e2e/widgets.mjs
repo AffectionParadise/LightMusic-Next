@@ -217,7 +217,7 @@ export async function testWidgets({ w, app, send, read, snap, click }) {
   await queue.waitFor({ state: 'hidden' })
   assert.ok(await $('.playpage').isVisible())
   assert.equal((await read()).session, state.session)
-  await click('Back')
+  await click('返回')
   console.log(
     'PASS queue search, multi-select, reorder by keyboard and drag, deduplication, undo and navigation'
   )

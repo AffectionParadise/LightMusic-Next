@@ -151,7 +151,7 @@ try {
   await w.locator('.style-item [data-style]').click()
   await settings({ style: 'normal' })
   assert.deepEqual((await read()).styleRecent, ['normal', id])
-  await click('Back')
+  await click('返回')
   const created = app.waitForEvent('window')
   await send({ type: 'mini' })
   const mini = await created
