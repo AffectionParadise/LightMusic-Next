@@ -67,7 +67,7 @@ jobs:
       - name: Build full player
         # Git Bash's tar treats D:/... as a remote archive. Use the native
         # Windows PATH when compiling the bundled visualizers.
-        shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
+        shell: ${{ matrix.os == 'windows-latest' && 'pwsh' || 'bash' }}
         run: npm run build
       - name: Prepare isolated test launcher
         id: build
