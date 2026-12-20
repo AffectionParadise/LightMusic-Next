@@ -9,10 +9,10 @@ import { mvBinding } from '../../media/mvBinding'
 import { enrich, fileHash, numeric, recording } from './records'
 
 function collectionSong(t: Row): Local[] {
-  if (Number(t.shield)) return []
+  if ((t.shield != null && Number(t.shield) !== 0) || Number(t.is_publish) === 0) return []
   const hash = fileHash(t.hash),
     mix = numeric(t.mixsongid)
-  if (!hash || !mix) return []
+  if (!mix || (!hash && t.hash)) return []
   const authors = kugouAuthors(t.singerinfo || t.authors)
   const title = clean(t.name)
   const [prefix, ...parts] = title.split(' - ')
@@ -72,11 +72,23 @@ export async function globalPage(id: string, page: number, signal: AbortSignal) 
     throw Error('schema order')
   if (raw.length > 30 || raw.some((row, i) => row.sort != null && Number(row.sort) !== offset + i))
     throw Error('schema order')
-  const result = tracks(raw, collectionSong)
+  // A missing hash can only be repaired using the same published mix,
+  // album and duration. A shielded row never enters the lookup batch.
+  const positions = new Map<Local, number>()
+  let position = offset
+  const result = tracks(raw, (row) => {
+    const songs = collectionSong(row)
+    position++
+    for (const t of songs) positions.set(t, position)
+    return songs
+  })
   await enrich(result.songs, signal)
+  result.songs = result.songs.filter((song) => fileHash(song.remote?.hash))
+  const visible = new Set(result.songs.map((song) => positions.get(song)))
+  const unavailablePositions = raw.map((_, i) => offset + i + 1).filter((n) => !visible.has(n))
   return {
     ...playlistPage(result, page, data.count, raw.length),
-    kg: { unavailable: raw.length - result.songs.length }
+    kg: { unavailable: unavailablePositions.length, unavailablePositions }
   }
 }
 

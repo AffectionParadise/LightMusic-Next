@@ -84,8 +84,8 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           )}
           <small>
             {cn(
-              '在歌曲菜单中查看曲谱资料，仅提供目录。',
-              'Open the song menu for score details. Catalogue only.'
+              '点击歌名旁的曲谱按钮查看版本，部分曲谱可预览片段。',
+              'Use the score button by the song title to view editions and available excerpts.'
             )}
           </small>
         </>
@@ -166,11 +166,57 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         </>
       )}
       {!!data?.unavailable && (
-        <span role="status">
+        <div role="status">
           {en
             ? data.unavailable + ' unavailable entries in the loaded pages'
-            : '已加载的歌单中有 ' + data.unavailable + ' 个位置暂不可用'}
+            : (kind === 'rankId' ? '已加载的榜单中有 ' : '已加载的歌单中有 ') +
+              data.unavailable +
+              ' 个位置暂不可用'}
+          {!!data.unavailablePositions?.length && (
+            <details>
+              <summary>
+                {cn(kind === 'rankId' ? '查看原榜位' : '查看原歌单序号', 'Show original positions')}
+              </summary>
+              <p>{data.unavailablePositions.join(en ? ', ' : '、')}</p>
+            </details>
+          )}
+        </div>
+      )}
+      {(data?.special === 'salesDay' || data?.special === 'salesAll') && (
+        <>
+          {button('rankId', '67149', cn('数字专辑日榜', 'Daily album sales'), data.special === 'salesDay')}
+          {button(
+            'kgChartsId',
+            'salesAll',
+            cn('数字专辑总榜', 'All-time album sales'),
+            data.special === 'salesAll'
+          )}
+        </>
+      )}
+      {data?.special === 'uni' && (
+        <span>
+          {cn('由你榜公开前 10 名，不含浪潮榜', 'Public top 10 from UNI Chart. Wave Chart is unavailable.')}
         </span>
+      )}
+      {data?.special === 'ai' && (
+        <span>{cn('AI 音乐榜公开前 20 名', 'Public top 20 from the AI music chart')}</span>
+      )}
+      {data?.excerpt && (
+        <div>
+          <strong>
+            {data.special === 'ringtones'
+              ? cn('铃声榜摘要', 'Ringtone highlights')
+              : cn('实体商品榜摘要', 'Merchandise highlights')}
+          </strong>
+          <span>{cn(' · 仅展示来源公开的名称', ' · Public listings only')}</span>
+          <ol>
+            {data.excerpt.map((t) => (
+              <li key={t.rank} value={t.rank}>
+                {[t.name, t.by].filter(Boolean).join(' · ')}
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
       {index && (
         <>

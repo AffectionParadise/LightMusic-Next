@@ -1,0 +1,59 @@
+.kg-score-chords {
+  margin: 0 12px 12px;
+  font-size: 13px;
+}
+.kg-score-chords summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.kg-score-chords div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.kg-score-chords span {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--hover);
+  overflow-wrap: anywhere;
+}
+.kg-score-summary {
+  padding: 8px;
+  text-align: center;
+  font-size: 13px;
+}
+.kg-score-paper {
+  width: 620px;
+  margin: auto;
+  background: white;
+  color: black;
+  color-scheme: light;
+}
+.kg-score-paper svg {
+  display: block;
+  background: white;
+}
+.song-tools .kg-score-controls {
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+.kg-score-controls select {
+  max-width: min(100%, 14em);
+  text-overflow: ellipsis;
+}
+.kg-score-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.kg-score-controls small {
+  color: var(--muted);
+}
+.song-tools .tool-row[aria-disabled='true'] > small {
+  max-width: 32%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

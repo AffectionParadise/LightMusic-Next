@@ -409,7 +409,14 @@ function Station({
     const merged: Result = {
       ...current,
       kg: r.kg?.unavailable
-        ? { ...current.kg, unavailable: (current.kg?.unavailable || 0) + r.kg.unavailable }
+        ? {
+            ...current.kg,
+            unavailable: (current.kg?.unavailable || 0) + r.kg.unavailable,
+            unavailablePositions: [
+              ...(current.kg?.unavailablePositions || []),
+              ...(r.kg.unavailablePositions || [])
+            ]
+          }
         : current.kg,
       ncGap: r.ncGap ? {
         positions: [...(current.ncGap?.positions || []), ...r.ncGap.positions],
@@ -1590,6 +1597,7 @@ function Station({
           !songsVisible?.length &&
           !cards.length &&
           !result.author?.local &&
+          !result.kg?.excerpt?.length &&
           !result.notes?.some(matches) &&
           !result.photos?.length &&
           (result.kind === 'saved' && !filter ? (
@@ -1741,6 +1749,16 @@ function Station({
                   current={playingId === t.id} selected={selected.includes(i)} liked={favorites.has(t.id)}
                   play={() => play(i)} external={!playable(t.id)}
                   page={result}
+                  queueStatus={result?.kind === 'kgSheetsId' && supportsSheets(t) && (
+                    <button
+                      className="kg-open-score"
+                      aria-label={cn('查看曲谱 · ', 'Sheet music · ') + t.title}
+                      data-tip={cn('查看曲谱', 'Sheet music')}
+                      onClick={() => open('sheets:' + result.term.split('_')[1] + ':' + t.id)}
+                    >
+                      <Icon name="sheetMusic" size={16} />
+                    </button>
+                  )}
                   navigate={target => void load(target.kind, target.term, 1, target.name, true, target.source)}
                   more={(x, y) => rowMenu(i, x, y)}
                 >

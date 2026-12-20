@@ -1,6 +1,6 @@
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
-import { useState, useRef, useEffect } from 'react'
+import { Fragment, useState, useRef, useEffect } from 'react'
 import { Icon } from '../../ui/Controls'
 import { ArrowLeft, ChevronRight, Play, X, ZoomIn, ZoomOut, ExternalLink, RefreshCw } from 'lucide-react'
 import { api } from '../../audio/audio'
@@ -8,11 +8,13 @@ import { Btn, type Send } from '../../App'
 import type { Track } from '../../../../shared/model'
 import { channels, firstParty } from '../../../../shared/sources'
 import { type Sheet } from '../../../../shared/sheets'
+import { instrumentName, KugouScore, ScoreChords } from './KugouScore'
 import { Comments, type OpenAuthor } from '../comments/Comments'
 import { useDialogFocus } from '../../ui/Popups'
 import '../player/tools.css'
 
 type Props = {
+  scoreInstrument?: number
   onAuthor: OpenAuthor
   pageSize: number
   track: Track
@@ -29,7 +31,7 @@ export function TrackTools(props: Props) {
     )
   return <Browser {...props} />
 }
-function Browser({ track, en, tool, close, send }: Props) {
+function Browser({ track, en, tool, close, send, scoreInstrument = 0 }: Props) {
   const dialog = useDialogFocus<HTMLElement>(tool)
   const cn = (a: string, b: string) => (en ? b : a)
   const [loading, busy] = useState(true),
@@ -37,6 +39,12 @@ function Browser({ track, en, tool, close, send }: Props) {
     [revision, retry] = useState(0)
   const [rows, list] = useState<Sheet[]>([]),
     [selected, select] = useState<Sheet>()
+  const [xml, setXml] = useState(''),
+    [level, setLevel] = useState(''),
+    [instrument, setInstrument] = useState(scoreInstrument),
+    [clipsOnly, setClipsOnly] = useState(false)
+  const catalogue = useRef('')
+  const lastScore = useRef('')
   const [images, preview] = useState<string[]>([]),
     [index, page] = useState(0),
     [zoom, scale] = useState(1)
@@ -49,6 +57,8 @@ function Browser({ track, en, tool, close, send }: Props) {
   const generation = useRef(0)
   const scoreView = useRef<HTMLDivElement>(null)
   const video = tool === 'mv'
+  const kugou = !video && track.source === 'KG'
+  const levelName = (n: number) => cn('级别 ', 'Level ') + n
   const query = [track.title, track.artist].filter(Boolean).join(' ').slice(0, 200)
   useEffect(() => {
     let alive = true
@@ -57,6 +67,7 @@ function Browser({ track, en, tool, close, send }: Props) {
     busy(true)
     fail(false)
     async function load() {
+      if (kugou && !selected && catalogue.current === track.id) return
       if (video) {
         const data = await api.discover('mv', query, 1, source, false, { tool: true })
         if (alive) {
@@ -66,10 +77,15 @@ function Browser({ track, en, tool, close, send }: Props) {
           setMore(data.more !== false && !!data.songs.length)
         }
       } else {
-        const data = await api.sheets(track.id, selected?.id)
+        const data = await api.sheets(track.id, selected ? level || selected.id : undefined)
         if (alive) {
-          if (!selected) list(data.rows)
-          else preview(data.images)
+          if (!selected) {
+            catalogue.current = track.id
+            list(data.rows)
+          } else {
+            setXml(data.musicXml || '')
+            preview(data.images)
+          }
         }
       }
     }
@@ -84,7 +100,15 @@ function Browser({ track, en, tool, close, send }: Props) {
       alive = false
       generation.current++
     }
-  }, [track.id, query, video, source, selected, revision])
+  }, [track.id, query, video, source, selected, level, revision, kugou])
+  useEffect(() => {
+    if (!kugou || loading) return
+    if (selected) dialog.current?.querySelector<HTMLElement>('.kg-score')?.focus()
+    else if (lastScore.current) {
+      dialog.current?.querySelector<HTMLElement>('[data-score="' + lastScore.current + '"]')?.focus()
+      lastScore.current = ''
+    }
+  }, [selected, loading, kugou])
   async function moreVideos() {
     const key = generation.current
     const data = await api.discover('mv', query, number + 1, source, false, { tool: true })
@@ -108,7 +132,7 @@ function Browser({ track, en, tool, close, send }: Props) {
         if (selected) select(undefined)
         else close()
       }
-      if (!selected) return
+      if (!selected || kugou) return
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
         const n = Math.max(0, Math.min(images.length - 1, index + (e.key === 'ArrowLeft' ? -1 : 1)))
@@ -121,12 +145,25 @@ function Browser({ track, en, tool, close, send }: Props) {
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
-  }, [selected, close, images.length, index])
-  const filtered = rows.filter((t) =>
-    [t.name, t.version, t.key, t.chords, t.difficulty, t.credit]
-      .join(' ')
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase())
+  }, [selected, close, images.length, index, kugou])
+  const filtered = rows.filter(
+    (t) =>
+      (!instrument || t.instrument === instrument) &&
+      (!clipsOnly || !!t.levels?.length) &&
+      [
+        t.name,
+        t.version,
+        t.key,
+        t.chords,
+        t.difficulty,
+        t.credit,
+        t.instrument && instrumentName(t.instrument, en),
+        t.chordSets?.basic.join(' '),
+        t.chordSets?.advanced.join(' ')
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase())
   )
   const next = (n: number) => {
     page(n)
@@ -190,6 +227,56 @@ function Browser({ track, en, tool, close, send }: Props) {
             )
           )}
         </div>
+        {kugou && rows.length > 0 && (
+          <div className="row kg-score-controls">
+            {!selected ? (
+              <>
+                <select
+                  aria-label={cn('曲谱乐器', 'Score instrument')}
+                  value={instrument}
+                  onChange={(e) => setInstrument(Number(e.target.value))}
+                >
+                  {[0, 1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>
+                      {instrumentName(n, en)}
+                    </option>
+                  ))}
+                </select>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={clipsOnly}
+                    onChange={(e) => setClipsOnly(e.target.checked)}
+                  />
+                  {cn('仅可预览', 'With preview')}
+                </label>
+              </>
+            ) : (
+              <>
+                <strong>{selected.instrument && instrumentName(selected.instrument, en)}</strong>
+                <select
+                  aria-label={cn('预览级别', 'Preview level')}
+                  value={level}
+                  onChange={(e) => {
+                    setXml('')
+                    busy(true)
+                    setLevel(e.target.value)
+                  }}
+                >
+                  {selected.levels?.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {levelName(l.level)}
+                    </option>
+                  ))}
+                </select>
+                <small>
+                  {cn('公开片段 · 按 MusicXML 排版', 'Public excerpt · MusicXML')}
+                  {selected.instrument === 4 && cn('（五线谱）', ' (staff notation)')}
+                </small>
+              </>
+            )}
+          </div>
+        )}
         <div className="body" key={selected?.id || source}>
           {loading ? (
             <p role="status">{cn('正在加载…', 'Loading…')}</p>
@@ -231,7 +318,9 @@ function Browser({ track, en, tool, close, send }: Props) {
               <p>{cn('没有匹配的视频', 'No videos found')}</p>
             )
           ) : selected ? (
-            images.length ? (
+            xml ? (
+              <KugouScore xml={xml} en={en} zoom={zoom} />
+            ) : images.length ? (
               <div
                 className="score-view"
                 ref={scoreView}
@@ -261,34 +350,51 @@ function Browser({ track, en, tool, close, send }: Props) {
             )
           ) : filtered.length ? (
             filtered.map((t) => (
-              <button
-                className="tool-row"
-                key={t.id}
-                aria-disabled={t.catalogueOnly}
-                onClick={() => {
-                  if (t.catalogueOnly) return
-                  next(0)
-                  preview([])
-                  busy(true)
-                  select(t)
-                }}
-              >
-                {t.cover ? <img src={t.cover} alt="" loading="lazy" /> : <Icon name="sheetMusic" />}
-                <span>
-                  <strong>{t.name}</strong>
-                  <small>
-                    {[t.version, t.difficulty, t.key, t.chords, t.bpm ? t.bpm + ' BPM' : '', t.credit]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                </span>
-                {t.pages > 0 && <small>{t.pages + cn(' 页', ' pages')}</small>}
-                {t.catalogueOnly ? (
-                  <small>{cn('仅曲谱资料，暂无公开预览', 'Details only, no public preview')}</small>
-                ) : (
-                  <ChevronRight />
-                )}
-              </button>
+              <Fragment key={t.id}>
+                <button
+                  className="tool-row"
+                  data-score={kugou ? t.id : undefined}
+                  aria-disabled={t.catalogueOnly}
+                  onClick={() => {
+                    if (t.catalogueOnly) return
+                    lastScore.current = t.id
+                    setLevel(t.levels?.length ? t.id : '')
+                    setXml('')
+                    next(0)
+                    preview([])
+                    busy(true)
+                    select(t)
+                  }}
+                >
+                  {t.cover ? <img src={t.cover} alt="" loading="lazy" /> : <Icon name="sheetMusic" />}
+                  <span>
+                    <strong>
+                      {t.instrument ? instrumentName(t.instrument, en) + ' · ' : ''}
+                      {t.name}
+                    </strong>
+                    <small>
+                      {[
+                        t.version,
+                        kugou && t.difficulty ? levelName(Number(t.difficulty)) : t.difficulty,
+                        t.key,
+                        t.chords,
+                        t.bpm ? t.bpm + ' BPM' : '',
+                        t.credit
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  </span>
+                  {t.pages > 0 && <small>{t.pages + cn(' 页', ' pages')}</small>}
+                  {!!t.levels?.length && <small>{cn('预览片段', 'Preview excerpt')}</small>}
+                  {t.catalogueOnly ? (
+                    <small>{cn('仅曲谱资料，暂无公开预览', 'Details only, no public preview')}</small>
+                  ) : (
+                    <ChevronRight />
+                  )}
+                </button>
+                {t.chordSets && <ScoreChords sets={t.chordSets} en={en} />}
+              </Fragment>
             ))
           ) : (
             <p>{cn('没有匹配的曲谱', 'No sheet music found')}</p>
@@ -306,9 +412,9 @@ function Browser({ track, en, tool, close, send }: Props) {
                 </small>
               )}
             </>
-          ) : selected && images.length > 0 && !loading ? (
+          ) : selected && (xml || images.length > 0) && !loading ? (
             <>
-              {index + 1} / {images.length}
+              {xml ? zoom * 100 + '%' : (index + 1) + ' / ' + images.length}
               <Btn title={cn('缩小', 'Zoom out')} disabled={zoom <= 0.5} click={() => scale(zoom - 0.25)}>
                 <ZoomOut />
               </Btn>

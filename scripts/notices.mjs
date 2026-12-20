@@ -33,6 +33,7 @@ const roots = [
   'hls.js',
   'jassub',
   'opencc-js',
+  'opensheetmusicdisplay',
   'pinyin-pro',
   'wanakana',
   'zod',

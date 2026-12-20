@@ -59,6 +59,8 @@ try {
   await panel.getByText(/位置暂不可用/).waitFor()
   await w.locator('.catalogue-scroll').evaluate((el) => (el.scrollTop = el.scrollHeight))
   await panel.getByText(/6 个位置暂不可用/).waitFor()
+  await panel.getByText('查看原歌单序号').click()
+  await panel.getByText('8、10、25、26、40、45').waitFor()
   assert.equal(await rows.count(), 41)
   console.log('PASS playlist', await rows.count())
   step = 'chart'
@@ -76,13 +78,112 @@ try {
   await button('曲谱目录').click()
   await ready()
   await rows.first().waitFor()
+  step = 'guitar excerpt'
+  const trigger = rows.first().locator('.kg-open-score')
+  await trigger.click()
+  const dialog = w.getByRole('dialog', { name: '曲谱' })
+  const select = dialog.getByLabel('曲谱乐器')
+  await select.waitFor()
+  assert.equal(await select.inputValue(), '1')
+  await dialog.getByLabel('仅可预览').check()
+  const excerpt = dialog.locator('.tool-row').first()
+  await excerpt.click()
+  const paper = dialog.locator('.kg-score-paper')
+  async function rendered() {
+    await paper.waitFor({ state: 'visible' })
+    const count = await paper.locator('svg path').count()
+    assert.ok(count > 40)
+    assert.match(await dialog.locator('.kg-score-summary').innerText(), /[1-9]\d* 小节/)
+    assert.equal(await paper.locator('script, iframe, image, foreignObject').count(), 0)
+    return count
+  }
+  console.log('PASS guitar SVG paths', await rendered())
+  await dialog.getByRole('button', { name: '放大', exact: true }).click()
+  assert.equal(await paper.evaluate((el) => el.style.zoom), '1.25')
+  step = 'change score level'
+  const levels = dialog.getByLabel('预览级别')
+  assert.ok((await levels.locator('option').count()) > 1)
+  const initial = await levels.inputValue()
+  const original = await paper.elementHandle()
+  const otherLevel = await levels
+    .locator('option')
+    .evaluateAll((options, value) => options.find((el) => el.value !== value).value, initial)
+  await levels.selectOption(otherLevel)
+  await w.waitForFunction((el) => !el.isConnected, original)
+  assert.notEqual(await levels.inputValue(), initial)
+  console.log('PASS second level paths', await rendered())
+  await w.keyboard.press('Escape')
+  await excerpt.waitFor()
+  assert.ok(await excerpt.evaluate((e) => document.activeElement === e))
+  for (const n of ['3', '4']) {
+    step = 'instrument ' + n
+    await select.selectOption(n)
+    await excerpt.click()
+    console.log('PASS instrument', n, 'paths', await rendered())
+    await dialog.getByRole('button', { name: '返回曲谱列表' }).click()
+    await excerpt.waitFor()
+  }
+  await select.selectOption('2')
+  await dialog.getByText('没有匹配的曲谱').waitFor()
+  await dialog.getByLabel('仅可预览').uncheck()
+  await dialog.getByText('仅曲谱资料，暂无公开预览').first().waitFor()
+  await dialog.getByText('查看和弦', { exact: true }).first().click()
+  await dialog.getByText('基础版', { exact: true }).first().waitFor()
+  await dialog.getByText('进阶版', { exact: true }).first().waitFor()
+  assert.ok((await dialog.locator('.kg-score-chords[open] span').count()) > 0)
+  await w.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  step = 'score recommendations'
   await panel.getByLabel('乐器').selectOption('3')
   await ready()
+  await trigger.click()
+  await select.waitFor()
+  assert.equal(await select.inputValue(), '3')
+  step = 'English score controls'
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day' } }))
+  const english = w.getByRole('dialog', { name: 'Sheet music' })
+  await english.getByLabel('With preview').check()
+  await english.locator('.tool-row').first().click()
+  await english.locator('.kg-score-paper svg').first().waitFor()
+  await english.getByLabel('Preview level').waitFor()
+  await english.getByRole('button', { name: 'Back to scores' }).click()
+  await english.getByLabel('Score instrument').waitFor()
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'zh' } }))
+  await select.waitFor()
+  await w.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
   await button('推荐曲谱').click()
   await ready()
   await rows.first().waitFor()
   await panel.getByLabel('曲谱风格').waitFor()
   console.log('PASS scores', await rows.count())
+  for (let i = 0; i < 3; i++) {
+    await w.locator('.result-back').first().click()
+    await ready()
+  }
+  for (const [name, text] of [
+    ['铃声榜', '铃声榜摘要'],
+    ['畅销实体榜', '实体商品榜摘要']
+  ]) {
+    step = name
+    await w.locator('.catalogue-scroll').evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await cards.filter({ hasText: name }).first().locator('button').first().click()
+    await panel.getByText(text).waitFor()
+    assert.equal(await panel.locator('li').count(), 3)
+    assert.equal(await rows.count(), 0)
+    assert.equal(await w.getByText('没有匹配的内容').count(), 0)
+    await w.locator('.result-back').first().click()
+    await ready()
+  }
+  step = 'album sales'
+  await cards.filter({ hasText: '数字专辑畅销榜' }).first().locator('button').first().click()
+  await button('数字专辑总榜').click()
+  await button('数字专辑日榜').waitFor()
+  await ready()
+  assert.equal(await cards.count(), 20)
+  await cards.first().locator('button').first().click()
+  await rows.first().waitFor()
+  console.log('PASS sales and excerpts')
   for (let i = 0; i < 3; i++) {
     await w.locator('.result-back').first().click()
     await ready()

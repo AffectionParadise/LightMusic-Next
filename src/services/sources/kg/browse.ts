@@ -3,6 +3,7 @@ import { entityPlays } from '../../../shared/playCount'
 import { enrich, kgRows, numeric, recording, tiers, temporary } from './records'
 import { albumPage, globalPage, liteAlbum } from './collections'
 import { collectionId } from '../../catalogue/kgCollections'
+import { specialChart } from './specialCharts'
 import { extraPage, mvSearch, artistSongs, chartInfo, charts } from './explore'
 import { withAlbum, type AlbumFields } from '../../catalogue/collectionInfo'
 import { kugouAuthors } from '../../media/remote'
@@ -103,6 +104,10 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     }
   }
   if (kind === 'rank') return charts(signal)
+  if ((kind === 'rankId' && numeric(term)) || (kind === 'kgChartsId' && term === 'salesAll')) {
+    const result = specialChart(term, page, signal)
+    if (result) return result
+  }
   if (kind === 'kgChartsId' && term === 'recommended')
     return { ...(await charts(signal, true)), more: false }
   let period: string | undefined

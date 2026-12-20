@@ -1,3 +1,15 @@
+.track-name .kg-open-score {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  color: var(--text);
+  border-radius: 6px;
+}
+
+.track-name .kg-open-score:hover {
+  background: var(--hover);
+}
+
 .kg-extras,
 .kg-extras form {
   display: flex;

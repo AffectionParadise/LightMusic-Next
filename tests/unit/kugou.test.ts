@@ -133,8 +133,38 @@ it('keeps shielded positions in pagination and never emits empty tracks', async 
   })
   const d = await discover('playlistId', globalId, 2, sig(), 'KG')
   expect(offsets).toEqual(['30'])
-  expect(d).toMatchObject({ total: 33, more: false, kg: { unavailable: 1 } })
+  expect(d).toMatchObject({ total: 33, more: false, kg: { unavailable: 1, unavailablePositions: [32] } })
   expect(d.songs.map((t) => t.title)).toEqual(['星光', '星光'])
+})
+it('repairs only a missing hash for a published matching mix, album and duration', async () => {
+  const entry = { name: '星光', timelen: 240000, albuminfo: { id: 7 } }
+  const requested: number[] = []
+  vi.stubGlobal('fetch', async (raw: string, init: RequestInit) => {
+    const u = new URL(raw)
+    if (u.pathname.endsWith('get_list_info')) return Response.json({ status: 1, data: [header] })
+    if (u.pathname.endsWith('/kmr/v2/audio')) {
+      requested.push(
+        ...JSON.parse(String(init.body)).data.map((row: { entity_id: number }) => row.entity_id)
+      )
+      return Response.json({ status: 1, data: [detail(1), detail(2), detail(3)] })
+    }
+    return Response.json({
+      status: 1,
+      data: {
+        count: 33,
+        begin_idx: 30,
+        songs: [
+          { ...entry, mixsongid: 1 },
+          { ...entry, mixsongid: 2, shield: 1 },
+          { ...entry, mixsongid: 3, timelen: 45000 }
+        ]
+      }
+    })
+  })
+  const d = await discover('playlistId', globalId, 2, sig(), 'KG')
+  expect(requested).toEqual([1, 3])
+  expect(d.songs.map((t) => t.remote?.hash)).toEqual([hash])
+  expect(d.kg?.unavailablePositions).toEqual([32, 33])
 })
 it.each([{ is_pri: 1 }, { is_publish: 0 }, { is_drop: 1 }, { global_collection_id: globalId + '2' }])(
   'stops at a refused or mismatched public list %o',
@@ -271,6 +301,163 @@ it('accepts only a public sheet for the current mix and never exports file detai
   expect(data.images).toEqual([])
   expect(JSON.stringify(data)).not.toContain('private')
   await expect(sheets(song(), row.opern_id)).rejects.toThrow()
+})
+it('binds public clips to the song, instrument and level without exposing file addresses', async () => {
+  const t = song()
+  const clip = 'https://opern.kugou.com/v1/qupu/musicxml_clip?filename=public_sample&instruments='
+  const valid =
+    '<score-partwise><part-list><score-part id="P1"><part-name>G</part-name></score-part></part-list><part id="P1"><measure><note><rest/></note></measure></part></score-partwise>'
+  let xml =
+    '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">' +
+    valid
+  let hits = 0
+  vi.stubGlobal('fetch', async (raw: string, init: RequestInit) => {
+    const url = new URL(raw)
+    if (url.hostname === 'opern.kugou.com') {
+      expect(init).toMatchObject({ credentials: 'omit', redirect: 'error' })
+      expect(raw).toBe(clip + '3')
+      hits++
+      return new Response(xml, { headers: { 'Content-Type': 'application/octet-stream' } })
+    }
+    const instruments = Number(url.searchParams.get('instruments'))
+    const row = {
+      instruments,
+      mixsongid: 42,
+      opern_id: '42_5_0',
+      opern_name: 'G',
+      status: 1,
+      can_play: 1,
+      privacy: 1,
+      use_level: 2,
+      opern_level_file_encrypt: 'private',
+      basis_chord: ['F:maj', 'F:maj', '<script>', 'https://bad'],
+      forward_chord: ['G7'],
+      pre_download_file: {
+        0: { clip_url: clip + instruments, url: 'private' },
+        1: { clip_url: clip.replace('.com/', '.com.example/') + instruments },
+        2: { clip_url: clip + instruments }
+      }
+    }
+    return Response.json({
+      status: 1,
+      data: {
+        mixsongid: 42,
+        list:
+          instruments < 3
+            ? []
+            : [
+                row,
+                { ...row, opern_id: '42_5_1', instruments: 1 },
+                {
+                  ...row,
+                  opern_id: '42_5_2',
+                  pre_download_file: { 0: { url: clip + instruments }, 1: { clip_url: clip + '1' } }
+                },
+                { ...row, opern_id: '42_5_3', can_play: 0 }
+              ]
+      }
+    })
+  })
+  const result = await sheets(t)
+  expect(result.rows.map((r) => [r.instrument, r.catalogueOnly])).toEqual([
+    [3, false],
+    [3, true],
+    [4, false],
+    [4, true]
+  ])
+  expect(JSON.stringify(result)).not.toMatch(/private|filename|public_sample|https:/)
+  const { id, levels } = result.rows[0]
+  expect(result.rows[0].chordSets).toEqual({ basic: ['F:maj'], advanced: ['G7'] })
+  expect(levels?.map((l) => l.level)).toEqual([0, 2])
+  expect(id).toBe(levels?.[1].id)
+  await expect(sheets(song(), id)).rejects.toThrow('Unknown sheet')
+  await expect(sheets(t, '123')).rejects.toThrow('Unknown sheet')
+  expect(hits).toBe(0)
+  expect((await sheets(t, id)).musicXml).toBe(valid)
+  for (const bad of [
+    '<html>login</html>',
+    '<!DOCTYPE score-partwise [<!ENTITY a "x">]>' + valid,
+    '<?xml-stylesheet href="bad"?>' + valid,
+    valid.replace('<rest/>', '<image src="bad"/>'),
+    valid.replace('<rest/>', '<rest onclick="bad"/>'),
+    valid.replace('<rest/>', '<script/>'),
+    valid.replace('<rest/>', '<foo>'.repeat(70)),
+    valid.replace('<note>', '<note></note>'),
+    'x'.repeat(2 * 1024 * 1024 + 1)
+  ]) {
+    xml = bad
+    await expect(sheets(t, id)).rejects.toThrow()
+  }
+  await sheets(t)
+  await expect(sheets(t, id)).rejects.toThrow('Unknown sheet')
+})
+
+it('preserves chart positions after unpublished or mismatched releases and checks the chart id', async () => {
+  let chart = 195303
+  const entry = (id: number, published = 1) => ({
+    album_audio_id: id,
+    song: { ...detail(id), base: { ...detail(id).base, is_publish: published, songname: '歌' + id } }
+  })
+  vi.stubGlobal('fetch', async () =>
+    Response.json({
+      status: 1,
+      data: {
+        rank_info: { rank_id: chart },
+        total: 34,
+        songlist: [entry(1), entry(2, 0), { ...entry(3), album_audio_id: 30 }, entry(4)]
+      }
+    })
+  )
+  const d = await discover('rankId', '195303', 2, sig(), 'KG')
+  expect(d.songs.map((t) => d.chart?.[t.id]?.rank)).toEqual([31, 34])
+  expect(d.kg?.unavailablePositions).toEqual([32, 33])
+  expect(d.more).toBe(false)
+  chart = 8
+  await expect(discover('rankId', '195303', 2, sig(), 'KG')).rejects.toThrow('schema id')
+})
+
+it('keeps the AI chart in rank order and rejects conflicting audio hashes and IDs', async () => {
+  const entry = (rank: number, id: number) => ({
+    rank,
+    mixsongid: id,
+    kmrInfo: { album_audio_id: id, hash }
+  })
+  const list = [entry(1, 3), entry(2, 2), entry(3, 1), { ...entry(4, 4), mixsongid: 40 }]
+  const state = { homeData: { data: { rank_id: 3, rankData: { list } } } }
+  vi.stubGlobal('fetch', async (raw: string) => {
+    if (new URL(raw).hostname === 'm.kugou.com')
+      return new Response(
+        '<script type="application/json" id="__NEXT_DATA__">' +
+          JSON.stringify({ props: { pageProps: { state } } }) +
+          '</script>'
+      )
+    return Response.json({
+      status: 1,
+      data: [1, 2, 3, 4].map((id) => ({
+        ...detail(id),
+        base: { ...detail(id).base, songname: '歌' + id },
+        audio_info: { hash: id === 2 ? other : hash, timelength: 5000 }
+      }))
+    })
+  })
+  const d = await discover('rankId', '82754', 1, sig(), 'KG')
+  expect(d.songs.map((t) => [t.remote?.id, d.chart?.[t.id]?.rank])).toEqual([
+    ['3', 1],
+    ['1', 3]
+  ])
+  expect(d.more).toBe(false)
+  state.homeData.data.rank_id = 1
+  await expect(discover('rankId', '82754', 1, sig(), 'KG')).rejects.toThrow('schema id')
+})
+it('accepts only the expected album sales callback and never evaluates it', async () => {
+  let body = 'albumRankingCrossDomainOneDay({"status":1,"list":[{"albumid":12,"albumname":"唱片"}]})'
+  vi.stubGlobal('fetch', async () => new Response(body))
+  const d = await discover('rankId', '67149', 1, sig(), 'KG')
+  expect(d.items[0]).toMatchObject({ id: '12', kind: 'album', source: 'KG' })
+  expect(d.songs).toEqual([])
+  await expect(discover('kgChartsId', 'salesAll', 1, sig(), 'KG')).rejects.toThrow('schema')
+  body += ';untrusted()'
+  await expect(discover('rankId', '67149', 1, sig(), 'KG')).rejects.toThrow()
 })
 it.each([
   { status: 0 },

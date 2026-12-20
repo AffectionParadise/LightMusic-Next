@@ -38,12 +38,10 @@ export async function charts(signal: AbortSignal, recommended = false) {
     if (Number(raw.status) !== 1) throw Error('schema')
     list = asRows(obj(raw.data).info)
   }
-  // Jump pages, album sales and ringtones have no song catalogue.
-  const external = new Set([195303, 33911, 67149, 141931, 82754, 44687])
   return tiles(
     'KG',
     'rank',
-    list.filter((t) => !external.has(Number(t.rankid))),
+    list.filter((t) => Number(t.is_publish) !== 0),
     (t) => [numeric(t.rankid), t.rankname, t.update_frequency, t.imgurl || t.banner7url || t.img_cover]
   )
 }

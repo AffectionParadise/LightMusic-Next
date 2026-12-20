@@ -3,6 +3,9 @@ export type Sheet = {
   id: string
   name: string
   catalogueOnly?: boolean
+  instrument?: number
+  levels?: { id: string; level: number }[]
+  chordSets?: { basic: string[]; advanced: string[] }
   cover?: string
   version: string
   difficulty: string
@@ -12,7 +15,7 @@ export type Sheet = {
   pages: number
   credit: string
 }
-export type SheetResult = { rows: Sheet[]; images: string[] }
+export type SheetResult = { rows: Sheet[]; images: string[]; musicXml?: string }
 export const supportsSheets = (t?: Track) =>
   !!t &&
   !t.video &&

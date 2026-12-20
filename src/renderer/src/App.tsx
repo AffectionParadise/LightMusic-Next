@@ -821,7 +821,11 @@ export function App() {
     )
 
   const [tool, ...idParts] = panel.split(':')
-  const toolId = idParts.join(':')
+  const scoreInstrument =
+    tool === 'sheets' && idParts.length === 2 && /^[1-4]$/.test(idParts[0]) && idParts[1].startsWith('KG-')
+      ? Number(idParts[0])
+      : 0
+  const toolId = scoreInstrument ? idParts[1] : idParts.join(':')
   const toolTrack = toolId ? s.tracks[toolId] : t
   const trackActions = (
     <div className="end now-actions" role="group" aria-label={cn('曲目操作', 'Track actions')}>
@@ -1217,7 +1221,8 @@ export function App() {
           <PlaybackToolsPanel timer={panel === 'sleepTimer'} key={t.id} {...shared} time={time} />
         ) : ['sheets', 'mv', 'comments'].includes(tool) && toolTrack ? (
           <TrackTools
-            key={tool + toolTrack.id}
+            key={tool + toolTrack.id + scoreInstrument}
+            scoreInstrument={scoreInstrument}
             pageSize={s.prefs.commentPageSize}
             track={toolTrack}
             onAuthor={(a) => {

@@ -2,6 +2,7 @@ import { createHash, randomInt } from 'node:crypto'
 import { type Sheet, type SheetResult, supportsSheets } from '../../shared/sheets'
 import type { Local } from '../../shared/model'
 import { kgCatalogue } from './kgCatalogue'
+import { chordSets, registerClips, scorePreview } from './kgScorePreview'
 import { get, qqRequest, asRows } from './catalogue'
 import { clean, obj, rowsOf } from '../media/remote'
 const pictures = new Map<string, string>()
@@ -82,12 +83,12 @@ export async function sheets(t: Local, sheet?: string): Promise<SheetResult> {
   if(t.source==='QQ')return qqSheets(t,id,sheet)
   if (t.source === 'KG') {
     if (
-      sheet !== undefined ||
       t.video ||
       t.remote?.kgMixId !== id ||
       !supportsSheets({ ...t, resourceId: id })
     )
       throw Error('Unsupported song')
+    if (sheet !== undefined) return scorePreview(t, id, sheet)
     const signal = AbortSignal.timeout(7500)
     const results = await Promise.allSettled(
       ['1', '2', '3', '4'].map(async (instruments) => {
@@ -97,22 +98,26 @@ export async function sheets(t: Local, sheet?: string): Promise<SheetResult> {
           opern_level: '0'
         })
         if (String(d.mixsongid) !== id || !Array.isArray(d.list)) throw Error('Invalid sheet list')
-        return rowsOf(d.list).slice(0, 50)
+        return { instrument: Number(instruments), list: rowsOf(d.list).slice(0, 50) }
       })
     )
     if (results.every((r) => r.status === 'rejected')) throw Error('Sheet service unavailable')
+    const register = registerClips(t, id)
     const rows: Sheet[] = [],
       seen = new Set<string>()
     for (const result of results) {
       if (result.status === 'rejected') continue
-      for (const row of result.value) {
-        const key = clean(row.opern_id),
+      for (const row of result.value.list) {
+        const instrument = row.instruments == null ? undefined : Number(row.instruments)
+        if (instrument != null && instrument !== result.value.instrument) continue
+        const opern = clean(row.opern_id),
+          key = (instrument || 0) + ':' + opern,
           name = clean(row.opern_name)
         if (
           !name ||
           seen.has(key) ||
-          !/^\d{1,16}_\d{1,8}_\d{1,20}$/.test(key) ||
-          !key.startsWith(id + '_') ||
+          !/^\d{1,16}_\d{1,8}_\d{1,20}$/.test(opern) ||
+          !opern.startsWith(id + '_') ||
           String(row.mixsongid) !== id ||
           Number(row.status) !== 1 ||
           Number(row.can_play) !== 1 ||
@@ -121,13 +126,18 @@ export async function sheets(t: Local, sheet?: string): Promise<SheetResult> {
           continue
         seen.add(key)
         const info = obj(row.opern_file_info)
+        const levels = register(row.pre_download_file, instrument || 0)
+        const preferred = levels.find((l) => l.level === Number(row.use_level)) || levels[0]
         rows.push({
-          id: key,
+          id: preferred?.id || key,
           name,
-          catalogueOnly: true,
+          instrument,
+          levels,
+          catalogueOnly: !preferred,
+          chordSets: chordSets(row),
           credit: clean(row.opern_author),
-          version: clean(row.opern_draw_type_name),
-          difficulty: clean(row.opern_level),
+          version: [row.opern_type_name, row.opern_draw_type_name].map(clean).filter(Boolean).join(' · '),
+          difficulty: /^[012]$/.test(String(row.opern_level)) ? String(row.opern_level) : '',
           key: clean(row.original_tune || info.original_tune),
           chords: clean(info.extra_beat),
           pages: 0,
