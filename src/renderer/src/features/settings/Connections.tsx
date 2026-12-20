@@ -37,7 +37,6 @@ import {
   type ServiceState,
   type Endpoint
 } from '../../../../shared/connections'
-import { nativeLyrics } from '../../../../shared/effectProfiles'
 import type { Shared } from '../../App'
 import type { SettingSection } from './SettingsPanel'
 import { Reveal } from '../../ui/Disclosure'
@@ -737,8 +736,8 @@ function Output({ m }: { m: Model }) {
         ],
         c.layout === 'folia'
           ? tr(
-              '跟随播放页的 Folia 样式与参数。普通、Lyricify 律动或无时间轴歌词使用单行。',
-              'Uses the player’s Folia style and tuning. Falls back to one line for regular lyrics, Lyricify Motion or untimed lyrics.'
+              '跟随播放页的 Folia 样式与参数。普通样式或无时间轴时使用单行。',
+              'Uses the player’s Folia style and tuning. Falls back to one line for normal or untimed lyrics.'
             )
           : undefined
       )}
@@ -1060,7 +1059,7 @@ export function connectionSections(
   model: ReturnType<typeof useConnections>
 ): SettingSection[] {
   const tr: Tr = (a, b) => (en ? b : a)
-  const m = { ...model, tr, en, normal: nativeLyrics(s.prefs.style) }
+  const m = { ...model, tr, en, normal: s.prefs.style === 'normal' }
   return [
     {
       title: tr('直播输出', 'Broadcast'),

@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url'
 import { extname, join } from 'node:path'
 import { active, type State } from '../../shared/model'
 import type { ConnectionOptions, Endpoint, ServiceState } from '../../shared/connections'
-import { nativeLyrics } from '../../shared/effectProfiles'
 import { currentLine, lineEnd, timeline, type Line } from '../../core/lyrics'
 import { StageInput, type StageSong } from './stage'
 import page from './overlay.html?raw'
@@ -56,7 +55,7 @@ export function lyricSnapshot(song: StageSong, offset: number, config: Connectio
 function stageConfig(song: StageSong, c: ConnectionOptions, s: State) {
   const p = s.prefs
   const mode = p.style
-  const folia = c.layout === 'folia' && !nativeLyrics(mode) && song.lines.some((l) => l.time >= 0)
+  const folia = c.layout === 'folia' && mode !== 'normal' && song.lines.some((l) => l.time >= 0)
   const sub = (l: Line) =>
     c.secondary === 'translation' ? l.sub : c.secondary === 'roman' ? l.roman : undefined
   const track = c.secondary === 'roman' ? 'romanization' : 'translation'

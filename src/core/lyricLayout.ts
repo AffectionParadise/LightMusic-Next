@@ -40,35 +40,12 @@ function fragments(word: PaintedWord, width: number, measure: Measure, next?: nu
     return { ...word, text, fragment: { from, to: accumulated / total, next } }
   })
 }
-// The mobile motion treats syllables of one Latin word as one visual unit.
-// Preserve the original sub-clocks for the highlight, including pauses.
-const latinEnd = /[\p{Script=Latin}\p{M}'’]$/u
-const latinStart = /^[\p{Script=Latin}'’]/u
-function sameLatinWord(prev: Word, next: Word) {
-  return (
-    latinEnd.test(prev.text) &&
-    latinStart.test(next.text) &&
-    next.startTime >= prev.startTime &&
-    next.startTime - prev.endTime < 0.25 &&
-    next.endTime >= prev.endTime
-  )
-}
-export function paintWords(
-  words: Word[],
-  width: number,
-  measure: Measure,
-  joinLatin = false
-): PaintedWord[] {
+export function paintWords(words: Word[], width: number, measure: Measure): PaintedWord[] {
   const result: PaintedWord[] = []
   for (let i = 0; i < words.length;) {
     const first = words[i]
     let end = i + 1
-    while (end < words.length) {
-      const prev = words[end - 1]
-      const next = words[end]
-      if (!connected(prev.text, next.text) && !(joinLatin && sameLatinWord(prev, next))) break
-      end++
-    }
+    while (end < words.length && connected(words[end - 1].text, words[end].text)) end++
     if (end === i + 1) result.push(...fragments(first, width, measure, words[end]?.startTime))
     else {
       const run = words.slice(i, end)

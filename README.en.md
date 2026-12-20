@@ -78,7 +78,7 @@ Images show several builds and themes. The listening report uses simulated data.
 | Explore music | Category search and recommendations across 19 built-in sources. Available sections include charts, playlists, albums, artists, radio, programs, music videos and profiles |
 | Listen and practice | Queue management, gapless playback or crossfade, independent pitch and speed, EQ presets, lyric loops and A–B practice |
 | Read along | Word highlighting, glow and lift, spring scrolling, duet and backing parts, translations, romanization, Japanese readings and dual subtitles |
-| Personalize | Regular lyrics, Lyricify Motion, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
+| Personalize | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
 | Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, task filters, retries and local playback |
 | Listen elsewhere | Desktop lyrics, mini player, tray controls, public podcasts, Jellyfin and system media controls |
 | Listening report | Compare periods, explore daily to yearly patterns and replay your top tracks, all calculated on this device |
@@ -133,7 +133,7 @@ Choose **More actions → Immersive cover** in the standard player to place trac
 
 **Set a sleep timer.** In the current track’s More menu, choose Sleep timer. Set a duration, a local time or a count of completed tracks. You can let the current track finish when time runs out. Click the elapsed time to enter a position in seconds, or click the large artwork to zoom, rotate or save the image.
 
-**Choose a view.** Choose **Lyric options → Lyric style → Lyricify Motion** for staggered scrolling. With word timing enabled, letters rise and swell in sequence on sustained notes. The same menu offers regular lyrics and full-window Folia scenes. Use the sliders icon next to a Folia style to preview its controls, then save the settings or apply the style. Try 52Hz for expanding rings, IronTime for timed sparks or Tune for pixel art. Electron renders the bundled stages locally. Desktop lyrics offer one line, a bilingual layout and a sing-along view with a preview of the following line. Hold `Shift` while dragging for horizontal movement. Unlock a click-through window from the tray or the lyrics menu. [Visualizer credits](third-party/folia/mods/community/sources.json)
+**Choose a view.** The lyrics menu offers regular lyrics and full-window Folia scenes. Use the sliders icon next to a style to preview its controls, then save the settings or apply the style. Try 52Hz for expanding rings, IronTime for timed sparks or Tune for pixel art. Electron renders the bundled stages locally. Desktop lyrics offer one line, a bilingual layout and a sing-along view with a preview of the following line. Hold `Shift` while dragging for horizontal movement. Unlock a click-through window from the tray or the lyrics menu. [Visualizer credits](third-party/folia/mods/community/sources.json)
 
 Open **Main menu → Music Island** for floating lyrics and transport controls. Click the lyrics to open a [landscape card](docs/screenshots/island-card.png), switch to portrait, or enter full-screen focus mode. Press `Esc` to return one step at a time.
 

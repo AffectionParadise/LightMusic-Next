@@ -21,7 +21,7 @@
 | 调整窗口或设置动态壁纸 | [桌面](guides/desktop.md) | 主窗口缩放、托盘、全屏、Folia 和多显示器 |
 | 接入直播、外部播放器或音乐服务器 | [连接与集成](guides/connections.md) | OBS、歌词接口、Stage API、PlayerCap、Now Playing、Navidrome、Jellyfin、Folia 同步和 Discord |
 | 调整软件行为 | [设置速查](guides/settings.md) · [按任务找设置](guides/settings.md#按任务找设置) | [音源管理](guides/lyrics-and-sources.md#lx-自定义音源) · [动画与性能](guides/settings.md#动画与性能) · [运行日志与内存监控](guides/settings.md#运行日志与内存监控) · [开发者与资源检查](guides/settings.md#开发者与资源检查) · [默认按键](../README.md#默认快捷键) · [推荐音效与声学适配](guides/widgets.md#推荐音效与声学适配) · [快捷键与控件](guides/widgets.md#均衡器和输入控件) |
-| 给歌曲加注音、译文或逐字效果 | [歌词读取与格式优先级](guides/lyrics-and-sources.md) · [AMLL 与 Lyricify](guides/lyrics-and-sources.md#amll-与-lyricify) · [Lyricify 律动](guides/lyrics-and-sources.md#lyricify-律动) | [桌面歌词](guides/widgets.md#桌面歌词) · [Folia 参数](../third-party/folia/README.md#按效果调节) · [样式清单](../third-party/folia/README.md#歌词样式一览) · [定时停止与精确输入](guides/playback.md#定时停止与精确输入) |
+| 给歌曲加注音、译文或逐字效果 | [歌词读取与格式优先级](guides/lyrics-and-sources.md) · [AMLL 与 Lyricify](guides/lyrics-and-sources.md#amll-与-lyricify) | [桌面歌词](guides/widgets.md#桌面歌词) · [Folia 参数](../third-party/folia/README.md#按效果调节) · [样式清单](../third-party/folia/README.md#歌词样式一览) · [定时停止与精确输入](guides/playback.md#定时停止与精确输入) |
 | 找字幕格式或转换方案 | [按场景选择格式](guides/lyrics-subtitle-formats.md) | [按后缀和软件名查找](guides/subtitle-format-index.md) · [样本回读](parity/caption-compatibility.md) |
 | 播放时在其他窗口上方看歌词、切歌 | [音乐岛与专注模式](guides/widgets.md#音乐岛) | [迷你模式设置](guides/widgets.md#迷你播放器) · [桌面歌词](guides/widgets.md#桌面歌词) |
 | 在音乐岛控制网易云音乐、QQ 音乐等播放器 | [跟随 Windows 播放器](guides/widgets.md#跟随-windows-播放器) | [任务栏贴靠与恢复](guides/widgets.md#音乐岛) |
@@ -58,7 +58,7 @@
 | 歌曲和 MV | [副歌识别与提前分析](reports/chorus.md) · [原音源下载与本机回放](reports/direct-audio.md) · [歌曲下载与换源复测](reports/download-recovery.md) · [无损偏好下逐源比较播放与下载](reports/download-parity.md) · [Java 取链、在线实播、完整下载与本机回放](reports/resolver-parity.md) · [关联 MV 实测](reports/mv-association-check.md) · [音质核验](reports/quality-verification.md) · [历史取流对照](reports/java-search-media-check.md) · [早期播放抽样](reports/media-playback-check.md) |
 | 公开播客 | [RSS 与 Atom 订阅、单集下载和重启续播实测](reports/podcast-downloads.md) |
 | 外部解析 | [LX 脚本](reports/lx-source-audit.md) · [musicdl 下载及故障恢复](reports/musicdl-download-check.md) |
-| 歌词与回放 | [歌词对照](parity/lyrics-parity.md) · [换行与长音实测](reports/lyricify-motion.md) · [歌词格式缺口与复现样本](reports/lyric-format-audit.md) · [字幕语料](parity/caption-compatibility.md) |
+| 歌词与回放 | [歌词对照](parity/lyrics-parity.md) · [歌词格式缺口与复现样本](reports/lyric-format-audit.md) · [字幕语料](parity/caption-compatibility.md) |
 | 听歌报告 | [统计边界与桌面验证](reports/annual.md) · [使用与隐私](guides/annual.md) |
 | 原始材料 | [各版验收记录](reports/verification.md) · [抽样数据](reports/data/) · [历史数据](reports/history/) · [界面截图](screenshots/) |
 

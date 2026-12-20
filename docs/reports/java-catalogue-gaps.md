@@ -172,7 +172,7 @@ node tests/live/java-feeds.mjs --media
 | 容易误判的范围 | 现有实现或边界 |
 | --- | --- |
 | 动态拼接的接口 | [酷狗 IP 分类](../../src/services/catalogue/taggedKugou.ts)、[5sing 原创、翻唱及伴奏](../../src/services/integrations/fiveSing.ts)、[猫耳社团成员](../../src/services/profiles/extendedProfile.ts)、[咪咕歌手专辑](../../src/services/profiles/profiles.ts)、[汽水歌单](../../src/services/sources/qs/browse.ts)、[喜马拉雅分类榜](../../src/services/catalogue/radioGroups.ts) 均已有入口。不能只搜索完整 URL |
-| 同类入口或新旧站点差异 | [酷我歌单](../../src/services/sources/kw/browse.ts)、[堆糖图集](../../src/services/sources/dt/browse.ts)、[豆瓣、发姐及李志分类](../../src/services/catalogue/taggedOther.ts)、[B 站音频歌单](../../src/services/media/biliAudio.ts) 已有对应路径。HiFiTi、咕咕和音悦台本次未找到足以新增的有效目录证据，未逐条联网验证 |
+| 同类入口或新旧站点差异 | [酷我歌单](../../src/services/sources/kw/directory.ts)、[堆糖图集](../../src/services/sources/dt/browse.ts)、[豆瓣、发姐及李志分类](../../src/services/catalogue/taggedOther.ts)、[B 站音频歌单](../../src/services/media/biliAudio.ts) 已有对应路径。HiFiTi、咕咕和音悦台本次未找到足以新增的有效目录证据，未逐条联网验证 |
 | 导入、播放与界面 | [旧版语义页签](../../src/core/libraryPage.ts)、[背景场景](../../src/core/javaBackground.ts)、队列另存及反选、EQ 预设、FIR、桌面歌词位置、播放诊断、托盘音量和一言均已有实现。不要从[早期差异表](../parity/java-next-comparison.md)直接生成开发清单，结合[后续实测](../parity/java-next-implementation.md)复核 |
 | Java 专属机制与外部条件 | Swing/JCEF 窗体、Java 插件管线、旧升级器、已注释或 `deprecated` 的解析服务不直接移植。仅有目录、试听、失效地址、付费标记或旧任务记录不能证明可取得完整媒体。既有媒体证据见[取链对照](resolver-parity.md)及[下载对照](download-parity.md) |
 

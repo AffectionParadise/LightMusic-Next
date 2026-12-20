@@ -16,8 +16,6 @@ import { GraphicLyrics } from './GraphicLyrics'
 import { CornerDownLeft } from 'lucide-react'
 import { withInterludes, lineEnd, lyricWords, type Line } from '../../../../core/lyrics'
 import { paintWords, paintedProgress, type PaintedWord } from '../../../../core/lyricLayout'
-import { flowCurve, flowDelay, flowDuration, noteMotion, noteRun } from '../../../../core/lyricify'
-import './lyricify.css'
 import { active, timestamp, type State } from '../../../../shared/model'
 import { lyricSources } from '../../../../shared/sources'
 import { api, media } from '../../audio/audio'
@@ -71,20 +69,12 @@ function usePlaybackClock(time: number, playing: boolean, session: number) {
     : time
 }
 
-type TextLineProps = { line: Line; reduce: boolean; typeface?: string; lyricify?: boolean } & (
+type TextLineProps = { line: Line; reduce: boolean; typeface?: string } & (
   | { desktopTime: number; end?: never; fontSize?: never }
   | { end: number; desktopTime?: never; fontSize: number }
 )
 
-export function TextLine({
-  line,
-  desktopTime,
-  end,
-  reduce,
-  fontSize,
-  typeface,
-  lyricify = false
-}: TextLineProps) {
+export function TextLine({ line, desktopTime, end, reduce, fontSize, typeface }: TextLineProps) {
   const now = useContext(LyricClock)
   const clock = desktopTime ?? now
   const desktop = desktopTime !== undefined
@@ -111,8 +101,8 @@ export function TextLine({
     context.font = font
     const measure = (value: string) => context.measureText(value).width
     const parts = timed || end === undefined ? line.words : lyricWords(line, end, measure)
-    return paintWords(parts, width, measure, lyricify && timed)
-  }, [line, end, timed, font, typeface, width, lyricify])
+    return paintWords(parts, width, measure)
+  }, [line, end, timed, font, typeface, width])
   const glyphs = useMemo(() => {
     if (desktop || !timed || !font) return []
     const ctx = document.createElement('canvas').getContext('2d')
@@ -121,17 +111,17 @@ export function TextLine({
     return words.map((w) => {
       // Leave cursive runs, wrapped fragments and whitespace intact.
       if (
-        (!lyricify && w.segments) ||
+        w.segments ||
         w.fragment ||
-        w.endTime - w.startTime < (lyricify ? 0.55 : 1) ||
+        w.endTime - w.startTime < 1 ||
         w.text.length < 2 ||
         w.text.length > 48 ||
         !/^[\p{Script=Latin}\p{M}\p{N}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{P}]+\s*$/u.test(
-          lyricify ? w.text.trimStart() : w.text
+          w.text
         )
       )
         return
-      const parts = Array.from(graphemes.segment(w.text.trim()), (g) => g.segment)
+      const parts = Array.from(graphemes.segment(w.text.trimEnd()), (g) => g.segment)
       if (parts.length < 2 || parts.length > 20) return
       const widths = parts.map((c) => ctx.measureText(c).width)
       const total = widths.reduce((a, b) => a + b, 0)
@@ -143,7 +133,7 @@ export function TextLine({
         return { text, from, share: widths[i] / total }
       })
     })
-  }, [words, desktop, font, timed, lyricify])
+  }, [words, desktop, font, timed])
   const groups = useMemo(() => {
     const result: number[][] = []
     for (const [i, word] of words.entries()) {
@@ -173,15 +163,13 @@ export function TextLine({
   if (!words.length) return <>{rubyText(line)}</>
   const entrance = Math.min(1, Math.max(0, (clock - line.time) / 0.07))
   const envelope = desktop ? entrance : Math.min(entrance, Math.max(0, (end - clock) / 0.14))
-  const motion = words.map<{ offset: number; glow: number; scale?: number }>((w) => {
-    if (reduce) return { offset: 0, glow: 0, scale: 1 }
+  const motion = words.map((w) => {
+    if (reduce) return { offset: 0, glow: 0 }
     const duration = w.endTime - w.startTime
     // A single timed phrase may wrap. Keep the halo and lift with the
     // moving edge instead of lighting all visual rows at once.
     const from = w.fragment?.from ?? 0
     const to = w.fragment?.to ?? 1
-    if (lyricify)
-      return noteMotion(clock - w.startTime - duration * from, duration * (to - from), 0, 1, timed)
     return wordMotion(
       (clock - w.startTime - duration * from) * 1000,
       duration * (to - from) * 1000,
@@ -207,11 +195,11 @@ export function TextLine({
       return rubyText(line, value, start)
     }
     const progress = paintedProgress(words, i, clock)
-    const front = letters && !reduce && !lyricify ? sustainedSweep(progress) : progress
+    const front = letters && !reduce ? sustainedSweep(progress) : progress
     const glow = motion[i].glow * (desktop ? 1 : envelope)
     const duration = w.endTime - w.startTime
     const lift =
-      reduce || desktop || lyricify
+      reduce || desktop
         ? 0
         : sungLift(
             clock - w.startTime - duration * (w.fragment?.from ?? 0),
@@ -219,16 +207,9 @@ export function TextLine({
             timed
           )
     const { offset, blur } =
-      desktop || reduce || lyricify || w.startTime === w.endTime
+      desktop || reduce || w.startTime === w.endTime
         ? { offset: motion[i].offset, blur: 0 }
         : wordFocus(motion[i], motion[i - 1], motion[i + 1])
-    // Cap expansion of an unsplit phrase so it cannot cover adjacent words.
-    const scale = motion[i].scale
-    const stretch =
-      scale === undefined
-        ? glow * glow * Math.min(0.052, 0.115 / w.text.length)
-        : (scale - 1) * envelope * Math.min(1, 3 / w.text.length)
-    const run = lyricify && letters && !reduce ? noteRun(clock - w.startTime, duration, letters) : undefined
     return (
       <span
         key={i}
@@ -246,18 +227,23 @@ export function TextLine({
                 ? 'blur(' + Math.min(1.3, blur * (fontSize || 0) * 1.2) * envelope + 'px)'
                 : undefined,
             '--glow': !desktop && glow ? glow : undefined,
-            scale: !desktop && !letters && glow ? 1 + stretch : undefined,
+            scale:
+              !desktop && !letters && glow
+                ? 1 + glow * glow * Math.min(0.052, 0.115 / w.text.length)
+                : undefined,
             filter: desktop && glow ? 'drop-shadow(0 0 ' + glow * 0.18 + 'em var(--lyric))' : undefined
           } as CSSProperties
         }
       >
         {letters ? (
           <>
-            {lyricify && content(w.text.slice(0, w.text.length - w.text.trimStart().length))}
             {letters.map(({ text, from, share }, k) => {
-              const { offset, scale, glow } =
-                run?.[k] ?? sustainedGlyph(progress, k, letters.length, (clock - w.endTime) * 1000)
-              const x = run ? run[k].x * envelope * 100 + '%' : '0'
+              const { offset, scale, glow } = sustainedGlyph(
+                progress,
+                k,
+                letters.length,
+                (clock - w.endTime) * 1000
+              )
               return (
                 <span
                   className="lyric-glyph"
@@ -266,8 +252,8 @@ export function TextLine({
                     {
                       '--progress': ((front - from) / share) * 100 + '%',
                       '--glow': reduce ? 0 : glow * envelope,
-                      transformOrigin: lyricify ? '50% 62%' : ((0.5 - from) / share) * 100 + '% 50%',
-                      translate: reduce ? undefined : x + ' ' + offset * envelope + 'em',
+                      transformOrigin: ((0.5 - from) / share) * 100 + '% 50%',
+                      translate: reduce ? undefined : '0 ' + offset * envelope + 'em',
                       scale: reduce ? undefined : 1 + (scale - 1) * envelope
                     } as CSSProperties
                   }
@@ -351,13 +337,6 @@ function voiceAt(row: HTMLElement, line: Line, target: EventTarget | null) {
   return child && row.contains(child) ? (line.backing?.[Number(child.dataset.backing)] ?? line) : line
 }
 
-// Keep the immediate neighbours laid out with the same timed spans. Their
-// clocks stay still until they sing, without remounting the text on entry.
-function StagedLine({ at, children }: { at?: number; children: React.ReactNode }) {
-  const clock = useContext(LyricClock)
-  return <LyricClock.Provider value={at ?? clock}>{children}</LyricClock.Provider>
-}
-
 const LyricRows = memo(function LyricRows({
   s,
   frame,
@@ -374,7 +353,6 @@ const LyricRows = memo(function LyricRows({
   setReading: (reading: boolean) => void
 }) {
   const p = s.prefs
-  const lyricify = p.style === 'lyricify' && s.lines[0]?.time >= 0
   const typeface = useLyricFont(p)
   function locate(l: Line) {
     if (l.time < 0) return
@@ -396,8 +374,7 @@ const LyricRows = memo(function LyricRows({
             <TextLine
               line={{ text, words, time: words[0].startTime }}
               end={words.at(-1)!.endTime || end}
-              fontSize={p.fontSize * (bg ? 0.77 : 1) * (lyricify ? 0.55 : 0.59)}
-              lyricify={lyricify}
+              fontSize={p.fontSize * (bg ? 0.77 : 1) * 0.59}
               typeface={typeface}
               reduce={reduce}
             />
@@ -407,18 +384,7 @@ const LyricRows = memo(function LyricRows({
         </p>
       )
     }
-    const staged = lyricify && !bg && Math.abs(i - frame.anchor) <= 1 && l.kind !== 'instrumental'
-    const sung = (on || staged) && p.wordByWord && (l.words.length > 0 || p.simulateLyrics)
-    const main = sung ? (
-      <TextLine
-        line={l}
-        fontSize={p.fontSize * (bg ? 0.77 : 1)}
-        typeface={typeface}
-        end={end}
-        reduce={reduce}
-        lyricify={lyricify}
-      />
-    ) : rubyText(l)
+    const sung = on && p.wordByWord && (l.words.length > 0 || p.simulateLyrics)
     return (
       <div
         key={bg ? backing : 'lead'}
@@ -446,10 +412,16 @@ const LyricRows = memo(function LyricRows({
         <div dir="auto">
           {on && l.kind === 'instrumental' ? (
             <WaitingDots start={l.time} end={end} reduce={reduce} en={en} />
-          ) : staged ? (
-            <StagedLine at={on ? undefined : i <= frame.anchor ? end : l.time}>{main}</StagedLine>
+          ) : sung ? (
+            <TextLine
+              line={l}
+              fontSize={p.fontSize * (bg ? 0.77 : 1)}
+              typeface={typeface}
+              end={end}
+              reduce={reduce}
+            />
           ) : (
-            main
+            rubyText(l)
           )}
         </div>
         {secondary('roman')}
@@ -520,14 +492,9 @@ export function Lyrics({
   const playing = s.playing && !preview && !reduce
   const now = usePlaybackClock(time, playing, s.session) + s.prefs.offset
   const frame = useVocalFrame(s.lines, now)
-  const synced = s.lines[0]?.time >= 0
-  const lyricify = synced && s.prefs.style === 'lyricify'
-  const next = s.lines[frame.anchor + 1]
-  // Use a vocal gap to bring the next line into place. Never advance
-  // the word clock, cut off a long note or steal focus from a duet.
-  const cue = lyricify && !reduce && !frame.active.size && next && next.time - now <= 0.34
-  const index = cue ? frame.anchor + 1 : frame.anchor
-  const lastLead = frame.leads.at(-1) ?? index
+  const index = frame.anchor,
+    lastLead = frame.leads.at(-1) ?? index,
+    synced = s.lines[0]?.time >= 0
   const track = active(s)
   const selected = menu?.session === s.session ? menu.voice : undefined
   const cn = (zh: string, english: string) => (en ? english : zh)
@@ -598,7 +565,6 @@ export function Lyrics({
     set({ offset: Math.max(-60, Math.min(60, offset)) })
   }
   const lastSession = useRef<number>(undefined)
-  const lastLayout = useRef(lyricify)
   const previousLeads = useRef<number[]>([])
   const typeface = useLyricFont(s.prefs)
   useLayoutEffect(() => {
@@ -608,8 +574,7 @@ export function Lyrics({
       for (const a of running) a.cancel()
       running.clear()
     }
-    const changed = lastSession.current !== s.session || lastLayout.current !== lyricify
-    lastLayout.current = lyricify
+    const changed = lastSession.current !== s.session
     const handoff = !changed && previousLeads.current.slice(1).includes(index)
     previousLeads.current = frame.leads
     lastSession.current = s.session
@@ -626,12 +591,6 @@ export function Lyrics({
     }
     const last = (el.children[lastLead] as HTMLElement | undefined) ?? row
     const center = () => {
-      if (lyricify) {
-        // Keep the first line of text at the same height even on wrapped rows.
-        const lead = row.querySelector<HTMLElement>('[data-voice="lead"]')
-        el.scrollTop = row.offsetTop + (lead?.offsetTop ?? 0) - el.clientHeight * 0.12
-        return
-      }
       const height = last.offsetTop + last.offsetHeight - row.offsetTop
       // Hold the first lead through a duet. Only shift the group when the
       // new lead would fall into the fading lower margin.
@@ -652,16 +611,15 @@ export function Lyrics({
     ) {
       stop()
     } else if (Math.abs(delta) >= 1) {
-      const curve = lyricify ? flowCurve : handoff ? handoffSpring : rowSpring
-      const keys = curve.map((f) => ({
+      const keys = (handoff ? handoffSpring : rowSpring).map((f) => ({
         translate: '0 ' + delta * f + 'px'
       }))
       for (let i = Math.max(0, target - 10); i <= Math.min(el.children.length - 1, target + 10); i++) {
         const rank = (i - target) * Math.sign(delta) + 1
         // Overlapping phrases inherit the previous spring's remaining displacement.
         const animation = el.children[i].animate(keys, {
-          duration: lyricify ? flowDuration : rowDuration,
-          delay: handoff ? 0 : lyricify ? flowDelay(rank) : rowDelay(rank),
+          duration: rowDuration,
+          delay: handoff ? 0 : rowDelay(rank),
           composite: 'add',
           fill: 'backwards'
         })
@@ -688,7 +646,6 @@ export function Lyrics({
   }, [
     index,
     lastLead,
-    lyricify,
     reduce,
     preview,
     typeface,
@@ -723,7 +680,6 @@ export function Lyrics({
         ref={ref}
         className={
           'lyric-scroll' +
-          (lyricify ? ' lyricify' : '') +
           (reduce ? ' low-motion' : '') +
           (reading ? ' reading' : '') +
           (synced ? '' : ' untimed') +
@@ -790,7 +746,7 @@ export function Lyrics({
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
             const row = (e.target as HTMLElement).closest<HTMLElement>('.line')
-            const l = row ? voiceAt(row, s.lines[Number(row.dataset.index)], e.target) : s.lines[frame.anchor]
+            const l = row ? voiceAt(row, s.lines[Number(row.dataset.index)], e.target) : s.lines[index]
             if (l) {
               e.preventDefault()
               void copyLine(l, s.prefs.translation)

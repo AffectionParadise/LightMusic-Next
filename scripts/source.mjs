@@ -160,7 +160,6 @@ const files = [
   '.github/workflows/verify-updates.yml',
   'docs/guides/lyrics-and-sources.md',
   'docs/guides/lyrics-subtitle-formats.md',
-  'docs/reports/lyricify-motion.md',
   'docs/reports/lyric-format-audit.md',
   'docs/reports/data/lyric-formats.md',
   'docs/reports/data/lyric-formats-fixed.md',

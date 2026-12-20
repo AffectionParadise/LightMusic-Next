@@ -257,8 +257,7 @@ try {
   console.log('PASS', pages.length, 'preference groups, update status, wallpaper load & reset')
   await click('歌词选项')
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
-  assert.equal(await w.locator('[data-style]').count(), 59)
-  assert.equal(await w.locator('[data-style="lyricify"]').count(), 1)
+  assert.equal(await w.locator('[data-style]').count(), 58)
   const external = []
   w.on('request', (request) => {
     if (!/^https?:/.test(request.url())) return
@@ -306,7 +305,7 @@ try {
       if (m.type() === 'error') errors.push(m.text().split('\n')[0].slice(0, 160))
     })
     await send({ type: 'settings', patch: { mode: 101 } })
-    for (const style of styles.filter(({ id }) => id !== 'normal' && id !== 'lyricify')) {
+    for (const style of styles.slice(1)) {
       errors = []
       await send({ type: 'settings', patch: { style: style.id } })
       await w.waitForTimeout(style.id.includes('go-code') ? 2800 : 1250)
@@ -394,14 +393,10 @@ try {
   assert.equal(after.playing, false)
   assert.ok(Math.abs(after.time - before.time) < 0.35)
   await click('播放队列')
-  const queueHasSelection = (selected) => {
-    const rows = document.querySelectorAll('.queue-full .queue-list [role="row"]')
-    return rows.length === 2 && [...rows].every((row) => row.getAttribute('aria-selected') === String(selected))
-  }
   await w.keyboard.press('Control+a')
-  await w.waitForFunction(queueHasSelection, true)
+  await w.waitForFunction(()=>document.querySelectorAll('.track.item.selected').length===2)
   await w.locator('.queue-full .queue-list').press('Control+i')
-  await w.waitForFunction(queueHasSelection, false)
+  await w.waitForFunction(()=>document.querySelectorAll('.track.item.selected').length===0)
   await w.locator('.queue-trigger').first().click()
   const panel=w.locator('.queue-panel')
   await panel.getByRole('button',{name:'全部',exact:true}).click()
