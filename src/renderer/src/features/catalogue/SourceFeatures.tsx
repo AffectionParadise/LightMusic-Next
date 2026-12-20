@@ -47,7 +47,9 @@ export function sourceFeatureTitle(
   { source, kind, term }: { source: string; kind: string; term: string },
   en: boolean
 ) {
-  const entry = features[source]?.find((item) => item.kind === kind && (item.term ?? '') === term)
+  const entry = features[source]?.find(
+    (item) => item.kind === kind && (kind === 'kgSheetsId' || (item.term ?? '') === term)
+  )
   return entry?.[en ? 'en' : 'zh']
 }
 

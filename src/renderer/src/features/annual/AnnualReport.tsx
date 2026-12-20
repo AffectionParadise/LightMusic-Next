@@ -1,3 +1,4 @@
+import { SegmentNav } from '../../ui/SegmentNav'
 import { useMotion } from '../../lib/useMotion'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -420,16 +421,19 @@ function Edition({
             </div>
             <div className="annual-top">
               <div className="annual-heading">
-                <div className="annual-tabs">
-                  <button aria-pressed={!artists} onClick={() => tab(false)}>
-                    <Disc3 size={15} aria-hidden="true" className="action-symbol" />
-                    {t('单曲榜', 'Tracks')}
-                  </button>
-                  <button aria-pressed={artists} onClick={() => tab(true)}>
-                    <MicVocal size={15} aria-hidden="true" className="action-symbol" />
-                    {t('歌手榜', 'Artists')}
-                  </button>
-                </div>
+                <SegmentNav
+                  label={t('收听排行', 'Listening charts')}
+                  value={artists ? 'artists' : 'tracks'}
+                  options={[
+                    ['tracks', t('单曲榜', 'Tracks')],
+                    ['artists', t('歌手榜', 'Artists')]
+                  ]}
+                  icons={[
+                    <Disc3 key="tracks" size={15} aria-hidden="true" className="action-symbol" />,
+                    <MicVocal key="artists" size={15} aria-hidden="true" className="action-symbol" />
+                  ]}
+                  onChange={(key) => tab(key === 'artists')}
+                />
                 {!artists && (
                   <button className="annual-play" disabled={!ids.length} onClick={() => play(0)}>
                     <Play />

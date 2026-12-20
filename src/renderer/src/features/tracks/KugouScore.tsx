@@ -1,3 +1,4 @@
+import { SegmentNav } from '../../ui/SegmentNav'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Sheet } from '../../../../shared/sheets'
@@ -255,20 +256,14 @@ export function KugouScore({ xml, zoom, en, instrument, title, by, uke }: Props)
   const beats = first?.querySelector('time > beats')?.textContent
   const unit = first?.querySelector('time > beat-type')?.textContent
   const measures = part?.querySelectorAll('measure').length || 0
-  const modes = [['staff', cn('原谱排版', 'Staff / TAB')]]
+  const modes: [string, string][] = [['staff', cn('原谱排版', 'Staff / TAB')]]
   if (bars.length) modes.push(['numbered', cn('数字简谱', 'Numbered')])
   if (hasChords) modes.push(['uke', cn('尤克里里伴奏', 'Ukulele')])
   const staff = mode === 'staff'
   return (
     <div className="score-layout">
       <div className="score-modes">
-        <div role="group" aria-label={cn('谱面样式', 'Notation')}>
-          {modes.map(([id, name]) => (
-            <button key={id} aria-pressed={mode === id} onClick={() => change(id)}>
-              {name}
-            </button>
-          ))}
-        </div>
+        <SegmentNav label={cn('谱面样式', 'Notation')} options={modes} value={mode} onChange={(next) => change(next)} />
         {!staff && (
           <select
             aria-label={cn('谱面移调', 'Transpose score')}

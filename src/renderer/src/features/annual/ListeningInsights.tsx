@@ -1,3 +1,4 @@
+import { SegmentNav } from '../../ui/SegmentNav'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ChartNoAxesCombined } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
@@ -61,26 +62,15 @@ export function ListeningInsights({ report: r, en }: Props) {
             <ChartNoAxesCombined size={17} />
             {segmentTitle(by, en)}
           </h2>
-          <div
-            className="annual-tabs insight-metrics"
-            role="group"
-            aria-label={t('对比指标', 'Compare by')}
-          >
-            {metrics.map(([key, label]) =>
-              day && key === 'average' ? null : (
-                <button
-                  key={key}
-                  aria-pressed={metric === key}
-                  onClick={() => {
-                    setView(key)
-                    select(undefined)
-                  }}
-                >
-                  {label}
-                </button>
-              )
-            )}
-          </div>
+          <SegmentNav
+            label={t('对比指标', 'Compare by')}
+            options={metrics.filter(([key]) => !day || key !== 'average')}
+            value={metric}
+            onChange={(key) => {
+              setView(key)
+              select(undefined)
+            }}
+          />
         </div>
         <div className="insight-bars">
           {segments.map(({ label, ms }, i) => {

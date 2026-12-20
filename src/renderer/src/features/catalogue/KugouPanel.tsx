@@ -1,25 +1,36 @@
 import { useState } from 'react'
 import type { KugouDetails } from '../../../../shared/kugou'
 import { ClearField } from '../../ui/Inputs'
+import { SegmentNav } from '../../ui/SegmentNav'
 import './kugou.css'
 
 type Props = {
   kind: string
   term: string
   data?: KugouDetails
+  previous?: { kind: string; kg?: KugouDetails }
   en: boolean
   open: (kind: string, term: string, title: string) => void
 }
 
-export function KugouPanel({ kind, term, data, en, open }: Props) {
+export function KugouPanel({ kind, term, data, previous, en, open }: Props) {
   const [query, setQuery] = useState(kind === 'kgBookSearch' ? term : '')
   const cn = (zh: string, english: string) => (en ? english : zh)
   const books = kind === 'kgBooksId' || kind === 'kgBookSearch'
-  const artist = kind === 'artistId' || kind === 'kgRecentId'
+  const artist = ['artistId', 'kgRecentId', 'kgCollaboratorsId'].includes(kind)
   const videos = kind === 'artistVideosId' || kind === 'kgVideosId'
   const scores = kind === 'kgSheetsId'
   const albums = kind === 'artistAlbumsId' || kind === 'kgAlbumsId'
-  if (!books && !artist && !albums && !videos && !scores && !data) return null
+  const chart = kind === 'rankId' || kind === 'kgChartsId'
+  if (!books && !artist && !albums && !videos && !scores && !chart && !data) return null
+  // Keep the picker options while a sibling loads, never the previous results.
+  const prior = previous?.kind === kind ? previous.kg : undefined
+  const tags = data?.tags ?? prior?.tags
+  const ranks = data?.bookRanks ?? prior?.bookRanks ?? []
+  const shelf = term.startsWith('rank_') ? 'rank' : /^\d+$/.test(term) ? 'category' : term
+  const chartKey = term.replace(/^(wave|physical_(?:week|month|year))_\d+$/, '$1')
+  const changeChart = (key: string, label: string) =>
+    open(/^\d+$/.test(key) ? 'rankId' : 'kgChartsId', key, label)
   const [mode, instrument, genre] = term.split('_')
   const scoreTitle = cn('曲谱目录', 'Sheet music')
   const score = (value: string) => open('kgSheetsId', value, scoreTitle)
@@ -27,36 +38,27 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   const index = data?.index
   const peak = Math.max(1, ...(data?.trend || []).map((r) => r.score))
   const format = (n: number) => n.toLocaleString(en ? 'en' : 'zh-CN')
-  const button = (dest: string, id: string, label: string, selected = false) => (
-    <button
-      className="pill"
-      type="button"
-      key={dest + id}
-      aria-pressed={selected || undefined}
-      disabled={selected}
-      onClick={() => open(dest, id, label)}
-    >
+  const button = (dest: string, id: string, label: string) => (
+    <button className="pill" type="button" onClick={() => open(dest, id, label)}>
       {label}
     </button>
   )
   return (
     <section className="kg-extras" aria-label={cn('酷狗音乐', 'KuGou Music')}>
       {scores && (
-        <div className="kg-score-tabs">
-          {button('kgSheetsId', 'rank_1_0', cn('按乐器找谱', 'Instruments'), mode !== 'pick')}
-          {[
+        <SegmentNav
+          level="primary"
+          label={cn('曲谱分类', 'Sheet music sections')}
+          value={mode === 'pick' ? instrument : 'instruments'}
+          onReselect={mode === 'pick' && genre !== '0' ? () => score('pick_' + instrument + '_0') : undefined}
+          options={[
+            ['instruments', cn('按乐器找谱', 'Instruments')],
             ['2', cn('精选谱单', 'Selections')],
             ['3', cn('钢琴教材', 'Piano courses')],
             ['4', cn('古典钢琴', 'Classical piano')]
-          ].map(([id, label]) =>
-            button(
-              'kgSheetsId',
-              'pick_' + id + '_0',
-              label,
-              mode === 'pick' && instrument === id && genre === '0'
-            )
-          )}
-        </div>
+          ]}
+          onChange={(id) => score(id === 'instruments' ? 'rank_1_0' : 'pick_' + id + '_0')}
+        />
       )}
       {scores && mode === 'pick' && !!data?.collections?.length && (
         <>
@@ -94,18 +96,15 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
       )}
       {scores && mode !== 'pick' && (
         <>
-          {button(
-            'kgSheetsId',
-            'rank_' + instrument + '_' + genre,
-            cn('曲谱榜', 'Top scores'),
-            mode === 'rank'
-          )}
-          {button(
-            'kgSheetsId',
-            'rec_' + instrument + '_' + genre,
-            cn('推荐曲谱', 'Featured scores'),
-            mode === 'rec'
-          )}
+          <SegmentNav
+            label={cn('曲谱排序', 'Score order')}
+            value={mode}
+            options={[
+              ['rank', cn('曲谱榜', 'Top scores')],
+              ['rec', cn('推荐曲谱', 'Featured scores')]
+            ]}
+            onChange={(id) => score(id + '_' + instrument + '_' + genre)}
+          />
           <select
             aria-label={cn('乐器', 'Instrument')}
             value={instrument}
@@ -116,14 +115,14 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
             <option value="3">{cn('钢琴', 'Piano')}</option>
             <option value="4">{cn('简谱', 'Numbered notation')}</option>
           </select>
-          {!!data?.tags?.length && (
+          {!!tags?.length && (
             <select
               aria-label={cn('曲谱风格', 'Score genre')}
               value={genre}
               onChange={(e) => score(mode + '_' + instrument + '_' + e.target.value)}
             >
               <option value="0">{cn('全部风格', 'All genres')}</option>
-              {data.tags.map((t) => (
+              {tags.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
@@ -140,10 +139,25 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
       )}
       {kind === 'kgBooksId' && (
         <>
-          {!!data?.tags?.length && (
+          <SegmentNav
+            level="primary"
+            label={cn('听书栏目', 'Audiobook sections')}
+            value={shelf}
+            options={[
+              ['category', cn('分类听书', 'Categories')],
+              ['week', cn('本周新书', 'New this week')],
+              ['daily', cn('每日书单', 'Daily picks')],
+              ...(ranks.length ? [['rank', cn('听书榜单', 'Book charts')] as const] : [])
+            ]}
+            onChange={(id, label) => {
+              const rank = id === 'rank' && ranks[0]
+              open('kgBooksId', rank ? rank.id : id === 'category' ? '906' : id, rank ? rank.name : label)
+            }}
+          />
+          {shelf === 'category' && !!tags?.length && (
             <select
               aria-label={cn('免费听书分类', 'Free audiobook category')}
-              value={data.tags.some((t) => t.id === term) ? term : ''}
+              value={tags.some((t) => t.id === term) ? term : ''}
               onChange={(e) =>
                 open(
                   'kgBooksId',
@@ -155,16 +169,21 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
               <option value="" disabled>
                 {cn('免费听书分类', 'Free audiobook category')}
               </option>
-              {data.tags.map((t) => (
+              {tags.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
                 </option>
               ))}
             </select>
           )}
-          {button('kgBooksId', 'week', cn('本周新书', 'New this week'), term === 'week')}
-          {button('kgBooksId', 'daily', cn('每日书单', 'Daily picks'), term === 'daily')}
-          {data?.bookRanks?.map((t) => button('kgBooksId', t.id, t.name, term === t.id))}
+          {shelf === 'rank' && ranks.length > 0 && (
+            <SegmentNav
+              label={cn('听书榜单', 'Book charts')}
+              value={term}
+              options={ranks.map(({ id, name }) => [id, name])}
+              onChange={(id, name) => open('kgBooksId', id, name)}
+            />
+          )}
         </>
       )}
       {books && (
@@ -191,28 +210,46 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         </form>
       )}
       {artist && (
-        <>
-          {button('artistId', term, cn('热门歌曲', 'Popular songs'), kind === 'artistId')}
-          {button('kgRecentId', term, cn('最新歌曲', 'Latest songs'), kind === 'kgRecentId')}
-          {button('kgCollaboratorsId', term, cn('合作歌手', 'Collaborators'))}
-        </>
+        <SegmentNav
+          label={cn('歌手作品', 'Artist catalogue')}
+          value={kind}
+          options={[
+            ['artistId', cn('热门歌曲', 'Popular songs')],
+            ['kgRecentId', cn('最新歌曲', 'Latest songs')],
+            ['kgCollaboratorsId', cn('合作歌手', 'Collaborators')]
+          ]}
+          onChange={(dest, label) => open(dest, term, label)}
+        />
       )}
       {albums && (
-        <>
-          {button('kgAlbumsId', author + '_1', cn('最新专辑', 'Latest albums'), tag === '1')}
-          {button('kgAlbumsId', author + '_3', cn('热门专辑', 'Popular albums'), tag === '3')}
-        </>
+        <SegmentNav
+          label={cn('专辑排序', 'Album order')}
+          value={tag || 'all'}
+          options={[
+            ['all', cn('全部专辑', 'All albums')],
+            ['1', cn('最新专辑', 'Latest albums')],
+            ['3', cn('热门专辑', 'Popular albums')]
+          ]}
+          onChange={(id, label) =>
+            id === 'all' ? open('artistAlbumsId', author, label) : open('kgAlbumsId', author + '_' + id, label)
+          }
+        />
       )}
       {videos && (
-        <>
-          {button('artistVideosId', author, cn('全部视频', 'All videos'), !tag)}
-          {[
+        <SegmentNav
+          label={cn('视频分类', 'Video categories')}
+          value={tag || 'all'}
+          options={[
+            ['all', cn('全部视频', 'All videos')],
             ['18', cn('官方', 'Official')],
             ['20', cn('现场', 'Live')],
             ['23', cn('饭制', 'Fan videos')],
             ['42419', cn('歌手发布', 'Artist uploads')]
-          ].map(([id, label]) => button('kgVideosId', author + '_' + id, label, id === tag))}
-        </>
+          ]}
+          onChange={(id, label) =>
+            id === 'all' ? open('artistVideosId', author, label) : open('kgVideosId', author + '_' + id, label)
+          }
+        />
       )}
       {!!data?.unavailable && (
         <div role="status">
@@ -234,27 +271,27 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           )}
         </div>
       )}
-      {(data?.special === 'salesDay' || data?.special === 'salesAll') && (
-        <>
-          {button('rankId', '67149', cn('数字专辑日榜', 'Daily album sales'), data.special === 'salesDay')}
-          {button(
-            'kgChartsId',
-            'salesAll',
-            cn('数字专辑总榜', 'All-time album sales'),
-            data.special === 'salesAll'
-          )}
-        </>
+      {chart && ['67149', 'salesAll'].includes(chartKey) && (
+        <SegmentNav
+          label={cn('数字专辑销量', 'Digital album sales')}
+          value={chartKey}
+          options={[
+            ['67149', cn('数字专辑日榜', 'Daily album sales')],
+            ['salesAll', cn('数字专辑总榜', 'All-time album sales')]
+          ]}
+          onChange={changeChart}
+        />
       )}
-      {(data?.special === 'uni' || data?.special === 'wave') && (
-        <>
-          {button('rankId', '33911', cn('由你榜', 'UNI Chart'), data.special === 'uni')}
-          {button(
-            'kgChartsId',
-            'wave',
-            cn('浪潮榜', 'Wave Chart'),
-            data.special === 'wave' && term === 'wave'
-          )}
-        </>
+      {chart && ['33911', 'wave'].includes(chartKey) && (
+        <SegmentNav
+          label={cn('音乐榜单', 'Music charts')}
+          value={chartKey}
+          options={[
+            ['33911', cn('由你榜', 'UNI Chart')],
+            ['wave', cn('浪潮榜', 'Wave Chart')]
+          ]}
+          onChange={changeChart}
+        />
       )}
       {!!data?.chartIssues?.length && (
         <select
@@ -275,13 +312,19 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           {data.chartSize + cn(' 个榜位', ' positions')}
         </small>
       )}
-      {(data?.special === 'ringtones' || data?.special === 'ringSongs') && (
+      {chart && (term === '44687' || term.startsWith('rings_')) && (
         <>
-          {[
-            ['920', cn('热门铃声原曲', 'Popular ringtones')],
-            ['936', cn('来电铃声原曲', 'Call ringtones')],
-            ['932', cn('短信铃声原曲', 'Message tones')]
-          ].map(([id, label]) => button('kgChartsId', 'rings_' + id, label, term === 'rings_' + id))}
+          <SegmentNav
+            label={cn('铃声榜单', 'Ringtone charts')}
+            value={term}
+            options={[
+              ['44687', cn('铃声榜', 'Highlights')],
+              ['rings_920', cn('热门铃声原曲', 'Popular ringtones')],
+              ['rings_936', cn('来电铃声原曲', 'Call ringtones')],
+              ['rings_932', cn('短信铃声原曲', 'Message tones')]
+            ]}
+            onChange={changeChart}
+          />
           <small>
             {cn(
               '另列酷狗铃声分类中可核实的原曲，按分类顺序排列。',
@@ -290,27 +333,18 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           </small>
         </>
       )}
-      {(data?.special === 'merchandise' || data?.physical) && (
-        <>
-          {button(
-            'kgChartsId',
-            'physical_week',
-            cn('实体专辑周榜', 'Weekly physical albums'),
-            data.physical === 'week'
-          )}
-          {button(
-            'kgChartsId',
-            'physical_month',
-            cn('实体专辑月榜', 'Monthly physical albums'),
-            data.physical === 'month'
-          )}
-          {button(
-            'kgChartsId',
-            'physical_year',
-            cn('实体专辑年榜', 'Annual physical albums'),
-            data.physical === 'year'
-          )}
-        </>
+      {chart && (term === '141931' || term.startsWith('physical_')) && (
+        <SegmentNav
+          label={cn('实体榜单', 'Physical sales')}
+          value={chartKey}
+          options={[
+            ['141931', cn('实体商品榜', 'Highlights')],
+            ['physical_week', cn('实体专辑周榜', 'Weekly physical albums')],
+            ['physical_month', cn('实体专辑月榜', 'Monthly physical albums')],
+            ['physical_year', cn('实体专辑年榜', 'Annual physical albums')]
+          ]}
+          onChange={changeChart}
+        />
       )}
       {data?.excerpt && (
         <div>

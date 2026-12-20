@@ -331,8 +331,7 @@
   justify-content: space-between;
   min-height: 26px;
 }
-.annual-heading h2,
-.annual-tabs button {
+.annual-heading h2 {
   font-size: 16px;
   font-weight: 650;
 }
@@ -531,18 +530,9 @@
   font-weight: 500;
   margin-top: 4px;
 }
-.annual-tabs {
-  display: flex;
-  gap: 17px;
-}
-.annual-tabs button {
-  color: var(--muted);
-  padding-block: 3px;
-  border-bottom: 2px solid transparent;
-}
-.annual-tabs button[aria-pressed='true'] {
-  color: var(--fg);
-  border-color: var(--ink);
+.annual-top .annual-heading {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .annual-play {
   height: 28px;
@@ -650,12 +640,6 @@
   }
   .annual-panels {
     gap: 13px;
-  }
-  .annual-tabs {
-    gap: 11px;
-  }
-  .annual-tabs button {
-    font-size: 14px;
   }
   .annual-chart button {
     font-size: 10px;

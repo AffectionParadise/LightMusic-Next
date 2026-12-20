@@ -1,4 +1,5 @@
 import type { Entity } from '../../../../shared/model'
+import { SegmentNav } from '../../ui/SegmentNav'
 import './qqPanel.css'
 
 type Props = {
@@ -73,20 +74,37 @@ export function QqPanel({ kind, term, en, items, categories, notes, open, matche
   if (kind === 'related' && term.startsWith('video.'))
     buttons.push(action('qqSongsId', term.slice(6), cn('相关歌曲', 'Related songs')))
   if (kind === 'programSearch') buttons.push(action('qqShowSearch', term, cn('节目专辑', 'Show albums')))
-  if (kind === 'artistAlbumsId' || kind === 'qqAlbumsId') {
-    for (const [id, title] of [
-      [0, cn('录音室专辑', 'Studio albums')],
-      [1, cn('现场专辑', 'Live albums')],
-      [11, 'EP']
-    ] as const)
-      if (term !== artist + '_' + id) buttons.push(action('qqAlbumsId', artist + '_' + id, title))
-  }
-  if (kind === 'artistVideosId' || kind === 'qqVideosId') {
-    for (const tag of new Set(categories)) {
-      const match = /^(\d{1,4}) (.+)$/.exec(tag)
-      if (!match || match[1] === '0' || term === artist + '_' + match[1]) continue
-      buttons.push(action('qqVideosId', artist + '_' + match[1], match[2]))
+  const albums = kind === 'artistAlbumsId' || kind === 'qqAlbumsId'
+  if (albums || kind === 'artistVideosId' || kind === 'qqVideosId') {
+    const options = new Map<string, string>()
+    if (albums) {
+      options.set('0', cn('录音室专辑', 'Studio albums'))
+      options.set('1', cn('现场专辑', 'Live albums'))
+      options.set('11', 'EP')
+    } else {
+      for (const tag of categories ?? []) {
+        const match = /^(\d{1,4}) (.+)$/.exec(tag)
+        if (match && match[1] !== '0' && !options.has(match[1])) options.set(match[1], match[2])
+      }
     }
+    const selected = term === artist ? 'all' : term.slice(artist.length + 1)
+    if (!options.size && selected === 'all') return null
+    return (
+      <div className="qq-actions">
+        <SegmentNav
+          label={albums ? cn('专辑类型', 'Album types') : cn('视频分类', 'Video categories')}
+          value={selected}
+          options={[
+            ['all', albums ? cn('全部专辑', 'All albums') : cn('全部视频', 'All videos')],
+            ...options
+          ]}
+          onChange={(id, label) => {
+            if (id === 'all') open(albums ? 'artistAlbumsId' : 'artistVideosId', artist, label)
+            else open(albums ? 'qqAlbumsId' : 'qqVideosId', artist + '_' + id, label)
+          }}
+        />
+      </div>
+    )
   }
   return buttons.length ? (
     <div className="qq-actions" role="group" aria-label={cn('QQ 音乐', 'QQ Music')}>

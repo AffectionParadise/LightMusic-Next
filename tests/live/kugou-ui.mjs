@@ -48,7 +48,8 @@ try {
   await button('最新歌曲').click()
   await ready()
   await rows.first().waitFor()
-  assert.ok(await button('最新歌曲').isDisabled())
+  assert.equal(await button('最新歌曲').getAttribute('aria-pressed'), 'true')
+  assert.ok(await button('最新歌曲').isEnabled())
   console.log('PASS latest', await rows.count())
   step = 'playlist'
   await lookup(

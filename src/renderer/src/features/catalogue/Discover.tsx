@@ -77,6 +77,7 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
 import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
+  pendingView?: boolean
   featureReturn?: 'restore' | 'reload'
   loadingKey?: number
   focusAt?: number
@@ -134,6 +135,23 @@ export function Discover(props: DiscoverProps) {
   return <Station key={source} {...props} source={source} changeSource={changeSource} />
 }
 
+// Source-specific filters are children of the same artist page. Only the
+// request uses the suffixed ID. Header actions always use the artist ID.
+function artistSection(kind: string) {
+  switch (kind) {
+    case 'kgRecentId':
+    case 'kgCollaboratorsId':
+      return 'artistId'
+    case 'kgAlbumsId':
+    case 'qqAlbumsId':
+      return 'artistAlbumsId'
+    case 'kgVideosId':
+    case 'qqVideosId':
+      return 'artistVideosId'
+    default:
+      return kind
+  }
+}
 function BrowseNav({
   source,
   available,
@@ -534,11 +552,12 @@ function Station({
         origin.featureReturn = !result || msg ? 'reload' : 'restore'
         history.current = [...history.current.slice(-23), origin]
         focusHeader('.result-back')
-      } else if (push && result) {
+      } else if (push && result && !(loading && result.pendingView)) {
         history.current = [...history.current.slice(-23), position(result)]
       }
       filterBy('')
-      show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false, author })
+      // A second navigation can arrive before this placeholder receives any rows.
+      show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false, author, pendingView: true })
       toggleFilter(false)
     }
     if (author?.local) {
@@ -934,6 +953,9 @@ function Station({
         matches(t.name + ' ' + t.by + ' ' + (t.source || 'NC') + ' ' + sourceName(t.source))
     ) || []
   const feature = result?.kind === 'rank' && !filter && cards.length >= 6
+  const profileKind = artistSection(section)
+  const profileTerm = result && profileKind !== section ? result.term.replace(/_\d+$/, '') : result?.term ?? ''
+  const views = result && !result.author?.local ? profileTabs(result.source, profileKind, profileTerm) : []
   const detail = !!(history.current.length || request || album)
   const entityPage = !!(
     (history.current.length && result?.kind !== 'byTag') ||
@@ -987,7 +1009,7 @@ function Station({
   const sectionTitle =
     !detail && result?.kind === active
       ? kinds[active]
-      : result && history.current.at(-1)?.featureReturn
+      : result && (result.kind === 'kgSheetsId' || history.current.at(-1)?.featureReturn)
         ? sourceFeatureTitle(result, en)
         : ''
   const expanded = filterOpen || !!filter
@@ -1082,17 +1104,17 @@ function Station({
           <BrowseNav source={source} active={active} available={available} choose={choose} en={en} />
         </>
       )}
-      {result && !result.author?.local && profileTabs(result.source, result.kind, result.term).length > 0 && (
+      {result && views.length > 0 && (
         <div className="row categories profile-tabs">
-          {profileTabs(result.source, result.kind, result.term).map((kind) => (
+          {views.map((kind) => (
             <button
               key={kind}
-              aria-pressed={result.kind === kind}
-              className={result.kind === kind ? 'selected' : ''}
-              onClick={() => void load(kind, result.term, 1, result.name, false, result.source)}
+              aria-pressed={profileKind === kind}
+              className={profileKind === kind ? 'selected' : ''}
+              onClick={() => void load(kind, profileTerm, 1, result.name, false, result.source)}
             >
               <ProfileIcon source={result.source} kind={kind} />
-              {detailTitle(kind, result.source, en, result.term)}
+              {detailTitle(kind, result.source, en, profileTerm)}
             </button>
           ))}
         </div>
@@ -1311,26 +1333,26 @@ function Station({
           <p role="status">{cn('完整节目单暂不可用，仅显示同一主播在该专辑中公开收录的节目。', 'Only indexed episodes from this album and host are available.')}</p>
         )}
         {result &&
-          result.kind.startsWith('artist') &&
-          result.kind.endsWith('Id') &&
+          profileKind.startsWith('artist') &&
+          profileKind.endsWith('Id') &&
           result.source !== 'DB' && (
             <PlaylistHeader
               preview={preview}
               onInfo={rememberCount}
               kind="artist"
-              key={'artist-' + result.source + '-' + result.term}
+              key={'artist-' + result.source + '-' + profileTerm}
               s={s}
               send={send}
               en={en}
               source={result.source}
-              id={result.term}
-              name={result.name || result.term}
+              id={profileTerm}
+              name={result.name || profileTerm}
               related={
                 ['NC', 'KG', 'QQ'].includes(result.source)
                   ? () =>
                       void load(
                         'related',
-                        'artist.' + result.term,
+                        'artist.' + profileTerm,
                         1,
                         cn('相似歌手', 'Similar artists') + ' · ' + result.name,
                         true,
@@ -1456,22 +1478,31 @@ function Station({
             open={(kind, id, label) => void load(kind, id, 1, label, true, 'QI')}
           />
         )}
-        {result?.source === 'QQ' && (!loading || result.items.length > 0 || result.songs.length > 0) && (
+        {result?.source === 'QQ' && (profileKind.startsWith('artist') || !loading || result.items.length > 0 || result.songs.length > 0) && (
           <QqPanel
             kind={result.kind}
             term={result.term}
             items={result.items}
             en={en}
             more={result.more}
-            categories={result.categories}
+            categories={result.categories?.length || profileKind !== 'artistVideosId'
+              ? result.categories
+              : history.current.findLast((entry) => entry.source === 'QQ' &&
+                  artistSection(entry.kind) === profileKind && entry.term.replace(/_\d+$/, '') === profileTerm &&
+                  entry.categories?.length)?.categories}
             notes={result.notes}
             matches={matches}
-            open={(kind, id, label) => void load(kind, id, 1, label, true, 'QQ')}
+            open={(kind, id, label) =>
+              void load(kind, id, 1, artistSection(kind).startsWith('artist') ? result.name : label, true, 'QQ')
+            }
           />
         )}
         {result?.source === 'KG' && (
           <KugouPanel
-            key={result.kind + result.term}
+            key={result.kind === 'kgBookSearch' ? 'search:' + result.term : 'catalogue'}
+            previous={history.current.findLast((entry) =>
+              entry.source === 'KG' && entry.kind === result.kind && !!entry.kg
+            )}
             kind={result.kind}
             term={result.term}
             data={result.kg}
@@ -1481,7 +1512,7 @@ function Station({
                 kind,
                 id,
                 1,
-                kind.startsWith('artist') || kind === 'kgRecentId' || kind === 'kgVideosId'
+                artistSection(kind).startsWith('artist')
                   ? result.name
                   : label,
                 true,

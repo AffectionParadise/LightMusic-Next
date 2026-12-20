@@ -1,0 +1,227 @@
+// Run after npm run build. Only catalogue responses are fixtures.
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempDisposableSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron } from 'playwright'
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-segments-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const shots = process.env.LIGHTMUSIC_SHOTS
+if (shots) mkdirSync(shots, { recursive: true })
+const scale = env.LIGHTMUSIC_TEST_SCALE || '1'
+const app = await electron.launch({
+  env,
+  args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=' + scale]
+})
+try {
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(6000)
+  const errors = []
+  w.on('pageerror', (error) => errors.push(error.message))
+  await w.waitForSelector('main')
+  const shot = async (name) => {
+    if (shots)
+      await w.screenshot({
+        path: join(shots, 'segments-' + scale + '-' + name + '.png'),
+        animations: 'disabled'
+      })
+  }
+  const resize = (width) =>
+    app.evaluate(
+      ({ BrowserWindow }, width) =>
+        BrowserWindow.getAllWindows()
+          .find((win) => win.webContents.getURL().includes('index.html'))
+          .setContentSize(width, 660),
+      width
+    )
+  await app.evaluate(({ ipcMain }) => {
+    globalThis.requests = []
+    ipcMain.removeHandler('recommendation-tags')
+    ipcMain.handle('recommendation-tags', () => ({ tags: [], failed: [] }))
+    ipcMain.removeHandler('discover')
+    for (const channel of ['artist-info', 'rank-info']) {
+      ipcMain.removeHandler(channel)
+      ipcMain.handle(channel, () => undefined)
+    }
+    ipcMain.handle('discover', async (_, kind, term, page, source) => {
+      globalThis.requests.push([source, kind, term])
+      if (term === globalThis.hold) {
+        globalThis.hold = undefined
+        await new Promise((resolve) => {
+          globalThis.resume = resolve
+        })
+      }
+      const item = (kind, id, name) => ({ source, kind, id, name, by: '' })
+      const result = { items: [item('album', '42', kind + ' · ' + term)], songs: [], more: false }
+      if (kind === 'rank')
+        result.items = [
+          item('artist', '123', '示例歌手'),
+          item('rank', '67149', '数字专辑'),
+          item('rank', '33911', '由你榜'),
+          item('rank', '44687', '铃声'),
+          item('rank', '141931', '实体')
+        ]
+      if (kind === 'kgSheetsId') {
+        result.items = [item('album', '42', '练习曲 · 示例曲谱')]
+        result.kg = term.startsWith('pick')
+          ? { collections: [{ id: '83', title: '乐谱示例', sample: ['练习曲'] }] }
+          : { tags: [{ id: '9', name: '流行' }] }
+      }
+      if (kind === 'kgBooksId')
+        result.kg = {
+          tags: [{ id: '906', name: '小说' }],
+          bookRanks: [
+            { id: 'rank_1', name: '热度榜' },
+            { id: 'rank_2', name: '人气榜' }
+          ]
+        }
+      if (kind === 'artistVideosId') result.categories = ['0 全部', '22 现场', '23 官方', '22 重复']
+      return result
+    })
+  })
+  await resize(1050)
+  await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
+  const page = w.locator('.discover-page:visible')
+  const station = page.locator('select.station')
+  const ready = () => page.locator('.catalogue-scroll[aria-busy=false]').waitFor()
+  const button = (host, name) => host.getByRole('button', { name, exact: true })
+  const control = (label) => page.getByRole('group', { name: label, exact: true })
+  const last = () => app.evaluate(() => globalThis.requests.at(-1))
+  const choose = async (title) => {
+    await station.selectOption('KG')
+    await ready()
+    await button(page, '音源特色').click()
+    await w.getByRole('menuitem', { name: title }).click()
+    await ready()
+  }
+  const check = async (label, expected) => {
+    const row = control(label)
+    await row.locator('[aria-pressed="true"]').waitFor()
+    assert.equal(await row.locator('[aria-pressed="true"]').innerText(), expected)
+    const good = await row.evaluate(async (el) => {
+      await Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished))
+      const active = el.querySelector('[aria-pressed="true"]')
+      const mark = getComputedStyle(el, '::before')
+      const x = parseFloat(mark.translate) || 0
+      const dx = mark.translate.includes('%') ? (x * parseFloat(mark.width)) / 100 : x
+      return (
+        !active.disabled &&
+        active.tabIndex === 0 &&
+        el.querySelectorAll('[tabindex="0"]').length === 1 &&
+        Math.abs(parseFloat(mark.left) + dx - active.offsetLeft) <= 1 &&
+        Math.abs(parseFloat(mark.width) - active.offsetWidth) <= 1 &&
+        Array.from(el.querySelectorAll('button')).every((b) => b.scrollWidth <= b.clientWidth + 1)
+      )
+    })
+    assert.ok(good, label + ' selection geometry')
+  }
+  await choose('曲谱目录')
+  const main = control('曲谱分类')
+  const order = control('曲谱排序')
+  await check('曲谱分类', '按乐器找谱')
+  await check('曲谱排序', '曲谱榜')
+  await shot('scores')
+  await page.getByLabel('乐器', { exact: true }).selectOption('3')
+  await ready()
+  await page.getByLabel('曲谱风格').selectOption('9')
+  await ready()
+  const switcher = await order.elementHandle()
+  await button(order, '曲谱榜').press('ArrowRight')
+  await ready()
+  assert.deepEqual(await last(), ['KG', 'kgSheetsId', 'rec_3_9'])
+  assert.ok(await switcher.evaluate((el) => el.contains(document.activeElement)))
+  await check('曲谱排序', '推荐曲谱')
+  const track = await main.elementHandle()
+  await app.evaluate(() => {
+    globalThis.hold = 'pick_2_0'
+  })
+  await button(main, '精选谱单').click()
+  await page.locator('.catalogue-scroll[aria-busy=true]').waitFor()
+  await w.keyboard.press('ArrowRight')
+  await w.keyboard.press('End')
+  await w.keyboard.press('ArrowLeft')
+  await ready()
+  await app.evaluate(() => globalThis.resume())
+  assert.ok(await track.evaluate((el) => el.contains(document.activeElement)))
+  await check('曲谱分类', '钢琴教材')
+  assert.equal(await order.count(), 0)
+  await button(main, '精选谱单').click()
+  await button(page, '查看示例曲目').click()
+  await ready()
+  await check('曲谱分类', '精选谱单')
+  await button(main, '精选谱单').click()
+  await button(page, '查看示例曲目').waitFor()
+  await button(main, '按乐器找谱').click()
+  await ready()
+  await resize(720)
+  await w.evaluate(() =>
+    window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day', reduce: true } })
+  )
+  await check('Sheet music sections', 'Instruments')
+  await check('Score order', 'Top scores')
+  assert.equal(await page.locator('.discoveryTitle strong').first().innerText(), 'Sheet music')
+  assert.ok(await page.locator('.kg-extras').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await shot('narrow')
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'zh', reduce: false } }))
+  await resize(960)
+  const back = () => page.locator('.result-back').click()
+  for (let i = 0; i < 12 && !(await station.isVisible()); i++) await back()
+  await choose('免费听书')
+  await check('听书栏目', '分类听书')
+  await button(control('听书栏目'), '听书榜单').click()
+  await button(control('听书榜单'), '人气榜').click()
+  await ready()
+  await check('听书榜单', '人气榜')
+  for (let i = 0; i < 3; i++) await back()
+  const openTile = (name) =>
+    page.locator('.tile').filter({ hasText: name }).first().locator('button').first().click()
+  for (const [tile, label, choice] of [
+    ['数字专辑', '数字专辑销量', '数字专辑总榜'],
+    ['由你榜', '音乐榜单', '浪潮榜'],
+    ['铃声', '铃声榜单', '短信铃声原曲'],
+    ['实体', '实体榜单', '实体专辑年榜']
+  ]) {
+    await openTile(tile)
+    await button(control(label), choice).click()
+    await ready()
+    await check(label, choice)
+    await back()
+    await back()
+  }
+  for (const source of ['KG', 'QQ']) {
+    await station.selectOption(source)
+    await ready()
+    await openTile('示例歌手')
+    const views = page.locator('.profile-tabs')
+    if (source === 'KG') {
+      await button(control('歌手作品'), '最新歌曲').click()
+      await check('歌手作品', '最新歌曲')
+    }
+    await button(views, '专辑').click()
+    const label = source === 'KG' ? '专辑排序' : '专辑类型'
+    const album = source === 'KG' ? '热门专辑' : '现场专辑'
+    await button(control(label), album).click()
+    await check(label, album)
+    assert.equal(await button(views, '专辑').getAttribute('aria-pressed'), 'true')
+    await button(views, 'MV').click()
+    await ready()
+    if (source === 'QQ')
+      assert.deepEqual(await control('视频分类').getByRole('button').allTextContents(), ['全部视频', '现场', '官方'])
+    await button(control('视频分类'), '现场').click()
+    await check('视频分类', '现场')
+    await button(control('视频分类'), '全部视频').click()
+    await ready()
+    assert.deepEqual(await last(), [source, 'artistVideosId', '123'])
+    for (let i = 0; i < 8 && !(await station.isVisible()); i++) await back()
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS segmented controls: score levels, focus, delayed changes, books, charts and artist filters at',
+    scale
+  )
+} finally {
+  await app.close()
+  profile.remove()
+}

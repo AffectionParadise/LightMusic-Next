@@ -1,16 +1,13 @@
-.kg-score-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+.kg-extras > .segment-nav[data-level='primary'] {
+  margin-bottom: 4px;
 }
-.kg-score-tabs .pill[aria-pressed='true'] {
-  background: var(--selected);
-  color: var(--fg);
-  opacity: 1;
-  font-weight: 650;
+.kg-extras > small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+.kg-extras > select {
+  min-height: 35px;
 }
 .kg-score-groups {
   width: 100%;

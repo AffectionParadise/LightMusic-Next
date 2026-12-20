@@ -11,8 +11,7 @@
 .score-tools,
 .score-row,
 .score-modes,
-.score-zoom,
-.score-modes [role='group'] {
+.score-zoom {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -179,28 +178,6 @@
 .score-modes {
   gap: 6px;
   padding: 0 18px 12px;
-}
-.score-modes [role='group'] {
-  border-radius: 10px;
-  gap: 2px;
-  padding: 3px;
-  background: var(--hover);
-  flex-wrap: wrap;
-}
-.score-modes button {
-  padding: 6px 12px;
-  font-size: 13px;
-  border-radius: 8px;
-}
-.score-modes button:hover {
-  background: var(--hover);
-}
-.score-modes button[aria-pressed='true'] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  background: var(--base);
-  box-shadow: 0 1px 3px #0002;
-  font-weight: 650;
 }
 .score-library .score-message {
   margin: auto;
@@ -502,6 +479,8 @@
 @media (forced-colors: active) {
   .score-editions .tool-row[aria-pressed='true'],
   .score-modes button[aria-pressed='true'] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
     outline: 2px solid Highlight;
   }
   .kg-score-paper {

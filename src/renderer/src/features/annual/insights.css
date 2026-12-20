@@ -29,17 +29,6 @@
 .insight-heading h2 svg {
   color: var(--ink);
 }
-.annual-tabs.insight-metrics {
-  gap: 12px;
-}
-.annual-tabs.insight-metrics button {
-  font-size: 13px;
-  font-weight: 550;
-  padding-block: 5px;
-}
-.insight-metrics button:hover {
-  color: var(--fg);
-}
 .insight-plot,
 .insight-summary {
   min-width: 0;

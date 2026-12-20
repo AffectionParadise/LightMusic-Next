@@ -114,7 +114,7 @@ try {
   console.log('Photos', await w.locator('.photo-grid img').count())
   await tab('MV')
   await w.locator('.video-card').first().waitFor()
-  await w.locator('.qq-actions button').first().click()
+  await w.locator('.qq-actions button[aria-pressed="false"]').first().click()
   await w.locator('.video-card').first().waitFor()
   console.log('Filtered MVs', await w.locator('.video-card').count())
   await btn('Back').click()
