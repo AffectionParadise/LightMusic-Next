@@ -46,10 +46,9 @@ import { RevertSettings } from './RevertSettings'
 import { Background, About, PaletteSettings, backgroundFields, paletteFields } from './Appearance'
 import { Ambient } from '../../ui/Ambient'
 import { windowPresets } from '../../../../core/layout'
-import { SettingsPanel, FontPicker, settingsPages, type SettingsTab } from './SettingsPanel'
+import { SettingsPanel, FontPicker, settingsPages, type SettingsTab, type SectionRequest } from './SettingsPanel'
 import { useDialogFocus } from '../../ui/Popups'
 import { Icon, Segments, SegmentSetting } from '../../ui/Controls'
-import { UpdateChannelSetting } from './UpdateOptions'
 import { DesktopChoices, DesktopLyricPreview } from '../lyrics/DesktopLyrics'
 import { Slider, ClearField } from '../../ui/Inputs'
 import { Btn, type Shared } from '../../App'
@@ -80,7 +79,7 @@ export function Options({
   const p = s.prefs,
     t = active(s),
     cn = (a: string, b: string) => (en ? b : a)
-  const [kind, id] = panel.split(':'),
+  const [kind, id, pref] = panel.split(':'),
     list = s.lists.find((l) => l.id === id)
   const [pending, savePending] = useState(false)
   const fromQueue = kind === 'saveQueue'
@@ -173,15 +172,28 @@ export function Options({
       cancelled = true
     }
   }, [kind, s.session, s.lines.length, s.lyricFormat])
-  const linkedTab = Object.hasOwn(settingsPages, id) ? id as SettingsTab : id === 'guide-local' ? 'local' : id === 'guide-storage' ? 'storage' :
-    id === 'guide-shortcuts' ? 'shortcuts' : id === 'guide-output' ? 'output' : 'appearance'
-  const sectionRequest = useRef<string | undefined>(
-    id === 'guide-storage' ? 'legacyFolder' : id === 'guide-local' ? 'recursive' : undefined
+  // settings:<page>[:<pref>] is an explicit destination. Plain settings resumes browsing.
+  const destination = kind === 'settings' && id?.replace(/^guide-/, '')
+  const linkedTab = destination && Object.hasOwn(settingsPages, destination) ? destination as SettingsTab : undefined
+  const linkedPref = id === 'guide-storage' ? 'legacyFolder' : id === 'guide-local' ? 'recursive' : pref
+  const sectionRequest = useRef<SectionRequest | undefined>(
+    linkedTab ? (linkedPref ? { pref: linkedPref } : { index: 0 }) : undefined
   )
   const [tab, changeTab] = useState<SettingsTab>(() => {
+    if (linkedTab) return linkedTab
     const prior = recall('settings', 'settings.tab')
-    return kind === 'settings' && !id && prior && Object.hasOwn(settingsPages, prior) ? prior as SettingsTab : linkedTab
+    return kind === 'settings' && !id && prior && Object.hasOwn(settingsPages, prior) ? prior as SettingsTab : 'appearance'
   })
+  function linkTo(page: SettingsTab, target: SectionRequest = { index: 0 }) {
+    sectionRequest.current = target
+    changeTab(page)
+  }
+  const settingLink = (page: SettingsTab, pref: keyof Prefs, label: string) => (
+    <button type="button" className="link" onClick={() => linkTo(page, { pref, focus: true })}>
+      {label}
+      <ChevronRight size={15} aria-hidden />
+    </button>
+  )
   useRecord('settings', 'settings.tab', tab, kind === 'settings')
   useBrowsePosition(dialog, kind === 'style' && !editing && !styleFilter ? 'styles.' + styleScope : '', undefined, '.body')
   const connections = useConnections(kind === 'settings' && tab === 'connections')
@@ -374,12 +386,7 @@ export function Options({
               time={time}
               send={send}
               visit={visit}
-              settings={(tab) => {
-                if (tab === 'storage') sectionRequest.current = 'legacyFolder'
-                if (tab === 'local') sectionRequest.current = 'recursive'
-                changeTab(tab)
-                open('settings')
-              }}
+              settings={(tab) => open('settings:guide-' + tab)}
             />
           )}
           {(kind === 'create' || kind === 'saveQueue' || kind === 'rename') && (
@@ -624,10 +631,7 @@ export function Options({
                   check,
                   range,
                   segmented,
-                  lyrics: () => {
-                    sectionRequest.current = 'desktop'
-                    changeTab('lyrics')
-                  }
+                  lyrics: () => linkTo('lyrics', { pref: 'desktop' })
                 }),
                 appearance: [
                   {
@@ -757,17 +761,7 @@ export function Options({
                       '本地歌词 联网匹配 online match local lyrics 文字 副歌词 翻译 繁体 罗马音 假名 注音 furigana 日语 读音 词典 修正 dictionary Japanese 歌词字号 逐字 歌词对齐 显示 Display',
                     body: (
                       <>
-                        <button
-                          type="button"
-                          className="link"
-                          onClick={() => {
-                            localStore.jumpToLyrics()
-                            changeTab('local')
-                          }}
-                        >
-                          {cn('本地曲库 · 歌词来源', 'Local library · Lyrics priority')}
-                          <ChevronRight size={15} aria-hidden />
-                        </button>
+                        {settingLink('local', 'onlineLyrics', cn('本地曲库 · 歌词来源', 'Local library · Lyrics priority'))}
                         {check('translation', cn('显示翻译', 'Show translation'))}
                         {check('furigana', cn('日语假名注音', 'Japanese furigana'))}
                         {check('romaji', cn('显示罗马音', 'Show romanization'))}
@@ -957,7 +951,7 @@ export function Options({
                 ],
                 mini: miniSections({ ...sharedParts, check, time, theme }),
                 playback: [
-                  ...playbackSections({ s, en, set, check, range, segmented, go: changeTab }),
+                  ...playbackSections({ s, en, set, check, range, segmented, go: linkTo }),
                   {
                     title: cn('音质', 'Quality'),
                     keywords: '无损 母带 全景声 音质 Quality Hi-Res HR Master Atmosphere',
@@ -1372,13 +1366,21 @@ export function Options({
                     body: (
                       <>
                         {check('rememberTabs', cn('记住各页面的选项卡', 'Remember tabs per page'))}
-                        {check('rememberSources', cn('记住各分类上次音源', 'Remember source per section'))}
                         {check('rememberFilters', cn('记住分类和筛选条件', 'Remember categories and filters'))}
-                        {check('rememberSort', cn('记住列表排序', 'Remember sorting'))}
                         {check('rememberScroll', cn('记住浏览位置', 'Remember scroll position'))}
                         {check('rememberDetails', cn('恢复上次打开的详情', 'Restore the last detail view'))}
                         {check('rememberSettings', cn('记住设置分类和位置', 'Remember settings page and position'))}
                         {check('rememberCommandGroup', cn('记住命令面板分类', 'Remember command category'))}
+                        {settingLink(
+                          'sources',
+                          'rememberSources',
+                          cn('音源 · 记住各分类上次音源', 'Sources · Remember source per section')
+                        )}
+                        {settingLink(
+                          'local',
+                          'rememberSort',
+                          cn('本地曲库 · 记住列表排序', 'Local library · Remember sorting')
+                        )}
                       </>
                     )
                   },
@@ -1412,7 +1414,7 @@ export function Options({
                   {
                     title: cn('语言与更新', 'Language and updates'),
                     keywords:
-                      'language 语言 中文 英文 更新 自动检查 下载 关于 语言与更新 更新通道 稳定版 测试版 Language update download channel preview',
+                      'language 语言 中文 英文 更新 自动检查 下载 关于 语言与更新 Language update download',
                     body: (
                       <>
                         {segmented('language', '界面语言 / Language', [
@@ -1420,7 +1422,12 @@ export function Options({
                           ['en', 'English']
                         ])}
 
-                        <UpdateChannelSetting s={s} en={en} set={set} />
+                        {settingLink(
+                          'about',
+                          'updateChannel',
+                          cn('更新通道', 'Update channel') + ' · ' +
+                            (p.updateChannel === 'preview' ? cn('测试版', 'Preview') : cn('稳定版', 'Stable'))
+                        )}
                         {check(
                           'autoCheckUpdates',
                           cn('启动后自动检查更新', 'Check for updates on startup')
@@ -1432,7 +1439,7 @@ export function Options({
                             'Download updates automatically and ask before installation'
                           )
                         )}
-                        <button className="pill" onClick={() => changeTab('about')}>
+                        <button className="pill" onClick={() => linkTo('about')}>
                           <Icon name="aboutApp" size={16} />
                           {cn('关于与更新', 'About and updates')}
                         </button>
@@ -1514,6 +1521,9 @@ export function Options({
                 about: [
                   {
                     title: cn('项目与支持', 'Project & support'),
+                    entries: [
+                      { label: cn('更新通道', 'Update channel'), pref: 'updateChannel', aliases: '稳定版 测试版 Stable Preview' }
+                    ],
                     keywords:
                       '版本 检查更新 Java 许可 反馈 致谢 源码 GitHub guide license credits updates version 项目与支持 Project & support',
                     body: (
@@ -1576,7 +1586,7 @@ export function Options({
                   {
                     title: cn('调试工具', 'Debugging'),
                     keywords: '开发者工具 控制台 调试 播放引擎 DevTools console debugging engine',
-                    body: <DeveloperTools en={en} engine={() => changeTab('engine')} />
+                    body: <DeveloperTools en={en} engine={() => linkTo('engine')} />
                   }
                 ]
               }}

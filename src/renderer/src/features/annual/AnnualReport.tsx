@@ -392,7 +392,7 @@ function Edition({
                         'Play a track to start your report. Older history has no dates or listening times.'
                       )}
               </p>
-              <button onClick={() => (disabled ? open('settings:local') : library())}>
+              <button onClick={() => (disabled ? open('settings:local:historyEnabled') : library())}>
                 {disabled ? <Glyph name="librarySettings" /> : <Headphones />}
                 {disabled ? t('打开设置', 'Open settings') : t('去听歌', 'Open library')}
               </button>

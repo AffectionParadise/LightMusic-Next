@@ -6,13 +6,13 @@ import { mixPlan, playbackGain } from '../../../../core/playbackControl'
 import { transitionGains } from '../../../../core/transition'
 import { SegmentSetting } from '../../ui/Controls'
 import { SettingExplanation } from './SettingExplanation'
-import type { SettingSection, SettingsTab } from './SettingsPanel'
+import type { SectionRequest, SettingSection, SettingsTab } from './SettingsPanel'
 import './playback.css'
 
 type Controls = {
   s: State
   en: boolean
-  go: (tab: SettingsTab) => void
+  go: (tab: SettingsTab, target?: SectionRequest) => void
   set: (patch: Partial<Prefs>) => void
   check: (key: keyof Prefs, label: string) => ReactNode
   range: (key: keyof Prefs, label: string, min: number, max: number, step?: number) => ReactNode
@@ -271,7 +271,7 @@ export function playbackSections({
             'shuffleRoundNoRepeat',
             cn('随机播放时一轮不重复', 'Play each entry once per shuffle round')
           )}
-          <button className="playback-jump" onClick={() => go('sources')}>
+          <button className="playback-jump" onClick={() => go('sources', { pref: 'skipFailed' })}>
             <RadioTower size={16} aria-hidden />
             {cn('音源设置', 'Source settings')}
             <small>

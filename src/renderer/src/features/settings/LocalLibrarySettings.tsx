@@ -38,16 +38,6 @@ export function useLocalSettings(enabled: boolean, s: State, en: boolean) {
   const [report, show] = useState<LocalReport>()
   const [failure, failed] = useState(false)
   const [revision, update] = useState(0)
-  const [lyrics, jump] = useState(false)
-  useEffect(() => {
-    if (!enabled || !lyrics || (!report && !failure)) return
-    const toggle = document.querySelector<HTMLInputElement>(
-      '.pref-page[data-page="local"] [data-pref="onlineLyrics"] input'
-    )
-    toggle?.focus({ preventScroll: true })
-    toggle?.scrollIntoView({ block: 'nearest' })
-    jump(false)
-  }, [enabled, lyrics, report, failure])
   const [busy, mark] = useState<string>()
   const [notice, notify] = useState<{ key: string; message: string }>()
   const [drafts, edit] = useState<Record<string, string>>({})
@@ -135,8 +125,7 @@ export function useLocalSettings(enabled: boolean, s: State, en: boolean) {
     failure,
     feedback,
     drafts,
-    edit,
-    jumpToLyrics: () => jump(true)
+    edit
   }
 }
 

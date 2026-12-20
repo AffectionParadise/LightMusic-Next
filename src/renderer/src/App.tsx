@@ -1332,7 +1332,7 @@ export function App() {
         ) : (
           panel && panel !== 'commands' && (
             <Options
-              key={panel.startsWith('settings:guide-') ? panel : panel === 'theme' ? 'theme' : 'options'}
+              key={panel.startsWith('settings:') ? panel : panel === 'theme' ? 'theme' : 'options'}
               guide={guide}
               {...shared}
               visit={(page) => {

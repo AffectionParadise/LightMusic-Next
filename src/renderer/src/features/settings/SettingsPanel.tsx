@@ -64,10 +64,11 @@ export type SettingSection = {
   body: ReactNode
   entries?: (string | SearchItem)[]
 }
+export type SectionRequest = { index: number; word?: string } | { pref: string; focus?: boolean }
 type Props = {
   initialQuery?: string
   pages: Record<SettingsTab, SettingSection[]>
-  sectionRequest?: { current: string | undefined }
+  sectionRequest: { current: SectionRequest | undefined }
   tab: SettingsTab
   changeTab: (value: SettingsTab) => void
   reduce: boolean
@@ -143,10 +144,10 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlay
   const page = useRef<HTMLDivElement>(null)
   // During an anchor jump, intermediate sections are not new selections.
   const jumpFrame = useRef<number | undefined>(undefined)
+  const realign = useRef<(() => void) | undefined>(undefined)
   const field = useRef<HTMLInputElement>(null)
   const anchors = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const pending = useRef<{ index: number; word?: string } | undefined>(undefined)
   const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean)
   const searching = terms.length > 0
   usePaneMotion(page, searching ? '' : tab, reduceOverlays)
@@ -164,13 +165,14 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlay
     mark(Math.max(0, n - 1))
   }
   function stopJump() {
+    realign.current = undefined
     if (jumpFrame.current !== undefined) cancelAnimationFrame(jumpFrame.current)
     jumpFrame.current = undefined
   }
   function interruptJump() {
-    if (jumpFrame.current === undefined) return
+    const moving = jumpFrame.current !== undefined
     stopJump()
-    followScroll()
+    if (moving) followScroll()
   }
   function jump(index: number, word?: string, smooth = true) {
     const scroller = page.current
@@ -198,17 +200,26 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlay
     }
     const row = target || section
     const preview = section.querySelector<HTMLElement>('.picture-preview, .desk-preview')
-    const inset =
-      preview &&
-      (preview.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-      getComputedStyle(preview).position === 'sticky'
-        ? preview.offsetHeight + 8
-        : 0
-    const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
+    const offset = () => {
+      const inset =
+        preview &&
+        (preview.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        getComputedStyle(preview).position === 'sticky'
+          ? preview.offsetHeight + 8
+          : 0
+      return row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - inset - 5
+    }
     stopJump()
     const max = scroller.scrollHeight - scroller.clientHeight
-    const destination = Math.max(0, Math.min(top - inset - 5, max))
+    const destination = Math.max(0, Math.min(offset(), max))
     const position = scroller.scrollTop
+    // Folder status and storage reports can change the height above a link after mount.
+    // Keep the destination in place only until the user takes over.
+    if (!smooth) {
+      realign.current = () => {
+        if (scroller.contains(row)) scroller.scrollTop = offset()
+      }
+    }
     if (reduce || !smooth || Math.abs(destination - position) <= 1) scroller.scrollTop = destination
     else {
       // Use the wheel's damping curve. Native smooth scrolling can still deliver
@@ -228,12 +239,12 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlay
         duration: 950
       })
   }
-  function go(i: SettingsTab, index = 0, word?: string) {
+  function go(i: SettingsTab, index?: number, word?: string) {
     if (tab === i && !searching) {
-      jump(index)
+      jump(index ?? 0, word)
       return
     }
-    pending.current = { index, word }
+    sectionRequest.current = index === undefined ? undefined : { index, word }
     changeTab(i)
     search('')
     highlight(0)
@@ -241,32 +252,32 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlay
   useLayoutEffect(() => {
     if (searching) return
     const scroller = page.current
-    const last = scroller?.lastElementChild
+    const last = scroller?.lastElementChild as HTMLElement | null
+    if (!scroller || !last) return
+    const target = sectionRequest.current
+    sectionRequest.current = undefined
     const measure = () => {
-      if (scroller && last)
-        scroller.style.setProperty(
-          '--end-space',
-          Math.max(0, scroller.clientHeight - last.getBoundingClientRect().height - 19) + 'px'
-        )
+      scroller.style.setProperty('--end-space', Math.max(0, scroller.clientHeight - last.offsetHeight - 19) + 'px')
+      realign.current?.()
     }
     const observer = new ResizeObserver(measure)
-    if (scroller && last) {
-      observer.observe(scroller)
-      observer.observe(last)
-      measure()
-    }
-    const target = pending.current
-    pending.current = undefined
-    const pref = sectionRequest?.current
-    if (sectionRequest) sectionRequest.current = undefined
-    const linked = pref && scroller
-      ? Array.from(scroller.children).findIndex((section) => section.querySelector('[data-pref="' + CSS.escape(pref) + '"]'))
-      : -1
-    const y = Number(recall('settings', 'settings.' + tab))
-    if (scroller && linked < 0 && !target?.word && !target?.index && y > 0 && Number.isFinite(y)) {
-      scroller.scrollTop = y
+    observer.observe(scroller)
+    for (const section of target ? scroller.children : [last]) observer.observe(section, { box: 'border-box' })
+    measure()
+    if (target && 'pref' in target) {
+      const row = scroller.querySelector<HTMLElement>('[data-pref="' + CSS.escape(target.pref) + '"]')
+      const index = Array.from(scroller.children).findIndex((section) => section.contains(row))
+      jump(Math.max(0, index), undefined, false)
+      if (target.focus)
+        row?.querySelector<HTMLElement>('input:enabled,select:enabled,button:enabled:not(.setting-info)')
+          ?.focus({ preventScroll: true })
+    } else if (target) {
+      jump(target.index, target.word, false)
+    } else {
+      const y = Number(recall('settings', 'settings.' + tab))
+      scroller.scrollTop = Number.isFinite(y) ? y : 0
       followScroll()
-    } else jump(target?.index ?? Math.max(0, linked), target?.word, false)
+    }
     return () => {
       stopJump()
       observer.disconnect()

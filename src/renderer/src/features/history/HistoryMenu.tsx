@@ -233,7 +233,7 @@ export function HistoryMenu({
               ? t('暂停记录', 'Pause recording')
               : t('恢复记录', 'Resume recording')}
           </Choice>
-          <Choice icon="historyPrivacy" click={() => open('settings:local')}>
+          <Choice icon="historyPrivacy" click={() => open('settings:local:historyEnabled')}>
             {t('历史与隐私设置', 'History and privacy settings')}
           </Choice>
           {!!s.history.length && (

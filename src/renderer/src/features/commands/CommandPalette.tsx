@@ -390,7 +390,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
               type="button"
               aria-label={tr('自定义快捷键', 'Customize shortcuts')}
               data-tip={tr('自定义快捷键', 'Customize shortcuts')}
-              onClick={() => ctx.open('settings:shortcuts')}
+              onClick={() => ctx.open('settings:shortcuts:commandKeys')}
             >
               <Icon name="shortcutsSettings" size={14} />
               <span>{tr('快捷键', 'Shortcuts')}</span>

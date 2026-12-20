@@ -611,7 +611,7 @@ export function extendedCommands(
     needTrack
   )
   add('lyricFile', 'lyricFile', '查看歌词文件', 'View lyrics file', () => open('lyricFile'), needTrack)
-  add('lyricMatch', 'lyricMatch', '歌词匹配设置', 'Lyric matching settings', () => open('settings:lyrics'))
+  add('lyricMatch', 'lyricMatch', '歌词匹配设置', 'Lyric matching settings', () => open('settings:local:onlineLyrics'))
   const script = t?.video && s.tools ? s.tools.scriptFormats?.[s.tools.primary] : undefined
   const timed = t?.video ? (s.tools?.primary ?? -1) >= 0 : s.lines.some((line) => line.time >= 0)
   for (const fmt of ['Lrc', 'Srt', 'Vtt', 'Ass']) {
