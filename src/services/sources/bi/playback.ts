@@ -59,7 +59,19 @@ async function context(song: Local, signal: AbortSignal, purpose: Purpose) {
   checkVideoAccess(info, purpose)
   const rights = obj(info.rights)
   allowed(!Number(rights.pay) && !Number(rights.is_stein_gate) && !Number(rights.is_upower_exclusive))
-  if (purpose === 'download') allowed(onFlag(rights.download))
+  if (purpose === 'download') {
+    checkVideoAccess(rights, purpose)
+    allowed(onFlag(rights.download))
+    if (song.remote?.biliCatalogueCid != null) {
+      allowed(
+        !part &&
+          info.bvid === id &&
+          Number(view.code) === 0 &&
+          /^[1-9]\d{0,22}$/.test(String(info.cid)) &&
+          String(song.remote.biliCatalogueCid) === String(info.cid)
+      )
+    }
+  }
   let pages = rowsOf(info.pages)
   if ((part || !info.cid || Number(info.videos) > 1) && !pages.length) {
     const list = await get(api + 'player/pagelist?bvid=' + id, signal)

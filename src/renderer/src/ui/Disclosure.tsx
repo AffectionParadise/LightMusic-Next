@@ -49,6 +49,7 @@ export function Reveal({
     if (open) keep(true)
     if (open && mode !== 'details') return
     let current = true
+    let frame = 0
     const settle = () => {
       if (!current) return
       if (!open) {
@@ -59,24 +60,48 @@ export function Reveal({
         !el.parentElement.matches('details')
       ) {
         const trigger = document.activeElement
-        // Scroll only once. On a short virtual list, scrolling the entire
-        // card first can displace its focused trigger during remeasurement.
-        if (keepTriggerVisible && trigger instanceof HTMLElement && !el.contains(trigger))
+        if (keepTriggerVisible && trigger instanceof HTMLElement && !el.contains(trigger)) {
+          // Expanding the final row can change both the virtual spacer and
+          // the maximum scroll offset. The first frame can still refer to
+          // the collapsed list. Correct only actual clipping after layout.
           trigger.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
-        else el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          let parent: HTMLElement | null = el.parentElement
+          while (parent && !/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY))
+            parent = parent.parentElement
+          const viewport = parent
+          if (!viewport) return
+          let remaining = 4
+          const check = () => {
+            if (!current || document.activeElement !== trigger || !trigger.isConnected) return
+            const box = trigger.getBoundingClientRect()
+            const bounds = viewport.getBoundingClientRect()
+            const style = getComputedStyle(viewport)
+            const top = bounds.top + (parseFloat(style.scrollPaddingTop) || 0)
+            const bottom = bounds.bottom - (parseFloat(style.scrollPaddingBottom) || 0)
+            if (bottom - top < box.height) return
+            const delta =
+              box.top < top
+                ? Math.floor(box.top - top)
+                : box.bottom > bottom
+                  ? Math.ceil(box.bottom - bottom)
+                  : 0
+            if (delta) viewport.scrollBy({ top: delta, behavior: 'instant' })
+            if (--remaining) frame = requestAnimationFrame(check)
+          }
+          frame = requestAnimationFrame(check)
+        } else el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       }
     }
     // Never wait for a child spinner. Cancelling/reversing a transition also settles it.
     const pending = el.getAnimations().filter((a) => a instanceof CSSTransition)
     if (open && !pending.length) {
       // With motion off, let the parent commit row measurements before scrolling.
-      const frame = requestAnimationFrame(settle)
-      return () => cancelAnimationFrame(frame)
-    }
-    if (pending.length) void Promise.allSettled(pending.map((a) => a.finished)).then(settle)
+      frame = requestAnimationFrame(settle)
+    } else if (pending.length) void Promise.allSettled(pending.map((a) => a.finished)).then(settle)
     else settle()
     return () => {
       current = false
+      cancelAnimationFrame(frame)
     }
   }, [open, mode, keepTriggerVisible])
   if (!open && !mounted) return null

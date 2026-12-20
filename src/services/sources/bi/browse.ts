@@ -10,6 +10,7 @@ import {
   type Context,
   type Results
 } from '../../catalogue/catalogue'
+import { video } from './common'
 import { biliAudio } from '../../media/biliAudio'
 import { biliSearch } from '../../search/searchApi'
 import { recommendationParam } from '../../../shared/recommendations'
@@ -76,11 +77,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
   }
   const videos = asRows(data.list || data.result)
   const result = tracks(region ? videos.slice((page - 1) * 30, page * 30) : videos, (t) =>
-    metadata(
-      remoteTrack('BI', t.bvid, t.title, t.author || obj(t.owner).name, 'MV', seconds(t.duration), true),
-      t.pic,
-      { credits: [{ id: t.mid || obj(t.owner).mid, name: t.author || obj(t.owner).name }] }
-    )
+    video(t, undefined, kind === 'mvTop' && !region)
   )
   return region ? { ...result, total: videos.length, more: page * 30 < videos.length } : result
 }

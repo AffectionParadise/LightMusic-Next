@@ -4,8 +4,58 @@ import { NotAvailable } from '../../src/services/media/mediaPolicy'
 import { remoteTrack } from '../../src/services/media/remote'
 
 import { resolveMedia } from '../../src/services/media/mediaSources'
+import { video as biliVideo } from '../../src/services/sources/bi/common'
+import { dash } from '../../src/services/sources/bi/playback'
 import { renditionChecksums } from '../../src/services/media/mediaResponse'
 const signal = new AbortController().signal
+
+it.each(['authorized', 'missing', 'denied', 'paid', 'cid', 'bvid', 'explicit', 'details'])(
+  'requires a fresh matching grant for a popular video with a placeholder flag (%s)',
+  async (mode) => {
+    const entry = {
+      bvid: 'BVdemo',
+      cid: 44,
+      title: 'Video',
+      duration: 60,
+      rights: { download: 0 },
+      ...(mode === 'explicit' ? { canDownload: false } : {})
+    }
+    const track = biliVideo(entry, undefined, mode !== 'details')[0]
+    const fetch = vi.fn(async (input: string) => {
+      const path = new URL(input).pathname
+      if (path.endsWith('/view'))
+        return Response.json({
+          code: 0,
+          data: {
+            bvid: mode === 'bvid' ? 'BVother' : 'BVdemo',
+            cid: mode === 'cid' ? 55 : 44,
+            rights: {
+              download: mode === 'missing' ? undefined : mode === 'denied' ? 0 : 1,
+              pay: mode === 'paid' ? 1 : 0
+            }
+          }
+        })
+      if (path.endsWith('/nav'))
+        return Response.json({
+          data: {
+            wbi_img: {
+              img_url: 'https://i0.hdslb.com/' + 'a'.repeat(32) + '.png',
+              sub_url: 'https://i0.hdslb.com/' + 'b'.repeat(32) + '.png'
+            }
+          }
+        })
+      return Response.json({ code: 0, data: { cid: 44, bvid: 'BVdemo' } })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const check = dash(track, 480, 'download', signal)
+    if (mode === 'authorized') await expect(check).resolves.toBeUndefined()
+    else await expect(check).rejects.toThrow()
+    const requests = fetch.mock.calls.map(([url]) => new URL(url).pathname)
+    if (mode === 'authorized') expect(requests.at(-1)).toMatch(/playurl$/)
+    else if (mode === 'explicit' || mode === 'details') expect(requests).toEqual([])
+    else expect(requests).toEqual(['/x/web-interface/view'])
+  }
+)
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
