@@ -493,14 +493,150 @@ main .lookup-state .lookup-retry select:not([multiple]) {
 .lookup-count {
   --reveal-gap: 0px;
 }
-.lookup-state .lookup-tools {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* Both faces occupy the same slot. Selecting a song must not move the
+   results, even when retry, sort and the loading indicator are visible. */
+.search-page > .lookup-state {
+  flex-wrap: nowrap;
+  flex: none;
+}
+.search-page > .lookup-state .lookup-sort-wrap {
+  margin-inline-start: 0;
+}
+.search-page > .lookup-state > .link {
+  min-width: 0;
+  max-width: 18cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-page > .lookup-state > .action-switch {
+  flex: 0 0 364px;
   margin-inline-start: auto;
 }
-.lookup-sort-wrap + .lookup-tools {
-  margin-inline-start: 0;
+.lookup-state .lookup-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  color: var(--fg);
+}
+.lookup-tools .pill {
+  height: 32px;
+  padding-inline: 11px;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.lookup-tools .pill .control-icon {
+  width: 16px;
+  height: 16px;
+}
+.lookup-tools .btn[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--selected);
+}
+@container (max-width: 920px) {
+  .search-page > .lookup-state {
+    --reveal-gap: 6px;
+    column-gap: 6px;
+  }
+  .search-page > .lookup-state > .action-switch {
+    flex-basis: 300px;
+  }
+  .lookup-tools .pill:not(.primary) {
+    width: 32px;
+    padding: 0;
+  }
+  .lookup-tools .pill:not(.primary) span,
+  .search-page > .lookup-state .lookup-retry > span {
+    display: none;
+  }
+}
+@container (max-width: 720px) {
+  .search-page > .lookup-state > .action-switch {
+    flex-basis: 224px;
+  }
+  .lookup-tools .pill.primary span {
+    display: none;
+  }
+  .lookup-tools .pill.primary::after {
+    content: attr(data-count);
+  }
+  .lookup-tools .pill.primary {
+    padding-inline: 8px;
+  }
+  .lookup-state .lookup-tools {
+    gap: 3px;
+  }
+}
+@container (max-width: 540px) {
+  .search-page > .lookup-state {
+    --reveal-gap: 3px;
+    column-gap: 3px;
+  }
+  .search-page > .lookup-state > .action-switch {
+    flex-basis: 201px;
+  }
+  .lookup-tools .btn,
+  .lookup-tools .pill:not(.primary) {
+    width: 28px;
+    height: 30px;
+  }
+}
+/* In a small viewport keep both metadata lines inside the 34px button row. */
+@container (max-width: 455px) {
+  .search-page > .lookup-state:has(> .action-switch) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: repeat(2, 17px);
+    row-gap: 0;
+    font-size: 12px;
+  }
+  .search-page > .lookup-state > :not(.lookup-term, .lookup-count) {
+    grid-row: span 2;
+  }
+  .search-page > .lookup-state .lookup-count {
+    container: result-count / inline-size;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .search-page > .lookup-state > .action-switch {
+    width: 187px;
+  }
+  .lookup-tools .pill.primary {
+    padding-inline: 5px;
+  }
+}
+@container result-count (max-width: 72px) {
+  .lookup-total {
+    font-size: 0;
+  }
+  .lookup-total::before {
+    content: attr(data-count) / '';
+    font-size: 12px;
+  }
+}
+@container (max-width: 355px) {
+  .search-page > .lookup-state {
+    --reveal-gap: 2px;
+    column-gap: 2px;
+  }
+  .search-page > .lookup-state > .action-switch {
+    width: 162px;
+  }
+  .search-page > .lookup-state :is(.btn, .pill:not(.primary), .lookup-sort, .lookup-retry) {
+    width: 24px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .lookup-state .lookup-tools {
+    gap: 2px;
+  }
+  .lookup-tools .pill.primary {
+    gap: 3px;
+    font-size: 12px;
+  }
 }
 .lookup-sort {
   width: auto;

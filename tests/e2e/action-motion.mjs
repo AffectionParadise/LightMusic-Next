@@ -103,9 +103,18 @@ try {
     assert.ok(sample.opacity > 0 && sample.opacity < 1, JSON.stringify(sample))
     assert.equal(sample.removed, sample.inert)
   }
+  // Measure selection independently of any unfinished page entrance.
+  const waitForEntrance = () =>
+    first.evaluate(async (row) => {
+      for (let el = row; el; el = el.parentElement) {
+        const finite = el.getAnimations().filter((a) => Number.isFinite(a.effect.getComputedTiming().endTime))
+        await Promise.allSettled(finite.map((a) => a.finished))
+      }
+    })
   const row = '.content .track.item strong'
   const cancel = '.track-toolbar .toolbar:not([inert]) button:last-child'
   await settled('.track-toolbar')
+  await waitForEntrance()
   const local = await motion(row, '.toolbar[inert]', 'opacity', true)
   changed(local)
   assert.equal(local.before, local.after, 'Equal-height toolbars should not move the track list')
@@ -172,26 +181,33 @@ try {
   await query.press('Enter')
   await first.waitFor()
   await settled('.lookup-state')
-  const open = await motion(row, '.track-toolbar', 'height')
+  await waitForEntrance()
+  const actions = '.search-page > .lookup-state > .action-switch'
+  const active = actions + '[data-selected="true"]'
+  const outgoing = actions + ' .lookup-tools[inert]'
+  const summaryCancel = actions + ' .lookup-tools:not([inert]) button:last-child'
+  const open = await motion(row, outgoing, 'opacity', true)
   changed(open)
-  assert.ok(open.before < open.during && open.during < open.after, JSON.stringify(open))
-  await settled('.lookup-state')
-  const close = await motion(cancel, '.track-toolbar', 'height', true)
+  await settled(active)
+  assert.equal(await w.locator('.search-page .track-toolbar').count(), 0)
+  const close = await motion(summaryCancel, outgoing, 'opacity', true)
   changed(close)
-  assert.ok(close.before > close.during && close.during > close.after, JSON.stringify(close))
-  assert.equal(open.before, close.after, 'Cancelling selection must restore the first row')
-  console.log('PASS toolbar height, list position and queue crossfade', open, close)
+  for (const sample of [open, close]) {
+    assert.equal(sample.during, open.before, 'Selection must not shift the list during the fade')
+    assert.equal(sample.after, open.before, 'Selection must not shift the list after the fade')
+  }
+  console.log('PASS search actions switch in place', open, close)
 
   await first.locator('strong').click()
   await w.keyboard.press('Escape')
   await first.evaluate((el) => el.click())
-  await settled('.track-toolbar')
-  assert.equal(await w.locator('.track-toolbar').count(), 1)
+  await settled(active)
+  assert.equal(await w.locator(actions + ' .lookup-tools').count(), 1)
   await w.keyboard.press('Control+a')
   const { prefs } = await w.evaluate(() => window.light.initial())
-  await w.getByText('播放所选 · ' + prefs.pageSize, { exact: true }).waitFor()
+  await w.getByRole('button', { name: '播放所选 · ' + prefs.pageSize, exact: true }).waitFor()
   await w.keyboard.press('Escape')
-  await w.locator('.track-toolbar').waitFor({ state: 'detached' })
+  await w.locator(active).waitFor({ state: 'detached' })
 
   await query.focus()
   await settled('.lookup-chrome')
@@ -221,6 +237,27 @@ try {
   const source = await w.locator('.lookup-heading .source-picker').boundingBox()
   assert.equal(await field.getAttribute('data-moved'), 'true')
   assert.ok(collapsed.y < initial.y && collapsed.x + collapsed.width < source.x)
+  const visibleRow = await list.evaluate((host) => {
+    const { top, bottom } = host.getBoundingClientRect()
+    return [...host.querySelectorAll('[data-row]')].find((el) => {
+      const rect = el.getBoundingClientRect()
+      return rect.top >= top && rect.bottom <= bottom
+    }).dataset.row
+  })
+  const anchor = list.locator('[data-row="' + visibleRow + '"]')
+  const position = async () => ({
+    scroll: await list.evaluate((el) => el.scrollTop),
+    y: (await anchor.boundingBox()).y
+  })
+  const original = await position()
+  await anchor.locator('strong').click()
+  await settled(active)
+  assert.deepEqual(await position(), original)
+  await w.locator(summaryCancel).click()
+  await settled(actions)
+  assert.deepEqual(await position(), original)
+  assert.ok(await anchor.evaluate((el) => el === document.activeElement))
+  console.log('PASS selection preserves scroll, row position and focus', original)
   await w.keyboard.press('Control+f')
   await w.locator('.search-page[data-condensed]').waitFor({ state: 'detached' })
   await settled('.lookup-chrome')
@@ -234,10 +271,11 @@ try {
 
   const reducedSelection = async () => {
     await first.locator('strong').click()
-    await w.locator('.track-toolbar').waitFor()
-    assert.equal(await w.locator('.track-toolbar').evaluate((el) => el.getAnimations().length), 0)
+    await w.locator(active).waitFor()
+    assert.equal(await w.locator(active).evaluate((el) => el.getAnimations({ subtree: true })
+      .filter((a) => a.effect.target.classList.contains('lookup-tools')).length), 0)
     await w.keyboard.press('Escape')
-    await w.locator('.track-toolbar').waitFor({ state: 'detached' })
+    await w.locator(active).waitFor({ state: 'detached' })
   }
   await w.emulateMedia({ reducedMotion: 'reduce' })
   await reducedSelection()

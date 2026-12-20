@@ -405,7 +405,7 @@ export function Library({
   }, [guidedTrack?.id, highlighted, task, v])
   function clearSelection() {
     const node = scroll.current
-    if (node && document.activeElement?.closest('.track-toolbar')) {
+    if (node && document.activeElement?.closest('.track-toolbar, .lookup-tools')) {
       // Keep keyboard navigation in view when the focused toolbar becomes inert.
       const visible = v.getVirtualItems().filter(
         (item) => item.start >= node.scrollTop && item.end <= node.scrollTop + node.clientHeight
@@ -813,6 +813,66 @@ export function Library({
       </button>
     </>
   )
+  const playSelection = cn('播放所选', 'Play') + ' · ' + ids.length
+  const cancelSelection = cn('取消选择', 'Cancel')
+  const selectionTools = ids.length ? (
+    <>
+      <button
+        className="pill primary"
+        data-count={online ? ids.length : undefined}
+        aria-label={online ? playSelection : undefined}
+        data-tip={online ? playSelection : undefined}
+        disabled={!ids.some((id) => canPlay(s.tracks[id]))}
+        onClick={() =>
+          send({
+            type: 'play',
+            ids: ids.filter((id) => canPlay(s.tracks[id]))
+          })
+        }
+      >
+        <Icon name="play" />
+        <span>{playSelection}</span>
+      </button>
+      <Btn
+        title={
+          s.prefs.queuePlacement === 'insert' ? cn('下一首播放', 'Play next') : cn('追加到队尾', 'Append')
+        }
+        click={() => action(s.prefs.queuePlacement === 'insert' ? 'insert' : 'append')}
+      >
+        <Icon name={s.prefs.queuePlacement === 'insert' ? 'playNext' : 'append'} />
+      </Btn>
+      <Btn
+        title={allLiked ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')}
+        click={() => action('like')}
+      >
+        <Icon name={allLiked ? 'favorited' : 'favorite'} />
+      </Btn>
+      {!online && (
+        <Btn title={cn('移除', 'Remove')} click={() => action('remove')}>
+          <Icon name="listRemove" />
+        </Btn>
+      )}
+      <Btn
+        title={cn('反选当前列表', 'Invert selection')}
+        click={() => {
+          const picked = new Set(selected)
+          choose(tracks.map((_, i) => i).filter((i) => !picked.has(i)))
+        }}
+      >
+        <Icon name="invertSelection" />
+      </Btn>
+      <button
+        className="pill"
+        onClick={clearSelection}
+        aria-label={online ? cancelSelection : undefined}
+        data-tip={online ? cancelSelection : undefined}
+      >
+        <Icon name="clearSelection" />
+        <span>{cancelSelection}</span>
+      </button>
+    </>
+  ) : null
+
   return (
     <div className="library" data-import-list={songList ? page : undefined}>
       <aside ref={sidebar} className={'sliding' + (p.showTabText ? '' : ' icons-only')}>
@@ -1067,53 +1127,10 @@ export function Library({
               <DownloadList s={s} en={en} send={send} />
             ) : (
               <>
-                <Reveal mode="block" className="track-toolbar">
-                  {!!(tracks.length || filter) && (!online || !!ids.length) && (
+                {!online && <Reveal mode="block" className="track-toolbar">
+                  {!!(tracks.length || filter) && (
                     <ActionSwitch selected={!!ids.length} className="row toolbar">
-                      {ids.length ? (
-                        <>
-                          <button
-                            className="pill primary"
-                            disabled={!ids.some((id) => canPlay(s.tracks[id]))}
-                            onClick={() =>
-                              send({
-                                type: 'play',
-                                ids: ids.filter((id) => canPlay(s.tracks[id]))
-                              })
-                            }
-                          >
-                            <Icon name="play" />
-                            {cn('播放所选', 'Play')} · {ids.length}
-                          </button>
-                          <Btn
-                            title={s.prefs.queuePlacement === 'insert' ? cn('下一首播放', 'Play next') : cn('追加到队尾', 'Append')}
-                            click={() => action(s.prefs.queuePlacement === 'insert' ? 'insert' : 'append')}
-                          >
-                            <Icon name={s.prefs.queuePlacement === 'insert' ? 'playNext' : 'append'} />
-                          </Btn>
-                          <Btn title={allLiked ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')} click={() => action('like')}>
-                            <Icon name={allLiked ? 'favorited' : 'favorite'} />
-                          </Btn>
-                          {!online && (
-                            <Btn
-                              title={cn('移除', 'Remove')}
-                              click={() => action('remove')}
-                            >
-                              <Icon name="listRemove" />
-                            </Btn>
-                          )}
-                          <Btn title={cn('反选当前列表','Invert selection')} click={()=>{
-                            const picked=new Set(selected)
-                            choose(tracks.map((_,i)=>i).filter(i=>!picked.has(i)))
-                          }}>
-                            <Icon name="invertSelection" />
-                          </Btn>
-                          <button className="pill" onClick={clearSelection}>
-                            <Icon name="clearSelection" />
-                            {cn('取消选择', 'Cancel')}
-                          </button>
-                        </>
-                      ) : (
+                      {selectionTools ?? (
                         <>
                           <button className="pill primary" disabled={!tracks.length} onClick={() => play(0)}>
                             <Icon name="playList" />
@@ -1227,7 +1244,7 @@ export function Library({
                       )}
                     </ActionSwitch>
                   )}
-                </Reveal>
+                </Reveal>}
                 {online && report && (
                   <LookupSummary back={backToSearch} term={submitted.current} source={source} kind="music" count={results.length}
                     en={en} loading={retrying} original={originalOrder} failures={source === 'ALL' ? s.partial : []}
@@ -1237,19 +1254,25 @@ export function Library({
                       void search(submitted.current, 1, source, kind, !originalOrder)
                     }}>
                     {filter && <button className="link" onClick={() => find('')}>{cn('清除筛选','Clear filter')} · {filter}</button>}
-                    <Reveal mode="inline" className="lookup-tools">
-                      {!!tracks.length && !ids.length && (<>
-                        <Btn title={cn('播放全部', 'Play all')} click={() => play(0)}>
-                          <Icon name="playList" />
-                        </Btn>
-                        {current && tracks.some(({ t }) => t.id === current.id) && (
-                          <Btn title={cn('定位当前曲目', 'Locate current track')}
-                            click={() => locate(tracks.findIndex(({ t }) => t.id === current.id))}>
-                            <Icon name="locatePlaying" />
-                          </Btn>
+                    {!!tracks.length && (
+                      <ActionSwitch selected={!!ids.length} className="lookup-tools">
+                        {selectionTools ?? (
+                          <>
+                            <Btn title={cn('播放全部', 'Play all')} click={() => play(0)}>
+                              <Icon name="playList" />
+                            </Btn>
+                            {current && tracks.some(({ t }) => t.id === current.id) && (
+                              <Btn
+                                title={cn('定位当前曲目', 'Locate current track')}
+                                click={() => locate(tracks.findIndex(({ t }) => t.id === current.id))}
+                              >
+                                <Icon name="locatePlaying" />
+                              </Btn>
+                            )}
+                          </>
                         )}
-                      </>)}
-                    </Reveal>
+                      </ActionSwitch>
+                    )}
                   </LookupSummary>
                 )}
                 <Reveal>

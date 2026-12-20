@@ -83,14 +83,14 @@ export function LookupSummary({
         {term}
       </span>
       <span className="lookup-count" ref={countLabel} tabIndex={-1} role="status">
-        {loaded}
+        <span className="lookup-total" data-count={count}>{loaded}</span>
         <Reveal mode="inline">{loading && <span className="lookup-busy">{' · '}<BusyIcon size={13} />{tr('查询中', 'Searching')}</span>}</Reveal>
       </span>
       <Reveal mode="inline">
         {!!failures.length && (
           <label className="lookup-retry" data-tip={failures.map(label).join('\n')}>
             <RefreshCw size={14} aria-hidden="true" />
-            {tr('重试 ' + failures.length + ' 个来源', 'Retry ' + failures.length)}
+            <span>{tr('重试 ' + failures.length + ' 个来源', 'Retry ' + failures.length)}</span>
             <select
               className={kind === 'music' ? 'partial-retry' : 'partial failed-sources'}
               aria-label={tr('单独重试', 'Retry source')}
