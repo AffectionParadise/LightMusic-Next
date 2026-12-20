@@ -1,6 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { useLayerClosing } from '../../ui/Popups'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { RotateCcw } from 'lucide-react'
 import { helpTip } from './settingHelp'
 
 type Props = {
@@ -57,7 +57,7 @@ export function RevertSettings({ en, close, revertConnections }: Props) {
   }
   return (
     <button className="pill" {...helpTip('revertSettings', en)} disabled={busy} onClick={revert}>
-      <RotateCcw size={16} aria-hidden />
+      <Icon name="revertSettings" size={16} />
       {failed ? (
         <span role="alert">{en ? 'Revert failed · Retry' : '还原失败，重试'}</span>
       ) : en ? (

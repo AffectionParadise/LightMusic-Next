@@ -125,7 +125,7 @@ export function playerCommands(
   )
   add(
     'mute',
-    p.mute ? 'volume' : 'mute',
+    p.mute ? 'unmute' : 'mute',
     p.mute ? '取消静音' : '静音',
     p.mute ? 'Unmute' : 'Mute',
     'jy',

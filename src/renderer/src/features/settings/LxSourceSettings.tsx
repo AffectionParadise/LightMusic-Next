@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import {
   FileCode2,
   Link2,
-  Power,
   FileDown,
   ShieldCheck,
   ShieldAlert,
@@ -157,8 +156,8 @@ export function LxSourceSettings({
           )}
         </div>
         {source && (
-          <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxToggle' })}>
-            <Power size={15} aria-hidden />
+          <button className="pill" aria-pressed={source.enabled} disabled={!!busy} onClick={() => void run({ type: 'lxToggle' })}>
+            <Icon name={source.enabled ? 'disableLx' : 'enableLx'} size={15} />
             {source.enabled ? cn('停用', 'Disable') : cn('启用', 'Enable')}
           </button>
         )}

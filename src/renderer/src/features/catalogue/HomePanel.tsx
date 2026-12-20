@@ -14,13 +14,11 @@ import {
   Music2,
   Plug,
   PlugZap,
-  RefreshCw,
   Search,
   SearchX,
   Server,
   ShieldCheck,
-  Unplug,
-  X
+  Unplug
 } from 'lucide-react'
 import type { Shared } from '../../App'
 import { Icon, type IconName } from '../../ui/Controls'
@@ -349,7 +347,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               </p>
             </div>
             <button className="hub-action" disabled={task.busy} onClick={() => void refresh()}>
-              <RefreshCw />
+              <Icon name="refreshDevices" />
               {cn('刷新设备', 'Refresh devices')}
             </button>
           </div>
@@ -444,7 +442,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   disabled={task.busy}
                   onClick={() => void act('dismiss')}
                 >
-                  <X />
+                  <Icon name="close" />
                   {cn('关闭预览', 'Dismiss')}
                 </button>
               </div>

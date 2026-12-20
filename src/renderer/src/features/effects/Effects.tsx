@@ -11,7 +11,6 @@ import {
   Gauge,
   BookMarked,
   Headphones,
-  RotateCcw,
   Speaker
 } from 'lucide-react'
 import { sound, validCurve } from '../../../../shared/effects'
@@ -47,7 +46,7 @@ export function Module({
         <h3>{title}</h3>
         {reset && (
           <button aria-label={label} title={label} onClick={reset}>
-            <RotateCcw size={16} />
+            <Icon name="resetModule" size={16} />
           </button>
         )}
       </div>

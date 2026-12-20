@@ -408,18 +408,29 @@ export function Submenu({
   const timer = useRef(0)
   function schedule(open: boolean, delay: number) {
     clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => show(open), delay)
+    timer.current = window.setTimeout(() => {
+      timer.current = 0
+      show(open)
+    }, delay)
   }
   function close() {
     clearTimeout(timer.current)
+    timer.current = 0
     show(false)
   }
   useEffect(() => {
     const parent = trigger.current!.closest('.popup-menu')!
-    parent.addEventListener('scroll', close)
+    // A late scroll event may arrive after the pointer has already entered
+    // the trigger. Keep the dwell timer when the trigger is still under it.
+    function onScroll() {
+      if (timer.current && trigger.current?.matches(':hover') &&
+          trigger.current.getAttribute('aria-expanded') === 'false') return
+      close()
+    }
+    parent.addEventListener('scroll', onScroll)
     return () => {
       clearTimeout(timer.current)
-      parent.removeEventListener('scroll', close)
+      parent.removeEventListener('scroll', onScroll)
     }
   }, [])
   return (
@@ -438,8 +449,12 @@ export function Submenu({
         data-keep
         aria-haspopup="menu"
         aria-expanded={visible}
+        onPointerMove={(e) => {
+          if (!visible && !timer.current && e.pointerType === 'mouse') schedule(true, 130)
+        }}
         onClick={() => {
           clearTimeout(timer.current)
+          timer.current = 0
           show(true)
         }}
       >

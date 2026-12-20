@@ -12,7 +12,7 @@
   padding-left: 10px;
   margin-left: 2px;
 }
-.guide-launch svg {
+.guide-launch :is(svg, .control-icon) {
   color: var(--accent);
   width: 16px;
   height: 16px;

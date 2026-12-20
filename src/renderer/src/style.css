@@ -1656,6 +1656,14 @@ main.system-material {
   align-items: center;
   gap: 12px;
 }
+.material-note button {
+  min-height: 30px;
+  padding-inline: 8px;
+  border-radius: 8px;
+}
+.material-note button:enabled:hover {
+  background: var(--hover);
+}
 .material-note small {
   flex: 1;
   opacity: 0.76;

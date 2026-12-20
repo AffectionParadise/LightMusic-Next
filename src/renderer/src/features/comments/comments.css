@@ -265,6 +265,14 @@ button.comment-avatar:is(:enabled:hover, :focus-visible) {
   cursor: pointer;
   user-select: none;
 }
+.comment-expand {
+  min-height: 28px;
+  padding-inline: 7px;
+  border-radius: 7px;
+}
+.comment-expand:hover {
+  background: var(--hover);
+}
 .comment-panel summary:hover,
 .comment-expand:hover {
   color: var(--fg);

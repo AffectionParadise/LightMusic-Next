@@ -232,7 +232,13 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.playlist-retry:hover {
+  background: var(--hover);
+}
 .playlist-retry {
+  min-height: 28px;
+  padding-inline: 6px;
+  border-radius: 7px;
   grid-area: 4 / 2 / 5 / -1;
   justify-self: start;
   color: var(--accent);

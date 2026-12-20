@@ -138,7 +138,7 @@ function DesktopToolbar({
         <div className="desk-actions">
           <button
             className="btn"
-            aria-label={cn('置顶', 'Keep on top')}
+            aria-label={p.deskTop ? cn('取消置顶', 'Unpin') : cn('置顶', 'Keep on top')}
             title={p.deskTop ? cn('取消置顶', 'Unpin') : cn('置顶', 'Keep on top')}
             aria-pressed={p.deskTop}
             onClick={() => set({ deskTop: !p.deskTop })}
@@ -152,7 +152,7 @@ function DesktopToolbar({
             title={cn('显示选项', 'Display options')}
             onClick={() => expand(!expanded)}
           >
-            <Icon name="more" />
+            <Icon name="deskOptions" />
           </button>
           <button
             className="btn"

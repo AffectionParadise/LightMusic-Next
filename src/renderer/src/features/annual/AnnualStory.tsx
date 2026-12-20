@@ -1,6 +1,6 @@
 import { Icon } from '../../ui/Controls'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { AudioLines, ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
+import { AudioLines, ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
 import { api } from '../../audio/audio'
 import {
@@ -569,7 +569,7 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
         </b>
         <span>{t('听歌报告', 'Listening report')}</span>
         <button className="story-close" aria-label={t('关闭回顾', 'Close story')} onClick={close}>
-          <X />
+          <Icon name="close" />
         </button>
       </div>
       {[still ? undefined : leaving, page].map((index) =>

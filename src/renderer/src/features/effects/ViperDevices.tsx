@@ -1,6 +1,6 @@
 import { Icon } from '../../ui/Controls'
 import { useEffect, useState } from 'react'
-import { Check, AudioLines, FileOutput, Link2, MonitorSpeaker, RotateCcw, Unlink } from 'lucide-react'
+import { Check, AudioLines, FileOutput, Link2, MonitorSpeaker, Unlink } from 'lucide-react'
 import { routeKey, maxBindings, type DeviceEffectsRequest } from '../../../../shared/deviceEffects'
 import { v4aTargets, validV4aExport } from '../../../../shared/v4aExport'
 import type { Shared } from '../../App'
@@ -110,7 +110,7 @@ export function ViperDevices({ s, en }: Props) {
                   )
                 }
               >
-                <RotateCcw size={14} />
+                <Icon name="recallDevice" size={14} />
                 {text('重新载入', 'Recall')}
               </button>
             )}

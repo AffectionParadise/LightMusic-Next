@@ -6,6 +6,7 @@ import { searchModes, searchArgument } from './commandSyntax'
 import { sourceName } from '../../../../shared/catalogue'
 import { searchSources } from '../catalogue/SearchPanel'
 import { Icon } from '../../ui/Controls'
+import { sourceIcon } from '../tracks/TrackBadges'
 
 type Props = { ctx: PaletteContext; id: Parameter; text: string; edit: (text: string) => void }
 export function PaletteTools({ ctx, id, text, edit }: Props) {
@@ -26,10 +27,15 @@ export function PaletteTools({ ctx, id, text, edit }: Props) {
         {searchSources(kind).map((site) => (
           <button
             key={site}
-            aria-pressed={source === site}
-            onClick={() => edit(prefix + (site === source ? '' : '@' + site + ' ') + query)}
+            aria-pressed={(source || 'ALL') === site}
+            onClick={() => edit(prefix + (site === 'ALL' || site === source ? '' : '@' + site + ' ') + query)}
           >
-            {site === 'ALL' ? tr('全部音源', 'All sources') : sourceName(site)}
+            {site === 'ALL' ? (
+                <Icon name="allSources" size={15} />
+              ) : (
+                <span aria-hidden className="command-source" style={sourceIcon(site)} />
+              )}
+              {site === 'ALL' ? tr('全部音源', 'All sources') : sourceName(site)}
           </button>
         ))}
       </div>

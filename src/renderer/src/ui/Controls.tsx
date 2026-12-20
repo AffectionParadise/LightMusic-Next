@@ -227,8 +227,28 @@ import wallpaperAdd from '../../../../resources/icon/action/wallpaperAdd.svg?inl
 import wallpaperDelete from '../../../../resources/icon/action/wallpaperDelete.svg?inline'
 import wallpaperReset from '../../../../resources/icon/action/wallpaperReset.svg?inline'
 import wallpaperSave from '../../../../resources/icon/action/wallpaperSave.svg?inline'
+import equalizerSpectrum from '../../../../resources/icon/action/equalizerSpectrum.svg?inline'
+import allSources from '../../../../resources/icon/action/allSources.svg?inline'
+import disableLx from '../../../../resources/icon/action/disableLx.svg?inline'
+import enableLx from '../../../../resources/icon/action/enableLx.svg?inline'
+import recallDevice from '../../../../resources/icon/action/recallDevice.svg?inline'
+import refreshDevices from '../../../../resources/icon/action/refreshDevices.svg?inline'
+import resetModule from '../../../../resources/icon/action/resetModule.svg?inline'
+import revertSettings from '../../../../resources/icon/action/revertSettings.svg?inline'
+import deskOptions from '../../../../resources/icon/action/deskOptions.svg?inline'
+import unmute from '../../../../resources/icon/action/unmute.svg?inline'
 
 const art = {
+  allSources,
+  deskOptions,
+  disableLx,
+  enableLx,
+  equalizerSpectrum,
+  recallDevice,
+  refreshDevices,
+  resetModule,
+  revertSettings,
+  unmute,
   volumeUp,
   volumeDown,
   fullscreen,

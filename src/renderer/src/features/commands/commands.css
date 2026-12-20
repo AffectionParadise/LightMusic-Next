@@ -107,7 +107,8 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   padding: 9px 12px 4px;
   overflow-x: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 .command-groups {
   mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 30px), transparent);
@@ -122,6 +123,17 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
 }
 .command-options button {
   background: var(--hover);
+}
+.command-source {
+  width: 16px;
+  height: 16px;
+  background: var(--source-icon) center / contain no-repeat;
+}
+.light .command-source {
+  background-image: var(--source-light);
+}
+.command-groups button {
+  scroll-margin-inline: 12px 30px;
 }
 .command-groups button[aria-pressed='true'],
 .command-options button[aria-pressed='true'] {

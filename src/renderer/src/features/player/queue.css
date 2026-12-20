@@ -114,6 +114,9 @@
   color: var(--accent);
   font-size: 12px;
 }
+.qb-now .qb-wave {
+  vertical-align: -2px;
+}
 .qb-now .qb-once {
   font-size: 12px;
 }
@@ -136,7 +139,7 @@
   font-size: 11px;
 }
 .queue-board .filter button {
-  padding: 1px;
+  padding: 0;
   color: var(--muted);
 }
 .queue-board .filter button:hover {
@@ -314,6 +317,7 @@
 @container track-list (max-width:540px) {
   .queue-board .queue-entry .track-line.track.item {
     --action-width: 66px;
+    padding-inline-end: 7px;
   }
   .queue-board .track-actions .favorite {
     display: none;
@@ -347,7 +351,7 @@
 @container queue-shell (max-width:395px) {
   .queue-board .qb-mode span,
   .queue-board .queue-foot .pill svg,
-  .queue-board .filter > svg {
+  .queue-board .filter > :is(svg, .control-icon) {
     display: none;
   }
   .queue-board .qb-mode {

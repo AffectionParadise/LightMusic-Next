@@ -174,8 +174,8 @@
 }
 .studio .setting-info {
   color: color-mix(in srgb, var(--fg) 51%, transparent);
-  width: 21px;
-  height: 21px;
+  width: 27px;
+  height: 27px;
 }
 .studio .setting-info svg {
   width: 15px;
@@ -284,14 +284,16 @@
   height: 2px;
   background: var(--signal);
 }
-.eq-caption button::before {
-  content: '';
-  height: 8px;
-  width: 8px;
-  border-radius: 2px;
-  background: currentColor;
+.eq-caption button {
+  min-height: 27px;
+  padding-inline: 7px;
+  border-radius: 7px;
+}
+.eq-caption button:hover {
+  background: var(--hover);
 }
 .eq-caption button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
   color: var(--signal);
 }
 .eq-graph {
@@ -432,6 +434,9 @@
   gap: 5px;
   background: transparent;
 }
+.studio .tone-reset {
+  padding-inline: 8px;
+}
 .studio .tone-reset:hover,
 .fx-heading button:hover {
   color: var(--signal);
@@ -475,8 +480,8 @@
   margin-left: auto;
 }
 .tone-steps button {
-  width: 27px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
 }
 .studio .setting-line:has(.slider-row) {
   flex-wrap: wrap;

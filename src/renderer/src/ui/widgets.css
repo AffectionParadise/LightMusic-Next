@@ -284,17 +284,28 @@ main:has(select:open, .popup-menu) .control-hint {
 .filter:focus-within {
   background: var(--selected);
 }
-.filter .btn {
-  width: 27px;
-  height: 27px;
+.filter .btn,
+.dl-search button,
+.hist-search button,
+.queue-board .filter button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  padding: 0;
+  transition: background-color 150ms, color 150ms;
 }
 .filter .btn .control-icon,
 .filter > .control-icon {
   width: 15px;
   height: 15px;
 }
-.filter .btn:hover {
+.filter .btn:hover,
+.dl-search button:hover,
+.hist-search button:hover,
+.queue-board .filter button:hover {
   background: var(--line);
+  color: var(--fg);
 }
 .nav {
   position: relative;

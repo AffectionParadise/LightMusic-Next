@@ -29,8 +29,8 @@
 .setting-info {
   flex: none;
   margin-right: auto;
-  width: 25px;
-  height: 25px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   color: var(--muted);
 }
@@ -135,13 +135,13 @@
   padding-left: 4px;
 }
 .desk-preview .preview-toggle {
-  height: 26px;
-  width: 26px;
+  height: 30px;
+  width: 30px;
   color: var(--accent);
 }
 .desk-preview .preview-toggle .control-icon {
-  width: 22px;
-  height: 22px;
+  width: 17px;
+  height: 17px;
 }
 .desk-actions-row {
   display: flex;
@@ -325,12 +325,16 @@
 }
 .lm-spinner > span {
   display: grid;
+  align-self: stretch;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   flex: none;
   width: 26px;
   border-left: 1px solid var(--line);
 }
 .lm-spinner button {
-  height: 17px;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
   color: var(--muted);
 }
 .lm-spinner button:enabled:hover {
@@ -341,8 +345,10 @@
   color: var(--accent);
 }
 .lm-spinner .control-icon {
-  width: 13px;
-  height: 13px;
+  /* The chevron spans only the middle third of its square viewBox. */
+  width: 14px;
+  height: 9px;
+  mask-size: 14px 14px;
 }
 .lm-spinner .spin-up {
   rotate: 180deg;
@@ -361,8 +367,8 @@
   height: 38px;
   gap: 4px;
 }
-.pref-card .setting-line > .lm-spinner > span {
-  row-gap: 4px;
+.lm-spinner button + button {
+  border-top: 1px solid var(--line);
 }
 .clear-field {
   display: flex;
