@@ -302,7 +302,7 @@ main.light {
 .filter .btn,
 .dl-search button,
 .hist-search button,
-.queue-board .filter button {
+.queue-board .filter button:where(:not(.qb-note)) {
   flex: none;
   width: 28px;
   height: 28px;

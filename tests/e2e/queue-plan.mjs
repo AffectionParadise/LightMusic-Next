@@ -150,6 +150,28 @@ async function run() {
     await box.waitFor({ state: 'hidden' })
   }
   const button = (root, name) => root.getByRole('button', { name, exact: true }).first()
+  const checkFindAll = async (scope, en = false) => {
+    await button(scope, en ? 'Played' : '已播').click()
+    const input = scope.locator('.filter input')
+    const width = await input.evaluate((el) => el.clientWidth)
+    await input.fill('#2')
+    const findAll = button(scope, en ? 'Find in all tracks' : '在全部队列中查找')
+    const bounds = await findAll.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const content = range.getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      const clear = el.closest('.filter').querySelector('.field-clear').getBoundingClientRect()
+      return { left: content.left - box.left, right: box.right - content.right, gap: clear.left - box.right }
+    })
+    assert.ok(bounds.left >= 0 && bounds.right >= 0 && bounds.gap > 0, JSON.stringify(bounds))
+    assert.equal(await input.evaluate((el) => el.clientWidth), width)
+    await findAll.click()
+    assert.equal(await scope.locator('.filter small').innerText(), '1/1')
+    assert.ok(await input.evaluate((el) => el === document.activeElement))
+    await button(scope, en ? 'Clear search' : '清除查找').click()
+    assert.equal(await input.inputValue(), '')
+  }
   if (benchSize) {
     const metrics = await w.evaluate(async (n) => {
       const api = window.light
@@ -273,6 +295,8 @@ async function run() {
       )
       console.log('zoom', zoom, fit)
       assert.ok(fit.every(([, delta]) => delta <= 1))
+      await checkFindAll(panel)
+      await button(panel, '接下来').click()
     }
     assert.deepEqual(errors, [])
     console.log('PASS source, versions, missing, plan order, long titles, zoom')
@@ -309,6 +333,7 @@ async function run() {
   await send({ type: 'next' })
   await wait((s) => s.current === picked && s.time > 0.1 && s.playing, 'manual next')
   await open()
+  await checkFindAll(panel)
   await button(panel, '全部').click()
   const search = panel.locator('.filter input')
   await search.fill('#1')
@@ -426,10 +451,12 @@ async function run() {
       assert.ok(await scope.locator('.queue-list').evaluate((el) => el.clientHeight >= 40))
     }
     await fits(panel)
+    await checkFindAll(panel, true)
     await button(panel, 'Open full queue').click()
     await w.locator('.queue-full').waitFor()
     await w.waitForTimeout(350)
     await fits(w.locator('.queue-full'))
+    await checkFindAll(w.locator('.queue-full'), true)
     await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
         .find((win) => win.webContents.getURL().endsWith('#main'))
