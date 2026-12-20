@@ -4,24 +4,41 @@ import { _electron as electron } from 'playwright'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve, basename } from 'node:path'
 import assert from 'node:assert/strict'
+import { queuePressure } from '../helpers/queue-pressure.mjs'
+
 const folder = resolve(process.argv[2] || '')
 assert.match(basename(folder), /^queue-fixture-[a-zA-Z0-9]+$/)
 const seed = join(folder, 'seed.json')
 assert.ok(existsSync(seed))
 const dir = mkdtempSync(join(folder, 'run-'))
-copyFileSync(seed, join(dir, 'library.json'))
 writeFileSync(join(dir, 'media-directory.json'), JSON.stringify(folder))
 const catalog = JSON.parse(readFileSync(seed, 'utf8'))
+const animated = process.argv.includes('--animations')
+if (animated) {
+  Object.assign(catalog.prefs, {
+    reduce: false,
+    reduceOverlays: false,
+    reduceListMotion: false,
+    followSystemMotion: false,
+    powerSave: false
+  })
+  writeFileSync(join(dir, 'library.json'), JSON.stringify(catalog))
+} else copyFileSync(seed, join(dir, 'library.json'))
 const size = catalog.queue.length
 const n = Number(process.argv[3] || 10)
+const stop = await queuePressure(process.argv.includes('--load') ? 6 : 0)
 const now = performance.now()
 const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 const errors = []
-await benchmark().finally(() => app.close())
+try {
+  const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  await benchmark(app).finally(() => app.close())
+} finally {
+  await stop()
+}
 
-async function benchmark() {
+async function benchmark(app) {
   const w = await app.firstWindow()
   w.setDefaultTimeout(60000)
   w.on('pageerror', (err) => {
@@ -66,6 +83,7 @@ async function benchmark() {
     window.qLab = { query, wait, frame }
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (...args) {
+      window.qLab.playAt = performance.now()
       window.qLab.current = this
       return play.apply(this, args)
     }
@@ -77,6 +95,15 @@ async function benchmark() {
       const entry = catalog.queue[Number(key.slice(1)) - 1]
       assert.equal(entry.key, key)
       assert.equal(catalog.data[entry.id].cover, url)
+    }
+    if (animated && label === 'open') assert.ok(res.extra.animation > 0, 'missing queue animation')
+    if (label === 'play') {
+      assert.equal(res.media.length, n)
+      res.media.forEach((src, i) => {
+        const url = new URL(src)
+        assert.equal(url.host, 'media')
+        assert.equal(url.pathname.slice(1), catalog.queue[i + 1].id)
+      })
     }
     const values = res.times.sort((a, b) => a - b)
     console.log(
@@ -107,7 +134,11 @@ async function benchmark() {
     const elapsed = performance.now() - start
     if (query('.library-launch')?.getClientRects().length) throw Error('startup layer obscures queue')
     if (commit == null) throw Error('missing queue row')
-    return { times: [elapsed], extra: { commit } }
+    const panel = query('.queue-panel')
+    const animation = panel.closest('.reduce,.still-overlays,.still-lists')
+      ? 0
+      : Math.max(0, ...panel.getAnimations().map((a) => Number(a.effect.getTiming().duration)))
+    return { times: [elapsed], extra: { commit, animation } }
   })
   if (process.argv.includes('--immediate')) {
     await report('immediate', async ({ size }) => {
@@ -264,10 +295,12 @@ async function benchmark() {
       (_, i) => 'q' + String(size - i).padStart(6, '0')
     )
     const times = [],
+      command = [],
       undo = []
     for (let i = 0; i < n; i++) {
       const at = performance.now()
       const result = await window.light.send({ type: 'queueEdit', action: 'remove', keys })
+      command.push(Math.round(performance.now() - at))
       if (result) throw Error(result)
       await wait(() => Number(query('.queue-heading .muted').textContent) === size - keys.length)
       await frame()
@@ -278,20 +311,27 @@ async function benchmark() {
       await frame()
       undo.push(Math.round(performance.now() - start))
     }
-    return { times, extra: { undo } }
+    return { times, extra: { command, undo, remove: times.map(Math.round) } }
   })
   await memory('edited')
   await report('play', async ({ n }) => {
     const { query, wait, frame } = window.qLab
     const times = []
+    const command = [],
+      ui = [],
+      request = [],
+      advancing = []
+    const media = []
     let prev = 0
     for (let i = 0; i < n; i++) {
       const start = performance.now()
       const prior = window.qLab.current?.src
       const res = await window.light.send({ type: 'next' })
+      command.push(Math.round(performance.now() - start))
       if (res) throw Error(res)
       const key = String(i + 2).padStart(6, '0')
       await wait(() => query('.qb-now strong')?.textContent.includes(key))
+      ui.push(Math.round(performance.now() - start))
       await wait(
         () =>
           window.qLab.current?.src &&
@@ -299,12 +339,27 @@ async function benchmark() {
           !window.qLab.current.paused &&
           window.qLab.current.currentTime > 0.05
       )
+      request.push(Math.round(window.qLab.playAt - start))
+      advancing.push(Math.round(performance.now() - start))
       await frame()
+      media.push(window.qLab.current.currentSrc)
       const peak = Number(query('#audio-system')?.dataset.peak)
       if (peak > 0) prev++
       times.push(performance.now() - start)
     }
-    return { times, extra: { activeFrames: prev } }
+    return {
+      times,
+      media,
+      extra: {
+        activeFrames: prev,
+        preloaded: media.filter((src) => src.includes('?session=next-')).length,
+        command,
+        ui,
+        request,
+        advancing,
+        total: times.map(Math.round)
+      }
+    }
   })
   await memory('played')
   await w.evaluate(() => window.light.send({ type: 'toggle' }))
