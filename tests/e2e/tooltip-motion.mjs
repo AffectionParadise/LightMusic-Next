@@ -1,5 +1,46 @@
 import assert from 'node:assert/strict'
 
+async function testWindows(app, w) {
+  const send = (type) => w.evaluate((type) => window.light.send({ type }), type)
+  for (const [type, selector] of [
+    ['mini', 'button[data-tip="展开主窗口"]'],
+    ['desktop', 'button[data-tip="缩小字号"]'],
+    ['island', '.island-expand']
+  ]) {
+    const opened = app.waitForEvent('window', { timeout: 8500 })
+    await send(type)
+    const page = await opened
+    page.setDefaultTimeout(6000)
+    await page.locator('.control-hint').waitFor({ state: 'attached' })
+    await page.mouse.move(34, 25)
+    const target = page.locator(selector).first()
+    await target.hover()
+    const hint = page.locator('.control-hint:popover-open')
+    await hint.filter({ hasText: await target.getAttribute('aria-label') }).waitFor()
+    assert.equal(await page.locator('[title],svg title').count(), 0)
+    assert.equal(await w.locator('.control-hint:popover-open').count(), 0)
+    assert(
+      await target.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const b = document.querySelector('.control-hint:popover-open').getBoundingClientRect()
+        return (
+          b.left >= 0 &&
+          b.top >= 0 &&
+          b.right <= innerWidth &&
+          b.bottom <= innerHeight &&
+          (b.bottom <= r.top || b.top >= r.bottom || b.left >= r.right || b.right <= r.left)
+        )
+      }),
+      type + ' hint hit the control or window edge'
+    )
+    await page.mouse.move(1, 1)
+    await send(type)
+    await w.waitForTimeout(300)
+    assert.equal(await w.locator('.control-hint:popover-open').count(), 0)
+    console.log('PASS ' + type + ' isolated hints and viewport bounds')
+  }
+}
+
 export async function testTooltipMotion(app, w) {
   const win = await app.browserWindow(w)
   const wait = (ms) => w.waitForTimeout(ms)
@@ -151,6 +192,7 @@ export async function testTooltipMotion(app, w) {
   await w.locator('#hint-audit').evaluate((el) => el.remove())
   console.log('PASS native hide and restore, blur before and after display')
 
+  await testWindows(app, w)
   await win.evaluate((b) => b.setContentSize(1140, 774))
   const toolbar = w.locator('header button[data-tip="主菜单"]')
   const queue = w.locator('footer .queue-trigger')

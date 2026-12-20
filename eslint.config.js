@@ -14,6 +14,17 @@ const themedControls = {
         const reject = (message) => context.report({ node, message })
         if (tag === 'title' || (/^[a-z]/.test(tag) && attr('title')))
           reject('请使用 data-tip 或 iconHint。iframe 用 aria-label 提供文档名称。')
+        // Attribute spreads include iconHint, gallery shortcuts and helpTip.
+        // Dynamic content and responsive captions also need a rendered check.
+        if (tag === 'button' && !node.attributes.some((a) => a.type === 'JSXSpreadAttribute')) {
+          const children = node.parent.children.filter((c) => c.type !== 'JSXText' || c.value.trim())
+          const glyph = children.length === 1 && children[0].openingElement?.name.name
+          if (
+            ['svg', 'Icon', 'Glyph', 'ControlIcon', 'PlaybackToggleIcon'].includes(glyph) &&
+            !attr('aria-label') && !attr('aria-labelledby')
+          )
+            reject('纯图标按钮需要无障碍名称。使用 iconHint 或 aria-label，工具提示会复用该名称。')
+        }
         if (tag === 'datalist' || (tag === 'select' && (attr('multiple') || attr('size'))))
           reject('请使用主题下拉框、列表多选或自绘候选面板。')
         if ((tag === 'video' || tag === 'audio') && attr('controls')) reject('请复用播放器控制栏。')

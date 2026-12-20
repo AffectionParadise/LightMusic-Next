@@ -200,6 +200,7 @@ function Surface({ s, layout }: View) {
       </button>
     )
   }
+  const expandLabel = expanded ? cn('收起音乐卡片', 'Collapse music card') : cn('展开音乐卡片', 'Expand music card')
   const transport = (
     <div className="island-transport">
       {button(
@@ -247,9 +248,8 @@ function Surface({ s, layout }: View) {
             className="island-expand"
             data-action="expand"
             aria-expanded={expanded}
-            aria-label={
-              expanded ? cn('收起音乐卡片', 'Collapse music card') : cn('展开音乐卡片', 'Expand music card')
-            }
+            aria-label={expandLabel}
+            data-tip={adjusting ? undefined : expandLabel}
             aria-description={[title, track?.artist].filter(Boolean).join(' · ')}
             onClick={() => act('expand')}
           >
