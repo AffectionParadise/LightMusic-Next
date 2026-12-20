@@ -402,7 +402,7 @@ try {
         pause &&
         !paused &&
         j.phase === 'transfer' &&
-        j.bytes > 0 &&
+        j.bytes > (t.source === 'BI' && t.video && j.total > 4 * 1048576 ? 1048576 : 0) &&
         (!j.total || j.bytes < j.total)
       ) {
         await manage('pause', j.id)

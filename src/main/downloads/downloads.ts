@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { saveQiMovie } from './qiMovie'
 import { lyricSources } from '../../shared/sources'
+import { saveBiliMovie } from './biliMovie'
 import { LivePauses } from './livePauses'
 import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
 import { downloadBody, optionalAsset } from './downloadBody'
@@ -172,6 +173,27 @@ async function transfer(
   control.throwIfAborted()
   const pending = job.checkpointBytes
   const previousSource = job.actualSource
+  if (
+    recording.video &&
+    recording.source === 'BI' &&
+    !recording.path &&
+    (await saveBiliMovie(
+      recording,
+      prefs.mvDownloadQuality,
+      job,
+      temp,
+      control,
+      owned,
+      refresh,
+      prefs.mediaTimeout,
+      (n, signal) => bandwidth.take(n, signal),
+      checkpoint,
+      live
+    ))
+  ) {
+    await checkpoint?.clear()
+    return '.mp4'
+  }
   if (recording.video && (recording.source === 'QI' || recording.source === 'MG')) {
     job.restartReason = 'segments'
     job.actualSource = recording.source

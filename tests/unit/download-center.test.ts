@@ -10,6 +10,7 @@ import { downloadMirror } from '../../src/services/media/mediaResponse'
 import { qiParts } from '../../src/services/media/qiVideo'
 import { Library } from '../../src/main/library/library'
 import { Downloads } from '../../src/main/downloads/downloads'
+import { dashRange, type DashTrack } from '../../src/services/media/biliDash'
 import { TransferCheckpoint, checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
 import {
   applyMeasuredRate,
@@ -237,6 +238,61 @@ it.each(['resume', 'cancel', 'shutdown'])(
     } finally {
       open.mockRestore()
     }
+  }
+)
+it.each(['same', 'complete', 'other-track', 'size', 'tag', 'weak', 'changed'])(
+  'restores only a verified DASH video prefix (%s)',
+  async (mode) => {
+    const checkpoint = new TransferCheckpoint(dir, 'dash-test')
+    const from = join(dir, 'prefix')
+    writeFileSync(from, Buffer.from('segment'))
+    const size = mode === 'complete' ? 7 : 15
+    const tag = mode === 'weak' ? 'W/"file"' : '"file"'
+    expect(await checkpoint.saveDash(from, 'track', size, tag, 7)).toBe(mode === 'weak' ? undefined : 7)
+    if (mode === 'changed') {
+      const path = readdirSync(dir).find((name) => name.endsWith('.partial'))!
+      writeFileSync(join(dir, path), 'damaged')
+    }
+    const next = new TransferCheckpoint(dir, 'dash-test')
+    const bytes = await next.dashOffset(
+      mode === 'other-track' ? 'other' : 'track',
+      mode === 'size' ? 16 : size,
+      mode === 'tag' ? '"new"' : tag
+    )
+    expect(bytes).toBe(['same', 'complete'].includes(mode) ? 7 : 0)
+    if (bytes) {
+      const to = join(dir, 'recovered')
+      await next.restore(to, () => {})
+      expect(readFileSync(to, 'utf8')).toBe('segment')
+    }
+  }
+)
+it.each(['ok', 'tag', 'size', 'range', 'denied', 'encoded'])(
+  'validates each subsequent DASH block (%s)',
+  async (mode) => {
+    const track = {
+      urls: ['https://cdn.bilivideo.com/v.m4s', 'https://cdn.bilivideo.com/b.m4s']
+    } as DashTrack
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      const h = new Headers(init.headers)
+      expect(h.get('if-range')).toBe('"file"')
+      expect(h.get('range')).toBe('bytes=4-7')
+      if (mode === 'denied') return new Response(null, { status: 403 })
+      return new Response('data', {
+        status: 206,
+        headers: {
+          'content-range':
+            mode === 'range' ? 'bytes 3-6/10' : mode === 'size' ? 'bytes 4-7/11' : 'bytes 4-7/10',
+          etag: mode === 'tag' ? '"replacement"' : '"file"',
+          ...(mode === 'encoded' ? { 'content-encoding': 'gzip' } : {})
+        }
+      })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const block = dashRange(track, 4, 7, new AbortController().signal, 10, '"file"')
+    if (mode === 'ok') expect((await block).bytes.toString()).toBe('data')
+    else await expect(block).rejects.toThrow()
+    if (mode === 'denied') expect(fetch).toHaveBeenCalledOnce()
   }
 )
 it('distinguishes unsafe range responses without accepting weak validators', () => {

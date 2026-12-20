@@ -84,6 +84,32 @@ export class TransferCheckpoint {
     )
     return stamp ? 'bytes=' + stamp.bytes + '-' : null
   }
+  // DASH keeps its video and audio tracks separate until remuxing. A
+  // completed video is still useful if the audio transfer was interrupted.
+  async dashOffset(source: string, size: number, tag: string) {
+    const stamp = await this.read(
+      (v) =>
+        strongTag(tag) &&
+        v.tag === 'dash:' + tag &&
+        v.source === source &&
+        v.size === size &&
+        v.bytes > 0 &&
+        v.bytes <= size &&
+        v.segments === undefined
+    )
+    return stamp?.bytes ?? 0
+  }
+  async saveDash(file: string, source: string, size: number, tag: string, bytes: number) {
+    if (
+      !strongTag(tag) ||
+      !Number.isSafeInteger(size) ||
+      !Number.isSafeInteger(bytes) ||
+      bytes <= 0 ||
+      bytes > size
+    )
+      return
+    return this.persist(file, { tag: 'dash:' + tag, source, size, bytes })
+  }
   async nextSegment(source: string, count: number) {
     const stamp = await this.read(
       (v) =>

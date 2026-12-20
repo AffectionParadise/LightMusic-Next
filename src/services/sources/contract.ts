@@ -6,6 +6,7 @@ import type { Purpose } from '../media/mediaPolicy'
 import type { SourceLyrics } from '../lyrics/sourceLyrics'
 export type EnhancedAudio = 'Hi-Res' | 'Atmosphere' | 'Master'
 export type Link = {
+  biliDelivery?: import('../../shared/bili').BiliDelivery
   playlist?: AudioList
   url: string
   format: string
@@ -60,4 +61,10 @@ export interface SourceAdapter {
   media?(request: PlaybackRequest): Promise<string>
   // Streams with a playlist, explicit delivery information or a pre-resolved URL.
   link?(request: PlaybackRequest): Promise<Link | undefined>
+  dash?(
+    track: Local,
+    limit: number,
+    purpose: Purpose,
+    signal: AbortSignal
+  ): Promise<import('../media/biliDash').DashPlan | undefined>
 }

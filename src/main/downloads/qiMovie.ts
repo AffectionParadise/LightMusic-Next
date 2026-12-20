@@ -11,9 +11,52 @@ import type { Job, Local } from '../../shared/model'
 import { resolveMedia, allowed } from '../../services/media/mediaSources'
 import { qiParts } from '../../services/media/qiVideo'
 
+function boxDuration(buf: Buffer, header: number, length: number) {
+  const version = buf[header]
+  const pos = header + (version === 1 ? 20 : 12)
+  if (version > 1 || length < pos + (version === 1 ? 12 : 8)) throw Error('incomplete')
+  const scale = buf.readUInt32BE(pos)
+  if (!scale) throw Error('incomplete')
+  return (version === 1 ? Number(buf.readBigUInt64BE(pos + 4)) : buf.readUInt32BE(pos + 4)) / scale
+}
+
+// Verify each track independently. The movie duration alone can hide a truncated audio track.
+async function checkTracks(
+  file: import('node:fs/promises').FileHandle,
+  start: number,
+  end: number,
+  seconds: number
+) {
+  const types = new Set<string>()
+  const buf = Buffer.alloc(48)
+  let remaining = 1024
+  async function scan(offset: number, until: number, depth: number) {
+    let handler = '',
+      duration = 0
+    while (offset + 8 <= until) {
+      if (--remaining < 0) throw Error('incomplete')
+      const { bytesRead } = await file.read(buf, 0, buf.length, offset)
+      if (bytesRead < 8) throw Error('incomplete')
+      const length = buf.readUInt32BE(0),
+        type = buf.toString('ascii', 4, 8)
+      if (length < 8 || length > until - offset) throw Error('incomplete')
+      if ((depth === 0 && type === 'trak') || (depth === 1 && type === 'mdia'))
+        await scan(offset + 8, offset + length, depth + 1)
+      if (depth === 2 && type === 'hdlr' && Math.min(length, bytesRead) >= 20)
+        handler = buf.toString('ascii', 16, 20)
+      if (depth === 2 && type === 'mdhd') duration = boxDuration(buf, 8, Math.min(length, bytesRead))
+      offset += length
+    }
+    if (depth === 2 && duration > 0 && Math.abs(duration - seconds) <= Math.max(2, seconds * 0.01))
+      types.add(handler)
+  }
+  await scan(start, end, 0)
+  if (!types.has('vide') || !types.has('soun')) throw Error('incomplete')
+}
+
 // GStreamer's MP4s can have a final moov box and no duration reported
 // by the tag reader. Read the movie header without loading the mdat payload.
-export async function movieDuration(file: string) {
+export async function movieDuration(file: string, trackSeconds?: number) {
   const handle = await open(file, 'r')
   try {
     let end = (await handle.stat()).size,
@@ -30,19 +73,14 @@ export async function movieDuration(file: string) {
       const length = size === 1 ? Number(buf.readBigUInt64BE(8)) : size
       if (length < header || length > end - offset) break
       if (!movie && type === 'moov') {
+        if (trackSeconds != null) await checkTracks(handle, offset + header, offset + length, trackSeconds)
         movie = true
         end = offset + length
         offset += header
         continue
       }
       if (movie && type === 'mvhd') {
-        const version = buf[header],
-          pos = header + (version === 1 ? 20 : 12)
-        if (version > 1 || Math.min(length, bytesRead) < pos + (version === 1 ? 12 : 8)) break
-        const scale = buf.readUInt32BE(pos)
-        const duration = version === 1 ? Number(buf.readBigUInt64BE(pos + 4)) : buf.readUInt32BE(pos + 4)
-        if (scale) return duration / scale
-        break
+        return boxDuration(buf, header, Math.min(length, bytesRead))
       }
       offset += length
     }
@@ -54,50 +92,104 @@ export async function movieDuration(file: string) {
 
 // Only the application fetches validated, clear VOD segments. The offline
 // tool receives fixed local filenames, never a URL, manifest or remote options.
-export async function remuxVideo(root: string, dir: string, signal: AbortSignal) {
+export async function remuxVideo(root: string, dir: string, signal: AbortSignal, separate = false) {
   const { gstCommand, ffmpeg, env } = mediaRuntime(root, dir)
-  const args = gstCommand
-    ? [
-        '-q',
-        'filesrc',
-        'location=stream.ts',
-        '!',
-        'tsdemux',
-        'name=d',
-        'd.',
-        '!',
-        'queue',
-        '!',
-        'h264parse',
-        '!',
-        'mux.',
-        'd.',
-        '!',
-        'queue',
-        '!',
-        'aacparse',
-        '!',
-        'mux.',
-        'mp4mux',
-        'name=mux',
-        '!',
-        'filesink',
-        'location=movie.mp4'
-      ]
-    : [
-        '-nostdin',
-        '-v',
-        'error',
-        '-protocol_whitelist',
-        'file',
-        '-f',
-        'mpegts',
-        '-i',
-        'stream.ts',
-        '-c',
-        'copy',
-        'movie.mp4'
-      ]
+  const args = separate
+    ? gstCommand
+      ? [
+          '-q',
+          'filesrc',
+          'location=video.mp4',
+          '!',
+          'qtdemux',
+          '!',
+          'queue',
+          '!',
+          'h264parse',
+          '!',
+          'mux.video_0',
+          'filesrc',
+          'location=audio.mp4',
+          '!',
+          'qtdemux',
+          '!',
+          'queue',
+          '!',
+          'aacparse',
+          '!',
+          'mux.audio_0',
+          'mp4mux',
+          'name=mux',
+          '!',
+          'filesink',
+          'location=movie.mp4'
+        ]
+      : [
+          '-nostdin',
+          '-v',
+          'error',
+          '-protocol_whitelist',
+          'file',
+          '-f',
+          'mov',
+          '-i',
+          'video.mp4',
+          '-protocol_whitelist',
+          'file',
+          '-f',
+          'mov',
+          '-i',
+          'audio.mp4',
+          '-map',
+          '0:v:0',
+          '-map',
+          '1:a:0',
+          '-c',
+          'copy',
+          'movie.mp4'
+        ]
+    : gstCommand
+      ? [
+          '-q',
+          'filesrc',
+          'location=stream.ts',
+          '!',
+          'tsdemux',
+          'name=d',
+          'd.',
+          '!',
+          'queue',
+          '!',
+          'h264parse',
+          '!',
+          'mux.',
+          'd.',
+          '!',
+          'queue',
+          '!',
+          'aacparse',
+          '!',
+          'mux.',
+          'mp4mux',
+          'name=mux',
+          '!',
+          'filesink',
+          'location=movie.mp4'
+        ]
+      : [
+          '-nostdin',
+          '-v',
+          'error',
+          '-protocol_whitelist',
+          'file',
+          '-f',
+          'mpegts',
+          '-i',
+          'stream.ts',
+          '-c',
+          'copy',
+          'movie.mp4'
+        ]
   await promisify(execFile)(gstCommand || ffmpeg!, args, {
     cwd: dir,
     windowsHide: true,
@@ -121,7 +213,7 @@ export async function saveQiMovie(
   checkpoint?: TransferCheckpoint
 ) {
   job.bytes = job.total = 0
-  job.actualSource = 'QI'
+  job.actualSource = track.source
   const bounded = () => AbortSignal.any([control, AbortSignal.timeout(timeout * 1000)])
   const url = new URL(await resolveMedia(track, bounded(), quality, 'download'))
   if (url.pathname.endsWith('.mp4')) return false

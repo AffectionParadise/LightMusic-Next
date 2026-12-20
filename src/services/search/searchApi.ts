@@ -12,7 +12,8 @@ export async function biliSearch(term: string, kind: 'user' | 'mv', page: number
   )
 }
 export async function biliSigned(
-  path: 'web-interface/wbi/search/type' | 'web-interface/search/type' | 'player/playurl',
+  path:
+    'web-interface/wbi/search/type' | 'web-interface/search/type' | 'player/playurl' | 'player/wbi/playurl',
   params: Record<string, string>,
   signal: AbortSignal
 ) {

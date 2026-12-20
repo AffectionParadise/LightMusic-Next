@@ -1,6 +1,13 @@
 import type { WriteStream } from 'node:fs'
 import type { Job } from '../../shared/model'
 
+type Sink = {
+  readonly bytesWritten: number
+  readonly destroyed: boolean
+  readonly writableEnded: boolean
+  flush: (ack: (error?: Error | null) => void) => void
+}
+
 type Held = {
   release: () => void
   ready: boolean
@@ -12,16 +19,38 @@ type Held = {
 // response, reader and file handle together instead. No URL, partial-file
 // stamp or resumable flag survives a lost connection or process restart.
 export class LivePauses {
-  private writers = new Map<Job, WriteStream>()
+  private writers = new Map<Job, Sink>()
   private holds = new Map<Job, Held>()
   constructor(
     private changed: () => void,
     private expired: (job: Job) => void
   ) {}
   attach(job: Job, writer: WriteStream, signal: AbortSignal) {
+    return this.attachSink(
+      job,
+      {
+        get bytesWritten() {
+          return writer.bytesWritten
+        },
+        get destroyed() {
+          return writer.destroyed
+        },
+        get writableEnded() {
+          return writer.writableEnded
+        },
+        flush: (ack) => {
+          writer.write(Buffer.alloc(0), ack)
+        }
+      },
+      signal
+    )
+  }
+  attachSink(job: Job, writer: Sink, signal: AbortSignal) {
     this.writers.set(job, writer)
     const detach = () => {
       signal.removeEventListener('abort', detach)
+      // A disconnect while the user is paused must not restart the job.
+      if (!signal.aborted && this.holds.has(job)) this.expired(job)
       this.release(job)
       this.writers.delete(job)
     }
@@ -63,7 +92,7 @@ export class LivePauses {
     this.holds.set(job, held)
     // The producer checks the gate before yielding. This barrier also
     // acknowledges writes already handed to the filesystem.
-    writer.write(Buffer.alloc(0), (error) => {
+    writer.flush((error) => {
       if (this.holds.get(job) !== held) return
       if (error || writer.bytesWritten >= job.total) {
         this.release(job)

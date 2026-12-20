@@ -2,13 +2,15 @@ import { browse } from './browse'
 import { videoPart } from '../../../shared/related'
 import { search } from './search'
 import { lyrics } from './lyrics'
-import { media } from './playback'
+import { media, videoLink, dash } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
   search,
   lyrics,
   media,
+  link: videoLink,
+  dash,
   browse,
   page(t, id) {
     const part = t.video && t.source === 'BI' && videoPart(id)
