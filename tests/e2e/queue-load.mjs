@@ -46,20 +46,29 @@ async function benchmark(app) {
     console.log('error', err.message.slice(0, 160))
   })
   const cdp = await w.context().newCDPSession(w)
-  // Collect only raster timing and our own marks. Tracing can affect timing,
-  // so keep it separate from the repeated untraced latency measurements.
+  // Keep tracing separate from untraced latency runs. Retain only timing
+  // and process IDs, never trace arguments containing library metadata.
   const tracing = process.argv.includes('--raster')
   const raster = []
   if (tracing) {
     cdp.on('Tracing.dataCollected', ({ value }) => {
-      for (const { name, ts, dur } of value) {
-        if (name === 'queue-click' || name === 'queue-frame' ||
-            (name === 'RasterDecoderImpl::DoEndRasterCHROMIUM' && dur))
+      for (const { name, ts, dur, pid, ph, args } of value) {
+        if (name === 'RasterDecoderImpl::DoEndRasterCHROMIUM' && dur) {
           raster.push({ name, ts, dur })
+        } else if (
+          name === 'queue-click' ||
+          name === 'queue-frame' ||
+          (name === 'Paint' && args?.data?.nodeName?.includes('queue-panel')) ||
+          (name === 'Commit' && ph === 'b') ||
+          name === 'ActivateLayerTree' ||
+          name === 'DrawFrame'
+        ) {
+          raster.push({ name, ts, pid })
+        }
       }
     })
     await cdp.send('Tracing.start', {
-      categories: 'blink.user_timing,gpu',
+      categories: 'blink.user_timing,gpu,cc,devtools.timeline,disabled-by-default-devtools.timeline.frame',
       transferMode: 'ReportEvents'
     })
   }
@@ -160,15 +169,32 @@ async function benchmark(app) {
     return { times: [elapsed], extra: { commit, animation } }
   })
   if (tracing) {
+    // rAF can run before paint. In cold-only traces keep listening after
+    // the measured frame to catch the following renderer compositor events.
+    if (process.argv.includes('--cold') && !process.argv.includes('--immediate'))
+      await w.waitForTimeout(350)
     const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve))
     await cdp.send('Tracing.end')
     await done
-    const start = raster.find((e) => e.name === 'queue-click')?.ts
+    raster.sort((a, b) => a.ts - b.ts)
+    const click = raster.find((e) => e.name === 'queue-click')
+    const start = click?.ts
     const end = raster.find((e) => e.name === 'queue-frame')?.ts
     assert.ok(start && end > start, 'missing queue trace marks')
+    // A temporal sequence for this renderer, not proof of physical presentation.
+    // Chromium versions may omit events. Never substitute an unrelated draw.
+    let after = start
+    const pipelineMs = {}
+    for (const name of ['Paint', 'Commit', 'ActivateLayerTree', 'DrawFrame']) {
+      const next = raster.find((e) => e.pid === click.pid && e.name === name && e.ts >= after)
+      if (!next) break
+      after = next.ts
+      pipelineMs[name] = Math.round((after - start) / 100) / 10
+    }
     const spans = raster.filter((e) => e.dur && e.ts < end && e.ts + e.dur > start)
     console.log('raster', JSON.stringify({
       captured: raster.filter((e) => e.dur).length,
+      pipelineMs,
       spans: spans.map((e) => ({
         fromMs: Math.round((e.ts - start) / 1000),
         durationMs: Math.round(e.dur / 1000),
