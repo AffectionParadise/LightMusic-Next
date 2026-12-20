@@ -5,6 +5,8 @@ import { type Local } from '../../../shared/model'
 import { obj, credits } from '../../media/remote'
 import { mvBinding } from '../../media/mvBinding'
 import { z } from 'zod'
+import { kgCatalogue } from '../../catalogue/kgCatalogue'
+import { numeric, temporary } from './records'
 
 const kg = z
   .object({
@@ -38,26 +40,33 @@ export function decode(raw: unknown): Local[] {
     .parse(raw)
     .data.lists.map((t) => {
       const singers = kugouCredits(t)
-      return make('KG', {
-        id: t.ID,
-        playCount: providerPlays(t),
-        mvId: mvBinding('KG', t),
-        qualityType: catalogueQuality('KG', t),
-        hash: t.FileHash,
-        hqHash: t.HQFileHash || '',
-        sqHash: t.SQFileHash || '',
-        hrHash: t.ResFileHash || '',
-        albumThumbUrl: t.Image || '',
-        name: t.SongName,
-        artist:
-          singers.length > 1 && t.SingerName.includes('/')
-            ? singers.map((c) => c.name).join(' / ')
-            : t.SingerName,
-        credits: singers,
-        releaseId: t.AlbumID || undefined,
-        duration: t.Duration || 0,
-        albumName: t.AlbumName || ''
-      }, t)
+      const track = make(
+        'KG',
+        {
+          id: t.ID,
+          playCount: providerPlays(t),
+          mvId: mvBinding('KG', t),
+          qualityType: catalogueQuality('KG', t),
+          hash: t.FileHash,
+          hqHash: t.HQFileHash || '',
+          sqHash: t.SQFileHash || '',
+          hrHash: t.ResFileHash || '',
+          albumThumbUrl: t.Image || '',
+          name: t.SongName,
+          artist:
+            singers.length > 1 && t.SingerName.includes('/')
+              ? singers.map((c) => c.name).join(' / ')
+              : t.SingerName,
+          credits: singers,
+          releaseId: t.AlbumID || undefined,
+          duration: t.Duration || 0,
+          albumName: t.AlbumName || ''
+        },
+        t
+      )
+      const mix = numeric(t.MixSongID ?? t.ID)
+      if (mix && mix === t.ID) track.remote!.kgMixId = mix
+      return track
     })
 }
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
@@ -68,8 +77,43 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
     '&page=' +
     page +
     '&pagesize=30&userid=0&clientver=&platform=WebFilter&filter=2&iscorrection=1&privilege_filter=0'
-  const data = await request(url, signal)
-  const code = Number(obj(data).code)
-  if ([401, 403, 405, 429].includes(code)) throw Error(code === 429 ? 'HTTP 429' : 'restricted')
-  return decode(data)
+  try {
+    const data = obj(await request(url, signal))
+    const code = Number(data.code)
+    if ([401, 403, 405, 429].includes(code)) throw Error(code === 429 ? 'HTTP 429' : 'restricted')
+    const hits = decode(data)
+    if (
+      hits.length ||
+      page !== 1 ||
+      (data.status != null && Number(data.status) !== 1) ||
+      Number(data.errcode) ||
+      (data.code != null && code !== 0 && code !== 200)
+    )
+      return hits
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!temporary(error)) throw error
+  }
+  const modern = await kgCatalogue(
+    '/v2/search/song',
+    signal,
+    {
+      keyword: q,
+      page: String(page),
+      pagesize: '30',
+      platform: 'AndroidFilter',
+      iscorrection: '1',
+      privilegefilter: '0',
+      area_code: '1',
+      dopicfull: '1'
+    },
+    undefined,
+    'complexsearch.kugou.com'
+  ).catch((error) => {
+    signal.throwIfAborted()
+    if (!temporary(error)) throw error
+    return undefined
+  })
+  if (Array.isArray(modern?.lists) && modern.lists.length) return decode({ data: modern })
+  return []
 }

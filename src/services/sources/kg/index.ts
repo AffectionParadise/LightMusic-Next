@@ -2,7 +2,8 @@ import { sectionFields } from '../../catalogue/songSections'
 import { obj, rowsOf } from '../../media/remote'
 import { request } from '../../search/sourceSearch'
 import { hints } from './hints'
-import { browse, albumFields } from './browse'
+import { browse } from './browse'
+import { enrich } from './records'
 import { search, decode } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
@@ -24,7 +25,8 @@ export default {
     return sectionFields('KG', { climax }, track.duration)
   },
   hints,
-  albumFields,
+  enrich,
+  directBrowse: ['albumId', 'songVideosId', 'related'],
   search,
   decode,
   lyrics,

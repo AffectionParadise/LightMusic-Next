@@ -37,6 +37,7 @@ import { installedSources, canAttemptPlayback, sourceManifest } from '../../../.
 import { canRequestDownload } from '../../../../shared/download'
 import { supports, sourceName, sourcesFor, pageable } from '../../../../shared/catalogue'
 import { active as activeTrack, duration, entityKey } from '../../../../shared/model'
+import { KugouPanel } from './KugouPanel'
 import { relatedTerm, songVideoTerm, videoParent } from '../../../../shared/related'
 import { canComment, type CommentTarget, type CommentAuthor } from '../../../../shared/comments'
 import { Comments } from '../comments/Comments'
@@ -92,6 +93,7 @@ type Result = {
   programCategory?: string
   batches?: number
   emptyPages?: number
+  kg?: import('../../../../shared/kugou').KugouDetails
   photos?: import('../../../../shared/model').GalleryPhoto[]
   notes?: string[]
   filter?: string
@@ -354,12 +356,24 @@ function Station({
     const key = ++token.current
     const { kind, term, source } = current
     const page = current.page + 1
-    const data=current.ended?await api.lookup({kind,term,page,source,ended:current.ended,category:current.programCategory,originalOrder:current.originalOrder}):undefined
-    const ended=data?repeatedSites([...current.items,...current.songs],data):undefined
-    const r = data?{...data,photos:undefined}:await api.discover(kind, term, page, source, false, {
-      category: current.programCategory,
-      fromPlayer: request?.fromPlayer
-    })
+    const data = current.ended
+      ? await api.lookup({
+          kind,
+          term,
+          page,
+          source,
+          ended: current.ended,
+          category: current.programCategory,
+          originalOrder: current.originalOrder
+        })
+      : undefined
+    const ended = data ? repeatedSites([...current.items, ...current.songs], data) : undefined
+    const r = data
+      ? { ...data, photos: undefined, kg: undefined }
+      : await api.discover(kind, term, page, source, false, {
+          category: current.programCategory,
+          fromPlayer: request?.fromPlayer
+        })
     if (key !== token.current) return
     if (r.failed?.length && !r.items.length && !r.songs.length && !r.photos?.length && !r.notes?.length)
       throw Error('unavailable')
@@ -375,6 +389,7 @@ function Station({
     const photos = r.photos ? appendPage(current.photos || [], r.photos, (t) => t.src) : current.photos
     const notes = r.notes ? appendPage(current.notes || [], r.notes, (t) => t) : current.notes
     const added =
+      !!r.kg?.unavailable ||
       items !== current.items ||
       songs !== current.songs ||
       (photos?.length || 0) > (current.photos?.length || 0) ||
@@ -382,6 +397,9 @@ function Station({
     const pending = missedPages(current.pending, page, r.failed)
     const merged: Result = {
       ...current,
+      kg: r.kg?.unavailable
+        ? { ...current.kg, unavailable: (current.kg?.unavailable || 0) + r.kg.unavailable }
+        : current.kg,
       issues: data ? { ...current.issues, ...data.issues } : current.issues,
       ended,
       batches: batched ? portions.next : current.batches,
@@ -520,7 +538,7 @@ function Station({
         show((entry) => entry && complete(entry))
         return
       }
-      const { items, songs, notes, failed, more, total, photos, categories, album } =
+      const { items, songs, notes, failed, more, total, photos, categories, album, kg } =
         kind === 'saved'
           ? {
               items: s.favorites,
@@ -529,14 +547,17 @@ function Station({
               notes: undefined,
               failed: undefined,
               photos: undefined,
+              kg: undefined,
               categories: undefined,
               more: undefined,
               total: undefined
             }
-          : data?{...data,photos:undefined,album:undefined}:await api.discover(kind, term, page, target, force, {
-              category: programCategory,
-              fromPlayer: request?.fromPlayer
-            })
+          : data
+            ? { ...data, photos: undefined, album: undefined, kg: undefined }
+            : await api.discover(kind, term, page, target, force, {
+                category: programCategory,
+                fromPlayer: request?.fromPlayer
+              })
       if (key !== token.current) return
       if (
         !data?.failed.length &&
@@ -544,6 +565,7 @@ function Station({
         !items.length &&
         !notes?.length &&
         !photos?.length &&
+        !kg &&
         !album &&
         kind !== 'saved' &&
         !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop'))) &&
@@ -584,6 +606,7 @@ function Station({
         items,
         songs,
         album,
+        kg,
         notes,
         failed,
         pending: missedPages(undefined, page, failed),
@@ -1340,7 +1363,7 @@ function Station({
             count={result.kind === 'playlistId' ? count : undefined}
             key={result.source + '-' + result.term}
             related={
-              result.source === 'NC'
+              result.source === 'NC' || result.source === 'KG'
                 ? () =>
                     void load(
                       'related',
@@ -1359,6 +1382,27 @@ function Station({
             id={result.term}
             name={result.name || result.term}
             owner={(id, name) => void load('userId', id, 1, name, true, result.source)}
+          />
+        )}
+        {result?.source === 'KG' && (
+          <KugouPanel
+            key={result.kind + result.term}
+            kind={result.kind}
+            term={result.term}
+            data={result.kg}
+            en={en}
+            open={(kind, id, label) =>
+              void load(
+                kind,
+                id,
+                1,
+                kind.startsWith('artist') || kind === 'kgRecentId' || kind === 'kgVideosId'
+                  ? result.name
+                  : label,
+                true,
+                'KG'
+              )
+            }
           />
         )}
         {result?.photos && (

@@ -1,0 +1,38 @@
+.kg-extras,
+.kg-extras form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.kg-extras {
+  padding: 8px 0 14px;
+  line-height: 1.6;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.kg-extras:empty {
+  display: none;
+}
+
+.kg-extras summary {
+  cursor: pointer;
+}
+
+.kg-extras details[open] {
+  width: 100%;
+}
+
+.kg-extras p {
+  max-height: 10em;
+  overflow: auto;
+  margin: 6px 0;
+}
+
+.kg-extras input {
+  min-width: 0;
+  max-width: 100%;
+}

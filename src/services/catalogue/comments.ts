@@ -1,6 +1,7 @@
 import { canSortComments, commentKinds, type CommentEntry } from '../../shared/comments'
 import { parseForum } from './forum'
 import { kgCatalogue } from './kgCatalogue'
+import { collectionId, commentPlaylistId } from './kgCollections'
 import { fiveSingComments } from '../integrations/fiveSingApi'
 import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import { body, field, obj, rowsOf, clean, responseBytes, json } from '../media/remote'
@@ -116,6 +117,7 @@ function entry(
       const child = entry(
         [
           obj(r.member).uname ||
+            r.user_name ||
             r.username ||
             r.uname ||
             r.u_name ||
@@ -133,6 +135,7 @@ function entry(
             r.subcommentcontent,
           r.likedCount ??
             r.likes ??
+            obj(r.like).likenum ??
             r.like ??
             r.like_num ??
             r.like_count ??
@@ -167,6 +170,46 @@ export async function comments(
   page: number,
   signal: AbortSignal
 ): Promise<Results> {
+  const pool = 'fc4be23b4e972707f36b8a828a93ba8a'
+  const floor = source === 'KG' && /^floor\.([1-9]\d{0,19})\.([1-9]\d{0,19})\.([1-9]\d{0,15})$/.exec(term)
+  if (floor) {
+    const [, childrenid, tid, mixsongid] = floor
+    const data = await kgCatalogue(
+      '/mcomment/v1/hot_replylist',
+      signal,
+      {
+        childrenid,
+        tid,
+        mixsongid,
+        code: pool,
+        p: String(page),
+        pagesize: '20',
+        need_show_image: '1',
+        show_classify: '1',
+        show_hotword_list: '1'
+      },
+      {}
+    )
+    if (String(data.tid) !== tid || String(data.childrenid) !== childrenid || !Array.isArray(data.list))
+      throw Error('schema id')
+    const threads = rowsOf(data.list)
+      .slice(0, 20)
+      .flatMap((t) => {
+        if (
+          String(t.tid) !== tid ||
+          (t.special_child_id != null && String(t.special_child_id) !== childrenid)
+        )
+          return []
+        const row = entry([t.user_name, t.content, obj(t.like).likenum, t.replys], t)
+        return row ? [row] : []
+      })
+    return {
+      threads,
+      items: [],
+      songs: [],
+      more: page < 500 && threads.length > 0 && data.list.length === 20
+    }
+  }
   const match =
     /^(?:(hot|new)\.(song|playlist|rank|album|video|radio|program)\.)?([\w-]{1,120})(?:~([a-f0-9]{32}))?(?:\.(\d{1,24}))?$/i.exec(
       term
@@ -318,16 +361,19 @@ export async function comments(
         r = await kgCatalogue(hot ? '/r/v1/rank/topliked' : '/r/v1/rank/newest', signal, {
           ...paging,
           clienttoken: '0',
-          code: 'fc4be23b4e972707f36b8a828a93ba8a',
+          code: pool,
           kugouid: '0',
           extdata: ext,
           mixsongid: hash ? numberId(id) : '0',
           ver: '10'
         })
       } else {
+        const childrenid = kind === 'playlist' && collectionId(id)
+          ? await commentPlaylistId(id, signal)
+          : numberId(id)
         r = await kgCatalogue('/m.comment.service/v1/cmtlist', signal, {
           ...paging,
-          childrenid: numberId(id),
+          childrenid,
           need_show_image: '1',
           show_classify: '1',
           show_hotword_list: '1',
@@ -338,12 +384,60 @@ export async function comments(
       }
       const weighted = hot && kind !== 'song'
       const list = weighted ? rowsOf(r.weightList) : r.list
-      return result(
+      const out = result(
         weighted ? rowsOf(list).slice(offset, offset + size) : (list ?? []),
-        (t) => [t.user_name, t.content, obj(t.like).likenum],
+        (t) => [t.user_name, t.content, obj(t.like).likenum, t.replys],
         undefined,
         weighted ? rowsOf(list).length : r.count
       )
+      if (kind === 'song' && hash && /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id))) {
+        const byId = new Map(
+          rowsOf(list)
+            .slice(0, 100)
+            .map((t) => [String(t.id), t])
+        )
+        for (const thread of out.threads || []) {
+          const row = byId.get(thread.id || '')
+          const count = totalCount(row?.reply_num)
+          if (
+            count &&
+            count > thread.replies.length &&
+            /^[1-9]\d{0,19}$/.test(String(row?.special_child_id)) &&
+            /^[1-9]\d{0,19}$/.test(thread.id || '')
+          )
+            thread.floor = { term: ['floor', row!.special_child_id, thread.id, id].join('.'), count }
+        }
+        if (hot && page === 1) {
+          const detail = await kgCatalogue(
+            '/commentmain/v1/cmtlist',
+            AbortSignal.any([signal, AbortSignal.timeout(2000)]),
+            {
+              code: pool,
+              mixsongid: id,
+              tag: '5',
+              p: '1',
+              pagesize: '5',
+              ver: '10',
+              reply_version: '3',
+              extdata: hash,
+              show_classify: '1',
+              is_show_hot_word: '1'
+            }
+          ).catch(() => undefined)
+          signal.throwIfAborted()
+          if (detail) {
+            out.topics = rowsOf(detail.hot_word_list)
+              .map((t) => clean(t.content).slice(0, 50))
+              .filter(Boolean)
+              .slice(0, 20)
+            out.classifications = rowsOf(detail.classify_list)
+              .map((t) => clean(t.label).slice(0, 50))
+              .filter(Boolean)
+              .slice(0, 10)
+          }
+        }
+      }
+      return out
     }
     case 'QQ': {
       const type =

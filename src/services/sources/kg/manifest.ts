@@ -7,6 +7,11 @@ export default {
   order: 1,
   hotChart: '8888',
   browse: [
+    'songVideosId',
+    'kgBooksId',
+    'kgRecentId',
+    'kgVideosId',
+    'kgBookSearch',
     'lyricSearch',
     'tags',
     'byTag',

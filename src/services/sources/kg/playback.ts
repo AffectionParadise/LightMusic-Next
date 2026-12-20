@@ -3,6 +3,7 @@ import {
   checkLength,
   mirrors,
   checkAccess,
+  hasTrialMarker,
   checkVideoAccess,
   videoRendition,
   NotAvailable,
@@ -14,6 +15,7 @@ import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
 import { obj } from '../../media/remote'
 import { type MediaQuality } from '../../../shared/quality'
+import { numeric, fileHash } from './records'
 import { kgTracker } from '../../media/mediaRequests'
 import { get, type Row } from '../../catalogue/catalogue'
 
@@ -37,7 +39,7 @@ async function kugou(
 ) {
   const enhanced = typeof requested === 'string'
   const hash = String(song.remote?.hash || song.remote?.id)
-  allowed(/^[a-f0-9]{32}$/i.test(hash))
+  allowed(!!fileHash(hash))
   if (!song.video && Date.now() < kugouRetryAt.tracker) throw Error('HTTP 429')
   const api = 'https://m.kugou.com/app/i/'
   if (song.video) {
@@ -62,14 +64,23 @@ async function kugou(
       mirrors('KG', [clip.downurl, clip.backupdownurl].flat(), backups, true)
     )
   }
-  let tracker = await kgTracker(hash, requested, signal).catch((error) => {
+  const mix = numeric(song.remote?.kgMixId),
+    album = numeric(song.remote?.releaseId)
+  const release = mix && mix === String(song.remote?.id) && album ? { mix, album } : undefined
+  const standard = typeof requested === 'number' && requested < 192000
+  let tracker = await kgTracker(hash, requested, signal, release).catch((error) => {
     signal.throwIfAborted()
     if (error instanceof Error && error.message === 'HTTP 429') kugouRetryAt.tracker = Date.now() + 60000
-    if (error instanceof Error && /HTTP (401|403|429|451)/.test(error.message)) throw error
+    if (error instanceof Error && /restricted|HTTP (401|403|429|451)/.test(error.message)) throw error
     return undefined
   })
   if (tracker) {
     checkKugouLimit('tracker', tracker)
+    allowed(
+      ![401, 403, 405, 451, 20006, 20010].includes(
+        Number(tracker.errcode || tracker.error_code || tracker.err_code)
+      )
+    )
     // Some recordings have a separately available standard rendition. Ask
     // the same tracker for the original hash; never reuse a paid-tier URL.
     if (
@@ -86,7 +97,7 @@ async function kugou(
     ) {
       checkAccess(tracker, purpose)
       signal.throwIfAborted()
-      tracker = await kgTracker(hash, 128000, signal)
+      tracker = await kgTracker(hash, 128000, signal, release)
       checkKugouLimit('tracker', tracker)
       if (Number(tracker.status) === 2 || tracker.priv_status === 0 || tracker.priv_status === '0')
         throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
@@ -105,6 +116,32 @@ async function kugou(
     )
     checkAccess(tracker, purpose)
     allowed(!Number(tracker.pay_type) && !tracker.trial_url && !Number(tracker.is_free_part))
+    allowed(!hasTrialMarker(tracker.trialInfo) && !hasTrialMarker(tracker.freeTrialInfo))
+    if (tracker.url && (!Array.isArray(tracker.url) || tracker.url.length)) {
+      allowed(Number(tracker.status) === 1 && !Number(tracker.errcode) && !Number(tracker.error_code))
+      if (tracker.hash) {
+        const returned = fileHash(tracker.hash).toLowerCase()
+        const expected =
+          requested === 'hires'
+            ? song.remote?.hrHash
+            : typeof requested === 'number' && requested >= 999000
+              ? song.remote?.sqHash
+              : !enhanced && quality >= 192000
+                ? song.remote?.hqHash
+                : undefined
+        const acceptable = [
+          hash,
+          expected,
+          quality >= 999000 ? song.remote?.hqHash : undefined,
+          requested === 'hires' ? song.remote?.sqHash : undefined
+        ]
+        allowed(
+          !!returned &&
+            ((!standard && !fileHash(expected)) ||
+              acceptable.some((h) => fileHash(h).toLowerCase() === returned))
+        )
+      }
+    }
     const urls = Array.isArray(tracker.url)
       ? tracker.url
       : Number(tracker.status) === 1 && typeof tracker.url === 'string' && tracker.url
@@ -135,6 +172,11 @@ async function kugou(
       }
     )
     checkKugouLimit('fallback', info)
+    allowed(!hasTrialMarker(info.trialInfo) && !hasTrialMarker(info.freeTrialInfo))
+    if (info.url) {
+      allowed(Number(info.status) === 1 && !Number(info.errcode) && !Number(info.error_code))
+      allowed(!info.hash || fileHash(info.hash).toLowerCase() === candidate.toLowerCase())
+    }
     if (candidate === hash && Number(info.status) === 1 && !info.url) {
       checkAccess(info, purpose)
       allowed(

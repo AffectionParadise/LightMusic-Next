@@ -1,6 +1,10 @@
 import { supplement } from '../../catalogue/songFields'
 import { entityPlays } from '../../../shared/playCount'
-import type { AlbumFields } from '../../catalogue/collectionInfo'
+import { enrich, kgRows, numeric, tiers, temporary } from './records'
+import { albumPage, globalPage } from './collections'
+import { collectionId } from '../../catalogue/kgCollections'
+import { extraPage, mvSearch, artistSongs, chartInfo, charts } from './explore'
+import { withAlbum, type AlbumFields } from '../../catalogue/collectionInfo'
 import { kugouAuthors } from '../../media/remote'
 import { catalogueQuality } from '../../catalogue/catalogueQuality'
 import { mvBinding } from '../../media/mvBinding'
@@ -8,6 +12,7 @@ import { kgCatalogue } from '../../catalogue/kgCatalogue'
 import { recommendationParam } from '../../../shared/recommendations'
 import { clean, obj, field, remoteTrack, rowsOf } from '../../media/remote'
 import {
+  resultCount as countOf,
   playlistPage,
   asRows,
   get,
@@ -22,11 +27,38 @@ const albumNames = new Map<string, { name: string; until: number }>()
 async function playlistAlbums(found: Results, signal: AbortSignal) {
   const missing = new Map<string, Results['songs']>()
   for (const song of found.songs) {
-    const id = clean(song.remote?.releaseId)
-    if (song.album || !/^[1-9]\d{0,19}$/.test(id)) continue
+    const id = numeric(song.remote?.releaseId)
+    if (song.album || !id) continue
     const group = missing.get(id) || []
     group.push(song)
     missing.set(id, group)
+  }
+  // Keep small lookups cheap. Larger pages use a single batch, matching by album ID.
+  if (missing.size > 4) {
+    await supplement([[...missing.keys()].slice(0, 30)], signal, async (ids, budget) => {
+      const absent = ids.filter((id) => (albumNames.get(id)?.until || 0) <= Date.now())
+      if (absent.length) {
+        const rows = await kgRows(
+          'album',
+          absent.map((album_id) => ({ album_id, album_name: '', author_name: '' })),
+          budget
+        )
+        budget.throwIfAborted()
+        for (const row of rows) {
+          const id = numeric(row.album_id),
+            name = clean(row.album_name)
+          if (!absent.includes(id) || !name || Number(row.is_publish) === 0) continue
+          if (albumNames.size >= 1024) albumNames.delete(albumNames.keys().next().value!)
+          albumNames.set(id, { name, until: Date.now() + 3600000 })
+        }
+      }
+      for (const id of ids) {
+        const hit = albumNames.get(id)
+        if (hit && hit.until > Date.now())
+          for (const song of missing.get(id)!) song.album = song.remote!.albumName = hit.name
+      }
+    })
+    return
   }
   await supplement([...missing], signal, async ([id, songs], budget) => {
     const cached = albumNames.get(id)
@@ -46,6 +78,26 @@ async function playlistAlbums(found: Results, signal: AbortSignal) {
 }
 
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
+  if (kind === 'playlistId' && collectionId(term)) return globalPage(term, page, signal)
+  if (kind === 'albumId') {
+    try {
+      return await albumPage(term, page, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (!temporary(error) || (error instanceof Error && error.message === 'schema id')) throw error
+    }
+  }
+  if (kind === 'mv') {
+    try {
+      return await mvSearch(term, page, signal)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (!temporary(error)) throw error
+    }
+  }
+  if (kind === 'rank') return charts(signal)
+  if (kind === 'related' || kind === 'songVideosId' || kind.startsWith('kg'))
+    return extraPage(kind, term, page, signal)
   const param = recommendationParam('KG', kind, term)
   const [sex, area] = param.split(' ')
   const api = 'https://mobiles.kugou.com/api/'
@@ -85,13 +137,6 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     resultCount = obj(r.data).total
     return Array.isArray(r.data) ? r.data : obj(r.data).info
   }
-  if (kind === 'rank')
-    return tiles('KG', 'rank', await pull('v3/rank/list?version=9108&plat=0&showtype=2'), (t) => [
-      t.rankid,
-      t.rankname,
-      t.update_frequency,
-      t.imgurl || t.banner7url || t.img_9
-    ])
   if (kind === 'artist' || kind === 'playlist' || kind === 'album' || kind === 'lyricSearch') {
     const name = { artist: 'author', playlist: 'special', album: 'album', lyricSearch: 'lyric' }[kind]
     const data = await kgCatalogue(
@@ -121,9 +166,9 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
                 {
                   mvId: mvBinding('KG', t),
                   hash: t.FileHash,
-                  hqHash: obj(t.HQ).Hash,
-                  sqHash: obj(t.SQ).Hash,
-                  hrHash: obj(t.Res).Hash,
+                  kgMixId: numeric(t.MixSongID || t.ID),
+                  ...tiers(t),
+                  qualityType: catalogueQuality('KG', { ...t, ...tiers(t) }),
                   releaseId: t.AlbumID,
                   credits: rowsOf(t.Singers).map((s) => ({ id: s.ID || s.id, name: s.Name || s.name }))
                 }
@@ -131,16 +176,21 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
           )
         : tiles('KG', kind, data.lists, (t) =>
             kind === 'artist'
-              ? [t.AuthorId, t.AuthorName, t.Auxiliary, t.Avatar]
+              ? [t.AuthorId, t.AuthorName, t.Auxiliary, t.Avatar, { trackCount: countOf(t.AudioCount) }]
               : kind === 'album'
-                ? [t.albumid, t.albumname, t.singer, t.img]
+                ? [t.albumid, t.albumname, t.singer, t.img, { trackCount: countOf(t.songcount) }]
                 : [
                     /^[1-9]\d*$/.test(clean(t.specialid)) ? t.specialid : t.gid,
                     t.specialname,
                     t.nickname,
-                    t.img
+                    t.img,
+                    {
+                      trackCount: countOf(t.song_count),
+                      ...(/^collection_[\w-]{1,69}$/.test(clean(t.gid)) ? { kgGlobalId: clean(t.gid) } : {})
+                    }
                   ]
           )
+    if (kind === 'lyricSearch') await enrich(result.songs, signal)
     return {
       ...result,
       more: data.total != null ? page * 30 < Number(data.total) : asRows(data.lists).length >= 30
@@ -155,7 +205,13 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       signal
     )
     const mapped = obj(info.data)
-    if (mapped.global_specialid != null && clean(mapped.global_specialid) !== term) throw Error('schema id')
+    if (Number(info.status) === 0 && [20006, 20010].includes(Number(info.error_code)))
+      throw Error('restricted')
+    if (
+      (mapped.global_specialid != null || Number(mapped.specialid) > 0) &&
+      clean(mapped.global_specialid) !== term
+    )
+      throw Error('schema id')
     const numeric = clean(mapped.specialid)
     if (/^[1-9]\d*$/.test(numeric) && Number(info.status ?? 1) === 1) term = numeric
   }
@@ -216,7 +272,13 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       return metadata(
         remoteTrack('KG', t.mixsongid || hash, t.name, artists, album.name, Number(t.timelen) / 1000),
         t.cover || album.imgurl || obj(t.trans_param).union_cover,
-        { hash, mvId: mvBinding('KG', t), credits: authors, releaseId: album.id }
+        {
+          hash,
+          kgMixId: numeric(t.mixsongid),
+          mvId: mvBinding('KG', t),
+          credits: authors,
+          releaseId: album.id
+        }
       )
     })
     await playlistAlbums(found, signal)
@@ -231,7 +293,14 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     albumId: 'v3/album/song?albumid=' + term,
     mv: 'v3/search/mv' + search
   }
-  const list = await pull(routes[kind as keyof typeof routes])
+  let list: unknown
+  try {
+    list = await pull(routes[kind as keyof typeof routes])
+  } catch (error) {
+    signal.throwIfAborted()
+    if (kind === 'artistId' && temporary(error)) return artistSongs(term, page, signal, '1')
+    throw error
+  }
   const mv = kind === 'mv'
   const found = tracks(list, (t) => {
     const parts = clean(t.filename).split(' - '),
@@ -253,15 +322,53 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
         credits: authors.length ? authors : artistId ? [{ id: artistId, name: artist }] : undefined,
         mvId: mv ? undefined : mvBinding('KG', t),
         qualityType: mv ? undefined : catalogueQuality('KG', t),
-        hqHash: t['320hash'],
-        hrHash: t.res_hash || t.resHash,
-        sqHash: t.sqhash
+        ...tiers(t),
+        kgMixId: mv ? undefined : numeric(t.album_audio_id)
       }
     )
   })
-  if (kind === 'playlistId') await playlistAlbums(found, signal)
+  if (kind === 'albumId' && page === 1) {
+    const fields = await albumFields(term, signal).catch(() => undefined)
+    signal.throwIfAborted()
+    return withAlbum(
+      playlistPage(found, page, resultCount, asRows(list).length),
+      'KG',
+      term,
+      fields || { name: undefined }
+    )
+  }
+  const chart =
+    page === 1 && (kind === 'rankId' || kind === 'rising')
+      ? chartInfo(kind === 'rising' ? '6666' : term, signal).catch(() => undefined)
+      : undefined
+  if (kind === 'playlistId') {
+    await playlistAlbums(found, signal)
+    // Album names have already been queried by album ID. Only revisit rows
+    // with other useful evidence, e.g. an incomplete collaboration or no duration.
+    await enrich(
+      found.songs.filter(
+        (t) =>
+          !t.duration || !t.remote?.hash || t.remote.qualityType != null || /、|\s\/\s|&/.test(t.artist)
+      ),
+      signal
+    )
+  } else if (
+    kind === 'rankId' ||
+    kind === 'new' ||
+    kind === 'rising' ||
+    (kind === 'artistId' && found.songs.some((t) => !rowsOf(t.remote?.credits).some((c) => numeric(c.id))))
+  ) {
+    await enrich(found.songs, signal)
+  }
+  if (chart) found.kg = await chart
+  signal.throwIfAborted()
   if (kind === 'mv' && resultCount != null) return { ...found, more: page * 30 < Number(resultCount) }
-  return kind === 'playlistId' || kind === 'albumId' || kind === 'artistId'
+  return kind === 'playlistId' ||
+    kind === 'albumId' ||
+    kind === 'artistId' ||
+    kind === 'rankId' ||
+    kind === 'new' ||
+    kind === 'rising'
     ? playlistPage(found, page, resultCount, asRows(list).length)
     : found
 }

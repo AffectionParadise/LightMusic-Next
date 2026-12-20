@@ -18,6 +18,7 @@ export type CommentEntry = {
   timeLabel?: string
   location?: string
   replies: CommentEntry[]
+  floor?: { term: string; count: number }
 }
 export type CommentAuthor = {
   source: string
@@ -45,6 +46,8 @@ export function commentAuthor(source: string, entry: CommentEntry): CommentAutho
 }
 
 export type CommentPage = {
+  topics?: string[]
+  classifications?: string[]
   commentSource?: string
   threads?: CommentEntry[]
   cursor?: string

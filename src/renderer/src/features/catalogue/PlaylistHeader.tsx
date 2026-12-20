@@ -371,6 +371,18 @@ export function CollectionHeader({
               {cn(' 部广播剧', ' dramas')}
             </span>
           )}
+          {artist && info?.monthListeners != null && (
+            <span>
+              {formatted(info.monthListeners)}
+              {cn(' 月听众', ' monthly listeners')}
+            </span>
+          )}
+          {artist && info?.yearListeners != null && (
+            <span>
+              {formatted(info.yearListeners)}
+              {cn(' 年听众', ' yearly listeners')}
+            </span>
+          )}
           {artist && info?.fans != null && (
             <span>
               {formatted(info.fans)}

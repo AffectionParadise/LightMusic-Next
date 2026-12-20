@@ -3499,6 +3499,7 @@ function connect() {
         const hit = data.lyricHits?.[song.id]
         return hit ? { ...publicInfo(song), lyricHit: hit } : publicInfo(song)
       }),
+      kg: data.kg,
       photos: galleryPages(data.photos),
       categories: data.categories,
       notes: data.notes,

@@ -29,9 +29,41 @@ function labels(...values: unknown[]) {
 }
 async function kugou(id: string, signal: AbortSignal) {
   if (!Number.isSafeInteger(Number(id))) throw Error('id')
+  async function listeners(info: PlaylistInfo) {
+    const more = await kgCatalogue(
+      '/mobiles/api/v3/singer/info',
+      AbortSignal.any([signal, AbortSignal.timeout(2200)]),
+      {
+        singerid: id,
+        version: '1',
+        srcappid: '2919',
+        with_listener_index: '1',
+        with_long_intro: '1',
+        with_res_tag: '0'
+      }
+    ).catch(() => undefined)
+    signal.throwIfAborted()
+    if (more && String(more.singerid) === id) {
+      info.monthListeners = resultCount(more.month_listener)
+      info.yearListeners = resultCount(more.year_listener)
+      const long = rowsOf(more.long_intro)
+        .slice(0, 20)
+        .map((row) => [clean(row.title), clean(row.content)].filter(Boolean).join('\n'))
+        .join('\n')
+      const text = collectionInfo(
+        'KG',
+        id,
+        { name: info.item.name, text: long || more.mix_intro || more.intro },
+        'artist'
+      ).description
+      if (text && text.length > (info.description?.length || 0)) info.description = text
+    }
+
+    return info
+  }
   try {
     const t = await kgCatalogue('/kmr/v3/author', signal, {}, { author_id: Number(id) })
-    return details('KG', id, {
+    const info = details('KG', id, {
       id: t.author_id,
       name: t.author_name,
       image: t.sizable_avatar || t.avatar,
@@ -41,6 +73,7 @@ async function kugou(id: string, signal: AbortSignal) {
       videos: t.video_count,
       fans: t.fans_count
     })
+    return listeners(info)
   } catch (e) {
     signal.throwIfAborted()
     // The public mobile directory also works when opening a pasted ID.
@@ -49,7 +82,7 @@ async function kugou(id: string, signal: AbortSignal) {
     const r = await get('https://mobiles.kugou.com/api/v3/singer/info?singerid=' + id, signal)
     if (Number(r.status) !== 1) throw e
     const t = obj(r.data)
-    return details('KG', id, {
+    const info = details('KG', id, {
       id: t.singerid,
       name: t.singername,
       image: t.imgurl,
@@ -60,6 +93,7 @@ async function kugou(id: string, signal: AbortSignal) {
       tags: labels(t.alias, t.style, t.identity),
       partial: !clean(t.intro)
     })
+    return Number(t.has_long_intro) === 1 ? listeners(info) : info
   }
 }
 export async function artistInfo(source: string, id: string, signal: AbortSignal): Promise<PlaylistInfo> {

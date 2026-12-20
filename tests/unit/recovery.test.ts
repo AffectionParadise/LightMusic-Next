@@ -1008,7 +1008,7 @@ it('publishes an opted-in exact match without replacing the original track', asy
     if (u.hostname === 'songsearch.kugou.com')
       return Response.json({
         data: {
-          lists: [{ ID: 44, FileHash: '0'.repeat(32), SongName: title, SingerName: '测试', Duration: 4 }]
+          lists: [{ ID: 44, FileHash: 'a'.repeat(32), SongName: title, SingerName: '测试', Duration: 4 }]
         }
       })
     if (u.hostname === 'm.kugou.com')

@@ -33,7 +33,7 @@ export function catalogueQuality(source: string, t: Row): number | undefined {
     case 'KG':
       return first(
         [t.ResFileSize, t.res_filesize, t.resFileSize, t.filesize_high].some(positive) ||
-          [t.ResFileHash, t.res_hash, t.resHash, t.hrHash].some(hash),
+          [t.ResFileHash, t.res_hash, t.resHash, t.hrHash, t.hash_high].some(hash),
         [t.SQFileSize, t.sqfilesize, t.filesize_flac].some(positive) ||
           [t.SQFileHash, t.sqhash, t.sqHash, t.hash_flac].some(hash),
         [t.HQFileSize, t['320filesize'], t.filesize_320].some(positive) ||

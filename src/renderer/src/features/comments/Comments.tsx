@@ -155,6 +155,34 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
   const author = commentAuthor(source, item)
   const name = item.author || (en ? 'Anonymous' : '匿名')
   const [opened, toggle] = useState(false)
+  const [floor, updateFloor] = useState({
+    rows: item.replies,
+    page: 0,
+    busy: false,
+    failed: false,
+    more: !!item.floor
+  })
+  async function moreReplies() {
+    if (source !== 'KG' || !item.floor || floor.busy || !floor.more) return
+    updateFloor({ ...floor, busy: true, failed: false })
+    try {
+      const next = await api.discover('comments', item.floor.term, floor.page + 1, source)
+      const rows = appendPage(
+        floor.rows,
+        next.threads || [],
+        (r) => r.id || JSON.stringify([r.author, r.timestamp, r.text])
+      )
+      updateFloor({
+        rows,
+        page: floor.page + 1,
+        busy: false,
+        failed: false,
+        more: !!next.more && (floor.page === 0 || rows !== floor.rows)
+      })
+    } catch {
+      updateFloor({ ...floor, busy: false, failed: true })
+    }
+  }
   return (
     <article className="comment-row">
       <CommentAvatar key={item.avatar} src={item.avatar} name={name} en={en} view={view} />
@@ -198,17 +226,17 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
           )}
         </div>
         <RichText text={item.text} runs={item.runs} en={en} />
-        {!!item.replies.length && (
+        {(!!item.replies.length || !!item.floor) && (
           <details className="comment-thread" onToggle={(e) => toggle(e.currentTarget.open)}>
             <summary>
               <MessageSquareText size={14} />
-              {en ? 'Replies and quotes' : '回复与引用'} · {item.replies.length}
+              {en ? 'Replies and quotes' : '回复与引用'} · {item.floor?.count ?? item.replies.length}
               <ChevronDown size={14} />
             </summary>
             <Disclosure>
               {opened && (
                 <div className="comment-replies">
-                  {item.replies.map((r, i) => (
+                  {floor.rows.map((r, i) => (
                     <Row
                       key={i}
                       source={source}
@@ -219,6 +247,29 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
                       view={view}
                     />
                   ))}
+                  {floor.more && (
+                    <button
+                      className="pill"
+                      type="button"
+                      disabled={floor.busy}
+                      onClick={() => void moreReplies()}
+                    >
+                      {floor.busy
+                        ? en
+                          ? 'Loading…'
+                          : '加载中…'
+                        : floor.failed
+                          ? en
+                            ? 'Retry replies'
+                            : '重试加载回复'
+                          : en
+                            ? 'Load replies'
+                            : '加载回复'}
+                    </button>
+                  )}
+                  {!floor.more && !floor.rows.length && (
+                    <small>{en ? 'No public replies' : '暂无公开回复'}</small>
+                  )}
                 </div>
               )}
             </Disclosure>
@@ -276,6 +327,8 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
       notes = appendPage(before, next.notes || [], (n) => n)
     set({
       ...next,
+      topics: data.topics,
+      classifications: data.classifications,
       threads,
       notes,
       total: next.total ?? data.total,
@@ -378,6 +431,14 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
           )}
         </div>
         <div className="body" key={term} aria-live="polite" aria-busy={!data && !failed}>
+          {!!data?.topics?.length && (
+            <details className="comment-thread">
+              <summary>
+                {cn('评论热词', 'Popular words')} · {data.classifications?.join(' / ')}
+              </summary>
+              <p>{data.topics.join(' · ')}</p>
+            </details>
+          )}
           {failed ? (
             <div className="comment-state">
               {cn('评论暂时无法加载', 'Comments unavailable')}

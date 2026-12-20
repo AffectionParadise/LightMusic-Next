@@ -88,7 +88,9 @@ export function publicInfo(t: Local): Track {
           : source === 'BI' && video
             ? videoPart(String(t.remote?.id))?.bvid
             : source === 'KG' && /^[a-f0-9]{32}$/i.test(String(t.remote?.hash))
-              ? String(t.remote?.id) + '~' + t.remote?.hash
+              ? (t.remote?.kgMixId && t.remote.kgMixId === String(t.remote.id)
+                  ? t.remote.kgMixId + '~'
+                  : '') + t.remote?.hash
               : source === 'QQ' && /^\d+$/.test(String(t.remote?.songId))
                 ? String(t.remote?.songId)
                 : undefined,
@@ -99,7 +101,12 @@ export function publicInfo(t: Local): Track {
         : undefined,
     plays: t.remote ? providerPlays(t.remote, video) : undefined,
     videoPlays: video && t.remote ? providerPlays(t.remote, true) : undefined,
-    resourceId: t.remote ? String(t.remote.id ?? '').slice(0, 120) : undefined,
+    resourceId:
+      source === 'KG' && !video && (!t.remote?.kgMixId || t.remote.kgMixId !== String(t.remote.id))
+        ? String(t.remote?.hash || '').slice(0, 32) || undefined
+        : t.remote
+          ? String(t.remote.id ?? '').slice(0, 120)
+          : undefined,
     albumGain: t.albumGain,
     trackPeak: t.trackPeak,
     albumPeak: t.albumPeak,

@@ -1,7 +1,7 @@
 import type { Entity, Track } from './model'
 export const relatedKinds: Record<string, string[]> = {
   NC: ['song', 'playlist', 'artist', 'video'],
-  KG: ['artist'],
+  KG: ['artist', 'song', 'playlist'],
   QQ: ['artist', 'song', 'video'],
   HF: ['song'],
   GG: ['song'],
@@ -13,14 +13,24 @@ export const relatedKinds: Record<string, string[]> = {
 export function relatedTerm(t: Entity | Track) {
   const source = t.source || ('kind' in t ? 'NC' : '')
   const kind = 'kind' in t ? t.kind : t.video ? 'video' : 'song'
+  if (
+    source === 'KG' &&
+    'kind' in t &&
+    kind === 'playlist' &&
+    typeof t.kgGlobalId === 'string' &&
+    /^collection_[\w-]{1,69}$/.test(t.kgGlobalId)
+  )
+    return 'playlist.' + t.kgGlobalId
   const id =
     'kind' in t ? t.id : (source === 'NC' && t.video && t.commentId) || videoParent(t) || t.resourceId
+  if (source === 'KG' && kind === 'song' && !validSongVideoId(source, id || '')) return ''
   return id && Object.hasOwn(relatedKinds, source) && relatedKinds[source].includes(kind)
     ? kind + '.' + id
     : ''
 }
 
 export function validSongVideoId(source: string, id: string) {
+  if (source === 'KG') return /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id))
   return source === 'NC' ? /^[1-9]\d{0,19}$/.test(id) : source === 'QQ' && /^[a-zA-Z0-9]{5,32}$/.test(id)
 }
 

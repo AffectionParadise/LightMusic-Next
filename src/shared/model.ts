@@ -13,6 +13,7 @@ export const entityKey = (t: Pick<Entity, 'kind' | 'id' | 'source'>) =>
   (t.source && t.source !== 'NC' ? t.source + '-' : '') + t.kind + '-' + t.id
 export type GalleryPhoto = { src: string; title: string }
 export type Entity = {
+  kgGlobalId?: string
   plays?: number
   trackCount?: number
   albumCount?: number
@@ -746,6 +747,7 @@ export type Bridge = {
       album?: import('./playlist').PlaylistInfo
       failed?: string[]
       categories?: string[]
+      kg?: import('./kugou').KugouDetails
       photos?: GalleryPhoto[]
     } & import('./comments').CommentPage
   >

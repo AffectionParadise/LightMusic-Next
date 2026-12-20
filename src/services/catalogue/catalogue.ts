@@ -16,12 +16,13 @@ export type Results = import('../../shared/comments').CommentPage & {
   songs: Local[]
   lyricHits?: Record<string, LyricHit>
   categories?: string[]
+  kg?: import('../../shared/kugou').KugouDetails
   photos?: import('../../shared/model').GalleryPhoto[]
   failed?: string[]
 }
 export type Row = Record<string, unknown>
 export type Context = { source: string; kind: BrowseKind; term: string; page: number; signal: AbortSignal }
-type TileDetails = Pick<Entity, 'trackCount' | 'albumCount' | 'mvCount' | 'published' | 'description' | 'creatorId' | 'userStats'>
+type TileDetails = Pick<Entity, 'trackCount' | 'albumCount' | 'mvCount' | 'published' | 'description' | 'creatorId' | 'userStats' | 'kgGlobalId'>
 export type Mapping = (item: Row) => [unknown, unknown, unknown?, unknown?, TileDetails?]
 export function resultCount(raw: unknown) {
   const n = Number(raw)

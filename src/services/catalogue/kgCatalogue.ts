@@ -37,16 +37,28 @@ export async function kgCatalogue(
   const { appid, clientver, userid, clienttime } = kgClient()
   // Anonymous hot_tab returns status 1 but an empty list with the legacy apiver/userid fields.
   const trends = path === '/api/v3/search/hot_tab'
-  const params = new URLSearchParams({
-    ...query,
-    appid: String(appid),
-    ...(trends ? {} : { apiver: '20', userid: String(userid) }),
-    clientver: trends ? '20489' : String(clientver),
-    mid,
-    uuid,
-    dfid: '-',
-    clienttime: String(clienttime)
-  })
+  const direct =
+    path === '/v3/album_audio/related'
+      ? 'https://listkmrp3cdnretry.kugou.com'
+      : path === '/v2/author_image/audio'
+        ? 'https://expendablekmr.kugou.com'
+        : path === '/v2/album/audio'
+          ? 'https://kmrcdn.service.kugou.com'
+          : ''
+  const params = new URLSearchParams(
+    direct
+      ? query
+      : {
+          ...query,
+          appid: String(appid),
+          ...(trends ? {} : { apiver: '20', userid: String(userid) }),
+          clientver: trends ? '20489' : String(clientver),
+          mid,
+          uuid,
+          dfid: '-',
+          clienttime: String(clienttime)
+        }
+  )
   if (router === 'trackercdn.kugou.com')
     params.set('key', md5(query.hash + '57ae12eb6890223e355ccfcb74edf70d' + appid + mid + userid))
   params.sort()
@@ -57,13 +69,15 @@ export async function kgCatalogue(
   // song host only serves HTTP. Never follow a redirect or send credentials.
   const rank = path === '/r/v1/rank/topliked' || path === '/r/v1/rank/newest'
   const collection = path === '/m.comment.service/v1/cmtlist'
+  const thread = path === '/mcomment/v1/hot_replylist' || path === '/m.comment.service/v1/hot_replylist'
+  const root = rank || collection || thread || path === '/commentmain/v1/cmtlist'
   const origin = rank
     ? 'http://m.comment.service.kugou.com'
     : path === '/kmr/v1/author/videos'
       ? 'https://openapicdn.kugou.com'
       : 'https://gateway.kugou.com'
-  const res = await fetch(origin + path + '?' + params, {
-    method: body || collection ? 'POST' : 'GET',
+  const res = await fetch((direct || origin) + path + '?' + params, {
+    method: body || collection || thread ? 'POST' : 'GET',
     credentials: 'omit',
     signal,
     redirect: 'manual',
@@ -77,10 +91,16 @@ export async function kgCatalogue(
     },
     body
   })
+  if (res.status >= 300 && res.status < 400) {
+    await res.body?.cancel()
+    throw Error('restricted')
+  }
   const r = obj(json((await responseBytes(res)).toString('utf8')))
   if (router === 'trackercdn.kugou.com') return r
-  if (r.status === 0 && Number(r.error_code ?? r.errcode) === 20006) throw Error('restricted')
-  if (r.status === 0 || Number(r.errcode) > 0) throw Error('schema ' + r.errcode)
-  if (rank || collection) return r
+  const code = Number(r.error_code || r.errcode || r.err_code || r.code || 0)
+  if (code === 429 || code === 1002) throw Error('HTTP 429')
+  if ([401, 403, 405, 451, 20006, 20010].includes(code)) throw Error('restricted')
+  if (Number(r.status) === 0 || (code && code !== 200)) throw Error('schema ' + code)
+  if (root) return r
   return Array.isArray(r.data) ? { list: r.data, total: r.total } : obj(r.data)
 }

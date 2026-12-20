@@ -3,7 +3,12 @@ import { kgCatalogue } from '../catalogue/kgCatalogue'
 import type { MediaQuality } from '../../shared/quality'
 
 // The Android tracker selects the requested rendition using the recording's original hash.
-export async function kgTracker(hash: string, quality: MediaQuality, signal: AbortSignal) {
+export async function kgTracker(
+  hash: string,
+  quality: MediaQuality,
+  signal: AbortSignal,
+  release?: { mix: string; album: string }
+) {
   const tier =
     typeof quality === 'string'
       ? { hires: 'high', atmosphere: 'viper_atmos', master: 'viper_clear' }[quality]
@@ -16,7 +21,7 @@ export async function kgTracker(hash: string, quality: MediaQuality, signal: Abo
     '/v5/url',
     signal,
     {
-      album_audio_id: '0',
+      album_audio_id: release?.mix || '0',
       area_code: '1',
       hash,
       vipType: '0',
@@ -27,7 +32,7 @@ export async function kgTracker(hash: string, quality: MediaQuality, signal: Abo
       version: '11709',
       pidversion: '3001',
       IsFreePart: '0',
-      album_id: '0',
+      album_id: release?.album || '0',
       ssa_flag: 'is_fromtrack',
       page_id: '151369488',
       quality: tier,

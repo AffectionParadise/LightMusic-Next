@@ -1,3 +1,4 @@
+import { playlistInfo as kugouPlaylist } from './kgCollections'
 import { entityPlays } from '../../shared/playCount'
 import { qiDirectory } from './qiDirectory'
 import { load } from 'cheerio'
@@ -32,6 +33,8 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
       })
     }
     case 'KG': {
+      const global = kugouPlaylist(id, signal)
+      if (global) return global
       const numeric = /^\d+$/.test(id)
       const path = numeric
         ? 'v3/special/info?specialid=' + id

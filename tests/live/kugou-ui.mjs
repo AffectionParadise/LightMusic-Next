@@ -1,0 +1,114 @@
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, rmSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve, dirname, basename } from 'node:path'
+import assert from 'node:assert/strict'
+const root = realpathSync(tmpdir())
+const profile = mkdtempSync(join(root, 'kg-check-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+let app
+let step = 'launch'
+try {
+  app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(20000)
+  const errors = []
+  w.on('pageerror', (e) => errors.push(e.name))
+  await w.waitForSelector('main')
+  const nav = (label) => w.locator('aside .nav').filter({ hasText: label }).first().click()
+  const ready = () => w.locator('.catalogue-scroll[aria-busy="false"]').waitFor()
+  const panel = w.locator('.kg-extras')
+  const rows = w.locator('.resource-song')
+  const cards = w.locator('.catalogue-scroll .tile')
+  const button = (name) => panel.getByRole('button', { name, exact: true })
+  async function lookup(kind, label, value) {
+    if (kind === 'artistId') await nav('搜索')
+    else {
+      await w.locator('.result-back').first().click()
+      await button('最新歌曲').waitFor()
+      await w.locator('.result-back').first().click()
+      await w.locator('main').waitFor()
+    }
+    step = kind + ' type'
+    const tab = w.locator('button[data-kind="' + kind + '"]:visible')
+    if (await tab.count()) await tab.first().click()
+    else await w.getByLabel('搜索类型', { exact: true }).selectOption(kind)
+    step = kind + ' source'
+    await w.getByLabel('搜索音源', { exact: true }).selectOption('KG')
+    step = kind + ' submit'
+    const field = w.getByLabel(label, { exact: true })
+    await field.fill(value)
+    await field.press('Enter')
+    await rows.first().waitFor()
+    await ready()
+  }
+  step = 'artist'
+  await lookup('artistId', '输入歌手 ID', '6539')
+  await button('最新歌曲').click()
+  await ready()
+  await rows.first().waitFor()
+  assert.ok(await button('最新歌曲').isDisabled())
+  console.log('PASS latest', await rows.count())
+  step = 'playlist'
+  await lookup(
+    'playlistId',
+    '输入歌单 ID',
+    'https://activity.kugou.com/share/v-a00a45b0/index.html?specialid=0&global_specialid=collection_3_1863870844_4_0'
+  )
+  await panel.getByText(/位置暂不可用/).waitFor()
+  await w.locator('.catalogue-scroll').evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await panel.getByText(/6 个位置暂不可用/).waitFor()
+  assert.equal(await rows.count(), 41)
+  console.log('PASS playlist', await rows.count())
+  step = 'chart'
+  await w.locator('.result-back').first().click()
+  await nav('推荐')
+  await w.getByLabel('推荐音源', { exact: true }).selectOption('KG')
+  const charts = w.locator('.browse-nav').getByText('榜单', { exact: true })
+  if (await charts.count()) await charts.click()
+  else {
+    await w.locator('.browse-nav .browse-more').click()
+    await w.getByRole('menuitemradio', { name: '榜单', exact: true }).click()
+  }
+  await ready()
+  await button('免费听书').click()
+  await ready()
+  await cards.first().waitFor()
+  console.log('PASS books', await cards.count())
+  step = 'search books'
+  const search = panel.getByRole('searchbox')
+  await search.fill('三国演义')
+  await search.press('Enter')
+  await ready()
+  await button('免费听书').waitFor()
+  await cards.first().waitFor()
+  console.log('PASS book results', await cards.count())
+  step = 'keyboard and language'
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day' } }))
+  await button('Search audiobooks').waitFor()
+  await search.focus()
+  await search.press('Tab')
+  assert.equal(await button('Search audiobooks').evaluate((e) => document.activeElement === e), true)
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find(
+      (w) => !w.isDestroyed() && w.webContents.getURL().includes('index.html')
+    )
+    if (!win) throw Error('main window')
+    win.setSize(840, 670)
+  })
+  await w.waitForFunction(() => window.innerWidth <= 900)
+  await w.waitForFunction(() => {
+    const e = document.querySelector('.kg-extras')
+    return e && e.scrollWidth <= e.clientWidth + 1
+  })
+  assert.deepEqual(errors, [])
+  console.log('PASS English, keyboard and narrow layout', await w.evaluate(() => innerWidth))
+} catch (error) {
+  console.log('FAIL', step, error.name, error.code || '')
+  process.exitCode = 1
+} finally {
+  await app?.close()
+  if (dirname(realpathSync(profile)) === root && basename(profile).startsWith('kg-check-'))
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 })
+}

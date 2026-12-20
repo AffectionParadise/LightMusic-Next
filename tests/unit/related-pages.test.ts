@@ -25,7 +25,15 @@ const feed = (i: number) => ({
 })
 it('exposes the separate video action only on eligible tracks and rejects other sites and malformed IDs', async () => {
   const fn = mock(() => ({}))
-  expect(sourcesFor('songVideosId')).toEqual(['NC', 'QQ'])
+  expect(sourcesFor('songVideosId')).toEqual(['NC', 'KG', 'QQ'])
+  expect(pageable('KG', 'songVideosId')).toBe(false)
+  const recording = remoteTrack('KG', '387156', '歌', '甲')[0]
+  expect(songVideoTerm(publicInfo(recording))).toBe('')
+  recording.remote!.kgMixId = '387156'
+  const mix = publicInfo(recording)
+  expect(songVideoTerm(mix)).toBe('387156')
+  expect(songVideoTerm({ ...mix, resourceId: '123abc' })).toBe('')
+  await expect(songs('KG', '123abc')).rejects.toThrow('id')
   expect(pageable('NC', 'songVideosId')).toBe(true)
   expect(pageable('QQ', 'songVideosId')).toBe(false)
   const t = publicInfo(remoteTrack('NC', 12, '歌', '甲')[0])

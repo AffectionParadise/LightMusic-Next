@@ -8,6 +8,8 @@ export interface PlaylistInfo {
   videos?: number
   dramas?: number
   fans?: number
+  monthListeners?: number
+  yearListeners?: number
   level?: number
   playlists?: number
   radios?: number
@@ -36,6 +38,8 @@ export function playlistLink(source: string, id: string): string | undefined {
     case 'QQ':
       return 'https://y.qq.com/n/ryqq/playlist/' + id
     case 'KG':
+      if (/^collection_[\w-]{1,69}$/.test(id))
+        return 'https://activity.kugou.com/share/v-a00a45b0/index.html?specialid=0&global_specialid=' + id
       return /^\d+$/.test(id) ? 'https://www.kugou.com/yy/special/single/' + id + '.html' : undefined
     case 'KW':
       return 'https://www.kuwo.cn/playlist_detail/' + id
@@ -68,6 +72,11 @@ export function playlistInput(text: string, source: string) {
       /^\/(?:n\/ryqq\/playlist|n\/yqq\/playlist|n\/yqq\/playsquare|n\/ryqq\/playsquare)\/(\d+)(?:\.html)?$/
     )?.[1]
     if (path === '/n2/m/share/details/taoge') id = url.searchParams.get('id') || ''
+  } else if (host === 'activity.kugou.com' && path === '/share/v-a00a45b0/index.html') {
+    const ids = url.searchParams.getAll('global_specialid')
+    if (ids.length !== 1 || !/^collection_[\w-]{1,69}$/.test(ids[0])) return
+    site = 'KG'
+    id = ids[0]
   } else if (host === 'kugou.com' || host === 'm.kugou.com') {
     site = 'KG'
     id = path.match(/^\/(?:yy\/special\/single|plist\/list)\/([\w-]+?)(?:\.html)?$/)?.[1]

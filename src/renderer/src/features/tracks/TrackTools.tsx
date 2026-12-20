@@ -264,7 +264,9 @@ function Browser({ track, en, tool, close, send }: Props) {
               <button
                 className="tool-row"
                 key={t.id}
+                aria-disabled={t.catalogueOnly}
                 onClick={() => {
+                  if (t.catalogueOnly) return
                   next(0)
                   preview([])
                   busy(true)
@@ -281,7 +283,11 @@ function Browser({ track, en, tool, close, send }: Props) {
                   </small>
                 </span>
                 {t.pages > 0 && <small>{t.pages + cn(' 页', ' pages')}</small>}
-                <ChevronRight />
+                {t.catalogueOnly ? (
+                  <small>{cn('仅曲谱资料，暂无公开预览', 'Details only, no public preview')}</small>
+                ) : (
+                  <ChevronRight />
+                )}
               </button>
             ))
           ) : (

@@ -26,6 +26,14 @@ function kgMedia(t: Row, video = false) {
     base.cover || base.hdpic || base.img || base.imgurl || field(t, 'trans_param', 'union_cover'),
     {
       hash,
+      ...(!video &&
+      /^[1-9]\d{0,15}$/.test(String(base.album_audio_id)) &&
+      Number.isSafeInteger(Number(base.album_audio_id))
+        ? { kgMixId: String(base.album_audio_id) }
+        : {}),
+      ...(!video && /^[a-f\d]{32}$/i.test(String(audio.hash_high)) && !/^0+$/.test(String(audio.hash_high))
+        ? { hrHash: audio.hash_high }
+        : {}),
       mvId: video ? undefined : mvBinding('KG', t) || mvBinding('KG', base) || mvBinding('KG', audio),
       qualityType: video ? undefined : catalogueQuality('KG', { ...t, ...audio }),
       credits: artists,
@@ -109,7 +117,7 @@ export async function kgTag({ page, signal }: Context, key: string, p: string): 
     }
     return combineTagged([group(1), group(2)], signal)
   }
-  if (key === 'RECOMMEND_CAT_PLAYLIST_KG' || key === 'TOP_PLAYLIST_KG') {
+  if (key === 'RECOMMEND_CAT_PLAYLIST_KG' || key === 'TOP_PLAYLIST_KG' || key === 'COLLECTION_TAG_KG') {
     const parse = (rows: unknown) => {
       const result = tiles('KG', 'playlist', rows, (t) => [
         t.specialid || t.global_collection_id,
@@ -151,6 +159,7 @@ export async function kgTag({ page, signal }: Context, key: string, p: string): 
       if (!Array.isArray(r.special_list)) throw Error('schema')
       return parse(r.special_list)
     }
+    if (key === 'COLLECTION_TAG_KG') return top()
     try {
       const requests = key === 'TOP_PLAYLIST_KG' ? [top(), list(6), list(3), list(8)] : [list(5), list(7)]
       return await combineTagged(requests, signal)

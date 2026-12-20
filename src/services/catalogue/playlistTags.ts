@@ -1,5 +1,7 @@
 import { asRows, get, qqRequest, tiles, type Results } from './catalogue'
 import { clean, field, rowsOf, obj, body, json } from '../media/remote'
+import { kgCatalogue } from './kgCatalogue'
+import { kgTag } from './taggedKugou'
 type Tag = { id: string; special?: boolean; digest?: string }
 type Tags = Map<string, Tag>
 const cache = new Map<string, { expires: number; data: Tags }>()
@@ -24,10 +26,24 @@ export async function loadTags(source: string, signal: AbortSignal) {
   }
   switch (source) {
     case 'KG': {
-      const r = await get('https://mobiles.kugou.com/api/v3/tag/list', signal)
-      if (r.status !== 1) throw Error('schema')
-      for (const group of asRows(field(r, 'data', 'info')))
-        for (const t of rowsOf(group.children)) add(t.name, t.id)
+      const r = await get('https://mobiles.kugou.com/api/v3/tag/list', signal).catch((error) => {
+        signal.throwIfAborted()
+        if (!(error instanceof Error && /^(?:HTTP 50[0234]|fetch failed)$/.test(error.message))) throw error
+      })
+      if (r && r.status === 1)
+        for (const group of rowsOf(field(r, 'data', 'info')))
+          for (const t of rowsOf(group.children)) add(t.name, t.id)
+      const more = await kgCatalogue(
+        '/pubsongs/v1/get_tags_by_type',
+        AbortSignal.any([signal, AbortSignal.timeout(2500)]),
+        {},
+        { tag_type: 'collection', tag_id: 0, source: 3 }
+      ).catch((error) => {
+        if (!tags.size) throw error
+      })
+      if (more)
+        for (const group of rowsOf(more.list))
+          for (const tag of rowsOf(group.son)) add(tag.tag_name, tag.tag_id, 'collection')
       break
     }
     case 'QQ': {
@@ -77,6 +93,15 @@ export async function playlistTags(
   if (!tag) return { items: [], songs: [] }
   const { id } = tag
   if (source === 'KG') {
+    if (tag.digest === 'collection') {
+      try {
+        return await kgTag({ source, kind, term, page, signal }, 'COLLECTION_TAG_KG', id)
+      } catch (error) {
+        signal.throwIfAborted()
+        if (!(error instanceof Error && /^(?:schema$|HTTP 50[0234]|fetch failed)/.test(error.message)))
+          throw error
+      }
+    }
     const r = await get(
       'https://mobiles.kugou.com/api/v3/tag/specialList?tagid=' + id + '&page=' + page + '&pagesize=30',
       signal

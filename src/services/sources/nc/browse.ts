@@ -22,6 +22,7 @@ const artFields = ['coverImgUrl', 'picUrl', 'img1v1Url', 'avatarUrl', 'cover', '
 type NetEaseKind = Exclude<
   Kind,
   | SubPage
+  | `kg${string}`
   | 'songVideosId'
   | 'partsId'
   | 'allPlaylists'

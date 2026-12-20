@@ -1,0 +1,323 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { playlistInput, playlistLink } from '../../src/shared/playlist'
+import { discover } from '../../src/services/catalogue/discover'
+import { comments } from '../../src/services/catalogue/comments'
+import { sheets } from '../../src/services/catalogue/sheets'
+import { remoteTrack } from '../../src/services/media/remote'
+import { NotAvailable, resolveMedia } from '../../src/services/media/mediaSources'
+import { enrich, numeric, tiers } from '../../src/services/sources/kg/records'
+import { lyrics } from '../../src/services/sources/kg/lyrics'
+import { search } from '../../src/services/sources/kg/search'
+import { publicInfo } from '../../src/main/library/library'
+import { relatedTerm, songVideoTerm } from '../../src/shared/related'
+
+vi.mock('electron', () => ({ dialog: {}, shell: {} }))
+afterEach(() => vi.unstubAllGlobals())
+const sig = () => AbortSignal.timeout(4000)
+const hash = 'a'.repeat(32),
+  other = 'b'.repeat(32)
+function song(id = '42') {
+  const t = remoteTrack('KG', id, '星光', '歌手', '', 240)[0]
+  Object.assign(t.remote!, { hash, kgMixId: id, releaseId: '7' })
+  return t
+}
+function detail(id: number) {
+  return {
+    __status: 1,
+    base: { album_audio_id: id, album_id: 7, is_publish: 1 },
+    album_info: { album_name: '唱片' + id, album_id: 7 },
+    audio_info: { timelength: 240500, hash, hash_high: other },
+    authors: [{ base: { author_name: '甲', author_id: 5 } }, { base: { author_name: '乙', author_id: 6 } }]
+  }
+}
+const globalId = 'collection_3_1863870844_4_0'
+const header = {
+  global_collection_id: globalId,
+  status: 1,
+  is_pri: 0,
+  is_drop: 0,
+  is_publish: 1,
+  list_ver: 55,
+  count: 33,
+  name: '歌单'
+}
+it('parses a single global collection on the exact activity route', () => {
+  const link =
+    'https://activity.kugou.com/share/v-a00a45b0/index.html?specialid=0&global_specialid=' + globalId
+  expect(playlistInput(link, 'NC')).toEqual({ source: 'KG', id: globalId })
+  expect(playlistLink('KG', globalId)).toBe(link)
+  expect(playlistInput(link + '&global_specialid=' + globalId, 'KG')).toBeUndefined()
+  expect(playlistInput(link.replace('.com/', '.com.invalid/'), 'KG')).toBeUndefined()
+  expect(playlistInput(link.replace('index.html', 'redirect'), 'KG')).toBeUndefined()
+  expect(numeric('9007199254740993')).toBe('')
+  expect(tiers({ hash_high: other, hash_super: hash }).hrHash).toBe(other)
+  expect(tiers({ hash_high: '0'.repeat(32), hash_super: hash }).hrHash).toBe('')
+})
+
+it('keeps repeated mix IDs in order and refuses conflicting or unpublished details', async () => {
+  const tracks = ['2', '1', '2', '3', '4', '5', '6', '7'].map(song)
+  tracks[6].album = '本地标题'
+  const rows = [detail(1), detail(2), detail(3), detail(4), detail(5), detail(6), detail(7)]
+  rows[2].audio_info.hash = other
+  rows[3].base.album_id = 10
+  rows[4].audio_info.timelength = 8000
+  rows[6].__status = 0
+  const fetch = vi.fn(async (_: string, options: RequestInit) => {
+    expect(JSON.parse(String(options.body)).data.map((t: { entity_id: number }) => t.entity_id)).toEqual([
+      2, 1, 3, 4, 5, 6, 7
+    ])
+    return Response.json({ status: 1, data: rows })
+  })
+  vi.stubGlobal('fetch', fetch)
+  await enrich(tracks, sig())
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(tracks.map((t) => t.album)).toEqual(['唱片2', '唱片1', '唱片2', '', '', '', '本地标题', ''])
+  expect(tracks[0].remote).toMatchObject({
+    hrHash: other,
+    credits: [
+      { id: '5', name: '甲' },
+      { id: '6', name: '乙' }
+    ]
+  })
+  expect(tracks.slice(3).every((t) => !t.remote?.hrHash)).toBe(true)
+})
+it('repairs hash-only rows without turning an audio ID into a mix, including comments and videos', async () => {
+  const t = song()
+  delete t.remote!.kgMixId
+  t.duration = 0
+  const paths: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    paths.push(new URL(url).pathname)
+    return Response.json({
+      status: 1,
+      data: [{ hash, timelength: 240400, hash_high: other, album_name: '忽略' }]
+    })
+  })
+  await enrich([t], sig())
+  expect(paths).toEqual(['/v1/audio/audio'])
+  expect(t).toMatchObject({ duration: 240.4, album: '', remote: { hrHash: other } })
+  const row = publicInfo(t)
+  expect(row.commentId).toBe(hash)
+  expect(songVideoTerm(row)).toBe('')
+  expect(relatedTerm(row)).toBe('')
+  expect(relatedTerm(publicInfo(song()))).toBe('song.42')
+})
+it('keeps shielded positions in pagination and never emits empty tracks', async () => {
+  const entry = {
+    mixsongid: 42,
+    name: '歌手 - 星光',
+    hash,
+    timelen: 240000,
+    singerinfo: [{ singerid: 1, singername: '歌手' }],
+    albuminfo: { id: 7, name: '唱片' },
+    cover: 'https://imge.kugou.com/image.jpg'
+  }
+  const offsets: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    const u = new URL(url)
+    if (u.pathname.endsWith('get_list_info')) return Response.json({ status: 1, data: [header] })
+    offsets.push(String(u.searchParams.get('begin_idx')))
+    return Response.json({
+      status: 1,
+      data: {
+        count: 33,
+        begin_idx: 30,
+        songs: [
+          { sort: 30, ...entry },
+          { sort: 31, shield: 1 },
+          { sort: 32, ...entry }
+        ]
+      }
+    })
+  })
+  const d = await discover('playlistId', globalId, 2, sig(), 'KG')
+  expect(offsets).toEqual(['30'])
+  expect(d).toMatchObject({ total: 33, more: false, kg: { unavailable: 1 } })
+  expect(d.songs.map((t) => t.title)).toEqual(['星光', '星光'])
+})
+it.each([{ is_pri: 1 }, { is_publish: 0 }, { is_drop: 1 }, { global_collection_id: globalId + '2' }])(
+  'stops at a refused or mismatched public list %o',
+  async (diff) => {
+    const fetch = vi.fn(async () => Response.json({ status: 1, data: [{ ...header, ...diff }] }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(discover('playlistId', globalId, 1, sig(), 'KG')).rejects.toThrow(/restricted|schema id/)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  }
+)
+it('checks the numeric playlist points back to the same global list before requesting comments', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, specialid: 55 }] }))
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 55, global_specialid: globalId + '2' } }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow('schema id')
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+it('does not downgrade to an older album after a release mismatch', async () => {
+  const fetch = vi.fn(async () => Response.json({ status: 1, data: { album_info: { album_id: 8 } } }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(discover('albumId', '7', 1, sig(), 'KG')).rejects.toThrow('schema id')
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+it('uses modern search on a first-page miss, never after an access denial or a terminal page', async () => {
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ data: { lists: [] } }))
+    .mockResolvedValueOnce(
+      Response.json({
+        status: 1,
+        data: {
+          lists: [{ ID: '42', MixSongID: '42', SongName: '星光', SingerName: '歌手', FileHash: hash }]
+        }
+      })
+    )
+    .mockResolvedValueOnce(Response.json({ data: { lists: [] } }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+  vi.stubGlobal('fetch', call)
+  expect((await search('星光', 1, sig()))[0].remote?.kgMixId).toBe('42')
+  expect(new URL(call.mock.calls[1][0]).pathname).toBe('/v2/search/song')
+  expect(await search('星光', 2, sig())).toEqual([])
+  await expect(search('星光', 1, sig())).rejects.toThrow()
+  expect(call).toHaveBeenCalledTimes(4)
+})
+it('skips malformed and mismatched lyrics, then retries the next timed version', async () => {
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    const u = new URL(url)
+    if (u.pathname === '/search')
+      return Response.json({
+        candidates: [
+          {},
+          { id: 1, accesskey: 'a', duration: 30000 },
+          { id: 2, accesskey: 'b', song: '星光', duration: 240000 },
+          { id: 3, accesskey: 'c' }
+        ]
+      })
+    const id = u.searchParams.get('id')
+    calls.push(id + '-' + u.searchParams.get('fmt'))
+    return Response.json({ content: id === '3' ? Buffer.from('[00:01.00]歌词').toString('base64') : '' })
+  })
+  expect((await lyrics(song(), sig()))?.lyric).toContain('歌词')
+  expect(calls).toEqual(['2-krc', '2-lrc', '3-krc'])
+})
+it('preserves nested likes and binds a floor to the child and top comment IDs', async () => {
+  const reply = {
+    id: 23,
+    tid: 7,
+    special_child_id: 8,
+    content: '评论',
+    user_name: '乙',
+    like: { likenum: 3 }
+  }
+  const f = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        status: 1,
+        list: [
+          { id: 7, special_id: 9, special_child_id: 8, reply_num: 9, content: '主楼', replys: [reply] }
+        ]
+      })
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        status: 1,
+        err_code: 0,
+        hot_word_list: [{ content: '词' }],
+        classify_list: [{ label: '分类' }]
+      })
+    )
+    .mockResolvedValueOnce(
+      Response.json({ status: 1, tid: 7, childrenid: 8, list: [reply, { ...reply, tid: 100 }] })
+    )
+    .mockResolvedValueOnce(Response.json({ status: 1, err_code: 60102, list: [] }))
+  vi.stubGlobal('fetch', f)
+  const d = await comments('KG', 'hot.song.42~' + hash, 1, sig())
+  expect(d.threads?.[0].replies[0]).toMatchObject({ author: '乙', likes: 3 })
+  expect(d.topics).toEqual(['词'])
+  const term = d.threads![0].floor!.term
+  expect(term).toBe('floor.8.7.42')
+  expect((await comments('KG', term, 1, sig())).threads).toHaveLength(1)
+  await expect(comments('KG', term, 2, sig())).rejects.toThrow('schema 60102')
+})
+it('accepts only a public sheet for the current mix and never exports file details', async () => {
+  const row = {
+    mixsongid: '42',
+    opern_id: '42_1_2',
+    opern_name: '曲谱',
+    can_play: 1,
+    privacy: 1,
+    status: 1,
+    opern_file: 'private'
+  }
+  vi.stubGlobal('fetch', async () =>
+    Response.json({
+      status: 1,
+      data: {
+        mixsongid: 42,
+        list: [
+          row,
+          { ...row, privacy: 0, opern_id: '42_1_3' },
+          { ...row, mixsongid: 13, opern_id: '13_1_4' }
+        ]
+      }
+    })
+  )
+  const data = await sheets(song())
+  expect(data.rows).toHaveLength(1)
+  expect(data.images).toEqual([])
+  expect(JSON.stringify(data)).not.toContain('private')
+  await expect(sheets(song(), row.opern_id)).rejects.toThrow()
+})
+it.each([
+  { status: 0 },
+  { trialInfo: { end: 20 } },
+  { freeTrialInfo: { start: 0 } },
+  { hash: other },
+  { is_trial: 1 },
+  { timeLength: 30 }
+])('rejects suspect tracker arrays for both purposes %o', async (diff) => {
+  const f = vi.fn(async () =>
+    Response.json({
+      status: 1,
+      priv_status: 1,
+      timeLength: 240,
+      hash,
+      url: ['https://cdn.kugou.com/test.mp3'],
+      ...diff
+    })
+  )
+  vi.stubGlobal('fetch', f)
+  for (const purpose of ['play', 'download'] as const)
+    await expect(resolveMedia(song(), sig(), 128000, purpose)).rejects.toBeInstanceOf(NotAvailable)
+  expect(f).toHaveBeenCalledTimes(2)
+})
+it('rejects the all-zero placeholder hash before requesting any media', async () => {
+  const f = vi.fn()
+  vi.stubGlobal('fetch', f)
+  const t = song()
+  t.remote!.hash = '0'.repeat(32)
+  await expect(resolveMedia(t, sig(), 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
+  expect(f).not.toHaveBeenCalled()
+})
+it('sends verified release IDs and keeps listening and downloading separate', async () => {
+  const url = 'https://cdn.kugou.com/test.mp3',
+    queries: URLSearchParams[] = []
+  vi.stubGlobal('fetch', async (input: string) => {
+    queries.push(new URL(input).searchParams)
+    return Response.json({ status: 1, priv_status: 1, timeLength: 240, hash, can_download: 0, url: [url] })
+  })
+  expect(await resolveMedia(song(), sig(), 128000, 'play')).toBe(url)
+  expect(queries[0].get('album_audio_id')).toBe('42')
+  expect(queries[0].get('album_id')).toBe('7')
+  await expect(resolveMedia(song(), sig(), 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
+})
+it('passes cancellation through optional repairs without mutating data afterwards', async () => {
+  const t = song(),
+    abort = new AbortController()
+  vi.stubGlobal('fetch', async () => {
+    abort.abort()
+    return Response.json({ status: 1, data: [detail(42)] })
+  })
+  await expect(enrich([t], abort.signal)).rejects.toThrow()
+  expect(t.album).toBe('')
+})

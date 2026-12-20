@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { type Sheet, type SheetResult, supportsSheets } from '../../shared/sheets'
 import type { Local } from '../../shared/model'
+import { kgCatalogue } from './kgCatalogue'
 import { get } from './catalogue'
 import { clean, obj, rowsOf } from '../media/remote'
 const pictures = new Map<string, string>()
@@ -27,6 +28,63 @@ const count = (v: unknown) =>
   Number.isSafeInteger(Number(v)) && Number(v) > 0 && Number(v) < 10000 ? Number(v) : 0
 export async function sheets(t: Local, sheet?: string): Promise<SheetResult> {
   const id = String(t.remote?.id)
+  if (t.source === 'KG') {
+    if (
+      sheet !== undefined ||
+      t.video ||
+      t.remote?.kgMixId !== id ||
+      !supportsSheets({ ...t, resourceId: id })
+    )
+      throw Error('Unsupported song')
+    const signal = AbortSignal.timeout(7500)
+    const results = await Promise.allSettled(
+      ['1', '2', '3', '4'].map(async (instruments) => {
+        const d = await kgCatalogue('/opern/v1/detail/song_info', signal, {
+          mixsongid: id,
+          instruments,
+          opern_level: '0'
+        })
+        if (String(d.mixsongid) !== id || !Array.isArray(d.list)) throw Error('Invalid sheet list')
+        return rowsOf(d.list).slice(0, 50)
+      })
+    )
+    if (results.every((r) => r.status === 'rejected')) throw Error('Sheet service unavailable')
+    const rows: Sheet[] = [],
+      seen = new Set<string>()
+    for (const result of results) {
+      if (result.status === 'rejected') continue
+      for (const row of result.value) {
+        const key = clean(row.opern_id),
+          name = clean(row.opern_name)
+        if (
+          !name ||
+          seen.has(key) ||
+          !/^\d{1,16}_\d{1,8}_\d{1,20}$/.test(key) ||
+          !key.startsWith(id + '_') ||
+          String(row.mixsongid) !== id ||
+          Number(row.status) !== 1 ||
+          Number(row.can_play) !== 1 ||
+          Number(row.privacy) !== 1
+        )
+          continue
+        seen.add(key)
+        const info = obj(row.opern_file_info)
+        rows.push({
+          id: key,
+          name,
+          catalogueOnly: true,
+          credit: clean(row.opern_author),
+          version: clean(row.opern_draw_type_name),
+          difficulty: clean(row.opern_level),
+          key: clean(row.original_tune || info.original_tune),
+          chords: clean(info.extra_beat),
+          pages: 0,
+          bpm: count(info.extra_bpm)
+        })
+      }
+    }
+    return { rows, images: [] }
+  }
   if (!supportsSheets(t) || !/^\d{1,24}$/.test(id)) throw Error('Unsupported song')
   if (sheet !== undefined && !seen.get(t)?.has(sheet)) throw Error('Unknown sheet')
   const url =
