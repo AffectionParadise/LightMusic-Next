@@ -13,13 +13,14 @@ export function QuickQuality({ s, en }: { s: State; en: boolean }) {
   if (!recording?.source || recording.video) return null
   if (s.mePlayback) {
     const loading = s.mePlayback === 'loading'
+    const provider = recording.source === 'XM' ? (en ? 'Ximalaya' : '喜马拉雅') : (en ? 'Missevan' : '猫耳')
     const label = loading
       ? en
-        ? 'Connecting to Missevan…'
-        : '正在连接猫耳授权播放…'
+        ? 'Connecting to ' + provider + '…'
+        : '正在连接' + provider + '官方播放器…'
       : en
-        ? 'Missevan controls quality and uses system audio. Local effects, spectrum and exclusive output are unavailable.'
-        : '猫耳授权播放 · 原站控制音质，使用系统输出。本地音效、频谱和独占输出不可用。'
+        ? provider + ' controls quality and uses system audio. Local effects, spectrum and exclusive output are unavailable.'
+        : provider + '官方播放 · 原站控制音质，使用系统输出。本地音效、频谱和独占输出不可用。'
     return (
       <span className="quality-trigger me-playback" role="status" aria-label={label} data-tip={label}>
         {loading ? <BusyIcon size={17} inline={false} /> : <ShieldCheck size={17} />}

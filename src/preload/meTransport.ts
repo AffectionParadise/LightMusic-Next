@@ -2,10 +2,14 @@ import { contextBridge } from 'electron'
 
 // The official player uses a detached media element. Observe its first play
 // and immediately restore the native method. No app bridge or IPC in this page.
-if (location.origin === 'https://www.missevan.com' && location.pathname === '/sound/player') {
+if (
+  (location.origin === 'https://www.missevan.com' && location.pathname === '/sound/player') ||
+  (location.origin === 'https://www.ximalaya.com' && /^\/sound\/[1-9]\d{0,19}$/.test(location.pathname))
+) {
   contextBridge.executeInMainWorld({
     func: () => {
       const nativePlay = HTMLMediaElement.prototype.play
+      const xm = location.origin === 'https://www.ximalaya.com'
       const id = new URL(location.href).searchParams.get('id')
       function bind(media: HTMLMediaElement) {
         let ended = false
@@ -26,7 +30,11 @@ if (location.origin === 'https://www.missevan.com' && location.pathname === '/so
             if (media.error || failed) return 'failed'
             if (!media.readyState || !Number.isFinite(media.duration)) return null
             const item = document.getElementById('pld-sound-' + id)
-            if (!item?.classList.contains('pld-sound-active')) return null
+            if (xm) {
+              const playing = document.querySelector<HTMLAnchorElement>('.xm-player .fm-title')
+              if (!playing || playing.origin !== location.origin || playing.pathname !== location.pathname)
+                return null
+            } else if (!item?.classList.contains('pld-sound-active')) return null
             if (media.volume !== volume) media.volume = volume
             if (Math.abs(media.playbackRate - rate) > 0.001) media.playbackRate = rate
             if (!playing && !media.paused) media.pause()

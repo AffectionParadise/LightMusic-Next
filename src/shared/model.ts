@@ -403,6 +403,7 @@ export type State = {
   catalogRoots: { id: string; name: string }[]
   presets: { name: string; values: typeof sound; eqOnly?: boolean; legacyName?: string }[]
   deferred?: boolean
+  fmRecording?: import('./ximalaya').FmRecording
   mePlayback?: 'loading' | 'ready'
   deviceEffects?: import('./deviceEffects').DeviceEffectsView
   outputInfo?: string
@@ -512,6 +513,7 @@ export type Command =
   | import('./localLibrary').LocalCommand
   | { type: 'catalogRoots'; action: 'add'|'remove'|'scan'; id?: string }
   | import('./home').HomeCommand
+  | { type: 'fmRecord'; id: string } // empty ID stops the active recording
   | import('./podcast').PodcastCommand
  | import('./playbackTools').CaptionCorrection
  | {type:'measurement';session:number;lufs:number;peak:number;wave:number[];bpm?:number;musicalKey?:string}

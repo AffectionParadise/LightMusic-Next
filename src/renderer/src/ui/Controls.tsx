@@ -710,6 +710,9 @@ import selectionLike from '../../../../resources/icon/action/selectionLike.svg?i
 import sortField from '../../../../resources/icon/action/sortField.svg?inline'
 import switchSort from '../../../../resources/icon/action/switchSort.svg?inline'
 import featuredArtists from '../../../../resources/icon/action/featuredArtists.svg?inline'
+import fmReplay from '../../../../resources/icon/action/fmReplay.svg?inline'
+import fmRecord from '../../../../resources/icon/action/fmRecord.svg?inline'
+import fmRecordStop from '../../../../resources/icon/action/fmRecordStop.svg?inline'
 import liveFm from '../../../../resources/icon/action/liveFm.svg?inline'
 import audioChannels from '../../../../resources/icon/action/audioChannels.svg?inline'
 import hostChart from '../../../../resources/icon/action/hostChart.svg?inline'
@@ -725,6 +728,9 @@ import randomRadio from '../../../../resources/icon/action/randomRadio.svg?inlin
 import scoreCatalogue from '../../../../resources/icon/action/scoreCatalogue.svg?inline'
 
 const art = {
+  fmReplay,
+  fmRecord,
+  fmRecordStop,
   liveFm,
   audioChannels,
   hostChart,

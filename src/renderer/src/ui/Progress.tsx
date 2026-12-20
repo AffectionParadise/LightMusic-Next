@@ -27,11 +27,26 @@ type Props = {
 }
 export function Progress({ liveFm, ...props }: Props & { liveFm: boolean }) {
   if (!liveFm) return <SeekProgress {...props} />
-  const { en, s } = props
+  return <LiveProgress key={props.s.session} {...props} />
+}
+
+function LiveProgress({ en, s, time }: Props) {
+  const latest = useRef(time)
+  const [waiting, setWaiting] = useState(false)
+  useEffect(() => { latest.current = time }, [time])
+  useEffect(() => {
+    if (!s.playing) return
+    let last = latest.current
+    const check = window.setInterval(() => {
+      setWaiting(latest.current === last)
+      last = latest.current
+    }, 1600)
+    return () => window.clearInterval(check)
+  }, [s.playing])
   return (
     <div className="progress xm-progress" role="status">
       <strong>{en ? 'Live FM' : 'FM 直播'}</strong>
-      <span>{s.playing ? (en ? 'On air' : '正在直播') : (en ? 'Paused' : '已暂停')}</span>
+      <span>{!s.playing ? (en ? 'Paused' : '已暂停') : waiting ? (en ? 'Buffering…' : '正在缓冲…') : (en ? 'On air' : '正在直播')}</span>
     </div>
   )
 }

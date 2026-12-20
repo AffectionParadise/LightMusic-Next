@@ -1,5 +1,6 @@
 import { cataloguePageSize } from '../../shared/catalogue'
 import { sections } from '../../core/behavior'
+import { replayId } from '../../shared/ximalaya'
 import { programInput, validRadioId } from '../../shared/radio'
 import { validUserId } from '../../shared/user'
 import { programCategories } from '../search/searchApi'
@@ -41,7 +42,8 @@ export async function discover(
 ): Promise<Result> {
   signal.throwIfAborted()
   if (source !== 'ALL' && !sourceManifest(kind === 'lzId' ? 'LZ' : source)) throw Error('source')
-  if ((kind === 'radioId' || kind === 'radioDescId') && !validRadioId(source, term)) throw Error('id')
+  if ((kind === 'radioId' || kind === 'radioDescId') && !validRadioId(source, term) &&
+    !(source === 'XM' && kind === 'radioId' && replayId.test(term))) throw Error('id')
   if (kind === 'programSearch') {
     const match=programInput(term,source)
     if(match) {

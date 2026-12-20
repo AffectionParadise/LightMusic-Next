@@ -1,5 +1,5 @@
 import { configureMemory } from './ui/browseMemory'
-import { isXmLive } from '../../shared/ximalaya'
+import { recordingLive, isXmLive } from '../../shared/ximalaya'
 import { Maximize as EnterScreen, Minimize as ExitScreen } from 'lucide-react'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import {Countdown} from './features/player/SleepTimer'
@@ -997,6 +997,11 @@ export function App() {
           </div>
         )}
         <div className="grow" />
+        {recordingLive(s.fmRecording) && (
+          <Btn title={cn('停止录制', 'Stop recording') + ' · ' + s.fmRecording?.title} click={() => send({type:'fmRecord',id:''})}>
+            <Icon name="fmRecordStop" />
+          </Btn>
+        )}
         <Btn title={cn('主题与配色', 'Themes')} click={() => open('theme')}>
           <Icon name="palette" />
         </Btn>

@@ -80,13 +80,25 @@
 }
 .xm-live li {
   display: grid;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
-  grid-template-columns: auto 1fr minmax(0, 23%);
+  grid-template-columns: auto minmax(0,1fr) minmax(0, 20%) auto;
   padding: 9px 12px;
   font-size: 13px;
   overflow-wrap: anywhere;
   border-radius: 10px;
+}
+.xm-live .xm-replay {
+  min-height:32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.xm-live .xm-record[data-running] {
+  color: var(--accent);
+}
+.xm-live .xm-recording {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap:anywhere;
 }
 .xm-live time {
   font-variant-numeric: tabular-nums;

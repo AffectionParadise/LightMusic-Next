@@ -2,7 +2,7 @@ import { showArtwork } from '../../ui/ResourceTools'
 import { useEffect, useRef, useState, type Ref } from 'react'
 import type { Track } from '../../../../shared/model'
 import type { BrowseKind } from '../../../../shared/catalogue'
-import type { XmDetails, XmOption } from '../../../../shared/ximalaya'
+import { recordingLive, type FmRecording, type XmDetails, type XmOption } from '../../../../shared/ximalaya'
 import { api } from '../../audio/audio'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { SegmentNav } from '../../ui/SegmentNav'
@@ -11,6 +11,8 @@ import { ClearField } from '../../ui/Inputs'
 import './ximalaya.css'
 
 type Props = {
+  recording?: FmRecording
+  record: (key:string)=>void
   initialEpisode?: string
   episodePicker: Ref<HTMLSelectElement>
   kind: string
@@ -24,12 +26,36 @@ type Props = {
   play: (id: string) => void
   open: (kind: BrowseKind, id: string, label: string) => void
 }
-function Station({ data, term, en, songs, current, playing, play, busy }: Props) {
+function Station({ recording, record, data, term, en, songs, current, playing, play, busy }: Props) {
   const [day, setDay] = useState('1')
   const [latest, update] = useState<XmDetails['station']>()
   const [stale, mark] = useState(false)
   const [pending, start] = useState(false)
+  const [lookup, setLookup] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [selected, setSelected] = useState<{key:string;id:string}>()
   const version = useRef(0)
+  const pick = useRef(0)
+  const running = recordingLive(recording)
+  async function replay(key:string) {
+    if (selected?.key===key && current===selected.id) return play(current)
+    const request=++pick.current
+    setLookup(key)
+    setFailed(false)
+    try {
+      const r=await api.discover('radioId',key,1,'XM',true)
+      if (request!==pick.current) return
+      const t=r.songs[0]
+      if (!t || t.resourceId!==key) throw Error()
+      setSelected({key,id:t.id})
+      play(t.id)
+    } catch {
+      if (request===pick.current) setFailed(true)
+    } finally {
+      if (request===pick.current) setLookup('')
+    }
+  }
+  useEffect(()=>()=>{pick.current++},[])
   const now = useRef<HTMLLIElement>(null)
   const info = latest || data?.station
   const song = songs[0]
@@ -75,9 +101,19 @@ function Station({ data, term, en, songs, current, playing, play, busy }: Props)
           {cn('正在直播', 'On air')}
         </span>
         <strong>{info.now || info.name}</strong>
-        <button className="pill xm-listen" type="button" onClick={() => play(song.id)}>
+        <button className="pill xm-listen" type="button" onClick={() => {pick.current++; setLookup(''); setFailed(false); play(song.id)}}>
           <PlaybackToggleIcon playing={active} size={16} />
           {active ? cn('暂停收听', 'Pause') : cn('收听直播', 'Listen live')}
+        </button>
+        <button
+          type="button"
+          className="pill xm-record"
+          data-running={running || undefined}
+          onClick={()=>record(running?'':term)}
+          data-tip={running ? recording?.title : cn('保存公开直播为 AAC，暂停收听不影响录制','Save live FM as AAC independently of playback')}
+        >
+          <Icon name={running?'fmRecordStop':'fmRecord'} size={16}/>
+          {running?cn('停止录制','Stop recording'):cn('录制直播','Record live')}
         </button>
         <button
           type="button"
@@ -89,6 +125,17 @@ function Station({ data, term, en, songs, current, playing, play, busy }: Props)
           <Icon name="refresh" size={16} />
         </button>
       </div>
+      {recording && (running || recording.key===term) && (
+        <small role="status" className="xm-recording">
+          {recording.title} · {{
+            starting:cn('连接录制流…','Connecting…'),active:cn('录制中','Recording'),
+            retry:cn('录制重连中…','Reconnecting…'),cancelled:cn('已取消录制','Cancelled'),
+            saved:cn('录制已保存','Saved'),failed:recording.seconds?cn('录制中断，已保留写入部分','Interrupted, partial file kept'):cn('未能录制，请检查网络并选择新文件','Check connection and choose a new file')
+          }[recording.phase]}
+          {recording.seconds>0 && ' · '+Math.floor(recording.seconds/60)+':'+String(Math.floor(recording.seconds%60)).padStart(2,'0')}
+          {recording.missed>0 && ' · '+cn('缺失分片 ','Missing segments ')+recording.missed}
+        </small>
+      )}
       <div className="xm-line">
         <SegmentNav
           label={cn('日期', 'Day')}
@@ -100,8 +147,9 @@ function Station({ data, term, en, songs, current, playing, play, busy }: Props)
           ]}
           onChange={setDay}
         />
-        <small>{cn('北京时间 · 仅支持直播', 'China Standard Time · Live only')}</small>
+        <small>{cn('北京时间 · 已结束节目可按源站提供的时段回听', 'China Standard Time · Replay where available')}</small>
       </div>
+      {failed && <small role="status">{cn('该时段回听不可用，请刷新节目单。','Replay unavailable. Refresh the schedule.')}</small>}
       {stale && (
         <small role="status">
           {cn('刷新失败，暂时保留上次节目单。', 'Refresh failed. Showing the previous schedule.')}
@@ -110,6 +158,7 @@ function Station({ data, term, en, songs, current, playing, play, busy }: Props)
       {schedule.length ? (
         <ol key={day} tabIndex={0} aria-label={cn('节目时段', 'Broadcast times')}>
           {schedule.map((t) => {
+            const replaying = selected?.key === t.replay && selected?.id === current && playing
             const on = day === '1' && t.id === info.current
             return (
               <li key={t.id} aria-current={on ? 'time' : undefined} ref={on ? now : undefined}>
@@ -118,6 +167,14 @@ function Station({ data, term, en, songs, current, playing, play, busy }: Props)
                 </time>
                 <span>{t.name}</span>
                 <small>{on ? cn('直播中', 'Live') : t.hosts.join(' / ')}</small>
+                {t.replay && !on && (
+                  <button type="button" className="pill xm-replay" disabled={!!lookup}
+                    aria-label={(replaying ? cn('暂停回听','Pause replay'):cn('回听','Replay'))+' '+t.name+' '+t.start}
+                    onClick={()=>void replay(t.replay!)}>
+                    {replaying ? <PlaybackToggleIcon playing size={15}/> : <Icon name="fmReplay" size={16}/>}
+                    {lookup===t.replay ? cn('连接中','Loading') : replaying?cn('暂停','Pause'):cn('回听','Replay')}
+                  </button>
+                )}
               </li>
             )
           })}

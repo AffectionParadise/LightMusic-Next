@@ -117,7 +117,7 @@ In **Discover**, select **KuGou** and open **Featured charts**, **Free audiobook
 - **Discover** groups charts and recommendations by provider. Open a chart to see its provider, ID, artwork and available description. Refresh those details independently of the tracks. Change the source in the upper right, then open the filter to pick tags. Scroll near the end to request more items where available.
 - Paste a supported public playlist URL into Search, check the provider and press Enter. For a numeric ID, choose **More → Open by ID → Playlist ID**, select the provider and enter the number. You can also browse public playlists from a profile. Save the playlist itself or copy selected tracks into one of your own lists. `Alt+←` takes you back.
 
-Choose **Ximalaya** in **Discover** to browse live FM, topics, new episodes and host charts from the top row. Select a station for its three-day schedule. [Ximalaya playback and catalog notes](docs/reports/ximalaya-integration.md) (Chinese) explain which episodes have public podcast audio.
+Choose **Ximalaya** in **Discover** to browse live FM, topics, new episodes and host charts from the top row. Free episodes without public RSS can use the official player. Open a station for its three-day schedule, available replays, live AAC recording and automatic reconnection. [Ximalaya playback and catalog notes](docs/reports/ximalaya-integration.md) (Chinese) explain which episodes have public podcast audio.
 
 ### Playback, lyrics and downloads
 

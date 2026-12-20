@@ -52,6 +52,7 @@ export interface SourceAdapter {
     signal: AbortSignal,
     purpose: Purpose
   ): Promise<{ track: Local; direct?: string }>
+  capture?(id: string, signal: AbortSignal): AsyncIterable<{ data: Buffer; seconds: number; missed: number } | null>
   live?(track: Local, token: string, session: string, signal: AbortSignal): Promise<Response>
   stationInfo?(id: string, signal: AbortSignal): Promise<import('../catalogue/collectionInfo').CollectionFields>
   browse(ctx: Context): Promise<Results>

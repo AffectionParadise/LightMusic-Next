@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Local } from '../../../shared/model'
-import { isXmLive } from '../../../shared/ximalaya'
+import { replayResponse } from './replay'
+import { isXmLive, replayId } from '../../../shared/ximalaya'
 import { obj, responseBytes } from '../../media/remote'
 import { station } from './fm'
 
@@ -75,6 +76,8 @@ export function liveManifest(text: string, base: string, key: string, session: s
 }
 
 export async function liveResponse(t: Local, token: string, session: string, signal: AbortSignal) {
+  if (t.source === 'XM' && !t.path && !t.video && t.remote && replayId.test(String(t.remote.id)))
+    return replayResponse(String(t.remote.id), token, session, signal)
   if (!isXmLive(t) || !t.remote || t.path || t.video || !/^\d{1,18}$/.test(session)) throw Error('id')
   const key = t.id + ':' + session
   const index = token === 'index.m3u8'

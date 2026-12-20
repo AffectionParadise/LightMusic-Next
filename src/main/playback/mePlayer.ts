@@ -9,12 +9,13 @@ type Listener = {
 }
 
 // A provider-owned media pipeline with no BrowserWindow and no visible view.
-// Only the active, verified protected programme can create a session.
+// Only an active, verified programme can create a session.
 export class MePlayer {
   private readonly view: WebContentsView
   private readonly url: string
   private readonly timer: ReturnType<typeof setInterval>
   private closed = false
+  private clicked = false
   private ready = false
   private pending = false
   private lastProgress = Date.now()
@@ -31,17 +32,34 @@ export class MePlayer {
     readonly token: number,
     id: string,
     dir: string,
-    private listener: Listener
+    private listener: Listener,
+    private source: 'ME' | 'XM' = 'ME',
+    private expected = 0
   ) {
     if (!/^[1-9]\d{0,19}$/.test(id)) throw Error('Invalid sound ID')
-    this.url = programLink({ source: 'ME', id })
-    const isolated = session.fromPartition('me-player')
+    this.url = programLink({ source, id })
+    const isolated = session.fromPartition(source === 'XM' ? 'xm-player' : 'me-player')
+    if (source === 'XM') {
+      isolated.webRequest.onBeforeRequest((details, done) => {
+        const u = URL.parse(details.url)
+        done({
+          cancel:
+            !u ||
+            u.protocol !== 'https:' ||
+            !!u.port ||
+            !/(^|\.)(ximalaya\.com|xmcdn\.com)$/.test(u.hostname) ||
+            !['HEAD', 'GET', 'OPTIONS'].includes(details.method) ||
+            ['subFrame', 'image', 'font'].includes(details.resourceType)
+        })
+      })
+    }
     isolated.setPermissionRequestHandler((_wc, _permission, done) => done(false))
     isolated.setPermissionCheckHandler(() => false)
     this.view = new WebContentsView({
       webPreferences: {
         session: isolated,
         preload: join(dir, '../preload/meTransport.cjs'),
+        disableDialogs: true,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -104,6 +122,13 @@ export class MePlayer {
       // Never evaluate user or provider text. The arguments contain only
       // booleans, bounded numbers and null. Validate every returned field.
       const args = JSON.stringify([...this.controls, this.seek ?? null])
+      if (this.source === 'XM' && this.controls[0] && !this.clicked) {
+        this.clicked =
+          (await wc.executeJavaScript(
+            "(() => { const button = document.querySelector('.play-btn'); if (!button) return false; button.click(); return true })()",
+            true
+          )) === true
+      }
       const result: unknown = await wc.executeJavaScript(
         "window[Symbol.for('lm.me.transport')]?.(..." + args + ')'
       )
@@ -120,6 +145,7 @@ export class MePlayer {
         !Number.isFinite(duration) ||
         duration <= 0 ||
         duration > 86400 ||
+        (this.expected > 0 && Math.abs(duration - this.expected) > Math.max(3, this.expected * 0.02)) ||
         time < 0 ||
         time > duration + 0.1 ||
         typeof running !== 'boolean'
@@ -149,7 +175,9 @@ export class MePlayer {
     this.closed = true
     clearInterval(this.timer)
     const wc = this.view.webContents
-    session.fromPartition('me-player').off('will-download', this.denyDownload)
+    session
+      .fromPartition(this.source === 'XM' ? 'xm-player' : 'me-player')
+      .off('will-download', this.denyDownload)
     if (!wc.isDestroyed()) {
       wc.setAudioMuted(true)
       wc.close({ waitForBeforeUnload: false })

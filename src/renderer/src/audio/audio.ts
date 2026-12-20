@@ -197,7 +197,26 @@ export function attachAudio(notify: (c: Clock) => void) {
     stall = 0,
     startupUntil = 0,
     timeout = 15000
+  // Live playlists slide out of the server window during an outage. Once
+  // HLS tears down its MediaSource we need a new manifest at the live edge.
+  let openLive: (() => void) | undefined
+  function resumeLive() {
+    if (!live || !playing || !reconnect || !openLive) return
+    clearTimeout(reconnect)
+    reconnect = 0
+    openLive()
+  }
+  window.addEventListener('online', resumeLive)
   function retryStream() {
+    if (live && playing && openLive && cap > 0) {
+      if (reconnect) return true
+      clearTimeout(stall)
+      engine.waiting = true
+      engine.record('retry')
+      engine.attempt = ++retry
+      reconnect = window.setTimeout(resumeLive, Math.min(8000, 800 * 2 ** Math.min(4, retry - 1)))
+      return true
+    }
     if (!network || !playing || retry >= cap || reconnect) return false
     const token = session
     engine.record('retry')
@@ -330,7 +349,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (media.error && !network) return void handleMediaError()
       await media.play()
     } catch (e) {
-      if (token === session && playing && !media.error && (e as Error).name !== 'AbortError')
+      if (token === session && playing && !media.error && (e as Error).name !== 'AbortError' && !(live && retryStream()))
         report('failed', '无法播放当前媒体')
     }
   }
@@ -351,6 +370,10 @@ export function attachAudio(notify: (c: Clock) => void) {
       monitor()
     }
     media.onplaying = () => {
+      if (live && playing) {
+        clearTimeout(reconnect)
+        reconnect = retry = engine.attempt = 0
+      }
       engine.waiting = false
       clearTimeout(stall)
       if (playing && !started) {
@@ -365,6 +388,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     media.oncanplay = resumeDetached
     media.onended = () => {
       if (playing && media.ended) {
+        if (live && retryStream()) return
         if(wrapLoop())return
         if(practice?.stopAt!=null){tick();return}
         if (advance) engine.lastTransition = handoff.reason()
@@ -384,6 +408,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   }
   async function handleMediaError() {
     if (!playing || !id || !media.error || pcm.busy()) return
+    if (live && retryStream()) return
     if (network && !pcm.reading() && media.error.code === 2 && (reconnect || retryStream())) return
     if (allowConversion && /^[a-f0-9]{64}$/.test(id)) {
       const token = session
@@ -507,7 +532,10 @@ export function attachAudio(notify: (c: Clock) => void) {
       reconnect = 0
       engine.waiting = false
     }
-    if (changed) engine.attempt = retry = 0
+    if (changed) {
+      openLive = undefined
+      engine.attempt = retry = 0
+    }
     dsp.configure(p, track, changed && (!next || !!local),practice?.notes)
     localStorage.setItem('rate', String(p.autoRate ? 0 : p.rate))
     if (changed) {
@@ -541,18 +569,24 @@ export function attachAudio(notify: (c: Clock) => void) {
       } else if (id && hls) {
         media.removeAttribute('src')
         media.load()
-        void attachStream(
-          media,
-          id,
-          () => session === token && playing && !waitingOutput,
-          () => {
-            if (session === token) report('failed', 'HLS 播放失败')
-          },
-          p,
-          String(token)
-        ).then(() => {
-          if (session === token && playing) void play()
-        })
+        const attach = () => {
+          if (token !== session) return
+          if (live) monitor(true)
+          void attachStream(
+            media,
+            id,
+            () => session === token && playing && !waitingOutput,
+            () => {
+              if (session === token && (!live || (playing && !retryStream()))) report('failed', 'HLS 播放失败')
+            },
+            p,
+            String(token)
+          ).then(() => {
+            if (session === token && playing && !reconnect) void play()
+          })
+        }
+        if (live) openLive = attach
+        attach()
       } else if (id) {
         media.src = 'light://media/' + id + '?session=' + session
         media.load()
@@ -564,6 +598,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (live && !changed) {
       const loader = streamInfo(media)
       if (!playing) loader?.stopLoad()
+      else if (start && (!loader || media.error || media.ended)) openLive?.()
       else if (start && loader) {
         loader.startLoad(-1)
         const edge = loader.liveSyncPosition
@@ -607,7 +642,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         pauseTimer = window.setTimeout(finishPause, p.pauseFadeMs + 10)
       } else if (!pauseTimer) media.pause()
     } else if (!next && (start || changed)) {
-      if (!changed && media.error && network) media.load()
+      if (!changed && media.error && network && !live) media.load()
       monitor(true)
     }
     media.defaultPlaybackRate = practice?.notes.speed || (track?.video ? p.videoSpeed : p.speed)
@@ -663,6 +698,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     }
   })
   return () => {
+    window.removeEventListener('online', resumeLive)
     endStream(media)
     off()
     offClock()

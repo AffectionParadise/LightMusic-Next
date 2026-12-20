@@ -22,6 +22,7 @@ export class NotAvailable extends Error {
       | 'playlist'
       | 'protected'
       | 'podcast'
+      | 'xm-player'
       | 'programme-access'
       | 'login'
       | 'unavailable' = 'unavailable',

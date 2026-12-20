@@ -214,7 +214,7 @@ function diagnostics(s: State, en: boolean, metrics?: Metrics) {
 
   const run = protectedTrack ? cn('受保护音轨不经过本地音效', 'Protected audio bypasses local effects') : selected
   const chain = protectedTrack
-    ? cn('猫耳官方播放器', 'Maoer player') + ' → ' + route
+    ? cn('官方播放器', 'Provider player') + ' → ' + route
     : 'Chromium → Web Audio · ' + rate(engine.sampleRate) + ' → ' + route
 
   return {
@@ -290,7 +290,7 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
               <Cpu />
               {cn('信号处理', 'Processing')}
             </span>
-            <strong>{s.mePlayback ? cn('猫耳官方播放器', 'Maoer player') : rate(engine.sampleRate)}</strong>
+            <strong>{s.mePlayback ? cn('官方播放器', 'Provider player') : rate(engine.sampleRate)}</strong>
             <small>{!s.mePlayback && p.effectsOn && engine.state === 'loading' && <BusyIcon />}{s.mePlayback ? cn('本地处理已旁路', 'Local DSP bypassed') : 'Web Audio · DSP ' + (p.effectsOn ? dsp : cn('旁路', 'Bypass'))}</small>
           </div>
           <ArrowRight />

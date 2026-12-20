@@ -1649,6 +1649,7 @@ function Station({
         )}
         {result?.source === 'XM' && (
           <XmPanel episodePicker={episodePicker} initialEpisode={result.episodeId} key={result.kind + ':' + result.term} kind={result.kind} term={result.term} en={en}
+            recording={s.fmRecording} record={id=>send({type:'fmRecord',id})}
             data={result.xm} songs={result.songs} playing={s.playing} current={activeTrack(s)?.id || ''} busy={loading}
             play={id => send(activeTrack(s)?.id === id ? { type: 'toggle' } : { type: 'play', ids: [id] })}
             open={(kind, id, label) => void load(kind, id, 1, label, kind !== result.kind, 'XM')}

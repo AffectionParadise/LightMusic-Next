@@ -2,7 +2,8 @@ import { liveResponse } from './live'
 import { station } from './fm'
 import { web } from './web'
 import { clean } from '../../media/remote'
-import { fmId } from '../../../shared/ximalaya'
+import { capture } from './capture'
+import { fmId, replayId } from '../../../shared/ximalaya'
 import { program } from './podcast'
 import { browse } from './browse'
 import { search, decode } from './search'
@@ -12,6 +13,7 @@ import type { SourceAdapter } from '../contract'
 export default {
   directBrowse: ['userDescId', 'radioDescId'],
   live: liveResponse,
+  capture,
   async stationInfo(id, signal) {
     const t = await station(id, signal)
     return {
@@ -33,6 +35,8 @@ export default {
   link,
   browse,
   page(_t, id) {
+    const replay = replayId.exec(id)
+    if(replay) return 'https://www.ximalaya.com/radio/'+replay[1]
     if (fmId.test(id)) return 'https://www.ximalaya.com/radio/' + id.slice(3)
     return 'https://www.ximalaya.com/sound/' + id
   }

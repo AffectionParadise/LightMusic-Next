@@ -192,6 +192,7 @@ export async function publicEpisode(song: Local, id: string, signal: AbortSignal
   checkAccess(track, 'play')
   checkAccess(album, 'play')
   if (
+    !numeric.test(station) ||
     !offFlag(track.isPaid) ||
     !offFlag(album.isPaid) ||
     !onFlag(track.isAuthorized) ||
@@ -209,10 +210,19 @@ export async function publicEpisode(song: Local, id: string, signal: AbortSignal
     (song.remote?.releaseId && String(song.remote.releaseId) !== station)
   )
     throw new NotAvailable()
-  const entry = (await subscription(station, signal)).episodes.get(id)
   const duration = Number(track.duration)
   const close = (n: number) => Math.abs(n - duration) <= Math.max(3, duration * 0.02)
-  if (!entry || !close(entry.duration) || (song.duration > 0 && !close(song.duration)))
+  if (!(duration > 0 && duration < 86400) || (song.duration > 0 && !close(song.duration)))
     throw new NotAvailable('podcast')
+  const feed = await subscription(station, signal).catch((error) => {
+    signal.throwIfAborted()
+    if (error instanceof NotAvailable && error.detail === 'podcast') return undefined
+    throw error
+  })
+  const entry = feed?.episodes.get(id)
+  // Only an independently verified free sound may use the website player.
+  // Failed identity checks and access errors never become a player request.
+  if (!entry) throw new NotAvailable('xm-player')
+  if (!close(entry.duration)) throw new NotAvailable('podcast')
   return { url: entry.url, format: '' }
 }

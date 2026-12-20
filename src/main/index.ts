@@ -68,6 +68,7 @@ import { displayChanges, exportDisplay, readDisplay } from './preferences/displa
 import { proxy, trimCache, cacheUsage } from './system'
 import { backgroundCommands } from './windows/commandShortcuts'
 import { desktopWindow } from './windows/desktop'
+import { FmRecorder } from './playback/fmRecorder'
 import { MePlayer } from './playback/mePlayer'
 import { deskHeight, deskTools, restoreDesk } from '../core/desktop'
 import { dock } from './windows/miniDock'
@@ -268,6 +269,12 @@ const base = dev ? new URL(dev).href : pathToFileURL(join(dir, '../renderer/inde
 type Role = 'main' | 'mini' | 'desktop'
 const windows = new Map<Role, BrowserWindow>()
 let island: ReturnType<typeof musicIsland> | undefined
+const fmRecorder = new FmRecorder(status => {
+  if (!exiting) {
+    s.fmRecording = status
+    refresh()
+  }
+})
 const recorder = new DeveloperRecorder(profile, app, () => windows.get('main')?.webContents)
 let exiting = false,
   tray: Tray | undefined,
@@ -947,7 +954,7 @@ function closeMain() {
   if (!main.isVisible() || main.isMinimized()) bring()
   main.webContents.send('close-request', !!tray)
 }
-let lastMediaError: { session: number; reason: string; terminal: boolean; meProtected: boolean } | undefined
+let lastMediaError: { session: number; reason: string; terminal: boolean; providerPlayer: boolean } | undefined
 const currentMediaError = () => (lastMediaError?.session === s.session ? lastMediaError.reason : '')
 let replacement: Local | undefined, lookup: AbortController | undefined
 // A byte-range probe may succeed even if the decoder's next request fails.
@@ -1377,9 +1384,10 @@ function playbackStarted() {
 function startMePlayback() {
   const track = lib.data[active(s)?.id ?? '']
   const id = String(track?.remote?.id ?? '')
-  if (track?.source !== 'ME' || track.path || track.video || replacement || !/^[1-9]\d{0,19}$/.test(id))
+  if ((track?.source !== 'ME' && track?.source !== 'XM') || track.path || track.video || replacement || !/^[1-9]\d{0,19}$/.test(id))
     return false
-  // Retire the failed HLS decoder. Delayed errors and clocks from it must
+  const provider = track.source
+  // Retire the failed media decoder. Delayed errors and clocks from it must
   // never advance the queue or overwrite the provider's position.
   const token = ++s.session
   lastMediaError = undefined
@@ -1392,7 +1400,9 @@ function startMePlayback() {
     closeMePlayer()
     if (failed) {
       playbackFailure(
-        s.prefs.language === 'en'
+        provider === 'XM'
+          ? s.prefs.language === 'en' ? 'Unable to start the Ximalaya player. Try the source page.' : '喜马拉雅官网播放未能启动，请在原站检查该声音或重试'
+          : s.prefs.language === 'en'
           ? 'Missevan playback unavailable. Check access on the source page.'
           : '猫耳授权播放不可用，请到原站核对收听权限或重试'
       )
@@ -1426,7 +1436,7 @@ function startMePlayback() {
         recordListening(time, running)
         if (!tools.tick()) broadcast('clock', { session: token, time, duration, bins: [], peak: 0 })
       }
-    })
+    }, provider, provider === 'XM' ? track.duration : 0)
     refresh()
   } catch {
     finish(true)
@@ -2687,6 +2697,21 @@ async function command(c: Command, fromDownload = false): Promise<string> {
             if (active(s)?.id === id) seekInSession(main, s.session, time)
           }
         )
+      case 'fmRecord': {
+        if (!c.id) {
+          fmRecorder.stop()
+          return ''
+        }
+        const track = Object.values(lib.data).find(t=>t?.source==='XM' && t.remote?.id===c.id && !t.path && !t.video)
+        const en = s.prefs.language === 'en'
+        if (!track) return en ? 'Open the station first' : '请先打开电台'
+        try {
+          await fmRecorder.start(main,c.id,track.title,en)
+          return ''
+        } catch {
+          return en ? 'Choose a new AAC file' : '请选择新的 AAC 文件'
+        }
+      }
       case 'podcast': {
         let added=false
         const en=s.prefs.language==='en'
@@ -3516,7 +3541,7 @@ function connect() {
     const task = new AbortController()
     if (source === 'XM' && kind === 'radioId' && typeof term === 'string' && term.startsWith('fm_') && retry === true) {
       // Programme refresh must never cancel a foreground catalogue request.
-      const r = await browse('radioId', z.string().max(20).parse(term), 1, AbortSignal.timeout(8000), 'XM', true)
+      const r = await browse('radioId', z.string().max(50).parse(term), 1, AbortSignal.timeout(8000), 'XM', true)
       // An initial request may have failed before this station was registered.
       const missing = r.songs.filter(song => !lib.data[song.id])
       if (missing.length) putSongs(missing)
@@ -3762,7 +3787,7 @@ function connect() {
       }
       if (restoreAfterUpgrade()) return
       upgradeTask?.abort()
-      if (lastMediaError?.session === s.session && lastMediaError.meProtected && startMePlayback()) return
+      if (lastMediaError?.session === s.session && lastMediaError.providerPlayer && startMePlayback()) return
       const terminal = lastMediaError?.session === s.session && lastMediaError.terminal
       if (!terminal && s.prefs.autoSwitch && active(s)?.source && !active(s)?.video && s.playing) void switchSource()
       else {
@@ -3782,6 +3807,7 @@ else {
   app.on('browser-window-blur', () => setImmediate(syncBackgroundKeys))
   app.on('before-quit', () => {
     backgroundKeys.release()
+    fmRecorder.stop()
     recorder.close()
     localLibrary?.close()
     environment.close()
@@ -3976,7 +4002,8 @@ else {
               ? {
                   session,
                   reason: mediaIssue(e, s.prefs.language === 'en', timeout),
-                  meProtected: track.source === 'ME' && e instanceof NotAvailable && e.detail === 'protected',
+                  providerPlayer: e instanceof NotAvailable && ((track.source === 'ME' && e.detail === 'protected') ||
+                    (track.source === 'XM' && e.detail === 'xm-player')),
                   // Never send the title of a protected programme to unrelated music search providers.
                   terminal: e instanceof NotAvailable && sourceManifest(track.source)?.group === 'program'
                 }

@@ -113,6 +113,7 @@ export const commandSchema = z.union([
   z.object({ type: z.literal('saveImage'), src: z.string().refine(canSaveArtwork) }).strict(),
   z.object({type:z.literal('catalogRoots'),action:z.enum(['add','scan','remove']),id:catalogId.optional()}).strict(),
   z.object({type:z.literal('home'),action:z.enum(homeActions),value:z.string().max(240).optional(),page:z.number().int().min(0).max(100000).optional(),key:z.enum(remoteKeys).optional(),address:z.string().max(2048).optional(),token:z.string().max(512).optional(),save:z.boolean().optional()}),
+  z.object({ type: z.literal('fmRecord'), id: z.string().regex(/^(?:fm_[1-9]\d{0,12})?$/) }),
   z.object({type:z.literal('podcast'),action:z.enum(['add','open','remove','get','cancel','cleanup']),id:z.string().max(2048)}),
  z.object({type:z.literal('captionCorrection'),revision:z.number().int(),index:z.number().int().nonnegative(),secondary:z.boolean(),start:z.number().min(0).max(604800),end:z.number().min(0).max(604800),text:z.string().trim().min(1).max(2048)}),
  z.object({type:z.literal('measurement'),session:z.number().int(),lufs:z.number().min(-100).max(30),peak:z.number().min(-100).max(30),wave:z.array(z.number().min(0).max(100)).length(240),bpm:z.number().int().min(30).max(300).optional(),musicalKey:z.string().regex(/^[A-G][#b]?m?$/).optional()}),

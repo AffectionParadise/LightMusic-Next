@@ -115,7 +115,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 [按资源类型查入口](docs/guides/library.md#在线资源速查) · [全部音源相关度排序方案](docs/planning/search-relevance.md) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md) · [网易云接口排查](docs/reports/netease-api-audit.md) · [网易云接入实测](docs/reports/netease-api-verification.md) · [千千音乐接口排查](docs/reports/qi-api-audit.md) · [QQ 音乐接口排查](docs/reports/qq-api-audit.md) · [咪咕音乐接口排查](docs/reports/migu-api-audit.md) · [咪咕搜索与播放下载复测](docs/reports/migu-api-verification.md)
 
-在「推荐」选择「喜马拉雅」，可在顶部分栏浏览分类专辑、主播榜和最近更新，也能收听 FM 直播、查看三天的节目单。公开播客、播放器目录和直播的可用范围见[喜马拉雅使用说明](docs/reports/ximalaya-integration.md)。
+在「推荐」选择「喜马拉雅」，可在顶部分栏浏览分类专辑、主播榜和最近更新，部分无公开 RSS 的免费声音可通过官方播放器收听。FM 电台提供三天节目单，支持回听已播节目、录制直播和断网重连。公开播客、播放器目录和直播的可用范围见[喜马拉雅使用说明](docs/reports/ximalaya-integration.md)。
 
 ### 播放、歌词与下载
 

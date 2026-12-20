@@ -1,4 +1,5 @@
-import { fmId, type XmSchedule, type XmGroup } from '../../../shared/ximalaya'
+import { broadcastSlot } from './aac'
+import { replayId, fmId, type XmSchedule, type XmGroup } from '../../../shared/ximalaya'
 import {
   asRows,
   get,
@@ -105,7 +106,13 @@ export async function fmPage({ term, page, signal }: Context): Promise<Results> 
   return { ...playlistPage(stations(list), page, data.total, list.length), xm: { groups } }
 }
 
-function day(input: unknown): XmSchedule[] {
+function day(
+  input: unknown,
+  radio: string,
+  index: number,
+  now: number,
+  slots: Map<string, string>
+): XmSchedule[] {
   const ids = new Set<string>()
   return rowsOf(input)
     .slice(0, 160)
@@ -116,12 +123,15 @@ function day(input: unknown): XmSchedule[] {
         end = clean(t.endTime)
       if (!number.test(id) || ids.has(id) || !name || !clock.test(start) || !clock.test(end)) return []
       ids.add(id)
+      const slot = broadcastSlot(t.listenBackUrl, radio, index, start, end, now)
+      if (slot) slots.set(slot.id, slot.url)
       return [
         {
           id,
           name,
           start,
           end,
+          replay: slot?.id,
           hosts: rowsOf(t.announcerList)
             .map((a) => clean(a.name || a.nickName || a.announcerName))
             .filter(Boolean)
@@ -134,12 +144,51 @@ async function schedules(id: string, signal: AbortSignal) {
   const r = await get(base + 'v1/getProgramSchedules?device=ios&radioId=' + id, signal)
   const t = obj(r.result)
   if (r.ret !== '0000' || (t.radioId != null && String(t.radioId) !== id)) throw Error('schema')
-  return [day(t.yesterdaySchedules), day(t.todaySchedules), day(t.tomorrowSchedules)]
+  const now = Date.now(),
+    slots = new Map<string, string>()
+  const days = [t.yesterdaySchedules, t.todaySchedules, t.tomorrowSchedules].map((raw, i) =>
+    day(raw, id, i, now, slots)
+  )
+  return { days, slots }
+}
+
+export async function replaySchedule(key: string, signal: AbortSignal) {
+  const m = replayId.exec(key)
+  if (!m) throw Error('id')
+  const { days, slots } = await schedules(m[1], signal)
+  const show = days.flat().find((s) => s.replay === key)
+  const url = slots.get(key)
+  if (!show || !url) throw Error('expired')
+  return { show, slot: { url }, radio: 'fm_' + m[1], duration: (Number(m[3]) - Number(m[2])) / 1000 }
+}
+
+async function replayPage(key: string, signal: AbortSignal): Promise<Results> {
+  const { show, radio, duration } = await replaySchedule(key, signal)
+  const t = await station(radio, signal)
+  const date = new Date(Number(key.split('_')[3]) + 28800000).toISOString().slice(0, 10)
+  const songs = metadata(
+    remoteTrack(
+      'XM',
+      key,
+      show.name,
+      show.hosts.join(' / ') || t.name,
+      clean(t.name) + ' · ' + date + ' ' + show.start,
+      duration
+    ),
+    t.coverLarge || t.coverSmall,
+    { releaseId: radio }
+  )
+  for (const song of songs) {
+    song.format = 'M3U8'
+    song.noDownload = true
+  }
+  return { songs, items: [], more: false }
 }
 export function stationName(t: Row) {
   return clean(t.programName)
 }
 export async function stationPage({ term, signal }: Context): Promise<Results> {
+  if (replayId.test(term)) return replayPage(term, signal)
   const id = fmId.exec(term)?.[1]
   if (!id) throw Error('id')
   const [t, days] = await Promise.all([station(term, signal), optional(signal, (s) => schedules(id, s))])
@@ -157,6 +206,6 @@ export async function stationPage({ term, signal }: Context): Promise<Results> {
     items: [],
     songs,
     more: false,
-    xm: { station: { name, now, current: clean(t.programScheduleId), days: days || [[], [], []] } }
+    xm: { station: { name, now, current: clean(t.programScheduleId), days: days?.days || [[], [], []] } }
   }
 }
