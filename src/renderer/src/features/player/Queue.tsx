@@ -48,7 +48,7 @@ import { active, duration, type Track } from '../../../../shared/model'
 import { sourceName } from '../../../../shared/catalogue'
 import type { QueueCommand } from '../../../../core/queueEdits'
 import { selectRows } from '../../../../core/queueView'
-import { queueMatcher, parseQueue } from '../commands/commandSyntax'
+import { queueMatcher, queueTextSearch, parseQueue } from '../commands/commandSyntax'
 import { Btn, type Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { ActionSwitch } from '../../ui/Disclosure'
@@ -180,6 +180,32 @@ function highlight(text: string, value: string) {
   )
 }
 
+// Reopening the drawer, expanding it or undoing an edit can use the same
+// immutable occurrence array. A new catalog or display preference invalidates it.
+function indexRows({ queue, tracks, prefs }: Props['s']) {
+  const all: string[] = [], missing: string[] = []
+  const byKey = new Map<string, { i: number; track: Track }>()
+  const ids = new Set<string>()
+  let hasPlays = false
+  for (const { key, id } of queue) {
+    const track = tracks[id]
+    byKey.set(key, { track, i: all.length })
+    all.push(key)
+    ids.add(id)
+    if (track?.missing) missing.push(key)
+    if (track && !hasPlays && visiblePlays(track, prefs) != null) hasPlays = true
+  }
+  return { all, byKey, dup: all.length - ids.size, missing, hasPlays, tracks, show: prefs.showSongPlays }
+}
+const rowIndexes = new WeakMap<Props['s']['queue'], ReturnType<typeof indexRows>>()
+function rowsFor(s: Props['s']) {
+  const cached = rowIndexes.get(s.queue)
+  if (cached && cached.tracks === s.tracks && cached.show === s.prefs.showSongPlays) return cached
+  const rows = indexRows(s)
+  rowIndexes.set(s.queue, rows)
+  return rows
+}
+
 export function QueueBoard({
   s,
   en,
@@ -227,21 +253,7 @@ export function QueueBoard({
     drag = useRef<string[]>([])
   const anchor = useRef(initial?.anchor ?? ''),
     capture = useRef(false)
-  const { all, byKey, dup, missing, hasPlays } = useMemo(() => {
-    const all: string[] = [], missing: string[] = []
-    const byKey = new Map<string, { i: number; track: Track }>()
-    const ids = new Set<string>()
-    let hasPlays = false
-    for (const { key, id } of queue) {
-      const track = tracks[id]
-      byKey.set(key, { track, i: all.length })
-      all.push(key)
-      ids.add(id)
-      if (track?.missing) missing.push(key)
-      if (track && !hasPlays && visiblePlays(track, prefs) != null) hasPlays = true
-    }
-    return { all, byKey, dup: all.length - ids.size, missing, hasPlays }
-  }, [queue, tracks, prefs.showSongPlays])
+  const { all, byKey, dup, missing, hasPlays } = rowsFor(s)
   const pins = useMemo(() => new Set(view?.pins), [view?.pins])
   const tails = useMemo(() => new Set(view?.tail), [view?.tail])
   const bad = useMemo(() => new Set(missing.concat(view?.failed ?? [])), [missing, view?.failed])
@@ -291,6 +303,7 @@ export function QueueBoard({
   const base = reviewRows?.keys ?? (tab === 'played' ? played : tab === 'all' ? all : upcoming)
   const needle = query.trim(),
     parsed = useMemo(() => parseQueue(query), [query])
+  const matchText = useMemo(() => queueTextSearch(byKey), [byKey])
   const matches = useMemo(() => {
     if (!needle || parsed.invalid || parsed.action) return []
     const match = queueMatcher(parsed)
@@ -299,11 +312,12 @@ export function QueueBoard({
       const row = byKey.get(key)
       return row?.track && match(row.track, row.i) && (base === all || base.includes(key)) ? [key] : []
     }
+    if (!parsed.artist && !parsed.album && parsed.query) return matchText(base, parsed.query)
     return base.filter((k) => {
       const row = byKey.get(k)
       return row?.track && match(row.track, row.i)
     })
-  }, [all, byKey, base, parsed, needle])
+  }, [all, byKey, base, parsed, needle, matchText])
   const hits = useMemo(() => new Set(matches), [matches])
   const keys = filter && needle ? matches : base
   const groupAt = useMemo(() => {

@@ -1,6 +1,10 @@
 import { expect, it } from 'vitest'
 import { queueLayout } from '../../src/renderer/src/features/player/queueWindow'
-import { parseQueue, queueMatcher } from '../../src/renderer/src/features/commands/commandSyntax'
+import {
+  parseQueue,
+  queueMatcher,
+  queueTextSearch
+} from '../../src/renderer/src/features/commands/commandSyntax'
 import type { Track } from '../../src/shared/model'
 
 it('locates rows and section headings without materializing the 100,000-row list', () => {
@@ -20,6 +24,17 @@ it('locates rows and section headings without materializing the 100,000-row list
 
 it('matches multilingual fields, exact occurrence numbers and replacement metadata', () => {
   const t = { title: 'Ｓｕｍｍｅｒ 海', artist: 'ÅBC', album: 'Urban Folk' } as Track
+  const search = queueTextSearch(
+    new Map([
+      ['one', { track: t }],
+      ['two', { track: t }]
+    ])
+  )
+  const order = ['two', 'one']
+  expect(search(order, '海 summer')).toEqual(order)
+  expect(search(order, 'Åbc')).toEqual(order)
+  expect(search(['one'], 'Folk')).toEqual(['one'])
+  expect(search(order, 'winter')).toEqual([])
   const find = (query: string) => queueMatcher(parseQueue(query))
   expect(find('summer 海 @artist:åbc @album:"urban folk"')(t, 8)).toBe(true)
   expect(find('summer')({ ...t, title: 'Winter' }, 8)).toBe(false)
