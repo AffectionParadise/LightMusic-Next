@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Reveal } from '../../ui/Disclosure'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
 import { adjacent, bounds, kinds, localDay, type Query } from '../../../../core/listeningRange'
 import { kindTitle, spanLabel } from './reportLabels'
@@ -45,48 +46,50 @@ export function ReportRange({ query: q, choose, en, years }: Props) {
           </button>
         ))}
       </div>
-      {q.kind !== 'all' && (
-        <div className="report-pager">
-          <button
-            disabled={!prev}
-            aria-label={t('上一周期', 'Previous period')}
-            onClick={() => prev && choose(prev)}
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            className="report-date"
-            ref={trigger}
-            aria-haspopup="dialog"
-            aria-expanded={open === 'date'}
-            data-tip={spanLabel(range)}
-            aria-label={t('选择日期', 'Choose date') + ' · ' + periodCaption(q, en)}
-            onClick={() => show('date')}
-          >
-            <CalendarDays />
-            {periodCaption(q, en)}
-            <ChevronDown />
-          </button>
-          <button
-            disabled={!next}
-            aria-label={t('下一周期', 'Next period')}
-            onClick={() => next && choose(next)}
-          >
-            <ChevronRight />
-          </button>
-          {q.kind !== 'custom' && (
+      <Reveal className="report-step">
+        {q.kind !== 'all' && (
+          <div className="report-pager">
             <button
-              className="report-now"
-              disabled={current}
-              aria-label={reset}
-              data-tip={reset}
-              onClick={() => choose({ kind: q.kind, day: localDay() })}
+              disabled={!prev}
+              aria-label={t('上一周期', 'Previous period')}
+              onClick={() => prev && choose(prev)}
             >
-              <RotateCcw />
+              <ChevronLeft />
             </button>
-          )}
-        </div>
-      )}
+            <button
+              className="report-date"
+              ref={trigger}
+              aria-haspopup="dialog"
+              aria-expanded={open === 'date'}
+              data-tip={spanLabel(range)}
+              aria-label={t('选择日期', 'Choose date') + ' · ' + periodCaption(q, en)}
+              onClick={() => show('date')}
+            >
+              <CalendarDays />
+              {periodCaption(q, en)}
+              <ChevronDown />
+            </button>
+            <button
+              disabled={!next}
+              aria-label={t('下一周期', 'Next period')}
+              onClick={() => next && choose(next)}
+            >
+              <ChevronRight />
+            </button>
+            {q.kind !== 'custom' && (
+              <button
+                className="report-now"
+                disabled={current}
+                aria-label={reset}
+                data-tip={reset}
+                onClick={() => choose({ kind: q.kind, day: localDay() })}
+              >
+                <RotateCcw />
+              </button>
+            )}
+          </div>
+        )}
+      </Reveal>
       {open && draft.kind !== 'all' && (
         <DatePicker
           query={draft}

@@ -5,10 +5,40 @@
   align-items: center;
 }
 .report-range {
-  gap: 12px;
+  container: report-range / inline-size;
+  --period-gap: 12px;
   flex-wrap: wrap;
   justify-content: space-between;
   margin-bottom: 16px;
+}
+/* Keep the gap inside the moving panel. On narrow screens the pager
+   opens on its own row instead of wrapping halfway through the transition. */
+.report-range .report-step {
+  width: 100%;
+  overflow-clip-margin: initial;
+  translate: none;
+}
+.report-step > .report-pager {
+  margin-block-start: var(--period-gap);
+}
+@container report-range (min-width: 760px) {
+  .report-range .report-step {
+    display: flex;
+    width: max-content;
+  }
+  .report-step > .report-pager {
+    margin-block-start: 0;
+    margin-inline-start: var(--period-gap);
+    flex: none;
+  }
+  .report-range .report-step[inert] {
+    width: 0;
+  }
+  @starting-style {
+    .report-range .report-step:not([inert]) {
+      width: 0;
+    }
+  }
 }
 .report-tabs,
 .report-pager {
@@ -94,7 +124,7 @@
 }
 @container annual (max-width: 880px) {
   .report-range {
-    gap: 9px;
+    --period-gap: 9px;
   }
   .report-tabs button,
   .report-pager > .report-date {

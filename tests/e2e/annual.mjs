@@ -386,7 +386,9 @@ try {
   assert.equal(await w.locator('[data-range=all]').getAttribute('aria-pressed'), 'true')
   await w.keyboard.press('Escape')
   await checkFocus(customControl)
-  assert.equal(await dateControl.count(), 0)
+  // The exiting pager must stop accepting input immediately, then leave the DOM.
+  assert.equal(await w.locator('.report-step:not([inert]) .report-date').count(), 0)
+  await dateControl.waitFor({ state: 'detached', timeout: 1500 })
   await openDates(customControl)
   const from = w.getByLabel('开始日期'),
     to = w.getByLabel('结束日期')
