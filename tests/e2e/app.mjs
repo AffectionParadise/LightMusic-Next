@@ -394,10 +394,14 @@ try {
   assert.equal(after.playing, false)
   assert.ok(Math.abs(after.time - before.time) < 0.35)
   await click('播放队列')
+  const queueHasSelection = (selected) => {
+    const rows = document.querySelectorAll('.queue-full .queue-list [role="row"]')
+    return rows.length === 2 && [...rows].every((row) => row.getAttribute('aria-selected') === String(selected))
+  }
   await w.keyboard.press('Control+a')
-  await w.waitForFunction(()=>document.querySelectorAll('.track.item.selected').length===2)
+  await w.waitForFunction(queueHasSelection, true)
   await w.locator('.queue-full .queue-list').press('Control+i')
-  await w.waitForFunction(()=>document.querySelectorAll('.track.item.selected').length===0)
+  await w.waitForFunction(queueHasSelection, false)
   await w.locator('.queue-trigger').first().click()
   const panel=w.locator('.queue-panel')
   await panel.getByRole('button',{name:'全部',exact:true}).click()
