@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { mkdtempDisposableSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempDisposableSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { releaseNotes, releaseSummary } from '../../scripts/release-notes.mjs'
 
 function fixture(t) {
@@ -121,13 +122,39 @@ test('客户端摘要独立于 Git 历史，规范版本、中文段落和 8000 
   write('docs/release.md', summary + '字'.repeat(8001 - notes.length))
   assert.throws(() => releaseSummary('1.1.0', cwd), /8000/)
 })
-test('发布、重试和恢复草稿使用相同正文，保留 14 个归档及校验文件', () => {
+test('发布、重试和恢复草稿使用相同正文，仅发布六个安装包和六个校验文件', () => {
   for (const workflow of ['release', 'resume']) {
     const publish = readFileSync('.github/workflows/' + workflow + '.yml', 'utf8').split('\n  publish:')[1]
     assert.match(publish, /fetch-depth: 0/)
     assert.match(publish, /node scripts\/release-notes\.mjs --final/)
     assert.match(publish, /--notes-file dist\/release-notes\.md/)
-    assert.ok(publish.includes('test "${#files[@]}" = 14'))
-    if (workflow === 'resume') assert.match(publish, /--rawfile body dist\/release-notes\.md/)
+    assert.ok(publish.includes('test "${#files[@]}" = 12'))
+    if (workflow === 'resume') {
+      assert.match(publish, /--rawfile body dist\/release-notes\.md/)
+      assert.ok(publish.includes('(.assets | length) == 12'))
+    }
+  }
+})
+
+test('按架构选出安装包并复核摘要，排除源码和旧便携包', (t) => {
+  const { cwd, write } = fixture(t)
+  mkdirSync(join(cwd, 'dist'))
+  const expected = []
+  for (const [os, ext] of [['win', 'exe'], ['mac', 'pkg'], ['linux', 'run']]) {
+    for (const arch of ['x64', 'arm64']) {
+      const name = 'LightMusic-Next-' + os + '-' + arch + '.' + ext
+      const sum = createHash('sha256').update(name).digest('hex')
+      write('dist/' + name, name)
+      write('dist/' + name + '.sha256', sum + '  ' + name + '\n')
+      expected.push(name, name + '.sha256')
+    }
+  }
+  write('dist/LightMusic-Next-source.zip', 'source')
+  write('dist/LightMusic-Next-linux-x64.tar.gz', 'old')
+  execFileSync(process.execPath, [resolve('scripts/release-assets.mjs')], { cwd, windowsHide: true })
+  const output = join(cwd, 'dist', 'release')
+  assert.deepEqual(readdirSync(output).sort(), expected.sort())
+  for (const f of expected) {
+    assert.deepEqual(readFileSync(join(output, f)), readFileSync(join(cwd, 'dist', f)))
   }
 })
