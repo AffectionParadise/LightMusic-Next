@@ -72,7 +72,6 @@
   width: clamp(148px, 24cqw, 252px);
   height: 34px;
   margin: 0;
-  border-radius: 11px;
   min-width: 0;
 }
 .dl-search.filter input {

@@ -417,17 +417,11 @@ aside {
   width: clamp(140px, 22vw, 280px);
   height: 35px;
   padding: 0 12px;
-  border-radius: 24px;
-  background: var(--hover);
   color: var(--muted);
-}
-.filter:focus-within {
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .filter input {
   flex: 1;
   color: var(--fg);
-  outline: none;
   font-size: 13px;
 }
 .filter svg {
@@ -1720,10 +1714,10 @@ main.system-material {
 .style-star[aria-pressed='true'] {
   color: var(--accent);
 }
-.corners-small :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .filter, .album .cover) {
+.corners-small :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover) {
   border-radius: 4px;
 }
-.corners-large :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .filter, .album .cover) {
+.corners-large :is(.tile img, .tile-art, .dialog, .resource-song, .btn, .pill, .album .cover) {
   border-radius: 22px;
 }
 .mini .grow {

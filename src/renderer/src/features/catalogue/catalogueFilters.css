@@ -122,7 +122,6 @@
   width: auto;
   flex: 1;
   height: var(--tool-height);
-  border-radius: 10px;
 }
 .catalogue-query .pill {
   max-width: 48%;

@@ -102,10 +102,13 @@
 .dev-recorder .dev-query > div:not(.segments),
 .dev-monitor select {
   min-width: 0;
-  border: 1px solid transparent;
-  border-radius: 10px;
   font-size: 13px;
   height: 36px;
+}
+.dev-recorder .dev-query select,
+.dev-monitor select {
+  border: 1px solid transparent;
+  border-radius: 10px;
   background-color: var(--hover);
 }
 .dev-recorder .dev-query select {
@@ -113,11 +116,8 @@
   max-width: 100%;
 }
 .dev-query > div:not(.segments) {
-  padding: 0 10px;
+  padding: 0 11px;
   color: var(--muted);
-}
-.dev-query > div:not(.segments):focus-within {
-  border-color: var(--accent);
 }
 .dev-query .segments {
   width: 100%;
@@ -134,11 +134,7 @@
   height: 100%;
   padding: 0;
   color: var(--fg);
-  background: transparent;
-  border: 0;
-  outline: 0;
   font: inherit;
-  box-shadow: none;
 }
 .dev-query svg {
   flex: none;

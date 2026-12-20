@@ -38,11 +38,6 @@
   margin: 0 2px 10px;
   padding-inline: 15px 7px;
   gap: 10px;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--base) 77%, var(--fg) 10%);
-}
-.search-page .lookup-field:focus-within {
-  background: color-mix(in srgb, var(--base) 91%, var(--fg) 9%);
 }
 .lookup-field .search-submit {
   transition-property: filter, box-shadow;
@@ -67,11 +62,6 @@
   color: var(--muted);
   opacity: 1;
   background: none;
-}
-.lookup-field input:invalid,
-.lookup-field input:focus {
-  background: transparent;
-  box-shadow: none;
 }
 #lookup-problem {
   margin: 0 6px 8px;

@@ -45,9 +45,46 @@ textarea {
   line-height: 1.5;
   resize: vertical;
 }
-/* Compound fields draw a single surface and focus ring around all their parts. */
-:is(.filter, .hub-input, .search-field, .command-search, .date-inputs, .date-jump, .wall-search, .ddc-search,
-    .dev-query, .hist-search, .pref-search, .page-filter) input {
+/* A rounded field owns its entire focus stroke, including at fractional scales.
+   Keep the collapsed catalogue search button circular until the field opens. */
+.corners-small {
+  --field-radius: 4px;
+}
+.corners-large {
+  --field-radius: 22px;
+}
+:is(
+  .filter, .hist-search, .pref-search, .wall-search, .search-field, .page-filter.open,
+  .hub-input, .ddc-search, .dev-query > div:not(.segments), .hist-create > input, .qb-name input
+) {
+  border: 0;
+  border-radius: var(--field-radius, 11px);
+  background: var(--hover);
+
+  &:focus-within {
+    background: var(--selected);
+    outline: none;
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  /* Chromium clips ::selection to the input radius even on a transparent input. */
+  & input {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    outline: none;
+    padding-block: 0;
+  }
+}
+/* Preserve rectangular selection while the page filter collapses, too. */
+:is(.command-search, .date-inputs, .date-jump, .page-filter) input {
+  border-radius: 0;
   background: none;
   padding-block: 0;
   box-shadow: none;
@@ -561,7 +598,6 @@ input[type='range']:disabled {
 }
 @media (forced-colors: active) {
   :is(input, textarea):focus-visible,
-  .filter:focus-within,
   .lm-spinner:focus-within {
     outline: 2px solid Highlight;
     outline-offset: -2px;

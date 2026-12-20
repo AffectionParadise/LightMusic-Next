@@ -97,21 +97,10 @@ option.source-option {
   height: 55px;
   margin: 2px 2px 21px;
   padding: 0 10px 0 19px;
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--line),
-    0 6px 20px #00000008;
-  border-radius: 16px;
   flex: none;
   transition:
     background 180ms,
     box-shadow 180ms;
-}
-.search-field:focus-within {
-  background: color-mix(in srgb, var(--fg) 12%, transparent);
-  box-shadow:
-    inset 0 0 0 1.5px var(--accent),
-    0 0 0 3px var(--selected);
 }
 .search-field > svg {
   color: var(--muted);
@@ -153,15 +142,9 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 .search-field input {
   flex: 1;
   min-width: 0;
-  appearance: none;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
   color: var(--fg);
-  caret-color: var(--accent);
   font-size: 16px;
   height: 100%;
-  outline: none;
 }
 .search-field input::placeholder,
 .page-filter input::placeholder {
@@ -340,10 +323,12 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   flex: none;
   overflow: hidden;
   border-radius: 25px;
-  transition: background-color 160ms;
+  transition:
+    background-color 160ms,
+    border-radius var(--disclosure-time) var(--ease-out),
+    box-shadow 160ms;
 }
-.page-filter:hover,
-.page-filter.open {
+.page-filter:hover {
   background: var(--hover);
 }
 .page-filter button {
@@ -373,9 +358,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   padding-right: 12px;
   opacity: 1;
   transition-delay: 0s, 0s, calc(var(--disclosure-time) * 0.25);
-}
-.page-filter:focus-within {
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .reduce .page-filter,
 .reduce .page-filter .pattern {

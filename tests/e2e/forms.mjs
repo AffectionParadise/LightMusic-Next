@@ -2,6 +2,28 @@ import { recommendationTab } from './recommendation-tab.mjs'
 import assert from 'node:assert/strict'
 import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
 
+// A transparent rounded input still clips the selection of the first or last character.
+async function checkRoundedField(frame, radius) {
+  const field = frame.locator('input')
+  await field.focus()
+  const actual = await field.evaluate(async (el) => {
+    const outer = el.parentElement
+    await Promise.all(outer.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished))
+    const css = getComputedStyle(outer)
+    const inner = getComputedStyle(el)
+    return {
+      radius: css.borderRadius,
+      outline: css.outlineStyle,
+      shadow: css.boxShadow,
+      input: [inner.borderRadius, inner.outlineStyle, inner.boxShadow, inner.backgroundColor]
+    }
+  })
+  assert.equal(actual.radius, radius)
+  assert.equal(actual.outline, 'none')
+  assert.match(actual.shadow, /^[^)]*\) [^,]+ inset$/)
+  assert.deepEqual(actual.input, ['0px', 'none', 'none', 'rgba(0, 0, 0, 0)'])
+}
+
 // Exercise the defaults without any feature CSS, then the actual catalogue
 // field. Only the catalogue response is a fixture. Chromium renders the UI.
 async function testFieldSurfaces({ app, w, set, shot }) {
@@ -51,7 +73,7 @@ async function testFieldSurfaces({ app, w, set, shot }) {
       getComputedStyle(el).listStyleType === 'none' && getComputedStyle(el, '::before').content !== 'none'
     ))
     const field = panel.getByRole('searchbox', { name: en ? 'Title or narrator' : '书名或主播' })
-    await field.focus()
+    await checkRoundedField(panel.locator('.filter'), '11px')
     await shot(en ? 'books-en' : 'books-zh')
     assert.equal(await arrow(), '45deg')
     assert.ok(await field.evaluate((el) => {
@@ -260,6 +282,20 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await verifyRails('.progress input:visible', true)
   await verifyRails('.volume input:visible', true)
   await click('设置')
+  const search = $('.pref-search')
+  const query = search.locator('input')
+  await query.fill('你')
+  await query.press('ControlOrMeta+a')
+  await checkRoundedField(search, '11px')
+  assert.deepEqual(await query.evaluate((el) => [el.selectionStart, el.selectionEnd]), [0, 1])
+  await shot('selected-character')
+  await w.emulateMedia({ forcedColors: 'active' })
+  assert.equal(await search.evaluate((el) => getComputedStyle(el).outlineStyle), 'solid')
+  assert.equal(await query.evaluate((el) => getComputedStyle(el).outlineStyle), 'none')
+  await w.emulateMedia({ forcedColors: 'none' })
+  await query.press('Escape')
+  assert.equal(await query.inputValue(), '')
+  assert.ok(await query.evaluate((el) => el === document.activeElement))
   const radius = w.getByRole('group', { name: '界面圆角', exact: true })
   const sizes = $('[data-pref="windowSize"] select')
   const toggle = $('.pref-page label').filter({ hasText: '紧凑列表' }).locator('input')
@@ -308,6 +344,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   assert.equal(await radius.locator('[aria-pressed=true]').innerText(), '标准')
   await radius.getByRole('button', { name: '大' }).click()
   await w.waitForSelector('.corners-large')
+  await checkRoundedField(search, '22px')
   await toggle.click()
   await w.mouse.move(12, 20)
   await shot('large')
@@ -323,6 +360,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await set({ wheelStep: 200 })
   await set({ theme: 'day', reduce: true, corners: 'small' })
   await w.waitForSelector('main.light.reduce.corners-small')
+  await checkRoundedField(search, '4px')
   await shot('light')
   await number.click()
   assert.ok(
@@ -371,6 +409,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
       .setContentSize(740, 560)
   )
   await $('aside .nav').filter({ hasText: '搜索' }).click()
+  await checkRoundedField($('.lookup-field'), '11px')
   await $('.source-picker select').click()
   await $('select:open').waitFor()
   await shot('sources')

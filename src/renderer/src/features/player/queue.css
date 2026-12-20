@@ -171,12 +171,9 @@
   color: var(--accent);
 }
 .qb-name input {
-  background: var(--hover);
-  border: 1px solid var(--line);
-  border-radius: 12px;
   height: 34px;
   flex: 1;
-  padding: 0 10px;
+  padding: 0 12px;
 }
 .qb-note {
   align-self: center;

@@ -79,25 +79,16 @@
   gap: 7px;
   color: var(--muted);
   margin: 9px 0 7px;
-  padding-inline: 11px;
-  border: 1px solid var(--edge);
-  border-radius: 10px;
-  background: var(--well);
+  padding: 1px 12px;
 }
 .ddc-search .clear-field {
   flex: 1;
   min-width: 0;
 }
-.ddc-search:focus-within {
-  border-color: var(--signal);
-}
 .studio .ddc-search input {
-  background: transparent;
   width: 100%;
   min-width: 0;
-  padding-left: 1px;
-  border: 0;
-  outline: none;
+  padding-inline: 0 32px;
   font-size: 13px;
   height: 34px;
 }
