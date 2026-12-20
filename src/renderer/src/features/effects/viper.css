@@ -364,11 +364,11 @@
   display: grid;
   justify-items: center;
 }
-.viper-curves button:hover,
 .btn.viper-model > svg {
   width: 15px;
   height: 15px;
 }
+.viper-curves button:hover,
 .viper-model:hover {
   background: var(--hover);
 }

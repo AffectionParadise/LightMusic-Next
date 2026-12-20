@@ -244,7 +244,18 @@ try {
     await w.locator('.studio-tabs').evaluate((el) => parseFloat(getComputedStyle(el).columnGap) <= 4)
   )
   await section(4)
-  await w.locator('.viper-curves button').nth(1).click()
+  const curveButton = w.locator('.viper-curves button').nth(1)
+  await curveButton.scrollIntoViewIfNeeded()
+  const curveBounds = await curveButton.boundingBox()
+  await curveButton.hover()
+  assert(await curveButton.evaluate((el, before) => {
+    const r = el.getBoundingClientRect()
+    const g = el.querySelector('svg').getBoundingClientRect()
+    return el.matches(':hover') && Math.abs(before.width - r.width) < 1 && Math.abs(before.height - r.height) < 1 &&
+      g.left >= r.left && g.right <= r.right && g.top >= r.top && g.bottom <= r.bottom &&
+      el.contains(document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2))
+  }, curveBounds))
+  await curveButton.click()
   await wait({ viperEq: true })
   await shot('viper-eq')
   await w.locator('.viper-bands input').first().press('End')
