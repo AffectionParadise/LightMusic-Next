@@ -66,7 +66,7 @@ import { StartCard, TrackHint } from './QuickStart'
 import { guidedStart, type Guide } from './useQuickStart'
 import { candidate } from '../../../../core/quickStart'
 import {FavoriteTabs,FavoriteTools,FavoriteResults,FavoriteEmpty,FavoritePinChoice,useFavorites} from './Favorites'
-import {favoritePlayable,trackKey} from '../../../../core/favorites'
+import { buildFavorites, favoritePlayable, orderFavorites, trackKey } from '../../../../core/favorites'
 export type LibraryRequest = { page: string; queueContext?:QueueContext; favoriteKey?:string; guide?: boolean; query?: string; kind?: string; source?: string }
 export type ListControls = {
   count: number
@@ -239,14 +239,35 @@ export function Library({
   function navigationMenu(id: string, name: string, playlist = false) {
     return sidebarMenu.render(id, name, () => {
       const group = s.lists.find((l) => l.id === id)
-      const playable = group?.ids.filter((key) => {
+      const playable = (key: string) => {
         const t = s.tracks[key]
         return t && !t.missing && (id === 'liked' ? !t.video && favoritePlayable(t) : canPlay(t))
-      })
+      }
+      function getIds() {
+        if (id === 'liked') {
+          const songs = (fav.on ? fav.all : buildFavorites(s)).filter((r) => r.kind === 'song')
+          return orderFavorites(songs, s.favoriteViews?.song ?? 'manual')
+            .flatMap((r) => r.track && playable(r.track.id) ? [r.track.id] : [])
+        }
+        const ids = group?.ids.filter(playable) ?? []
+        const saved = id !== page && p.rememberSort
+          ? recall('sort', listMemoryKey(id)) ?? defaultOrder.current
+          : undefined
+        const field = saved === undefined ? p.sort : saved.split('/')[0]
+        const sort = sorts.find(([key]) => key === field)?.[0]
+        if (!sort) return ids
+        const compare = compareTracks(sort, saved === undefined ? p.desc : saved.endsWith('/desc'))
+        return ids.sort((a, b) => compare(s.tracks[a], s.tracks[b]))
+      }
       return (
         <>
           <Choice icon="open" click={() => navigate(id)}>{cn('打开', 'Open')}</Choice>
-          {playable && <ListPlayback ids={playable} send={send} en={en} />}
+          {group && (
+            <ListPlayback
+              list={id} origin={name} send={send} en={en}
+              available={group.ids.some(playable)} getIds={getIds}
+            />
+          )}
           {id === 'liked' && (
             <>
               <Choice icon="recentLikes" click={() => { change(id); fav.show('recent') }}>

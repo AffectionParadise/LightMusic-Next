@@ -676,6 +676,14 @@ try {
     await w.getByLabel('歌曲排序', { exact: true }).selectOption('title')
     await w.waitForFunction(async () => (await window.light.initial()).favoriteViews?.song === 'title')
     assert.deepEqual(await ids(), ['v', 'a', 'b'])
+    for (const trigger of [button('歌曲', tabs), w.locator('aside .nav[aria-label="我的收藏"]')]) {
+      const before = (await read()).queue.length
+      await trigger.click({ button: 'right' })
+      await w.getByRole('menuitem', { name: '追加到队尾', exact: true }).click()
+      await w.waitForFunction(async (n) => (await window.light.initial()).queue.length === n + 2, before)
+      assert.deepEqual((await read()).queue.slice(before).map((e) => e.id), ['b', 'a'])
+    }
+    console.log('PASS favorite category and sidebar append sorted songs without mixing in videos')
     await inspectActions([...fullMenu.slice(0, -1), 'saveOrder', 'clearLikes'])
     await manage('保存为手动顺序')
     await waitIds(['v', 'b', 'a'])

@@ -2,7 +2,7 @@ import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { CalendarPlus, Disc3, Folder, MicVocal, Music2 } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { browseViews, type MusicGroup } from '../../../../core/musicGroups'
+import { browseViews, groupOrder, type MusicGroup } from '../../../../core/musicGroups'
 import { musicBytes } from '../../../../core/localMusic'
 import { duration } from '../../../../shared/model'
 import { tileCover } from '../../../../shared/picture'
@@ -273,14 +273,17 @@ export function MusicGrid({ music: m, en, reset, s, send, covers }: BrowseProps)
                   }}
                 >
                   {menu.render(group.key, group.name, (card) => {
-                    const files = group.rows.filter(({ t }) => !t.missing)
-                    const ids = files.filter(({ t }) => canAttemptPlayback(t)).map(({ t }) => t.id)
-                    const file = files.find(({ t }) => !t.source)?.t
+                    const playable = ({ t }: MusicGroup['rows'][number]) => !t.missing && canAttemptPlayback(t)
+                    const file = m.view === 'folders' && group.rows.find(({ t }) => !t.missing && !t.source)?.t
                     return (
                       <>
                         <Choice icon="open" click={() => enter(card)}>{en ? 'Open' : '打开'}</Choice>
-                        <ListPlayback ids={ids} en={en} send={send} />
-                        {file && m.view === 'folders' && (
+                        <ListPlayback
+                          list="local" origin={group.name} en={en} send={send}
+                          available={group.rows.some(playable)}
+                          getIds={() => groupOrder(group.rows, m.view).filter(playable).map(({ t }) => t.id)}
+                        />
+                        {file && (
                           <Choice icon="locateFile" click={() => send({ type: 'reveal', id: file.id })}>
                             {en ? 'Show in folder' : '打开所在位置'}
                           </Choice>

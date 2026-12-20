@@ -260,10 +260,17 @@ export function FavoriteTabs({ view: v, en, send, s }: Props) {
       onChange={v.select}
       actions={(id) => {
         if (id !== 'song' && id !== 'mv') return null
-        const items = v.matched.filter((r) => r.kind === id)
-        const ordered = orderFavorites(items, s.favoriteViews?.[id] ?? 'manual', !!v.term)
-        const ids = ordered.flatMap((r) => r.track && favoritePlayable(r.track) ? [r.track.id] : [])
-        return <ListPlayback ids={ids} send={send} en={en} />
+        return (
+          <ListPlayback
+            list="liked" origin={label(id, en)} send={send} en={en}
+            available={v.matched.some((r) => r.kind === id && favoritePlayable(r.track))}
+            getIds={() => {
+              const items = v.matched.filter((r) => r.kind === id)
+              const ordered = orderFavorites(items, s.favoriteViews?.[id] ?? 'manual', !!v.term)
+              return ordered.flatMap((r) => r.track && favoritePlayable(r.track) ? [r.track.id] : [])
+            }}
+          />
+        )
       }}
     />
   )
