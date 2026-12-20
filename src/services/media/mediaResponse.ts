@@ -20,8 +20,7 @@ export async function videoDownloadMirror(
   if (!backups.length || response.headers.has('content-encoding')) return first
   if (range) {
     if (response.status !== 206 || !ifRange || !strongTag(ifRange) || tag === ifRange) return first
-  } else if (response.status !== 200 || strongTag(tag) || (!tag && response.headers.has('last-modified')))
-    return first
+  } else if (response.status !== 200 || strongTag(tag)) return first
   const size = (r: Response) =>
     Number(
       r.status === 206 ? r.headers.get('content-range')?.split('/')[1] : r.headers.get('content-length')

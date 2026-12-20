@@ -79,11 +79,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
   rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
 })
-it.each(['weak', 'matched', 'different', 'denied', 'short', 'aborted'] as const)(
+it.each(['weak', 'dated', 'matched', 'different', 'denied', 'short', 'aborted'] as const)(
   'compares only authorized mirrors for a %s video delivery',
   async (variant) => {
     const signal = new AbortController()
-    const full = variant === 'weak'
+    const full = variant === 'weak' || variant === 'dated'
     const headers: Record<string, string> = full
       ? { 'content-length': '12' }
       : { 'content-range': 'bytes 4-11/12', 'content-length': '8' }
@@ -91,6 +91,11 @@ it.each(['weak', 'matched', 'different', 'denied', 'short', 'aborted'] as const)
     const makeResponse = (etag: string) =>
       new Response(body(), { status: full ? 200 : 206, headers: { ...headers, etag } })
     const first = { url: 'primary', response: makeResponse('W/"old"') }
+    if (variant === 'dated') {
+      first.response.headers.delete('etag')
+      first.response.headers.set('last-modified', 'Fri, 18 Dec 2026 00:00:00 GMT')
+      first.response.headers.set('date', 'Sat, 19 Dec 2026 00:00:00 GMT')
+    }
     const ignored = makeResponse('"changed"')
     const other = makeResponse('"old"')
     if (variant === 'short') other.headers.set('content-range', 'bytes 4-11/20')
