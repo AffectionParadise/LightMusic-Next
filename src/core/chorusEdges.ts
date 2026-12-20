@@ -23,7 +23,10 @@ function returningHook(from: number, end: number, s: Evidence) {
   if (length < 42) return from
   const sums = new Float64Array(length + 1)
   const mean = (k: number, n: number) => (sums[k + n] - sums[k]) / n
-  let interior = false
+  let interior = false,
+    pickup = from,
+    complete = false
+  let pickupScore = 0
   let best = 0.52,
     start = from
   for (let lag = 24 - end; lag < frames - end + 5; lag++) {
@@ -46,7 +49,7 @@ function returningHook(from: number, end: number, s: Evidence) {
       mean(0, 16) > 0.42 &&
       tail > 0.35
     )
-      return from
+      complete = true
     for (let d = 10; d <= Math.min(60, length - 29); d++) {
       const i = from + d,
         other = i + lag
@@ -63,6 +66,25 @@ function returningHook(from: number, end: number, s: Evidence) {
         0.075 * entry[i] +
         0.06 * entry[other] -
         0.001 * d
+      // A repeated backing can make an entire verse sound like a third
+      // take. A matching opening at the same interval, right at the
+      // start of the recording, independently locates a shorter hook.
+      if (
+        lag < 0 &&
+        Math.abs(lag + gap) <= 2 &&
+        other <= 10 &&
+        i - from <= length / 2 &&
+        match > 0.48 &&
+        onset > 0.4 &&
+        before < 0.2 &&
+        Math.min(entry[i], entry[i + gap]) > 0.15
+      ) {
+        const joint = score + 0.25 * Math.min(entry[i], entry[i + gap])
+        if (joint > pickupScore) {
+          pickupScore = joint
+          pickup = i
+        }
+      }
       if (score <= best) continue
       best = score
       // Require a fresh entrance, at least 16 seconds of material and
@@ -88,6 +110,7 @@ function returningHook(from: number, end: number, s: Evidence) {
           : from
     }
   }
+  if (complete) return pickupScore > 0.67 ? pickup : from
   // An intervening verse can echo the suffix but start with different
   // notes. Check both complete takes for an earlier joint entrance.
   if (interior && start !== from) {

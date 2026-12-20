@@ -410,3 +410,60 @@ it('uses complete takes after a short intro quotation only when all three entran
   plan.rows.at(-4)!.text = '另一段'
   expect(resolve()).toBeUndefined()
 })
+
+it('checks an opening quotation at the paired interval even when the entire verse repeats later', () => {
+  const s = evidence()
+  const phrase = Array.from({ length: 72 }, (_, i) =>
+    Float32Array.from({ length: 72 }, (_, k) => +(k === i))
+  )
+  for (const t of [140, 300, 400]) for (const [k, v] of phrase.entries()) s.moving[t + k] = v
+  s.entry[140] = s.entry[300] = 0.4
+  s.entry[164] = s.entry[324] = 0.4
+  expect(refineAudioEdges(140, 212, s).start).toBe(140)
+  for (let j = 24; j < 72; j++) s.moving[j - 20] = phrase[j]
+  expect(refineAudioEdges(140, 212, s).start).toBe(164)
+  s.entry[324] = 0
+  expect(refineAudioEdges(140, 212, s).start).toBe(140)
+})
+it('rejects an early replacement pair when only its first half matches', () => {
+  const s = evidence()
+  const pair = { start: 150, end: 190, gap: 160 }
+  s.entry[150] = s.entry[30] = s.entry[260] = 1
+  s.exit[120] = s.exit[350] = 1
+  s.level = (k, n) =>
+    n === 1
+      ? [26, 122, 352].includes(k)
+        ? 51
+        : 60
+      : (k >= 30 && k < 120) || (k >= 260 && k < 350)
+        ? 71
+        : 60
+  for (let i = 30; i < 120; i++) s.moving[i] = s.moving[i + 230] = Float32Array.of(1)
+  expect(checkReturns(pair, s)).toEqual({ start: 26, end: 123, gap: 230 })
+  for (let i = 96; i < 120; i++) s.moving[i + 230] = Float32Array.of(0)
+  expect(checkReturns(pair, s).start).not.toBe(26)
+})
+it('extends a repeated opening through different sung answers only if both remain continuous', () => {
+  const heard = [60, 150].map((start) => ({ kind: 'chorus' as const, start, end: start + 35 }))
+  const chosen = heard.map((r) => ({ ...r, end: r.end - 18 }))
+  const rows = heard.flatMap(({ start }) =>
+    [0, 6, 12, 17, 23, 29].map((k, i) => ({
+      start: start + k,
+      end: start + k + 6,
+      sungUntil: start + k + 6,
+      timed: true,
+      text: '唱段' + (i < 3 ? i : start + k)
+    }))
+  )
+  const pick = () =>
+    vocalEdges(
+      { rows, candidates: [], duration: 235 },
+      chosen,
+      heard,
+      (t) => (t === 95 ? 4 : 0),
+      () => 0
+    )
+  expect(pick()?.map((p) => p.end)).toEqual([95, 185])
+  rows[9].sungUntil = 168
+  expect(pick()?.[0].end).not.toBe(95)
+})

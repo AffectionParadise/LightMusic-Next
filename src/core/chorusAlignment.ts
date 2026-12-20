@@ -74,6 +74,79 @@ export function alignVoices(plan: LyricPlan, heard: SongSection[], chosen?: Rang
   const span = a.end - a.start
   const gap = b.start - a.start
   const take = chosen?.[0]
+  // A duplicated verse and hook may be indexed as four alternating
+  // ranges. Confirm a new, equally delayed line after both verse
+  // releases and a shared cadence, rather than assuming four hooks.
+  if (
+    chosen?.length === 4 &&
+    heard.length === 2 &&
+    span >= 25 &&
+    [0, 2].every(
+      (i, j) =>
+        chosen[i].end - chosen[i].start > 50 &&
+        Math.abs(chosen[i].end - chosen[i + 1].start) < 2 &&
+        Math.abs(chosen[i + 1].start - heard[j].start) < 3 &&
+        chosen[i + 1].end >= heard[j].end! - 2
+    )
+  ) {
+    const heads = [a, b].map((h) =>
+      rows.find((l) => l.timed && l.start >= h.start + 3 && l.start < h.start + 7)
+    )
+    const tails = [a, b].map((h) => rows.find((l) => l.timed && Math.abs(l.sungUntil - h.end!) < 2))
+    if (
+      heads[0] &&
+      heads[1] &&
+      heads[0].text === heads[1].text &&
+      tails[0] &&
+      tails[1] &&
+      tails[0].text === tails[1].text &&
+      Math.abs(heads[1].start - heads[0].start - gap) < 1 &&
+      candidates.some(
+        (c) =>
+          c.strong &&
+          c.ranges.length === 4 &&
+          c.ranges[1].start === heads[0]!.start &&
+          c.ranges[3].start === heads[1]!.start
+      )
+    )
+      return [
+        { start: heads[0].start, end: tails[0].sungUntil },
+        { start: heads[1].start, end: tails[1].sungUntil }
+      ]
+  }
+  // In translated or reworded verses only a short tag may repeat
+  // verbatim. Confirm the longer lead and release on all three takes.
+  if (
+    !take &&
+    heard.length === 3 &&
+    span >= 24 &&
+    candidates.some(
+      (c) =>
+        c.ranges.length === 3 &&
+        c.ranges.every(
+          (r, i) =>
+            r.end - r.start < 10 &&
+            r.start > heard[i].start + 10 &&
+            r.end < heard[i].end! - 4 &&
+            Math.abs(r.start - c.ranges[0].start - heard[i].start + a.start) < 1
+        )
+    )
+  ) {
+    const heads = heard.map((h) =>
+      rows.find(
+        (l) => l.timed && l.start >= h.start + 3 && l.start < h.start + 7 && l.sungUntil - l.start >= 5
+      )
+    )
+    const tails = heard.map((h) => rows.find((l) => l.timed && Math.abs(l.sungUntil - h.end!) < 1.5))
+    if (
+      heads[0] &&
+      heads[1]?.text === heads[0].text &&
+      heads.every(
+        (l, i) => l && tails[i] && Math.abs(l.start - heads[0]!.start - heard[i].start + a.start) < 1
+      )
+    )
+      return heads.map((l, i) => ({ start: l!.start, end: tails[i]!.sungUntil }))
+  }
   // A pickup shared by two verses must not displace a hook already
   // confirmed by four or more performances.
   if (chosen && chosen.length >= 4 && chosen[0].start >= duration * 0.12) return
@@ -281,6 +354,129 @@ function reconcileTakes(
     [first, second] = chosen
   if (!a?.end || !b?.end || !second || rows.length < 8) return
   const length = a.end - a.start
+  // Dense verse answers can keep the same backing and cadence after
+  // the words change. Trust the full pair only when both drops agree,
+  // the pickups line up, and no other occurrence gets swallowed.
+  if (
+    length >= 35 &&
+    a.start < duration * 0.18 &&
+    first.start > a.start &&
+    first.start - a.start <= 3.5 &&
+    a.end > first.end + 8 &&
+    a.end <= second.start &&
+    Math.min(drop(a.end), drop(b.end)) > 2
+  ) {
+    const j = chosen.findIndex((r, i) => i > 1 && Math.abs(r.start - b.start) <= 3.5)
+    if (
+      j > 1 &&
+      b.end > chosen[j].end + 8 &&
+      b.start >= chosen[j - 1].end &&
+      (!chosen[j + 1] || b.end <= chosen[j + 1].start) &&
+      Math.abs(first.start - a.start - chosen[j].start + b.start) < 1 &&
+      rows.filter((l) => !l.timed && l.start >= first.start && l.start < first.end).length >= 10
+    )
+      return chosen.map((r, i) =>
+        i === 0 ? { start: a.start, end: a.end! } : i === j ? { start: b.start, end: b.end! } : r
+      )
+  }
+  // A final repeat followed by the verse can absorb that entire verse.
+  // Match its first and last sung lines to the two confirmed takes.
+  const last = heard[2]
+  if (
+    chosen.length === 3 &&
+    heard.length === 3 &&
+    last?.end &&
+    chosen[2].end > last.end + 10 &&
+    [first, second].every(
+      (r, i) => Math.abs(r.start - heard[i].start) <= 1 && Math.abs(r.end - heard[i].end!) <= 2
+    )
+  ) {
+    const head = rows.find((l) => l.start === first.start)
+    const tail = rows.find((l) => l.end === first.end)
+    const start = rows.find(
+      (l) =>
+        l.timed && l.text === head?.text && l.start >= second.end && Math.abs(l.start - last.start) < 1.5
+    )
+    const end = rows.find((l) => l.timed && l.text === tail?.text && Math.abs(l.end - last.end!) < 1.5)
+    if (start && end && end.start > start.start + 10)
+      return [first, second, { start: start.start, end: end.end }]
+  }
+  // A shared opening followed by different words can resolve with
+  // two short answers. The last one may be delayed in the reprise.
+  // Keep the breath and the last note in the acoustic decision.
+  if (
+    length >= 30 &&
+    Math.abs(first.start - a.start) < 1 &&
+    Math.abs(second.start - b.start) < 1 &&
+    a.end - first.end > 10 &&
+    Math.abs(a.end - first.end - b.end + second.end) < 2 &&
+    drop(b.end) > 5 &&
+    drop(a.end) < 1 &&
+    chosen.length === 2
+  ) {
+    const ending = (r: Range, stop: number) => {
+      const lines = rows.filter((l) => l.timed && l.start >= r.end - 0.1 && l.start < stop + 4)
+      const [last, prior] = lines.slice(-2).reverse()
+      if (
+        lines.length >= 3 &&
+        prior.text.length >= 3 &&
+        prior.text.length === last.text.length &&
+        Math.abs(prior.end - stop) < 3 &&
+        last.start - prior.end > 1 &&
+        last.sungUntil > stop + 2 &&
+        last.sungUntil <= duration &&
+        !rows.some((l) => l.start >= last.sungUntil && l.start < last.sungUntil + 4)
+      )
+        return last
+    }
+    const tail = ending(first, a.end),
+      echo = ending(second, b.end)
+    if (tail && echo && tail.text.length === echo.text.length && tail.sungUntil < second.start)
+      return [
+        { ...first, end: a.end },
+        { ...second, end: echo.sungUntil }
+      ]
+  }
+  // A second half with different words can disappear from a lyric
+  // match. Require the same offsets in both takes, continuous singing,
+  // and a long final line or a rest at the shared acoustic release.
+  if (
+    length >= 26 &&
+    length <= 54 &&
+    a.start >= duration * 0.18 &&
+    a.start <= duration * 0.45 &&
+    Math.abs(first.start - a.start) < 4.5 &&
+    Math.abs(first.start - a.start - second.start + b.start) < 1.5 &&
+    a.end - first.end > 10 &&
+    Math.abs(a.end - first.end - b.end + second.end) < 2.5 &&
+    Math.max(drop(first.end), drop(second.end)) < 2 &&
+    a.end + 3 <= second.start &&
+    (!chosen[2] || b.end + 3 <= chosen[2].start)
+  ) {
+    const tails = [first, second].map((r, i) => {
+      const stop = heard[i].end!
+      const fragment = rows.filter((l) => l.start >= r.end - 1 && l.start < stop)
+      if (
+        fragment.length < 2 ||
+        fragment[0].start - r.end > 2 ||
+        fragment.some((l, j) => j > 0 && l.start - fragment[j - 1].sungUntil > 3)
+      )
+        return
+      return fragment.find((l) => Math.abs(l.end - stop) < 2.5 && l.end - l.start >= 2.5)
+    })
+    const [x, y] = tails
+    if (
+      x &&
+      y &&
+      (drop(a.end) > 2 || Math.min(x.end - x.start, y.end - y.start) > 6) &&
+      !rows.some((l) => l.start >= x.end && l.start < x.end + 2)
+    )
+      return [
+        { ...first, end: Math.max(a.end, x.end) },
+        { ...second, end: Math.max(b.end, y.end) },
+        ...chosen.slice(2)
+      ]
+  }
   // Overlapping lyric candidates can consist of two consecutive halves
   // and one full performance. Require both audio entrances and both
   // releases before substituting a longer, paired lyric candidate.
@@ -342,12 +538,26 @@ function reconcileTakes(
   const before = inPart(a.start, a.end)
   if (before.length < 3) return
   if (suffix) {
+    let altered: LyricPlan['rows'][number] | undefined
     // A pickup confirmed by the first two verses need not belong
     // to the hook. Check the words directly ahead of the next take.
     if (chosen.length >= 3 && before.filter((l) => l.start < first.start).length === 1) {
       const prior = rows.find((l) => Math.abs(l.start - a.start) <= 1.5)
+      // A different lyric sung in the same slot can still be the first
+      // line. Require a complete, comparable phrase and two strong
+      // entrances, not a word from the preceding refrain.
+      if (prior && Math.min(lifts[0], lifts[1]) > 2)
+        altered = rows.find(
+          (l) =>
+            l.timed &&
+            l.start >= second.end &&
+            Math.abs(l.start + delta - chosen[2].start) < 1.5 &&
+            Math.abs(l.sungUntil - chosen[2].start) < 1 &&
+            Math.abs(l.sungUntil - l.start - (prior.sungUntil - prior.start)) < 2
+        )
       if (
         prior &&
+        !altered &&
         !rows.some((l) => l.text === prior.text && Math.abs(l.start + delta - chosen[2].start) < 2)
       )
         return
@@ -360,7 +570,11 @@ function reconcileTakes(
     if (!head || paired.length < 3 || paired.length < before.length * 0.7) return
     const other = rows.find((r) => r.text === head.text && Math.abs(r.start - b.start) < 1.5)
     if (!other || first.end > other.start) return
-    return [{ ...first, start: head.start }, { ...second, start: other.start }, ...chosen.slice(2)]
+    return [
+      { ...first, start: head.start },
+      { ...second, start: other.start },
+      ...chosen.slice(2).map((r, i) => (!i && altered ? { ...r, start: altered.start } : r))
+    ]
   }
   // When the opening lyrics are repeated at the very entrance of the
   // audio winner, that winner can itself be the second occurrence.

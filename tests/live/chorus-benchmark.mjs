@@ -15,7 +15,17 @@ if (process.argv.includes('--saved')) {
   if (!process.argv.includes('--historical')) {
     const data = benchmarkSet()
     const group = process.argv.find((arg) => arg.startsWith('--group='))?.slice(8)
-    const rows = group ? data.filter((s) => s.group === group) : data
+    const source = process.argv.find((arg) => arg.startsWith('--source='))?.slice(9)
+    const seen = process.argv.includes('--new-queries')
+      ? new Set(data.filter((s) => s.group === 'baseline').map((s) => s.query))
+      : undefined
+    const rows = data.filter(
+      (s) =>
+        (!group || s.group === group) &&
+        (!source || s.source === source) &&
+        (!seen || (s.group === 'holdout' && !!s.query && !seen.has(s.query))) &&
+        (!process.argv.includes('--new-artists') || s.newArtist)
+    )
     assert.ok(rows.length, 'Unknown recording group')
     reportAudio(rows)
   } else {

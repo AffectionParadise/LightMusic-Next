@@ -1,28 +1,25 @@
-// Offline reproducibility helper. Use only the previous, fixed phrase
-// benchmark. Do not substitute new detections for its original anchors.
+// Fit only on the preceding benchmark. Derive structural anchors from
+// the recording, never from the previous display times or platform marks.
 export function calibration({ localGrid, weightsFor }) {
   const groups = [[], [], [], []]
   return {
-    collect(item, frames, rows) {
-      for (const [method, base] of [
-        ['audio', 0],
-        ['current', 2]
+    collect(reference, frames, rows, anchors, vocals) {
+      for (const [ranges, base] of [
+        [anchors, 0],
+        [vocals, 2]
       ]) {
-        if (!item[method]) continue
-        const ranges = [item[method], ...(item[method + 'Returns'] ?? [])].map(([start, end]) => ({
-          start,
-          end
-        }))
+        if (!ranges?.length || (base && ranges[0].estimate === 'audio')) continue
         for (const edge of [0, 1]) {
-          const target = item.reference[edge]
-          if (Math.abs(item[method][edge] - target) > 3) continue
+          const target = reference[edge]
           const grid = localGrid(frames, ranges, edge === 1, base ? rows : undefined)
-          if (grid) groups[base + edge].push({ grid, target })
+          const anchor = edge ? ranges[0].end : ranges[0].start
+          if (!grid || Math.abs(anchor - target) > (grid.length - 1) / 4) continue
+          groups[base + edge].push({ grid, target })
         }
       }
     },
     fit() {
-      return groups.map((samples) => calibrate(samples, weightsFor, 20))
+      return groups.map((samples) => calibrate(samples, weightsFor, 18))
     },
     counts() {
       return groups.map((samples) => samples.length)
@@ -30,7 +27,7 @@ export function calibration({ localGrid, weightsFor }) {
   }
 }
 
-// Ridge-regularized softmax over the 13 offsets of one edge. Assign
+// Ridge-regularized softmax over the candidate offsets of one edge. Assign
 // targets between frames proportionally to their two neighbours.
 // The Hessian is the weighted covariance of each grid plus lambda I.
 function calibrate(samples, weightsFor, lambda) {

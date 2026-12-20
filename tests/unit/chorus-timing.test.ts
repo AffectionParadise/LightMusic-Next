@@ -65,7 +65,7 @@ it('normalizes large logits and reverses the direction at the release', () => {
   const frames = recording()
   for (const release of [false, true]) {
     const grid = localGrid(frames, takes(), release)!
-    expect(grid).toHaveLength(13)
+    expect(grid).toHaveLength(31)
     expect(grid[1].time - grid[0].time).toBe(release ? -0.5 : 0.5)
     const weights = weightsFor(
       grid,
@@ -133,4 +133,92 @@ it('realigns two halves only if the longer lag matches both the lead and the rel
   expect(checkReturns(pair, s)).toEqual({ start: 40, end: 162, gap: 158 })
   s.exit[320] = 0
   expect(checkReturns(pair, s).start).not.toBe(40)
+})
+
+it('preserves a reworded pickup only with a sung line in the same slot and paired lifts', () => {
+  const heard = takes([40, 100])
+  const chosen = [40, 100, 160].map((t) => ({ start: t + 8, end: t + 30 }))
+  const rows = [40, 100, 160].flatMap((t) =>
+    [0, 8, 14, 20, 25].map((offset, i) => ({
+      start: t + offset,
+      end: t + offset + (i ? 5 : 8),
+      sungUntil: t + offset + (i ? 5 : 8),
+      timed: true,
+      text: t === 160 && i === 0 ? '换词的首句' : '重复' + i
+    }))
+  )
+  const pick = (rise: number) =>
+    vocalEdges(
+      { duration: 190, rows, candidates: [] },
+      chosen,
+      heard,
+      (t) => (t === 40 || t === 100 ? -rise : 2),
+      () => 0
+    )
+  expect(pick(4)?.map((r) => r.start)).toEqual([40, 100, 160])
+  expect(pick(1)?.[0].start).not.toBe(40)
+  rows[10].timed = false
+  expect(pick(4)?.[0].start).not.toBe(40)
+})
+it('keeps the last sung release separate from the following verse', () => {
+  const heard = takes([50, 110, 150])
+  const chosen = heard.map((r, i) =>
+    i === 2 ? { start: r.start + 4, end: r.end + 22 } : { start: r.start, end: r.end }
+  )
+  const rows = heard.flatMap(({ start }) =>
+    [0, 6, 12, 18, 24].map((v, i) => ({
+      start: start + v,
+      end: start + v + 6,
+      sungUntil: start + v + 6,
+      timed: true,
+      text: '副歌' + i
+    }))
+  )
+  const pick = () =>
+    vocalEdges(
+      { duration: 210, rows, candidates: [] },
+      chosen,
+      heard,
+      () => 0,
+      () => 0
+    )
+  expect(pick()?.[2]).toEqual({ start: 150, end: 180 })
+  rows[14].text = '另一个尾句'
+  expect(pick()?.[2]?.end).not.toBe(180)
+})
+it('recovers a dense opening performance without absorbing a shorter intermediate refrain', () => {
+  const heard = takes([12, 132]).map((p) => ({ ...p, end: p.start + 48 }))
+  const chosen = [
+    { start: 14, end: 43 },
+    { start: 73, end: 94 },
+    { start: 134, end: 163 }
+  ]
+  const rows = Array.from({ length: 16 }, (_, i) => ({
+    start: 14 + i * 2,
+    end: 16 + i * 2,
+    sungUntil: 16 + i * 2,
+    timed: false,
+    text: '回答' + i
+  }))
+  const pick = () =>
+    vocalEdges(
+      { duration: 232, rows, candidates: [] },
+      chosen,
+      heard,
+      () => 4,
+      () => 0
+    )
+  expect(pick()).toEqual([{ start: 12, end: 60 }, chosen[1], { start: 132, end: 180 }])
+  chosen[1].start = 54
+  expect(pick()?.[0].end).not.toBe(60)
+})
+it('does not trade a pickup and its tail for the louder beats inside both troughs', () => {
+  const parts = takes([14, 76]).map((p) => ({ ...p, end: p.start + 42 }))
+  const frames = recording(parts)
+  for (let i = 0; i < frames.length; i++) frames[i].energy = 72
+  frames[28].energy = 60
+  frames[111].energy = 62
+  expect(refineTimes(frames, parts)[0]).toEqual(parts[0])
+  frames[31].shape = Float32Array.of(1)
+  expect(localGrid(frames, parts, false)).toBeUndefined()
 })

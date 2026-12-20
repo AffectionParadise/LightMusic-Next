@@ -5,7 +5,16 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve, join } from 'node:path'
 import { createServer } from 'vite'
-import { interval, reportAudio, benchmarkSet, phraseSet, timingSet } from '../helpers/chorus-metrics.mjs'
+import {
+  interval,
+  reportAudio,
+  benchmarkSet,
+  phraseSet,
+  timingSet,
+  precisionSet,
+  dynamicsSet,
+  contextSet
+} from '../helpers/chorus-metrics.mjs'
 if (!process.argv.includes('--playback-cache'))
   throw Error('Pass --playback-cache to fetch ordinary playback streams into an isolated temporary cache.')
 const sourceFilter = process.argv.find((arg) => arg.startsWith('--source='))?.slice(9)
@@ -15,12 +24,17 @@ const data = benchmarkSet()
 const fitting = process.argv.includes('--calibrate')
 if (fitting)
   assert.ok(
-    data === phraseSet && !sourceFilter && !ids.length && !group,
-    'Calibration requires --phrases without any filters'
+    data === dynamicsSet &&
+      !sourceFilter &&
+      !ids.length &&
+      !group &&
+      !process.argv.includes('--new-artists'),
+    'Calibration requires --dynamics without any filters'
   )
 const recordings = data.filter(
   (s) =>
     (!group || s.group === group) &&
+    (!process.argv.includes('--new-artists') || s.newArtist) &&
     (!sourceFilter || s.source === sourceFilter) &&
     (!ids.length || ids.includes(s.id))
 )
@@ -32,6 +46,19 @@ const dev = await createServer({
   optimizeDeps: { noDiscovery: true }
 })
 const mod = (f) => dev.ssrLoadModule('/src/' + f + '.ts')
+
+async function kuwoById(id, signal) {
+  if (!/^[1-9]\d{0,22}$/.test(id)) return []
+  const { request } = await mod('services/search/sourceSearch')
+  const { kwSong } = await mod('services/catalogue/catalogue')
+  const data = await request(
+    'https://wapi.kuwo.cn/api/www/music/musicInfo?mid=' + id + '&httpsStatus=1',
+    signal
+  )
+  const t = data?.data
+  if (String(t?.rid ?? t?.musicrid).replace(/^MUSIC_/, '') !== id) return []
+  return [kwSong({ ...t, id })].flat()
+}
 
 async function byId(id, signal) {
   if (!/^[1-9]\d{0,22}$/.test(id)) return []
@@ -72,7 +99,9 @@ try {
         source === 'MG' && ids.length
           ? miguTrack(await miguInfo(id, lookup))
           : await a.search(query, 1, lookup)
-      // NetEase search rankings can drift. Keep the same recording by ID.
+      // Search rankings can drift. Keep the same recording by ID.
+      if (source === 'KW' && !songs.some((s) => String(s.remote?.id) === id))
+        songs = await kuwoById(id, AbortSignal.timeout(8000))
       if (source === 'NC' && !songs.some((s) => String(s.remote?.id) === id))
         songs = await byId(id, AbortSignal.timeout(8000))
       // Match the same release. Never substitute a new top search hit.
@@ -127,7 +156,17 @@ try {
           const candidates = lyricRepeats(lines, song.duration),
             early = estimatedChorus(candidates, audio)
           const current = interval(early[0])
-          training?.collect(item, scan.frames, candidates.rows)
+          if (training) {
+            // Exclude display timing from the input to its own calibration.
+            const raw = new ChorusAudio({ frames: scan.frames, sections: scan.anchors })
+            training.collect(
+              item.reference,
+              scan.frames,
+              candidates.rows,
+              scan.anchors,
+              estimatedChorus(candidates, raw)
+            )
+          }
           rows.push({
             ...item,
             reference,
@@ -165,11 +204,11 @@ try {
     console.log('Changed', field, changed.length, changed.map((r) => r.source + ' ' + r.id).join(', '))
   }
   if (training) {
-    assert.equal(rows.length, phraseSet.length, 'Incomplete calibration set')
+    assert.equal(rows.length, dynamicsSet.length, 'Incomplete calibration set')
     console.log('Calibration counts', training.counts())
     console.log('Timing coefficients', JSON.stringify(training.fit()))
   }
-  if (data === phraseSet || data === timingSet)
+  if ([phraseSet, timingSet, precisionSet, dynamicsSet, contextSet].includes(data))
     for (const field of ['audioReturns', 'currentReturns']) {
       const changed = rows.filter((r) => {
         const expected = recordings.find((s) => s.source === r.source && s.id === r.id)

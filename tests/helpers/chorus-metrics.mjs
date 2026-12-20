@@ -94,12 +94,24 @@ export const timingSet = JSON.parse(
   readFileSync(new URL('../../docs/reports/data/chorus-timing.json', import.meta.url), 'utf8')
 )
 
+export const precisionSet = JSON.parse(
+  readFileSync(new URL('../../docs/reports/data/chorus-precision.json', import.meta.url), 'utf8')
+)
+export const dynamicsSet = JSON.parse(
+  readFileSync(new URL('../../docs/reports/data/chorus-dynamics.json', import.meta.url), 'utf8')
+)
+export const contextSet = JSON.parse(
+  readFileSync(new URL('../../docs/reports/data/chorus-context.json', import.meta.url), 'utf8')
+)
 export function benchmarkSet() {
   if (process.argv.includes('--returns')) return returnSet
   if (process.argv.includes('--edges')) return edgeSet
   if (process.argv.includes('--previous')) return audioSet
   if (process.argv.includes('--phrases')) return phraseSet
-  return timingSet
+  if (process.argv.includes('--timing')) return timingSet
+  if (process.argv.includes('--precision')) return precisionSet
+  if (process.argv.includes('--dynamics')) return dynamicsSet
+  return contextSet
 }
 
 // Resample entire search queries, keeping the two estimators and all
@@ -140,7 +152,10 @@ export function reportAudio(rows) {
   report('chorus', comparable, ['previousLyrics', 'lyrics', ...methods])
   // An extra diagnostic only. Never replace the first prediction in
   // the primary tables with a take selected using the reference.
-  if (process.argv.includes('--all-takes') && [phraseSet, timingSet].includes(benchmarkSet())) {
+  if (
+    process.argv.includes('--all-takes') &&
+    [phraseSet, timingSet, precisionSet, dynamicsSet, contextSet].includes(benchmarkSet())
+  ) {
     for (const method of methods) {
       let starts = 0,
         both = 0
