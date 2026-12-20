@@ -1,4 +1,5 @@
 // LightMusic host for the bundled Folia renderers (AGPL-3.0, see resources/folia/LICENSE).
+import { Hints } from '../renderer/src/ui/Tooltip'
 import { bindFont } from '../shared/registerFont'
 import '../shared/fonts.css'
 import React, { lazy, Suspense, useEffect, useState } from 'react'
@@ -228,6 +229,11 @@ function connect(event) {
     }
     return
   }
-  root.render(<Stage port={port} />)
+  root.render(
+    <>
+      <Stage port={port} />
+      <Hints />
+    </>
+  )
 }
 window.addEventListener('message', connect)

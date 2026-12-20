@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { testTooltipMotion } from './tooltip-motion.mjs'
 
 // No network requests or changes to the live profile.
 const profile = mkdtempSync(join(tmpdir(), 'LightMusic-hints-'))
@@ -51,8 +52,10 @@ try {
   await closed()
   await w.keyboard.press('Escape')
   await w.locator('.popup-menu').first().waitFor({ state: 'hidden' })
-  assert.equal(await w.locator('main [title]:not(iframe), main svg title').count(), 0)
+  assert.equal(await w.locator('main [title], main svg title').count(), 0)
   console.log('PASS toolbar, queue, menu suppression and native title migration')
+
+  await testTooltipMotion(app, w)
 
   // Exercise geometry and live updates using actual pointer and keyboard
   // events in the application, independent of changing catalogue metadata.
@@ -125,6 +128,13 @@ try {
   await localHint.waitFor()
   assert.equal(await localHint.textContent(), await parameter.getAttribute('data-tip'))
   await closed()
+  assert.equal(await inspector.locator('[title],svg title').count(), 0)
+  const switchButton = inspector.locator('button[role="switch"][aria-labelledby]').first()
+  await switchButton.hover()
+  const name = await switchButton.evaluate(
+    (el) => document.getElementById(el.getAttribute('aria-labelledby')).textContent
+  )
+  await localHint.filter({ hasText: name }).waitFor()
   assert.deepEqual(errors, [])
   console.log('PASS Folia parameter hint in its own document')
 } finally {

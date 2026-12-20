@@ -93,6 +93,16 @@ async function compile(work, outDir) {
             const adapter = join(entry, 'Tooltip.jsx').replaceAll('\\', '/')
             return 'export { default, Tooltip } from ' + JSON.stringify(adapter)
           }
+          // Keep document names and action descriptions separate. Only
+          // rewrite native attributes in the pinned upstream components.
+          if (id.endsWith('/monet/VisualizerMonet.tsx'))
+            return code.replace("title={t('ui.reset')}", "aria-label={t('ui.reset')}")
+          if (id.endsWith('/tempera/TemperaImagePlacementEditor.tsx'))
+            return code.replace('title={label}', 'data-tip={label}')
+          if (id.endsWith('/tempera/TemperaImageLayerDialog.tsx'))
+            return code.replace('title={writeLocked', 'data-tip={writeLocked')
+          if (id.endsWith('/backgrounds/url/UrlBackgroundLayer.tsx'))
+            return code.replace('title={selectedItem.note', 'aria-label={selectedItem.note')
           // Keep upstream panels and their validation, including conditional fields and coupled sliders.
           if (id.endsWith('/settings/kit/Slider.tsx') || id.endsWith('/params/FoliumParamFields.tsx')) {
             const kit = id.endsWith('/Slider.tsx')

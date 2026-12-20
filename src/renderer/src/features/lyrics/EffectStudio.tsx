@@ -199,7 +199,7 @@ export function EffectStudio(props: Props) {
         <Preview {...props} profile={profile} keywords={keywords} key={s.session} />
         <div className="fx-parameters">
           <iframe
-            title={cn('效果参数', 'Effect controls')}
+            aria-label={cn('效果参数', 'Effect controls')}
             key={revision}
             src="light://folia/index.html#controls"
             sandbox="allow-scripts allow-same-origin"

@@ -78,7 +78,7 @@ try {
   console.log('new', ids)
   let audible = false
   for (let i = 0; i < Math.min(3, ids); i++) {
-    await w.locator('.resource-song').nth(i).getByTitle('Play', { exact: true }).click()
+    await w.locator('.resource-song').nth(i).locator('[data-tip="Play"]').click()
     try {
       await w.waitForFunction(
         () =>
@@ -98,7 +98,7 @@ try {
   const before = await w.evaluate(() => window.light.initial())
   await click('新 MV')
   await w.waitForFunction(() => document.querySelector('.discoveryTitle strong')?.textContent === '新 MV')
-  await w.locator('.resource-song').first().getByTitle('Play', { exact: true }).click()
+  await w.locator('.resource-song').first().locator('[data-tip="Play"]').click()
   await w.waitForFunction(
     () =>
       document.querySelector('video')?.videoWidth > 0 && document.querySelector('video')?.currentTime > 0.3,
@@ -139,7 +139,7 @@ try {
   await w.locator('.movie-transport .play').click()
   await w.waitForFunction(() => document.querySelector('video')?.currentTime > 3.25)
   await w.locator('.video').first().hover()
-  await w.getByTitle('关闭视频').click()
+  await w.getByRole('button', { name: '关闭视频', exact: true }).click()
   await w.waitForFunction(
     (old) => window.light.initial().then((s) => s.current === old.current && s.playing === old.playing),
     { current: before.current, playing: before.playing }

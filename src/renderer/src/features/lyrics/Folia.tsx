@@ -141,7 +141,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
       className="folia"
       style={{ opacity: p.foliaProfiles?.[p.style]?.opacity ?? 1 }}
       src="light://folia/index.html"
-      title="Folia"
+      aria-label="Folia"
       tabIndex={-1}
       sandbox="allow-scripts allow-same-origin"
       onLoad={(e) => {

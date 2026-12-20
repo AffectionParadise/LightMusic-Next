@@ -33,7 +33,7 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  max-width: min(336px, 100vw - 16px);
+  max-width: min(var(--tip-space, 336px), 100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow: visible;
   overflow-wrap: anywhere;
@@ -47,6 +47,13 @@
     transform var(--tip-time) cubic-bezier(0.2, 0.7, 0.25, 1),
     display var(--tip-time) allow-discrete,
     overlay var(--tip-time) allow-discrete;
+}
+.control-hint:where([data-exit='fast']) {
+  --tip-time: 65ms;
+}
+.control-hint[data-exit='now'] {
+  visibility: hidden;
+  transition: none;
 }
 .control-hint[data-overflow] {
   overflow: hidden;
@@ -77,7 +84,7 @@
   transform-origin: var(--tip-anchor) 0;
   transform: translateY(-3px) scale(0.98);
 }
-.control-hint:is([data-side='left'], [data-side='right'], [data-side='inside']) {
+.control-hint:is([data-side='left'], [data-side='right']) {
   transform: scale(0.98);
   transform-origin: center;
 }
@@ -170,7 +177,7 @@
 @media (max-height: 96px) {
   .control-hint {
     padding: 4px 8px;
-    max-width: min(240px, 100vw - 8px);
+    max-width: min(var(--tip-space, 240px), 100vw - 8px);
     max-height: calc(100vh - 8px);
     border-radius: 8px;
   }

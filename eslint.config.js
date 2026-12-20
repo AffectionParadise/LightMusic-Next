@@ -12,6 +12,8 @@ const themedControls = {
         const tag = node.name.name
         const attr = (name, el = node) => el.attributes.find((a) => a.name?.name === name)
         const reject = (message) => context.report({ node, message })
+        if (tag === 'title' || (/^[a-z]/.test(tag) && attr('title')))
+          reject('请使用 data-tip 或 iconHint。iframe 用 aria-label 提供文档名称。')
         if (tag === 'datalist' || (tag === 'select' && (attr('multiple') || attr('size'))))
           reject('请使用主题下拉框、列表多选或自绘候选面板。')
         if ((tag === 'video' || tag === 'audio') && attr('controls')) reject('请复用播放器控制栏。')

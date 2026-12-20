@@ -121,7 +121,15 @@ export function Progress({
     }
     document.addEventListener('keydown', escape, true)
     window.addEventListener('blur', cancel)
+    window.addEventListener('resize', cancel)
+    document.addEventListener('visibilitychange', cancel)
+    const stop = window.light?.onMainVisible?.((visible) => {
+      if (!visible) cancel()
+    })
     return () => {
+      stop?.()
+      window.removeEventListener('resize', cancel)
+      document.removeEventListener('visibilitychange', cancel)
       document.removeEventListener('keydown', escape, true)
       window.removeEventListener('blur', cancel)
       if (owner.current !== null) dragTo(null)

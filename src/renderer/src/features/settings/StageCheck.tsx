@@ -136,7 +136,7 @@ export function StageCheck({
           </p>
           <iframe
             ref={ref}
-            title={cn('歌词性能检测', 'Lyric performance test')}
+            aria-label={cn('歌词性能检测', 'Lyric performance test')}
             src="light://folia/index.html#benchmark"
             sandbox="allow-scripts allow-same-origin"
             tabIndex={-1}
