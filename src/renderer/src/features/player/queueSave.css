@@ -1,0 +1,126 @@
+.saveQueue .dialog .body {
+  padding: 2px;
+  margin: 0 -2px -2px;
+}
+.saveQueue .dialog .name {
+  margin: 12px 0 0;
+}
+.queue-save-scope {
+  --tone: color-mix(in srgb, var(--accent) 72%, var(--fg));
+  --border: var(--line);
+  --faint: color-mix(in srgb, var(--fg) 72%, transparent);
+  margin: 19px 0 24px;
+}
+.queue-save-heading,
+.queue-save-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+}
+.queue-save-heading {
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.queue-save-heading span,
+.queue-save-scope small {
+  color: var(--faint);
+  font-size: 12px;
+}
+.queue-save-scope .decision-choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr));
+  gap: 12px;
+}
+.queue-save-scope .decision-choices label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  line-height: 1.5;
+  gap: 5px 8px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.queue-save-scope label:has(input:checked) {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 82%, transparent);
+}
+.queue-save-scope label:has(input:focus-visible) {
+  outline: 2px solid var(--tone);
+  outline-offset: -3px;
+}
+.queue-save-scope .decision-choices label:has(:disabled) {
+  --tone: var(--faint);
+  border-color: var(--line);
+  background: transparent;
+}
+.queue-save-scope .decision-choices input {
+  grid-area: 1 / 2;
+  margin-top: 2px;
+}
+.queue-save-title strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.queue-save-count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  background: var(--hover);
+}
+.queue-save-scope label:has(:checked) .queue-save-count {
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+  color: var(--tone);
+}
+.queue-save-scope small {
+  grid-column: 1 / -1;
+  text-wrap: balance;
+}
+@media (max-height: 460px), (max-width: 550px) {
+  .saveQueue .dialog {
+    width: min(550px, 100vw - 28px);
+    max-height: calc(100vh - 22px);
+    padding: 12px 16px 16px;
+  }
+  .saveQueue .dialog .name {
+    margin-top: 8px;
+  }
+  .queue-save-scope {
+    margin: 12px 0 16px;
+  }
+  .queue-save-scope .decision-choices {
+    gap: 9px;
+  }
+  .queue-save-scope .decision-choices label {
+    padding: 10px;
+  }
+  .queue-save-title {
+    column-gap: 6px;
+  }
+  .queue-save-title strong {
+    font-size: 14px;
+  }
+  .queue-save-count {
+    padding-inline: 5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-feedback) .queue-save-scope :is(label, input, strong, .queue-save-count) {
+    transition:
+      background-color 160ms,
+      border-color 160ms,
+      border-width 150ms var(--ease-out),
+      color 160ms;
+  }
+}
+@media (forced-colors: active) {
+  .queue-save-scope .decision-choices label:has(:checked) {
+    border-color: Highlight;
+  }
+  .queue-save-scope .decision-choices input[type='radio'] {
+    appearance: auto;
+  }
+}

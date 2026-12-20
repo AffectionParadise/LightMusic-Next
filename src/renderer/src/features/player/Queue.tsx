@@ -641,7 +641,7 @@ export function QueueBoard({
           </button>
         )}
         <button
-          className="btn"
+          className="btn qb-manage"
           data-tip={editMenu}
           aria-label={editMenu}
           aria-haspopup="menu"

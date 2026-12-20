@@ -37,6 +37,7 @@ import { SourcePicker } from '../tracks/SourcePicker'
 import { SpectrumSettings } from '../spectrum/SpectrumSettings'
 import catalog from '../../../../shared/catalog.json'
 import { RecordingPanel } from './Recordings'
+import { QueueSaveScope } from '../player/QueueSaveScope'
 import { RuntimeReport, DeveloperTools } from './DeveloperPanel'
 import { EngineReport, EngineChecks } from './EngineReport'
 import { SoundStudio } from '../effects/SoundStudio'
@@ -81,7 +82,10 @@ export function Options({
     cn = (a: string, b: string) => (en ? b : a)
   const [kind, id] = panel.split(':'),
     list = s.lists.find((l) => l.id === id)
-  const [pending,savePending]=useState(false)
+  const [pending, savePending] = useState(false)
+  const fromQueue = kind === 'saveQueue'
+  const upcoming = s.queueView?.upcoming.length ?? 0
+  const emptyScope = fromQueue && !(pending ? upcoming : s.queue.length)
   const [name, text] = useState(list?.title || ''),
     [nativeDevices, nativeOutputs] = useState<import('../../../../shared/output').Endpoint[]>([]),
     [devices, outputs] = useState<MediaDeviceInfo[]>([])
@@ -151,7 +155,12 @@ export function Options({
     info: t?.video ? cn('视频信息', 'Video details') : cn('音频信息', 'Track information')
   }
   // The empty-library launcher disappears after a successful import.
-  const dialog = useDialogFocus<HTMLElement>(kind, kind === 'guide' ? '.library .nav[aria-current]' : undefined)
+  const dialog = useDialogFocus<HTMLElement>(
+    kind,
+    fromQueue
+      ? '.qb-content:not([hidden]) .qb-manage, .queue-trigger'
+      : kind === 'guide' ? '.library .nav[aria-current]' : undefined
+  )
   const [lyricSource, showLyricSource] = useState('')
   useEffect(() => {
     if (kind !== 'lyricFile') return
@@ -377,31 +386,34 @@ export function Options({
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                if (name.trim()) {
+                if (name.trim() && !emptyScope) {
                   send(
                     list
                       ? { type: 'rename', id, name }
-                      : { type: 'create', name, fromQueue: kind === 'saveQueue',pending:kind==='saveQueue'&&pending }
+                      : { type: 'create', name, fromQueue, pending: fromQueue && pending }
                   )
                   close()
                 }
               }}
             >
-              {kind === 'saveQueue' && (
-                <div className="qb-save-options">
-                 <button type="button" aria-pressed={!pending} onClick={()=>savePending(false)}><Icon name="saveQueue" size={15} />{cn('全部 · 保留原顺序和重复项','All · keep order and repeats')} · {s.queue.length}</button>
-                 <button type="button" disabled={!s.queueView?.upcoming.length} aria-pressed={pending} onClick={()=>savePending(true)}><Icon name="saveUpcoming" size={15} />{cn('已确定待播 · 不含当前','Up next · excluding current')} · {s.queueView?.upcoming.length??0}</button>
-                </div>
-              )}
               <input
                 className="name"
                 aria-label={cn('歌单名称', 'Playlist name')}
-                placeholder={cn('歌单名称', 'Name')}
+                placeholder={fromQueue ? cn('输入歌单名称', 'Enter a playlist name') : cn('歌单名称', 'Name')}
                 value={name}
                 onChange={(e) => text(e.target.value)}
                 maxLength={100}
                 autoFocus
               />
+              {fromQueue && (
+                <QueueSaveScope
+                  en={en}
+                  total={s.queue.length}
+                  upcoming={upcoming}
+                  pending={pending}
+                  change={savePending}
+                />
+              )}
               <div className="row">
                 {list && (
                   <button
@@ -430,8 +442,17 @@ export function Options({
                   </button>
                 )}
                 <div className="grow" />
-                <button className="pill primary" type="submit" disabled={!name.trim()}>
-                  <Icon name={list ? 'edit' : kind === 'saveQueue' ? 'saveQueue' : 'newPlaylist'} size={16} />
+                {fromQueue && (
+                  <button type="button" className="pill" onClick={close}>
+                    <Icon name="cancelEdit" size={16} />
+                    {cn('取消', 'Cancel')}
+                  </button>
+                )}
+                <button className="pill primary" type="submit" disabled={!name.trim() || emptyScope}>
+                  <Icon
+                    name={list ? 'edit' : fromQueue ? (pending ? 'saveUpcoming' : 'saveQueue') : 'newPlaylist'}
+                    size={16}
+                  />
                   {cn('保存', 'Save')}
                 </button>
               </div>
