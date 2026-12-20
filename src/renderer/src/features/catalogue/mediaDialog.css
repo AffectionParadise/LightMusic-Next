@@ -94,9 +94,16 @@
   color: var(--danger);
 }
 .hub-notice button {
+  flex: none;
   margin-left: auto;
   min-width: 28px;
-  min-height: 26px;
+  min-height: 28px;
+  padding-inline: 7px;
+  border-radius: 7px;
+}
+.hub-notice button:enabled:hover {
+  background: var(--hover);
+  color: var(--fg);
 }
 .hub-spinner {
   animation: hub-spin 1s linear infinite;

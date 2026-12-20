@@ -115,7 +115,22 @@ try {
   assert(await picker.locator('.color-confirm').isDisabled())
   await button('还原').click()
   assert.equal(await hex.inputValue(), before)
-  await picker.locator('.color-presets button').nth(4).click()
+  const presets = picker.locator('.color-presets button')
+  assert.equal(await presets.count(), 11)
+  for (const preset of await presets.all()) {
+    await preset.hover()
+    assert(await preset.evaluate((el) => el.matches(':hover') && getComputedStyle(el).outlineStyle !== 'none'))
+    await preset.click()
+    await preset.locator('svg').waitFor()
+    assert.equal(await preset.getAttribute('aria-pressed'), 'true')
+    assert.equal(await picker.locator('.color-presets svg').count(), 1)
+    assert(await preset.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const g = el.querySelector('svg').getBoundingClientRect()
+      return el.contains(document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2)) &&
+        Math.min(g.left - r.left, r.right - g.right, g.top - r.top, r.bottom - g.bottom) >= 4.99
+    }), await preset.getAttribute('aria-label'))
+  }
   await escape()
   await picker.waitFor({ state: 'detached' })
   assert.equal(await trigger('accent').textContent(), before)

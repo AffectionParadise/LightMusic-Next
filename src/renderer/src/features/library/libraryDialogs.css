@@ -258,6 +258,8 @@
 }
 .guide-recover,
 .guide-keys button {
+  padding-inline: 6px;
+  border-radius: 7px;
   color: var(--guide-key);
   gap: 4px;
   min-height: 27px;
@@ -269,6 +271,7 @@
 }
 .guide-recover:hover,
 .guide-keys button:hover {
+  background: var(--hover);
   text-decoration: underline;
 }
 .guide-keys dl {

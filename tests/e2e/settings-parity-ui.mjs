@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 const dir = mkdtempSync(join(tmpdir(), 'lightmusic-settings-'))
 const id = 'a'.repeat(64)
 const path = join(dir, id + '.wav')
@@ -162,7 +163,8 @@ async function exerciseSettings(w) {
         )
           continue
         const row = page.locator('[data-pref="' + key + '"]').first()
-        const input = row
+        // The shortcut editor contains both legacy fields and bindings in the command map.
+        const input = key === 'commandKeys' ? row.locator('[data-binding="palette"] input.hotkey') : row
           .locator(
           'input.hotkey,button[data-color],input[type=checkbox]:enabled,input[type=range]:enabled, select:enabled, .segments button[aria-pressed=false]'
           )
@@ -207,11 +209,11 @@ async function exerciseSettings(w) {
         await hex.press('Enter')
       }
         let value = valueOf(await read())
-        if (value === before) {
+        if (isDeepStrictEqual(value, before)) {
           await w.waitForTimeout(100)
           value = valueOf(await read())
         }
-        if (value === before) failures.push(key)
+        if (isDeepStrictEqual(value, before)) failures.push(key)
         else keys.add(key)
         const restore = { [key]: before }
         if (key === 'rememberSort') Object.assign(restore, { sort: baseline.sort, desc: baseline.desc })
@@ -219,7 +221,7 @@ async function exerciseSettings(w) {
           assert.equal((await read()).prefs[key], saved.prefs[key])
           await w.evaluate((value) => window.light.send({ type: 'picture', key: 'home', value }), saved.scenes.home)
         } else await set(restore)
-        assert.equal(valueOf(await read()), before, key)
+        assert.deepEqual(valueOf(await read()), before, key)
       }
     }
   }

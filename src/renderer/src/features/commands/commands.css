@@ -173,7 +173,7 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
     gap: 2px;
   }
   .command-heading button {
-    padding-inline: 3px;
+    padding-inline: 5px;
   }
 }
 .command-heading {
