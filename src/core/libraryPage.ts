@@ -14,6 +14,7 @@ export const recommendations = [
   'rank',
   'rising',
   'allPlaylists',
+  'latestPlaylists',
   'tags'
 ] as const
 export type LibraryPage = { page: string; favorite: (typeof favoritePages)[number]; section?: string }

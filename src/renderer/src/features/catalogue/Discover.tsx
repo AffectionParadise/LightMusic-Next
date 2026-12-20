@@ -178,6 +178,7 @@ function Station({
     singers: cn('热门歌手', 'Artists'),
     recommended: cn('推荐歌单', 'For you'),
     allPlaylists: cn('全部歌单', 'All playlists'),
+    latestPlaylists: cn('最新歌单', 'Latest playlists'),
     rising: cn('飙升', 'Rising'),
     hotRadio: source === 'DB' ? cn('电影与游戏', 'Movies & games') : cn('热门电台', 'Radio'),
     newRadio: cn('新晋电台', 'New radio'),
@@ -1404,6 +1405,9 @@ function Station({
               t.trackCount != null && (t.kind === 'radio'
                 ? cn(number(t.trackCount) + ' 集', number(t.trackCount) + ' episodes')
                 : cn(number(t.trackCount) + ' 首', number(t.trackCount) + ' tracks')),
+              t.albumCount != null && cn(number(t.albumCount) + ' 张专辑', number(t.albumCount) + ' albums'),
+              t.mvCount != null && cn(number(t.mvCount) + ' 支 MV', number(t.mvCount) + ' videos'),
+              t.published,
               t.userStats?.fans != null &&
                 cn(number(t.userStats.fans) + ' 粉丝', number(t.userStats.fans) + ' followers'),
               t.userStats?.works != null &&
@@ -1427,10 +1431,11 @@ function Station({
                       if (!selectedTextIn(e)) openTile(t, e.currentTarget)
                     }}
                     title={
-                      t.userStats || t.trackCount != null
+                      t.userStats || t.trackCount != null || t.description || t.published
                         ? [
                             t.name,
                             subtitle,
+                            t.description,
                             t.userStats?.following != null &&
                               cn('关注 ' + t.userStats.following, 'Following ' + t.userStats.following),
                             t.userStats?.gender === 'male'

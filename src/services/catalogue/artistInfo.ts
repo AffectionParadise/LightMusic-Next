@@ -1,4 +1,5 @@
 import JSON5 from 'json5'
+import { miguCover, miguPortrait, miguResource } from './miguInfo'
 import { validArtistId } from '../../shared/artist'
 import type { PlaylistInfo } from '../../shared/playlist'
 import { picture } from '../../shared/picture'
@@ -126,17 +127,26 @@ export async function artistInfo(source: string, id: string, signal: AbortSignal
       })
     }
     case 'MG': {
-      const r = await read('https://app.c.nf.migu.cn/pc/bmw/singer/info/v1.1?singerId=' + id)
-      if (r.code !== '000000') throw Error('schema ' + r.code)
+      const [header, bio] = await Promise.allSettled([
+        read('https://app.c.nf.migu.cn/pc/bmw/singer/info/v1.1?singerId=' + id),
+        miguResource('2002', id, AbortSignal.any([signal, AbortSignal.timeout(1800)]))
+      ])
+      signal.throwIfAborted()
+      const summary = bio.status === 'fulfilled' ? bio.value : undefined
+      if (header.status === 'rejected' && !summary) throw header.reason
+      const r = header.status === 'fulfilled' ? header.value : {}
+      if (r.code !== '000000' && !summary) throw Error('schema ' + r.code)
       const groups = rowsOf(obj(r.data).contents),
         t = rowsOf(groups[0]?.contents)[0] || {}
       const counts = rowsOf(groups[1]?.contents)
       const count = (action: string) => counts.find((x) => x.action === action)?.txt2
       const ref = URL.parse(clean(t.action))
       return make({
-        id: t.singerId || ref?.searchParams.get('id'),
-        name: t.txt,
-        image: t.img3 || t.img,
+        id: t.singerId || ref?.searchParams.get('id') || summary?.singerId,
+        name: t.txt || summary?.singer,
+        text: summary?.summary,
+        fans: summary?.followNums,
+        image: miguCover(t.img3, t.img, summary?.imgs) || miguPortrait(id),
         tracks: count('song'),
         albums: count('album'),
         videos: count('mv')

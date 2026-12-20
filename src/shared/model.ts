@@ -15,6 +15,10 @@ export type GalleryPhoto = { src: string; title: string }
 export type Entity = {
   plays?: number
   trackCount?: number
+  albumCount?: number
+  mvCount?: number
+  description?: string
+  published?: string
   creatorId?: string
   userStats?: { gender?: 'male' | 'female'; fans?: number; following?: number; works?: number }
   suggestion?: boolean

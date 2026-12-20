@@ -1,7 +1,7 @@
 import { miguInfo } from '../../catalogue/miguInfo'
 import { sectionFields } from '../../catalogue/songSections'
 import { hints } from './hints'
-import { search, decode } from './search'
+import { search, searchPage, decode } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import { migu as browse } from './browse'
@@ -17,6 +17,7 @@ export default {
   },
   hints,
   search,
+  searchPage,
   decode,
   lyrics,
   media,

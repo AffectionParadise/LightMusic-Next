@@ -41,7 +41,11 @@ export function lookupSources(req: SearchRequest) {
   )
 }
 async function read(req: SearchRequest, key: string, signal: AbortSignal): Promise<Results> {
-  if (req.kind === 'music') return { songs: await querySource(key, req.term, req.page, signal), items: [] }
+  if (req.kind === 'music') {
+    const page = sourceAdapter(key)?.searchPage
+    if (page) return page(req.term, req.page, signal)
+    return { songs: await querySource(key, req.term, req.page, signal), items: [] }
+  }
   return discover(req.kind as BrowseKind, req.term, req.page, signal, key, !!req.retry, req.category)
 }
 

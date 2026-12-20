@@ -21,6 +21,7 @@ export default {
     'rank',
     'recommended',
     'hot',
+    'latestPlaylists',
     'new',
     'newAlbum',
     'rankId',

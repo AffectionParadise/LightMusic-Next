@@ -8,6 +8,8 @@ import {
   type Purpose
 } from './media/mediaPolicy'
 import { miguInfo } from './catalogue/miguInfo'
+import { seconds } from './catalogue/catalogue'
+import { completeMiguTrack } from './sources/mg/songs'
 import type { Link } from './sources/contract'
 import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './media/mediaInspection'
 import { sourceAdapter } from './sources/registry'
@@ -28,7 +30,6 @@ import {
 import { forum, playerTrack } from './catalogue/forum'
 import { type SourceLyrics } from './lyrics/sourceLyrics'
 import { responseBytes } from './media/remote'
-import { seconds } from './catalogue/catalogue'
 import { resolveMedia } from './media/mediaSources'
 import {
   alternateKeywords,
@@ -261,8 +262,11 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
           String(c.remote!.id),
           AbortSignal.any([signal, AbortSignal.timeout(1600)])
         ).catch(() => null)
-        const duration = seconds(info?.length)
-        if (Number.isFinite(duration) && duration > 0) c.duration = duration
+        if (info?.copyrightId) completeMiguTrack(c, info)
+        else {
+          const duration = seconds(info?.length)
+          if (Number.isFinite(duration) && duration > 0) c.remote!.duration = c.duration = duration
+        }
       })
     )
     signal.throwIfAborted()

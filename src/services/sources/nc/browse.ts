@@ -25,6 +25,7 @@ type NetEaseKind = Exclude<
   | 'songVideosId'
   | 'partsId'
   | 'allPlaylists'
+  | 'latestPlaylists'
   | 'hotSongs'
   | 'lzId'
   | 'rankId'

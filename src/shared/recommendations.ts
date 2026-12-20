@@ -15,7 +15,7 @@ for (const kind of ['new', 'hotSongs'] as const) {
 groups.mvTop = { ...presets.mvTop, KG: { ...presets.mvTop.KG, 全部频道: presets.mvTop.KG[''] } }
 export const isRecommendation = (kind: string) => Object.hasOwn(groups, kind)
 export const isMusicHall = (kind: string) =>
-  isRecommendation(kind) || ['rank', 'allPlaylists', 'rising', 'newRadio'].includes(kind)
+  isRecommendation(kind) || ['rank', 'allPlaylists', 'latestPlaylists', 'rising', 'newRadio'].includes(kind)
 export function presetTags(source: string, kind: string): Readonly<Record<string, TagParams>> {
   return isRecommendation(kind) && Object.hasOwn(groups[kind], source) ? groups[kind][source] : {}
 }

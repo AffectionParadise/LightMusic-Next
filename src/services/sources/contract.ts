@@ -30,6 +30,7 @@ export type PlaybackRequest = {
 }
 export interface SourceAdapter {
   search(q: string, page: number, signal: AbortSignal, categoryId?: string): Promise<Local[]>
+  searchPage?(q: string, page: number, signal: AbortSignal): Promise<Results>
   program?(id: string, signal: AbortSignal): Promise<Local[]>
   decode?(data: unknown): Local[]
   enrich?(tracks: Local[], signal: AbortSignal): Promise<void>

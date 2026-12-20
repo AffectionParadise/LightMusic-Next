@@ -1,56 +1,27 @@
 import { artistInfo } from '../../catalogue/artistInfo'
 import { supplement } from '../../catalogue/songFields'
-import { picture } from '../../../shared/picture'
+import { miguCover, miguInfo, miguPortrait } from '../../catalogue/miguInfo'
+import { miguTrack, completeMiguTrack } from './songs'
+export { miguTrack }
 import { withAlbum } from '../../catalogue/collectionInfo'
-import { catalogueQuality } from '../../catalogue/catalogueQuality'
 import {
   playlistPage,
+  resultCount,
   asRows,
   get,
   tiles,
   tracks,
   lyricTracks,
-  metadata,
-  seconds,
   type Row,
   type Context,
   type Results
 } from '../../catalogue/catalogue'
 import { miguSearch } from '../../search/searchApi'
 import { recommendationParam } from '../../../shared/recommendations'
-import { remoteTrack, rowsOf, obj, field, clean, credits, responseBytes } from '../../media/remote'
+import { rowsOf, obj, field, clean, responseBytes } from '../../media/remote'
 import { lyricHit } from '../../lyrics/lyricSearch'
 import type { Local } from '../../../shared/model'
 
-export function miguTrack(entry: Row) {
-  const t = { ...entry, ...obj(entry.songItem) }
-  const art = t.img || t.img2 || t.img1 || rowsOf(t.albumImgs)[0]?.img
-  const artists = rowsOf(t.artists || t.singerList || t.singers)
-  const names = clean(t.singer).split('|')
-  const ids = clean(t.singerId).split('|')
-  return metadata(
-    remoteTrack(
-      'MG',
-      t.copyrightId,
-      t.songName || t.txt,
-      artists.length ? artists : t.singers || clean(t.singer || t.txt2).replace(/\|/g, ' / '),
-      (typeof t.album === 'string' ? t.album : obj(t.album).name) || t.albumName || t.txt3,
-      seconds(t.length || t.duration)
-    ),
-    typeof art === 'string' && art.startsWith('/data/oss/') ? 'https://d.musicapp.migu.cn' + art : art,
-    {
-      qualityType: catalogueQuality('MG', t),
-      contentId: t.contentId,
-      releaseId: t.albumId,
-      credits: credits(
-        artists.length
-          ? artists.map((a) => ({ ...a, id: a.singerId || a.id }))
-          : names.map((name, i) => ({ name, id: ids[i] }))
-      ),
-      mvId: t.mvId
-    }
-  )
-}
 // A small index of public programme pages. Never retain resolved media links or search text.
 const directory = new Map<string, { until: number; data: Results }>()
 const remember = (ctx: Context, data: Results) => {
@@ -62,6 +33,7 @@ const remember = (ctx: Context, data: Results) => {
       'hotSongs',
       'newAlbum',
       'recommended',
+      'latestPlaylists',
       'rankId',
       'playlistId',
       'albumId'
@@ -318,8 +290,11 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
   }
   if (kind === 'lyricSearch' || kind === 'artist' || kind === 'album' || kind === 'playlist') {
     const data = await miguSearch(term, kind, page, signal)
-    if (kind === 'lyricSearch')
-      return miguLyricResults(field(data, 'lyricResultData', 'result'), term, signal)
+    if (kind === 'lyricSearch') {
+      const group = obj(data.lyricResultData)
+      const list = asRows(group.result)
+      return playlistPage(await miguLyricResults(list, term, signal), page, group.totalCount, list.length)
+    }
     const category = kind === 'artist' ? 'singer' : kind === 'playlist' ? 'songList' : 'album'
     const group = obj(data[category + 'ResultData'] || data.songlistResultData)
     const list = group.result || group.resultList
@@ -327,24 +302,20 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
       t.id || t.musicListId,
       t.name || t.musicListName,
       t.singers || t.singer || t.userName,
-      [
-        t.musicListPicUrl,
-        t.img,
-        t.cover,
-        t.singerPicUrl,
-        ...[t.singerPicUrl, t.singerPicUrls, t.imgItems].flatMap((group) => {
-          const images = rowsOf(group)
-          return [images.find((r) => r.imgSizeType === '03')?.img, ...images.map((r) => r.img || r.url)]
-        })
-      ]
-        .map((url) =>
-          picture(
-            typeof url === 'string' && url.startsWith('/data/oss/')
-              ? 'https://d.musicapp.migu.cn' + url
-              : url
-          )
-        )
-        .find(Boolean)
+      miguCover(t.musicListPicUrl, t.imgItems, t.img3, t.img, t.cover, t.singerPicUrl, t.singerPicUrls),
+      kind === 'artist'
+        ? {
+            trackCount: resultCount(t.songCount),
+            albumCount: resultCount(t.albumCount),
+            mvCount: resultCount(t.mvCount)
+          }
+        : kind === 'playlist'
+          ? {
+              trackCount: resultCount(t.musicNum),
+              creatorId: clean(t.userId) || undefined,
+              description: clean(t.intro) || undefined
+            }
+          : { published: clean(t.publishDate) || undefined, description: clean(t.desc) || undefined }
     ])
     if (kind === 'artist') {
       await supplement(
@@ -352,11 +323,11 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
         signal,
         async (item, budget) => {
           const { item: detail } = await artistInfo('MG', item.id, budget)
-          if (!budget.aborted && detail.id === item.id) item.image = detail.image
+          if (!budget.aborted && detail.id === item.id) item.image = detail.image || miguPortrait(item.id)
         }
       )
     }
-    return results
+    return playlistPage(results, page, group.totalCount, asRows(list).length)
   }
   if (kind === 'rank')
     return tiles(
@@ -372,6 +343,21 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
       field(await req('pc/bmw/rank/rank-info/v1.0?rankId=' + term + slice), 'data', 'contents'),
       miguTrack
     )
+  if (kind === 'new') {
+    // Follow the "play all" column behind the nine homepage cards. It already
+    // contains recording IDs, credits, play counts and durations for every row.
+    try {
+      const data = await req('column/column-info/h5/v2.0?columnId=75579758')
+      const list = asRows(field(data, 'data', 'columnInfo', 'contents'))
+        .filter((t) => Number(t.relationType) === 4001)
+        .map((t) => obj(t.objectInfo))
+      if (!list.length) throw Error('schema')
+      return playlistPage(tracks(list.slice((page - 1) * 30, page * 30), miguTrack), page, list.length)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (page !== 1) throw error
+    }
+  }
   if (kind === 'newAlbum') {
     const list = asRows(
       field(await req('column/column-info/h5/v2.0?columnId=75577835'), 'data', 'columnInfo', 'contents')
@@ -379,7 +365,7 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
     const result = tiles('MG', 'album', list.slice((page - 1) * 30, page * 30), (r) => {
       const t = obj(r.objectInfo)
       saveAlbumArtists(t)
-      return [t.albumId, t.title, t.singer, rowsOf(t.imgItems)[0]?.img]
+      return [t.albumId, t.title, t.singer, miguCover(t.imgItems)]
     })
     return { ...result, more: page * 30 < list.length, total: list.length }
   }
@@ -403,7 +389,7 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
       by: clean(album.singer).replace(/\|/g, ' / '),
       owner: album.singerId,
       tracks: album.totalCount,
-      image: rowsOf(album.imgItems)[0]?.img,
+      image: miguCover(album.imgItems),
       text: album.summary,
       published: album.publishTime || album.publishDate,
       company: album.publishCorp || album.publishCompany,
@@ -416,36 +402,47 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
     const entries = asRows(data.list)
     return playlistPage(tracks(entries, miguTrack), page, data.totalCount, entries.length)
   }
-  if (kind === 'hot') {
-    const list = asRows(
-      field(
-        await req(
-          'MIGUM2.0/v2.0/content/getMusicData.do?start=' + page + '&count=30&templateVersion=5&type=1'
-        ),
-        'data',
-        'contentItemList'
-      )
-    )[0]
-    return tiles('MG', 'playlist', list?.itemList, (t) => [
+  if (kind === 'hot' || kind === 'latestPlaylists') {
+    const type = kind === 'hot' ? 1 : 2
+    const reply = await req(
+      'MIGUM2.0/v2.0/content/getMusicData.do?start=' + page + '&count=30&templateVersion=5&type=' + type
+    )
+    const data = obj(reply.data)
+    const list = asRows(data.contentItemList)[0]
+    const entries = asRows(list?.itemList).map((t) => ({ ...t, playNum: rowsOf(t.barList)[0]?.title }))
+    const result = tiles('MG', 'playlist', entries, (t) => [
       clean(t.actionUrl).match(/id=(\d+)/i)?.[1],
       t.title,
       t.subTitle,
-      t.imageUrl
+      miguCover(t.imageUrl)
     ])
+    return {
+      ...result,
+      more:
+        !!entries.length && (data.nextPageUrl == null ? entries.length === 30 : !!clean(data.nextPageUrl))
+    }
   }
+  if (page !== 1) return { items: [], songs: [], more: false }
   const groups = asRows(
     field(await req('pc/bmw/page-data/music-index-show/v2.0?templateVersion=1'), 'data', 'contents')
   )
   const list = groups.flatMap((g) => rowsOf(g.contents))
-  if (kind === 'new')
-    return tracks(
-      list.filter((t) => t.copyrightId && Number(t.resType) === 2),
+  if (kind === 'new') {
+    const result = tracks(
+      list.filter((t) => t.copyrightId && Number(t.resType) === 2).slice(0, 9),
       miguTrack
     )
-  return tiles(
+    await supplement(result.songs, signal, async (song, budget) => {
+      const row = await miguInfo(String(song.remote?.id), budget)
+      if (!budget.aborted) completeMiguTrack(song, row)
+    })
+    return { ...result, more: false }
+  }
+  const result = tiles(
     'MG',
     'playlist',
     list.filter((t) => Number(t.resType) === 2021),
-    (t) => [t.resId, t.txt, t.txt2, t.img]
+    (t) => [t.resId, t.txt, t.txt2, miguCover(t.img)]
   )
+  return { ...result, more: false }
 }

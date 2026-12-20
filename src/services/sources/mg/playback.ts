@@ -1,3 +1,4 @@
+import { completeMiguTrack } from './songs'
 import { offFlag } from '../../../shared/access'
 import { allowed, checkAccess, checkLength, validatedUrl, type Purpose } from '../../media/mediaPolicy'
 import { miguInfo } from '../../catalogue/miguInfo'
@@ -20,7 +21,11 @@ async function migu(
   // Resource metadata identifies the track. Availability is determined by the
   // actual listen response for the requested rendition.
   allowed(clear(t.needEncrypt) && clear(t.auditionsType) && /^\d+$/.test(String(t.contentId)))
-  if (t.copyrightId != null) allowed(String(t.copyrightId) === id)
+  if (t.copyrightId != null && String(t.copyrightId) !== id) {
+    allowed((t.songId === id || t.contentId === id) && /^[a-z0-9_-]{1,120}$/i.test(String(t.copyrightId)))
+    id = String(t.copyrightId)
+  }
+  completeMiguTrack(song, t)
   const rate = enhanced ? 'ZQ' : quality >= 999000 ? 'SQ' : quality >= 192000 ? 'HQ' : 'PQ'
   async function listen(rate: string) {
     // The public PC listen endpoint requires a channel even for anonymous requests.

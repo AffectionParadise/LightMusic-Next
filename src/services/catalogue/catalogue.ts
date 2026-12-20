@@ -21,7 +21,7 @@ export type Results = import('../../shared/comments').CommentPage & {
 }
 export type Row = Record<string, unknown>
 export type Context = { source: string; kind: BrowseKind; term: string; page: number; signal: AbortSignal }
-type TileDetails = Pick<Entity, 'trackCount' | 'creatorId' | 'userStats'>
+type TileDetails = Pick<Entity, 'trackCount' | 'albumCount' | 'mvCount' | 'published' | 'description' | 'creatorId' | 'userStats'>
 export type Mapping = (item: Row) => [unknown, unknown, unknown?, unknown?, TileDetails?]
 export function resultCount(raw: unknown) {
   const n = Number(raw)
