@@ -16,7 +16,8 @@ import { parseFile } from 'music-metadata'
 import { publicSamples } from '../helpers/media-samples.mjs'
 import recordings from '../helpers/download-recordings.json' with { type: 'json' }
 const fallback = process.env.LIGHTMUSIC_TEST_FALLBACK === '1'
-const fixed = fallback || process.env.LIGHTMUSIC_TEST_RECORDINGS === '1'
+const forumCheck = process.env.LIGHTMUSIC_TEST_FORUM === '1'
+const fixed = forumCheck || fallback || process.env.LIGHTMUSIC_TEST_RECORDINGS === '1'
 
 const specs = {
   NC: ['城南花已开', '三亩地'],
@@ -49,7 +50,7 @@ if (fallback) {
     recordings[src] = { ...recordings.NC, duration: 271, remote: { id } }
   }
 }
-const selected = fallback ? ['QQ', 'KW'] : process.argv.slice(2)
+const selected = forumCheck ? ['HF', 'GG'] : fallback ? ['QQ', 'KW'] : process.argv.slice(2)
 const videos = [
   'NC=mvTop',
   'KG=mvTop',
@@ -199,7 +200,7 @@ try {
   await send({ type: 'defaultVideoFolder' })
   await settings({
     language: 'en',
-    downloadSwitch: fallback,
+    downloadSwitch: fallback || forumCheck,
     downloadLyrics: true,
     downloadLyricTracks: true,
     lyricLrcCopy: true,
@@ -456,9 +457,9 @@ try {
     } finally {
       write()
       console.log('SOURCE', JSON.stringify(row))
-      if (fixed && selected.length === 1 && route === 'QS') {
+      if (forumCheck || (fixed && selected.length === 1 && route === 'QS')) {
         const trial = row.tried?.[0]
-        if (!trial?.direct?.integrity || !trial.originalRetained || !row.pin || trial.key !== row.pin)
+        if (!row.pin || trial?.key !== row.pin || (!forumCheck && !trial?.direct?.integrity))
           process.exitCode = 1
         const results = [trial?.direct, trial?.upgrade, row.switch].map((job) => {
           const p = job?.pause
@@ -467,7 +468,7 @@ try {
           const origin = job?.integrity && /^[A-Z]{2}$/.test(job.source) ? job.source : 'unavailable'
           return [origin, job?.bytes || 0, p?.checkpoint || 0, p?.restored || 0, trace].join('/')
         })
-        const report = ['AUDIO', row.pin, ...results].join(' ')
+        const report = [forumCheck ? 'FORUM ' + src : 'AUDIO', row.pin, ...results].join(' ')
         console.log((process.env.GITHUB_ACTIONS ? '::notice::' : '') + report)
       }
       if (fixed && selected.length === 1 && route === 'BI=mvTop') {

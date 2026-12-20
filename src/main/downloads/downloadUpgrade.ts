@@ -16,6 +16,7 @@ export type DownloadUpgrade = {
   // A recovery or explicit alternate request already has an independent download candidate.
   candidate?: Local
   peers?: Local[]
+  continueSearch?: boolean
   tried?: Set<string>
   used?: Local
 }
@@ -78,8 +79,17 @@ export async function improveDownload(
     // Budget lookup time, never discard an exact recording by its list position.
     const deadline = Date.now() + 8500
     try {
-      const batches = plan.peers ? [plan.peers] : alternativeBatches(reference, search, 'download')
-      for await (const batch of batches) {
+      // The first playable fallback is not necessarily the best available
+      // upgrade. An explicit upgrade can still use title-only search results.
+      async function* batches() {
+        if (plan.peers) {
+          yield plan.peers
+          if (!plan.continueSearch) return
+        }
+        yield* alternativeBatches(reference, search, 'download')
+      }
+      const checked = new Set<string>()
+      for await (const batch of batches()) {
         const candidates = batch.filter(
           (candidate) =>
             !plan.tried?.has(candidate.id) &&
@@ -91,6 +101,8 @@ export async function improveDownload(
         for (const candidate of candidates) {
           if (Date.now() >= deadline) break
           signal.throwIfAborted()
+          if (checked.has(candidate.id)) continue
+          checked.add(candidate.id)
           await check(candidate)
           if (!needsUpgrade()) break
         }

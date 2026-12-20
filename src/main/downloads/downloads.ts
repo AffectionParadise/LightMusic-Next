@@ -29,6 +29,7 @@ import { dialog, shell, type WebContents } from 'electron'
 import type { Job, Local, Prefs } from '../../shared/model'
 import { improveDownload, missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import { rankSources, sameRecording } from '../../core/match'
+import { downloadReference } from '../../services/media/downloadReference'
 import {
   acceptsJob,
   canMatchDownload,
@@ -168,14 +169,14 @@ async function transfer(
   control.throwIfAborted()
   const pending = job.checkpointBytes
   const previousSource = job.actualSource
-  if (recording.video && recording.source === 'QI') {
+  if (recording.video && (recording.source === 'QI' || recording.source === 'MG')) {
     job.restartReason = 'segments'
     job.actualSource = recording.source
     job.actualQuality = 'MP4'
   }
   if (
     recording.video &&
-    recording.source === 'QI' &&
+    (recording.source === 'QI' || recording.source === 'MG') &&
     (await saveQiMovie(
       recording,
       prefs.mvDownloadQuality,
@@ -1130,7 +1131,11 @@ export class Downloads {
               j.integrity === 'ok'
           )
         const seconds = (original && original.duration) || context?.duration
-        const reference = !t.duration && seconds && seconds > 0 ? { ...t, duration: seconds } : t
+        const known = !t.duration && seconds && seconds > 0 ? { ...t, duration: seconds } : t
+        const reference =
+          (job.matchOnly || prefs.downloadSwitch) && canMatchDownload(known)
+            ? await downloadReference(known, control.signal)
+            : known
         const preferred = context?.replacement
         const eligible =
           preferred && !preferred.path && preferred.remote && rankSources(reference, [preferred]).length > 0
@@ -1143,7 +1148,7 @@ export class Downloads {
           control.signal.throwIfAborted()
           try {
             const upgrade = sameRecording(reference, candidate)
-              ? { reference, candidate, peers, tried }
+              ? { reference, candidate, peers, tried, continueSearch: !!job.upgradeOf }
               : undefined
             await attempt(candidate, upgrade)
             return true

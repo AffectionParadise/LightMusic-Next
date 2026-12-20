@@ -155,6 +155,27 @@ it('checks the rest of a download batch after the first downloadable match is lo
   expect(vi.mocked(stream).mock.calls[0][0].source).toBe('NC')
 })
 
+it('continues a lossy fallback upgrade beyond the first batch without re-probing rejected copies', async () => {
+  const plan: DownloadUpgrade = {
+    reference: track('QQ'),
+    candidate: track('KG'),
+    peers: [track('KG'), track('KW')],
+    continueSearch: true
+  }
+  const first = audio()
+  const lossless = audio(true)
+  vi.mocked(alternativeBatches).mockImplementation(async function* () {
+    yield [track('KG'), track('KW'), { ...track('MG'), album: 'Remaster' }]
+    yield [track('NC')]
+  })
+  vi.mocked(stream).mockRejectedValueOnce(Error('HTTP 403')).mockResolvedValueOnce(lossless)
+  const selected = await improveDownload(first, plan, prefs, new AbortController().signal, () => {})
+  expect(selected).toBe(lossless)
+  expect(first.bodyUsed).toBe(true)
+  expect(plan.used?.source).toBe('NC')
+  expect(vi.mocked(stream).mock.calls.map(([t]) => t.source)).toEqual(['KW', 'NC'])
+})
+
 it('keeps checking exact recordings when the first search only returns a different release', async () => {
   const plan: DownloadUpgrade = { reference: track('QS') }
   const better = audio(true)

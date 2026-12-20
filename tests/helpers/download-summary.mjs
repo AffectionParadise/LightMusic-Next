@@ -39,6 +39,7 @@ const result = rows
   .join(' ')
 console.log(result)
 if (process.env.GITHUB_ACTIONS) {
+  console.log('::notice::FLAGS ' + result)
   const details = []
   const receipts = []
   const receipt = (job) => {
