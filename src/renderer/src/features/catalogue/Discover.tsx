@@ -6,6 +6,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from './LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
+import { isRowContent } from '../../ui/rowActions'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { localizedCount } from '../../../../shared/playCount'
 import { PlayCount } from '../tracks/PlayCount'
@@ -1996,9 +1997,8 @@ function Station({
               }}
               onClick={(e) => {
                 if (selectedTextIn(e)) return
-                const button = (e.target as Element).closest('button')
-                if (button && !(button.classList.contains('video-poster') && (e.ctrlKey || e.shiftKey)))
-                  return
+                const selectPoster = (e.ctrlKey || e.shiftKey) && (e.target as Element).closest('.video-poster')
+                if (!selectPoster && !isRowContent(e)) return
                 if (e.shiftKey)
                   selectRows(
                     ids
@@ -2017,7 +2017,7 @@ function Station({
                 }
               }}
               onDoubleClick={(e) => {
-                if (!(e.target as Element).closest('button')) play(i, true)
+                if (isRowContent(e)) play(i, true)
               }}
             >
               {!t.video ? (

@@ -1,4 +1,5 @@
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
+import { isRowContent } from '../../ui/rowActions'
 import { viewId } from '../../../../core/browseMemory'
 import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
@@ -370,7 +371,7 @@ function DownloadRow({
         openMenu({ x: b.left + 6, y: b.bottom })
       }}
       onDoubleClick={(e) => {
-        if (playable && !(e.target as Element).closest('button,label,input')) play()
+        if (playable && isRowContent(e)) play()
       }}
     >
       <Mark
@@ -381,7 +382,13 @@ function DownloadRow({
       />
       <div className="dl-track">
         {playable ? (
-          <Btn cls="dl-art" title={cn('播放下载文件', 'Play downloaded file')} click={play}>
+          <Btn
+            cls="dl-art"
+            title={cn('播放下载文件', 'Play downloaded file')}
+            click={(e) => {
+              if (e.detail < 2) play()
+            }}
+          >
             <Play fill="currentColor" />
           </Btn>
         ) : (

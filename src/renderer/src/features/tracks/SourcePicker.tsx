@@ -3,6 +3,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { X as ActionX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { isRowContent } from '../../ui/rowActions'
 import {
   Check,
   CircleAlert,
@@ -159,7 +160,6 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
           fail('')
           setLevels((prev) => ({ ...prev, [item.id]: option.tier }))
         }}
-        onDoubleClick={(e) => e.stopPropagation()}
       >
         {value === undefined && (
           <option value="" disabled hidden>
@@ -316,7 +316,9 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
                   fail('')
                 }
               }}
-              onDoubleClick={() => void apply(item.id)}
+              onDoubleClick={(e) => {
+                if (isRowContent(e)) void apply(item.id)
+              }}
             >
               <input
                 type="radio"

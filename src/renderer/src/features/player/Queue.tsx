@@ -1,4 +1,5 @@
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
+import { isRowContent } from '../../ui/rowActions'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { iconHint } from '../../ui/Tooltip'
 import {
@@ -911,12 +912,12 @@ export function QueueBoard({
                     height: size
                   }}
                   onClick={(e) => {
-                    if ((e.target as Element).closest('button,a')) return
+                    if (!isRowContent(e)) return
                     pick(key, e.shiftKey, e.ctrlKey || e.metaKey)
                     list.current?.focus({ preventScroll: true })
                   }}
                   onDoubleClick={(e) => {
-                    if (!(e.target as Element).closest('button,a')) send({ type: 'select', id: key })
+                    if (isRowContent(e)) send({ type: 'select', id: key })
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault()

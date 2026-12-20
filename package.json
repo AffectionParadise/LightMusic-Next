@@ -51,7 +51,7 @@
     "test:icons": "npm run build && node tests/e2e/action-icons.mjs",
     "test:icon-interactions": "npm run build && node tests/e2e/icon-interactions.mjs && node tests/e2e/shortcut-icons.mjs && node tests/e2e/icon-outcomes.mjs",
     "test:sound": "npm run build && node tests/e2e/sound-controls-ui.mjs && node tests/e2e/sound-scenes.mjs && node tests/e2e/viper.mjs",
-    "test:components": "npm run build && node tests/e2e/appearance.mjs --components && node tests/e2e/text-edges.mjs",
+    "test:components": "npm run build && node tests/e2e/appearance.mjs --components && node tests/e2e/text-edges.mjs && node tests/e2e/row-actions.mjs",
     "test:forms": "npm run build && node tests/e2e/appearance.mjs --forms",
     "test:settings": "npm run build && node tests/e2e/appearance.mjs --settings-ui && node tests/e2e/preferences-ui.mjs && node tests/e2e/settings-organization.mjs && node tests/e2e/storage-ui.mjs",
     "test:spectrum": "npm run build && node tests/e2e/appearance.mjs --spectrum",

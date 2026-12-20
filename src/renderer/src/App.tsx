@@ -97,7 +97,7 @@ export function Btn({
   hint?: string
   pressed?: boolean
   children: ReactNode
-  click: () => void
+  click: React.MouseEventHandler<HTMLButtonElement>
   cls?: string
   disabled?: boolean
 }) {

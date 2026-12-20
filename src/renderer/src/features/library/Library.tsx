@@ -7,6 +7,7 @@ import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
+import { isRowContent } from '../../ui/rowActions'
 import { AnnualReport } from '../annual/AnnualReport'
 import { RefreshCw as ReloadMotto } from 'lucide-react'
 import { ResourceMenu } from '../../ui/ResourceTools'
@@ -1418,10 +1419,10 @@ export function Library({
                                 }
                               }}
                               onDoubleClick={(e) => {
-                                if (!(e.target as Element).closest('button')) play(i, true)
+                                if (isRowContent(e)) play(i, true)
                               }}
                               onClick={(e) => {
-                                if ((e.target as Element).closest('button') || selectedTextIn(e)) return
+                                if (!isRowContent(e) || selectedTextIn(e)) return
                                 if (e.shiftKey)
                                   choose(
                                     tracks
