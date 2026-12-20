@@ -105,6 +105,33 @@ export function audioHandoff(
       el.load()
     }
   }
+  // A manual skip is a hard cut. Reuse only a pristine local decoder for
+  // this exact occurrence, never a fallback stream, overlap or a seek.
+  function takeLocal(key: string, id: string) {
+    const el = spare.el
+    if (
+      !prepared || prepared.key !== key || prepared.id !== id ||
+      prepared.session !== session() || prepared.failed || prepared.requested ||
+      pending || retire || decoder.busy() || el.error || !el.paused || el.seeking ||
+      el.currentTime !== 0 || el.ended ||
+      el.src !== 'light://media/' + id + '?session=next-' + prepared.session ||
+      (el.currentSrc && el.currentSrc !== el.src)
+    ) return
+    // Even before loadedmetadata the local read belongs to this exact
+    // file. Keep it in flight and let the normal play/error monitors take over.
+    decoder.reset()
+    el.onerror = null
+    prepared = undefined
+    const prior = live
+    live = spare
+    spare = prior
+    for (const [deck, level] of [[live, 1], [spare, 0]] as const) {
+      deck.volume.gain.cancelScheduledValues(ctx.currentTime)
+      deck.volume.gain.setValueAtTime(level, ctx.currentTime)
+    }
+    release()
+    return el
+  }
   function consider(mode: string, seconds: number) {
     const now = live.el,
       next = spare.el
@@ -309,6 +336,7 @@ export function audioHandoff(
       return prepared ? 'buffer' : 'unavailable'
     },
     promote,
+    takeLocal,
     finish,
     stopOverlap,
     clearPrepared,

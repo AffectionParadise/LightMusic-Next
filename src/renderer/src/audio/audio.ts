@@ -423,10 +423,19 @@ export function attachAudio(notify: (c: Clock) => void) {
     pcmSession = s.pcmSession ?? token
     allowConversion = p.transcodeFallback
     const changed = token !== session || committed !== s.handoff
+    const track = active(s)
+    const local =
+      changed && token === session + 1 && s.playing && !s.deferred && !s.error &&
+      !s.handoff && !s.actualSource && s.transitionFrom == null && s.time === 0 &&
+      p.output === 'browser' && p.transition === 'normal' && p.preload &&
+      advance?.mode === 'normal' && !advance.remote && !advance.hls &&
+      track && !track.source && !track.video && !track.missing
+        ? handoff.takeLocal(s.current, track.id)
+        : undefined
     const promoted =
       changed && s.playing && s.transitionFrom === session
         ? handoff.promote(session, s.current, p, advance?.seconds ?? p.crossfadeSeconds)
-        : undefined
+        : local
     if (changed && s.transitionFrom === session)
       engine.lastTransition = !promoted ? 'stale' : media.ended ? 'buffer' : p.transition
     if (changed && !promoted) {
@@ -448,8 +457,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const start = s.playing && (!playing || resume)
     playing = s.playing
     if (changed || start || !playing) outputEpoch++
-    const track = active(s),
-      fx = p.effectsOn ? p : sound
+    const fx = p.effectsOn ? p : sound
     const hls = track?.format === 'M3U8' || (track?.source === 'ME' && !track.video && !s.actualSource)
     isVideo = !!track?.video
     network = !!track?.source
@@ -457,8 +465,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     timeout = p.mediaTimeout * 1000
     const mixing = p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
     const upcoming = s.next && s.tracks[s.next]
-    // For ordinary playback warm one decoder. planNext defers remote media
-    // until the tail window. Only the end event may promote it.
+    // Manual skips can reuse a prepared local file. Remote media still wait
+    // for the tail window and are only promoted by the end event.
     const warm = p.transition === 'normal' && p.preload && !s.deferred && !!upcoming &&
       s.next !== track?.id && !!track && !track.video &&
       practice?.b == null && practice?.stopAt == null && !practice?.notes.speed
@@ -489,7 +497,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
     fadeDuration = track?.video || mixing ? 0 : p.fade / 1000
     if (!fadeDuration) fade.gain.cancelScheduledValues(ctx.currentTime)
-    if ((changed && !next) || !fadeDuration) fade.gain.value = fadeDuration && s.time === 0 ? 0 : 1
+    if ((changed && (!next || local)) || !fadeDuration) fade.gain.value = fadeDuration && s.time === 0 ? 0 : 1
     if (changed || !playing) {
       clearTimeout(stall)
       clearTimeout(reconnect)
@@ -497,7 +505,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       engine.waiting = false
     }
     if (changed) engine.attempt = retry = 0
-    dsp.configure(p, track, changed && !next,practice?.notes)
+    dsp.configure(p, track, changed && (!next || !!local),practice?.notes)
     localStorage.setItem('rate', String(p.autoRate ? 0 : p.rate))
     if (changed) {
       if (!next) endStream(media)
@@ -605,6 +613,13 @@ export function attachAudio(notify: (c: Clock) => void) {
     glide(ctx, low.frequency, fx.low >= 20000 ? ctx.sampleRate / 2 : Math.min(ctx.sampleRate / 2, fx.low))
     balance(fx)
     if (playing && (!next || promoted) && (changed || start) && !(changed && hls && !promoted)) void play()
+    // Start the following local read without waiting for the playing event
+    // or the 40 ms clock. Network and device handoffs keep their own timing.
+    if (
+      changed && advance?.mode === 'normal' && p.output === 'browser' &&
+      !network && !hls && !advance.remote && !advance.hls && !waitingOutput &&
+      !s.handoff && !s.actualSource
+    ) handoff.prepare(advance.key, advance.id, false, p, false)
   }
   const probeOff = api.onProbe(({ id, track }) => {
     if (!track) {
