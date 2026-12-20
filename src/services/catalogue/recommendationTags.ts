@@ -1,5 +1,6 @@
 import { isRecommendation, presetTags, type TagParams } from '../../shared/recommendations'
 import { clearPlaylistTags } from './playlistTags'
+import { clearFeedRows } from './tagResults'
 import { clearRadioGroups } from './radioGroups'
 import { sourcesFor } from '../../shared/catalogue'
 import { fetchTagFeed, type FeedName, type TagFeed } from './tagFeeds'
@@ -79,6 +80,7 @@ const cache = new Map<FeedName, Slot>()
 export const cachedTagFeeds = () => cache.size
 export function clearTagCache() {
   cache.clear()
+  clearFeedRows()
   clearRadioGroups()
   clearPlaylistTags()
 }

@@ -252,6 +252,34 @@ type RequestData = { url: URL; values: Record<string, string> }
 function matches(req: RequestData, key: string, p: string, params: TagParams) {
   const { url, values } = req
   const path = decodeURIComponent(url.pathname)
+  if (key === 'CATALOGUE_FEED') {
+    const paths: Record<string, string> = {
+      ncSongs: '/personalized/newsong',
+      ncAlbums: '/discovery/newAlbum',
+      ncDigital: '/vipmall/albumproduct/list',
+      ncPrograms: '/personalized/djprogram',
+      ncHours: '/djprogram/toplist/hours',
+      ncChart: '/program/toplist/v1',
+      ncMv: '/personalized/mv',
+      ncExclusive: '/mv/exclusive/rcmd',
+      ncHot: '/djradio/hot/v1',
+      ncRadio: '/djradio/recommend/v1',
+      ncPaid: '/djradio/toplist/pay',
+      ncGifts: '/djradio/home/paygift/list',
+      kgEffects: '/pubsongs/v1/get_sound_effect_list',
+      kgDiscovery: '/homediscoverrec/v1/client/home_discover_rec',
+      mgSquare: '/playlist-square-recommend/v1.0',
+      biPrecious: '/popular/precious',
+      hkGuess: '/Getvideolandfeed',
+      meSummer: '/dramaapi/summerdrama',
+      qiHome: '/v1/index',
+      qiShow: '/v1/album/xdpublish'
+    }
+    const period = ['meWeek', 'meMonth', 'meAll'].indexOf(p) + 1
+    if (period) return path.endsWith('/drama-reward-rank') && values.period === String(period)
+    if (p === 'qiShow' && (values.type !== 'showstart' || values.module_name !== '秀动发行')) return false
+    return !!paths[p] && path.endsWith(paths[p])
+  }
   const [a, b, c, d] = p.split(' ')
   const fields: Record<string, string> = {
     STYLE_PLAYLIST_NC: 'tagId',
@@ -430,6 +458,7 @@ it('routes every visible tag and every parameter group independently', async () 
       const one = { ...job, params: group }
       // Exercise separate directory variants even where they share a module.
       const variants: Record<string, string> = {
+        CATALOGUE_FEED: value,
         VIDEO_FA: value.startsWith(' ') ? 'live' : 'video',
         RECOMMEND_NEW_SONG_FS: value.startsWith(' ') ? 'language' : 'style',
         CAT_GAME_RADIO_DB: value.startsWith(' ') ? 'platform' : 'genre',

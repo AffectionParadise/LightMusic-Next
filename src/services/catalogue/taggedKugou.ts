@@ -5,7 +5,7 @@ import { field, obj, remoteTrack, rowsOf, clean, kugouAuthors } from '../media/r
 import { kgCatalogue, kgClient, kgSpecial } from './kgCatalogue'
 import { combineTagged, localPage, pageRows } from './tagResults'
 
-function kgMedia(t: Row, video = false) {
+export function kgMedia(t: Row, video = false) {
   const base = obj(t.base || t),
     audio = obj(t.audio_info || t)
   const hash = clean(video ? obj(t.h264).sd_hash || t.mvhash : audio.hash || audio.hash_128)

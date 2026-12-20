@@ -93,6 +93,17 @@ export async function discover(
   if (term && isRecommendation(kind)) {
     if (!supports(source, kind)) throw Error('source')
     const budget = source === 'ALL' ? AbortSignal.timeout(15000) : undefined
+    // Fixed feeds have no dependency on the tag directory or its availability.
+    const feeds = (source === 'ALL' ? sourcesFor(kind) : [source]).filter(
+      site => presetTags(site, kind)[term]?.CATALOGUE_FEED
+    )
+    if (feeds.length) {
+      const read = (site: string, task: AbortSignal) =>
+        taggedPage({ kind, term, page, signal: task, source: site }, presetTags(site, kind)[term], () =>
+          plainPage(kind, term, page, task, site)
+        )
+      return source === 'ALL' ? aggregate(kind, feeds, signal, read, budget) : read(source, signal)
+    }
     const { table, failed } = await loadTagTable(kind, source, forceTags)
     signal.throwIfAborted()
     const match = (site: string) =>

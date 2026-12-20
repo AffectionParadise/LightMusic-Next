@@ -100,7 +100,8 @@ it('resolves links via only the named adapter and never leaks parameters or read
   await expect(
     discover('programSearch', 'https://unknown.invalid/secret', 1, signal(), 'ALL')
   ).rejects.toThrow('id')
-  expect(calls).toHaveLength(2)
+  expect(calls).toHaveLength(3)
+  expect(calls[2]).toBe('https://www.missevan.com/dramaapi/getdramabysound?sound_id=832')
   expect(calls.join()).not.toContain('secret')
 })
 it('pages a public feed in both directions without persisting enclosure URLs', async () => {

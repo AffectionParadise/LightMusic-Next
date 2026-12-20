@@ -16,6 +16,7 @@ export async function media({ song, id, purpose, quality, signal }: PlaybackRequ
   const meta = obj(field(r, 'data', 'apiData', 'curVideoMeta'))
   allowed(!setFlag(meta.is_pay_column) && !setFlag(meta.is_preview))
   checkVideoAccess(meta, purpose)
+  allowed(meta.id == null || String(meta.id) === id)
   allowed(meta.vid == null || String(meta.vid) === id)
   checkLength(song, meta.duration)
   if (purpose === 'download' && !onFlag(meta.canDownload))

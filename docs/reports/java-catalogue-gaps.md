@@ -2,6 +2,59 @@
 
 2026-12-20 · [Java 3.1 源码](https://github.com/IceBearUniverse/LightMusic/blob/5f2ce0fec9e13a5bde3bfbe765e17e12b6195700/src/main/java/net/doge/app/SoftInfo.java#L10) · Next 工作区（含并行开发中的文件） · Windows、Node.js 26 · 匿名目录抽样
 
+## API 接入与复测
+
+2026-12-20 · 轻音 Next 工作区 · Windows、Node.js 26 · 未登录
+
+**原清单的 21 条可用路径和千千首页专辑模块均已接入。** 在音乐馆先选来源和栏目，再选择下表分类。首页仍用原来的默认推荐。猫耳单集从节目搜索输入 `id:声音编号`，也可粘贴原站单集链接。
+
+[逐项脚本](../../tests/live/java-feeds.mjs) 从[分类登记](../../src/shared/recommendations.ts)查找入口，调用 [discover](../../src/services/catalogue/discover.ts) 再进入详情。23 个分类、2 个缺字段的猫耳单集和 1 个独立声音全部通过目录检查。猫耳打赏榜的三个周期共用一条路径，单集反查单列。单页入口另查第二页应为空，固定榜单翻到末页，持续更新的分类抽取前两页。下表记录每页实际条数，均按资源编号检查重复。
+
+| 来源与栏目 | 分类或输入 | 实际请求 | 页数与详情核对 | 播放 / 下载抽样 |
+| --- | --- | --- | --- | --- |
+| 网易云 · 新歌 | 推荐新歌 | `personalized/newsong` | 30，内层歌曲编号回查一致 | MPEG / MPEG |
+| 网易云 · 新碟 | 最新专辑 | `discovery/newAlbum` | 12，首张 16 首 | MPEG / MPEG |
+| 网易云 · 新碟 | 数字新碟 | `vipmall/albumproduct/list` | 30 × 6 + 20，首张 2 首，用专辑编号打开 | 不可用 / 下载受限 |
+| 网易云 · 节目 | 推荐节目 | `personalized/djprogram` | 6，单集、音轨、电台编号相符 | MPEG / MPEG |
+| 网易云 · 节目 | 24 小时节目榜 | `djprogram/toplist/hours` | 30 × 3 + 10，首集回查一致 | MPEG / MPEG |
+| 网易云 · 节目 | 节目榜 | `program/toplist/v1` | 30 × 4 + 11，首集回查一致 | MPEG / MPEG |
+| 网易云 · 新 MV | 推荐 MV | `personalized/mv` | 2，首条详情有时长 | MP4 / MP4 |
+| 网易云 · 新 MV | 独家 MV | `mv/exclusive/rcmd` | 30 + 29，59 条均补出时长 | MP4 / MP4 |
+| 网易云 · 热门电台 | 热门电台 | `djradio/hot/v1` | 29 + 26，首台第一页 30 集 | MPEG / MPEG |
+| 网易云 · 热门电台 | 推荐电台 | `djradio/recommend/v1` | 10，首台第一页 30 集 | MPEG / MPEG |
+| 网易云 · 热门电台 | 付费电台榜 | `djradio/toplist/pay` | 30 × 3 + 10，首台第一页 30 集 | 未购买，均拦截 |
+| 网易云 · 热门电台 | 礼赠电台 | `djradio/home/paygift/list` | 30 + 30，首台 14 集 | 未购买，均拦截 |
+| 千千 · 新碟 | 首页专辑 | `index` 的 `album` 模块 | 8，首张 1 首 | MPEG / MPEG |
+| 千千 · 新碟 | 秀动发行 | `album/xdpublish` | 30 + 30，首张 5 首 | MPEG / MPEG |
+| 猫耳 · 热门电台 | 打赏周榜 | `reward/drama-reward-rank` 周期 1 | 30 + 20，首剧第一页 30 集 | 均受保护 |
+| 猫耳 · 热门电台 | 打赏月榜 | 同上，周期 2 | 30 + 20，首剧第一页 30 集 | 均受保护 |
+| 猫耳 · 热门电台 | 打赏总榜 | 同上，周期 3 | 30 + 20，首剧第一页 30 集 | 均受保护 |
+| 猫耳 · 热门电台 | 夏季专题 | `dramaapi/summerdrama` | 22，保留分组，首剧 14 集 | 均受保护 |
+| 猫耳 · 节目搜索 | `id:984899` | `dramaapi/getdramabysound` | 补剧名和编号，返回剧集 27826 第 3 行 | 均受保护 |
+| 猫耳 · 节目搜索 | `id:8259033` | 同上 | 补剧名，保留编号 61608，定位第 26 行 | 均受单集权限限制 |
+| 猫耳 · 节目搜索 | `id:1893398` | 同上 | 独立声音，剧名和剧集编号仍为空 | 受保护 / 下载受限 |
+| 酷狗 · 新歌 | 首页发现 | `homediscoverrec/v1/client/home_discover_rec` | 30，录音编号回查一致 | 均不可用 |
+| 酷狗 · 推荐歌单 | 音效歌单 | `pubsongs/v1/get_sound_effect_list` | 30 + 30，首个全局歌单编号可打开，曲目可翻页 | 均不可用 |
+| 咪咕 · 推荐歌单 | 歌单广场 | `pc/bmw/page-data/playlist-square-recommend/v1.0` | 30 × 4 + 3，首单第一页 30 首 | MPEG / MPEG |
+| 哔哩哔哩 · 新 MV | 入站必刷 | `x/web-interface/popular/precious` | 30 × 3 + 8，首条分 P 归属同一 BV 号 | MP4 / 下载受限 |
+| 好看视频 · 新 MV | 猜你喜欢 | `videoui/api/Getvideolandfeed` | 12，首条详情编号和时长一致 | MP4 / MP4 |
+
+**如何读媒体结果**　对每个分类的第一条记录或首个容器内的第一首、第一集，以及三条猫耳声音，用原站适配器分别发起播放和下载请求。音频用 128 kbps，视频用 480p，范围请求为前 8 KiB。播放方向 14 项、下载方向 13 项读到可识别文件头。其余记录保留拒绝、受保护或未取得地址的结果。未做整曲解码、完整下载、登录后验证、收藏重启或真实设备播放。目录检查和媒体抽样分别计数，不能把首条结果推广到整个栏目。
+
+- [网易云](../../src/services/sources/nc/feeds.ts) 数字新碟和节目榜实测忽略 `offset`，改为取前 200 条再本地分页。独家 MV 与热门电台按远端翻页标记续取，短页仍可继续。独家 MV 的零时长用同编号详情限时补齐，失败时保留原记录。[节目映射](../../src/services/sources/nc/program.ts) 遇到节目和电台均有收费标记且无购买凭据时阻止取流，内层音轨 `fee=0` 不能代替节目授权。
+- [猫耳](../../src/services/sources/me/search.ts) 只在单集信息缺失时补查，剧集与分集双编号必须匹配。补查失败保留声音，调用方取消则停止。[其他分类](../../src/services/catalogue/recommendationFeeds.ts) 保留来源编号。咪咕按 `resType=2021` 筛选，保留栏目并去重后分页。不同批次得到 123 至 125 个歌单。整批返回的榜单和歌单使用[短期内存缓存](../../src/services/catalogue/tagResults.ts)，第一页刷新，清理目录缓存时失效。
+- 酷狗另取两个分类的前五首对照，10 首的录音编号、专辑编号和文件哈希都与详情相符。首页发现这五首均未取得媒体，音效歌单第 4、5 首可读播放文件头，五首均未取得下载文件头。好看视频只接收核实过的封面路径，详情返回的 `id` 和 `vid` 若出现都必须与请求匹配。
+
+```sh
+npm test -- tests/unit/java-feeds.test.ts tests/unit/recommendation-matrix.test.ts tests/unit/spoken.test.ts
+node tests/live/java-feeds.mjs
+node tests/live/java-feeds.mjs --media
+```
+
+第二条只检查目录及详情，第三条另做媒体抽样。输出只含计数、公开样本编号和状态。下方保留迁移前的原始对照、暂缓项与复现条件。
+
+## 迁移前排查记录
+
 **第一批建议解决三件事。** 从猫耳单集找回所属剧集，补全网易云节目榜，补回千千首页专辑和秀动发行。其中猫耳已有可复现的字段缺失，网易云与千千能复用现有节目、专辑详情和分页组件。其余推荐源可独立、按需载入，避免拖慢所有人的首屏。
 
 | 本次核对 | 结果 |

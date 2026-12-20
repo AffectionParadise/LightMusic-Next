@@ -1,5 +1,6 @@
 import { parseItems } from '../../search/sourceSearch'
-import { metadata } from '../../catalogue/catalogue'
+import { dramaEpisodes } from '../../catalogue/stations'
+import { get, metadata } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
 import { body, clean, field, json, obj, remoteTrack } from '../../media/remote'
 
@@ -27,6 +28,32 @@ export async function program(id: string, signal: AbortSignal) {
     (sound.sound_id != null && String(sound.sound_id) !== id)
   )
     throw Error('schema id')
+  const existing = clean(sound.drama_id) === '0' ? '' : clean(sound.drama_id)
+  const name = clean(sound.drama_name)
+  if (!name || !existing) {
+    try {
+      const task = AbortSignal.any([signal, AbortSignal.timeout(3000)])
+      const response = await get('https://www.missevan.com/dramaapi/getdramabysound?sound_id=' + id, task)
+      const info = obj(response.info)
+      const drama = obj(info.drama)
+      const key = String(drama.id)
+      const title = typeof drama.name === 'string' ? clean(drama.name) : ''
+      if (
+        response.success === true &&
+        /^[1-9]\d{0,19}$/.test(key) &&
+        title &&
+        (!existing || existing === key) &&
+        (!name || name === title) &&
+        dramaEpisodes(info, key).some((e) => String(e.sound_id) === id && String(e.drama_id) === key)
+      ) {
+        if (!existing) sound.drama_id = key
+        if (!name) sound.drama_name = title
+      }
+    } catch {
+      // Standalone sounds may have no drama. Retain the verified sound even on malformed replies.
+    }
+    signal.throwIfAborted()
+  }
   return decode({ info: { Datas: [sound] } })
 }
 export async function search(

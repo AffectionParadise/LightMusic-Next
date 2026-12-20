@@ -76,6 +76,12 @@ export function coverUrl(source: string | undefined, art: unknown) {
   return art
 }
 export function picture(value: unknown) {
+  // Haokan encodes the image rendition in the path, not query arguments.
+  if (
+    typeof value === 'string' &&
+    /^(?:https?:)?\/\/f7\.baidu\.com\/it\/u=\d{1,12},\d{1,12}&fm=222&app=106&f=(?:JPEG|PNG)$/.test(value)
+  )
+    return value.replace(/^(?:https?:)?\/\//, 'https://')
   return providerImage(value, false)
 }
 export function avatarPicture(value: unknown) {

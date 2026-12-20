@@ -8,7 +8,8 @@ import { ncSearch } from '../../search/searchApi'
 import { withAlbum } from '../../catalogue/collectionInfo'
 import { body, credits, json, responseBytes } from '../../media/remote'
 import { combineTagged } from '../../catalogue/tagResults'
-import { recommendationParam } from '../../../shared/recommendations'
+import { presetTags, recommendationParam } from '../../../shared/recommendations'
+import { ncFeed } from './feeds'
 import { type SubPage } from '../../../shared/profiles'
 import { z } from 'zod'
 import { remoteTrack, field, rowsOf, obj, clean } from '../../providers'
@@ -81,6 +82,8 @@ function songs(result: unknown) {
   return { items: [], songs: decode({ result: { songs: list } }) }
 }
 export async function browse({ kind, term, page, signal, aggregate }: Context) {
+  const feed = presetTags('NC', kind)[term]?.CATALOGUE_FEED
+  if (feed) return ncFeed(feed, page, signal)
   // Keep the cross-provider list on its single, lightweight request.
   if (aggregate && kind === 'rank') return resource((await ncRead('toplist', signal)).list, 'rank')
   if (kind === 'artistTopId') {

@@ -4,6 +4,7 @@ import { combineTagged, localPage } from './tagResults'
 import { ncTag, qqTag, biliTag } from './taggedMusic'
 import { kgTag } from './taggedKugou'
 import { otherTag } from './taggedOther'
+import { catalogueFeed } from './recommendationFeeds'
 
 // These adapters already implement the corresponding Java parameter and pagination.
 const existing = new Set([
@@ -28,6 +29,8 @@ export async function taggedPage(
   params: TagParams,
   original: () => Promise<Results>
 ): Promise<Results> {
+  if (params.CATALOGUE_FEED)
+    return ctx.source === 'NC' ? original() : catalogueFeed(ctx, params.CATALOGUE_FEED)
   const jobs = Object.entries(params)
     .filter(([key]) => key !== 'RECOMMEND_MV_QQ_2')
     .map(async ([key, value]) => {
