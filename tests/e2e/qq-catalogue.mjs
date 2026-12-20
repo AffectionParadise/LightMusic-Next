@@ -68,10 +68,10 @@ try {
     await w.locator(selector).first().waitFor()
     if (name === '制作名单与发行资料') await w.locator('.qq-facts dt').filter({ hasText: '作词' }).waitFor()
     console.log(name, await w.locator(selector).count())
-    if (name !== '换一批歌单') await btn('Back').click()
+    if (name !== '换一批歌单') await btn('返回').click()
     await group.waitFor()
   }
-  await btn('Back').click()
+  await btn('返回').click()
   await song.waitFor()
   await menu('查看曲谱')
   await w.locator('.tool-row').first().click()
@@ -130,7 +130,7 @@ try {
   await btn('Studio albums').click()
   await w.locator('.tile').first().waitFor()
   console.log('Studio albums', await w.locator('.tile').count())
-  await btn('Back').click()
+  await btn('返回').click()
   await w.locator('.profile-tabs').waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
 } finally {

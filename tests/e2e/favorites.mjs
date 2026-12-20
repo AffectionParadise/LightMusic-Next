@@ -400,7 +400,7 @@ try {
     await w.getByText('请求超时', { exact: true }).first().waitFor()
     await button('重试').first().click()
     await w.getByText('请求超时', { exact: true }).first().waitFor({ state: 'hidden' })
-    await button('Back').first().click()
+    await button('返回').first().click()
     await w.locator('.tile>button').first().waitFor()
     await w.waitForFunction(
       () => document.activeElement.closest('[data-favorite-key]')?.dataset.favoriteKey === 'e:playlist-101'

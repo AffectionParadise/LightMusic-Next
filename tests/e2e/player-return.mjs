@@ -14,23 +14,35 @@ try {
   await w.waitForSelector('main')
   const settings = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
   await settings({ language: 'zh', reduce: true, followOS: false })
-  await w.locator('footer .open-cover').click()
+  const cover = w.locator('footer .open-cover')
+  const tip = w.locator('.control-hint:popover-open .hint-copy')
+  const check = async (control, label) => {
+    await w.mouse.move(1, 1)
+    await control.hover()
+    await tip.filter({ hasText: label }).waitFor()
+    assert.equal(await tip.textContent(), label)
+    assert.equal(await control.getAttribute('aria-label'), label)
+  }
+  await check(cover, '打开播放页')
+  await settings({ language: 'en' })
+  await check(cover, 'Now playing')
+  await settings({ language: 'zh' })
+  await cover.click()
   const back = w.locator('header .collapse')
   for (const [language, label] of [
     ['zh', '返回'],
     ['en', 'Back']
   ]) {
-    await w.mouse.move(1, 1)
     await settings({ language })
     await w.locator('header .collapse[aria-label="' + label + '"]').waitFor()
-    await back.hover()
-    const tip = w.locator('.control-hint:popover-open .hint-copy')
-    await tip.filter({ hasText: label }).waitFor()
-    assert.equal(await tip.textContent(), label)
+    if (await cover.isVisible()) await check(cover, language === 'zh' ? '收起播放页' : 'Collapse player')
+    await check(back, label)
   }
   await back.click()
   await back.waitFor({ state: 'detached' })
-  console.log('PASS localized player return hint and accessible name')
+  await settings({ language: 'zh' })
+  await check(cover, '打开播放页')
+  console.log('PASS localized cover and player return hints and accessible names')
 } finally {
   await app.close()
 }

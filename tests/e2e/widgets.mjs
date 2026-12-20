@@ -209,7 +209,7 @@ export async function testWidgets({ w, app, send, read, snap, click }) {
   assert.equal((await read()).queue.length,5)
   await click('打开完整队列')
   await $('.queue-full').waitFor()
-  await click('Now playing')
+  await click('打开播放页')
   await $('.sidecontrols').waitFor()
   await $('.sidecontrols [aria-label="播放队列"]').click()
   await queue.waitFor()

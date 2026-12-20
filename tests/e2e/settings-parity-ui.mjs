@@ -384,7 +384,7 @@ try {
     'PASS five brightness modes, three color sources, independent list motion, codec query and private diagnostic report'
   )
   await w.keyboard.press('Escape')
-  await click('Now playing')
+  await click('打开播放页')
   await send({ type: 'seek', session: (await state()).session, time: 1.3 })
   const lead = w.locator('.line.now .line-body').first()
   await lead.locator('.word ruby rt').first().waitFor()

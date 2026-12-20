@@ -6,10 +6,10 @@ import { sourceName } from '../../../../shared/catalogue'
 import type { MissingPages } from '../../../../core/appendPage'
 import { sourceIcon } from '../tracks/TrackBadges'
 
-export function ResultBack({ back, en, label }: { back: () => void; en: boolean; label?: string }) {
+export function ResultBack({ back, en }: { back: () => void; en: boolean }) {
   const title = en ? 'Back' : '返回'
   return (
-    <button type="button" className="btn result-back" data-tip={title} aria-label={label ?? title}
+    <button type="button" className="btn result-back" data-tip={title} aria-label={title}
       aria-keyshortcuts="Alt+ArrowLeft" onClick={back}>
       <ArrowLeft aria-hidden="true" />
     </button>

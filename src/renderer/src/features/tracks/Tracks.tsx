@@ -8,6 +8,7 @@ const identity = (v: Option, i: number) =>
   [v.language || v.lang || '', v.label || v.name || String(i)].join('|').slice(0, 150)
 
 export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
+  const en = s.prefs.language === 'en'
   const [, redraw] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => redraw((n) => n + 1), 1200)
@@ -55,13 +56,13 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
     <>
       {h && h.levels.length > 1 && (
         <select
-          aria-label="Resolution"
+          aria-label={en ? 'Resolution' : '分辨率'}
           value={h.manualLevel}
           onChange={(e) => {
             h.nextLevel = +e.target.value
           }}
         >
-          <option value={-1}>Auto</option>
+          <option value={-1}>{en ? 'Auto' : '自动'}</option>
           {h.levels.map((v, i) => (
             <option key={i} value={i}>
               {v.height}p
@@ -71,7 +72,7 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
       )}
       {h && h.audioTracks.length > 1 ? (
         <select
-          aria-label="Audio"
+          aria-label={en ? 'Audio' : '音轨'}
           value={h.audioTrack}
           onChange={(e) => {
             h.audioTrack = +e.target.value
@@ -87,7 +88,7 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
       ) : (
         audio.length > 1 && (
           <select
-            aria-label="Audio"
+            aria-label={en ? 'Audio' : '音轨'}
             value={audio.findIndex((t) => t.enabled)}
             onChange={(e) => {
               save('audioLanguage', audio, +e.target.value)
@@ -106,7 +107,7 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
       )}
       {h && h.subtitleTracks.length ? (
         <select
-          aria-label="Embedded subtitles"
+          aria-label={en ? 'Embedded subtitles' : '内嵌字幕'}
           value={h.subtitleTrack}
           onChange={(e) => {
             h.subtitleTrack = +e.target.value
@@ -123,7 +124,7 @@ export function Tracks({ s, send }: Pick<Shared, 's' | 'send'>) {
       ) : (
         subs.length > 0 && (
           <select
-            aria-label="Embedded subtitles"
+            aria-label={en ? 'Embedded subtitles' : '内嵌字幕'}
             value={subs.findIndex((t) => t.mode === 'showing')}
             onChange={(e) => {
               save('captionLanguage', subs, +e.target.value)

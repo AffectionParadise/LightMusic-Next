@@ -127,7 +127,7 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
   assert.match(await seek.getAttribute('aria-description'), /Chorus 00:14/)
   assert.doesNotMatch(await seek.getAttribute('aria-description'), /preview/i)
   await set({ language: 'zh', appearanceMode: 'dark' })
-  await click('Now playing')
+  await click('打开播放页')
   await w.locator('footer[data-mode="sidebar"]:not([data-moving])').waitFor()
   await inspect(w, 'sections-sidebar')
   await set({ immersiveCover: true })

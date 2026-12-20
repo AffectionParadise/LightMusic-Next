@@ -568,7 +568,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   const mini = await opened
   mini.setDefaultTimeout(6500)
   await mini.getByRole('button', { name: '音量', exact: true }).click()
-  await mini.getByLabel('Mini volume').fill('0.38')
+  await mini.getByLabel('迷你播放器音量').fill('0.38')
   await w.waitForFunction(async () => (await window.light.initial()).prefs.volume === 0.38)
   await verifyRails('.progress input:visible', true, mini)
   await verifyRails('.grow input[type=range]', true, mini)
@@ -581,7 +581,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await level.press('Escape')
   assert.equal(await readout.textContent(), '38%')
   await mini.mouse.move(12, 15)
-  await mini.getByLabel('Mini volume').blur()
+  await mini.getByLabel('迷你播放器音量').blur()
   await shot('mini', mini)
   await send({ type: 'mini' })
   console.log('PASS switches, range alignment, theme, popup keys and grouped search at scale', scale)

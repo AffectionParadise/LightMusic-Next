@@ -119,7 +119,7 @@ try {
   assert.equal(await w.getByText('潮汐 1', { exact: true }).count(), 2)
   await w.locator('[data-tip="查看歌手"]').click()
   await see('海风里的歌')
-  await btn('Back').click()
+  await btn('返回').click()
   await see('潮汐 31')
   assert.equal(await scroll.locator('.resource-song').count(), 32)
   await w.locator('.playlist-save[aria-pressed=true]').click()

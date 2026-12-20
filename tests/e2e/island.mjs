@@ -28,7 +28,7 @@ async function testWindowsPlayer(card, strip, read, snap) {
     )
     assert.equal(await action(card, 'like').count(), 0)
     assert.equal(await action(card, 'mute').count(), 0)
-    assert.equal(await card.getByRole('slider', { name: 'Progress' }).isDisabled(), true)
+    assert.equal(await card.getByRole('slider', { name: '播放进度' }).isDisabled(), true)
     await action(card, 'source').click()
     assert.equal(await action(card, 'online').getAttribute('aria-pressed'), 'false')
     await snap('island-sources', card)
@@ -47,7 +47,7 @@ async function testWindowsPlayer(card, strip, read, snap) {
       await card.locator('.island-cover strong', { hasText: title }).waitFor()
       await strip.getByText(line, { exact: true }).waitFor()
       await card.waitForFunction(
-        (t) => Number(document.querySelector('input[aria-label="Progress"]').value) === t,
+        (t) => Number(document.querySelector('input[aria-label="播放进度"]').value) === t,
         seconds
       )
       const src =
@@ -76,7 +76,7 @@ async function testWindowsPlayer(card, strip, read, snap) {
       if (pressed === 'Next') {
         player.stdin.write('second\n')
         await card.locator('.island-cover strong', { hasText: '云上车站' }).waitFor()
-        assert.equal(await card.getByRole('slider', { name: 'Progress' }).inputValue(), '0')
+        assert.equal(await card.getByRole('slider', { name: '播放进度' }).inputValue(), '0')
         assert.equal(
           await card.locator('.island-cover img').evaluate((img) => img.src.startsWith('data:image/jpeg')),
           false
@@ -92,7 +92,7 @@ async function testWindowsPlayer(card, strip, read, snap) {
       }
     }
     player.stdin.write('enable-seek\n')
-    await card.locator('input[aria-label="Progress"]:enabled').waitFor()
+    await card.locator('input[aria-label="播放进度"]:enabled').waitFor()
     const [position] = await Promise.all([
       button(),
       card.getByRole('button', { name: '我们在此刻相遇' }).click()
@@ -108,7 +108,7 @@ async function testWindowsPlayer(card, strip, read, snap) {
     await strip.getByText('顺着微光一直向前', { exact: true }).waitFor()
     player.stdin.write('paused\n')
     await card.getByRole('button', { name: '播放', exact: true }).waitFor()
-    const positionBar = card.getByRole('slider', { name: 'Progress' })
+    const positionBar = card.getByRole('slider', { name: '播放进度' })
     assert.equal(await positionBar.inputValue(), '23')
     await card.waitForTimeout(1050)
     assert.equal(await positionBar.inputValue(), '23')
@@ -284,7 +284,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   }
   await card.getByRole('button', { name: '顺着微光一直向前' }).click()
   await w.waitForFunction(async () => (await window.light.initial()).time === 22)
-  const rail = card.getByRole('slider', { name: 'Progress' })
+  const rail = card.getByRole('slider', { name: '播放进度' })
   await rail.press('ArrowLeft')
   await w.waitForFunction(async () => (await window.light.initial()).time < 22)
   const b = await rail.boundingBox()

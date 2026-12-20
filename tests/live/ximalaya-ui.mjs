@@ -112,8 +112,8 @@ try {
     }
     await card.locator('.island-cover strong').filter({ hasText: t.title }).waitFor()
     const live = t.resourceId.startsWith('fm_')
-    await card.locator(live ? '.xm-progress' : 'input[aria-label="Progress"]').waitFor()
-    assert.equal(await card.locator(live ? 'input[aria-label="Progress"]' : '.xm-progress').count(), 0)
+    await card.locator(live ? '.xm-progress' : 'input[aria-label="播放进度"]').waitFor()
+    assert.equal(await card.locator(live ? 'input[aria-label="播放进度"]' : '.xm-progress').count(), 0)
     if (live)
       assert.equal(await card.locator('.xm-progress span').textContent(), running ? '正在直播' : '已暂停')
     const state = await read()

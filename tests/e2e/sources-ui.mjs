@@ -55,7 +55,7 @@ try {
     let decoded = false
     for (let i = 0; i < 3; i++) {
       const state = await read()
-      await list.nth(i).locator('[data-tip="Play"]').click()
+      await list.nth(i).locator('[data-tip="播放"]').click()
       try {
         await w.waitForFunction(
           async (prev) => {

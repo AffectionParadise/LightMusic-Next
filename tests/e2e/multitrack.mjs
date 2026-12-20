@@ -135,8 +135,8 @@ try {
     )
   }
   await peak(440)
-  const audio = w.getByLabel('Audio', { exact: true })
-  const subtitles = w.getByLabel('Embedded subtitles', { exact: true })
+  const audio = w.getByLabel('音轨', { exact: true })
+  const subtitles = w.getByLabel('内嵌字幕', { exact: true })
   await audio.waitFor()
   await send('toggle')
   await w.waitForFunction(() => document.querySelector('video')?.paused)

@@ -23,7 +23,7 @@ try {
     await w.locator('.resource-song').first().waitFor()
     let decoded = false
     for (let i = 0; i < 3; i++) {
-      await w.locator('.resource-song').nth(i).locator('[data-tip="Play"]').click()
+      await w.locator('.resource-song').nth(i).locator('[data-tip="播放"]').click()
       try {
         await w.waitForFunction(
           () =>

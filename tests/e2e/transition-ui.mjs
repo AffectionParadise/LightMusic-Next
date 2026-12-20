@@ -123,7 +123,7 @@ try {
     format: startup.lyricFormat,
     lines: startup.lines.length
   })
-  await w.getByRole('button', { name: 'Now playing', exact: true }).click()
+  await w.getByRole('button', { name: '打开播放页', exact: true }).click()
   await w.locator('.lyric-scroll .line-body').filter({ hasText: startup.lines[0].text }).first().waitFor()
   if (online) {
     assert.equal(startup.deferred, true)

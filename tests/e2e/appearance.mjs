@@ -355,7 +355,7 @@ try {
       ...others
     ]
     await send({ type: 'play', ids, index: 5 })
-    await click('Now playing')
+    await click('打开播放页')
     await click('选歌')
     const wall = w.getByRole('listbox', { name: '按封面选歌' })
     await wall.locator('.wall-tile[aria-selected=true] img').waitFor()

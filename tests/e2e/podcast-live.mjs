@@ -312,7 +312,7 @@ try {
           console.log('PASS audio clock resumed after a stalled device response')
         }
         await w.waitForFunction(
-          () => Number(document.querySelector('.progress input[aria-label="Progress"]')?.value) > 0.5
+          () => Number(document.querySelector('.progress input[aria-label="播放进度"]')?.value) > 0.5
         )
         if (repeat > 1) console.log('start', n, running.session, start)
       }

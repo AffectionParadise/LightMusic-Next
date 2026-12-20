@@ -342,12 +342,7 @@ export function Options({
           <div className="row">
             <h2>{title[kind]}</h2>
             <div className="grow" />
-            <Btn
-              title={
-                ['guide', 'info', 'sourceChoice', 'theme'].includes(kind) ? cn('关闭', 'Close') : 'Close'
-              }
-              click={close}
-            >
+            <Btn title={cn('关闭', 'Close')} click={close}>
               <Icon name="close" />
             </Btn>
           </div>

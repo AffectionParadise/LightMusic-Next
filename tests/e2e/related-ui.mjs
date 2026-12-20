@@ -94,7 +94,7 @@ try {
   )
   const see = (name) => w.getByText(name, { exact: true }).first().waitFor()
   const tab = (name) => w.locator('.profile-tabs').getByText(name, { exact: true }).click()
-  const back = () => w.getByRole('button', { name: 'Back', exact: true }).click()
+  const back = () => w.getByRole('button', { name: '返回', exact: true }).click()
   await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
   await w.getByLabel('搜索类型', { exact: true }).selectOption('playlistId')
   const q = w.getByLabel('输入歌单 ID', { exact: true })

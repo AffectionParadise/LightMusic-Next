@@ -664,7 +664,7 @@ export function App() {
         max={1}
         step={0.01}
         value={p[volumeKey]}
-        aria-label={onGuideTrack ? cn('音量', 'Volume') : 'Volume'}
+        aria-label={cn('音量', 'Volume')}
         aria-valuetext={Math.round(100 * p[volumeKey]) + '%'}
         onKeyDown={(e) => {
           e.stopPropagation()
@@ -1241,7 +1241,11 @@ export function App() {
         >
           <div className="dock-card">
             <div className="openSong">
-              <button className="open-cover" aria-label={onGuideTrack ? cn('打开播放页', 'Now playing') : 'Now playing'} onClick={() => guidePlayer ? readLyrics() : expand(!full)}>
+              <button
+                className="open-cover"
+                {...iconHint(full ? cn('收起播放页', 'Collapse player') : cn('打开播放页', 'Now playing'))}
+                onClick={() => guidePlayer ? readLyrics() : expand(!full)}
+              >
                 {cover}
               </button>
               {info()}

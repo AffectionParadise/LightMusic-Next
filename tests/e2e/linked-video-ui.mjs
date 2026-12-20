@@ -109,7 +109,7 @@ try {
   )
   const see = (name) => w.getByText(name, { exact: true }).first().waitFor()
   const tab = (name) => w.locator('.profile-tabs').getByText(name, { exact: true }).click()
-  const back = () => w.getByRole('button', { name: 'Back', exact: true }).click()
+  const back = () => w.getByRole('button', { name: '返回', exact: true }).click()
   await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
   await w.getByLabel('搜索音源', { exact: true }).selectOption('NC')
   const query = w.getByLabel('搜索在线歌曲', { exact: true })
@@ -198,7 +198,7 @@ try {
   assert.equal((await read()).session, session)
   assert(await w.evaluate(() => window.light.send({ type: 'playMv', id: 'unlisted-video' })))
   assert.equal((await read()).session, session)
-  const quality = w.getByRole('group', { name: 'MV quality' })
+  const quality = w.getByRole('group', { name: 'MV 画质' })
   assert.deepEqual(await quality.getByRole('button').allTextContents(),
     ['240p', '360p', '480p', '720p', '1080p', '2K', '4K'])
   assert.equal(await quality.locator('[aria-pressed=true]').count(), 1)

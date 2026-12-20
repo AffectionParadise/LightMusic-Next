@@ -78,7 +78,7 @@ try {
   console.log('new', ids)
   let audible = false
   for (let i = 0; i < Math.min(3, ids); i++) {
-    await w.locator('.resource-song').nth(i).locator('[data-tip="Play"]').click()
+    await w.locator('.resource-song').nth(i).locator('[data-tip="播放"]').click()
     try {
       await w.waitForFunction(
         () =>
@@ -98,7 +98,7 @@ try {
   const before = await w.evaluate(() => window.light.initial())
   await click('新 MV')
   await w.waitForFunction(() => document.querySelector('.discoveryTitle strong')?.textContent === '新 MV')
-  await w.locator('.resource-song').first().locator('[data-tip="Play"]').click()
+  await w.locator('.resource-song').first().locator('[data-tip="播放"]').click()
   await w.waitForFunction(
     () =>
       document.querySelector('video')?.videoWidth > 0 && document.querySelector('video')?.currentTime > 0.3,
@@ -120,7 +120,7 @@ try {
     await window.light.send({ type: 'seek', session: s.session, time: 3 })
   })
   await w.waitForFunction(() => Math.abs(document.querySelector('video')?.currentTime - 3) < 0.2)
-  await w.getByLabel('MV quality').getByText('480p').click()
+  await w.getByLabel('MV 画质').getByText('480p').click()
   await w.waitForFunction(
     () => {
       const v = document.querySelector('video')

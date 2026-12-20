@@ -297,7 +297,7 @@ export function Video({
                 data-tip={cn('画质上限', 'Resolution limit') + ' · ' + settingHelp('mvQuality', en)}
               >
                 <Segments
-                  label="MV quality"
+                  label={cn('MV 画质', 'MV quality')}
                   items={videoLimits.map((v) => (v === 2160 ? '4K' : v === 1440 ? '2K' : v + 'p'))}
                   value={videoLimits.indexOf(p.mvQuality)}
                   change={(index) => set({ mvQuality: videoLimits[index] })}

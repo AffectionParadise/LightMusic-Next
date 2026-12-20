@@ -110,7 +110,7 @@ try {
   await send({ type: 'settings', patch: { language: 'zh' } })
   const comments = w.getByRole('dialog', { name: '评论' })
   for (const area of ['.dock-card', '.album-meta']) {
-    if (area === '.album-meta') await w.getByRole('button', { name: 'Now playing' }).click()
+    if (area === '.album-meta') await w.getByRole('button', { name: '打开播放页' }).click()
     await w.locator(area + ' .track-more').click()
     await w.locator('.popup-menu .track-comments').getByText('999+', { exact: true }).waitFor()
     await w.locator('.popup-menu .track-comments').click()

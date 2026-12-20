@@ -196,7 +196,7 @@ function SeekProgress({
         <input
           ref={input}
           type="range"
-          aria-label="Progress"
+          aria-label={en ? 'Progress' : '播放进度'}
           disabled={!total || readOnly}
           aria-description={description}
           aria-valuetext={timestamp(shown) + (currentPart ? ' · ' + sectionLabel(currentPart, en) : '')}

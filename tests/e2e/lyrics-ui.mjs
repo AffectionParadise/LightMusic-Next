@@ -22,7 +22,7 @@ export async function testLyrics({ w, send, read, snap, click }) {
     await send({ type: 'seek', time, session })
     await at(time)
   }
-  await click('Now playing')
+  await click('打开播放页')
   await click('暂停')
   await settings({ follow: 1 })
   await seek(10.7)

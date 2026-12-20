@@ -99,7 +99,7 @@ try {
   await send({ type: 'settings', patch: { reduce: true, showSheetButton: true } })
   await send({ type: 'play', ids: ['tone'] })
   await send({ type: 'toggle' })
-  const show = () => w.getByRole('button', { name: 'Now playing' }).click()
+  const show = () => w.getByRole('button', { name: '打开播放页' }).click()
   await show()
   for (const visible of [true, false]) {
     await send({ type: 'settings', patch: { showSheetButton: visible } })

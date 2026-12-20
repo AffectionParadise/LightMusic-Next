@@ -144,7 +144,7 @@ try {
     await w.keyboard.press('Escape')
     await $('.album-meta').locator('[data-tip*='+JSON.stringify(title)+']').click()
     await $('.player-credit-page .resource-song').first().waitFor()
-    await $('.player-credit-page').getByRole('button', { name: 'Back', exact: true }).click()
+    await $('.player-credit-page').getByRole('button', { name: '返回', exact: true }).click()
     await input.waitFor()
     assert.equal(await kind.inputValue(), 'lyricSearch')
     assert.equal(await source.inputValue(), 'QQ')

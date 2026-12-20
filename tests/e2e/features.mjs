@@ -398,7 +398,7 @@ try {
     separateVideoVolume: previous.separateVideoVolume
   }
   await send({ type: 'settings', patch: { volume: 0.35, videoVolume: 0.65, separateVideoVolume: true } })
-  await w.waitForFunction(() => document.querySelector('input[aria-label="Volume"]')?.value === '0.65')
+  await w.waitForFunction(() => document.querySelector('input[aria-label="音量"]')?.value === '0.65')
   await w.keyboard.press('Control+ArrowUp')
   await w.waitForFunction(
     async () => Math.abs((await window.light.initial()).prefs.videoVolume - 0.7) < 0.001
@@ -408,7 +408,7 @@ try {
   const shared = await read()
   assert.equal(shared.prefs.separateVideoVolume, false)
   assert.ok(Math.abs(shared.prefs.videoVolume - 0.7) < 0.001, 'unexpected independent level ' + shared.prefs.videoVolume + ' after volume link')
-  await w.waitForFunction(() => document.querySelector('input[aria-label="Volume"]')?.value === '0.35')
+  await w.waitForFunction(() => document.querySelector('input[aria-label="音量"]')?.value === '0.35')
   await w.keyboard.press('Control+ArrowDown')
   await w.waitForFunction(async () => Math.abs((await window.light.initial()).prefs.volume - 0.3) < 0.001)
   const afterVolume = (await read()).prefs.videoVolume

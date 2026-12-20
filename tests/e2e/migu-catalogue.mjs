@@ -58,7 +58,7 @@ try {
     await w.locator('.resource-song').first().waitFor()
     assert((await w.locator('.playlist-name h2').first().innerText()).trim())
   }
-  const back = () => w.getByRole('button', { name: 'Back', exact: true }).first().click()
+  const back = () => w.getByRole('button', { name: '返回', exact: true }).first().click()
   await w.emulateMedia({ reducedMotion: 'reduce' })
   await nav('搜索')
   await picker('搜索音源')

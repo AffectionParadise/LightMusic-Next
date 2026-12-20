@@ -84,7 +84,7 @@ try {
   const paused = await state()
   await w.waitForTimeout(1100)
   assert.ok(Math.abs((await state()).bar - paused.bar) < 0.1)
-  const rail = bar.getByRole('slider', { name: 'Progress' })
+  const rail = bar.getByRole('slider', { name: '播放进度' })
   const point = await rail.evaluate((el) => {
     const knob = parseFloat(getComputedStyle(el).getPropertyValue('--knob'))
     return { x: knob / 2 + ((el.clientWidth - knob) * 42) / Number(el.max), y: el.clientHeight / 2 }

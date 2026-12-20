@@ -975,7 +975,7 @@ function Discord({ m }: { m: Model }) {
           <span>{tr('应用 ID', 'Application ID')}</span>
           <input
             inputMode="numeric"
-            aria-label="Discord Application ID"
+            aria-label={tr('Discord 应用 ID', 'Discord Application ID')}
             maxLength={24}
             value={editing ? id : c.appId}
             onChange={(e) => {

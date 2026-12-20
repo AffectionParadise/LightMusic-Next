@@ -1377,7 +1377,7 @@ function Station({
       <div
         className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
       >
-        {detail && <ResultBack back={pop} en={en} label="Back" />}
+        {detail && <ResultBack back={pop} en={en} />}
         <Reveal mode="inline" className="catalogue-busy">{!result?.detailCard && loading && (!result?.ended || entityPage) && <LoaderCircle aria-hidden="true" size={16} />}</Reveal>
         {result?.ended && !entityPage ? (
           <LookupSummary term={result.term} kind={result.kind} source={result.source}
@@ -2132,7 +2132,7 @@ function Station({
                 <>
                 <button
                   className="video-poster"
-                  data-tip={playable(t.id) ? 'Play' : cn('在来源网站打开', 'Open source page')}
+                  data-tip={playable(t.id) ? cn('播放', 'Play') : cn('在来源网站打开', 'Open source page')}
                   aria-label={
                     (playable(t.id) ? cn('播放', 'Play') : cn('在来源网站打开', 'Open source page')) +
                     ' · ' +

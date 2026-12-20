@@ -254,7 +254,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   }
   assert.equal((await read()).prefs.immersiveCover, false)
   await w.emulateMedia({ reducedMotion: 'no-preference' })
-  await click('Now playing')
+  await click('打开播放页')
   await checkArrowMask()
   await w.locator('.album-meta .track-more').click()
   assert.equal(await option.getAttribute('aria-checked'), 'false')
