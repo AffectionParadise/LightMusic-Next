@@ -27,7 +27,8 @@ export default {
   lyrics,
   media,
   browse,
-  page(_t, id) {
-    return 'https://music.migu.cn/v3/music/song/' + id
+  page(t, id) {
+    // The web song page takes an audio copyright ID, never an MV content ID.
+    return t.video ? '' : 'https://music.migu.cn/v3/music/song/' + id
   }
 } satisfies SourceAdapter

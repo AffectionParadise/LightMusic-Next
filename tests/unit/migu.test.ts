@@ -4,6 +4,8 @@ import { artistInfo } from '../../src/services/catalogue/artistInfo'
 import { discover } from '../../src/services/catalogue/discover'
 import { completeMiguTrack, miguTrack } from '../../src/services/sources/mg/songs'
 import mg from '../../src/services/sources/mg'
+import { artistInput, artistLink } from '../../src/shared/artist'
+import { playlistInput, playlistLink } from '../../src/shared/playlist'
 import { pageable } from '../../src/shared/catalogue'
 
 const signal = () => new AbortController().signal
@@ -48,6 +50,27 @@ it('repairs absent song and playlist images by exact ID with a bounded request c
   const playlists = await discover('playlist', '精选', 1, signal(), 'MG')
   expect(playlists.items[0].image).toBe(origin + cover)
   expect(urls).toHaveLength(7)
+})
+it('round-trips public v5 links and keeps old links without mixing resource types', () => {
+  const artist = { source: 'MG', id: '112' }
+  const list = { source: 'MG', id: '225068708' }
+  const root = 'https://music.migu.cn/'
+  const base = root + 'v5/#/'
+  expect(artistLink('MG', artist.id)).toBe(base + 'singerDetail?id=112')
+  expect(artistInput(artistLink('MG', artist.id)!, 'NC')).toEqual(artist)
+  expect(artistInput(base + 'singerDetail?singerId=112', 'NC')).toEqual(artist)
+  expect(artistInput(root + 'v3/music/artist/112/song', 'NC')).toEqual(artist)
+  expect(artistInput(base + 'singerDetail?id=112&singerId=113', 'NC')).toBeUndefined()
+  expect(playlistInput(playlistLink('MG', list.id)!, 'NC')).toEqual(list)
+  expect(playlistInput(root + 'v3/music/playlist/225068708', 'NC')).toEqual(list)
+  for (const path of [
+    '/evil.example/playlist?playlistId=1',
+    'playlist?playlistId=1&playlistId=2',
+    'playlist?playlistId=1&playlistType=radio'
+  ])
+    expect(playlistInput(base + path, 'MG')).toBeUndefined()
+  const [song] = miguTrack({ copyrightId: 'abc', songName: '歌曲' })
+  expect(mg.page({ ...song, video: true }, '600906000000423829')).toBe('')
 })
 it('uses trusted relative images and selects each singer by ID', async () => {
   expect(miguCover(cover)).toBe(origin + cover)

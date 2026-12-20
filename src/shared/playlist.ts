@@ -52,7 +52,7 @@ export function playlistLink(source: string, id: string): string | undefined {
     case 'FS':
       return 'https://5sing.kugou.com/' + id.replace('_', '/dj/') + '.html'
     case 'MG':
-      return 'https://music.migu.cn/v3/music/playlist/' + id
+      return 'https://music.migu.cn/v5/#/playlist?playlistId=' + id + '&playlistType=ordinary'
   }
 }
 export function playlistInput(text: string, source: string) {
@@ -101,6 +101,13 @@ export function playlistInput(text: string, source: string) {
   } else if (host === 'music.migu.cn') {
     site = 'MG'
     id = path.match(/^\/v3\/music\/playlist\/(\d+)$/)?.[1]
+    if (path === '/v5' && url.hash.startsWith('#/')) {
+      const route = URL.parse(url.hash.slice(1), url.origin)
+      if (!route || route.origin !== url.origin || route.pathname !== '/playlist') return
+      const ids = route.searchParams.getAll('playlistId')
+      const types = route.searchParams.getAll('playlistType')
+      if (ids.length === 1 && types.every(type => type === 'ordinary')) id = ids[0]
+    }
   } else if (host === 'music.91q.com') {
     site = 'QI'
     id = path.match(/^\/(?:songlist|tracklist)\/([\w-]+)$/)?.[1]
