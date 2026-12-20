@@ -1,4 +1,4 @@
-// Exercise the song import pipeline. Video subtitle options are deliberately not applied.
+// Exercise direct song import first. Report assisted timings separately.
 import { createServer } from 'vite'
 import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -33,14 +33,16 @@ try {
   const { songFileExtensions, readLyrics, sidecar } = await dev.ssrLoadModule(
     '/src/services/lyrics/localLyrics.ts'
   )
-  const { readableLyrics, sidecarExtensions, lyricFormats } =
+  const { readableLyrics, songExtensions, legacyLyric, lyricFormats } =
     await dev.ssrLoadModule('/src/shared/lyricFiles.ts')
   const { parseLyric } = await dev.ssrLoadModule('/src/core/lyrics.ts')
   const { sourceLyrics } = await dev.ssrLoadModule('/src/services/lyrics/sourceLyrics.ts')
   const { available } = await dev.ssrLoadModule('/src/services/lyrics/captionEngine.ts')
   const { resolveLyrics } = await dev.ssrLoadModule('/src/services/lyrics/songLyrics.ts')
-  const { embeddedLyrics } = await dev.ssrLoadModule('/src/services/lyrics/embeddedLyrics.ts')
+  const { fileLyrics } = await dev.ssrLoadModule('/src/services/lyrics/embeddedLyrics.ts')
   const manual = unique([...songFileExtensions, ...readableLyrics])
+  const candidates = unique([...songExtensions, legacyLyric, 'amll.json', 'amll.ttml'])
+  const checkResults = process.argv.includes('--check')
   function lines(data) {
     return parseLyric(data.lyric, data.translation, data.roman, data.voices, data.kana).filter(
       (l) => !l.kind
@@ -53,10 +55,11 @@ try {
     const { written, missing: absent } = JSON.parse(readFileSync(join(root, 'index.json'), 'utf8'))
     const groups = new Map()
     let index = 0
-    async function check(file) {
+    const assisted = new Map()
+    async function check(file, options) {
       if (basename(file) !== file || !/^[^:/\\]+[.]\w+$/.test(file)) throw Error('Invalid fixture name')
       if (!manual.includes(extname(file).slice(1))) return '无入口'
-      const data = await readLyrics(join(root, file)).catch((error) => {
+      const data = await readLyrics(join(root, file), undefined, options).catch((error) => {
         if (error.code) throw error
       })
       if (!data) return refused
@@ -78,10 +81,25 @@ try {
     await Promise.all(
       Array.from({ length: 3 }, async () => {
         while (index < written.length) {
-          const { file } = written[index++]
+          const { name, file } = written[index++]
           const result = await check(file)
           if (!groups.has(result)) groups.set(result, [])
           groups.get(result).push(file)
+          if (result !== ok) {
+            // Same explicit import settings as the separate video corpus test.
+            const frames = ['UnknownSubtitle70', 'UtxFrames'].includes(name) || file.endsWith('.pjs')
+            const fromEnd = name.startsWith('F4')
+            const second = await check(
+              file,
+              frames
+                ? { fps: file.endsWith('.pjs') ? 25 : 24, pjsFrames: true }
+                : { holdSeconds: 2.5, anchorEnd: fromEnd }
+            )
+            const mode =
+              second !== ok ? '仍有差异' : frames ? '指定帧率' : fromEnd ? '按尾补时' : '按首补时'
+            if (!assisted.has(mode)) assisted.set(mode, [])
+            assisted.get(mode).push(file)
+          }
         }
       })
     )
@@ -94,6 +112,23 @@ try {
     for (const [key, list] of [...groups].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
       emit('### ' + key + ' · ' + list.length, '', list.sort().map(tick).join('、'), '')
     }
+    emit(
+      '## 指定导入参数后重试',
+      '',
+      '仅重试上面的差异项。按已知样本设置 24 或 25 fps 帧计数，或 2.5 秒固定时长，单列结果，不计入直接通过数。',
+      ''
+    )
+    for (const [key, list] of [...assisted].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
+      emit('### ' + key + ' · ' + list.length, '', list.sort().map(tick).join('、'), '')
+    }
+    if (
+      checkResults &&
+      (written.length < 349 ||
+        (groups.get(ok)?.length ?? 0) < 295 ||
+        assisted.has('仍有差异') ||
+        [...assisted.values()].flat().length + (groups.get(ok)?.length ?? 0) !== written.length)
+    )
+      process.exitCode = 1
     emit('### 通用生成器未提供样本 · ' + absent.length, '', absent.sort().map(tick).join('、'), '')
     emit('另有广播样本，独立核对两句正文，未计入上面的五句对照。', '')
     for (const file of [
@@ -104,6 +139,13 @@ try {
       'ScenaristClosedCaptionsDropFrame.scc'
     ]) {
       const data = await readLyrics(join(root, 'broadcast', file))
+      if (
+        checkResults &&
+        lines(data)
+          .map((r) => r.text)
+          .join(' ') !== 'Sky Water'
+      )
+        process.exitCode = 1
       emit(
         '- ' +
           tick(file) +
@@ -199,7 +241,7 @@ try {
     '打开文件可选 ' +
       manual.length +
       ' 种后缀，同名候选列表 ' +
-      songFileExtensions.length +
+      candidates.length +
       ' 种，下载允许 ' +
       lyricFormats.length +
       ' 种。字幕扩展引擎' +
@@ -207,15 +249,10 @@ try {
     '',
     '仅在手动列表内的后缀有 ' +
       manual
-        .filter((x) => !songFileExtensions.includes(x))
+        .filter((x) => !candidates.includes(x))
         .map(tick)
         .join('、') +
-      '。播放候选有而曲库扫描标记未覆盖的后缀有 ' +
-      songFileExtensions
-        .filter((x) => !sidecarExtensions.includes(x))
-        .map(tick)
-        .join('、') +
-      '。',
+      '。复合后缀也计入同名候选。',
     ''
   )
   const totals = [[], [], []]
@@ -261,7 +298,7 @@ try {
     emit(
       '## 音频标签',
       '',
-      '使用最小媒体样本，通过 music-metadata、embeddedLyrics 和关闭联网的 resolveLyrics。标签列为 common.lyrics 条目数。',
+      '使用最小媒体样本，通过 music-metadata、扫描器 fileLyrics 和关闭联网的 resolveLyrics。标签列为 common.lyrics 条目数。',
       '',
       '| 样本 | 标签 | 核对目标 | 结果 |',
       '| --- | ---: | --- | --- |'
@@ -270,8 +307,9 @@ try {
     for (const { name, ext, body, expected } of tags) {
       const file = join(temp.path, 'tag' + ++number + '.' + ext)
       writeFileSync(file, body)
-      const { common, format } = await parseFile(file, { duration: true, includeChapters: true })
-      const lyric = embeddedLyrics(common.lyrics, format.sampleRate, format.codec)
+      const metadata = await parseFile(file, { duration: true, includeChapters: true })
+      const { common } = metadata
+      const lyric = await fileLyrics(file, metadata)
       const result = await probe(
         () => resolveLyrics({ path: file, lyric }, false, new AbortController().signal, {}),
         expected
@@ -279,6 +317,7 @@ try {
       embedded.push(result)
       emit('| ' + [name, common.lyrics?.length ?? 0, goal(expected), result].join(' | ') + ' |')
     }
+    if (checkResults && [...totals.flat(), ...embedded].some((v) => v !== ok)) process.exitCode = 1
     emit('', '标签共 ' + embedded.length + ' 项，' + count(embedded) + '。', '')
     emit(
       '## 错标载荷',
@@ -286,8 +325,11 @@ try {
       '向 sourceLyrics 显式传入指定格式和字符串 ' + tick('corrupt') + '，按现有拒收测试核对。',
       ''
     )
-    for (const ext of ['yrc', 'qrc', 'krc', 'lrcx', 'mrc'])
-      emit('- ' + tick(ext) + ' ' + (await probe(() => sourceLyrics('corrupt', ext), { reject: true })))
+    for (const ext of ['yrc', 'qrc', 'krc', 'lrcx', 'mrc']) {
+      const result = await probe(() => sourceLyrics('corrupt', ext), { reject: true })
+      if (checkResults && result !== ok) process.exitCode = 1
+      emit('- ' + tick(ext) + ' ' + result)
+    }
     emit('')
   } finally {
     temp.remove()

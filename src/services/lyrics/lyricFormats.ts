@@ -1,7 +1,7 @@
 import { inflate } from 'node:zlib'
 import { promisify } from 'node:util'
 import { load } from 'cheerio'
-import { stamp } from '../../core/neteaseLyrics'
+import { stamp, withLineEnd } from '../../core/neteaseLyrics'
 import { qrcBytes } from './qrc'
 import { field, rowsOf } from '../media/remote'
 
@@ -57,19 +57,20 @@ export function normalizeTimed(raw: string, trailing = false) {
     .replace(/^\uFEFF/, '')
     .split(/\r\n?|\n/)
     .map((row) => {
-      const head = row.match(/^\[(\d{1,10}),\d+\]/)
+      const head = row.match(/^\[(\d{1,10}),(\d+)\]/)
       if (!head) return row
       const start = Number(head[1])
       const content = row.slice(head[0].length)
       const prefix = stamp(start)
-      if (!trailing) return prefix + content.replace(/<(-?\d+),(-?\d+),\d+>/g, '<$1,$2>')
+      const finish = (line: string) => withLineEnd(start, Number(head[2]), line)
+      if (!trailing) return finish(prefix + content.replace(/<(-?\d+),(-?\d+),\d+>/g, '<$1,$2>'))
       let at = 0
       const parts = [prefix]
       for (const tag of content.matchAll(/\((-?\d{1,10}),(-?\d{1,10})\)/g)) {
         parts.push('<' + (Number(tag[1]) - start) + ',' + tag[2] + '>', content.slice(at, tag.index))
         at = tag.index + tag[0].length
       }
-      return parts.join('') + content.slice(at)
+      return finish(parts.join('') + content.slice(at))
     })
     .join('\n')
 }
@@ -99,7 +100,7 @@ export async function kugouLyrics(content: string): Promise<LyricsData> {
             : ''
         )
         // Stamp empty cells too so a missing final translation won't shift the others.
-        const times = data.lyric.match(/^\[\d+:\d+(?:[.:]\d+)?\]/gm) || []
+        const times = data.lyric.match(/^\[\d+:\d+(?:[.:]\d+)?\](?=.)/gm) || []
         data[Number(track.type) === 1 ? 'translation' : 'roman'] = lines
           .map((line, i) => (times[i] || '') + line)
           .join('\n')

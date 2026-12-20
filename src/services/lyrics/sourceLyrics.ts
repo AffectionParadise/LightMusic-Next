@@ -1,6 +1,7 @@
 import type { LyricFormat } from '../../shared/lyricFiles'
 import type { LyricsData } from './lyricFormats'
 import { musicNotation } from './amllLyrics'
+import { decodeSongText } from './lyricEncoding'
 import { decodeLyrics } from './localLyrics'
 
 export type LyricAsset = { format: LyricFormat; bytes: Buffer }
@@ -13,10 +14,17 @@ export type SourceLyrics = LyricsData & {
 // karaoke endpoint. Never derive a path or extension from a remote file name.
 export function textFormat(text: string): LyricFormat {
   const head = text.trimStart()
-  if (/<(?:tt:)?tt[\s>]/i.test(head)) return 'ttml'
+  if (/^\{(?:title|t|artist|subtitle|start_of_chorus):/im.test(head)) return 'txt'
+  if (head.startsWith('{') && !/^\{.*"c"\s*:\s*\[.*"tx"\s*:/.test(head)) return 'json'
+  if (/^\[\s*["{]/.test(head) && head.trimEnd().endsWith(']')) return 'json'
+  if (/^karaoke\.add\s*\(/im.test(head)) return 'ksc'
+  if (/^\[\d+:\d+(?:\.\d+)?\]<\d+>/m.test(head)) return 'trc'
+  if (/^\[\d+:\d+(?:\.\d+)?\]\[(?:tt|tr|fu|ro)[:\]]/im.test(head)) return 'lrcx'
+  if (/<sami\b/i.test(head)) return 'sami'
+  if (/<(?:timedtext|MELODY|score-partwise|score-timewise)\b/i.test(head)) return 'xml'
+  if (/<(?:[\w.-]+:)?tt[\s>]/i.test(head)) return 'ttml'
   const notation = musicNotation(head)
   if (notation) return notation
-  if (head.startsWith('[') && /^\[\s*\{/.test(head) && head.includes('"words"')) return 'json'
   if (/LyricContent\s*=/.test(head)) return 'qrc'
   if (/^\[kuwo:|<\d+,-\d+>/m.test(head)) return 'lrcx'
   if (/^\[\d+,\d+\]/m.test(head)) {
@@ -42,7 +50,7 @@ async function unpack(raw: string | Buffer, type?: LyricFormat) {
       ? 'krc'
       : header === 'tp=content'
         ? 'lrcx'
-        : textFormat(bytes.toString('utf8')))
+        : textFormat(decodeSongText(bytes)))
   if (/^\s*<(?:!doctype|html|body|script|head|error)\b/i.test(bytes.toString('utf8')))
     throw Error('Not lyrics')
   const parsed = await decodeLyrics(bytes, format)

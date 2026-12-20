@@ -13,7 +13,7 @@ export function packedSong(bytes: Buffer, graphic: boolean) {
       if (
         !entry.originalSize ||
         entry.originalSize > remaining ||
-        entry.name.startsWith('META-INF/') ||
+        (entry.name.startsWith('META-INF/') && entry.name !== 'META-INF/container.xml') ||
         !(graphic ? /\.cdg$/i : /\.(musicxml|xml)$/i).test(entry.name)
       )
         return false
@@ -21,6 +21,14 @@ export function packedSong(bytes: Buffer, graphic: boolean) {
       return true
     }
   })
+  const manifest = files['META-INF/container.xml']
+  if (!graphic && manifest) {
+    const $ = load(Buffer.from(manifest).toString('utf8'), { xml: true })
+    const name = $('rootfile').first().attr('full-path')
+    if (!name || /^[\\/]|(?:^|[\\/])\.\.(?:[\\/]|$)|:/.test(name) || !Object.hasOwn(files, name))
+      throw Error('Missing score rootfile')
+    return Buffer.from(files[name])
+  }
   const payload = Object.values(files)
   if (payload.length !== 1) throw Error('Expected one score')
   return Buffer.from(payload[0])
@@ -113,49 +121,148 @@ export function scoreText(raw: string, ext: string): LyricsData {
   }
 }
 
+export function happyLyrics(raw: string): LyricsData {
+  const rows: { start: number; end: number; line: string }[] = []
+  const segmenter = new Intl.Segmenter()
+  let expanded = 0
+  for (const m of raw.matchAll(
+    /haplayer\.lrc\(\s*['"]((?:<\d+,\d+>)+)['"]\s*,\s*['"](.+?)['"]\s*,\s*['"]((?:<[\d,]+>)+)['"]/gi
+  )) {
+    const clocks = [...m[1].matchAll(/<(\d+),(\d+)>/g)]
+    const durations = [...m[3].matchAll(/<([\d,]+)>/g)]
+    if ((expanded += m[2].length * clocks.length) > 4000000 || rows.length + clocks.length > 50000)
+      throw Error('Oversized karaoke document')
+    const pieces = m[2]
+      .split(/(\[[^\]]+\]|<[^<>]+>)/)
+      .flatMap((word, i) =>
+        i % 2 ? [word.slice(1, -1)] : Array.from(segmenter.segment(word), (s) => s.segment)
+      )
+    for (const [i, clock] of clocks.entries()) {
+      const lengths = durations[i]?.[1].split(',').map(Number)
+      let offset = 0
+      const line = pieces
+        .map((w, j) => {
+          if (pieces.length !== lengths?.length) return w
+          const at = offset
+          offset += lengths[j]
+          return '<' + at + ',' + lengths[j] + '>' + w
+        })
+        .join('')
+      if (line) rows.push({ start: +clock[1], end: +clock[2], line })
+    }
+  }
+  rows.sort((a, b) => a.start - b.start)
+  const data: LyricsData = {
+    lyric: rows.map((r) => stamp(r.start) + r.line + '\n' + stamp(r.end)).join('\n')
+  }
+  const extra = raw.match(/haplayer\.extra\.lrc\(\s*['"]?([\w+/=]+)/i)?.[1]
+  if (extra)
+    try {
+      const tracks = JSON.parse(Buffer.from(extra, 'base64').toString())
+      if (Array.isArray(tracks?.content))
+        for (const t of tracks.content) {
+          if (!Array.isArray(t?.lyricContent)) continue
+          const key = t.type === 1 ? 'translation' : 'roman'
+          data[key] = t.lyricContent
+            .slice(0, rows.length)
+            .map(
+              (v: unknown, i: number) =>
+                stamp(rows[i].start) +
+                (Array.isArray(v)
+                  ? v.filter((w) => typeof w === 'string').join(key === 'roman' ? ' ' : '')
+                  : '')
+            )
+            .join('\n')
+        }
+    } catch {
+      /* Keep the voice even if the optional translation is corrupt. */
+    }
+  return data
+}
+
+export function singStar(raw: string): LyricsData {
+  const $ = load(raw, { xml: true }),
+    root = $('MELODY')
+  const tempo = Number(root.attr('Tempo')?.replace(',', '.'))
+  const resolution = root.attr('Resolution')
+  const unit = 60000 / tempo / (resolution === 'Demisemiquaver' ? 8 : 4)
+  const lines: string[] = []
+  let cursor = 0
+  for (const sentence of root.find('SENTENCE').toArray()) {
+    const start = Math.round(cursor)
+    let text = ''
+    for (const el of $(sentence).children('NOTE').toArray()) {
+      const note = $(el),
+        word = note.attr('Lyric'),
+        at = Math.round(cursor)
+      const duration = Number(note.attr('Duration'))
+      if (!(duration >= 0) || !(unit > 0) || !Number.isFinite(unit)) throw Error('Invalid SingStar clock')
+      cursor += duration * unit
+      if (word && word !== '-')
+        text += '<' + (at - start) + ',' + (Math.round(cursor) - at) + '>' + word.replace(/-$/, '')
+    }
+    if (text) lines.push(stamp(start) + text, stamp(cursor))
+  }
+  return { lyric: lines.join('\n') }
+}
+
 export function musicXml(raw: string): LyricsData {
   const $ = load(raw, { xml: true })
-  const part = $('part')
-    .filter((_, p) => $(p).find('lyric text').length > 0)
-    .first()
-  let time = 0,
-    divisions = 1,
-    bpm = 120
+  const scores = new Map<string, ReturnType<typeof $>[]>()
+  for (const part of $('score-partwise > part, score-timewise > measure > part').toArray()) {
+    const id = $(part).attr('id') ?? ''
+    const sections = scores.get(id) ?? []
+    if ($(part).parent().is('measure')) sections.push($(part))
+    else for (const measure of $(part).children('measure').toArray()) sections.push($(measure))
+    scores.set(id, sections)
+  }
   const lines: string[] = []
-  for (const measure of part.children('measure').toArray()) {
-    let furthest = time,
-      origin = -1,
-      previous = time,
-      words = ''
-    for (const item of $(measure).children().toArray()) {
-      const node = $(item)
-      const value = Number(node.find('divisions').first().text())
-      if (value > 0) divisions = value
-      const tempo = Number(
-        node.attr('tempo') || node.find('sound').attr('tempo') || node.find('per-minute').text()
-      )
-      if (tempo > 0) bpm = tempo
-      const duration = (Number(node.children('duration').text()) * 60000) / bpm / divisions
-      if (!Number.isFinite(duration) || duration < 0) continue
-      if (item.name === 'backup') time = Math.max(0, time - duration)
-      if (item.name === 'forward') time += duration
-      if (item.name === 'note') {
-        const chord = node.children('chord').length > 0
-        if (!chord) previous = time
-        const lyric = node.children('lyric').first()
-        const text = lyric.children('text').text()
-        if (text) {
-          const at = Math.round(previous)
-          if (origin < 0) origin = at
-          const boundary = /^(end|single)$/.test(lyric.children('syllabic').text())
-          words += '<' + (at - origin) + ',' + Math.round(duration) + '>' + text + (boundary ? ' ' : '')
+  for (const measures of scores.values()) {
+    let time = 0,
+      divisions = 1,
+      bpm = 120
+    for (const measure of measures) {
+      const verses = new Map<string, { origin: number; words: string }>()
+      let furthest = time,
+        previous = time
+      for (const item of measure.children().toArray()) {
+        const node = $(item)
+        const value = Number(node.find('divisions').first().text())
+        if (value > 0) divisions = value
+        const tempo = Number(
+          node.attr('tempo') || node.find('sound').attr('tempo') || node.find('per-minute').text()
+        )
+        if (tempo > 0) bpm = tempo
+        const duration = (Number(node.children('duration').text()) * 60000) / bpm / divisions
+        if (!Number.isFinite(duration) || duration < 0) continue
+        if (item.name === 'backup') time = Math.max(0, time - duration)
+        if (item.name === 'forward') time += duration
+        if (item.name === 'note') {
+          const chord = node.children('chord').length > 0
+          if (!chord) previous = time
+          for (const [i, entry] of node.children('lyric').toArray().entries()) {
+            const lyric = $(entry)
+            const key =
+              (node.children('voice').text() || '1') +
+              ':' +
+              (lyric.attr('number') || lyric.attr('name') || String(i))
+            const text = lyric.children('text').text()
+            if (text) {
+              const at = Math.round(previous)
+              const verse = verses.get(key) ?? { origin: at, words: '' }
+              verses.set(key, verse)
+              const boundary = /^(end|single)$/.test(lyric.children('syllabic').text())
+              verse.words +=
+                '<' + (at - verse.origin) + ',' + Math.round(duration) + '>' + text + (boundary ? ' ' : '')
+            }
+          }
+          if (!chord) time += duration
         }
-        if (!chord) time += duration
+        furthest = Math.max(furthest, time)
       }
-      furthest = Math.max(furthest, time)
+      time = furthest
+      for (const { origin, words } of verses.values()) lines.push(stamp(origin) + words.trimEnd())
     }
-    time = furthest
-    if (words) lines.push(stamp(origin) + words.trimEnd())
   }
   return { lyric: lines.join('\n') }
 }

@@ -1,6 +1,7 @@
 import { assTrack } from './ass'
 import { stat, readFile, readdir, lstat } from 'node:fs/promises'
 import { extname, dirname, join, basename } from 'node:path'
+import { decodeSongText } from './lyricEncoding'
 import { decodeLyrics } from './localLyrics'
 import { parseLyric } from '../../core/lyrics'
 import { subtitles } from '../../core/subtitles'
@@ -12,13 +13,7 @@ import { captionEncodings as charsets } from '../../shared/lyricFiles'
 export { charsets }
 function decode(buf: Buffer, encoding: string) {
   if (encoding !== 'auto' && charsets.includes(encoding)) return new TextDecoder(encoding).decode(buf)
-  if (buf[0] === 255 && buf[1] === 254) return new TextDecoder('utf-16le').decode(buf)
-  if (buf[0] === 254 && buf[1] === 255) return new TextDecoder('utf-16be').decode(buf)
-  try {
-    return new TextDecoder('utf8', { fatal: true }).decode(buf)
-  } catch {
-    return new TextDecoder('gb18030').decode(buf)
-  }
+  return decodeSongText(buf)
 }
 type Timing = { holdSeconds?: number; anchorEnd?: boolean }
 export async function captionFile(

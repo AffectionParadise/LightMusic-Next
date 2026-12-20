@@ -1,4 +1,4 @@
-import { embeddedLyrics } from './lyrics/embeddedLyrics'
+import { fileLyrics } from './lyrics/embeddedLyrics'
 import { localHlsInfo } from './media/localHlsInfo'
 import { fileInfo, localTrackId } from '../core/fileInfo'
 import { compileRules, excluded, readIgnore } from './library/folderRules'
@@ -69,7 +69,8 @@ async function visit(path: string, name = '', inherited: ReturnType<typeof compi
     t.fingerprint=await fingerprint(path).catch(()=>undefined)
     let pictures: Parameters<typeof embeddedCover>[2]
     try {
-      const { format, common } = await parseFile(path, { duration: true, includeChapters:true })
+      const metadata = await parseFile(path, { duration: true, includeChapters:true })
+      const { format, common } = metadata
       const chapters=await embeddedChapters(path,format).catch(()=>[])
       if(chapters.length)t.chapters=chapters
       t.sampleRate = format.sampleRate
@@ -91,7 +92,7 @@ async function visit(path: string, name = '', inherited: ReturnType<typeof compi
       t.album = common.album || ''
       t.duration = Number.isFinite(format.duration) ? format.duration! : 0
       if (t.duration < minimum) return
-      t.lyric = embeddedLyrics(common.lyrics, format.sampleRate, format.codec)
+      t.lyric = await fileLyrics(path, metadata)
       pictures = common.picture
     } catch {
       if (minimum > 0) return

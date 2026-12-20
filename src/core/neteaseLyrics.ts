@@ -10,6 +10,13 @@ export function stamp(ms: number) {
     ']'
   )
 }
+// Blank timestamps close a line without stretching the final syllable.
+export function withLineEnd(start: number, duration: number, line: string) {
+  if (!duration || !Number.isSafeInteger(duration)) return line
+  let stop = 0
+  for (const tag of line.matchAll(/<(-?\d+),(\d+)>/g)) stop = Math.max(stop, +tag[1] + +tag[2])
+  return stop > 0 && duration > stop ? line + '\n' + stamp(start + duration) : line
+}
 // NetEase YRC uses absolute word times. LightMusic stores millisecond offsets within each line.
 export function netEaseLyric(raw?: string) {
   if (!raw) return ''
@@ -27,7 +34,7 @@ export function netEaseLyric(raw?: string) {
           return ''
         }
       }
-      const prefix = line.match(/^\[(\d{1,10}),\d+\]/)
+      const prefix = line.match(/^\[(\d{1,10}),(\d+)\]/)
       if (!prefix) return line
       const base = Number(prefix[1])
       const words = line
@@ -36,7 +43,7 @@ export function netEaseLyric(raw?: string) {
           /\((\d{1,10}),(\d{1,10}),\d+\)/g,
           (_, start, duration) => '<' + (Number(start) - base) + ',' + duration + '>'
         )
-      return stamp(base) + words
+      return withLineEnd(base, Number(prefix[2]), stamp(base) + words)
     })
     .join('\n')
 }

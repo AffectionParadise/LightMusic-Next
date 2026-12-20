@@ -1,6 +1,23 @@
-import { readFile, readdir, stat } from 'node:fs/promises'
+import { readFile, readdir, stat, lstat } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { load } from 'cheerio'
+import { deepVocal, voisona } from './binaryVocals'
+import { builder, karaFun, wyTracks } from './karaokeProject'
+import { inflateSync } from 'node:zlib'
+import { vocalProject } from './vocalProjects'
+import { captionFile } from './captionFile'
+import { captionEncodings, vocalExtensions } from '../../shared/lyricFiles'
+import { decodeSongText as decode } from './lyricEncoding'
+import {
+  songbook,
+  lyricsfile,
+  yamlData,
+  timedJson,
+  unwrapTrack,
+  youtubeXml,
+  type Cue
+} from './structuredLyrics'
+import { inlineRuby, lrcTracks, normalizeClocks, separateLanguages } from './lrcAttachments'
 import { timedPart, type Line } from '../../core/lyrics'
 import { netEaseLyric, stamp } from '../../core/neteaseLyrics'
 import {
@@ -16,35 +33,21 @@ import {
 } from './lyricFormats'
 
 import { amllJson, musicLyrics, musicNotation } from './amllLyrics'
-import { musicXml, packedSong, scoreText, singingGame } from './scoreLyrics'
-import { convert,encodedCaptions } from './captionEngine'
+import { happyLyrics, singStar, musicXml, packedSong, scoreText, singingGame } from './scoreLyrics'
+import { convert, encodedCaptions } from './captionEngine'
 import { asLyrics, extraText, midiLyrics } from './extraText'
-import { legacyLyric, lyricExtensions, interchange, sidecarExtensions } from '../../shared/lyricFiles'
+import {
+  legacyLyric,
+  lyricExtensions,
+  interchange,
+  sidecarExtensions,
+  songExtensions
+} from '../../shared/lyricFiles'
 export { lyricExtensions }
 // Import-only extensions never enter the download suffix allowlist.
-export const songFileExtensions = [
-  ...sidecarExtensions,
-  'mid',
-  'midi',
-  'kar',
-  'abc',
-  'ly',
-  'mxl',
-  'cdg',
-  'zip'
-]
+export const songFileExtensions = [...songExtensions, 'yaml', 'yml', legacyLyric]
 
 const limit = 4000000
-
-function decode(b: Buffer) {
-  if (b[0] === 255 && b[1] === 254) return new TextDecoder('utf-16le').decode(b)
-  if (b[0] === 254 && b[1] === 255) return new TextDecoder('utf-16be').decode(b)
-  try {
-    return new TextDecoder('utf8', { fatal: true }).decode(b)
-  } catch {
-    return new TextDecoder('gb18030').decode(b)
-  }
-}
 
 function ms(raw?: string) {
   if (!raw) return NaN
@@ -59,7 +62,6 @@ function ms(raw?: string) {
   )
 }
 
-type Cue = { start: number; end: number; text: string; translation?: string; roman?: string }
 function cues(rows: Cue[]): LyricsData {
   const lyric: string[] = [],
     translation: string[] = [],
@@ -77,6 +79,13 @@ function cues(rows: Cue[]): LyricsData {
     translation: translation.join('\n') || undefined,
     roman: roman.join('\n') || undefined
   }
+}
+
+// A text-only publication is valid, but must never receive a synthetic
+// zero timestamp from a numeric default in the provider payload.
+function published(rows: Cue[]): LyricsData {
+  if (rows.some((row) => Number.isSafeInteger(row.start))) return cues(rows)
+  return { lyric: rows.map((row) => row.text).join('\n') }
 }
 
 function enhanced(text: string, start: number, end: number) {
@@ -105,6 +114,8 @@ function subtitle(raw: string, ass: boolean) {
         .slice(9)
         .join(',')
         .replace(/\{([^}]*)\}/g, (_, tags: string) => {
+          const absolute = tags.match(/\\kt(\d+)/i)
+          if (absolute) offset = Number(absolute[1]) * 10
           const k = tags.match(/\\k[fo]?(\d+)/i)
           if (!k) return ''
           const length = Number(k[1]) * 10,
@@ -125,12 +136,17 @@ function subtitle(raw: string, ass: boolean) {
         end = ms(times[1]?.split(/\s/)[0])
       const [main = '', ...rest] = lines.slice(i + 1).map((s) =>
         s
+          .replace(/<ruby>([^<]+)<rt>([^<]+)<\/rt><\/ruby>/gi, '$1{$2}')
           .replace(/<\/?[a-z][^>]*>/gi, '')
           .replace(/&amp;/g, '&')
           .replace(/&lt;/g, '<')
           .replace(/&gt;/g, '>')
       )
-      rows.push({ start, end, text: enhanced(main, start, end), translation: rest.join(' ') })
+      const translation = rest.length && separateLanguages(main, rest[0]) ? rest.join(' ') : undefined
+      const line = translation
+        ? main
+        : [main, ...rest].join(' ').replace(/(\p{Script=Han}) +(?=\p{Script=Han})/gu, '$1')
+      rows.push({ start, end, text: enhanced(line, start, end), translation })
     }
   }
   return cues(rows)
@@ -139,7 +155,13 @@ function subtitle(raw: string, ass: boolean) {
 // TTML presents absolute clock times in most music files. Keep the whitespace
 // between syllables, excluding annotations from the sung line.
 function ttml(raw: string) {
-  const $ = load(raw, { xml: true }),
+  const prefix = raw.match(/<([\w.-]+):tt[\s>]/)?.[1]
+  const xml = prefix
+    ? raw.replace(/(<\/?)([\w.-]+):(tt|body|div|p|span|br)(?=[\s/>])/g, (all, open, name, element) =>
+        name === prefix ? open + element : all
+      )
+    : raw
+  const $ = load(xml, { xml: true }),
     rows: Cue[] = []
   const root = $.root().children().first()
   const parameter = (key: string) => root.attr('ttp:' + key) || root.attr(key)
@@ -148,22 +170,70 @@ function ttml(raw: string) {
     return v > 0 && Number.isFinite(v) ? v : fallback
   }
   const [num, den] = (parameter('frameRateMultiplier') || '1 1').trim().split(/\s+/).map(Number)
-  const fps = number('frameRate',30) * (num>0 && den>0 ? num/den : 1)
-  const parts = number('subFrameRate',1)
-  const ticks = number('tickRate',parameter('frameRate') ? fps*parts : 1)
+  const fps = number('frameRate', 30) * (num > 0 && den > 0 ? num / den : 1)
+  const parts = number('subFrameRate', 1)
+  const ticks = number('tickRate', parameter('frameRate') ? fps * parts : 1)
   function clock(value?: string) {
     const f = value?.match(/^(\d+):(\d{2}):(\d{2}):(\d+)(?:\.(\d+))?$/)
-    if(f) return Math.round((+f[1]*3600 + +f[2]*60 + +f[3] + (+f[4]+Number(f[5]||0)/parts)/fps)*1000)
+    if (f)
+      return Math.round(
+        (+f[1] * 3600 + +f[2] * 60 + +f[3] + (+f[4] + Number(f[5] || 0) / parts) / fps) * 1000
+      )
     const u = value?.match(/^(\d+(?:\.\d+)?)([ft])$/)
-    return u ? Math.round(+u[1]*1000/(u[2]==='f'?fps:ticks)) : ms(value)
+    return u ? Math.round((+u[1] * 1000) / (u[2] === 'f' ? fps : ticks)) : ms(value)
   }
   const paragraphs = $('body p, body tt\\:p, tt\\:body tt\\:p')
+  // Containers establish a local clock. Music exports also use absolute
+  // syllable times inside paragraphs and independent backing pickups.
+  function resolveTimes(node: typeof paragraphs, origin: number, level: number, inherited: boolean) {
+    if (level > 64) throw Error('Nested TTML')
+    const seq = node.attr('timeContainer') === 'seq'
+    const children = node.children('body,div,p,span')
+    const inVoice = node.is('p,span')
+    const onset = children.filter('[begin]').first().attr('begin')
+    const relative =
+      !inVoice ||
+      seq ||
+      !!(
+        onset &&
+        /^[\d.]+(?:ms|s|f|t)$/.test(onset) &&
+        clock(onset) < origin &&
+        !children.is('[ttm\\:role],[role]') &&
+        !node.attr('itunes:key')
+      )
+    let cursor = origin,
+      last = origin
+    for (const el of children.toArray()) {
+      const child = $(el)
+      const base = seq ? cursor : relative ? origin : 0
+      const begin = clock(child.attr('begin')),
+        end = clock(child.attr('end')),
+        duration = clock(child.attr('dur'))
+      const timed = Number.isFinite(begin)
+      const start = timed ? base + begin : seq ? cursor : origin
+      const stop = Number.isFinite(end) ? base + end : start + duration
+      if (
+        timed ||
+        (child.is('p') && (seq || inherited || Number.isFinite(duration))) ||
+        (seq && child.is('span'))
+      )
+        child.attr('begin', start + 'ms')
+      if (Number.isFinite(stop)) child.attr('end', stop + 'ms')
+      const nested = resolveTimes(child, start, level + 1, inherited || timed || seq)
+      cursor = Number.isFinite(stop) ? stop : nested
+      last = Math.max(cursor, last)
+    }
+    return last
+  }
+  resolveTimes(root, 0, 0, false)
+  const chinese = (node: typeof paragraphs) =>
+    /^zh(?:-|$)/i.test(node.attr('xml:lang') || node.parents('[xml\\:lang]').first().attr('xml:lang') || '')
   const extra = new Map<string, Partial<Record<'sub' | 'roman', typeof paragraphs>>>()
   $('[for]').each((_, el) => {
     const key = $(el).attr('for')!
     const pair = extra.get(key) ?? {}
     const type = $(el).parents().is('transliterations,transliteration,romanizations') ? 'roman' : 'sub'
-    pair[type] = $(el)
+    if (!pair[type] || chinese($(el))) pair[type] = $(el)
     extra.set(key, pair)
   })
   // Read an independent main, backing, translation or pronunciation clock.
@@ -225,7 +295,7 @@ function ttml(raw: string) {
         const reading = element.find('rt,[tts\\:ruby="text"],[ruby="text"]').remove().text().trim()
         element.find('rp,[tts\\:ruby="delimiter"]').remove()
         const base = element.text().trim()
-        if (base && /^[ぁ-ゖァ-ヺー]+$/u.test(reading)) ruby.push({ base, reading })
+        if (base && /^[\p{L}\p{M} '’.-]+$/u.test(reading)) ruby.push({ base, reading })
       })
       let kana: string | undefined
       node.find('*').each((_, child) => {
@@ -233,7 +303,10 @@ function ttml(raw: string) {
         const role = roleOf(annotation)
         if (/kana|furigana/i.test(role)) kana = annotation.remove().text().trim()
         else if (/roman|translit/i.test(role)) pair.roman = annotation.remove()
-        else if (/translat/i.test(role)) pair.sub = annotation.remove()
+        else if (/translat/i.test(role)) {
+          if (!pair.sub || chinese(annotation)) pair.sub = annotation
+          annotation.remove()
+        }
       })
       const parsed = timedText(node, from, until, separate)
       if (!parsed) return
@@ -319,6 +392,7 @@ function lrc(raw: string) {
 
 // KSC is a list of karaoke.add(a,b,text,durations) statements. Parse only
 // the quoted data fields, never execute any code from a lyric file.
+const graphemes = new Intl.Segmenter()
 function karaoke(raw: string) {
   const rows: Cue[] = []
   for (const line of raw.split('\n')) {
@@ -327,7 +401,13 @@ function karaoke(raw: string) {
     )
     if (!match) continue
     const [, from, to, original, times] = match
-    const parts = Array.from(original.matchAll(/\[([^\]]+)\]|(.)/gu), (m) => m[1] || m[2])
+    const parts = original
+      .split(/(\[[^\]]+\])/)
+      .flatMap((piece) =>
+        piece.startsWith('[') && piece.endsWith(']')
+          ? [piece.slice(1, -1)]
+          : Array.from(graphemes.segment(piece), (x) => x.segment)
+      )
     const durations = times
       .split(',')
       .filter((x) => x.trim())
@@ -353,7 +433,8 @@ function sami(raw: string) {
   for (const section of raw.split(/<sync\b/i).slice(1)) {
     const start = Number(section.match(/^[^>]*?\bstart\s*=\s*["']?(\d+)/i)?.[1])
     if (!Number.isFinite(start)) continue
-    if (rows.length) rows[rows.length - 1].end = start
+    if (Number.isFinite(start) && rows.length && !Number.isFinite(rows[rows.length - 1].end))
+      rows[rows.length - 1].end = start
     const [text, translation] = load(section.slice(section.indexOf('>') + 1))('p')
       .toArray()
       .map((node) => load(node).text().trim())
@@ -375,16 +456,18 @@ function jsonLyrics(raw: string): LyricsData {
     return { lyric: lizhiLyrics({ lines: list.map((l) => ({ time: l?.time, text: l?.lineLyric })) }) }
   const get = (...keys: string[]) => {
     for (const key of keys) {
-      const value = data?.[key]?.lyric ?? data?.[key]
-      if (typeof value === 'string' && value.trim()) return value
+      for (const container of [data, data?.data, data?.lyric, data?.lyric?.translations, data?.message?.body?.subtitle, data?.message?.body?.lyrics]) {
+        const value = container?.[key]?.lyric ?? container?.[key]
+        if (typeof value === 'string' && value.trim() && lyricQuality({lyric:lyricTextTrack(unwrapTrack(value))})) return unwrapTrack(value)
+      }
     }
   }
-  const main = get('yrc', 'klyric', 'lxlyric', 'lyric', 'lrc', 'lyrics', 'plain')
+  const main = get('yrc', 'klyric', 'lxlyric', 'lyric', 'lrc', 'syncedLyrics', 'subtitles', 'subtitle_body', 'content', 'lyrics', 'plain', 'plainLyrics', 'lyrics_body')
   if (!main) throw Error('Invalid lyrics')
   const normalize = (value?: string) => (value ? lyricTextTrack(value) : undefined)
   return {
     lyric: lyricTextTrack(main),
-    translation: normalize(get('ytlrc', 'tlyric', 'tlyricContent', 'translation')),
+    translation: normalize(get('ytlrc', 'tlyric', 'tlyricContent', 'translation', 'trans', 'cn', 'zh')),
     kana: normalize(get('kana', 'furigana')),
     roman: normalize(get('roma', 'yromalrc', 'romalrc', 'rlyric', 'roman'))
   }
@@ -394,7 +477,8 @@ export async function decodeLyrics(buf: Buffer, ext: string): Promise<LyricsData
   const format = ext.toLowerCase().replace(/^\./, '')
   const result = await decodeDocument(buf, format)
   if (result.graphic) return result
-  if (!result.lyric.trim()) throw Error('Empty lyrics')
+  inlineRuby(result)
+  if (!result.lyric.trim() || !lyricQuality(result)) throw Error('Empty lyrics')
   // A broken karaoke file must not shadow a working line-timed fallback.
   if (['yrc', 'qrc', 'krc', 'mrc', 'lrcx'].includes(format)) {
     const text = result.lyric.replace(/<-?\d+,-?\d+>/g, '')
@@ -417,15 +501,72 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
       throw Error('Invalid CD+G')
     return { lyric: '', graphic }
   }
+  if (ext === 'kfn' && buf.length <= 32000000) return karaFun(buf)
   if (!buf.length || buf.length > limit) throw Error('Invalid lyric size')
   if (buf.toString('ascii', 0, 4) === 'krc1') return kugouLyrics(buf.toString('base64'))
   if (buf.toString('ascii', 0, 10).toLowerCase() === 'tp=content') return kuwoLyrics(buf)
+  if (ext === 'tssln') return voisona(buf)
+  if (ext === 'dv' && buf.toString('ascii', 0, 8) === 'SHARPKEY') return deepVocal(buf)
+  if (vocalExtensions.includes(ext)) return vocalProject(buf, ext)
   if (ext === 'mxl') return musicXml(decode(packedSong(buf, false)))
-  if (['mid', 'midi', 'kar'].includes(ext)) return midiLyrics(buf)
-  const raw = decode(buf).replace(/\r\n?/g, '\n').trim()
+  if (['mid', 'midi', 'kar', 'rmi', 'vsq'].includes(ext)) return midiLyrics(buf)
+  if (ext === 'hrc' && buf[0] === 0x78) buf = inflateSync(buf, { maxOutputLength: limit })
+  let raw = decode(buf).replace(/\r\n?/g, '\n').trim()
+  if (ext === 'txt' && /^\[\d+:\d\d:\d\d\.\d\d\].+\[\d+:\d\d:\d\d\.\d\d\]$/m.test(raw)) {
+    const clock = (v: string) => ms(v.slice(0, -3)) + Number(v.slice(-2)) * 40
+    const rows = Array.from(
+      raw.matchAll(/^\[(\d+:\d\d:\d\d\.\d\d)\](.+)\[(\d+:\d\d:\d\d\.\d\d)\]$/gm),
+      ([, from, text, to]) => ({ start: clock(from), end: clock(to), text })
+    )
+    return cues(rows)
+  }
+  if (['lrc', 'lrcx', 'elrc', 'txt', 'lml'].includes(ext)) raw = normalizeClocks(raw)
   if (!raw || raw.includes('\0')) throw Error('Invalid text')
-  if (['itt', 'tt', 'ismt', 'amll', 'ttml', 'xml', 'dfxp', 'txt', 'lrc'].includes(ext) &&
-    /<(?:tt:)?tt[\s>]/i.test(raw)) return ttml(raw)
+  if (
+    ['itt', 'tt', 'ismt', 'amll', 'ttml', 'xml', 'dfxp', 'txt', 'lrc'].includes(ext) &&
+    /<(?:[\w.-]+:)?tt[\s>]/i.test(raw)
+  )
+    return ttml(raw)
+  if (
+    ['yaml', 'yml', 'lyricsfile.yaml', 'lyricsfile.yml'].includes(ext) ||
+    (ext === 'txt' && /^version:\s*['"]?1/m.test(raw) && /^(?:lines|plain):/m.test(raw))
+  )
+    return published(lyricsfile(yamlData(raw)))
+  if ((ext === 'xml' || ext === 'srv3') && /<timedtext\b/i.test(raw) && /<s\b[^>]*\bt=/.test(raw))
+    return cues(youtubeXml(raw))
+  if (/^wy\.(?:lrc|dlrc)\(/im.test(raw)) return wyTracks(raw)
+  if (ext === 'kdtx') {
+    if (/^\[kuwo:|<\d+,-\d+>/m.test(raw)) return kuwoText(raw)
+    if (/^\[\d+[:,]\d+/m.test(raw)) return { lyric: lyricTextTrack(raw) }
+    throw Error('Unrecognized Kuwo export')
+  }
+  if (['json', 'json3', 'bcc', 'lrcwy'].includes(ext)) {
+    if (ext === 'json' && /^\{[^\n]+\}\s*\n\s*\{/.test(raw)) {
+      const rows = extraText(raw, 'jsonl')
+      if (rows.length) return asLyrics(rows)
+    }
+    const data = JSON.parse(raw)
+    if (typeof data?.lyricsfile === 'string') {
+      try {
+        const document = published(lyricsfile(yamlData(data.lyricsfile)))
+        if (lyricQuality(document) > 1 || !data.syncedLyrics) return document
+      } catch {
+        /* A malformed optional Lyricsfile can still have syncedLyrics. */
+      }
+    }
+    if (Array.isArray(data) && data.length && data.every((v) => typeof v === 'string'))
+      return { lyric: data.join('\n') }
+    const rows = timedJson(data?.message?.body?.richsync ?? data)
+    if (
+      rows.some((r) => r.text.trim() && Number.isSafeInteger(r.start)) ||
+      ((data?.lyrics?.syncType ?? data?.syncType) === 'UNSYNCED' && rows.length)
+    )
+      return published(rows)
+    const text = unwrapTrack(data?.lyrics ?? data?.lyric?.content ?? data?.lyric)
+    if (/<(?:[\w.-]+:)?tt[\s>]/i.test(text)) return ttml(text)
+    if (typeof data?.content === 'string' && /^a3JjM/.test(data.content)) return kugouLyrics(data.content)
+    if (ext === 'lrcwy') return jsonLyrics(raw)
+  }
   if (ext === 'amll' || (ext === 'json' && raw.includes('"words"'))) {
     const data = amllJson(raw)
     if (data) return data
@@ -434,8 +575,25 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   const notation = ext === 'lrc' || ext === 'txt' ? musicNotation(raw) : ext
   const parsed = notation && musicLyrics(raw, notation)
   if (parsed) return parsed
-  if (ext === 'musicxml' || (ext === 'xml' && /<score-partwise\b/i.test(raw))) return musicXml(raw)
-  if (['cho', 'chopro', 'chordpro', 'abc', 'ly', 'mei'].includes(ext)) return scoreText(raw, ext)
+  if (ext === 'xml' && /<song\b/.test(raw)) {
+    const book = songbook(raw)
+    if (book) return book
+  }
+  if (
+    ['crd', 'pro', 'chord'].includes(ext) &&
+    !/^\s*\{(?:t|title|artist|start_of_chorus)[:}]|\[[A-G][^\]\n]{0,20}\]/im.test(raw)
+  )
+    throw Error('Not a chord chart')
+  if (ext === 'kbp') return builder(raw)
+  if (ext === 'xml' && /<MELODY\b/i.test(raw)) return singStar(raw)
+  if (ext === 'hrc' || /^haplayer\.lrc\(/im.test(raw)) return happyLyrics(raw)
+  if (ext === 'musicxml' || (ext === 'xml' && /<score-(?:partwise|timewise)\b/i.test(raw)))
+    return musicXml(raw)
+  if (
+    (ext === 'txt' && /^\{(?:title|t|artist|subtitle|start_of_chorus):/im.test(raw)) ||
+    ['cho', 'chopro', 'chordpro', 'crd', 'chord', 'pro', 'abc', 'ly', 'mei'].includes(ext)
+  )
+    return scoreText(raw, ext)
   if (ext === 'txt' && /^#BPM:/im.test(raw) && /^[:*RF]\s+-?\d+/m.test(raw)) return singingGame(raw)
   if (ext === 'wsrt') return subtitle(raw, false)
   if (interchange.includes(ext) || ['json', 'xml', 'txt'].includes(ext)) {
@@ -462,7 +620,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
       }
     case 'smi':
     case 'sami':
-      return sami(raw)
+      return sami(raw.replace(/<AVDicPlayer_[^\s>]+/gi, '<sync'))
     case 'sbv':
       return subtitle(raw.replace(/^([\d:.]+),([\d:.]+)$/gm, '$1 --> $2'), false)
     case 'webvtt':
@@ -475,12 +633,14 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     case 'json':
       return jsonLyrics(raw)
     case 'lrcx': {
-      const parsed = /\[kuwo:|<\d+,-\d+>/.test(raw) ? kuwoText(raw) : { lyric: lrc(raw) }
+      const parsed = /\[kuwo:|<\d+,-\d+>/.test(raw) ? kuwoText(raw) : lrcTracks(lrc(raw))
       return { ...parsed, sourceText: raw }
     }
     case 'lrc':
     case 'yrc':
-      return { lyric: lyricTextTrack(raw) }
+      if (/^\[language:/im.test(raw) && /^\[\d+,\d+\].*<\d+,-?\d+,\d+>/m.test(raw))
+        return kugouLyrics(Buffer.from(raw).toString('base64'))
+      return lrcTracks(lyricTextTrack(raw))
     case 'krc':
       return kugouLyrics(Buffer.from(raw).toString('base64'))
     case 'mrc': {
@@ -493,8 +653,11 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     case 'ttml': {
       if (/<(?:tt:)?tt[\s>]/i.test(raw)) return ttml(raw)
       if (/LyricContent\s*=/.test(raw)) {
-        const content = load(raw, { xml: true })('[LyricContent]').first().attr('LyricContent')
-        if (content) return { lyric: normalizeTimed(content, true) }
+        const $ = load(raw, { xml: true })
+        const [lyric, translation, roman] = $('[LyricContent]')
+          .toArray()
+          .map((el) => lyricTextTrack($(el).attr('LyricContent') || ''))
+        if (lyric) return { lyric, translation, roman }
       }
       if (/<content>/i.test(raw)) return qqLyrics(raw)
       if (/^[0-9a-f]+$/i.test(raw)) return { lyric: await qrcText(raw) }
@@ -506,31 +669,126 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   }
 }
 
-export async function readLyrics(file: string, signal?: AbortSignal) {
+type ImportTiming = {
+  fps?: number
+  encoding?: string
+  pjsFrames?: boolean
+  holdSeconds?: number
+  anchorEnd?: boolean
+}
+export async function readLyrics(
+  file: string,
+  signal?: AbortSignal,
+  options: ImportTiming = {}
+): Promise<LyricsData> {
   const info = await stat(file)
   const format = extname(file).slice(1).toLowerCase()
-  const maxBytes = format === 'zip' ? 32000000 : format === 'cdg' ? 12000000 : limit
+  const maxBytes = format === 'zip' || format === 'kfn' ? 32000000 : format === 'cdg' ? 12000000 : limit
   if (!info.isFile() || info.size > maxBytes) throw Error('Invalid lyrics file')
   const buffer = await readFile(file, { signal })
-  if(encodedCaptions(format,buffer)){
-    const [track]=await convert(file,['mcc','scc'].includes(format)?30000/1001:25,signal)
-    if(!track)throw Error('No captions')
-    const data=asLyrics(track.cues)
-    return {...data,format,sourceText:data.lyric}
+  if (encodedCaptions(format, buffer)) {
+    const [track] = await convert(file, ['mcc', 'scc'].includes(format) ? 30000 / 1001 : 25, signal)
+    if (!track) throw Error('No captions')
+    const data = asLyrics(track.cues)
+    return { ...data, format, sourceText: data.lyric }
   }
-  const data = await decodeLyrics(buffer, format).catch(async (error) => {
-    if (
-      !interchange.includes(format) &&
-      !['xml', 'json', 'srt', 'vtt', 'ssa', 'ass', 'ttml', 'dfxp'].includes(format)
+  if (/\.kara\.json$/i.test(file)) {
+    const manifest = JSON.parse(decode(buffer))
+    let checked = 0
+    for (const media of Array.isArray(manifest?.medias) ? manifest.medias.slice(0, 64) : []) {
+      for (const track of Array.isArray(media?.lyrics) ? media.lyrics : []) {
+        if (++checked > 128) throw Error('Too many karaoke tracks')
+        const name = track?.filename
+        if (
+          typeof name !== 'string' ||
+          name.length > 255 ||
+          /[\\/:*?"<>|\u0000-\u001f]/.test(name) ||
+          !/\.(?:ass|ssa|lrc|srt|vtt|ttml)$/i.test(name)
+        )
+          continue
+        const path = join(dirname(file), name)
+        if ((await lstat(path).catch(() => undefined))?.isFile()) return readLyrics(path, signal, options)
+      }
+    }
+    throw Error('No local karaoke track')
+  }
+  const captions =
+    interchange.includes(format) ||
+    ['txt', 'xml', 'json', 'smi', 'sami', 'srt', 'vtt', 'ssa', 'ass', 'ttml', 'dfxp', 'lrc'].includes(
+      format
     )
-      throw error
-    const [converted] = await convert(file, 25, signal)
-    if (!converted) throw error
-    return asLyrics(converted.cues)
-  })
+  const encoding =
+    options.encoding && captionEncodings.includes(options.encoding) ? options.encoding : 'auto'
+  const fps = options.fps && options.fps >= 1 && options.fps <= 240 ? options.fps : 25
+  // Import overrides must not flatten a native vocal or annotation track.
+  const content =
+    encoding === 'auto' || !captions || ['mid', 'kar', 'midi'].includes(format)
+      ? buffer
+      : Buffer.from(new TextDecoder(encoding).decode(buffer))
+  let original: LyricsData | undefined
+  if (captions && (options.holdSeconds || fps !== 25 || options.pjsFrames)) {
+    original = await decodeLyrics(content, format).catch(() => undefined)
+  }
+  const rich =
+    original &&
+    (original.voices?.length ||
+      original.translation ||
+      original.roman ||
+      original.kana ||
+      lyricQuality(original) === 3)
+  if (
+    captions &&
+    !rich &&
+    (options.holdSeconds ||
+      (fps !== 25 && ['txt', 'utx', 'sub', 'pjs', 'mpl2'].includes(format)) ||
+      (options.pjsFrames && ['pjs', 'mpl2', 'txt'].includes(format)))
+  ) {
+    const [track] = await captionFile(file, fps, encoding, signal, options.pjsFrames, options).catch(
+      () => []
+    )
+    signal?.throwIfAborted()
+    if (track?.cues.length)
+      return {
+        ...asLyrics(track.cues),
+        format,
+        sourceText: encoding === 'auto' ? decode(buffer) : new TextDecoder(encoding).decode(buffer)
+      }
+  }
+  let data =
+    original ??
+    (await decodeLyrics(content, format).catch(async (error) => {
+      if (
+        !interchange.includes(format) &&
+        !['xml', 'json', 'srt', 'vtt', 'ssa', 'ass', 'ttml', 'dfxp'].includes(format)
+      )
+        throw error
+      const [converted] = await convert(file, fps, signal)
+      if (!converted) throw error
+      return asLyrics(converted.cues)
+    }))
   if (data.graphic) return { ...data, format: 'cdg' }
+  // Generic document readers can salvage text but miss a project clock.
+  // Probe the bounded subtitle engine only for likely timed documents.
+  if (
+    (lyricQuality(data) === 1 || (format === 'txt' && /^\{QTtext\}/i.test(decode(content)))) &&
+    ((format === 'txt' &&
+      /(?:\d+[:,;.]\d{2}|^\/\d+|<time=\d+|\d+\t\d+|\d{2} \d{2} \d{2}|\d{4,}|\[\d+\])/.test(
+        decode(content)
+      )) ||
+      ['csv', 'subtitle'].includes(format) ||
+      (format === 'xml' && !/<(?:song|(?:[\w.-]+:)?tt)\b/i.test(decode(content))) ||
+      (format === 'json' && /"(?:start\w*|inTime|duration|timecode)"/i.test(decode(content))))
+  ) {
+    const [converted] = await convert(file, fps, signal).catch(() => [])
+    signal?.throwIfAborted()
+    if (converted?.cues.some((row) => row.text)) data = asLyrics(converted.cues)
+  }
   data.format = format === legacyLyric ? undefined : format
-  data.sourceText ??= interchange.includes(format) || format === 'mxl' ? data.lyric : decode(buffer)
+  data.sourceText ??=
+    interchange.includes(format) ||
+    ['mxl', 'mscz', 'ppsf', 'kfn', 'vpr', 'rmi', 'hrc', 'tssln', 'vsq'].includes(format)
+      ? data.lyric
+      : decode(content)
   return data
 }
 
@@ -585,7 +843,8 @@ export async function sidecar(
     }
     return best
   }
-  let data: LyricsData | undefined = (await first(['amll.ttml', 'amll.json', ...songFileExtensions])) ?? (await first([legacyLyric]))
+  let data: LyricsData | undefined =
+    (await first(['amll.ttml', 'amll.json', ...songExtensions])) ?? (await first([legacyLyric]))
   signal?.throwIfAborted()
   // Choose the main clock first. Companion files also work with embedded lyrics.
   if (embedded && (!data || lyricQuality(data) < 3)) {
@@ -596,10 +855,22 @@ export async function sidecar(
   const [trans, roman, kana] = await Promise.all([
     data.translation
       ? undefined
-      : first([...sidecarExtensions.map((ext) => 'trans.' + ext), 'translation.lrc', 't.lrc']),
+      : first([
+          ...sidecarExtensions.map((ext) => 'trans.' + ext),
+          'translation.lrc',
+          't.lrc',
+          'tlyric.lrc',
+          'zh-hans.lrc',
+          'zh-hant.lrc',
+          'zh.lrc',
+          'en.lrc',
+          ...Array.from(names.keys())
+            .filter((k) => /^[a-z]{2}(?:-[a-z]{2,4})?\.lrc$/.test(k))
+            .sort()
+        ]),
     data.roman
       ? undefined
-      : first([...sidecarExtensions.map((ext) => 'roma.' + ext), 'roman.lrc', 'romaji.lrc']),
+      : first([...sidecarExtensions.map((ext) => 'roma.' + ext), 'roman.lrc', 'romaji.lrc', 'romalrc.lrc']),
     data.kana ? undefined : first([...sidecarExtensions.map((ext) => 'kana.' + ext), 'furigana.lrc'])
   ])
   return {

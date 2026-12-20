@@ -32,7 +32,7 @@ export const lyricFormats = [
 ] as const
 export type LyricFormat = (typeof lyricFormats)[number]
 export const lyricExtensions: string[] = [...lyricFormats]
-// Read-only compatibility for old sidecars and completed jobs. Never advertise or write this extension.
+// Local import, old sidecars and completed jobs only. Never offer this suffix for downloads.
 export const legacyLyric = 'lml'
 export const isLyricFormat = (ext: string) => lyricExtensions.includes(ext) || ext === legacyLyric
 
@@ -45,4 +45,14 @@ export const containers = ['mkv','mka','webm','mp4','m4v','mov','3gp']
 export const readableLyrics = [...new Set([...lyricExtensions,...interchange])]
 export const subtitleExtensions = [...readableLyrics,...bitmapFormats]
 export const sidecarExtensions = readableLyrics.filter(e => !['ini','dat','c','htm','html','dv','xmp','mid','midi','kar','abc'].includes(e))
+// Scores and lyrics imported locally never become remote download suffixes.
+export const vocalExtensions = [
+  'ust', 'tssln', 'ustx', 'ufdata', 'vsqx', 'svp', 's5p', 'vpr', 'ppsf', 'ccs', 'mscx', 'mscz'
+]
+export const songExtensions = [
+  ...sidecarExtensions,
+  'mid', 'midi', 'kar', 'rmi', 'vsq', 'kara.json', 'abc', 'ly', 'mxl', 'cdg', 'zip', 'kbp', 'kfn',
+  'hrc', 'crd', 'chord', 'pro', 'lyricsfile.yaml', 'lyricsfile.yml', 'lrcwy', 'kdtx',
+  ...vocalExtensions
+]
 export const captionEncodings = ['auto','utf-8','utf-16le','utf-16be','gb18030','big5','shift_jis','euc-kr','windows-1252','windows-1251','windows-1256','iso-8859-8']

@@ -73,14 +73,13 @@ function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = fals
     plain: Line[] = []
   const rows = raw.replace(/^\uFEFF/, '').split(/\r\n|[\r\n\v\f\u0085\u2028\u2029]/)
   while (rows.length && !rows.at(-1)) rows.pop()
+  // The last offset applies to the entire file, including rows above it.
+  for (const off of raw.matchAll(/\[offset:\s*([-+]?\d+)\s*\]/gi))
+    if (Number.isSafeInteger(Number(off[1]))) offset = Number(off[1]) / 1000
   let expanded = 0
   for (const source of rows) {
     const row = source.replace(/\t/g, '').trim()
     if (timed.length >= 50000 || plain.length >= 50000 || expanded > 4000000) break
-    const off = row.match(/\[offset:([-+]?\d+)\]/i)
-    if (off && Number.isSafeInteger(Number(off[1]))) {
-      offset = Number(off[1]) / 1000
-    }
     const times = [...row.matchAll(/\[(\d+):(\d+)(?:[.:](\d+))?]/g)]
     const last = times.at(-1)
     const content = row.slice(last ? last.index + last[0].length : 0).trim()

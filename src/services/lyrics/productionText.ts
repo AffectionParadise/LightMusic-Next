@@ -59,8 +59,10 @@ export function productionText(raw: string, ext: string, fps: number): Caption[]
     for (const m of raw.matchAll(/^\*([^:\n]+):[ \t]*(.*?)\x15(\d+)_(\d+)\x15/gm))
       add(+m[3] / 1000, +m[4] / 1000, m[1] + ': ' + m[2].trim())
   } else if (ext === 'spc' || ext === 'subtitle' || ext === 'tts') {
-    for (const line of raw.split('\n')) {
-      if (ext === 'subtitle' && raw.includes('[ItemData]')) {
+    const index = ext === 'subtitle' ? raw.indexOf('[ItemData]') : -1
+    const body = index >= 0 ? raw.slice(index + '[ItemData]'.length).split(/^\[/m, 1)[0] : raw
+    for (const line of body.split('\n')) {
+      if (index >= 0) {
         const cells = fields(line, ',')
         if (cells.length >= 6) add(clock(cells[2]), clock(cells[3]), cells[5])
       } else {

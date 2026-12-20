@@ -1,3 +1,4 @@
+import { vsq } from './binaryVocals'
 import { projectJson } from '../projectJson'
 import { productionText } from './productionText'
 import { load } from 'cheerio'
@@ -37,16 +38,37 @@ function clean(text: string) {
 }
 
 // MIDI lyric/text events are in ticks. Sort tracks before applying the tempo map.
-export function midiLyrics(buf: Buffer) {
-  if (buf.toString('ascii', 0, 4) !== 'MThd' || buf.length < 14 || buf.readUInt16BE(8) > 1)
+export function midiLyrics(buf: Buffer): LyricsData {
+  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'RMID') {
+    const limit = Math.min(buf.length, 8 + buf.readUInt32LE(4))
+    for (let i = 12; i + 8 <= limit;) {
+      const length = buf.readUInt32LE(i + 4)
+      if (i + 8 + length > limit) throw Error('Truncated RMID')
+      if (buf.toString('ascii', i, i + 4) === 'data') {
+        buf = buf.subarray(i + 8, i + 8 + length)
+        break
+      }
+      i += 8 + length + (length % 2)
+    }
+  }
+  if (buf.toString('ascii', 0, 4) !== 'MThd' || buf.length < 14 || buf.readUInt16BE(8) > 2)
     throw Error('Unsupported MIDI')
   const ppq = buf.readUInt16BE(12)
   const smpte = ppq & 0x8000 ? -buf.readInt8(12) : 0
   if (!ppq || (smpte && (![24, 25, 29, 30].includes(smpte) || !buf[13])))
     throw Error('Unsupported time division')
-  const events: { tick: number; tempo?: number; type?: number; text?: string }[] = []
+  type Event = { tick: number; tempo?: number; type?: number; text?: string }
+  const sequences: Event[][] = [[]]
+  const vocalTracks: string[] = []
+  let beats = 4
+  let events = sequences[0]
   let pos = 8 + buf.readUInt32BE(4)
   for (let tr = 0; tr < buf.readUInt16BE(10); tr++) {
+    const chunks: Buffer[] = []
+    if (tr && buf.readUInt16BE(8) === 2) {
+      events = []
+      sequences.push(events)
+    }
     if (buf.toString('ascii', pos, pos + 4) !== 'MTrk') throw Error('MTrk')
     const end = pos + 8 + buf.readUInt32BE(pos + 4)
     if (end > buf.length) throw Error('Truncated MIDI')
@@ -70,7 +92,11 @@ export function midiLyrics(buf: Buffer) {
           length = vlq()
         if (pos + length > end || events.length > 100000) throw Error('Invalid MIDI')
         if (type === 81 && length === 3) events.push({ tick, tempo: buf.readUIntBE(pos, 3) })
-        if ((type === 5 || type === 1) && length) {
+        if (type === 88 && !tick && length >= 2) beats = (buf[pos] * 4) / Math.pow(2, buf[pos + 1])
+        if (type === 1 && /^DM:\d+:/.test(buf.toString('ascii', pos, pos + Math.min(length, 16)))) {
+          const data = buf.subarray(pos, pos + length)
+          chunks.push(data.subarray(data.indexOf(58, 3) + 1))
+        } else if ((type === 5 || type === 1) && length) {
           const b = buf.subarray(pos, pos + length)
           let text = b.toString()
           if (text.includes('\ufffd')) text = new TextDecoder('gb18030').decode(b)
@@ -82,35 +108,56 @@ export function midiLyrics(buf: Buffer) {
       else throw Error('MIDI status')
     }
     if (pos !== end) throw Error('Truncated event')
+    if (chunks.length) {
+      const data = Buffer.concat(chunks)
+      vocalTracks.push(
+        data.toString().includes('\uFFFD') ? new TextDecoder('shift_jis').decode(data) : data.toString()
+      )
+    }
   }
-  const kind = events.some((e) => e.type === 5) ? 5 : 1
-  const notes: { start: number; text: string }[] = []
-  let tempo = 500000,
-    prev = 0,
-    time = 0
-  for (const e of events.sort((a, b) => a.tick - b.tick)) {
-    time += (e.tick - prev) * (smpte ? 1 / ((smpte === 29 ? 29.97 : smpte) * buf[13]) : tempo / (ppq * 1e6))
-    prev = e.tick
-    if (e.tempo) tempo = e.tempo
-    if (e.type === kind && e.text) notes.push({ start: time, text: e.text })
+  if (vocalTracks.length && !smpte) {
+    const data = vsq(
+      vocalTracks,
+      sequences
+        .flat()
+        .filter((e) => e.tempo)
+        .map((e) => ({ at: e.tick, bpm: 60000000 / e.tempo! })),
+      ppq,
+      beats
+    )
+    if (data.lyric) return data
   }
   const out: Caption[] = []
-  for (const [i, n] of notes.entries()) {
-    const next = notes[i + 1]?.start ?? n.start + 2
-    const text = n.text.replace(/^[/\\\r\n]+/, '')
-    const prior = out.at(-1)
-    if (!prior || text !== n.text || n.start - prior.start > 8)
-      out.push({ start: n.start, end: next, text: '' })
-    const line = out.at(-1)!
-    line.end = next
-    if (text)
-      line.text +=
-        '<' +
-        Math.round((n.start - line.start) * 1000) +
-        ',' +
-        Math.round((next - n.start) * 1000) +
-        '>' +
-        text
+  for (const events of sequences) {
+    const kind = events.some((e) => e.type === 5) ? 5 : 1
+    const notes: { start: number; text: string }[] = []
+    let tempo = 500000,
+      prev = 0,
+      time = 0
+    for (const e of events.sort((a, b) => a.tick - b.tick)) {
+      time +=
+        (e.tick - prev) * (smpte ? 1 / ((smpte === 29 ? 29.97 : smpte) * buf[13]) : tempo / (ppq * 1e6))
+      prev = e.tick
+      if (e.tempo) tempo = e.tempo
+      if (e.type === kind && e.text) notes.push({ start: time, text: e.text })
+    }
+    for (const [i, n] of notes.entries()) {
+      const next = notes[i + 1]?.start ?? n.start + 2
+      const text = n.text.replace(/^[/\\\r\n]+/, '')
+      const prior = out.at(-1)
+      if (!i || !prior || text !== n.text || n.start - prior.start > 8)
+        out.push({ start: n.start, end: next, text: '' })
+      const line = out.at(-1)!
+      line.end = next
+      if (text)
+        line.text +=
+          '<' +
+          Math.round((n.start - line.start) * 1000) +
+          ',' +
+          Math.round((next - n.start) * 1000) +
+          '>' +
+          text
+    }
   }
   return asLyrics(out)
 }
@@ -147,7 +194,9 @@ export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false)
     if (Array.isArray(parts))
       for (const v of parts) {
         if (!v || typeof v !== 'object') continue
-        if (Array.isArray(v.segs))
+        if (Array.isArray(v.timestamp)) put(Number(v.timestamp[0]), Number(v.timestamp[1]), v.text)
+        else if (v.displayTimeOffset != null) put(Number(v.displayTimeOffset), NaN, v.text)
+        else if (Array.isArray(v.segs))
           put(
             v.tStartMs / 1000,
             (+v.tStartMs + +v.dDurationMs) / 1000,
@@ -200,9 +249,18 @@ export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false)
         at = (n: number) => slots.get(t.attr('TIME_SLOT_REF' + n) || '') ?? NaN
       put(at(1), at(2), t.find('ANNOTATION_VALUE').text())
     })
-    $('subtitle[start][stop],textstream[begin],text[begin],TextSample[sampleTime]').each((_, el) => {
-      const t = $(el),
-        a = seconds((t.attr('start') || t.attr('sampleTime') || t.attr('begin') || '').replace(/s$/, ''))
+    $('subtitle[start][stop],SubtitleEditorProject subtitle,textstream[begin],text[begin],TextSample[sampleTime]').each((_, el) => {
+      const t = $(el)
+      const start = (t.attr('start') || t.attr('sampleTime') || t.attr('begin') || '')
+        .trim()
+        .replace(/s$/, '')
+      if (t.parents('SubtitleEditorProject').length) {
+        const track = t.closest('subtitles')
+        const scale = track.attr('timing_mode') === 'FRAME' ? Number(track.attr('framerate')) || fps : 1000
+        put(Number(start) / scale, Number(t.attr('end')) / scale, t.attr('text'))
+        return
+      }
+      const a = start ? seconds(start) : NaN
       put(a, seconds(t.attr('stop') || t.attr('end') || ''), t.attr('text') || t.text())
     })
     return rows
