@@ -2,6 +2,7 @@ import { sourceManifest } from '../../shared/sources'
 import { responseBytes } from '../../services/media/remote'
 import { artworkCandidates, avatarCandidates, avatarHeaders, rasterMime } from '../../shared/picture'
 import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
+import { openStream } from './openStream'
 import { lxStream } from '../integrations/lx'
 import { fontPath } from '../preferences/fontLibrary'
 import { fonts } from '../../shared/fonts'
@@ -280,9 +281,11 @@ export function setupProtocol(
           const signal = AbortSignal.any([req.signal, deadline.signal])
           const range = headers.get('range')
           let lx: LxPlayback | undefined
-          const r = await playbackStream(t, range, signal, settings, (result) => {
-            lx = result
-          })
+          const r = await openStream(signal, !t.video && settings.connectionRetries > 0, () =>
+            playbackStream(t, range, signal, settings, (result) => {
+              lx = result
+            })
+          )
             .catch((e) => {
               if (!req.signal.aborted && lx)
                 quality(id, t, '', undefined, lx, u.searchParams.get('session'))
