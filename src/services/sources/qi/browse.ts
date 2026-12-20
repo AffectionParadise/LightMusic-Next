@@ -4,7 +4,15 @@ import { qiCards, qiPage } from '../../catalogue/qiCards'
 import { recommendationParam } from '../../../shared/recommendations'
 import { asRows, tiles, tracks, type Context, type Results, type Row } from '../../catalogue/catalogue'
 import { clean, obj, rowsOf } from '../../media/remote'
-import { qiDetails, qiTrack, qiVideoInfo, repairSongs, repairVideos } from './tracks'
+import {
+  qiDetails,
+  qiMissing,
+  qiTrack,
+  qiVideoInfo,
+  qiVideoRecord,
+  repairSongs,
+  repairVideos
+} from './tracks'
 
 function single(result: Results): Results {
   return { ...result, more: false }
@@ -81,11 +89,17 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
   if (kind === 'related') {
     const id = /^video\.(V\d{1,24})$/.exec(term)?.[1]
     if (!id) throw Error('id')
-    const { trackAssetCode } = await qiVideoInfo(id, signal)
+    const { row } = await qiVideoRecord(id, signal)
+    const { trackAssetCode } = row
     const ids = Array.isArray(trackAssetCode)
       ? trackAssetCode.filter((t): t is string => typeof t === 'string' && /^T\d{1,24}$/.test(t))
       : []
-    return single(tracks(await qiDetails([...new Set(ids)].slice(0, 30), signal), (row) => qiTrack(row)))
+    const songs = await qiDetails([...new Set(ids)].slice(0, 30), signal).catch((error) => {
+      signal.throwIfAborted()
+      if (qiMissing(error)) return []
+      throw error
+    })
+    return single(tracks(songs, (row) => qiTrack(row)))
   }
   if (kind === 'hotSongs') {
     const chart = (await charts(signal)).find((t) => clean(t.title) === '热歌榜' && chartId(t))

@@ -8,6 +8,7 @@ import { discover, type Kind } from '../../src/services/catalogue/discover'
 import { qiDirectory, qiId } from '../../src/services/catalogue/qiDirectory'
 import { artistInfo } from '../../src/services/catalogue/artistInfo'
 import { lyrics } from '../../src/services/online'
+import { NotAvailable, resolveMedia } from '../../src/services/media/mediaSources'
 import { remoteTrack } from '../../src/services/media/remote'
 import { sourceAdapter } from '../../src/services/sources/registry'
 
@@ -257,6 +258,74 @@ it('repairs MV times only from matching details, keeping an unavailable video vi
   })
   const { songs } = await page('mvTop')
   expect(songs.map((t) => t.duration)).toEqual([123, 0, 0])
+  expect(songs.map((t) => !!t.restricted)).toEqual([false, true, false])
   expect(songs[0].remote).toMatchObject({ duration: 123, pubTime: '2026-01-01' })
   expect(JSON.stringify(songs)).not.toContain('secret')
+})
+
+it('uses the exact MV list record for display and linked songs only after a missing detail', async () => {
+  let linked = true
+  const fetcher = stub((path, q) => {
+    if (path === 'video/info') return Response.json({ errno: 23010 })
+    if (path === 'video/list') {
+      expect(q.get('pageNo')).toBe('1')
+      expect(q.get('pageSize')).toBe('100')
+      return {
+        result: [
+          { assetCode: 'V2', title: '作品', trackAssetCode: ['T2'] },
+          {
+            assetCode: 'V1',
+            title: '作品',
+            artist: [{ artistCode: 'A1', name: '歌手' }],
+            originalReleaseDate: '2026-02-09T12:00:00.000Z',
+            playnum: 42,
+            trackAssetCode: ['T1', 'T1'],
+            path: 'secret',
+            allRate: [{ path: 'secret' }]
+          }
+        ]
+      }
+    }
+    expect(path).toBe('song/info')
+    expect(q.get('TSID')).toBe('T1')
+    return linked ? [song('T1')] : Response.json({ errno: 23010 })
+  })
+  const [video] = await querySource('QI', 'https://music.taihe.com/mv/V1', 1, signal())
+  expect(video).toMatchObject({
+    title: '作品',
+    artist: '歌手',
+    duration: 0,
+    restricted: true,
+    video: true,
+    remote: { id: 'V1', pubTime: '2026-02-09', playCount: 42, credits: [{ id: 'A1' }] }
+  })
+  expect(JSON.stringify(video)).not.toContain('secret')
+  for (const purpose of ['play', 'download'] as const)
+    await expect(resolveMedia(video, signal(), 720, purpose)).rejects.toBeInstanceOf(NotAvailable)
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  await expect(querySource('QI', 'V3', 1, signal())).rejects.toThrow('schema 23010')
+  expect(fetcher).toHaveBeenCalledTimes(4)
+  expect((await page('related', 'video.V1')).songs.map((t) => t.remote?.id)).toEqual(['T1'])
+  linked = false
+  expect(await page('related', 'video.V1')).toMatchObject({ songs: [], more: false })
+})
+
+it('does not search the MV list after cancellation, a denied lookup or a mismatched detail', async () => {
+  for (const [reply, reason] of [
+    [Response.json({ errno: 22001 }), 'restricted'],
+    [Response.json({ errno: 23001 }), 'schema 23001'],
+    [Response.json({ errno: 22000, data: [{ assetCode: 'V2' }] }), 'schema id'],
+    [new Response('', { status: 429 }), 'HTTP 429']
+  ] as const) {
+    const fetcher = stub(() => reply)
+    await expect(querySource('QI', 'V1', 1, signal())).rejects.toThrow(reason)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  }
+  const task = new AbortController()
+  const fetcher = stub(() => {
+    task.abort()
+    return Response.json({ errno: 23010 })
+  })
+  await expect(querySource('QI', 'V1', 1, task.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  expect(fetcher).toHaveBeenCalledTimes(1)
 })

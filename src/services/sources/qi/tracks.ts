@@ -5,7 +5,7 @@ import { releaseDate } from '../../catalogue/collectionInfo'
 import { supplement } from '../../catalogue/songFields'
 import type { Local } from '../../../shared/model'
 import { qiDirectory } from '../../catalogue/qiDirectory'
-import { clean, credits, names, remoteTrack } from '../../media/remote'
+import { clean, credits, names, obj, remoteTrack } from '../../media/remote'
 
 const songCode = /^T\d{1,24}$/
 export async function qiDetails(ids: string[], signal: AbortSignal) {
@@ -108,13 +108,35 @@ export async function qiVideoInfo(id: string, signal: AbortSignal) {
   return item
 }
 
+export function qiMissing(error: unknown) {
+  return error instanceof Error && error.message === 'schema 23010'
+}
+
+// The listing ignores assetCode filters. Limit an explicit lookup to one page
+// and use an exact match for display and related IDs only, never media.
+export async function qiVideoRecord(id: string, signal: AbortSignal) {
+  try {
+    return { row: await qiVideoInfo(id, signal), catalogueOnly: false }
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!qiMissing(error)) throw error
+    const { data } = await qiDirectory('video/list', { pageNo: '1', pageSize: '100' }, signal)
+    const row = asRows(obj(data).result).find((t) => t.assetCode === id && clean(t.title))
+    if (!row) throw error
+    return { row, catalogueOnly: true }
+  }
+}
+
 // A zero-length list row may still have usable details. Keep the original row if
 // unavailable, without assigning a related recording's duration to a different cut.
 export async function repairVideos(videos: Local[], signal: AbortSignal) {
   const missing = videos.filter((t) => !t.duration || !t.remote?.pubTime || !t.remote?.albumThumbUrl)
   await supplement(missing, signal, async (video, task) => {
     if (!video.remote) return
-    const detail = await qiVideoInfo(String(video.remote.id), task)
+    const detail = await qiVideoInfo(String(video.remote.id), task).catch((error) => {
+      if (!task.aborted && qiMissing(error) && !video.duration) video.restricted = true
+    })
+    if (!detail) return
     const duration = Number(detail.duration) / 1000
     if (!video.duration && Number.isFinite(duration) && duration > 0) {
       video.duration = video.remote.duration = duration

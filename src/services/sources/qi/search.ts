@@ -1,9 +1,10 @@
 import { parseItems } from '../../search/sourceSearch'
 import { qiDirectory, qiId } from '../../catalogue/qiDirectory'
+import { songFields } from '../../catalogue/songFields'
 import { asRows } from '../../catalogue/catalogue'
 import { type Local } from '../../../shared/model'
 import { field, obj } from '../../media/remote'
-import { qiDetails, qiResource, qiTrack, qiVideoInfo, repairSongs } from './tracks'
+import { qiDetails, qiResource, qiTrack, qiVideoRecord, repairSongs } from './tracks'
 
 export function decode(data: unknown): Local[] {
   if (Number(obj(data).errno) === 22001) throw Error('restricted')
@@ -13,7 +14,12 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
   const key = qiResource(q)
   if (key) {
     if (page !== 1) return []
-    if (key.startsWith('V')) return qiTrack(await qiVideoInfo(key, signal), true)
+    if (key.startsWith('V')) {
+      const { row, catalogueOnly } = await qiVideoRecord(key, signal)
+      const videos = songFields(qiTrack(row, true), row)
+      if (catalogueOnly) for (const video of videos) video.restricted = true
+      return videos
+    }
     const id = await qiId('song', key, signal)
     const rows = await qiDetails([id], signal)
     if (!rows.length) throw Error('schema id')
