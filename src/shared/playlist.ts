@@ -3,6 +3,7 @@ import type { Entity } from './model'
 export interface PlaylistInfo {
   item: Entity
   ownerId?: string
+  publicOwner?: import('./comments').CommentAuthor
   tracks?: number
   albums?: number
   videos?: number

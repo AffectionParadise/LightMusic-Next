@@ -1,3 +1,4 @@
+import { miguPlaylistOwner } from './miguAuthor'
 import { verifyDiss } from './qqTracks'
 import { playlistInfo as kugouPlaylist } from './kgCollections'
 import { entityPlays } from '../../shared/playCount'
@@ -107,7 +108,7 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
       )
       const t = rowsOf(r.resource)[0]
       if (!t) throw Error('schema')
-      return make({
+      const info = make({
         id: t.musicListId,
         name: t.title,
         by: t.ownerName,
@@ -118,6 +119,8 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
         tags: t.tags,
         text: t.summary
       })
+      miguPlaylistOwner(info, t)
+      return info
     }
     case 'ME': {
       const t = obj(

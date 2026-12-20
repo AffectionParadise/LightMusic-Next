@@ -350,6 +350,14 @@ function galleryPages(photos?: import('../shared/model').GalleryPhoto[]) {
 }
 const avatars = new Map<string, { src: string; original?: string }>()
 const commentAuthors = new Map<string, Entity>()
+function profileAvatar(src?: string, original?: string) {
+  if (!src) return
+  const key = 'avatar-' + createHash('sha256').update(JSON.stringify([src, original])).digest('hex')
+  avatars.delete(key)
+  if (avatars.size >= 1024) avatars.delete(avatars.keys().next().value!)
+  avatars.set(key, { src, original })
+  return 'light://art/' + key
+}
 function prepareAvatars(rows: CommentEntry[], source: string): CommentEntry[] {
   return rows.map((row) => {
     if (row.author && row.userId && validUserId(source, row.userId)) {
@@ -366,18 +374,7 @@ function prepareAvatars(rows: CommentEntry[], source: string): CommentEntry[] {
       if (commentAuthors.size >= 1024) commentAuthors.delete(commentAuthors.keys().next().value!)
       commentAuthors.set(key, user)
     }
-    let avatar: string | undefined
-    if (row.avatar) {
-      const key =
-        'avatar-' +
-        createHash('sha256')
-          .update(JSON.stringify([row.avatar, row.avatarOriginal]))
-          .digest('hex')
-      avatars.delete(key)
-      if (avatars.size >= 1024) avatars.delete(avatars.keys().next().value!)
-      avatars.set(key, { src: row.avatar, original: row.avatarOriginal })
-      avatar = 'light://art/' + key
-    }
+    const avatar = profileAvatar(row.avatar, row.avatarOriginal)
     return { ...row, avatar, avatarOriginal: undefined, replies: prepareAvatars(row.replies, source) }
   })
 }
@@ -409,7 +406,10 @@ function catalogueSummary(value: PlaylistInfo, previous?: Entity): PlaylistInfo 
   }
   item.plays = detailPlays(item, value.plays ?? item.plays, previous?.plays)
   cover(item)
-  return { ...value, item, plays: item.plays }
+  const summary = { ...value, item, plays: item.plays }
+  const owner = value.publicOwner
+  if (owner) summary.publicOwner = { ...owner, avatar: profileAvatar(owner.avatar) }
+  return summary
 }
 function cover(item: Entity) {
   const key = entityKey(item)

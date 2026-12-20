@@ -6,6 +6,7 @@ export type CommentRun = { text: string; marks?: CommentMark[]; link?: string; e
 export type CommentEntry = {
   id?: string
   author: string
+  authorLabels?: string[]
   avatar?: string
   // Provider field consumed by the main process before sending rows to the UI.
   avatarOriginal?: string
@@ -26,7 +27,11 @@ export type CommentAuthor = {
   id: string
   name: string
   avatar?: string
-  local?: Pick<CommentEntry, 'text' | 'location' | 'timestamp' | 'timeLabel' | 'likes'>
+  labels?: string[]
+  local?: Pick<CommentEntry, 'text' | 'location' | 'timestamp' | 'timeLabel'> & {
+    likes?: number
+    playlist?: boolean
+  }
 }
 
 // An embedded thread belongs to its comment provider, not the song's provider.
@@ -43,7 +48,11 @@ export function commentAuthor(source: string, entry: CommentEntry): CommentAutho
       ? /^[\w-]{1,64}$/.test(id)
       : ['KG', 'KW', 'QS'].includes(source) && /^[1-9]\d{0,22}$/.test(id)
   )
-    return { source, id, name, avatar, local: { text, location, timestamp, timeLabel, likes } }
+    return {
+      source, id, name, avatar,
+      labels: source === 'MG' ? entry.authorLabels : undefined,
+      local: { text, location, timestamp, timeLabel, likes }
+    }
 }
 
 export type CommentPage = {

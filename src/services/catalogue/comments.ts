@@ -8,6 +8,7 @@ import { body, field, obj, rowsOf, clean, responseBytes, json } from '../media/r
 import { avatarPicture } from '../../shared/picture'
 import { get, qqRequest, type Results, type Row } from './catalogue'
 import { qqDetail } from './qqTracks'
+import { miguCommentAuthor } from './miguAuthor'
 import { miguInfo } from '../media/mediaSources'
 import { richComment } from './richComment'
 
@@ -25,6 +26,7 @@ function totalCount(value: unknown) {
 function entry(
   [name, content, likes, replies]: Parts,
   data: Row,
+  source?: string,
   depth = 0,
   budget = { left: 100 }
 ): CommentEntry | undefined {
@@ -111,6 +113,7 @@ function entry(
       clean(obj(data.ipLocation).location || data.ip_location || data.location || data.ip_label) ||
       undefined
   }
+  if (source === 'MG') miguCommentAuthor(result, user)
   if (depth < 5 && Array.isArray(replies)) {
     for (const raw of replies.slice(0, 100)) {
       if (!budget.left) break
@@ -146,6 +149,7 @@ function entry(
           r.replies || r.subcomments || r.reply_list || r.replyComments || r.beReplied || r.replys
         ],
         r,
+        source,
         depth + 1,
         budget
       )
@@ -318,7 +322,7 @@ export async function comments(
     // Some providers send a placeholder zero alongside actual comments.
     const total = reported === 0 && (list.length > 0 || more) ? undefined : reported
     const threads = rowsOf(list.slice(0, 100))
-      .map((r) => entry(fn(r), r))
+      .map((r) => entry(fn(r), r, source))
       .filter((x): x is CommentEntry => !!x)
     return finish(
       threads,

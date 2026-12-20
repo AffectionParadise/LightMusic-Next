@@ -61,7 +61,7 @@ type Props = Pick<Shared, 's' | 'send' | 'en'> & {
   count?: { value: number; loaded: boolean; photos: boolean }
   commentAvatar?: string
   related?: () => void
-  owner?: (id: string, name: string) => void
+  owner?: (id: string, name: string, author?: CommentAuthor) => void
 }
 function ProfileAvatar({
   artKey,
@@ -132,18 +132,25 @@ export function CommentProfile({ author, en }: { author: CommentAuthor; en: bool
           <h2 title={name}>{name}</h2>
         </div>
         <div className="playlist-meta">
-          {en
-            ? 'Only public information from this comment is available.'
-            : '仅展示本条评论提供的公开资料。'}
+          {local.playlist
+            ? en ? 'Public creator details from this playlist.' : '仅展示这张歌单提供的创建者公开资料。'
+            : en ? 'Only public information from this comment is available.' : '仅展示本条评论提供的公开资料。'}
         </div>
+        {author.labels?.length ? (
+          <div className="playlist-tags">
+            {author.labels.map((label) => <span key={label}>{label}</span>)}
+          </div>
+        ) : null}
       </div>
       <article className="profile-comment">
-        <h3>{en ? 'Comment' : '评论'}</h3>
-        <span>
-          {[when, local.location, local.likes ? local.likes + (en ? ' likes' : ' 人赞同') : '']
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
+        <h3>{local.playlist ? (en ? 'Public playlist' : '公开歌单') : (en ? 'Comment' : '评论')}</h3>
+        {!local.playlist && (
+          <span>
+            {[when, local.location, local.likes ? local.likes + (en ? ' likes' : ' 人赞同') : '']
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
         <p dir="auto">{local.text}</p>
       </article>
     </section>
@@ -222,6 +229,11 @@ export function CollectionHeader({
   const link = { user: userLink, radio: radioLink, artist: artistLink, album: albumLink, playlist: playlistLink }
   const canOpen = !rank && (!gallery || artist) && link[kind](source, id)
   const ownerId = info?.ownerId
+  const profile = info?.publicOwner
+  const publicOwner =
+    profile && profile.id === ownerId && profile.source === source && profile.name === author
+      ? profile
+      : undefined
   const details = info?.description || (user || rank || gallery ? item?.by : undefined)
   const stats = user ? item?.userStats : undefined
   const kindLabel = entityLabel(kind, source, id, en)
@@ -294,7 +306,7 @@ export function CollectionHeader({
                     ? cn('原著', 'Author')
                     : cn('主播', 'Host')
                   : cn('创建者', 'By')}{' '}
-              {owner && ownerId && supports(source, album ? 'artistId' : 'userId') ? (
+              {owner && ownerId && (publicOwner || supports(source, album ? 'artistId' : 'userId')) ? (
                 <button
                   title={
                     album
@@ -305,7 +317,7 @@ export function CollectionHeader({
                   }
                   onMouseDown={selectLinkText}
                   onClick={(e) => {
-                    if (!selectedTextIn(e)) owner(ownerId, author)
+                    if (!selectedTextIn(e)) owner(ownerId, author, publicOwner)
                   }}
                 >
                   {author}

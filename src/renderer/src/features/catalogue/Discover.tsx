@@ -1404,7 +1404,7 @@ function Station({
             source={result.source}
             id={result.term}
             name={result.name || result.term}
-            owner={(id, name) => void load('userId', id, 1, name, true, result.source)}
+            owner={(id, name, author) => void load('userId', id, 1, name, true, result.source, false, '', author)}
           />
         )}
         {result?.source === 'QQ' && (!loading || result.items.length > 0 || result.songs.length > 0) && (
