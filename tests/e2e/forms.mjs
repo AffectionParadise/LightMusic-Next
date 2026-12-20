@@ -79,6 +79,70 @@ async function testFieldSurfaces({ app, w, set, shot }) {
   await set({ language: 'zh', theme: 'default', reduce: false })
 }
 
+// Move one CSS pixel at a time across the old 2px gaps. Hovering the centres
+// alone misses the brief return to the committed row between two previews.
+async function testPickerPreview(w, picker, shot) {
+  const rows = picker.locator('option')
+  const original = await picker.inputValue()
+  const checked = picker.locator('option:checked')
+  const mark = () => checked.evaluate((el) => [
+    el.value, getComputedStyle(el).color, getComputedStyle(el).fontWeight,
+    getComputedStyle(el, '::checkmark').borderRightColor
+  ])
+  const before = await mark()
+  const active = () => rows.evaluateAll((items) =>
+    items.flatMap((el, i) => {
+      const painted = getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'
+      return painted || el.getAnimations().length ? [i] : []
+    })
+  )
+  const box = await rows.nth(2).boundingBox()
+  const next = await rows.nth(3).boundingBox()
+  const x = box.x + box.width / 2
+  const seam = Math.round(next.y)
+  await w.mouse.move(x, box.y + box.height / 2)
+  assert.deepEqual(await active(), [2])
+  const reduced = await picker.evaluate((el) =>
+    !!el.closest('.reduce, .still-feedback') || matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+  assert.equal(await rows.nth(2).evaluate((el) => getComputedStyle(el).animationName),
+    reduced ? 'none' : 'picker-preview')
+  for (const step of [-3, -2, -1, 0, 1, 2, 1, 0, -1, -2, 1]) {
+    await w.mouse.move(x, seam + step)
+    const current = await active()
+    assert.equal(current.length, 1)
+    assert.ok(current[0] === 2 || current[0] === 3, 'unexpected preview at row boundary')
+  }
+  assert.deepEqual(await active(), [3])
+  assert.deepEqual(await mark(), before)
+  await w.mouse.move(x, next.y + next.height / 2)
+  await shot('source-preview')
+  await w.keyboard.press('ArrowDown')
+  assert.deepEqual(await active(), [1])
+  await w.keyboard.press('ArrowUp')
+  assert.deepEqual(await active(), [0])
+  await rows.nth(4).hover()
+  assert.deepEqual(await active(), [4])
+  await w.keyboard.press('Shift')
+  assert.deepEqual(await active(), [4])
+  await w.mouse.wheel(0, 120)
+  await w.waitForFunction(
+    (top) => document.querySelector('.source-picker select').options[2].getBoundingClientRect().top < top,
+    box.y
+  )
+  await w.waitForFunction(() => document.querySelector('.source-picker option:hover')?.index > 4)
+  await picker.evaluate((el) => {
+    const row = el.querySelector('option:hover')
+    if (!row || row.index < 5) throw Error('Expected the scrolled option under the pointer')
+    for (const option of el.options) {
+      const painted = getComputedStyle(option).backgroundColor !== 'rgba(0, 0, 0, 0)'
+      if (painted !== (row === option)) throw Error('Stale preview after scrolling')
+    }
+  })
+  assert.deepEqual(await mark(), before)
+  assert.equal(await picker.inputValue(), original)
+}
+
 // Run the same controls at actual Chromium device scale factors, including 125%.
 export async function testForms({ app, w, send, read, snap, click, scale }) {
   const $ = (s) => w.locator(s)
@@ -244,6 +308,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await verifyRails('.pref-page .lm-slider')
   await open()
   await shot('light-picker')
+  await sizes.locator('option:enabled').nth(1).hover()
+  assert.equal(await sizes.locator('option:hover').evaluate((el) => getComputedStyle(el).animationName), 'none')
   await w.keyboard.press('Escape')
   await radius.getByRole('button', { name: '小' }).press('ArrowRight')
   await w.waitForSelector('.corners-normal')
@@ -274,6 +340,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await $('.source-picker select').click()
   await $('select:open').waitFor()
   await shot('sources')
+  await testPickerPreview(w, $('.source-picker select'), shot)
   const readIcons = () =>
     $('.source-picker option').evaluateAll((options) =>
       Object.fromEntries(

@@ -196,8 +196,12 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   gap: 12px;
 }
 .command-list [role='option'][aria-selected='true'] {
-  background: color-mix(in srgb, var(--mark) 14%, transparent);
+  --preview-fill: color-mix(in srgb, var(--mark) 14%, transparent);
+  background: var(--preview-fill);
   color: var(--mark);
+}
+.command-list[data-pointing] [role='option'][aria-selected='true'] {
+  animation: var(--picker-preview, none);
 }
 .command-list [role='option'][aria-disabled='true'] {
   color: var(--muted);

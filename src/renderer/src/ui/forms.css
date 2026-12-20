@@ -267,6 +267,8 @@ main option {
     color: var(--muted);
     font-size: 12px;
   }
+  /* Keep the 2px visual gutter inside the hit area. A margin would send the
+     pointer back to the picker between adjacent options. */
   main option {
     position: relative;
     font-weight: 400;
@@ -277,15 +279,13 @@ main option {
     white-space: normal;
     overflow-wrap: anywhere;
     cursor: pointer;
-    background: transparent;
+    background: transparent padding-box;
+    border-block: 1px solid transparent;
     padding: 7px 34px 7px 11px;
     line-height: 1.45;
-    min-height: 34px;
-    border-radius: 9px;
-    transition: background-color 0.11s;
-  }
-  main option + option {
-    margin-top: 2px;
+    min-height: 36px;
+    border-radius: 10px;
+    transition: none;
   }
   main option::checkmark {
     content: '';
@@ -299,15 +299,32 @@ main option {
     margin-top: -3px;
   }
   main option:checked {
-    background: var(--selected);
+    --preview-fill: var(--selected);
     font-weight: 600;
     color: var(--control-focus);
   }
-  main option:enabled:not(:checked):is(:hover, :focus-visible) {
-    background-color: var(--hover);
-    outline: 0;
+  /* The checkmark and label belong to the committed value. Only the active
+     row owns the fill, even over a group heading, scrollbar or disabled row. */
+  main select:not([data-picker-keys]) option:enabled:hover,
+  main select[data-picker-keys] option:enabled:focus-visible {
+    background-color: var(--preview-fill, var(--hover));
+    animation: var(--picker-preview, none);
   }
-  main option:enabled:focus-visible {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    main:not(.reduce, .still-feedback) {
+      --picker-preview: picker-preview 125ms var(--ease-out);
+    }
+    /* Start visibly, then ease in. Leaving cancels the old fill immediately. */
+    @keyframes picker-preview {
+      from {
+        background-color: color-mix(in srgb, var(--preview-fill, var(--hover)) 45%, transparent);
+      }
+    }
+  }
+  main select:not([data-picker-keys]) option:focus-visible {
+    outline: none;
+  }
+  main select[data-picker-keys] option:enabled:focus-visible {
     outline: 1px solid var(--accent);
     outline-offset: -1px;
   }
@@ -315,9 +332,15 @@ main option {
     opacity: 0.45;
     cursor: default;
   }
-  main.reduce select::picker(select),
-  main.reduce select::picker-icon {
+  main:is(.reduce, .still-overlays) select::picker(select),
+  main:is(.reduce, .still-feedback) select::picker-icon {
     transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    main select::picker(select),
+    main select::picker-icon {
+      transition: none;
+    }
   }
 }
 

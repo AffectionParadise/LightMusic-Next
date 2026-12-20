@@ -253,6 +253,7 @@ main .lookup-more.search-type select:not([multiple]) {
 }
 .lookup-tips button {
   display: flex;
+  transition-property: color;
   width: 100%;
   align-items: center;
   padding: 10px;
@@ -269,7 +270,9 @@ main .lookup-more.search-type select:not([multiple]) {
   overflow-clip-margin: var(--text-clip-margin);
 }
 .lookup-tips button:is(:hover, [aria-selected='true']) {
-  background: var(--selected);
+  --preview-fill: var(--selected);
+  background: var(--preview-fill);
+  animation: var(--picker-preview, none);
   color: var(--accent);
 }
 .lookup-tips svg,

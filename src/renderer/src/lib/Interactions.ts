@@ -31,6 +31,38 @@ export function useSlidingSelection(key: string | number) {
   return ref
 }
 
+// A stationary pointer can still match :hover after keyboard navigation.
+export function useInputModality() {
+  useEffect(() => {
+    let picker: HTMLSelectElement | null = null
+    function pointer() {
+      picker?.removeAttribute('data-picker-keys')
+      picker = null
+    }
+    function key(e: KeyboardEvent) {
+      const select = e.target instanceof Element ? e.target.closest('select') : null
+      // Modifiers alone don't move a picker. Leave the pointer preview in
+      // place until navigation or type-ahead actually takes over.
+      if (select && (e.isComposing || /^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key))) return
+      if (select === picker) return
+      picker?.removeAttribute('data-picker-keys')
+      picker = select
+      picker?.setAttribute('data-picker-keys', '')
+    }
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('pointerdown', pointer, true)
+    window.addEventListener('pointermove', pointer, true)
+    window.addEventListener('wheel', pointer, true)
+    return () => {
+      pointer()
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('pointerdown', pointer, true)
+      window.removeEventListener('pointermove', pointer, true)
+      window.removeEventListener('wheel', pointer, true)
+    }
+  }, [])
+}
+
 // Use high resolution deltas directly. A wheel notch advances the configured
 // distance and accumulates with the previous destination only in the same direction.
 export function useScrollMotion(step: number, reduced: boolean) {

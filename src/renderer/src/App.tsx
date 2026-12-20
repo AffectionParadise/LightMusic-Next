@@ -28,7 +28,7 @@ import { fontFamily, lyricFamily } from '../../shared/fonts'
 import { useInsertionEffect, useEffect, useMemo, useState, useRef, type ReactNode, type CSSProperties } from 'react'
 import { Icon } from './ui/Controls'
 import { useMotion } from './lib/useMotion'
-import { useScrollMotion } from './lib/Interactions'
+import { useInputModality, useScrollMotion } from './lib/Interactions'
 import { speedControl } from './features/settings/ToneControls'
 import { Choice, MenuButton, Hints, Layer, Submenu } from './ui/Popups'
 import { Queue } from './features/player/Queue'
@@ -491,6 +491,7 @@ export function App() {
     return () => window.removeEventListener('keydown', key)
   }, [panel, s, time, total, full, picking, p, closeTray])
   useScrollMotion(p.wheelStep, motion.reduce)
+  useInputModality()
   if (!ready) return null
   const coverColor = sampled
     ? 'oklch(from ' +

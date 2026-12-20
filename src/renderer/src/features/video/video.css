@@ -186,10 +186,6 @@
 .movie-quality .segments button[aria-pressed='false'] {
   color: #fff;
 }
-.movie-settings select option {
-  background: #1b2230;
-  color: #fff;
-}
 .video .subtitle {
   position: absolute;
   z-index: 2;
