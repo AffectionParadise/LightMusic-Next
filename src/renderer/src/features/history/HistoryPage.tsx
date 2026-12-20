@@ -43,7 +43,7 @@ import './history.css'
 const viewIcons = { recent: History, timeline: CalendarClock, resume: CirclePlay }
 
 export type Menu = {
-  anchor: HTMLElement | { x: number; y: number }
+  anchor: HTMLElement | { x: number; y: number; origin?: HTMLElement }
   row?: Row
   group?: Row[]
   manage?: boolean
@@ -762,6 +762,7 @@ export function HistoryPage(props: Props) {
             inspect={toggleDetail}
             play={play}
             menu={show}
+            menuAnchor={menu?.anchor}
             memory={memory}
             gather={gather}
             available={available}

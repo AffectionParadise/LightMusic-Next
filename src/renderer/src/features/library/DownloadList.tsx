@@ -59,7 +59,7 @@ import { ListCheckbox } from '../../ui/ListCheckbox'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
 import { Choice, MenuButton, PopupMenu } from '../../ui/Popups'
-import { useItemMenu } from '../../ui/useItemMenu'
+import { menuTrigger, useItemMenu } from '../../ui/useItemMenu'
 import './downloads.css'
 type Props = Pick<Shared, 's' | 'en' | 'send'>
 
@@ -186,7 +186,7 @@ const sizeOf = (j: Job) => j.total || j.bytes
 const fileOf = (j: Job) => j.fileName || j.previousName || j.title
 const limit = 10000
 
-type JobAnchor = { id: string; scrollTop: number; at: HTMLElement | { x: number; y: number } }
+type JobAnchor = { id: string; scrollTop: number; at: HTMLElement | { x: number; y: number; origin: HTMLElement } }
 
 function JobMenu({
   s,
@@ -425,14 +425,15 @@ function DownloadRow({
         e.preventDefault()
         e.stopPropagation()
         e.currentTarget.focus({ preventScroll: true })
-        openMenu({ x: e.clientX, y: e.clientY })
+        openMenu({ x: e.clientX, y: e.clientY, origin: e.currentTarget })
       }}
       onKeyDown={(e) => {
         if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return
         e.preventDefault()
         e.stopPropagation()
-        const b = (e.target as HTMLElement).getBoundingClientRect()
-        openMenu({ x: b.left + 6, y: b.bottom })
+        const origin = e.target instanceof HTMLElement ? e.target : e.currentTarget
+        const b = origin.getBoundingClientRect()
+        openMenu({ x: b.left + 6, y: b.bottom, origin })
       }}
       onDoubleClick={(e) => {
         if (playable && isRowContent(e)) play()
@@ -619,11 +620,9 @@ function DownloadRow({
         <button
           type="button"
           className="btn dl-more"
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
+          {...menuTrigger(menuOpen, openMenu)}
           aria-label={cn('任务操作', 'Job actions') + ' · ' + j.title}
           data-tip={cn('更多操作', 'More actions')}
-          onClick={(e) => openMenu(e.currentTarget)}
         >
           <Icon name="jobActions" />
         </button>

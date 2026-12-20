@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { PopupMenu } from './Popups'
+import { PopupMenu, type MenuAnchor } from './Popups'
 
 type Point = { x: number; y: number; origin?: HTMLElement }
 
@@ -30,26 +30,38 @@ export function itemMenuEvents(open: (point: Point, row: HTMLElement) => void) {
   }
 }
 
+// A press on the same button toggles its menu. Arrow keys always open it.
+export function menuTrigger(expanded: boolean, open: (button: HTMLButtonElement) => void, close?: () => void) {
+  return {
+    'aria-haspopup': 'menu' as const,
+    'aria-expanded': expanded,
+    onClick: (e: MouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation()
+      if (expanded && close) close()
+      else open(e.currentTarget)
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
+      if (e.nativeEvent.isComposing || e.repeat || !(e.key === 'ArrowDown' || e.key === 'ArrowUp' ||
+          e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) return
+      e.preventDefault()
+      e.stopPropagation()
+      open(e.currentTarget)
+    }
+  }
+}
+
 // Store only the identity. Resolve actions from the current render, even after a reorder or a data refresh.
 export function useItemMenu() {
-  const [target, set] = useState<{ key: string; point: Point; row: HTMLElement }>()
-  useLayoutEffect(() => {
-    if (!target) return
-    // Scroll-to-focus may still have a pending scroll event when the menu opens.
-    const start = target.row.getBoundingClientRect()
-    const close = (e: Event) => {
-      if (!(e.target instanceof Element) || !e.target.contains(target.row)) return
-      const rect = target.row.getBoundingClientRect()
-      if (Math.abs(rect.top - start.top) > 1 || Math.abs(rect.left - start.left) > 1) set(undefined)
-    }
-    document.addEventListener('scroll', close, true)
-    return () => document.removeEventListener('scroll', close, true)
-  }, [target])
+  const [target, set] = useState<{ key: string; point: MenuAnchor; row: HTMLElement }>()
   useLayoutEffect(() => {
     if (target && (!target.row.isConnected || target.row.closest('[inert],[data-hidden=true]'))) set(undefined)
   })
   function bind(key: string) {
     return itemMenuEvents((point, row) => set({ key, point, row }))
+  }
+  function trigger(key: string) {
+    return menuTrigger(target?.key === key && target.point instanceof HTMLElement,
+      (button) => set({ key, point: button, row: button.parentElement! }), () => set(undefined))
   }
   function render(key: string, label: string, actions: (row: HTMLElement) => ReactNode, cls?: string) {
     if (target?.key !== key) return null
@@ -59,5 +71,5 @@ export function useItemMenu() {
       </PopupMenu>
     )
   }
-  return { bind, render }
+  return { bind, trigger, render }
 }

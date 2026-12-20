@@ -11,7 +11,7 @@ import { Icon, type IconName } from './Controls'
 import { bindMenuHighlight } from './menuHighlight'
 
 type Point = { x: number; y: number; origin?: HTMLElement }
-type Anchor = HTMLElement | Point
+export type MenuAnchor = HTMLElement | Point
 // Choose an edge once per message. Opening or dismissing an unrelated
 // dialog must not move an active toast across the entire window.
 export function useToastAnchor(message: unknown) {
@@ -27,7 +27,7 @@ export function useToastAnchor(message: unknown) {
 const clamp = (value: number, max: number) => Math.max(8, Math.min(max - 8, value))
 
 type MenuAlign = 'start' | 'center' | 'end'
-function place(el: HTMLElement, anchor: Anchor, nested = false, align: MenuAlign = 'center') {
+function place(el: HTMLElement, anchor: MenuAnchor, nested = false, align: MenuAlign = 'center') {
   const w = el.offsetWidth,
     h = el.offsetHeight
   const rect = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null
@@ -36,11 +36,11 @@ function place(el: HTMLElement, anchor: Anchor, nested = false, align: MenuAlign
     const box = parent ? parent.getBoundingClientRect() : rect
     const right = box.right + 4
     const gap = Math.max(box.left, innerWidth - box.right) - 12
-    el.style.maxWidth = Math.max(144, gap) + 'px'
+    el.style.maxWidth = Math.min(innerWidth - 16, Math.max(144, gap)) + 'px'
     const width = el.offsetWidth
     const flip = right + width + 8 > innerWidth && box.left > innerWidth - box.right
     el.style.left = clamp(flip ? box.left - width - 4 : right, innerWidth - width) + 'px'
-    el.style.top = clamp(rect.top - 6, innerHeight - h) + 'px'
+    el.style.top = clamp(rect.top - 6, innerHeight - el.offsetHeight) + 'px'
     el.style.setProperty('--slide', '0px')
     return
   }
@@ -253,7 +253,8 @@ export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: st
 
 // Leave only an inert visual copy while focus and event handlers return immediately.
 function fadeMenu(el: HTMLElement) {
-  if (!el.isConnected || el.closest('.reduce,.still-overlays')) return
+  if (!el.isConnected || el.closest('.reduce,.still-overlays') ||
+      (!el.classList.contains('child-menu') && document.querySelectorAll('.popup-menu:not(.child-menu)').length > 1)) return
   const copy = el.cloneNode(true) as HTMLElement
   copy.classList.replace('popup-menu', 'menu-exit')
   copy.querySelector('.menu-highlight')?.remove()
@@ -282,7 +283,7 @@ const Branch = createContext<{
 } | null>(null)
 
 type Props = {
-  anchor: Anchor
+  anchor: MenuAnchor
   label: string
   close: () => void
   children: ReactNode
@@ -309,6 +310,10 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
   }
   const dismiss = useRef(close)
   dismiss.current = close
+  const origin = anchor instanceof HTMLElement ? anchor : anchor.origin
+  useLayoutEffect(() => {
+    if (origin && (!origin.isConnected || origin.closest('[hidden],[inert],[data-hidden=true]'))) dismiss.current()
+  })
   useLayoutEffect(() => {
     const el = ref.current!
     document.querySelectorAll('.menu-exit').forEach((copy) => copy.remove())
@@ -316,7 +321,29 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
       Array.from(el.querySelectorAll<HTMLButtonElement>('button:enabled')).filter((x) => x.offsetHeight)
     const trigger = anchor instanceof HTMLElement ? anchor : anchor.origin ?? (document.activeElement as HTMLElement)
     const nested = el.classList.contains('child-menu')
+    const exit = () => dismiss.current()
     const position = () => place(el, anchor, nested, align)
+    const width = innerWidth, height = innerHeight
+    function resize() {
+      // A cursor point cannot follow a reflow. Buttons can be measured again.
+      if (nested || (!(anchor instanceof HTMLElement) && (width !== innerWidth || height !== innerHeight)) ||
+          (origin && !origin.getClientRects().length)) exit()
+      else position()
+    }
+    // Only track the originating scroll chain. A focus scroll may already have
+    // completed when its event arrives, and the menu itself can scroll too.
+    const offsets = new Map<Element, [number, number]>()
+    if (!nested) {
+      for (let node: HTMLElement | null = origin ?? trigger; node; node = node.parentElement) {
+        offsets.set(node, [node.scrollLeft, node.scrollTop])
+      }
+    }
+    function scrolled(e: Event) {
+      const node = e.target === document ? document.scrollingElement : e.target
+      if (!(node instanceof Element)) return
+      const start = offsets.get(node)
+      if (start && (node.scrollLeft !== start[0] || node.scrollTop !== start[1])) exit()
+    }
     const unwatch = watchSize(el, position)
     position()
     const highlight = bindMenuHighlight(el)
@@ -329,7 +356,6 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
     }
     const all = items()
     focus(all.find((x) => x.getAttribute('aria-checked') === 'true') ?? all[0], true)
-    const exit = () => dismiss.current()
     function outside(e: Event) {
       const node = e.target as Node
       if (!nested && node instanceof Element && node.closest('.child-menu')) return
@@ -377,7 +403,12 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
       if (!pending.current?.item?.matches(':hover')) choose(null)
     }
     el.addEventListener('scroll', collapse)
-    window.addEventListener('resize', position)
+    window.addEventListener('resize', resize)
+    if (!nested) {
+      document.dispatchEvent(new Event('lightmusic:menu-open'))
+      document.addEventListener('lightmusic:menu-open', exit)
+      document.addEventListener('scroll', scrolled, true)
+    }
     window.addEventListener('blur', exit)
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('contextmenu', dismissForContext, true)
@@ -389,7 +420,9 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
       fadeMenu(el)
       el.removeEventListener('scroll', collapse)
       unwatch()
-      window.removeEventListener('resize', position)
+      window.removeEventListener('resize', resize)
+      document.removeEventListener('lightmusic:menu-open', exit)
+      document.removeEventListener('scroll', scrolled, true)
       window.removeEventListener('blur', exit)
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('contextmenu', dismissForContext, true)
@@ -408,9 +441,9 @@ export function PopupMenu({ anchor, label, close, children, cls = '', align }: P
       onWheel={(e) => e.stopPropagation()}
       onClickCapture={(e) => {
         // Navigation snapshots focus synchronously. Restore the item before its command runs.
-        if (!(anchor instanceof HTMLElement) && anchor.origin?.isConnected &&
+        if (origin?.isConnected && !origin.closest('.popup-menu') &&
             (e.target as Element).closest('button:enabled:not([data-keep])'))
-          anchor.origin.focus({ preventScroll: true })
+          origin.focus({ preventScroll: true })
       }}
       onClick={(e) => {
         e.stopPropagation()

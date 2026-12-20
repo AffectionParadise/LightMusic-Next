@@ -33,7 +33,7 @@ import { labels } from './HistoryFilters'
 import { sourceName } from './useHistory'
 import { clock, amount, timestamp, Art } from './HistoryDetail'
 import type { HistoryMemory, Menu } from './HistoryPage'
-import { itemMenuEvents } from '../../ui/useItemMenu'
+import { itemMenuEvents, menuTrigger } from '../../ui/useItemMenu'
 
 type Layout = ReturnType<typeof historyLayout>
 type WindowItem = { index: number; size: number; start: number; sticky: boolean }
@@ -147,6 +147,7 @@ export function HistoryList({
   inspect,
   play,
   menu,
+  menuAnchor,
   memory,
   gather,
   available,
@@ -166,7 +167,8 @@ export function HistoryList({
   inspected?: string
   inspect: (r: Row) => void
   play: (r: Row) => void
-  menu: (m: Menu) => void
+  menu: (m?: Menu) => void
+  menuAnchor?: Menu['anchor']
   memory: HistoryMemory
   gather: boolean
   available: (r: Row) => boolean
@@ -326,6 +328,13 @@ export function HistoryList({
     fold(next)
   }
   const key = (r: Row) => rowKey(r, f.view)
+  function more(target: Pick<Menu, 'group' | 'row'>, id: string) {
+    const expanded = menuAnchor instanceof HTMLElement && menuAnchor.dataset.historyMenu === id
+    return {
+      'data-history-menu': id,
+      ...menuTrigger(expanded, (button) => menu({ anchor: button, ...target }), () => menu())
+    }
+  }
   function select(row: Row, shift: boolean, add: boolean) {
     const from = shift && last.current !== undefined ? rows.findIndex((e) => key(e) === last.current) : -1
     if (from >= 0) {
@@ -453,7 +462,7 @@ export function HistoryList({
                 </button>
               )}
               <button
-                onClick={(ev) => menu({ anchor: ev.currentTarget, group: line.rows })}
+                {...more({ group: line.rows }, 'group:' + line.key)}
                 aria-label={title + ' · ' + t('更多操作', 'More actions')}
               >
                 <Icon name="groupActions" size={17} />
@@ -496,7 +505,7 @@ export function HistoryList({
             onContextMenu={(ev) => {
               ev.preventDefault()
               ev.currentTarget.focus({ preventScroll: true })
-              menu({ anchor: { x: ev.clientX, y: ev.clientY }, row: e })
+              menu({ anchor: { x: ev.clientX, y: ev.clientY, origin: ev.currentTarget }, row: e })
             }}
           >
             <ListCheckbox
@@ -596,7 +605,7 @@ export function HistoryList({
             </button>
             <button
               aria-label={t('更多操作', 'More actions') + ' · ' + name}
-              onClick={(ev) => menu({ anchor: ev.currentTarget, row: e })}
+              {...more({ row: e }, 'row:' + key(e))}
             >
               <Icon name="historyActions" size={18} />
             </button>
