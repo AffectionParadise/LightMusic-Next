@@ -36,7 +36,9 @@ type Delta = Omit<State, keyof Base> & {
   lists?: State['lists']
   changes?: [string, Track | null][]
   queueView?: Omit<QueueView, 'upcoming'>
-  upcoming?: Uint32Array
+  // A number is the first index of a verified contiguous suffix, including
+  // 0 for the whole queue and queue.length for an empty one.
+  upcoming?: Uint32Array | number
   indices?: Uint32Array
   inserted?: Entry[]
   restorePrevious?: boolean
@@ -89,7 +91,7 @@ export class QueueSender {
       inserted = []
       indices = new Uint32Array(queue.length)
       for (let i = 0; i < queue.length; i++) {
-        const index = known.get(queue[i].key)
+        const index = previous.queue[i] === queue[i] ? i : known.get(queue[i].key)
         indices[i] =
           index != null && previous.queue[index] === queue[i]
             ? index
@@ -115,14 +117,19 @@ export class QueueSender {
       const { upcoming, ...fields } = queueView
       delta.queueView = fields
       if (upcoming !== previous.queueView.upcoming) {
-        const offsets = queuePositions(queue)
-        const wire = new Uint32Array(upcoming.length)
-        for (let i = 0; i < upcoming.length; i++) {
-          const pos = offsets.get(upcoming[i])
-          if (pos === undefined) return reset()
-          wire[i] = pos
+        const start = queue.length - upcoming.length
+        if (start >= 0 && upcoming.every((key, i) => queue[start + i].key === key)) {
+          delta.upcoming = start
+        } else {
+          const offsets = queuePositions(queue)
+          const wire = new Uint32Array(upcoming.length)
+          for (let i = 0; i < upcoming.length; i++) {
+            const pos = offsets.get(upcoming[i])
+            if (pos === undefined) return reset()
+            wire[i] = pos
+          }
+          delta.upcoming = wire
         }
-        delta.upcoming = wire
       }
     }
     this.cursor = end
@@ -177,7 +184,11 @@ export class QueueReceiver {
       }
     }
     let keys = p.queueView.upcoming
-    if (upcoming) {
+    if (typeof upcoming === 'number') {
+      if (!Number.isInteger(upcoming) || upcoming < 0 || upcoming > queue.length) return
+      keys = new Array<string>(queue.length - upcoming)
+      for (let i = upcoming; i < queue.length; i++) keys[i - upcoming] = queue[i].key
+    } else if (upcoming) {
       keys = new Array<string>(upcoming.length)
       for (let i = 0; i < upcoming.length; i++) {
         const e = queue[upcoming[i]]

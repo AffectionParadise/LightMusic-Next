@@ -113,3 +113,41 @@ it('restores the prior occurrence array without resending removed tracks and dis
   reset.receive(structuredClone(without))
   expect(reset.receive(undo)).toBeUndefined()
 })
+
+it('uses a verified queue suffix and falls back to explicit positions for non-sequential plans', () => {
+  const { s, receiver, send } = init()
+  for (const start of [0, 22, 999, 1000]) {
+    s.queueView = {
+      ...s.queueView!,
+      version: s.queueView!.version + 1,
+      upcoming: s.queue.slice(start).map((entry) => entry.key)
+    }
+    const delta = send()
+    expect(delta).toHaveProperty('upcoming', start)
+    expect(receiver.receive(delta)).toEqual(s)
+  }
+  s.queueView = { ...s.queueView!, upcoming: ['k999', 'k0', 'k998'] }
+  const delta = send()
+  expect(delta).toHaveProperty('upcoming', new Uint32Array([999, 0, 998]))
+  for (const invalid of [-1, 0.5, NaN, 1001])
+    expect(receiver.receive({ ...delta, upcoming: invalid } as typeof delta)).toBeUndefined()
+  expect(receiver.receive(delta)).toEqual(s)
+})
+
+it('validates the whole removal atomically, protects the current occurrence and ignores repeated keys', () => {
+  const { s, edit, send, receiver } = init()
+  const before = s.queue
+  const drop = (keys: string[]) => edit.edit(s, { type: 'queueEdit', action: 'remove', keys }, () => {})
+  expect(drop(['k8', 'deleted'])).toBeTruthy()
+  expect(s.queue).toBe(before)
+  expect(drop([s.current, s.current])).toBe('')
+  expect(s.queue).toBe(before)
+  expect(drop(['k999', s.current, 'k8', 'k8'])).toBe('')
+  expect(s.queue).toEqual(before.filter((_, i) => i !== 8 && i !== 999))
+  edit.sync(s)
+  expect(receiver.receive(send())).toEqual(s)
+  expect(edit.edit(s, { type: 'queueEdit', action: 'undo' }, () => {})).toBe('')
+  edit.sync(s)
+  expect(s.queue).toBe(before)
+  expect(receiver.receive(send())).toEqual(s)
+})

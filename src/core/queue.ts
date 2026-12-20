@@ -1,12 +1,28 @@
 export type Entry = { id: string; key: string }
 // Queue arrays and entries are immutable. Share one occurrence index between
 // validation, order calculation and all window senders until the edit expires.
-const positions = new WeakMap<Entry[], Map<string, number>>()
+// Most sequential operations only ask about the current occurrence and a
+// short history. Grow the map as needed instead of indexing every undo copy.
+function keyLookup(queue: Entry[]) {
+  const indexed = new Map<string, number>()
+  let end = 0
+  function get(key: string) {
+    const hit = indexed.get(key)
+    if (hit !== undefined) return hit
+    while (end < queue.length) {
+      const i = end++
+      const next = queue[i].key
+      indexed.set(next, i)
+      if (next === key) return i
+    }
+  }
+  return {get, has: (key: string) => get(key) !== undefined}
+}
+const positions = new WeakMap<Entry[], ReturnType<typeof keyLookup>>()
 export function queuePositions(queue: Entry[]) {
   let result = positions.get(queue)
   if (!result) {
-    result = new Map<string, number>()
-    for (let i = 0; i < queue.length; i++) result.set(queue[i].key, i)
+    result = keyLookup(queue)
     positions.set(queue, result)
   }
   return result
@@ -148,7 +164,7 @@ export class Order {
     const occupied = new Set([at, ...pins])
     const seen = clean(input.seen)
     if (at && !seen.includes(at)) seen.push(at)
-    let anchor = valid.has(input.anchor) || input.anchor === '' ? input.anchor : at
+    let anchor = input.anchor === '' || valid.has(input.anchor) ? input.anchor : at
     if (previous && input.anchor && !valid.has(input.anchor)) {
       const old = previous.findIndex((e) => e.key === input.anchor)
       if (old >= 0) {
@@ -241,8 +257,7 @@ export class Order {
     if (this.queue === q && this.p.at === cur && this.mode === mode) return
     if (this.p.at !== cur) this.reset(cur)
     if (this.validated !== q) this.restore(this.p, q, cur)
-    const p = this.p,
-      keys = q.map((e) => e.key)
+    const p = this.p
     const positions = queuePositions(q)
     const i = positions.get(cur) ?? -1
     const pending = new Set(p.pins.concat(p.tail))
@@ -254,14 +269,18 @@ export class Order {
     let normal: string[] = []
     if (mode !== 104) {
       const start = positions.get(p.anchor) ?? -1
-      for (let j = start + 1; j < keys.length; j++) {
-        const k = keys[j]
-        if (!blocked.has(k) && !seen.has(k)) normal.push(k)
+      normal = new Array<string>(q.length - start - 1)
+      let count = 0
+      for (let j = start + 1; j < q.length; j++) {
+        const k = q[j].key
+        if (!blocked.has(k) && !seen.has(k)) normal[count++] = k
       }
+      normal.length = count
     }
     let deck = p.deck,
       draw = p.draw
     if (mode === 104 && this.roundMode) {
+      const keys = q.map((e) => e.key)
       const existing = new Set(deck)
       const additions = keys.filter((k) => !seen.has(k) && !existing.has(k))
       if (additions.length) deck = deck.concat(this.round(additions, cur))
@@ -280,7 +299,7 @@ export class Order {
         this.held = draw
       }
     } else if (mode === 104) {
-      const candidates = keys.filter((k) => !blocked.has(k))
+      const candidates = q.map((e) => e.key).filter((k) => !blocked.has(k))
       // Honour an announced draw once before consuming the explicit tail.
       // Drawing again with a non-empty tail would starve those requests.
       if (!draw || !candidates.includes(draw))
@@ -292,10 +311,9 @@ export class Order {
     this.remaining = pending.size || forward.length
       ? p.pins.slice(0, front).concat(forward, p.pins.slice(front), normal, p.tail)
       : normal
-    const fallback = mode === 104 ? (this.held ?? keys[0]) : keys[0]
+    const fallback = mode === 104 ? (this.held ?? q[0]?.key) : q[0]?.key
     this.offered = this.remaining.length ? this.remaining : fallback ? [fallback] : []
-    this.prior = p.back.at(-1) ?? keys[(i - 1 + keys.length) % keys.length]
-    if (i < 0) this.prior = keys[0]
+    this.prior = i < 0 ? q[0]?.key : p.back.at(-1) ?? q[i === 0 ? q.length - 1 : i - 1].key
     this.mode = mode
     this.queue = q
   }

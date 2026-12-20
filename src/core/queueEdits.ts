@@ -240,6 +240,27 @@ export class QueueEdits {
     const before = this.snapshot(s)
     const q = s.queue,
       current = s.current
+    if (action === 'remove') {
+      if (!keys.length) return ''
+      // Mark occurrences rather than copying tens of thousands of string
+      // references into another Set. Validate the entire edit before mutation.
+      const positions = queuePositions(q)
+      const drop = new Uint8Array(q.length)
+      let count = 0
+      for (const key of keys) {
+        const i = positions.get(key)
+        if (i === undefined) return stale
+        if (key === current || drop[i]) continue
+        drop[i] = 1
+        count++
+      }
+      if (!count) return ''
+      const remaining = new Array<Entry>(q.length - count)
+      for (let i = 0, j = 0; i < q.length; i++) if (!drop[i]) remaining[j++] = q[i]
+      s.queue = remaining
+      this.remember(s, action, before)
+      return ''
+    }
     const selected = new Set(keys)
     if (action !== 'addLast' && selected.size) {
       const valid = queuePositions(q)
@@ -320,7 +341,6 @@ export class QueueEdits {
         select('', false, 0)
         break
       case 'keep':
-      case 'remove':
       case 'dedupe': {
         let drop = selected
         if (action === 'keep') {
