@@ -24,12 +24,7 @@ it('locates rows and section headings without materializing the 100,000-row list
 
 it('matches multilingual fields, exact occurrence numbers and replacement metadata', () => {
   const t = { title: 'Ｓｕｍｍｅｒ 海', artist: 'ÅBC', album: 'Urban Folk' } as Track
-  const search = queueTextSearch(
-    new Map([
-      ['one', { track: t }],
-      ['two', { track: t }]
-    ])
-  )
+  const search = queueTextSearch(['one', 'two'], () => t)
   const order = ['two', 'one']
   expect(search(order, '海 summer')).toEqual(order)
   expect(search(order, 'Åbc')).toEqual(order)
@@ -42,4 +37,42 @@ it('matches multilingual fields, exact occurrence numbers and replacement metada
   expect(find('#9 @artist:xyz')(t, 8)).toBe(false)
   expect(find('#9')(t, 9)).toBe(false)
   expect(find('--unknown')(t, 8)).toBe(false)
+})
+
+it('matches normalized terms within each occurrence, including block edges and shuffled views', () => {
+  const keys = Array.from({ length: 1031 }, (_, i) => 'item-' + i)
+  const tracks = keys.map(
+    (key, i) =>
+      ({
+        title: (i % 3 ? 'Å片段\n' : 'Στερεό\n') + key + (i % 5 ? ' 🐈' : ' ＡＢ'),
+        artist: i % 2 ? '演奏者\n李' : 'BOSSA Nova',
+        album: i % 7 ? undefined : 'Ａ\u030a jazz'
+      }) as Track
+  )
+  let reads = 0
+  const search = queueTextSearch(keys, (i) => {
+    reads++
+    return tracks[i]
+  })
+  expect(search(keys.slice(1024), 'item-1030')).toEqual([keys[1030]])
+  expect(reads).toBe(7)
+  for (const query of [
+    '🐈',
+    '片段 李',
+    'Å JAZZ',
+    'ΣΤΕΡΕΌ Nova',
+    '演奏者 ＡＢ',
+    'item-255',
+    'item-256',
+    '🐈 🐈',
+    'missing',
+    'item-5 item-6'
+  ]) {
+    const expected = keys.filter((_, i) => queueMatcher(parseQueue(query))(tracks[i], i))
+    expect(search(keys, query)).toEqual(expected)
+    expect(search(keys.slice(255), query)).toEqual(expected.filter((k) => Number(k.slice(5)) >= 255))
+    expect(search([...keys].reverse(), query)).toEqual([...expected].reverse())
+  }
+  expect(reads).toBe(keys.length)
+  expect(search([], '李')).toEqual([])
 })

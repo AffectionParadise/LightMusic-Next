@@ -1,29 +1,11 @@
-import type { Entry } from '../../../../core/queue'
+import { queueTextSearch } from '../commands/commandSyntax'
+import { queuePositions, type Entry } from '../../../../core/queue'
 import type { State } from '../../../../shared/model'
 
 // Only occurrence keys are needed for the first viewport. Allocate row
 // objects on demand and leave full-library counts off the first paint.
 function createIndex(queue: Entry[]) {
-  const all = queue.map((e) => e.key)
-  const positions = new Map<string, number>()
-  let indexed = 0
-  function position(key: string) {
-    if (!key) return
-    const known = positions.get(key)
-    if (known != null) return known
-    while (indexed < queue.length) {
-      const i = indexed++
-      positions.set(all[i], i)
-      if (key === all[i]) return i
-    }
-  }
-  return {
-    all,
-    position,
-    visit(i: number) {
-      if (i === indexed) positions.set(all[i], indexed++)
-    }
-  }
+  return { all: queue.map((e) => e.key), position: queuePositions(queue).get }
 }
 
 // Metadata patches replace the track dictionary, not the occurrence order.
@@ -34,11 +16,15 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
     has(key: string) {
       return position(key) != null
     },
-    get(key: string) {
-      const i = position(key)
+    get(key: string, hint?: number) {
+      // A plain queue and its unplayed suffix already give us an offset.
+      // Never trust it for shuffle, priority, history or a filtered view.
+      if (!key) return
+      const i = hint != null && all[hint] === key ? hint : position(key)
       if (i != null) return { i, track: tracks[queue[i].id] }
     }
   }
+  const stride = 128
   type Summary = {
     missing: string[]
     dup: number
@@ -50,8 +36,13 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
   let stats: Summary | undefined
   let job: number | undefined
   function start(first?: IdleDeadline) {
-    const seconds = new Float64Array(queue.length + 1)
-    const unknown = new Uint32Array(queue.length + 1)
+    // Sample the prefix sums. At most stride - 1 tracks need a lookup
+    // between a checkpoint and the first unplayed occurrence.
+    const count = Math.ceil(queue.length / stride) + 1
+    const seconds = new Float64Array(count)
+    const unknown = new Uint32Array(count)
+    let duration = 0,
+      untimed = 0
     const ids = new Set<string>()
     const missing: string[] = []
     let hasPlays = false,
@@ -66,14 +57,17 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
         const end = Math.min(i + 512, queue.length)
         for (; i < end; i++) {
           const { id, key } = queue[i]
-          index.visit(i)
           const t = tracks[id]
           ids.add(id)
           if (t?.missing) missing.push(key)
           if (t && !hasPlays && (show || t.video) && (t.plays ?? t.videoPlays) != null) hasPlays = true
           const d = t?.duration
-          seconds[i + 1] = seconds[i] + (d > 0 ? d : 0)
-          unknown[i + 1] = unknown[i] + (d > 0 ? 0 : 1)
+          if (d > 0) duration += d
+          else untimed++
+          if ((i + 1) % stride === 0) {
+            seconds[(i + 1) / stride] = duration
+            unknown[(i + 1) / stride] = untimed
+          }
         }
       } while (i < queue.length && (!until || performance.now() < until))
       if (i < queue.length) {
@@ -81,6 +75,8 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
         return
       }
       job = undefined
+      seconds[count - 1] = duration
+      unknown[count - 1] = untimed
       stats = { missing, dup: queue.length - ids.size, hasPlays, seconds, unknown }
       for (const notify of listeners) notify()
     }
@@ -101,10 +97,16 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
   function totals(keys: string[]) {
     const offset = all.length - keys.length
     if (stats && offset >= 0 && (keys === all || keys.every((key, i) => key === all[offset + i]))) {
-      return [
-        stats.seconds[all.length] - stats.seconds[offset],
-        stats.unknown[all.length] - stats.unknown[offset]
-      ]
+      if (!keys.length) return [0, 0]
+      const block = Math.floor(offset / stride)
+      let duration = stats.seconds[stats.seconds.length - 1] - stats.seconds[block]
+      let untimed = stats.unknown[stats.unknown.length - 1] - stats.unknown[block]
+      for (let i = block * stride; i < offset; i++) {
+        const d = tracks[queue[i].id]?.duration
+        if (d > 0) duration -= d
+        else untimed--
+      }
+      return [duration, untimed]
     }
     let sum = 0,
       unknown = 0
@@ -116,7 +118,8 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
     }
     return [sum, unknown]
   }
-  return { index, all, byKey, totals, tracks, show, subscribe, read: () => stats }
+  const matchText = queueTextSearch(all, (i) => tracks[queue[i].id])
+  return { index, all, byKey, totals, tracks, show, subscribe, read: () => stats, matchText }
 }
 const indexes = new WeakMap<Entry[], ReturnType<typeof createRows>>()
 export function rowsFor(s: Pick<State, 'queue' | 'tracks' | 'prefs'>) {

@@ -53,26 +53,63 @@ function searchText(track: Track) {
   return text
 }
 
-// Materialize the ordered strings only when someone actually searches.
-// Further keystrokes scan contiguous strings without two map lookups per row.
-export function queueTextSearch(byKey: Pick<Map<string, { track: Track }>, 'get'>) {
-  const views = new WeakMap<string[], string[]>()
+// One compact string per block of occurrences. A term cannot contain
+// whitespace, so newlines can delimit rows after replacing embedded ones.
+// Normalize a block at once and skip blocks that lack the longest term.
+// No string or weak-map entry per track, or extra index per view.
+const blockSize = 256
+export function queueTextSearch(all: string[], trackAt: (i: number) => Track | undefined) {
+  const blocks: string[] = []
+  function build(start: number) {
+    const fields: string[] = []
+    const end = Math.min(all.length, start + blockSize)
+    for (let i = start; i < end; i++) {
+      const t = trackAt(i)
+      fields.push(t?.title ?? '', ' ', t?.artist ?? '', ' ', t?.album ?? '', '\n')
+    }
+    // Track fields are the even slots. The separators remain intact.
+    for (let i = 0; i < fields.length; i += 2) {
+      if (fields[i].includes('\n')) fields[i] = fields[i].replaceAll('\n', ' ')
+    }
+    return fields.join('').normalize('NFKC').toLowerCase()
+  }
   return (keys: string[], query: string) => {
-    let fields = views.get(keys)
-    if (!fields) {
-      fields = keys.map((key) => {
-        const track = byKey.get(key)?.track
-        return track ? searchText(track) : ''
-      })
-      views.set(keys, fields)
-    }
-    const words = normalize(query).split(/\s+/)
+    if (!keys.length) return []
+    const words = normalize(query)
+      .split(/\s+/)
+      .sort((a, b) => b.length - a.length)
+    if (!words[0]) return keys.slice()
+    const offset = all.length - keys.length
+    const ordered = keys === all || (offset >= 0 && keys.every((key, i) => all[i + offset] === key))
     const hits: string[] = []
-    scan: for (let i = 0; i < fields.length; i++) {
-      for (const word of words) if (!fields[i].includes(word)) continue scan
-      hits.push(keys[i])
+    for (let start = ordered ? offset - (offset % blockSize) : 0; start < all.length; start += blockSize) {
+      const text = (blocks[start / blockSize] ??= build(start))
+      let pos = text.indexOf(words[0])
+      if (pos < 0) continue
+      let row = start,
+        from = 0
+      while (pos >= 0 && pos < text.length) {
+        let end = text.indexOf('\n', from)
+        while (end < pos) {
+          from = end + 1
+          row++
+          end = text.indexOf('\n', from)
+        }
+        if (!ordered || row >= offset) {
+          if (words.length === 1) hits.push(all[row])
+          else {
+            const value = text.slice(from, end)
+            if (words.every((word) => value.includes(word))) hits.push(all[row])
+          }
+        }
+        from = end + 1
+        row++
+        pos = text.indexOf(words[0], from)
+      }
     }
-    return hits
+    if (ordered || !hits.length) return hits
+    const selected = new Set(hits)
+    return keys.filter((key) => selected.has(key))
   }
 }
 

@@ -50,7 +50,7 @@ import { active, duration, type Track } from '../../../../shared/model'
 import { sourceName } from '../../../../shared/catalogue'
 import type { QueueCommand } from '../../../../core/queueEdits'
 import { selectRows } from '../../../../core/queueView'
-import { queueMatcher, queueTextSearch, parseQueue } from '../commands/commandSyntax'
+import { queueMatcher, parseQueue } from '../commands/commandSyntax'
 import { Btn, type Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { ActionSwitch } from '../../ui/Disclosure'
@@ -229,7 +229,7 @@ export function QueueBoard({
     drag = useRef<string[]>([])
   const anchor = useRef(initial?.anchor ?? ''),
     capture = useRef(false)
-  const { all, byKey, totals, subscribe, read } = rowsFor(s)
+  const { all, byKey, totals, subscribe, read, matchText } = rowsFor(s)
   const stats = useSyncExternalStore(subscribe, read)
   const { dup, hasPlays } = stats ?? { dup: 0, hasPlays: false }
   const pins = useMemo(() => new Set(view?.pins), [view?.pins])
@@ -281,13 +281,12 @@ export function QueueBoard({
   const base = reviewRows?.keys ?? (tab === 'played' ? played : tab === 'all' ? all : upcoming)
   const needle = query.trim(),
     parsed = useMemo(() => parseQueue(query), [query])
-  const matchText = useMemo(() => queueTextSearch(byKey), [byKey])
   const matches = useMemo(() => {
     if (!needle || parsed.invalid || parsed.action) return []
     const match = queueMatcher(parsed)
     if (/^#\d+$/.test(parsed.query)) {
       const key = all[Number(parsed.query.slice(1)) - 1]
-      const row = byKey.get(key)
+      const row = byKey.get(key, Number(parsed.query.slice(1)) - 1)
       return row?.track && match(row.track, row.i) && (base === all || base.includes(key)) ? [key] : []
     }
     if (!parsed.artist && !parsed.album && parsed.query) return matchText(base, parsed.query)
@@ -847,7 +846,7 @@ export function QueueBoard({
             {renderRows.map(({ index: i, start }, slot) => {
               const heading = groupAt.get(i)
               const key = keys[i],
-                row = byKey.get(key),
+                row = byKey.get(key, all.length - keys.length + i),
                 track = row?.track
               if (!track) return null
               const on = key === current,

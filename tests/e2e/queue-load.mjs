@@ -93,19 +93,45 @@ async function benchmark() {
   await report('open', async ({ size }) => {
     const { query, frame, wait } = window.qLab
     const start = performance.now()
+    let commit
+    const observer = new MutationObserver(() => {
+      if (!query('.queue-panel .queue-entry')) return
+      commit = Math.round(performance.now() - start)
+      observer.disconnect()
+    })
+    observer.observe(document.body, { subtree: true, childList: true })
     query('.queue-trigger').click()
     await wait(() => query('.queue-panel .queue-entry'))
     await frame()
     if (Number(query('.queue-heading .muted').textContent) !== size) throw Error('size')
-    return { times: [performance.now() - start] }
+    const elapsed = performance.now() - start
+    if (query('.library-launch')?.getClientRects().length) throw Error('startup layer obscures queue')
+    if (commit == null) throw Error('missing queue row')
+    return { times: [elapsed], extra: { commit } }
   })
-  if (process.argv.includes('--cold')) {
+  if (process.argv.includes('--immediate')) {
+    await report('immediate', async ({ size }) => {
+      const { query, frame, wait } = window.qLab
+      const input = query('.queue-board input')
+      const value = String(size - 2).padStart(6, '0')
+      const start = performance.now()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await wait(() => query('.queue-entry[data-hit]')?.dataset.key === 'q' + value)
+      await frame()
+      const result = performance.now() - start
+      const visible = document.querySelector('.queue-entry[data-hit]')
+      if (!visible?.getAttribute('aria-label')?.includes(value)) throw Error('wrong title')
+      return { times: [result] }
+    })
+  }
+  if (process.argv.includes('--cold') || process.argv.includes('--immediate')) {
     const started = performance.now()
     await w.waitForFunction(() => {
       const text = document.querySelector('.queue-foot')?.textContent
       return text && !text.includes('…') && document.querySelectorAll('.queue-entry').length >= 6
     })
-    console.log('summary after open', Math.round(performance.now() - started))
+    console.log('summary wait', Math.round(performance.now() - started))
     // The initial tint must yield to the configured frosted surface.
     await w.waitForFunction(
       () => {

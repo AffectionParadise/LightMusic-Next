@@ -64,6 +64,13 @@ it('renders the first viewport before reading 100k tracks and resumes cancelled 
   expect(rows.totals(rows.all)).toEqual([199998, 1])
   expect(rows.totals(rows.all.slice(4))).toEqual([199992, 0])
   expect(rows.totals(['q8', 'q0', 'q9'])).toEqual([4, 1])
+  expect(rows.totals([])).toEqual([0, 0])
+  expect(rows.read()!.seconds.length).toBeLessThan(1000)
+  expect(rows.byKey.get('q99', 0)?.i).toBe(99)
+  expect(rows.byKey.get('q99999', 99999)?.i).toBe(99999)
+  for (const offset of [1, 127, 128, 129, 256, 99999]) {
+    expect(rows.totals(rows.all.slice(offset))).toEqual([2 * (100000 - offset), 0])
+  }
   expect(rows.byKey.has('deleted')).toBe(false)
   done()
 })
