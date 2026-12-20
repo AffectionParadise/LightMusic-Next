@@ -86,6 +86,8 @@ jobs:
             printf '%s\n' '#!/bin/bash' 'exec node "$@"' > "./.scratch/player-test"
           fi
           chmod +x "./.scratch/player-test"
+      - name: Verify checkpoint accounting across interrupted resumes
+        run: node tests/helpers/check-resume-audit.mjs
       - name: Engine, checkpoints, integrity and protection
         if: always() && steps.build.outcome == 'success'
         run: npm test -- tests/unit/direct-files.test.ts tests/unit/download-continuation.test.ts tests/unit/musicdl.test.ts tests/unit/download-reference.test.ts tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts tests/unit/spoken.test.ts --maxWorkers=2

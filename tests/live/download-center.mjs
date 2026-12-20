@@ -13,6 +13,7 @@ import {
 import { join, resolve, extname, basename } from 'node:path'
 import { tmpdir } from 'node:os'
 import { parseFile } from 'music-metadata'
+import { auditResume } from '../helpers/resume-audit.mjs'
 import { publicSamples } from '../helpers/media-samples.mjs'
 import recordings from '../helpers/download-recordings.json' with { type: 'json' }
 const fallback = process.env.LIGHTMUSIC_TEST_FALLBACK === '1'
@@ -225,7 +226,12 @@ try {
       .map((key) => [key, http.filter((value) => value === key).length])
       .filter(([, total]) => total)
       .map(([key, total]) => key + '.x' + total)
-    return [...new Set([...events.splice(0), ...counts, ...http])].slice(0, 18)
+    const steps = events.splice(0)
+    const transfers = steps.filter((v) => /^(save|restore)\./.test(v))
+    return [
+      ...transfers,
+      ...new Set([...steps.filter((v) => !/^(save|restore)\./.test(v)), ...counts, ...http])
+    ].slice(0, 18)
   }
   const w = await app.firstWindow()
   await w.waitForSelector('main')
@@ -402,7 +408,9 @@ try {
     result.trace = await diagnostics()
     if (stop) result.limit = stop
     if (paused) {
-      result.pause = { ...paused, restored: j.resumedBytes || 0, reason: j.restartReason || paused.reason }
+      const last = j.resumedBytes || 0
+      const restored = result.integrity ? auditResume(paused.checkpoint, last, result.trace) : last
+      result.pause = { ...paused, restored, last, reason: j.restartReason || paused.reason }
       if (!result.integrity && paused.checkpoint) result.trace.unshift('saved.' + paused.checkpoint)
     }
     if (mode === 'switch' && j.state === '已完成' && j.actualSource === t.source) {

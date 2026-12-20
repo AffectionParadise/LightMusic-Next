@@ -228,6 +228,7 @@ async function transfer(
     if (range && checkpoint && r.status === 206) {
       if (checkpoint.accepts(r, identity(deliveredSource(recording, r)))) {
         prefixBytes = await checkpoint.restore(temp, owned)
+        if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK restore.' + prefixBytes)
       } else {
         await r.body?.cancel()
         r = await request(null)
@@ -334,6 +335,8 @@ async function transfer(
       job.bytes = prefixBytes + writer.bytesWritten
       if (created && job.bytes && (!job.total || job.bytes < job.total)) {
         if (checkpoint) job.checkpointBytes = await saveCheckpoint(checkpoint)
+        if (process.env.LIGHTMUSIC_TAG_TEST === '1' && job.checkpointBytes)
+          console.error('LM_CHECK save.' + job.checkpointBytes)
         if (job.checkpointBytes) delete job.restartReason
         else job.restartReason = checkpoint ? checkpointProblem(r, job.total) || 'save' : 'alternate'
       }
