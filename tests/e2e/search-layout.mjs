@@ -38,7 +38,7 @@ try {
     ipcMain.removeHandler('lookup')
     const cancelled = new Set()
     ipcMain.on('cancel-lookup', (_, id) => cancelled.add(id))
-    ipcMain.handle('lookup', async (_, id, { kind, source, term, retry }) => {
+    ipcMain.handle('lookup', async (event, id, { kind, source, term, retry }) => {
       if (term === '离线') throw Error('offline')
       if (term === '慢请求') await new Promise((resolve) => { globalThis.finishSlowLookup = resolve })
       // Let React clean up the outgoing category after the new request starts.
@@ -65,6 +65,24 @@ try {
         format: 'NC',
         plays: i ? 1024567 : 0
       }))
+      if (term === '荔枝专辑') {
+        return {
+          songs: rows.map((song, i) => ({
+            ...song, source: 'LZ', id: 'LZ' + i, resourceId: String(i + 10), album: '专辑'
+          })),
+          items: [], responded: 1, ended: ['LZ'], more: false, failed: [], issues: {}
+        }
+      }
+      if (term === '先返回') {
+        const preview = {
+          songs: rows.slice(0, 35),
+          items: [{ source: 'NC', kind: 'album', id: '42', name: '晴天', by: '乐队' }],
+          responded: 1, ended: ['NC'], more: false, failed: [], issues: {}
+        }
+        event.sender.send('lookup-ready', { id, page: preview })
+        await new Promise((resolve) => { globalThis.finishAfterBack = resolve })
+        return { ...preview, songs: [rows[35], ...rows.slice(0, 35)] }
+      }
       return {
         songs: rows,
         items: [],
@@ -393,6 +411,59 @@ try {
   assert.equal(await state.innerText(), '新查询')
   await back.click()
   console.log('PASS failed lookup and cancelling while a request is pending')
+
+  await size(900)
+  await modes.selectOption('album')
+  await submit('先返回')
+  const previewRows = section.locator('.catalogue-scroll .resource-song')
+  await previewRows.nth(1).dispatchEvent('click', { ctrlKey: true })
+  await section.locator('.tile button').first().click()
+  await section.locator('.catalogue-scroll[aria-busy=false]').waitFor()
+  await w.keyboard.press('Alt+ArrowLeft')
+  await state.getByText('先返回').waitFor()
+  const pendingIcon = section.locator('.lookup-busy .busy-indicator')
+  assert.equal(await pendingIcon.count(), 1)
+  assert.equal(await pendingIcon.evaluate((el) => getComputedStyle(el).animationName), 'none')
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await settings({ reduce: false })
+  await w.waitForFunction(() => getComputedStyle(document.querySelector('.lookup-busy svg')).animationName === 'lm-busy-turn')
+  await settings({ reduce: true })
+  await w.emulateMedia({ reducedMotion: null })
+  const previewList = section.locator('.catalogue-scroll')
+  const y = await previewList.evaluate((el) => (el.scrollTop = 280, el.scrollTop))
+  assert.ok(y > 0)
+  await app.evaluate(() => globalThis.finishAfterBack())
+  await previewRows.nth(35).waitFor()
+  await section.locator('.lookup-busy').waitFor({ state: 'detached' })
+  assert.equal(await previewList.evaluate((el) => el.scrollTop), y)
+  assert.deepEqual(await previewRows.evaluateAll((els) =>
+    els.flatMap((el, i) => el.classList.contains('selected') ? [i] : [])
+  ), [2])
+  await back.click()
+  await section.locator('[data-kind=music]').click()
+  console.log('PASS late result after Back preserves active list, selection by ID and current scroll')
+
+  await source.selectOption('LZ')
+  await submit('荔枝专辑')
+  await list.evaluate((el) => (el.scrollTop = 600))
+  const album = list.locator('[data-row="12"]')
+  await album.waitFor()
+  await album.dispatchEvent('click', { ctrlKey: true })
+  await album.focus()
+  const scrollY = await list.evaluate((el) => el.scrollTop)
+  assert.ok(scrollY > 0)
+  await album.dispatchEvent('dblclick')
+  await w.locator('.catalogue-scroll[aria-busy=false]').waitFor()
+  await w.locator('.result-back:visible').click()
+  await album.waitFor()
+  assert.equal(await source.inputValue(), 'LZ')
+  assert.equal(await state.innerText(), '荔枝专辑')
+  await w.waitForFunction(() => document.activeElement?.matches('[data-row="12"]'))
+  assert.ok(await album.evaluate((el) => el.classList.contains('selected')))
+  assert.ok(Math.abs(await list.evaluate((el) => el.scrollTop) - scrollY) <= 1)
+  await back.click()
+  await source.selectOption('NC')
+  console.log('PASS LZ album detail preserves song search, selection, focus and scroll')
 
   // The selected ID type must stay visible even when chosen through More.
   await input.fill('')

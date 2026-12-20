@@ -61,7 +61,7 @@ try {
     await w.locator(selector).first().waitFor()
     if (name === '制作名单与发行资料') await w.locator('.qq-facts dt').filter({ hasText: '作词' }).waitFor()
     console.log(name, await w.locator(selector).count())
-    await btn('Back').click()
+    if (name !== '换一批歌单') await btn('Back').click()
     await group.waitFor()
   }
   await btn('Back').click()

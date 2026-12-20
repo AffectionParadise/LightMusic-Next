@@ -71,7 +71,15 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     return () => node.close()
   }, [])
 
+  // A parameter editor has one parent. Typing, filtering and changing groups
+  // inside the palette must not create additional Back steps.
+  const parent = useRef<{ input: string; index: number; top: number } | undefined>(undefined)
+  const restoreTop = useRef<number | undefined>(undefined)
+  function rememberList(at: number) {
+    parent.current = { input, index: Math.max(0, at), top: results.current?.scrollTop || 0 }
+  }
   function edit(value: string) {
+    if (parent.current && !parseQuery(value).id) parent.current = undefined
     change(value)
     select(0)
     extend(60)
@@ -193,7 +201,10 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     : tr('输入命令，如「音量 35」', 'Try “volume 35” or “queue”')
 
   useLayoutEffect(() => {
-    results.current?.children[index]?.scrollIntoView({ block: 'nearest' })
+    if (restoreTop.current != null && results.current) {
+      results.current.scrollTop = restoreTop.current
+      restoreTop.current = undefined
+    } else results.current?.children[index]?.scrollIntoView({ block: 'nearest' })
   }, [index, input])
 
   function pin() {
@@ -205,6 +216,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
   }
   function execute(item: Action) {
     if (!item || item.disabled) return
+    if (item.editing && !id) rememberList(items.indexOf(item))
     if (!item.editing) {
       const used = queue
         ? batch
@@ -227,8 +239,15 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     item.run()
   }
   function back() {
-    if (id) edit('')
-    else if (category) {
+    if (id) {
+      const previous = parent.current
+      parent.current = undefined
+      restoreTop.current = previous?.top
+      change(previous?.input || '')
+      select(previous?.index || 0)
+      extend(60)
+      field.current?.focus()
+    } else if (category) {
       showGroup(undefined)
       edit('')
     } else close()
@@ -296,7 +315,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
       <div className="command-body">
         <div className="command-search">
           {id ? (
-            <button type="button" aria-label={tr('返回全部命令', 'All commands')} onClick={() => edit('')}>
+            <button type="button" aria-label={tr('返回命令列表', 'Back to commands')} onClick={back}>
               <Icon name="back" />
             </button>
           ) : (
@@ -434,7 +453,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
         )}
         <div className="command-keys">
           {!id && (
-            <button type="button" className="command-fast" onClick={() => edit(':')}>
+            <button type="button" className="command-fast" onClick={() => { rememberList(index); edit(':') }}>
               <kbd>:</kbd>
               {tr('单键执行', 'Execute mode')}
             </button>

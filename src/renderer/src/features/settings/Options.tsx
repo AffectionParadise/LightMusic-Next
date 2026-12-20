@@ -18,7 +18,7 @@ import { audioLevels, audioNames, qualityMarks } from '../../../../shared/qualit
 import { videoHeights } from '../../../../shared/sources'
 import { supportsSheets } from '../../../../shared/sheets'
 import type { Theme } from '../../../../core/theme'
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { connectionSections, useConnections } from './Connections'
 import { desktopSections } from './DesktopSettings'
 import { graphicsSections } from './GraphicsSettings'
@@ -104,13 +104,26 @@ export function Options({
     [devices, outputs] = useState<MediaDeviceInfo[]>([])
   const [editMode, editStyle] = useState('')
   const editing = kind === 'style' && editMode
+  const styleOrigin = useRef<{ top: number; selector: string } | undefined>(undefined)
+  function tuneStyle(mode: string, current = false) {
+    styleOrigin.current = {
+      top: dialog.current?.querySelector('.body')?.scrollTop ?? 0,
+      selector: current ? '.style-tune-current' : '[data-edit="' + CSS.escape(mode) + '"]'
+    }
+    editStyle(mode)
+  }
   function backToStyles() {
     editStyle('')
-    requestAnimationFrame(() => {
-      const selector = '[data-edit="' + CSS.escape(editMode) + '"]'
-      dialog.current?.querySelector<HTMLButtonElement>(selector)?.focus()
-    })
   }
+  useLayoutEffect(() => {
+    const origin = styleOrigin.current
+    const body = dialog.current?.querySelector('.body')
+    if (!body || editing || !origin) return
+    styleOrigin.current = undefined
+    body.scrollTop = origin.top
+    const target = body.querySelector<HTMLElement>(origin.selector) ?? body.querySelector<HTMLElement>('.style-tools input')
+    target?.focus({ preventScroll: true })
+  }, [editing])
   const [styleScope, styleTab] = useState(0),
     [styleFilter, filterStyle] = useState('')
   const styleRows = (
@@ -528,7 +541,7 @@ export function Options({
               <SettingExplanation pref="style" title={cn('显示效果', 'Lyric layout')} en={en} />
               <div className="row style-tools">
                 {p.style !== 'normal' && (
-                  <button className="style-tune-current" onClick={() => editStyle(p.style)}>
+                  <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
                     <SlidersHorizontal size={15} />
                     {cn('调整当前效果', 'Tune current')}
                   </button>
@@ -567,7 +580,7 @@ export function Options({
                         data-custom={!!p.foliaProfiles?.[l.id]}
                         data-tip={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
                         aria-label={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
-                        onClick={() => editStyle(l.id)}
+                        onClick={() => tuneStyle(l.id)}
                       >
                         <SlidersHorizontal size={15} />
                       </button>

@@ -110,8 +110,7 @@ export function Library({
   const [section,rememberSection]=useState(start?.section)
   const [editing, edit] = useState<Track[]>([])
   const initialSource = (s.prefs.rememberSources && s.sourceMemory.music) || s.prefs.defaultSource
-  const [albumId, albumPage] = useState(''),
-    [kind, setKind] = useState(start?.page==='find-user' ? 'user' : sourceMode(initialSource)),
+  const [kind, setKind] = useState(start?.page==='find-user' ? 'user' : sourceMode(initialSource)),
     [catalogue, setCatalogue] = useState<CatalogueRequest>(),
     [creditPage, showCredit] = useState<CatalogueRequest>(),
     [catalogSource, pickCatalog] = useState(initialSource),
@@ -213,7 +212,6 @@ export function Library({
     showCredit(undefined)
     if (id === 'liked' && page !== id)
       setFavoriteTab(favoriteTabs.find(([k]) => favoriteCounts.has(k))?.[0] || 'song')
-    albumPage('')
     if (page !== id && kind === 'music') {
       returnTo.current = null
       setCatalogue(undefined)
@@ -383,19 +381,21 @@ export function Library({
     scrollMark.current = y
     condense(saved.compact)
     scroll.current.scrollTop = y
-    requestAnimationFrame(() => {
+    const origin = scroll.current
+    const frame = requestAnimationFrame(() => {
       const node = scroll.current
-      if (!node) return
+      if (node !== origin) return
       node.scrollTop = y
       const row = node.querySelector<HTMLElement>('[data-row="' + index + '"]')
       const target = row?.querySelectorAll<HTMLElement>('.credit')[saved.credit] ?? row
       target?.focus({ preventScroll: true })
     })
+    return () => cancelAnimationFrame(frame)
   }, [online, catalogue])
   useEffect(() => {
     // A hidden navigation item can still be opened from playback history.
-    if (!title && !albumId && page !== 'annual') change('local')
-  }, [title, albumId, page])
+    if (!title && page !== 'annual') change('local')
+  }, [title, page])
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       if (
@@ -451,9 +451,14 @@ export function Library({
   }, [p.defaultSource, p.rememberSources])
   function play(i: number, doubleClick = false) {
     const row = tracks[i]?.t
-    if (row?.source === 'LZ' && row.album === '专辑') {
-      albumPage(row.resourceId || '')
-      go('discover')
+    if (row?.source === 'LZ' && row.album === '专辑' && row.resourceId) {
+      const detail = {
+        kind: 'albumId', source: row.source, term: row.resourceId, name: row.title, id: ++creditSequence.current
+      }
+      if (online) {
+        rememberRow(i)
+        setCatalogue(detail)
+      } else showCredit(detail)
       return
     }
     if (row?.source && !canPlay(row)) {
@@ -899,16 +904,15 @@ export function Library({
           <AnnualReport back={reportFromHistory || !tabs.annualTabEnabled ? () => change('history') : undefined} s={s} en={en} send={send} open={open} library={() => change('local')} />
         ) : discovering ? (
           <Discover
-            key={albumId || page}
+            key={page}
             initialSection={section||page.split(':')[1]}
             onSection={rememberSection}
             open={open}
             s={s}
             send={send}
             en={en}
-            album={albumId}
             playingPage={playingPage}
-            back={() => change(albumId ? 'search' : 'local')}
+            back={() => change('local')}
           />
         ) : catalogSearch || showingDetail ? (
           catalogue && (

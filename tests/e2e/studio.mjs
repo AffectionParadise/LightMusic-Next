@@ -51,7 +51,15 @@ try {
     ? await w.locator('[data-edit]').evaluateAll((elements) => elements.map((e) => e.dataset.edit))
     : ['monet', 'sonnet', 'tune', 'mod:lizi-001-particles:stage', 'mod:huajian:stage']
   for (const id of ids) {
-    await w.locator('[data-edit="' + id + '"]').click()
+    const entry = w.locator('[data-edit="' + id + '"]')
+    await entry.scrollIntoViewIfNeeded()
+    const position = () => w.locator('.style .dialog > .body').evaluate((el) => el.scrollTop)
+    const y = await position()
+    const checkOrigin = async () => {
+      assert.ok(await entry.evaluate((el) => document.activeElement === el), id + ' focus')
+      assert.ok(Math.abs((await position()) - y) <= 1, id + ' scroll')
+    }
+    await entry.click()
     const frame = w.frameLocator('.fx-parameters iframe')
     await frame.locator('.lm-inspector').waitFor()
     // Particle stages load a second, sandboxed document. Exercise every
@@ -147,6 +155,7 @@ try {
     await w.waitForTimeout(160)
     await click('仅保存')
     await w.locator('.styles').waitFor()
+    await checkOrigin()
     assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)
     if (dedicated || id === 'monet') {
       await w.locator('[data-edit="' + id + '"]').click()
@@ -163,6 +172,7 @@ try {
       await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '1')
       await click('返回歌词样式')
       await w.locator('.styles').waitFor()
+      await checkOrigin()
       assert.equal((await state()).prefs.foliaProfiles[id].opacity, 0.73)
     }
   }

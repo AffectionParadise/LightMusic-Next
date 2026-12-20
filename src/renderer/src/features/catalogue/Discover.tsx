@@ -19,7 +19,7 @@ import { MessageSquareText } from 'lucide-react'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage, missedPages, restoredPage, type MissingPages } from '../../../../core/appendPage'
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Heart,
   ArrowUpRight,
@@ -81,7 +81,11 @@ type Result = {
   pendingView?: boolean
   featureReturn?: 'restore' | 'reload'
   loadingKey?: number
+  settledKey?: number
+  incomplete?: boolean
   focusAt?: number
+  selection?: { index: number; id: string }[]
+  rangeStart?: number
   focused?: { key: string; part: number; offset: number }
   issues?: Record<string, string>
   ended?:string[]
@@ -113,7 +117,6 @@ type Result = {
   y: number
 }
 type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
-  album?: string
   onSection?: (id:string)=>void
   initialSection?: string
   playingPage: () => void
@@ -124,7 +127,6 @@ type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
 export function Discover(props: DiscoverProps) {
   const [source, switchTo] = useState(() => {
     if (props.request?.source) return props.request.source
-    if (props.album) return 'LZ'
     const previous = (props.s.prefs.rememberSources && props.s.sourceMemory.discover) || 'NC'
     if (props.initialSection && !supports(previous, props.initialSection))
       return sourcesFor(props.initialSection)[0] || 'ALL'
@@ -209,7 +211,6 @@ function Station({
   back,
   playingPage,
   open,
-  album,
   initialSection, onSection
 }: DiscoverProps & { source: string; changeSource: (id: string) => void }) {
   const cn = (a: string, b: string) => (en ? b : a)
@@ -257,6 +258,8 @@ function Station({
   const startSection = available.find(([key]) => key === initialSection)?.[0] ?? available[0][0]
   const tab = useRef(saved ? 'saved' : startSection)
   function position(result: Result): Result {
+    const selection = selected.map((index) => ({ index, id: ids[index] }))
+    result = { ...result, selection, rangeStart: anchor.current }
     const active = document.activeElement
     const row = active?.closest<HTMLElement>('[data-result-id]')
     const y = view.current?.scrollTop || 0
@@ -267,6 +270,13 @@ function Station({
       part: Array.from(row.querySelectorAll(focusTargets)).findIndex(el => el === active),
       offset: row.getBoundingClientRect().top - view.current.getBoundingClientRect().top
     }}
+  }
+  const restoring = useRef<Result | undefined>(undefined)
+  function restorePage(page: Result) {
+    restoring.current = page
+    filterBy(page.filter || '')
+    toggleFilter(!!page.filter)
+    show(page)
   }
   function remember() {
     if (result)
@@ -296,13 +306,13 @@ function Station({
     wait(false)
     error('')
     history.current = page.trail
-    show({ ...page.current })
-    filterBy(page.current.filter || '')
+    restorePage({ ...page.current })
   }
   const [retryStatus, status] = useState('')
   const [result, show] = useState<Result>(),
     [msg, error] = useState(''),
-    [loading, wait] = useState(false)
+    [fetching, wait] = useState(false)
+  const loading = fetching || result?.loadingKey != null
   const history = useRef<Result[]>([]),
     token = useRef(0),
     view = useRef<HTMLDivElement>(null)
@@ -494,14 +504,37 @@ function Station({
     show(merged)
   }
   const [attempt, setAttempt] = useState<() => void>()
-  useEffect(() => {
+  const previewRows = useRef<{ key: number; ids: string[] } | undefined>(undefined)
+  useLayoutEffect(() => {
+    const prior = previewRows.current
+    previewRows.current = result?.loadingKey == null ? undefined : { key: result.loadingKey, ids }
     if (result && appended.current === result) {
       appended.current = undefined
       return
     }
-    selectRows([])
+    const snapshot = restoring.current
+    restoring.current = undefined
+    const late = prior && prior.key === result?.settledKey
+    const picked = late
+      ? selected.map((index) => ({ index, id: prior.ids[index] }))
+      : snapshot && snapshot === result ? snapshot.selection : undefined
+    // Preserve duplicate playlist entries by position. If rows have moved,
+    // only restore a selection when its original track can still be found.
+    const restored = new Set<number>()
+    const start = late ? anchor.current : snapshot?.rangeStart
+    let nextAnchor: number | undefined
+    let positions: Map<string, number> | undefined
+    for (const { index, id } of picked || []) {
+      if (!id) continue
+      if (ids[index] !== id) positions ??= new Map(ids.map((value, i) => [value, i]))
+      const at = ids[index] === id ? index : positions?.get(id)
+      if (at == null) continue
+      restored.add(at)
+      if (index === start) nextAnchor = at
+    }
+    selectRows([...restored])
     showContext(undefined)
-    anchor.current = 0
+    anchor.current = nextAnchor ?? restored.values().next().value ?? 0
   }, [result, filter, savedVideos.length])
   async function retrySite(site: string) {
     if (!result || loading || !result.failed?.includes(site)) return
@@ -545,6 +578,17 @@ function Station({
     } finally {
       if (token.current === key) wait(false)
     }
+  }
+  // A detail can outlive a preview request, or the user can return before
+  // it finishes. Preserve the stored position or the live scroll, respectively.
+  function settlePreview(key: number, data?: import('../../../../shared/lookup').SearchPage) {
+    const complete = (entry: Result): Result => ({
+      ...entry, ...data, loadingKey: undefined, settledKey: key, incomplete: !data,
+      pending: data ? missedPages(undefined, entry.page, data.failed) : entry.pending
+    })
+    history.current = history.current.map((entry) => entry.loadingKey === key ? complete(entry) : entry)
+    const y = view.current?.scrollTop || 0
+    show((entry) => entry?.loadingKey === key ? { ...complete(entry), y } : entry)
   }
   async function load(
     kind: string,
@@ -595,8 +639,8 @@ function Station({
     }
     setAttempt(() => () => void load(kind, term, page, name, false, target, true, programCategory, author))
     error('')
+    let previewed = false
     try {
-      let previewed=false
       const interactive=!push&&!request?.fromPlayer&&!request?.name&&request?.kind===kind&&isLookup(kind)
       const data=interactive?await api.lookup({kind,term,page,source:target,category:programCategory,retry:force,originalOrder},partial=>{
         if (key !== token.current) return
@@ -604,17 +648,7 @@ function Station({
         filterBy('')
         show({...partial,loadingKey:key,kind,term,page,name,source:target,programCategory,originalOrder,y:0,more:false})
       }):undefined
-      // A preview is already interactive. If a detail was opened, complete only
-      // the matching history entry, including when Back beat the final batch.
-      if (data && previewed && key !== token.current) {
-        const complete = (entry: Result): Result =>
-          entry.loadingKey === key
-            ? { ...entry, ...data, pending: missedPages(undefined, page, data.failed), loadingKey: undefined }
-            : entry
-        history.current = history.current.map(complete)
-        show((entry) => entry && complete(entry))
-        return
-      }
+      if (data && previewed && key !== token.current) return settlePreview(key, data)
       const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, kg, xm } =
         kind === 'saved'
           ? {
@@ -710,7 +744,7 @@ function Station({
         source: target,
         y: previewed?view.current?.scrollTop || 0:0
       }
-      if(previewed)appended.current=next
+      if (previewed) next.settledKey = key
       if(data&&!items.length&&!songs.length&&data.failed.length){
         const issue=Object.values(data.issues)[0]
         status(data.responded?cn('已有来源返回，暂无匹配','No matches from responding sources'):
@@ -718,6 +752,7 @@ function Station({
       }
       show(next)
     } catch (e) {
+      if (previewed) settlePreview(key)
       if (key === token.current) {
         if (page === 1 && isRecommendation(kind))
           show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false })
@@ -778,7 +813,6 @@ function Station({
     error('')
     captureCover(view.current?.querySelector<HTMLImageElement>('.playlist-cover'))
     const entry = history.current.pop()
-    filterBy(entry?.filter || '')
     if (entry) {
       const { featureReturn, ...r } = entry
       if (featureReturn) focusHeader('.source-features')
@@ -787,9 +821,10 @@ function Station({
         void load(r.kind, r.term, 1, r.name, false, r.source)
         return
       }
-      show(r)
+      restorePage(r)
+      const revision = token.current
       requestAnimationFrame(()=>{
-        if(!view.current)return
+        if(!view.current || token.current !== revision)return
         const node = view.current
         node.scrollTop = r.y
         const point = r.focused
@@ -818,7 +853,6 @@ function Station({
         '',
         request.author
       )
-    else if (album && source === 'LZ') void load('albumId', album, 1, album)
     else void load(startSection)
     return () => {
       token.current++
@@ -833,7 +867,7 @@ function Station({
         document.querySelector('.popup-layer:not([inert]) > .backdrop')
       )
         return
-      if ((history.current.length || request || album) && !e.defaultPrevented && !e.isComposing && e.altKey && e.key === 'ArrowLeft') {
+      if ((history.current.length || request) && !e.defaultPrevented && !e.isComposing && e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault()
         pop()
       }
@@ -1006,10 +1040,9 @@ function Station({
   const profileKind = artistSection(section)
   const profileTerm = result && profileKind !== section ? result.term.replace(/_\d+$/, '') : result?.term ?? ''
   const views = result && !result.author?.local ? profileTabs(result.source, profileKind, profileTerm) : []
-  const detail = !!(history.current.length || request || album)
+  const detail = !!(history.current.length || request)
   const entityPage = !!(
     (history.current.length && result?.kind !== 'byTag') ||
-    album ||
     request?.name ||
     request?.kind.endsWith('Id')
   )
@@ -1370,6 +1403,9 @@ function Station({
               <button type="button" disabled={loading} onClick={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}>{cn('从首页重试', 'Reload from start')}</button>
             </p>
           )}
+          {result?.incomplete && !msg && !retryStatus && (
+            <p className="lookup-notice" role="status">{cn('仅显示已收到的结果，请重新搜索。', 'Showing partial results. Search again to retry.')}</p>
+          )}
           {result?.ended && (msg || retryStatus) && !entityPage && (
             <p className="lookup-notice" role="status">{msg || retryStatus}</p>
           )}
@@ -1540,8 +1576,9 @@ function Station({
             notes={result.notes}
             matches={matches}
             open={(kind, id, label) => {
-              const filter = artistSection(kind).startsWith('artist')
-              void load(kind, id, 1, filter ? result.name : label, filter ? 'replace' : true, 'QQ')
+              const artist = artistSection(kind).startsWith('artist')
+              const replace = artist || kind === 'qqLists'
+              void load(kind, id, 1, replace ? result.name : label, replace ? 'replace' : true, 'QQ')
             }}
           />
         )}
@@ -1583,7 +1620,7 @@ function Station({
             <button
               className="pill"
               key={tag}
-              onClick={() => void load('byTag', tag, 1, tag, true, result.source)}
+              onClick={() => void load('byTag', tag, 1, tag, result.kind === 'byTag' ? 'replace' : true, result.source)}
             >
               {tag}
             </button>

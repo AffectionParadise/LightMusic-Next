@@ -65,6 +65,12 @@ try {
         ]
       if (kind === 'kgSheetsId') {
         result.items = [item('album', '42', '练习曲 · 示例曲谱')]
+        if (term === 'rec_3_9') {
+          result.items = Array.from({ length: 35 }, (_, i) => item('album', String(100 + i), '练习曲 ' + i))
+          result.songs = Array.from({ length: 8 }, (_, i) => ({
+            id: 'KG' + i, source, title: (i ? '练习曲 ' : '前奏 ') + i, artist: '乐手', duration: 120
+          }))
+        }
         result.kg = term.startsWith('pick')
           ? { collections: [{ id: '83', title: '乐谱示例', sample: ['练习曲'] }] }
           : { tags: [{ id: '9', name: '流行' }] }
@@ -134,6 +140,38 @@ try {
   assert.deepEqual(await last(), ['KG', 'kgSheetsId', 'rec_3_9'])
   assert.ok(await switcher.evaluate((el) => el.contains(document.activeElement)))
   await check('曲谱排序', '推荐曲谱')
+  await page.locator('.page-filter button').click()
+  const filter = page.locator('.page-filter input')
+  await filter.fill('练习曲')
+  const rows = page.locator('.resource-song')
+  assert.equal(await rows.count(), 7)
+  for (const i of [0, 3]) await rows.nth(i).dispatchEvent('click', { ctrlKey: true })
+  const selected = page.locator('.resource-song.selected')
+  assert.equal(await selected.count(), 2)
+  const tile = page.locator('.tile').nth(20).locator('button').first()
+  const scroll = () => page.locator('.catalogue-scroll').evaluate((el) => el.scrollTop)
+  await tile.scrollIntoViewIfNeeded()
+  const top = await scroll()
+  assert.ok(top > 0)
+  await tile.click()
+  await ready()
+  assert.deepEqual(await last(), ['KG', 'albumId', '120'])
+  await page.locator('.result-back').click()
+  await ready()
+  await check('曲谱排序', '推荐曲谱')
+  assert.equal(await page.getByLabel('乐器', { exact: true }).inputValue(), '3')
+  assert.equal(await page.getByLabel('曲谱风格').inputValue(), '9')
+  assert.equal(await filter.inputValue(), '练习曲')
+  assert.ok(Math.abs((await scroll()) - top) <= 1, 'restore catalogue scroll')
+  assert.ok(await tile.evaluate((el) => el === document.activeElement))
+  assert.equal(await selected.count(), 2)
+  await rows.nth(5).dispatchEvent('click', { shiftKey: true })
+  assert.deepEqual(await rows.evaluateAll((els) =>
+    els.flatMap((el, i) => el.classList.contains('selected') ? [i] : [])
+  ), [3, 4, 5])
+  await page.locator('.page-filter button').click()
+  assert.equal(await selected.count(), 0)
+  console.log('PASS album back restores segment, genre, filter, scroll, focus and multi-selection anchor')
   const track = await main.elementHandle()
   await app.evaluate(() => {
     globalThis.hold = 'pick_2_0'

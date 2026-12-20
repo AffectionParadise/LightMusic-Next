@@ -1,5 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Track } from '../../../../shared/model'
 import type { Sheet, SheetResult } from '../../../../shared/sheets'
 import { api } from '../../audio/audio'
@@ -286,14 +286,21 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
   const alternative =
     rows?.find((t) => t.instrument === 4 && t.levels?.length) ||
     rows?.find((t) => t.instrument === 1 && t.levels?.length)
+  const pendingFocus = useRef<'list' | 'reader' | undefined>(undefined)
+  useLayoutEffect(() => {
+    const target = pendingFocus.current
+    pendingFocus.current = undefined
+    if (target === 'reader') stage.current?.focus({ preventScroll: true })
+    if (target === 'list') {
+      const origin = last.current?.isConnected ? last.current : rail.current?.querySelector('input')
+      origin?.focus({ preventScroll: true })
+    }
+  })
   const back = () => {
+    pendingFocus.current = 'list'
     if (edition?.adapted) select(undefined)
     focus(false)
     read(false)
-    requestAnimationFrame(() => {
-      if (last.current?.isConnected) last.current.focus()
-      else rail.current?.querySelector('input')?.focus()
-    })
   }
   const reset = () => {
     last.current = null
@@ -304,7 +311,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
   const choose = (sheet: Sheet, adapted = false) => {
     select({ sheet, level: sheet.id, adapted })
     read(true)
-    requestAnimationFrame(() => stage.current?.focus({ preventScroll: true }))
+    pendingFocus.current = 'reader'
   }
   useEffect(() => {
     function escape(e: KeyboardEvent) {
