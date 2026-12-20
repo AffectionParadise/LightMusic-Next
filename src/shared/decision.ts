@@ -17,6 +17,7 @@ export type Decision = {
     | 'remove'
   title: string
   description: string
+  release?: import('./update').ReleaseInfo
   confirm?: string
   cancel?: string
   alternate?: string

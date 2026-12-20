@@ -208,6 +208,7 @@
     "jassub": "2.5.38",
     "js-yaml": "4.3.3",
     "lucide-react": "^0.562.0",
+    "marked": "18.4.2",
     "music-metadata": "^11",
     "opencc-js": "^1.4.2",
     "opensheetmusicdisplay": "3.0.0",

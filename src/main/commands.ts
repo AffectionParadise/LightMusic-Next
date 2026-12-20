@@ -8,6 +8,7 @@ import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../core/mini'
 import { z } from 'zod'
+import { isReleaseLink } from '../shared/update'
 import { queueActions } from '../core/queueEdits'
 import { motions, scenes, textures } from '../shared/appearance'
 export const guideImportSchema = z.union([
@@ -192,6 +193,10 @@ export const commandSchema = z.union([
     source: z.enum(['HK', 'YY']),
     term: z.string().trim().min(1).max(200)
   }).strict(),
+  z.strictObject({
+    type: z.literal('updateLink'),
+    url: z.string().max(512).refine(isReleaseLink)
+  }),
   z.object({
     type: z.literal('aboutLink'),
     target: z.enum(['project', 'issues', 'java', 'license', 'notices', 'guide'])

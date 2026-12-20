@@ -1,5 +1,5 @@
 import { openModal, closeModal } from './modalMotion'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArchiveRestore,
   ArrowDownToLine,
@@ -20,9 +20,20 @@ import {
   XCircle
 } from 'lucide-react'
 import type { Decision, DecisionAnswer } from '../../../shared/decision'
+import type { ReleaseInfo } from '../../../shared/update'
 import { describeBytes } from '../../../shared/download'
 import { Icon as ControlIcon } from './Controls'
 import './decision.css'
+import './releaseNotes.css'
+
+const ReleaseNotes = lazy(async () => {
+  try {
+    return await import('./ReleaseNotes')
+  } catch {
+    // A missing renderer chunk must not prevent a user from updating the app.
+    return { default: ({ notes }: ReleaseInfo) => <p>{notes}</p> }
+  }
+})
 
 function RemoveRecords({ size, className }: { size: number; className?: string }) {
   return <ControlIcon name="listRemove" size={size} cls={className} />
@@ -127,6 +138,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
   const tr = (zh: string, eng: string) => (en ? eng : zh)
   const Icon = trash ? symbols.trash : kind === 'remove' && spec.danger ? Trash2 : symbols[kind]
   const updating = kind === 'update' || kind === 'install'
+  const release = updating ? spec.release : undefined
   const ConfirmIcon =
     updating || ['trash', 'remove', 'download', 'cancel', 'retry', 'link'].includes(kind) ? Icon : Check
   const CancelIcon = !confirm ? Check : updating ? Clock : kind === 'cancel' ? ArrowDownToLine : null
@@ -209,6 +221,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
       ref={dialog}
       className={kind === 'close' ? 'decision close-prompt' : 'decision'}
       data-kind={kind}
+      data-release={release ? '' : undefined}
       data-danger={!!danger}
       aria-modal="true"
       aria-labelledby="decision-title"
@@ -238,7 +251,18 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           <span className="decision-mark">
             <Icon aria-hidden size={22} />
           </span>
-          <h2 id="decision-title">{title}</h2>
+          {release ? (
+            <div className="release-title">
+              <span>
+                {kind === 'install' ? tr('可以安装', 'Ready to install') : tr('发现新版本', 'Update available')}
+                {' · '}
+                {describeBytes(release.size)}
+              </span>
+              <h2 id="decision-title">{title}</h2>
+            </div>
+          ) : (
+            <h2 id="decision-title">{title}</h2>
+          )}
           <button
             type="button"
             className="decision-close"
@@ -248,12 +272,24 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
             <ControlIcon name="close" />
           </button>
         </div>
-        <div className="decision-body">
-          <p id="decision-description">
-            {kind === 'backup' && !danger && description.includes('\n')
-              ? description.split('\n').map((line, i) => <span key={i}>{line}</span>)
-              : description}
-          </p>
+        {release && (
+          <p id="decision-description" className="release-hint">{description}</p>
+        )}
+        <div className="decision-body" hidden={!!release && !release.notes}>
+          {release && release.notes && (
+            <article className="release-notes" aria-label={tr('更新说明', 'Release notes')} tabIndex={0}>
+              <Suspense fallback={<p>{tr('正在加载更新说明…', 'Loading release notes…')}</p>}>
+                <ReleaseNotes {...release} />
+              </Suspense>
+            </article>
+          )}
+          {!release && (
+            <p id="decision-description">
+              {kind === 'backup' && !danger && description.includes('\n')
+                ? description.split('\n').map((line, i) => <span key={i}>{line}</span>)
+                : description}
+            </p>
+          )}
           {children}
           {!!items?.length && (
             <ul className="decision-items" aria-label={tr('涉及的项目', 'Affected items')} tabIndex={0}>

@@ -4,10 +4,10 @@ import { join, dirname, basename } from 'node:path'
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import type { State } from '../shared/model'
+import type { ReleaseInfo } from '../shared/update'
 type Config = { publicKey: string; url: string }
-type Info = { notes: string; version: string }
 type Updater = {
-  check(c: Config, v: string): Promise<{ m: Info | null; envelope: string }>
+  check(c: Config, v: string): Promise<{ m: ReleaseInfo | null; envelope: string }>
   download(
     dir: string,
     c: Config,
@@ -15,15 +15,15 @@ type Updater = {
     envelope: string,
     progress: (percent: number) => void
   ): Promise<string>
-  verifyStage(stage: string, c: Config, v: string, envelope: string): Promise<Info>
+  verifyStage(stage: string, c: Config, v: string, envelope: string): Promise<ReleaseInfo>
   prepare(dir: string, stage: string, c: Config, v: string, envelope: string): Promise<void>
 }
 const windows = process.platform === 'win32'
 const dir =
   process.platform === 'darwin' ? dirname(dirname(dirname(process.execPath))) : dirname(process.execPath)
 type UpdateKind = NonNullable<State['updateFeedback']>['kind']
-export type UpdateProgress = (message: string, kind: UpdateKind, manual: boolean) => void
-type UpdateTask = { manual: boolean; message: string; kind: UpdateKind }
+export type UpdateProgress = (message: string, kind: UpdateKind, manual: boolean, percent?: number) => void
+type UpdateTask = { manual: boolean; message: string; kind: UpdateKind; percent?: number }
 let running: UpdateTask | undefined
 
 // Never forward URLs, filesystem paths or server-provided text from exceptions.
@@ -101,16 +101,17 @@ export async function checkUpdate(
     // A manual request can follow an automatic check without starting a second download.
     if (!startup) {
       running.manual = true
-      report(running.message, running.kind, true)
+      report(running.message, running.kind, true, running.percent)
     }
     return
   }
   const task: UpdateTask = { manual: !startup, message: '', kind: 'loading' }
   running = task
-  function progress(message: string, kind: UpdateKind = 'loading') {
+  function progress(message: string, kind: UpdateKind = 'loading', percent?: number) {
     task.message = message
     task.kind = kind
-    report(message, kind, task.manual)
+    task.percent = percent
+    report(message, kind, task.manual, percent)
   }
   try {
     const config: Config = JSON.parse(readFileSync(join(root, 'update.json'), 'utf8'))
@@ -140,6 +141,7 @@ export async function checkUpdate(
     const { m, envelope } = await api.check(config, current)
     if (!m) return progress(t('已经是最新版本', 'Up to date') + ' · ' + current, 'success')
     const available = t('发现新版本 ', 'Update available · ') + m.version
+    const release = { version: m.version, size: m.size, notes: m.notes.trim() }
     const hidden = () => w.isDestroyed() || !w.isVisible() || w.isMinimized()
     if (hidden() && !startup?.download) return progress(available, 'info')
     const record = join(profile, 'pending-update.json')
@@ -166,12 +168,11 @@ export async function checkUpdate(
         const answer = await ask({
           kind: 'update',
           title: 'LightMusic ' + current + ' → ' + m.version,
-          description:
-            m.notes.trim() ||
-            t(
-              '下载后会先校验，再询问是否重启安装。',
-              'After verification, you can choose when to restart and install.'
-            ),
+          description: t(
+            '下载完成后会先校验更新包，再由你决定何时重启安装。',
+            'After the download is verified, you can choose when to restart and install.'
+          ),
+          release,
           confirm: t('下载更新', 'Download'),
           cancel: t('稍后', 'Later')
         })
@@ -180,13 +181,10 @@ export async function checkUpdate(
           return progress(available + t('，已暂缓下载', ' · Download postponed'), 'info')
       }
       const downloading = t('正在下载 ', 'Downloading ') + m.version
-      progress(downloading + '…')
+      progress(downloading + '…', 'loading', 0)
       stage = await api.download(dir, config, current, envelope, (percent) => {
-        progress(
-          percent < 100
-            ? downloading + ' · ' + percent + '%'
-            : t('正在校验更新 ', 'Verifying update ') + m.version + '…'
-        )
+        if (percent < 100) progress(downloading + ' · ' + percent + '%', 'loading', percent)
+        else progress(t('正在校验更新 ', 'Verifying update ') + m.version + '…')
       })
       writeFileSync(record, JSON.stringify({ envelope, name: basename(stage) }))
     }
@@ -198,12 +196,8 @@ export async function checkUpdate(
     const install = await ask({
       kind: 'install',
       title: t('重启并安装 LightMusic ', 'Restart and install LightMusic ') + m.version + t('？', '?'),
-      description: [
-        t('更新包已通过校验。重启会中断播放。', 'Update verified. Restarting will interrupt playback.'),
-        m.notes.trim()
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
+      description: t('更新包已通过校验。重启会中断播放。', 'Update verified. Restarting will interrupt playback.'),
+      release,
       confirm: t('重启并安装', 'Restart and install'),
       cancel: t('稍后安装', 'Later')
     })

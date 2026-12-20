@@ -7,6 +7,7 @@ const roots = [
   'react-dom',
   '@tanstack/react-virtual',
   'lucide-react',
+  'marked',
   // Dependencies bundled in the local Folia renderer, including its lazy stages.
   'pixi.js',
   'three',

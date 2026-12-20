@@ -48,6 +48,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import { z } from 'zod'
 import { acknowledge, checkUpdate, type UpdateProgress } from './updater'
+import { projectUrl } from '../shared/update'
 import { DeveloperRecorder } from './diagnostics/recordings'
 import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
@@ -609,9 +610,9 @@ function syncBackgroundKeys(){
     broadcast('state',s)
   }
 }
-const reportUpdate: UpdateProgress = (message, kind, manual) => {
+const reportUpdate: UpdateProgress = (message, kind, manual, percent) => {
   s.updateMessage = message
-  s.updateFeedback = { id: (s.updateFeedback?.id ?? 0) + 1, kind, manual }
+  s.updateFeedback = { id: (s.updateFeedback?.id ?? 0) + 1, kind, manual, time: Date.now(), percent }
   // Download progress is transient. It must not schedule library writes or resync audio.
   if (!exiting) broadcast('state', s)
 }
@@ -2825,8 +2826,11 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         await shell.openExternal(target + encodeURIComponent(c.term))
         return ''
       }
+      case 'updateLink':
+        await shell.openExternal(c.url)
+        return ''
       case 'aboutLink': {
-        const project = 'https://github.com/AffectionParadise/LightMusic-Next'
+        const project = projectUrl
         const links = {
           project,
           issues: project + '/issues',

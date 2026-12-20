@@ -430,6 +430,8 @@ export type State = {
     id: number
     kind: 'loading' | 'prompt' | 'info' | 'success' | 'error'
     manual: boolean
+    time: number
+    percent?: number
   }
   wallpaperEnabled: boolean
   windowing?: Windowing
@@ -573,6 +575,7 @@ export type Command =
   | { type: 'closeChoice'; action: 'hide' | 'mini' | 'exit'; remember: boolean }
   | { type: 'searchWebsite'; source: 'HK' | 'YY'; term: string }
   | { type: 'aboutLink'; target: 'project' | 'issues' | 'java' | 'license' | 'notices' | 'guide' }
+  | { type: 'updateLink'; url: string }
   | import('../core/lists').ListEdit
   | { type: 'files' | 'folder' | 'checkFiles'; list?: string }
   | { type: 'refreshTracks'; items: string[] }

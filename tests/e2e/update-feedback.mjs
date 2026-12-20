@@ -25,7 +25,7 @@ let app, server
 const bytes = Buffer.alloc(65536, 42)
 const { privateKey, publicKey } = generateKeyPairSync('ed25519')
 const delivery = update.target()
-const manifest = (version) => {
+const manifest = (version, notes) => {
   const data = Buffer.from(
     JSON.stringify({
       appId: 'org.lightmusic.desktop.electron',
@@ -36,7 +36,31 @@ const manifest = (version) => {
       version,
       size: bytes.length,
       sha256: createHash('sha256').update(bytes).digest('hex'),
-      notes: 'LightMusic · Local test'
+      notes:
+        notes ??
+        [
+          '# LightMusic-Next ' + version,
+          '## 本次更新',
+          '### 播放体验',
+          '- **播放队列** 保留歌曲顺序。',
+          '- 使用 `Ctrl+K` 打开命令面板。',
+          '',
+          '[查看逐条提交说明](https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v' +
+            version +
+            ')',
+          '',
+          '## 安装与升级',
+          '> 请先备份曲库和设置。',
+          '',
+          '1. 下载更新',
+          '2. 重启并安装',
+          '',
+          '说明'.repeat(280),
+          '',
+          '[外部网站](https://example.org/) ![图片](https://example.org/cover.png)',
+          '',
+          '<img src=x onerror="alert(1)">'
+        ].join('\n')
     })
   )
   return JSON.stringify({
@@ -121,7 +145,8 @@ try {
     })
     assert.equal(await item.getAttribute('data-kind'), kind)
     assert.equal(await item.getAttribute('role'), 'status')
-    assert.equal(await item.innerText(), (await read()).updateMessage)
+    assert.equal(await item.locator('.toast-message').innerText(), (await read()).updateMessage)
+    assert.equal(await item.getByRole('button').count(), kind === 'error' ? 1 : 0)
     assert.ok(
       await item.evaluate((el) => {
         const r = el.getBoundingClientRect()
@@ -161,6 +186,7 @@ try {
     await about()
     await button('检查更新').click()
     await inAbout.filter({ hasText: '仅支持正式分发版本更新' }).waitFor()
+    await w.locator('.update-status[data-kind=info] time[datetime]').waitFor()
     assert.equal(await toast.count(), 0)
     await w.keyboard.press('Escape')
     await w.locator('.about-music').waitFor({ state: 'detached' })
@@ -191,8 +217,9 @@ try {
     await win.dispose()
     hold = true
     response = manifest(meta.version)
-    await check()
+    await button('重试', toast).click()
     await notice('loading', '正在检查更新')
+    assert.equal(await toast.getByRole('progressbar').getAttribute('aria-valuenow'), null)
     await check()
     await w.waitForTimeout(3700)
     await notice('loading', '正在检查更新')
@@ -200,20 +227,58 @@ try {
     releaseCheck()
     hold = false
     await notice('success', '已经是最新版本 · ' + meta.version)
+    assert.equal(await toast.getByRole('progressbar').count(), 0)
     console.log('PASS failure, retry, slow response, duplicate requests, current version')
     const next = String(Number(meta.version.split('.')[0]) + 1) + '.0.0'
     response = manifest(next)
     await check()
     await button('下载更新', prompt).waitFor()
     assert.ok((await prompt.innerText()).includes(meta.version + ' → ' + next))
+    await prompt.locator('.release-title').filter({ hasText: '64.0 KiB' }).waitFor()
+    const notes = prompt.getByRole('article', { name: '更新说明' })
+    await notes.getByRole('heading', { name: '本次更新' }).waitFor()
+    assert.equal(await notes.locator('strong').innerText(), '播放队列')
+    assert.equal(await notes.locator('code').innerText(), 'Ctrl+K')
+    assert.equal(await notes.locator('li').count(), 4)
+    assert.equal(await notes.locator('img,script,iframe,a').count(), 0)
+    assert.equal(await notes.getByRole('link').count(), 1)
+    assert.equal(await button('稍后', prompt).evaluate((el) => el === document.activeElement), true)
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = async (url) => {
+        globalThis.openedRelease = url
+      }
+    })
+    await notes.getByRole('link', { name: '查看逐条提交说明' }).click()
+    await w.waitForFunction(() => document.activeElement?.getAttribute('role') === 'link')
+    assert.equal(
+      await app.evaluate(() => globalThis.openedRelease),
+      'https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v' + next
+    )
+    await notes.press('End')
+    await w.waitForFunction(() => document.querySelector('.release-notes')?.scrollTop > 0)
+    assert.ok(await notes.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    assert.ok(
+      await button('下载更新', prompt).evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight)
+    )
     assert.equal(await toast.count(), 0)
     await w.keyboard.press('Escape')
     await notice('info', '暂缓下载')
     assert.equal(downloads, 0)
+    await settings({ language: 'en', appearanceMode: 'light' })
+    response = manifest(next, '')
+    await check(true)
+    await button('Download', prompt).waitFor()
+    assert.equal(await prompt.getByRole('article').count(), 0)
+    assert.match(await prompt.innerText(), /After the download is verified/)
+    await button('Later', prompt).click()
+    await notice('info', 'Download postponed')
+    await settings({ language: 'zh' })
+    response = manifest(next)
     badFile = true
     await check()
     await button('下载更新', prompt).click()
     await notice('loading', '50%')
+    assert.equal(await toast.getByRole('progressbar').getAttribute('aria-valuenow'), '50')
     releaseDownload()
     await notice('error', '更新包校验失败')
     assert.equal(existsSync(record), false)
@@ -224,6 +289,7 @@ try {
     releaseDownload()
     await button('稍后安装', prompt).waitFor()
     assert.match(await prompt.innerText(), /更新包已通过校验/)
+    await notes.locator('blockquote').waitFor()
     await button('稍后安装', prompt).click()
     await notice('success', '再次检查更新可继续安装')
     assert.equal(downloads, 2)
@@ -268,11 +334,20 @@ try {
     hold = true
     await Promise.all([once(server, 'request', { signal: AbortSignal.timeout(9000) }), aboutButton.click()])
     await inAbout.filter({ hasText: '正在检查更新' }).waitFor()
+    await w.locator('.update-status').getByRole('progressbar').waitFor()
     assert.equal(await aboutButton.getAttribute('aria-disabled'), 'true')
+    assert.equal(await toast.count(), 0)
+    await w.keyboard.press('Escape')
+    await w.locator('.about-music').waitFor({ state: 'detached' })
+    await notice('loading', '正在检查更新')
+    await about()
+    await inAbout.filter({ hasText: '正在检查更新' }).waitFor()
     assert.equal(await toast.count(), 0)
     releaseCheck()
     hold = false
     await inAbout.filter({ hasText: '发布签名无效' }).waitFor()
+    await w.locator('.update-status[data-kind=error] time[datetime]').waitFor()
+    assert.equal(await w.locator('.update-status').getByRole('progressbar').count(), 0)
     assert.equal(await toast.count(), 0)
     assert.equal(await aboutButton.getAttribute('aria-disabled'), 'false')
     await w.keyboard.press('Escape')

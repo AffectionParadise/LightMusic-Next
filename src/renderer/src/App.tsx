@@ -32,6 +32,7 @@ import { useMotion } from './lib/useMotion'
 import { useInputModality, useScrollMotion } from './lib/Interactions'
 import { speedControl } from './features/settings/ToneControls'
 import { Choice, MenuButton, Hints, Layer, Submenu, useToastAnchor } from './ui/Popups'
+import { UpdateMeter } from './ui/UpdateStatus'
 import { Queue } from './features/player/Queue'
 import { MiniPlayer } from './features/mini/MiniPlayer'
 import { PlaybackBar } from './features/player/PlaybackBar'
@@ -394,7 +395,12 @@ export function App() {
   useEffect(() => {
     const feedback = s.updateFeedback
     if (role !== 'main' || !feedback?.manual) return
-    if (feedback.kind === 'prompt' || document.querySelector('.about-music:not([inert] *)')) {
+    // Keep the in-flight notice mounted (hidden by About) so it follows the
+    // user out of settings even if the network hasn't produced a new event.
+    if (
+      feedback.kind === 'prompt' ||
+      (feedback.kind !== 'loading' && document.querySelector('.about-music:not([inert] *)'))
+    ) {
       note((current) => (current && 'update' in current && current.update ? undefined : current))
       return
     }
@@ -1377,7 +1383,17 @@ export function App() {
               <span className="toast-icon" aria-hidden="true">
                 <ToastIcon toast={toast} />
               </span>
-              <span>{toast.message}</span>
+              <span className="toast-message">
+                {toast.message}
+                {toast.kind === 'loading' && toast.update && (
+                  <UpdateMeter label={toast.message} percent={s.updateFeedback?.percent} />
+                )}
+              </span>
+              {toast.kind === 'error' && toast.update && (
+                <button type="button" className="toast-source" onClick={() => send({ type: 'updates' })}>
+                  {cn('重试', 'Retry')}
+                </button>
+              )}
               {'sourceId' in toast && toast.sourceId && (
                 <button
                   type="button"

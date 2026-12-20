@@ -1,4 +1,4 @@
-import { BusyIcon } from '../../ui/BusyIcon'
+import { UpdateStatus } from '../../ui/UpdateStatus'
 import { useMotion } from '../../lib/useMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { helpTip } from './settingHelp'
@@ -592,6 +592,7 @@ export function About({ s, send, en }: Part) {
         <button
           className="pill"
           aria-disabled={busy}
+          aria-busy={s.updateFeedback?.kind === 'loading'}
           aria-describedby={s.updateMessage ? 'update-status' : undefined}
           onClick={() => !busy && send({ type: 'updates' })}
         >
@@ -599,13 +600,7 @@ export function About({ s, send, en }: Part) {
           {tr('检查更新', 'Check for updates')}
         </button>
       </div>
-      <Reveal>
-        {s.updateMessage && (
-          <p id="update-status" role="status" aria-atomic="true" data-kind={s.updateFeedback?.kind}>
-            {s.updateFeedback?.kind === 'loading' && <BusyIcon />}{s.updateMessage}
-          </p>
-        )}
-      </Reveal>
+      <Reveal>{s.updateMessage && <UpdateStatus s={s} en={en} />}</Reveal>
       <p>
         {tr(
           'LightMusic 是一款桌面音乐播放器，延续 Java 版的本地曲库、多音源搜索和逐字歌词体验。',
