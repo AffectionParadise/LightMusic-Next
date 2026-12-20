@@ -10,6 +10,33 @@ import { dash } from '../../src/services/sources/bi/playback'
 import { renditionChecksums } from '../../src/services/media/mediaResponse'
 const signal = new AbortController().signal
 
+it('matches beyond the visible Qishui page without changing pagination or requesting more pages', async () => {
+  const api = requireSource('QS')
+  const list = Array.from({ length: 205 }, (_, i) => ({
+    title: i === 109 ? 'Wanted' : 'Other ' + i,
+    item_id: String(1000 + i),
+    author_info: { name: 'Artist' },
+    duration: 64
+  }))
+  let requests = 0
+  vi.stubGlobal('fetch', async (url: string) => {
+    const u = new URL(url)
+    if (u.hostname === 'api.qishui.com') return new Response('')
+    expect(u.hostname).toBe('api-vehicle.volcengine.com')
+    requests++
+    return Response.json({ data: { list } })
+  })
+  const first = await api.search('Wanted', 1, signal)
+  const second = await api.search('Wanted', 2, signal)
+  expect(first).toHaveLength(30)
+  expect(first.some((t) => t.title === 'Wanted')).toBe(false)
+  expect(second[0].title).toBe('Other 30')
+  const all = await api.searchCandidates!('Wanted', signal)
+  expect(requests).toBe(3)
+  expect(all).toHaveLength(200)
+  expect(all[109].title).toBe('Wanted')
+})
+
 it.each(['title', 'artist', 'wrong album', 'different edit', 'restricted', 'cancel'])(
   'tries release metadata after ordinary Qianqian switch candidates fail (%s)',
   async (mode) => {
@@ -19,7 +46,13 @@ it.each(['title', 'artist', 'wrong album', 'different edit', 'restricted', 'canc
     const ctl = new AbortController()
     vi.stubGlobal('fetch', async () => new Response(null, { status: 403 }))
     const api = requireSource('QS')
-    const query = vi.spyOn(api, 'search').mockImplementation(async (text) => {
+    const terms: string[] = []
+    const visible = vi.spyOn(api, 'search').mockImplementation(async (text) => {
+      terms.push(text)
+      return []
+    })
+    const query = vi.spyOn(api, 'searchCandidates').mockImplementation(async (text) => {
+      terms.push(text)
       if (!text.endsWith(' Release')) return []
       if (mode === 'cancel') ctl.abort()
       if (mode === 'artist' && text === 'Missing Release') return []
@@ -38,11 +71,12 @@ it.each(['title', 'artist', 'wrong album', 'different edit', 'restricted', 'canc
         for await (const row of results) hits.push(...row)
         expect(hits.map((t) => t.id)).toEqual(mode === 'title' || mode === 'artist' ? [alt.id] : [])
       }
-      const terms = query.mock.calls.map(([q]) => q)
+      expect(terms).toContain('Missing Artist')
       expect(terms.indexOf('Missing Release')).toBeGreaterThan(terms.indexOf('Missing Artist'))
       if (mode === 'artist') expect(terms).toContain('Artist Release')
       if (mode === 'restricted') expect(fill).not.toHaveBeenCalled()
     } finally {
+      visible.mockRestore()
       query.mockRestore()
       fill.mockRestore()
     }

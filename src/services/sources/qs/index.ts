@@ -1,7 +1,7 @@
 import { sectionFields } from '../../catalogue/songSections'
 import { hints } from './hints'
 import { browse } from './browse'
-import { search, decode, enrich, trackDetail } from './search'
+import { search, searchCandidates, decode, enrich, trackDetail } from './search'
 import { lyrics } from './lyrics'
 import { media } from './playback'
 import type { SourceAdapter } from '../contract'
@@ -15,6 +15,7 @@ export default {
   },
   hints,
   search,
+  searchCandidates,
   decode,
   enrich,
   lyrics,

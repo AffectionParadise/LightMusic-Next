@@ -34,6 +34,8 @@ export type PlaybackRequest = {
 }
 export interface SourceAdapter {
   search(q: string, page: number, signal: AbortSignal, categoryId?: string): Promise<Local[]>
+  // Match against one bounded response before applying UI pagination.
+  searchCandidates?(q: string, signal: AbortSignal): Promise<Local[]>
   program?(id: string, signal: AbortSignal): Promise<Local[]>
   decode?(data: unknown): Local[]
   enrich?(tracks: Local[], signal: AbortSignal): Promise<void>

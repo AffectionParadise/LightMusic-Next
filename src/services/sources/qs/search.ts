@@ -10,7 +10,7 @@ import { type Local } from '../../../shared/model'
 import { body, clean, field, json, obj, remoteTrack, rowsOf, credits } from '../../media/remote'
 
 // The public backup ignores real_offset. Java requests one bounded result set and slices it locally.
-async function sodaSearchFallback(term: string, page: number, signal: AbortSignal) {
+async function sodaSearchFallback(term: string, page: number, signal: AbortSignal, matching: boolean) {
   if (page > 7) return []
   const response = json(
     await body(
@@ -22,7 +22,10 @@ async function sodaSearchFallback(term: string, page: number, signal: AbortSigna
   )
   const list = field(response, 'data', 'list')
   if (!Array.isArray(list)) throw Error('schema')
-  return rowsOf(list.slice((page - 1) * 30, Math.min(200, page * 30))).flatMap((t) => {
+  // The one response often contains the exact release after the first 30.
+  // Keep visible pages stable and avoid refetching a differently ranked list.
+  const candidates = matching ? list.slice(0, 200) : list.slice((page - 1) * 30, Math.min(200, page * 30))
+  return rowsOf(candidates).flatMap((t) => {
     const author = obj(t.author_info)
     return metadata(
       remoteTrack('QS', t.item_id, t.title, author.name, t.collection_name, t.duration),
@@ -58,7 +61,8 @@ export async function enrich(songs: Local[], signal: AbortSignal) {
     for (const t of tracks) {
       const parts = sectionFields('QS', track, t.duration)
       if (t.remote && parts.length) t.remote.songSections = parts
-      if (t.remote && !t.remote.albumThumbUrl) t.remote.albumThumbUrl = sodaCover(track) || sodaCover(track.album)
+      if (t.remote && !t.remote.albumThumbUrl)
+        t.remote.albumThumbUrl = sodaCover(track) || sodaCover(track.album)
     }
     const artists = credits(track.artists)
     if (artists.some((artist) => /^[1-9]\d{0,23}$/.test(artist.id)))
@@ -99,7 +103,13 @@ export function decode(data: unknown): Local[] {
     })
   })
 }
-export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
+export function search(q: string, page: number, signal: AbortSignal) {
+  return lookup(q, page, signal, false)
+}
+export function searchCandidates(q: string, signal: AbortSignal) {
+  return lookup(q, 1, signal, true)
+}
+async function lookup(q: string, page: number, signal: AbortSignal, matching: boolean): Promise<Local[]> {
   const term = encodeURIComponent(q)
   const url = sodaSearchUrl('track', q, page)
   let text: string
@@ -111,9 +121,9 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
       error instanceof Error &&
       /^(ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT)$/.test(String(obj(error.cause).code))
     )
-      return sodaSearchFallback(term, page, signal)
+      return sodaSearchFallback(term, page, signal, matching)
     throw error
   }
-  if (!text.trim()) return sodaSearchFallback(term, page, signal)
+  if (!text.trim()) return sodaSearchFallback(term, page, signal, matching)
   return decode(json(text))
 }

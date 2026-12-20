@@ -319,12 +319,12 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
   // a second time for a denied file or relax the recording checks.
   if (mode !== 'download' || t.source !== 'QI' || !t.album?.trim() || !t.duration) return
   const soda = sourceAdapter('QS')
-  if (!soda) return
+  if (!soda?.searchCandidates) return
   const budget = AbortSignal.any([signal, AbortSignal.timeout(6000)])
   for (const q of new Set([t.title + ' ' + t.album, t.artist + ' ' + t.album])) {
     signal.throwIfAborted()
     if (keywords.includes(q) || q.length > 120 || budget.aborted) continue
-    const page = await soda.search(q, 1, budget).catch(() => undefined)
+    const page = await soda.searchCandidates(q, budget).catch(() => undefined)
     signal.throwIfAborted()
     if (!page || budget.aborted) return
     const candidates = matchSources(t, page)
