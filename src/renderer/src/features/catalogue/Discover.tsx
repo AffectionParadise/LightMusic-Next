@@ -1463,6 +1463,7 @@ function Station({
         )}
         {(request || entityPage) && result && !result.author?.local && quickFilter}
         <div className="grow" />
+        <div className="catalogue-actions">
         {!!ids.length && canPlay && (
           <>
             <Reveal mode="inline">{selected.length > 0 && <small>{selected.length}</small>}</Reveal>
@@ -1510,6 +1511,7 @@ function Station({
             </Reveal>
           </>
         )}
+        </div>
       </div>
   )
   return (

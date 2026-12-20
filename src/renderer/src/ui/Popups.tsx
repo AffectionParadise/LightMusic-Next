@@ -216,7 +216,7 @@ export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: st
     ].filter((node) => !node.contains(el))
     for (const item of behind) item.inert = true
     function trap(e: KeyboardEvent) {
-      if (e.key !== 'Tab' || el?.closest('[inert]') || document.querySelector('.popup-menu')) return
+      if (e.key !== 'Tab' || el?.closest('[inert]') || document.querySelector('.popup-menu,dialog:modal')) return
       const items = [...el!.querySelectorAll<HTMLElement>(focusable)].filter(
         (x) => x.tabIndex >= 0 && x.getClientRects().length && !x.closest('[inert]')
       )

@@ -39,7 +39,7 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
 .command-body {
   display: flex;
   flex-direction: column;
-  max-height: min(570px, 78vh);
+  height: min(570px, 78vh);
 }
 .command-search,
 .command-heading,
@@ -183,6 +183,8 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   padding: 0 13px 0 21px;
 }
 .command-list {
+  flex: 1;
+  scrollbar-gutter: stable;
   --preview-fill: color-mix(in srgb, var(--mark) 14%, transparent);
   position: relative;
   isolation: isolate;
@@ -259,8 +261,16 @@ main .command-list:has(> .picker-highlight) [role='option'][aria-selected] {
 .command-keys span:last-child {
   margin-inline-start: auto;
 }
+.command-body:has(.command-empty) .command-list {
+  flex: none;
+  height: 0;
+}
 .command-empty {
-  padding: 30px 14px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: safe center;
+  padding: 16px 14px;
   color: var(--muted);
   display: grid;
   justify-items: center;

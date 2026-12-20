@@ -77,6 +77,27 @@
   flex: none;
   white-space: nowrap;
 }
+.catalogue-actions {
+  display: contents;
+}
+/* Keep the available tag width independent of request progress and row selection. */
+.discoveryTitle:has(.recommendation-filters) > .catalogue-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 164px;
+  font-variant-numeric: tabular-nums;
+}
+.discoveryTitle:has(.recommendation-filters) > .catalogue-busy {
+  position: absolute;
+  inset-inline-end: 4px;
+  pointer-events: none;
+}
+.discoveryTitle:has(.recommendation-filters) {
+  position: relative;
+  padding-inline-end: 24px;
+}
 .discoveryTitle:has(.recommendation-filters) > strong:empty {
   display: none;
 }

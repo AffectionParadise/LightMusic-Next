@@ -49,7 +49,7 @@ export function useLocalSettings(enabled: boolean, s: State, en: boolean) {
       '.pref-page[data-page="local"] [data-pref="onlineLyrics"] input'
     )
     toggle?.focus({ preventScroll: true })
-    toggle?.closest('.pref-card')?.scrollIntoView({ block: 'start' })
+    toggle?.scrollIntoView({ block: 'nearest' })
     jump(false)
   }, [enabled, lyrics, report, failure])
   const [busy, mark] = useState<string>()

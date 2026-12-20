@@ -1,3 +1,4 @@
+import { openModal, closeModal } from '../../ui/modalMotion'
 import { recall, useRecord } from '../../ui/browseMemory'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../../ui/Controls'
@@ -67,9 +68,9 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
 
   useLayoutEffect(() => {
     const node = dialog.current!
-    node.showModal()
+    openModal(node)
     field.current?.focus()
-    return () => node.close()
+    return () => closeModal(node)
   }, [])
 
   // A parameter editor has one parent. Typing, filtering and changing groups

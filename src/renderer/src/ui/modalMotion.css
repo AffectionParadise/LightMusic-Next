@@ -1,0 +1,9 @@
+/* Exit paint is inert. Its descendants must never restart entry transitions
+   (in particular the command empty state and calendar cells). */
+[data-surface-exit] *,
+[data-surface-exit] *::before,
+[data-surface-exit] *::after {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
+}

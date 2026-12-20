@@ -1,3 +1,4 @@
+import { openModal, closeModal } from './modalMotion'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArchiveRestore,
@@ -127,9 +128,9 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
   const cancel = () => finish('cancel')
   useLayoutEffect(() => {
     const node = dialog.current!
-    node.showModal()
+    openModal(node)
     safe.current?.focus({ preventScroll: true })
-    return () => node.close()
+    return () => closeModal(node)
   }, [])
   const fileLabel = files?.count
     ? tr(

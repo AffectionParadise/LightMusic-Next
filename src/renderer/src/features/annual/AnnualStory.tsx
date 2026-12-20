@@ -1,3 +1,4 @@
+import { openModal, closeModal } from '../../ui/modalMotion'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
@@ -487,14 +488,14 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
   useLayoutEffect(() => {
     const el = ref.current!
     const opener = document.activeElement
-    el.showModal()
+    openModal(el)
     function visibility() {
       hide(document.hidden)
     }
     document.addEventListener('visibilitychange', visibility)
     return () => {
       document.removeEventListener('visibilitychange', visibility)
-      el.close()
+      closeModal(el)
       if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
     }
   }, [])

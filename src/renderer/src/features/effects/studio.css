@@ -122,6 +122,7 @@
   background: var(--hover);
 }
 .effects .studio-body {
+  scrollbar-gutter: stable;
   flex: 1;
   min-height: 0;
   padding: 16px 20px;
