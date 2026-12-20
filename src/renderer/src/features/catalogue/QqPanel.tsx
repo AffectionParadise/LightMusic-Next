@@ -73,12 +73,6 @@ export function QqPanel({ kind, term, en, items, categories, notes, open, matche
   if (kind === 'related' && term.startsWith('video.'))
     buttons.push(action('qqSongsId', term.slice(6), cn('相关歌曲', 'Related songs')))
   if (kind === 'programSearch') buttons.push(action('qqShowSearch', term, cn('节目专辑', 'Show albums')))
-  if (['recommended', 'hot', 'hotSongs', 'newRadio'].includes(kind)) {
-    buttons.push(
-      action('qqRadar', '', cn('音乐雷达', 'Music radar')),
-      action('qqFeed', '', cn('更多推荐歌单', 'Recommended playlists'))
-    )
-  }
   if (kind === 'artistAlbumsId' || kind === 'qqAlbumsId') {
     for (const [id, title] of [
       [0, cn('录音室专辑', 'Studio albums')],

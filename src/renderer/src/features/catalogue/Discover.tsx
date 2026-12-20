@@ -10,6 +10,7 @@ import { QiPanel } from './QiPanel'
 import { Gallery, AvatarViewer, type Avatar } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
+import { SourceFeatures, sourceFeatureTitle } from './SourceFeatures'
 import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
@@ -76,6 +77,7 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
 import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
+  featureReturn?: 'restore' | 'reload'
   loadingKey?: number
   focusAt?: number
   focused?: { key: string; part: number; offset: number }
@@ -509,7 +511,7 @@ function Station({
     term = '',
     page = 1,
     name = kinds[kind],
-    push = false,
+    push: boolean | 'feature' = false,
     target = source,
     force = false,
     programCategory = '',
@@ -524,11 +526,17 @@ function Station({
     // Give the destination the whole pane before its request resolves. This
     // also leaves a working Back action while loading, retrying or offline.
     if (page === 1 && (push || (!result && (kind.endsWith('Id') || request?.name)))) {
-      if (push && result)
-        history.current = [
-          ...history.current.slice(-23),
-          position(result)
-        ]
+      if (push === 'feature') {
+        // The header is usable even before the first page has produced a snapshot.
+        const origin: Result = result ? position(result) : {
+          kind: tab.current, name: kinds[tab.current], term: '', page: 1, source, items: [], songs: [], y: 0
+        }
+        origin.featureReturn = !result || msg ? 'reload' : 'restore'
+        history.current = [...history.current.slice(-23), origin]
+        focusHeader('.result-back')
+      } else if (push && result) {
+        history.current = [...history.current.slice(-23), position(result)]
+      }
       filterBy('')
       show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false, author })
       toggleFilter(false)
@@ -688,15 +696,28 @@ function Station({
       if (key === token.current) wait(false)
     }
   }
+  function focusHeader(selector: string) {
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        view.current?.parentElement?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
+    })
+  }
   function pop() {
     token.current++
     status('')
     wait(false)
     error('')
     captureCover(view.current?.querySelector<HTMLImageElement>('.playlist-cover'))
-    const r = history.current.pop()
-    filterBy(r?.filter || '')
-    if (r) {
+    const entry = history.current.pop()
+    filterBy(entry?.filter || '')
+    if (entry) {
+      const { featureReturn, ...r } = entry
+      if (featureReturn) focusHeader('.source-features')
+      if (featureReturn === 'reload') {
+        show(undefined)
+        void load(r.kind, r.term, 1, r.name, false, r.source)
+        return
+      }
       show(r)
       requestAnimationFrame(()=>{
         if(!view.current)return
@@ -962,6 +983,13 @@ function Station({
     !!categories.length ||
     !!currentFeed?.failed.length
   const active = tab.current
+  // Tab and feature labels can change language while their cached results stay open.
+  const sectionTitle =
+    !detail && result?.kind === active
+      ? kinds[active]
+      : result && history.current.at(-1)?.featureReturn
+        ? sourceFeatureTitle(result, en)
+        : ''
   const expanded = filterOpen || !!filter
   const closeFilter = () => {
     filterBy('')
@@ -1038,6 +1066,11 @@ function Station({
             >
               <RefreshCw size={16} />
             </Btn>
+            <SourceFeatures
+              source={source}
+              en={en}
+              open={(kind, term, label) => void load(kind, term, 1, label, 'feature')}
+            />
             <SourcePicker
               value={source}
               options={['ALL', ...installedSources]}
@@ -1083,7 +1116,7 @@ function Station({
               (!detail && categories.length > 0 && result?.kind === active)
                 ? ''
                 : (result?.source && result.source !== source ? sourceName(result.source) + ' · ' : '') +
-                  (pageTitle || result?.name || ''))}
+                  (sectionTitle || pageTitle || result?.name || ''))}
           </strong>
         )}
         {result?.kind === 'programSearch' && !!result.categories?.length && (

@@ -17,10 +17,9 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   const books = kind === 'kgBooksId' || kind === 'kgBookSearch'
   const artist = kind === 'artistId' || kind === 'kgRecentId'
   const videos = kind === 'artistVideosId' || kind === 'kgVideosId'
-  const showBooks = ['rank', 'newAlbum', 'recommended'].includes(kind)
   const scores = kind === 'kgSheetsId'
   const albums = kind === 'artistAlbumsId' || kind === 'kgAlbumsId'
-  if (!books && !artist && !albums && !videos && !showBooks && !scores && !data) return null
+  if (!books && !artist && !albums && !videos && !scores && !data) return null
   const [mode, instrument, genre] = term.split('_')
   const scoreTitle = cn('曲谱目录', 'Sheet music')
   const score = (value: string) => open('kgSheetsId', value, scoreTitle)
@@ -42,9 +41,6 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   )
   return (
     <section className="kg-extras" aria-label={cn('酷狗音乐', 'KuGou Music')}>
-      {showBooks && button('kgBooksId', '906', cn('免费听书', 'Free audiobooks'))}
-      {showBooks && button('kgSheetsId', 'rank_1_0', scoreTitle)}
-      {kind === 'rank' && button('kgChartsId', 'recommended', cn('推荐榜单', 'Featured charts'))}
       {scores && (
         <>
           {button(

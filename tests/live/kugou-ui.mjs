@@ -75,7 +75,8 @@ try {
   }
   await ready()
   step = 'scores'
-  await button('曲谱目录').click()
+  await w.getByRole('button', { name: '音源特色' }).click()
+  await w.getByRole('menuitem', { name: '曲谱目录' }).click()
   await ready()
   await rows.first().waitFor()
   step = 'guitar excerpt'
@@ -189,7 +190,8 @@ try {
     await ready()
   }
   step = 'book categories'
-  await button('免费听书').click()
+  await w.getByRole('button', { name: '音源特色' }).click()
+  await w.getByRole('menuitem', { name: '免费听书' }).click()
   await ready()
   await cards.first().waitFor()
   console.log('PASS books', await cards.count())

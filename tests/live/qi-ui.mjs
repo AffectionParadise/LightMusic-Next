@@ -68,7 +68,10 @@ try {
   step = 'recommendations'
   await nav('推荐')
   await w.getByLabel('推荐音源', { exact: true }).selectOption('QI')
-  await button('随机电台').waitFor()
+  const features = w.locator('.source-features')
+  const item = (name) => w.getByRole('menuitem', { name, exact: true })
+  await features.waitFor()
+  await ready()
   for (const [label, list] of [
     ['随机电台', rows],
     ['首页推荐', cards],
@@ -76,9 +79,9 @@ try {
     ['精选视频', rows]
   ]) {
     step = label
-    await button(label).focus()
-    await button(label).press('Enter')
-    await button(label).waitFor({ state: 'hidden' })
+    await features.press('ArrowDown')
+    await item(label).press('Enter')
+    await item(label).waitFor({ state: 'hidden' })
     await ready()
     await list.first().waitFor()
     if (label === '随机电台') {
@@ -89,15 +92,19 @@ try {
     }
     console.log('PASS', step, await list.count())
     await back()
-    await button(label).waitFor()
+    await features.waitFor()
   }
 
   step = 'keyboard, language and narrow layout'
-  await button('随机电台').focus()
-  await button('随机电台').press('Tab')
-  assert.ok(await button('首页推荐').evaluate((e) => document.activeElement === e))
+  await features.press('ArrowDown')
+  assert.ok(await item('随机电台').evaluate((e) => document.activeElement === e))
+  await w.keyboard.press('ArrowDown')
+  assert.ok(await item('首页推荐').evaluate((e) => document.activeElement === e))
+  await w.keyboard.press('Escape')
+  assert.ok(await features.evaluate((e) => document.activeElement === e))
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day' } }))
-  await button('Featured videos').waitFor()
+  await w.getByRole('button', { name: 'Source highlights' }).click()
+  await item('Featured videos').waitFor()
   await app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows().find(
       (w) => !w.isDestroyed() && w.webContents.getURL().includes('index.html')
@@ -107,7 +114,7 @@ try {
   })
   await w.waitForFunction(() => window.innerWidth <= 900)
   assert.ok(
-    await button('Random radio').evaluate(
+    await item('Random radio').evaluate(
       (e) => e.parentElement.scrollWidth <= e.parentElement.clientWidth + 1
     )
   )
@@ -120,7 +127,7 @@ try {
     console.log(
       'visible results',
       await w.evaluate(() => ({
-        buttons: [...document.querySelectorAll('.categories button')]
+        buttons: [...document.querySelectorAll('.categories button, .source-feature-menu button')]
           .slice(0, 8)
           .map((el) => el.textContent.slice(0, 14)),
         songs: document.querySelectorAll('.resource-song').length,

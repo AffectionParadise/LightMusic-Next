@@ -36,7 +36,8 @@ async function testFieldSurfaces({ app, w, set, shot }) {
   await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
   await w.getByLabel('推荐音源', { exact: true }).selectOption('KG')
   const panel = w.locator('.kg-extras')
-  await panel.getByRole('button', { name: '免费听书' }).click()
+  await w.getByRole('button', { name: '音源特色' }).click()
+  await w.getByRole('menuitem', { name: '免费听书' }).click()
   const summary = panel.locator('summary')
   const arrow = () => summary.evaluate((el) => getComputedStyle(el, '::before').rotate)
   for (const en of [false, true]) {

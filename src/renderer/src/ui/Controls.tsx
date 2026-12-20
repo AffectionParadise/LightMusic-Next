@@ -709,8 +709,28 @@ import selectionLater from '../../../../resources/icon/action/selectionLater.svg
 import selectionLike from '../../../../resources/icon/action/selectionLike.svg?inline'
 import sortField from '../../../../resources/icon/action/sortField.svg?inline'
 import switchSort from '../../../../resources/icon/action/switchSort.svg?inline'
+import featuredArtists from '../../../../resources/icon/action/featuredArtists.svg?inline'
+import featuredCharts from '../../../../resources/icon/action/featuredCharts.svg?inline'
+import featuredPlaylists from '../../../../resources/icon/action/featuredPlaylists.svg?inline'
+import featuredReleases from '../../../../resources/icon/action/featuredReleases.svg?inline'
+import featuredVideos from '../../../../resources/icon/action/featuredVideos.svg?inline'
+import freeAudiobooks from '../../../../resources/icon/action/freeAudiobooks.svg?inline'
+import musicRadar from '../../../../resources/icon/action/musicRadar.svg?inline'
+import randomRadio from '../../../../resources/icon/action/randomRadio.svg?inline'
+import scoreCatalogue from '../../../../resources/icon/action/scoreCatalogue.svg?inline'
+import sourceFeatures from '../../../../resources/icon/action/sourceFeatures.svg?inline'
 
 const art = {
+  featuredArtists,
+  featuredCharts,
+  featuredPlaylists,
+  featuredReleases,
+  featuredVideos,
+  freeAudiobooks,
+  musicRadar,
+  randomRadio,
+  scoreCatalogue,
+  sourceFeatures,
   appendVisible,
   applyStyle,
   applyTheme,
