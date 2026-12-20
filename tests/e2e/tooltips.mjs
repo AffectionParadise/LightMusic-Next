@@ -1,0 +1,133 @@
+import { _electron as electron } from 'playwright'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import assert from 'node:assert/strict'
+
+// No network requests or changes to the live profile.
+const profile = mkdtempSync(join(tmpdir(), 'LightMusic-hints-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+let app
+try {
+  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  const w = await app.firstWindow()
+  const errors = []
+  w.on('pageerror', (e) => errors.push(e.message))
+  w.setDefaultTimeout(6500)
+  await w.waitForSelector('main')
+  const active = w.locator('.control-hint:popover-open')
+  const closed = () => active.waitFor({ state: 'detached' })
+  const visible = async (text) => {
+    await active.filter({ hasText: text }).waitFor()
+    assert.equal(await active.count(), 1)
+    assert(
+      await active.evaluate((e) => {
+        const r = e.getBoundingClientRect()
+        return (
+          r.left >= 0 &&
+          r.top >= 0 &&
+          r.right <= innerWidth &&
+          r.bottom <= innerHeight &&
+          e.scrollWidth <= e.clientWidth + 1
+        )
+      }),
+      'tooltip outside the viewport'
+    )
+  }
+  const menu = w.locator('header button[data-tip="主菜单"]')
+  await menu.hover()
+  await visible('主菜单')
+  assert.equal(await active.getAttribute('data-side'), 'bottom')
+  const queue = w.locator('footer .queue-trigger')
+  await queue.hover()
+  await visible('播放队列')
+  assert.equal(await active.getAttribute('data-side'), 'top')
+  assert.equal(await active.locator('b').innerText(), '0')
+  await menu.click()
+  const choice = w.locator('.popup-menu button:visible').first()
+  await choice.hover()
+  await w.waitForTimeout(500)
+  await closed()
+  await w.keyboard.press('Escape')
+  await w.locator('.popup-menu').first().waitFor({ state: 'hidden' })
+  assert.equal(await w.locator('main [title]:not(iframe), main svg title').count(), 0)
+  console.log('PASS toolbar, queue, menu suppression and native title migration')
+
+  // Exercise geometry and live updates using actual pointer and keyboard
+  // events in the application, independent of changing catalogue metadata.
+  await w.evaluate(() => {
+    const host = document.createElement('div')
+    host.id = 'tip-test'
+    host.style.cssText =
+      'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;gap:16px;-webkit-app-region:no-drag'
+    host.innerHTML =
+      '<button id="tip-first" data-tip="短提示">A</button><button id="tip-second" style="position:fixed;right:0;bottom:0" aria-describedby="tip-existing" data-tip="Long description">B</button><span id="tip-existing">Existing</span><svg width="80" height="40"><g data-tip="EQ 125 Hz"><rect width="80" height="40"/></g></svg>'
+    document.querySelector('main').append(host)
+  })
+  const first = w.locator('#tip-first'),
+    second = w.locator('#tip-second')
+  await first.hover()
+  await w.waitForTimeout(80)
+  await closed()
+  await visible('短提示')
+  await second.hover()
+  await visible('Long description')
+  const id = await active.getAttribute('id')
+  assert.equal(await second.getAttribute('aria-describedby'), 'tip-existing ' + id)
+  const text = 'filename_<strong>text</strong>_' + 'a'.repeat(108)
+  await second.evaluate((b, v) => {
+    b.dataset.tip = v
+  }, text)
+  await visible(text)
+  assert.equal(await active.locator('strong').count(), 0)
+  await w.keyboard.press('Escape')
+  await closed()
+  assert.equal(await second.getAttribute('aria-describedby'), 'tip-existing')
+  await first.focus()
+  await w.keyboard.press('Tab')
+  await visible(text)
+  await w.keyboard.press('Escape')
+  await closed()
+  assert(await second.evaluate((el) => el === document.activeElement))
+  await w.locator('#tip-test rect').hover()
+  await visible('EQ 125 Hz')
+  await w.locator('#tip-test svg').evaluate((el) => el.remove())
+  await closed()
+  await first.hover()
+  await first.evaluate((el) => el.remove())
+  await w.waitForTimeout(480)
+  await closed()
+  await w.locator('#tip-test').evaluate((el) => el.remove())
+  console.log('PASS keyboard, existing ARIA descriptions, SVG, long text, recycling and Escape')
+
+  await w.evaluate(() =>
+    window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day', reduce: true } })
+  )
+  await w.locator('main.light.reduce').waitFor()
+  await w.locator('header button[data-tip="Close"]').hover()
+  await visible('Close')
+  assert(await active.evaluate((e) => e.getAnimations().length === 0))
+  assert.deepEqual(errors, [])
+  console.log('PASS light theme, English and reduced motion')
+
+  await w.evaluate(() =>
+    window.light.send({ type: 'settings', patch: { language: 'zh', theme: 'default' } })
+  )
+  await w.locator('main.dark').waitFor()
+  await w.getByRole('button', { name: '歌词选项', exact: true }).first().click()
+  await w.getByRole('menuitem', { name: '歌词样式' }).click()
+  await w.locator('[data-edit="monet"]').click()
+  const inspector = w.frameLocator('.fx-parameters iframe')
+  const parameter = inspector.locator('.lm-inspector [data-tip]:visible').first()
+  await parameter.hover()
+  const localHint = inspector.locator('.control-hint:popover-open')
+  await localHint.waitFor()
+  assert.equal(await localHint.textContent(), await parameter.getAttribute('data-tip'))
+  await closed()
+  assert.deepEqual(errors, [])
+  console.log('PASS Folia parameter hint in its own document')
+} finally {
+  await app?.close()
+  rmSync(profile, { recursive: true, force: true, maxRetries: 3 })
+}

@@ -87,6 +87,12 @@ async function compile(work, outDir) {
           if (id === 'virtual:folia-locale-zh-TW') return join(src, 'i18n/locales/zh-CN.ts')
         },
         transform(code, id) {
+          // The inspector lives in a separate document. Delegate the kit's
+          // wrapper to its own instance of the shared window hint layer.
+          if (id.endsWith('/settings/kit/Tooltip.tsx')) {
+            const adapter = join(entry, 'Tooltip.jsx').replaceAll('\\', '/')
+            return 'export { default, Tooltip } from ' + JSON.stringify(adapter)
+          }
           // Keep upstream panels and their validation, including conditional fields and coupled sliders.
           if (id.endsWith('/settings/kit/Slider.tsx') || id.endsWith('/params/FoliumParamFields.tsx')) {
             const kit = id.endsWith('/Slider.tsx')
@@ -137,6 +143,8 @@ export async function buildFolia(output) {
     entry,
     join(root, 'src/core/componentMotion.ts'),
     join(root, 'src/renderer/src/ui/ExactValue.tsx'),
+    join(root, 'src/renderer/src/ui/Tooltip.tsx'),
+    join(root, 'src/renderer/src/ui/tooltip.css'),
     join(root, 'src/renderer/src/ui/precision.css'),
     join(root, 'src/shared/fonts.css'),
     join(root, 'src/shared/fonts.ts'),

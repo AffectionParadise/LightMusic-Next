@@ -9,6 +9,7 @@ import { monetPortraitActions } from '@/components/visualizer/monet/portraitUplo
 import { SettingsKitThemeContext, settingsTokens } from '@/components/modal/settings/kit/kitTheme'
 import { Group, Row, Slider } from '@/components/modal/settings/kit'
 import i18n from '@/i18n/config'
+import { Hints } from '../renderer/src/ui/Tooltip'
 import './inspector.css'
 
 export class Inspector extends React.Component {
@@ -85,11 +86,14 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
         className={'st-window lm-inspector' + (reduce ? ' reduce' : '')}
         style={{
           ...settingsTokens(isDaylight, theme),
+          '--base': theme.backgroundColor,
+          '--fg': theme.primaryColor,
           '--text-primary': theme.primaryColor,
           '--text-secondary': theme.secondaryColor,
           colorScheme: isDaylight ? 'light' : 'dark'
         }}
       >
+        <Hints />
         <h3>{en ? 'Presentation' : '画面'}</h3>
         <div className="lm-common">
           <Group bare def={{ id: 'lm-screen', titleKey: 'options.lyricRenderSection' }}>

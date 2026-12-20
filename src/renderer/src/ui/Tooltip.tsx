@@ -185,7 +185,7 @@ function connect(tip: HTMLDivElement) {
     const pointer = event instanceof PointerEvent
     if (pointer && (event.pointerType === 'touch' || event.buttons)) return hide()
     if (!pointer && !source.matches(':focus-visible')) return hide()
-    const target = source.closest<Trigger>('[data-tip], button[aria-label]')
+    const target = source.closest<Trigger>('[data-tip]') ?? source.closest<Trigger>('button[aria-label]')
     if (source.closest(blocked) || !target || target.matches('[aria-expanded=true]')) return hide()
     if (owner === target) return
     hide()
@@ -194,10 +194,8 @@ function connect(tip: HTMLDivElement) {
   }
   function dismiss(event: Event) {
     if (event.type === 'scroll' && event.target instanceof Element && !event.target.contains(owner)) return
-    if (event instanceof KeyboardEvent && event.key === 'Escape' && !tip.hidden) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
+    // A passive hint must not consume Escape or change focus. The owner
+    // still needs the same key to close a menu or cancel an edit.
     hide()
     warmUntil = 0
   }
