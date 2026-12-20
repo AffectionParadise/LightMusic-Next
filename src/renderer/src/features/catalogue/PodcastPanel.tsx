@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import type { Shared } from '../../App'
 import { askUser } from '../../ui/DecisionDialog'
+import { ValidatedForm } from '../../ui/ValidatedForm'
 import { active, timestamp } from '../../../../shared/model'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 import { MediaLandscape } from './MediaLandscape'
@@ -162,7 +163,8 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
               'Paste a public feed URL to see the latest episodes.'
             )}
           </p>
-          <form
+          <ValidatedForm
+            en={en}
             onSubmit={(e) => {
               e.preventDefault()
               void load(address.trim(), true)
@@ -198,7 +200,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
               <CirclePlus />
               {cn('订阅', 'Subscribe')}
             </button>
-          </form>
+          </ValidatedForm>
         </MediaIntro>
       )}
       {tab === 0 && !view.feeds.length && (

@@ -8,12 +8,26 @@ const themedControls = {
   create(context) {
     const file = context.filename.replaceAll('\\', '/')
     return {
+      'CallExpression[callee.property.name="reportValidity"]'(node) {
+        context.report({ node, message: '请使用 ValidatedForm 或行内校验，避免浏览器原生校验气泡。' })
+      },
       JSXOpeningElement(node) {
         const tag = node.name.name
         const attr = (name, el = node) => el.attributes.find((a) => a.name?.name === name)
         const reject = (message) => context.report({ node, message })
         if (tag === 'title' || (/^[a-z]/.test(tag) && attr('title')))
           reject('请使用 data-tip 或 iconHint。iframe 用 aria-label 提供文档名称。')
+        if (
+          ['input', 'textarea', 'select', 'SpinnerField'].includes(tag) &&
+          (attr('required') || attr('pattern') || attr('minLength') || tag === 'SpinnerField' ||
+            ['email', 'url'].includes(attr('type')?.value?.value))
+        ) {
+          const form = context.sourceCode.getAncestors(node).findLast(
+            (parent) => parent.type === 'JSXElement' && parent.openingElement.name.name === 'form'
+          )
+          if (form && !attr('noValidate', form.openingElement))
+            reject('带输入约束的表单请复用 ValidatedForm，或用 noValidate 配合行内校验。')
+        }
         // Attribute spreads include iconHint, gallery shortcuts and helpTip.
         // Dynamic content and responsive captions also need a rendered check.
         if (tag === 'button' && !node.attributes.some((a) => a.type === 'JSXSpreadAttribute')) {

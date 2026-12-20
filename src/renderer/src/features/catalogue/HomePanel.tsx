@@ -27,6 +27,7 @@ import type { Shared } from '../../App'
 import { Icon, type IconName } from '../../ui/Controls'
 import { LazyTail } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
+import { ValidatedForm } from '../../ui/ValidatedForm'
 import { remoteKeys, type HomeCommand } from '../../../../shared/home'
 import { timestamp } from '../../../../shared/model'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
@@ -138,7 +139,8 @@ export function HomePanel({ s, en, open, send }: Shared) {
               {forget}
             </div>
           )}
-          <form
+          <ValidatedForm
+            en={en}
             autoComplete="off"
             onSubmit={(e) => {
               e.preventDefault()
@@ -201,7 +203,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               <Plug />
               {cn('连接服务器', 'Connect')}
             </button>
-          </form>
+          </ValidatedForm>
         </MediaIntro>
       )}
       {tab === 0 && h.host && (

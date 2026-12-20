@@ -41,6 +41,7 @@ import type { Shared } from '../../App'
 import type { SettingSection } from './SettingsPanel'
 import { Reveal } from '../../ui/Disclosure'
 import { askUser } from '../../ui/DecisionDialog'
+import { ValidatedForm } from '../../ui/ValidatedForm'
 import './connections.css'
 
 type Group = 'obs' | 'lyrics' | 'stage' | 'discord' | Account
@@ -494,7 +495,8 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
         </>
       ) : (
         <>
-          <form
+          <ValidatedForm
+            en={m.en}
             autoComplete="off"
             onSubmit={(e) => {
               e.preventDefault()
@@ -557,7 +559,7 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
                 </Button>
               )}
             </div>
-          </form>
+          </ValidatedForm>
         </>
       )}
       {a?.saved && (

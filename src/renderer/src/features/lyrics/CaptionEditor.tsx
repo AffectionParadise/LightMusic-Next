@@ -5,6 +5,7 @@ import type { SubtitleRow } from '../../../../shared/playbackTools'
 import type { Shared } from '../../App'
 import { LazyTail } from '../../ui/LazyTail'
 import { SpinnerField } from '../../ui/Inputs'
+import { ValidatedForm } from '../../ui/ValidatedForm'
 import { ToolHeading } from '../player/ToolHeading'
 import { helpTip } from '../settings/settingHelp'
 
@@ -110,7 +111,8 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
       </section>
       {data?.revision === revision &&
         list.slice(0, limit).map(({ cue, index }) => (
-          <form
+          <ValidatedForm
+            en={en}
             className="caption-edit"
             key={[revision, secondary, index].join('-')}
             onSubmit={(e) => {
@@ -173,7 +175,7 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
                 {cn('应用', 'Apply')}
               </button>
             </div>
-          </form>
+          </ValidatedForm>
         ))}
       {data?.revision === revision && list.length > limit && (
         <LazyTail key={limit} en={en} load={async () => setLimit((count) => count + 10)} />

@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import { hintRegion, parseHintRegions, type Region } from '../../../shared/hintRegions'
+import { validationHint } from './ValidatedForm'
 import './tooltip.css'
 
 type Trigger = HTMLElement | SVGElement
@@ -139,6 +140,12 @@ function copyBlock(text: string) {
 }
 
 function content(tip: HTMLElement, target: Trigger) {
+  const issue = validationHint(target)
+  if (issue) {
+    tip.dataset.kind = 'validation'
+    tip.replaceChildren(copyBlock(issue))
+    return true
+  }
   const text = hintText(target)
   if (!text) return false
   const label = accessibleName(target)
@@ -310,10 +317,11 @@ function connect(tip: HTMLDivElement) {
     unlink()
     const text = owner.dataset.tip?.trim()
     if (
-      text &&
-      !owner.hasAttribute('aria-description') &&
-      text !== owner.getAttribute('aria-label') &&
-      text !== owner.textContent?.trim()
+      tip.dataset.kind === 'validation' ||
+      (text &&
+        !owner.hasAttribute('aria-description') &&
+        text !== owner.getAttribute('aria-label') &&
+        text !== owner.textContent?.trim())
     ) {
       described = owner
       const ids = described.getAttribute('aria-describedby')
@@ -349,17 +357,34 @@ function connect(tip: HTMLDivElement) {
     }
     place()
   }
+  function invalid(event: Event) {
+    const field = event.target
+    if (!(field instanceof HTMLElement) || !validationHint(field)) return
+    event.preventDefault()
+    if (field !== document.activeElement) return
+    hide('fast')
+    owner = field
+    pointer = false
+    update()
+  }
+  function editing(event: Event) {
+    if (event.target === owner && owner?.closest('form[data-validation]')) reset()
+  }
   function point(event: PointerEvent | FocusEvent) {
     const source = event.target
     if (!(source instanceof Element)) return hide()
     if (event instanceof PointerEvent) {
       if (event.pointerType === 'touch' || event.buttons) return hide('now')
+      if (owner && !pointer && !tip.hidden && tip.dataset.kind === 'validation' && valid(owner)) return
       x = event.clientX
       y = event.clientY
       if (blockedAt && x === blockedAt[0] && y === blockedAt[1]) return
       blockedAt = null
     } else if (!source.matches(':focus-visible')) return hide()
-    let target = source.closest<Trigger>(triggers)
+    let target =
+      event instanceof PointerEvent && source instanceof HTMLElement && validationHint(source)
+        ? source
+        : source.closest<Trigger>(triggers)
     // Preserve an explicit range on the wrapper of an editable numeric value.
     if (target?.matches('.exact-readout')) target = target.closest<Trigger>('[data-tip]')
     if (!shown || !target || source.closest(blocked) || target.matches('[aria-expanded=true]'))
@@ -387,8 +412,8 @@ function connect(tip: HTMLDivElement) {
     if (
       event.type === 'scroll' &&
       owner &&
-      event.target instanceof Element &&
-      !event.target.contains(owner)
+      ((!pointer && !tip.hidden && tip.dataset.kind === 'validation') ||
+        (event.target instanceof Element && !event.target.contains(owner)))
     )
       return
     // A passive hint must not consume Escape or change focus.
@@ -438,6 +463,8 @@ function connect(tip: HTMLDivElement) {
     { signal, capture: true, passive: true }
   )
   document.addEventListener('focusin', point, { signal, capture: true })
+  document.addEventListener('invalid', invalid, { signal, capture: true })
+  document.addEventListener('input', editing, { signal, capture: true })
   document.documentElement.addEventListener('pointerleave', () => hide(), { signal })
   for (const event of [
     'pointerdown',

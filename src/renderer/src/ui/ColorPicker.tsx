@@ -146,7 +146,14 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
         }
       }}
     >
-      <div className="color-content">
+      <form
+        className="color-content"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          confirm()
+        }}
+      >
         <div className="row color-heading">
           <Palette size={19} aria-hidden />
           <h2 id={heading}>{title}</h2>
@@ -310,7 +317,7 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
             {cn('选定颜色', 'Choose color')}
           </button>
         </div>
-      </div>
+      </form>
     </dialog>
   )
 }

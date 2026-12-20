@@ -50,6 +50,8 @@
 4. **缺少组件时先补齐共享实现。** 在 `src/renderer/src/ui/` 中按轻音现有风格设计样式、状态和交互，再接入页面。可以使用已覆盖主题样式的原生语义元素，保留键盘操作、可访问名称和强制色适配。新增表单控件类型时同步补齐 [ESLint 检查](eslint.config.js)和 `npm run test:forms` 用例。
 5. **交付前并排验收。** 将新旧入口放在相同主题、窗口宽度和缩放比例下，对照[交互验收](docs/architecture/interaction.md#选择菜单与弹层)检查外观与实际操作。优先消除页面特例。修改共享组件后复测原入口。运行 `npm run lint`，按改动选用 `npm run test:forms`、`npm run test:components`。
 
+**工具提示与表单校验。** 悬停和键盘提示统一使用 [`Hints`](src/renderer/src/ui/Tooltip.tsx)，通过 `data-tip` 或 `iconHint` 提供文案。禁止原生元素的 `title` 提示和 `reportValidity()` 气泡。带必填、网址或数值约束的表单复用 [`ValidatedForm`](src/renderer/src/ui/ValidatedForm.tsx)。已有行内错误提示的表单可使用 `noValidate` 并自行拦截无效提交。检查中英文、首次错误定位、修改后隐藏和原有无障碍说明，提示中不得回显密码或令牌。
+
 ### 界面与性能
 
 - 新增功能时主动核对图标与点击后的实际动作。已有图标能准确表达时复用。缺少合适图标时自行设计，按现有 24×24 网格、圆角线条和主题色绘制 SVG，放入 `resources/icon/action/` 并在 `src/renderer/src/ui/Controls.tsx` 注册。不要借用含义不同的相似图标占位。切换按钮的图形、提示和可访问名称要一起变化，状态型开关用 `aria-pressed` 表达当前状态。运行 `npm run test:icons`，检查小尺寸、深浅主题及实际使用场景。
