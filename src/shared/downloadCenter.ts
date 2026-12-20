@@ -171,7 +171,9 @@ export function moveJobs(
           ? first + 1
           : rest.findIndex((j) => j.id === target)
   if (at < 0) return
-  rest.splice(at, 0, ...moving)
+  // Dropping on the adjacent row must also work in the downward direction.
+  const after = op === 'move' && moving.length === 1 && first <= at
+  rest.splice(after ? at + 1 : at, 0, ...moving)
   rest.forEach((j, i) => (j.priority = rest.length - i))
 }
 export function jobProgress(jobs: Job[]) {

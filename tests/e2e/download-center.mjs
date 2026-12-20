@@ -144,7 +144,22 @@ try {
   await batch.getByText('批次一').click()
   await batch.locator('[data-icon=selectGroup]').waitFor()
   await batch.getByText('选择整组').click()
-  await w.getByRole('button', { name: '继续所选', exact: true }).locator('[data-icon=resumeSelection]').waitFor()
+  await w
+    .getByRole('button', { name: '继续所选', exact: true })
+    .locator('[data-icon=resumeSelection]')
+    .waitFor()
+  await click('继续所选')
+  await w.waitForFunction(async (ids) => {
+    const jobs = (await window.light.initial()).jobs.filter((j) => ids.includes(j.id))
+    return jobs.length === ids.length && jobs.every((j) => ['等待中', '下载中'].includes(j.state))
+  }, pair)
+  await click('暂停所选')
+  await w.waitForFunction(async (ids) => {
+    const jobs = (await window.light.initial()).jobs.filter((j) => ids.includes(j.id))
+    return jobs.length === ids.length && jobs.every((j) => !j.busy && j.state === '已暂停')
+  }, pair)
+  assert.equal(await w.locator('.job input:checked').count(), 2)
+  console.log('PASS direct batch resume and pause retain both selected jobs')
   await click('更多批量操作')
   await w.getByRole('menuitem', { name: /定时开始/ }).click()
   await w.getByLabel('开始时间').fill('2090-09-01T09:30')
@@ -196,8 +211,26 @@ try {
   await w.getByRole('menuitem', { name: '移到队首' }).click()
   await w.waitForFunction(() => document.querySelector('.dl-open strong')?.textContent === '海岸线 II')
   const grips = w.locator('.job .dl-grip')
-  await grips.nth(1).dragTo(grips.first())
-  await w.waitForFunction(() => document.querySelector('.dl-open strong')?.textContent === '海岸线')
+  const dragGrip=async (from,to,expected,cancel=false)=>{
+    const source=grips.nth(from),target=grips.nth(to)
+    await source.hover()
+    const box=await target.boundingBox()
+    assert.ok(box && box.width>0 && box.height>0)
+    await w.mouse.down()
+    try{
+      await w.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:10})
+      await w.locator('.dl-slot[data-over]').waitFor()
+      if(cancel)await w.keyboard.press('Escape')
+    }finally{await w.mouse.up()}
+    await w.waitForFunction(text=>document.querySelector('.dl-open strong')?.textContent===text,expected)
+    await w.locator('.dl-slot[data-over],.jobs[data-moving]').waitFor({state:'detached'})
+  }
+  await dragGrip(1,0,'海岸线 II',true)
+  await dragGrip(1,0,'海岸线')
+  await dragGrip(0,1,'海岸线 II')
+  // End where the following cancellation and offline playback checks expect us.
+  await dragGrip(1,0,'海岸线')
+  console.log('PASS pointer capture, Escape and both reorder directions')
   const second = pair.find((k) => k !== id)
   await send({ type: 'cancel', id: second })
   const remove = send({ type: 'manageJobs', action: 'remove', jobIds: [second] })
@@ -330,7 +363,7 @@ try {
   await w.keyboard.press('Escape')
   await send({ type: 'settings', patch: { language: 'en' } })
   const mainWindow = await app.browserWindow(w)
-  await mainWindow.evaluate((win) => win.setSize(720, 530))
+  await mainWindow.evaluate((win) => win.setContentSize(720, 530))
   await w.waitForFunction(() => innerWidth === 720 && innerHeight === 530)
   await w.getByLabel('Filter downloads').getByRole('button', { name: /^All/ }).click()
   await shot('downloads-narrow')
@@ -377,11 +410,12 @@ try {
     const bottom =
       list.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).scrollPaddingBottom)
     return (
-      box.top >= document.querySelector('.dl-labels').getBoundingClientRect().bottom &&
-      box.bottom <= bottom
+      box.top >= document.querySelector('.dl-labels').getBoundingClientRect().bottom && box.bottom <= bottom
     )
   }
   await w.waitForFunction(visibleAbovePlayer, '.dl-detail')
+  await card.getByRole('button', { name: 'Verify file', exact: true }).waitFor()
+  await card.getByRole('button', { name: 'Remove record…', exact: true }).waitFor()
   await shot('downloads-details-narrow')
   await lastTitle.press('Space')
   await card.waitFor({ state: 'detached' })

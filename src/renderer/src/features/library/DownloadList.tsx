@@ -547,11 +547,8 @@ function DownloadRow({
             send({ type: 'downloadCenter', operation: 'pause', jobIds: [j.id] })
           )}
         {canManage(j, 'resume') &&
-          primary(
-            cn('继续下载', 'Resume download'),
-            cn('继续', 'Resume'),
-            <Icon name="taskResume" />,
-            () => send({ type: 'downloadCenter', operation: 'resume', jobIds: [j.id] })
+          primary(cn('继续下载', 'Resume download'), cn('继续', 'Resume'), <Icon name="taskResume" />, () =>
+            send({ type: 'downloadCenter', operation: 'resume', jobIds: [j.id] })
           )}
         {(retry || j.state === '已取消') &&
           !j.matchOnly &&
@@ -630,6 +627,31 @@ export function DownloadList({ s, en, send }: Props) {
   const [folded, fold] = useState(new Set<string>())
   const [scheduled, schedule] = useState<string[]>([])
   const drag = useRef('')
+  // Keep grip reordering inside the list. A native drag session can be
+  // cancelled by a window manager or lose its row during virtualization.
+  const pointer = useRef<{ id: number; job: string; index: number; over?: HTMLElement } | null>(null)
+  function clearGrip() {
+    const current = pointer.current
+    pointer.current = null
+    if (!current) return
+    if (current.over) delete current.over.dataset.over
+    const list = scroll.current
+    if (list?.hasPointerCapture(current.id)) list.releasePointerCapture(current.id)
+    if (list) delete list.dataset.moving
+  }
+  function gripOver(e: React.PointerEvent<HTMLDivElement>) {
+    const current = pointer.current
+    if (!current || e.pointerId !== current.id) return
+    const hit = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest<HTMLElement>('.dl-slot[data-movable]')
+    const next =
+      hit && e.currentTarget.contains(hit) && hit.dataset.movable !== current.job ? hit : undefined
+    if (current.over && current.over !== next) delete current.over.dataset.over
+    current.over = next
+    if (next) next.dataset.over = Number(next.dataset.index) > current.index ? 'after' : 'true'
+    return next?.dataset.movable
+  }
   const compact = s.prefs.downloadCompact
   const anchor = useRef('')
   const scroll = useRef<HTMLDivElement>(null)
@@ -786,6 +808,12 @@ export function DownloadList({ s, en, send }: Props) {
       data-multi={multi || !!selected.length}
       data-compact={compact}
       onKeyDown={(e) => {
+        if (e.key === 'Escape' && pointer.current) {
+          e.preventDefault()
+          e.stopPropagation()
+          clearGrip()
+          return
+        }
         if (e.key === 'Escape' && (selected.length || multi)) {
           e.preventDefault()
           e.stopPropagation()
@@ -926,6 +954,34 @@ export function DownloadList({ s, en, send }: Props) {
       <div
         className="jobs"
         ref={scroll}
+        tabIndex={-1}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0 || pointer.current) return
+          const row = (e.target as Element)
+            .closest('.dl-grip')
+            ?.closest<HTMLElement>('.dl-slot[data-movable]')
+          const job = row?.dataset.movable
+          if (!row || !job) return
+          e.preventDefault()
+          e.currentTarget.focus({ preventScroll: true })
+          e.currentTarget.setPointerCapture(e.pointerId)
+          e.currentTarget.dataset.moving = 'true'
+          pointer.current = { id: e.pointerId, job, index: Number(row.dataset.index) }
+        }}
+        onPointerMove={gripOver}
+        onPointerUp={(e) => {
+          const current = pointer.current
+          if (!current || e.pointerId !== current.id) return
+          const target = gripOver(e)
+          clearGrip()
+          if (target) send({ type: 'downloadCenter', operation: 'move', jobIds: [current.job], target })
+        }}
+        onPointerCancel={(e) => {
+          if (pointer.current?.id === e.pointerId) clearGrip()
+        }}
+        onLostPointerCapture={(e) => {
+          if (pointer.current?.id === e.pointerId) clearGrip()
+        }}
         onScroll={(e) => {
           // A row may have scrolled into view immediately before the right click.
           if (menu && menu.scrollTop !== e.currentTarget.scrollTop) showMenu(null)
@@ -1015,9 +1071,10 @@ export function DownloadList({ s, en, send }: Props) {
                   className="dl-slot"
                   ref={rows.measureElement}
                   data-index={item.index}
+                  data-movable={movable ? j.id : undefined}
                   draggable={movable}
                   onDragStart={(e) => {
-                    if (!movable) {
+                    if (!movable || pointer.current) {
                       e.preventDefault()
                       return
                     }
@@ -1029,7 +1086,8 @@ export function DownloadList({ s, en, send }: Props) {
                   onDragOver={(e) => {
                     if (movable && drag.current && drag.current !== j.id) {
                       e.preventDefault()
-                      e.currentTarget.dataset.over = 'true'
+                      e.currentTarget.dataset.over =
+                        visible.findIndex((row) => row.id === drag.current) < item.index ? 'after' : 'true'
                       e.dataTransfer.dropEffect = 'move'
                     }
                   }}

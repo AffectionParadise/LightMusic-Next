@@ -100,6 +100,13 @@ it('uses measured MP3 rates without overwriting known tiers or advertising unsup
   applyMeasuredRate(job)
   expect(job.actualQuality).toBe('FLAC · Hi-Res')
 })
+it('moves a waiting job in both directions, including onto the last row', () => {
+  const jobs = ['b', 'a'].map((id) => make(id))
+  moveJobs(jobs, [jobs[1]], 'move', 'b')
+  expect(queueOrder(jobs).map((j) => j.id)).toEqual(['b', 'a'])
+  moveJobs(jobs, [jobs[1]], 'move', 'b')
+  expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'b'])
+})
 it('orders pending jobs independently of the active transfer and skips future and paused jobs', () => {
   const jobs = ['d', 'c', 'b', 'a'].map((x) => make(x))
   jobs[3].state = '下载中'

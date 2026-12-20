@@ -649,7 +649,13 @@
   flex: none;
   color: var(--muted);
   cursor: grab;
+  touch-action: none;
+  pointer-events: all;
+  user-select: none;
 }
+.dl-slot:not([data-movable]) .dl-grip { visibility: hidden }
+.jobs[data-moving] { cursor: grabbing; user-select: none }
+.dl-slot[data-over='after'] { box-shadow: inset 0 -2px var(--accent) }
 .dl-slot[data-over='true'] {
   box-shadow: inset 0 2px var(--accent);
 }
@@ -823,6 +829,20 @@
   }
   .dl-summary-stat span {
     display: block;
+  }
+}
+@container downloads (max-width: 620px) {
+  /* Leave room for the file path and job menu with wider system fonts. */
+  .dl-detail-actions .btn {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .dl-detail-actions .dl-detail-shortcut {
+    width: 30px;
+    padding: 0;
+  }
+  .dl-detail-shortcut .dl-action-label {
+    display: none;
   }
 }
 @container downloads (max-width:560px) {

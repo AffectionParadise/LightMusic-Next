@@ -390,15 +390,25 @@ export function DownloadDetails(props: ToolsProps) {
           </button>
         )}
         {canManage(j, 'verify') && (
-          <button className="btn" onClick={() => op('verify')}>
+          <button
+            className="btn dl-detail-shortcut"
+            aria-label={tr('校验文件', 'Verify file')}
+            data-tip={tr('校验文件', 'Verify file')}
+            onClick={() => op('verify')}
+          >
             <Icon name="jobVerify" />
-            {tr('校验文件', 'Verify file')}
+            <span className="dl-action-label">{tr('校验文件', 'Verify file')}</span>
           </button>
         )}
         {canManage(j, 'upgrade') && (
-          <button className="btn" onClick={() => op('upgrade')}>
+          <button
+            className="btn dl-detail-shortcut"
+            aria-label={tr('升级音质并保留原件', 'Upgrade and keep original')}
+            data-tip={tr('升级音质并保留原件', 'Upgrade and keep original')}
+            onClick={() => op('upgrade')}
+          >
             <CircleArrowUp />
-            {tr('升级音质并保留原件', 'Upgrade and keep original')}
+            <span className="dl-action-label">{tr('升级音质并保留原件', 'Upgrade and keep original')}</span>
           </button>
         )}
         {needsFile(j) && !j.busy && (
@@ -445,11 +455,13 @@ export function DownloadDetails(props: ToolsProps) {
         </MenuButton>
         {acceptsJob(j, 'remove') && (
           <button
-            className="btn recycle"
+            className="btn recycle dl-detail-shortcut"
+            aria-label={tr('移除记录…', 'Remove record…')}
+            data-tip={tr('移除记录…', 'Remove record…')}
             onClick={() => send({ type: 'manageJobs', action: 'remove', jobIds: [j.id] })}
           >
             <Icon name="downloadRemove" />
-            {tr('移除记录…', 'Remove record…')}
+            <span className="dl-action-label">{tr('移除记录…', 'Remove record…')}</span>
           </button>
         )}
       </div>

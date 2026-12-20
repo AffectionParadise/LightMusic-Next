@@ -62,16 +62,19 @@ jobs:
       - name: Removal and companion selection
         if: always() && steps.build.outcome == 'success'
         run: '"$RUNNER_TEMP/player-test" tests/e2e/decisions.mjs'
+      # A UI-only follow-up can repeat every desktop assertion without fetching
+      # the same albums and videos on both runners again. Dispatch runs all checks.
       - name: Public catalogue, downloads, resume, alternate and upgrade
-        if: always() && steps.build.outcome == 'success'
+        id: live
+        if: always() && steps.build.outcome == 'success' && !contains(github.event.head_commit.message, '[desktop-only]')
         run: '"$RUNNER_TEMP/player-test" tests/live/download-center.mjs'
       - name: Summarize public outcomes
         id: outcome
-        if: always() && steps.build.outcome == 'success'
+        if: always() && (steps.live.outcome == 'success' || steps.live.outcome == 'failure')
         run: node tests/helpers/download-summary.mjs
   summary:
     needs: desktop
-    if: always()
+    if: always() && (needs.desktop.outputs.macos != '' || needs.desktop.outputs.linux != '')
     name: "${{ matrix.result }}"
     strategy:
       matrix:
