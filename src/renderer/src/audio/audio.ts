@@ -457,10 +457,10 @@ export function attachAudio(notify: (c: Clock) => void) {
     timeout = p.mediaTimeout * 1000
     const mixing = p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
     const upcoming = s.next && s.tracks[s.next]
-    // For ordinary playback warm one local decoder only. Never schedule
-    // an early advance or overlap. The end event rechecks the planned key.
+    // For ordinary playback warm one decoder. planNext defers remote media
+    // until the tail window. Only the end event may promote it.
     const warm = p.transition === 'normal' && p.preload && !s.deferred && !!upcoming &&
-      !upcoming.source && s.next !== track?.id && !!track && !track.video &&
+      s.next !== track?.id && !!track && !track.video &&
       practice?.b == null && practice?.stopAt == null && !practice?.notes.speed
     advance =
       (mixing || warm) &&
@@ -482,7 +482,10 @@ export function attachAudio(notify: (c: Clock) => void) {
             settings: p
           }
         : undefined
+    // An edit can replace the candidate before the new remote preload window.
+    // Release the superseded decoder immediately, even while seeking.
     if (!advance) handoff.clearPrepared()
+    else handoff.retain(advance.key, advance.id)
     if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
     fadeDuration = track?.video || mixing ? 0 : p.fade / 1000
     if (!fadeDuration) fade.gain.cancelScheduledValues(ctx.currentTime)

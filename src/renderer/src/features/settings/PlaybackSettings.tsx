@@ -152,7 +152,7 @@ export function playbackSections({
           ])}
           {p.transition === 'normal' && (
             <>
-              {check('preload', cn('预加载下一首本地音乐', 'Preload next local track'))}
+              {check('preload', cn('预加载下一首', 'Preload next track'))}
               {range('fade', cn('曲首曲尾淡化 ms', 'Fade duration ms'), 0, 5000, 100)}
             </>
           )}

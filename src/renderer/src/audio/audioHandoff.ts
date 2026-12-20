@@ -299,6 +299,9 @@ export function audioHandoff(
     output,
     commit,
     prepare,
+    retain(key: string, id: string) {
+      if (prepared && (prepared.key !== key || prepared.id !== id)) clearPrepared()
+    },
     consider,
     reason() {
       if (liveStream(live.el) || liveStream(spare.el)) return 'live'

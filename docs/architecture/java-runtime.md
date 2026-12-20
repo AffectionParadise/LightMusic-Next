@@ -22,7 +22,7 @@
 | playbackPreferences.fadeSeconds | crossfadeSeconds | 5 秒 | 1 至 12 秒。按实际播放时间计算 |
 | Electron 扩展 | crossfadeCurve | power | 等功率或等增益。切换曲线从下次交叉淡化生效 |
 | playbackPreferences.fadeStop | fadeStop | 关 | 只影响主动停止歌曲 |
-| playbackPreferences.preload | preload | 开 | 普通模式提前缓冲下一首本地歌曲，曲尾确认播放顺序后接入。无缝和交叉淡化自行预备下一曲 |
+| playbackPreferences.preload | preload | 开 | 普通模式提前缓冲下一首，在线音频只在曲尾窗口内开始预读，结束时确认播放顺序后接入。无缝和交叉淡化自行预备下一曲 |
 | playbackPreferences.smoothPause | smoothPause | 关 | 系统共享输出下平滑暂停和继续 |
 | playbackPreferences.keepEffects | keepEffects | 开 | 切歌时保留音效设置 |
 | playbackPreferences.rememberPosition | savePosition | 开 | 退出后保留歌曲进度，可与自动播放分开配置 |
@@ -37,7 +37,7 @@
 | lyricType、音源读音 | romaji | 关 | 手动启用或从旧版罗马音选项迁移。与译文和繁体独立 |
 | Electron 扩展 | readingDictionary、readings | 空 | 本机词典和针对歌曲 ID 的读音模式、整行修正。仅存于本机曲库 |
 
-Java 新配置默认关闭预加载和进度记忆，开启平滑暂停和磁盘缓存。Electron 保留现有的进度记忆与本地预加载默认值，平滑暂停与临时磁盘缓存由用户开启。导入压缩配置时，明确保存的兼容值优先。
+Java 新配置默认关闭预加载和进度记忆，开启平滑暂停和磁盘缓存。Electron 保留现有的进度记忆与预加载默认值，平滑暂停与临时磁盘缓存由用户开启。导入压缩配置时，明确保存的兼容值优先。
 
 ## 播放链路与边界
 

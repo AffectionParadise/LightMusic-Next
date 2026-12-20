@@ -439,8 +439,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Cache complete direct audio streams during this session, up to 128 MiB each, within the configured cache limit. Disable, clear cache or quit to remove them. Excludes video and HLS.'
   ],
   preload: [
-    '普通模式提前缓冲下一首本地歌曲，当前曲目结束后再播放。无缝和交叉淡化模式会自动预备下一首。',
-    'Buffer the next local track in normal mode and play it after the current track ends. Gapless and crossfade always prepare the next song.'
+    '普通模式提前缓冲下一首，等当前歌曲结束再播放。在线歌曲仅在接近曲尾时预载，会消耗网络流量。无缝和交叉淡化模式会自动预备下一首。',
+    'Buffer the next song in normal mode and play it after the current song ends. Online tracks use network data near the end. Gapless and crossfade always prepare the next song.'
   ],
   autoResume: [
     '启动时自动播放上次的歌曲。开启「记住播放进度」可从上次停下的位置继续，否则从头播放。',
