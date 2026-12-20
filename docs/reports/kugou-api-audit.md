@@ -1,5 +1,7 @@
 # 酷狗接口排查与数据修复建议
 
+后续接入范围、使用入口和复测结果见[酷狗资料修复与联网验证](kugou-api-verification.md)。下文保留接入前的现场记录。
+
 2026-12-20 · 轻音 0.23.0 工作区 · [MakcRe/KuGouMusicApi 快照 0837216](https://github.com/MakcRe/KuGouMusicApi/tree/0837216da2e6ebeddd181455bf208becea77ecfa)
 
 **建议先补榜单和歌词搜索的专辑名，修复旧歌单读取，再完善合唱署名与评论回复。** 扩展取址前先检查异常状态和试听标志。当前证据不足以把新版取址接口当作稳定回退。
