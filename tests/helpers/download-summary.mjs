@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import recordings from './download-recordings.json' with { type: 'json' }
 const root = '.scratch/runs/reports'
 const file = readdirSync(root)
   .filter((f) => f.startsWith('download-center-' + process.platform + '-'))
@@ -100,11 +102,24 @@ if (process.env.GITHUB_OUTPUT)
     process.env.GITHUB_OUTPUT,
     { darwin: 'macos', linux: 'linux', win32: 'windows' }[process.platform] + '=' + result + '\n'
   )
+// An explicit focused run has a different manifest. Never infer it from
+// the number of rows: a truncated full run must still fail.
+const focused = process.argv[2] === '--resume-check'
+const expected = focused ? ['FS', 'QI', 'QS', 'KG', 'MG', 'HF', 'GG'] : Object.keys(recordings)
+const remaining = new Set(expected)
+const badRecording = rows.some((row) => {
+  if (row.scope === 'catalogue') return focused || !['DB', 'DT'].includes(row.src)
+  const id = (row.videoProbe ? 'v' : '') + row.src
+  if (!remaining.delete(id)) return true
+  if (!fixed) return focused
+  const pin = createHash('sha256').update(recordings[id].remote.id).digest('hex').slice(-12)
+  return row.pin !== pin || row.tried?.length !== 1 || row.tried[0].key !== pin
+})
 if (
-  rows.length !== 28 ||
-  (fixed &&
-    (rows.filter((r) => r.pin).length !== 26 ||
-      rows.some((r) => r.pin && (r.tried?.length !== 1 || r.tried[0].key !== r.pin)))) ||
+  rows.length !== (focused ? 7 : 28) ||
+  (!focused && !['DB', 'DT'].every((src) => rows.some((r) => r.scope === 'catalogue' && r.src === src))) ||
+  badRecording ||
+  remaining.size ||
   !rows.some((r) => r.tried?.some((t) => t.direct?.integrity)) ||
   rows.some((r) => r.error && r.tried?.length)
 )

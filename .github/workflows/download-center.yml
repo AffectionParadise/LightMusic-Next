@@ -93,7 +93,7 @@ jobs:
         if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[resume-check]')
         run: |
           "./.scratch/player-test" tests/live/download-center.mjs FS QI QS KG MG HF GG
-          node tests/helpers/download-summary.mjs
+          node tests/helpers/download-summary.mjs --resume-check
       - name: Recheck the same audio file, upgrade and alternate
         if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[audio-check]')
         run: '"./.scratch/player-test" tests/live/download-center.mjs QS'
@@ -135,13 +135,13 @@ jobs:
   summary:
     needs: desktop
     if: always() && !contains(github.event.head_commit.message, '[win-check]') && (needs.desktop.outputs.windows != '' || needs.desktop.outputs.macos != '' || needs.desktop.outputs.linux != '')
-    name: "${{ matrix.result }}"
+    name: '${{ matrix.result }}'
     strategy:
       matrix:
         result:
-          - "Windows ${{ needs.desktop.outputs.windows }}"
-          - "macOS ${{ needs.desktop.outputs.macos }}"
-          - "Linux ${{ needs.desktop.outputs.linux }}"
+          - 'Windows ${{ needs.desktop.outputs.windows }}'
+          - 'macOS ${{ needs.desktop.outputs.macos }}'
+          - 'Linux ${{ needs.desktop.outputs.linux }}'
     runs-on: ubuntu-latest
     steps:
       - run: echo "D download, R resume, S switch, X resumed switch, U upgrade, Y resumed upgrade, T metadata, L lyrics. v video, C catalogue, 0 no result, N network, ! capped, dash unavailable. See individual steps for detail."
