@@ -7,9 +7,10 @@ import { get, qqRequest, type Row } from './catalogue'
 import { body, field, obj, rowsOf } from '../media/remote'
 import { sodaCover } from './sodaCover'
 import { collectionInfo, type CollectionFields } from './collectionInfo'
+import { ncCounts } from './neteaseCounts'
 import { validPlaylistId, type PlaylistInfo } from '../../shared/playlist'
 
-export async function playlistInfo(source: string, id: string, signal: AbortSignal): Promise<PlaylistInfo> {
+export async function playlistInfo(source: string, id: string, signal: AbortSignal, dynamic = false): Promise<PlaylistInfo> {
   signal.throwIfAborted()
   if (!validPlaylistId(source, id)) throw Error('id')
   const make = (fields: CollectionFields) => collectionInfo(source, id, fields)
@@ -20,7 +21,7 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
       if (r.code !== 200) throw Error('schema ' + r.code)
       const t = obj(r.playlist),
         creator = obj(t.creator)
-      return make({
+      const info = make({
         id: t.id,
         name: t.name,
         by: creator.nickname,
@@ -31,6 +32,7 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
         tags: t.tags,
         text: t.description
       })
+      return dynamic ? ncCounts(info, signal) : info
     }
     case 'KG': {
       const global = kugouPlaylist(id, signal)

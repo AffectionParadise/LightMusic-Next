@@ -1,5 +1,6 @@
 import JSON5 from 'json5'
 import { miguCover, miguPortrait, miguResource } from './miguInfo'
+import { optional, ncRead } from '../integrations/neteaseRead'
 import { validArtistId } from '../../shared/artist'
 import type { PlaylistInfo } from '../../shared/playlist'
 import { picture } from '../../shared/picture'
@@ -106,11 +107,19 @@ export async function artistInfo(source: string, id: string, signal: AbortSignal
       const r = await read('https://music.163.com/api/artist/head/info/get?id=' + id)
       if (r.code !== 200) throw Error('schema ' + r.code)
       const t = obj(obj(r.data).artist)
+      if (String(t.id) !== id) throw Error('schema id')
+      const [bio, counts] = await Promise.all([
+        optional(signal, task => ncRead('artist/introduction?id=' + id, task)),
+        optional(signal, task => ncRead('artist/follow/count/get?id=' + id, task))
+      ])
+      const sections = rowsOf(bio?.introduction).slice(0, 24).map(row =>
+        [row.ti, row.txt].filter(value => typeof value === 'string').filter(Boolean).join('\n'))
       return make({
         id: t.id,
         name: t.name,
         image: t.avatar || t.cover,
-        text: t.briefDesc,
+        text: [typeof t.briefDesc === 'string' ? t.briefDesc : '', ...sections].filter(Boolean).join('\n\n'),
+        fans: obj(counts?.data).fansCnt,
         tracks: t.musicSize,
         albums: t.albumSize,
         videos: t.mvSize,

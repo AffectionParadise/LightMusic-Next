@@ -504,7 +504,9 @@ export function SearchPanel({
     : kind === 'lyricSearch'
       ? cn('输入记得的一句歌词', 'Enter a line of lyrics')
       : kind === 'programSearch'
-        ? cn('节目名、主播或单期链接', 'Show, host or episode link')
+        ? source === 'NC'
+          ? cn('节目名、单期链接或 id:节目编号', 'Episode title, link or id:number')
+          : cn('节目名、主播或单期链接', 'Show, host or episode link')
         : music
           ? cn('歌曲、歌手或分享链接', 'Song, artist or shared link')
           : text

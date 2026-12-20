@@ -47,6 +47,7 @@ const sections = {
   artistFansId: Users,
   artistPartnersId: Users,
   artistPhotosId: Images,
+  artistTopId: Flame,
   artistAlbumsId: Disc3,
   artistVideosId: Clapperboard,
   userCreatedId: ListPlus,

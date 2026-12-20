@@ -18,6 +18,7 @@ export const subPages = [
   'artistFansId',
   'artistPartnersId',
   'artistPhotosId',
+  'artistTopId',
   'artistAlbumsId',
   'artistVideosId',
   'userCreatedId',
@@ -30,7 +31,7 @@ export type SubPage = (typeof subPages)[number]
 const profiles: Record<string, Record<string, string[]>> = {
   artist: {
     ME: ['artistId'],
-    NC: ['artistId', 'artistAlbumsId', 'artistVideosId', 'artistFansId'],
+    NC: ['artistId', 'artistTopId', 'artistAlbumsId', 'artistVideosId', 'artistFansId'],
     DB: ['artistId', 'artistPartnersId', 'artistPhotosId', 'artistFansId'],
     QI: ['artistId', 'artistAlbumsId'],
     KG: ['artistId', 'artistAlbumsId', 'artistVideosId'],
@@ -143,6 +144,7 @@ export const detailTitle = (id: string, source: string, en: boolean, term?: stri
         : source === 'DB'
           ? ['参演作品', 'Filmography']
           : ['歌曲', 'Songs'],
+    artistTopId: ['热门精选', 'Top songs'],
     artistAlbumsId: ['专辑', 'Albums'],
     artistVideosId: ['MV', 'Videos'],
     userWeekId: ['最近一周', 'Last week'],

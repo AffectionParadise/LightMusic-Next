@@ -4,16 +4,25 @@ import type { Local } from '../../shared/model'
 import { get, picture, qqRequest, type Row } from '../catalogue/catalogue'
 import { checkVideoAccess, NotAvailable, type Purpose } from './mediaSources'
 import { clean, credits, kugouAuthors, names, obj } from './remote'
+import { ncRead, canRetry, budget } from '../integrations/neteaseRead'
 import { videoFromSong } from './mvBinding'
 
 export async function ncMvInfo(id: string, signal: AbortSignal) {
   if (!/^[1-9]\d{0,19}$/.test(id)) throw Error('id')
-  const reply = await get('https://music.163.com/api/mv/detail?id=' + id + '&type=mp4', signal)
-  if ([301, 401, 403, 405].includes(Number(reply.code))) throw Error('restricted')
-  if (reply.code !== 200) throw Error('schema')
-  const video = obj(reply.data)
-  if (String(video.id) !== id) throw Error('schema id')
-  return video
+  try {
+    const reply = await ncRead('mv/detail?id=' + id + '&type=mp4', budget(signal))
+    const video = obj(reply.data)
+    if (video.id == null) throw Error('schema')
+    if (String(video.id) !== id) throw Error('schema id')
+    return video
+  } catch (error) {
+    if (!canRetry(error, signal)) throw error
+    const video = obj((await ncRead('v1/mv/detail?id=' + id, signal)).data)
+    if (String(video.id) !== id) throw Error('schema id')
+    // V1 brs are descriptors, never a mapping of playable URLs.
+    delete video.brs
+    return video
+  }
 }
 export async function qqMvInfo(id: string, signal: AbortSignal) {
   if (!/^[a-zA-Z0-9]{5,32}$/.test(id)) throw Error('id')

@@ -1,3 +1,4 @@
+import { canRetry, budget } from '../integrations/neteaseRead'
 import { mvBinding } from './mvBinding'
 import { ncMvInfo, qqMvInfo } from './mvDetails'
 import { validSongVideoId } from '../../shared/related'
@@ -130,10 +131,15 @@ export async function songVideos(
   const data = await ncEapi(
     '/api/mlog/rcmd/feed/list',
     { id: '0', type: 2, rcmdType: 20, limit: 500, extInfo: "{'songId':'" + id + "'}" },
-    signal
-  )
-  if (data.code !== 200) throw Error('schema')
-  const feeds = asRows(obj(data.data).feeds).slice(0, 500)
+    budget(signal, 3300)
+  ).then(reply => {
+    if (reply.code !== 200) throw Error('schema ' + reply.code)
+    return reply
+  }).catch(error => {
+    if (!canRetry(error, signal)) throw error
+    return undefined
+  })
+  const feeds = data ? asRows(obj(data.data).feeds).slice(0, 500) : []
   const clips = feeds.flatMap(mlog)
   const list = clips.length ? clips : await officialNcMv(id, signal)
   const unique = [...new Map(list.map((t) => [t.id, t])).values()]

@@ -1,5 +1,9 @@
 import { entityPlays, providerPlays, playCount } from '../../../shared/playCount'
 import { ncWeapi } from '../../integrations/neteaseApi'
+import { episode } from './program'
+import { ncCounts } from '../../catalogue/neteaseCounts'
+import { premium } from '../../catalogue/taggedMusic'
+import { budget, ncRead, optional, canRetry } from '../../integrations/neteaseRead'
 import { ncSearch } from '../../search/searchApi'
 import { withAlbum } from '../../catalogue/collectionInfo'
 import { body, credits, json, responseBytes } from '../../media/remote'
@@ -8,7 +12,7 @@ import { recommendationParam } from '../../../shared/recommendations'
 import { type SubPage } from '../../../shared/profiles'
 import { z } from 'zod'
 import { remoteTrack, field, rowsOf, obj, clean } from '../../providers'
-import { decode, enrich } from './search'
+import { decode, enrich, playlistTracks } from './search'
 import type { Entity } from '../../../shared/model'
 import { type BrowseKind as Kind, cataloguePageSize } from '../../../shared/catalogue'
 import { resultCount, playlistPage, metadata, type Results as Result } from '../../catalogue/catalogue'
@@ -74,7 +78,15 @@ function songs(result: unknown) {
   const list = rows.parse(result)
   return { items: [], songs: decode({ result: { songs: list } }) }
 }
-export async function browse({ kind, term, page, signal }: Context) {
+export async function browse({ kind, term, page, signal, aggregate }: Context) {
+  // Keep the cross-provider list on its single, lightweight request.
+  if (aggregate && kind === 'rank') return resource((await ncRead('toplist', signal)).list, 'rank')
+  if (kind === 'artistTopId') {
+    const data = await ncRead('artist/top/song?id=' + id.parse(term), signal)
+    const list = rows.parse(data.songs)
+    const offset = (page - 1) * 30
+    return { ...songs(list.slice(offset, offset + 30)), total: list.length, more: offset + 30 < list.length }
+  }
   if (kind === 'userWeekId' || kind === 'userAllId') {
     const all = kind === 'userAllId'
     const data = await ncWeapi('v1/play/record', { uid: term, type: all ? 0 : 1 }, signal)
@@ -146,7 +158,7 @@ async function netEase(
     }
     const total = resultCount(data.songCount)
     const more =
-      total == null ? entries.length >= 30 : entries.length > 0 && offset + entries.length < total
+      total == null ? entries.length >= 30 : entries.length > 0 && offset + (resultCount(data.consumed) ?? entries.length) < total
     return { ...result, lyricHits, more }
   }
   if (kind === 'mvTop') {
@@ -244,26 +256,7 @@ async function netEase(
       items: [],
       more,
       total,
-      songs: programs.flatMap((t) => {
-        const track = obj(t.mainSong)
-        return metadata(
-          remoteTrack(
-            'NC',
-            track.id,
-            t.name || track.name,
-            obj(t.dj).nickname,
-            obj(t.radio).name,
-            Number(track.duration || t.duration) / 1000
-          ),
-          t.coverUrl || obj(t.radio).picUrl,
-          {
-            playCount: providerPlays(t),
-            programId: t.id,
-            releaseId: obj(t.radio).id ?? (kind === 'radioId' ? term : undefined),
-            credits: [{ id: obj(t.dj).userId, name: clean(obj(t.dj).nickname) }]
-          }
-        )
-      })
+      songs: programs.flatMap(t => episode(t, kind === 'radioId' ? term : undefined))
     }
   }
   if (kind === 'recommended')
@@ -275,11 +268,17 @@ async function netEase(
     if (!categories.some((t) => t.name === term)) return { items: [], songs: [] }
     return resource((await get('playlist/list?order=hot&cat=' + termQ + '&' + slice)).playlists, 'playlist')
   }
-  if (kind === 'trends')
-    return notes(
-      field(await get('search/chart/detail?id=HOT_SEARCH_SONG%23%40%23'), 'data', 'itemList'),
-      (r) => String(r.searchWord || '')
-    )
+  if (kind === 'trends') {
+    let entries
+    try {
+      entries = field(await ncRead('search/chart/detail?id=HOT_SEARCH_SONG%23%40%23', budget(signal)), 'data', 'itemList')
+      if (!Array.isArray(entries)) throw Error('schema')
+    } catch (error) {
+      if (!canRetry(error, signal)) throw error
+      entries = (await ncRead('hotsearchlist/get', signal)).data
+    }
+    return notes(entries, r => clean(r.searchWord))
+  }
   if (kind === 'suggest') {
     const simple = async () =>
       rowsOf(field(await ncWeapi('search/suggest/keyword', { s: term }, signal), 'result', 'allMatch')).map(
@@ -291,9 +290,26 @@ async function netEase(
     }
     return { items: [], songs: [], notes: await joinedHints([simple(), web()]) }
   }
-  if (kind === 'rank') return resource((await get('toplist')).list, 'rank')
-  if (kind === 'hot')
-    return resource((await get('playlist/highquality/list?limit=30')).playlists, 'playlist')
+  if (kind === 'rank') {
+    let charts
+    try {
+      charts = (await ncRead('toplist/detail', budget(signal))).list
+      if (!Array.isArray(charts)) throw Error('schema')
+    } catch (error) {
+      if (!canRetry(error, signal)) throw error
+      return resource((await get('toplist')).list, 'rank')
+    }
+    const groups = await optional(signal, task => ncRead('toplist/detail/v2', task))
+    const category = new Map<string, string>()
+    for (const group of rowsOf(groups?.data))
+      for (const chart of rowsOf(group.list)) category.set(String(chart.id), clean(group.name))
+    return resource(rowsOf(charts).map(chart => ({
+      ...chart,
+      updateFrequency: [category.get(String(chart.id)), clean(chart.updateFrequency),
+        ...rowsOf(chart.tracks).slice(0, 3).map(t => clean(t.first))].filter(Boolean).join(' · ')
+    })), 'rank')
+  }
+  if (kind === 'hot') return premium('全部', page, signal)
   const param = recommendationParam('NC', kind, term)
   if (kind === 'newAlbum') {
     const r = await get('album/new?area=' + param + '&' + slice)
@@ -322,27 +338,7 @@ async function netEase(
   if (['playlistId', 'albumId', 'artistId', 'userId'].includes(kind)) id.parse(term)
   if (kind === 'playlistId') {
     const playlist = dict.parse((await get('v6/playlist/detail?id=' + term + '&n=1000&s=0')).playlist)
-    const initial = rowsOf(playlist.tracks)
-    const order =
-      Array.isArray(playlist.trackIds) && playlist.trackIds.length ? rowsOf(playlist.trackIds) : initial
-    if (!Array.isArray(playlist.trackIds) && !Array.isArray(playlist.tracks)) throw Error('schema')
-    const ids = order
-      .slice(offset, offset + 30)
-      .map((t) => String(t.id))
-      .filter((k) => /^[1-9]\d{0,22}$/.test(k))
-    const known = new Map(initial.filter((t) => t.name).map((t) => [String(t.id), t]))
-    const missing = [...new Set(ids.filter((k) => !known.has(k)))]
-    if (missing.length) {
-      const c = encodeURIComponent(JSON.stringify(missing.map((id) => ({ id }))))
-      const detail = await get('v3/song/detail?c=' + c)
-      for (const t of rows.parse(detail.songs)) {
-        const k = String(t.id)
-        if (t.name && missing.includes(k)) known.set(k, t)
-      }
-    }
-    // IDs are the authoritative order, including duplicate or withdrawn tracks.
-    const found = songs(ids.flatMap((k) => (known.has(k) ? [known.get(k)!] : [])))
-    return { ...found, more: offset + 30 < order.length, total: order.length }
+    return playlistTracks(playlist, term, offset, signal)
   }
   if (kind === 'userId') {
     const data = await ncWeapi(
@@ -359,7 +355,7 @@ async function netEase(
       artist = obj(album.artist)
     const tracks = rows.parse(data.songs)
     const result = songs(tracks.slice(offset, offset + 30))
-    return withAlbum({ ...result, total: tracks.length, more: offset + 30 < tracks.length }, 'NC', term, {
+    const response = withAlbum({ ...result, total: tracks.length, more: offset + 30 < tracks.length }, 'NC', term, {
       id: album.id,
       name: album.name,
       by: album.artists || artist.name,
@@ -371,6 +367,8 @@ async function netEase(
       tags: album.tags || [album.type, album.subType],
       tracks: album.size || tracks.length
     })
+    if (page === 1 && response.album && String(album.id) === term) await ncCounts(response.album, signal)
+    return response
   }
   if (kind === 'artistId') {
     const data = await get('v1/artist/songs?id=' + term + '&limit=30&offset=' + offset + '&order=hot')

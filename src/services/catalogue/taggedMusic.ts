@@ -14,6 +14,40 @@ import { decodeSongs } from '../online'
 import { localPage, pageRows, combineTagged } from './tagResults'
 import type { TagParams } from '../../shared/recommendations'
 
+// Cursors are provider timestamps, not ordinary list offsets. Keep recent page
+// boundaries per category, including the preceding IDs for inclusive boundaries.
+type Boundary = { time: number; ids: Set<string> }
+const boundaries = new Map<string, Map<number, Boundary>>()
+export async function premium(cat: string, page: number, signal: AbortSignal): Promise<Results> {
+  const pages = page === 1 ? new Map<number, Boundary>() : boundaries.get(cat)
+  const previous = pages?.get(page)
+  if (!pages || (page > 1 && !previous)) return { items: [], songs: [], more: false }
+  const r = await get('https://music.163.com/api/playlist/highquality/list?cat=' + encodeURIComponent(cat)
+    + '&lasttime=' + (previous?.time || 0) + '&limit=30&total=true', signal)
+  signal.throwIfAborted()
+  if (r.code != null && r.code !== 200) throw Error('schema ' + r.code)
+  const list = asRows(r.playlists)
+  const time = Number(list.at(-1)?.updateTime)
+  const next = Number.isSafeInteger(time) && time > 0 && (!previous || time < previous.time)
+  const seen = new Set(previous?.ids)
+  const distinct = list.filter(t => {
+    const key = String(t.id)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  const result = tiles('NC', 'playlist', distinct, t => [t.id, t.name, obj(t.creator).nickname, t.coverImgUrl])
+  const more = !!result.items.length && next && (typeof r.more === 'boolean' ? r.more : list.length >= 30)
+  if (page === 1) {
+    if (boundaries.size >= 64) boundaries.delete(boundaries.keys().next().value!)
+    boundaries.set(cat, pages)
+  }
+  if (more) pages.set(page + 1, { time, ids: new Set(list.map(t => String(t.id))) })
+  else pages.delete(page + 1)
+  if (pages.size > 100) pages.delete(pages.keys().next().value!)
+  return { ...result, more }
+}
+
 export async function ncTag(ctx: Context, key: string, p: string, params: TagParams): Promise<Results> {
   const { page, signal } = ctx,
     offset = (page - 1) * 30
@@ -83,13 +117,10 @@ export async function ncTag(ctx: Context, key: string, p: string, params: TagPar
     }
     return combineTagged([albums(false), albums(true)], signal)
   }
-  if (key === 'HIGH_QUALITY_PLAYLIST_NC' || key === 'PICKED_PLAYLIST_NC') {
+  if (key === 'HIGH_QUALITY_PLAYLIST_NC') return premium(p, page, signal)
+  if (key === 'PICKED_PLAYLIST_NC') {
     const playlists = async (order: string) => {
-      const r = await read(
-        (order
-          ? 'playlist/list?order=' + order + '&cat=' + q + slice
-          : 'playlist/highquality/list?cat=' + q + '&lasttime=0&limit=30') + '&total=true'
-      )
+      const r = await read('playlist/list?order=' + order + '&cat=' + q + slice + '&total=true')
       const result = tiles('NC', 'playlist', r.playlists, (t) => [
         t.id,
         t.name,
@@ -101,8 +132,6 @@ export async function ncTag(ctx: Context, key: string, p: string, params: TagPar
         more: !!order && (typeof r.more === 'boolean' ? r.more : result.items.length >= 30)
       }
     }
-    if (key === 'HIGH_QUALITY_PLAYLIST_NC')
-      return page === 1 ? playlists('') : { items: [], songs: [], more: false }
     return combineTagged([playlists('hot'), playlists('new')], signal)
   }
   if (key === 'CAT_HOT_RADIO_NC' || key === 'CAT_REC_RADIO_NC') {

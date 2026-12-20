@@ -10,6 +10,10 @@ export interface PlaylistInfo {
   fans?: number
   monthListeners?: number
   yearListeners?: number
+  saves?: number
+  likes?: number
+  comments?: number
+  shares?: number
   level?: number
   playlists?: number
   radios?: number

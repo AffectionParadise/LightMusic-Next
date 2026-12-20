@@ -1,4 +1,5 @@
 import { ncRelatedClips, qqSongDetail } from '../media/songVideos'
+import { ncRead, budget, canRetry } from '../integrations/neteaseRead'
 import { ncWeapi } from '../integrations/neteaseApi'
 import { kgCatalogue, kgClient } from './kgCatalogue'
 import { relatedKinds } from '../../shared/related'
@@ -168,6 +169,25 @@ export async function related(source: string, term: string, signal: AbortSignal)
       t.front_cover
     ])
     return { ...result, songs: tracks(info.sounds || [], sound).songs }
+  }
+  if (source === 'NC' && kind === 'playlist') {
+    if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
+    try {
+      const data = await ncRead('playlist/detail/rcmd/get?scene=playlist_head&playlistId=' + id + '&newStyle=true', budget(signal))
+      const list = obj(data.data).recPlaylist
+      if (!Array.isArray(list)) throw Error('schema')
+      const seen = new Set([id])
+      const distinct = list.map(entry => obj(obj(entry).playlist)).filter(row => {
+        const key = String(row.id)
+        if (!/^[1-9]\d{0,22}$/.test(key) || seen.has(key) || !row.name) return false
+        seen.add(key)
+        return true
+      })
+      if (list.length && !distinct.length) throw Error('schema')
+      return tiles('NC', 'playlist', distinct, t => [t.id, t.name, obj(t.creator).nickname, t.coverImgUrl])
+    } catch (error) {
+      if (!canRetry(error, signal)) throw error
+    }
   }
   if (source === 'DB' || kind === 'playlist') {
     const { load } = await import('cheerio')

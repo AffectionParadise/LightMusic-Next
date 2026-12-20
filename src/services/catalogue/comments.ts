@@ -91,6 +91,7 @@ function entry(
     avatarOriginal: original !== avatar ? original : undefined,
     ...msg,
     likes: totalCount(likes) ?? 0,
+    ...(data.showFloorComment ? { replyCount: totalCount(obj(data.showFloorComment).replyCount) } : {}),
     replies: [],
     timeLabel: clean(data.timeLabel) || undefined,
     timestamp: timestamp(
@@ -210,6 +211,11 @@ export async function comments(
       more: page < 500 && threads.length > 0 && data.list.length === 20
     }
   }
+  const ncFloor = source === 'NC' ? /\.floor\.([1-9]\d{0,23})(?:\.(\d{1,24}))?$/.exec(term) : null
+  if (ncFloor) {
+    if ((page === 1) === !!ncFloor[2]) throw Error('cursor')
+    term = term.slice(0, ncFloor.index)
+  }
   const match =
     /^(?:(hot|new)\.(song|playlist|rank|album|video|radio|program)\.)?([\w-]{1,120})(?:~([a-f0-9]{32}))?(?:\.(\d{1,24}))?$/i.exec(
       term
@@ -291,6 +297,28 @@ export async function comments(
           }))
         ]
       ]
+      if (ncFloor) {
+        if (cursor) throw Error('cursor')
+        const reply = await ncWeapi('resource/comment/floor/get', {
+          threadId: thread, parentCommentId: ncFloor[1], time: ncFloor[2] || -1, limit: 20
+        }, signal)
+        const data = obj(reply.data), parent = obj(data.ownerComment)
+        // Continuations omit ownerComment. Every such reply must bind to the requested parent.
+        if ((!ncFloor[2] || data.ownerComment != null) && String(parent.commentId) !== ncFloor[1] ||
+            (parent.threadId && parent.threadId !== thread))
+          throw Error('mismatch')
+        const next = /^\d{1,24}$/.test(String(data.time)) ? String(data.time) : undefined
+        const seen = new Set([ncFloor[1]])
+        if (!Array.isArray(data.comments)) throw Error('schema')
+        const rows = rowsOf(data.comments).filter(row => {
+          const key = String(row.commentId)
+          if ((data.ownerComment == null || row.parentCommentId != null) && String(row.parentCommentId) !== ncFloor[1]) return false
+          if (!/^\d{1,24}$/.test(key) || seen.has(key) || (row.threadId && row.threadId !== thread)) return false
+          seen.add(key)
+          return true
+        })
+        return result(rows, fields, !!data.hasMore && !!next && next !== ncFloor[2], data.totalCount, next)
+      }
       // v2 uses an offset cursor for top comments and a timestamp for the latest list.
       if (hot || page === 1 || cursor) {
         const r = await ncEapi(

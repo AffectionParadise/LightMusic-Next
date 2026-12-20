@@ -1,6 +1,8 @@
 import { sectionFields } from '../../catalogue/songSections'
 import { obj, rowsOf } from '../../media/remote'
 import { request } from '../../search/sourceSearch'
+import { programLink } from '../../../shared/radio'
+import { program } from './program'
 import { browse } from './browse'
 import { search, decode, enrich } from './search'
 import { lyrics } from './lyrics'
@@ -21,7 +23,8 @@ export default {
     const chorus = rowsOf(data.chorus ?? data.data).filter((row) => String(row.id) === id)
     return sectionFields('NC', { chorus }, track.duration)
   },
-  directBrowse: ['userWeekId', 'userAllId', 'programSearch', 'tags', 'byTag', 'suggest', 'trends'],
+  program,
+  directBrowse: ['artistTopId', 'userWeekId', 'userAllId', 'programSearch', 'tags', 'byTag', 'suggest', 'trends'],
   async resolvePage(t, signal, page) {
     if (t.video) {
       const key =
@@ -49,6 +52,8 @@ export default {
   link,
   browse,
   page(t, id) {
+    if (t.remote?.programId && /^[1-9]\d{0,19}$/.test(String(t.remote.programId)))
+      return programLink({ source: 'NC', id: String(t.remote.programId) })
     return (
       'https://music.163.com/#/' + (t.video ? (/^\d+$/.test(id) ? 'mv' : 'video') : 'song') + '?id=' + id
     )

@@ -140,6 +140,22 @@
   margin-top: 7px;
   white-space: nowrap;
 }
+.nc-details > p,
+.nc-details > button {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.nc-details > button {
+  padding: 7px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+.nc-details dl .info-long dt {
+  flex: 0 1 auto;
+  max-width: 44%;
+  overflow-wrap: anywhere;
+}
 .info-output summary {
   min-height: 53px;
   padding: 0 9px 0 4px;

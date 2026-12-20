@@ -82,6 +82,7 @@ type Result = {
   responded?:number
   originalOrder?:boolean
   author?: CommentAuthor
+  ncGap?: { positions: number[]; unlisted: number }
   album?: PlaylistInfo
   items: Entity[]
   songs: CatalogueTrack[]
@@ -369,7 +370,7 @@ function Station({
       : undefined
     const ended = data ? repeatedSites([...current.items, ...current.songs], data) : undefined
     const r = data
-      ? { ...data, photos: undefined, kg: undefined }
+      ? { ...data, photos: undefined, ncGap: undefined, kg: undefined }
       : await api.discover(kind, term, page, source, false, {
           category: current.programCategory,
           fromPlayer: request?.fromPlayer
@@ -400,6 +401,10 @@ function Station({
       kg: r.kg?.unavailable
         ? { ...current.kg, unavailable: (current.kg?.unavailable || 0) + r.kg.unavailable }
         : current.kg,
+      ncGap: r.ncGap ? {
+        positions: [...(current.ncGap?.positions || []), ...r.ncGap.positions],
+        unlisted: r.ncGap.unlisted
+      } : current.ncGap,
       issues: data ? { ...current.issues, ...data.issues } : current.issues,
       ended,
       batches: batched ? portions.next : current.batches,
@@ -538,10 +543,11 @@ function Station({
         show((entry) => entry && complete(entry))
         return
       }
-      const { items, songs, notes, failed, more, total, photos, categories, album, kg } =
+      const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, kg } =
         kind === 'saved'
           ? {
               items: s.favorites,
+              ncGap: undefined,
               album: undefined,
               songs: [],
               notes: undefined,
@@ -566,7 +572,7 @@ function Station({
         !notes?.length &&
         !photos?.length &&
         !kg &&
-        !album &&
+        !album && !ncGap &&
         kind !== 'saved' &&
         !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop'))) &&
         !profileTabs(target, kind, term).length
@@ -605,6 +611,7 @@ function Station({
         ended:data?.ended, responded:data?.responded, issues:data?.issues, originalOrder,
         items,
         songs,
+        ncGap,
         album,
         kg,
         notes,
@@ -1233,6 +1240,12 @@ function Station({
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-lookup={result?.ended && !entityPage ? result.kind : undefined}>
         <Reveal>
+          {result?.ncGap && (
+            <p className="lookup-notice" role="status">
+              {cn('网易云未列出 ' + result.ncGap.unlisted + ' 首，已加载页中有 ' + result.ncGap.positions.length + ' 首缺少详情。', 'NetEase omitted ' + result.ncGap.unlisted + ' IDs. Missing details on loaded pages: ' + result.ncGap.positions.length + '. ')}
+              <button type="button" disabled={loading} onClick={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}>{cn('从首页重试', 'Reload from start')}</button>
+            </p>
+          )}
           {result?.ended && (msg || retryStatus) && !entityPage && (
             <p className="lookup-notice" role="status">{msg || retryStatus}</p>
           )}

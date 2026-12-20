@@ -1,4 +1,5 @@
-import { ncEapi } from '../integrations/neteaseApi'
+import { ncRead, canRetry } from '../integrations/neteaseRead'
+import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import { createHash, randomInt, randomUUID } from 'node:crypto'
 import { body, clean, json, obj, responseBytes, rowsOf } from '../media/remote'
 
@@ -125,29 +126,54 @@ export function setDesktopSearchTransport(transport?: SearchFetch) {
   desktopSearch = transport
 }
 
+// The resource endpoint caps each batch at 20. Keep the 30-row windows of cloudsearch.
+export async function ncLyricPage(term: string, page: number, signal: AbortSignal) {
+  const start = (page - 1) * 30
+  const songs = new Map<string, Record<string, unknown>>()
+  let offset = Math.floor(start / 20) * 20,
+    total: number | undefined
+  for (let attempt = 0; attempt < 3 && offset < start + 30; attempt++) {
+    signal.throwIfAborted()
+    const r = await ncWeapi('search/resource/lyric', { keyword: term, limit: 20, offset }, signal)
+    const data = obj(r.data)
+    if (!Array.isArray(data.resources)) throw Error('schema')
+    const raw = data.resources.slice(0, start + 30 - offset)
+    const batch = raw.slice(Math.max(0, start - offset))
+    if (Number.isSafeInteger(data.totalCount)) total = Number(data.totalCount)
+    const before = songs.size
+    for (const row of rowsOf(batch)) {
+      const song = obj(row.song)
+      if (!/^[1-9]\d{0,22}$/.test(String(song.id)) || !song.name) continue
+      songs.set(String(song.id), { ...song, lyrics: row.matchedLyric || row.lyric || row.highlightText })
+    }
+    offset += raw.length
+    if (songs.size === before || !batch.length) {
+      total = start + songs.size
+      break
+    }
+    if (total != null && offset >= total) break
+    if (total == null && raw.length < 20 && !data.more) break
+  }
+  return { songs: [...songs.values()], songCount: total, consumed: offset - start }
+}
+
 export async function ncSearch(term: string, type: number, page: number, signal: AbortSignal) {
   signal.throwIfAborted()
   const payload = { s: term, type, offset: (page - 1) * 30, limit: 30, total: true }
   async function cloudSearch(timeout: number, transport?: SearchFetch) {
     const attempt = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
     const result = await ncEapi('/api/cloudsearch/pc', payload, attempt, transport)
-    if (!result.result && result.code !== 200) throw Error('schema ' + result.code)
+    if (result.code != null && result.code !== 200) throw Error('schema ' + result.code)
+    if (!result.result || typeof result.result !== 'object' || Array.isArray(result.result))
+      throw Error('schema')
     return obj(result.result)
   }
   try {
     return await cloudSearch(3200)
   } catch (error) {
     signal.throwIfAborted()
-    if (!(error instanceof Error)) throw error
-    const cause = String((error.cause as NodeJS.ErrnoException)?.code || '')
-    const transient =
-      error.name === 'TimeoutError' ||
-      /^HTTP (408|50[0234])$/.test(error.message) ||
-      /^(ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|UND_ERR_(CONNECT_TIMEOUT|SOCKET))$/.test(
-        cause
-      ) ||
-      (error instanceof TypeError && !cause && error.message === 'fetch failed')
-    if (!transient) throw error
+    if (!canRetry(error, signal)) throw error
+    if (type === 1006) return obj(await ncLyricPage(term, page, signal))
     // The public web endpoint does not implement MV or short video search.
     if (type === 1004 || type === 1014) {
       if (!desktopSearch) throw error
@@ -162,25 +188,35 @@ export async function ncSearch(term: string, type: number, page: number, signal:
       offset: String(payload.offset),
       total: 'true'
     })
-    const response = await transport('https://music.163.com/api/search/get/web', {
-      method: 'POST',
-      redirect: 'error',
-      signal: retry,
-      credentials: 'omit',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: 'https://music.163.com/' },
-      body: body.toString()
-    })
-    const data = obj(json((await responseBytes(response)).toString('utf8')))
-    if ([301, 401, 403, 405, -352].includes(Number(data.code))) throw Error('restricted')
-    if (Number(data.code) === 429) throw Error('HTTP 429')
-    if (
-      Number(data.code) !== 200 ||
-      !data.result ||
-      typeof data.result !== 'object' ||
-      Array.isArray(data.result)
-    )
-      throw Error('schema ' + data.code)
-    return obj(data.result)
+    const web = async () => {
+      const response = await transport('https://music.163.com/api/search/get/web', {
+        method: 'POST',
+        redirect: 'error',
+        signal: retry,
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: 'https://music.163.com/' },
+        body: body.toString()
+      })
+      const data = obj(json((await responseBytes(response)).toString('utf8')))
+      if ([301, 401, 403, 405, 412, -352].includes(Number(data.code))) throw Error('restricted')
+      if (Number(data.code) === 429) throw Error('HTTP 429')
+      if (
+        Number(data.code) !== 200 ||
+        !data.result ||
+        typeof data.result !== 'object' ||
+        Array.isArray(data.result)
+      )
+        throw Error('schema ' + data.code)
+      return obj(data.result)
+    }
+    try {
+      return await web()
+    } catch (failure) {
+      if (type !== 1 || !canRetry(failure, signal)) throw failure
+      const last = await ncRead('search/get?' + body.toString(), signal)
+      if (!Array.isArray(obj(last.result).songs)) throw Error('schema')
+      return obj(last.result)
+    }
   }
 }
 

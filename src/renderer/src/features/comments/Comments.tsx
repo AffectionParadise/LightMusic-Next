@@ -144,6 +144,7 @@ function CommentAvatar({
 }
 
 type RowProps = {
+  term?: string
   item: CommentEntry
   en: boolean
   dates: Dates
@@ -151,7 +152,39 @@ type RowProps = {
   source: string
   onAuthor: OpenAuthor
 }
-const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }: RowProps) {
+function Floor({ term, item, ...props }: RowProps & { term: string }) {
+  const [page, request] = useState(1)
+  const [attempt, retry] = useState(0)
+  const [rows, set] = useState<CommentEntry[]>([])
+  const [status, update] = useState<'loading' | 'more' | 'done' | 'failed'>('loading')
+  const cursor = useRef('')
+  useEffect(() => {
+    let live = true
+    const suffix = cursor.current ? '.' + cursor.current : ''
+    api.discover('comments', term + '.floor.' + item.id + suffix, page, 'NC').then(data => {
+      if (!live) return
+      const previous = new Set([...item.replies, ...rows].map(r => r.id))
+      const added = (data.threads || []).filter(r => !previous.has(r.id))
+      set(old => [...old, ...added])
+      update(data.more && data.cursor && cursor.current !== data.cursor && (added.length || page === 1) ? 'more' : 'done')
+      cursor.current = data.cursor || ''
+    }).catch(() => { if (live) update('failed') })
+    return () => { live = false }
+  }, [term, item, page, attempt])
+  return <>
+    {rows.map(r => <CommentRow key={r.id} {...props} item={r} />)}
+    {status === 'loading' && <span role="status">{props.en ? 'Loading replies…' : '正在获取回复…'}</span>}
+    {status === 'done' && !rows.length && !item.replies.length && <span>{props.en ? 'No replies available' : '暂无可用回复'}</span>}
+    {(status === 'more' || status === 'failed') && <button type="button" onClick={() => {
+      update('loading')
+      if (status === 'more') request(n => n + 1)
+      else retry(n => n + 1)
+    }}>{status === 'more' ? (props.en ? 'More replies' : '更多回复') : (props.en ? 'Retry' : '重试')}</button>}
+  </>
+}
+
+const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, term }: RowProps) {
+  const ncFloor = source === 'NC' && term && item.id && !!item.replyCount
   const author = commentAuthor(source, item)
   const name = item.author || (en ? 'Anonymous' : '匿名')
   const [opened, toggle] = useState(false)
@@ -226,11 +259,11 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
           )}
         </div>
         <RichText text={item.text} runs={item.runs} en={en} />
-        {(!!item.replies.length || !!item.floor) && (
+        {(!!item.replies.length || !!item.floor || ncFloor) && (
           <details className="comment-thread" onToggle={(e) => toggle(e.currentTarget.open)}>
             <summary>
               <MessageSquareText size={14} />
-              {en ? 'Replies and quotes' : '回复与引用'} · {item.floor?.count ?? item.replies.length}
+              {en ? 'Replies and quotes' : '回复与引用'} · {item.floor?.count ?? Math.max(item.replyCount || 0, item.replies.length)}
               <ChevronDown size={14} />
             </summary>
             <Disclosure>
@@ -270,6 +303,7 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }
                   {!floor.more && !floor.rows.length && (
                     <small>{en ? 'No public replies' : '暂无公开回复'}</small>
                   )}
+                  {ncFloor && <Floor term={term} item={item} source={source} en={en} dates={dates} view={view} onAuthor={onAuthor} />}
                 </div>
               )}
             </Disclosure>
@@ -455,6 +489,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
               .map((r, i) => (
                 <CommentRow
                   key={i}
+                  term={term}
                   source={data.commentSource || source}
                   onAuthor={onAuthor}
                   item={r}

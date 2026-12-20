@@ -51,9 +51,16 @@ export function radioInput(input: string, source: string) {
 export function programInput(input: string, source: string) {
   const raw = input.trim()
   const key = /^id:([1-9]\d{0,19})$/i.exec(raw)
-  if (key && (source === 'XM' || source === 'ME')) return { source, id: key[1] }
+  if (key && (source === 'NC' || source === 'XM' || source === 'ME')) return { source, id: key[1] }
   const u = URL.parse(raw)
   if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.port) return
+  if (u.hostname === 'music.163.com') {
+    const route = u.hash.startsWith('#/') ? URL.parse(u.hash.slice(1), u.origin) : u
+    if (!route || route.origin !== u.origin || !/^\/(?:m\/)?program\/?$/.test(route.pathname)) return
+    const ids = route.searchParams.getAll('id')
+    if (ids.length === 1 && /^[1-9]\d{0,19}$/.test(ids[0])) return { source: 'NC', id: ids[0] }
+    return
+  }
   if (/^(?:www\.|m\.)?ximalaya\.com$/.test(u.hostname)) {
     const match = /^\/sound\/([1-9]\d{0,19})\/?$/.exec(u.pathname)
     if (match) return { source: 'XM', id: match[1] }
@@ -70,6 +77,7 @@ export function programInput(input: string, source: string) {
 
 // A history entry keeps the provider, but never a shared URL's query parameters.
 export function programLink({ source, id }: { source: string; id: string }) {
+  if (source === 'NC') return 'https://music.163.com/#/program?id=' + id
   return source === 'XM'
     ? 'https://www.ximalaya.com/sound/' + id
     : 'https://www.missevan.com/sound/player?id=' + id

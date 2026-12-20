@@ -1,4 +1,5 @@
 import { imageAction } from '../../ui/ResourceTools'
+import { NetEasePanel } from './NetEaseInfo'
 import { PlayCount } from './PlayCount'
 import { settingHelp } from '../settings/settingHelp'
 import { ChevronDown, Headphones, RotateCcw } from 'lucide-react'
@@ -128,6 +129,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
           </dl>
         )}
       </section>
+      <NetEasePanel key={t.id} track={t} en={en} send={send} />
       <details className="info-output">
         <summary>
           <Headphones />

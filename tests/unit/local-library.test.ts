@@ -86,6 +86,32 @@ it('applies basename, scoped, nested and explicit ignores in the right order', a
   linkSync(file, join(dir, 'copy'))
   await expect(readIgnore(dir)).rejects.toThrow()
 })
+it('sends a single confirmed NetEase digest without a local path, restores additions and never writes tags',async()=>{
+  const lib=new Library(dir)
+  const t=local()
+  writeFileSync(t.path!, 'sample')
+  lib.add([t])
+  lib.s.lists.find(l=>l.id==='local')!.ids=[t.id]
+  const fill=new MetadataFill(lib,vi.fn(),()=>{})
+  const fetcher=vi.fn(async (_url:string)=>Response.json({code:200,result:{songs:[
+    {id:42,name:'Home',artists:[{name:'Aurora'}],album:{name:'Songs',picUrl:'https://p1.music.126.net/sample.jpg'},duration:180000}
+  ]}}))
+  vi.stubGlobal('fetch',fetcher)
+  try {
+    vi.mocked(ask).mockResolvedValueOnce('cancel')
+    const run=()=>fill.matchOne(t,AbortSignal.timeout(3000),()=>true)
+    expect(await run()).toBe('cancelled')
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(await run()).toBe('updated')
+    const sent=new URL(fetcher.mock.calls[0][0]).searchParams.get('songs')!
+    expect(JSON.parse(sent)).toEqual([{title:'Home',artist:'Aurora',album:'',duration:180,persistId:'5e8ff9bf55ba3508199d22e984129be6'}])
+    expect(t.localMatch?.album).toBe('Songs')
+    expect(t.album).toBe('')
+    await fill.request(true)
+    expect(t.localMatch).toBeUndefined()
+  } finally {vi.unstubAllGlobals()}
+})
+
 it('keeps raw tags separate from online additions, verifies the match, and restores after restart', async () => {
   const lib = new Library(dir)
   const t = local()

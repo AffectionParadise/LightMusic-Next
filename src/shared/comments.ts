@@ -17,6 +17,7 @@ export type CommentEntry = {
   timestamp?: number
   timeLabel?: string
   location?: string
+  replyCount?: number
   replies: CommentEntry[]
   floor?: { term: string; count: number }
 }

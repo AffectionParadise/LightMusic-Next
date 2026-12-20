@@ -121,7 +121,8 @@ export async function plainPage(
   term: string,
   page: number,
   signal: AbortSignal,
-  source: string
+  source: string,
+  combined = false
 ): Promise<Result> {
   if (kind === 'lzId') source = 'LZ'
   if (kind.endsWith('Id') && !kind.startsWith('user') && !/^[a-zA-Z0-9_-]{1,120}$/.test(term)) throw Error('id')
@@ -145,7 +146,8 @@ export async function plainPage(
   if (source === 'ALL') {
     if (kind.endsWith('Id')) throw Error('source')
     const keys = sourcesFor(kind).filter((k) => page === 1 || pageable(k, kind))
-    return aggregate(kind, keys, signal, (site, task) => discover(kind, term, page, task, site))
+    return aggregate(kind, keys, signal, (site, task) =>
+      kind === 'rank' ? plainPage(kind, term, page, task, site, true) : discover(kind, term, page, task, site))
   }
 
   const adapter = requireSource(source)
@@ -161,7 +163,7 @@ export async function plainPage(
     const notes = await adapter.hints(kind, term, signal)
     return { items: [], songs: [], notes: [...new Set(notes.filter(Boolean))].slice(0, 12) }
   }
-  const request = adapter.browse({ source, kind, term, page, signal })
+  const request = adapter.browse({ source, kind, term, page, signal, aggregate: combined })
   if (kind !== 'albumId' || page !== 1 || !adapter.albumFields) return request
   // The song list and descriptive metadata are separate on these sites.
   const details = adapter

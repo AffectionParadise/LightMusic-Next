@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+import { open } from 'node:fs/promises'
+import { matchNetEase } from '../../services/catalogue/neteaseDetails'
+import type { MatchStatus } from '../../shared/netease'
 import { trackChanged } from '../../core/queueTransfer'
 import { setTimeout as delay } from 'node:timers/promises'
 import { rankSources, knownArtist } from '../../core/match'
@@ -117,6 +121,51 @@ export class MetadataFill {
     this.task = undefined
     delete this.progress.resumeAt
     if (this.progress.state === 'running') this.progress.state = 'stopped'
+  }
+  async matchOne(t: Local, signal: AbortSignal, current: () => boolean): Promise<MatchStatus> {
+    const ref = matchReference(t)
+    const prefs = { fillTitle: true, fillArtist: true, fillAlbum: true, fillCover: true }
+    if (!ref || !t.path || /[\\/]/.test(ref.title + ref.artist) || this.confirming || this.task || !wantsMatch(t, prefs) || !this.tracks().includes(t)) return 'ineligible'
+    const en = this.lib.s.prefs.language === 'en'
+    this.confirming = true
+    try {
+      const ok = await ask({
+        kind: 'settings',
+        title: en ? 'Match this track with NetEase?' : '用网易云匹配这首歌？',
+        description: en
+          ? 'Send the title, artist, album, duration and file MD5 to NetEase once. Fill missing library fields only. The file stays on this device. Restore additions in Local library settings.'
+          : '仅本次将歌名、歌手、专辑、时长和文件 MD5 摘要发送给网易云。只补全曲库缺失项，不上传或改写文件。可在本地曲库设置还原。',
+        items: [{title: ref.title, detail: ref.artist}],
+        confirm: en ? 'Match once' : '仅匹配本次'
+      }, signal)
+      if (ok !== 'confirm' || !current()) return 'cancelled'
+      const file = await open(t.path, 'r')
+      const hash = createHash('md5')
+      try {
+        const before = await file.stat()
+        if (!before.isFile() || !before.size || before.size > 512 * 1024 * 1024) return 'ineligible'
+        for await (const chunk of file.createReadStream({autoClose: false, signal, end: before.size - 1})) hash.update(chunk)
+        const after = await file.stat()
+        if (before.size !== after.size || before.mtimeMs !== after.mtimeMs) return 'cancelled'
+      } finally {
+        await file.close()
+      }
+      if (!current()) return 'cancelled'
+      const results = await matchNetEase(ref, hash.digest('hex'), AbortSignal.any([signal, AbortSignal.timeout(8000)]))
+      const hit = rankSources(ref, results)[0]
+      if (!hit || hit.score < 6) return 'unmatched'
+      const next = additions(t, hit.t, prefs)
+      if (!Object.keys(next).length) return 'unmatched'
+      if (!current() || !this.tracks().includes(t)) return 'cancelled'
+      t.localMatch = { ...t.localMatch, ...next }
+      this.lib.s.tracks[t.id] = publicInfo(t)
+      trackChanged(this.lib.s, t.id)
+      this.invalidate()
+      this.refresh()
+      return 'updated'
+    } finally {
+      this.confirming = false
+    }
   }
   async request(restore: boolean) {
     if (this.task || this.confirming) return ''

@@ -5,6 +5,7 @@ import { responseBytes as boundedBytes } from '../services/media/remote'
 import { libraryPage } from '../core/libraryPage'
 import { isoDay,validQuery } from '../core/listeningRange'
 import { manageCatalogs, scanOptions } from './library/catalogs'
+import { neteaseDetails } from '../services/catalogue/neteaseDetails'
 import { LocalLibrary } from './library/localLibrary'
 import { matchFields } from '../shared/localLibrary'
 import { ask, answerDecision, connectDecisions, disconnectDecisions } from './decision'
@@ -158,6 +159,7 @@ async function browse(
   if (
     !signal.aborted &&
     !value.failed?.length &&
+    !value.ncGap &&
     (value.items.length ||
       value.songs.length ||
       value.notes?.length ||
@@ -3397,7 +3399,7 @@ function connect() {
               ? await artistInfo(source, id, signal)
               : detailKind === 'radio'
                 ? await radioInfo(source, id, signal)
-                : await playlistInfo(source, id, signal)
+                : await playlistInfo(source, id, signal, true)
         signal.throwIfAborted()
         cacheSummary(value)
         return catalogueSummary(value, previous)
@@ -3407,6 +3409,38 @@ function connect() {
         return { item: previous, tags: [], partial: true }
       } finally {
         if (summaryTask?.control === control) summaryTask = undefined
+      }
+    })
+  }
+  let detailsTask: {id: string; control: AbortController} | undefined
+  ipcMain.on('cancel-netease', (e, id) => {
+    if (trusted(e, true) && typeof id === 'string' && id.length <= 512 && detailsTask?.id === id)
+      detailsTask.control.abort()
+  })
+  for (const channel of ['netease-info', 'netease-match']) {
+    ipcMain.handle(channel, async (e, raw) => {
+      if (!trusted(e, true) || !sourceManifest('NC')) throw Error('source')
+      const id = z.string().min(1).max(512).parse(raw)
+      if (active(s)?.id !== id || !Object.hasOwn(lib.data, id)) throw Error('track')
+      const track = lib.data[id]
+      const match = channel === 'netease-match'
+      if (match ? !!track.source : track.source !== 'NC') throw Error('source')
+      detailsTask?.control.abort()
+      const control = new AbortController()
+      detailsTask = {id, control}
+      const signal = AbortSignal.any([control.signal, AbortSignal.timeout(match ? 90000 : 8000)])
+      const current = () => !signal.aborted && active(s)?.id === id && lib.data[id] === track
+      try {
+        if (match) return await localLibrary.fill.matchOne(track, signal, current)
+        const { info, other } = await neteaseDetails(track, signal)
+        if (!current()) throw Error('cancelled')
+        if (other) putSongs([other])
+        return info
+      } catch {
+        // Never propagate file names, digest queries or upstream responses to the renderer.
+        throw Error('NetEase details unavailable')
+      } finally {
+        if (detailsTask?.control === control) detailsTask = undefined
       }
     })
   }
@@ -3500,6 +3534,7 @@ function connect() {
         return hit ? { ...publicInfo(song), lyricHit: hit } : publicInfo(song)
       }),
       kg: data.kg,
+      ncGap: data.ncGap,
       photos: galleryPages(data.photos),
       categories: data.categories,
       notes: data.notes,

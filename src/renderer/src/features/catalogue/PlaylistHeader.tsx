@@ -345,6 +345,10 @@ export function CollectionHeader({
               {cn(' 个电台', ' stations')}
             </span>
           )}
+          {info?.saves != null && <span>{formatted(info.saves)} {cn('收藏', 'saves')}</span>}
+          {info?.likes != null && <span>{formatted(info.likes)} {cn('点赞', 'likes')}</span>}
+          {info?.comments != null && <span>{formatted(info.comments)} {cn('评论', 'comments')}</span>}
+          {info?.shares != null && <span>{formatted(info.shares)} {cn('分享', 'shares')}</span>}
           {info?.published && <span>{info.published}</span>}
           {tracks != null ? (
             <span>

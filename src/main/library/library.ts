@@ -76,6 +76,8 @@ export function publicInfo(t: Local): Track {
     restricted,
     restrictionHint: restricted ? restrictionHint(t) : undefined,
     noDownload: deniesTrackDownload(t),
+    listenerCount: source === 'NC' && t.remote?.programId && Number.isSafeInteger(t.remote.listenerCount)
+      ? Number(t.remote.listenerCount) : undefined,
     programId:
       source === 'NC' && /^\d+$/.test(String(t.remote?.programId))
         ? String(t.remote?.programId)
@@ -298,6 +300,14 @@ export class Library {
             !old.remote.releaseId ||
             String(t.remote.releaseId) === String(old.remote.releaseId))
         ) {
+          if (t.source === 'NC' && String(t.remote.programId || '') === String(old.remote.programId || '')) {
+            t.artist ||= old.artist
+            t.duration ||= old.duration
+            t.remote.artist ||= t.artist
+            t.remote.duration ||= t.duration
+            if (!Array.isArray(t.remote.credits) || !t.remote.credits.length) t.remote.credits = old.remote.credits
+            t.remote.listenerCount ??= old.remote.listenerCount
+          }
           t.album ||= old.album
           t.remote.albumName ||= t.album
           t.remote.releaseId ||= old.remote.releaseId

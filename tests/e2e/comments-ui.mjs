@@ -129,7 +129,8 @@ try {
       if (u.pathname.endsWith('/artist/mvs')) return ok({ mvs: videos })
       if (u.pathname === '/eapi/cloudsearch/pc') return ok({ result: { mvs: videos } })
       if (u.pathname.endsWith('/playlist/detail'))
-        return ok({ playlist: { tracks: [{ id: 42, name: '歌单曲目' }] } })
+        return ok({ playlist: { id: Number(u.searchParams.get('id')), trackCount: 3,
+          trackIds: [{ id: 42 }, { id: 43 }], tracks: [{ id: 42, name: '歌单曲目' }] } })
       if (u.pathname.endsWith('/playlist/catalogue')) return ok({ sub: [{ name: '落日分类' }] })
       if (u.pathname.endsWith('/playlist/list') && u.searchParams.get('cat') === '落日分类')
         return ok({
@@ -159,6 +160,16 @@ try {
       if (u.pathname.endsWith('/artist/songs') && u.searchParams.get('id') === '18')
         return ok({ songs: [{ id: 42, name: '乙的单曲' }] })
       if (u.pathname.endsWith('/album/19')) return ok({ songs: [{ id: 43, name: '合辑曲目' }] })
+      if (u.pathname.endsWith('/resource/comment/floor/get')) {
+        const next = !!globalThis.ncFloorRead
+        globalThis.ncFloorRead = true
+        return ok({data: {
+          ownerComment: next ? undefined : {commentId: 501},
+          comments: [{commentId: next ? 503 : 502, parentCommentId: 501,
+            user:{nickname:'海风'}, content:next ? '第二页的楼中楼' : '第一页的楼中楼'}],
+          hasMore: !next, time: next ? 200 : 100, totalCount: 2
+        }})
+      }
       if (u.pathname.endsWith('/v2/resource/comments')) {
         postedAt ??= Date.now()
         const decipher = process
@@ -183,6 +194,8 @@ try {
                   nickname: '晚风吹过海面',
                   avatarUrl: 'https://thirdqq.qlogo.cn/g?b=qq&k=avatar-key&s=100'
                 },
+                commentId: 501,
+                showFloorComment: {replyCount: 2, comments: []},
                 content:
                   '最喜欢<strong>第二段副歌</strong>，鼓点停下的那一秒，突然就安静了。[爱心]<br>@山川乐队 下次现场还想听到这一首！',
 
@@ -379,6 +392,11 @@ try {
   assert.equal(await broken.locator('.comment-avatar').innerText(), '城')
   console.log('PASS avatar preview, QQ GIF, keyboard, focus, scroll, missing and broken avatars')
   assert.equal(await panel.locator('.comment-emoji').count(), 1)
+  await panel.getByText('第一页的楼中楼').waitFor()
+  await panel.getByRole('button', { name: '更多回复', exact: true }).click()
+  await panel.getByText('第二页的楼中楼').waitFor()
+  assert.equal(await panel.getByText('第一页的楼中楼').count(), 1)
+  console.log('PASS NC nested replies across two cursor pages')
   await panel.locator('summary').nth(1).click()
   await panel.getByText(/耳机里特别清楚/).waitFor()
   await avatar('小满').click()
@@ -480,6 +498,7 @@ try {
   assert.equal(await w.locator('.tile').count(), 1)
   await w.locator('.tile>button').first().click()
   await w.getByText('歌单曲目').first().waitFor()
+  await w.getByText(/网易云未列出 1 首，已加载页中有 1 首缺少详情/).waitFor()
   assert.equal(await nav.isVisible(), false)
   assert.equal(await filter.isVisible(), false)
   await w.locator('.entity-detail').waitFor()
@@ -515,7 +534,7 @@ try {
   await w.getByLabel('搜索类型').selectOption('mv')
   await w.locator('.source-picker select').selectOption('NC')
   await w.locator('.search-field input').fill('晚风')
-  await click('Search')
+  await w.locator('.lookup-chrome').getByRole('button', { name: '搜索', exact: true }).click()
   await cards.first().waitFor()
   await w.waitForFunction(() => document.querySelector('.video-poster img')?.naturalWidth > 100)
   await snap('search')

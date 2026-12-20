@@ -58,6 +58,7 @@ export type Track = {
   videoPlays?: number
   commentId?: string
   programId?: string
+  listenerCount?: number
   releaseId?: string
   credits?: { id?: string; name: string }[]
   noDownload?: boolean
@@ -657,6 +658,9 @@ export type DeveloperInfo = {
 }
 
 export type Bridge = {
+  neteaseInfo: (id: string) => Promise<import('./netease').NetEaseInfo>
+  neteaseMatch: (id: string) => Promise<import('./netease').MatchStatus>
+  cancelNetEase: (id: string) => void
   integration: (action: import('./connections').ConnectionAction) => Promise<import('./connections').ConnectionView>
   recording: (kind: Recording, action: RecordAction, after: number) => Promise<RecordPage>
   developerInfo: () => Promise<DeveloperInfo>
@@ -748,6 +752,7 @@ export type Bridge = {
       failed?: string[]
       categories?: string[]
       kg?: import('./kugou').KugouDetails
+      ncGap?: { positions: number[]; unlisted: number }
       photos?: GalleryPhoto[]
     } & import('./comments').CommentPage
   >

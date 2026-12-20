@@ -14,6 +14,8 @@ export async function ncEapi(
     | '/api/v2/resource/comments'
     | '/api/mlog/rcmd/feed/list'
     | '/api/cloudsearch/pc'
+    | '/api/song/copyright/rcmd'
+    | '/api/link/page/parent/relation/construct/info'
     | '/api/song/enhance/player/url/v1'
     | `/api/user/getfolloweds/${string}`,
   payload: Record<string, unknown>,
@@ -48,7 +50,7 @@ export async function ncEapi(
     body: 'params=' + params
   })
   const result = obj(json((await responseBytes(r)).toString('utf8')))
-  if ([301, 401, 403, 405].includes(Number(result.code))) throw Error('restricted')
+  if ([301, 401, 403, 405, 412, -352].includes(Number(result.code))) throw Error('restricted')
   if (result.code === 429) throw Error('HTTP 429')
   return result
 }
@@ -66,10 +68,13 @@ export async function ncWeapi(
     | 'mlog/video/convert/id'
     | 'song/enhance/play/mv/url'
     | 'cloudvideo/playurl'
+    | 'cloudvideo/v1/video/detail'
     | 'cloudvideo/v1/allvideo/rcmd'
     | 'playlist/subscribers'
     | 'search/suggest/keyword'
     | 'search/suggest/web'
+    | 'search/resource/lyric'
+    | 'resource/comment/floor/get'
     | 'djradio/v2/get'
     | 'djradio/get/byuser'
     | 'user/playlist'
@@ -104,7 +109,7 @@ export async function ncWeapi(
   })
   const data = obj(json((await responseBytes(r)).toString('utf8')))
   if (
-    [301, 401, 403, 405].includes(Number(data.code)) ||
+    [301, 401, 403, 405, 412, -352].includes(Number(data.code)) ||
     (path === 'v1/play/record' && [-1, -2].includes(Number(data.code)))
   )
     throw Error('restricted')
