@@ -47,8 +47,10 @@ input:where(:not([type='checkbox'])) {
   }
 
   /* Chromium clips ::selection to the input radius even on a transparent input. */
-  & input {
+  &:not(.page-filter) input {
     transition: none;
+  }
+  & input {
     border: 0;
     border-radius: 0;
     background: none;

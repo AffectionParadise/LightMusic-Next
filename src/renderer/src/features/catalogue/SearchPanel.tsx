@@ -27,7 +27,7 @@ import { sourcesFor, supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../App'
 import { api } from '../../audio/audio'
 import { sourceIcon } from '../tracks/TrackBadges'
-import { Layer } from '../../ui/Popups'
+import { Choice, Layer } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import './search.css'
 import { installedSources } from '../../../../shared/sources'
@@ -399,7 +399,7 @@ export function SearchPanel({
   useEffect(() => {
     if (!showHistory) return
     function dismiss(e: Event) {
-      if (!(e.target as Element).closest('.lookup-recent, .lookup-history')) showRecent(false)
+      if (!(e.target as Element).closest('.lookup-recent, .lookup-history, .lookup-chip-menu')) showRecent(false)
     }
     function escape(e: KeyboardEvent) {
       if (!(e.target instanceof Element) || !e.target.closest('.lookup-history, .lookup-recent')) return
@@ -468,6 +468,17 @@ export function SearchPanel({
       open(deep.kind, deep.source, deep.id)
     }
   }
+  const recentMenu = useItemMenu()
+  function removeHistory(row: HTMLElement, term: string) {
+    const adjacent = row.nextElementSibling || row.previousElementSibling
+    const next = adjacent?.querySelector<HTMLButtonElement>('.lookup-remove')
+    if (next) next.focus({ preventScroll: true })
+    else {
+      showRecent(false)
+      input.current?.focus()
+    }
+    send({ type: 'forgetSearch', kind, term })
+  }
   const historyList = !!history.length && (
     <section
       id={showHistory ? 'lookup-history-panel' : undefined}
@@ -492,7 +503,15 @@ export function SearchPanel({
       </div>
       <div className="history-chips">
         {history.map((term) => (
-          <span key={term} className="lookup-chip">
+          <span key={term} className="lookup-chip" {...recentMenu.bind(kind + ':' + term)}>
+            {recentMenu.render(kind + ':' + term, term, (row) => (
+              <>
+                <Choice icon="search" click={() => pick(term)}>{cn('搜索', 'Search')}</Choice>
+                <Choice icon="removeSearch" danger click={() => removeHistory(row, term)}>
+                  {cn('删除这条记录', 'Remove from history')}
+                </Choice>
+              </>
+            ), 'lookup-chip-menu')}
             <button type="button" className="lookup-keyword" data-tip={term} onClick={() => pick(term)}>
               {showHistory && <ArrowUpLeft aria-hidden="true" />}
               <span dir="auto">{term}</span>
@@ -502,17 +521,7 @@ export function SearchPanel({
               className="lookup-remove"
               data-tip={cn('删除这条记录', 'Remove from history')}
               aria-label={cn('删除搜索记录 ', 'Remove search ') + term}
-              onClick={(e) => {
-                const row = e.currentTarget.parentElement!
-                const adjacent = row.nextElementSibling || row.previousElementSibling
-                const next = adjacent?.querySelector<HTMLButtonElement>('.lookup-remove')
-                if (next) next.focus({ preventScroll: true })
-                else {
-                  showRecent(false)
-                  input.current?.focus()
-                }
-                send({ type: 'forgetSearch', kind, term })
-              }}
+              onClick={(e) => removeHistory(e.currentTarget.parentElement!, term)}
             >
               <Icon name="removeSearch" />
             </button>

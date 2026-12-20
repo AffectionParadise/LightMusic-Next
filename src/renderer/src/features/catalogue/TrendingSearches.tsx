@@ -5,6 +5,8 @@ import type { Prefs } from '../../../../shared/model'
 import { api } from '../../audio/audio'
 import type { Shared } from '../../App'
 import { BusyIcon } from '../../ui/BusyIcon'
+import { Choice } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { Segments } from '../../ui/Controls'
 import { DisclosureLabel } from '../../ui/Disclosure'
 
@@ -18,6 +20,7 @@ type Props = Pick<Shared, 'en' | 'send'> & {
 
 export function TrendingSearches({ source, columns, en, send, pick }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
+  const menu = useItemMenu()
   const [result, show] = useState<{ words: string[]; failed: boolean }>()
   const [attempt, retry] = useState(0)
   const [expanded, setExpanded] = useState(false)
@@ -115,10 +118,14 @@ export function TrendingSearches({ source, columns, en, send, pick }: Props) {
           {visible.map((word, i) => (
             <button
               key={word}
+              {...menu.bind(word)}
               style={{ gridColumn: 1 + Math.floor((i * columns) / visible.length) }}
               data-tip={word}
               onClick={() => pick(word)}
             >
+              {menu.render(word, word, () => (
+                <Choice icon="search" click={() => pick(word)}>{cn('搜索', 'Search')}</Choice>
+              ))}
               <b>{String(i + 1).padStart(2, '0')}</b>
               <span>{word}</span>
               <ArrowRight aria-hidden="true" />
