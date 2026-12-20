@@ -15,6 +15,7 @@ export class NotAvailable extends Error {
     readonly detail:
       | 'migu-member'
       | 'migu-login'
+      | 'migu-segment'
       | 'video-address'
       | 'video-download'
       | 'audio-download'

@@ -285,6 +285,72 @@ it.each([
   await expect(qiVideo(video(), 'index.m3u8', 720, signal())).rejects.toThrow()
 })
 
+function missingPart(status: number, contentRange?: string) {
+  const urls = install()
+  const original = fetch
+  const requests: Array<string | null> = []
+  vi.stubGlobal('fetch', async (u: string, init?: RequestInit) => {
+    if (!String(u).endsWith('.ts')) return original(u, init)
+    requests.push(new Headers(init?.headers).get('range'))
+    if (requests.length === 1 || !contentRange) return new Response(null, { status })
+    return new Response(new Uint8Array(188).fill(71), {
+      status: 206,
+      headers: { 'content-type': 'video/mp2t', 'content-length': '188', 'content-range': contentRange }
+    })
+  })
+  return { requests, urls }
+}
+it.each(['play', 'download'])(
+  'retries one missing Migu segment without losing bytes during %s',
+  async (purpose) => {
+    const { requests } = missingPart(404, 'bytes 0-187/188')
+    const v = video()
+    if (purpose === 'download') {
+      const { parts } = await qiParts(v, new URL(url), signal())
+      expect(await parts[0](signal())).toHaveLength(188)
+    } else {
+      const text = await (await qiVideo(v, 'index.m3u8', 1080, signal())).text()
+      const token = text
+        .split('\n')
+        .find((x) => x.startsWith('light://'))!
+        .split('/')
+        .at(-1)!
+      const response = await qiVideo(v, token, 1080, signal())
+      expect(response.status).toBe(200)
+      expect(response.headers.has('content-range')).toBe(false)
+      expect((await response.arrayBuffer()).byteLength).toBe(188)
+    }
+    expect(requests).toEqual([null, 'bytes=0-'])
+  }
+)
+it.each(['bytes 0-187/376', 'bytes 188-375/376', 'bytes 0-375/376'])(
+  'rejects a partial TS segment %s',
+  async (range) => {
+    missingPart(404, range)
+    const { parts } = await qiParts(video(), new URL(url), signal())
+    await expect(parts[0](signal())).rejects.toThrow('incomplete')
+  }
+)
+it('does not skip a missing segment or retry authorization failures', async () => {
+  for (const code of [403, 404]) {
+    const { requests } = missingPart(code)
+    const { parts } = await qiParts(video(), new URL(url), signal())
+    await expect(parts[0](signal())).rejects.toMatchObject({
+      detail: code === 404 ? 'migu-segment' : 'unavailable'
+    })
+    expect(requests).toHaveLength(code === 404 ? 3 : 1)
+  }
+})
+it('stops segment recovery on cancellation', async () => {
+  const { requests } = missingPart(404)
+  const { parts } = await qiParts(video(), new URL(url), signal())
+  const c = new AbortController()
+  const result = parts[0](c.signal)
+  c.abort()
+  await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+  expect(requests).toHaveLength(1)
+})
+
 it('keeps labelled plain Migu lyrics as unsynchronised text', async () => {
   vi.stubGlobal('fetch', async (input: string) =>
     input.includes('resourceinfo')

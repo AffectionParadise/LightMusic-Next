@@ -74,6 +74,8 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
       return en
         ? 'Migu requires a membership for the full recording.'
         : '咪咕音乐要求会员权限，当前无法获取完整歌曲'
+    if (e.detail === 'migu-segment')
+      return en ? 'A Migu MV segment is missing. Please retry later.' : '咪咕 MV 分段暂时缺失，请稍后重试'
     if (e.detail === 'migu-login')
       return en ? 'Migu requires sign-in for this quality.' : '咪咕音乐要求登录后才能获取此档音质或画质'
     if (e.detail === 'video-address')

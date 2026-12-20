@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { resolveMedia, NotAvailable } from './mediaSources'
 import { responseBytes } from './remote'
 import type { Local } from '../../shared/model'
@@ -130,13 +131,46 @@ export async function qiVideo(
   return requestPart(ref.url, range, signal)
 }
 async function requestPart(url: string, range: string | null, signal: AbortSignal) {
-  const response = await fetch(url, {
-    signal,
-    redirect: 'error',
-    headers: range ? { Range: range } : {}
-  })
+  const get = (value: string | null) =>
+    fetch(url, {
+      signal,
+      redirect: 'error',
+      headers: value ? { Range: value } : {}
+    })
+  let response = await get(range)
+  let wholeRange = false
+  // A public Migu segment may momentarily return 404 during CDN delivery.
+  // Only re-read the same, validated URI. Keep explicit seek ranges intact.
+  if (response.status === 404 && new URL(url).hostname === miguHost) {
+    for (const wait of [200, 650]) {
+      await response.body?.cancel()
+      await delay(wait, undefined, { signal })
+      wholeRange = !range
+      response = await get(range || 'bytes=0-')
+      if (response.status !== 404) break
+    }
+    if (response.status === 404) {
+      await response.body?.cancel()
+      throw new NotAvailable('migu-segment')
+    }
+  }
+  if (wholeRange && response.status === 206) {
+    const match = /^bytes 0-(\d{1,10})\/(\d{1,10})$/i.exec(response.headers.get('content-range') || '')
+    const size = Number(response.headers.get('content-length'))
+    if (
+      !match ||
+      Number(match[1]) + 1 !== size ||
+      Number(match[2]) !== size ||
+      size % 188 ||
+      size > 32 * 1024 * 1024
+    ) {
+      await response.body?.cancel()
+      throw Error('incomplete')
+    }
+  }
   if (
-    (response.status !== 200 && !(range && response.status === 206)) ||
+    (response.status !== 200 && !((range || wholeRange) && response.status === 206)) ||
+    (wholeRange && response.status === 200 && response.headers.has('content-range')) ||
     !response.body ||
     !/^(video\/mp2t|application\/octet-stream)(;|$)/i.test(response.headers.get('content-type') || '')
   ) {
@@ -146,5 +180,6 @@ async function requestPart(url: string, range: string | null, signal: AbortSigna
   const result = new Headers({ ...headers, 'Content-Type': 'video/mp2t' })
   for (const key of ['content-range', 'content-length', 'accept-ranges'])
     if (response.headers.has(key)) result.set(key, response.headers.get(key)!)
-  return new Response(response.body, { status: response.status, headers: result })
+  if (wholeRange) result.delete('content-range')
+  return new Response(response.body, { status: wholeRange ? 200 : response.status, headers: result })
 }

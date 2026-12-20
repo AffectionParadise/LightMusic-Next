@@ -41,6 +41,7 @@ const cases = [
   'LZ:mvTop'
 ]
 const nativeOnly = process.argv.includes('--native')
+const mvQuality = process.argv.includes('--mv-1080') ? 1080 : 720
 const executablePath = process.env.PACKAGED_EXE
 const compareFiles = process.argv.includes('--java-download')
 const downloadFirst = process.argv.includes('--download-first')
@@ -51,7 +52,15 @@ const recovery = process.argv.includes('--download-recovery')
 const args = process.argv
   .slice(2)
   .filter(
-    (x) => !['--native', '--java', '--java-download', '--download-first', '--download-recovery'].includes(x)
+    (x) =>
+      ![
+        '--native',
+        '--mv-1080',
+        '--java',
+        '--java-download',
+        '--download-first',
+        '--download-recovery'
+      ].includes(x)
   )
 const targets = args.length ? args : compare ? snapshots.playbackMatrix : cases
 if (!targets.every((x) => /^[A-Z]{2}:[A-Za-z]+(?:@[1-9]\d{0,3})?$/.test(x)))
@@ -132,8 +141,8 @@ const report = {
   playQuality: 128000,
   downloadQuality: recovery ? 320000 : 128000,
   downloadLyrics: recovery,
-  mvQuality: 720,
-  mvDownloadQuality: 720,
+  mvQuality,
+  mvDownloadQuality: mvQuality,
   results: {}
 }
 const dest = join(
@@ -179,8 +188,8 @@ try {
       connectionRetries: recovery ? 2 : 0,
       playQuality: 128000,
       downloadQuality: report.downloadQuality,
-      mvQuality: 720,
-      mvDownloadQuality: 720,
+      mvQuality,
+      mvDownloadQuality: mvQuality,
       mediaTimeout: compare ? 30 : 15
     }
   })
@@ -216,6 +225,26 @@ try {
           video: true,
           source
         }))
+    }
+    if (source === 'MG') {
+      // Fixed recordings, independent of today's catalogue order. Never test
+      // another edition when the selected row has disappeared.
+      const fixtures = new Map([
+        ['qili', ['playlistId', '233754996', '60054701934']],
+        ['qing', ['playlistId', '233754996', '60054701923']],
+        ['control', ['new', '', '6005754SH8Y']],
+        ['qiliMV', ['mv', '七里香', '600906000000389794']],
+        ['qingMV', ['mv', '晴天', '600906000000388230']],
+        ['starMV', ['mv', '周杰伦', '600906000000423829']],
+        ['concertMV', ['mv', '周杰伦', '600906000000396099']]
+      ])
+      const fixture = fixtures.get(route)
+      if (fixture) {
+        const [kind, term, id] = fixture
+        const prefix = kind === 'mv' ? 'MG-MV-' : 'MG-'
+        const key = prefix + createHash('sha256').update(id).digest('hex')
+        return (await get(kind, term)).songs.filter((t) => t.id === key)
+      }
     }
     const related = await recommendationTracks(get, source, route)
     if (related) return related
@@ -279,6 +308,7 @@ try {
           peak: Number(d?.peak),
           width: v?.videoWidth,
           height: v?.videoHeight,
+          duration: v?.duration,
           frames: v?.getVideoPlaybackQuality?.().totalVideoFrames
         }
       })
@@ -292,13 +322,17 @@ try {
       prev = p.clock
       if (p.error) lastError = message(p.error)
       const goodVideo = !t.video || (p.width > 0 && p.height > 0 && p.frames > 0)
-      if (p.playing && !p.error && p.clock >= 2 && advancing && goodVideo && (peak > 0 || t.video)) {
+      const ready =
+        mvQuality === 1080 && t.video
+          ? p.clock >= 3 && (peak > 0 || p.clock > 10)
+          : p.clock >= 2 && (peak > 0 || t.video)
+      if (p.playing && !p.error && ready && advancing && goodVideo) {
         await send({ type: 'toggle' })
         return {
           seconds: p.clock,
           peak,
           via: local ? 'local' : p.via || t.source,
-          ...(t.video ? { width: p.width, height: p.height, frames: p.frames } : {})
+          ...(t.video ? { width: p.width, height: p.height, frames: p.frames, duration: p.duration } : {})
         }
       }
     }
