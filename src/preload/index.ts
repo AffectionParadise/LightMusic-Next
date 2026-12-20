@@ -3,6 +3,11 @@ import type { Bridge, State } from '../shared/model'
 import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
 
+// One-way layout data only. Keep the existing isolated bridge surface.
+ipcRenderer.on('hint-regions', (_, value: string) => {
+  document.documentElement?.setAttribute('data-hint-regions', value)
+})
+
 // This listener stays in the isolated preload. No codec or file capability
 // is exposed to the page. Main checks the encoded header and the returned PNG.
 ipcRenderer.on('download-webp', async ({ ports }, data: unknown) => {

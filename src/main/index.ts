@@ -75,6 +75,7 @@ import { desktopDefaults, zoomPatch } from '../shared/desktop'
 import { DesktopSettings } from './windows/desktopSettings'
 import { musicIsland } from './windows/island'
 import { backgroundTest, present, testWindowOptions } from './windows/testWindow'
+import { attachHintRegions } from './windows/hintRegions'
 import { playerSwitch } from './playback/playerSwitch'
 import { trayPanel } from './windows/trayPanel'
 import type { TrayAction, TrayView } from '../shared/tray'
@@ -704,6 +705,7 @@ function show(role: Role) {
     }
   })
   windows.set(role, w)
+  attachHintRegions(w)
   w.webContents.on('did-start-loading',()=>queueSenders.delete(w))
   if (role === 'main') recorder.attach(w.webContents)
   if (main) {

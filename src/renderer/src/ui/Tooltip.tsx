@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef } from 'react'
+import { hintRegion, parseHintRegions, type Region } from '../../../shared/hintRegions'
 import './tooltip.css'
 
 type Trigger = HTMLElement | SVGElement
@@ -37,8 +38,18 @@ function inView(rect: DOMRect, view: Viewport) {
   )
 }
 
-function position(tip: HTMLElement, rect: DOMRect, view: Viewport) {
+function position(tip: HTMLElement, rect: DOMRect, view: Viewport, regions: Region[] | null) {
   if (!inView(rect, view)) return false
+  if (regions) {
+    const slice = hintRegion(view, rect, regions, innerWidth, innerHeight)
+    if (!slice) return false
+    view = {
+      ...slice,
+      width: slice.right - slice.left,
+      height: slice.bottom - slice.top,
+      density: view.density
+    }
+  }
   const narrow = view.height <= 96
   const inset = narrow ? 4 : 8,
     gap = 9
@@ -185,6 +196,7 @@ function connect(tip: HTMLDivElement) {
   let frame = 0
   let lastRect: DOMRect | undefined
   let lastView: Viewport | undefined
+  let regions = readRegions()
   let originX = 0,
     originY = 0,
     density = 0
@@ -203,7 +215,7 @@ function connect(tip: HTMLDivElement) {
     if (!owner || tip.hidden) return
     lastRect = owner.getBoundingClientRect()
     lastView = viewport()
-    if (stalePoint() || !position(tip, lastRect, lastView)) reset()
+    if (stalePoint() || !position(tip, lastRect, lastView, regions)) reset()
   }
   const resize = new ResizeObserver(place)
   const changes = new MutationObserver(update)
@@ -389,12 +401,24 @@ function connect(tip: HTMLDivElement) {
     if (!valid(owner)) return reset()
     place()
   }
+  // A monitor may be removed or become primary without a resize, zoom
+  // or move. Keep a focused hint on its anchor, discard stale pointer hits.
+  function readRegions() {
+    return parseHintRegions(document.documentElement.dataset.hintRegions)
+  }
+  const layout = new MutationObserver(() => {
+    regions = readRegions()
+    viewportChanged()
+  })
+  layout.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hint-regions'] })
   const controller = new AbortController()
   const { signal } = controller
   const unsubscribe = window.light?.onMainVisible?.((visible) => {
     shown = visible
     if (!visible) reset()
   })
+  if (window.screen instanceof EventTarget)
+    window.screen.addEventListener('change', viewportChanged, { signal })
   window.addEventListener('resize', viewportChanged, { signal })
   window.visualViewport?.addEventListener('resize', viewportChanged, { signal })
   window.visualViewport?.addEventListener('scroll', viewportChanged, { signal })
@@ -431,6 +455,7 @@ function connect(tip: HTMLDivElement) {
     window.addEventListener(event, dismiss, { signal, capture: true })
   return () => {
     unsubscribe?.()
+    layout.disconnect()
     controller.abort()
     reset()
   }

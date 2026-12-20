@@ -1,5 +1,6 @@
 import { displayPartition } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
+import { attachHintRegions } from './hintRegions'
 import { BrowserWindow, ipcMain, screen, type IpcMainEvent, type Tray } from 'electron'
 import { trayActions, type TrayAction, type TrayView } from '../../shared/tray'
 
@@ -107,6 +108,7 @@ export function trayPanel(
         webPreferences: { partition: displayPartition, preload, contextIsolation: true, sandbox: true, nodeIntegration: false }
       })
       panel = win
+      attachHintRegions(win)
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
       win.webContents.on('will-navigate', (e) => e.preventDefault())
       win.webContents.on('will-attach-webview', (e) => e.preventDefault())

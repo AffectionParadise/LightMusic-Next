@@ -153,6 +153,7 @@ export async function buildFolia(output) {
     entry,
     join(root, 'src/core/componentMotion.ts'),
     join(root, 'src/renderer/src/ui/ExactValue.tsx'),
+    join(root, 'src/shared/hintRegions.ts'),
     join(root, 'src/renderer/src/ui/Tooltip.tsx'),
     join(root, 'src/renderer/src/ui/tooltip.css'),
     join(root, 'src/renderer/src/ui/precision.css'),

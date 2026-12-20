@@ -13,6 +13,7 @@ import { islandActions, islandSnapshot, type IslandAction, type IslandLayout } f
 import { active, type Clock, type Command, type State } from '../../shared/model'
 import { displayPartition } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
+import { attachHintRegions } from './hintRegions'
 
 type Source = {
   url: string
@@ -420,6 +421,7 @@ export function musicIsland(source: Source, display: Display) {
         if (ready.has(w)) recoverSoon()
       })
     }
+    attachHintRegions(w)
     const web = w.webContents
     web.setWindowOpenHandler(() => ({ action: 'deny' }))
     web.on('will-navigate', (e) => e.preventDefault())

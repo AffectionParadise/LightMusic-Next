@@ -1,6 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IslandBridge, IslandClock, IslandLayout, IslandState } from '../shared/island'
 
+// One-way layout data only. Keep the existing isolated bridge surface.
+ipcRenderer.on('hint-regions', (_, value: string) => {
+  document.documentElement?.setAttribute('data-hint-regions', value)
+})
+
 const bridge: IslandBridge = {
   watch(update, tick, layout) {
     const state = (_: unknown, s: IslandState) => update(s)

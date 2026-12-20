@@ -99,6 +99,36 @@ export async function testDisplays(app, w) {
     }
     console.log('PASS native corners at ' + scale * 100 + '%')
   }
+  // Also verify real Electron main → preload → renderer clipping. Put part
+  // of the transparent test window beyond the leftmost display on Windows.
+  if (process.platform === 'win32') {
+    const all = await app.evaluate(({ screen }) => screen.getAllDisplays().map((d) => d.bounds))
+    const edge = all.reduce((a, b) => (a.x < b.x ? a : b))
+    await move({ x: edge.x - 280, y: edge.y + 32, width: 980, height: 680 })
+    await w.waitForFunction(() => document.documentElement.dataset.hintRegions)
+    const content = await win.evaluate((b) => b.getContentBounds())
+    const cut = await w.evaluate(
+      ({ edge, content }) => ((edge.x - content.x) * innerWidth) / content.width,
+      { edge, content }
+    )
+    assert(cut > 100, 'test window not clipped')
+    await w.evaluate((left) => {
+      const t = document.createElement('button')
+      t.id = 'physical-boundary'
+      t.style = 'position:fixed;top:185px;width:42px;height:36px;z-index:9999;-webkit-app-region:no-drag'
+      t.style.left = left + 14 + 'px'
+      t.textContent = 'Test'
+      t.dataset.tip = '检查物理边缘 · Window crosses a screen boundary'
+      document.querySelector('main').append(t)
+    }, cut)
+    const t = w.locator('#physical-boundary')
+    await hover(t, '检查物理边缘')
+    const box = await active.boundingBox()
+    assert(box && box.x >= cut, 'tooltip extended outside the desktop')
+    await t.evaluate((el) => el.remove())
+    await closed()
+    console.log('PASS Electron partial off-screen window and display clipping')
+  }
   await move(old)
   for (const action of ['maximize', 'unmaximize', 'enter', 'exit']) {
     if (action === 'maximize' || action === 'unmaximize') await win.evaluate((b, a) => b[a](), action)
