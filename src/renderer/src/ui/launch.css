@@ -20,6 +20,7 @@
 .launch-rail strong {
   position: absolute;
   top: 22px;
+  left: 54px;
   font-size: 17px;
   color: #dae8ef;
 }
@@ -114,6 +115,95 @@
 .launch-strip i {
   margin: 0;
 }
+/* On the initial surface, rasterize the cover, bitmap and masked controls
+   together, outside both the animated rail and the frosted strip. */
+.launch-logo,
+.launch-controls img {
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 5px 14px #0004;
+}
+.launch-logo {
+  position: absolute;
+  left: 22px;
+  top: 20px;
+  width: 24px;
+  height: 24px;
+}
+.launch-controls {
+  position: absolute;
+  bottom: 37px;
+  z-index: 1;
+  left: 5%;
+  right: 5%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 19px;
+  color: #a5c2dd73;
+}
+.launch-controls img {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+}
+.launch-controls div:last-child {
+  text-align: right;
+}
+.launch-controls span {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 12px;
+  width: 18px;
+  aspect-ratio: 1;
+  background: currentColor;
+  mask: var(--glyph) center/contain no-repeat;
+}
+.launch-previous {
+  --glyph: url('../../../../resources/icon/player/previous.svg');
+}
+.launch-playSolid {
+  --glyph: url('../../../../resources/icon/player/playSolid.svg');
+}
+.launch-next {
+  --glyph: url('../../../../resources/icon/player/next.svg');
+}
+.launch-speed {
+  --glyph: url('../../../../resources/icon/player/speed.svg');
+}
+.launch-volume {
+  --glyph: url('../../../../resources/icon/player/volume.svg');
+}
+.launch-controls .launch-effects {
+  --glyph: url('../../../../resources/icon/player/effects.svg');
+  width: 17px;
+}
+.launch-queue {
+  --glyph: url('../../../../resources/icon/player/queue.svg');
+}
+.launch-controls .launch-playSolid {
+  width: 20px;
+}
+@media (width < 800px) {
+  .launch-rail strong {
+    left: 46px;
+    font-size: 15px;
+  }
+  .launch-logo {
+    left: 14px;
+  }
+  .launch-controls :is(.launch-speed, .launch-effects) {
+    display: none;
+  }
+}
+@media (width < 560px) {
+  .launch-controls .launch-volume,
+  .launch-strip i::before,
+  .launch-strip i::after {
+    display: none;
+  }
+}
 .launch-strip::after {
   position: absolute;
   content: '';
@@ -121,7 +211,7 @@
   width: 40px;
   opacity: 0.2;
   top: 18px;
-  left: 50%;
+  left: calc(50% - 20px);
   border-radius: 50%;
   background: linear-gradient(130deg, #197ccc, #6c1ca4);
   box-shadow: 0 2px 10px #0003;

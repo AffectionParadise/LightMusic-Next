@@ -2,6 +2,7 @@ import { Wallpaper } from './features/desktop/Wallpaper'
 import { MusicIsland } from './features/island/MusicIsland'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { prepareQueueIcons } from './ui/Controls'
 import { TrayMenu } from './features/tray/TrayMenu'
 import './style.css'
 import './ui/widgets.css'
@@ -25,4 +26,10 @@ const surfaces: Record<string, typeof App> = {
   '#tray': TrayMenu
 }
 const Surface = surfaces[location.hash] ?? App
-createRoot(document.getElementById('root')!).render(<Surface />)
+const root = document.getElementById('root')!
+createRoot(root).render(<Surface />)
+if (location.hash === '#main') {
+  requestAnimationFrame(() => {
+    if (!root.hasChildNodes()) prepareQueueIcons()
+  })
+}

@@ -27,9 +27,12 @@ export function queueLayout(count: number, height: number, headers: number[], ex
     // Thumb jumps replace a viewport at a time. Keep one neighbour on each
     // side until fine scrolling resumes, instead of decoding ten offscreen
     // covers after every stop. Include the section heading in the bounds.
-    const margin = jumping && viewport > 0 ? 1 : 5
+    const margin = (jumping || y === 0) && viewport > 0 ? 1 : 5
     const start = Math.max(0, at(y) - margin)
-    const end = Math.min(count, at(y + viewport) + 1 + margin)
+    // Keep the initial six rows mounted through the first resize. Grow only
+    // if the measured viewport needs more rows, including a spare below it.
+    const limit = at(y + viewport) + 1 + margin
+    const end = Math.min(count, y === 0 ? Math.max(6, limit) : limit)
     const items = []
     for (let i = start; i < end; i++) items.push({ index: i, start: offset(i), end: offset(i + 1) })
     return items

@@ -25,13 +25,19 @@ it('locates rows and section headings without materializing the 100,000-row list
 it('bounds jump overscan without dropping partial rows or headings at either end', () => {
   const layout = queueLayout(100000, 52, [0, 17, 199, 99998], 28)
   expect(layout.rows(0, 0, true)).toEqual(layout.rows(0, 0))
+  expect(layout.rows(0, 0)).toHaveLength(6)
+  expect(layout.rows(0, 180)).toEqual(layout.rows(0, 0))
+  expect(layout.rows(0, 250)).toHaveLength(6)
+  expect(layout.rows(1, 250)).toHaveLength(10)
+  expect(layout.rows(0, 900).at(-1)!.end).toBeGreaterThanOrEqual(900)
   for (const height of [1, 208, 251, 600]) {
     for (const y of [0, 1, 76, layout.offset(17) - 1, layout.offset(199) + 2, layout.total - height]) {
       const visible = (r: { start: number; end: number }) => r.start < y + height && r.end > y
       const normal = layout.rows(y, height)
       const jump = layout.rows(y, height, true)
       expect(jump.filter(visible)).toEqual(normal.filter(visible))
-      expect(jump.length).toBeLessThanOrEqual(Math.ceil(height / 52) + 3)
+      const budget = Math.ceil(height / 52) + 3
+      expect(jump.length).toBeLessThanOrEqual(y === 0 ? Math.max(6, budget) : budget)
     }
   }
 })

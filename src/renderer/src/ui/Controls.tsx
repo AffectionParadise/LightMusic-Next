@@ -472,6 +472,19 @@ const art = {
   playAll
 }
 export type IconName = keyof typeof art
+
+// Let Chromium parse the same inline SVGs that the drawer will use as masks.
+// Only warm registered controls. No hidden DOM, retained image list or remote requests.
+export function prepareQueueIcons() {
+  for (const name of [
+    'manageQueue', 'expandQueue', 'close', 'queuePaused', 'queueFlow', 'locatePlaying',
+    'queuePlan', 'queueEntries', 'queuePlayed', 'queueSearch', 'queueMoveNext', 'undoOrder', 'redoOrder'
+  ]) {
+    if (!Object.hasOwn(art, name)) continue
+    const image = new Image()
+    image.src = art[name as IconName]
+  }
+}
 export function Icon({ name, cls = '', size }: { name: IconName; cls?: string; size?: number }) {
   return (
     <i
