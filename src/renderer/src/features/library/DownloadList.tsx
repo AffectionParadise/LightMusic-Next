@@ -1,3 +1,6 @@
+import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
+import { viewId } from '../../../../core/browseMemory'
+import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { ListFilter as ActionListFilter } from 'lucide-react'
@@ -500,10 +503,17 @@ function DownloadRow({
 export function DownloadList({ s, en, send }: Props) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const [menu, showMenu] = useState<JobAnchor | null>(null)
-  const [scope, filter] = useState<Group>('all')
-  const [query, search] = useState('')
+  const [scope, filter] = useState<Group>(() => choice('tab', 'downloads.group', groups, 'all'))
+  useRecord('tab', 'downloads.group', scope)
+  const [query, search] = useText('downloads.query')
   const [selection, select] = useState(new Set<string>())
-  const [order, sort] = useState<{ key: Order; desc: boolean }>()
+  const readOrder = (group: Group) => {
+    const [field, dir] = (recall('sort', 'downloads.' + group) || '').split('/')
+    const key = (['title', 'size', 'status'] as Order[]).find((k) => k === field)
+    return key ? { key, desc: dir === 'desc' } : undefined
+  }
+  const [order, sort] = useState(() => readOrder(scope))
+  useRecord('sort', 'downloads.' + scope, order ? order.key + (order.desc ? '/desc' : '/asc') : '')
   const anchor = useRef('')
   const scroll = useRef<HTMLDivElement>(null)
   const terms = en
@@ -549,6 +559,8 @@ export function DownloadList({ s, en, send }: Props) {
     overscan: 6,
     getItemKey: (i) => jobs[i].id
   })
+  useBrowsePosition(scroll, jobs.length ? 'downloads.' + scope + '.' + viewId(query) : '',
+    listRows(jobs.length, (i) => jobs[i].id, 76))
   const selected = jobs.filter((j) => selection.has(j.id))
   const target = menu ? jobs.find((j) => j.id === menu.id) : undefined
   const inSelection = !!target && selection.has(target.id)
@@ -566,6 +578,7 @@ export function DownloadList({ s, en, send }: Props) {
     if (scroll.current) scroll.current.scrollTop = 0
   }
   const change = (next: Group) => {
+    sort(readOrder(next))
     filter(next)
     reset()
   }

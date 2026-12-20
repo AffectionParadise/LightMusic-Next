@@ -283,13 +283,16 @@ try {
   const episodeId = (await state()).podcasts.episodes[0].localId
   const metadata = panel.locator('.hub-entry p').first()
   assert.match(await metadata.textContent(), /00:18 · WAV/)
-  await button('下载').first().click()
+  const episode = panel.locator('.hub-entry').first()
+  const title = (await state()).podcasts.episodes[0].title
+  await episode.getByRole('button', { name: '下载到本地音乐 · ' + title, exact: true }).click()
+  const retryDownload = button('重试 · ' + title)
   for (let failure = 0; failure < 2; failure++) {
-    await button('重试').waitFor()
+    await retryDownload.waitFor()
     assert.ok(!(await state()).tracks[episodeId])
     assert.deepEqual(readdirSync(join(profile.path, 'podcasts')), [])
-    assert.equal(await button('重试').count(), 1)
-    await button('重试').click()
+    assert.equal(await retryDownload.count(), 1)
+    await retryDownload.click()
   }
   await button('播放').click()
   await waitForState(
@@ -425,6 +428,8 @@ try {
   await shot('transfer-small')
   await button('Close').click()
   await open('Podcasts', 'Main menu')
+  assert.equal(await button('Downloads').getAttribute('aria-pressed'), 'true', 'restores the last podcast tab after changing language')
+  await button('My shows').click()
   await button('山野电台').click()
   await panel.getByLabel('Find episodes').waitFor()
   await shot('episodes-small')
@@ -458,6 +463,8 @@ try {
   )
   await button('Close').click()
   await open('Home library', 'Main menu')
+  assert.equal(await button('Progress & bookmarks').getAttribute('aria-pressed'), 'true', 'restores the Home library tab')
+  await button('Jellyfin').click()
   await shot('home-zoom')
   assert.ok(
     await button('Connect').evaluate(

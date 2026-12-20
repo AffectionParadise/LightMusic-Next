@@ -1,3 +1,5 @@
+import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
+import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { iconHint } from '../../ui/Tooltip'
 import {
   useLayoutEffect,
@@ -209,13 +211,18 @@ export function QueueBoard({
     search = useRef<HTMLInputElement>(null),
     root = useRef<HTMLDivElement>(null)
   const [review, inspect] = useState<QueueContext['review']>(initial?.review)
-  const [tab, changeTab] = useState<Tab>(initial?.tab ?? (full ? 'all' : 'plan'))
+  const memoryKey = full ? 'queue.full' : 'queue.drawer'
+  const [tab, changeTab] = useState<Tab>(() => initial?.tab ??
+    choice<Tab>('tab', memoryKey, ['all', 'plan', 'played'], full ? 'all' : 'plan'))
+  useRecord('tab', memoryKey, tab, !review)
   const setTab = (id: Tab, kind?: QueueContext['review']) => {
     inspect(kind)
     changeTab(id)
   }
-  const [query, find] = useState(initial?.query ?? ''),
-    [filter, only] = useState(initial?.filter ?? false)
+  const [query, find] = useState(() => initial?.query ?? recall('text', memoryKey) ?? ''),
+    [filter, only] = useState(initial?.filter ?? (!!query && recall('filter', memoryKey) === '1'))
+  useRecord('text', memoryKey, query)
+  useRecord('filter', memoryKey, filter ? '1' : '')
   const [cursor, point] = useState(initial?.cursor ?? (tab === 'plan' && !video ? view?.upcoming[0] ?? current : current)),
     [chosen, select] = useState<string[]>(initial?.selected ?? [])
   const [menu, popup] = useState<{
@@ -435,6 +442,8 @@ export function QueueBoard({
     else if (keys.length) point(keys[Math.min(keys.length - 1, indexBefore.current)])
     else if (cursor) point('')
   }, [keys, cursor, tab, current, index, needle])
+  useBrowsePosition(list, !review && !needle && !locate && keys.length ? memoryKey + '.' + tab : '',
+    listRows(keys.length, (i) => keys[i], size))
   const firstQuery = useRef(true)
   useLayoutEffect(() => {
     if (firstQuery.current) {

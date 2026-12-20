@@ -1,3 +1,6 @@
+import { ManageMemory, StartupPage } from './Browsing'
+import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
+import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { iconHint } from '../../ui/Tooltip'
 import { Reveal } from '../../ui/Disclosure'
@@ -124,8 +127,9 @@ export function Options({
     const target = body.querySelector<HTMLElement>(origin.selector) ?? body.querySelector<HTMLElement>('.style-tools input')
     target?.focus({ preventScroll: true })
   }, [editing])
-  const [styleScope, styleTab] = useState(0),
-    [styleFilter, filterStyle] = useState('')
+  const [styleScope, styleTab] = useState(() => Number(choice('tab', 'styles.scope', ['0','1','2'], '0'))),
+    [styleFilter, filterStyle] = useText('styles.filter')
+  useRecord('tab', 'styles.scope', String(styleScope), kind === 'style')
   const styleRows = (
     styleScope === 0
       ? catalog.styles
@@ -185,7 +189,12 @@ export function Options({
   const sectionRequest = useRef<string | undefined>(
     id === 'guide-storage' ? 'legacyFolder' : id === 'guide-local' ? 'recursive' : undefined
   )
-  const [tab, changeTab] = useState<SettingsTab>(linkedTab)
+  const [tab, changeTab] = useState<SettingsTab>(() => {
+    const prior = recall('settings', 'settings.tab')
+    return kind === 'settings' && !id && prior && Object.hasOwn(settingsPages, prior) ? prior as SettingsTab : linkedTab
+  })
+  useRecord('settings', 'settings.tab', tab, kind === 'settings')
+  useBrowsePosition(dialog, kind === 'style' && !editing && !styleFilter ? 'styles.' + styleScope : '', undefined, '.body')
   const connections = useConnections(kind === 'settings' && tab === 'connections')
   const storage = useStorage(kind === 'settings' && tab === 'storage', p)
   const localStore = useLocalSettings(kind === 'settings' && tab === 'local', s, en)
@@ -1337,8 +1346,8 @@ export function Options({
                 ],
                 general: [
                   {
-                    title: cn('启动', 'Startup'),
-                    keywords: '启动界面 托盘 迷你 主窗口 记住曲库页面 启动 Startup',
+                    title: cn('启动与记忆', 'Startup & memory'),
+                    keywords: '启动界面 托盘 迷你 主窗口 记住曲库页面 启动 固定页面 上次浏览 默认首页 Startup memory fixed page',
                     body: (
                       <>
                         {segmented('startup', cn('启动界面', 'Start in'), [
@@ -1347,10 +1356,35 @@ export function Options({
                           ['mini', cn('迷你模式', 'Mini player')],
                           ['tray', cn('托盘', 'Tray')]
                         ])}
-                        {check(
-                          'rememberLibraryPage',
-                          cn('记住曲库页面和收藏分类', 'Remember library page and favorites tab')
-                        )}
+                        <StartupPage {...sharedParts} />
+                      </>
+                    )
+                  },
+                  {
+                    title: cn('浏览记忆', 'Browsing'),
+                    keywords: '恢复 分类 选项卡 栏目 位置 音源 排序 详情 命令面板 浏览记忆 restore tabs scroll source sorting details commands',
+                    body: (
+                      <>
+                        {check('rememberTabs', cn('记住各页面的选项卡', 'Remember tabs per page'))}
+                        {check('rememberSources', cn('记住各分类上次音源', 'Remember source per section'))}
+                        {check('rememberFilters', cn('记住分类和筛选条件', 'Remember categories and filters'))}
+                        {check('rememberSort', cn('记住列表排序', 'Remember sorting'))}
+                        {check('rememberScroll', cn('记住浏览位置', 'Remember scroll position'))}
+                        {check('rememberDetails', cn('恢复上次打开的详情', 'Restore the last detail view'))}
+                        {check('rememberSettings', cn('记住设置分类和位置', 'Remember settings page and position'))}
+                        {check('rememberCommandGroup', cn('记住命令面板分类', 'Remember command category'))}
+                      </>
+                    )
+                  },
+                  {
+                    title: cn('记忆与隐私', 'Memory & privacy'),
+                    keywords: '搜索关键词 文字筛选 私密播放 清除浏览记忆 search drafts private clear memory',
+                    body: (
+                      <>
+                        {check('rememberSearchText', cn('恢复搜索关键词', 'Restore search drafts'), !p.searchLimit)}
+                        {check('rememberFilterText', cn('恢复页内筛选文字', 'Restore text filters'))}
+                        {check('privateBrowsing', cn('私密播放时暂停浏览记忆', 'Pause memory during private playback'))}
+                        <ManageMemory en={en} />
                       </>
                     )
                   },

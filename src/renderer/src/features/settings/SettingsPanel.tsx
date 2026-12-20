@@ -1,3 +1,4 @@
+import { recall, remember } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Import as ActionImport, Type as ActionType, PanelsTopLeft as ActionPanelsTopLeft, Captions as ActionCaptions } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
@@ -241,7 +242,12 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
     const linked = pref && scroller
       ? Array.from(scroller.children).findIndex((section) => section.querySelector('[data-pref="' + CSS.escape(pref) + '"]'))
       : -1
-    jump(target?.index ?? Math.max(0, linked), target?.word, false)
+    const y = Number(recall('settings', 'settings.' + tab))
+    if (scroller && linked < 0 && !target?.word && !target?.index && y > 0 && Number.isFinite(y)) {
+      scroller.scrollTop = y
+      const top = scroller.getBoundingClientRect().top + 18
+      mark(Math.max(0, Array.from(scroller.children).filter((child) => child.getBoundingClientRect().top <= top).length - 1))
+    } else jump(target?.index ?? Math.max(0, linked), target?.word, false)
     nav.current?.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' })
     return () => observer.disconnect()
   }, [tab, searching])
@@ -407,6 +413,7 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
               key={tab}
               ref={page}
               onScroll={(e) => {
+                remember('settings', 'settings.' + tab, String(e.currentTarget.scrollTop))
                 const el = e.currentTarget
                 const top = el.getBoundingClientRect().top + 18
                 let n = 0

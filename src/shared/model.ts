@@ -305,10 +305,22 @@ export const defaults = {
   volumeMode: 'last',
   fixedVolume: 0.9,
   rememberWindow: true,
-  rememberLibraryPage: false,
+  rememberLibraryPage: true,
+  fixedPage: '',
+  fixedSource: '',
+  fixedSection: '',
+  rememberTabs: true,
+  rememberFilters: true,
+  rememberScroll: true,
+  rememberDetails: false,
+  rememberSettings: true,
+  rememberCommandGroup: false,
+  rememberSearchText: false,
+  rememberFilterText: false,
+  privateBrowsing: true,
   showMotto: false,
   rememberSort: true,
-  rememberSources: false,
+  rememberSources: true,
   defaultSource: 'ALL',
   hotSearch: true,
   shortcutsOn: true,
@@ -493,6 +505,7 @@ export type Command =
   | import('../core/queueEdits').QueueCommand
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
   | { type: 'storageReport' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
+  | { type: 'clearBrowsing'; scope: 'all' | 'navigation' | 'sources' | 'favorites' }
   | { type:'libraryPage'; navigation: import('../core/libraryPage').LibraryPage }
   | { type:'motto' }
   | { type: 'saveImage'; src: string }

@@ -1,3 +1,7 @@
+import { listRows, useBrowsePosition } from '../../ui/useBrowsePosition'
+import { favoritePages } from '../../../../core/libraryPage'
+import { launchPage, listMemoryKey, viewId } from '../../../../core/browseMemory'
+import { choice, recall, remember, useRecord, useText } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
@@ -106,25 +110,39 @@ export function Library({
   pageRequest?: LibraryRequest
   creditRequest?: Omit<CatalogueRequest, 'id'>
 }) {
-  const start=useRef(s.prefs.rememberLibraryPage?s.navigation:undefined).current
+  const [start] = useState(() => launchPage(s))
   const [section,rememberSection]=useState(start?.section)
+  const fixedStart = useRef(!s.prefs.rememberLibraryPage && !!s.prefs.fixedPage)
   const [editing, edit] = useState<Track[]>([])
   const initialSource = (s.prefs.rememberSources && s.sourceMemory.music) || s.prefs.defaultSource
-  const [kind, setKind] = useState(start?.page==='find-user' ? 'user' : sourceMode(initialSource)),
+  const [kind, setKind] = useState(() => {
+    if (start.page === 'find-user') return 'user'
+    const saved = choice<string>('tab', 'search.kind', [
+      'music','programSearch','artist','album','playlist','lyricSearch','mv','radio','user',
+      'playlistId','rankId','albumId','artistId','radioId','userId'
+    ], sourceMode(initialSource))
+    return searchSources(saved).some((id) => id !== 'ALL') ? saved : sourceMode(initialSource)
+  }),
     [catalogue, setCatalogue] = useState<CatalogueRequest>(),
     [creditPage, showCredit] = useState<CatalogueRequest>(),
-    [catalogSource, pickCatalog] = useState(initialSource),
+    [catalogSource, pickCatalog] = useState(() => {
+      const sites = searchSources(kind)
+      const selected = (s.prefs.rememberSources && s.sourceMemory[kind]) || initialSource
+      return sites.includes(selected) ? selected : sites[0] ?? 'ALL'
+    }),
     [comments, setComments] = useState<Track>()
   const [reportFromHistory, setReportFromHistory] = useState(false)
   const [page, go] = useState(start?.page==='find-user'?'search':start?.page||'local'),
     [favoriteTab, setFavoriteTab] = useState<FavoriteKind>(start?.favorite||'song'),
-    [filter, find] = useState(''),
-    [q, query] = useState(''),
+    [filter, find] = useState(() => recall('text', listMemoryKey(start.page)) ?? ''),
+    [q, query] = useText('search.draft', 'search'),
     [source, pick] = useState(sourceMode(initialSource) === 'music' ? initialSource : 'ALL'),
     [num, setPage] = useState(1),
     [hasMore, setMore] = useState(false)
   const [retrying, setRetrying] = useState(false)
-  const [originalOrder,keepOrder]=useState(false)
+  const [originalOrder,keepOrder]=useState(() => recall('sort', 'search.order') === 'source')
+  useRecord('tab', 'search.kind', kind, page === 'search')
+  useRecord('sort', 'search.order', originalOrder ? 'source' : '')
   const [report,summary]=useState<SearchPage>()
   const submitted=useRef('')
   const keywordMode = useRef<{ kind: string; source: string; draft: string } | null>(null)
@@ -151,6 +169,8 @@ export function Library({
     [chosen, choose] = useState<number[]>([]),
     [menu, context] = useState<{ x: number; y: number; i: number } | null>(null)
   const discovering = page === 'discover' || page.startsWith('discover:')
+  useRecord('tab', 'favorites.tab', favoriteTab, page === 'liked' && !filter)
+  useRecord('text', listMemoryKey(page), filter, page === 'liked' || s.lists.some((l) => l.id === page))
   const selectedPage = page === 'search' && kind === 'user' && s.prefs.userTabEnabled ? 'find-user' : page
   useEffect(() => {
     if (s.prefs.rememberLibraryPage)
@@ -158,11 +178,11 @@ export function Library({
         type: 'libraryPage',
         navigation: {
           page: selectedPage,
-          favorite: favoriteTab,
-          section: discovering ? section : undefined
+          favorite: s.prefs.rememberTabs ? favoriteTab : 'song',
+          section: discovering && s.prefs.rememberTabs ? section : undefined
         }
       })
-  }, [selectedPage, favoriteTab, section, s.prefs.rememberLibraryPage])
+  }, [selectedPage, favoriteTab, section, s.prefs.rememberLibraryPage, s.prefs.rememberTabs])
   const sidebar = useSlidingSelection(selectedPage)
   const scroll = useRef<HTMLDivElement>(null),
     newSearch = useRef(false),
@@ -206,22 +226,48 @@ export function Library({
     for (const t of s.favorites) add(t.kind)
     return counts
   }, [liked, s.favorites, s.tracks])
+  // Keep the main process sort in sync so "Save current order" always
+  // operates on the same order the user sees.
+  const orderKey = list && page !== 'liked' ? listMemoryKey(page) : ''
+  const priorOrder = useRef<string | undefined>(undefined)
+  const defaultOrder = useRef(p.sort + (p.desc ? '/desc' : '/asc'))
+  useLayoutEffect(() => {
+    const changed = priorOrder.current !== orderKey
+    priorOrder.current = orderKey
+    if (!orderKey || !p.rememberSort) return
+    if (changed) {
+      const savedOrder = recall('sort', orderKey) ?? defaultOrder.current
+      if (savedOrder) {
+        const [field, direction] = savedOrder.split('/')
+        const sort = sorts.find(([id]) => id === field)?.[0] ?? ''
+        const desc = direction === 'desc'
+        if (sort !== p.sort || desc !== p.desc) {
+          set({ sort, desc })
+          return
+        }
+      }
+    }
+    remember('sort', orderKey, p.sort + (p.desc ? '/desc' : '/asc'))
+  }, [orderKey, p.sort, p.desc, p.rememberSort])
   const saved = page === 'liked' && favoriteTab !== 'song'
   function change(id: string) {
     if (id !== page) setReportFromHistory(page === 'history' && id === 'annual')
     showCredit(undefined)
     if (id === 'liked' && page !== id)
-      setFavoriteTab(favoriteTabs.find(([k]) => favoriteCounts.has(k))?.[0] || 'song')
+      setFavoriteTab(favoritePages.find((id) => id === recall('tab', 'favorites.tab')) ?? favoriteTabs.find(([k]) => favoriteCounts.has(k))?.[0] ?? 'song')
     if (page !== id && kind === 'music') {
       returnTo.current = null
       setCatalogue(undefined)
     }
-    if(id!==page)rememberSection(undefined)
+    if(id!==page) {
+      fixedStart.current = false
+      rememberSection(undefined)
+    }
     go(id)
     choose([])
-    find('')
+    find(id === page ? '' : recall('text', listMemoryKey(id)) ?? '')
     context(null)
-    scroll.current?.scrollTo(0, 0)
+    if (id === page) scroll.current?.scrollTo(0, 0)
   }
   // Commit the destination before focusing. The list filter and the online
   // search box share a ref and the previous input may still be mounted.
@@ -307,6 +353,8 @@ export function Library({
     estimateSize: () => trackHeight(p.compact),
     overscan: 8
   })
+  useBrowsePosition(scroll, (list && !saved && !online || page === 'history') && tracks.length
+    ? listMemoryKey(page) + '.' + viewId(filter) : '', listRows(tracks.length, (i) => tracks[i].t.id, trackHeight(p.compact)))
   useEffect(() => {
     v.measure()
   }, [p.compact, v])
@@ -439,7 +487,10 @@ export function Library({
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [tracks, chosen, menu, page, saved, showingDetail, creditPage, online, catalogSearch, report, message])
+  const searchDefaults = useRef([p.defaultSource, p.rememberSources])
   useEffect(() => {
+    if (searchDefaults.current[0] === p.defaultSource && searchDefaults.current[1] === p.rememberSources) return
+    searchDefaults.current = [p.defaultSource, p.rememberSources]
     const nextKind = sourceMode(initialSource)
     const typed = nextKind !== 'music'
     if (!typed) pick(initialSource)
@@ -905,6 +956,8 @@ export function Library({
         ) : discovering ? (
           <Discover
             key={page}
+            memoryScope={page}
+            initialSource={fixedStart.current ? p.fixedSource : undefined}
             initialSection={section||page.split(':')[1]}
             onSection={rememberSection}
             open={open}

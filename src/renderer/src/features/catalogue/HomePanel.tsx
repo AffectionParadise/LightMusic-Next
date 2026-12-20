@@ -1,4 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { choice, recall, useRecord } from '../../ui/browseMemory'
+import { useBrowsePosition } from '../../ui/useBrowsePosition'
+import { viewId } from '../../../../core/browseMemory'
 import {
   ArrowRight,
   BookMarked,
@@ -39,8 +42,17 @@ const remoteActions = {
 export function HomePanel({ s, en, open, send }: Shared) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const h = s.home
-  const [tab, choose] = useState(0)
-  const [query, search] = useState(h?.query || '')
+  const [tab, choose] = useState(() => Number(choice('tab', 'home.tab', ['0','1','2'], '0')))
+  const host = viewId(h?.host || '')
+  const currentDraft = () => ({ host, text: h?.query || (h?.host ? recall('search', 'home.' + host) : '') || '' })
+  const [draft, setDraft] = useState(currentDraft)
+  if (draft.host !== host) setDraft(currentDraft())
+  const query = draft.text
+  const search = (text: string) => setDraft({ host, text })
+  const tracks = useRef<HTMLDivElement>(null)
+  useRecord('tab', 'home.tab', String(tab))
+  useRecord('search', 'home.' + host, query, !!h?.host)
+  useBrowsePosition(tracks, tab === 0 && h?.items.length ? 'home.' + host + '.' + viewId(h.query) : '')
   const task = useMediaTask(en, h?.busy)
   if (!h) return null
   const act = (
@@ -247,7 +259,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               {cn('仅限允许下载的音频，单个文件最大 512 MiB', 'Permitted audio only, up to 512 MiB each')}
             </span>
           </div>
-          <div className="hub-tracks tool-body scroll" key={JSON.stringify([h.host, h.query])}>
+          <div ref={tracks} className="hub-tracks tool-body scroll" key={JSON.stringify([h.host, h.query])}>
             {!h.items.length && (
               <MediaEmpty icon={SearchX} title={cn('没有找到音频', 'No audio found')}>
                 {h.query && (

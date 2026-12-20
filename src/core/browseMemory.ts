@@ -1,0 +1,78 @@
+import type { Prefs, State } from '../shared/model'
+import { libraryPage, type LibraryPage } from './libraryPage'
+import { sourceSectionOwner } from '../shared/sourceSections'
+
+export const memorySwitches = {
+  tab: 'rememberTabs', source: 'rememberSources', filter: 'rememberFilters', sort: 'rememberSort',
+  scroll: 'rememberScroll', detail: 'rememberDetails', settings: 'rememberSettings',
+  command: 'rememberCommandGroup', search: 'rememberSearchText', text: 'rememberFilterText'
+} as const
+export type MemoryKind = keyof typeof memorySwitches
+export type MemoryRow = { kind: MemoryKind; key: string; value: string; at: number }
+const retention = 90 * 86400000
+export const maxEntries = 360
+
+export function readMemory(raw: string | null, now = Date.now()) {
+  const rows = new Map<string, MemoryRow>()
+  if (!raw || raw.length > 750000) return rows
+  try {
+    const data: unknown = JSON.parse(raw)
+    if (!Array.isArray(data)) return rows
+    for (const row of data.slice(-maxEntries)) {
+      if (!row || typeof row.kind !== 'string' || !Object.hasOwn(memorySwitches, row.kind) ||
+        typeof row.key !== 'string' || !row.key || row.key.length > 220 ||
+        typeof row.value !== 'string' || row.value.length > 1024 ||
+        !Number.isSafeInteger(row.at) || row.at <= now - retention || row.at > now + 60000) continue
+      const { key, kind, value, at } = row
+      rows.set(kind + ':' + key, { kind, key, value, at })
+    }
+  } catch { /* Invalid storage never blocks launch. */ }
+  return rows
+}
+
+// The history module may pause only this session or all sessions.
+export function browsePaused(s: {
+  prefs: Pick<Prefs, 'privateBrowsing'> & { historyPrivate?: boolean }
+  privateSession?: boolean
+}) {
+  return s.prefs.privateBrowsing && !!(s.privateSession || s.prefs.historyPrivate)
+}
+
+export function listMemoryKey(page: string) {
+  return page === 'local' ? 'local.list' : page === 'liked' ? 'favorites.list' : 'list.' + viewId(page)
+}
+
+const visibility: Partial<Record<string, keyof Prefs>> = {
+  annual: 'annualTabEnabled', discover: 'recommendTabEnabled', 'discover:rank': 'rankTabEnabled',
+  'discover:hot': 'playlistTabEnabled', 'discover:newAlbum': 'albumTabEnabled',
+  'discover:singers': 'artistTabEnabled', 'discover:hotRadio': 'radioTabEnabled',
+  'discover:mvTop': 'mvTabEnabled', 'find-user': 'userTabEnabled'
+}
+export function visiblePage(page: string, p: Prefs) {
+  const flag = Object.hasOwn(visibility, page) ? visibility[page] : undefined
+  return !flag || !!p[flag]
+}
+
+export function launchPage(s: Pick<State, 'navigation' | 'lists' | 'prefs'>): LibraryPage {
+  const p = s.prefs
+  const previous = p.rememberLibraryPage
+  const saved = libraryPage(previous ? s.navigation : {
+    page: p.fixedPage, section: p.fixedSection, favorite: p.fixedSection
+  }, s.lists)
+  if (!saved || !visiblePage(saved.page, p)) return { page: 'local', favorite: 'song' }
+  if (previous && !p.rememberTabs) return { page: saved.page, favorite: 'song' }
+  const owner = saved.section && sourceSectionOwner(saved.section)
+  if (saved.page !== 'discover' && !saved.page.startsWith('discover:') ||
+      owner && (previous ? !p.rememberSources : owner !== p.fixedSource)) saved.section = undefined
+  return saved
+}
+
+// Keep paths and long resource identifiers out of storage keys.
+export function viewId(name: string) {
+  let a = 2166136261, b = 5381
+  for (let i = 0; i < name.length; i++) {
+    a = Math.imul(a ^ name.charCodeAt(i), 16777619)
+    b = Math.imul(b, 33) ^ name.charCodeAt(i)
+  }
+  return (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36)
+}

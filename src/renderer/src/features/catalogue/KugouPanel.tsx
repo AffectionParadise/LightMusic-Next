@@ -1,3 +1,4 @@
+import { recall, useRecord } from '../../ui/browseMemory'
 import { useState } from 'react'
 import type { KugouDetails } from '../../../../shared/kugou'
 import { FilterField } from './FilterField'
@@ -22,6 +23,9 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   const scores = kind === 'kgSheetsId'
   const albums = kind === 'artistAlbumsId' || kind === 'kgAlbumsId'
   const chart = kind === 'rankId' || kind === 'kgChartsId'
+  useRecord('filter', 'online.KG.instruments', term, scores && /^(rank|rec)_[1-4]_\d+$/.test(term))
+  useRecord('filter', 'online.KG.category', term, books && kind === 'kgBooksId' && /^\d+$/.test(term))
+  useRecord('filter', 'online.KG.rank', term, books && kind === 'kgBooksId' && term.startsWith('rank_'))
   if (!books && !artist && !albums && !videos && !scores && !chart && !data) return null
   const tags = data?.tags
   const ranks = data?.bookRanks ?? []
@@ -57,7 +61,11 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
             ['3', cn('钢琴教材', 'Piano courses')],
             ['4', cn('古典钢琴', 'Classical piano')]
           ]}
-          onChange={(id) => score(id === 'instruments' ? 'rank_1_0' : 'pick_' + id + '_0')}
+          onChange={(id) => {
+            const prior = recall('filter', 'online.KG.instruments') ?? ''
+            const instrument = /^(rank|rec)_[1-4]_\d+$/.test(prior) ? prior : 'rank_1_0'
+            score(id === 'instruments' ? instrument : 'pick_' + id + '_0')
+          }}
         />
       )}
       {scores && mode === 'pick' && !!data?.collections?.length && (
@@ -158,8 +166,9 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
             ['rank', cn('听书榜单', 'Book charts')]
           ]}
           onChange={(id, label) => {
-            const rank = id === 'rank' && ranks[0]
-            open('kgBooksId', rank ? rank.id : id === 'category' ? '906' : id, rank ? rank.name : label)
+            const rank = id === 'rank' && (ranks.find((r) => r.id === recall('filter', 'online.KG.rank')) ?? ranks[0])
+            const category = tags?.find((t) => t.id === recall('filter', 'online.KG.category'))?.id ?? '906'
+            open('kgBooksId', rank ? rank.id : id === 'category' ? category : id, rank ? rank.name : label)
           }}
         />
       )}

@@ -1,3 +1,7 @@
+import { sectionNames } from './sectionNames'
+import { useBrowsePosition } from '../../ui/useBrowsePosition'
+import { recall, remember as saveView, useRecord } from '../../ui/browseMemory'
+import { viewId } from '../../../../core/browseMemory'
 import { Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from './LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
@@ -11,7 +15,7 @@ import { Gallery, AvatarViewer, type Avatar } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
 import { XmPanel } from './XmPanel'
-import { compareSections, sectionTerm, sourceSectionOwner, sourceSections } from '../../../../shared/sourceSections'
+import { compareSections, sectionTerm, sourceSectionOwner } from '../../../../shared/sourceSections'
 import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
@@ -121,6 +125,8 @@ type Result = {
 type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
   onSection?: (id?: string) => void
   initialSection?: string
+  initialSource?: string
+  memoryScope?: string
   playingPage: () => void
   request?: CatalogueRequest
   saved?: { kind: Entity['kind'] | 'mv'; filter: string; find: (value: string) => void }
@@ -129,19 +135,25 @@ type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
 export function Discover(props: DiscoverProps) {
   const [source, switchTo] = useState(() => {
     if (props.request?.source) return props.request.source
-    const previous = (props.s.prefs.rememberSources && props.s.sourceMemory.discover) || 'NC'
+    const preferred = props.initialSource || (props.memoryScope && recall('source', 'online.' + props.memoryScope))
+    const previous = (preferred && (preferred === 'ALL' || sourceManifest(preferred)) && preferred) ||
+      (props.s.prefs.rememberSources && props.s.sourceMemory.discover) || 'NC'
     const owner = props.initialSection && sourceSectionOwner(props.initialSection)
     if (owner && props.initialSection && supports(owner, props.initialSection)) return owner
     if (props.initialSection && !supports(previous, props.initialSection))
       return sourcesFor(props.initialSection)[0] || 'ALL'
     return previous === 'ALL' || sourceManifest(previous) ? previous : installedSources[0] || 'ALL'
   })
+  const switched = useRef(false)
   function changeSource(id: string) {
+    switched.current = true
+    if (props.memoryScope) saveView('source', 'online.' + props.memoryScope, id)
     if (props.s.prefs.rememberSources) props.send({ type: 'rememberSource', id: 'discover', name: id })
     if (props.initialSection && sourceSectionOwner(props.initialSection)) props.onSection?.()
     switchTo(id)
   }
-  return <Station key={source} {...props} source={source} changeSource={changeSource} />
+  return <Station key={source} {...props} source={source} changeSource={changeSource}
+    initialSection={switched.current ? props.memoryScope?.split(':')[1] : props.initialSection} />
 }
 
 // Source-specific filters are children of the same artist page. Only the
@@ -213,28 +225,10 @@ function Station({
   back,
   playingPage,
   open,
-  initialSection, onSection
+  initialSection, onSection, memoryScope
 }: DiscoverProps & { source: string; changeSource: (id: string) => void }) {
   const cn = (a: string, b: string) => (en ? b : a)
-  const kinds: Record<string, string> = {
-    rank: cn('榜单', 'Charts'),
-    hotSongs: cn('热门歌曲', 'Popular tracks'),
-    new: cn('新歌', 'New songs'),
-    hot: cn('精选歌单', 'Playlists'),
-    newAlbum: cn('新碟', 'Albums'),
-    singers: cn('热门歌手', 'Artists'),
-    recommended: cn('推荐歌单', 'For you'),
-    allPlaylists: cn('全部歌单', 'All playlists'),
-    latestPlaylists: cn('最新歌单', 'Latest playlists'),
-    rising: cn('飙升', 'Rising'),
-    hotRadio: source === 'DB' ? cn('电影与游戏', 'Movies & games') : cn('热门电台', 'Radio'),
-    newRadio: cn('新晋电台', 'New radio'),
-    program: cn('节目', 'Programs'),
-    mvTop: cn('新 MV', 'New videos'),
-    tags: cn('分类', 'Categories'),
-    ...Object.fromEntries(sourceSections(source).map(({ kind, zh, en: english }) => [kind, en ? english : zh])),
-    saved: cn('已收藏', 'Saved')
-  }
+  const kinds = sectionNames(source, en)
   const available = Object.entries(kinds).filter(([key]) => supports(source, key)).sort(compareSections)
   const [filterOpen, toggleFilter] = useState(false)
   const [comments, setComments] = useState<CommentTarget>()
@@ -258,7 +252,16 @@ function Station({
     if (counts.size >= 96) counts.delete(counts.keys().next().value!)
     counts.set(key, count)
   }, [])
-  const startSection = available.find(([key]) => key === initialSection)?.[0] ?? available[0][0]
+  const scope = 'online.' + (memoryScope ?? 'other') + '.' + source
+  const [startSection] = useState(() => {
+    const preferred = initialSection ?? (memoryScope && recall('tab', scope))
+    return available.find(([key]) => key === preferred)?.[0] ?? available[0][0]
+  })
+  function rootTerm(id: string) {
+    const value = memoryScope && recall('filter', scope + '.' + id)
+    if (value && value.length <= 160 && !/[\\/?#@]|:\/\//.test(value)) return value
+    return sectionTerm(source, id)
+  }
   const tab = useRef(saved ? 'saved' : startSection)
   const episodePicker = useRef<HTMLSelectElement>(null)
   function position(result: Result): Result {
@@ -299,9 +302,11 @@ function Station({
       })
   }
   function choose(id: string) {
+    resumeDetail.current = undefined
+    if (memoryScope) saveView('tab', scope, id)
     onSection?.(id)
     if (id === tab.current && !history.current.length && result?.kind === id) {
-      void load(id, sourceSectionOwner(id) ? result.term : '')
+      void load(id, result.term)
       return
     }
     remember()
@@ -312,7 +317,7 @@ function Station({
       show(undefined)
       filterBy('')
       toggleFilter(false)
-      void load(id)
+      void load(id, rootTerm(id))
       return
     }
     token.current++
@@ -326,11 +331,41 @@ function Station({
   const [result, show] = useState<Result>(),
     [msg, error] = useState(''),
     [fetching, wait] = useState(false)
-  const loading = fetching || result?.loadingKey != null
   const history = useRef<Result[]>([]),
     token = useRef(0),
     view = useRef<HTMLDivElement>(null)
+  const loading = fetching || result?.loadingKey != null
+  const rootView = !!memoryScope && !history.current.length && result?.kind === tab.current && !result?.pendingView
+  const sectionKey = scope + '.' + tab.current
+  useRecord('filter', sectionKey, result?.term ?? '', rootView && !msg)
+  useRecord('text', sectionKey, filter, rootView && !msg)
+  const resumeDetail = useRef(!!memoryScope && s.prefs.rememberDetails ? recall('detail', sectionKey) : undefined)
+  useLayoutEffect(() => {
+    if (!memoryScope || !result || result.pendingView || msg) return
+    const target = resumeDetail.current
+    resumeDetail.current = undefined
+    if (target && rootView && tab.current === startSection) {
+      const item = result.items.find((entry) => viewId(entityKey(entry)) === target)
+      if (item && ['album','artist','playlist','radio','rank'].includes(item.kind) &&
+          supports(item.source || source, item.kind + 'Id')) {
+        void load(item.kind + 'Id', item.id, 1, item.name, true, item.source || source)
+        return
+      }
+    }
+    if (rootView) saveView('detail', sectionKey, '')
+    else if (history.current.length === 1) {
+      const item = history.current[0].items.find((entry) =>
+        currentEntity(result, entry.source || source, entry.kind, entry.id))
+      if (item) saveView('detail', sectionKey, viewId(entityKey(item)))
+    }
+  }, [result, msg])
   const captureCover = useEntityMotion(view, result, useMotion(s.prefs).collections)
+  const scrollKey = result && !result.pendingView && (result.items.length || result.songs.length)
+    ? rootView ? sectionKey + '.' + viewId(result.term + '\n' + filter)
+      : result.kind === 'saved' ? 'favorites.' + saved?.kind
+      : !request && memoryScope ? sectionKey + '.detail.' + viewId(result.kind + ':' + result.term) : ''
+    : ''
+  useBrowsePosition(view, scrollKey)
   const matches = (text: string) => text.toLowerCase().includes(filter.toLowerCase())
   const liked = s.lists.find((l) => l.id === 'liked')
   const savedVideos =
@@ -728,7 +763,12 @@ function Station({
       }
       if (kind !== 'saved') for (const item of items) detailCounts.current.delete(entityKey(item))
       if (album) rememberCount(album)
-      if(!previewed)filterBy('')
+      if (!previewed) {
+        const text = memoryScope && kind === tab.current && !history.current.length
+          ? recall('text', scope + '.' + kind) ?? '' : ''
+        filterBy(text)
+        toggleFilter(!!text)
+      }
       const next:Result={
         ended:data?.ended, responded:data?.responded, issues:data?.issues, originalOrder,
         items,
@@ -857,7 +897,10 @@ function Station({
         '',
         request.author
       )
-    else void load(startSection)
+    else {
+      onSection?.(startSection)
+      void load(startSection, rootTerm(startSection))
+    }
     return () => {
       token.current++
       if (request && isLookup(request.kind) && !request.fromPlayer && !request.name)

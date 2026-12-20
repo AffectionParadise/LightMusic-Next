@@ -149,6 +149,9 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'windowSize' && value !== 'default' && !windowPresets.includes(value)) continue
     if (k === 'uiFont' && value !== 'system' && !fontFamily(value)) continue
     if (k === 'lyricFont' && value !== 'inherit' && value !== 'system' && !fontFamily(value)) continue
+    if ((k === 'fixedPage' || k === 'fixedSection') &&
+      (typeof value !== 'string' || value.length > 160 || /[\x00-\x1f]/.test(value))) continue
+    if (k === 'fixedSource' && value !== '' && (typeof value !== 'string' || !sourceManifest(value))) continue
     if (k === 'startup' && !['restore', 'main', 'mini', 'tray'].includes(value)) continue
     if (k === 'volumeMode' && !['last', 'fixed', 'muted'].includes(value)) continue
     if (k === 'doubleClick' && !['source', 'replace', 'next', 'append'].includes(value)) continue

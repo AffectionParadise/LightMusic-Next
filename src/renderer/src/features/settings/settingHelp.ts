@@ -502,9 +502,21 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '选择歌曲搜索的起始音源。喜马拉雅和猫耳会直接进入节目搜索。开启音源记忆后，优先使用上次的选择。',
     'Choose the starting source for songs. Ximalaya and MissEvan open Shows. Remembered sources take priority.'
   ],
+  fixedPage: ['选择每次启动时打开的页面。歌单已删除或页面已隐藏时回到本地音乐。', 'Open this page at startup. Hidden or removed pages fall back to Local music.'],
+  fixedSource: ['固定推荐页的起始音源，其他音源保留各自的浏览状态。', 'Start Discover on this source. Other sources keep their own browsing state.'],
+  fixedSection: ['优先打开指定栏目。栏目不可用时打开该音源支持的第一个栏目。', 'Open the selected section or the first section supported by the source.'],
+  rememberTabs: ['分别记住本地音乐、收藏、历史、下载、队列和在线页面的分类。', 'Restore the last tab separately for each library page and source.'],
+  rememberFilters: ['恢复乐器、风格、时间范围等选项。文字筛选单独设置。', 'Restore selections like instrument, genre and date range. Text filters are controlled separately.'],
+  rememberScroll: ['保存列表中的浏览位置，内容变化时优先定位原来的项目。', 'Return to the same item in supported lists, even after items move.'],
+  rememberDetails: ['恢复本地分组、上次订阅和仍在当前栏目中的详情。打开在线内容会重新请求数据。', 'Reopen local groups, the last subscription and details still listed in Discover. Online pages reload.'],
+  rememberSettings: ['再次打开设置时回到上次浏览的分类和位置。直接跳转的设置优先。', 'Reopen the previous settings section and position. Direct links take precedence.'],
+  rememberCommandGroup: ['再次打开命令面板时选择上次的分类。不会保存参数。', 'Restore the command category without saving arguments.'],
+  rememberSearchText: ['仅在本机保存关键词，不会自动提交搜索。搜索记录上限为零时不保存。', 'Store search drafts locally without submitting. Disabled when search history is set to zero.'],
+  rememberFilterText: ['恢复列表的文字筛选。若列表为空，可清除筛选查看全部。', 'Restore text filters. Clear the filter to see all items again.'],
+  privateBrowsing: ['私密播放时暂停保存浏览位置、分类、搜索草稿和音源。', 'Pause saving positions, tabs, drafts and sources during private playback.'],
   rememberLibraryPage: [
-    '恢复上次的歌单、收藏分类或在线栏目。在线栏目会重新请求内容，不保存搜索框中的文本。',
-    'Reopen the last playlist, favorites tab or online section. Online pages reload without saving the search box text.'
+    '恢复上次的歌单、收藏分类或在线栏目。在线栏目会重新请求内容。搜索框文字由隐私选项单独控制。',
+    'Reopen the last playlist, favorites tab or online section. Online pages reload. Search drafts have a separate privacy control.'
   ],
   showMotto: [
     '在有文字的侧栏展示一言，打开和刷新时会连接 v1.hitokoto.cn。选中格言后可用快捷键复制。关闭后不再请求。',

@@ -211,6 +211,9 @@ export class Library {
         s.styleStars = styleIds(save.styleStars)
         s.styleRecent = styleIds(save.styleRecent).slice(0, 4)
         this.queueSave = save.queueSave
+        // Profiles predating page memory opened the local library.
+        if (typeof save.prefs?.rememberSources !== 'boolean') s.prefs.rememberSources = false
+        if (typeof save.prefs?.rememberLibraryPage !== 'boolean') s.prefs.rememberLibraryPage = false
         restorePreferences(s.prefs, save.prefs)
         this.deviceEffects.load(save.deviceEffects)
         s.deviceEffects = this.deviceEffects.view()

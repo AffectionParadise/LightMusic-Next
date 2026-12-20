@@ -1,6 +1,9 @@
+import { choice, recall, remember, useRecord, useText } from '../../ui/browseMemory'
+import { useBrowsePosition } from '../../ui/useBrowsePosition'
+import { viewId } from '../../../../core/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { iconHint } from '../../ui/Tooltip'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDownUp,
   AudioLines,
@@ -40,12 +43,32 @@ function Cover({ id }: { id: string }) {
 export function PodcastPanel({ en, s, open, send }: Shared) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const view = s.podcasts
-  const [tab, choose] = useState(view?.feeds.length ? 0 : 1)
+  const [tab, choose] = useState(() => Number(choice('tab', 'podcasts.tab', ['0','1','2'], view?.feeds.length ? '0' : '1')))
+  useRecord('tab', 'podcasts.tab', String(tab))
   const [address, edit] = useState('')
-  const [filter, setFilter] = useState('')
-  const [query, search] = useState('')
-  const [reverse, setReverse] = useState(false)
+  const [filter, setFilter] = useText('podcasts.filter')
+  const feedKey = 'podcasts.' + viewId(view?.selected || '')
+  const [query, search] = useState(() => recall('text', feedKey) ?? '')
+  const [reverse, setReverse] = useState(() => recall('sort', feedKey) === 'reverse')
+  const previousFeed = useRef(feedKey)
+  useLayoutEffect(() => {
+    if (previousFeed.current === feedKey) return
+    previousFeed.current = feedKey
+    search(recall('text', feedKey) ?? '')
+    setReverse(recall('sort', feedKey) === 'reverse')
+  }, [feedKey])
+  useRecord('detail', 'podcasts.selected', view?.selected ? viewId(view.selected) : '', !!view?.selected)
   const task = useMediaTask(en, view?.busy)
+  const browser = useRef<HTMLDivElement>(null)
+  useBrowsePosition(browser, tab === 0 && view?.episodes.length ? feedKey + '.' + viewId(query) : '', undefined, '.hub-tracks')
+  const resume = useRef(recall('detail', 'podcasts.selected'))
+  useLayoutEffect(() => {
+    if (!view || view.busy || tab !== 0 || !resume.current) return
+    const feed = view.feeds.find((f) => viewId(f.id) === resume.current)
+    resume.current = undefined
+    if (feed && !view.selected && s.prefs.rememberDetails)
+      void task.run({ type: 'podcast', action: 'open', id: feed.id }, cn('正在刷新单集…', 'Refreshing episodes…'))
+  }, [view, tab])
   const dates = useMemo(
     () => new Intl.DateTimeFormat(en ? 'en-US' : 'zh-CN', { dateStyle: 'medium' }),
     [en]
@@ -77,10 +100,6 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
           edit('')
           setFilter('')
           choose(0)
-        }
-        if (add || id !== selected?.id) {
-          search('')
-          setReverse(false)
         }
       }
     )
@@ -240,7 +259,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
             </div>
           </div>
           {selected ? (
-            <div className="hub-browser">
+            <div className="hub-browser" ref={browser}>
               <div className="hub-bar">
                 <Cover id={selected.id} />
                 <div className="hub-copy">
@@ -255,8 +274,8 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                 </button>
               </div>
               <div className="hub-bar">
-                <MediaSearch en={en} label={cn('查找单集', 'Find episodes')} value={query} edit={search} />
-                <button className="hub-action" aria-pressed={reverse} onClick={() => setReverse(!reverse)}>
+                <MediaSearch en={en} label={cn('查找单集', 'Find episodes')} value={query} edit={(value) => { search(value); remember('text', feedKey, value) }} />
+                <button className="hub-action" aria-pressed={reverse} onClick={() => { remember('sort', feedKey, reverse ? '' : 'reverse'); setReverse(!reverse) }}>
                   <ArrowDownUp />
                   {reverse ? cn('倒序', 'Reversed') : cn('原始顺序', 'Feed order')}
                 </button>

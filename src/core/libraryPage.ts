@@ -19,6 +19,22 @@ export const recommendations = [
   'tags'
 ] as const
 export type LibraryPage = { page: string; favorite: (typeof favoritePages)[number]; section?: string }
+type StartupTabs = { key: string; items: [string, string, string][] }
+const startupTabs = new Map<string, StartupTabs>([
+  ['downloads', { key: 'downloads.group', items: [
+    ['all', '全部', 'All'], ['active', '下载队列', 'Queue'], ['retry', '待处理', 'Attention'],
+    ['done', '已完成', 'Complete'], ['skipped', '其他记录', 'Other']
+  ] }],
+  ['queue', { key: 'queue.full', items: [
+    ['all', '全部', 'All'], ['plan', '接下来', 'Up next'], ['played', '已播', 'Played']
+  ] }],
+  ['search', { key: 'search.kind', items: [
+    ['music', '歌曲', 'Songs'], ['album', '专辑', 'Albums'], ['artist', '歌手', 'Artists'],
+    ['playlist', '歌单', 'Playlists'], ['mv', 'MV', 'MV'], ['radio', '电台', 'Radio']
+  ] }]
+])
+export const startupChoices = (page: string) => startupTabs.get(page)
+
 const tabs = [
   'local',
   'discover',

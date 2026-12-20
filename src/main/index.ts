@@ -2,6 +2,7 @@ import { Connections } from './integrations/connections'
 import { effectProfile, tunePatch } from '../shared/effectProfiles'
 import { rasterMime, avatarPicture } from '../shared/picture'
 import { responseBytes as boundedBytes } from '../services/media/remote'
+import { browsePaused } from '../core/browseMemory'
 import { libraryPage } from '../core/libraryPage'
 import { isoDay,validQuery } from '../core/listeningRange'
 import { manageCatalogs, scanOptions } from './library/catalogs'
@@ -2168,6 +2169,16 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const previousSize = s.prefs.windowSize
         const diskCache = s.prefs.diskCache
         update(s.prefs, c.patch)
+        if ('rememberSort' in c.patch && !s.prefs.rememberSort) {
+          s.prefs.sort = ''
+          s.prefs.desc = false
+        }
+        if ('rememberSources' in c.patch && !s.prefs.rememberSources) s.sourceMemory = {}
+        if (!s.prefs.rememberLibraryPage) delete s.navigation
+        if (s.navigation && !s.prefs.rememberTabs) {
+          delete s.navigation.section
+          s.navigation.favorite = 'song'
+        }
         if (Object.keys(c.patch).some((key) => Object.hasOwn(desktopDefaults, key))) desktopSettings.sync()
         if (diskCache && !s.prefs.diskCache) audioCache.clear()
         if ('streamCacheLimit' in c.patch || 'cacheLimit' in c.patch)
@@ -2309,6 +2320,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         break
       }
       case 'rememberSource':
+        if (!s.prefs.rememberSources || browsePaused(s)) return ''
         if (
           ['music', 'discover', ...sections].includes(c.id) &&
           c.name &&
@@ -2364,8 +2376,18 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         await fs.promises.writeFile(result.filePath, output)
         return s.prefs.language === 'en' ? 'Image saved' : '图片已保存'
       }
+      case 'clearBrowsing':
+        if (c.scope === 'all' || c.scope === 'navigation') delete s.navigation
+        if (c.scope === 'all' || c.scope === 'sources') {
+          s.sourceMemory = {}
+          if (s.navigation) delete s.navigation.section
+        }
+        if (c.scope === 'favorites' && s.navigation) s.navigation.favorite = 'song'
+        lib.later()
+        refresh()
+        return ''
       case 'libraryPage': {
-        if (s.prefs.rememberLibraryPage) {
+        if (s.prefs.rememberLibraryPage && !browsePaused(s)) {
           const nav = libraryPage(c.navigation, s.lists)
           if (nav) {
             s.navigation = nav
@@ -3527,7 +3549,7 @@ function connect() {
         0,
         s.prefs.searchLimit
       )
-      if (s.prefs.rememberSources) s.sourceMemory[kind] = source
+      if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory[kind] = source
     }
     const items = data.items.map(catalogueCard)
     let album: PlaylistInfo | undefined
@@ -3593,7 +3615,7 @@ function connect() {
       })
       task.signal.throwIfAborted()
       if(page===1&&!request.retry&&data.responded&&(episode||!/^https?:/i.test(term))){
-        if(s.prefs.rememberSources)s.sourceMemory[kind]=source
+        if(s.prefs.rememberSources && !browsePaused(s))s.sourceMemory[kind]=source
         const music=kind==='music'
         const history=music?s.searches:s.catalogSearches[kind]||[]
         const next=[term,...history.filter(x=>x!==term)].slice(0,s.prefs.searchLimit)
@@ -3634,7 +3656,7 @@ function connect() {
     } else {
       s.partialPages = missedPages(page === 1 ? undefined : s.partialPages, page, partial)
       if (page === 1) {
-        if (s.prefs.rememberSources) s.sourceMemory.music = source
+        if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory.music = source
         s.searches = [term, ...s.searches.filter((x) => x !== term)].slice(0, s.prefs.searchLimit)
       }
     }

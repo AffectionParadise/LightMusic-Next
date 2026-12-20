@@ -1,3 +1,4 @@
+import { configureMemory } from './ui/browseMemory'
 import { isXmLive } from '../../shared/ximalaya'
 import { Maximize as EnterScreen, Minimize as ExitScreen } from 'lucide-react'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
@@ -331,6 +332,7 @@ export function App() {
     // while the hidden main window has no pixels to update.
     let visible = true, auxiliary = false, latest: Clock | undefined
     const accept = (state: State) => {
+      if (role === 'main') configureMemory(state)
       auxiliary = state.mini || !!state.island
       store(state)
     }

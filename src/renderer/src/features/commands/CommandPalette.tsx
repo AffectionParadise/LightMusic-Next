@@ -1,3 +1,4 @@
+import { recall, useRecord } from '../../ui/browseMemory'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../../ui/Controls'
 import {
@@ -96,7 +97,9 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     }
   }
   const filter = useMemo(() => parseQueue(queue ? text : ''), [queue, text])
-  const [category, showGroup] = useState<CommandGroup>()
+  const [category, showGroup] = useState<CommandGroup | undefined>(() =>
+    !initial && s.prefs.rememberCommandGroup ? groups.find((item) => item === recall('command', 'commands.group')) : undefined)
+  useRecord('command', 'commands.group', category ?? '', !initial && s.prefs.rememberCommandGroup)
   const tracks = useMemo(() => {
     if (!queue) return []
     const match = queueMatcher(filter)
