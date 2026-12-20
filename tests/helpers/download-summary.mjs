@@ -40,8 +40,23 @@ const result = rows
 console.log(result)
 if (process.env.GITHUB_ACTIONS) {
   const details = []
+  const receipts = []
+  const receipt = (job) => {
+    if (!job?.integrity || !/^[A-Z]{2}$/.test(job.source)) return '-'
+    const checked = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
+    const offset = checked(job.pause?.restored)
+    const saved = checked(job.pause?.checkpoint)
+    if (offset && (offset !== saved || offset >= job.bytes)) process.exitCode = 1
+    return [job.source, checked(job.bytes), saved, offset].join('.')
+  }
   for (const row of rows) {
     if (row.scope === 'catalogue') continue
+    const sample = row.tried?.[0]
+    if (fixed && sample) {
+      const id = (row.videoProbe ? 'v' : '') + row.src
+      if (!/^v?[A-Z]{2}$/.test(id)) throw Error('source')
+      receipts.push([id, receipt(sample.direct), receipt(row.switch), receipt(sample.upgrade)].join('/'))
+    }
     const results =
       row.tried
         ?.flatMap((t) => [t.direct, t.upgrade])
@@ -76,11 +91,13 @@ if (process.env.GITHUB_ACTIONS) {
   // Keep all provider outcomes visible even when the runner caps annotations.
   for (let i = 0; i < details.length; i += 7)
     console.log('::notice::' + details.slice(i, i + 7).join(' | '))
+  for (let i = 0; i < receipts.length; i += 13)
+    console.log('::notice::FILES ' + receipts.slice(i, i + 13).join(' '))
 }
 if (process.env.GITHUB_OUTPUT)
   appendFileSync(
     process.env.GITHUB_OUTPUT,
-    (process.platform === 'darwin' ? 'macos' : 'linux') + '=' + result + '\n'
+    { darwin: 'macos', linux: 'linux', win32: 'windows' }[process.platform] + '=' + result + '\n'
   )
 if (
   rows.length !== 28 ||

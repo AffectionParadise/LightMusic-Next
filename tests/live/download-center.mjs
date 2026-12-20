@@ -158,6 +158,7 @@ try {
       try {
         const r = await request(...args)
         if (r.status >= 400) log.push(String(r.status))
+        if (args[1]?.headers?.Range && r.status === 200) log.push('range.ignored')
         if (/^(audio|video)\//i.test(r.headers.get('content-type') || '')) {
           const h = r.headers
           const tag = h.get('etag')
