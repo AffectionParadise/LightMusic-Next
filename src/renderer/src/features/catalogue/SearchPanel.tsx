@@ -1,4 +1,4 @@
-import { Icon, type IconName } from '../../ui/Controls'
+import { Icon, Segments, type IconName } from '../../ui/Controls'
 import { moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { useResultSelection } from '../../lib/Interactions'
@@ -347,6 +347,7 @@ export function SearchPanel({
   }, [input, problem])
   const historyButton = useRef<HTMLButtonElement>(null)
   const [tips, setTips] = useState<string[]>([])
+  const columns = s.prefs.hotSearchColumns
   const { selection: active, select: setActive, pointerProps, hovered } = useResultSelection(-1)
   const [editing, setEditing] = useState(false)
   const [composing, compose] = useState(false)
@@ -762,13 +763,21 @@ export function SearchPanel({
                 <div className="search-caption">
                   <TrendingUp />
                   {cn('热门搜索', 'Trending')}
+                  <Segments
+                    label={cn('热搜列数', 'Trending columns')}
+                    items={[cn('2 列', '2 columns'), cn('3 列', '3 columns')]}
+                    value={columns - 2}
+                    change={(i) => send({ type: 'settings', patch: { hotSearchColumns: i ? 3 : 2 } })}
+                  />
                 </div>
-                <div
-                  className="trending-terms"
-                  style={{ gridTemplateRows: 'repeat(' + Math.ceil(tips.length / 2) + ', auto)' }}
-                >
+                <div className="trending-terms" data-columns={columns}>
                   {tips.map((x, i) => (
-                    <button key={x} onClick={() => pick(x)}>
+                    <button
+                      key={x}
+                      style={{ gridColumn: 1 + Math.floor((i * columns) / tips.length) }}
+                      data-tip={x}
+                      onClick={() => pick(x)}
+                    >
                       <b>{String(i + 1).padStart(2, '0')}</b>
                       <span>{x}</span>
                       <ArrowRight />

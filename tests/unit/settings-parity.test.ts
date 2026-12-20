@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { defaults, type Prefs } from '../../src/shared/model'
 import { update } from '../../src/main/preferences/preferences'
+import { commandSchema } from '../../src/main/commands'
 import { Library } from '../../src/main/library/library'
 import { startPreferences, readBehavior } from '../../src/core/behavior'
 import { resolvePalette } from '../../src/core/palette'
@@ -150,6 +151,21 @@ it('persists all preferences through the real library serializer together', () =
   for (const k of keys) expect(restored[k], k).toEqual(lib.s.prefs[k])
   startPreferences(restored)
   expect(restored).toMatchObject({ sort: '', desc: false, volume: 0.3, mute: false })
+})
+
+it('keeps two trending columns for old profiles and accepts only two or three', () => {
+  const prefs = structuredClone(defaults)
+  update(prefs, { hotSearch: true })
+  expect(prefs.hotSearchColumns).toBe(2)
+  for (const value of [2, 3, 1, 4, 2.5, '3', null]) {
+    const patch = { hotSearchColumns: value }
+    const valid = value === 2 || value === 3
+    expect(commandSchema.safeParse({ type: 'settings', patch }).success).toBe(valid)
+    update(prefs, patch)
+    expect(prefs.hotSearchColumns).toBe(value === 2 ? 2 : 3)
+  }
+  update(prefs, defaults)
+  expect(prefs.hotSearchColumns).toBe(2)
 })
 
 it('keeps the classic cover for older profiles and ignores malformed immersive settings', () => {

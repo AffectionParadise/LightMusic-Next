@@ -1427,10 +1427,20 @@ export function Options({
                 search: [
                   {
                     title: cn('建议与历史', 'Suggestions & history'),
-                    keywords: '搜索提示 热搜 历史 建议 建议与历史 Suggestions history',
+                    keywords: '搜索提示 热搜 热门搜索 热搜列数 两列 三列 历史 建议 建议与历史 Trending columns Suggestions history',
                     body: (
                       <>
                         {check('hotSearch', cn('显示热搜', 'Trending searches'))}
+                        {explain(
+                          'hotSearchColumns',
+                          cn('热搜列数', 'Trending columns'),
+                          <SegmentSetting
+                            title={cn('热搜列数', 'Trending columns')}
+                            value={String(p.hotSearchColumns)}
+                            options={[['2', cn('2 列', '2 columns')], ['3', cn('3 列', '3 columns')]]}
+                            change={(value) => set({ hotSearchColumns: value === '3' ? 3 : 2 })}
+                          />
+                        )}
                         {check('suggest', cn('显示搜索建议', 'Search suggestions'))}
                         {range('searchLimit', cn('搜索历史上限', 'Search history limit'), 0, 500)}
                       </>

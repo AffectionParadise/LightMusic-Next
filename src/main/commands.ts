@@ -310,6 +310,7 @@ export const commandSchema = z.union([
     type: z.literal('settings'),
     patch: z.object({
       updateChannel: z.enum(['stable', 'preview']).optional(),
+      hotSearchColumns: z.union([z.literal(2), z.literal(3)]).optional(),
       updateReminder: z.string().max(64).refine(value => !value || !!readReminder(value)).optional(),
       commandKeys: z.record(z.string().max(64), z.strictObject({
         key: z.string().max(48), global: z.boolean().optional()

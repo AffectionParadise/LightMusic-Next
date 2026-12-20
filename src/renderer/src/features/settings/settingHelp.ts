@@ -1473,6 +1473,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '在搜索面板展示热门搜索词，点击可快速发起搜索。',
     'Show trending terms in the search panel for quick searches.'
   ],
+  hotSearchColumns: [
+    '热搜默认分两列显示，也可在热门搜索标题旁切换为三列。排名从上到下、从左到右排列。',
+    'Trending searches use two columns by default. Switch to three here or next to Trending. Rankings run down each column from left to right.'
+  ],
   commandKeys: [
     '为命令面板和各项操作设置快捷键。全局按键在应用失去焦点后仍可使用，退格键解除绑定。',
     'Assign keys to the palette and its commands. Global bindings work while the app is in the background. Backspace clears a key.'

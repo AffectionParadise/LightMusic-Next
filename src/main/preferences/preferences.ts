@@ -119,6 +119,7 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'barStyle' && !barStyles.includes(value)) continue
     if (k === 'appearanceMode' && !['theme', 'auto', 'light', 'dark'].includes(value)) continue
     if (k === 'updateChannel' && value !== 'stable' && value !== 'preview') continue
+    if (k === 'hotSearchColumns' && value !== 2 && value !== 3) continue
     if (k === 'updateReminder' && value !== '' && !readReminder(value)) continue
     if (k === 'localLyricsPriority' && !['local', 'online'].includes(value)) continue
     if (k === 'cachePolicy' && !['exit', 'trim', 'manual', 'overflow'].includes(value)) continue

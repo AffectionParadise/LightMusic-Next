@@ -355,6 +355,7 @@ export const defaults = {
   rememberSources: true,
   defaultSource: 'ALL',
   hotSearch: true,
+  hotSearchColumns: 2 as 2 | 3,
   shortcutsOn: true,
   queueKeepOpen: false,
   lyricAlign: 'left',
