@@ -10,8 +10,10 @@ export function subfolder(root: string, dir: string) {
 export function folderOptions(value: unknown): FolderOptions {
   const fallback = emptyFolder()
   if (!value || typeof value !== 'object') return fallback
-  const { watch, rules, ignored } = value as FolderOptions
+  const { watch, rules, ignored, scan } = value as FolderOptions
   return {
+    ...(scan && typeof scan.recursive==='boolean' && typeof scan.audioOnly==='boolean' && Number.isInteger(scan.minimum)&&scan.minimum>=0&&scan.minimum<=3600 ?
+      {scan:{recursive:scan.recursive,minimum:scan.minimum,audioOnly:scan.audioOnly}}:{}),
     watch: watch === true,
     rules: typeof rules === 'string' && validRules(rules) ? rules : '',
     ignored: Array.isArray(ignored)

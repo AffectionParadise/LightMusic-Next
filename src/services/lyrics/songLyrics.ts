@@ -59,12 +59,16 @@ async function onlineLyrics(t: Local, signal: AbortSignal, providers: Providers)
     if (direct && lyricQuality(direct)) return direct
   }
   if (!t.path) return embedded(t)
-  const ref = reference(t.localMatch ? {
-    ...t,
-    title: t.localMatch.title || t.title,
-    artist: t.artist || t.localMatch.artist || '',
-    album: t.album || t.localMatch.album || ''
-  } : t)
+  const ref = reference(
+    t.localMatch
+      ? {
+          ...t,
+          title: t.localMatch.title || t.title,
+          artist: t.artist || t.localMatch.artist || '',
+          album: t.album || t.localMatch.album || ''
+        }
+      : t
+  )
   if (!ref) return
   return lookupLyrics(ref, signal, providers)
 }
@@ -73,6 +77,7 @@ async function lookupLyrics(ref: Local, signal: AbortSignal, providers: Provider
   const budget = AbortSignal.any([signal, AbortSignal.timeout(12500)])
   const query = ref.title + ' ' + ref.artist
   const sources = playerSource === 'NC' ? ['NC', 'QQ', 'KG', 'KW', 'MG'] : ['QQ', 'NC', 'KG', 'KW', 'MG']
+  let plain: LyricsData | undefined
   for (const source of sources) {
     if (budget.aborted) break
     const window = AbortSignal.any([budget, AbortSignal.timeout(4200)])
@@ -82,12 +87,12 @@ async function lookupLyrics(ref: Local, signal: AbortSignal, providers: Provider
     if (!hit || hit.score < 6 || window.aborted) continue
     const data = await providers.lyrics(hit.t, window).catch(() => undefined)
     signal.throwIfAborted()
-    if (data && (playerSource ? timedText(data) : lyricQuality(data))) return data
+    if (!data || (playerSource && data.graphic)) continue
+    const quality = lyricQuality(data)
+    if (quality >= 2 || (quality && !playerSource)) return data
+    if (quality) plain ??= data
   }
-}
-
-function timedText(data: LyricsData) {
-  return !data.graphic && lyricQuality(data) >= 2
+  return plain
 }
 
 // SMTC supplies credits, not a library path, provider id or timed text. Only
@@ -108,10 +113,17 @@ export async function mediaLyrics(
     (t) => t.path && !t.missing && !t.video && (!t.duration || Math.abs(t.duration - ref.duration) <= 3)
   )
   const hit = rankSources({ ...ref, source: 'SMTC' }, local)[0]
+  let plain: LyricsData | undefined
   if (hit && hit.score >= 6) {
     const data = await resolveLyrics(hit.t, false, signal, providers).catch(() => undefined)
     signal.throwIfAborted()
-    if (data && timedText(data)) return data
+    if (data && !data.graphic) {
+      const quality = lyricQuality(data)
+      if (quality >= 2) return data
+      if (quality) plain = data
+    }
   }
-  if (online) return lookupLyrics(ref, signal, providers, preferred)
+  if (!online) return plain
+  const remote = await lookupLyrics(ref, signal, providers, preferred)
+  return remote && lyricQuality(remote) >= 2 ? remote : (plain ?? remote)
 }

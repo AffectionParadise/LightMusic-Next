@@ -1,3 +1,4 @@
+import { repairAlbums } from './collections'
 import { parseItems } from '../../search/sourceSearch'
 import JSON5 from 'json5'
 import { kuwoSongs } from '../../search/searchApi'
@@ -15,5 +16,7 @@ export function decode(data: unknown): Local[] {
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
   const url = kuwoSongs(q, page)
   const text = await body(url, signal)
-  return decode(JSON5.parse(text))
+  const songs = decode(JSON5.parse(text))
+  await repairAlbums(songs, signal)
+  return songs
 }

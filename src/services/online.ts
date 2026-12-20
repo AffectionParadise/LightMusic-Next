@@ -1,6 +1,9 @@
+import { setTimeout as delay } from 'node:timers/promises'
+import { bindFiveSing, takeFiveSing } from './media/fiveSingUpgrade'
 import { sameDownloadFile } from './media/downloadAccess'
 import {
   checkCatalogue,
+  checkMediaPath,
   mediaHost,
   NotAvailable,
   EmptyMediaLink,
@@ -14,7 +17,7 @@ import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './m
 import { sourceAdapter } from './sources/registry'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { sourceManifest, songChannels } from '../shared/sources'
-import { validMediaRange } from './media/mediaResponse'
+import { downloadMirror, renditionChecksums, strongTag, validMediaRange } from './media/mediaResponse'
 import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
 import { javaLinks, netEaseFileId, type JavaResolverReport } from './integrations/javaResolvers'
@@ -70,6 +73,10 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
       return en
         ? 'Vkeys returned ' + e.vkeysCode + '. QQ Music did not provide the full track.'
         : 'Vkeys 返回 ' + e.vkeysCode + '，QQ 音乐也未提供完整音频'
+    if (e.detail === 'region')
+      return en ? 'Kuwo restricts this track in the current region' : '酷我限制了当前地区对该曲目的访问'
+    if (e.detail === 'qq-address')
+      return en ? 'QQ Music did not issue a track URL (104003)' : 'QQ 音乐未提供该录音的地址（104003）'
     if (e.detail === 'migu-member')
       return en
         ? 'Migu requires a membership for the full recording.'
@@ -78,6 +85,8 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
       return en ? 'A Migu MV segment is missing. Please retry later.' : '咪咕 MV 分段暂时缺失，请稍后重试'
     if (e.detail === 'migu-login')
       return en ? 'Migu requires sign-in for this quality.' : '咪咕音乐要求登录后才能获取此档音质或画质'
+    if (e.detail === 'yy-missing')
+      return en ? 'YinYueTai returned no video for this ID.' : '音悦台未返回这个编号的视频详情'
     if (e.detail === 'video-address')
       return en ? 'The source returned no MP4 address for this video' : '来源未返回该 MV 的 MP4 地址'
     if (e.detail === 'audio-download')
@@ -225,6 +234,10 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
   const targets = [...songChannels, 'ME'].filter((k) => k !== t.source && sourceManifest(k))
   const tried = new Set<string>()
   const keywords = [t.title + ' ' + t.artist, mode === 'upgrade' ? '' : alternateKeywords(t)]
+  // Some catalogues return nothing for "title artist" despite having an
+  // exact match indexed under the title. Only reach this extra page after
+  // the first candidates fail. Keep the same artist and version checks.
+  if (mode === 'download' && t.duration > 0 && t.title.trim().length >= 2) keywords.push(t.title)
   for (const query of new Set(keywords)) {
     if (!query.trim()) continue
     signal.throwIfAborted()
@@ -311,6 +324,40 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
     const verified = fresh(posts.filter((post) => post.duration > 0))
     if (verified.length) yield verified
   }
+
+  // Qishui can omit an exact Qianqian recording from both title searches.
+  // Only after those batches fail, try its release metadata. Do not query
+  // a second time for a denied file or relax the recording checks.
+  if (mode !== 'download' || t.source !== 'QI' || !t.album?.trim() || !t.duration) return
+  const soda = sourceAdapter('QS')
+  if (!soda?.searchCandidates) return
+  const budget = AbortSignal.any([signal, AbortSignal.timeout(6000)])
+  for (const q of new Set([t.title + ' ' + t.album, t.artist + ' ' + t.album])) {
+    signal.throwIfAborted()
+    if (keywords.includes(q) || q.length > 120 || budget.aborted) continue
+    const page = await soda.searchCandidates(q, budget).catch(() => undefined)
+    signal.throwIfAborted()
+    if (!page || budget.aborted) return
+    const candidates = matchSources(t, page)
+      .filter(
+        (item) =>
+          item.source === 'QS' && !item.noDownload && !playbackRestricted(item) && !tried.has(item.id)
+      )
+      .slice(0, 3)
+    if (!candidates.length) continue
+    await soda.enrich?.(candidates, budget).catch(() => undefined)
+    signal.throwIfAborted()
+    const exact = rankSources(
+      t,
+      candidates.filter((item) => sameRecording(t, item) && !item.noDownload && !playbackRestricted(item))
+    )
+    if (exact.length) {
+      for (const row of exact) sourceCandidates.add(row.t)
+      if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK qi.album')
+      yield exact
+      return
+    }
+  }
 }
 export async function lyrics(t: Local, signal?: AbortSignal): Promise<SourceLyrics | undefined> {
   if (t.video) return
@@ -322,6 +369,8 @@ export async function lyrics(t: Local, signal?: AbortSignal): Promise<SourceLyri
   return resolve(t, signal ? AbortSignal.any([signal, timeout]) : timeout)
 }
 const resolvedSources = new WeakMap<Response, string>()
+const biliDeliveries = new WeakMap<Response, NonNullable<Link['biliDelivery']>>()
+export const biliDelivery = (r: Response) => biliDeliveries.get(r)
 export const deliveredSource = (t: Local, r: Response) => resolvedSources.get(r) || t.source
 async function resolveLink(
   t: Local,
@@ -334,6 +383,11 @@ async function resolveLink(
 
   const adapter = sourceAdapter(t.source)
   if (!adapter || (t.video && !sourceManifest(t.source)?.video)) throw new NotAvailable()
+  let fileChecksum: string | undefined
+  const confirmChecksum = (value: unknown) => {
+    if (purpose === 'download' && typeof value === 'string' && /^[a-f0-9]{32}$/i.test(value))
+      fileChecksum = value.toLowerCase()
+  }
   let recording: Link['recording']
   const confirmRecording = (seconds: number, ...decisions: Record<string, unknown>[]) => {
     if (
@@ -372,11 +426,12 @@ async function resolveLink(
     confirmRecording
   })
   const link: Link = custom ?? {
-    url: await resolveMedia(t, signal, requested, purpose, backups, confirmRecording),
+    url: await resolveMedia(t, signal, requested, purpose, backups, confirmRecording, confirmChecksum),
     format: '',
     backups
   }
   if (recording) link.recording = recording
+  if (fileChecksum) link.fileChecksum = fileChecksum
   if (!link.format && !t.video)
     link.format =
       URL.parse(link.url)
@@ -433,6 +488,12 @@ const recent = new WeakMap<
   Local,
   Map<MediaQuality, { link: Link; until: number; javaResolvers: boolean }>
 >()
+// A short pause should be an HTTP continuation of the authorized download.
+// Never share its address with playback, another job or a different tier.
+const activeFiles = new WeakMap<
+  object,
+  { id: string; quality: MediaQuality; tag: string; until: number; url: string }
+>()
 export async function stream(
   t: Local,
   range: string | null,
@@ -440,13 +501,69 @@ export async function stream(
   quality: MediaQuality = 128000,
   purpose: Purpose = 'play',
   reuse = false,
-  javaResolvers = false
+  javaResolvers = false,
+  ifRange?: string,
+  transfer?: object,
+  upgradeFrom?: object
 ) {
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
   if (!adapter) throw new NotAvailable()
   checkCatalogue(t, purpose)
   const remember = reuse && purpose === 'play'
+  const open = (link: Link, probe = signal) =>
+    openMedia(t, range, probe, link, purpose === 'download', ifRange)
+  const session =
+    transfer && purpose === 'download' && t.source === 'FS' && !t.video && !t.path ? transfer : undefined
+  const rememberFile = (link: Link, response: Response) => {
+    if (!session || range || response.status !== 200) return
+    bindFiveSing(link, session)
+    const tag = response.headers.get('etag')
+    if (tag && strongTag(tag) && !response.headers.has('content-encoding')) {
+      const file = { id: String(t.remote?.id), quality, tag, until: Date.now() + 30000, url: link.url }
+      activeFiles.set(session, file)
+      setTimeout(() => {
+        if (activeFiles.get(session) === file) activeFiles.delete(session)
+      }, 30000).unref()
+    }
+  }
+  if (session) {
+    const active = activeFiles.get(session)
+    activeFiles.delete(session)
+    if (!range && upgradeFrom && upgradeFrom !== session && quality === 'master') {
+      const offer = takeFiveSing(upgradeFrom, String(t.remote?.id))
+      if (offer) {
+        try {
+          const file = await open(offer)
+          rememberFile(offer, file)
+          if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK fs.offer')
+          return file
+        } catch (error) {
+          signal.throwIfAborted()
+          if (!(error instanceof Error && /^HTTP (404|410)$/.test(error.message))) throw error
+        }
+      }
+    }
+    if (
+      active &&
+      range &&
+      active.tag === ifRange &&
+      active.id === String(t.remote?.id) &&
+      active.quality === quality &&
+      active.until > Date.now()
+    ) {
+      try {
+        const part = await open({ url: active.url, format: '' })
+        if (part.status === 206 && part.headers.get('etag') === active.tag) activeFiles.set(session, active)
+        return part
+      } catch (error) {
+        signal.throwIfAborted()
+        // Only an expired / missing location may trigger fresh resolution.
+        // A denial, trial or malformed response must not be retried here.
+        if (!(error instanceof Error && /^HTTP (404|410)$/.test(error.message))) throw error
+      }
+    }
+  }
   const fileId = purpose === 'download' && javaResolvers ? netEaseFileId(t) : undefined
   const cached = recent.get(t)?.get(quality)
   const embedded = t.source === 'HF' || t.source === 'GG'
@@ -465,7 +582,7 @@ export async function stream(
     (remember || sameFile || (fileId && cached.link.netEaseFileId === fileId && !cached.link.via))
   ) {
     try {
-      return await openMedia(t, range, signal, cached.link, purpose === 'download')
+      return await open(cached.link)
     } catch (e) {
       signal.throwIfAborted()
       if (recent.get(t)?.get(quality) === cached) recent.get(t)?.delete(quality)
@@ -484,7 +601,19 @@ export async function stream(
   const native = async (probe: AbortSignal) => {
     const link: Link = direct
       ? { url: direct, format: '' }
-      : await resolveLink(track, probe, quality, purpose).catch((error) => {
+      : await resolveLink(track, probe, quality, purpose).catch(async (error) => {
+          // A 5sing lookup can return an empty result even for the first
+          // request or a separate upgrade. Obtain a new decision for exactly
+          // the same song and tier. A denial is final, even on the retry.
+          if (
+            purpose === 'download' &&
+            track.source === 'FS' &&
+            !track.video &&
+            error instanceof EmptyMediaLink
+          ) {
+            await delay(range ? 850 : 1800, undefined, { signal: probe })
+            return resolveLink(track, probe, quality, purpose)
+          }
           // A successful but empty NetEase result can be specific to the
           // requested tier. Never retry a refusal, trial or a different ID.
           if (
@@ -509,7 +638,9 @@ export async function stream(
       }
     }
     if (via) link.via = via
-    return { link, response: await openMedia(t, range, probe, link, purpose === 'download') }
+    const response = await open(link, probe)
+    if (!via && !direct) rememberFile(link, response)
+    return { link, response }
   }
   function accept({ link, response }: { link: Link; response: Response }) {
     if (remember) {
@@ -524,7 +655,7 @@ export async function stream(
     for await (const url of javaLinks(track, quality, purpose, signal, report, javaBudget)) {
       const link: Link = { url, format: '', via, netEaseFileId: report.netEaseFileId }
       try {
-        const response = await openMedia(t, range, signal, link, purpose === 'download')
+        const response = await open(link)
         const initial = { link, response }
         return accept(
           track.video || (range && !/^bytes=0-/.test(range))
@@ -554,17 +685,19 @@ export async function stream(
         !/^(?:schema|HTTP) (?:401|402|403|405|412|429|451)$/.test(error.message) &&
         ['offline', 'network', 'timeout', 'format'].includes(serviceError(error)))
     if (retryable && !direct && !t.video && !t.path) {
+      const file: Pick<Link, 'fileChecksum'> = {}
       for await (const url of musicdlLinks(
         track,
         quality,
         purpose,
         signal,
         javaResolvers,
-        sourceCandidates.has(t)
+        sourceCandidates.has(t),
+        file
       )) {
-        const link: Link = { url, format: '', via, musicdl: true }
+        const link: Link = { url, format: '', via, musicdl: true, fileChecksum: file.fileChecksum }
         try {
-          const response = await openMedia(t, range, signal, link, purpose === 'download')
+          const response = await open(link)
           return accept({ link, response })
         } catch (failure) {
           signal.throwIfAborted()
@@ -594,25 +727,36 @@ async function openMedia(
   range: string | null,
   signal: AbortSignal,
   link: Link,
-  download = false
+  download = false,
+  ifRange?: string
 ) {
   if (link.playlist) return audioFile(link.playlist, range, signal, download)
   const urls = [link.url, ...(link.backups || [])]
-  for (const [index, url] of urls.entries()) {
+  const provider = link.via || t.source || ''
+  const fetchUrl = (url: string, requestSignal: AbortSignal) =>
+    fetchMedia(provider, t, range, requestSignal, { ...link, url }, download, ifRange)
+  for (const [index, candidate] of urls.entries()) {
     signal.throwIfAborted()
     try {
-      const response = await fetchMedia(
-        link.via || t.source || '',
-        t,
-        range,
-        signal,
-        { ...link, url },
-        download
-      )
+      const first = { url: candidate, response: await fetchUrl(candidate, signal) }
+      const { url, response } =
+        download && ((t.video && provider === 'BI') || (range && provider === 'QS' && link.recording))
+          ? await downloadMirror(
+              first,
+              urls.slice(index + 1),
+              signal,
+              range,
+              ifRange,
+              fetchUrl,
+              link.fileChecksum
+            )
+          : first
       const delivered = t.video
         ? response
         : rememberDelivery(response, download ? {} : link, link.enhancement)
       if (link.via) resolvedSources.set(delivered, link.via)
+      if (!download && link.biliDelivery) biliDeliveries.set(delivered, link.biliDelivery)
+      if (download && link.fileChecksum) renditionChecksums.set(delivered, link.fileChecksum)
       if (download && (link.netEaseFileId || link.recording))
         verifiedFiles.set(delivered, link.recording?.seconds ?? t.duration)
       if (download && response.status === 206)
@@ -620,7 +764,7 @@ async function openMedia(
           fetchMedia(link.via || t.source || '', t, range, signal, { ...link, url }, true)
         )
       // Keep subsequent seeks on the working mirror for this short-lived playback link.
-      if (index > 0) {
+      if (url !== link.url) {
         link.url = url
         link.backups = urls.filter((candidate) => candidate !== url)
       }
@@ -645,7 +789,8 @@ async function fetchMedia(
   range: string | null,
   signal: AbortSignal,
   { url, format, musicdl, netEaseFileId, recording }: Link,
-  download = false
+  download = false,
+  ifRange?: string
 ) {
   for (let i = 0; i < 4; i++) {
     const u = new URL(url)
@@ -653,6 +798,7 @@ async function fetchMedia(
     if (!direct && !mediaHost(provider, u)) break
     if (musicdl && !musicdlMedia(provider, u)) throw new NotAvailable()
     const headers: Record<string, string> = range ? { Range: range } : {}
+    if (download && range && ifRange) headers['If-Range'] = ifRange
     // Migu can return a capped response to a plain GET even though it
     // advertises the whole object to the player. Start at byte zero explicitly.
     if (download && provider === 'MG' && recording && !range) headers.Range = 'bytes=0-'
@@ -670,15 +816,36 @@ async function fetchMedia(
     if (res.status >= 300 && res.status < 400 && res.headers.has('location')) {
       await res.body?.cancel()
       if (direct) throw new NotAvailable()
-      url = new URL(res.headers.get('location')!, u).href
+      const next = URL.parse(res.headers.get('location')!, u)
+      if (download && provider === 'QS' && recording) {
+        // Normalize HTTP redirects from the same CDN exactly like initial
+        // mirror addresses. Never fetch outside the authorized HTTPS hosts.
+        if (!next) throw Error('incomplete')
+        if (next.protocol === 'http:') next.protocol = 'https:'
+        checkMediaPath(next)
+        if (/login|passport|denied|forbidden|paywall/i.test(next.hostname + next.pathname))
+          throw new NotAvailable()
+        if (!mediaHost(provider, next) || next.href === u.href || i === 3) throw Error('incomplete')
+      }
+      if (!next) throw new NotAvailable()
+      url = next.href
       continue
     }
+    // A confirmed Qishui audio rendition can come from an MP4 video
+    // cache. Only downloads also validate the completed file's track list.
+    const audioMp4 =
+      download &&
+      !t.video &&
+      provider === 'QS' &&
+      !!recording &&
+      /^(?:(?:video|application)\/mp4|audio\/x-mp4)(?:\s*;|$)/i.test(res.headers.get('content-type') || '')
     if (
       (res.status === 200 || res.status === 206) &&
-      (t.video
-        ? /^(?:video\/mp4|application\/octet-stream)(?:\s*;|$)/i
-        : /^(?:audio\/(?:mpeg|mp3|flac|x-flac|mp4|x-m4a|m4a|aac|ogg|wav|x-wav)|application\/octet-stream)(?:\s*;|$)/i
-      ).test(res.headers.get('content-type') || '')
+      (audioMp4 ||
+        (t.video
+          ? /^(?:video\/mp4|application\/octet-stream)(?:\s*;|$)/i
+          : /^(?:audio\/(?:mpeg|mp3|flac|x-flac|mp4|x-m4a|m4a|aac|ogg|wav|x-wav)|application\/octet-stream)(?:\s*;|$)/i
+        ).test(res.headers.get('content-type') || ''))
     ) {
       // Downloads without a Range are validated by the transfer manager,
       // which records partial files as interrupted and retries from byte zero.
@@ -737,6 +904,17 @@ async function fetchMedia(
       return res
     }
     await res.body?.cancel()
+    // A mirror can omit the media type even for the initial GET. Discard
+    // the body and try only the same rendition's authorized alternative.
+    // Never reinterpret a document, an access denial or an unknown payload.
+    if (download && provider === 'QS' && recording && (res.status === 200 || res.status === 206)) {
+      const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+      if (
+        !mime ||
+        /^(?:binary\/octet-stream|application\/(?:binary|download|force-download|x-download))$/.test(mime)
+      )
+        throw Error('incomplete')
+    }
     if (range && res.status === 416) throw Error('HTTP 416')
     if ([404, 408, 410, 429, 500, 502, 503, 504].includes(res.status)) throw Error('HTTP ' + res.status)
     if ([401, 402, 403, 451].includes(res.status)) {

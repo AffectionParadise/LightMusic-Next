@@ -97,7 +97,7 @@ it.each(['full', 'jingle', 'mismatch', 'foreign'])(
   }
 )
 
-it.each(['full', 'trial', 'wrong-id', 'encrypted'])(
+it.each(['full', 'trial', 'wrong-id', 'encrypted', 'unknown', 'member'])(
   'verifies Migu on same-ID PQ fallback (%s)',
   async (mode) => {
     const t = track('MG')
@@ -121,8 +121,14 @@ it.each(['full', 'trial', 'wrong-id', 'encrypted'])(
       if (u.pathname.endsWith('/v1.0')) {
         const tone = u.searchParams.get('toneFlag')!
         rates.push(tone)
-        if (tone === 'HQ')
-          return Response.json({ code: '000000', data: { cannotCode: '440003', freeListenType: 0 } })
+        expect(u.searchParams.get('copyrightId')).toBe('52')
+        expect(u.searchParams.get('contentId')).toBe('123')
+        if (tone === 'HQ') {
+          // An empty success can fall back. Do not treat a tier name as a
+          // documented business code, or retry an unknown refusal.
+          const cannotCode = mode === 'unknown' ? 'HQ' : mode === 'member' ? '440013' : '440003'
+          return Response.json({ code: '000000', data: { cannotCode, freeListenType: 0 } })
+        }
         return Response.json({
           code: '000000',
           data: {
@@ -144,9 +150,105 @@ it.each(['full', 'trial', 'wrong-id', 'encrypted'])(
       await expect(transfer).rejects.toThrow(NotAvailable)
       expect(ranges).toEqual([])
     }
-    expect(rates).toEqual(['HQ', 'PQ'])
+    expect(rates).toEqual(mode === 'unknown' || mode === 'member' ? ['HQ'] : ['HQ', 'PQ'])
   }
 )
+
+it.each([
+  'full',
+  'range',
+  'untyped',
+  'changed',
+  'forbidden',
+  'document',
+  'missing',
+  'generic',
+  'json',
+  'digest',
+  'weak-digest'
+])('accepts a verified Qishui MP4 and requires the original ETag on a backup range (%s)', async (mode) => {
+  const requests: string[] = []
+  const full = ['full', 'missing', 'generic', 'json'].includes(mode)
+  const digest = mode.endsWith('digest')
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const u = new URL(String(input))
+    if (u.hostname === 'beta-luna.douyin.com')
+      return Response.json({
+        seo_track: { track: { id: '52', duration: 180000 } },
+        track_player: { url_player_info: 'https://vod-luna.douyin.com/music' }
+      })
+    if (u.hostname === 'vod-luna.douyin.com')
+      return Response.json({
+        Result: {
+          Data: {
+            PlayInfoList: [
+              {
+                Quality: 'medium',
+                Duration: 180,
+                MainPlayUrl: 'https://v.douyinvod.com/one',
+                BackupPlayUrl: 'https://v.douyinvod.com/two',
+                FileHash: digest ? 'a'.repeat(32) : undefined
+              }
+            ]
+          }
+        }
+      })
+    requests.push(u.pathname)
+    if (!full) {
+      const headers = new Headers(init?.headers)
+      expect(headers.get('range')).toBe('bytes=512-')
+      expect(headers.get('if-range')).toBe(digest ? null : '"song"')
+    }
+    if (mode === 'forbidden') return new Response(null, { status: 403 })
+    if (u.pathname === '/one') {
+      if (mode === 'json') return Response.json({ error: 'login' })
+      if (mode === 'missing') return new Response(new Uint8Array(256))
+      if (mode === 'generic')
+        return new Response(new Uint8Array(256), { headers: { 'content-type': 'binary/octet-stream' } })
+    }
+    if (!full && (u.pathname === '/two' || mode === 'untyped'))
+      return new Response(new Uint8Array(999488), {
+        status: 206,
+        headers: {
+          'content-range': 'bytes 512-999999/1000000',
+          'content-length': '999488',
+          ...(u.pathname === '/two' ? { 'content-type': 'audio/mp4' } : {}),
+          etag: mode === 'changed' ? '"new"' : mode === 'weak-digest' ? 'W/"weak"' : '"song"'
+        }
+      })
+    const data = new Uint8Array(1000000)
+    data.set(Buffer.from(mode === 'document' ? '<html>login' : '0000ftypM4A '))
+    return new Response(data, {
+      headers: { 'content-type': 'application/mp4', 'content-length': '1000000' }
+    })
+  })
+  const save = stream(
+    track('QS'),
+    full ? null : 'bytes=512-',
+    signal,
+    128000,
+    'download',
+    false,
+    false,
+    full || digest ? undefined : '"song"'
+  )
+  if (mode === 'json') {
+    await expect(save).rejects.toThrow('来源没有提供可用音频')
+    expect(requests).toEqual(['/one'])
+    return
+  }
+  if (mode === 'forbidden' || mode === 'document') {
+    await expect(save).rejects.toThrow(NotAvailable)
+    expect(requests).toEqual(['/one'])
+    return
+  }
+  const response = await save
+  expect(response.status).toBe(full || mode === 'changed' || mode === 'weak-digest' ? 200 : 206)
+  expect(expectedDuration(response)).toBe(180)
+  expect(response.headers.get('content-type')).toBe('audio/mp4')
+  expect(requests).toEqual(mode === 'full' ? ['/one'] : ['/one', '/two'])
+  await response.body?.cancel()
+})
 
 it.each(['full', 'short', 'vip', 'locked', 'denied'])(
   'requires a complete, playable Qishui rendition (%s)',

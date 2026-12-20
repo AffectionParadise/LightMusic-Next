@@ -52,22 +52,15 @@ async function readOriginal(
   const info = await stat(file)
   if (!subtitleExtensions.includes(ext) || !info.isFile() || !info.size || info.size > 16000000)
     throw Error('Invalid captions')
-  if (info.size > 4000000 && !['ass', 'ssa'].includes(ext)) return convert(file, fps, signal)
+  // The external converter accepts FPS only. Keep the same timebase switch
+  // for PJS and MPL2 on both sides of the small-text decoding threshold.
+  const largeText = info.size > 4000000 && !['ass', 'ssa'].includes(ext)
+  if (largeText && !['pjs', 'mpl2'].includes(ext)) return convert(file, fps, signal)
   const buffer = await readFile(file, { signal })
   if (encodedCaptions(ext, buffer)) return convert(file, fps, signal)
   const label = basename(file)
   const text = decode(buffer, encoding).replace(/\r\n?/g, '\n').trim()
   if (!text.includes('\0')) {
-    if (pjsFrames && ['txt', 'mpl2'].includes(ext) && /^\[\d+\]\[\d+\]/.test(text)) {
-      const cues = Array.from(text.matchAll(/^\[(\d+)\]\[(\d+)\](.+)$/gm), (m) => ({
-        start: +m[1] / fps,
-        end: +m[2] / fps,
-        text: m[3].replace(/\|/g, '\n')
-      }))
-        .filter((c) => c.start >= 0 && c.end > c.start && c.end <= 604800)
-        .sort((a, b) => a.start - b.start)
-      if (cues.length) return [{ label, cues }]
-    }
     if (['ass', 'ssa'].includes(ext) || /^\[Script Info\]/i.test(text)) {
       const script = assTrack(text, label)
       if (script) return [script]
@@ -135,6 +128,7 @@ async function readOriginal(
       }
     }
   }
+  if (largeText) return convert(file, fps, signal)
   try {
     const data = await decodeLyrics(encoding === 'auto' ? buffer : Buffer.from(text), ext)
     const rows = parseLyric(data.lyric, data.translation, data.roman, data.voices).filter(

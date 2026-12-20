@@ -185,6 +185,36 @@ it('only assembles bounded, complete, clear Qianqian VOD playlists', async () =>
   expect(duration).toBe(180)
   await expect(parts[0](signal)).rejects.toThrow('incomplete')
 })
+it('requires two complete tracks when validating a locally joined DASH movie', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'LightMusic-dash-test-'))
+  const box = (kind: string, ...children: Buffer[]) => {
+    const bytes = Buffer.concat([Buffer.alloc(8), ...children])
+    bytes.writeUInt32BE(bytes.length)
+    bytes.write(kind, 4)
+    return bytes
+  }
+  const timing = (kind: string, seconds: number) => {
+    const bytes = Buffer.alloc(20)
+    bytes.writeUInt32BE(1000, 12)
+    bytes.writeUInt32BE(seconds * 1000, 16)
+    return box(kind, bytes)
+  }
+  const track = (type: string, seconds: number) =>
+    box('trak', box('mdia', timing('mdhd', seconds), box('hdlr', Buffer.alloc(8), Buffer.from(type))))
+  const movie = (...tracks: Buffer[]) => box('moov', timing('mvhd', 180), ...tracks)
+  const video = track('vide', 180)
+  const file = join(dir, 'merged.mp4')
+  try {
+    for (const data of [movie(video), movie(video, track('soun', 100)), movie(track('soun', 180))]) {
+      await writeFile(file, data)
+      await expect(movieDuration(file, 180)).rejects.toThrow('incomplete')
+    }
+    await writeFile(file, movie(video, track('soun', 179.98)))
+    await expect(movieDuration(file, 180)).resolves.toBe(180)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
 it.each([0, 1])('reads MP4 mvhd version %i and fails closed for truncated boxes', async (version) => {
   const dir = await mkdtemp(join(tmpdir(), 'LightMusic-mp4-'))
   try {

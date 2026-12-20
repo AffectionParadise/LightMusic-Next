@@ -2,6 +2,7 @@ import { picture } from '../../shared/picture'
 import { sourceIndex } from '../../shared/sources'
 import { sectionFields } from '../catalogue/songSections'
 import { songFields } from '../catalogue/songFields'
+import { metadata } from '../catalogue/catalogue'
 import { createHash } from 'node:crypto'
 import { type Local, type Track } from '../../shared/model'
 import { body, json, obj, remoteTrack, rowsOf } from '../media/remote'
@@ -72,17 +73,26 @@ export function directoryHits(source: string, values: unknown, video: boolean) {
   if (!Array.isArray(values)) throw Error('schema')
   return rowsOf(values)
     .slice(0, 60)
-    .flatMap((v) =>
-      remoteTrack(
-        source,
-        v.bvid || v.vid || v.slug || v.id,
-        v.name || v.title,
-        v.author || obj(v.owner).name || v.artist || obj(v.user).username,
-        video ? 'MV' : '专辑',
-        0,
-        video
+    .flatMap((v) => {
+      const cover = Array.isArray(v.covers) ? v.covers[0] : undefined
+      const image = [
+        v.poster_big, v.poster_pc, v.poster, v.image, v.pic,
+        typeof cover === 'string' ? cover : obj(cover).path,
+        obj(v.cover).path, obj(v.photo).path, v.cover, v.poster_small
+      ].map(picture).find(Boolean)
+      return metadata(
+        remoteTrack(
+          source,
+          v.bvid || v.vid || v.slug || v.id,
+          v.name || v.title,
+          v.author || obj(v.owner).name || v.artist || obj(v.user).username,
+          video ? 'MV' : '专辑',
+          0,
+          video
+        ),
+        image
       )
-    )
+    })
 }
 export function artwork(value: unknown, video = false) {
   const url = picture(value)

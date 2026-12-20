@@ -1,11 +1,12 @@
+import { sourceAdapter } from '../sources/registry'
+import { publicMenu } from '../media/biliAudio'
 import { miguPlaylistOwner } from './miguAuthor'
 import { verifyDiss } from './qqTracks'
 import { playlistInfo as kugouPlaylist } from './kgCollections'
 import { entityPlays } from '../../shared/playCount'
 import { qiDirectory } from './qiDirectory'
 import { load } from 'cheerio'
-import JSON5 from 'json5'
-import { get, qqRequest, type Row } from './catalogue'
+import { get, qqRequest } from './catalogue'
 import { body, field, obj, rowsOf } from '../media/remote'
 import { sodaCover } from './sodaCover'
 import { collectionInfo, type CollectionFields } from './collectionInfo'
@@ -15,6 +16,8 @@ import { validPlaylistId, type PlaylistInfo } from '../../shared/playlist'
 export async function playlistInfo(source: string, id: string, signal: AbortSignal, dynamic = false): Promise<PlaylistInfo> {
   signal.throwIfAborted()
   if (!validPlaylistId(source, id)) throw Error('id')
+  const custom = sourceAdapter(source)?.playlistInfo?.(id,signal)
+  if (custom) return custom
   const make = (fields: CollectionFields) => collectionInfo(source, id, fields)
   const read = (url: string) => get(url, signal)
   switch (source) {
@@ -78,29 +81,6 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
         tags: t.vec_tagname
       })
     }
-    case 'KW': {
-      const t: Row = obj(
-        JSON5.parse(
-          await body(
-            'https://nplserver.kuwo.cn/pl.svc?op=getlistinfo&pid=' +
-              id +
-              '&pn=0&rn=1&encode=utf8&keyset=pl2012&identity=kuwo&pcmp4=1&vipver=MUSIC_9.0.5.0_W1&newver=1',
-            signal
-          )
-        )
-      )
-      return make({
-        id: t.id,
-        name: t.title,
-        by: t.uname,
-        owner: t.uid,
-        image: t.pic,
-        tracks: t.total,
-        plays: entityPlays(source, 'playlist', t),
-        text: t.info,
-        tags: t.tag
-      })
-    }
     case 'MG': {
       const r = await read(
         'https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/resourceinfo.do?needSimple=00&resourceType=2021&resourceId=' +
@@ -139,9 +119,14 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
       })
     }
     case 'BI': {
-      const t = obj(
-        (await read('https://www.bilibili.com/audio/music-service-c/web/menu/info?sid=' + id)).data
-      )
+      const response = await read('https://www.bilibili.com/audio/music-service-c/web/menu/info?sid=' + id)
+      const t = obj(response.data)
+      if (Number(response.code) || Number(t.off)) throw Error('restricted')
+      if (String(t.menuId) !== id) throw Error('schema id')
+      if (Number(t.snum) === 0) {
+        const summary = (await publicMenu(id, 1, signal))?.album
+        if (summary && (!t.uid || summary.ownerId === String(t.uid))) return summary
+      }
       return make({
         id: t.menuId,
         name: t.title,

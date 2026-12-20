@@ -106,7 +106,7 @@ async function refresh(name: FeedName, force: boolean) {
     })
   return item.pending
 }
-const artistSites = ['QQ', 'NC', 'KW', 'QI', 'ME']
+const artistSites = ['QQ', 'NC', 'QI', 'ME']
 function applies(source: string, module: string, feed: FeedName) {
   return (
     source === 'ALL' || (feed === 'artists' ? artistSites.includes(source) : module.endsWith('_' + source))
@@ -118,6 +118,10 @@ export function snapshot(kind: string, source: string) {
   if (!isRecommendation(kind)) return { table, failed: [] }
   for (const s of source === 'ALL' ? sourcesFor(kind) : [source]) {
     const site = new Map(Object.entries(presetTags(s, kind)))
+    // Kuwo accepts a literal prefix, independent of QQ's numeric index table.
+    if (s === 'KW' && kind === 'singers')
+      for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+        site.set(letter, { ALL_ARTIST_KW: '0 ' + letter })
     table.set(s, site)
     for (const [module, feed] of loaders[kind]) {
       if (!applies(s, module, feed)) continue
@@ -130,9 +134,7 @@ export function snapshot(kind: string, source: string) {
         if (feed === 'artists' && s !== 'QQ') {
           if (!/^[A-Z#]$/i.test(name)) continue
           const letter = name.toUpperCase()
-          if (s === 'KW' && letter === '#') continue
           if (s === 'NC') params = { CAT_ARTIST_NC: '-1 -1 ' + (letter === '#' ? 0 : letter.charCodeAt(0)) }
-          if (s === 'KW') params = { ALL_ARTIST_KW: '0 ' + letter }
           if (s === 'QI') params = { CAT_ARTIST_QI: (letter === '#' ? 'other' : letter) + '  ' }
           if (s === 'ME') params = { CAT_CV_ME: String(letter === '#' ? 0 : letter.charCodeAt(0) - 64) }
         }

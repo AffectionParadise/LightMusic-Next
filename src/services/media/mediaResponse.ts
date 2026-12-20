@@ -1,3 +1,77 @@
+// Only provider adapters can bind a complete rendition to a verified URL.
+// Never trust an arbitrary CDN header or a value imported from the library.
+export const renditionChecksums = new WeakMap<Response, string>()
+
+export const strongTag = (tag: string | null) => !!tag && /^"[!#-~]{1,250}"$/.test(tag)
+
+// Only use alternatives from the freshly authorised single-file response.
+// Some mirrors ignore a range or replace the strong ETag. Keep the
+// working stream until a mirror returns the same size and a usable version.
+export async function downloadMirror(
+  first: { url: string; response: Response },
+  backups: string[],
+  signal: AbortSignal,
+  range: string | null,
+  ifRange: string | undefined,
+  open: (url: string, signal: AbortSignal) => Promise<Response>,
+  fileChecksum?: string
+) {
+  const { response } = first
+  const tag = response.headers.get('etag')
+  if (!backups.length || response.headers.has('content-encoding')) return first
+  // With a fresh provider checksum the checkpoint does not send If-Range.
+  // A mirror may still serve the requested interval when the first CDN
+  // ignores Range. The manager checks the saved checksum and the final file.
+  const byFile = !!range && !ifRange && !!fileChecksum && /^[a-f0-9]{32}$/.test(fileChecksum)
+  if (range) {
+    if (
+      (!byFile && !strongTag(ifRange || null)) ||
+      (response.status !== 206 && response.status !== 200) ||
+      (response.status === 206 && (byFile ? tag === null || strongTag(tag) : tag === ifRange))
+    )
+      return first
+  } else if (response.status !== 200 || strongTag(tag)) return first
+  const size = (r: Response) =>
+    Number(
+      r.status === 206 ? r.headers.get('content-range')?.split('/')[1] : r.headers.get('content-length')
+    )
+  const length = size(response)
+  if (!Number.isSafeInteger(length) || length <= 0) return first
+  for (const url of backups.slice(0, 2)) {
+    const timer = new AbortController()
+    const stop = setTimeout(() => timer.abort(), 1500)
+    let other: Response | undefined
+    try {
+      other = await open(url, AbortSignal.any([signal, timer.signal]))
+      const version = other.headers.get('etag')
+      if (
+        !timer.signal.aborted &&
+        !signal.aborted &&
+        other.status === (range ? 206 : 200) &&
+        size(other) === length &&
+        !other.headers.has('content-encoding') &&
+        (strongTag(version) || (byFile && version === null)) &&
+        (!range || byFile || version === ifRange) &&
+        validMediaRange(other, range)
+      ) {
+        void response.body?.cancel().catch(() => {})
+        return { url, response: other }
+      }
+    } catch (error) {
+      if (error instanceof Error && /^HTTP (401|402|403|429|451)$/.test(error.message)) break
+    } finally {
+      clearTimeout(stop)
+    }
+    void other?.body?.cancel().catch(() => {})
+    if (signal.aborted) break
+  }
+  if (signal.aborted) {
+    void response.body?.cancel().catch(() => {})
+    signal.throwIfAborted()
+  }
+  return first
+}
+
 // A 206 reply belongs to the particular seek that requested it. A full 200
 // is also legal when a server does not support byte ranges.
 export function validMediaRange(response: Response, range: string | null) {

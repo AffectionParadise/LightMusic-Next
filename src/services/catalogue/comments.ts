@@ -11,6 +11,7 @@ import { qqDetail } from './qqTracks'
 import { miguCommentAuthor } from './miguAuthor'
 import { miguInfo } from '../media/mediaSources'
 import { richComment } from './richComment'
+import { biliComments } from './biliComments'
 
 type Parts = [unknown, unknown, unknown?, unknown?]
 function timestamp(value: unknown) {
@@ -290,7 +291,7 @@ export async function comments(
     hot = order === 'hot'
   if (
     (cursor && !(source === 'QQ' && kind === 'song' && page > 1 && cursor.startsWith(String(page).padStart(3, '0'))) &&
-      (!['NC', 'MG', 'HF'].includes(source) || hot || page === 1)) ||
+      (page === 1 || (source !== 'BI' && (!['NC', 'MG', 'HF'].includes(source) || hot)))) ||
     (hash && source !== 'KG') ||
     !Object.hasOwn(commentKinds, source) ||
     !commentKinds[source].includes(kind) ||
@@ -601,29 +602,13 @@ export async function comments(
       )
     }
     case 'BI': {
-      const video = kind === 'video'
-      const aid =
-        video && /^BV\w+$/.test(id)
-          ? field(await query('https://api.bilibili.com/x/web-interface/view?bvid=' + id), 'data', 'aid')
-          : id
-      const r = await query(
-        'https://api.bilibili.com/x/v2/reply?type=' +
-          (video ? 1 : 14) +
-          '&oid=' +
-          numberId(aid) +
-          '&sort=' +
-          (hot ? 1 : 0) +
-          '&pn=' +
-          page +
-          '&ps=' +
-          size
-      )
-      if (r.code !== 0) throw Error('restricted')
+      const data = await biliComments(kind, id, hot, page, cursor, signal)
       return result(
-        field(r, 'data', 'replies') ?? [],
+        data.list,
         (t) => [obj(t.member).uname, obj(t.content).message, t.like, t.replies],
-        undefined,
-        field(r, 'data', 'page', 'count')
+        !!data.cursor,
+        data.total,
+        data.cursor
       )
     }
     case 'HK': {

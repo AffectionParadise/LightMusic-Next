@@ -41,11 +41,13 @@ function fields(line: string, delimiter: string) {
   }
   return [...cells, cell.trim()]
 }
-export function productionText(raw: string, ext: string, fps: number): Caption[] {
+export function productionText(raw: string, ext: string, fps: number, reading = false): Caption[] {
   const rows: Caption[] = []
   function add(a: number, b: number, text?: string) {
-    if (Number.isFinite(a) && a >= 0 && a <= 604800 && text?.trim() && rows.length < 50000)
+    if (!text?.trim() || rows.length >= 50000) return
+    if (Number.isFinite(a) && a >= 0 && a <= 604800)
       rows.push({ start: a, end: Number.isFinite(b) && b > a ? b : a + 3, text: text.trim() })
+    else if (reading) rows.push({ start: -1, end: -1, text: text.trim() })
   }
   const rate = /^#INPOINT\s+OUTPOINT\s+PATH\s*$/im.test(raw) ? 30 : fps
   const clock = (v?: string) => readClock(v || '', rate)

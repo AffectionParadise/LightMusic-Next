@@ -1,5 +1,6 @@
 import type { ILyricsTag, IAudioMetadata } from 'music-metadata'
 import { legacyTags } from './legacyTags'
+import { textQuality } from '../../core/lyricText'
 import { stamp } from '../../core/neteaseLyrics'
 
 // ID3 stores either milliseconds or MPEG frame numbers. With an unknown
@@ -14,12 +15,14 @@ export function embeddedLyrics(
     quality = 0
   function offer(value: string | undefined) {
     const text = value?.slice(0, 1000000).trim()
-    if (!text || !text.replace(/^\[[^\]]+\]\s*$/gm, '').trim()) return
-    const score = /^\[\d+[:,]\d+.*?(?:<\d+[,:]|\(\d+,)/m.test(text)
+    if (!text) return
+    const score = /^\[\d+,\d+\].*?(?:<\d+[,:]|\(\d+,)/m.test(text)
       ? 3
-      : /^\[\d+[:,]\d+/m.test(text) || /<(?:tt:)?tt[\s>]/i.test(text)
-        ? 2
-        : 1
+      : /<(?:tt:)?tt[\s>]/i.test(text)
+        ? /\bbegin\s*=\s*["']\d/.test(text)
+          ? 2
+          : 1
+        : textQuality(text)
     if (score > quality) {
       best = text
       quality = score
@@ -35,7 +38,14 @@ export function embeddedLyrics(
     const factor = tag.timeStampFormat === 1 ? frames : tag.timeStampFormat === 2 ? 1 : 0
     if (tag.syncText?.length) {
       const rows = tag.syncText.slice(0, 50000)
-      const timed = factor && rows.every((r) => r.timestamp != null && Number.isFinite(r.timestamp))
+      const timed =
+        factor &&
+        rows.every(
+          (r) =>
+            r.timestamp != null &&
+            r.timestamp >= 0 &&
+            Number.isSafeInteger(Math.round(r.timestamp * factor))
+        )
       const breaks = rows.some((r) => /[\r\n]/.test(r.text))
       const compact =
         timed &&

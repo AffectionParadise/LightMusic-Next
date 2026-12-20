@@ -4,7 +4,7 @@ import { load } from 'cheerio'
 import { offFlag, onFlag, setFlag } from '../../../shared/access'
 import type { Local } from '../../../shared/model'
 import { get, metadata, playlistPage, seconds } from '../../catalogue/catalogue'
-import { checkAccess, mediaHost, NotAvailable, validatedUrl } from '../../media/mediaPolicy'
+import { checkAccess, mediaHost, NotAvailable, validatedUrl, type Purpose } from '../../media/mediaPolicy'
 import { body, clean, obj, remoteTrack } from '../../media/remote'
 
 const numeric = /^[1-9]\d{0,19}$/
@@ -14,6 +14,7 @@ type Episode = {
   duration: number
   url: string
   image?: string
+  attachment: boolean
   stats?: { playCount: number; credits?: unknown }
 }
 type Feed = { title: string; author: string; image?: string; episodes: Map<string, Episode> }
@@ -37,6 +38,7 @@ export function parsePodcast(xml: string, album: string): Feed {
   if (channel.length !== 1 || !title || station?.[1] !== album) throw new NotAvailable('podcast')
   const episodes = new Map<string, Episode>()
   const duplicates = new Set<string>()
+  const distributed = /^no$/i.test(channel.children('itunes\\:block').text().trim())
   for (const node of channel.children('item').toArray()) {
     const item = $(node)
     const id = /^https?:\/\/(?:www\.)?ximalaya\.com\/sound\/(\d+)\/?$/.exec(
@@ -68,6 +70,15 @@ export function parsePodcast(xml: string, album: string): Feed {
       title,
       duration,
       url: url.href,
+      // Only a full episode published for distribution, with an explicitly
+      // typed enclosure and matching station/episode IDs, is a download candidate.
+      attachment:
+        distributed &&
+        /^no$/i.test(item.children('itunes\\:block').text().trim()) &&
+        item.children('itunes\\:episodeType').text().trim() === 'full' &&
+        guid?.[1] === id &&
+        /^audio\/(?:mpeg|mp3|mp4|x-m4a|m4a)$/i.test(file.attr('type') || '') &&
+        /^[1-9]\d{0,11}$/.test(file.attr('length') || ''),
       image: item.children('itunes\\:image').attr('href')
     })
   }
@@ -86,10 +97,10 @@ function cachedFeed(album: string) {
   return hit && Date.now() - hit.at < 120000 ? hit.feed : undefined
 }
 
-async function subscription(album: string, signal: AbortSignal): Promise<Feed> {
+async function subscription(album: string, signal: AbortSignal, refresh = false): Promise<Feed> {
   signal.throwIfAborted()
   if (!numeric.test(album)) throw new NotAvailable('podcast')
-  const hit = cachedFeed(album)
+  const hit = !refresh && cachedFeed(album)
   if (hit) return hit
   const xml = await body('https://www.ximalaya.com/album/' + album + '.xml', signal).catch((error) => {
     signal.throwIfAborted()
@@ -134,7 +145,7 @@ export async function podcastPage(
       metadata(
         remoteTrack('XM', t.id, t.title, feed.author, feed.title, t.duration),
         t.image || feed.image,
-        { releaseId: album, publicFeed: true, ...t.stats }
+        { releaseId: album, publicFeed: true, podcastAttachment: t.attachment, ...t.stats }
       )
     )
   const result = playlistPage({ items: [], songs, xm: { feedCount: items.length } }, page, items.length)
@@ -184,13 +195,18 @@ export async function program(id: string, signal: AbortSignal) {
   )
 }
 
-export async function publicEpisode(song: Local, id: string, signal: AbortSignal) {
+export async function publicEpisode(
+  song: Local,
+  id: string,
+  signal: AbortSignal,
+  purpose: Purpose = 'play'
+) {
   const { track, album } = await detail(id, signal)
   const station = String(album.albumId)
   if ([track.isPaid, album.isPaid].some(setFlag) || offFlag(track.isAuthorized))
     throw new NotAvailable('programme-access')
-  checkAccess(track, 'play')
-  checkAccess(album, 'play')
+  checkAccess(track, purpose)
+  checkAccess(album, purpose)
   if (
     !numeric.test(station) ||
     !offFlag(track.isPaid) ||
@@ -203,26 +219,44 @@ export async function publicEpisode(song: Local, id: string, signal: AbortSignal
       track.isFreePart,
       track.payType,
       track.vipFirst,
-      album.payType
+      track.isVideo,
+      track.is_pay,
+      album.payType,
+      album.is_pay,
+      album.vipType
     ].some(setFlag) ||
     track.freeTrialInfo ||
     track.trialInfo ||
+    album.freeTrialInfo ||
+    album.trialInfo ||
     (song.remote?.releaseId && String(song.remote.releaseId) !== station)
   )
     throw new NotAvailable()
+  const download = purpose === 'download'
   const duration = Number(track.duration)
   const close = (n: number) => Math.abs(n - duration) <= Math.max(3, duration * 0.02)
   if (!(duration > 0 && duration < 86400) || (song.duration > 0 && !close(song.duration)))
     throw new NotAvailable('podcast')
-  const feed = await subscription(station, signal).catch((error) => {
+  const feed = await subscription(station, signal, download).catch((error) => {
     signal.throwIfAborted()
-    if (error instanceof NotAvailable && error.detail === 'podcast') return undefined
+    if (!download && error instanceof NotAvailable && error.detail === 'podcast') return undefined
     throw error
   })
   const entry = feed?.episodes.get(id)
   // Only an independently verified free sound may use the website player.
   // Failed identity checks and access errors never become a player request.
-  if (!entry) throw new NotAvailable('xm-player')
+  if (!entry) throw new NotAvailable(download ? 'podcast' : 'xm-player')
   if (!close(entry.duration)) throw new NotAvailable('podcast')
+  if (download) {
+    // RSS length can describe the source upload, while the CDN serves
+    // a transcoded enclosure. Check the actual audio track and duration.
+    if (
+      !entry.attachment ||
+      Math.abs(duration - entry.duration) > 3 ||
+      (song.duration > 0 && Math.abs(song.duration - duration) > 3)
+    )
+      throw new NotAvailable('audio-download')
+    return { url: entry.url, format: '', recording: { source: 'XM', id, seconds: duration } }
+  }
   return { url: entry.url, format: '' }
 }

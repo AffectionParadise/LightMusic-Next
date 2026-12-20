@@ -185,12 +185,29 @@ it.each([180, 182, 0])(
   async (duration) => {
     const candidate = { ...song('MG'), duration: 0 }
     mockHits([candidate])
-    const info = vi.spyOn(mg, 'miguInfo').mockResolvedValue({ length: duration })
+    const info = vi.spyOn(mg, 'miguInfo').mockResolvedValue({
+      copyrightId: candidate.remote!.id,
+      songName: candidate.title,
+      length: duration
+    })
     const batch = await alternativeBatches(song('QQ'), signal(), 'upgrade').next()
     expect(info).toHaveBeenCalledOnce()
     expect(batch.value).toEqual(duration === 180 ? [candidate] : undefined)
   }
 )
+
+it('does not use another Migu recording to repair the candidate duration', async () => {
+  const candidate = { ...song('MG'), duration: 0 }
+  mockHits([candidate])
+  vi.spyOn(mg, 'miguInfo').mockResolvedValue({
+    copyrightId: 'different',
+    songName: candidate.title,
+    length: 180
+  })
+  const batch = await alternativeBatches(song('QQ'), signal(), 'upgrade').next()
+  expect(batch.value).toBeUndefined()
+  expect(candidate.duration).toBe(0)
+})
 
 it.each([...songChannels, 'FA', 'XM', 'ME', 'LZ', 'BI'])(
   'only upgrades %s to an exact, verified lossless peer',

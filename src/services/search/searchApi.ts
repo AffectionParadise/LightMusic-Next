@@ -7,24 +7,33 @@ const md5 = (s: string) => createHash('md5').update(s).digest('hex')
 // Java's BiReqBuilder derives the query signature from the current public navigation response.
 export async function biliSearch(term: string, kind: 'user' | 'mv', page: number, signal: AbortSignal) {
   return biliSigned(
-    kind === 'mv' ? 'web-interface/wbi/search/type' : 'web-interface/search/type',
+    'web-interface/wbi/search/type',
     { keyword: term, page: String(page), search_type: kind === 'mv' ? 'video' : 'bili_user' },
     signal
   )
 }
 export async function biliSigned(
-  path: 'web-interface/wbi/search/type' | 'web-interface/search/type' | 'player/playurl',
+  path:
+    | 'web-interface/wbi/search/type'
+    | 'web-interface/wbi/search/square'
+    | 'web-interface/wbi/search/default'
+    | 'player/wbi/playurl'
+    | 'v2/reply/wbi/main'
+    | 'space/wbi/arc/search'
+    | 'polymer/web-space/home/seasons_series',
   params: Record<string, string>,
   signal: AbortSignal
 ) {
   const base = 'https://api.bilibili.com/x/'
+  const referer = (path === 'space/wbi/arc/search' || path === 'polymer/web-space/home/seasons_series') && /^[1-9]\d{0,22}$/.test(params.mid)
+    ? 'https://space.bilibili.com/' + params.mid : 'https://search.bilibili.com/'
   async function read(path: string) {
     const r = await fetch(base + path, {
       signal,
       redirect: 'error',
       credentials: 'omit',
       headers: {
-        Referer: 'https://search.bilibili.com/',
+        Referer: referer,
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36 Edg/144.0.0.0'
       }
@@ -32,6 +41,8 @@ export async function biliSigned(
     return obj(json((await responseBytes(r)).toString('utf8')))
   }
   const nav = await read('web-interface/nav')
+  if ([-403, -352, -412, -429].includes(Number(nav.code)))
+    throw Error('restricted', { cause: Number(nav.code) })
   const img = obj(obj(nav.data).wbi_img)
   const keys = [img.img_url, img.sub_url]
     .map((url) => String(url).match(/\/([a-z0-9]{32})\.png/)?.[1])

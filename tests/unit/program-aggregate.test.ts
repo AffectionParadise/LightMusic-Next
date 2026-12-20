@@ -8,12 +8,15 @@ afterEach(() => {
 
 function programmeSites() {
   const calls: URL[] = []
+  const qqQueries: unknown[] = []
   const timeout = vi.spyOn(AbortSignal, 'timeout')
   const deadline = new AbortController()
   timeout.mockImplementation((ms) => (ms === 6000 ? deadline.signal : new AbortController().signal))
   vi.stubGlobal('fetch', async (input: string, options: RequestInit) => {
     const url = new URL(input)
     calls.push(url)
+    if (url.hostname === 'u.y.qq.com' && url.pathname === '/cgi-bin/musics.fcg')
+      qqQueries.push(JSON.parse(String(options.body)).req.param)
     if (url.pathname === '/sound/getcatalogleaves')
       return Response.json([{ son: { a: { catalog_name: '原创音乐', id: 91 } } }])
     if (url.pathname === '/sound/getsearch')
@@ -28,15 +31,16 @@ function programmeSites() {
       })
     return new Response(null, { status: 403 })
   })
-  return { deadline, timeout, calls }
+  return { deadline, timeout, calls, qqQueries }
 }
 it('uses one six-second budget for all programme sources while retaining timely results and categories', async () => {
-  const { deadline, timeout } = programmeSites()
+  const { deadline, timeout, qqQueries } = programmeSites()
   const job = discover('programSearch', '音乐', 1, new AbortController().signal, 'ALL')
   await new Promise<void>((resolve) => setImmediate(resolve))
   deadline.abort()
   const data = await job
   expect(timeout.mock.calls.filter(([n]) => n === 6000)).toHaveLength(1)
+  expect(qqQueries).toEqual([expect.objectContaining({ search_type: 18, query: '音乐', page_num: 1 })])
   expect(data.failed?.sort()).toEqual(['NC', 'QQ', 'XM'])
   expect(data.categories).toEqual(['原创音乐'])
   expect(data.songs.map((t) => t.source)).toEqual(['ME'])

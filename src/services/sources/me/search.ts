@@ -10,7 +10,7 @@ export function decode(data: unknown): Local[] {
   return parseItems(data, items, (t) => {
     return metadata(
       remoteTrack('ME', t.id, t.soundstr, t.username, t.drama_name, Number(t.duration) / 1000),
-      t.front_cover,
+      t.front_cover || t.cover_image,
       {
         releaseId: t.drama_id,
         credits: [{ id: t.user_id || t.userId, name: clean(t.username) }]

@@ -30,12 +30,13 @@ const nc = z
     dt: z.number().nullish()
   })
   .catchall(z.unknown())
+// Keep blurPicUrl usable offline, but request a real cover in the same
+// batched detail lookup as missing covers. No transient flag in saved data.
+const blurred = new WeakSet<Local>()
 function netEaseCover(song: Record<string, unknown>) {
   const album = obj(song.album),
     al = obj(song.al)
-  return [album.picUrl, al.picUrl, song.picUrl, song.coverUrl, album.blurPicUrl, al.blurPicUrl]
-    .map(picture)
-    .find(Boolean)
+  return [album.picUrl, al.picUrl, song.picUrl, song.coverUrl].map(picture).find(Boolean)
 }
 
 type Song = Record<string, unknown>
@@ -89,12 +90,18 @@ function repair(t: Local, song: Song) {
     r.releaseId = String(album.id)
   r.mvId ||= mvBinding('NC', song)
   r.qualityType ??= catalogueQuality('NC', song)
-  if (consistent) r.albumThumbUrl ||= netEaseCover(song) || ''
+  if (consistent && (!r.albumThumbUrl || blurred.has(t))) {
+    const cover = netEaseCover(song) || picture(obj(song.album).blurPicUrl) || picture(obj(song.al).blurPicUrl)
+    if (cover) {
+      r.albumThumbUrl = cover
+      blurred.delete(t)
+    }
+  }
 }
 
 function partial(t: Local, full: boolean) {
   return (
-    !t.remote?.albumThumbUrl ||
+    !t.remote?.albumThumbUrl || blurred.has(t) ||
     (full &&
       (!t.album || !t.artist || !t.duration || t.remote.qualityType == null || !valid(t.remote.releaseId)))
   )
@@ -156,8 +163,9 @@ export async function playlistTracks(playlist: Song, term: string, offset: numbe
 
 export function decode(raw: unknown): Local[] {
   const result = z.object({ result: z.object({ songs: searchRows(nc).optional() }) }).parse(raw).result
-  return (result.songs ?? []).map((t) =>
-    make(
+  return (result.songs ?? []).map((t) => {
+    const cover = netEaseCover(t)
+    const song = make(
       'NC',
       {
         id: t.id,
@@ -169,12 +177,14 @@ export function decode(raw: unknown): Local[] {
         albumName: (t.album || t.al)?.name || '',
         credits: credits(t.artists || t.ar),
         releaseId: valid((t.album || t.al)?.id) ? String((t.album || t.al)?.id) : undefined,
-        albumThumbUrl: netEaseCover(t) || '',
+        albumThumbUrl: cover || picture(t.album?.blurPicUrl) || picture(t.al?.blurPicUrl) || '',
         duration: (t.duration || t.dt || 0) / 1000
       },
       t
     )
-  )
+    if (!cover && song.remote?.albumThumbUrl) blurred.add(song)
+    return song
+  })
 }
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
   return decode({ result: await ncSearch(q, 1, page, signal) })

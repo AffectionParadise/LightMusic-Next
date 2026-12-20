@@ -1,0 +1,154 @@
+name: Download center checks
+on:
+  push:
+    branches: ['test/download-center-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provider-control:
+    if: contains(github.event.head_commit.message, '[provider-check]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - run: node tests/live/provider-control.mjs
+  desktop:
+    if: "!contains(github.event.head_commit.message, '[provider-check]')"
+    name: Download checks on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(contains(github.event.head_commit.message, '[win-check]') && '["windows-latest"]' || '["windows-latest","macos-15","ubuntu-22.04"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 38
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      windows: ${{ steps.outcome.outputs.windows }}
+      macos: ${{ steps.outcome.outputs.macos }}
+      linux: ${{ steps.outcome.outputs.linux }}
+    env:
+      LIGHTMUSIC_TEST_WINDOWS: hidden
+      LIGHTMUSIC_TEST_UPGRADE_RESUME: '1'
+      LIGHTMUSIC_TEST_RECORDINGS: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install test tools
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends xvfb xauth dbus-x11 openbox libgtk-3-0 libnss3 libasound2 fonts-noto-cjk ffmpeg
+          elif [ "$RUNNER_OS" = Windows ]; then
+            command -v ffmpeg || choco install ffmpeg --yes --no-progress
+          elif ! command -v ffmpeg; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg
+          fi
+      - name: Install project dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare Electron runtime
+        run: node scripts/runtime.mjs
+      - name: Build full player
+        # Git Bash's tar treats D:/... as a remote archive. Use the native
+        # Windows PATH when compiling the bundled visualizers.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: npm run build
+      - name: Build full player on Unix
+        if: runner.os != 'Windows'
+        run: npm run build
+      - name: Prepare isolated test launcher
+        id: build
+        run: |
+          mkdir -p .scratch
+          if [ "$RUNNER_OS" = Linux ]; then
+            cat > "./.scratch/player-test" <<'SH'
+          #!/bin/bash
+          exec xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash -c 'openbox >/dev/null 2>&1 & sleep 1; exec node "$@"' desktop "$@"
+          SH
+          else
+            printf '%s\n' '#!/bin/bash' 'exec node "$@"' > "./.scratch/player-test"
+          fi
+          chmod +x "./.scratch/player-test"
+      - name: Verify checkpoint accounting across interrupted resumes
+        run: node tests/helpers/check-resume-audit.mjs
+      - name: Engine, checkpoints, integrity and protection
+        if: always() && steps.build.outcome == 'success'
+        run: npm test -- tests/unit/direct-files.test.ts tests/unit/download-continuation.test.ts tests/unit/musicdl.test.ts tests/unit/download-reference.test.ts tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts tests/unit/spoken.test.ts --maxWorkers=2
+      - name: Validate original 5sing ranges and Qishui redirects
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[session-check]')
+        env:
+          LIGHTMUSIC_TEST_CONTINUATION: '1'
+        run: '"./.scratch/player-test" tests/live/download-center.mjs'
+      - name: Check paused alternates and refreshed 5sing decisions
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[resume-check]')
+        run: |
+          "./.scratch/player-test" tests/live/download-center.mjs FS QI QS KG MG HF GG
+          node tests/helpers/download-summary.mjs --resume-check
+      - name: Recheck the same audio file, upgrade and alternate
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[audio-check]')
+        run: '"./.scratch/player-test" tests/live/download-center.mjs QS'
+      - name: Check the same video against fresh delivery mirrors
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[mirror-check]')
+        run: '"./.scratch/player-test" tests/live/download-center.mjs BI=mvTop'
+      - name: Queue, drag, scheduling and keyboard
+        if: always() && steps.build.outcome == 'success'
+        run: '"./.scratch/player-test" tests/e2e/download-center.mjs'
+      - name: FLAC, lyrics, repairs and offline playback
+        if: always() && steps.build.outcome == 'success'
+        run: '"./.scratch/player-test" tests/e2e/download-ui.mjs'
+      - name: Removal and companion selection
+        if: always() && steps.build.outcome == 'success'
+        run: '"./.scratch/player-test" tests/e2e/decisions.mjs'
+      # A UI-only follow-up can repeat every desktop assertion without fetching
+      # the same albums and videos on both runners again. Dispatch runs all checks.
+      - name: Compare anonymous provider replies on this same machine
+        if: always() && steps.build.outcome == 'success' && !contains(github.event.head_commit.message, '[desktop-only]')
+        run: node tests/live/provider-control.mjs
+      - name: Public catalogue, downloads, resume, alternate and upgrade
+        id: live
+        if: always() && steps.build.outcome == 'success' && !contains(github.event.head_commit.message, '[desktop-only]')
+        run: '"./.scratch/player-test" tests/live/download-center.mjs'
+      - name: Summarize public outcomes
+        id: outcome
+        if: always() && (steps.live.outcome == 'success' || steps.live.outcome == 'failure')
+        run: node tests/helpers/download-summary.mjs
+      - name: Second release with automatic matching enabled
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[fallback-check]')
+        env:
+          LIGHTMUSIC_TEST_FALLBACK: '1'
+        run: '"./.scratch/player-test" tests/live/download-center.mjs'
+      - name: Verify automatic matching on the two fixed forum recordings
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[fallback-check]')
+        env:
+          LIGHTMUSIC_TEST_FORUM: '1'
+        run: '"./.scratch/player-test" tests/live/download-center.mjs'
+  summary:
+    needs: desktop
+    if: always() && !contains(github.event.head_commit.message, '[win-check]') && (needs.desktop.outputs.windows != '' || needs.desktop.outputs.macos != '' || needs.desktop.outputs.linux != '')
+    name: '${{ matrix.result }}'
+    strategy:
+      matrix:
+        result:
+          - 'Windows ${{ needs.desktop.outputs.windows }}'
+          - 'macOS ${{ needs.desktop.outputs.macos }}'
+          - 'Linux ${{ needs.desktop.outputs.linux }}'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "D download, R resume, S switch, X resumed switch, U upgrade, Y resumed upgrade, T metadata, L lyrics. v video, C catalogue, 0 no result, N network, ! capped, dash unavailable. See individual steps for detail."

@@ -125,6 +125,11 @@ export async function bodyBytes(url: string, signal: AbortSignal, post?: unknown
 export async function responseBytes(r: Response, limit = 8388608) {
   if (!r.ok || !r.body) {
     await r.body?.cancel()
+    if (r.status === 429) {
+      const hint = r.headers.get('retry-after')?.trim()
+      const until = hint && /^\d+$/.test(hint) ? Date.now() + Number(hint) * 1000 : Date.parse(hint || '')
+      throw Object.assign(Error('HTTP 429'), { retryAt: Number.isSafeInteger(until) ? until : undefined })
+    }
     throw Error('HTTP ' + r.status)
   }
   const reader = r.body.getReader(),

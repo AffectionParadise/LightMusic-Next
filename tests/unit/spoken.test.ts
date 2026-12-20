@@ -312,6 +312,49 @@ it('requires a fresh matching free episode even after the legacy endpoint disapp
   await expect(stream(track(), null, signal())).rejects.toThrow()
   expect(denied).toHaveBeenCalledTimes(1)
 })
+it('refreshes publisher attachments, rejects removed or blocked episodes and verifies download access', async () => {
+  const station = '7461'
+  const rss = xml(station)
+    .replace('<channel>', '<channel><itunes:block>No</itunes:block>')
+    .replace('<item>', '<item><itunes:block>No</itunes:block><itunes:episodeType>full</itunes:episodeType>')
+    .replace('<enclosure ', '<enclosure type="audio/x-m4a" length="6350000" ')
+  let xmlText = rss
+  let denied = false
+  const requests: string[] = []
+  vi.stubGlobal('fetch', async (input: unknown) => {
+    const u = String(input)
+    requests.push(u)
+    if (u.includes('/track/simple')) return detail({ canDownload: !denied })
+    if (u.endsWith('.xml')) return new Response(xmlText)
+    if (u.includes('/revision/play/')) return new Response(null, { status: 410 })
+    throw Error('verified enclosure')
+  })
+  const song = track()
+  const live = () => publicEpisode(song, '832', signal(), 'download')
+  expect(await live()).toMatchObject({ recording: { source: 'XM', id: '832', seconds: 490 } })
+  for (const invalid of [
+    xml(station),
+    rss.replace('No', 'Yes'),
+    rss.replace('full', 'trailer'),
+    rss.replace('length="6350000"', 'length="0"'),
+    rss.replace('audio/x-m4a', 'text/html'),
+    rss.replace('xmly_track_832', 'xmly_track_80'),
+    rss.replace('08:10', '08:19')
+  ]) {
+    xmlText = invalid
+    await expect(live()).rejects.toBeInstanceOf(NotAvailable)
+  }
+  denied = true
+  xmlText = rss
+  await expect(live()).rejects.toMatchObject({ detail: 'audio-download' })
+  denied = false
+  await expect(stream(song, null, signal(), 128000, 'download')).rejects.toThrow('verified enclosure')
+  expect(requests.some((u) => u.includes('/revision/play/'))).toBe(true)
+  requests.length = 0
+  song.remote!.releaseId = station
+  await expect(stream(song, null, signal(), 128000, 'download')).rejects.toThrow('verified enclosure')
+  expect(requests.some((u) => u.includes('/revision/play/'))).toBe(false)
+})
 it('keeps same-episode backup links, honors standard quality and excludes unauthorized hosts', async () => {
   const me = remoteTrack('ME', 832, 'episode', 'author')[0]
   const low = 'https://static.missevan.com/standard.mp3',

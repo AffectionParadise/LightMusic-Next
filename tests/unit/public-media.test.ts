@@ -88,6 +88,22 @@ it('ignores SEO labels while rejecting gated, encrypted, truncated or untrusted 
   await expect(resolveMedia(track('QS'), signal, 320000, 'play')).rejects.toBeInstanceOf(NotAvailable)
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+it('validates a confirmed Qishui audio file even when the cache labels it video/mp4', async () => {
+  const request = soda()
+  const real = request.getMockImplementation()!
+  let login = false
+  request.mockImplementation(async (input) => {
+    if (!String(input).startsWith('https://v.douyinvod.com/')) return real(input)
+    return new Response(login ? '<html>login</html>' : '0000ftypM4A ', {
+      headers: { 'content-type': 'video/mp4' }
+    })
+  })
+  const response = await stream(track('QS'), null, signal, 128000, 'download')
+  expect(response.headers.get('content-type')).toBe('audio/mp4')
+  await response.body?.cancel()
+  login = true
+  await expect(stream(track('QS'), null, signal, 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
+})
 it('loads Li Zhi standard lyrics in seconds and retains support for legacy LRC', async () => {
   const request = vi.fn(async (input: string) => {
     expect(String(input)).toBe('https://www.lizhinb.com/api/v1/music/lyrics/25?quality=standard')

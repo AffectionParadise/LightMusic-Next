@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { extraText, midiLyrics } from '../../src/services/lyrics/extraText'
 import { available, convert } from '../../src/services/lyrics/captionEngine'
 import { captionFile, matchingCaptions } from '../../src/services/lyrics/captionFile'
-import { decodeLyrics } from '../../src/services/lyrics/localLyrics'
+import { decodeLyrics, readLyrics, sidecar } from '../../src/services/lyrics/localLyrics'
 import { cueChapters } from '../../src/services/media/chapters'
 import { parseLyric } from '../../src/core/lyrics'
 import { indexCaptions, resumePosition, chapterBoundary } from '../../src/shared/playbackTools'
@@ -59,6 +59,68 @@ it.each([
   expect(row.end).toBeGreaterThan(row.start)
   const data = await decodeLyrics(Buffer.from(raw), ext)
   expect(parseLyric(data.lyric)[0].time).toBeCloseTo(start, 2)
+})
+it('keeps PJS time units identical for automatic lyrics, manual lyrics and video captions', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lm-pjs-'))
+  const file = join(dir, 'rain.pjs')
+  const raw = '15,35,"First"\r\n  40,  70,  "Rain, again"  '
+  const getLines = (lyric: string) => parseLyric(lyric).map((l) => [l.text, l.time, l.endTime])
+  const tenths = [
+    ['First', 1.5, 3.5],
+    ['Rain, again', 4, 7]
+  ]
+  try {
+    await writeFile(file, raw)
+    expect(getLines((await decodeLyrics(Buffer.from(raw), 'pjs')).lyric)).toEqual(tenths)
+    expect(getLines((await sidecar(join(dir, 'rain.mp3')))!.lyric)).toEqual(tenths)
+    for (const [fps, pjsFrames, unit] of [
+      [25, undefined, 10],
+      [30, false, 10],
+      [25, true, 25],
+      [30, true, 30],
+      [23.976, true, 23.976]
+    ] as const) {
+      const [track] = await captionFile(file, fps, 'auto', undefined, pjsFrames)
+      const lyrics = getLines((await readLyrics(file, undefined, { fps, pjsFrames })).lyric)
+      for (const [index, start, end] of [
+        [0, 15, 35],
+        [1, 40, 70]
+      ]) {
+        expect(track.cues[index].start).toBeCloseTo(start / unit, 6)
+        expect(track.cues[index].end).toBeCloseTo(end / unit, 6)
+        expect(lyrics[index][1]).toBeCloseTo(start / unit, 3)
+        expect(lyrics[index][2]).toBeCloseTo(end / unit, 3)
+      }
+    }
+    expect(getLines((await readLyrics(file)).lyric)).toEqual(tenths)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+it('keeps the selected PJS unit above the external converter threshold', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lm-large-pjs-'))
+  const file = join(dir, 'long.pjs')
+  try {
+    const line = '15,35,"' + 'a'.repeat(20000) + '"\n'
+    await writeFile(file, line.repeat(200))
+    for (const frames of [true, false]) {
+      const [track] = await captionFile(file, 30, 'auto', undefined, frames)
+      expect(track.cues).toHaveLength(200)
+      expect(track.cues.at(-1)?.start).toBeCloseTo(frames ? 0.5 : 1.5)
+      expect(track.cues.at(-1)?.end).toBeCloseTo(35 / (frames ? 30 : 10))
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+it('uses the same explicit frame rate for PJS and bracket timestamps, even after a MicroDVD header', () => {
+  expect(extraText('[15][35]Hello', 'mpl2', 30, true)[0].start).toBeCloseTo(0.5)
+  expect(extraText('[15][35]Hello', 'mpl2', 30, false)[0].start).toBeCloseTo(1.5)
+  expect(
+    extraText('[15][15]empty\n[15][99999999]overflow\n [15][35]/Hello|/there', 'txt', 25, true)
+  ).toEqual([{ start: 0.6, end: 1.4, text: 'Hello\nthere' }])
+  expect(extraText('{1}{1}50\n15,35,"Hello"', 'pjs', 30, true)[0].start).toBeCloseTo(0.5)
+  expect(extraText('15,35,"Hello"', 'pjs', NaN, true)[0].start).toBeCloseTo(0.6)
 })
 it('parses tick, subframe and NTSC frame multipliers', async () => {
   const xml =
@@ -369,15 +431,18 @@ it('checks source, strong version, range and disk integrity before resuming a pa
     const a = new TransferCheckpoint(dir, 'item')
     const temp = join(dir, 'input')
     await writeFile(temp, 'audio')
-    await a.save(temp, new Response(null, { headers: { etag: 'W/"a"' } }), 'NC', 9)
+    const strong = new Response(null, { headers: { etag: '"a"' } })
+    expect(await a.save(temp, new Response(null, { headers: { etag: 'W/"a"' } }), 'NC', 9)).toBeUndefined()
+    expect(await a.save(temp, strong, 'NC', 9, 0)).toBeUndefined()
+    expect(await a.save(temp, strong, 'NC', 5)).toBeUndefined()
     expect(await a.range()).toBeNull()
-    await a.save(temp, new Response(null, { headers: { etag: '"a"' } }), 'NC', 9, 3)
+    expect(await a.save(temp, strong, 'NC', 9, 3)).toBe(3)
     const restart = new TransferCheckpoint(dir, 'item')
     expect(await restart.range()).toBe('bytes=3-')
     const live = join(dir, 'restored')
     await restart.restore(live, () => {})
     expect(readFileSync(live, 'utf8')).toBe('aud')
-    await a.save(temp, new Response(null, { headers: { etag: '"a"' } }), 'NC', 9)
+    expect(await a.save(temp, strong, 'NC', 9)).toBe(5)
     expect(await a.range()).toBe('bytes=5-')
     const reply = (tag: string, range: string) =>
       new Response('data', { status: 206, headers: { etag: tag, 'content-range': range } })

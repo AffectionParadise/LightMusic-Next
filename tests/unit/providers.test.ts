@@ -129,7 +129,7 @@ it('fills missing NetEase covers once per page by song ID, even for duplicates a
   expect(fetcher).toHaveBeenCalledTimes(2)
   const query = new URL(fetcher.mock.calls[1][0])
   expect(query.pathname).toBe('/api/v3/song/detail')
-  expect(JSON.parse(query.searchParams.get('c')!)).toEqual([{ id: '12' }, { id: '14' }])
+  expect(JSON.parse(query.searchParams.get('c')!)).toEqual([{ id: '12' }, { id: '14' }, { id: '15' }])
   expect(results.map((t) => t.remote?.albumThumbUrl)).toEqual(songs.map((t) => cdn + t.id + '.jpg'))
 })
 it('uses inline NetEase covers without requesting details and keeps songs on artwork failure', async () => {

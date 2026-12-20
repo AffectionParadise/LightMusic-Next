@@ -37,7 +37,16 @@ export function packedSong(bytes: Buffer, graphic: boolean) {
 export function singingGame(raw: string): LyricsData {
   const bpm = Number(raw.match(/^#BPM:\s*([\d.,]+)/im)?.[1].replace(',', '.'))
   const gap = Number(raw.match(/^#GAP:\s*(-?[\d.,]+)/im)?.[1].replace(',', '.') ?? 0)
-  if (!bpm || !Number.isFinite(bpm)) throw Error('Missing tempo')
+  if (!bpm || !Number.isFinite(bpm) || !Number.isFinite(gap)) {
+    // A malformed tempo removes the beat clock, not the note text.
+    const rows = raw.split(/^(?:-|P|E).*$/m).map((part) =>
+      [...part.matchAll(/^[:*FRG]\s+-?\d+\s+\d+\s+-?\d+\s(.*)$/gm)]
+        .map((m) => m[1])
+        .join('')
+        .trim()
+    )
+    return { lyric: rows.filter(Boolean).join('\n') }
+  }
   let side: Line['side'],
     buffer = '',
     start = 0,

@@ -1,3 +1,4 @@
+import { classified, pc, recover, web, playlistCards } from './kuwo'
 import { asRows, get, qqRequest, qqPlaylistTile, tiles, type Results } from './catalogue'
 import { clean, field, rowsOf, obj, body, json } from '../media/remote'
 import { kgCatalogue } from './kgCatalogue'
@@ -64,11 +65,18 @@ export async function loadTags(source: string, signal: AbortSignal) {
       break
     }
     case 'KW': {
-      const r = await get(
-        'https://wapi.kuwo.cn/api/pc/classify/playlist/getTagList?cmd=rcm_keyword_playlist&user=0&prod=kwplayer_pc_9.0.5.0&vipver=9.0.5.0&source=kwplayer_pc_9.0.5.0&loginUid=0&loginSid=0&appUid=76039576',
-        signal
+      const groups = await recover(
+        signal,
+        async () => {
+          const data = await pc(
+            'https://wapi.kuwo.cn/api/pc/classify/playlist/getTagList?cmd=rcm_keyword_playlist&user=0&prod=kwplayer_pc_9.0.5.0&vipver=9.0.5.0&source=kwplayer_pc_9.0.5.0&loginUid=0&loginSid=0&appUid=76039576',
+            signal
+          )
+          return asRows(data.data)
+        },
+        async () => asRows(await web('playlist/getTagList', {}, signal))
       )
-      for (const group of asRows(r.data))
+      for (const group of groups)
         for (const t of rowsOf(group.data)) add(t.name, t.id, String(t.digest ?? ''))
       break
     }
@@ -149,13 +157,7 @@ export async function playlistTags(
 }
 export async function kwTagPlaylists(id: string, special: boolean, page: number, signal: AbortSignal) {
   if (!/^\d+$/.test(id)) throw Error('schema')
-  if (!special) {
-    const data = await get(
-      'https://wapi.kuwo.cn/api/pc/classify/playlist/getTagPlayList?id=' + id + '&pn=' + page + '&rn=30',
-      signal
-    )
-    return tiles('KW', 'playlist', field(data, 'data', 'data'), (t) => [t.id, t.name, t.uname, t.img])
-  }
+  if (!special) return classified('getTagPlayList', { id, pn: String(page), rn: '30' }, signal)
   // Some digest-43 directories (e.g. 241) have retired the group endpoint.
   // Only the same tag ID is eligible for the regular classified list.
   const data = json(
@@ -166,5 +168,5 @@ export async function kwTagPlaylists(id: string, special: boolean, page: number,
   const rows = asRows(data)
     .flatMap((g) => rowsOf(g.list))
     .slice((page - 1) * 30, page * 30)
-  return tiles('KW', 'playlist', rows, (t) => [t.id, t.name, t.uname, t.img])
+  return playlistCards(rows)
 }

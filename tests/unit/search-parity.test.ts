@@ -10,6 +10,11 @@ it('uses all Java Kuwo ranking flags, a zero-based page, correct source IDs and 
   const query = '周杰伦 & 方文山'
   const fetcher = vi.fn(async (url: string) => {
     const u = new URL(url)
+    if (u.origin + u.pathname === 'https://wapi.kuwo.cn/api/www/album/albumInfo')
+      return Response.json({
+        code: 200,
+        data: { albumid: '42', pn: 1, pic: 'https://img4.kuwo.cn/star/albumcover/500/42.jpg' }
+      })
     expect(u.origin + u.pathname).toBe('https://search.kuwo.cn/r.s')
     expect(Object.fromEntries(u.searchParams)).toEqual({
       client: 'kt',
@@ -50,7 +55,10 @@ it('uses all Java Kuwo ranking flags, a zero-based page, correct source IDs and 
     title: '发如雪',
     remote: { id: '118990', credits: [{ id: '336', name: '周杰伦' }], releaseId: '42' }
   })
-  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  const lookup = new URL(fetcher.mock.calls[1][0])
+  expect(Object.fromEntries(lookup.searchParams)).toMatchObject({ albumId: '42', pn: '1', rn: '1' })
+  expect(items[0].remote?.albumThumbUrl).toBe('https://img4.kuwo.cn/star/albumcover/500/42.jpg')
 })
 it('interleaves successful song sources in Java order independently of failed requests', async () => {
   vi.stubGlobal('fetch', async (input: string) => {

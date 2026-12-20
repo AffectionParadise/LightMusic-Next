@@ -18,6 +18,7 @@ import {
   qqCover,
   qqPlaylistCover,
   qqPlaylistTile,
+  picture,
   qqSuggestions,
   type Row,
   type Context,
@@ -70,7 +71,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       'QQ',
       'rank',
       asRows((await req(rank, 'GetAll', {})).group).flatMap((g) => rowsOf(g.toplist)),
-      (t) => [t.topId, t.title, t.updateTime, t.frontPicUrl || t.headPicUrl]
+      (t) => [t.topId, t.title, t.updateTime, picture(t.headPicUrl) || t.frontPicUrl]
     )
   if (kind === 'rankId' || kind === 'rising') {
     const topid = kind === 'rising' ? 62 : qqNumber(term)

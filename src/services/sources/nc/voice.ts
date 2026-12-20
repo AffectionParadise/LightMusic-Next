@@ -25,7 +25,13 @@ export function transcript(raw: unknown, seconds: number) {
   for (const row of rowsOf(sents).slice(0, 10000)) {
     const { beg, end } = row
     const name = text(row.name)
-    if (!name.trim() || !ms(beg) || !ms(end) || beg < last || beg >= end || end > duration) continue
+    if (!name.trim()) continue
+    // Explicit times beyond the verified programme belong to a different range.
+    if ((ms(beg) && beg >= duration) || (ms(end) && end > duration)) continue
+    if (!ms(beg) || !ms(end) || beg < last || beg >= end) {
+      lines.push(name)
+      continue
+    }
     last = beg
     let cursor = beg
     const parts = rowsOf(row.sylls)
@@ -53,7 +59,7 @@ export function transcript(raw: unknown, seconds: number) {
           : '(' + beg + ',' + (end - beg) + ',0)' + name)
     )
   }
-  if (lines.length) return sourceLyrics(lines.join('\n'), 'yrc')
+  if (lines.length) return sourceLyrics(lines.join('\n'), last < 0 ? 'txt' : 'yrc')
 }
 
 export async function voice(id: string, seconds: number, signal: AbortSignal) {

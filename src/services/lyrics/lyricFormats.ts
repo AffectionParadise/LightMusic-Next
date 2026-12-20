@@ -13,15 +13,15 @@ export function lizhiLyrics(data: Record<string, unknown>) {
   let length = 0,
     hasText = false
   for (const line of lines) {
-    if (
-      typeof line.text !== 'string' ||
-      (typeof line.time !== 'number' && (typeof line.time !== 'string' || !line.time.trim()))
-    )
-      continue
-    const ms = Math.round(Number(line.time) * 1000)
-    if (!Number.isSafeInteger(ms) || ms < 0) continue
+    if (typeof line.text !== 'string') continue
+    const ms =
+      typeof line.time === 'number' || (typeof line.time === 'string' && line.time.trim())
+        ? Math.round(Number(line.time) * 1000)
+        : NaN
     const text = line.text.replace(/[\r\n\u2028\u2029]+/g, ' ').trim()
-    const row = stamp(ms) + text
+    const tag = Number.isSafeInteger(ms) && ms >= 0 ? stamp(ms) : ''
+    if (!tag && !text) continue
+    const row = tag + text
     length += row.length + 1
     if (length > 4000000 || timed.length >= 50000) break
     if (text) hasText = true

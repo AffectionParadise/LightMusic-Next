@@ -12,6 +12,7 @@ export default {
     'byTag',
     'hotSongs',
     'singers',
+    'hotRadio',
     'mvTop',
     'suggest',
     'rank',

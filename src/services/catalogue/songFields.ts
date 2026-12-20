@@ -69,6 +69,24 @@ export function songFields(songs: Local[], row: Record<string, unknown>) {
 // Other callers (exports, tests, recommendations) still wait for the complete page.
 export const pageRepairs = new AsyncLocalStorage<Promise<unknown>[]>()
 
+// Publish the primary rows immediately. Only the completed page may enter
+// the browse cache, and a cancelled page must never publish its final batch.
+export async function previewPage<T extends { songs: Local[] }>(
+  signal: AbortSignal,
+  read: () => Promise<T>,
+  preview: (songs: Local[]) => void
+) {
+  const pending: Promise<unknown>[] = []
+  const result = await pageRepairs.run(pending, read)
+  signal.throwIfAborted()
+  if (pending.length && result.songs.length) {
+    preview(result.songs)
+    await Promise.allSettled(pending)
+    signal.throwIfAborted()
+  }
+  return result
+}
+
 // Optional lookups must not fail the entire page or change ordering. Fetch
 // at most one page of unique IDs with a shared time budget and four workers.
 export async function supplement<T>(

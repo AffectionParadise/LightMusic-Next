@@ -8,6 +8,6 @@ export default {
   media,
   browse,
   page(_t, id) {
-    return 'https://www.yinyuetai.com/video/' + id
+    return 'https://www.yinyuetai.com/watch/' + id
   }
 } satisfies SourceAdapter

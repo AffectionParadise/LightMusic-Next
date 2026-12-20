@@ -1,7 +1,8 @@
 import { request } from '../../search/sourceSearch'
 import { type Local } from '../../../shared/model'
 import { clean, obj, rowsOf } from '../../media/remote'
-import { sourceLyrics } from '../../lyrics/sourceLyrics'
+import { textQuality } from '../../../core/lyricText'
+import { sourceLyrics, type SourceLyrics } from '../../lyrics/sourceLyrics'
 
 import { numeric, fileHash } from './records'
 
@@ -46,6 +47,7 @@ export async function lyrics(t: Local, signal: AbortSignal) {
     timelength: String(Math.round(t.duration * 1000))
   })
   const tried = new Set<string>()
+  let fallback: SourceLyrics | undefined
   const mix = numeric(t.remote?.kgMixId)
   for (const path of ['search', 'v1/search']) {
     signal.throwIfAborted()
@@ -67,7 +69,7 @@ export async function lyrics(t: Local, signal: AbortSignal) {
     )
       return
     for (const { id, key } of candidates(result, t)) {
-      if (tried.size >= 3) return
+      if (tried.size >= 3) return fallback
       if (tried.has(id)) continue
       tried.add(id)
       for (const fmt of ['krc', 'lrc']) {
@@ -93,12 +95,15 @@ export async function lyrics(t: Local, signal: AbortSignal) {
             bytes,
             bytes.subarray(0, 4).toString('ascii') === 'krc1' ? 'krc' : undefined
           )
-          if (parsed && /\[\d+:\d+/.test(parsed.lyric)) return parsed
+          if (textQuality(parsed.lyric) >= 2) return parsed
+          fallback ??= parsed
         } catch (error) {
           signal.throwIfAborted()
           if (error instanceof Error && /HTTP (401|403|429|451)/.test(error.message)) throw error
         }
       }
+      // A different recording candidate must not replace a matched lyric.
+      if (fallback) return fallback
     }
   }
 }

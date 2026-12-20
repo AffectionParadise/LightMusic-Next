@@ -60,7 +60,14 @@ export function decode(data: unknown): Local[] {
         t.albumTitle || t.album_title,
         t.duration ?? t.length
       ),
-      t.coverPath || t.cover || t.albumCoverPath || t.cover_path || t.album_cover_path,
+      t.coverLarge ||
+        t.coverPath ||
+        t.cover_path ||
+        t.cover ||
+        t.coverMiddle ||
+        t.albumCoverPath ||
+        t.album_cover_path ||
+        t.coverSmall,
       {
         playCount: playCount(t.count_play ?? t.playCount),
         credits: [{ id: t.uid || t.anchorId || t.anchorUid, name: clean(t.nickname || t.nickName || t.anchorName) }],

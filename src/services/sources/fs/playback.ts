@@ -10,6 +10,7 @@ import {
 import { type Link, type PlaybackRequest } from '../contract'
 import { obj, mediaRows } from '../../media/remote'
 import { fiveSingUrls, musicdlMedia } from '../../integrations/musicdl'
+import { offerFiveSing } from '../../media/fiveSingUpgrade'
 import { fiveSingSound, fiveSingVideo } from '../../integrations/fiveSingApi'
 
 export async function media({ song, id, purpose, quality, signal }: PlaybackRequest) {
@@ -40,6 +41,10 @@ export async function link({
   checkAccess(reply, purpose)
   const data = obj(reply.data)
   checkAccess(data, purpose)
+  allowed(
+    [data.songId, data.songid].every((value) => value == null || String(value) === key) &&
+      [data.songType, data.songtype].every((value) => value == null || String(value).toLowerCase() === kind)
+  )
   if (
     Number(data.isvip) ||
     Number(data.ispay) ||
@@ -62,5 +67,25 @@ export async function link({
   }
   if (purpose === 'play' && String(data.songId ?? data.id) === key)
     confirmRecording?.(t.duration, reply, data)
-  return { url, backups, format: '' }
+  const link = { url, backups, format: '' }
+  if (
+    purpose === 'download' &&
+    String(data.songId ?? data.songid) === key &&
+    String(data.songType ?? data.songtype).toLowerCase() === kind &&
+    quality < 320000
+  ) {
+    // Do not fall back to the original low tier on an upgrade.
+    const tiers = quality < 192000 ? ['sq', 'hq'] : ['sq']
+    const links = new Set<string>()
+    for (const tier of tiers) {
+      for (const raw of [data[tier + 'url'], data[tier + 'url_backup']]) {
+        if (typeof raw !== 'string' || !raw) continue
+        const file = URL.parse(raw.replace(/^http:/, 'https:'))
+        if (file && musicdlMedia('FS', file) && file.href !== url && !backups.includes(file.href))
+          links.add(file.href)
+      }
+    }
+    offerFiveSing(link, id, [...links])
+  }
+  return link
 }

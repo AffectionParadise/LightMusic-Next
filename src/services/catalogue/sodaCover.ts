@@ -5,13 +5,13 @@ import { obj } from '../media/remote'
 export function sodaCover(value: unknown): string | undefined {
   const row = obj(value)
   for (const key of [
+    'cover_large',
     'cover_url',
     'url_cover',
     'cover',
     'album_cover_url',
-    'cover_thumb',
     'cover_medium',
-    'cover_large'
+    'cover_thumb'
   ]) {
     const image = row[key]
     const direct = picture(image)

@@ -4,6 +4,7 @@ import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import { qiDirectory, qiId } from '../catalogue/qiDirectory'
 import { qiCards, qiPage } from '../catalogue/qiCards'
 import { forumAuthor } from '../catalogue/forumCatalogue'
+
 import { biliAuthor } from '../media/biliAudio'
 import { load } from 'cheerio'
 import {
@@ -46,17 +47,9 @@ export function extendedProfile(
   if (kind === 'artistPhotosId' && source === 'DB') return filmPictures(id, page, 'artist', signal)
   if ((source === 'HF' || source === 'GG') && kind === 'userId')
     return forumAuthor(source, id, page, signal)
-  if (source === 'BI' && (kind === 'userId' || kind === 'userHotId'))
-    return biliAuthor(id, page, signal, kind === 'userHotId')
-  if (source === 'BI' && kind.startsWith('userVideos'))
-    return videos(
-      source,
-      id,
-      page,
-      signal,
-      kind === 'userVideosPlayedId' ? 'click' : kind === 'userVideosSavedId' ? 'stow' : 'pubdate'
-    )
-  if (kind === 'userId' && source === 'HK') return videos(source, id, page, signal)
+  if (source === 'BI' && ['userId', 'userHotId', 'userAudioSavedId'].includes(kind))
+    return biliAuthor(id, page, signal, kind === 'userHotId' ? 2 : kind === 'userAudioSavedId' ? 3 : 1)
+  if (kind === 'userId' && source === 'HK') return hkVideos(id, page, signal)
   if (
     source === 'ME' &&
     (kind === 'artistPartnersId' ||
@@ -289,40 +282,8 @@ async function connections(
 }
 
 const videoCursors = new Map<string, { next: string; until: number }>()
-async function videos(
-  source: string,
-  id: string,
-  page: number,
-  signal: AbortSignal,
-  order: 'pubdate' | 'click' | 'stow' = 'pubdate'
-): Promise<Results> {
-  if (source === 'HK' ? !validUserId('HK', id) : !/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
-  if (source === 'BI') {
-    const r = await get(
-      'https://api.bilibili.com/x/space/wbi/arc/search?order=' +
-        order +
-        '&mid=' +
-        id +
-        '&pn=' +
-        page +
-        '&ps=30',
-      signal
-    )
-    if ([-403, -352, -412].includes(Number(r.code))) throw Error('restricted')
-    if (r.code !== 0) throw Error('schema ' + r.code)
-    const current = field(r, 'data', 'page', 'pn')
-    if (current != null && Number(current) !== page) throw Error('schema page')
-    const rows = asRows(field(r, 'data', 'list', 'vlist'))
-    if (rows.some((t) => t.mid != null && String(t.mid) !== id)) throw Error('schema id')
-    const list = tracks(rows, (t) =>
-      metadata(
-        remoteTrack('BI', t.bvid, t.title, t.author, 'MV', seconds(t.length || t.duration), true),
-        t.pic,
-        { credits: [{ id, name: t.author }] }
-      )
-    )
-    return paged(list, field(r, 'data', 'page', 'count'), page)
-  }
+async function hkVideos(id:string, page:number, signal: AbortSignal):Promise<Results> {
+  if (!validUserId('HK',id)) throw Error('id')
   const key = (n: number) => id + '/' + n
   const prev = videoCursors.get(key(page))
   if (page > 1 && (!prev || prev.until < Date.now())) throw Error('cursor')

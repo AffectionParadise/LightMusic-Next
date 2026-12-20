@@ -59,14 +59,22 @@ export async function userInfo(
     const r = await get('https://api.bilibili.com/x/web-interface/card?mid=' + id + '&photo=true', signal)
     if (r.code !== 0) throw Error('schema ' + r.code)
     const t = obj(field(r, 'data', 'card'))
+    if (clean(t.mid) !== id) throw Error('schema id')
+    let stats:Record<string,unknown>={}
+    if (t.attention == null || t.fans == null) {
+      const extra=await get('https://api.bilibili.com/x/relation/stat?vmid='+id,
+        AbortSignal.any([signal,AbortSignal.timeout(1500)])).catch(()=>undefined)
+      signal.throwIfAborted()
+      if(extra?.code===0 && String(obj(extra.data).mid)===id)stats=obj(extra.data)
+    }
     return profile({
       id: clean(t.mid),
       name: t.name,
       image: t.face,
       text: t.sign,
       level: field(t, 'level_info', 'current_level'),
-      following: t.attention,
-      fans: t.fans,
+      following: t.attention ?? stats.following,
+      fans: t.fans ?? stats.follower,
       works: field(r, 'data', 'archive_count')
     })
   }

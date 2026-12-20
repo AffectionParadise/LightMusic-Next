@@ -11,6 +11,10 @@ import { stream, deliveredSource } from '../../src/services/online'
 import { resolveMedia, NotAvailable } from '../../src/services/media/mediaSources'
 import { recommendationTags, recommendationParam } from '../../src/shared/recommendations'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
+// This suite writes the literal ID3-Synthetic-Fixture-Only bytes. Model the
+// writer's invalid-media result instead of launching an unbuilt metadata.js.
+// Real worker round trips and module startup retries have separate coverage.
+vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn(async () => []) }))
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -88,6 +92,7 @@ it.each(['HF', 'GG'])(
     await vi.waitFor(() => expect(d.running.size).toBe(0))
     expect(lib.s.jobs[0]).toMatchObject({
       actualSource: 'KW',
+      tagWarning: true,
       trackId: t.id,
       bytes: bytes.length,
       state: '已完成'

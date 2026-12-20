@@ -22,7 +22,7 @@ export async function browse({ source, kind, term, page, signal }: Context): Pro
         ...tracks(list, (t) =>
           metadata(
             remoteTrack('HK', t.id || t.vid, t.title, t.source_name || t.author, 'MV', t.duration, true),
-            t.poster_pc || t.poster_big || t.poster_small,
+            t.poster_big || t.poster_pc || t.poster || t.poster_small,
             { isPay: t.is_pay_column }
           )
         ),
@@ -36,7 +36,7 @@ export async function browse({ source, kind, term, page, signal }: Context): Pro
       signal
     )
     return tracks(field(r, 'apiData', 'response', 'video'), (t) =>
-      metadata(remoteTrack('HK', t.vid, t.title, t.author, 'MV', t.duration, true), t.poster)
+      metadata(remoteTrack('HK', t.vid, t.title, t.author, 'MV', t.duration, true), t.poster_big || t.poster || t.poster_pc || t.poster_small)
     )
   }
   if (kind === 'user') {

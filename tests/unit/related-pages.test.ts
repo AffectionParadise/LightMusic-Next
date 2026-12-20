@@ -205,6 +205,12 @@ it.each([
   ['userVideosSavedId', 'stow']
 ] as const)('requests BI %s with matching author and page', async (kind, order) => {
   mock((u) => {
+    if (u.pathname === '/x/web-interface/nav') {
+      const image = 'https://i0.hdslb.com/' + 'a'.repeat(32) + '.png'
+      return { data: { wbi_img: { img_url: image, sub_url: image } } }
+    }
+    expect(u.pathname).toBe('/x/space/wbi/arc/search')
+    expect(u.searchParams.has('w_rid')).toBe(true)
     expect(u.searchParams.get('order')).toBe(order)
     expect(u.searchParams.get('pn')).toBe('2')
     return {

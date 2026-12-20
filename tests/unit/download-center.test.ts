@@ -1,0 +1,887 @@
+import { it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, realpathSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { shell } from 'electron'
+import { search as searchKg } from '../../src/services/sources/kg/search'
+import * as online from '../../src/services/online'
+import { downloadMirror } from '../../src/services/media/mediaResponse'
+import { qiParts } from '../../src/services/media/qiVideo'
+import { Library } from '../../src/main/library/library'
+import { Downloads } from '../../src/main/downloads/downloads'
+import { dashRange, type DashTrack } from '../../src/services/media/biliDash'
+import { TransferCheckpoint, checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
+import {
+  applyMeasuredRate,
+  Bandwidth,
+  checksum,
+  reserveSpace,
+  betterQuality
+} from '../../src/main/downloads/transferPolicy'
+import {
+  exportRecords,
+  importRecords,
+  flagDuplicates,
+  verifyFile
+} from '../../src/main/downloads/downloadRecords'
+import { connectDecisions, answerDecision, disconnectDecisions } from '../../src/main/decision'
+import {
+  jobProgress,
+  moveJobs,
+  queueOrder,
+  nextJob,
+  jobGroup,
+  canManage,
+  type CenterOp
+} from '../../src/shared/downloadCenter'
+import { acceptsJob } from '../../src/shared/download'
+import type { Job } from '../../src/shared/model'
+import { commandSchema } from '../../src/main/commands'
+
+vi.mock('electron', () => ({ dialog: {}, shell: { trashItem: vi.fn() } }))
+vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn(async () => []) }))
+let dir: string, lib: Library, d: Downloads
+const make = (id: string, state = '等待中'): Job => ({
+  id,
+  state,
+  title: id,
+  kind: 'music',
+  bytes: 0,
+  total: 0
+})
+const op = (operation: CenterOp, jobIds?: string[], at?: number) =>
+  d.operations({ type: 'downloadCenter', operation, jobIds, at })
+beforeEach(() => {
+  dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'lightmusic-transfer-')))
+  lib = new Library(dir)
+  lib.folder = dir
+  lib.s.prefs.downloadLyrics = false
+  lib.s.prefs.javaResolvers = false
+  lib.s.prefs.downloadSwitch = false
+  lib.add(
+    ['a', 'b', 'c'].map((id) => ({
+      id,
+      title: id,
+      artist: '海',
+      album: '专辑',
+      source: 'NC',
+      format: 'NC',
+      duration: 4,
+      remote: { id: 13 }
+    }))
+  )
+  d = new Downloads(lib, () => {})
+  vi.mocked(shell.trashItem).mockReset()
+  connectDecisions(({ token }) => answerDecision(token, 'confirm'))
+})
+afterEach(() => {
+  d.shutdown()
+  disconnectDecisions()
+  vi.unstubAllGlobals()
+  rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
+})
+it.each(['weak', 'dated', 'matched', 'different', 'denied', 'short', 'aborted'] as const)(
+  'compares only authorized mirrors for a %s video delivery',
+  async (variant) => {
+    const signal = new AbortController()
+    const full = variant === 'weak' || variant === 'dated'
+    const headers: Record<string, string> = full
+      ? { 'content-length': '12' }
+      : { 'content-range': 'bytes 4-11/12', 'content-length': '8' }
+    const body = () => new ReadableStream<Uint8Array>()
+    const makeResponse = (etag: string) =>
+      new Response(body(), { status: full ? 200 : 206, headers: { ...headers, etag } })
+    const first = { url: 'primary', response: makeResponse('W/"old"') }
+    if (variant === 'dated') {
+      first.response.headers.delete('etag')
+      first.response.headers.set('last-modified', 'Fri, 18 Dec 2026 00:00:00 GMT')
+      first.response.headers.set('date', 'Sat, 19 Dec 2026 00:00:00 GMT')
+    }
+    const ignored = makeResponse('"changed"')
+    const other = makeResponse('"old"')
+    if (variant === 'short') other.headers.set('content-range', 'bytes 4-11/20')
+    const request = vi.fn(async (url: string) => {
+      if (variant === 'denied') throw Error('HTTP 403')
+      if (variant === 'aborted') signal.abort()
+      return url === 'one' && !full ? ignored : other
+    })
+    const next = downloadMirror(
+      first,
+      ['one', 'two'],
+      signal.signal,
+      full ? null : 'bytes=4-',
+      full ? undefined : variant === 'different' ? '"unknown"' : '"old"',
+      request
+    )
+    if (variant === 'aborted') {
+      await expect(next).rejects.toMatchObject({ name: 'AbortError' })
+      expect(first.response.bodyUsed).toBe(true)
+      expect(ignored.bodyUsed).toBe(true)
+      return
+    }
+    const chosen = await next
+    if (variant === 'matched' || full) {
+      expect(chosen.response).toBe(other)
+      expect(first.response.bodyUsed).toBe(true)
+      if (!full) expect(ignored.bodyUsed).toBe(true)
+    } else {
+      expect(chosen.response).toBe(first.response)
+      if (variant === 'denied') expect(request).toHaveBeenCalledOnce()
+      else expect(other.bodyUsed).toBe(true)
+    }
+    expect(chosen.response.bodyUsed).toBe(false)
+    await chosen.response.body?.cancel()
+  }
+)
+it.each([true, false])(
+  'reopens the selected alternate after it disappears from search (strong validator %s)',
+  async (strong) => {
+    lib.s.prefs.downloadQuality = 128000
+    const match = { ...lib.data.a, id: 'same-copy' }
+    lib.data.a.source = 'KG'
+    const lookup = vi.spyOn(online, 'alternativeBatches').mockImplementation(async function* () {
+      if (lookup.mock.calls.length === 1) yield [match]
+    })
+    let decisions = 0
+    const paths: string[] = []
+    vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+      const url = new URL(input)
+      if (url.pathname.endsWith('player/url/v1')) {
+        const address = 'https://cdn.music.126.net/' + ++decisions + '.mp3'
+        return Response.json({ data: [{ id: 13, code: 200, type: 'mp3', url: address }] })
+      }
+      const request = new Headers(init.headers)
+      paths.push([url.pathname, request.get('range'), request.get('if-range')].join('/'))
+      const headers = { 'content-type': 'audio/mpeg', etag: strong ? '"song"' : 'W/"song"' }
+      if (!strong && decisions > 1)
+        return new Response('ID3-Audio-Example', { headers: { ...headers, 'content-length': '17' } })
+      if (request.has('range'))
+        return new Response('dio-Example', {
+          status: 206,
+          headers: { ...headers, 'content-range': 'bytes 6-16/17', 'content-length': '11' }
+        })
+      return new Response(new ReadableStream({ start: (c) => c.enqueue(Buffer.from('ID3-Au')) }), {
+        headers: { ...headers, 'content-length': '17' }
+      })
+    })
+    try {
+      d.add('a', 'music', true)
+      await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(6), { timeout: 3000 })
+      // Expire the live reader. A new response for this candidate must
+      // still start at byte zero when only a weak ETag was available.
+      if (!strong) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await op('pause', ['a'])
+        if (!strong) {
+          expect(lib.s.jobs[0].checkpointBytes).toBeUndefined()
+          vi.advanceTimersByTime(30001)
+        }
+      } finally {
+        vi.useRealTimers()
+      }
+      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      await op('resume', ['a'])
+      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      expect(lib.s.jobs[0]).toMatchObject({
+        state: '已完成',
+        actualSource: 'NC',
+        resumedBytes: strong ? 6 : 0
+      })
+      expect(lookup).toHaveBeenCalledOnce()
+      expect(paths).toEqual(['/1.mp3//', strong ? '/2.mp3/bytes=6-/"song"' : '/2.mp3//'])
+      expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-Audio-Example')
+    } finally {
+      lookup.mockRestore()
+    }
+  }
+)
+it.each(['resume', 'cancel', 'shutdown'])(
+  'parks one weak response without splicing another on %s',
+  async (mode) => {
+    let controller!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c
+        c.enqueue(Buffer.from('ID3-Au'))
+      }
+    })
+    const open = vi.spyOn(online, 'stream').mockResolvedValue(
+      new Response(body, {
+        headers: { 'content-type': 'audio/mpeg', etag: 'W/"v1"', 'content-length': '17' }
+      })
+    )
+    try {
+      lib.s.prefs.concurrency = 1
+      d.add('a')
+      const job = lib.s.jobs[0]
+      await vi.waitFor(() => expect(job.bytes).toBe(6), { timeout: 3000 })
+      await op('pause', ['a'])
+      await vi.waitFor(() => expect(job.state).toBe('已暂停'))
+      expect(job.checkpointBytes).toBeUndefined()
+      controller.enqueue(Buffer.from('dio-Example'))
+      controller.close()
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(job.bytes).toBe(6)
+      if (mode === 'cancel') d.hold([job], true)
+      else if (mode === 'shutdown') d.shutdown()
+      else await op('resume', ['a'])
+      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      expect(open).toHaveBeenCalledTimes(1)
+      if (mode === 'resume') {
+        expect(job).toMatchObject({ state: '已完成', resumedBytes: 6 })
+        expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-Audio-Example')
+      } else {
+        expect(lib.published.a).toBeUndefined()
+        expect(job.state).toBe(mode === 'cancel' ? '已取消' : '中断')
+      }
+    } finally {
+      open.mockRestore()
+    }
+  }
+)
+it.each(['same', 'complete', 'other-track', 'size', 'tag', 'weak', 'changed'])(
+  'restores only a verified DASH video prefix (%s)',
+  async (mode) => {
+    const checkpoint = new TransferCheckpoint(dir, 'dash-test')
+    const from = join(dir, 'prefix')
+    writeFileSync(from, Buffer.from('segment'))
+    const size = mode === 'complete' ? 7 : 15
+    const tag = mode === 'weak' ? 'W/"file"' : '"file"'
+    expect(await checkpoint.saveDash(from, 'track', size, tag, 7)).toBe(mode === 'weak' ? undefined : 7)
+    if (mode === 'changed') {
+      const path = readdirSync(dir).find((name) => name.endsWith('.partial'))!
+      writeFileSync(join(dir, path), 'damaged')
+    }
+    const next = new TransferCheckpoint(dir, 'dash-test')
+    const bytes = await next.dashOffset(
+      mode === 'other-track' ? 'other' : 'track',
+      mode === 'size' ? 16 : size,
+      mode === 'tag' ? '"new"' : tag
+    )
+    expect(bytes).toBe(['same', 'complete'].includes(mode) ? 7 : 0)
+    if (bytes) {
+      const to = join(dir, 'recovered')
+      await next.restore(to, () => {})
+      expect(readFileSync(to, 'utf8')).toBe('segment')
+    }
+  }
+)
+it.each(['ok', 'tag', 'size', 'range', 'denied', 'encoded'])(
+  'validates each subsequent DASH block (%s)',
+  async (mode) => {
+    const track = {
+      urls: ['https://cdn.bilivideo.com/v.m4s', 'https://cdn.bilivideo.com/b.m4s']
+    } as DashTrack
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      const h = new Headers(init.headers)
+      expect(h.get('if-range')).toBe('"file"')
+      expect(h.get('range')).toBe('bytes=4-7')
+      if (mode === 'denied') return new Response(null, { status: 403 })
+      return new Response('data', {
+        status: 206,
+        headers: {
+          'content-range':
+            mode === 'range' ? 'bytes 3-6/10' : mode === 'size' ? 'bytes 4-7/11' : 'bytes 4-7/10',
+          etag: mode === 'tag' ? '"replacement"' : '"file"',
+          ...(mode === 'encoded' ? { 'content-encoding': 'gzip' } : {})
+        }
+      })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const block = dashRange(track, 4, 7, new AbortController().signal, 10, '"file"')
+    if (mode === 'ok') expect((await block).bytes.toString()).toBe('data')
+    else await expect(block).rejects.toThrow()
+    if (mode === 'denied') expect(fetch).toHaveBeenCalledOnce()
+  }
+)
+it('distinguishes unsafe range responses without accepting weak validators', () => {
+  expect(checkpointProblem(new Response(), 500)).toBe('noTag')
+  expect(checkpointProblem(new Response(null, { headers: { etag: 'W/"weak"' } }), 500)).toBe('weakTag')
+  expect(checkpointProblem(new Response(null, { headers: { etag: '"ok"' } }), 0)).toBe('size')
+  expect(
+    checkpointProblem(new Response(null, { headers: { etag: '"ok"', 'content-encoding': 'gzip' } }), 500)
+  ).toBe('encoded')
+  expect(checkpointProblem(new Response(null, { headers: { etag: '"ok"' } }), 500)).toBeUndefined()
+})
+it('uses measured MP3 rates without overwriting known tiers or advertising unsupported lyrics', () => {
+  const job: Job = {
+    ...make('one', '已完成'),
+    fileName: 'one.mp3',
+    originalSource: 'FS',
+    actualQuality: 'MP3',
+    bitrate: 128012
+  }
+  applyMeasuredRate(job)
+  expect(job.actualQuality).toBe('MP3 · 128 kbps')
+  expect(betterQuality(job.actualQuality, 'MP3 · 192 kbps')).toBe(true)
+  expect(canManage(job, 'repairLyrics')).toBe(false)
+  job.actualQuality = 'FLAC · Hi-Res'
+  applyMeasuredRate(job)
+  expect(job.actualQuality).toBe('FLAC · Hi-Res')
+})
+it('keeps mobile KuGou results bound to the same release and never falls back after a refusal', async () => {
+  const file = 'a'.repeat(32)
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { lists: [] } }))
+    .mockResolvedValueOnce(
+      Response.json({
+        status: 1,
+        data: {
+          info: [
+            {
+              album_audio_id: 42,
+              audio_id: 12,
+              songname: 'Sea',
+              singername: 'Coast',
+              duration: 171,
+              hash: file,
+              album_name: 'Ocean',
+              sqhash: file
+            },
+            { album_audio_id: 99, hash: 'bad' }
+          ]
+        }
+      })
+    )
+    .mockResolvedValueOnce(Response.json({ code: 403, data: { lists: [] } }))
+  vi.stubGlobal('fetch', request)
+  const signal = new AbortController().signal
+  const tracks = await searchKg('Sea', 1, signal)
+  expect(tracks).toHaveLength(1)
+  expect(tracks[0]).toMatchObject({
+    artist: 'Coast',
+    duration: 171,
+    album: 'Ocean',
+    remote: { id: '42', hash: file, sqHash: file }
+  })
+  await expect(searchKg('Sea', 1, signal)).rejects.toThrow('restricted')
+  expect(request).toHaveBeenCalledTimes(3)
+})
+it('ignores only a rotated Qianqian transport token when identifying the playlist', async () => {
+  async function signature(segment: string) {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          ['#EXTM3U', '#EXTINF:4,', 'https://video01.dmhmusic.com/' + segment, '#EXT-X-ENDLIST'].join('\n')
+        )
+    )
+    return (
+      await qiParts(
+        lib.data.a,
+        new URL('https://api-m3u8.dmhmusic.com/a.m3u8'),
+        new AbortController().signal
+      )
+    ).fingerprint
+  }
+  const expected = await signature('a.ts?xcode=old&v=2')
+  expect(await signature('a.ts?xcode=new&v=2')).toBe(expected)
+  expect(await signature('b.ts?xcode=new&v=2')).not.toBe(expected)
+  expect(await signature('a.ts?xcode=new&v=3')).not.toBe(expected)
+})
+it('restores only complete segments of the same validated playlist and detects disk changes', async () => {
+  const prefix = join(dir, 'prefix.ts')
+  const data = Buffer.alloc(188 * 2, 0x47)
+  writeFileSync(prefix, data)
+  const next = () => new TransferCheckpoint(lib.resumeDir, 'ts')
+  expect(await next().saveSegments(prefix, 'version-A', 5, 2, 375)).toBeUndefined()
+  expect(await next().saveSegments(prefix, 'version-A', 5, 2, 376)).toBe(376)
+  const same = next()
+  expect(await same.nextSegment('version-A', 5)).toBe(2)
+  const dest = join(dir, 'restored.ts')
+  expect(await same.restore(dest, () => {})).toBe(376)
+  expect(readFileSync(dest)).toEqual(data)
+  expect(await next().nextSegment('version-B', 5)).toBe(0)
+  expect(readdirSync(lib.resumeDir)).toEqual([])
+  await next().saveSegments(prefix, 'version-A', 5, 2, 376)
+  const partial = readdirSync(lib.resumeDir).find((f) => f.endsWith('.partial'))!
+  writeFileSync(join(lib.resumeDir, partial), Buffer.alloc(data.length, 0))
+  expect(await next().nextSegment('version-A', 5)).toBe(0)
+})
+it.each(['verified', 'backup', 'other-mirror', 'new-identity', 'changed-bytes', 'weak-tag'])(
+  'matches fresh KuGou file checksums across media mirrors (%s)',
+  async (variant) => {
+    const content = Buffer.alloc(64000, 8)
+    content.write('ID3')
+    const hash = createHash('md5').update(content).digest('hex')
+    Object.assign(lib.data.a, { source: 'KG', format: 'KG', remote: { id: '44', hash } })
+    lib.s.prefs.connectionRetries = 1
+    const ranges: (string | null)[] = []
+    let decisions = 0
+    vi.stubGlobal('fetch', async (input: URL | string, init: RequestInit) => {
+      const url = new URL(input)
+      if (variant === 'backup' && url.hostname === 'gateway.kugou.com')
+        return Response.json({ status: 1, url: [] })
+      if (variant === 'backup' && url.pathname.endsWith('/getSongInfo.php'))
+        return Response.json({ status: 1, url: '' })
+      if (
+        (url.hostname === 'gateway.kugou.com' && url.pathname === '/v5/url') ||
+        (variant === 'backup' && url.hostname === 'trackercdn.kugou.com')
+      ) {
+        decisions++
+        return Response.json({
+          status: 1,
+          hash: variant === 'new-identity' && decisions === 2 ? 'a'.repeat(32) : hash,
+          timeLength: 4,
+          url: ['https://cdn.kugou.com/music.mp3']
+        })
+      }
+      if (url.hostname !== 'cdn.kugou.com') throw Error('unexpected')
+      const headers = new Headers(init.headers)
+      expect(headers.get('if-range')).toBeNull()
+      const range = headers.get('range')
+      ranges.push(range)
+      const type = { 'content-type': 'audio/mpeg' }
+      if (ranges.length === 1) {
+        return new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(content.subarray(0, 4096))
+            },
+            pull(c) {
+              c.error(Object.assign(Error('socket'), { code: 'ECONNRESET' }))
+            }
+          }),
+          {
+            headers: {
+              ...type,
+              'content-length': '64000',
+              ...(variant === 'other-mirror' || variant === 'changed-bytes' ? { etag: '"first"' } : {}),
+              ...(variant === 'weak-tag' ? { etag: 'W/"weak"' } : {})
+            }
+          }
+        )
+      }
+      if (range) {
+        const tail = Buffer.from(content.subarray(4096))
+        if (variant === 'changed-bytes') tail[0]++
+        return new Response(tail, {
+          status: 206,
+          headers: {
+            ...type,
+            ...(variant === 'other-mirror' || variant === 'changed-bytes' ? { etag: '"second"' } : {}),
+            'content-range': 'bytes 4096-63999/64000',
+            'content-length': '59904'
+          }
+        })
+      }
+      return new Response(content, { headers: { ...type, 'content-length': '64000' } })
+    })
+    d.add('a')
+    await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+    const reusable = ['verified', 'backup', 'other-mirror'].includes(variant)
+    expect(ranges).toEqual(
+      variant === 'weak-tag' ? [null, null] : reusable ? [null, 'bytes=4096-'] : [null, 'bytes=4096-', null]
+    )
+    expect(lib.s.jobs[0]).toMatchObject({
+      state: '已完成',
+      resumedBytes: reusable ? 4096 : 0
+    })
+    expect(readFileSync(lib.published.a)).toEqual(content)
+    if (variant !== 'weak-tag') expect(readdirSync(lib.resumeDir)).toEqual([])
+  }
+)
+it('discards a range with a changed version even if Date and file length still look valid', async () => {
+  const prefix = join(dir, 'prefix.mp3')
+  writeFileSync(prefix, 'ID3')
+  const part = new TransferCheckpoint(lib.resumeDir, 'version')
+  const headers = {
+    'last-modified': 'Thu, 17 Dec 2026 00:00:00 GMT',
+    date: 'Fri, 18 Dec 2026 00:00:00 GMT'
+  }
+  expect(await part.save(prefix, new Response(null, { headers }), 'source', 10)).toBe(3)
+  expect(await part.range()).toBe('bytes=3-')
+  const reply = (modified: string) =>
+    new Response(null, {
+      status: 206,
+      headers: { ...headers, 'last-modified': modified, 'content-range': 'bytes 3-9/10' }
+    })
+  expect(part.accepts(reply(headers['last-modified']), 'source')).toBe(true)
+  expect(part.accepts(reply('Thu, 17 Dec 2026 00:00:01 GMT'), 'source')).toBe(false)
+})
+it('never uses a weak ETag, a malformed date or a nearly simultaneous modification as If-Range', () => {
+  const modified = 'Thu, 17 Dec 2026 00:00:00 GMT'
+  const problem = (extra: Record<string, string>) =>
+    checkpointProblem(
+      new Response(null, {
+        headers: {
+          'last-modified': modified,
+          date: 'Fri, 18 Dec 2026 00:00:00 GMT',
+          ...extra
+        }
+      }),
+      500
+    )
+  expect(problem({})).toBeUndefined()
+  expect(problem({ date: 'Thu, 17 Dec 2026 00:00:30 GMT' })).toBe('noTag')
+  expect(problem({ 'last-modified': 'unknown' })).toBe('noTag')
+  expect(problem({ date: 'Wed, 16 Dec 2026 00:00:00 GMT' })).toBe('noTag')
+  expect(problem({ etag: 'W/"test"' })).toBe('weakTag')
+})
+it('moves a waiting job in both directions, including onto the last row', () => {
+  const jobs = ['b', 'a'].map((id) => make(id))
+  moveJobs(jobs, [jobs[1]], 'move', 'b')
+  expect(queueOrder(jobs).map((j) => j.id)).toEqual(['b', 'a'])
+  moveJobs(jobs, [jobs[1]], 'move', 'b')
+  expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'b'])
+})
+it('orders pending jobs independently of the active transfer and skips future and paused jobs', () => {
+  const jobs = ['d', 'c', 'b', 'a'].map((x) => make(x))
+  jobs[3].state = '下载中'
+  jobs[3].speed = 100
+  jobs[3].bytes = 27
+  jobs[3].total = 100
+  jobs[2].state = '已暂停'
+  jobs[1].startAt = 5000
+  expect(jobProgress(jobs)).toEqual({ active: 1, paused: 1, waiting: 2, speed: 100, percent: 27 })
+  expect(nextJob(jobs, 4000)?.id).toBe('d')
+  expect(nextJob(jobs, 5000)?.id).toBe('c')
+  moveJobs(jobs, [jobs[0]], 'move', 'b')
+  expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'd', 'b', 'c'])
+  moveJobs(jobs, [jobs[0]], 'down')
+  moveJobs(jobs, [jobs[1]], 'up')
+  expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'b', 'c', 'd'])
+  moveJobs(jobs, [jobs[0], jobs[1]], 'first')
+  expect(queueOrder(jobs).map((j) => j.id)).toEqual(['a', 'c', 'd', 'b'])
+})
+it('retains a scheduled batch across restart, never retries cancelled or paused tasks', async () => {
+  const at = Date.now() + 100000
+  await d.enqueue({ type: 'queueDownloads', ids: ['a', 'a', 'b', 'c'], name: '晚安', at })
+  expect(lib.s.jobs).toHaveLength(3)
+  expect(new Set(lib.s.jobs.map((j) => j.batchId)).size).toBe(1)
+  expect(lib.s.jobs[0].batchName).toBe('晚安')
+  await op('pause', ['a'])
+  d.hold(
+    lib.s.jobs.filter((j) => j.id === 'b'),
+    true
+  )
+  d.retryFailed()
+  expect(d.running.size).toBe(0)
+  lib.save()
+  const restored = new Library(dir)
+  expect(restored.s.jobs.map((j) => j.state)).toEqual(['等待中', '已取消', '已暂停'])
+  expect(restored.s.jobs[0].startAt).toBe(at)
+  expect(acceptsJob(restored.s.jobs[1], 'retry')).toBe(false)
+  expect(canManage(restored.s.jobs[2], 'resume')).toBe(true)
+  expect(acceptsJob(restored.s.jobs[2], 'remove')).toBe(false)
+  expect(await op('schedule', ['a'], Date.now() - 500)).toBeTruthy()
+  expect(await op('schedule', ['a'], at + 500)).toBe('')
+  expect(lib.s.jobs[2].state).toBe('等待中')
+})
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true]
+])(
+  'restores verified bytes and emits one queue completion (alternate %s, date %s)',
+  async (alternate, dateOnly) => {
+    const bytes = Buffer.from('ID3-Audio-Example')
+    const ranges: (string | null)[] = []
+    const drained = vi.fn()
+    lib.s.prefs.downloadQuality = 128000
+    const replacement = { ...lib.data.a, id: 'nc-alternative' }
+    if (alternate) lib.data.a.source = 'KG'
+    d = new Downloads(
+      lib,
+      () => {},
+      alternate ? () => ({ duration: 4, replacement }) : undefined,
+      undefined,
+      drained
+    )
+    vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit) => {
+      const u = new URL(input)
+      if (u.pathname.endsWith('player/url/v1'))
+        return Response.json({
+          data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/demo.mp3' }]
+        })
+      if (u.hostname !== 'cdn.music.126.net') throw Error('Unexpected source')
+      const range = new Headers(init.headers).get('range')
+      ranges.push(range)
+      const modified = 'Thu, 17 Dec 2026 00:00:00 GMT'
+      const headers: Record<string, string> = { 'content-type': 'audio/mpeg' }
+      if (dateOnly) {
+        headers['last-modified'] = modified
+        headers.date = 'Fri, 18 Dec 2026 00:00:00 GMT'
+      } else headers.etag = '"full"'
+      expect(new Headers(init.headers).get('if-range')).toBe(
+        range ? (dateOnly ? modified : '"full"') : null
+      )
+      if (range)
+        return new Response(bytes.subarray(6), {
+          status: 206,
+          headers: { ...headers, 'content-range': 'bytes 6-16/17', 'content-length': '11' }
+        })
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(bytes.subarray(0, 6))
+          }
+        }),
+        { headers: { ...headers, 'content-length': '17' } }
+      )
+    })
+    d.add('a', 'music', alternate)
+    await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(6), { timeout: 3500 })
+    await op('pause', ['a'])
+    await vi.waitFor(() => expect(d.running.size).toBe(0))
+    expect(lib.s.jobs[0].state).toBe('已暂停')
+    expect(lib.s.jobs[0].checkpointBytes).toBe(6)
+    expect(drained).not.toHaveBeenCalled()
+    await op('resume', ['a'])
+    await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 4000 })
+    expect(ranges).toEqual([null, 'bytes=6-'])
+    expect(lib.s.jobs[0].actualSource).toBe('NC')
+    expect(lib.s.jobs[0].originalSource).toBe(alternate ? 'KG' : 'NC')
+    expect(lib.s.jobs[0].resumedBytes).toBe(6)
+    expect(lib.s.jobs[0].checkpointBytes).toBeUndefined()
+    expect(lib.s.jobs[0].state).toBe('已完成')
+    expect(readFileSync(lib.published.a)).toEqual(bytes)
+    expect(lib.s.jobs[0].digest).toBe(await checksum(lib.published.a))
+    expect(readdirSync(lib.resumeDir)).toEqual([])
+    expect(drained).toHaveBeenCalledTimes(1)
+  }
+)
+it('resumes a higher tier selected automatically without sending its validator to the original source', async () => {
+  const track = lib.data.a
+  const replacement = { ...track, source: 'KW', id: 'KW_44', remote: { id: '44' } }
+  d = new Downloads(
+    lib,
+    () => {},
+    () => ({ duration: 4, replacement })
+  )
+  Object.assign(lib.s.prefs, { downloadQuality: 320000, downloadSwitch: true })
+  const content = Buffer.alloc(160000)
+  content.write('ID3')
+  const requests: string[] = []
+  vi.stubGlobal('fetch', async (input: URL | string, init: RequestInit) => {
+    const url = new URL(input)
+    if (url.pathname.includes('player/url'))
+      return Response.json({
+        data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/original.mp3' }]
+      })
+    if (url.hostname === 'mobi.kuwo.cn')
+      return Response.json({ data: { url: 'https://file.kuwo.cn/candidate.mp3', duration: 4 } })
+    const h = new Headers(init.headers)
+    requests.push(url.pathname + ' ' + (h.get('if-range') || 'full'))
+    const headers = { 'content-type': 'audio/mpeg' }
+    if (url.hostname === 'cdn.music.126.net')
+      return new Response('ID3', { headers: { ...headers, 'content-length': '64000' } })
+    if (url.hostname !== 'file.kuwo.cn') throw Error('unexpected')
+    if (h.get('range') === 'bytes=4096-')
+      return new Response(content.subarray(4096), {
+        status: 206,
+        headers: {
+          ...headers,
+          etag: '"other"',
+          'content-length': '155904',
+          'content-range': 'bytes 4096-159999/160000'
+        }
+      })
+    return new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(content.subarray(0, 4096))
+        }
+      }),
+      { headers: { ...headers, etag: '"other"', 'content-length': '160000' } }
+    )
+  })
+  d.add('a')
+  await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(4096), { timeout: 3200 })
+  await op('pause', ['a'])
+  await vi.waitFor(() => expect(d.running.size).toBe(0))
+  expect(lib.s.jobs[0].checkpointBytes).toBe(4096)
+  await op('resume', ['a'])
+  await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+  expect(requests).toEqual(['/original.mp3 full', '/candidate.mp3 full', '/candidate.mp3 "other"'])
+  expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'KW', resumedBytes: 4096 })
+  expect(readFileSync(lib.published.a)).toEqual(content)
+})
+it.each(['KW', 'QQ'])(
+  'reports the provider refusal and only switches on an opted-in exact match for %s',
+  async (source) => {
+    const track = lib.data.a
+    Object.assign(track, { source, format: source, remote: { id: '44', mediaMid: '44' } })
+    const replacement = { ...track, source: 'NC', id: 'NC_13', remote: { id: 13 } }
+    d = new Downloads(
+      lib,
+      () => {},
+      () => ({ duration: 4, replacement })
+    )
+    const content = Buffer.alloc(64000)
+    content.write('ID3')
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (input: URL | string) => {
+      const u = new URL(input)
+      calls.push(u.hostname)
+      if (u.hostname === 'mobi.kuwo.cn')
+        return Response.json({
+          code: 407,
+          msg: '当前地区不可用',
+          data: { url: 'https://file.kuwo.cn/notice.mp3' }
+        })
+      if (u.hostname === 'u.y.qq.com')
+        return Response.json({
+          code: 0,
+          req: { code: 0, data: { midurlinfo: [{ songmid: '44', result: 104003, purl: '' }] } }
+        })
+      if (u.pathname.includes('player/url'))
+        return Response.json({
+          data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/full.mp3' }]
+        })
+      if (u.hostname === 'cdn.music.126.net')
+        return new Response(content, {
+          headers: { 'content-type': 'audio/mpeg', 'content-length': '64000' }
+        })
+      throw Error('unexpected')
+    })
+    d.add('a')
+    await vi.waitFor(() => expect(d.running.size).toBe(0))
+    expect(lib.s.jobs[0].reason).toMatch(source === 'QQ' ? /104003/ : /地区|region/)
+    expect(calls).toEqual([source === 'QQ' ? 'u.y.qq.com' : 'mobi.kuwo.cn'])
+    lib.s.prefs.downloadSwitch = true
+    lib.s.jobs = []
+    d.add('a')
+    await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3000 })
+    expect(lib.s.jobs[0]).toMatchObject({ actualSource: 'NC', state: '已完成' })
+    expect(readFileSync(lib.published.a)).toEqual(content)
+  }
+)
+it('recovers Hi-Res from FLAC stream info even when a range omitted the header', () => {
+  const job = { ...make('a'), actualQuality: 'FLAC · ≈2220 kbps', sampleRate: 96000, bitDepth: 24 }
+  applyMeasuredRate(job)
+  applyMeasuredRate(job)
+  expect(job.actualQuality).toBe('FLAC · Hi-Res · ≈2220 kbps')
+  expect(betterQuality('FLAC', job.actualQuality)).toBe(true)
+})
+it('wakes for a scheduled job and keeps the previous file on a non-improving upgrade', async () => {
+  const first = await media()
+  first.actualQuality = 'FLAC · 880 kbps'
+  const received = vi.fn()
+  vi.stubGlobal('fetch', async (url: URL | string) => {
+    const u = new URL(url)
+    if (u.pathname.endsWith('player/url/v1'))
+      return Response.json({
+        data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/sample.mp3' }]
+      })
+    if (u.hostname !== 'cdn.music.126.net') throw Error('Unexpected source')
+    received()
+    return new Response(Buffer.from('ID3-Sample'), {
+      headers: { 'content-type': 'audio/mpeg', 'content-length': '10' }
+    })
+  })
+  await d.enqueue({ type: 'queueDownloads', ids: ['b'], at: Date.now() + 100 })
+  expect(d.running.size).toBe(0)
+  await vi.waitFor(() => expect(lib.s.jobs[0].state).toBe('已完成'), { timeout: 3000 })
+  expect(received).toHaveBeenCalledOnce()
+  lib.data.a.album = ''
+  await op('upgrade', ['a'])
+  await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3000 })
+  expect(lib.s.jobs[0].upgradeOf).toBe('a')
+  expect(lib.s.jobs[0].state).toBe('已跳过')
+  expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-aaa')
+})
+it('exports an allowlist and imports stopped, unlinked records without file ownership', () => {
+  const input = {
+    ...make('a', '已完成'),
+    fileName: 'a.mp3',
+    digest: 'f'.repeat(64),
+    reason: 'private',
+    startAt: 4000,
+    coverFile: { suffix: 'cover.png', bytes: 10, sha256: 'a' }
+  }
+  const packed = exportRecords([input, make('b', '已暂停')])
+  expect(JSON.stringify(packed)).not.toMatch(/private|coverFile|startAt/)
+  const [first, second] = importRecords(packed, lib)
+  expect(first.fileName).toBeUndefined()
+  expect(first.previousName).toBe('a.mp3')
+  expect(jobGroup(first)).toBe('retry')
+  expect(second.state).toBe('中断')
+  lib.s.jobs = [first, second]
+  expect(importRecords(packed, lib)).toEqual([])
+  expect(importRecords(exportRecords([make('__proto__')]), lib)).toEqual([])
+  expect(() => importRecords({ version: 10, records: [] }, lib)).toThrow()
+})
+async function media() {
+  const path = join(dir, 'a.mp3')
+  writeFileSync(path, 'ID3-aaa')
+  const job: Job = {
+    ...make('a', '已完成'),
+    bytes: 7,
+    total: 7,
+    fileName: 'a.mp3',
+    digest: await checksum(path)
+  }
+  lib.s.jobs = [job]
+  lib.published.a = path
+  return job
+}
+it('identifies equal bytes, protects a same-size replacement and can undo the record-only operation', async () => {
+  const job = await media()
+  expect(await verifyFile(lib, job)).toBe(true)
+  const copy = { ...job, id: 'b' }
+  expect(flagDuplicates([job, copy])).toBe(1)
+  expect(copy.duplicateOf).toBe('a')
+  writeFileSync(lib.published.a, 'ID3-bbb')
+  expect(await verifyFile(lib, job)).toBe(false)
+  expect(job.integrity).toBe('changed')
+  expect(jobGroup(job)).toBe('retry')
+  let offered
+  connectDecisions(({ token, decision }) => {
+    offered = decision?.files?.count
+    answerDecision(token, 'confirm')
+  })
+  await d.remove([job])
+  expect(offered).toBe(0)
+  expect(lib.s.jobs).toEqual([])
+  await op('undo')
+  expect(lib.s.jobs).toEqual([job])
+  expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-bbb')
+  expect(shell.trashItem).not.toHaveBeenCalled()
+})
+it('accepts only offered companion categories and moves just translations and standalone artwork', async () => {
+  const job = await media()
+  const files = await Promise.all(
+    ['lrc', 'trans.lrc', 'cover.png'].map(async (suffix) => {
+      const path = join(dir, 'a.' + suffix)
+      writeFileSync(path, 'test')
+      return { suffix, sha256: await checksum(path), bytes: 4 }
+    })
+  )
+  job.lyricFiles = files.slice(0, 2)
+  job.coverFile = files[2]
+  connectDecisions(({ token }) => {
+    answerDecision(token, 'companions:4')
+    answerDecision(token, 'companions:10')
+  })
+  await d.remove([job])
+  expect(vi.mocked(shell.trashItem).mock.calls.map(([p]) => p)).toEqual(
+    ['a.mp3', 'a.cover.png', 'a.trans.lrc'].map((n) => join(dir, n))
+  )
+})
+it('limits bandwidth, observes cancellation, validates disk space and quality upgrades', async () => {
+  const controller = new AbortController()
+  let limit = 1
+  const b = new Bandwidth(() => limit)
+  const waiting = b.take(1000000, controller.signal)
+  controller.abort()
+  await expect(waiting).rejects.toThrow()
+  const start = performance.now()
+  await Promise.all([b.take(128, new AbortController().signal), b.take(128, new AbortController().signal)])
+  expect(performance.now() - start).toBeGreaterThan(120)
+  limit = 0
+  await b.take(100000, new AbortController().signal)
+  await expect(reserveSpace(dir, Number.MAX_SAFE_INTEGER, 0)).rejects.toMatchObject({ code: 'ENOSPC' })
+  expect(betterQuality('MP3 · 320 kbps', 'FLAC · 880 kbps')).toBe(true)
+  expect(betterQuality('FLAC · 880 kbps', 'MP3 · 320 kbps')).toBe(false)
+  expect(betterQuality(undefined, 'FLAC')).toBe(false)
+})
+it('rejects invented operations, empty selections, path injection and invalid dates at the boundary', () => {
+  const c = { type: 'downloadCenter', operation: 'pause', jobIds: ['a'] }
+  expect(commandSchema.safeParse(c).success).toBe(true)
+  for (const invalid of [{ operation: 'delete' }, { jobIds: [] }, { path: 'C:/elsewhere' }, { at: -1 }])
+    expect(commandSchema.safeParse({ ...c, ...invalid }).success).toBe(false)
+})

@@ -12,6 +12,7 @@ export { picture }
 
 export type Results = import('../../shared/comments').CommentPage & {
   items: Entity[]
+  bili?: import('../../shared/bili').BiliDetails
   album?: import('../../shared/playlist').PlaylistInfo
   songs: Local[]
   ncGap?: { positions: number[]; unlisted: number }
@@ -56,10 +57,7 @@ export function tiles(source: string, kind: Entity['kind'], data: unknown, map: 
     const valid = kind === 'user' && source === 'QQ' ? validUserId(source, id) : /^[\w-]{1,120}$/.test(id)
     if (!valid || !name || unique.has(id)) continue
     unique.add(id)
-    const image =
-      source === 'ME' && typeof art === 'string' && /^\/?(?:covers|sound|avatars|album|fm)\//.test(art)
-        ? new URL(art, 'https://static.missevan.com/').href
-        : coverUrl(source, art)
+    const image = coverUrl(source, art)
     const plays = entityPlays(source, kind, t)
     items.push({
       source,
@@ -185,7 +183,7 @@ export function qqSong(t: Row) {
   )
 }
 export function kwSong(t: Row, mv = false) {
-  const id = clean(t.DC_TARGETID || t.id || t.musicrid || t.musicId || t.MUSICRID).replace(/^MUSIC_/, '')
+  const id = clean(t.DC_TARGETID || t.id || t.musicrid || t.musicId || t.MUSICRID || t.rid).replace(/^MUSIC_/, '')
   if (mv && !mvBinding('KW', t, id)) return []
   const rights = mv ? obj(t.mvpayinfo) : {}
   const artists = clean(t.ARTIST || t.artist)
@@ -197,7 +195,7 @@ export function kwSong(t: Row, mv = false) {
   const cover =
     [t.pic1000, t.pic700, t.pic500, t.pic300, t.albumpic, t.musicPic, t.pic, t.pic120, art]
       .map(picture)
-      .find(Boolean) ||
+      .find((url) => url && !/\/star\/starheads\//i.test(new URL(url).pathname)) ||
     (/^\d+\/[\w./-]+$/.test(path) && !path.includes('..')
       ? 'https://img4.kuwo.cn/star/albumcover/' + path
       : undefined)

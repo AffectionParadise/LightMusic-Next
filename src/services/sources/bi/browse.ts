@@ -5,82 +5,106 @@ import {
   get,
   tiles,
   tracks,
-  metadata,
-  seconds,
   type Context,
   type Results
 } from '../../catalogue/catalogue'
 import { biliAudio } from '../../media/biliAudio'
-import { biliSearch } from '../../search/searchApi'
+import { biliSearch, biliSigned } from '../../search/searchApi'
 import { recommendationParam } from '../../../shared/recommendations'
-import { remoteTrack, obj, clean } from '../../media/remote'
+import { obj, clean, rowsOf } from '../../media/remote'
+import { audio, bv, checked, numberId, optional, read, video } from './common'
+import { collection, folder, userExtras } from './collections'
+import { audioDetails, parts, videoDetails } from './details'
+import { chart, charts } from './rank'
+import { uploads } from './uploads'
 
-export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
-  if (kind === 'partsId') {
-    if (!/^BV[a-zA-Z0-9]{1,40}$/.test(term)) throw Error('id')
-    const r = await get('https://api.bilibili.com/x/player/pagelist?bvid=' + term, signal)
-    if (r.code !== 0) throw Error('schema ' + r.code)
-    const rows = asRows(r.data).filter(
-      (t) => /^[1-9]\d{0,22}$/.test(String(t.cid)) && /^[1-9]\d{0,4}$/.test(String(t.page))
+export async function hints(kind: 'suggest' | 'trends', term: string, signal: AbortSignal) {
+  if (kind === 'suggest') {
+    const result = await get(
+      'https://s.search.bilibili.com/main/suggest?main_ver=v1&term=' + encodeURIComponent(term),
+      signal
     )
-    const start = (page - 1) * 30
-    return {
-      ...tracks(rows.slice(start, start + 30), (t) =>
-        remoteTrack(
-          'BI',
-          term + '_p' + t.page + '_' + t.cid,
-          'P' + t.page + ' · ' + (clean(t.part) || term),
-          '',
-          term,
-          seconds(t.duration),
-          true
-        )
-      ),
-      total: rows.length,
-      more: start + 30 < rows.length
-    }
+    checked(result)
+    return rowsOf(obj(result.result).tag)
+      .map((t) => clean(t.value || t.term))
+      .filter(Boolean)
   }
-  if (['recommended', 'hot', 'allPlaylists', 'playlistId'].includes(kind))
-    return biliAudio({ kind, term, page, signal, source: 'BI' })
+  const [square, defaultWord] = await Promise.all([
+    biliSigned('web-interface/wbi/search/square', { limit: '10', platform: 'web' }, signal),
+    optional(signal, async (s) => obj(checked(await biliSigned('web-interface/wbi/search/default', {}, s))))
+  ])
+  const hot = rowsOf(obj(obj(checked(square)).trending).list).map((t) => clean(t.keyword || t.show_name))
+  return [...hot, clean(defaultWord?.name || defaultWord?.show_name)].filter(Boolean)
+}
+
+async function menu(ctx: Context): Promise<Results> {
+  const { term, page, signal } = ctx
+  if (!numberId(term)) return collection(term, page, signal)
+  try {
+    return await biliAudio(ctx)
+  } catch (error) {
+    if (!(error instanceof Error) || !/^HTTP 404$|^schema -404$/.test(error.message)) throw error
+    // An AM is not an ML. Only follow a provider-declared mapping with matching identity.
+    const data = await optional(signal, async (s) =>
+      obj(checked(await get(audio + 'menu/info?sid=' + term, s)))
+    )
+    if (!data || String(data.menuId) !== term || Number(data.off) || !clean(data.title)) throw error
+    const ml = numberId(data.collectionId),
+      owner = numberId(data.uid)
+    if (ml && owner) return folder(ml, page, signal, { owner, name: clean(data.title) })
+    if (page !== 1) throw error
+    return { items: [], songs: [], more: false, bili: { partial: 'missing' } }
+  }
+}
+export async function browse(ctx: Context): Promise<Results> {
+  const { kind, term, page, signal } = ctx
+  if (kind.startsWith('userVideos')) return uploads(kind, term, page, signal)
+  if (kind === 'rank') return charts(page, signal)
+  if (kind === 'rankId') return chart(term, signal)
+  if (kind === 'biliInfoId') return numberId(term) ? audioDetails(term, signal) : videoDetails(term, signal)
+  if (kind === 'partsId') return parts(term, page, signal)
+  if (kind === 'playlistId') return menu(ctx)
+  if (['userFeaturedId', 'userCollectionsId', 'userSavedId'].includes(kind))
+    return userExtras(kind, term, page, signal)
+  if (['recommended', 'hot', 'allPlaylists'].includes(kind)) return biliAudio(ctx)
   const region = recommendationParam('BI', kind, term)
-  const r =
+  const data = obj(
     kind === 'mvTop'
-      ? await get(
-          'https://api.bilibili.com/x/web-interface/' +
-            (region ? 'ranking/v2?type=all&rid=' + region : 'popular?ps=20&pn=' + page),
+      ? await read(
+          'web-interface/' + (region ? 'ranking/v2?type=all&rid=' + region : 'popular?ps=20&pn=' + page),
           signal
         )
-      : await biliSearch(term, kind === 'user' ? 'user' : 'mv', page, signal)
-  if (r.code !== 0) throw Error('schema ' + r.code)
-  const data = obj(r.data)
-  if (kind === 'user') {
-    const users = tiles('BI', 'user', data.result, (t) => [
-      t.mid,
-      t.uname,
-      t.usign,
-      t.upic,
-      { userStats: userStats('BI', t) }
-    ])
-    const pages = resultCount(data.numPages)
-    const total = resultCount(data.numResults)
-    return {
-      ...users,
-      total,
-      more:
-        pages != null
-          ? page < pages
-          : total != null
-            ? page * (resultCount(data.pagesize) || 20) < total
-            : undefined
-    }
-  }
-  const videos = asRows(data.list || data.result)
-  const result = tracks(region ? videos.slice((page - 1) * 30, page * 30) : videos, (t) =>
-    metadata(
-      remoteTrack('BI', t.bvid, t.title, t.author || obj(t.owner).name, 'MV', seconds(t.duration), true),
-      t.pic,
-      { credits: [{ id: t.mid || obj(t.owner).mid, name: t.author || obj(t.owner).name }] }
-    )
+      : checked(await biliSearch(term, kind === 'user' ? 'user' : 'mv', page, signal))
   )
-  return region ? { ...result, total: videos.length, more: page * 30 < videos.length } : result
+  if (data.page != null && Number(data.page) !== page) throw Error('schema page')
+  const pages = resultCount(data.numPages)
+  const total = resultCount(data.numResults)
+  const more =
+    pages != null
+      ? page < pages
+      : total != null
+        ? page * (resultCount(data.pagesize) || 20) < total
+        : undefined
+  const rows = asRows(data.list || data.result || (total === 0 ? [] : undefined))
+  if (kind === 'user')
+    return {
+      ...tiles('BI', 'user', rows, (t) => [
+        numberId(t.mid),
+        t.uname,
+        t.usign,
+        t.upic,
+        { userStats: userStats('BI', t) }
+      ]),
+      total,
+      more
+    }
+  const seen = new Set<string>()
+  const result = tracks(region ? rows.slice((page - 1) * 30, page * 30) : rows, (t) => {
+    const id = bv(t.bvid)
+    if (!id || seen.has(id)) return []
+    seen.add(id)
+    return video(t, undefined, kind === 'mvTop' && !region)
+  })
+  if (region) return { ...result, total: rows.length, more: page * 30 < rows.length }
+  return { ...result, total, more: typeof data.no_more === 'boolean' ? !data.no_more : more }
 }

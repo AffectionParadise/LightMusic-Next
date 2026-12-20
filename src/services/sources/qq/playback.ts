@@ -80,6 +80,8 @@ async function tencent(
         !hasTrialMarker(item.trialInfo) &&
         (!item.songmid || item.songmid === id)
     )
+    // A successful RPC can still carry a refusal for this recording.
+    if (Number(item.result) === 104003) throw new NotAvailable('qq-address')
     // Device restrictions and explicit failures must not be treated as a missing rendition.
     allowed(item.result === undefined || item.result === 0 || item.result === '0')
     if (!item.purl) continue

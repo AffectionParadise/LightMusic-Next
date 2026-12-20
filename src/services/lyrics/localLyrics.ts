@@ -19,6 +19,7 @@ import {
 } from './structuredLyrics'
 import { inlineRuby, lrcTracks, normalizeClocks, separateLanguages } from './lrcAttachments'
 import { timedPart, type Line } from '../../core/lyrics'
+import { textQuality } from '../../core/lyricText'
 import { netEaseLyric, stamp } from '../../core/neteaseLyrics'
 import {
   kugouLyrics,
@@ -32,6 +33,7 @@ import {
   type LyricsData
 } from './lyricFormats'
 
+import { rowsOf } from '../media/remote'
 import { amllJson, musicLyrics, musicNotation } from './amllLyrics'
 import { happyLyrics, singStar, musicXml, packedSong, scoreText, singingGame } from './scoreLyrics'
 import { convert, encodedCaptions } from './captionEngine'
@@ -67,17 +69,18 @@ function cues(rows: Cue[]): LyricsData {
     translation: string[] = [],
     roman: string[] = []
   for (const { start, end, text, translation: sub, roman: pron } of rows) {
-    if (!Number.isSafeInteger(start) || !text.trim()) continue
-    lyric.push(stamp(start) + text)
-    if (Number.isSafeInteger(end) && end > start) lyric.push(stamp(end))
-    if (sub) translation.push(stamp(start) + sub)
-    if (pron) roman.push(stamp(start) + pron)
+    if (!text.trim()) continue
+    const tag = Number.isSafeInteger(start) && start >= 0 ? stamp(start) : ''
+    lyric.push(tag + (tag ? text : text.replace(/<-?\d+,-?\d+>/g, '')))
+    if (tag && Number.isSafeInteger(end) && end > start) lyric.push(stamp(end))
+    translation.push(sub ? tag + sub : '')
+    roman.push(pron ? tag + pron : '')
   }
-  if (!lyric.length) throw Error('No timed lyrics')
+  if (!lyric.length) throw Error('No lyrics')
   return {
     lyric: lyric.join('\n'),
-    translation: translation.join('\n') || undefined,
-    roman: roman.join('\n') || undefined
+    translation: translation.some(Boolean) ? translation.join('\n') : undefined,
+    roman: roman.some(Boolean) ? roman.join('\n') : undefined
   }
 }
 
@@ -91,6 +94,7 @@ function published(rows: Cue[]): LyricsData {
 function enhanced(text: string, start: number, end: number) {
   const tags = [...text.matchAll(/<((?:\d+:){1,2}\d+(?:\.\d+)?)>/g)]
   if (!tags.length) return text
+  if (!Number.isFinite(start)) return text.replace(/<((?:\d+:){1,2}\d+(?:\.\d+)?)>/g, '')
   const result = [text.slice(0, tags[0].index)]
   for (const [i, tag] of tags.entries()) {
     const word = text.slice(tag.index + tag[0].length, tags[i + 1]?.index)
@@ -256,7 +260,12 @@ function ttml(raw: string) {
         : Number.isSafeInteger(own)
           ? own
           : (spans[0]?.begin ?? from)
-    if (!Number.isSafeInteger(start)) return
+    if (!Number.isSafeInteger(start)) {
+      const text = node.text().replace(/\s+/g, ' ').trim()
+      if (!text) return
+      const voice: Line = { time: -1, text, words: [] }
+      return { voice, start: NaN, end: NaN, text }
+    }
     let end = clock(node.attr('end'))
     if (!Number.isFinite(end)) end = start + clock(node.attr('dur'))
     const tail = spans.at(-1)?.end
@@ -378,7 +387,11 @@ function ttml(raw: string) {
       lead.side = lead.agent ? agents.get(lead.agent) : undefined
       for (const part of lead.backing ?? []) part.side = (part.agent && agents.get(part.agent)) || lead.side
     }
-  return { ...cues(rows), rawTtml: raw, voices: voices.sort((a, b) => a.time - b.time) }
+  return {
+    ...cues(rows),
+    rawTtml: raw,
+    voices: voices.some((v) => v.time < 0) ? voices : voices.sort((a, b) => a.time - b.time)
+  }
 }
 
 function lrc(raw: string) {
@@ -432,7 +445,6 @@ function sami(raw: string) {
   const rows: Cue[] = []
   for (const section of raw.split(/<sync\b/i).slice(1)) {
     const start = Number(section.match(/^[^>]*?\bstart\s*=\s*["']?(\d+)/i)?.[1])
-    if (!Number.isFinite(start)) continue
     if (Number.isFinite(start) && rows.length && !Number.isFinite(rows[rows.length - 1].end))
       rows[rows.length - 1].end = start
     const [text, translation] = load(section.slice(section.indexOf('>') + 1))('p')
@@ -450,26 +462,76 @@ function lyricTextTrack(raw: string) {
 }
 function jsonLyrics(raw: string): LyricsData {
   const data = JSON.parse(raw)
-  if (Array.isArray(data?.lines) || Array.isArray(data?.data?.lines)) return { lyric: lizhiLyrics(data) }
+  const array = Array.isArray(data) ? data : (data?.lyrics ?? data?.lines ?? data?.data?.lines)
   const list = data?.lrclist ?? data?.data?.lrclist
-  if (Array.isArray(list))
-    return { lyric: lizhiLyrics({ lines: list.map((l) => ({ time: l?.time, text: l?.lineLyric })) }) }
-  const get = (...keys: string[]) => {
-    for (const key of keys) {
-      for (const container of [data, data?.data, data?.lyric, data?.lyric?.translations, data?.message?.body?.subtitle, data?.message?.body?.lyrics]) {
-        const value = container?.[key]?.lyric ?? container?.[key]
-        if (typeof value === 'string' && value.trim() && lyricQuality({lyric:lyricTextTrack(unwrapTrack(value))})) return unwrapTrack(value)
+  const body = data?.message?.body
+  const containers = [
+    data,
+    data?.data,
+    body?.subtitle,
+    body?.lyrics,
+    data?.lyric,
+    data?.lyric?.translations
+  ].filter(Boolean)
+  const track = data?.lyrics?.syncType ? data.lyrics : data
+  function best(keys: string[], initial = '') {
+    let value = initial
+    let quality = textQuality(initial)
+    for (const container of containers) {
+      for (const key of keys) {
+        if (quality === 3) return value
+        const raw = container[key]?.lyric ?? container[key]
+        if (typeof raw !== 'string' || !raw.trim()) continue
+        const candidate = lyricTextTrack(unwrapTrack(raw))
+        const score = textQuality(candidate)
+        if (score > quality) {
+          value = candidate
+          quality = score
+        }
       }
     }
+    return value || undefined
   }
-  const main = get('yrc', 'klyric', 'lxlyric', 'lyric', 'lrc', 'syncedLyrics', 'subtitles', 'subtitle_body', 'content', 'lyrics', 'plain', 'plainLyrics', 'lyrics_body')
-  if (!main) throw Error('Invalid lyrics')
-  const normalize = (value?: string) => (value ? lyricTextTrack(value) : undefined)
+  let rows = ''
+  if (Array.isArray(array) && array.length && array.every((v) => typeof v === 'string'))
+    rows = array.join('\n')
+  else if (typeof track?.syncType === 'string' && Array.isArray(track.lines)) {
+    // UNSYNCED exports commonly put "0" in every startTimeMs field.
+    const synced = track.syncType === 'LINE_SYNCED' || track.syncType === 'SYLLABLE_SYNCED'
+    rows = lizhiLyrics({
+      lines: rowsOf(track.lines.slice(0, 50000)).map(({ words, startTimeMs }) => {
+        const ms =
+          typeof startTimeMs === 'string' && /^\d+$/.test(startTimeMs) ? Number(startTimeMs) : startTimeMs
+        return { text: words, time: synced && typeof ms === 'number' && ms >= 0 ? ms / 1000 : undefined }
+      })
+    })
+  } else if (Array.isArray(data?.lines) || Array.isArray(data?.data?.lines)) rows = lizhiLyrics(data)
+  if (!textQuality(rows) && Array.isArray(list))
+    rows = lizhiLyrics({ lines: list.map((l) => ({ time: l?.time, text: l?.lineLyric })) })
+  const lyric = best(
+    [
+      'yrc',
+      'klyric',
+      'lxlyric',
+      'lyric',
+      'lrc',
+      'syncedLyrics',
+      'subtitles',
+      'content',
+      'subtitle_body',
+      'lyrics',
+      'plain',
+      'plainLyrics',
+      'lyrics_body'
+    ],
+    rows
+  )
+  if (!lyric) throw Error('Invalid lyrics')
   return {
-    lyric: lyricTextTrack(main),
-    translation: normalize(get('ytlrc', 'tlyric', 'tlyricContent', 'translation', 'trans', 'cn', 'zh')),
-    kana: normalize(get('kana', 'furigana')),
-    roman: normalize(get('roma', 'yromalrc', 'romalrc', 'rlyric', 'roman'))
+    lyric,
+    translation: best(['ytlrc', 'tlyric', 'tlyricContent', 'translation', 'trans', 'cn', 'zh']),
+    kana: best(['kana', 'furigana']),
+    roman: best(['roma', 'yromalrc', 'romalrc', 'rlyric', 'roman'])
   }
 }
 
@@ -478,12 +540,9 @@ export async function decodeLyrics(buf: Buffer, ext: string): Promise<LyricsData
   const result = await decodeDocument(buf, format)
   if (result.graphic) return result
   inlineRuby(result)
-  if (!result.lyric.trim() || !lyricQuality(result)) throw Error('Empty lyrics')
-  // A broken karaoke file must not shadow a working line-timed fallback.
-  if (['yrc', 'qrc', 'krc', 'mrc', 'lrcx'].includes(format)) {
-    const text = result.lyric.replace(/<-?\d+,-?\d+>/g, '')
-    if (!/^\s*\[\d+:\d+(?:[.:]\d+)?\][^\S\r\n]*\S/m.test(text)) throw Error('Missing lyric timing')
-  }
+  if (!result.lyric.trim()) throw Error('Empty lyrics')
+  // Rank readable text below a real timeline in sidecar(), including karaoke containers.
+  if (!lyricQuality(result)) throw Error('No lyric text')
   return result
 }
 
@@ -597,7 +656,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   if (ext === 'txt' && /^#BPM:/im.test(raw) && /^[:*RF]\s+-?\d+/m.test(raw)) return singingGame(raw)
   if (ext === 'wsrt') return subtitle(raw, false)
   if (interchange.includes(ext) || ['json', 'xml', 'txt'].includes(ext)) {
-    const rows = extraText(raw, ext)
+    const rows = extraText(raw, ext, 25, false, true)
     if (rows.length) return asLyrics(rows)
     if (interchange.includes(ext)) throw Error('Requires extension reader')
   }
@@ -644,6 +703,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     case 'krc':
       return kugouLyrics(Buffer.from(raw).toString('base64'))
     case 'mrc': {
+      if (!raw.startsWith('[') && !/^[a-f0-9]+$/i.test(raw)) return { lyric: lrc(raw) }
       const sourceText = miguDocument(raw)
       return { lyric: normalizeTimed(sourceText, true), sourceText }
     }
@@ -662,6 +722,7 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
       if (/<content>/i.test(raw)) return qqLyrics(raw)
       if (/^[0-9a-f]+$/i.test(raw)) return { lyric: await qrcText(raw) }
       if (raw.startsWith('[')) return { lyric: normalizeTimed(raw, true) }
+      if (ext === 'qrc' && !raw.startsWith('<')) return { lyric: lrc(raw) }
       throw Error('Unsupported lyrics')
     }
     default:
@@ -794,17 +855,7 @@ export async function readLyrics(
 
 export function lyricQuality(data: LyricsData) {
   if (data.graphic) return 2
-  const text = data.lyric
-  if (/^\s*<(?:!doctype|html|body|script|head|error)\b/i.test(text) || text.includes('\0')) return 0
-  const visible = text
-    .replace(/<[-\d]+,[-\d]+>/g, '')
-    .replace(/\[[^\]\n]*\]/g, '')
-    .trim()
-  if (!visible || /^(?:暂无歌词|暂无歌词信息|歌词加载失败|no lyrics(?: available)?)[。.!]?$/i.test(visible))
-    return 0
-  if (/^\s*\[\d+:\d+(?:[.:]\d+)?\].*<[-\d]+,[-\d]+>\S/m.test(text)) return 3
-  if (/^\s*\[\d+:\d+(?:[.:]\d+)?\]\s*\S/m.test(text)) return 2
-  return 1
+  return textQuality(data.lyric)
 }
 
 export async function sidecar(

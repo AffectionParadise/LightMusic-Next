@@ -61,8 +61,8 @@ function voice(row: LyricLine, lineOnly: boolean) {
     const roman = clean(part.romanWord).trim()
     if (roman) romanWords.push({ text: roman, ...timing })
   }
-  const time = valid(row.startTime) ? row.startTime / 1000 : words[0]?.startTime
-  if (!text.trim() || time == null) return
+  const time = valid(row.startTime) ? row.startTime / 1000 : (words[0]?.startTime ?? -1)
+  if (!text.trim()) return
   const end = valid(row.endTime) && row.endTime / 1000 > time ? row.endTime / 1000 : words.at(-1)?.endTime
   const line: Line = {
     time,
@@ -70,7 +70,7 @@ function voice(row: LyricLine, lineOnly: boolean) {
     words: lineOnly || words.map((w) => w.text).join('') !== text ? [] : words,
     side: row.isDuet === true ? 'end' : 'start'
   }
-  if (end != null && end > time) line.endTime = end
+  if (time >= 0 && end != null && end > time) line.endTime = end
   if (furigana.length) line.furigana = furigana
   const sub = clean(row.translatedLyric).trim()
   if (sub) line.sub = sub
@@ -106,8 +106,8 @@ function fromLines(rows: LyricLine[], lineOnly = false): LyricsData {
     }
   }
   if (!voices.length) for (const line of pending) voices.push(line)
-  if (!voices.length) throw Error('No timed AMLL lyrics')
-  voices.sort((a, b) => a.time - b.time)
+  if (!voices.length) throw Error('No AMLL lyrics')
+  if (voices.every((l) => l.time >= 0)) voices.sort((a, b) => a.time - b.time)
   const lyric: string[] = [],
     translation: string[] = [],
     roman: string[] = []
@@ -117,7 +117,7 @@ function fromLines(rows: LyricLine[], lineOnly = false): LyricsData {
       for (const part of line.backing ?? []) delete part.side
     }
     const start = Math.round(line.time * 1000)
-    const tag = stamp(start)
+    const tag = start >= 0 ? stamp(start) : ''
     const text = line.words.length
       ? line.words
           .map(
@@ -155,7 +155,7 @@ export function amllJson(raw: string) {
     !rows.some(
       (r) =>
         Array.isArray(r?.words) &&
-        ('startTime' in r || r.words.some((w: Syllable) => typeof w?.word === 'string' && 'startTime' in w))
+        ('startTime' in r || r.words.some((w: Syllable) => typeof w?.word === 'string'))
     )
   )
     return

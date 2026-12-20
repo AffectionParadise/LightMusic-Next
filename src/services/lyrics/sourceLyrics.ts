@@ -23,6 +23,7 @@ export function textFormat(text: string): LyricFormat {
   if (/<sami\b/i.test(head)) return 'sami'
   if (/<(?:timedtext|MELODY|score-partwise|score-timewise)\b/i.test(head)) return 'xml'
   if (/<(?:[\w.-]+:)?tt[\s>]/i.test(head)) return 'ttml'
+  if (/^(?:<\?xml[^>]*>\s*)?<(?:song|transcript|subtitles)(?:\s|>)/i.test(head)) return 'xml'
   const notation = musicNotation(head)
   if (notation) return notation
   if (/LyricContent\s*=/.test(head)) return 'qrc'
@@ -37,6 +38,7 @@ export function textFormat(text: string): LyricFormat {
   if (/^\d+:\d\d:\d\d[,.]\d+\s+-->/m.test(head)) return 'srt'
   if (/^\[Script Info\]/i.test(head)) return 'ass'
   if (/^\s*\[\d+:\d+/m.test(head)) return 'lrc'
+  if (/^\{.*"c"\s*:\s*\[.*"tx"\s*:/.test(head)) return 'yrc'
   if (head.startsWith('{')) return 'json'
   return 'txt'
 }

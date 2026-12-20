@@ -255,7 +255,7 @@ export async function biliTag({ page, signal }: Context, key: string, p: string)
     if (r.code === -352 || r.code === -412) throw Error('restricted')
     if (r.code !== 0) throw Error('schema ' + r.code)
     const data = obj(r.data),
-      list = asRows(data.list || data.archives)
+      list = asRows(path.startsWith('newlist?') ? data.archives : data.list || data.archives)
     const result = tracks(local ? pageRows(list, page) : list, (t) => {
       const owner = obj(t.owner),
         name = clean(owner.name || t.author)
@@ -266,13 +266,19 @@ export async function biliTag({ page, signal }: Context, key: string, p: string)
     return local ? localPage(result, list.length, page) : result
   }
   const id = encodeURIComponent(p)
-  return weekly
-    ? fetchList('popular/series/one?number=' + id, true)
-    : combineTagged(
-        [
-          fetchList('ranking/v2?type=all&rid=' + id, true),
-          fetchList('dynamic/region?rid=' + id + '&pn=' + page + '&ps=30', false)
-        ],
-        signal
-      )
+  if (weekly) return fetchList('popular/series/one?number=' + id, true)
+  const rank = fetchList('ranking/v2?type=all&rid=' + id, true)
+  const recent = fetchList('dynamic/region?rid=' + id + '&pn=' + page + '&ps=30', false)
+    .catch(async error => {
+      // newlist can repeat the first page for every pn. Only use it as a preview.
+      if (page !== 1 || !/^schema -404$|^HTTP 404$/.test(error.message)) throw error
+      const first = await fetchList('newlist?rid=' + id + '&pn=1&ps=30', false)
+      if (!first.songs.length) throw error
+      return { ...first, more: false }
+    })
+  const merged = await combineTagged([rank,recent],signal)
+  const [chart,latest] = await Promise.allSettled([rank,recent])
+  if (chart.status==='rejected' || latest.status==='rejected')
+    merged.bili={partial:chart.status==='rejected'?'recent':'ranking'}
+  return merged
 }

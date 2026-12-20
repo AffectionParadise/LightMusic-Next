@@ -7,13 +7,14 @@ import type { LyricsData } from './lyricFormats'
 export type Caption = import('../../shared/playbackTools').SubtitleRow
 export function asLyrics(rows: Caption[]): LyricsData {
   const lyric = rows
-    .filter((r) => r.text && r.start >= 0 && Number.isFinite(r.start))
-    .sort((a, b) => a.start - b.start)
+    .filter((r) => r.text?.trim())
     .map(
       (r) =>
-        stamp(Math.round(r.start * 1000)) +
+        (r.start >= 0 && Number.isFinite(r.start) ? stamp(Math.round(r.start * 1000)) : '') +
         r.text.replace(/\s*\n\s*/g, ' ') +
-        (r.end > r.start ? '\n' + stamp(Math.round(r.end * 1000)) : '')
+        (r.start >= 0 && r.end > r.start && Number.isFinite(r.end)
+          ? '\n' + stamp(Math.round(r.end * 1000))
+          : '')
     )
     .join('\n')
   if (!lyric) throw Error('No text')
@@ -162,20 +163,22 @@ export function midiLyrics(buf: Buffer): LyricsData {
   return asLyrics(out)
 }
 
-export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false): Caption[] {
-  const production = productionText(raw, ext, fps)
+export function extraText(
+  raw: string,
+  ext: string,
+  fps = 25,
+  pjsFrames = false,
+  reading = false
+): Caption[] {
+  const production = productionText(raw, ext, fps, reading)
   if (production.length || ext === 'csv' || ext === 'tsv') return production
   const rows: Caption[] = []
   const put = (a: number, b: number, text: unknown) => {
-    if (
-      typeof text !== 'string' ||
-      !text.trim() ||
-      !Number.isFinite(a) ||
-      a < 0 ||
-      a > 604800 ||
-      rows.length >= 50000
-    )
+    if (typeof text !== 'string' || !text.trim() || rows.length >= 50000) return
+    if (!Number.isFinite(a) || a < 0 || a > 604800) {
+      if (reading) rows.push({ start: -1, end: -1, text: text.trim() })
       return
+    }
     rows.push({ start: a, end: Number.isFinite(b) && b > a ? b : a + 3, text: text.trim() })
   }
   if (['json3', 'json', 'jsonl', 'atpj', 'clqtt'].includes(ext)) {
@@ -198,14 +201,18 @@ export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false)
         else if (v.displayTimeOffset != null) put(Number(v.displayTimeOffset), NaN, v.text)
         else if (Array.isArray(v.segs))
           put(
-            v.tStartMs / 1000,
+            v.tStartMs == null ? NaN : v.tStartMs / 1000,
             (+v.tStartMs + +v.dDurationMs) / 1000,
             v.segs.map((x: { utf8?: string }) => x?.utf8 || '').join('')
           )
-        else if (v.offsets) put(v.offsets.from / 1000, v.offsets.to / 1000, v.text)
+        else if (v.offsets)
+          put(v.offsets.from == null ? NaN : v.offsets.from / 1000, v.offsets.to / 1000, v.text)
         else
           put(
-            Number(v.start ?? v.startTime ?? v.time ?? (v.startMs ?? v.timeMs) / 1000),
+            Number(
+              String(v.start ?? v.startTime ?? v.time ?? (v.startMs ?? v.timeMs ?? NaN) / 1000).trim() ||
+                NaN
+            ),
             Number(v.end ?? v.endTime ?? v.endMs / 1000),
             v.text ?? v.word
           )
@@ -234,22 +241,47 @@ export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false)
   ) {
     if (/<!DOCTYPE|<!ENTITY/i.test(raw)) throw Error('Unsupported entity')
     const $ = load(raw, { xml: true })
+    if (reading && ext === 'xml') {
+      // Read only the lyrics element of a songbook. Ignore titles, chords and stage notes.
+      const lyrics = $.root().children('song').children('lyrics')
+      if (lyrics.length) {
+        const lines = lyrics.find('verse > lines')
+        if (lines.length) {
+          lines.each((_, el) => {
+            const section = $(el)
+            section.find('chord,comment').remove()
+            section.find('br').replaceWith('\n')
+            for (const line of section.text().split(/\r?\n/)) put(NaN, NaN, line)
+          })
+        } else if (!lyrics.children().length) {
+          for (const line of lyrics.text().split(/\r?\n/)) {
+            if (!/^\s*(?:[.;]|\[[^\]]+\]\s*$)/.test(line)) put(NaN, NaN, line)
+          }
+        }
+        return rows
+      }
+    }
     $('transcript text,timedtext p').each((_, el) => {
       const t = $(el),
         ms = t.attr('t') != null
-      const a = ms ? Number(t.attr('t')) / 1000 : Number(t.attr('start'))
+      const value = t.attr(ms ? 't' : 'start')?.trim()
+      const a = value ? Number(value) / (ms ? 1000 : 1) : NaN
       put(a, a + (ms ? Number(t.attr('d')) / 1000 : Number(t.attr('dur'))), t.text())
     })
     const slots = new Map<string, number>()
     $('TIME_SLOT').each((_, el) => {
-      slots.set($(el).attr('TIME_SLOT_ID') || '', Number($(el).attr('TIME_VALUE')) / 1000)
+      const value = $(el).attr('TIME_VALUE')?.trim()
+      if (value) slots.set($(el).attr('TIME_SLOT_ID') || '', Number(value) / 1000)
     })
     $('ALIGNABLE_ANNOTATION').each((_, el) => {
       const t = $(el),
         at = (n: number) => slots.get(t.attr('TIME_SLOT_REF' + n) || '') ?? NaN
       put(at(1), at(2), t.find('ANNOTATION_VALUE').text())
     })
-    $('subtitle[start][stop],SubtitleEditorProject subtitle,textstream[begin],text[begin],TextSample[sampleTime]').each((_, el) => {
+    const selectors = reading
+      ? 'subtitle, textstream[begin], text[begin], TextSample'
+      : 'subtitle[start][stop], textstream[begin], text[begin], TextSample[sampleTime]'
+    $(selectors).each((_, el) => {
       const t = $(el)
       const start = (t.attr('start') || t.attr('sampleTime') || t.attr('begin') || '')
         .trim()
@@ -272,14 +304,17 @@ export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false)
       put(+m[1], +m[2], m[3].replace(/""/g, '"'))
     return rows
   }
+  // PJS and bracketed timecodes default to tenths. The explicit frame switch
+  // uses the import FPS, independent of any embedded MicroDVD frame header.
+  const units = pjsFrames === true ? (Number.isFinite(fps) && fps >= 1 && fps <= 240 ? fps : 25) : 10
   const bpm = Number(raw.match(/^#BPM:([\d.,]+)/im)?.[1].replace(',', '.'))
   let beat = 15 / bpm,
     base = Number(raw.match(/^#GAP:([-\d.,]+)/im)?.[1].replace(',', '.')) / 1000 || 0
   let phrase: Caption | undefined
   const mpRate = Number(raw.match(/^FORMAT=(\d+(?:\.\d+)?)\s*$/im)?.[1]) || 1
   let relative = 0
-  const lines = raw.split('\n')
-  for (const line of lines) {
+  // Iterate non-empty lines lazily, including for large standalone subtitles.
+  for (const [line] of raw.matchAll(/[^\n]+/g)) {
     if (line.length > 32768) continue
     const m = line.trim().match(/^\{(\d+)\}\{(\d+)\}(.*)$/)
     if (m) {
@@ -287,9 +322,17 @@ export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false)
       else put(+m[1] / fps, +m[2] / fps, m[3].replace(/\{[^}]*\}/g, '').replace(/\|/g, '\n'))
       continue
     }
-    const mpl = line.match(/^\[(\d+)\]\[(\d+)\]\s*(.+)/)
+    const mpl = line.match(/^\s*\[(\d+)\]\[(\d+)\]\s*(.+)/)
     if (mpl) {
-      put(+mpl[1] / 10, +mpl[2] / 10, mpl[3].replace(/(^|\|)\//g, '$1').replace(/\|/g, '\n'))
+      const start = +mpl[1] / units
+      const end = +mpl[2] / units
+      if (pjsFrames && (end <= start || end > 604800)) continue
+      put(start, end, mpl[3].replace(/(^|\|)\//g, '$1').replace(/\|/g, '\n'))
+      continue
+    }
+    if (ext === 'pjs') {
+      const f = line.match(/^\s*(\d+)\s*,\s*(\d+)\s*,\s*"(.*)"\s*$/)
+      if (f) put(+f[1] / units, +f[2] / units, f[3])
       continue
     }
     if (bpm > 0) {
@@ -336,11 +379,6 @@ export function extraText(raw: string, ext: string, fps = 25, pjsFrames = false)
     }
     if (ext === 'rttm' && cols[0] === 'SPEAKER') {
       put(+cols[3], +cols[3] + +cols[4], cols[7])
-      continue
-    }
-    if (ext === 'pjs') {
-      const f = line.match(/^(\d+),(\d+),"(.*)"$/)
-      if (f) put(+f[1] / (pjsFrames ? fps : 10), +f[2] / (pjsFrames ? fps : 10), f[3])
       continue
     }
     if (ext === 'mpsub') {

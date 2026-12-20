@@ -84,6 +84,21 @@ function extended(file: File, path: string, field: keyof typeof custom, value?: 
 function fieldValue(file: File, path: string, key: TagField, value?: string) {
   const tag = file.tag
   switch (key) {
+    case 'track':
+    case 'trackCount':
+    case 'disc':
+    case 'discCount':
+      if(value!==undefined)tag[key]=Number(value)
+      return String(tag[key]||'')
+    case 'conductor':
+      if(value!==undefined)tag.conductor=value
+      return tag.conductor
+    case 'albumArtist':
+    case 'composer': {
+      const field=key==='albumArtist'?'albumArtists':'composers'
+      if(value!==undefined)tag[field]=value?[value]:[]
+      return tag[field]?.join(' / ')
+    }
     case 'artist':
     case 'genre': {
       const list = key === 'artist' ? 'performers' : 'genres'

@@ -252,24 +252,28 @@ export async function* musicdlLinks(
   purpose: Purpose,
   signal: AbortSignal,
   external: boolean,
-  matched = false
+  matched = false,
+  report?: { fileChecksum?: string }
 ) {
   signal.throwIfAborted()
   const r = recording(track, external)
   if (!r) return
   // QQ has a single fallback. It can take several seconds even for a
   // successful reply. The player's and download manager's deadlines still win.
-  const budget = AbortSignal.any([signal, AbortSignal.timeout(r.source === 'QQ' ? 8000 : 3200)])
   const seen = new Set<string>()
   let count = 0
   if (purpose === 'download' && r.source === 'FS') {
     try {
-      if (!(await fiveSingDownload(r.id, budget))) return
+      // Author permission and media resolution are two sequential requests.
+      // A slow page must not consume the fresh address lookup's entire budget.
+      const page = AbortSignal.any([signal, AbortSignal.timeout(5000)])
+      if (!(await fiveSingDownload(r.id, page)) || page.aborted) return
     } catch {
       signal.throwIfAborted()
       return
     }
   }
+  const budget = AbortSignal.any([signal, AbortSignal.timeout(r.source === 'QQ' ? 8000 : 3200)])
   const options = requests(r, quality, purpose)
   const cursor = next[purpose]
   const start = (cursor.get(track) || 0) % options.length
@@ -333,6 +337,16 @@ export async function* musicdlLinks(
       // Keep the winning endpoint first for future requests. If the caller
       // resumes after a broken CDN, advance instead of repeating that address.
       cursor.set(track, index)
+      if (report) {
+        delete report.fileChecksum
+        if (
+          r.source === 'KG' &&
+          purpose === 'download' &&
+          typeof data.hash === 'string' &&
+          data.hash.toLowerCase() === r.id.toLowerCase()
+        )
+          report.fileChecksum = data.hash.toLowerCase()
+      }
       yield url
       failedHost = host
       cursor.set(track, (index + 1) % options.length)

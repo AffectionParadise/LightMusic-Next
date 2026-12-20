@@ -1,3 +1,4 @@
+import { artistCards } from './kuwo'
 import { load } from 'cheerio'
 import { get, asRows, tiles, tracks, metadata, seconds, type Context, type Results } from './catalogue'
 import { field, body, json, obj, remoteTrack, clean } from '../media/remote'
@@ -67,12 +68,8 @@ export async function otherTag(ctx: Context, key: string, p: string): Promise<Re
         '&rn=30&httpsStatus=1',
       signal
     )
-    return tiles('KW', 'artist', field(data, 'data', 'artistList'), (t) => [
-      t.id,
-      t.name,
-      t.country,
-      t.pic300 || t.pic120 || t.pic
-    ])
+    if (data.success === false || (data.code != null && Number(data.code) !== 200)) throw Error('restricted')
+    return artistCards(obj(data.data))
   }
   if (key === 'CAT_PLAYLIST_QI' || key === 'CAT_ARTIST_QI') {
     const list = key === 'CAT_PLAYLIST_QI'

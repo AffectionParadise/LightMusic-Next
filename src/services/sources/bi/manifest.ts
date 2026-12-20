@@ -5,5 +5,19 @@ export default {
   lyrics: true,
   video: true,
   order: 6,
-  browse: ['partsId', 'recommended', 'hot', 'allPlaylists', 'mvTop', 'playlistId', 'mv', 'user']
+  browse: [
+    'rank',
+    'rankId',
+    'suggest',
+    'trends',
+    'biliInfoId',
+    'partsId',
+    'recommended',
+    'hot',
+    'allPlaylists',
+    'mvTop',
+    'playlistId',
+    'mv',
+    'user'
+  ]
 } satisfies SourceManifest

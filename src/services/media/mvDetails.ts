@@ -1,3 +1,4 @@
+import { musicInfo } from '../catalogue/kuwo'
 import { sourceAdapter } from '../sources/registry'
 import { kugouVideoPlays, playCount } from '../../shared/playCount'
 import { deniesDownload } from '../../shared/access'
@@ -126,13 +127,10 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
       break
     }
     case 'KW': {
-      const response = await get(
-        'https://wapi.kuwo.cn/api/www/music/musicInfo?mid=' + id + '&httpsStatus=1',
-        signal
-      )
-      data = obj(response.data)
-      if (Number(response.code) !== 200 || response.success === false || clean(data.rid) !== id)
-        throw new NotAvailable()
+      data = await musicInfo(id, signal).catch((error) => {
+        if (error instanceof Error && ['restricted', 'schema id'].includes(error.message)) throw new NotAvailable()
+        throw error
+      })
       // hasmv describes the catalogue. An explicit association may be newer.
       // Only a successful playUrl for this exact song can supply the video.
       const rights = obj(data.mvpayinfo)

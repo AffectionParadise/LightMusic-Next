@@ -407,7 +407,10 @@ it('selects a verified alternate video CDN without ever contacting the untrusted
   vi.stubGlobal('fetch', fn)
   await stream(song, null, signal(), 720)
   expect(fn).toHaveBeenCalledTimes(4)
-  expect(new URL(fn.mock.calls[2][0]).searchParams.get('qn')).toBe('74')
+  const videoRequest = new URL(fn.mock.calls[2][0])
+  expect(videoRequest.pathname).toBe('/x/player/wbi/playurl')
+  expect(videoRequest.searchParams.get('qn')).toBe('64')
+  expect(videoRequest.searchParams.get('fnval')).toBe('1')
   expect(fn.mock.calls[3][0].hostname).toBe('sample.bilivideo.com')
 })
 it('loads public QQ and Migu radio songs with source-scoped identities', async () => {

@@ -91,6 +91,60 @@ it('requires a matching measured duration for automatic 5sing candidates with no
   expect(probes).toEqual(Array(6).fill('bytes=0-16383'))
 })
 
+it.each(['empty', 'initial', 'denied', 'other', 'trial'])(
+  'revalidates an empty 5sing resume but never retries a refusal or another recording (%s)',
+  async (mode) => {
+    let count = 0
+    const requests: string[] = []
+    vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+      const u = new URL(input)
+      requests.push(u.hostname)
+      if (u.hostname === 'service.5sing.kugou.com') {
+        count++
+        return Response.json({
+          success: true,
+          code: 1000,
+          data: {
+            songid: mode === 'other' ? 43 : 42,
+            songtype: 'bz',
+            canDownload: mode === 'denied' ? 0 : 1,
+            isTrial: mode === 'trial' ? 1 : 0,
+            lqurl: count > 1 ? 'https://cdn.kugou.com/track.mp3' : ''
+          }
+        })
+      }
+      const headers = new Headers(init.headers)
+      if (mode === 'initial') {
+        expect(headers.has('range')).toBe(false)
+        return audio()
+      }
+      expect(headers.get('range')).toBe('bytes=6-')
+      expect(headers.get('if-range')).toBe('"file"')
+      return new Response('dio', {
+        status: 206,
+        headers: { 'content-range': 'bytes 6-8/9', 'content-type': 'audio/mpeg', etag: '"file"' }
+      })
+    })
+    const response = stream(
+      song('FS', 'bz_42'),
+      mode === 'initial' ? null : 'bytes=6-',
+      signal,
+      128000,
+      'download',
+      false,
+      false,
+      mode === 'initial' ? undefined : '"file"'
+    )
+    if (mode === 'empty' || mode === 'initial') {
+      expect((await response).status).toBe(mode === 'empty' ? 206 : 200)
+      expect(requests).toEqual(['service.5sing.kugou.com', 'service.5sing.kugou.com', 'cdn.kugou.com'])
+    } else {
+      await expect(response).rejects.toThrow(NotAvailable)
+      expect(requests).toEqual(['service.5sing.kugou.com'])
+    }
+  }
+)
+
 it('checks the author setting before 5sing mobile downloads', async () => {
   const t = song('FS', 'yc_42')
   t.remote!.downloadPage = true
@@ -109,6 +163,31 @@ it('checks the author setting before 5sing mobile downloads', async () => {
     const response = await musicdlLinks(t, 128000, 'download', signal, false).next()
     expect(response.done).toBe(!granted)
     expect(urls).toEqual(granted ? ['5sing.kugou.com', 'mobileapi.5sing.kugou.com'] : ['5sing.kugou.com'])
+  }
+})
+it('gives 5sing a fresh lookup deadline after checking the author page on each attempt', async () => {
+  const t = song('FS', 'bz_42')
+  const budgets: AbortSignal[] = []
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+    if (new URL(input).hostname === '5sing.kugou.com') {
+      budgets.push(init.signal!)
+      return new Response('<li><em>下载设置：</em>免费下载</li>')
+    }
+    return Response.json({
+      code: 1000,
+      success: true,
+      data: { songid: 42, songtype: 'bz', lqurl: 'https://cdn.kugou.com/demo.mp3' }
+    })
+  })
+  const timeout = vi.spyOn(AbortSignal, 'timeout')
+  try {
+    for (let n = 0; n < 2; n++)
+      expect((await musicdlLinks(t, 128000, 'download', signal, false).next()).done).toBe(false)
+    expect(budgets).toHaveLength(2)
+    expect(budgets[0]).not.toBe(budgets[1])
+    expect(timeout.mock.calls.flat()).toEqual([5000, 3200, 2200, 5000, 3200, 2200])
+  } finally {
+    timeout.mockRestore()
   }
 })
 it('requests a usable standard version if Kuwo sends the short error track', async () => {
