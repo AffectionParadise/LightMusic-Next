@@ -6,6 +6,13 @@ import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 const entries = {
+  XM: [
+    ['FM 直播电台', 'xmFm', ''],
+    ['精选与频道', 'xmHome', ''],
+    ['分类专辑', 'xmCategory', ''],
+    ['最近更新', 'xmLatest', ''],
+    ['主播榜', 'xmAnchors', '']
+  ],
   QI: [
     ['随机电台', 'qiRadio', ''],
     ['首页推荐', 'qiBanners', ''],
@@ -109,7 +116,7 @@ try {
   for (const [source, actions] of Object.entries(entries)) {
     await station.selectOption(source)
     await ready()
-    await scroll.locator('.chart-feature').first().waitFor()
+    await scroll.locator(source === 'XM' ? '.tile' : '.chart-feature').first().waitFor()
     if (source === 'QI') await shot('charts')
     const y = await scroll.evaluate((el) => {
       el.scrollTop = 155
@@ -150,8 +157,8 @@ try {
       assert.deepEqual((await requests()).slice(before), [[source, kind, term, 1]])
     }
   }
-  assert.equal(icons.size, 9)
-  console.log('PASS nine destinations, distinct icons, keyboard, history, focus and scroll')
+  assert.equal(icons.size, Object.values(entries).flat().length)
+  console.log('PASS fourteen destinations, distinct icons, keyboard, history, focus and scroll')
   await app.evaluate(() => {
     globalThis.hold = 'rank'
   })

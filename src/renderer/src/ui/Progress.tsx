@@ -25,7 +25,18 @@ type Props = {
   drag: Drag
   dragTo: (drag: Drag) => void
 }
-export function Progress({
+export function Progress({ liveFm, ...props }: Props & { liveFm: boolean }) {
+  if (!liveFm) return <SeekProgress {...props} />
+  const { en, s } = props
+  return (
+    <div className="progress xm-progress" role="status">
+      <strong>{en ? 'Live FM' : 'FM 直播'}</strong>
+      <span>{s.playing ? (en ? 'On air' : '正在直播') : (en ? 'Paused' : '已暂停')}</span>
+    </div>
+  )
+}
+
+function SeekProgress({
   s,
   send,
   set,

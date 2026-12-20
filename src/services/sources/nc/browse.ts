@@ -378,6 +378,8 @@ async function netEase(
     const result = playlistPage(found, page, data.total, found.songs.length)
     return typeof data.more === 'boolean' ? { ...result, more: data.more } : result
   }
+  // New provider-specific pages must not be treated as NetEase search categories.
+  if (kind !== 'playlist' && kind !== 'album' && kind !== 'artist' && kind !== 'user') throw Error('source')
   const [type, key] = (
     {
       playlist: [1000, 'playlists'],

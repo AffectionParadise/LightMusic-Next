@@ -49,6 +49,11 @@ export async function radioInfo(source: string, id: string, signal: AbortSignal)
     })
   }
   if (source === 'XM') {
+    if (id.startsWith('fm_')) {
+      const stationInfo = requireSource(source).stationInfo
+      if (!stationInfo) throw Error('source')
+      return make(await stationInfo(id, signal))
+    }
     const read = async (path: string): Promise<Row> => {
       const r = await get('https://www.ximalaya.com/' + path + '?albumId=' + id, signal)
       const data = obj(r.data)
@@ -69,12 +74,12 @@ export async function radioInfo(source: string, id: string, signal: AbortSignal)
       id: main.value.albumId,
       name: detail.albumTitle,
       owner: detail.anchorUid,
-      by: detail.nickname,
+      by: detail.anchorName || detail.nickname,
       image: detail.cover,
       plays: entityPlays(source, 'radio', detail),
       tracks: count,
-      text: detail.shortIntro,
-      tags: detail.tags
+      text: detail.shortIntro || (brief.status === 'fulfilled' ? brief.value.albumIntro : undefined),
+      tags: [detail.categoryTitle, ...(Array.isArray(detail.tags) ? detail.tags : [detail.tags])]
     })
   }
   // Music stations have a directory entry rather than a stable episode count.

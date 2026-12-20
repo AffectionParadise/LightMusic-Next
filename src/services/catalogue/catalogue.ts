@@ -7,7 +7,7 @@ import type { Entity, Local, LyricHit } from '../../shared/model'
 import { lyricHit } from '../lyrics/lyricSearch'
 import type { BrowseKind } from '../../shared/catalogue'
 import { validUserId } from '../../shared/user'
-import { picture, avatarPicture } from '../../shared/picture'
+import { picture, avatarPicture, coverUrl } from '../../shared/picture'
 export { picture }
 
 export type Results = import('../../shared/comments').CommentPage & {
@@ -19,6 +19,7 @@ export type Results = import('../../shared/comments').CommentPage & {
   chart?: Record<string, import('../../shared/model').ChartPosition>
   categories?: string[]
   kg?: import('../../shared/kugou').KugouDetails
+  xm?: import('../../shared/ximalaya').XmDetails
   photos?: import('../../shared/model').GalleryPhoto[]
   failed?: string[]
 }
@@ -58,7 +59,7 @@ export function tiles(source: string, kind: Entity['kind'], data: unknown, map: 
     const image =
       source === 'ME' && typeof art === 'string' && /^\/?(?:covers|sound|avatars|album|fm)\//.test(art)
         ? new URL(art, 'https://static.missevan.com/').href
-        : art
+        : coverUrl(source, art)
     const plays = entityPlays(source, kind, t)
     items.push({
       source,
@@ -111,7 +112,7 @@ export function playlistPage(
   return { ...result, more: received === 30 }
 }
 export function metadata(rows: Local[], cover: unknown, attrs: Row = {}) {
-  for (const t of rows) Object.assign(t.remote!, attrs, { albumThumbUrl: picture(cover) })
+  for (const t of rows) Object.assign(t.remote!, attrs, { albumThumbUrl: picture(coverUrl(t.source, cover)) })
   return rows
 }
 export function seconds(d: unknown) {

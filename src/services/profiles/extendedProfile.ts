@@ -246,16 +246,17 @@ async function connections(
         '&pageSize=30&keyWord='
     )
     if (r.ret !== 200 || obj(r.data).riskLevel) throw Error('restricted')
-    return paged(
-      tiles(source, 'user', field(r, 'data', fans ? 'fansPageInfo' : 'followingsPageInfo'), (t) => [
-        t.uid,
-        t.anchorNickName,
-        t.personalSignature,
-        t.coverPath
-      ]),
-      field(r, 'data', 'totalCount'),
-      page
-    )
+    const data = obj(r.data)
+    if ((data.uid != null && String(data.uid) !== id) || (data.page != null && Number(data.page) !== page)) throw Error('schema page')
+    const result = tiles(source, 'user', data[fans ? 'fansPageInfo' : 'followingsPageInfo'], (t) => [
+      t.uid, t.anchorNickName, t.personalSignature || t.description || t.ptitle, t.coverPath,
+      { trackCount: resultCount(t.trackCount), albumCount: resultCount(t.albumCount),
+        userStats: { fans: resultCount(t.followerCount), following: resultCount(t.followingCount) } }
+    ])
+    const total = resultCount(data.totalCount)
+    const limit = Math.min(total ?? Infinity, resultCount(data.maxCount) ?? Infinity)
+    const size = resultCount(data.pageSize) || 30
+    return { ...result, total, more: !!result.items.length && (Number.isFinite(limit) ? page * size < limit : result.items.length === size) }
   }
   if (source === 'DT') return dtProfile(fans ? 'fans' : 'follows', id, page, signal)
   if (source === 'FS') {

@@ -1,3 +1,4 @@
+import { optional, web } from './web'
 import { load } from 'cheerio'
 import { offFlag, onFlag, setFlag } from '../../../shared/access'
 import type { Local } from '../../../shared/model'
@@ -112,7 +113,7 @@ export async function podcastPage(album: string, page: number, reverse: boolean,
         { releaseId: album, publicFeed: true }
       )
     )
-  return playlistPage({ items: [], songs }, page, items.length)
+  return playlistPage({ items: [], songs, xm: { feedCount: items.length } }, page, items.length)
 }
 
 async function detail(id: string, signal: AbortSignal) {
@@ -128,9 +129,13 @@ async function detail(id: string, signal: AbortSignal) {
 
 export async function program(id: string, signal: AbortSignal) {
   const { track, album, host } = await detail(id, signal)
-  const artist = clean(
-    host.nickname || track.nickname || album.nickname || recent.get(String(album.albumId))?.feed.author
-  )
+  let artist = clean(host.nickname || host.nickName || track.nickname || album.nickname)
+  const uid = clean(track.anchorUid)
+  if (!artist && numeric.test(uid)) {
+    const basic = await optional(signal, s => web('user/basic?uid=' + uid, s))
+    if (String(basic?.uid) === uid) artist = clean(basic?.nickName || basic?.nickname)
+  }
+  artist ||= recent.get(String(album.albumId))?.feed.author || ''
   return metadata(
     remoteTrack('XM', id, track.title, artist, album.title, track.duration),
     track.coverPath || album.coverPath,

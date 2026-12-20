@@ -683,10 +683,22 @@ export async function comments(
               size
       )
       const data = field(r, 'data', 'comments')
+      const max = radio ? totalCount(obj(data).maxPageId) : undefined
+      const actual = radio ? obj(data).pageId : obj(r.data).currentPage
+      if (actual != null && Number(actual) !== page) throw Error('schema page')
+      const list = radio ? obj(data).list : data
+      const seen = new Set<string>()
+      const rows = Array.isArray(list) ? list.filter(row => {
+        const key = clean(obj(row).commentId ?? obj(row).id)
+        if (!key) return true
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      }) : list
       return result(
-        radio ? obj(data).list : data,
+        rows,
         (t) => [t.nickname, t.content, t.likes, t.replies],
-        undefined,
+        max == null ? undefined : page < max,
         radio ? obj(data).totalCount : obj(r.data).totalComment
       )
     }

@@ -47,7 +47,7 @@
 | --- | --- |
 | 酷狗 | [接口排查](reports/kugou-api-audit.md) · [第一轮资料修复](reports/kugou-api-verification.md) · [往期榜单、听书、完整播放和下载](reports/kugou-full-verification.md) · [公开谱例、特殊榜与旧歌单缺项](reports/kugou-scores.md) · [读谱、简谱、尤克里里和榜单复测](reports/kugou-reader.md) |
 | 网易云 | [接口排查与数据修复建议](reports/netease-api-audit.md) · [接入实测与限制](reports/netease-api-verification.md) · [歌单缺曲与分页](reports/netease-api-audit.md#歌单缺曲与分页) · [节目详情与时间文本](reports/netease-api-audit.md#节目详情与时间文本) |
-| 喜马拉雅 | [官网接口排查与数据修复建议](reports/ximalaya-api-audit.md) · [分集目录](reports/ximalaya-api-audit.md#专辑与单期目录) · [直播电台](reports/ximalaya-api-audit.md#直播电台) · [联网复测](../tests/live/ximalaya-audit.mjs) |
+| 喜马拉雅 | [FM 直播、节目目录与收听验证](reports/ximalaya-integration.md) · [官网接口排查与数据修复建议](reports/ximalaya-api-audit.md) · [分集目录](reports/ximalaya-api-audit.md#专辑与单期目录) · [直播电台](reports/ximalaya-api-audit.md#直播电台) · [联网复测](../tests/live/ximalaya-audit.mjs) |
 | 千千音乐 | [接口排查与数据修复建议](reports/qi-api-audit.md) · [链接与旧编号](reports/qi-api-audit.md#链接与旧编号) · [歌词与批量补全](reports/qi-api-audit.md#歌词与批量补全) · [推荐与分页](reports/qi-api-audit.md#推荐与分页) |
 | QQ 音乐 | [接入与逐项实测](reports/qq-api-audit.md#接入后逐项复测) · [接口排查](reports/qq-api-audit.md) · [批量补全与身份校验](reports/qq-api-audit.md#批量补全与身份校验) · [搜索与节目](reports/qq-api-audit.md#搜索与节目) |
 | 咪咕音乐 | [接口修复及播放下载复测](reports/migu-api-verification.md) · [接口排查与数据修复建议](reports/migu-api-audit.md) · [曲目补全与封面](reports/migu-api-audit.md#曲目补全与封面) · [MV 搜索与详情](reports/migu-api-audit.md#mv-搜索与详情) |

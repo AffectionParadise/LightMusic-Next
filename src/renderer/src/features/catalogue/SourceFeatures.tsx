@@ -14,6 +14,13 @@ type Feature = {
 
 // These destinations belong to the source, independent of the selected tab or its response.
 const features: Partial<Record<string, Feature[]>> = {
+  XM: [
+    { kind: 'xmFm', icon: 'liveFm', zh: 'FM 直播电台', en: 'Live FM radio' },
+    { kind: 'xmHome', icon: 'audioChannels', zh: '精选与频道', en: 'Highlights & channels' },
+    { kind: 'xmCategory', icon: 'spokenTopics', zh: '分类专辑', en: 'Browse topics' },
+    { kind: 'xmLatest', icon: 'newEpisodes', zh: '最近更新', en: 'Latest releases' },
+    { kind: 'xmAnchors', icon: 'hostChart', zh: '主播榜', en: 'Host charts' }
+  ],
   QI: [
     { kind: 'qiRadio', icon: 'randomRadio', zh: '随机电台', en: 'Random radio' },
     { kind: 'qiBanners', icon: 'featuredReleases', zh: '首页推荐', en: 'Featured releases' },

@@ -110,6 +110,7 @@ export const commentKind = (t: CommentTarget) =>
   'kind' in t ? t.kind : t.video ? 'video' : t.source === 'NC' && t.programId ? 'program' : 'song'
 export const commentSource = (t: CommentTarget) => t.source || ('kind' in t ? 'NC' : '')
 export function canComment(t: CommentTarget) {
+  if (t.source === 'XM' && ('kind' in t ? t.id : t.resourceId)?.startsWith('fm_')) return false
   const source = commentSource(t)
   return (
     Object.hasOwn(commentKinds, source) &&

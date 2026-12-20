@@ -1,3 +1,4 @@
+import { isXmLive } from '../../shared/ximalaya'
 import { Maximize as EnterScreen, Minimize as ExitScreen } from 'lucide-react'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import {Countdown} from './features/player/SleepTimer'
@@ -756,8 +757,9 @@ export function App() {
     </MenuButton>
   )
   const pos = drag && drag.session === s.session ? drag.time : time
+  const liveFm = isXmLive(t)
   const progress = (
-    <Progress {...shared} time={time} total={total} video={!!t?.video} drag={drag} dragTo={dragTo} />
+    <Progress {...shared} liveFm={liveFm} time={time} total={total} video={!!t?.video} drag={drag} dragTo={dragTo} />
   )
   const effects = (
     <Btn title={cn('音效', 'Effects')} cls="effects-trigger" click={() => open('effects')}>
@@ -816,7 +818,7 @@ export function App() {
         info={info()}
         cover={cover}
         skip={skip}
-        progress={<MiniProgress {...shared} total={total} video={!!t?.video} />}
+        progress={<MiniProgress {...shared} liveFm={liveFm} total={total} video={!!t?.video} />}
         like={like}
       />
     )

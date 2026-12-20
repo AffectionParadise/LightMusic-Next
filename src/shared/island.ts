@@ -1,3 +1,4 @@
+import { isXmLive } from './ximalaya'
 import { active, type State } from './model'
 
 export const islandActions = [
@@ -65,6 +66,7 @@ export function islandSnapshot(s: State) {
     duration,
     loadingLyrics,
     songSections: s.songSections,
+    liveFm: isXmLive(track),
     lines: track && !track.video && !s.lyricGraphic ? s.lines : [],
     error: !!s.error,
     track: track

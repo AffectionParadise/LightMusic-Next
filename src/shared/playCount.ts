@@ -73,6 +73,8 @@ export function entityPlays(source: string, kind: Entity['kind'], row: Record<st
       row.totalListenCount,
       row.total_listen_count,
       row.playCountAll,
+      source === 'XM' ? row.albumPlayCount : undefined,
+      source === 'XM' ? row.play : undefined,
       source === 'ME' ? row.view_count : undefined
     ]) {
       const count = playCount(value)

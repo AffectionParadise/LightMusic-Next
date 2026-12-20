@@ -1,3 +1,8 @@
+import { liveResponse } from './live'
+import { station } from './fm'
+import { web } from './web'
+import { clean } from '../../media/remote'
+import { fmId } from '../../../shared/ximalaya'
 import { program } from './podcast'
 import { browse } from './browse'
 import { search, decode } from './search'
@@ -6,12 +11,29 @@ import type { SourceAdapter } from '../contract'
 
 export default {
   directBrowse: ['userDescId', 'radioDescId'],
+  live: liveResponse,
+  async stationInfo(id, signal) {
+    const t = await station(id, signal)
+    return {
+      id,
+      name: t.name,
+      by: t.programName,
+      image: t.coverLarge || t.coverSmall,
+      plays: t.playCount,
+      tags: ['FM']
+    }
+  },
+  async hints(_kind, _term, signal) {
+    const data = await web('search/hotWord?size=5', signal)
+    return Array.isArray(data.hots) ? data.hots.map(clean).filter(Boolean).slice(0, 5) : []
+  },
   search,
   program,
   decode,
   link,
   browse,
   page(_t, id) {
+    if (fmId.test(id)) return 'https://www.ximalaya.com/radio/' + id.slice(3)
     return 'https://www.ximalaya.com/sound/' + id
   }
 } satisfies SourceAdapter

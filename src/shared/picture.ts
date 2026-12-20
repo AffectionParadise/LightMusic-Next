@@ -69,6 +69,12 @@ export function rasterMime(data: Uint8Array) {
   if (matches([82, 73, 70, 70]) && matches([87, 69, 66, 80], 8)) return 'image/webp'
 }
 // Imported Java collections and live results use the same provider allowlist.
+export function coverUrl(source: string | undefined, art: unknown) {
+  if (typeof art !== 'string') return
+  if (source === 'XM' && /^\/?(?:storages|group\d+|audio|sound|album|user|download)\/[\w./!&=~-]+$/i.test(art) && !art.includes('..'))
+    return 'https://imagev2.xmcdn.com/' + art.replace(/^\//, '')
+  return art
+}
 export function picture(value: unknown) {
   return providerImage(value, false)
 }

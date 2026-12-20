@@ -753,6 +753,7 @@ export type Bridge = {
       failed?: string[]
       categories?: string[]
       kg?: import('./kugou').KugouDetails
+      xm?: import('./ximalaya').XmDetails
       ncGap?: { positions: number[]; unlisted: number }
       photos?: GalleryPhoto[]
     } & import('./comments').CommentPage

@@ -710,6 +710,11 @@ import selectionLike from '../../../../resources/icon/action/selectionLike.svg?i
 import sortField from '../../../../resources/icon/action/sortField.svg?inline'
 import switchSort from '../../../../resources/icon/action/switchSort.svg?inline'
 import featuredArtists from '../../../../resources/icon/action/featuredArtists.svg?inline'
+import liveFm from '../../../../resources/icon/action/liveFm.svg?inline'
+import audioChannels from '../../../../resources/icon/action/audioChannels.svg?inline'
+import hostChart from '../../../../resources/icon/action/hostChart.svg?inline'
+import newEpisodes from '../../../../resources/icon/action/newEpisodes.svg?inline'
+import spokenTopics from '../../../../resources/icon/action/spokenTopics.svg?inline'
 import featuredCharts from '../../../../resources/icon/action/featuredCharts.svg?inline'
 import featuredPlaylists from '../../../../resources/icon/action/featuredPlaylists.svg?inline'
 import featuredReleases from '../../../../resources/icon/action/featuredReleases.svg?inline'
@@ -721,6 +726,11 @@ import scoreCatalogue from '../../../../resources/icon/action/scoreCatalogue.svg
 import sourceFeatures from '../../../../resources/icon/action/sourceFeatures.svg?inline'
 
 const art = {
+  liveFm,
+  audioChannels,
+  hostChart,
+  newEpisodes,
+  spokenTopics,
   featuredArtists,
   featuredCharts,
   featuredPlaylists,

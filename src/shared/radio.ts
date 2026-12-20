@@ -1,6 +1,9 @@
+import { fmId } from './ximalaya'
+
 const numeric = ['NC', 'XM', 'ME', 'QQ', 'MG', 'DB']
 
 export function validRadioId(source: string, id: string) {
+  if (source === 'XM' && fmId.test(id)) return true
   if (source === 'DB') return /^(?:(?:book|game)_)?[1-9]\d{0,21}$/.test(id)
   return (
     numeric.includes(source) &&
@@ -12,7 +15,7 @@ export function validRadioId(source: string, id: string) {
 export function radioLink(source: string, id: string) {
   if (!validRadioId(source, id)) return
   if (source === 'NC') return 'https://music.163.com/#/djradio?id=' + id
-  if (source === 'XM') return 'https://www.ximalaya.com/album/' + id
+  if (source === 'XM') return 'https://www.ximalaya.com/' + (fmId.test(id) ? 'radio/' + id.slice(3) : 'album/' + id)
   if (source === 'ME') return 'https://www.missevan.com/mdrama/' + id
   if (source === 'DB') {
     if (id.startsWith('book_')) return 'https://book.douban.com/subject/' + id.slice(5) + '/'
@@ -35,6 +38,7 @@ export function radioInput(input: string, source: string) {
     return
   }
   const routes: [string, RegExp, string?][] = [
+    ['XM', /^(?:www\.)?ximalaya\.com\/radio\/(\d+)\/?$/, 'fm_'],
     ['XM', /^(?:www\.)?ximalaya\.com\/album\/(\d+)(?:\.xml)?\/?$/],
     ['ME', /^(?:www\.)?missevan\.com\/mdrama\/(\d+)\/?$/],
     ['DB', /^movie\.douban\.com\/subject\/(\d+)\/?$/],

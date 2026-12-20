@@ -115,6 +115,8 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 [按资源类型查入口](docs/guides/library.md#在线资源速查) · [全部音源相关度排序方案](docs/planning/search-relevance.md) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md) · [网易云接口排查](docs/reports/netease-api-audit.md) · [网易云接入实测](docs/reports/netease-api-verification.md) · [千千音乐接口排查](docs/reports/qi-api-audit.md) · [QQ 音乐接口排查](docs/reports/qq-api-audit.md) · [咪咕音乐接口排查](docs/reports/migu-api-audit.md) · [咪咕搜索与播放下载复测](docs/reports/migu-api-verification.md)
 
+在「推荐 → 喜马拉雅 → 音源特色」可浏览分类、主播榜和最新声音，也能收听 FM 直播、查看三天的节目单。公开播客、播放器目录和直播的可用范围见[喜马拉雅使用说明](docs/reports/ximalaya-integration.md)。
+
 ### 播放、歌词与下载
 
 从底栏打开 **音效 → ViPER 风格**，可分别调节十段均衡、卷积、房间反射、设备校正和动态压缩。也可以[按耳机或音箱自动切换配置，导出 V4A 预设](docs/guides/playback.md#设备切换与-v4a-导出)。[查看原版功能对照和九条音频路径的实测结果](docs/reports/viper-parity.md) · [原版驱动输出与校准结果](docs/reports/viper-driver.md) · [虚拟耳机、混响、电子管与延迟实测](docs/reports/viper-focus.md) · [双耳相位、真峰值与中断恢复](docs/reports/viper-space.md) · [PCM 启动、快速切换与叠加波形](docs/reports/viper-stack.md)

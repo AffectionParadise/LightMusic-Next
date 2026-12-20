@@ -117,6 +117,8 @@ Select **KuGou** in **Discover → Highlights** for sheet music and audiobook ca
 - **Discover** groups charts and recommendations by provider. Open a chart to see its provider, ID, artwork and available description. Refresh those details independently of the tracks. Change the source in the upper right, then open the filter to pick tags. Scroll near the end to request more items where available.
 - Paste a supported public playlist URL into Search, check the provider and press Enter. For a numeric ID, choose **More → Open by ID → Playlist ID**, select the provider and enter the number. You can also browse public playlists from a profile. Save the playlist itself or copy selected tracks into one of your own lists. `Alt+←` takes you back.
 
+Open **Recommendations → Ximalaya → Source highlights** for live FM, a three-day schedule, topics, new episodes and host charts. [Ximalaya playback and catalog notes](docs/reports/ximalaya-integration.md) (Chinese) explain which episodes have public podcast audio.
+
 ### Playback, lyrics and downloads
 
 Open **Effects → ViPER style** on the playback bar for a separate ten-band EQ, convolution, room reflections, device correction and dynamics. See the [feature comparison and measurements across nine audio paths](docs/reports/viper-parity.md) and [measurements against the original driver](docs/reports/viper-driver.md). The follow-up reports cover [headphones, reverb, tube and latency](docs/reports/viper-focus.md), [stereo phase, true peaks and playback recovery](docs/reports/viper-space.md), and [PCM startup, rapid switching and combined effects](docs/reports/viper-stack.md).

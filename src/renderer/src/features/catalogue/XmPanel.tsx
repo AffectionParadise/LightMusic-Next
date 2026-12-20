@@ -1,0 +1,383 @@
+import { showArtwork } from '../../ui/ResourceTools'
+import { useEffect, useRef, useState } from 'react'
+import type { Track } from '../../../../shared/model'
+import type { BrowseKind } from '../../../../shared/catalogue'
+import type { XmDetails, XmOption } from '../../../../shared/ximalaya'
+import { api } from '../../audio/audio'
+import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
+import { SegmentNav } from '../../ui/SegmentNav'
+import { ClearField } from '../../ui/Inputs'
+import './ximalaya.css'
+
+type Props = {
+  kind: string
+  term: string
+  en: boolean
+  data?: XmDetails
+  songs: Track[]
+  playing: boolean
+  current: string
+  busy: boolean
+  play: (id: string) => void
+  open: (kind: BrowseKind, id: string, label: string) => void
+}
+function Station({ data, term, en, songs, current, playing, play, busy }: Props) {
+  const [day, setDay] = useState('1')
+  const [latest, update] = useState<XmDetails['station']>()
+  const [stale, mark] = useState(false)
+  const [pending, start] = useState(false)
+  const version = useRef(0)
+  const now = useRef<HTMLLIElement>(null)
+  const info = latest || data?.station
+  const song = songs[0]
+  const active = !!song && song.id === current && playing
+  const schedule = info?.days[Number(day)] || []
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  async function refresh() {
+    const request = ++version.current
+    start(true)
+    try {
+      const r = await api.discover('radioId', term, 1, 'XM', true)
+      if (request !== version.current) return
+      if (!r.xm?.station) throw Error()
+      update(r.xm.station)
+      mark(false)
+    } catch {
+      if (request === version.current) mark(true)
+    } finally {
+      if (request === version.current) start(false)
+    }
+  }
+  useEffect(() => {
+    if (busy) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh()
+    }, 60000)
+    return () => {
+      window.clearInterval(timer)
+      version.current++
+    }
+  }, [term, busy])
+  useEffect(() => {
+    const row = now.current,
+      box = row?.parentElement
+    if (row && box) box.scrollTop = Math.max(0, row.offsetTop - box.clientHeight / 3)
+  }, [day, info?.current])
+  if (!info || !song) return null
+  return (
+    <section className="xm-live" aria-label={cn('直播节目单', 'Live schedule')}>
+      <div className="xm-line">
+        <span className="xm-badge">
+          <Icon name="liveFm" size={18} />
+          {cn('正在直播', 'On air')}
+        </span>
+        <strong>{info.now || info.name}</strong>
+        <button className="pill xm-listen" type="button" onClick={() => play(song.id)}>
+          <PlaybackToggleIcon playing={active} size={16} />
+          {active ? cn('暂停收听', 'Pause') : cn('收听直播', 'Listen live')}
+        </button>
+        <button
+          type="button"
+          className="pill"
+          aria-label={cn('刷新节目单', 'Refresh schedule')}
+          disabled={busy || pending}
+          onClick={() => void refresh()}
+        >
+          <Icon name="refresh" size={16} />
+        </button>
+      </div>
+      <div className="xm-line">
+        <SegmentNav
+          label={cn('日期', 'Day')}
+          value={day}
+          options={[
+            ['0', cn('昨天', 'Yesterday')],
+            ['1', cn('今天', 'Today')],
+            ['2', cn('明天', 'Tomorrow')]
+          ]}
+          onChange={setDay}
+        />
+        <small>{cn('北京时间 · 仅支持直播', 'China Standard Time · Live only')}</small>
+      </div>
+      {stale && (
+        <small role="status">
+          {cn('刷新失败，暂时保留上次节目单。', 'Refresh failed. Showing the previous schedule.')}
+        </small>
+      )}
+      {schedule.length ? (
+        <ol key={day} tabIndex={0} aria-label={cn('节目时段', 'Broadcast times')}>
+          {schedule.map((t) => {
+            const on = day === '1' && t.id === info.current
+            return (
+              <li key={t.id} aria-current={on ? 'time' : undefined} ref={on ? now : undefined}>
+                <time>
+                  {t.start} – {t.end}
+                </time>
+                <span>{t.name}</span>
+                <small>{on ? cn('直播中', 'Live') : t.hosts.join(' / ')}</small>
+              </li>
+            )
+          })}
+        </ol>
+      ) : (
+        <small role="status">
+          {cn(
+            '这一天暂无节目单，仍可尝试收听直播。',
+            'No schedule for this day. Live listening is still available.'
+          )}
+        </small>
+      )}
+    </section>
+  )
+}
+
+export function XmPanel(props: Props) {
+  const { data, kind, term, songs, en, busy, open } = props
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const label = (o: XmOption) => (en && o.en ? o.en : o.label)
+  const [query, setQuery] = useState(kind === 'xmSearch' ? term.slice(term.indexOf('_') + 1) : '')
+  const [selected, select] = useState('')
+  const album = kind === 'radioId' || kind === 'radioDescId'
+  const host = kind === 'userId' || kind === 'userDescId'
+  const search = ['programSearch', 'radio', 'user'].includes(kind) && term && !/^https?:|^id:/i.test(term)
+  const episode = songs.find((t) => t.resourceId === selected) || songs[0]
+  const id = episode?.resourceId
+  const words = kind === 'xmHome' && term === 'words'
+  const find = (q: string) => open('xmSearch', 'track_' + q.trim().slice(0, 160), q.trim())
+  if (data?.station) return <Station {...props} />
+  if (!album && !host && !search && !data && !id) return null
+  const partial = data?.partial
+  return (
+    <section className="xm-panel" aria-label={cn('喜马拉雅内容导航', 'Ximalaya navigation')}>
+      {data?.groups?.map((g, i) => {
+        if (!g.options.length) return null
+        const title = en ? g.en : g.label
+        const choose = (value: string) => {
+          const o = g.options.find((o) => o.term === value)
+          if (o && !busy) open(o.kind || (kind as BrowseKind), o.term, label(o))
+        }
+        return (
+          <div className="xm-filter" key={i}>
+            <span>{title}</span>
+            {g.options.length > 8 ? (
+              <select
+                aria-label={title}
+                disabled={busy}
+                value={g.selected}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {g.options.map((o) => (
+                  <option key={o.term} value={o.term}>
+                    {label(o)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <SegmentNav
+                label={title}
+                value={g.selected}
+                options={g.options.map((o) => [o.term, label(o)] as const)}
+                onChange={choose}
+              />
+            )}
+          </div>
+        )
+      })}
+      {(words || kind === 'xmSearch') && (
+        <form
+          className="xm-line"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (query.trim()) find(query)
+          }}
+        >
+          <ClearField
+            searchIcon="search"
+            maxLength={160}
+            clearLabel={cn('清空搜索', 'Clear search')}
+            value={query}
+            change={setQuery}
+            aria-label={cn('搜索喜马拉雅', 'Search Ximalaya')}
+            placeholder={cn('搜索声音、专辑或主播', 'Find episodes, albums or hosts')}
+          />
+          <button type="submit" className="pill" disabled={busy || !query.trim()}>
+            {cn('网页搜索', 'Website search')}
+          </button>
+        </form>
+      )}
+      {!!data?.tags?.length && (
+        <div className="xm-line">
+          {data.tags.map((t) => (
+            <button className="pill" type="button" key={t} onClick={() => find(t)}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      {data?.subjects?.map((t) => (
+        <div key={t.id} className="xm-line xm-subject">
+          {t.cover && (
+            <button
+              className="xm-poster"
+              type="button"
+              aria-label={cn('查看专题封面', 'View collection cover') + ' · ' + t.title}
+              onClick={() => showArtwork(t.cover!, t.title)}
+            >
+              <img src={t.cover} loading="lazy" alt="" />
+            </button>
+          )}
+          <strong>{t.title}</strong>
+          <small>{[t.category, t.count].filter(Boolean).join(' · ')}</small>
+          <button className="pill" type="button" onClick={() => find(t.title)}>
+            {cn('搜索同名声音', 'Search this title')}
+          </button>
+        </div>
+      ))}
+      {partial && (
+        <small role="status">
+          {cn(
+            '仅显示官网播放器第 ' + partial.page + ' 页的 ' + songs.length + ' 期',
+            'Player window only · Page ' + partial.page + ' · ' + songs.length + ' episodes'
+          )}
+          {partial.count ? cn('，全辑 ' + partial.count + ' 期', ' of ' + partial.count) : ''}
+          {cn('。切换排序可查看另一段，内容可能重叠。', ' · Sort orders can overlap.')}
+        </small>
+      )}
+      {partial && (partial.previous || partial.next) && (
+        <div className="xm-line">
+          {partial.previous && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() => open('xmWindow', partial.previous!, episode.album)}
+            >
+              {cn('上一页', 'Previous page')}
+            </button>
+          )}
+          {partial.next && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() => open('xmWindow', partial.next!, episode.album)}
+            >
+              {cn('下一页', 'Next page')}
+            </button>
+          )}
+        </div>
+      )}
+      {data?.feedCount != null && (
+        <small>
+          {cn(
+            '公开播客 · 可见 ' + data.feedCount + ' 期',
+            'Public podcast · ' + data.feedCount + ' published episodes'
+          )}
+        </small>
+      )}
+      {data?.feedCount != null && album && songs.some((t) => t.plays == null) && (
+        <button
+          type="button"
+          className="pill"
+          onClick={() =>
+            open(
+              'xmFeed',
+              term + '_' + (kind === 'radioDescId' ? 1 : 0),
+              cn('公开播客 · 单期统计', 'Podcast · Episode stats')
+            )
+          }
+        >
+          {cn('查看单期播放量和主播', 'Show plays and hosts')}
+        </button>
+      )}
+      {data?.hostOrder && (
+        <small>
+          {cn(
+            '按官网返回的顺序显示。主播的两种排序可能相同。',
+            'The host may return the same order for both options.'
+          )}
+        </small>
+      )}
+      {data?.comments != null && (
+        <small>
+          {cn('专辑评论 ', 'Album comments · ') + data.comments.toLocaleString(en ? 'en-US' : 'zh-CN')}
+        </small>
+      )}
+      {kind === 'xmHost' && (
+        <small>
+          {cn(
+            '仅显示官网首页摘要，完整分页请返回主播页。',
+            'Preview only. Return to the host page for full lists.'
+          )}
+        </small>
+      )}
+      {(host || album || search) && (
+        <div className="xm-line">
+          {search && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() =>
+                open(
+                  'xmSearch',
+                  (kind === 'radio' ? 'album_' : kind === 'user' ? 'user_' : 'track_') + term.slice(0, 160),
+                  term
+                )
+              }
+            >
+              {cn('切到网页搜索', 'Search website index')}
+            </button>
+          )}
+          {host && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() => open('xmHost', term, cn('主播速览', 'Host preview'))}
+            >
+              {cn('主播速览与推荐', 'Host preview & picks')}
+            </button>
+          )}
+          {album && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() => open('xmRelated', '1_' + term, cn('相关专辑', 'Related albums'))}
+            >
+              {cn('相关专辑', 'Related albums')}
+            </button>
+          )}
+        </div>
+      )}
+      {id && /^\d+$/.test(id) && (
+        <div className="xm-line">
+          {songs.length > 1 && (
+            <select
+              aria-label={cn('选择单期', 'Select episode')}
+              value={id}
+              onChange={(e) => select(e.target.value)}
+            >
+              {songs.map((t) => (
+                <option key={t.id} value={t.resourceId}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            className="pill"
+            type="button"
+            disabled={kind === 'xmContext' && id === term}
+            onClick={() => open('xmContext', id, episode.title)}
+          >
+            {cn('相邻节目', 'Nearby episodes')}
+          </button>
+          <button
+            className="pill"
+            type="button"
+            onClick={() => open('xmRelated', '2_' + id, episode.title)}
+          >
+            {cn('单期相关推荐', 'Episode recommendations')}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

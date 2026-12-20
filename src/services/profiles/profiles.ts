@@ -9,6 +9,7 @@ import {
   tiles,
   tracks,
   asRows,
+  resultCount,
   playlistPage,
   metadata,
   get,
@@ -182,13 +183,18 @@ export async function profile(
         )
       ).data
     )
-    if (data.riskLevel) throw Error('restricted')
-    return tiles(source, 'radio', radio ? data.albumList : data.albumsInfo, (t) => [
+    if (data.riskLevel || (!radio && data.privateSub)) throw Error('restricted')
+    if ((data.uid != null && String(data.uid) !== id) || (data.page != null && Number(data.page) !== page)) throw Error('schema page')
+    const result = tiles(source, 'radio', radio ? data.albumList : data.albumsInfo, (t) => [
       t.id,
       t.title,
       t.anchorNickName || obj(t.anchor).anchorNickName,
-      t.coverPath
+      t.coverPath, { trackCount: resultCount(t.trackCount) }
     ])
+    const total = resultCount(data.totalCount)
+    const limit = Math.min(total ?? Infinity, resultCount(data.maxCount) ?? Infinity)
+    const size = resultCount(data.pageSize) || 30
+    return { ...result, total, more: !!result.items.length && (Number.isFinite(limit) ? page * size < limit : result.items.length === size) }
   }
   if (source === 'DT') return dtProfile('albums', id, page, signal)
   if (source === 'DB') {

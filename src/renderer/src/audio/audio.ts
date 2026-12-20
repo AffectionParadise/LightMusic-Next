@@ -1,3 +1,4 @@
+import { isXmLive } from '../../../shared/ximalaya'
 import { playbackBridge } from './playbackBridge'
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
@@ -190,6 +191,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   let retry = 0,
     cap = 2,
     fadeDuration = 0,
+    live = false,
     network = false
   let reconnect = 0,
     stall = 0,
@@ -200,7 +202,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const token = session
     engine.record('retry')
     engine.attempt = ++retry
-    desired = media.currentTime || desired
+    desired = live ? 0 : media.currentTime || desired
     clearTimeout(stall)
     reconnect = window.setTimeout(() => {
       reconnect = 0
@@ -209,7 +211,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       // load() would detach the MediaSource and invalidate its blob URL.
       if (loader) {
         loader.stopLoad()
-        loader.startLoad(desired)
+        loader.startLoad(live ? -1 : desired)
       } else media.load()
       monitor(true)
       void play()
@@ -308,7 +310,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     const c = {
       session,
       time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : (firLag + engine.lookahead) * media.playbackRate)),
-      duration: Number.isFinite(media.duration) ? media.duration : 0,
+      duration: !live && Number.isFinite(media.duration) ? media.duration : 0,
       bins,
       peak: Math.round((bins.indexOf(Math.max(...bins)) * ctx.sampleRate) / 1024)
     }
@@ -463,7 +465,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     network = !!track?.source
     cap = p.connectionRetries
     timeout = p.mediaTimeout * 1000
-    const mixing = p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
+    live = isXmLive(track)
+    const mixing = !live && p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
     const upcoming = s.next && s.tracks[s.next]
     // Manual skips can reuse a prepared local file. Remote media still wait
     // for the tail window and are only promoted by the end event.
@@ -471,7 +474,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       s.next !== track?.id && !!track && !track.video &&
       practice?.b == null && practice?.stopAt == null && !practice?.notes.speed
     advance =
-      (mixing || warm) &&
+      !live && !isXmLive(upcoming || undefined) && (mixing || warm) &&
       !s.stopping &&
       s.playing &&
       s.nextKey &&
@@ -529,7 +532,7 @@ export function attachAudio(notify: (c: Clock) => void) {
       id = s.deferred ? '' : active(s)?.id || ''
       started = false
       pcm.reset()
-      desired = s.time
+      desired = live ? 0 : s.time
       if (next) {
         started = !promoted
         if (promoted && media.readyState < 3) monitor(true)
@@ -556,6 +559,15 @@ export function attachAudio(notify: (c: Clock) => void) {
       } else {
         media.removeAttribute('src')
         media.load()
+      }
+    }
+    if (live && !changed) {
+      const loader = streamInfo(media)
+      if (!playing) loader?.stopLoad()
+      else if (start && loader) {
+        loader.startLoad(-1)
+        const edge = loader.liveSyncPosition
+        if (edge != null && Number.isFinite(edge)) media.currentTime = edge
       }
     }
     const target = native ? 'native' : s.deviceMissing || s.outputFallback ? '' : p.device

@@ -103,6 +103,7 @@ export function profileTabs(source: string, kind: string, term?: string) {
   }
   if (source === 'NC' && (kind === 'playlistId' || kind === 'playlistSubscribersId'))
     return ['playlistId', 'playlistSubscribersId']
+  if (source === 'XM' && term?.startsWith('fm_')) return []
   if (source === 'XM' && (kind === 'radioId' || kind === 'radioDescId')) return ['radioId', 'radioDescId']
   if (kind.startsWith('radio')) {
     const tabs =

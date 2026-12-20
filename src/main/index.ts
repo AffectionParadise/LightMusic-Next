@@ -153,7 +153,8 @@ async function browse(
   const key = JSON.stringify([source, kind, term, page, category])
   if (force) browseCache.delete(key)
   const hit = browseCache.get(key)
-  if (hit && Date.now() - hit.time < 120000) return hit.value
+  const ttl = source === 'XM' && (kind === 'xmFm' || term.startsWith('fm_')) ? 30000 : 120000
+  if (hit && Date.now() - hit.time < ttl) return hit.value
   const value = await discover(kind, term, page, signal, source, force, category).catch((e) => {
     throw Error('catalog-' + serviceError(e, signal.aborted))
   })
@@ -3488,6 +3489,14 @@ function connect() {
             .parse(options?.category ?? '')
         : ''
     const task = new AbortController()
+    if (source === 'XM' && kind === 'radioId' && typeof term === 'string' && term.startsWith('fm_') && retry === true) {
+      // Programme refresh must never cancel a foreground catalogue request.
+      const r = await browse('radioId', z.string().max(20).parse(term), 1, AbortSignal.timeout(8000), 'XM', true)
+      // An initial request may have failed before this station was registered.
+      const missing = r.songs.filter(song => !lib.data[song.id])
+      if (missing.length) putSongs(missing)
+      return { items: [], songs: r.songs.map(song => publicInfo(lib.data[song.id] || song)), xm: r.xm, more: false }
+    }
     if (tool) {
       videoQuery?.abort()
       videoQuery = task
@@ -3538,6 +3547,10 @@ function connect() {
         return hit ? { ...publicInfo(song), lyricHit: hit } : publicInfo(song)
       }),
       kg: data.kg,
+      xm: data.xm?.subjects ? {
+        ...data.xm,
+        subjects: data.xm.subjects.map(t => ({ ...t, cover: t.cover ? galleryPages([{ title: t.title, src: t.cover }])?.[0]?.src : undefined }))
+      } : data.xm,
       ncGap: data.ncGap,
       photos: galleryPages(data.photos),
       categories: data.categories,

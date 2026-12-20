@@ -1,0 +1,142 @@
+.xm-panel,
+.xm-live {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+  margin: 12px 0 18px;
+  color: var(--text);
+  min-width: 0;
+}
+.xm-panel:empty {
+  display: none;
+}
+.xm-panel > small,
+.xm-live > small {
+  width: 100%;
+}
+.xm-panel small,
+.xm-live small,
+.xm-filter > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.xm-filter,
+.xm-line {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.xm-filter .segment-nav,
+.xm-line .segment-nav {
+  min-width: 0;
+  max-width: 100%;
+}
+.xm-panel select {
+  width: min(100%, 255px);
+  min-height: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xm-line .pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  min-width: 34px;
+}
+.xm-live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--hover);
+  border-radius: 18px;
+  padding: 16px;
+  gap: 12px;
+}
+.xm-live strong,
+.xm-panel strong {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.xm-badge,
+.xm-live li[aria-current] small,
+.progress.xm-progress strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 650;
+}
+.xm-live ol {
+  position: relative;
+  overflow: auto;
+  max-height: 200px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  scrollbar-gutter: stable;
+}
+.xm-live li {
+  display: grid;
+  align-items: baseline;
+  gap: 12px;
+  grid-template-columns: auto 1fr minmax(0, 23%);
+  padding: 9px 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+}
+.xm-live time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.xm-live li[aria-current] {
+  background: var(--hover);
+  font-weight: 650;
+}
+.xm-live li small {
+  text-align: end;
+  justify-self: end;
+}
+.progress.xm-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.progress.xm-progress span {
+  color: var(--muted);
+}
+@media (max-width: 780px) {
+  .xm-live li {
+    padding: 8px 4px;
+    gap: 6px;
+  }
+  .xm-live time {
+    font-size: 11px;
+  }
+}
+
+.xm-subject {
+  flex-basis: 100%;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--hover);
+}
+.xm-poster {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 9px;
+}
+.xm-poster img {
+  display: block;
+  width: 100px;
+  height: 62px;
+  object-fit: cover;
+}

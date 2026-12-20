@@ -39,7 +39,7 @@ export function MiniByline({ s, children }: { s: State; children: ReactNode }) {
   )
 }
 
-export function MiniProgress(props: Shared & { total: number; video: boolean }) {
+export function MiniProgress(props: Shared & { total: number; video: boolean; liveFm: boolean }) {
   const { s } = props
   const motion = useMotion(s.prefs)
   const clock = useSyncExternalStore(subscribe, () => latest(s))

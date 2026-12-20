@@ -46,6 +46,7 @@ export const browseKinds = [
   'qqLists',
   'qqRadar',
   'qqFeed',
+  'xmFm', 'xmHome', 'xmCategory', 'xmLatest', 'xmAnchors', 'xmHost', 'xmRelated', 'xmContext', 'xmSearch', 'xmWindow', 'xmFeed',
   'qiRadio',
   'qiBanners',
   'qiArtists',
@@ -187,7 +188,7 @@ export function pageable(source: string, kind: string): boolean {
         FA: ['hotSongs', 'mvTop'],
         DT: ['newAlbum', 'albumId'],
         LZ: ['mvTop', 'newAlbum', 'albumId'],
-        XM: ['radioId', 'hotRadio', 'userId'],
+        XM: ['radioId', 'hotRadio', 'userId', 'xmFm', 'xmCategory', 'xmLatest', 'xmAnchors', 'xmSearch', 'xmHome', 'xmFeed'],
         GG: ['hotSongs', 'new'],
         HF: ['hotSongs', 'new']
       } as Record<string, string[]>

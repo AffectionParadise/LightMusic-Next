@@ -52,6 +52,8 @@ export interface SourceAdapter {
     signal: AbortSignal,
     purpose: Purpose
   ): Promise<{ track: Local; direct?: string }>
+  live?(track: Local, token: string, session: string, signal: AbortSignal): Promise<Response>
+  stationInfo?(id: string, signal: AbortSignal): Promise<import('../catalogue/collectionInfo').CollectionFields>
   browse(ctx: Context): Promise<Results>
   page(t: Local, id: string): string
   lyrics?(t: Local, signal: AbortSignal): Promise<SourceLyrics | undefined>

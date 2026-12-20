@@ -576,6 +576,7 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
       </div>
       <Progress
         s={s}
+        liveFm={s.liveFm}
         en={en}
         time={time}
         total={total}

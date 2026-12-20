@@ -1,3 +1,5 @@
+import { requireSource } from '../../services/sources/registry'
+import { isXmLive } from '../../shared/ximalaya'
 import { sourceManifest } from '../../shared/sources'
 import { responseBytes } from '../../services/media/remote'
 import { artworkCandidates, avatarCandidates, avatarHeaders, rasterMime } from '../../shared/picture'
@@ -223,6 +225,12 @@ export function setupProtocol(
         file = join(cache, id)
       const t = get(id)
       if (t?.source && !t.path && !sourceManifest(t.source)) return new Response(null, { status: 404 })
+      if (u.host === 'hls' && t && isXmLive(t) && req.method === 'GET') {
+        const live = requireSource('XM').live
+        if (!live) throw Error('source')
+        const signal = AbortSignal.any([req.signal, AbortSignal.timeout(prefs(id).mediaTimeout * 1000)])
+        return await live(t, u.pathname.split('/')[2], u.searchParams.get('session') || '', signal)
+      }
       if (u.host === 'hls' && t?.source === 'ME' && !t.path && !t.video && req.method === 'GET') {
         const token = u.pathname.split('/')[2]
         const settings = prefs(id)

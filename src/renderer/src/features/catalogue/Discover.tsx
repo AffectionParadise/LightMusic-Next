@@ -10,6 +10,7 @@ import { QiPanel } from './QiPanel'
 import { Gallery, AvatarViewer, type Avatar } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
+import { XmPanel } from './XmPanel'
 import { SourceFeatures, sourceFeatureTitle } from './SourceFeatures'
 import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
@@ -100,6 +101,7 @@ type Result = {
   batches?: number
   emptyPages?: number
   kg?: import('../../../../shared/kugou').KugouDetails
+  xm?: import('../../../../shared/ximalaya').XmDetails
   photos?: import('../../../../shared/model').GalleryPhoto[]
   notes?: string[]
   filter?: string
@@ -411,7 +413,7 @@ function Station({
       : undefined
     const ended = data ? repeatedSites([...current.items, ...current.songs], data) : undefined
     const r = data
-      ? { ...data, photos: undefined, ncGap: undefined, kg: undefined }
+      ? { ...data, photos: undefined, ncGap: undefined, kg: undefined, xm: undefined }
       : await api.discover(kind, term, page, source, false, {
           category: current.programCategory,
           fromPlayer: request?.fromPlayer
@@ -436,7 +438,9 @@ function Station({
         : appendPage(current.songs, r.songs, (t) => t.id)
     const photos = r.photos ? appendPage(current.photos || [], r.photos, (t) => t.src) : current.photos
     const notes = r.notes ? appendPage(current.notes || [], r.notes, (t) => t) : current.notes
+    const subjects = r.xm?.subjects && appendPage(current.xm?.subjects || [], r.xm.subjects, t => t.id)
     const added =
+      (subjects?.length || 0) > (current.xm?.subjects?.length || 0) ||
       !!r.kg?.unavailable ||
       items !== current.items ||
       songs !== current.songs ||
@@ -445,6 +449,7 @@ function Station({
     const pending = missedPages(current.pending, page, r.failed)
     const merged: Result = {
       ...current,
+      xm: subjects ? { ...current.xm, subjects } : current.xm,
       kg: r.kg?.unavailable
         ? {
             ...current.kg,
@@ -610,7 +615,7 @@ function Station({
         show((entry) => entry && complete(entry))
         return
       }
-      const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, kg } =
+      const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, kg, xm } =
         kind === 'saved'
           ? {
               items: s.favorites,
@@ -620,13 +625,13 @@ function Station({
               notes: undefined,
               failed: undefined,
               photos: undefined,
-              kg: undefined,
+              kg: undefined, xm: undefined,
               categories: undefined,
               more: undefined,
               total: undefined
             }
           : data
-            ? { ...data, photos: undefined, album: undefined, kg: undefined }
+            ? { ...data, photos: undefined, album: undefined, kg: undefined, xm: undefined }
             : await api.discover(kind, term, page, target, force, {
                 category: programCategory,
                 fromPlayer: request?.fromPlayer
@@ -638,7 +643,7 @@ function Station({
         !items.length &&
         !notes?.length &&
         !photos?.length &&
-        !kg &&
+        !kg && !xm &&
         !album && !ncGap &&
         kind !== 'saved' &&
         !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop'))) &&
@@ -688,6 +693,7 @@ function Station({
           chartIssues: kg?.chartIssues?.length ? kg.chartIssues : choices.kg.chartIssues,
           chartIssue: kg?.chartIssue ?? choices.kg.chartIssue
         } : kg,
+        xm,
         notes,
         failed,
         pending: missedPages(undefined, page, failed),
@@ -1539,6 +1545,13 @@ function Station({
             }}
           />
         )}
+        {result?.source === 'XM' && (
+          <XmPanel key={result.kind + ':' + result.term} kind={result.kind} term={result.term} en={en}
+            data={result.xm} songs={result.songs} playing={s.playing} current={activeTrack(s)?.id || ''} busy={loading}
+            play={id => send(activeTrack(s)?.id === id ? { type: 'toggle' } : { type: 'play', ids: [id] })}
+            open={(kind, id, label) => void load(kind, id, 1, label, kind !== result.kind, 'XM')}
+          />
+        )}
         {result?.source === 'KG' && (
           <KugouPanel
             key={result.kind === 'kgBookSearch' ? 'search:' + result.term : 'catalogue'}
@@ -1689,6 +1702,7 @@ function Station({
           !songsVisible?.length &&
           !cards.length &&
           !result.author?.local &&
+          !result.xm?.subjects?.length && !(result.kind === 'xmHome' && result.term === 'words') &&
           !result.kg?.excerpt?.length &&
           !result.kg?.collections?.length &&
           !result.notes?.some(matches) &&
