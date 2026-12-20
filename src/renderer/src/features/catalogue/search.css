@@ -238,6 +238,7 @@ main .lookup-more.search-type select:not([multiple]) {
   margin: 0 2px 8px;
 }
 .lookup-tips {
+  isolation: isolate;
   position: absolute;
   left: 0;
   top: calc(100% + 7px);
@@ -270,10 +271,15 @@ main .lookup-more.search-type select:not([multiple]) {
   overflow-clip-margin: var(--text-clip-margin);
 }
 .lookup-tips button:is(:hover, [aria-selected='true']) {
-  --preview-fill: var(--selected);
-  background: var(--preview-fill);
-  animation: var(--picker-preview, none);
+  background: var(--selected);
   color: var(--accent);
+}
+.lookup-tips > .picker-highlight {
+  background-color: var(--selected);
+  border-radius: 9px;
+}
+.popup-layer .lookup-tips:has(> .picker-highlight) button[role='option'] {
+  background: transparent;
 }
 .lookup-tips svg,
 .lookup-guide svg {

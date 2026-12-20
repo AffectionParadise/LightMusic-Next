@@ -183,6 +183,9 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   padding: 0 13px 0 21px;
 }
 .command-list {
+  --preview-fill: color-mix(in srgb, var(--mark) 14%, transparent);
+  position: relative;
+  isolation: isolate;
   min-height: 0;
   padding-inline: 9px;
   overflow-y: auto;
@@ -196,12 +199,17 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   gap: 12px;
 }
 .command-list [role='option'][aria-selected='true'] {
-  --preview-fill: color-mix(in srgb, var(--mark) 14%, transparent);
   background: var(--preview-fill);
   color: var(--mark);
 }
-.command-list[data-pointing] [role='option'][aria-selected='true'] {
-  animation: var(--picker-preview, none);
+.command-list > .picker-highlight {
+  background-color: var(--preview-fill);
+  border-radius: 11px;
+}
+/* The previous keyboard row can still be easing in when the pointer takes over. */
+main .command-list:has(> .picker-highlight) [role='option'][aria-selected] {
+  background: transparent;
+  transition: none;
 }
 .command-list [role='option'][aria-disabled='true'] {
   color: var(--muted);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
 
 // Exercise the defaults without any feature CSS, then the actual catalogue
 // field. Only the catalogue response is a fixture. Chromium renders the UI.
@@ -90,23 +91,51 @@ async function testPickerPreview(w, picker, shot) {
     getComputedStyle(el, '::checkmark').borderRightColor
   ])
   const before = await mark()
-  const active = () => rows.evaluateAll((items) =>
-    items.flatMap((el, i) => {
-      const painted = getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'
-      return painted || el.getAnimations().length ? [i] : []
-    })
-  )
+  const active = () => pickerPreviews(picker)
   const box = await rows.nth(2).boundingBox()
   const next = await rows.nth(3).boundingBox()
   const x = box.x + box.width / 2
   const seam = Math.round(next.y)
   await w.mouse.move(x, box.y + box.height / 2)
-  assert.deepEqual(await active(), [2])
+  await alignedPicker(picker, 2, true)
   const reduced = await picker.evaluate((el) =>
     !!el.closest('.reduce, .still-feedback') || matchMedia('(prefers-reduced-motion: reduce)').matches
   )
-  assert.equal(await rows.nth(2).evaluate((el) => getComputedStyle(el).animationName),
-    reduced ? 'none' : 'picker-preview')
+  if (!reduced) {
+    // Pause the actual transition before reversing it. The same rectangle
+    // must turn around at its current position, not at the previous target.
+    const marker = picker.locator('.picker-highlight')
+    await marker.evaluate((el) => {
+      el.addEventListener('transitionrun', () => {
+        const slide = el.getAnimations().find((a) => a.transitionProperty === 'transform')
+        slide.pause()
+        slide.currentTime = slide.effect.getTiming().duration * 0.3
+      }, { once: true })
+    })
+    const far = await rows.nth(4).boundingBox()
+    await w.mouse.move(x, far.y + far.height / 2)
+    await w.waitForFunction(() => document.querySelector('.picker-highlight')?.getAnimations().some(
+      (a) => a.playState === 'paused'
+    ))
+    const mid = await marker.boundingBox()
+    assert.ok(mid.y > box.y + 1 && mid.y < far.y - 1)
+    assert.deepEqual(await rows.nth(2).boundingBox(), box)
+    assert.deepEqual(await rows.nth(4).boundingBox(), far)
+    await shot('source-slide')
+    await w.mouse.move(x, box.y + box.height / 2)
+    const start = await marker.evaluate((el) => {
+      const slide = el.getAnimations().find((a) => a.transitionProperty === 'transform')
+      // Chromium serializes transition keyframes in device pixels. Compare
+      // actual rectangles in CSS pixels at both ends of the interruption.
+      const time = slide.currentTime
+      slide.currentTime = 0
+      const y = el.getBoundingClientRect().top
+      slide.currentTime = time
+      return y
+    })
+    assert.ok(Math.abs(start - mid.y) < 1, 'reversal must be continuous')
+    await alignedPicker(picker, 2)
+  }
   for (const step of [-3, -2, -1, 0, 1, 2, 1, 0, -1, -2, 1]) {
     await w.mouse.move(x, seam + step)
     const current = await active()
@@ -117,7 +146,9 @@ async function testPickerPreview(w, picker, shot) {
   assert.deepEqual(await mark(), before)
   await w.mouse.move(x, next.y + next.height / 2)
   await shot('source-preview')
+  await alignedPicker(picker, 3)
   await w.keyboard.press('ArrowDown')
+  assert.equal(await picker.locator('.picker-highlight').count(), 0)
   assert.deepEqual(await active(), [1])
   await w.keyboard.press('ArrowUp')
   assert.deepEqual(await active(), [0])
@@ -131,6 +162,7 @@ async function testPickerPreview(w, picker, shot) {
     box.y
   )
   await w.waitForFunction(() => document.querySelector('.source-picker option:hover')?.index > 4)
+  assert.equal(await picker.locator('.picker-highlight').count(), 0)
   await picker.evaluate((el) => {
     const row = el.querySelector('option:hover')
     if (!row || row.index < 5) throw Error('Expected the scrolled option under the pointer')
@@ -309,6 +341,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await open()
   await shot('light-picker')
   await sizes.locator('option:enabled').nth(1).hover()
+  await sizes.locator('option:enabled').first().hover()
+  await alignedPicker(sizes, await sizes.locator('option:hover').evaluate((el) => el.index), true)
   assert.equal(await sizes.locator('option:hover').evaluate((el) => getComputedStyle(el).animationName), 'none')
   await w.keyboard.press('Escape')
   await radius.getByRole('button', { name: '小' }).press('ArrowRight')

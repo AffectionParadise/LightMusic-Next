@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { advanceScroll, scrollByStep, type ScrollState } from '../../../core/componentMotion'
+import { createPickerHighlight } from '../ui/pickerHighlight'
 
 // A single marker stays in the scrolling coordinate system of the menu.
 // CSS can retarget a running transition if the user selects another item.
@@ -35,27 +36,36 @@ export function useSlidingSelection(key: string | number) {
 export function useInputModality() {
   useEffect(() => {
     let picker: HTMLSelectElement | null = null
-    function pointer() {
+    const highlight = createPickerHighlight()
+    function pointer(e?: PointerEvent | WheelEvent) {
       picker?.removeAttribute('data-picker-keys')
       picker = null
+      if (e?.type === 'pointermove' && e instanceof PointerEvent && e.pointerType !== 'touch')
+        highlight.move(e.target)
+      else highlight.clear()
     }
     function key(e: KeyboardEvent) {
       const select = e.target instanceof Element ? e.target.closest('select') : null
       // Modifiers alone don't move a picker. Leave the pointer preview in
       // place until navigation or type-ahead actually takes over.
       if (select && (e.isComposing || /^(Shift|Control|Alt|Meta|CapsLock)$/.test(e.key))) return
+      highlight.clear()
       if (select === picker) return
       picker?.removeAttribute('data-picker-keys')
       picker = select
       picker?.setAttribute('data-picker-keys', '')
     }
     window.addEventListener('keydown', key, true)
+    window.addEventListener('blur', highlight.clear)
+    window.addEventListener('pointercancel', highlight.clear, true)
     window.addEventListener('pointerdown', pointer, true)
     window.addEventListener('pointermove', pointer, true)
     window.addEventListener('wheel', pointer, true)
     return () => {
       pointer()
       window.removeEventListener('keydown', key, true)
+      window.removeEventListener('blur', highlight.clear)
+      window.removeEventListener('pointercancel', highlight.clear, true)
       window.removeEventListener('pointerdown', pointer, true)
       window.removeEventListener('pointermove', pointer, true)
       window.removeEventListener('wheel', pointer, true)

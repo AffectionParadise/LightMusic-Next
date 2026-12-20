@@ -303,23 +303,18 @@ main option {
     font-weight: 600;
     color: var(--control-focus);
   }
-  /* The checkmark and label belong to the committed value. Only the active
-     row owns the fill, even over a group heading, scrollbar or disabled row. */
-  main select:not([data-picker-keys]) option:enabled:hover,
+  /* During wheel scrolling the pointer is stationary. Paint the newly exposed
+     row directly until the next pointer move, without a second highlight. */
+  main select:not([data-picker-keys], :has(> .picker-highlight)) option:enabled:hover,
   main select[data-picker-keys] option:enabled:focus-visible {
     background-color: var(--preview-fill, var(--hover));
-    animation: var(--picker-preview, none);
   }
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    main:not(.reduce, .still-feedback) {
-      --picker-preview: picker-preview 125ms var(--ease-out);
-    }
-    /* Start visibly, then ease in. Leaving cancels the old fill immediately. */
-    @keyframes picker-preview {
-      from {
-        background-color: color-mix(in srgb, var(--preview-fill, var(--hover)) 45%, transparent);
-      }
-    }
+  main select > .picker-highlight {
+    border-block: 1px solid transparent;
+    background-clip: padding-box;
+  }
+  main select:has(option:checked:hover) > .picker-highlight {
+    background-color: var(--selected);
   }
   main select:not([data-picker-keys]) option:focus-visible {
     outline: none;
@@ -341,6 +336,24 @@ main option {
     main select::picker-icon {
       transition: none;
     }
+  }
+}
+
+.picker-highlight {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 10px;
+  background-color: var(--hover);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  main:not(.reduce, .still-feedback) .picker-highlight[data-sliding] {
+    transition:
+      transform 135ms var(--ease-out),
+      width 135ms var(--ease-out),
+      height 135ms var(--ease-out),
+      background-color 110ms ease-out;
   }
 }
 
