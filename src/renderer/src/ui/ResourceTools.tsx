@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Download, Check, AlertCircle, Image as Picture } from 'lucide-react'
+import { Check, CircleAlert } from 'lucide-react'
+import { canSaveArtwork } from '../../../shared/artwork'
+import { Icon } from './Controls'
 import type { Track, Entity } from '../../../shared/model'
 import { entityKey } from '../../../shared/model'
 
@@ -13,6 +15,7 @@ export function ResourceButton({
   en: boolean
 }) {
   const [message, set] = useState('')
+  const [saving, setSaving] = useState(false)
   useEffect(() => {
     if (message) {
       const id = setTimeout(() => set(''), 1800)
@@ -22,27 +25,37 @@ export function ResourceButton({
   const Symbol = message
     ? message === 'Image saved' || message === '图片已保存'
       ? Check
-      : AlertCircle
-    : Download
+      : CircleAlert
+    : null
+  const available = canSaveArtwork(src)
+  const status = saving ? (en ? 'Saving image…' : '正在保存图片…') : message
   async function perform() {
+    if (saving || !available) return
+    setSaving(true)
+    set('')
     try {
       set(await window.light.send({ type: 'saveImage', src }))
     } catch {
       set(en ? 'Action failed' : '操作失败')
+    } finally {
+      setSaving(false)
     }
   }
   return (
     <button
       type="button"
       className="btn resource-action"
-      title={message || label}
+      title={available ? status || label : en ? 'Image unavailable for export' : '当前图片无法导出'}
+      disabled={!available}
+      aria-disabled={saving || !available}
+      aria-busy={saving}
       aria-label={label}
       onClick={() => void perform()}
     >
-      <Symbol aria-hidden size={15} />
-      {message && (
+      {Symbol ? <Symbol aria-hidden size={15} /> : <Icon name="saveArt" size={15} />}
+      {status && (
         <span aria-live="polite" style={{ position: 'absolute', clipPath: 'inset(100%)' }}>
-          {message}
+          {status}
         </span>
       )}
     </button>
@@ -78,7 +91,7 @@ export function ResourceMenu({ item, en }: { item: Entity | Track; en: boolean }
   const src = tile ? (item.image ? 'light://art/tile-' + entityKey(item) : '') : item.cover
   return src ? (
     <button type="button" role="menuitem" onClick={() => showArtwork(src, tile ? item.name : item.title)}>
-      <Picture size={15} aria-hidden />
+      <Icon name="coverView" />
       <span>{cn('查看封面', 'View artwork')}</span>
     </button>
   ) : null

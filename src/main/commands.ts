@@ -1,3 +1,4 @@
+import { canSaveArtwork } from '../shared/artwork'
 import {homeActions,remoteKeys} from '../shared/home'
 import { mediaActions } from '../shared/playbackTools'
 import { cacheScopes } from '../shared/storage'
@@ -108,7 +109,7 @@ export const commandSchema = z.union([
   z.object({type:z.literal('effectProfile'),mode:z.string().max(128),payload:z.string().max(32768),keywords:z.string().max(192).optional()}).strict(),
   z.object({type:z.literal('libraryPage'),navigation:z.object({page:id,favorite:id,section:id.optional()})}),
   z.object({type:z.literal('motto')}),
-  z.object({type:z.literal('saveImage'),src:z.string().max(650).regex(/^light:\/\/(cover|theme|art)\/[^/?#\\\s]+$/)}).strict(),
+  z.object({ type: z.literal('saveImage'), src: z.string().refine(canSaveArtwork) }).strict(),
   z.object({type:z.literal('catalogRoots'),action:z.enum(['add','scan','remove']),id:catalogId.optional()}).strict(),
   z.object({type:z.literal('home'),action:z.enum(homeActions),value:z.string().max(240).optional(),page:z.number().int().min(0).max(100000).optional(),key:z.enum(remoteKeys).optional(),address:z.string().max(2048).optional(),token:z.string().max(512).optional(),save:z.boolean().optional()}),
   z.object({type:z.literal('podcast'),action:z.enum(['add','open','remove','get','cancel','cleanup']),id:z.string().max(2048)}),

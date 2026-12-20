@@ -1,4 +1,5 @@
 import { active, timestamp, type Prefs } from '../../../../shared/model'
+import { canSaveArtwork } from '../../../../shared/artwork'
 import { canComment } from '../../../../shared/comments'
 import { acceptsJob, canRequestDownload } from '../../../../shared/download'
 import { supportsSheets } from '../../../../shared/sheets'
@@ -386,11 +387,11 @@ export function extendedCommands(
   )
   add(
     'saveCover',
-    'download',
+    'saveArt',
     '保存当前封面',
     'Save cover art',
     () => send({ type: 'saveImage', src: t.cover! }),
-    t?.cover ? undefined : unavailable
+    canSaveArtwork(t?.cover) ? undefined : tr('当前封面无法导出', 'Cover unavailable for export')
   )
   add(
     'localSearch',
