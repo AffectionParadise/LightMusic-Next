@@ -1,3 +1,4 @@
+import { addEpisodeStats } from './episodes'
 import { optional, web } from './web'
 import { load } from 'cheerio'
 import { offFlag, onFlag, setFlag } from '../../../shared/access'
@@ -7,7 +8,14 @@ import { checkAccess, mediaHost, NotAvailable, validatedUrl } from '../../media/
 import { body, clean, obj, remoteTrack } from '../../media/remote'
 
 const numeric = /^[1-9]\d{0,19}$/
-type Episode = { id: string; title: string; duration: number; url: string; image?: string }
+type Episode = {
+  id: string
+  title: string
+  duration: number
+  url: string
+  image?: string
+  stats?: { playCount: number; credits?: unknown }
+}
 type Feed = { title: string; author: string; image?: string; episodes: Map<string, Episode> }
 const recent = new Map<string, { at: number; feed: Feed }>()
 
@@ -73,11 +81,16 @@ export function parsePodcast(xml: string, album: string): Feed {
   }
 }
 
+function cachedFeed(album: string) {
+  const hit = recent.get(album)
+  return hit && Date.now() - hit.at < 120000 ? hit.feed : undefined
+}
+
 async function subscription(album: string, signal: AbortSignal): Promise<Feed> {
   signal.throwIfAborted()
   if (!numeric.test(album)) throw new NotAvailable('podcast')
-  const hit = recent.get(album)
-  if (hit && Date.now() - hit.at < 120000) return hit.feed
+  const hit = cachedFeed(album)
+  if (hit) return hit
   const xml = await body('https://www.ximalaya.com/album/' + album + '.xml', signal).catch((error) => {
     signal.throwIfAborted()
     if (error instanceof Error && /^HTTP (204|404|410)$/.test(error.message))
@@ -91,17 +104,28 @@ async function subscription(album: string, signal: AbortSignal): Promise<Feed> {
   return feed
 }
 
-// Remember only station IDs across page changes. Refresh short-lived media URLs
-// separately. Opening a single episode must not replace the station's web catalogue.
-const openFeeds = new Set<string>()
-export function hasPodcastPage(album: string) {
-  return openFeeds.has(album)
+// Remember why the album is using RSS, separately from short-lived media URLs.
+// Looking up a single episode must not switch the album to the RSS catalogue.
+type FeedMode = 'restricted' | 'missing'
+const openFeeds = new Map<string, FeedMode>()
+export function podcastMode(album: string, openingCatalogue = false) {
+  // A new catalogue visit can probe the web list again. An explicit stats
+  // request is still part of the open feed and must be able to renew its RSS.
+  if (openingCatalogue && !cachedFeed(album)) openFeeds.delete(album)
+  return openFeeds.get(album)
 }
-export async function podcastPage(album: string, page: number, reverse: boolean, signal: AbortSignal) {
+export async function podcastPage(
+  album: string,
+  page: number,
+  reverse: boolean,
+  signal: AbortSignal,
+  mode: FeedMode,
+  withStats = false
+) {
   const feed = await subscription(album, signal)
   openFeeds.delete(album)
-  if (openFeeds.size >= 30) openFeeds.delete(openFeeds.values().next().value!)
-  openFeeds.add(album)
+  if (openFeeds.size >= 30) openFeeds.delete(openFeeds.keys().next().value!)
+  openFeeds.set(album, mode)
   const items = [...feed.episodes.values()]
   if (reverse) items.reverse()
   const songs = items
@@ -110,10 +134,23 @@ export async function podcastPage(album: string, page: number, reverse: boolean,
       metadata(
         remoteTrack('XM', t.id, t.title, feed.author, feed.title, t.duration),
         t.image || feed.image,
-        { releaseId: album, publicFeed: true }
+        { releaseId: album, publicFeed: true, ...t.stats }
       )
     )
-  return playlistPage({ items: [], songs, xm: { feedCount: items.length } }, page, items.length)
+  const result = playlistPage({ items: [], songs, xm: { feedCount: items.length } }, page, items.length)
+  // Forward and reverse pages have different boundaries. Keep only verified
+  // counts on the corresponding RSS episode, expiring with that feed.
+  if ((withStats || mode === 'missing') && songs.some((song) => song.remote?.playCount == null)) {
+    await addEpisodeStats(result, album, signal)
+    signal.throwIfAborted()
+    for (const song of songs) {
+      const meta = song.remote
+      if (!meta || typeof meta.playCount !== 'number') continue
+      const episode = feed.episodes.get(String(meta.id))
+      if (episode) episode.stats = { playCount: meta.playCount, credits: meta.credits }
+    }
+  }
+  return result
 }
 
 async function detail(id: string, signal: AbortSignal) {

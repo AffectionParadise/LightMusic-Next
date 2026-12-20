@@ -334,7 +334,8 @@ export function XmPanel(props: Props) {
           )}
         </small>
       )}
-      {data?.feedCount != null && album && songs.some((t) => t.plays == null) && (
+      {/* The library may still show older counts after the feed expires. */}
+      {data?.feedCount != null && album && (
         <button
           type="button"
           className="pill"

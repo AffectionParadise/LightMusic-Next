@@ -125,8 +125,144 @@ it('pages a public feed in both directions without persisting enclosure URLs', a
   expect(last.more).toBe(false)
   expect(last.songs.at(-1)?.id).toBe(reversed.songs[0].id)
   expect(JSON.stringify(first.songs)).not.toContain('secret')
+  expect(reversed.xm?.feedCount).toBe(64)
+  const forward = await discover('radioId', '7413', 1, signal(), 'XM')
+  expect(forward.songs[0].id).toBe(first.songs[0].id)
+  expect(calls.map((url) => new URL(url).pathname)).toEqual([
+    '/revision/album/v1/getTracksList',
+    '/album/7413.xml'
+  ])
+  expect(calls.join()).not.toMatch(/secret|jt\.ximalaya\.com/)
+  const beforeDownload = calls.slice()
   await expect(stream(first.songs[0], null, signal(), 128000, 'download')).rejects.toThrow(NotAvailable)
-  expect(calls.length).toBe(2)
+  expect(calls).toEqual(beforeDownload)
+})
+it('rechecks a restricted album after the RSS cache expires and drops the old page mode', async () => {
+  const now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    calls.push(new URL(url).pathname)
+    if (url.endsWith('.xml')) return new Response(xml('7415', 2))
+    if (calls.length === 1) return Response.json({ ret: 407 })
+    return Response.json({
+      ret: 200,
+      data: { pageNum: 1, tracks: [{ albumId: 7415, trackId: 987, title: '更新节目', duration: 42 }] }
+    })
+  })
+  try {
+    expect((await discover('radioId', '7415', 1, signal(), 'XM')).songs[0].remote?.publicFeed).toBe(true)
+    clock.mockReturnValue(now + 120001)
+    for (const kind of ['radioId', 'radioDescId'] as const) {
+      const page = await discover(kind, '7415', 1, signal(), 'XM')
+      expect(page.songs[0].title).toBe('更新节目')
+      expect(page.songs[0].remote?.publicFeed).toBeUndefined()
+    }
+    expect(calls.filter((path) => path.endsWith('.xml'))).toEqual(['/album/7415.xml'])
+    expect(calls).toHaveLength(4)
+  } finally {
+    clock.mockRestore()
+  }
+})
+it('shares confirmed episode counts across sorts and refreshes expired stats from RSS', async () => {
+  const album = '7416'
+  const now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+  const requests: string[] = []
+  let views = 0
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('.xml')) {
+      requests.push('rss')
+      return new Response(xml(album, 2))
+    }
+    if (url.includes('getTracksList')) {
+      requests.push('list')
+      return Response.json({ ret: 407 })
+    }
+    requests.push('stats')
+    return Response.json({
+      ret: 0,
+      data: [832, 833].map((id, i) => ({
+        id,
+        trackInfo: { id, albumId: album, anchorId: 42 },
+        statCountInfo: { id, playCount: views + i }
+      }))
+    })
+  })
+  const stats = async (sort: number) =>
+    (await discover('xmFeed', album + '_' + sort, 1, signal(), 'XM')).songs.map((t) => t.remote?.playCount)
+  try {
+    await discover('radioId', album, 1, signal(), 'XM')
+    expect(await stats(0)).toEqual([0, 1])
+    expect(await stats(1)).toEqual([1, 0])
+    expect(requests).toEqual(['list', 'rss', 'stats'])
+    views = 10
+    clock.mockReturnValue(now + 120001)
+    expect(await stats(0)).toEqual([10, 11])
+    expect(await stats(1)).toEqual([11, 10])
+    expect(requests).toEqual(['list', 'rss', 'stats', 'rss', 'stats'])
+  } finally {
+    clock.mockRestore()
+  }
+})
+
+it('retries unverified counts without downloading the feed again or misattributing stats', async () => {
+  let stats = 0,
+    rss = 0
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('.xml')) {
+      rss++
+      return new Response(xml('7417', 2))
+    }
+    if (url.includes('getTracksList')) return Response.json({ ret: 407 })
+    stats++
+    if (stats === 1) return Response.json({ ret: 407 })
+    return Response.json({
+      ret: 0,
+      data: [832, 833].map((id) => ({
+        id,
+        trackInfo: { id, albumId: 7417, anchorId: 31 },
+        statCountInfo: { id: stats === 2 && id === 832 ? 833 : id, playCount: id }
+      }))
+    })
+  })
+  const feed = await discover('radioId', '7417', 1, signal(), 'XM')
+  const counts = async () => {
+    const result = await discover('xmFeed', '7417_0', 1, signal(), 'XM')
+    expect(result.songs.map((t) => t.id)).toEqual(feed.songs.map((t) => t.id))
+    return result.songs.map((t) => t.remote?.playCount)
+  }
+  expect(await counts()).toEqual([undefined, undefined])
+  expect(await counts()).toEqual([undefined, 833])
+  expect(await counts()).toEqual([832, 833])
+  expect(await counts()).toEqual([832, 833])
+  expect({ rss, stats }).toEqual({ rss: 1, stats: 3 })
+})
+
+it('keeps per-page play counts when the catalogue endpoint is missing rather than restricted', async () => {
+  const calls: string[] = []
+  const nearby = 'https://www.ximalaya.com/m-revision/page/track/queryRelativeTracksById?'
+  vi.stubGlobal('fetch', async (url: string) => {
+    calls.push(url)
+    if (url.endsWith('.xml')) return new Response(xml('7414', 64))
+    if (!url.startsWith(nearby)) return new Response(null, { status: 404 })
+    const id = new URL(url).searchParams.get('trackId')
+    return Response.json({
+      ret: 0,
+      data: [{ id, trackInfo: { id, albumId: 7414 }, statCountInfo: { id, playCount: 812 } }]
+    })
+  })
+  const first = await discover('radioId', '7414', 1, signal(), 'XM')
+  const last = await discover('radioId', '7414', 3, signal(), 'XM')
+  const reversed = await discover('radioDescId', '7414', 1, signal(), 'XM')
+  const counts = calls.filter((url) => url.startsWith(nearby))
+  const midpoints = [first, last, reversed].map(({ songs }) => songs[Math.floor(songs.length / 2)].remote)
+  expect(counts.map((url) => new URL(url).searchParams.get('trackId'))).toEqual(
+    midpoints.map((meta) => String(meta?.id))
+  )
+  expect(midpoints.map((meta) => meta?.playCount)).toEqual([812, 812, 812])
+  expect(calls.filter((url) => !url.startsWith(nearby))).toHaveLength(2)
+  expect(calls.filter((url) => url.endsWith('/7414.xml'))).toHaveLength(1)
 })
 it('rejects malformed, ambiguous, cross-station, preview and off-host podcast enclosures', () => {
   const safe = xml('7461')

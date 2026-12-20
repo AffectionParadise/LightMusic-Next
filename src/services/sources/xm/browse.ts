@@ -1,9 +1,9 @@
 import { fmPage, stationPage } from './fm'
-import { addEpisodeStats, context, playerWindow, related } from './episodes'
+import { context, playerWindow, related } from './episodes'
 import { features } from './features'
 import { optional } from './web'
 import { albumSelection, searchPage } from './search'
-import { hasPodcastPage, podcastPage } from './podcast'
+import { podcastMode, podcastPage } from './podcast'
 import { radioGroups, rankedRadio } from '../../catalogue/radioGroups'
 import {
   playlistPage,
@@ -24,10 +24,9 @@ export async function browse(ctx: Context): Promise<Results> {
   if (ctx.kind === 'xmFeed') {
     const m = /^([1-9]\d{0,19})_([01])$/.exec(ctx.term)
     if (!m) throw Error('id')
-    if (!hasPodcastPage(m[1])) throw Error('expired')
-    const result = await podcastPage(m[1],ctx.page,m[2] === '1',ctx.signal)
-    await addEpisodeStats(result,m[1],ctx.signal)
-    return result
+    const mode = podcastMode(m[1])
+    if (!mode) throw Error('expired')
+    return podcastPage(m[1], ctx.page, m[2] === '1', ctx.signal, mode, true)
   }
   if (ctx.kind === 'xmWindow') {
     const match = /^([1-9]\d{0,19})_([01])_([1-9]\d{0,19})$/.exec(ctx.term)
@@ -87,8 +86,9 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
     )
   const album = kind === 'radioId' || kind === 'radioDescId'
   if (album || kind === 'userId' || kind === 'userDescId') {
-    if (album && (page > 1 || kind === 'radioDescId') && hasPodcastPage(term))
-      return podcastPage(term, page, kind === 'radioDescId', signal)
+    const reverse = kind === 'radioDescId'
+    const mode = album && podcastMode(term, page === 1)
+    if (mode) return podcastPage(term, page, reverse, signal, mode)
     let data
     try {
       data = await req(
@@ -116,7 +116,8 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
       )
         throw error
       try {
-        return await podcastPage(term, page, kind === 'radioDescId', signal)
+        const fallback = error.message === 'restricted album list' ? 'restricted' : 'missing'
+        return await podcastPage(term, page, reverse, signal, fallback)
       } catch {
         signal.throwIfAborted()
         if (page === 1) {

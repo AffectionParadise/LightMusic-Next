@@ -299,9 +299,21 @@ it('keeps the original XM index for populated categories and empty global result
     return Response.json({ code: 0, data: { trackInfos, total: trackInfos.length } })
   })
   vi.stubGlobal('fetch', fetch)
-  const r = await discover('xmLatest', '2', 1, sig(), 'XM')
-  expect(r.songs.map((t) => t.title)).toEqual(['原始声音'])
-  expect(r.xm?.latestByAlbum).toBeUndefined()
-  expect((await discover('xmLatest', '', 1, sig(), 'XM')).songs).toEqual([])
-  expect(fetch).toHaveBeenCalledTimes(4)
+  // Test two cold reads, independent of the category menu primed by other tests.
+  const now = Date.now() + 300001
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+  try {
+    const r = await discover('xmLatest', '2', 1, sig(), 'XM')
+    expect(r.songs.map((t) => t.title)).toEqual(['原始声音'])
+    expect(r.xm?.latestByAlbum).toBeUndefined()
+    clock.mockReturnValue(now + 300001)
+    expect((await discover('xmLatest', '', 1, sig(), 'XM')).songs).toEqual([])
+    const requests = fetch.mock.calls.map(([raw]) => new URL(raw))
+    expect(requests.filter((u) => u.pathname.endsWith('/allCategory'))).toHaveLength(2)
+    const tracks = requests.filter((u) => u.pathname.endsWith('/search/track'))
+    expect(tracks.map((u) => u.searchParams.get('categoryId'))).toEqual(['2', ''])
+    expect(fetch).toHaveBeenCalledTimes(4)
+  } finally {
+    clock.mockRestore()
+  }
 })

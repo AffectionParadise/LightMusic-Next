@@ -161,6 +161,9 @@ async function browse(
   })
   if (
     !signal.aborted &&
+    // RSS owns one snapshot for both orders and all pages. Per-page TTLs
+    // could mix generations or retain an incomplete stats response.
+    !(source === 'XM' && value.xm?.feedCount != null) &&
     !value.failed?.length &&
     !value.ncGap &&
     (value.items.length ||
