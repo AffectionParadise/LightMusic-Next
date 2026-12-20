@@ -143,6 +143,11 @@ main.visual-page .folia {
     0 8px 30px #1326541c,
     inset 0 1px #fff9;
 }
+.bar-glass.bar-surface[data-starting] {
+  background: var(--base);
+  box-shadow: none;
+  backdrop-filter: none;
+}
 /* Keep the optics on a single plane below the live playback controls. */
 .playback-bar[data-mode='full']:has(> [data-finish='liquid']) {
   border-radius: 31px;

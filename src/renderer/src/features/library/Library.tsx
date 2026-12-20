@@ -272,12 +272,11 @@ export function Library({
     const values = online
       ? results
       : ids.map((id) => s.tracks[id]).filter((t) => t && (page !== 'liked' || !t.video))
-    const filtered = values
-      .map((t, i) => ({ t, i }))
-      .filter(
-        ({ t }) =>
-          [t.title, t.artist, t.album].join(' ').toLocaleLowerCase().includes(filter.toLocaleLowerCase())
-      )
+    const rows = values.map((t, i) => ({ t, i }))
+    const query = filter.toLocaleLowerCase()
+    const filtered = query
+      ? rows.filter(({ t }) => [t.title, t.artist, t.album].join(' ').toLocaleLowerCase().includes(query))
+      : rows
     if (list && p.sort) {
       const compare = compareTracks(p.sort, p.desc)
       filtered.sort((a, b) => compare(a.t, b.t))
@@ -288,14 +287,20 @@ export function Library({
     page,
     s.tracks,
     list,
-    s.history,
+    page === 'history' ? s.history : undefined,
     results,
     p.sort,
     p.desc,
     filter,
     online
   ])
-  const showPlays = useMemo(() => tracks.some(({ t }) => visiblePlays(t, p) != null), [tracks, p])
+  // Queue changes also update history and clone preferences. Neither should
+  // rescan the background library for every handoff or drawer interaction.
+  const showPlays = useMemo(
+    () => tracks.some(({ t }) => visiblePlays(t, p) != null),
+    [tracks, p.showSongPlays]
+  )
+  const hasMissing = useMemo(() => tracks.some(({ t }) => t.missing), [tracks])
   const v = useVirtualizer({
     count: tracks.length,
     scrollPaddingEnd: 135,
@@ -1155,7 +1160,7 @@ export function Library({
                                 <option value="refresh" disabled={!tracks.some(({ t }) => !t.source)}>
                                   {cn('重新读取标签', 'Reload tags')}
                                 </option>
-                                <option value="missing" disabled={!tracks.some(({ t }) => t.missing)}>
+                                <option value="missing" disabled={!hasMissing}>
                                   {cn('选中失效文件', 'Select missing files')}
                                 </option>
                                 <option value="clear" disabled={!!filter}>

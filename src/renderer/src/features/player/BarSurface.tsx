@@ -23,6 +23,27 @@ export const BarSurface = memo(function BarSurface({
   const lens = finish === 'liquid' && refract
   useLayoutEffect(() => {
     const el = surface.current
+    if (!el || finish !== 'frosted' || performance.getEntriesByName('first-contentful-paint').length)
+      return
+    // Initial blur shader compilation competes with the first interactive
+    // frame. Keep the tint opaque until Chromium has presented the controls.
+    el.dataset.starting = ''
+    let idle = 0
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        idle = requestIdleCallback(() => {
+          delete el.dataset.starting
+        }, { timeout: 500 })
+      })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      cancelIdleCallback(idle)
+      delete el.dataset.starting
+    }
+  }, [finish])
+  useLayoutEffect(() => {
+    const el = surface.current
     const image = map.current
     const bar = el?.parentElement
     const path = outline.current

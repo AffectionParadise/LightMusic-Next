@@ -26,7 +26,7 @@ it('renders the first viewport before reading 100k tracks and resumes cancelled 
   function advance() {
     const [n, job] = [...jobs][0]
     jobs.delete(n)
-    job({ timeRemaining: () => 0, didTimeout: true })
+    job({ timeRemaining: () => 1, didTimeout: false })
   }
   const state = input(100000)
   let reads = 0

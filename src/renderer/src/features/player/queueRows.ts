@@ -57,7 +57,11 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
     let hasPlays = false,
       i = 0
     function collect(deadline?: IdleDeadline) {
-      const until = deadline && performance.now() + Math.min(4, Math.max(1, deadline.timeRemaining()))
+      // If the compositor is busy, progress in bounded slices instead of
+      // waiting another animation cycle per 512 tracks.
+      const until =
+        deadline &&
+        performance.now() + (deadline.didTimeout ? 4 : Math.min(4, Math.max(1, deadline.timeRemaining())))
       do {
         const end = Math.min(i + 512, queue.length)
         for (; i < end; i++) {
@@ -73,7 +77,7 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
         }
       } while (i < queue.length && (!until || performance.now() < until))
       if (i < queue.length) {
-        job = requestIdleCallback(collect, { timeout: 80 })
+        job = requestIdleCallback(collect, { timeout: 16 })
         return
       }
       job = undefined
@@ -85,7 +89,7 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
   if (queue.length < 4096) start()
   function subscribe(notify: () => void) {
     listeners.add(notify)
-    if (!stats && job == null) job = requestIdleCallback(start, { timeout: 80 })
+    if (!stats && job == null) job = requestIdleCallback(start, { timeout: 16 })
     return () => {
       listeners.delete(notify)
       if (!listeners.size && job != null) {

@@ -19,7 +19,9 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_WINDOWS: 
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 const errors = []
-try {
+await benchmark().finally(() => app.close())
+
+async function benchmark() {
   const w = await app.firstWindow()
   w.setDefaultTimeout(60000)
   w.on('pageerror', (err) => {
@@ -97,6 +99,30 @@ try {
     if (Number(query('.queue-heading .muted').textContent) !== size) throw Error('size')
     return { times: [performance.now() - start] }
   })
+  if (process.argv.includes('--cold')) {
+    const started = performance.now()
+    await w.waitForFunction(() => {
+      const text = document.querySelector('.queue-foot')?.textContent
+      return text && !text.includes('…') && document.querySelectorAll('.queue-entry').length >= 6
+    })
+    console.log('summary after open', Math.round(performance.now() - started))
+    // The initial tint must yield to the configured frosted surface.
+    await w.waitForFunction(
+      () => {
+        const bar = document.querySelector('.bar-glass[data-finish="frosted"]')
+        return (
+          bar &&
+          !bar.hasAttribute('data-starting') &&
+          (matchMedia('(prefers-reduced-transparency: reduce), (forced-colors: active)').matches ||
+            getComputedStyle(bar).backdropFilter.includes('blur('))
+        )
+      },
+      null,
+      { timeout: 5000 }
+    )
+    assert.deepEqual(errors, [])
+    return
+  }
   await report('reopen', async ({ n }) => {
     const { query, frame, wait } = window.qLab
     const times = []
@@ -273,6 +299,4 @@ try {
   await cdp.send('HeapProfiler.collectGarbage')
   await memory('retained')
   assert.deepEqual(errors, [])
-} finally {
-  await app.close()
 }
