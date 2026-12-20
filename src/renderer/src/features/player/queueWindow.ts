@@ -44,8 +44,11 @@ export function useQueueWindow(
     () => queueLayout(count, height, Array.from(headings.keys()), extra),
     [count, height, headings, extra]
   )
-  const [box, setBox] = useState({ top: 0, height: 0 })
+  // Cover the drawer's first paint without forcing synchronous layout.
+  // ResizeObserver supplies the actual height, including expanded views.
+  const [box, setBox] = useState({ top: 0, height: height * 6 })
   const [fast, setFast] = useState(false)
+  const [reuse, setReuse] = useState(false)
   function measure() {
     const el = ref.current
     if (!el) return
@@ -58,20 +61,23 @@ export function useQueueWindow(
     if (!el) return
     const resize = new ResizeObserver(measure)
     resize.observe(el)
-    let previous = el.scrollTop
+    let previous = 0
     let timer = 0
     function scroll() {
       const top = el!.scrollTop
       // A whole viewport per event only exposes these covers for a frame.
       // Avoid decoding hundreds of throw-away images while dragging the thumb.
       if (Math.abs(top - previous) >= el!.clientHeight || timer) {
+        // Keep slots mounted when covers appear at the end of a jump.
+        // Resume normal occurrence keys on the next fine scroll.
+        setReuse(true)
         setFast(true)
         clearTimeout(timer)
         timer = window.setTimeout(() => {
           timer = 0
           setFast(false)
         }, 75)
-      }
+      } else setReuse(false)
       previous = top
       measure()
     }
@@ -82,7 +88,6 @@ export function useQueueWindow(
       el.removeEventListener('scroll', scroll)
     }
   }, [ref])
-  useLayoutEffect(measure, [layout.total])
   function scrollToOffset(y: number) {
     if (!ref.current) return
     ref.current.scrollTop = y
@@ -99,6 +104,7 @@ export function useQueueWindow(
   }
   return {
     fast,
+    reuse,
     getTotalSize: () => layout.total,
     getVirtualItems: () =>
       layout.rows(Math.min(box.top, Math.max(0, layout.total - box.height)), box.height),

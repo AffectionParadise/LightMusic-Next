@@ -55,7 +55,7 @@ function searchText(track: Track) {
 
 // Materialize the ordered strings only when someone actually searches.
 // Further keystrokes scan contiguous strings without two map lookups per row.
-export function queueTextSearch(byKey: Map<string, { track: Track }>) {
+export function queueTextSearch(byKey: Pick<Map<string, { track: Track }>, 'get'>) {
   const views = new WeakMap<string[], string[]>()
   return (keys: string[], query: string) => {
     let fields = views.get(keys)

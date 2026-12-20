@@ -1,5 +1,6 @@
 import {
   useLayoutEffect,
+  useSyncExternalStore,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -8,6 +9,7 @@ import {
   type MouseEvent,
   type KeyboardEvent
 } from 'react'
+import { rowsFor } from './queueRows'
 import { useQueueWindow } from './queueWindow'
 import {
   Check,
@@ -54,7 +56,7 @@ import { Icon } from '../../ui/Controls'
 import { ActionSwitch } from '../../ui/Disclosure'
 import { PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { askUser } from '../../ui/DecisionDialog'
-import { TrackCells, trackHeight, visiblePlays } from '../tracks/TrackRow'
+import { TrackCells, trackHeight } from '../tracks/TrackRow'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './queue.css'
 
@@ -180,53 +182,6 @@ function highlight(text: string, value: string) {
   )
 }
 
-// Reopening the drawer, expanding it or undoing an edit can use the same
-// immutable occurrence array. A new catalog or display preference invalidates it.
-function indexRows({ queue, tracks, prefs }: Props['s']) {
-  const all: string[] = [], missing: string[] = []
-  const byKey = new Map<string, { i: number; track: Track }>()
-  const ids = new Set<string>()
-  // Prefix totals let sequential queues advance without a second pass over
-  // all metadata. Other orders and explicit selections use exact key lookup.
-  const seconds = new Float64Array(queue.length + 1)
-  const unknowns = new Uint32Array(queue.length + 1)
-  let hasPlays = false
-  for (const { key, id } of queue) {
-    const track = tracks[id]
-    byKey.set(key, { track, i: all.length })
-    all.push(key)
-    ids.add(id)
-    if (track?.missing) missing.push(key)
-    const n = all.length
-    const duration = track?.duration
-    const valid = duration && duration > 0
-    seconds[n] = seconds[n - 1] + (valid ? duration : 0)
-    unknowns[n] = unknowns[n - 1] + (valid ? 0 : 1)
-    if (track && !hasPlays && visiblePlays(track, prefs) != null) hasPlays = true
-  }
-  function totals(keys: string[]) {
-    const offset = all.length - keys.length
-    if (offset >= 0 && (keys === all || keys.every((key, i) => key === all[offset + i])))
-      return [seconds[all.length] - seconds[offset], unknowns[all.length] - unknowns[offset]]
-    let sum = 0, unknown = 0
-    for (const key of keys) {
-      const duration = byKey.get(key)?.track?.duration
-      if (duration && duration > 0) sum += duration
-      else unknown++
-    }
-    return [sum, unknown]
-  }
-  return { all, byKey, totals, dup: all.length - ids.size, missing, hasPlays, tracks, show: prefs.showSongPlays }
-}
-const rowIndexes = new WeakMap<Props['s']['queue'], ReturnType<typeof indexRows>>()
-function rowsFor(s: Props['s']) {
-  const cached = rowIndexes.get(s.queue)
-  if (cached && cached.tracks === s.tracks && cached.show === s.prefs.showSongPlays) return cached
-  const rows = indexRows(s)
-  rowIndexes.set(s.queue, rows)
-  return rows
-}
-
 export function QueueBoard({
   s,
   en,
@@ -260,7 +215,7 @@ export function QueueBoard({
   }
   const [query, find] = useState(initial?.query ?? ''),
     [filter, only] = useState(initial?.filter ?? false)
-  const [cursor, point] = useState(initial?.cursor ?? current),
+  const [cursor, point] = useState(initial?.cursor ?? (tab === 'plan' && !video ? view?.upcoming[0] ?? current : current)),
     [chosen, select] = useState<string[]>(initial?.selected ?? [])
   const [menu, popup] = useState<{
     x: number
@@ -274,10 +229,12 @@ export function QueueBoard({
     drag = useRef<string[]>([])
   const anchor = useRef(initial?.anchor ?? ''),
     capture = useRef(false)
-  const { all, byKey, totals, dup, missing, hasPlays } = rowsFor(s)
+  const { all, byKey, totals, subscribe, read } = rowsFor(s)
+  const stats = useSyncExternalStore(subscribe, read)
+  const { dup, hasPlays } = stats ?? { dup: 0, hasPlays: false }
   const pins = useMemo(() => new Set(view?.pins), [view?.pins])
   const tails = useMemo(() => new Set(view?.tail), [view?.tail])
-  const bad = useMemo(() => new Set(missing.concat(view?.failed ?? [])), [missing, view?.failed])
+  const bad = useMemo(() => new Set([...(stats?.missing ?? []), ...(view?.failed ?? [])]), [stats, view?.failed])
   const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
   const played = useMemo(
     () => toKeys((view?.played ?? []).slice().reverse()).filter((k) => byKey.has(k)),
@@ -380,7 +337,8 @@ export function QueueBoard({
   const hit = matches.indexOf(cursor)
   const isSearching = !!needle
   const [known, unknown] = useMemo(
-    () => totals(selected.length ? selected : base), [base, totals, selected]
+    () => stats || selected.length ? totals(selected.length ? selected : base) : [0, 0],
+    [base, totals, selected, stats]
   )
   const randomOpen = mode === 104 && !prefs.shuffleRoundNoRepeat && !video
   const edit = (action: Action, keys?: string[], extra?: Partial<QueueCommand>) => {
@@ -636,7 +594,7 @@ export function QueueBoard({
                     : cn('正在播放', 'Now playing')
   const nextKey = video ? upcoming[0] : view?.next
   const next = nextKey && byKey.get(nextKey)?.track
-  const time =
+  const time = !stats && !selected.length ? '…' :
     (unknown ? cn('至少 ', '≥ ') : '') +
     (known ? duration(known) : '0:00') +
     (unknown ? ' · ' + unknown + cn(' 首待定', ' unknown') : '')
@@ -896,7 +854,7 @@ export function QueueBoard({
                 p = picked.has(key),
                 pin = pins.has(key)
               const status =
-                (s.error && on) || bad.has(key)
+                (s.error && on) || track.missing || bad.has(key)
                   ? cn('失败', 'Failed')
                   : on
                     ? cn('当前', 'Current')
@@ -912,7 +870,7 @@ export function QueueBoard({
               const movable = !review && tab !== 'played' && !(filter && needle)
               return (
                 <div
-                  key={v.fast ? 'scroll-' + slot : key}
+                  key={v.reuse ? 'scroll-' + slot : key}
                   role="row"
                   aria-rowindex={i + 1}
                   data-index={i}
@@ -1288,7 +1246,7 @@ export function QueueBoard({
                     {k === 'versions'
                       ? cn('预览疑似重复', 'Preview similar versions')
                       : k === 'issues'
-                        ? cn('失效与缺失', 'Failed or missing') + ' · ' + bad.size
+                        ? cn('失效与缺失', 'Failed or missing') + ' · ' + (stats ? bad.size : '…')
                         : cn('按音源分组', 'Group by source')}
                   </button>
                 ))}
@@ -1336,7 +1294,7 @@ export function QueueBoard({
               ))}
               <button role="menuitem" disabled={!dup} onClick={() => edit('dedupe')}>
                 <CopyMinus />
-                {cn('队列去重', 'Deduplicate queue')} · {dup}
+                {cn('队列去重', 'Deduplicate queue')} · {stats ? dup : '…'}
               </button>
               <button role="menuitem" disabled={all.length < 2} onClick={() => edit('reverse')}>
                 <ArrowUpDown />
