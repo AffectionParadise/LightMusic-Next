@@ -116,7 +116,25 @@ export class QueueEdits {
     this.order.setRoundMode(s.prefs.shuffleRoundNoRepeat, s.current)
     const upcoming = this.order.upcoming(s.queue, s.current, mode)
     const p = this.order.plan
-    if (!this.changed && this.last === s.queue && this.plan === p && mode === this.mode) return
+    const prior = this.plan
+    if (!this.changed && this.last === s.queue && mode === this.mode && prior) {
+      if (prior === p) return
+      // Decoder startup appends the current occurrence to "heard", but the
+      // visible history excludes it. Do not invalidate an in-flight edit when
+      // that is the only change. Loops and history truncation still publish.
+      const shown = s.queueView?.played
+      const heard = p.heard
+      if (
+        shown && heard && heard !== prior.heard && heard.at(-1) === s.current &&
+        heard.length === shown.length + 1 && shown.every((key, i) => key === heard[i]) &&
+        Object.keys({ ...prior, ...p }).every((key) =>
+          key === 'heard' || prior[key as keyof QueuePlan] === p[key as keyof QueuePlan]
+        )
+      ) {
+        this.plan = p
+        return
+      }
+    }
     if (this.failed.size && this.last !== s.queue) {
       const keys = queuePositions(s.queue)
       this.failed = new Set([...this.failed].filter((k) => keys.has(k)))

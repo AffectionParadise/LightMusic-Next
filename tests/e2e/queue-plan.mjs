@@ -553,6 +553,9 @@ async function run() {
     await send({ type: 'main' })
     await w.waitForTimeout(350)
     await open()
+    // The drawer remembers "All" across restarts. Check the priority in
+    // the upcoming plan, without treating the library order as the plan.
+    await button(panel, '接下来').click()
     assert.equal(await panel.locator('.queue-entry').first().getAttribute('data-key'), x.queue[1].key)
     console.log('PASS mini priority reflected by renderer and popup')
   }

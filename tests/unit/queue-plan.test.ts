@@ -180,6 +180,25 @@ it('prioritises the forward path over old requests but honours a fresh interrupt
   expect(s.queueView!.upcoming.slice(0, 3)).toEqual(['B', 'D', 'C'])
   expect([next(), next(), next()]).toEqual(['B', 'D', 'C'])
 })
+it('keeps pending edits valid on first audio but rejects stale commands after an actual change', () => {
+  const { s, desk, edit } = scenario(103)
+  edit('next', ['D'])
+  const version = s.queueView!.version
+  desk.order.loading('A')
+  desk.order.started('A')
+  desk.sync(s)
+  expect(desk.order.plan.heard).toEqual(['A'])
+  expect(s.queueView!.version).toBe(version)
+  expect(edit('undo', [], { version })).toBe('')
+  expect(s.queueView!.pins).toEqual([])
+  expect(edit('remove', ['B'], { version })).toBeTruthy()
+  const beforeRepeat = s.queueView!.version
+  desk.order.started('A')
+  desk.sync(s)
+  expect(s.queueView!.played).toEqual(['A'])
+  expect(s.queueView!.version).toBeGreaterThan(beforeRepeat)
+})
+
 it('distinguishes loading, failed skips and real starts, including repeat counts', () => {
   const { s, desk, next } = scenario(103)
   desk.order.started('A')
