@@ -1136,7 +1136,7 @@ function Station({
                   : void load(active)
               }
             >
-              <RefreshCw size={16} />
+              <Icon name="refreshDiscover" size={16} />
             </Btn>
             <SourceFeatures
               source={source}
