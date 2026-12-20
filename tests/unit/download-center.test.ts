@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { shell } from 'electron'
 import { search as searchKg } from '../../src/services/sources/kg/search'
-import { videoDownloadMirror } from '../../src/services/media/mediaResponse'
+import { downloadMirror } from '../../src/services/media/mediaResponse'
 import { qiParts } from '../../src/services/media/qiVideo'
 import { Library } from '../../src/main/library/library'
 import { Downloads } from '../../src/main/downloads/downloads'
@@ -104,7 +104,7 @@ it.each(['weak', 'dated', 'matched', 'different', 'denied', 'short', 'aborted'] 
       if (variant === 'aborted') signal.abort()
       return url === 'one' && !full ? ignored : other
     })
-    const next = videoDownloadMirror(
+    const next = downloadMirror(
       first,
       ['one', 'two'],
       signal.signal,

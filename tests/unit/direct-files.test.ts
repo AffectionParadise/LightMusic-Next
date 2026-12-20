@@ -148,6 +148,79 @@ it.each(['full', 'trial', 'wrong-id', 'encrypted'])(
   }
 )
 
+it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document'])(
+  'accepts a verified Qishui MP4 and requires the original ETag on a backup range (%s)',
+  async (mode) => {
+    const requests: string[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = new URL(String(input))
+      if (u.hostname === 'beta-luna.douyin.com')
+        return Response.json({
+          seo_track: { track: { id: '52', duration: 180000 } },
+          track_player: { url_player_info: 'https://vod-luna.douyin.com/music' }
+        })
+      if (u.hostname === 'vod-luna.douyin.com')
+        return Response.json({
+          Result: {
+            Data: {
+              PlayInfoList: [
+                {
+                  Quality: 'medium',
+                  Duration: 180,
+                  MainPlayUrl: 'https://v.douyinvod.com/one',
+                  BackupPlayUrl: 'https://v.douyinvod.com/two'
+                }
+              ]
+            }
+          }
+        })
+      requests.push(u.pathname)
+      if (mode !== 'full') {
+        const headers = new Headers(init?.headers)
+        expect(headers.get('range')).toBe('bytes=512-')
+        expect(headers.get('if-range')).toBe('"song"')
+      }
+      if (mode === 'forbidden') return new Response(null, { status: 403 })
+      if (u.pathname === '/two' || mode === 'untyped')
+        return new Response(new Uint8Array(999488), {
+          status: 206,
+          headers: {
+            'content-range': 'bytes 512-999999/1000000',
+            'content-length': '999488',
+            ...(u.pathname === '/two' ? { 'content-type': 'audio/mp4' } : {}),
+            etag: mode === 'changed' ? '"new"' : '"song"'
+          }
+        })
+      const data = new Uint8Array(1000000)
+      data.set(Buffer.from(mode === 'document' ? '<html>login' : '0000ftypM4A '))
+      return new Response(data, {
+        headers: { 'content-type': 'application/mp4', 'content-length': '1000000' }
+      })
+    })
+    const save = stream(
+      track('QS'),
+      mode === 'full' ? null : 'bytes=512-',
+      signal,
+      128000,
+      'download',
+      false,
+      false,
+      mode === 'full' ? undefined : '"song"'
+    )
+    if (mode === 'forbidden' || mode === 'document') {
+      await expect(save).rejects.toThrow(NotAvailable)
+      expect(requests).toEqual(['/one'])
+      return
+    }
+    const response = await save
+    expect(response.status).toBe(mode === 'full' || mode === 'changed' ? 200 : 206)
+    expect(expectedDuration(response)).toBe(180)
+    expect(response.headers.get('content-type')).toBe('audio/mp4')
+    expect(requests).toEqual(mode === 'full' ? ['/one'] : ['/one', '/two'])
+    await response.body?.cancel()
+  }
+)
+
 it.each(['full', 'short', 'vip', 'locked', 'denied'])(
   'requires a complete, playable Qishui rendition (%s)',
   async (mode) => {

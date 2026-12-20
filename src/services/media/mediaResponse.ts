@@ -5,9 +5,9 @@ export const renditionChecksums = new WeakMap<Response, string>()
 export const strongTag = (tag: string | null) => !!tag && /^"[!#-~]{1,250}"$/.test(tag)
 
 // Only use alternatives from the freshly authorised single-file response.
-// Some Bilibili CDNs drop ETag on ranges or substitute a weak tag. Keep the
+// Some mirrors ignore a range or replace the strong ETag. Keep the
 // working stream until a mirror returns the same size and a usable version.
-export async function videoDownloadMirror(
+export async function downloadMirror(
   first: { url: string; response: Response },
   backups: string[],
   signal: AbortSignal,
@@ -19,7 +19,13 @@ export async function videoDownloadMirror(
   const tag = response.headers.get('etag')
   if (!backups.length || response.headers.has('content-encoding')) return first
   if (range) {
-    if (response.status !== 206 || !ifRange || !strongTag(ifRange) || tag === ifRange) return first
+    if (
+      !ifRange ||
+      !strongTag(ifRange) ||
+      (response.status !== 206 && response.status !== 200) ||
+      (response.status === 206 && tag === ifRange)
+    )
+      return first
   } else if (response.status !== 200 || strongTag(tag)) return first
   const size = (r: Response) =>
     Number(
@@ -37,7 +43,7 @@ export async function videoDownloadMirror(
       if (
         !timer.signal.aborted &&
         !signal.aborted &&
-        other.status === response.status &&
+        other.status === (range ? 206 : 200) &&
         size(other) === length &&
         !other.headers.has('content-encoding') &&
         strongTag(version) &&

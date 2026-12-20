@@ -455,6 +455,20 @@ try {
     } finally {
       write()
       console.log('SOURCE', JSON.stringify(row))
+      if (fixed && selected.length === 1 && route === 'QS') {
+        const trial = row.tried?.[0]
+        if (!trial?.direct?.integrity || !trial.originalRetained || !row.pin || trial.key !== row.pin)
+          process.exitCode = 1
+        const results = [trial?.direct, trial?.upgrade, row.switch].map((job) => {
+          const p = job?.pause
+          if (p?.restored && p.restored !== p.checkpoint) process.exitCode = 1
+          const trace = job?.trace?.filter((v) => /^[A-Za-z0-9._-]{1,72}$/.test(v)).join(',')
+          const origin = job?.integrity && /^[A-Z]{2}$/.test(job.source) ? job.source : 'unavailable'
+          return [origin, job?.bytes || 0, p?.checkpoint || 0, p?.restored || 0, trace].join('/')
+        })
+        const report = ['AUDIO', row.pin, ...results].join(' ')
+        console.log((process.env.GITHUB_ACTIONS ? '::notice::' : '') + report)
+      }
       if (fixed && selected.length === 1 && route === 'BI=mvTop') {
         const job = row.tried?.[0]?.direct
         const p = job?.pause

@@ -71,7 +71,10 @@ jobs:
           chmod +x "$RUNNER_TEMP/player-test"
       - name: Engine, checkpoints, integrity and protection
         if: always() && steps.build.outcome == 'success'
-        run: npm test -- tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts tests/unit/spoken.test.ts --maxWorkers=2
+        run: npm test -- tests/unit/direct-files.test.ts tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts tests/unit/spoken.test.ts --maxWorkers=2
+      - name: Recheck the same audio file, upgrade and alternate
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[audio-check]')
+        run: '"$RUNNER_TEMP/player-test" tests/live/download-center.mjs QS'
       - name: Check the same video against fresh delivery mirrors
         if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[mirror-check]')
         run: '"$RUNNER_TEMP/player-test" tests/live/download-center.mjs BI=mvTop'

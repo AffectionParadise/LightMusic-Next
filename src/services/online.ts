@@ -13,7 +13,7 @@ import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './m
 import { sourceAdapter } from './sources/registry'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { sourceManifest, songChannels } from '../shared/sources'
-import { renditionChecksums, validMediaRange, videoDownloadMirror } from './media/mediaResponse'
+import { downloadMirror, renditionChecksums, validMediaRange } from './media/mediaResponse'
 import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
 import { javaLinks, netEaseFileId, type JavaResolverReport } from './integrations/javaResolvers'
@@ -615,8 +615,8 @@ async function openMedia(
     try {
       const first = { url: candidate, response: await fetchUrl(candidate, signal) }
       const { url, response } =
-        download && t.video && provider === 'BI'
-          ? await videoDownloadMirror(first, urls.slice(index + 1), signal, range, ifRange, fetchUrl)
+        download && ((t.video && provider === 'BI') || (range && provider === 'QS' && link.recording))
+          ? await downloadMirror(first, urls.slice(index + 1), signal, range, ifRange, fetchUrl)
           : first
       const delivered = t.video
         ? response
@@ -692,7 +692,7 @@ async function fetchMedia(
       !t.video &&
       provider === 'QS' &&
       !!recording &&
-      /^(?:video\/mp4|audio\/x-mp4)(?:\s*;|$)/i.test(res.headers.get('content-type') || '')
+      /^(?:(?:video|application)\/mp4|audio\/x-mp4)(?:\s*;|$)/i.test(res.headers.get('content-type') || '')
     if (
       (res.status === 200 || res.status === 206) &&
       (audioMp4 ||
@@ -758,6 +758,17 @@ async function fetchMedia(
       return res
     }
     await res.body?.cancel()
+    // Some audio mirrors send an untyped range after serving a typed full
+    // response. Do not append it. Try the authorized backup, then a fresh GET.
+    if (
+      range &&
+      download &&
+      provider === 'QS' &&
+      recording &&
+      res.status === 206 &&
+      !res.headers.get('content-type')
+    )
+      throw Error('incomplete')
     if (range && res.status === 416) throw Error('HTTP 416')
     if ([404, 408, 410, 429, 500, 502, 503, 504].includes(res.status)) throw Error('HTTP ' + res.status)
     if ([401, 402, 403, 451].includes(res.status)) {
