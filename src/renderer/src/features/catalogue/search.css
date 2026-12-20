@@ -185,7 +185,7 @@
   flex: none;
 }
 .lookup-tabs button:is(:focus-visible, :hover),
-.lookup-more:is(:hover, :focus-within) > span {
+.lookup-more:is(:hover, :has(> select:open, > select:focus-visible)) > span {
   background: var(--hover);
   color: var(--fg);
 }
@@ -229,7 +229,6 @@ main .lookup-more.search-type select:not([multiple]) {
 .lookup-retry select::picker(select) {
   font-size: 14px;
 }
-.lookup-more:focus-within,
 .lookup-tabs button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
@@ -360,7 +359,6 @@ main .lookup-more.search-type select:not([multiple]) {
   position: relative;
   cursor: pointer;
 }
-.lookup-retry:focus-within,
 .lookup-sort:focus-visible,
 .search-row-more:focus-visible {
   outline: 2px solid var(--accent);
@@ -438,9 +436,8 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   color: color-mix(in srgb, var(--fg) 83%, transparent);
 }
 .search-page .lookup-count:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 4px;
+  text-decoration: underline 2px var(--control-focus);
+  text-underline-offset: 3px;
 }
 .search-page [data-lookup] .lyric-excerpt:not([data-long-hit]) {
   display: -webkit-box;

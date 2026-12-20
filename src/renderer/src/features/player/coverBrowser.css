@@ -166,12 +166,9 @@
   min-width: 0;
 }
 .wall-collection:hover,
-.wall-collection:focus-within {
+.wall-collection:has(> select:open, > select:focus-visible) {
   opacity: 1;
   background: var(--hover);
-}
-.wall-collection:has(:focus-visible) {
-  outline: 2px solid var(--accent);
 }
 .wall-collection select {
   position: absolute;

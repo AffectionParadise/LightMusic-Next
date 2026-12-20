@@ -40,8 +40,20 @@ main select:enabled:hover {
 }
 main select:enabled:is(:focus-visible, :open) {
   border-color: var(--accent);
+}
+main select:enabled:focus-visible {
   outline: 2px solid var(--selected);
   outline-offset: 0;
+}
+/* Transparent pickers cover a separate visible control. Mark only that
+   surface, and only when the select itself has keyboard focus. */
+.lookup-more:has(> select:focus-visible) > span,
+:is(.lookup-retry, .wall-collection):has(> select:focus-visible) {
+  box-shadow: inset 0 -2px var(--control-focus, var(--accent));
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 main option {
   color: var(--fg);
