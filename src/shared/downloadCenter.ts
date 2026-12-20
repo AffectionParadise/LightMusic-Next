@@ -8,7 +8,7 @@ export type DownloadInfo = {
   finishedAt?: number
   elapsed?: number
   attempts?: number
-  /** Bytes actually restored from a verified HTTP range, zero if the transfer restarted. */
+  /** Bytes preserved on the same connection or restored from a verified checkpoint. */
   resumedBytes?: number
   checkpointBytes?: number
   restartReason?:

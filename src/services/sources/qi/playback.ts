@@ -20,7 +20,8 @@ async function thousandMedia(
   signal: AbortSignal,
   quality: number,
   purpose: Purpose,
-  confirmRecording?: PlaybackRequest['confirmRecording']
+  confirmRecording?: PlaybackRequest['confirmRecording'],
+  confirmChecksum?: PlaybackRequest['confirmChecksum']
 ) {
   const r = song.video
     ? await qiDirectory('video/info', { assetCode: id }, signal)
@@ -47,8 +48,20 @@ async function thousandMedia(
     allowed(data.path && data.path !== obj(data.trail_audio_info).path)
     checkLength(song, data.duration)
     if (purpose === 'play' && String(returned) === id) confirmRecording?.(Number(data.duration), data)
-    return validatedUrl(data.path)
+    const url = validatedUrl(data.path)
+    // filemd5 belongs to the selected file, not to its album, a URL token
+    // or the list of available rates. Bind only a matching full rendition.
+    if (
+      purpose === 'download' &&
+      returned === id &&
+      Number(data.duration) > 0 &&
+      Number.isSafeInteger(Number(data.size)) &&
+      Number(data.size) > 0
+    )
+      confirmChecksum?.(data.filemd5)
+    return url
   }
+  checkLength(song, Number(data.duration) / 1000)
   const sizes: Record<string, number> = { r2k: 1440, r1080: 1080, r720: 720, r480: 480, r360: 0 }
   const rates = mediaRows(data.allRate)
     .filter((t) => t.path && sizes[String(t.resolution)] <= quality)
@@ -56,6 +69,14 @@ async function thousandMedia(
   return videoRendition(rates, purpose, (entry) => validatedUrl(entry.path))
 }
 
-export async function media({ song, id, purpose, quality, signal, confirmRecording }: PlaybackRequest) {
-  return thousandMedia(song, id, signal, quality, purpose, confirmRecording)
+export async function media({
+  song,
+  id,
+  purpose,
+  quality,
+  signal,
+  confirmRecording,
+  confirmChecksum
+}: PlaybackRequest) {
+  return thousandMedia(song, id, signal, quality, purpose, confirmRecording, confirmChecksum)
 }

@@ -3,6 +3,8 @@ import { stream } from '../../src/services/online'
 import { NotAvailable } from '../../src/services/media/mediaPolicy'
 import { remoteTrack } from '../../src/services/media/remote'
 
+import { resolveMedia } from '../../src/services/media/mediaSources'
+import { renditionChecksums } from '../../src/services/media/mediaResponse'
 const signal = new AbortController().signal
 afterEach(() => {
   vi.useRealTimers()
@@ -80,6 +82,142 @@ it.each([
   ])
 })
 
+it.each([
+  'upgrade',
+  'reuse',
+  'unrelated',
+  'expired',
+  'denial',
+  'wrong id',
+  'no id',
+  'play',
+  'preview',
+  'gone'
+])('limits 5sing companion tiers to their original authorized upgrade (%s)', async (mode) => {
+  const song = remoteTrack('FS', 'bz_42', 'Song', 'Singer')[0]
+  const original = {},
+    upgrade = {}
+  let queries = 0
+  const files: string[] = []
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.stubGlobal('fetch', async (input: string) => {
+    const u = new URL(input)
+    if (u.hostname === 'service.5sing.kugou.com') {
+      ++queries
+      return Response.json({
+        success: true,
+        code: 0,
+        data: {
+          songtype: 'bz',
+          songid: mode === 'no id' ? undefined : u.searchParams.get('songid'),
+          lqurl: 'https://cdn.kugou.com/a.mp3',
+          hqurl:
+            'https://cdn.kugou.com/' +
+            (queries > 1 ? 'fresh' : mode === 'preview' ? 'preview' : 'high') +
+            '.mp3'
+        }
+      })
+    }
+    files.push(u.pathname)
+    if (u.pathname === '/high.mp3' && ['denial', 'gone'].includes(mode))
+      return new Response(null, { status: mode === 'gone' ? 410 : 403 })
+    return new Response('ID3-Audio', { headers: { etag: '"test"', 'content-type': 'audio/mpeg' } })
+  })
+  await (
+    await stream(
+      song,
+      null,
+      signal,
+      128000,
+      mode === 'play' ? 'play' : 'download',
+      false,
+      false,
+      undefined,
+      original
+    )
+  ).body?.cancel()
+  if (mode === 'expired') vi.setSystemTime(Date.now() + 31000)
+  const next = () =>
+    stream(
+      mode === 'wrong id' ? remoteTrack('FS', 'bz_51', 'Song', 'Singer')[0] : song,
+      null,
+      signal,
+      'master',
+      'download',
+      false,
+      false,
+      undefined,
+      upgrade,
+      mode === 'unrelated' ? {} : original
+    )
+  if (mode === 'denial') await expect(next()).rejects.toThrow(NotAvailable)
+  else await (await next()).body?.cancel()
+  if (mode === 'reuse') await (await next()).body?.cancel()
+  const used = ['upgrade', 'denial', 'reuse', 'gone'].includes(mode)
+  expect(queries).toBe(['upgrade', 'denial'].includes(mode) ? 1 : 2)
+  expect(files).toEqual([
+    '/a.mp3',
+    ...(used ? ['/high.mp3'] : []),
+    ...(queries === 2 ? ['/fresh.mp3'] : [])
+  ])
+})
+it.each(['allowed', 'mismatch', 'missing', 'trial'])(
+  'only binds the selected Qianqian file checksum (%s)',
+  async (mode) => {
+    const song = remoteTrack('QI', 'T100', 'Song', 'Singer', '', 60)[0]
+    const filemd5 = 'a'.repeat(32)
+    vi.stubGlobal('fetch', async (input: string) =>
+      new URL(input).hostname === 'music.91q.com'
+        ? Response.json({
+            errno: 22000,
+            data: {
+              TSID: mode === 'mismatch' ? 'T200' : 'T100',
+              duration: 60,
+              size: mode === 'missing' ? undefined : 1000,
+              filemd5,
+              path: 'https://audio04.dmhmusic.com/song.mp3',
+              isTrial: mode === 'trial'
+            }
+          })
+        : new Response('ID3-Song', { headers: { 'content-type': 'audio/mpeg' } })
+    )
+    const media = stream(song, null, signal, 128000, 'download')
+    if (mode === 'mismatch' || mode === 'trial') await expect(media).rejects.toThrow(NotAvailable)
+    else {
+      const response = await media
+      expect(renditionChecksums.get(response)).toBe(mode === 'allowed' ? filemd5 : undefined)
+      await response.body?.cancel()
+    }
+  }
+)
+it.each(['ok', 'missing', 'different', 'denied', 'error', 'preview'])(
+  'checks YinYueTai detail and identity (%s)',
+  async (mode) => {
+    const t = remoteTrack('YY', '15', 'Video', 'Artist', '', 30, true)[0]
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        code: mode === 'error' ? 401 : 0,
+        data:
+          mode === 'missing'
+            ? null
+            : {
+                canDownload: mode !== 'denied',
+                id: mode === 'different' ? 99 : 15,
+                fullClip: {
+                  duration: 30,
+                  urls: [
+                    { streamType: 1, url: 'https://cdn.yinyuetai.com/v.mp4', isPreview: mode === 'preview' }
+                  ]
+                }
+              }
+      })
+    )
+    const link = resolveMedia(t, signal, 1080, 'download')
+    if (mode === 'ok') await expect(link).resolves.toContain('/v.mp4')
+    else if (mode === 'missing') await expect(link).rejects.toMatchObject({ detail: 'yy-missing' })
+    else await expect(link).rejects.toThrow(NotAvailable)
+  }
+)
 it.each(['https', 'http', 'loop', 'unknown', 'preview', 'login'])(
   'validates redirects before resuming a confirmed Qishui rendition (%s)',
   async (mode) => {

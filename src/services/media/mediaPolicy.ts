@@ -15,6 +15,7 @@ export class NotAvailable extends Error {
     readonly detail:
       | 'region'
       | 'qq-address'
+      | 'yy-missing'
       | 'video-address'
       | 'video-download'
       | 'audio-download'

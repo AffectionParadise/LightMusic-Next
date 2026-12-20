@@ -325,13 +325,20 @@ export function DownloadDetails(props: ToolsProps) {
     [tr('已验证续传', 'Restored data'), j.resumedBytes ? describeBytes(j.resumedBytes) : undefined],
     [
       tr('断点', 'Checkpoint'),
-      j.checkpointBytes
-        ? describeBytes(j.checkpointBytes)
-        : j.bytes && (j.state === '已暂停' || j.state === '中断' || j.state === '失败')
-          ? [restart, tr('继续时从头下载', 'Resume restarts the file')].filter(Boolean).join(' · ')
-          : j.state === '已完成' && restart && j.resumedBytes === 0
-            ? [restart, tr('已从头下载', 'Restarted from the beginning')].join(' · ')
-            : undefined
+      j.phase === 'transfer' && j.state === '已暂停' && !j.checkpointBytes && j.bytes
+        ? describeBytes(j.bytes) +
+          ' · ' +
+          tr(
+            '原连接最多保留 30 秒，断开后从头下载',
+            'Same connection for up to 30 s, restarts if disconnected'
+          )
+        : j.checkpointBytes
+          ? describeBytes(j.checkpointBytes)
+          : j.bytes && (j.state === '已暂停' || j.state === '中断' || j.state === '失败')
+            ? [restart, tr('继续时从头下载', 'Resume restarts the file')].filter(Boolean).join(' · ')
+            : j.state === '已完成' && restart && j.resumedBytes === 0
+              ? [restart, tr('已从头下载', 'Restarted from the beginning')].join(' · ')
+              : undefined
     ],
     [tr('加入时间', 'Added'), when(j.addedAt)],
     [tr('计划开始', 'Scheduled'), when(j.startAt)],

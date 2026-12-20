@@ -167,7 +167,18 @@ it.each([true, false])(
     try {
       d.add('a', 'music', true)
       await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(6), { timeout: 3000 })
-      await op('pause', ['a'])
+      // Expire the live reader. A new response for this candidate must
+      // still start at byte zero when only a weak ETag was available.
+      if (!strong) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        await op('pause', ['a'])
+        if (!strong) {
+          expect(lib.s.jobs[0].checkpointBytes).toBeUndefined()
+          vi.advanceTimersByTime(30001)
+        }
+      } finally {
+        vi.useRealTimers()
+      }
       await vi.waitFor(() => expect(d.running.size).toBe(0))
       await op('resume', ['a'])
       await vi.waitFor(() => expect(d.running.size).toBe(0))
@@ -181,6 +192,50 @@ it.each([true, false])(
       expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-Audio-Example')
     } finally {
       lookup.mockRestore()
+    }
+  }
+)
+it.each(['resume', 'cancel', 'shutdown'])(
+  'parks one weak response without splicing another on %s',
+  async (mode) => {
+    let controller!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c
+        c.enqueue(Buffer.from('ID3-Au'))
+      }
+    })
+    const open = vi.spyOn(online, 'stream').mockResolvedValue(
+      new Response(body, {
+        headers: { 'content-type': 'audio/mpeg', etag: 'W/"v1"', 'content-length': '17' }
+      })
+    )
+    try {
+      lib.s.prefs.concurrency = 1
+      d.add('a')
+      const job = lib.s.jobs[0]
+      await vi.waitFor(() => expect(job.bytes).toBe(6), { timeout: 3000 })
+      await op('pause', ['a'])
+      await vi.waitFor(() => expect(job.state).toBe('已暂停'))
+      expect(job.checkpointBytes).toBeUndefined()
+      controller.enqueue(Buffer.from('dio-Example'))
+      controller.close()
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(job.bytes).toBe(6)
+      if (mode === 'cancel') d.hold([job], true)
+      else if (mode === 'shutdown') d.shutdown()
+      else await op('resume', ['a'])
+      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      expect(open).toHaveBeenCalledTimes(1)
+      if (mode === 'resume') {
+        expect(job).toMatchObject({ state: '已完成', resumedBytes: 6 })
+        expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-Audio-Example')
+      } else {
+        expect(lib.published.a).toBeUndefined()
+        expect(job.state).toBe(mode === 'cancel' ? '已取消' : '中断')
+      }
+    } finally {
+      open.mockRestore()
     }
   }
 )

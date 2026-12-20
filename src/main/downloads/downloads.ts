@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { saveQiMovie } from './qiMovie'
 import { lyricSources } from '../../shared/sources'
+import { LivePauses } from './livePauses'
 import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
 import { downloadBody, optionalAsset } from './downloadBody'
 import { tagDownload } from './downloadTags'
@@ -163,8 +164,10 @@ async function transfer(
   owned: () => void,
   refresh: () => void,
   bandwidth: Bandwidth,
+  live: LivePauses,
   checkpoint?: TransferCheckpoint,
-  upgrade?: DownloadUpgrade
+  upgrade?: DownloadUpgrade,
+  original?: Job
 ) {
   control.throwIfAborted()
   const pending = job.checkpointBytes
@@ -213,7 +216,8 @@ async function transfer(
         false,
         prefs.javaResolvers,
         range ? checkpoint?.ifRange : undefined,
-        job
+        job,
+        original
       )
     const saved = await checkpoint?.range()
     // Never send a validator belonging to a different song or provider.
@@ -280,7 +284,20 @@ async function transfer(
     let last = performance.now()
     let savedBytes = prefixBytes,
       savedAt = last
+    const transient = checkpointProblem(r, job.total)
+    const detach =
+      !prefixBytes &&
+      r.status === 200 &&
+      (transient === 'weakTag' || transient === 'noTag') &&
+      (recording.source === 'BI' || recording.source === 'NC' || recording.source === 'QS')
+        ? live.attach(job, writer, signal)
+        : undefined
     const timer = setInterval(() => {
+      if (live.waiting(job)) {
+        restartTimer()
+        last = performance.now()
+        return
+      }
       const now = performance.now()
       job.speed = Math.round(
         ((prefixBytes + writer.bytesWritten - job.bytes) * 1000) / Math.max(1, now - last)
@@ -312,6 +329,8 @@ async function transfer(
         try {
           for await (const chunk of chunks()) {
             await bandwidth.take(chunk.byteLength, signal, restartTimer)
+            while (live.waiting(job)) await live.waiting(job)
+            signal.throwIfAborted()
             yield chunk
           }
         } catch (error) {
@@ -326,6 +345,7 @@ async function transfer(
       signal.throwIfAborted()
       if (interrupted) throw interrupted
     } finally {
+      detach?.()
       signal.removeEventListener('abort', cancel)
       clearInterval(timer)
       delete job.speed
@@ -420,6 +440,19 @@ export class Downloads {
   private playback = new WeakMap<Job, PlaybackContext>()
   private pausedMatches = new WeakMap<Job, Local>()
   running = new Map<string, AbortController>()
+  private readonly live = new LivePauses(
+    () => {
+      this.pump()
+      this.refresh()
+    },
+    (job) => {
+      // A resume queued behind a busy slot must remain queued on expiry.
+      if (job.state === '等待中' && !job.startAt) job.startAt = Date.now()
+      this.stopping.set(job.id, '已暂停')
+      job.busy = true
+      this.running.get(job.id)?.abort()
+    }
+  )
   constructor(
     private lib: Library,
     private refresh: () => void,
@@ -685,13 +718,14 @@ export class Downloads {
     this.undo = undefined
     delete this.lib.s.downloadsUndo
   }
-  hold(jobs: Job[], cancel = false) {
+  hold(jobs: Job[], cancel = false, schedule = false) {
     for (const j of jobs) {
       if (!canManage(j, cancel ? 'cancel' : 'pause')) continue
       delete j.startAt
       const state = cancel ? '已取消' : '已暂停'
       const control = this.running.get(j.id)
       if (control) {
+        if (!cancel && !schedule && this.live.pause(j)) continue
         this.stopping.set(j.id, state)
         j.busy = true
         control.abort()
@@ -857,9 +891,14 @@ export class Downloads {
     if (op === 'resume' || op === 'schedule' || op === 'unschedule') {
       if (op === 'schedule' && (!c.at || c.at <= Date.now()))
         return this.tr('请选择未来时间', 'Choose a future time')
-      if (op === 'schedule') this.hold(jobs.filter((j) => j.state === '下载中'))
+      if (op === 'schedule')
+        this.hold(
+          jobs.filter((j) => j.state === '下载中'),
+          false,
+          true
+        )
       for (const j of jobs) {
-        if (!this.running.has(j.id)) j.state = '等待中'
+        if (!this.running.has(j.id) || this.live.waiting(j)) j.state = '等待中'
         j.startAt = op === 'schedule' ? c.at : undefined
       }
       this.pump()
@@ -995,10 +1034,10 @@ export class Downloads {
     clearTimeout(this.wake)
     const jobs = this.lib.s.jobs
     const now = Date.now()
-    while (this.running.size < this.lib.s.prefs.concurrency) {
+    while (this.running.size - this.live.count < this.lib.s.prefs.concurrency) {
       const job = nextJob(jobs, now)
       if (!job) break
-      this.start(job)
+      if (!this.live.resume(job)) this.start(job)
     }
     let at = Infinity
     for (const j of jobs)
@@ -1080,10 +1119,12 @@ export class Downloads {
             },
             this.refresh,
             this.bandwidth,
+            this.live,
             // The recording ID, provider, chosen quality and delivered provider
             // are checked again before a matched recording can reuse its prefix.
             this.lib.resumeDir ? new TransferCheckpoint(this.lib.resumeDir, job.id) : undefined,
-            upgrade
+            upgrade,
+            original && original.actualSource === 'FS' && track === t ? original : undefined
           )
           if (upgrade?.used) track = upgrade.used
           recording = track

@@ -168,6 +168,18 @@ try {
         const r = await request(...args)
         if (r.status >= 400) log.push(String(r.status))
         const host = new URL(r.url || 'https://invalid.example').hostname
+        if (host === 'music.91q.com' || host === 'music.taihe.com') {
+          const path = new URL(r.url).pathname
+          if (path === '/v1/song/tracklink' || path === '/v1/video/info')
+            log.push((path.endsWith('tracklink') ? 'qi.link.' : 'qi.video.') + r.status)
+        }
+        if (host.endsWith('.dmhmusic.com')) {
+          const kind =
+            host === 'api-m3u8.dmhmusic.com' ? 'list' : host.startsWith('video') ? 'segment' : 'file'
+          const tag = 'qi.' + kind + '.' + r.status
+          if (!log.includes(tag)) log.push(tag)
+        }
+        if (host === 'video-api.yinyuetai.com') log.push('yy.detail.' + r.status)
         if (host === '5sing.kugou.com') log.push('fs.page.' + r.status)
         if (host === 'mobileapi.5sing.kugou.com') log.push('fs.mobile.' + r.status)
         if (host === 'service.5sing.kugou.com') {
@@ -396,7 +408,13 @@ try {
         await manage('pause', j.id)
       }
       if (!stop && j.state === '已暂停' && !j.busy) {
-        paused = { received: j.bytes, checkpoint: j.checkpointBytes || 0, reason: j.restartReason }
+        const live = j.phase === 'transfer' && !j.checkpointBytes
+        paused = {
+          received: j.bytes,
+          checkpoint: live ? j.bytes : j.checkpointBytes || 0,
+          reason: j.restartReason,
+          live
+        }
         await settings({ downloadLimit: 0 })
         await manage('resume', j.id)
       }
@@ -409,6 +427,13 @@ try {
     if (stop) result.limit = stop
     if (paused) {
       const last = j.resumedBytes || 0
+      if (
+        result.integrity &&
+        paused.live &&
+        last &&
+        (!result.trace.includes('park.' + last) || !result.trace.includes('continue.' + last))
+      )
+        throw Error('unverified live transfer')
       const restored = result.integrity ? auditResume(paused.checkpoint, last, result.trace) : last
       result.pause = { ...paused, restored, last, reason: j.restartReason || paused.reason }
       if (!result.integrity && paused.checkpoint) result.trace.unshift('saved.' + paused.checkpoint)

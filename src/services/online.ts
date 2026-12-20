@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
+import { bindFiveSing, takeFiveSing } from './media/fiveSingUpgrade'
 import { sameDownloadFile } from './media/downloadAccess'
 import {
   checkCatalogue,
@@ -76,6 +77,8 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
       return en ? 'Kuwo restricts this track in the current region' : '酷我限制了当前地区对该曲目的访问'
     if (e.detail === 'qq-address')
       return en ? 'QQ Music did not issue a track URL (104003)' : 'QQ 音乐未提供该录音的地址（104003）'
+    if (e.detail === 'yy-missing')
+      return en ? 'YinYueTai returned no video for this ID.' : '音悦台未返回这个编号的视频详情'
     if (e.detail === 'video-address')
       return en ? 'The source returned no MP4 address for this video' : '来源未返回该 MV 的 MP4 地址'
     if (e.detail === 'audio-download')
@@ -453,7 +456,8 @@ export async function stream(
   reuse = false,
   javaResolvers = false,
   ifRange?: string,
-  transfer?: object
+  transfer?: object,
+  upgradeFrom?: object
 ) {
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
@@ -462,18 +466,48 @@ export async function stream(
   const remember = reuse && purpose === 'play'
   const open = (link: Link, probe = signal) =>
     openMedia(t, range, probe, link, purpose === 'download', ifRange)
-  const session = transfer && purpose === 'download' && t.source === 'FS' && !t.video && !t.path
-    ? transfer
-    : undefined
+  const session =
+    transfer && purpose === 'download' && t.source === 'FS' && !t.video && !t.path ? transfer : undefined
+  const rememberFile = (link: Link, response: Response) => {
+    if (!session || range || response.status !== 200) return
+    bindFiveSing(link, session)
+    const tag = response.headers.get('etag')
+    if (tag && strongTag(tag) && !response.headers.has('content-encoding')) {
+      const file = { id: String(t.remote?.id), quality, tag, until: Date.now() + 30000, url: link.url }
+      activeFiles.set(session, file)
+      setTimeout(() => {
+        if (activeFiles.get(session) === file) activeFiles.delete(session)
+      }, 30000).unref()
+    }
+  }
   if (session) {
     const active = activeFiles.get(session)
     activeFiles.delete(session)
-    if (active && range && active.tag === ifRange && active.id === String(t.remote?.id) &&
-      active.quality === quality && active.until > Date.now()) {
+    if (!range && upgradeFrom && upgradeFrom !== session && quality === 'master') {
+      const offer = takeFiveSing(upgradeFrom, String(t.remote?.id))
+      if (offer) {
+        try {
+          const file = await open(offer)
+          rememberFile(offer, file)
+          if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK fs.offer')
+          return file
+        } catch (error) {
+          signal.throwIfAborted()
+          if (!(error instanceof Error && /^HTTP (404|410)$/.test(error.message))) throw error
+        }
+      }
+    }
+    if (
+      active &&
+      range &&
+      active.tag === ifRange &&
+      active.id === String(t.remote?.id) &&
+      active.quality === quality &&
+      active.until > Date.now()
+    ) {
       try {
         const part = await open({ url: active.url, format: '' })
-        if (part.status === 206 && part.headers.get('etag') === active.tag)
-          activeFiles.set(session, active)
+        if (part.status === 206 && part.headers.get('etag') === active.tag) activeFiles.set(session, active)
         return part
       } catch (error) {
         signal.throwIfAborted()
@@ -558,16 +592,7 @@ export async function stream(
     }
     if (via) link.via = via
     const response = await open(link, probe)
-    if (session && !range && !via && !direct && response.status === 200) {
-      const tag = response.headers.get('etag')
-      if (tag && strongTag(tag) && !response.headers.has('content-encoding')) {
-        const file = { id: String(t.remote?.id), quality, tag, until: Date.now() + 30000, url: link.url }
-        activeFiles.set(session, file)
-        setTimeout(() => {
-          if (activeFiles.get(session) === file) activeFiles.delete(session)
-        }, 30000).unref()
-      }
-    }
+    if (!via && !direct) rememberFile(link, response)
     return { link, response }
   }
   function accept({ link, response }: { link: Link; response: Response }) {
@@ -669,7 +694,15 @@ async function openMedia(
       const first = { url: candidate, response: await fetchUrl(candidate, signal) }
       const { url, response } =
         download && ((t.video && provider === 'BI') || (range && provider === 'QS' && link.recording))
-          ? await downloadMirror(first, urls.slice(index + 1), signal, range, ifRange, fetchUrl, link.fileChecksum)
+          ? await downloadMirror(
+              first,
+              urls.slice(index + 1),
+              signal,
+              range,
+              ifRange,
+              fetchUrl,
+              link.fileChecksum
+            )
           : first
       const delivered = t.video
         ? response
