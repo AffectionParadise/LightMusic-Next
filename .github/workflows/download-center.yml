@@ -53,7 +53,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/player-test"
       - name: Engine, checkpoints, integrity and protection
         if: always() && steps.build.outcome == 'success'
-        run: npm test -- tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts --maxWorkers=2
+        run: npm test -- tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts --maxWorkers=2
       - name: Queue, drag, scheduling and keyboard
         if: always() && steps.build.outcome == 'success'
         run: '"$RUNNER_TEMP/player-test" tests/e2e/download-center.mjs'

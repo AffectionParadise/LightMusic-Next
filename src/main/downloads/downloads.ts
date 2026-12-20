@@ -336,6 +336,8 @@ async function transfer(
       const { parseFile } = await import('music-metadata')
       const { format } = await parseFile(temp, { duration: true, skipCovers: true })
       signal.throwIfAborted()
+      if (recording.source === 'QS' && (format.hasVideo || format.hasAudio === false))
+        throw new NotAvailable('audio-download')
       if (!format.duration || !Number.isFinite(format.duration) || Math.abs(format.duration - expected) > 3)
         throw new NotAvailable('audio-download')
     }

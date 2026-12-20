@@ -177,7 +177,7 @@ async function stagedTags(part: string, ext: string, patch: TagPatch, control: A
       const code = (error as NodeJS.ErrnoException).code
       if (process.env.LIGHTMUSIC_TAG_TEST) {
         const reason =
-          code && /^E[A-Z_]+$/.test(code)
+          code && /^(?:E[A-Z_]+|MODULE_NOT_FOUND)$/.test(code)
             ? code
             : error instanceof Error && error.name === 'TimeoutError'
               ? 'timeout'
@@ -197,7 +197,22 @@ async function writeCopy(part: string, ext: string, patch: TagPatch, control: Ab
     await copyFile(part, staged, constants.COPYFILE_EXCL)
     owned = true
     const signal = AbortSignal.any([control, AbortSignal.timeout(20000)])
-    const written = await metadataTask<string[]>({ files: [staged], patch, download: true }, signal)
+    // A parallel source build can replace metadata.js and its chunks
+    // between tasks. Only startup failures escape with module codes. The
+    // worker handles tag/parse failures separately. Never retry a manual edit.
+    let written: string[]
+    for (let n = 0; ; n++) {
+      try {
+        written = await metadataTask<string[]>({ files: [staged], patch, download: true }, signal)
+        break
+      } catch (error) {
+        signal.throwIfAborted()
+        const code = (error as NodeJS.ErrnoException).code
+        if (n >= 5 || (code !== 'MODULE_NOT_FOUND' && code !== 'ERR_MODULE_NOT_FOUND')) throw error
+        if (process.env.LIGHTMUSIC_TAG_TEST) console.error('LM_CHECK tag.startup.' + code)
+        await delay(125 * 2 ** n, undefined, { signal })
+      }
+    }
     if (written[0] !== staged) {
       if (process.env.LIGHTMUSIC_TAG_TEST) console.error('LM_CHECK tag.rejected')
       return

@@ -765,6 +765,22 @@ it('retries transient tag locks on a clean copy without reusing partially writte
   expect(readFileSync(lib.published.x)).toEqual(bytes)
   expect(readdirSync(dir).some((n) => n.includes('.part'))).toBe(false)
 })
+it('waits for a replaced tag worker and keeps the verified result on the first successful load', async () => {
+  lib.s.prefs.downloadLyrics = false
+  tagWorker.mockRejectedValueOnce(Object.assign(Error('entry'),{code:'MODULE_NOT_FOUND'}))
+    .mockRejectedValueOnce(Object.assign(Error('chunk'),{code:'ERR_MODULE_NOT_FOUND'}))
+    .mockImplementationOnce(async data => {
+      const { files } = data as { files: string[] }
+      expect(readFileSync(files[0])).toEqual(bytes)
+      writeFileSync(files[0],'verified')
+      return files
+    })
+  d.add('x')
+  await done()
+  expect(tagWorker).toHaveBeenCalledTimes(3)
+  expect(lib.s.jobs[0].tagWarning).toBeUndefined()
+  expect(readFileSync(lib.published.x,'utf8')).toBe('verified')
+})
 it.runIf(process.platform === 'win32')('survives a brief Windows indexer lock spanning tag publication and cleanup', async () => {
   const { spawn } = await import('node:child_process')
   lib.s.prefs.downloadLyrics = false

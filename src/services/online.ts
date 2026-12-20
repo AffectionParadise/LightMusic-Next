@@ -673,12 +673,21 @@ async function fetchMedia(
       url = new URL(res.headers.get('location')!, u).href
       continue
     }
+    // A confirmed Qishui audio rendition can come from an MP4 video
+    // cache. Only downloads also validate the completed file's track list.
+    const audioMp4 =
+      download &&
+      !t.video &&
+      provider === 'QS' &&
+      !!recording &&
+      /^(?:video\/mp4|audio\/x-mp4)(?:\s*;|$)/i.test(res.headers.get('content-type') || '')
     if (
       (res.status === 200 || res.status === 206) &&
-      (t.video
-        ? /^(?:video\/mp4|application\/octet-stream)(?:\s*;|$)/i
-        : /^(?:audio\/(?:mpeg|mp3|flac|x-flac|mp4|x-m4a|m4a|aac|ogg|wav|x-wav)|application\/octet-stream)(?:\s*;|$)/i
-      ).test(res.headers.get('content-type') || '')
+      (audioMp4 ||
+        (t.video
+          ? /^(?:video\/mp4|application\/octet-stream)(?:\s*;|$)/i
+          : /^(?:audio\/(?:mpeg|mp3|flac|x-flac|mp4|x-m4a|m4a|aac|ogg|wav|x-wav)|application\/octet-stream)(?:\s*;|$)/i
+        ).test(res.headers.get('content-type') || ''))
     ) {
       // Downloads without a Range are validated by the transfer manager,
       // which records partial files as interrupted and retries from byte zero.

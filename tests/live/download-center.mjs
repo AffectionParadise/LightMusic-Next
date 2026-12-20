@@ -136,6 +136,8 @@ try {
         if (/^(audio|video)\//i.test(r.headers.get('content-type') || '')) {
           const h = r.headers
           const tag = h.get('etag')
+          const mime = h.get('content-type')?.split(';')[0].trim().toLowerCase()
+          if (mime && /^(?:audio|video)\/[a-z0-9.-]{1,20}$/.test(mime)) log.push(mime.replace('/', '_'))
           log.push(
             'M' +
               r.status +
