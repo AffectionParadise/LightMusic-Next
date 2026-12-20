@@ -646,13 +646,18 @@
   visibility: hidden;
 }
 .dl-grip {
+  display: grid;
+  place-items: center;
   flex: none;
+  width: 22px;
+  height: 34px;
+  margin-inline: -4px;
   color: var(--muted);
   cursor: grab;
   touch-action: none;
-  pointer-events: all;
   user-select: none;
 }
+.dl-grip svg { pointer-events: none }
 .dl-slot:not([data-movable]) .dl-grip { visibility: hidden }
 .jobs[data-moving] { cursor: grabbing; user-select: none }
 .dl-slot[data-over='after'] { box-shadow: inset 0 -2px var(--accent) }
@@ -892,7 +897,7 @@
   gap: 7px;
   margin: 2px 9px 0;
 }
-.dl-section:after {
+.dl-slot:not([data-index='0']) > .dl-section::after {
   content: '';
   flex: 1;
   height: 1px;

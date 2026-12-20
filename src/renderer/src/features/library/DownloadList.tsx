@@ -439,7 +439,11 @@ function DownloadRow({
         toggle={toggle}
       />
       <div className="dl-track" data-kind={j.kind}>
-        {canManage(j, 'move') && <GripVertical className="dl-grip" size={14} />}
+        {canManage(j, 'move') && (
+          <span className="dl-grip" aria-hidden="true">
+            <GripVertical size={14} />
+          </span>
+        )}
         {playable ? (
           <Btn cls="dl-art" title={cn('播放下载文件', 'Play downloaded file')} click={play}>
             <Media />
@@ -626,7 +630,6 @@ export function DownloadList({ s, en, send }: Props) {
   const [opened, expand] = useState('')
   const [folded, fold] = useState(new Set<string>())
   const [scheduled, schedule] = useState<string[]>([])
-  const drag = useRef('')
   // Keep grip reordering inside the list. A native drag session can be
   // cancelled by a window manager or lose its row during virtualization.
   const pointer = useRef<{ id: number; job: string; index: number; over?: HTMLElement } | null>(null)
@@ -957,9 +960,9 @@ export function DownloadList({ s, en, send }: Props) {
         tabIndex={-1}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0 || pointer.current) return
-          const row = (e.target as Element)
-            .closest('.dl-grip')
-            ?.closest<HTMLElement>('.dl-slot[data-movable]')
+          const element = e.target as Element
+          if (element.closest('button,input,label,a,[role="button"]')) return
+          const row = element.closest('.job')?.closest<HTMLElement>('.dl-slot[data-movable]')
           const job = row?.dataset.movable
           if (!row || !job) return
           e.preventDefault()
@@ -1072,37 +1075,8 @@ export function DownloadList({ s, en, send }: Props) {
                   ref={rows.measureElement}
                   data-index={item.index}
                   data-movable={movable ? j.id : undefined}
-                  draggable={movable}
-                  onDragStart={(e) => {
-                    if (!movable || pointer.current) {
-                      e.preventDefault()
-                      return
-                    }
-                    drag.current = j.id
-                    e.dataTransfer.effectAllowed = 'move'
-                    e.dataTransfer.setData('application/x-lightmusic-download', j.id)
-                  }}
-                  onDragEnd={() => (drag.current = '')}
-                  onDragOver={(e) => {
-                    if (movable && drag.current && drag.current !== j.id) {
-                      e.preventDefault()
-                      e.currentTarget.dataset.over =
-                        visible.findIndex((row) => row.id === drag.current) < item.index ? 'after' : 'true'
-                      e.dataTransfer.dropEffect = 'move'
-                    }
-                  }}
-                  onDragLeave={(e) => delete e.currentTarget.dataset.over}
-                  onDrop={(e) => {
-                    delete e.currentTarget.dataset.over
-                    if (!movable || !drag.current || drag.current === j.id) return
-                    e.preventDefault()
-                    send({
-                      type: 'downloadCenter',
-                      operation: 'move',
-                      jobIds: [drag.current],
-                      target: j.id
-                    })
-                    drag.current = ''
+                  onDragStart={(event) => {
+                    if (movable) event.preventDefault()
                   }}
                   key={item.key}
                 >

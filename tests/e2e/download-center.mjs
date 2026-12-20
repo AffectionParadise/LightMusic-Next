@@ -211,25 +211,73 @@ try {
   await w.getByRole('menuitem', { name: '移到队首' }).click()
   await w.waitForFunction(() => document.querySelector('.dl-open strong')?.textContent === '海岸线 II')
   const grips = w.locator('.job .dl-grip')
-  const dragGrip=async (from,to,expected,cancel=false)=>{
-    const source=grips.nth(from),target=grips.nth(to)
-    await source.hover()
-    const box=await target.boundingBox()
-    assert.ok(box && box.width>0 && box.height>0)
+  const dragGrip = async (from, to, expected, cancel = false) => {
+    const source = grips.nth(from),
+      target = grips.nth(to)
+    await source.scrollIntoViewIfNeeded()
+    // Ensure the sticky column labels are clear of both grips after the menu
+    // has closed and the virtual list has committed its new measurements.
+    await w.locator('.jobs').evaluate(async (list) => {
+      list.scrollTop = 0
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    const center = async (grip) =>
+      grip.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const x = box.left + box.width / 2,
+          y = box.top + box.height / 2
+        const hit = document.elementFromPoint(x, y)
+        if (!box.width || !box.height || !el.contains(hit))
+          throw Error(
+            'Grip obstructed at ' +
+              [Math.round(x), Math.round(y), hit?.tagName, hit?.classList[0]].join(' ')
+          )
+        return { x, y }
+      })
+    const start = await center(source),
+      end = await center(target)
+    await w.mouse.move(start.x, start.y)
     await w.mouse.down()
-    try{
-      await w.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:10})
+    try {
+      await w.locator('.jobs[data-moving]').waitFor()
+      await w.mouse.move(end.x, end.y, { steps: 10 })
       await w.locator('.dl-slot[data-over]').waitFor()
-      if(cancel)await w.keyboard.press('Escape')
-    }finally{await w.mouse.up()}
-    await w.waitForFunction(text=>document.querySelector('.dl-open strong')?.textContent===text,expected)
-    await w.locator('.dl-slot[data-over],.jobs[data-moving]').waitFor({state:'detached'})
+      if (cancel) await w.keyboard.press('Escape')
+    } catch (error) {
+      const info = await w.evaluate(() => {
+        const list = document.querySelector('.jobs')
+        return [
+          list.dataset.moving || 'idle',
+          list.scrollTop,
+          ...Array.from(list.querySelectorAll('.dl-grip'), (el) => el.getBoundingClientRect().top)
+        ]
+      })
+      throw Error(
+        [
+          'Drag',
+          from,
+          to,
+          cancel,
+          Math.round(start.y),
+          Math.round(end.y),
+          ...info,
+          String(error.message).split('\n')[0]
+        ].join(' ')
+      )
+    } finally {
+      await w.mouse.up()
+    }
+    await w.waitForFunction(
+      (text) => document.querySelector('.dl-open strong')?.textContent === text,
+      expected
+    )
+    await w.locator('.dl-slot[data-over],.jobs[data-moving]').waitFor({ state: 'detached' })
   }
-  await dragGrip(1,0,'海岸线 II',true)
-  await dragGrip(1,0,'海岸线')
-  await dragGrip(0,1,'海岸线 II')
+  await dragGrip(1, 0, '海岸线 II', true)
+  await dragGrip(1, 0, '海岸线')
+  await dragGrip(0, 1, '海岸线 II')
   // End where the following cancellation and offline playback checks expect us.
-  await dragGrip(1,0,'海岸线')
+  await dragGrip(1, 0, '海岸线')
   console.log('PASS pointer capture, Escape and both reorder directions')
   const second = pair.find((k) => k !== id)
   await send({ type: 'cancel', id: second })
