@@ -122,7 +122,7 @@ it.each(['full', 'trial', 'wrong-id', 'encrypted'])(
         const tone = u.searchParams.get('toneFlag')!
         rates.push(tone)
         if (tone === 'HQ')
-          return Response.json({ code: '000000', data: { cannotCode: 'HQ', freeListenType: 0 } })
+          return Response.json({ code: '000000', data: { cannotCode: '440003', freeListenType: 0 } })
         return Response.json({
           code: '000000',
           data: {

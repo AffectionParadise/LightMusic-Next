@@ -69,14 +69,17 @@ const manifest = (file = 'seg-1-v1-a1.ts', duration = 188) =>
     '#EXT-X-ENDLIST',
     ''
   ].join('\n')
-const install = (patch = {}, access = {}, playlist = manifest()) => {
+const install = (patch = {}, access = {}, playlist = manifest(), sq?: object) => {
   const urls: URL[] = []
   vi.stubGlobal('fetch', async (input: string | URL) => {
     const u = new URL(input)
     urls.push(u)
     if (u.pathname.endsWith('resourceinfo.do'))
       return Response.json({ code: '000000', resource: [{ ...detail, ...patch }] })
-    if (u.pathname.endsWith('mvplayinfo.do')) return Response.json({ ...reply, ...access })
+    if (u.pathname.endsWith('mvplayinfo.do')) {
+      if (sq && u.searchParams.get('format') === '050015') return Response.json(sq)
+      return Response.json({ ...reply, ...access })
+    }
     if (u.href === url) return new Response(playlist)
     if (u.href === 'https://freevod.nf.migu.cn/vod/seg-1-v1-a1.ts')
       return new Response(new Uint8Array(188).fill(0x47), { headers: { 'content-type': 'video/mp2t' } })
@@ -167,7 +170,7 @@ it('checks the explicit song-to-video link and selects the anonymous rendition b
   for (const [quality, code] of [
     [720, '050012'],
     [480, '050019'],
-    [1080, '050012']
+    [1080, '050015']
   ] as const) {
     expect(await resolveMedia(linked, signal(), quality, 'download')).toBe(url)
     const q = urls.at(-1)!.searchParams
@@ -180,6 +183,46 @@ it('checks the explicit song-to-video link and selects the anonymous rendition b
     })
   }
   expect(JSON.stringify(linked)).not.toContain('movie.mp4')
+})
+
+const sqLogin = { code: '000001', info: '您正在点播超清品质视频资源，先登录哦' }
+it.each(['play', 'download'] as const)(
+  'requests the same MV at HQ only after an SQ login notice for %s',
+  async (purpose) => {
+    const urls = install({}, {}, manifest(), sqLogin)
+    expect(await resolveMedia(video(), signal(), 1080, purpose)).toBe(url)
+    expect(
+      urls.slice(1).map((u) => [u.searchParams.get('mvContentId'), u.searchParams.get('format')])
+    ).toEqual([
+      [id, '050015'],
+      [id, '050012']
+    ])
+  }
+)
+it.each([
+  { info: '先登录' },
+  { code: '299999' },
+  { mvContentId: other },
+  { vipFlag: 1 },
+  { allowtimes: 1 },
+  { order: 1 },
+  { isTrial: true },
+  { noDownload: 1 },
+  { playUrl: url }
+])('rejects a conflicting or unrelated SQ error without another request %j', async (patch) => {
+  const urls = install({}, {}, manifest(), { ...sqLogin, ...patch })
+  await expect(resolveMedia(video(), signal(), 1080, 'download')).rejects.toThrow()
+  expect(urls).toHaveLength(2)
+})
+it('reports login for an SQ-only MV and never exceeds a lower requested quality', async () => {
+  const urls = install({ rateFormats: detail.rateFormats.slice(2) }, {}, manifest(), sqLogin)
+  await expect(resolveMedia(video(), signal(), 1080, 'play')).rejects.toMatchObject({
+    detail: 'migu-login'
+  })
+  await expect(resolveMedia(video(), signal(), 720, 'play')).rejects.toMatchObject({
+    detail: 'video-address'
+  })
+  expect(urls.filter((u) => u.pathname.endsWith('mvplayinfo.do'))).toHaveLength(1)
 })
 
 it.each([

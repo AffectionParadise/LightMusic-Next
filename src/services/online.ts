@@ -70,6 +70,12 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
       return en
         ? 'Vkeys returned ' + e.vkeysCode + '. QQ Music did not provide the full track.'
         : 'Vkeys 返回 ' + e.vkeysCode + '，QQ 音乐也未提供完整音频'
+    if (e.detail === 'migu-member')
+      return en
+        ? 'Migu requires a membership for the full recording.'
+        : '咪咕音乐要求会员权限，当前无法获取完整歌曲'
+    if (e.detail === 'migu-login')
+      return en ? 'Migu requires sign-in for this quality.' : '咪咕音乐要求登录后才能获取此档音质或画质'
     if (e.detail === 'video-address')
       return en ? 'The source returned no MP4 address for this video' : '来源未返回该 MV 的 MP4 地址'
     if (e.detail === 'audio-download')

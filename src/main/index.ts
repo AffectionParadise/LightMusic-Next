@@ -3926,7 +3926,8 @@ else {
           return (e, timeout) => {
             if (
               e && probe && pendingProbe === probe &&
-              (track.source === 'LZ' || (e instanceof NotAvailable && e.detail === 'video-address'))
+              (track.source === 'LZ' ||
+                (e instanceof NotAvailable && (e.detail === 'video-address' || e.detail === 'migu-login')))
             )
               videoProbeIssue = mediaIssue(e, s.prefs.language === 'en', timeout)
             if (s.session !== session || active(s)?.id !== id || (replacement || lib.data[id]) !== track)

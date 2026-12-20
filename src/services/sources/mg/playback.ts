@@ -1,7 +1,14 @@
 import { miguChannel, miguVideoUrl } from './video'
 import { completeMiguTrack } from './songs'
 import { offFlag } from '../../../shared/access'
-import { allowed, checkAccess, checkLength, validatedUrl, type Purpose } from '../../media/mediaPolicy'
+import {
+  allowed,
+  checkAccess,
+  checkLength,
+  validatedUrl,
+  NotAvailable,
+  type Purpose
+} from '../../media/mediaPolicy'
 import { miguInfo } from '../../catalogue/miguInfo'
 import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
@@ -19,8 +26,8 @@ async function migu(
   const t = await miguInfo(id, signal)
   const clear = (v: unknown) =>
     v == null || v === '' || offFlag(v) || (typeof v === 'string' && /^0+$/.test(v))
-  // Resource metadata identifies the track. Availability is determined by the
-  // actual listen response for the requested rendition.
+  // A membership-only preview cannot supply a full recording at any quality.
+  if (String(t.auditionsType) === '04' && Number(t.vipType) === 1) throw new NotAvailable('migu-member')
   allowed(clear(t.needEncrypt) && clear(t.auditionsType) && /^\d+$/.test(String(t.contentId)))
   if (t.copyrightId != null && String(t.copyrightId) !== id) {
     allowed((t.songId === id || t.contentId === id) && /^[a-z0-9_-]{1,120}$/i.test(String(t.copyrightId)))
@@ -45,38 +52,49 @@ async function migu(
     )
     return obj(json((await responseBytes(response)).toString('utf8')))
   }
+  function checkListen(reply: Record<string, unknown>) {
+    const data = obj(reply.data)
+    for (const level of [reply, data, obj(data.song)]) {
+      checkAccess(level, purpose)
+      if (String(level.cannotCode) === '440013') throw new NotAvailable('migu-member')
+      allowed(
+        clear(level.needEncrypt) &&
+          clear(level.isTrial) &&
+          clear(level.audition) &&
+          clear(level.auditionsType) &&
+          clear(level.auditionsLength) &&
+          clear(level.auditionsStartTime) &&
+          clear(level.freeListenType)
+      )
+    }
+  }
   let r = await listen(rate)
+  checkListen(r)
   // HQ can return a successful envelope with no song at all. Try the same
   // copyright ID at PQ, never a different song or a preview.
   const first = obj(r.data)
   if (
     rate !== 'PQ' &&
     String(r.code) === '000000' &&
+    clear(r.cannotCode) &&
     !first.url &&
     !first.song &&
-    clear(first.audition) &&
-    clear(first.isTrial) &&
-    clear(first.freeListenType) &&
-    clear(first.needEncrypt)
+    (clear(first.cannotCode) || ['440003', '440022'].includes(String(first.cannotCode)))
   ) {
-    checkAccess(r, purpose)
-    checkAccess(first, purpose)
     signal.throwIfAborted()
     r = await listen('PQ')
+    checkListen(r)
   }
   const data = obj(r.data),
     info = obj(data.song)
-  checkAccess(data, purpose)
-  checkAccess(info, purpose)
-  checkAccess(r, purpose)
+  if (['440003', '440022'].includes(String(data.cannotCode))) throw new NotAvailable('migu-login')
   allowed(
     String(r.code) === '000000' &&
-      clear(data.needEncrypt) &&
-      clear(info.needEncrypt) &&
-      clear(data.audition) &&
-      clear(data.isTrial) &&
-      !Number(data.freeListenType || 0) &&
-      !Number(info.vipType || 0)
+      clear(r.cannotCode) &&
+      clear(data.cannotCode) &&
+      clear(info.cannotCode) &&
+      clear(info.vipType) &&
+      (info.contentId == null || String(info.contentId) === String(t.contentId))
   )
   const sameId = String(info.copyrightId) === id
   if (purpose === 'download' || info.copyrightId != null) allowed(sameId)

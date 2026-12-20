@@ -13,6 +13,8 @@ export type Purpose = 'play' | 'download'
 export class NotAvailable extends Error {
   constructor(
     readonly detail:
+      | 'migu-member'
+      | 'migu-login'
       | 'video-address'
       | 'video-download'
       | 'audio-download'

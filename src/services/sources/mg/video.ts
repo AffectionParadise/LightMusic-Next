@@ -1,6 +1,12 @@
 import { miguCover, miguResource } from '../../catalogue/miguInfo'
 import { asRows, metadata, playlistPage, seconds, type Row } from '../../catalogue/catalogue'
-import { allowed, checkMediaPath, checkVideoAccess, type Purpose } from '../../media/mediaPolicy'
+import {
+  allowed,
+  checkMediaPath,
+  checkVideoAccess,
+  NotAvailable,
+  type Purpose
+} from '../../media/mediaPolicy'
 import { clean, credits, json, obj, remoteTrack, responseBytes, rowsOf } from '../../media/remote'
 import { playCount } from '../../../shared/playCount'
 import { deniesDownload } from '../../../shared/access'
@@ -107,13 +113,28 @@ export const miguChannel = {
 }
 
 // A rate format is an input to the official MV service, never the media URL.
-// SQ requires login. Only request the anonymous HQ/PQ renditions.
 export async function miguVideoUrl(video: Local, quality: number, purpose: Purpose, signal: AbortSignal) {
   const { t, item } = await detail(video, purpose, signal)
   const formats = rowsOf(t.rateFormats)
-  const row = (quality >= 720 ? ['HQ', 'PQ'] : ['PQ', 'HQ'])
-    .map((key) => formats.find((r) => r.formatType === key))
-    .find(Boolean)
+  const levels = quality >= 1080 ? ['SQ', 'HQ', 'PQ'] : quality >= 720 ? ['HQ', 'PQ'] : ['PQ']
+  for (const level of levels) {
+    const row = formats.find((r) => r.formatType === level)
+    if (!row) continue
+    signal.throwIfAborted()
+    const url = await requestRendition(t, row, purpose, signal)
+    if (!url) continue
+    if (!video.duration) video.duration = item.duration
+    if (video.remote) {
+      video.remote.duration = video.duration
+      for (const key of ['copyrightId', 'aspectRatio', 'albumThumbUrl', 'playCount', 'credits'])
+        if (item.remote?.[key] != null) video.remote[key] = item.remote[key]
+    }
+    return url
+  }
+  throw new NotAvailable('video-address')
+}
+
+async function requestRendition(t: Row, row: Row, purpose: Purpose, signal: AbortSignal) {
   allowed(
     row &&
       row.resourceType === 'D' &&
@@ -141,11 +162,27 @@ export async function miguVideoUrl(video: Local, quality: number, purpose: Purpo
   const reply = obj(json((await responseBytes(response)).toString('utf8')))
   videoAccess(reply, purpose)
   allowed(
+    (reply.mvContentId == null || reply.mvContentId === t.contentId) &&
+      (reply.mvCopyrightId == null || reply.mvCopyrightId === t.copyrightId)
+  )
+  // Only this rendition-specific login notice allows an independent request
+  // for the same video's public HQ/PQ. Never downgrade an access denial.
+  if (
+    row.formatType === 'SQ' &&
+    String(reply.code) === '000001' &&
+    /^您正在点播超清品质视频资源[，,]先登录/.test(clean(reply.info)) &&
+    !reply.playUrl &&
+    reply.order == null &&
+    reply.allowtimes == null &&
+    rowsOf(t.rateFormats).some((r) => r.formatType === 'HQ' || r.formatType === 'PQ')
+  )
+    return
+  if (String(reply.code) === '000001' && clean(reply.info).includes('登录'))
+    throw new NotAvailable('migu-login')
+  allowed(
     String(reply.code) === '000000' &&
       String(reply.order) === '0' &&
       String(reply.allowtimes) === '0' &&
-      (reply.mvContentId == null || reply.mvContentId === t.contentId) &&
-      (reply.mvCopyrightId == null || reply.mvCopyrightId === t.copyrightId) &&
       typeof reply.playUrl === 'string'
   )
   const url = URL.parse(reply.playUrl)
@@ -165,11 +202,5 @@ export async function miguVideoUrl(video: Local, quality: number, purpose: Purpo
   }
   allowed(url.protocol === 'https:' && !url.port)
   checkMediaPath(url)
-  if (!video.duration) video.duration = item.duration
-  if (video.remote) {
-    video.remote.duration = video.duration
-    for (const key of ['copyrightId', 'aspectRatio', 'albumThumbUrl', 'playCount', 'credits'])
-      if (item.remote?.[key] != null) video.remote[key] = item.remote[key]
-  }
   return url.href
 }
