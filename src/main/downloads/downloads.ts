@@ -1096,7 +1096,8 @@ export class Downloads {
             } catch (e) {
               const selected = upgrade?.used || track
               if (
-                job.checkpointBytes &&
+                control.signal.aborted &&
+                job.bytes > 0 &&
                 selected.source !== t.source &&
                 selected.source === job.actualSource &&
                 selected.remote
@@ -1197,12 +1198,21 @@ export class Downloads {
           if (
             !provider ||
             provider === t.source ||
-            !job.checkpointBytes ||
-            !this.lib.resumeDir ||
             !(job.matchOnly || prefs.downloadSwitch) ||
             !canMatchDownload(t)
           )
             return false
+          // If there was no safe validator (for example a weak ETag), the
+          // selected recording is still useful. Reopen it from byte zero.
+          if (!job.checkpointBytes || !this.lib.resumeDir) {
+            if (
+              paused?.source === provider &&
+              (job.matchOnly || sameRecording(reference, paused)) &&
+              rankSources(reference, [paused]).length > 0
+            )
+              return tryMatch(paused, [paused])
+            return false
+          }
           const saved = new TransferCheckpoint(this.lib.resumeDir, job.id)
           if (!(await saved.range()) || saved.matches(transferIdentity(t, prefs.downloadQuality, provider)))
             return false
@@ -1443,6 +1453,7 @@ export class Downloads {
         }
       })
       .finally(async () => {
+        if (job.state !== '已暂停') this.pausedMatches.delete(job)
         if (reserved) this.publishing.delete(reserved)
         if (ownTemp) await unlink(temp).catch(() => {})
         if (job.state === '已取消') {

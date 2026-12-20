@@ -133,49 +133,57 @@ it.each(['weak', 'dated', 'matched', 'different', 'denied', 'short', 'aborted'] 
     await chosen.response.body?.cancel()
   }
 )
-it('resumes the same alternate even after it disappears from search, with a fresh media decision', async () => {
-  lib.s.prefs.downloadQuality = 128000
-  const match = { ...lib.data.a, id: 'same-copy' }
-  lib.data.a.source = 'KG'
-  const lookup = vi.spyOn(online, 'alternativeBatches').mockImplementation(async function* () {
-    if (lookup.mock.calls.length === 1) yield [match]
-  })
-  let decisions = 0
-  const paths: string[] = []
-  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
-    const url = new URL(input)
-    if (url.pathname.endsWith('player/url/v1')) {
-      const address = 'https://cdn.music.126.net/' + ++decisions + '.mp3'
-      return Response.json({ data: [{ id: 13, code: 200, type: 'mp3', url: address }] })
-    }
-    const request = new Headers(init.headers)
-    paths.push([url.pathname, request.get('range'), request.get('if-range')].join('/'))
-    const headers = { 'content-type': 'audio/mpeg', etag: '"song"' }
-    if (request.has('range'))
-      return new Response('dio-Example', {
-        status: 206,
-        headers: { ...headers, 'content-range': 'bytes 6-16/17', 'content-length': '11' }
+it.each([true, false])(
+  'reopens the selected alternate after it disappears from search (strong validator %s)',
+  async (strong) => {
+    lib.s.prefs.downloadQuality = 128000
+    const match = { ...lib.data.a, id: 'same-copy' }
+    lib.data.a.source = 'KG'
+    const lookup = vi.spyOn(online, 'alternativeBatches').mockImplementation(async function* () {
+      if (lookup.mock.calls.length === 1) yield [match]
+    })
+    let decisions = 0
+    const paths: string[] = []
+    vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+      const url = new URL(input)
+      if (url.pathname.endsWith('player/url/v1')) {
+        const address = 'https://cdn.music.126.net/' + ++decisions + '.mp3'
+        return Response.json({ data: [{ id: 13, code: 200, type: 'mp3', url: address }] })
+      }
+      const request = new Headers(init.headers)
+      paths.push([url.pathname, request.get('range'), request.get('if-range')].join('/'))
+      const headers = { 'content-type': 'audio/mpeg', etag: strong ? '"song"' : 'W/"song"' }
+      if (!strong && decisions > 1)
+        return new Response('ID3-Audio-Example', { headers: { ...headers, 'content-length': '17' } })
+      if (request.has('range'))
+        return new Response('dio-Example', {
+          status: 206,
+          headers: { ...headers, 'content-range': 'bytes 6-16/17', 'content-length': '11' }
+        })
+      return new Response(new ReadableStream({ start: (c) => c.enqueue(Buffer.from('ID3-Au')) }), {
+        headers: { ...headers, 'content-length': '17' }
       })
-    return new Response(
-      new ReadableStream({ start: (c) => c.enqueue(Buffer.from('ID3-Au')) }),
-      { headers: { ...headers, 'content-length': '17' } }
-    )
-  })
-  try {
-    d.add('a', 'music', true)
-    await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(6), { timeout: 3000 })
-    await op('pause', ['a'])
-    await vi.waitFor(() => expect(d.running.size).toBe(0))
-    await op('resume', ['a'])
-    await vi.waitFor(() => expect(d.running.size).toBe(0))
-    expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'NC', resumedBytes: 6 })
-    expect(lookup).toHaveBeenCalledOnce()
-    expect(paths).toEqual(['/1.mp3//', '/2.mp3/bytes=6-/"song"'])
-    expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-Audio-Example')
-  } finally {
-    lookup.mockRestore()
+    })
+    try {
+      d.add('a', 'music', true)
+      await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(6), { timeout: 3000 })
+      await op('pause', ['a'])
+      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      await op('resume', ['a'])
+      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      expect(lib.s.jobs[0]).toMatchObject({
+        state: '已完成',
+        actualSource: 'NC',
+        resumedBytes: strong ? 6 : 0
+      })
+      expect(lookup).toHaveBeenCalledOnce()
+      expect(paths).toEqual(['/1.mp3//', strong ? '/2.mp3/bytes=6-/"song"' : '/2.mp3//'])
+      expect(readFileSync(lib.published.a, 'utf8')).toBe('ID3-Audio-Example')
+    } finally {
+      lookup.mockRestore()
+    }
   }
-})
+)
 it('distinguishes unsafe range responses without accepting weak validators', () => {
   expect(checkpointProblem(new Response(), 500)).toBe('noTag')
   expect(checkpointProblem(new Response(null, { headers: { etag: 'W/"weak"' } }), 500)).toBe('weakTag')

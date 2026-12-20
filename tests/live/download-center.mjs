@@ -162,7 +162,25 @@ try {
         const host = new URL(r.url || 'https://invalid.example').hostname
         if (host === '5sing.kugou.com') log.push('fs.page.' + r.status)
         if (host === 'mobileapi.5sing.kugou.com') log.push('fs.mobile.' + r.status)
-        if (host === 'service.5sing.kugou.com') log.push('fs.service.' + r.status)
+        if (host === 'service.5sing.kugou.com') {
+          log.push('fs.service.' + r.status)
+          if (new URL(r.url).pathname === '/song/getsongurl' && Number(r.headers.get('content-length')) < 65536) {
+            const reply = await r.clone().json().catch(() => null)
+            const data = reply?.data
+            if (data) {
+              const levels = ['lq', 'hq', 'sq'].filter((v) => data[v + 'url'] || data[v + 'url_backup'])
+              log.push('fs.levels.' + (levels.join('.') || 'none'))
+              if (data.canDownload === true || Number(data.canDownload) === 1) log.push('fs.granted')
+            }
+          }
+        }
+        if (host.endsWith('.douyinvod.com')) {
+          const type = (r.headers.get('content-type') || '').split(';')[0].toLowerCase()
+          const kind = /^(?:video|audio|application|text)\/[a-z0-9.-]{1,24}$/.test(type)
+            ? type.replace('/', '_')
+            : 'unknown'
+          log.push('qs.' + r.status + '.' + kind)
+        }
         if (args[1]?.headers?.Range && r.status === 200) log.push('range.ignored')
         if (/^(audio|video)\//i.test(r.headers.get('content-type') || '')) {
           const h = r.headers
@@ -386,6 +404,10 @@ try {
     const [term, preferred] = custom ? [custom, artist] : specs[src]
     const row = { src, term, videoProbe: videos.includes(route) || undefined }
     rows.push(row)
+    if (src === 'DB' || src === 'DT') {
+      row.scope = 'catalogue'
+      row.count = 0
+    }
     try {
       await diagnostics()
       const pin = fixed && pinned.get((row.videoProbe ? 'v' : '') + src)
@@ -413,10 +435,7 @@ try {
         if (!items.some((t) => t.id?.endsWith(sample))) throw Error('sample unavailable')
       }
       row.count = items.length - Number(row.selection === 'saved')
-      if (src === 'DB' || src === 'DT') {
-        row.scope = 'catalogue'
-        continue
-      }
+      if (row.scope === 'catalogue') continue
       const video = src === 'HK' || src === 'YY' || term === 'mvTop' || term === 'mv'
       const rank = (t) =>
         Number(src === 'QI' && term === '晚风' && t.id.endsWith('0325e689c0ab')) * 200 +
