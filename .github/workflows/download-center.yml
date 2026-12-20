@@ -19,6 +19,7 @@ jobs:
       linux: ${{ steps.outcome.outputs.linux }}
     env:
       LIGHTMUSIC_TEST_WINDOWS: hidden
+      LIGHTMUSIC_TEST_UPGRADE_RESUME: '1'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -83,4 +84,4 @@ jobs:
           - "Linux ${{ needs.desktop.outputs.linux }}"
     runs-on: ubuntu-latest
     steps:
-      - run: echo "D download, R resume, S switch, X resumed switch, U upgrade, T metadata, L lyrics. v video, C catalogue, 0 no result, N network, ! capped, dash unavailable. See individual steps for detail."
+      - run: echo "D download, R resume, S switch, X resumed switch, U upgrade, Y resumed upgrade, T metadata, L lyrics. v video, C catalogue, 0 no result, N network, ! capped, dash unavailable. See individual steps for detail."

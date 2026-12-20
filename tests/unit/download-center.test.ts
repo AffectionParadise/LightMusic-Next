@@ -343,6 +343,69 @@ it.each([
     expect(drained).toHaveBeenCalledTimes(1)
   }
 )
+it('resumes a higher tier selected automatically without sending its validator to the original source', async () => {
+  const track = lib.data.a
+  const replacement = { ...track, source: 'KW', id: 'KW_44', remote: { id: '44' } }
+  d = new Downloads(
+    lib,
+    () => {},
+    () => ({ duration: 4, replacement })
+  )
+  Object.assign(lib.s.prefs, { downloadQuality: 320000, downloadSwitch: true })
+  const content = Buffer.alloc(160000)
+  content.write('ID3')
+  const requests: string[] = []
+  vi.stubGlobal('fetch', async (input: URL | string, init: RequestInit) => {
+    const url = new URL(input)
+    if (url.pathname.includes('player/url'))
+      return Response.json({
+        data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/original.mp3' }]
+      })
+    if (url.hostname === 'mobi.kuwo.cn')
+      return Response.json({ data: { url: 'https://file.kuwo.cn/candidate.mp3', duration: 4 } })
+    const h = new Headers(init.headers)
+    requests.push(url.pathname + ' ' + (h.get('if-range') || 'full'))
+    const headers = { 'content-type': 'audio/mpeg' }
+    if (url.hostname === 'cdn.music.126.net')
+      return new Response('ID3', { headers: { ...headers, 'content-length': '64000' } })
+    if (url.hostname !== 'file.kuwo.cn') throw Error('unexpected')
+    if (h.get('range') === 'bytes=4096-')
+      return new Response(content.subarray(4096), {
+        status: 206,
+        headers: {
+          ...headers,
+          etag: '"other"',
+          'content-length': '155904',
+          'content-range': 'bytes 4096-159999/160000'
+        }
+      })
+    return new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(content.subarray(0, 4096))
+        }
+      }),
+      { headers: { ...headers, etag: '"other"', 'content-length': '160000' } }
+    )
+  })
+  d.add('a')
+  await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(4096), { timeout: 3200 })
+  await op('pause', ['a'])
+  await vi.waitFor(() => expect(d.running.size).toBe(0))
+  expect(lib.s.jobs[0].checkpointBytes).toBe(4096)
+  await op('resume', ['a'])
+  await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+  expect(requests).toEqual(['/original.mp3 full', '/candidate.mp3 full', '/candidate.mp3 "other"'])
+  expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'KW', resumedBytes: 4096 })
+  expect(readFileSync(lib.published.a)).toEqual(content)
+})
+it('recovers Hi-Res from FLAC stream info even when a range omitted the header', () => {
+  const job = { ...make('a'), actualQuality: 'FLAC · ≈2220 kbps', sampleRate: 96000, bitDepth: 24 }
+  applyMeasuredRate(job)
+  applyMeasuredRate(job)
+  expect(job.actualQuality).toBe('FLAC · Hi-Res · ≈2220 kbps')
+  expect(betterQuality('FLAC', job.actualQuality)).toBe(true)
+})
 it('wakes for a scheduled job and keeps the previous file on a non-improving upgrade', async () => {
   const first = await media()
   first.actualQuality = 'FLAC · 880 kbps'

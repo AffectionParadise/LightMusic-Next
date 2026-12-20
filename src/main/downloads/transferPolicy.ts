@@ -3,7 +3,7 @@ import { statfs } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { createHash } from 'node:crypto'
 import type { Job } from '../../shared/model'
-import { audioLevels, deliveredLevel } from '../../shared/quality'
+import { audioLevels, deliveredLevel, isHiRes } from '../../shared/quality'
 
 // One budget per player, not per connection. Check settings and cancellation
 // while waiting, and count intentional waiting separately from network stalls.
@@ -48,6 +48,15 @@ export async function checksum(path: string, signal?: AbortSignal) {
 export function applyMeasuredRate(j: Job) {
   const label = j.actualQuality || j.format?.toUpperCase()
   const rate = Math.round((j.bitrate || 0) / 1000)
+  // A nonzero 206 contains no STREAMINFO. Recover the tier from the
+  // complete FLAC before comparing an upgrade with the existing copy.
+  if (
+    label &&
+    /^FLAC\b/i.test(label) &&
+    deliveredLevel(label) === 999000 &&
+    isHiRes(j.bitDepth || 0, j.sampleRate || 0)
+  )
+    j.actualQuality = label.replace(/^FLAC/i, 'FLAC · Hi-Res')
   if (
     label &&
     !deliveredLevel(label) &&

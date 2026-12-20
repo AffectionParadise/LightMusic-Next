@@ -49,6 +49,9 @@ export class TransferCheckpoint {
   async clear() {
     await Promise.all([erase(this.meta), erase(this.file)])
   }
+  matches(source: string) {
+    return this.checked?.source === source
+  }
   get ifRange() {
     return this.checked?.tag
   }

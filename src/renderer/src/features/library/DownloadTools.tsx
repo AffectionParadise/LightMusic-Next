@@ -268,14 +268,14 @@ export function DownloadDetails(props: ToolsProps) {
   const restart =
     j.restartReason &&
     {
-      noTag: tr('服务器未提供 ETag', 'No server ETag'),
+      noTag: tr('缺少可靠的文件版本信息', 'No reliable file version'),
       weakTag: tr('无法验证文件版本', 'No strong ETag'),
       encoded: tr('响应已压缩', 'Encoded response'),
       size: tr('文件总大小未知', 'Unknown size'),
       invalid: tr('文件版本或断点已变化', 'File or checkpoint changed'),
       range: tr('服务器未返回请求的区间', 'Server did not return the requested range'),
       save: tr('断点未能写入', 'Checkpoint write failed'),
-      segments: tr('分段视频', 'Segmented video'),
+      segments: tr('暂无可复用的完整分片', 'No reusable complete segments'),
       alternate: tr('使用了替代版本', 'Alternate rendition')
     }[j.restartReason]
   const op = (operation: CenterOp) => send({ type: 'downloadCenter', operation, jobIds: [j.id] })

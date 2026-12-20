@@ -143,6 +143,12 @@ async function companions(
   }
 }
 
+function transferIdentity(recording: Local, quality: Prefs['downloadQuality'] | number, source?: string) {
+  return createHash('sha256')
+    .update(JSON.stringify([recording.id, recording.source, quality, source]))
+    .digest('hex')
+}
+
 // The entire transfer belongs to a single recording. A 200 response by itself
 // cannot commit a source switch. Each attempt has an independent idle deadline.
 async function transfer(
@@ -159,6 +165,7 @@ async function transfer(
 ) {
   control.throwIfAborted()
   const pending = job.checkpointBytes
+  const previousSource = job.actualSource
   if (recording.video && recording.source === 'QI') {
     job.restartReason = 'segments'
     job.actualSource = recording.source
@@ -192,10 +199,7 @@ async function transfer(
   const signal = AbortSignal.any([control, stalled.signal])
   try {
     const quality = recording.video ? prefs.mvDownloadQuality : prefs.downloadQuality
-    const identity = (source?: string) =>
-      createHash('sha256')
-        .update(JSON.stringify([recording.id, recording.source, quality, source]))
-        .digest('hex')
+    const identity = (source?: string) => transferIdentity(recording, quality, source)
     const request = (range: string | null) =>
       stream(
         recording,
@@ -207,7 +211,9 @@ async function transfer(
         prefs.javaResolvers,
         range ? checkpoint?.ifRange : undefined
       )
-    const range = (await checkpoint?.range()) ?? null
+    const saved = await checkpoint?.range()
+    // Never send a validator belonging to a different song or provider.
+    const range = saved && checkpoint?.matches(identity(previousSource || recording.source)) ? saved : null
     let r = await request(range).catch((error) => {
       if (range && error instanceof Error && /^(incomplete|HTTP 416)$/.test(error.message))
         return request(null)
@@ -227,10 +233,7 @@ async function transfer(
     // ranges, or switch a playable original on the strength of a catalogue flag.
     if (!prefixBytes && upgrade) {
       r = await improveDownload(r, upgrade, prefs, signal, restartTimer)
-      if (upgrade.used) {
-        recording = upgrade.used
-        checkpoint = undefined
-      }
+      if (upgrade.used) recording = upgrade.used
     }
     job.actualSource = deliveredSource(recording, r)
     if (job.actualSource && job.actualSource !== job.originalSource)
@@ -1051,14 +1054,10 @@ export class Downloads {
             this.bandwidth,
             // The recording ID, provider, chosen quality and delivered provider
             // are checked again before a matched recording can reuse its prefix.
-            (track === t || job.matchOnly) && this.lib.resumeDir
-              ? new TransferCheckpoint(this.lib.resumeDir, job.id)
-              : undefined,
+            this.lib.resumeDir ? new TransferCheckpoint(this.lib.resumeDir, job.id) : undefined,
             upgrade
           )
           if (upgrade?.used) track = upgrade.used
-          if (track !== t && this.lib.resumeDir)
-            await new TransferCheckpoint(this.lib.resumeDir, job.id).clear()
           recording = track
         }
         const attempt = async (track: Local, upgrade?: DownloadUpgrade) => {
@@ -1142,9 +1141,38 @@ export class Downloads {
           control.signal.throwIfAborted()
           return false
         }
+        // A paused automatic upgrade may have come from a completely
+        // different provider. Rediscover the authorized recording before
+        // looking for a new best candidate, even after a process restart.
+        const resumeMatch = async () => {
+          const provider = job.actualSource
+          if (
+            !provider ||
+            provider === t.source ||
+            !job.checkpointBytes ||
+            !this.lib.resumeDir ||
+            !(job.matchOnly || prefs.downloadSwitch) ||
+            !canMatchDownload(t)
+          )
+            return false
+          const saved = new TransferCheckpoint(this.lib.resumeDir, job.id)
+          if (!(await saved.range()) || saved.matches(transferIdentity(t, prefs.downloadQuality, provider)))
+            return false
+          const accepts = (candidate: Local) =>
+            candidate.source === provider &&
+            saved.matches(transferIdentity(candidate, prefs.downloadQuality, provider)) &&
+            (job.matchOnly || sameRecording(reference, candidate))
+          if (eligible && accepts(eligible)) return tryMatch(eligible, [eligible])
+          for await (const batch of alternativeBatches(reference, control.signal, 'download')) {
+            const candidate = batch.find(accepts)
+            if (candidate) return tryMatch(candidate, [candidate])
+          }
+          return false
+        }
+        const resumedMatch = await resumeMatch()
         if (job.matchOnly) {
-          if (!(await match())) throw Error('no matching download')
-        } else {
+          if (!resumedMatch && !(await match())) throw Error('no matching download')
+        } else if (!resumedMatch) {
           const upgrade: DownloadUpgrade | undefined =
             prefs.downloadSwitch && canMatchDownload(t)
               ? {
@@ -1171,7 +1199,11 @@ export class Downloads {
             if (!(await match(unavailable || !!job.upgradeOf))) throw error
           }
         }
-        if (!recording.video && !deliveredLevel(job.actualQuality)) await readFormat(job, temp)
+        if (
+          !recording.video &&
+          (!deliveredLevel(job.actualQuality) || (job.resumedBytes && ext === '.flac'))
+        )
+          await readFormat(job, temp)
         if (missedPlayback(job.actualQuality, prefs.downloadQuality, context?.quality))
           job.higherPlaybackQuality = context?.quality
       }

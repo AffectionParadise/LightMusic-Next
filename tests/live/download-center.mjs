@@ -275,7 +275,10 @@ try {
     await diagnostics()
     const before = await state()
     const prior = before.find((j) => j.id === t.id)
-    const pause = mode === 'direct' || mode === 'switch'
+    const pause =
+      mode === 'direct' ||
+      mode === 'switch' ||
+      (mode === 'upgrade' && process.env.LIGHTMUSIC_TEST_UPGRADE_RESUME === '1')
     await settings({ downloadLimit: pause ? 384 : 0 })
     if (mode === 'upgrade') await manage('upgrade', base.id)
     else
