@@ -146,6 +146,7 @@ const files = [
   'docs/reports/kugou-api-audit.md',
   'docs/reports/kugou-api-verification.md',
   'docs/reports/kugou-full-verification.md',
+  'docs/reports/kugou-scores.md',
   'docs/reports/qq-api-audit.md',
   'docs/reports/migu-api-audit.md',
   'docs/reports/migu-api-verification.md',
