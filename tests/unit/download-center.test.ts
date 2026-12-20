@@ -237,8 +237,8 @@ it('restores only complete segments of the same validated playlist and detects d
   writeFileSync(join(lib.resumeDir, partial), Buffer.alloc(data.length, 0))
   expect(await next().nextSegment('version-A', 5)).toBe(0)
 })
-it.each(['verified', 'backup', 'new-identity', 'changed-bytes', 'weak-tag'])(
-  'matches fresh KuGou file checksums before reusing an untagged response (%s)',
+it.each(['verified', 'backup', 'other-mirror', 'new-identity', 'changed-bytes', 'weak-tag'])(
+  'matches fresh KuGou file checksums across media mirrors (%s)',
   async (variant) => {
     const content = Buffer.alloc(64000, 8)
     content.write('ID3')
@@ -285,6 +285,7 @@ it.each(['verified', 'backup', 'new-identity', 'changed-bytes', 'weak-tag'])(
             headers: {
               ...type,
               'content-length': '64000',
+              ...(variant === 'other-mirror' || variant === 'changed-bytes' ? { etag: '"first"' } : {}),
               ...(variant === 'weak-tag' ? { etag: 'W/"weak"' } : {})
             }
           }
@@ -295,23 +296,25 @@ it.each(['verified', 'backup', 'new-identity', 'changed-bytes', 'weak-tag'])(
         if (variant === 'changed-bytes') tail[0]++
         return new Response(tail, {
           status: 206,
-          headers: { ...type, 'content-range': 'bytes 4096-63999/64000', 'content-length': '59904' }
+          headers: {
+            ...type,
+            ...(variant === 'other-mirror' || variant === 'changed-bytes' ? { etag: '"second"' } : {}),
+            'content-range': 'bytes 4096-63999/64000',
+            'content-length': '59904'
+          }
         })
       }
       return new Response(content, { headers: { ...type, 'content-length': '64000' } })
     })
     d.add('a')
     await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+    const reusable = ['verified', 'backup', 'other-mirror'].includes(variant)
     expect(ranges).toEqual(
-      variant === 'weak-tag'
-        ? [null, null]
-        : ['verified', 'backup'].includes(variant)
-          ? [null, 'bytes=4096-']
-          : [null, 'bytes=4096-', null]
+      variant === 'weak-tag' ? [null, null] : reusable ? [null, 'bytes=4096-'] : [null, 'bytes=4096-', null]
     )
     expect(lib.s.jobs[0]).toMatchObject({
       state: '已完成',
-      resumedBytes: ['verified', 'backup'].includes(variant) ? 4096 : 0
+      resumedBytes: reusable ? 4096 : 0
     })
     expect(readFileSync(lib.published.a)).toEqual(content)
     if (variant !== 'weak-tag') expect(readdirSync(lib.resumeDir)).toEqual([])

@@ -22,15 +22,20 @@ function httpDate(value: unknown): value is string {
 // detects changed bytes only. Authentication and permissions still come
 // from a fresh HTTPS resolution. The local prefix always uses SHA-256.
 const fileTag = (tag: string) => /^file:[0-9a-f]{32}$/.test(tag)
-function validator(r: Response) {
+function validator(r: Response, httpOnly = false) {
   const tag = r.headers.get('etag')
-  if (tag !== null) return strongTag(tag) ? tag : undefined
+  if (tag !== null && !strongTag(tag)) return
+  // An ETag belongs to one resource. A new URL for the same rendition
+  // can point at a different mirror. Prefer the provider's file identity
+  // when available and verify every byte before accepting a resumed file.
+  // Older checkpoints still require their exact original HTTP validator.
+  const digest = renditionChecksums.get(r)
+  if (!httpOnly && digest && fileTag('file:' + digest)) return 'file:' + digest
+  if (tag !== null) return tag
   const modified = r.headers.get('last-modified')
   const date = r.headers.get('date')
   if (httpDate(modified) && httpDate(date) && Date.parse(date) - Date.parse(modified) >= 60000)
     return modified
-  const digest = renditionChecksums.get(r)
-  if (digest && fileTag('file:' + digest)) return 'file:' + digest
 }
 export function checkpointProblem(r: Response, size: number) {
   if (!Number.isSafeInteger(size) || size <= 0) return 'size'
@@ -124,7 +129,7 @@ export class TransferCheckpoint {
       (fileTag(c.tag)
         ? (!response.headers.has('etag') || strongTag(response.headers.get('etag'))) &&
           'file:' + renditionChecksums.get(response) === c.tag
-        : validator(response) === c.tag) &&
+        : validator(response, true) === c.tag) &&
       !response.headers.has('content-encoding') &&
       validMediaRange(response, 'bytes=' + c.bytes + '-') &&
       response.headers.get('content-range')?.endsWith('/' + c.size) === true
