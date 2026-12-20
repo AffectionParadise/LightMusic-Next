@@ -43,7 +43,7 @@ const videos = [
   'QQ=mv',
   'KW=mv',
   'QI=mvTop',
-  'FS=mv',
+  'FS=mvTop',
   'BI=mvTop',
   'FA=mvTop',
   'LZ=mvTop'
@@ -107,7 +107,7 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: home, LIGHTMUSIC_TEST_WINDOWS:
 delete env.ELECTRON_RUN_AS_NODE
 let app
 try {
-  app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
+  app = await electron.launch({ args: [resolve(process.env.LIGHTMUSIC_TEST_APP || '.'), '--mute-audio'], env })
   const w = await app.firstWindow()
   await w.waitForSelector('main')
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
@@ -299,6 +299,7 @@ try {
       }
       const video = src === 'HK' || src === 'YY' || term === 'mvTop' || term === 'mv'
       const rank = (t) =>
+        Number(src === 'QI' && term === '晚风' && t.id.endsWith('0325e689c0ab')) * 200 +
         Number(!!preferred && t.artist?.toLowerCase().includes(preferred.toLowerCase())) * 100 +
         Number(t.title === term) * 10 +
         Number(!!t.album) * 3 +

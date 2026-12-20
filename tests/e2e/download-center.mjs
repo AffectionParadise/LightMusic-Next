@@ -153,12 +153,42 @@ try {
   assert.equal(await w.locator('.job input:checked').count(), 0)
   await click('紧凑列表')
   await w.locator('.download-center[data-compact=true]').waitFor()
-  await w.locator('.dl-open').first().click()
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  const title = w.locator('.dl-open').first()
+  const card = w.locator('.dl-detail')
+  const spacing = async (gap) => {
+    await w.waitForFunction(() => {
+      const reveal = document.querySelector('.dl-detail-reveal:not([inert])')
+      return reveal && !reveal.getAnimations().length
+    })
+    const layout = await title.evaluate((button) => {
+      const row = button.closest('.job')
+      const detail = document.getElementById(button.getAttribute('aria-controls'))
+      const next = row.closest('.dl-slot').nextElementSibling.querySelector('.job')
+      const box = detail.getBoundingClientRect()
+      return [
+        Math.round(box.top - row.getBoundingClientRect().bottom),
+        Math.round(next.getBoundingClientRect().top - box.bottom)
+      ]
+    })
+    assert.deepEqual(layout, [gap, gap])
+  }
+  await title.click()
   await w.locator('.dl-detail').getByText('计划开始').waitFor()
   await w.locator('.dl-detail-actions').getByRole('button', { name: '取消下载' }).waitFor()
+  await spacing(10)
   await shot('downloads-details')
-  await w.locator('.dl-open').first().click()
+  await title.press('Space')
+  await card.waitFor({ state: 'detached' })
+  assert.ok(await title.evaluate((el) => el === document.activeElement))
   await click('舒适列表')
+  await w.locator('.download-center[data-compact=false]').waitFor()
+  await title.press('Enter')
+  await spacing(12)
+  await shot('downloads-details-comfortable')
+  await title.click()
+  await card.waitFor({ state: 'detached' })
+  console.log('PASS compact and comfortable download details, spacing, keyboard focus and close')
   await w.locator('.dl-more').nth(1).click()
   await w.getByRole('menuitem', { name: '移到队首' }).click()
   await w.waitForFunction(() => document.querySelector('.dl-open strong')?.textContent === '海岸线 II')

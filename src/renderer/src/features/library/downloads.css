@@ -61,6 +61,7 @@
 }
 .download-center .jobs {
   scroll-padding-top: 44px;
+  overflow-anchor: none;
 }
 .dl-labels {
   transition:
@@ -136,9 +137,9 @@
 .dl-slot {
   --job-height: 72px;
   --detail-gap: 12px;
-  position: absolute;
-  inset: 0 0 auto;
-  padding-top: 4px;
+  --row-gap: 4px;
+  display: flow-root;
+  padding-top: var(--row-gap);
 }
 .job.dl-grid {
   padding-block: 0;
@@ -686,7 +687,7 @@
   padding: 12px 15px;
   background: var(--hover);
   border-radius: 12px;
-  margin: var(--detail-gap) 8px calc(var(--detail-gap) - 4px) 42px;
+  margin: var(--detail-gap) 8px calc(var(--detail-gap) - var(--row-gap)) 42px;
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: 12px;
 }

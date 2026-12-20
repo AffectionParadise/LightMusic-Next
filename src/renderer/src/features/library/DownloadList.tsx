@@ -711,6 +711,8 @@ export function DownloadList({ s, en, send }: Props) {
     overscan: 6,
     getItemKey: (i) => visible[i].id + (compact ? '-compact' : '')
   })
+  // Offset the visible range once. Its rows stay in flow while a detail card changes height.
+  const virtualItems = rows.getVirtualItems()
   const selected = jobs.filter((j) => selection.has(j.id))
   const target = menu ? jobs.find((j) => j.id === menu.id) : undefined
   const inSelection = !!target && selection.has(target.id)
@@ -993,8 +995,8 @@ export function DownloadList({ s, en, send }: Props) {
           </ActionSwitch>
         </div>
         {jobs.length ? (
-          <div role="list" style={{ height: rows.getTotalSize(), position: 'relative' }}>
-            {rows.getVirtualItems().map((item) => {
+          <div role="list" style={{ height: rows.getTotalSize(), paddingTop: virtualItems[0]?.start }}>
+            {virtualItems.map((item) => {
               const j = visible[item.index]
               const batch =
                 scope === 'all' && !order && j.batchId ? group(j) + '/' + j.batchId : j.batchId || ''
@@ -1040,7 +1042,6 @@ export function DownloadList({ s, en, send }: Props) {
                     drag.current = ''
                   }}
                   key={item.key}
-                  style={{ transform: 'translateY(' + item.start + 'px)' }}
                 >
                   {section && (
                     <div className="dl-section" data-state={group(j)}>
