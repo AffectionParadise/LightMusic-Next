@@ -1,4 +1,5 @@
 import type { Job } from './model'
+import { sourceManifest } from './sources'
 import type { AudioLevel } from './quality'
 
 export type DownloadInfo = {
@@ -10,6 +11,8 @@ export type DownloadInfo = {
   /** Bytes actually restored from a verified HTTP range, zero if the transfer restarted. */
   resumedBytes?: number
   checkpointBytes?: number
+  restartReason?:
+    'noTag' | 'weakTag' | 'encoded' | 'size' | 'invalid' | 'range' | 'save' | 'segments' | 'alternate'
   requested?: AudioLevel | number
   originalSource?: string
   artist?: string
@@ -116,6 +119,7 @@ export function canManage(j: Job, k: CenterOp | 'cancel'): boolean {
     case 'repairCover':
     case 'saveCover':
     case 'repairLyrics':
+      return music && sourceManifest(j.originalSource || j.actualSource)?.lyrics !== false
     case 'upgrade':
       return music
     case 'redownload':

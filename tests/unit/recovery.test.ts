@@ -3,7 +3,15 @@ import { deflateSync } from 'node:zlib'
 import { picture } from '../../src/shared/appearance'
 import { readLyrics } from '../../src/services/lyrics/localLyrics'
 import { join } from 'node:path'
-import { renameSync, mkdtempSync, realpathSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
+import {
+  renameSync,
+  mkdtempSync,
+  realpathSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  existsSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { Order, entries } from '../../src/core/queue'
 import { Failures } from '../../src/core/failures'
@@ -164,36 +172,53 @@ it('keeps each independent lyric file in its own format and honors the auxiliary
   expect(existsSync(join(dir, file + ' (1).yrc'))).toBe(true)
   expect(readdirSync(dir).filter((name) => name.startsWith(file + ' (1).'))).toEqual([file + ' (1).yrc'])
 })
-it.each(['music', 'lyrics'] as const)('removes all %s lyric tracks after a rename and restart', async (kind) => {
-  mode = 'multi'
-  lib.s.prefs.lyricLrcCopy = true
-  const original = join(dir, file + (kind === 'music' ? '.mp3' : '.yrc'))
-  writeFileSync(original, 'unchanged')
-  d.add('x', kind)
-  await done()
-  lib.save()
-  const restored = new Library(dir)
-  const queue = new Downloads(restored, () => {})
-  const base = join(dir, file + ' (1).')
-  const suffixes = ['yrc', 'trans.lrc', 'roma.yrc', 'lrc']
-  if (kind === 'music') suffixes.unshift('mp3')
-  const paths = suffixes.map((suffix) => base + suffix)
-  const job = restored.s.jobs[0]
-  expect(job.lyricFiles?.map((f) => f.suffix)).toEqual(suffixes.slice(1))
-  const reviewed: string[] = []
-  connectDecisions(({ token, decision }) => {
-    for (const item of decision?.lyrics || []) reviewed.push(item.path)
-    answerDecision(token, decision?.lyrics?.length ? 'trashLyrics' : 'cancel')
-  })
-  vi.mocked(shell.trashItem).mockImplementation(async (path) => renameSync(path, path + '.recycled'))
-  await queue.remove([job])
-  expect(reviewed).toEqual(paths.slice(1))
-  expect(vi.mocked(shell.trashItem).mock.calls.flat()).toEqual(paths)
-  expect(paths.every((p) => !existsSync(p) && existsSync(p + '.recycled'))).toBe(true)
-  expect(readFileSync(original, 'utf8')).toBe('unchanged')
-  expect(restored.s.jobs).toEqual([])
-})
+it.each(['music', 'lyrics'] as const)(
+  'removes all %s lyric tracks after a rename and restart',
+  async (kind) => {
+    mode = 'multi'
+    lib.s.prefs.lyricLrcCopy = true
+    const original = join(dir, file + (kind === 'music' ? '.mp3' : '.yrc'))
+    writeFileSync(original, 'unchanged')
+    d.add('x', kind)
+    await done()
+    lib.save()
+    const restored = new Library(dir)
+    const queue = new Downloads(restored, () => {})
+    const base = join(dir, file + ' (1).')
+    const suffixes = ['yrc', 'trans.lrc', 'roma.yrc', 'lrc']
+    if (kind === 'music') suffixes.unshift('mp3')
+    const paths = suffixes.map((suffix) => base + suffix)
+    const job = restored.s.jobs[0]
+    expect(job.lyricFiles?.map((f) => f.suffix)).toEqual(suffixes.slice(1))
+    const reviewed: string[] = []
+    connectDecisions(({ token, decision }) => {
+      for (const item of decision?.lyrics || []) reviewed.push(item.path)
+      answerDecision(token, decision?.lyrics?.length ? 'trashLyrics' : 'cancel')
+    })
+    vi.mocked(shell.trashItem).mockImplementation(async (path) => renameSync(path, path + '.recycled'))
+    await queue.remove([job])
+    expect(reviewed).toEqual(paths.slice(1))
+    expect(vi.mocked(shell.trashItem).mock.calls.flat()).toEqual(paths)
+    expect(paths.every((p) => !existsSync(p) && existsSync(p + '.recycled'))).toBe(true)
+    expect(readFileSync(original, 'utf8')).toBe('unchanged')
+    expect(restored.s.jobs).toEqual([])
+  }
+)
 
+it('gives different audio formats separate lyrics when keeping both copies', async () => {
+  mode = 'multi'
+  lib.s.prefs.duplicate = 'rename'
+  const original = join(dir, file)
+  writeFileSync(original + '.flac', 'audio')
+  writeFileSync(original + '.yrc', 'original')
+  d.add('x')
+  await done()
+  const job = lib.s.jobs[0]
+  expect(job.fileName).toBe(file + ' (1).mp3')
+  expect(job.lyricFiles?.map((f) => f.suffix)).toContain('yrc')
+  expect(readFileSync(original + '.yrc', 'utf8')).toBe('original')
+  expect(existsSync(original + ' (1).yrc')).toBe(true)
+})
 it('protects pre-existing translations and edited lyrics even if byte counts match', async () => {
   mode = 'multi'
   lib.s.prefs.lyricLrcCopy = true
@@ -204,7 +229,8 @@ it('protects pre-existing translations and edited lyrics even if byte counts mat
   writeFileSync(base + '.roma.yrc', '[1000,300](1000,300,0)wind')
   writeFileSync(base + '.jpg', 'cover')
   connectDecisions(({ token, decision }) =>
-    answerDecision(token, decision?.lyrics?.length ? 'trashLyrics' : 'cancel'))
+    answerDecision(token, decision?.lyrics?.length ? 'trashLyrics' : 'cancel')
+  )
   await d.remove(lib.s.jobs)
   expect(vi.mocked(shell.trashItem).mock.calls.flat()).toEqual(
     ['.mp3', '.yrc', '.lrc'].map((ext) => base + ext)
@@ -1181,48 +1207,66 @@ it('does not revive a cleared record when the dialog resolves later', async () =
   expect(lib.s.jobs).toEqual([])
 })
 
-it.each(['better','lower','disabled','interrupted','denied'] as const)(
+it.each(['better', 'lower', 'disabled', 'interrupted', 'denied'] as const)(
   'rechecks the playing exact version for download quality only when opted in (%s)',
-  async variant => {
+  async (variant) => {
     const track = lib.data.x
-    track.album='Album'
-    const replacement={...track,source:'KW',id:'KW_44',remote:{id:'44',download:1}}
-    const manager=new Downloads(lib,()=>{},()=>({duration:4,replacement}))
-    Object.assign(lib.s.prefs,{javaResolvers:false,downloadLyrics:false,downloadQuality:999000,downloadSwitch:variant!=='disabled'})
-    const original=Buffer.alloc(96000)
+    track.album = 'Album'
+    const replacement = { ...track, source: 'KW', id: 'KW_44', remote: { id: '44', download: 1 } }
+    const manager = new Downloads(
+      lib,
+      () => {},
+      () => ({ duration: 4, replacement })
+    )
+    Object.assign(lib.s.prefs, {
+      javaResolvers: false,
+      downloadLyrics: false,
+      downloadQuality: 999000,
+      downloadSwitch: variant !== 'disabled'
+    })
+    const original = Buffer.alloc(96000)
     original.write('ID3')
-    const alternate=Buffer.alloc(variant==='lower'?64000:160000)
+    const alternate = Buffer.alloc(variant === 'lower' ? 64000 : 160000)
     alternate.write('ID3')
-    const calls:string[]=[]
+    const calls: string[] = []
     let searches = 0
-    vi.stubGlobal('fetch',async (url:string|URL)=>{
-      const u=new URL(url)
-      if(u.pathname.includes('player/url'))return Response.json({data:[{code:200,type:'mp3',url:'https://cdn.music.126.net/original.mp3'}]})
-      if(u.hostname==='mobi.kuwo.cn'){
-        if(variant==='denied')return new Response(null,{status:403})
-        return Response.json({data:{url:'https://file.kuwo.cn/alternate.mp3',duration:4}})
+    vi.stubGlobal('fetch', async (url: string | URL) => {
+      const u = new URL(url)
+      if (u.pathname.includes('player/url'))
+        return Response.json({
+          data: [{ code: 200, type: 'mp3', url: 'https://cdn.music.126.net/original.mp3' }]
+        })
+      if (u.hostname === 'mobi.kuwo.cn') {
+        if (variant === 'denied') return new Response(null, { status: 403 })
+        return Response.json({ data: { url: 'https://file.kuwo.cn/alternate.mp3', duration: 4 } })
       }
-      const other=u.hostname==='file.kuwo.cn'
+      const other = u.hostname === 'file.kuwo.cn'
       if (!other && u.hostname !== 'cdn.music.126.net') {
         searches++
         return new Response(null, { status: 503 })
       }
-      const data=other?alternate:original
+      const data = other ? alternate : original
       calls.push(u.pathname)
-      const body=other&&variant==='interrupted'?data.subarray(0,8192):data
-      return new Response(body,{headers:{'content-type':'audio/mpeg','content-length':String(data.length)}})
+      const body = other && variant === 'interrupted' ? data.subarray(0, 8192) : data
+      return new Response(body, {
+        headers: { 'content-type': 'audio/mpeg', 'content-length': String(data.length) }
+      })
     })
     manager.add('x')
-    await vi.waitFor(()=>expect(manager.running.size).toBe(0))
+    await vi.waitFor(() => expect(manager.running.size).toBe(0))
     expect(calls[0]).toBe('/original.mp3')
-    if(variant==='disabled'||variant==='denied')expect(calls).toEqual(['/original.mp3'])
+    if (variant === 'disabled' || variant === 'denied') expect(calls).toEqual(['/original.mp3'])
     else expect(calls[1]).toBe('/alternate.mp3')
     if (variant === 'disabled') expect(searches).toBe(0)
     else expect(searches).toBeGreaterThan(0)
-    const improved=variant==='better'
-    expect(lib.s.jobs[0]).toMatchObject({state:'已完成',actualSource:improved?'KW':'NC',actualQuality:improved?'MP3 · ≈320 kbps':'MP3 · ≈192 kbps'})
-    expect(readFileSync(lib.published.x).equals(improved?alternate:original)).toBe(true)
-    expect(readdirSync(dir).some(file=>file.endsWith('.part'))).toBe(false)
+    const improved = variant === 'better'
+    expect(lib.s.jobs[0]).toMatchObject({
+      state: '已完成',
+      actualSource: improved ? 'KW' : 'NC',
+      actualQuality: improved ? 'MP3 · ≈320 kbps' : 'MP3 · ≈192 kbps'
+    })
+    expect(readFileSync(lib.published.x).equals(improved ? alternate : original)).toBe(true)
+    expect(readdirSync(dir).some((file) => file.endsWith('.part'))).toBe(false)
   }
 )
 
@@ -1249,21 +1293,27 @@ it.each(['enabled', 'disabled', 'unavailable', 'other release', 'no matches'] as
       const u = new URL(url)
       if (u.pathname.includes('player/url'))
         return Response.json({
-          data: [variant === 'unavailable' ? { code: -110 } :
-            { code: 200, type: 'mp3', url: 'https://cdn.music.126.net/original.mp3' }]
+          data: [
+            variant === 'unavailable'
+              ? { code: -110 }
+              : { code: 200, type: 'mp3', url: 'https://cdn.music.126.net/original.mp3' }
+          ]
         })
       if (u.hostname === 'search.kuwo.cn') {
         lookups++
         return Response.json({
-          abslist: variant === 'no matches' ? [] : [title, '山川'].map((name, i) => ({
-            MUSICRID: 'MUSIC_' + (42 + i),
-            SONGNAME: name,
-            ARTIST: '测试',
-            ALBUM: variant === 'other release' ? 'Other' : 'Album',
-            DURATION: '4',
-            payInfo: { play: '0000', download: '0000' },
-            isdownload: '1'
-          }))
+          abslist:
+            variant === 'no matches'
+              ? []
+              : [title, '山川'].map((name, i) => ({
+                  MUSICRID: 'MUSIC_' + (42 + i),
+                  SONGNAME: name,
+                  ARTIST: '测试',
+                  ALBUM: variant === 'other release' ? 'Other' : 'Album',
+                  DURATION: '4',
+                  payInfo: { play: '0000', download: '0000' },
+                  isdownload: '1'
+                }))
         })
       }
       if (u.hostname === 'mobi.kuwo.cn') {

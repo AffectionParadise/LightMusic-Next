@@ -7,6 +7,7 @@ import {
   CalendarClock,
   CalendarOff,
   CircleArrowUp,
+  Ban,
   FileDown,
   FileUp,
   FileWarning,
@@ -22,7 +23,7 @@ import {
   Check
 } from 'lucide-react'
 import { canManage, jobProgress, type CenterOp } from '../../../../shared/downloadCenter'
-import { describeBytes } from '../../../../shared/download'
+import { acceptsJob, describeBytes } from '../../../../shared/download'
 import type { Job } from '../../../../shared/model'
 import { qualityName, type AudioLevel } from '../../../../shared/quality'
 import { Btn, type Shared } from '../../App'
@@ -255,10 +256,24 @@ export function ScheduleBar({
 }
 
 export function DownloadDetails(props: ToolsProps) {
-  const { jobs, en, s } = props,
+  const { jobs, en, s, send } = props,
     j = jobs[0]
   const tr = (zh: string, eng: string) => (en ? eng : zh)
   const t = s.tracks[j.trackId || j.id]
+  const restart =
+    j.restartReason &&
+    {
+      noTag: tr('服务器未提供 ETag', 'No server ETag'),
+      weakTag: tr('无法验证文件版本', 'No strong ETag'),
+      encoded: tr('响应已压缩', 'Encoded response'),
+      size: tr('文件总大小未知', 'Unknown size'),
+      invalid: tr('文件版本或断点已变化', 'File or checkpoint changed'),
+      range: tr('服务器未返回请求的区间', 'Server did not return the requested range'),
+      save: tr('断点未能写入', 'Checkpoint write failed'),
+      segments: tr('分段视频', 'Segmented video'),
+      alternate: tr('使用了替代版本', 'Alternate rendition')
+    }[j.restartReason]
+  const op = (operation: CenterOp) => send({ type: 'downloadCenter', operation, jobIds: [j.id] })
   const fields = [
     [tr('文件名称', 'File name'), j.fileName || j.previousName],
     [
@@ -303,8 +318,16 @@ export function DownloadDetails(props: ToolsProps) {
         .join(' · ') || j.lyricFormat
     ],
     [tr('已验证续传', 'Restored data'), j.resumedBytes ? describeBytes(j.resumedBytes) : undefined],
-    [tr('断点', 'Checkpoint'), j.checkpointBytes ? describeBytes(j.checkpointBytes) :
-      j.state==='已暂停'&&j.bytes?tr('没有可用断点，继续时从头下载','No checkpoint. Resume restarts the file.'):undefined],
+    [
+      tr('断点', 'Checkpoint'),
+      j.checkpointBytes
+        ? describeBytes(j.checkpointBytes)
+        : j.bytes && (j.state === '已暂停' || j.state === '中断' || j.state === '失败')
+          ? [restart, tr('继续时从头下载', 'Resume restarts the file')].filter(Boolean).join(' · ')
+          : j.state === '已完成' && restart && j.resumedBytes === 0
+            ? [restart, tr('已从头下载', 'Restarted from the beginning')].join(' · ')
+            : undefined
+    ],
     [tr('加入时间', 'Added'), when(j.addedAt)],
     [tr('计划开始', 'Scheduled'), when(j.startAt)],
     [tr('完成时间', 'Finished'), when(j.finishedAt)],
@@ -343,7 +366,7 @@ export function DownloadDetails(props: ToolsProps) {
     ]
   ]
   return (
-    <div className="dl-detail">
+    <div className="dl-detail" id={'dl-detail-' + j.id}>
       <dl>
         {fields.map(([label, value]) =>
           value ? (
@@ -354,11 +377,58 @@ export function DownloadDetails(props: ToolsProps) {
           ) : null
         )}
       </dl>
-      <MenuButton title={tr('管理此任务', 'Manage job')} content={<JobTools {...props} />}>
-        {' '}
-        <ListMusic size={16} />
-        {tr('管理此任务', 'Manage job')}
-      </MenuButton>
+      <div className="dl-detail-actions">
+        {canManage(j, 'details') && (
+          <button className="btn" onClick={() => op('details')}>
+            <FolderOpen />
+            {tr('查看文件路径', 'View file paths')}
+          </button>
+        )}
+        {canManage(j, 'verify') && (
+          <button className="btn" onClick={() => op('verify')}>
+            <Icon name="downloadAudit" />
+            {tr('校验文件', 'Verify file')}
+          </button>
+        )}
+        {canManage(j, 'upgrade') && (
+          <button className="btn" onClick={() => op('upgrade')}>
+            <CircleArrowUp />
+            {tr('升级音质并保留原件', 'Upgrade and keep original')}
+          </button>
+        )}
+        {acceptsJob(j, 'retry') && (
+          <button
+            className="btn"
+            onClick={() => send({ type: 'manageJobs', action: 'retry', jobIds: [j.id] })}
+          >
+            <Icon name="downloadAgain" />
+            {tr('重试下载', 'Retry download')}
+          </button>
+        )}
+        {acceptsJob(j, 'cancel') && (
+          <button
+            className="btn"
+            onClick={() => send({ type: 'manageJobs', action: 'cancel', jobIds: [j.id] })}
+          >
+            <Ban />
+            {tr('取消下载', 'Cancel download')}
+          </button>
+        )}
+        <MenuButton title={tr('管理此任务', 'Manage job')} content={<JobTools {...props} />}>
+          {' '}
+          <ListMusic size={16} />
+          {tr('管理此任务', 'Manage job')}
+        </MenuButton>
+        {acceptsJob(j, 'remove') && (
+          <button
+            className="btn recycle"
+            onClick={() => send({ type: 'manageJobs', action: 'remove', jobIds: [j.id] })}
+          >
+            <Icon name="downloadRemove" />
+            {tr('移除记录…', 'Remove record…')}
+          </button>
+        )}
+      </div>
     </div>
   )
 }

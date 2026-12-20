@@ -8,11 +8,20 @@ import {
   type DownloadInfo
 } from '../../shared/downloadCenter'
 import { deliveredLevel, qualityName, type AudioLevel } from '../../shared/quality'
-import { Bandwidth, betterQuality, checksum, freeSpace, readFormat, reserveSpace } from './transferPolicy'
+import {
+  applyMeasuredRate,
+  Bandwidth,
+  betterQuality,
+  checksum,
+  freeSpace,
+  readFormat,
+  reserveSpace
+} from './transferPolicy'
 import { flagDuplicates, recordsFile, repairFile, verifyFile } from './downloadRecords'
 import { createHash } from 'node:crypto'
 import { saveQiMovie } from './qiMovie'
-import { TransferCheckpoint } from './transferCheckpoint'
+import { lyricSources } from '../../shared/sources'
+import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
 import { downloadBody, optionalAsset } from './downloadBody'
 import { tagDownload } from './downloadTags'
 import { dialog, shell, type WebContents } from 'electron'
@@ -148,6 +157,12 @@ async function transfer(
   upgrade?: DownloadUpgrade
 ) {
   control.throwIfAborted()
+  const pending = job.checkpointBytes
+  if (recording.video && recording.source === 'QI') {
+    job.restartReason = 'segments'
+    job.actualSource = recording.source
+    job.actualQuality = 'MP4'
+  }
   if (
     recording.video &&
     recording.source === 'QI' &&
@@ -187,6 +202,7 @@ async function transfer(
         return request(null)
       throw error
     })
+    const initialResponse = r
     let prefixBytes = 0
     if (range && checkpoint && r.status === 206) {
       if (checkpoint.accepts(r, identity(deliveredSource(recording, r)))) {
@@ -218,6 +234,10 @@ async function transfer(
       signal,
       restartTimer
     )
+    if (prefixBytes) delete job.restartReason
+    else if (range) job.restartReason = r.status === 200 && r === initialResponse ? 'range' : 'invalid'
+    else if (pending) job.restartReason = 'invalid'
+    else if (job.restartReason === 'segments') delete job.restartReason
     job.resumedBytes = prefixBytes
     delete job.checkpointBytes
     job.bytes = prefixBytes
@@ -235,7 +255,9 @@ async function transfer(
       created = true
       owned()
     })
-    let snapshot: Promise<void> | undefined
+    const saveCheckpoint = (target: TransferCheckpoint, written?: number) =>
+      target.save(temp, r, identity(job.actualSource), job.total, written).catch(() => undefined)
+    let snapshot: ReturnType<typeof saveCheckpoint> | undefined
     let last = performance.now()
     let savedBytes = prefixBytes,
       savedAt = last
@@ -256,12 +278,9 @@ async function transfer(
       ) {
         savedBytes = job.bytes
         savedAt = now
-        snapshot = checkpoint
-          .save(temp, r, identity(job.actualSource), job.total, savedBytes)
-          .catch(() => {})
-          .finally(() => {
-            snapshot = undefined
-          })
+        snapshot = saveCheckpoint(checkpoint, savedBytes).finally(() => {
+          snapshot = undefined
+        })
       }
       refresh()
     }, 500)
@@ -285,8 +304,11 @@ async function transfer(
       if (!writer.closed) await new Promise<void>((resolve) => writer.once('close', resolve))
       await snapshot
       job.bytes = prefixBytes + writer.bytesWritten
-      if (checkpoint && created && prefixBytes + writer.bytesWritten < job.total)
-        job.checkpointBytes = await checkpoint.save(temp, r, identity(job.actualSource), job.total).catch(() => undefined)
+      if (created && job.bytes && (!job.total || job.bytes < job.total)) {
+        if (checkpoint) job.checkpointBytes = await saveCheckpoint(checkpoint)
+        if (job.checkpointBytes) delete job.restartReason
+        else job.restartReason = checkpoint ? checkpointProblem(r, job.total) || 'save' : 'alternate'
+      }
     }
     job.bytes = prefixBytes + writer.bytesWritten
     if (!job.bytes || (job.total && job.bytes !== job.total)) throw Error('incomplete')
@@ -353,6 +375,7 @@ function retryDownload(error: unknown) {
 type PlaybackContext = { duration: number; replacement?: Local; quality?: string }
 
 export class Downloads {
+  private publishing = new Set<string>()
   private playback = new WeakMap<Job, PlaybackContext>()
   running = new Map<string, AbortController>()
   constructor(
@@ -633,6 +656,8 @@ export class Downloads {
       } else {
         j.state = state
         if (cancel) {
+          delete j.checkpointBytes
+          delete j.restartReason
           j.finishedAt = Date.now()
           if (this.lib.resumeDir) void new TransferCheckpoint(this.lib.resumeDir, j.id).clear()
         }
@@ -803,11 +828,27 @@ export class Downloads {
       return ''
     }
     if (op === 'upgrade' || op === 'redownload') {
+      if (op === 'upgrade') {
+        for (const j of jobs) {
+          if (deliveredLevel(j.actualQuality) || j.busy || this.removing.has(j)) continue
+          applyMeasuredRate(j)
+          if (!deliveredLevel(j.actualQuality) && this.lib.published[j.id]) {
+            j.busy = true
+            try {
+              await verifyFile(this.lib, j)
+            } catch {
+              j.integrity = 'changed'
+            } finally {
+              delete j.busy
+            }
+          }
+        }
+      }
       let n = 0
       this.collect(() => {
         for (const j of jobs) {
           const key = j.trackId || j.id
-          if (!this.lib.data[key]?.remote) continue
+          if (!this.lib.data[key]?.remote || j.busy || this.removing.has(j) || !all.includes(j)) continue
           if (op === 'upgrade' && !deliveredLevel(j.actualQuality)) continue
           if (
             this.add(
@@ -823,6 +864,11 @@ export class Downloads {
             n++
         }
       })
+      if (!n && op === 'upgrade' && jobs.every((j) => !deliveredLevel(j.actualQuality)))
+        return this.tr(
+          '无法确认原文件的音质，请先检查文件',
+          'Original quality unknown. Check the file first.'
+        )
       return this.tr('已加入队列 ', 'Queued ') + n + ' / ' + jobs.length
     }
     if (op === 'details') {
@@ -948,6 +994,7 @@ export class Downloads {
       dir = (job.kind === 'video' && this.lib.videoFolder) || this.lib.folder
     const temp = join(dir, crypto.randomUUID() + '.part')
     let ownTemp = false
+    let reserved: string | undefined
     const run = async () => {
       if (!t?.remote) throw Error('missing recording')
       await mkdir(dir, { recursive: true })
@@ -1102,6 +1149,7 @@ export class Downloads {
             if (!(await match(unavailable || !!job.upgradeOf))) throw error
           }
         }
+        if (!deliveredLevel(job.actualQuality)) await readFormat(job, temp)
         if (missedPlayback(job.actualQuality, prefs.downloadQuality, context?.quality))
           job.higherPlaybackQuality = context?.quality
       }
@@ -1134,12 +1182,36 @@ export class Downloads {
         title: t.title,
         id: String(t.remote?.id || t.id)
       })
+      // Different audio extensions can share the same lyric path. Keep each
+      // downloaded copy, including upgrades, with its own companion files.
+      const withLyrics =
+        !t.video &&
+        job.kind !== 'lyrics' &&
+        this.lib.s.prefs.downloadLyrics &&
+        lyricSources.includes(recording.source || '')
+      const stemKey = (path: string) => (process.platform === 'linux' ? path : path.toLowerCase())
+      const existing =
+        withLyrics && duplicate === 'rename'
+          ? new Set(
+              (await readdir(dir).catch(() => [] as string[]))
+                .filter((name) => extensions('music').includes(extname(name).slice(1).toLowerCase()))
+                .map((name) => stemKey(join(dir, basename(name, extname(name)))))
+            )
+          : undefined
       for (let i = 0; i < 10000; i++) {
         const target = join(dir, base + (i ? ' (' + i + ')' : ''))
+        if (existing) {
+          const key = stemKey(target)
+          if (existing.has(key) || this.publishing.has(key)) continue
+          reserved = key
+          this.publishing.add(key)
+        }
         try {
           control.signal.throwIfAborted()
           await publish(temp, target + ext)
         } catch (e) {
+          if (reserved) this.publishing.delete(reserved)
+          reserved = undefined
           if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
           const en = this.lib.s.prefs.language === 'en'
           if (
@@ -1169,7 +1241,7 @@ export class Downloads {
         job.fileName = basename(target + ext)
         job.format = ext.slice(1)
         this.lib.published[job.id] = target + ext
-        if (!t.video && job.kind !== 'lyrics' && this.lib.s.prefs.downloadLyrics) {
+        if (withLyrics) {
           // The media file has already been committed. An optional provider
           // ignoring cancellation must not hold the queue at 100% forever.
           job.phase = 'lyrics'
@@ -1241,8 +1313,12 @@ export class Downloads {
         }
       })
       .finally(async () => {
+        if (reserved) this.publishing.delete(reserved)
         if (ownTemp) await unlink(temp).catch(() => {})
-        if(job.state==='已取消')delete job.checkpointBytes
+        if (job.state === '已取消') {
+          delete job.checkpointBytes
+          delete job.restartReason
+        }
         if (job.state === '已取消' && this.lib.resumeDir)
           await new TransferCheckpoint(this.lib.resumeDir, job.id).clear()
         if (job.state === '已暂停' && job.startAt) job.state = '等待中'

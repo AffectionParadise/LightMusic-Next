@@ -12,6 +12,13 @@ async function hash(path: string) {
   return h.digest('hex')
 }
 export const strongTag = (tag: string | null) => !!tag && /^"[^"\r\n]{1,250}"$/.test(tag)
+export function checkpointProblem(r: Response, size: number) {
+  if (!Number.isSafeInteger(size) || size <= 0) return 'size'
+  if (r.headers.has('content-encoding')) return 'encoded'
+  const tag = r.headers.get('etag')
+  if (!tag) return 'noTag'
+  if (!strongTag(tag)) return 'weakTag'
+}
 const erase = (path: string) => unlink(path).catch(() => {})
 
 // Checkpoints live under the private profile. No URLs, cookies, user-supplied
@@ -73,16 +80,16 @@ export class TransferCheckpoint {
     if ((await hash(temp)) !== c.digest) throw Error('checkpoint changed')
     return c.bytes
   }
-  async save(temp: string, r: Response, source: string, size: number, written?: number) {
+  // A prefix is resumable only after both its data and metadata are on disk.
+  async save(
+    temp: string,
+    r: Response,
+    source: string,
+    size: number,
+    written?: number
+  ): Promise<number | undefined> {
     const tag = r.headers.get('etag')
-    if (
-      !tag ||
-      !strongTag(tag) ||
-      !Number.isSafeInteger(size) ||
-      size <= 0 ||
-      r.headers.has('content-encoding')
-    )
-      return
+    if (checkpointProblem(r, size)) return
     const bytes = written ?? (await lstat(temp)).size
     if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes >= size) return
     await mkdir(this.root, { recursive: true })

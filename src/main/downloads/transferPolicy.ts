@@ -43,16 +43,36 @@ export async function checksum(path: string, signal?: AbortSignal) {
   for await (const chunk of createReadStream(path, { signal })) hash.update(chunk)
   return hash.digest('hex')
 }
+// Some sources only report a container, without a duration or a quality tier.
+// Use the audio parser's bitrate, never the requested download level.
+export function applyMeasuredRate(j: Job) {
+  const label = j.actualQuality || j.format?.toUpperCase()
+  const rate = Math.round((j.bitrate || 0) / 1000)
+  if (
+    label &&
+    !deliveredLevel(label) &&
+    /^(MP3|AAC|M4A|OGG|OPUS|WMA)\b/i.test(label) &&
+    j.kind !== 'video' &&
+    j.kind !== 'lyrics' &&
+    rate > 0 &&
+    rate <= 512
+  )
+    j.actualQuality = label + ' · ' + rate + ' kbps'
+}
 export async function readFormat(j: Job, file: string) {
   if (j.kind === 'lyrics') return
   try {
     const { parseFile } = await import('music-metadata')
-    const { format: f } = await parseFile(file, { skipCovers: true })
+    const { format: f } = await parseFile(file, {
+      skipCovers: true,
+      duration: j.kind !== 'video' && !deliveredLevel(j.actualQuality)
+    })
     j.codec = f.codec || f.container
     j.sampleRate = f.sampleRate
     j.bitDepth = f.bitsPerSample
     j.channels = f.numberOfChannels
     j.bitrate = f.bitrate && Math.round(f.bitrate)
+    applyMeasuredRate(j)
     if (f.duration && Number.isFinite(f.duration)) j.duration = f.duration
   } catch {
     /* Unsupported containers are still playable by other decoders. */

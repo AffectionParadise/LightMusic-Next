@@ -5,7 +5,14 @@ import { tmpdir } from 'node:os'
 import { shell } from 'electron'
 import { Library } from '../../src/main/library/library'
 import { Downloads } from '../../src/main/downloads/downloads'
-import { Bandwidth, checksum, reserveSpace, betterQuality } from '../../src/main/downloads/transferPolicy'
+import { checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
+import {
+  applyMeasuredRate,
+  Bandwidth,
+  checksum,
+  reserveSpace,
+  betterQuality
+} from '../../src/main/downloads/transferPolicy'
 import {
   exportRecords,
   importRecords,
@@ -67,6 +74,31 @@ afterEach(() => {
   disconnectDecisions()
   vi.unstubAllGlobals()
   rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
+})
+it('distinguishes unsafe range responses without accepting weak validators', () => {
+  expect(checkpointProblem(new Response(), 500)).toBe('noTag')
+  expect(checkpointProblem(new Response(null, { headers: { etag: 'W/"weak"' } }), 500)).toBe('weakTag')
+  expect(checkpointProblem(new Response(null, { headers: { etag: '"ok"' } }), 0)).toBe('size')
+  expect(
+    checkpointProblem(new Response(null, { headers: { etag: '"ok"', 'content-encoding': 'gzip' } }), 500)
+  ).toBe('encoded')
+  expect(checkpointProblem(new Response(null, { headers: { etag: '"ok"' } }), 500)).toBeUndefined()
+})
+it('uses measured MP3 rates without overwriting known tiers or advertising unsupported lyrics', () => {
+  const job: Job = {
+    ...make('one', '已完成'),
+    fileName: 'one.mp3',
+    originalSource: 'FS',
+    actualQuality: 'MP3',
+    bitrate: 128012
+  }
+  applyMeasuredRate(job)
+  expect(job.actualQuality).toBe('MP3 · 128 kbps')
+  expect(betterQuality(job.actualQuality, 'MP3 · 192 kbps')).toBe(true)
+  expect(canManage(job, 'repairLyrics')).toBe(false)
+  job.actualQuality = 'FLAC · Hi-Res'
+  applyMeasuredRate(job)
+  expect(job.actualQuality).toBe('FLAC · Hi-Res')
 })
 it('orders pending jobs independently of the active transfer and skips future and paused jobs', () => {
   const jobs = ['d', 'c', 'b', 'a'].map((x) => make(x))
@@ -145,10 +177,13 @@ it('resumes an explicitly paused download only from a validated prefix and emits
   await op('pause', ['a'])
   await vi.waitFor(() => expect(d.running.size).toBe(0))
   expect(lib.s.jobs[0].state).toBe('已暂停')
+  expect(lib.s.jobs[0].checkpointBytes).toBe(6)
   expect(drained).not.toHaveBeenCalled()
   await op('resume', ['a'])
   await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 4000 })
   expect(ranges).toEqual([null, 'bytes=6-'])
+  expect(lib.s.jobs[0].resumedBytes).toBe(6)
+  expect(lib.s.jobs[0].checkpointBytes).toBeUndefined()
   expect(lib.s.jobs[0].state).toBe('已完成')
   expect(readFileSync(lib.published.a)).toEqual(bytes)
   expect(lib.s.jobs[0].digest).toBe(await checksum(lib.published.a))

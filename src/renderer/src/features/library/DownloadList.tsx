@@ -53,6 +53,7 @@ import { QualityBadge, SourceBadge } from '../tracks/TrackBadges'
 import { Btn, type Shared } from '../../App'
 import { ListCheckbox } from '../../ui/ListCheckbox'
 import { Icon } from '../../ui/Controls'
+import { PageTabs } from '../../ui/PageTabs'
 import { MenuButton, PopupMenu } from '../../ui/Popups'
 import './downloads.css'
 type Props = Pick<Shared, 's' | 'en' | 'send'>
@@ -120,10 +121,33 @@ export function DownloadActions({ s, en, send }: Props) {
           <Icon name="undoRecord" />
         </Btn>
       )}
-      <button className="pill dl-folder" onClick={() => send({ type: 'downloadFolder' })}>
+      <MenuButton
+        cls="pill dl-folder"
+        title={en ? 'Download folders' : '下载目录'}
+        menuClass="dl-folders"
+        content={
+          <>
+            <button role="menuitem" onClick={() => send({ type: 'downloadFolder' })}>
+              <FolderOpen />
+              <span>
+                {en ? 'Audio and lyrics' : '音频与歌词'}
+                <small>{s.downloadDestination || (en ? 'Downloads' : '下载')}</small>
+              </span>
+            </button>
+            <button role="menuitem" onClick={() => send({ type: 'videoFolder' })}>
+              <Icon name="videoFolder" />
+              <span>
+                {en ? 'Music videos' : 'MV 视频'}
+                <small>{s.videoDestination || (en ? 'Same as audio' : '与音频目录相同')}</small>
+              </span>
+            </button>
+          </>
+        }
+      >
         <FolderOpen />
         {en ? 'Folder' : '下载目录'}
-      </button>
+        <ChevronDown />
+      </MenuButton>
       <MenuButton title={en ? 'More download actions' : '更多下载操作'} content={menu}>
         <Ellipsis />
       </MenuButton>
@@ -449,7 +473,13 @@ function DownloadRow({
           </span>
         )}
         <div className="job-name">
-          <button className="dl-open" aria-expanded={expanded} title={name} onClick={expand}>
+          <button
+            className="dl-open"
+            aria-expanded={expanded}
+            aria-controls={expanded ? 'dl-detail-' + j.id : undefined}
+            title={name}
+            onClick={expand}
+          >
             <strong>{j.title}</strong>
             <ChevronDown size={14} />
           </button>
@@ -554,8 +584,11 @@ function DownloadRow({
           )}
         {group(j) === 'done' &&
           (j.tagWarning && canManage(j, 'repairTags')
-            ? primary(cn('补写标签', 'Repair tags'), cn('补写标签', 'Tags'), <Icon name="repairTags" />, () =>
-                send({ type: 'downloadCenter', operation: 'repairTags', jobIds: [j.id] })
+            ? primary(
+                cn('补写标签', 'Repair tags'),
+                cn('补写标签', 'Tags'),
+                <Icon name="repairTags" />,
+                () => send({ type: 'downloadCenter', operation: 'repairTags', jobIds: [j.id] })
               )
             : j.lyricWarning && canManage(j, 'repairLyrics')
               ? primary(cn('补全歌词', 'Repair lyrics'), cn('补全歌词', 'Lyrics'), <Captions />, () =>
@@ -716,6 +749,8 @@ export function DownloadList({ s, en, send }: Props) {
     select(next)
   }
   const actions = [
+    ['pause', cn('暂停所选', 'Pause selected'), <Icon name="pauseDownloads" />],
+    ['resume', cn('继续所选', 'Resume selected'), <Icon name="resumeDownloads" />],
     ['retry', cn('重试选中', 'Retry selected'), <Icon name="downloadAgain" />],
     ['cancel', cn('取消选中下载', 'Cancel selected'), <Ban />],
     ['remove', cn('移除选中记录', 'Remove selected'), <Icon name="downloadRemove" />]
@@ -793,23 +828,14 @@ export function DownloadList({ s, en, send }: Props) {
         />
       )}
       <div className="download-tools">
-        <div
-          role="group"
+        <PageTabs
           className="dl-tabs"
-          style={{ '--tab': groups.indexOf(scope) } as React.CSSProperties}
-          aria-label={cn('筛选下载', 'Filter downloads')}
-        >
-          {groups.map((key, i) => {
-            const Glyph = statusIcons[key]
-            return (
-              <button key={key} aria-pressed={scope === key} onClick={() => change(key)}>
-                <Glyph size={15} aria-hidden="true" />
-                {terms[i]}
-                <small>{counts[key]}</small>
-              </button>
-            )
-          })}
-        </div>
+          en={en}
+          label={cn('筛选下载', 'Filter downloads')}
+          items={groups.map((id, i) => ({ id, label: terms[i], icon: statusIcons[id], count: counts[id] }))}
+          current={scope}
+          onChange={change}
+        />
         <div className="dl-search-tools">
           <div className="filter dl-search">
             <Search />
@@ -918,7 +944,9 @@ export function DownloadList({ s, en, send }: Props) {
               <div className="dl-batch">
                 <b>{en ? selected.length + ' selected' : '已选 ' + selected.length + ' 项'}</b>
                 {actions.map(([action, title, glyph]) => {
-                  const valid = selected.filter((j) => acceptsJob(j, action))
+                  const valid = selected.filter((j) =>
+                    action === 'pause' || action === 'resume' ? canManage(j, action) : acceptsJob(j, action)
+                  )
                   return (
                     <Reveal key={action} mode="inline">
                       {!!valid.length && (
@@ -926,7 +954,13 @@ export function DownloadList({ s, en, send }: Props) {
                           aria-label={title}
                           data-tip={title + ' · ' + valid.length}
                           onClick={() =>
-                            send({ type: 'manageJobs', action, jobIds: valid.map((j) => j.id) })
+                            action === 'pause' || action === 'resume'
+                              ? send({
+                                  type: 'downloadCenter',
+                                  operation: action,
+                                  jobIds: valid.map((j) => j.id)
+                                })
+                              : send({ type: 'manageJobs', action, jobIds: valid.map((j) => j.id) })
                           }
                         >
                           {glyph}
@@ -1060,9 +1094,11 @@ export function DownloadList({ s, en, send }: Props) {
                       toggle={(next, shift) => toggle(jobs.indexOf(j), next, shift)}
                     />
                   )}
-                  {!collapsed && opened === j.id && (
-                    <DownloadDetails jobs={[j]} en={en} s={s} send={send} schedule={schedule} />
-                  )}
+                  <Reveal mode="details" className="dl-detail-reveal">
+                    {!collapsed && opened === j.id && (
+                      <DownloadDetails jobs={[j]} en={en} s={s} send={send} schedule={schedule} />
+                    )}
+                  </Reveal>
                 </div>
               )
             })}

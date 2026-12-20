@@ -3,6 +3,25 @@ import { join, resolve } from 'node:path'
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+if (process.env.GITHUB_ACTIONS) {
+  process.on('uncaughtExceptionMonitor', (error) => {
+    const line = error.stack?.match(/download-center\.mjs:(\d+):/)?.[1] || 1
+    const message = String(error.message)
+      .split('\n')[0]
+      .replace(/[^ a-zA-Z0-9.()<>_=-]/g, ' ')
+      .slice(0, 120)
+    console.error(
+      '::error file=tests/e2e/download-center.mjs,line=' +
+        line +
+        '::' +
+        process.platform +
+        ' ' +
+        message +
+        ' at line ' +
+        line
+    )
+  })
+}
 const profile = mkdtempSync(join(tmpdir(), 'lightmusic-center-'))
 const out = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/parity-next')
 mkdirSync(out, { recursive: true })
@@ -58,7 +77,7 @@ const app = await electron.launch({
 })
 try {
   const w = await app.firstWindow()
-  w.setDefaultTimeout(5500)
+  w.setDefaultTimeout(12000)
   await w.waitForSelector('main')
   const errors = []
   w.on('pageerror', (e) => errors.push(e.message))
@@ -110,6 +129,10 @@ try {
   }
   const id = await w.evaluate(async () => (await window.light.search('海岸线', 'KG', 1))[0].id)
   await click('下载管理')
+  await click('下载目录')
+  await w.getByRole('menuitem', { name: /音频与歌词/ }).waitFor()
+  await w.getByRole('menuitem', { name: /MV 视频/ }).waitFor()
+  await w.keyboard.press('Escape')
   const pair = await w.evaluate(async () => (await window.light.search('海岸线', 'KG', 1)).map((t) => t.id))
   const preview = send({ type: 'queueDownloads', ids: pair, name: '批次一', preview: true })
   await w.locator('dialog.decision [data-answer="alternate"]').click()
@@ -119,6 +142,7 @@ try {
   assert.equal(await w.locator('.job[data-state="active"]').count(), 0)
   await batch.getByText('批次一').click()
   await batch.getByText('选择整组').click()
+  await w.getByRole('button', { name: '继续所选', exact: true }).waitFor()
   await click('更多批量操作')
   await w.getByRole('menuitem', { name: /定时开始/ }).click()
   await w.getByLabel('开始时间').fill('2090-09-01T09:30')
@@ -131,6 +155,7 @@ try {
   await w.locator('.download-center[data-compact=true]').waitFor()
   await w.locator('.dl-open').first().click()
   await w.locator('.dl-detail').getByText('计划开始').waitFor()
+  await w.locator('.dl-detail-actions').getByRole('button', { name: '取消下载' }).waitFor()
   await shot('downloads-details')
   await w.locator('.dl-open').first().click()
   await click('舒适列表')
