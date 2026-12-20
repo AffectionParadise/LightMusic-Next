@@ -13,7 +13,7 @@ import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './m
 import { sourceAdapter } from './sources/registry'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { sourceManifest, songChannels } from '../shared/sources'
-import { validMediaRange } from './media/mediaResponse'
+import { renditionChecksums, validMediaRange } from './media/mediaResponse'
 import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
 import { javaLinks, netEaseFileId, type JavaResolverReport } from './integrations/javaResolvers'
@@ -331,6 +331,11 @@ async function resolveLink(
 
   const adapter = sourceAdapter(t.source)
   if (!adapter || (t.video && !sourceManifest(t.source)?.video)) throw new NotAvailable()
+  let fileChecksum: string | undefined
+  const confirmChecksum = (value: unknown) => {
+    if (purpose === 'download' && typeof value === 'string' && /^[a-f0-9]{32}$/i.test(value))
+      fileChecksum = value.toLowerCase()
+  }
   let recording: Link['recording']
   const confirmRecording = (seconds: number, ...decisions: Record<string, unknown>[]) => {
     if (
@@ -369,11 +374,12 @@ async function resolveLink(
     confirmRecording
   })
   const link: Link = custom ?? {
-    url: await resolveMedia(t, signal, requested, purpose, backups, confirmRecording),
+    url: await resolveMedia(t, signal, requested, purpose, backups, confirmRecording, confirmChecksum),
     format: '',
     backups
   }
   if (recording) link.recording = recording
+  if (fileChecksum) link.fileChecksum = fileChecksum
   if (!link.format && !t.video)
     link.format =
       URL.parse(link.url)
@@ -554,15 +560,17 @@ export async function stream(
         !/^(?:schema|HTTP) (?:401|402|403|405|412|429|451)$/.test(error.message) &&
         ['offline', 'network', 'timeout', 'format'].includes(serviceError(error)))
     if (retryable && !direct && !t.video && !t.path) {
+      const file: Pick<Link, 'fileChecksum'> = {}
       for await (const url of musicdlLinks(
         track,
         quality,
         purpose,
         signal,
         javaResolvers,
-        sourceCandidates.has(t)
+        sourceCandidates.has(t),
+        file
       )) {
-        const link: Link = { url, format: '', via, musicdl: true }
+        const link: Link = { url, format: '', via, musicdl: true, fileChecksum: file.fileChecksum }
         try {
           const response = await open(link)
           return accept({ link, response })
@@ -615,6 +623,7 @@ async function openMedia(
         ? response
         : rememberDelivery(response, download ? {} : link, link.enhancement)
       if (link.via) resolvedSources.set(delivered, link.via)
+      if (download && link.fileChecksum) renditionChecksums.set(delivered, link.fileChecksum)
       if (download && (link.netEaseFileId || link.recording))
         verifiedFiles.set(delivered, link.recording?.seconds ?? t.duration)
       if (download && response.status === 206)

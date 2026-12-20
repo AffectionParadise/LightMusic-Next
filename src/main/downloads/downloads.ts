@@ -143,6 +143,8 @@ async function companions(
   }
 }
 
+class ChangedRendition extends Error {}
+
 function transferIdentity(recording: Local, quality: Prefs['downloadQuality'] | number, source?: string) {
   return createHash('sha256')
     .update(JSON.stringify([recording.id, recording.source, quality, source]))
@@ -302,14 +304,24 @@ async function transfer(
     signal.addEventListener('abort', cancel, { once: true })
     writer.once('error', cancel)
     try {
+      let interrupted: Error | undefined
       async function* paced() {
-        for await (const chunk of chunks()) {
-          await bandwidth.take(chunk.byteLength, signal, restartTimer)
-          yield chunk
+        try {
+          for await (const chunk of chunks()) {
+            await bandwidth.take(chunk.byteLength, signal, restartTimer)
+            yield chunk
+          }
+        } catch (error) {
+          // Throwing from the generator destroys a still-opening file stream
+          // and loses bytes already accepted by write(). Drain that prefix
+          // before reporting a transport failure. Cancellation still aborts.
+          if (signal.aborted || !(error instanceof Error) || !retryDownload(error)) throw error
+          interrupted = error
         }
       }
       await pipeline(paced(), writer, { signal })
       signal.throwIfAborted()
+      if (interrupted) throw interrupted
     } finally {
       signal.removeEventListener('abort', cancel)
       clearInterval(timer)
@@ -329,6 +341,11 @@ async function transfer(
     if (!job.total) job.total = job.bytes
     await checkpoint?.clear()
     job.phase = 'verify'
+    if (prefixBytes && checkpoint && !(await checkpoint.verifyRendition(temp, signal))) {
+      job.resumedBytes = 0
+      job.restartReason = 'invalid'
+      throw new ChangedRendition('incomplete')
+    }
     const expected = expectedDuration(r)
     if (expected !== undefined) {
       // Check the completed temporary file, including any resumed prefix.
@@ -1066,6 +1083,7 @@ export class Downloads {
           recording = track
         }
         const attempt = async (track: Local, upgrade?: DownloadUpgrade) => {
+          let restarted = false
           // Retry an interrupted connection on the same recording. transfer()
           // validates the saved prefix before it can be used on the next attempt.
           for (let n = 0; ; n++) {
@@ -1075,6 +1093,12 @@ export class Downloads {
               return
             } catch (e) {
               control.signal.throwIfAborted()
+              // A digest mismatch invalidates the entire prefix. The next
+              // write opens a fresh file and re-resolves this recording.
+              if (e instanceof ChangedRendition && !restarted) {
+                restarted = true
+                continue
+              }
               // A better header can still precede an interrupted transfer. Retry
               // the working candidate from byte zero before looking elsewhere.
               if (upgrade?.used && (e instanceof NotAvailable || retryDownload(e))) {

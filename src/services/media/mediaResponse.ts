@@ -1,3 +1,7 @@
+// Only provider adapters can bind a complete rendition to a verified URL.
+// Never trust an arbitrary CDN header or a value imported from the library.
+export const renditionChecksums = new WeakMap<Response, string>()
+
 // A 206 reply belongs to the particular seek that requested it. A full 200
 // is also legal when a server does not support byte ranges.
 export function validMediaRange(response: Response, range: string | null) {

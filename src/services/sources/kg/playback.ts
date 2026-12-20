@@ -33,7 +33,8 @@ async function kugou(
   purpose: Purpose,
   requested: MediaQuality,
   backups: string[],
-  confirmRecording?: PlaybackRequest['confirmRecording']
+  confirmRecording?: PlaybackRequest['confirmRecording'],
+  confirmChecksum?: PlaybackRequest['confirmChecksum']
 ) {
   const enhanced = typeof requested === 'string'
   const hash = String(song.remote?.hash || song.remote?.id)
@@ -58,9 +59,11 @@ async function kugou(
       .filter(([, size]) => size <= quality)
       .map(([name]) => obj(mv[name]))
       .filter((clip) => clip.downurl || clip.backupdownurl)
-    return videoRendition(choices, purpose, (clip) =>
-      mirrors('KG', [clip.downurl, clip.backupdownurl].flat(), backups, true)
-    )
+    return videoRendition(choices, purpose, (clip) => {
+      const url = mirrors('KG', [clip.downurl, clip.backupdownurl].flat(), backups, true)
+      confirmChecksum?.(clip.hash)
+      return url
+    })
   }
   let tracker = await kgTracker(hash, requested, signal).catch((error) => {
     signal.throwIfAborted()
@@ -114,6 +117,7 @@ async function kugou(
       checkLength(song, tracker.timeLength || tracker.time_length)
       if (purpose === 'play' && String(tracker.hash).toLowerCase() === hash.toLowerCase())
         confirmRecording?.(Number(tracker.timeLength || tracker.time_length), tracker)
+      confirmChecksum?.(tracker.hash)
       return mirrors('KG', urls, backups)
     }
   }
@@ -161,6 +165,7 @@ async function kugou(
     checkLength(song, info.timeLength)
     if (purpose === 'play' && String(info.hash).toLowerCase() === candidate.toLowerCase())
       confirmRecording?.(Number(info.timeLength), info)
+    confirmChecksum?.(info.hash)
     return validatedUrl(info.url)
   }
   if (empty) throw new EmptyMediaLink()
@@ -174,7 +179,8 @@ export async function media({
   requested,
   signal,
   backups,
-  confirmRecording
+  confirmRecording,
+  confirmChecksum
 }: PlaybackRequest) {
-  return kugou(song, signal, quality, purpose, requested, backups, confirmRecording)
+  return kugou(song, signal, quality, purpose, requested, backups, confirmRecording, confirmChecksum)
 }

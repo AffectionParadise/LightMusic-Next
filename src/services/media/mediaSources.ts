@@ -12,7 +12,8 @@ export async function resolveMedia(
   requested: MediaQuality,
   purpose: Purpose,
   backups: string[] = [],
-  confirmRecording?: PlaybackRequest['confirmRecording']
+  confirmRecording?: PlaybackRequest['confirmRecording'],
+  confirmChecksum?: PlaybackRequest['confirmChecksum']
 ) {
   checkCatalogue(song, purpose)
   const enhanced = typeof requested === 'string'
@@ -22,5 +23,16 @@ export async function resolveMedia(
 
   const resolve = sourceAdapter(song.source)?.media
   if (!resolve) throw new NotAvailable()
-  return resolve({ song, id, signal, requested, quality, enhanced, purpose, backups, confirmRecording })
+  return resolve({
+    song,
+    id,
+    signal,
+    requested,
+    quality,
+    enhanced,
+    purpose,
+    backups,
+    confirmRecording,
+    confirmChecksum
+  })
 }

@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import { constants, createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, lstat, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { validMediaRange } from '../../services/media/mediaResponse'
+import { renditionChecksums, validMediaRange } from '../../services/media/mediaResponse'
 
 type Stamp = { tag: string; size: number; digest: string; source: string; bytes: number; segments?: number }
 async function hash(path: string) {
@@ -18,6 +18,10 @@ export const strongTag = (tag: string | null) => !!tag && /^"[!#-~]{1,250}"$/.te
 function httpDate(value: unknown): value is string {
   return typeof value === 'string' && value.length === 29 && new Date(value).toUTCString() === value
 }
+// These providers identify an exact file using its MD5 checksum. This
+// detects changed bytes only. Authentication and permissions still come
+// from a fresh HTTPS resolution. The local prefix always uses SHA-256.
+const fileTag = (tag: string) => /^file:[0-9a-f]{32}$/.test(tag)
 function validator(r: Response) {
   const tag = r.headers.get('etag')
   if (tag !== null) return strongTag(tag) ? tag : undefined
@@ -25,6 +29,8 @@ function validator(r: Response) {
   const date = r.headers.get('date')
   if (httpDate(modified) && httpDate(date) && Date.parse(date) - Date.parse(modified) >= 60000)
     return modified
+  const digest = renditionChecksums.get(r)
+  if (digest && fileTag('file:' + digest)) return 'file:' + digest
 }
 export function checkpointProblem(r: Response, size: number) {
   if (!Number.isSafeInteger(size) || size <= 0) return 'size'
@@ -53,13 +59,21 @@ export class TransferCheckpoint {
     return this.checked?.source === source
   }
   get ifRange() {
-    return this.checked?.tag
+    const tag = this.checked?.tag
+    return tag && !fileTag(tag) ? tag : undefined
+  }
+  async verifyRendition(path: string, signal: AbortSignal) {
+    const tag = this.checked?.tag
+    if (!tag || !fileTag(tag)) return true
+    const digest = createHash('md5')
+    for await (const bytes of createReadStream(path, { signal })) digest.update(bytes)
+    return 'file:' + digest.digest('hex') === tag
   }
   async range() {
     const stamp = await this.read(
       (v) =>
         typeof v.tag === 'string' &&
-        (strongTag(v.tag) || httpDate(v.tag)) &&
+        (strongTag(v.tag) || httpDate(v.tag) || fileTag(v.tag)) &&
         v.bytes < v.size &&
         v.segments === undefined
     )
@@ -107,7 +121,10 @@ export class TransferCheckpoint {
       !!c &&
       response.status === 206 &&
       source === c.source &&
-      validator(response) === c.tag &&
+      (fileTag(c.tag)
+        ? (!response.headers.has('etag') || strongTag(response.headers.get('etag'))) &&
+          'file:' + renditionChecksums.get(response) === c.tag
+        : validator(response) === c.tag) &&
       !response.headers.has('content-encoding') &&
       validMediaRange(response, 'bytes=' + c.bytes + '-') &&
       response.headers.get('content-range')?.endsWith('/' + c.size) === true

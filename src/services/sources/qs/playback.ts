@@ -20,7 +20,8 @@ async function sodaMedia(
   purpose: Purpose,
   signal: AbortSignal,
   backups: string[],
-  confirmRecording?: PlaybackRequest['confirmRecording']
+  confirmRecording?: PlaybackRequest['confirmRecording'],
+  confirmChecksum?: PlaybackRequest['confirmChecksum']
 ) {
   allowed(!song.video && /^\d{1,24}$/.test(id))
   const data = await get(
@@ -65,6 +66,7 @@ async function sodaMedia(
         const seconds = Number(option.Duration)
         if (song.duration > 0) allowed(Math.abs(seconds - song.duration) <= 3)
         confirmRecording?.(seconds, result, delivery, option)
+        confirmChecksum?.(option.FileHash)
         return url
       }
     }
@@ -80,7 +82,17 @@ export async function media({
   signal,
   enhanced,
   backups,
-  confirmRecording
+  confirmRecording,
+  confirmChecksum
 }: PlaybackRequest) {
-  return sodaMedia(song, id, enhanced ? 1000000 : quality, purpose, signal, backups, confirmRecording)
+  return sodaMedia(
+    song,
+    id,
+    enhanced ? 1000000 : quality,
+    purpose,
+    signal,
+    backups,
+    confirmRecording,
+    confirmChecksum
+  )
 }

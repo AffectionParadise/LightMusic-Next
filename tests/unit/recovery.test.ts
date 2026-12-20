@@ -456,7 +456,7 @@ it.each(['changed', 'gap', 'size', 'weak', 'ignored'])(
   }
 )
 
-it.each(['resume', 'expired', 'changed'])(
+it.each(['resume', 'immediate', 'expired', 'changed'])(
   'recovers a broken socket with a %s checkpoint',
   async (variant) => {
     lib.s.prefs.connectionRetries = 1
@@ -468,10 +468,13 @@ it.each(['resume', 'expired', 'changed'])(
           new ReadableStream({
             start(c) {
               c.enqueue(bytes.subarray(0, 6))
-              setTimeout(
-                () => c.error(Object.assign(Error('connection reset'), { code: 'ECONNRESET' })),
-                55
-              )
+            },
+            // Pull runs after the first six bytes have been consumed. An error
+            // in start() could discard them before the downloader sees them.
+            pull(c) {
+              const reset = () => c.error(Object.assign(Error('connection reset'), { code: 'ECONNRESET' }))
+              if (variant === 'immediate') reset()
+              else setTimeout(reset, 55)
             }
           }),
           {
@@ -491,7 +494,9 @@ it.each(['resume', 'expired', 'changed'])(
     })
     d.add('x')
     await done()
-    expect(ranges).toEqual(variant === 'resume' ? [null, 'bytes=6-'] : [null, 'bytes=6-', null])
+    expect(ranges).toEqual(
+      ['resume', 'immediate'].includes(variant) ? [null, 'bytes=6-'] : [null, 'bytes=6-', null]
+    )
     expect(readFileSync(lib.published.x)).toEqual(bytes)
     expect(readdirSync(lib.resumeDir)).toEqual([])
   }
@@ -750,61 +755,72 @@ it('retries transient tag locks on a clean copy without reusing partially writte
   lib.s.prefs.downloadLyrics = false
   const seen: Buffer[] = []
   tagWorker.mockImplementation(async (data) => {
-    const {files} = data as {files:string[]}
+    const { files } = data as { files: string[] }
     seen.push(readFileSync(files[0]))
-    if(seen.length===1) {
+    if (seen.length === 1) {
       writeFileSync(files[0], 'partial')
-      throw Object.assign(Error('temporarily busy'), {code:'EBUSY'})
+      throw Object.assign(Error('temporarily busy'), { code: 'EBUSY' })
     }
     return files
   })
   d.add('x')
   await done()
-  expect(seen).toEqual([bytes,bytes])
+  expect(seen).toEqual([bytes, bytes])
   expect(lib.s.jobs[0].tagWarning).toBeUndefined()
   expect(readFileSync(lib.published.x)).toEqual(bytes)
   expect(readdirSync(dir).some((n) => n.includes('.part'))).toBe(false)
 })
 it('waits for a replaced tag worker and keeps the verified result on the first successful load', async () => {
   lib.s.prefs.downloadLyrics = false
-  tagWorker.mockRejectedValueOnce(Object.assign(Error('entry'),{code:'MODULE_NOT_FOUND'}))
-    .mockRejectedValueOnce(Object.assign(Error('chunk'),{code:'ERR_MODULE_NOT_FOUND'}))
-    .mockImplementationOnce(async data => {
+  tagWorker
+    .mockRejectedValueOnce(Object.assign(Error('entry'), { code: 'MODULE_NOT_FOUND' }))
+    .mockRejectedValueOnce(Object.assign(Error('chunk'), { code: 'ERR_MODULE_NOT_FOUND' }))
+    .mockImplementationOnce(async (data) => {
       const { files } = data as { files: string[] }
       expect(readFileSync(files[0])).toEqual(bytes)
-      writeFileSync(files[0],'verified')
+      writeFileSync(files[0], 'verified')
       return files
     })
   d.add('x')
   await done()
   expect(tagWorker).toHaveBeenCalledTimes(3)
   expect(lib.s.jobs[0].tagWarning).toBeUndefined()
-  expect(readFileSync(lib.published.x,'utf8')).toBe('verified')
+  expect(readFileSync(lib.published.x, 'utf8')).toBe('verified')
 })
-it.runIf(process.platform === 'win32')('survives a brief Windows indexer lock spanning tag publication and cleanup', async () => {
-  const { spawn } = await import('node:child_process')
-  lib.s.prefs.downloadLyrics = false
-  let finished: Promise<unknown> | undefined
-  tagWorker.mockImplementation(async data => {
-    const { files } = data as { files: string[] }
-    writeFileSync(files[0], 'verified')
-    if (!finished) {
-      const proc = spawn('powershell.exe', ['-NoProfile','-NonInteractive','-Command',
-        '$h=[IO.File]::Open($env:TEST_LOCK_FILE,"Open","Read","ReadWrite"); try { Write-Output "ready"; Start-Sleep -Milliseconds 380 } finally { $h.Dispose() }'
-      ], { env: { ...process.env, TEST_LOCK_FILE:files[0] }, windowsHide:true })
-      finished = once(proc, 'exit')
-      await once(proc.stdout, 'data')
-    }
-    return files
-  })
-  d.add('x')
-  await done()
-  await finished
-  expect(tagWorker).toHaveBeenCalledTimes(1)
-  expect(lib.s.jobs[0].tagWarning).toBeUndefined()
-  expect(readFileSync(lib.published.x,'utf8')).toBe('verified')
-  expect(readdirSync(dir).some(n=>n.includes('.part'))).toBe(false)
-})
+it.runIf(process.platform === 'win32')(
+  'survives a brief Windows indexer lock spanning tag publication and cleanup',
+  async () => {
+    const { spawn } = await import('node:child_process')
+    lib.s.prefs.downloadLyrics = false
+    let finished: Promise<unknown> | undefined
+    tagWorker.mockImplementation(async (data) => {
+      const { files } = data as { files: string[] }
+      writeFileSync(files[0], 'verified')
+      if (!finished) {
+        const proc = spawn(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            '$h=[IO.File]::Open($env:TEST_LOCK_FILE,"Open","Read","ReadWrite"); try { Write-Output "ready"; Start-Sleep -Milliseconds 380 } finally { $h.Dispose() }'
+          ],
+          { env: { ...process.env, TEST_LOCK_FILE: files[0] }, windowsHide: true }
+        )
+        finished = once(proc, 'exit')
+        await once(proc.stdout, 'data')
+      }
+      return files
+    })
+    d.add('x')
+    await done()
+    await finished
+    expect(tagWorker).toHaveBeenCalledTimes(1)
+    expect(lib.s.jobs[0].tagWarning).toBeUndefined()
+    expect(readFileSync(lib.published.x, 'utf8')).toBe('verified')
+    expect(readdirSync(dir).some((n) => n.includes('.part'))).toBe(false)
+  }
+)
 it('discards a partially tagged copy after worker failure and publishes the intact transfer', async () => {
   lib.s.prefs.downloadLyrics = false
   tagWorker.mockImplementationOnce(async (data) => {

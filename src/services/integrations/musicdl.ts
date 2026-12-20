@@ -252,7 +252,8 @@ export async function* musicdlLinks(
   purpose: Purpose,
   signal: AbortSignal,
   external: boolean,
-  matched = false
+  matched = false,
+  report?: { fileChecksum?: string }
 ) {
   signal.throwIfAborted()
   const r = recording(track, external)
@@ -333,6 +334,16 @@ export async function* musicdlLinks(
       // Keep the winning endpoint first for future requests. If the caller
       // resumes after a broken CDN, advance instead of repeating that address.
       cursor.set(track, index)
+      if (report) {
+        delete report.fileChecksum
+        if (
+          r.source === 'KG' &&
+          purpose === 'download' &&
+          typeof data.hash === 'string' &&
+          data.hash.toLowerCase() === r.id.toLowerCase()
+        )
+          report.fileChecksum = data.hash.toLowerCase()
+      }
       yield url
       failedHost = host
       cursor.set(track, (index + 1) % options.length)

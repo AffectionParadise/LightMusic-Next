@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os'
 import { parseFile } from 'music-metadata'
 import { publicSamples } from '../helpers/media-samples.mjs'
 import recordings from '../helpers/download-recordings.json' with { type: 'json' }
-const fixed = process.env.LIGHTMUSIC_TEST_RECORDINGS === '1'
+const fallback = process.env.LIGHTMUSIC_TEST_FALLBACK === '1'
+const fixed = fallback || process.env.LIGHTMUSIC_TEST_RECORDINGS === '1'
 
 const specs = {
   NC: ['城南花已开', '三亩地'],
@@ -38,7 +39,17 @@ const specs = {
   DB: ['hotRadio'],
   DT: ['newAlbum']
 }
-const selected = process.argv.slice(2)
+if (fallback) {
+  // A second shared release has a matching NetEase entry as well.
+  for (const [src, id] of [
+    ['QQ', '0016hfoy28wyTn'],
+    ['KW', '28512320']
+  ]) {
+    specs[src] = specs.NC
+    recordings[src] = { ...recordings.NC, duration: 271, remote: { id } }
+  }
+}
+const selected = fallback ? ['QQ', 'KW'] : process.argv.slice(2)
 const videos = [
   'NC=mvTop',
   'KG=mvTop',
@@ -187,7 +198,7 @@ try {
   await send({ type: 'defaultVideoFolder' })
   await settings({
     language: 'en',
-    downloadSwitch: false,
+    downloadSwitch: fallback,
     downloadLyrics: true,
     downloadLyricTracks: true,
     lyricLrcCopy: true,
@@ -444,6 +455,42 @@ try {
     } finally {
       write()
       console.log('SOURCE', JSON.stringify(row))
+      if (fallback) {
+        const trial = row.tried?.[0]
+        const describe = (job) => {
+          if (!job?.integrity || !/^[A-Z]{2}$/.test(job.source)) return 'unavailable'
+          const p = job.pause
+          if (p?.restored && p.restored !== p.checkpoint) process.exitCode = 1
+          return [
+            job.source,
+            job.bytes,
+            p?.restored || 0,
+            Math.round(job.duration || 0),
+            job.tags?.title && job.tags?.artist ? 'tags' : 'missing'
+          ].join('.')
+        }
+        if (
+          !trial?.direct?.integrity ||
+          !trial.originalRetained ||
+          row.error ||
+          !row.pin ||
+          trial.key !== row.pin ||
+          !row.switch?.integrity ||
+          Math.abs((trial.direct.duration || 0) - 271) > 3
+        )
+          process.exitCode = 1
+        const label = [
+          src,
+          row.pin,
+          'automatic',
+          describe(trial?.direct),
+          'upgrade',
+          describe(trial?.upgrade),
+          'explicit',
+          describe(row.switch)
+        ].join(' ')
+        console.log((process.env.GITHUB_ACTIONS ? '::notice::' : '') + 'FALLBACK ' + label)
+      }
     }
   }
 } finally {

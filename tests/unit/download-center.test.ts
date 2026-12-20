@@ -1,6 +1,7 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, realpathSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { shell } from 'electron'
 import { search as searchKg } from '../../src/services/sources/kg/search'
@@ -182,6 +183,86 @@ it('restores only complete segments of the same validated playlist and detects d
   writeFileSync(join(lib.resumeDir, partial), Buffer.alloc(data.length, 0))
   expect(await next().nextSegment('version-A', 5)).toBe(0)
 })
+it.each(['verified', 'backup', 'new-identity', 'changed-bytes', 'weak-tag'])(
+  'matches fresh KuGou file checksums before reusing an untagged response (%s)',
+  async (variant) => {
+    const content = Buffer.alloc(64000, 8)
+    content.write('ID3')
+    const hash = createHash('md5').update(content).digest('hex')
+    Object.assign(lib.data.a, { source: 'KG', format: 'KG', remote: { id: '44', hash } })
+    lib.s.prefs.connectionRetries = 1
+    const ranges: (string | null)[] = []
+    let decisions = 0
+    vi.stubGlobal('fetch', async (input: URL | string, init: RequestInit) => {
+      const url = new URL(input)
+      if (variant === 'backup' && url.hostname === 'gateway.kugou.com')
+        return Response.json({ status: 1, url: [] })
+      if (variant === 'backup' && url.pathname.endsWith('/getSongInfo.php'))
+        return Response.json({ status: 1, url: '' })
+      if (
+        (url.hostname === 'gateway.kugou.com' && url.pathname === '/v5/url') ||
+        (variant === 'backup' && url.hostname === 'trackercdn.kugou.com')
+      ) {
+        decisions++
+        return Response.json({
+          status: 1,
+          hash: variant === 'new-identity' && decisions === 2 ? 'a'.repeat(32) : hash,
+          timeLength: 4,
+          url: ['https://cdn.kugou.com/music.mp3']
+        })
+      }
+      if (url.hostname !== 'cdn.kugou.com') throw Error('unexpected')
+      const headers = new Headers(init.headers)
+      expect(headers.get('if-range')).toBeNull()
+      const range = headers.get('range')
+      ranges.push(range)
+      const type = { 'content-type': 'audio/mpeg' }
+      if (ranges.length === 1) {
+        return new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(content.subarray(0, 4096))
+            },
+            pull(c) {
+              c.error(Object.assign(Error('socket'), { code: 'ECONNRESET' }))
+            }
+          }),
+          {
+            headers: {
+              ...type,
+              'content-length': '64000',
+              ...(variant === 'weak-tag' ? { etag: 'W/"weak"' } : {})
+            }
+          }
+        )
+      }
+      if (range) {
+        const tail = Buffer.from(content.subarray(4096))
+        if (variant === 'changed-bytes') tail[0]++
+        return new Response(tail, {
+          status: 206,
+          headers: { ...type, 'content-range': 'bytes 4096-63999/64000', 'content-length': '59904' }
+        })
+      }
+      return new Response(content, { headers: { ...type, 'content-length': '64000' } })
+    })
+    d.add('a')
+    await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+    expect(ranges).toEqual(
+      variant === 'weak-tag'
+        ? [null, null]
+        : ['verified', 'backup'].includes(variant)
+          ? [null, 'bytes=4096-']
+          : [null, 'bytes=4096-', null]
+    )
+    expect(lib.s.jobs[0]).toMatchObject({
+      state: '已完成',
+      resumedBytes: ['verified', 'backup'].includes(variant) ? 4096 : 0
+    })
+    expect(readFileSync(lib.published.a)).toEqual(content)
+    if (variant !== 'weak-tag') expect(readdirSync(lib.resumeDir)).toEqual([])
+  }
+)
 it('discards a range with a changed version even if Date and file length still look valid', async () => {
   const prefix = join(dir, 'prefix.mp3')
   writeFileSync(prefix, 'ID3')
