@@ -191,6 +191,7 @@ export function mediaCommands(
   for (const [id, key, value, icon, zh, english] of [
     ['normalTransition', 'transition', 'normal', 'transitionNormal', '正常衔接', 'Normal transition'],
     ['gapless', 'transition', 'gapless', 'gapless', '无缝播放', 'Gapless playback'],
+    ['autoMix', 'transition', 'automix', 'autoMix', '智能混音', 'AutoMix'],
     ['crossfade', 'transition', 'crossfade', 'crossfade', '交叉淡化', 'Crossfade'],
     ['videoStop', 'videoMode', 'stop', 'videoStop', '视频播完停止', 'Stop after video'],
     ['videoRepeat', 'videoMode', 'repeat', 'videoRepeat', '视频循环播放', 'Repeat video'],

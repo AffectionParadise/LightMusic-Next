@@ -240,6 +240,7 @@
     "koffi": "^2.15",
     "kuromoji": "^0.1.2",
     "node-taglib-sharp": "^6.0.3",
+    "onnxruntime-web": "1.24.3",
     "undici": "^7.30.5"
   }
 }

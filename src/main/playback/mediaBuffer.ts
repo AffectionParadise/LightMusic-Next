@@ -15,7 +15,7 @@ export function bufferBudget(settings: Settings, total: number, duration: number
     : Math.min(ceiling, Math.max(1, Math.ceil(bytesPerSecond * settings.bufferSeconds)))
 }
 type Entry = { path: string; size: number; mime: string; label: string; via?: string }
-type Writer = { write: (chunk: Uint8Array) => Promise<void>; finish: (ok: boolean) => Promise<void> }
+export type Writer = { write: (chunk: Uint8Array) => Promise<void>; finish: (ok: boolean) => Promise<void> }
 
 // The queue fills while the consumer is busy, but its first chunk is available
 // immediately. Never tee to an unbounded second stream for a slow disk.

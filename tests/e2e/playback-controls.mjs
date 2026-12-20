@@ -109,6 +109,17 @@ try {
   await tab.click()
   await page.getByText('3 小节 · 6 s', { exact: true }).waitFor()
   await snap('playback-control')
+  await page.getByText('智能混音', { exact: true }).first().click()
+  await page.locator('[data-pref="mixMax"]').waitFor()
+  await page.getByText('DJ', { exact: true }).click()
+  assert.equal((await state()).prefs.mixStyle, 'dj')
+  await page.locator('[data-pref="mixStretch"] input').first().click()
+  await page.locator('[data-pref="mixDeviation"]').waitFor({ state: 'hidden' })
+  await page.locator('[data-pref="mixStretch"] input').first().click()
+  await page.locator('[data-pref="mixDeviation"]').waitFor()
+  await snap('automix')
+  await set({ transition: 'crossfade' })
+  await page.getByText('3 小节 · 6 s', { exact: true }).waitFor()
   await page.locator('.playback-route button').first().click()
   assert.equal(await page.getAttribute('data-page'), 'output')
   await tab.click()
@@ -131,6 +142,60 @@ try {
   await tab.click()
   await page.getByText('3 bars · 6 s', { exact: true }).waitFor()
   await snap('playback-compact')
+  await page.getByText('AutoMix', { exact: true }).first().click()
+  const location = join(dir, 'models-test')
+  mkdirSync(location)
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ filePaths: [path], canceled: false })
+  }, location)
+  await page.getByText('Choose folder', { exact: true }).click()
+  await page.getByText('models-test', { exact: true }).waitFor()
+  await page.getByText('Use default', { exact: true }).click()
+  await page.getByText('Default model folder', { exact: true }).waitFor()
+  await set({ mixKeyModel: true })
+  await page.locator('[data-pref="mixThreads"]').waitFor()
+  await page.locator('[data-pref="mixSuspend"] input').click()
+  await page.locator('[data-pref="mixThreads"]').waitFor({ state: 'hidden' })
+  await page.locator('[data-pref="mixSuspend"] input').click()
+  await page.locator('[data-pref="mixThreads"]').waitFor()
+  await page.getByText('HF-Mirror', { exact: true }).waitFor()
+  await page.locator('.mix-download').scrollIntoViewIfNeeded()
+  if (process.env.LIGHTMUSIC_TEST_MIX_MODEL) {
+    const file = join(dir, 'AutoMix', 'skey.onnx')
+    mkdirSync(join(dir, 'AutoMix'), { recursive: true })
+    writeFileSync(file, 'invalid')
+    await page.getByText('Hugging Face', { exact: true }).click()
+    const until = async (...expected) => {
+      const end = Date.now() + 65000
+      while (Date.now() < end) {
+        const status = (await state()).mixInstall
+        if (expected.includes(status?.state)) return status
+        await w.waitForTimeout(100)
+      }
+      throw Error('Model install timeout')
+    }
+    await until('invalid')
+    const { readFileSync, unlinkSync } = await import('node:fs')
+    assert.equal(readFileSync(file, 'utf8'), 'invalid')
+    unlinkSync(file)
+    await page.getByText('HF-Mirror', { exact: true }).click()
+    const status = await until('error', 'done')
+    console.log('Installer', status)
+    assert.equal(status.state, 'done')
+    assert.deepEqual(readFileSync(file), readFileSync(process.env.LIGHTMUSIC_TEST_MIX_MODEL))
+    await set({ mixThreads: 2 })
+    await send({ type: 'play', ids, index: 0 })
+    const deadline = Date.now() + 13000
+    while (Date.now() < deadline && !(await state()).autoMix?.models?.includes('S-KEY'))
+      await w.waitForTimeout(90)
+    const decision = (await state()).autoMix
+    console.log('Electron worker', decision?.status, decision?.models)
+    assert.deepEqual(decision?.models, ['S-KEY'])
+    await send({ type: 'stop' })
+  }
+  await snap('automix-compact')
+  assert.equal(await page.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
+  await set({ mixKeyModel: false, transition: 'crossfade' })
   assert.equal(await page.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true)
   await w.getByRole('button', { name: 'Done', exact: true }).first().click()
   await send({ type: 'play', ids, index: 0 })
@@ -160,11 +225,13 @@ try {
   assert.ok(Date.now() - start >= 390)
   assert.equal((await state()).displayAwake, false)
   assert.deepEqual(errors, [])
+  await set({ transition: 'automix', mixDeviation: 7 })
   await app.close()
   app = await launch()
   const restarted = await app.firstWindow()
   await restarted.waitForSelector('main')
   const p = await restarted.evaluate(async () => (await window.light.initial()).prefs)
+  assert.deepEqual([p.transition, p.mixStyle, p.mixDeviation], ['automix', 'dj', 7])
   assert.deepEqual(
     [p.smartTarget, p.adaptiveMix, p.stopFadeMs, p.queuePlacement, p.transcodeFallback],
     [-16, true, 390, 'insert', false]

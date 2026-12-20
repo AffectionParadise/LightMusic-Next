@@ -1,5 +1,5 @@
 import { Icon } from '../../ui/Controls'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { AudioLines, ChevronRight, Headphones, RadioTower } from 'lucide-react'
 import { active, type State, type Prefs } from '../../../../shared/model'
 import { mixPlan, playbackGain } from '../../../../core/playbackControl'
@@ -102,6 +102,188 @@ function BlendPreview({ s, en }: Pick<Controls, 's' | 'en'>) {
   )
 }
 
+function AutoMixPanel({
+  s,
+  en,
+  segmented,
+  range,
+  check
+}: Pick<Controls, 's' | 'en' | 'segmented' | 'range' | 'check'>) {
+  const cn = (zh: string, english: string) => (en ? english : zh)
+  const p = s.prefs,
+    view = s.autoMix,
+    plan = view?.plan
+  const strategy = {
+    gapless: cn('专辑无缝', 'Album gapless'),
+    beat: cn('节拍同步', 'Beat match'),
+    bars: cn('小节滤波', 'Bar sweep'),
+    beats: cn('短拍滤波', 'Beat sweep'),
+    playOut: cn('自然收尾', 'Natural ending'),
+    reverb: cn('混响收尾', 'Reverb tail'),
+    crossfade: cn('交叉淡化', 'Crossfade')
+  }
+  const message = !view
+    ? cn('播放时将在这里显示与下一曲的衔接方案', 'Play a track with another queued to preview the mix')
+    : view.status === 'analyzing'
+      ? cn('正在等待完整音频并分析首尾…', 'Waiting for complete audio and analyzing both tracks…')
+      : plan
+        ? strategy[plan.kind]
+        : view.status === 'late'
+          ? cn('已过混入点，按剩余时长衔接', 'Entry passed, using remaining time')
+          : view.status === 'unsupported'
+            ? cn('当前曲目或播放模式不支持分析', 'Analysis unavailable for this track or mode')
+            : cn('音频不足，尝试普通交叉淡化', 'Insufficient audio for analysis, trying crossfade')
+  const [folderError, setFolderError] = useState(false)
+  const choose = async (action: 'choose' | 'default') => {
+    const result = await window.light.send({ type: 'mixModels', action })
+    setFolderError(result === 'error')
+  }
+  const install = s.mixInstall
+  const download = (action: 'official' | 'mirror' | 'cancel') =>
+    void window.light.send({ type: 'mixModels', action })
+  const selected = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel].filter(Boolean).length
+  return (
+    <>
+      <div className="blend-preview automix-preview" role="status">
+        <Icon name="autoMix" size={26} />
+        <div>
+          <strong>{message}</strong>
+          {plan && plan.seconds > 0 && (
+            <small>
+              {cn('本曲', 'Exit')} {plan.exit.toFixed(1)} s · {cn('下一曲', 'Entry')}{' '}
+              {plan.entry.toFixed(1)} s · {cn('重叠', 'Overlap')} {plan.seconds.toFixed(1)} s
+            </small>
+          )}
+          {view?.bpm?.every((v) => v > 0) && (
+            <small>
+              {view.bpm.map((v) => v.toFixed(1)).join(' → ')} BPM{' '}
+              {plan && plan.rate !== 1 ? ' · ' + (plan.rate * 100).toFixed(1) + '%' : ''}
+            </small>
+          )}
+          {view?.models && !p.mixSuspend && selected > 0 && (
+            <small>
+              {cn('两曲均使用的模型', 'Models used on both tracks')} ·{' '}
+              {view.models.join(' / ') || cn('内置算法', 'Built-in analysis')}
+            </small>
+          )}
+        </div>
+      </div>
+      {segmented('mixStyle', cn('混音风格', 'Mix style'), [
+        ['natural', cn('自然', 'Natural')],
+        ['balanced', cn('均衡', 'Balanced')],
+        ['dj', 'DJ']
+      ])}
+      {range('mixMax', cn('最长重叠（秒）', 'Maximum overlap (s)'), 8, 60)}
+      {range('crossfadeSeconds', cn('回退淡化（秒）', 'Fallback fade (s)'), 1, 12)}
+      {check('mixStretch', cn('保持音调对拍', 'Match tempo, preserve pitch'))}
+      {p.mixStretch && range('mixDeviation', cn('最大变速幅度（%）', 'Tempo tolerance (%)'), 1, 12)}
+      {p.mixStretch && check('mixGlide', cn('平滑过渡到下一曲速度', 'Glide to the next tempo'))}
+      {check('mixVocals', cn('避开人声重叠', 'Avoid overlapping vocals'))}
+      {check('mixProtect', cn('保护末段副歌', 'Protect the last chorus'))}
+      {check('mixAlbum', cn('同专辑连续播放', 'Preserve album transitions'))}
+      {check('mixSkipIntro', cn('允许跳过部分前奏', 'Allow intro trims'))}
+      {check('mixBass', cn('交接低频与滤波扫频', 'Bass swap and filter sweeps'))}
+      {check('mixLevel', cn('衔接响度匹配', 'Match transition levels'))}
+      {check('mixTail', cn('延迟与混响尾音', 'Delay and reverb tails'))}
+      <div className="playback-route">
+        <div>
+          <strong>{cn('本地模型 · 可选', 'Optional local models')}</strong>
+          <small>
+            {cn(
+              '按需放入模型文件。校验或推理失败时继续使用内置分析。',
+              'Add local model files as needed. Built-in analysis remains available if validation or inference fails.'
+            )}
+          </small>
+        </div>
+        <button className="pill" onClick={() => void window.light.send({ type: 'openMixModels' })}>
+          <Icon name="mixModels" size={16} />
+          {cn('模型目录', 'Model folder')}
+        </button>
+      </div>
+      <div className="playback-route">
+        <div>
+          <strong>{s.mixFolder || cn('默认模型目录', 'Default model folder')}</strong>
+          <small>
+            {folderError
+              ? cn(
+                  '无法使用该文件夹，请选择本地目录',
+                  'Choose a local directory with read and write access'
+                )
+              : cn('切换目录会保留原文件。', 'Switching folders keeps existing files.')}
+          </small>
+        </div>
+        <button
+          className="pill"
+          disabled={install?.state === 'downloading'}
+          onClick={() => void choose('choose')}
+        >
+          {cn('选择目录', 'Choose folder')}
+        </button>
+        {s.mixFolder && (
+          <button
+            className="pill"
+            disabled={install?.state === 'downloading'}
+            onClick={() => void choose('default')}
+          >
+            {cn('恢复默认', 'Use default')}
+          </button>
+        )}
+      </div>
+      {check('mixSuspend', cn('暂停模型推理', 'Suspend model inference'))}
+      {!p.mixSuspend &&
+        selected > 0 &&
+        range('mixThreads', cn('每曲推理线程数', 'Threads per track'), 1, 8)}
+      {check('mixBeatModel', cn('Beat This! · 节拍', 'Beat This! · Beats'))}
+      {check('mixKeyModel', cn('S-KEY · 调性', 'S-KEY · Key'))}
+      {check('mixVocalModel', cn('MDX-Net · 人声', 'MDX-Net · Vocals'))}
+      {(selected > 0 || install?.state === 'downloading') && (
+        <div className="playback-route mix-download">
+          <div aria-live="polite">
+            <strong>{cn('获取已启用的模型', 'Get enabled models')}</strong>
+            <small>
+              {install?.state === 'downloading'
+                ? install.file + ' · ' + Math.round((100 * install.received) / install.total) + '%'
+                : install?.state === 'invalid'
+                  ? cn(
+                      '已有文件未通过校验，已保留。请检查模型目录。',
+                      'Existing file failed verification and was kept. Check the model folder.'
+                    )
+                  : install?.state === 'error'
+                    ? cn(
+                        '下载或校验失败，可切换下载站点或手动安装。',
+                        'Download or verification failed. Try another host or install manually.'
+                      )
+                    : install?.state === 'done'
+                      ? cn('已校验所选文件', 'Selected files verified')
+                      : cn('仅下载缺失文件，最大约 ', 'Missing files only, up to ') +
+                        Math.ceil(
+                          (p.mixBeatModel ? 190.912 : 0) +
+                            (p.mixKeyModel ? 0.325 : 0) +
+                            (p.mixVocalModel ? 66.763 : 0)
+                        ) +
+                        ' MB'}
+            </small>
+          </div>
+          {install?.state === 'downloading' ? (
+            <button className="pill" onClick={() => download('cancel')}>
+              {cn('取消下载', 'Cancel download')}
+            </button>
+          ) : (
+            <>
+              <button className="pill" onClick={() => download('official')}>
+                Hugging Face
+              </button>
+              <button className="pill" onClick={() => download('mirror')}>
+                HF-Mirror
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 function GainStatus({ s, en }: Pick<Controls, 's' | 'en'>) {
   const { db, source } = playbackGain(s.prefs, active(s), s.tools?.notes)
   const labels: Record<string, string[]> = {
@@ -126,15 +308,7 @@ function GainStatus({ s, en }: Pick<Controls, 's' | 'en'>) {
   )
 }
 
-export function playbackSections({
-  s,
-  en,
-  set,
-  check,
-  range,
-  segmented,
-  go
-}: Controls): SettingSection[] {
+export function playbackSections({ s, en, set, check, range, segmented, go }: Controls): SettingSection[] {
   const p = s.prefs
   const cn = (zh: string, english: string) => (en ? english : zh)
   const gainLabel = cn('响度平衡', 'Normalize volume')
@@ -142,14 +316,15 @@ export function playbackSections({
     {
       title: cn('输出与衔接', 'Transitions'),
       keywords:
-        '音频输出 播放引擎 设备 提前准备下一曲 在线预读 preload 过渡动画 卡片描边 屏幕圆环 交叉淡化时长 淡化曲线 按节奏调整衔接时长 无缝播放 自动混音 智能混音 BPM Automix gapless crossfade fade curve ring transition audio output engine',
+        '音频输出 播放引擎 设备 提前准备下一曲 在线预读 preload 过渡动画 卡片描边 屏幕圆环 交叉淡化时长 淡化曲线 按节奏调整衔接时长 无缝播放 自动混音 智能混音 交接 低频 调性 变速 对拍 副歌 混响 小节 前奏 人声 模型 Beat This S-KEY MDX-Net tempo model vocal bass DJ BPM Automix gapless crossfade fade curve ring transition audio output engine',
       body: (
         <>
           <OutputSummary s={s} en={en} go={go} />
           {segmented('transition', cn('歌曲衔接', 'Track transition'), [
             ['normal', cn('普通', 'Normal')],
             ['gapless', cn('无缝', 'Gapless')],
-            ['crossfade', cn('交叉淡化', 'Crossfade')]
+            ['crossfade', cn('交叉淡化', 'Crossfade')],
+            ['automix', cn('智能混音', 'AutoMix')]
           ])}
           {p.transition === 'normal' && (
             <>
@@ -166,15 +341,20 @@ export function playbackSections({
               )}
             </p>
           )}
-          {p.transition === 'crossfade' && (
+          {p.transition === 'automix' && <AutoMixPanel {...{ s, en, segmented, check, range }} />}
+          {['crossfade', 'automix'].includes(p.transition) && (
             <>
-              <BlendPreview s={s} en={en} />
-              {range('crossfadeSeconds', cn('交叉淡化时长（秒）', 'Crossfade (s)'), 1, 12)}
-              {segmented('crossfadeCurve', cn('淡化曲线', 'Fade curve'), [
-                ['power', cn('等功率', 'Equal power')],
-                ['linear', cn('等增益', 'Equal gain')]
-              ])}
-              {check('adaptiveMix', cn('按节奏调整衔接时长', 'Adapt overlap to tempo'))}
+              {p.transition === 'crossfade' && (
+                <>
+                  <BlendPreview s={s} en={en} />
+                  {range('crossfadeSeconds', cn('交叉淡化时长（秒）', 'Crossfade (s)'), 1, 12)}
+                  {segmented('crossfadeCurve', cn('淡化曲线', 'Fade curve'), [
+                    ['power', cn('等功率', 'Equal power')],
+                    ['linear', cn('等增益', 'Equal gain')]
+                  ])}
+                  {check('adaptiveMix', cn('按节奏调整衔接时长', 'Adapt overlap to tempo'))}
+                </>
+              )}
               {check('mixRing', cn('过渡动画 · 屏幕圆环', 'Transition ring'))}
               {check('mixCard', cn('过渡动画 · 歌曲卡片描边', 'Highlight track card'))}
               {(p.mixCard || p.mixRing) && (

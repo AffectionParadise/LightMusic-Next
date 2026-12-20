@@ -57,6 +57,7 @@ const files = [
   'docs/screenshots/local-library.png',
   'docs/screenshots/local-matching.png',
   'docs/guides/playback.md',
+  'docs/guides/automix.md',
   'docs/screenshots/command-palette.png',
   'docs/screenshots/command-shortcuts.png',
   'docs/screenshots/viper.png',

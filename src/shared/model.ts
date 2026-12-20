@@ -384,6 +384,23 @@ export const defaults = {
   pageSize: 50,
   commentPageSize: 30,
   transition: 'normal',
+  mixStyle: 'balanced',
+  mixMax: 32,
+  mixStretch: true,
+  mixGlide: true,
+  mixDeviation: 6,
+  mixVocals: true,
+  mixProtect: true,
+  mixBass: true,
+  mixLevel: true,
+  mixTail: true,
+  mixSkipIntro: false,
+  mixAlbum: true,
+  mixSuspend: false,
+  mixThreads: 1,
+  mixBeatModel: false,
+  mixKeyModel: false,
+  mixVocalModel: false,
   crossfadeSeconds: 5,
   crossfadeCurve: 'power',
   videoFocus: false,
@@ -399,6 +416,14 @@ export type State = {
   stopping?: boolean
   loadingLyrics?: boolean
   nextKey?: string
+  mixFolder?: string
+  mixInstall?: {
+    state: 'downloading' | 'error' | 'done' | 'invalid'
+    file: string
+    received: number
+    total: number
+  }
+  autoMix?: import('../core/autoMix').MixView
   transitionFrom?: number
   // May span several songs when the same WASAPI graph is still running.
   pcmSession?: number
@@ -561,7 +586,8 @@ export type LxCommand =
 export type Command =
   | import('../core/queueEdits').QueueCommand
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
-  | { type: 'storageReport' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
+  | { type: 'mixModels'; action: 'official' | 'mirror' | 'cancel' | 'choose' | 'default' }
+  | { type: 'storageReport' | 'openMixModels' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
   | { type: 'clearBrowsing'; scope: 'all' | 'navigation' | 'sources' | 'favorites' }
   | { type:'libraryPage'; navigation: import('../core/libraryPage').LibraryPage }
   | { type:'motto' }
@@ -792,7 +818,7 @@ export type Bridge = {
   onProbe: (cb: (probe: { id: number; track?: Track }) => void) => () => void
   probed: (id: number, ok: boolean) => void
   onSeek: (cb: (p: { session: number; time: number }) => void) => () => void
-  report: (session: number, event: 'ended' | 'failed' | 'started' | 'advance', error?: string) => void
+  report: (session: number, event: 'ended' | 'failed' | 'started' | 'advance', error?: string, position?: number) => void
   recommendationTags: (
     kind: string,
     source: string,

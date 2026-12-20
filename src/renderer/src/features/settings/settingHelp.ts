@@ -370,6 +370,74 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '停止时先淡出，再卸载歌曲。淡出期间切换到新歌会取消原来的停止操作。',
     'Fade before unloading the track. Switching tracks cancels a pending stop.'
   ],
+  mixSuspend: [
+    '保留已选模型和安装文件，暂时只用内置算法分析。',
+    'Keep model files and selections while using built-in analysis only.',
+  ],
+  mixThreads: [
+    '每首歌最多使用指定数量的 CPU 线程。两首歌可能同时分析，较高设置会增加耗电。',
+    'Limit CPU threads per track. Two tracks may run at once. Higher values can increase power use.',
+  ],
+  mixStyle: [
+    '自然模式偏好短衔接，均衡模式兼顾节奏与完整度，DJ 模式更偏好对拍。',
+    'Natural favors short transitions. Balanced preserves phrasing. DJ favors matched beats.',
+  ],
+  mixMax: [
+    '在此上限内选择完整乐句，短曲最多重叠约一半。',
+    'Choose whole phrases within this limit and keep at least half the recording outside the transition.',
+  ],
+  mixStretch: [
+    '在不改变音高的情况下微调速度。关闭时只匹配节奏极接近的歌曲。',
+    'Adjust speed while preserving pitch. With this off, only nearly identical tempos match.',
+  ],
+  mixDeviation: [
+    '限制对拍时允许的速度偏差。较低的值可减少音色变化。',
+    'Limit the speed difference. A smaller range reduces stretching artifacts.',
+  ],
+  mixGlide: [
+    '过渡足够长时同步调整两首歌的速度。短过渡在交接后逐步恢复原速。',
+    'Shift both decks together on long transitions. Short ones settle back to normal speed after handover.',
+  ],
+  mixVocals: [
+    '根据歌词时间轴和声音分析减少两段演唱同时出现的时间。',
+    'Use timed lyrics and audio activity to reduce competing vocals.',
+  ],
+  mixProtect: [
+    '优先保留已标记或识别出的副歌与高潮，避免过早淡出。',
+    'Preserve known or detected chorus and climax sections before fading out.',
+  ],
+  mixAlbum: [
+    '同张专辑的前后两曲首尾静音合计不足 0.4 秒时，采用无缝播放。',
+    'Use gapless playback for the same album when combined boundary silence is below 0.4 s.',
+  ],
+  mixSkipIntro: [
+    '可从下一曲的合适小节开始。想听完整前奏时请保持关闭。',
+    'Allow a later downbeat for entry. Leave this off to keep the full intro.',
+  ],
+  mixBass: [
+    '交接时分开两首歌的低频，避免鼓声叠加。',
+    'Hand over bass separately to keep two kick drums from competing.',
+  ],
+  mixLevel: [
+    '结合全曲和衔接处的响度临时调整下一曲，最大增减 6 dB，随后恢复。',
+    'Use local and overall level to adjust the incoming track by up to 6 dB, then release.',
+  ],
+  mixTail: [
+    '按所选衔接方式加入节拍回声或短混响。',
+    'Allow rhythmic echoes or a reverb tail when the transition calls for it.',
+  ],
+  mixBeatModel: [
+    '使用本机模型识别节拍和小节线。需模型和配套梅尔滤波器。',
+    'Detect beats and downbeats locally. Requires the model and matching mel filter bank.',
+  ],
+  mixKeyModel: [
+    '在本机推理调性，降低不和谐的长重叠概率。',
+    'Estimate musical key locally to avoid long dissonant overlaps.',
+  ],
+  mixVocalModel: [
+    '在本机分离首尾人声，运算和内存开销较大。超过 8 分钟回退到常规分析。',
+    'Separate boundary vocals locally. Uses extra CPU and memory. Tracks longer than 8 minutes use standard analysis.',
+  ],
   adaptiveMix: [
     '根据两曲 BPM，在时长上限内按前曲每四拍一小节安排重叠。速度相差大时缩短过渡，缺少 BPM 时沿用固定时长。不会改变播放速度。',
     'Use both tempos to fit four-beat bars of the outgoing track under the overlap limit. Dissimilar tempos shorten the overlap. Missing BPM uses the fixed duration. Speed stays unchanged.'
@@ -391,8 +459,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'A lower ceiling attenuates loud tracks more. Custom track and album targets take priority.'
   ],
   transition: [
-    '无缝播放提前解码下一首，交叉淡化会在曲尾混合两首歌。支持系统共享、WASAPI 共享与独占、可预读的点播音频分段流。视频、直播或预备失败时采用普通切歌。',
-    'Gapless prepares the next track. Crossfade mixes it with the ending track. Works with Shared, both WASAPI modes and on-demand HLS audio. Video, live streams and unavailable tracks use normal transitions.'
+    '智能混音分析相邻曲目，条件不足时尝试交叉淡化。无缝播放提前解码下一首，交叉淡化会在曲尾混合两首歌。支持系统共享、WASAPI 共享与独占、可预读的点播音频分段流。视频、直播或预备失败时采用普通切歌。',
+    'AutoMix analyzes adjacent tracks and falls back to a fade if needed. Gapless prepares the next track. Crossfade mixes it with the ending track. Works with Shared, both WASAPI modes and on-demand HLS audio. Video, live streams and unavailable tracks use normal transitions.'
   ],
   crossfadeCurve: [
     '等功率适合不同歌曲，重叠时响度更稳定。等增益让两首歌的增益之和保持为 1，适合同一演出或担心叠加峰值过高的录音。',

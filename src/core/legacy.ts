@@ -358,7 +358,7 @@ export function backup(
     out.videoDownQuality = closest(prefs.mvDownloadQuality)
     out.playbackPreferences = {
       ...(obj(extra.playbackPreferences) ? extra.playbackPreferences : {}),
-      transition: prefs.transition.toUpperCase(),
+      transition: prefs.transition === 'automix' ? 'CROSSFADE' : prefs.transition.toUpperCase(),
       fadeSeconds: prefs.crossfadeSeconds,
       preload: prefs.preload,
       smoothPause: prefs.smoothPause,

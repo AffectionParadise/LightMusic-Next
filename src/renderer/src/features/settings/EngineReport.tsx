@@ -115,6 +115,7 @@ function probe(en: boolean) {
 
 const transitions: Record<string, string[]> = {
   gapless: ['无缝', 'Gapless'],
+  automix:['智能混音','AutoMix'],
   crossfade: ['交叉淡化', 'Crossfade'],
   live: ['普通切歌 · 直播流', 'Normal · live stream'],
   decode: ['普通切歌 · 下一首解码失败', 'Normal · decoder error'],

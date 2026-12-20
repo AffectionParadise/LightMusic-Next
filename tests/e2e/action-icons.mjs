@@ -133,7 +133,7 @@ try {
     ['quality', 'preferLossless', 'autoUpgrade', 'autoSwitch', 'sourceChoice'],
     ['linkedMv', 'downloadMv', 'videoFit', 'videoFocus', 'videoOnly'],
     ['loopStart', 'loopEnd', 'clearLoop', 'repeatLine'],
-    ['gapless', 'crossfade', 'normalTransition'],
+    ['gapless', 'crossfade', 'autoMix', 'normalTransition'],
     ['loadCaption', 'loadSecondary', 'embeddedCaptions', 'captionsOff'],
     ['captionEarlier', 'captionLater', 'captionReset'],
     ['queueNext', 'queueEnd', 'undo', 'redoQueue'],

@@ -150,6 +150,8 @@ import { missedPages, restoredPage } from '../core/appendPage'
 import { validArtistId } from '../shared/artist'
 import { playlistInfo } from '../services/catalogue/playlistInfo'
 import { analyzeChorus } from './playback/chorusAnalysis'
+import { MixInstaller } from './playback/mixInstaller'
+import { AutoMix } from './playback/autoMix'
 import { SectionTimeline } from './playback/sectionTimeline'
 import { sourcePage } from '../services/providers'
 import { previewPage } from '../services/catalogue/songFields'
@@ -586,6 +588,24 @@ function closeMePlayer() {
   mePlayer = undefined
   s.mePlayback = undefined
 }
+const mixInstaller = new MixInstaller(profile, (status) => {
+  s.mixInstall = status
+  if (status?.state === 'done') {
+    autoMix.stop()
+    syncAutoMix()
+  }
+  if (!exiting) broadcast('state', s)
+})
+const autoMix = new AutoMix(root, cache, () => mixInstaller.dir, audioCache, () => broadcast('state', s))
+function syncAutoMix() {
+  if (!exiting && (s.prefs.transition === 'automix' || s.autoMix))
+    autoMix.sync(
+      s,
+      replacement ?? lib.data[active(s)?.id ?? ''],
+      lib.data[s.next ?? ''],
+      playbackPrefs(playbackLevel)
+    )
+}
 const sectionTimeline = new SectionTimeline({
   key: (track) => track.path || (s.lxPlayback?.used ? '' : audioCache.key(track, playbackPrefs(playbackLevel))),
   async read(track, key, duration, signal) {
@@ -668,7 +688,10 @@ function refresh() {
   environment.sync()
   if (!exiting) {
     const recording = replacement ?? lib.data[active(s)?.id ?? '']
-    sectionTimeline.sync(s, recording, () => broadcast('state', s))
+    sectionTimeline.sync(s, recording, () => {
+      syncAutoMix()
+      broadcast('state', s)
+    })
   }
   queueEdits.sync(s)
   lib.queueSave = queueEdits.save
@@ -694,6 +717,7 @@ function refresh() {
   const next = s.tools?.remainingTracks === 1 ? undefined : order.peek(s.queue, s.current, s.prefs.mode, 1, true)
   s.nextKey = next
   s.next = s.queue.find((x) => x.key === next)?.id
+  syncAutoMix()
   broadcast('state', s)
   lib.later()
 }
@@ -1685,7 +1709,7 @@ function completedEpisode(){
     lib.later()
   }
 }
-function move(step = 1, auto = false, prepared = false) {
+function move(step = 1, auto = false, prepared = false, position = 0) {
   if (auto) lib.historyBook.finish('ended')
   cancelSkip()
   abortProbe()
@@ -1739,7 +1763,7 @@ function move(step = 1, auto = false, prepared = false) {
     }
   }
   const previousSession = s.session
-  select(key, true, 0, false, prepared)
+  select(key, true, position, false, prepared, position > 0)
   if (prepared) {
     s.transitionFrom = previousSession
     if (nextQuality && nextQuality.id === target?.id && nextQuality.session === previousSession) {
@@ -2791,6 +2815,27 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           if (!result.canceled && result.filePaths[0]) location.choose(result.filePaths[0])
         } else if (c.type === 'defaultCacheFolder') location.choose('')
         return JSON.stringify(location.info())
+      }
+      case 'mixModels':
+        if (c.action === 'choose' || c.action === 'default') {
+          const folder =
+            c.action === 'default'
+              ? ''
+              : (await dialog.showOpenDialog(main, { properties: ['openDirectory', 'createDirectory'] }))
+                  .filePaths[0]
+          if (folder === undefined) return ''
+          if (!(await mixInstaller.choose(folder).catch(() => false))) return 'error'
+          s.mixFolder = mixInstaller.name
+          autoMix.stop()
+          syncAutoMix()
+          broadcast('state', s)
+        } else if (c.action === 'cancel') mixInstaller.cancel()
+        else void mixInstaller.install(s.prefs, c.action === 'mirror')
+        return ''
+      case 'openMixModels': {
+        const dir = mixInstaller.dir
+        await fs.promises.mkdir(dir, { recursive: true })
+        return (await shell.openPath(dir)) ? 'error' : ''
       }
       case 'openCacheFolder':
         return (await shell.openPath(cache)) ? 'error' : ''
@@ -4027,16 +4072,27 @@ function connect() {
     recordListening(c.time)
     s.time = c.time
     connections.sample(c.bins)
+    const durationKnown = !s.duration && c.duration > 0
     s.duration = c.duration || s.duration
-    if (sectionTimeline.sample(s, c.time, c.bins)) broadcast('state', s)
+    if (sectionTimeline.sample(s, c.time, c.bins) || (durationKnown && s.prefs.transition === 'automix')) {
+      syncAutoMix()
+      broadcast('state', s)
+    }
     if (tools.tick()) return
     broadcast('clock', c, true)
   })
-  ipcMain.on('report', (e, key, event, msg) => {
+  ipcMain.on('report', (e, key, event, msg, position) => {
     if (!trusted(e, true) || key !== s.session || s.stopping || mePlayer) return
     if (event === 'advance') {
       // Never advance a stale shuffle entry after a seek, manual choice or reorder.
       const current = active(s)
+      const smart =
+        s.prefs.transition === 'automix' && s.autoMix?.key === msg && s.autoMix?.session === key
+          ? s.autoMix?.plan
+          : undefined
+      const overlap = ['automix', 'crossfade'].includes(s.prefs.transition)
+        ? s.prefs.crossfadeSeconds * s.prefs.speed
+        : 0
       if (
         s.playing &&
         !s.deferred &&
@@ -4049,10 +4105,18 @@ function connect() {
         order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg &&
         s.duration > 0 &&
         s.duration - s.time <=
-          (s.prefs.transition === 'crossfade' ? s.prefs.crossfadeSeconds * s.prefs.speed : 0) + 0.6
-      ){
+          Math.max(overlap, smart ? s.duration - smart.exit - smart.seconds * 0.5 : 0) + 0.6
+      ) {
+        const incoming =
+          smart &&
+          typeof position === 'number' &&
+          Number.isFinite(position) &&
+          position >= smart.entry &&
+          position <= smart.entry + smart.seconds * smart.rate + 0.4
+            ? position
+            : 0
         completedEpisode()
-        move(1, true, true)
+        move(1, true, true, incoming)
       }
     } else if (event === 'ended') {
       completedEpisode()
@@ -4138,6 +4202,8 @@ else {
     if (lib) {
       lyricRequest?.abort()
       sectionTimeline.stop()
+      autoMix.stop()
+      mixInstaller.cancel()
       audioCache.clear()
       const { cachePolicy, cacheLimit } = s.prefs
       if (cachePolicy !== 'manual')
@@ -4157,6 +4223,7 @@ else {
       audioCache.clear()
       lib = new Library(profile)
       s = lib.s
+      s.mixFolder = mixInstaller.name
       queueEdits.reset(s,lib.queueSave)
       queueEdits.sync(s)
       lib.queueSave=queueEdits.save
@@ -4331,7 +4398,8 @@ else {
           }
         },
         audioCache,
-        profile
+        profile,
+        (t, response, session) => autoMix.observe(t, response, session, s)
       )
       connect()
       connections.start()

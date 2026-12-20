@@ -1,3 +1,5 @@
+import type { MixDecision } from '../../../core/autoMix'
+import { makeDeck, smartBlend } from './smartBlend'
 import type { pcmStartup } from './pcmStartup'
 import { transitionCue } from './transitionCue'
 import { transitionDuration, transitionGains } from '../../../core/transition'
@@ -15,12 +17,9 @@ export function audioHandoff(
   decoder: ReturnType<typeof pcmStartup>
 ) {
   const output = ctx.createGain()
-  function deck(el: HTMLVideoElement, gain: number) {
-    const volume = ctx.createGain()
-    volume.gain.value = gain
-    ctx.createMediaElementSource(el).connect(volume).connect(output)
-    return { el, volume }
-  }
+  let blend: ReturnType<typeof smartBlend> | undefined
+  let outcome = ''
+  const deck = (el: HTMLVideoElement, gain: number) => makeDeck(ctx, el, output, gain)
   const other = document.createElement('video')
   other.crossOrigin = 'anonymous'
   other.playsInline = true
@@ -32,6 +31,8 @@ export function audioHandoff(
     retire = 0
   let endCue: (() => void) | undefined
   function release() {
+    blend?.stop()
+    blend = undefined
     endCue?.()
     endCue = undefined
     clearTimeout(retire)
@@ -52,14 +53,25 @@ export function audioHandoff(
     pending = ''
   }
   let prepared:
-    { key: string; session: number; id: string; requested: boolean; failed?: boolean } | undefined
+    | {
+        key: string
+        session: number
+        id: string
+        requested: boolean
+        failed?: boolean
+        primed?: boolean
+        gapless?: boolean
+        fallback?: boolean
+      }
+    | undefined
   function clearPrepared() {
     if (!prepared) return
     prepared = undefined
     release()
   }
   function stopOverlap() {
-    if (!retire) return
+    if (!retire && !blend) return
+    if (blend?.active()) prepared = undefined
     live.volume.gain.cancelScheduledValues(ctx.currentTime)
     live.volume.gain.setValueAtTime(1, ctx.currentTime)
     release()
@@ -67,7 +79,7 @@ export function audioHandoff(
   function prepare(key: string, id: string, hls: boolean, settings: Prefs, remote: boolean) {
     if (prepared && (prepared.key !== key || prepared.session !== session() || prepared.id !== id))
       clearPrepared()
-    if (!key || !id || pending || prepared || retire) return
+    if (!key || !id || pending || prepared || retire || blend) return
     prepared = { key, id, session: session(), requested: false }
     const { el, volume } = spare
     volume.gain.cancelScheduledValues(ctx.currentTime)
@@ -110,13 +122,24 @@ export function audioHandoff(
   function takeLocal(key: string, id: string) {
     const el = spare.el
     if (
-      !prepared || prepared.key !== key || prepared.id !== id ||
-      prepared.session !== session() || prepared.failed || prepared.requested ||
-      pending || retire || decoder.busy() || el.error || !el.paused || el.seeking ||
-      el.currentTime !== 0 || el.ended ||
+      !prepared ||
+      prepared.key !== key ||
+      prepared.id !== id ||
+      prepared.session !== session() ||
+      prepared.failed ||
+      prepared.requested ||
+      pending ||
+      retire ||
+      decoder.busy() ||
+      el.error ||
+      !el.paused ||
+      el.seeking ||
+      el.currentTime !== 0 ||
+      el.ended ||
       el.src !== 'light://media/' + id + '?session=next-' + prepared.session ||
       (el.currentSrc && el.currentSrc !== el.src)
-    ) return
+    )
+      return
     // Even before loadedmetadata the local read belongs to this exact
     // file. Keep it in flight and let the normal play/error monitors take over.
     decoder.reset()
@@ -125,14 +148,18 @@ export function audioHandoff(
     const prior = live
     live = spare
     spare = prior
-    for (const [deck, level] of [[live, 1], [spare, 0]] as const) {
+    for (const [deck, level] of [
+      [live, 1],
+      [spare, 0]
+    ] as const) {
       deck.volume.gain.cancelScheduledValues(ctx.currentTime)
       deck.volume.gain.setValueAtTime(level, ctx.currentTime)
     }
     release()
     return el
   }
-  function consider(mode: string, seconds: number) {
+  function consider(mode: string, seconds: number, p: Prefs, plan?: MixDecision) {
+    if (blend) return
     const now = live.el,
       next = spare.el
     if (
@@ -152,7 +179,76 @@ export function audioHandoff(
     )
       return
     const left = (now.duration - now.currentTime) / now.playbackRate
-    const overlap = transitionDuration(mode, seconds, now.duration, next.duration, now.playbackRate)
+    if (next.seeking) return
+    const smart =
+      mode === 'automix' &&
+      !prepared.fallback &&
+      now.playbackRate === 1 &&
+      plan &&
+      plan.exit + plan.seconds <= now.duration + 0.25 &&
+      plan.entry + plan.rate * plan.seconds < next.duration
+        ? plan
+        : undefined
+    prepared.gapless = smart?.kind === 'gapless'
+    const intent = smart && !prepared.gapless && now.currentTime <= smart.exit + 0.16 ? smart : undefined
+    const target = intent?.entry ?? 0
+    if ((intent || prepared.primed) && Math.abs(next.currentTime - target) > 0.035) {
+      prepared.primed = target > 0
+      next.currentTime = target
+      return
+    }
+    if (intent) {
+      if (now.currentTime < intent.exit) return
+      let ready = false
+      for (let i = 0; i < next.buffered.length; i++) {
+        if (
+          next.buffered.start(i) <= target + 0.05 &&
+          next.buffered.end(i) >= target + intent.seconds * intent.rate - 0.05
+        )
+          ready = true
+      }
+      if (ready) {
+        const token = prepared
+        next.onerror = null
+        if (intent.seconds >= 5) endCue = transitionCue(intent.seconds, p)
+        blend = smartBlend(
+          ctx,
+          output,
+          live,
+          spare,
+          intent,
+          p,
+          () => {
+            if (prepared !== token || token.session !== session() || !playing()) return
+            token.requested = true
+            api.report(token.session, 'advance', token.key, next.currentTime)
+          },
+          () => {
+            blend = undefined
+            if (prepared === token) {
+              token.requested = false
+              token.fallback = true
+              endCue?.()
+              endCue = undefined
+              if (!next.error) next.currentTime = 0
+            } else release()
+          }
+        )
+        return
+      }
+      prepared.fallback = true
+      if (target > 0) {
+        next.currentTime = 0
+        return
+      }
+    }
+    const overlap = transitionDuration(
+      prepared.gapless ? 'gapless' : mode,
+      seconds,
+      now.duration,
+      next.duration,
+      now.playbackRate
+    )
     // MSE needs time to start the first decoded fragment. Let it run under the
     // tail, but keep the final complementary ramp short.
     const lead = streamInfo(next) ? 0.044 : 0.022
@@ -199,8 +295,25 @@ export function audioHandoff(
       spare.el.error
     )
       return
+    if (blend?.active()) {
+      blend.promote()
+      decoder.reset()
+      prepared = undefined
+      const prior = live
+      live = spare
+      spare = prior
+      outcome = 'automix'
+      return live.el
+    }
     const old = live.el
-    const overlap = transitionDuration(mode, seconds, old.duration, spare.el.duration, old.playbackRate)
+    const overlap = transitionDuration(
+      prepared.gapless ? 'gapless' : mode,
+      seconds,
+      old.duration,
+      spare.el.duration,
+      old.playbackRate
+    )
+    outcome = overlap ? 'crossfade' : 'gapless'
     const left = Math.max(0, (old.duration - old.currentTime) / old.playbackRate)
     const preroll = !overlap && streamInfo(spare.el) ? Math.max(0, left - 0.014) : 0
     const duration = Math.min(overlap || 0.014, left - preroll)
@@ -324,6 +437,8 @@ export function audioHandoff(
   }
   return {
     output,
+    blending: () => !!blend,
+    outcome: () => outcome,
     commit,
     prepare,
     retain(key: string, id: string) {

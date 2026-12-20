@@ -5,33 +5,41 @@ import type { ChorusScan } from '../../core/chorus'
 import { task } from '../worker'
 import { mediaRuntime } from './mediaRuntime'
 
-// Pass only an already-open regular file to the decoder. No media URLs,
+// Decode an already-open regular file or a bounded complete response. No media URLs,
 // user-controlled pipeline fragments, output files or playback requests.
 export async function decodeChorus(
   root: string,
   cache: string,
-  input: { path: string; size?: number },
+  input: { path: string; size?: number } | { bytes: Buffer },
   duration: number,
-  signal: AbortSignal
+  signal: AbortSignal,
+  rate = 8000,
+  channels = 1
 ) {
   signal.throwIfAborted()
-  if (!Number.isFinite(duration) || duration < 25 || duration > 900) return
-  const stat = await lstat(input.path)
-  if (!stat.isFile() || stat.size < 128 || stat.size > 128 * 1024 * 1024) return
-  const file = await open(input.path, constants.O_RDONLY | constants.O_NONBLOCK)
+  if (!Number.isFinite(duration) || duration < (rate === 8000 ? 25 : 12) || duration > 900) return
+  const bytes = 'bytes' in input ? input.bytes : undefined
+  if (bytes && (bytes.length < 128 || bytes.length > 32 * 1024 * 1024)) return
+  const stat = 'path' in input ? await lstat(input.path) : undefined
+  if (stat && (!stat.isFile() || stat.size < 128 || stat.size > 128 * 1024 * 1024)) return
+  const file =
+    'path' in input ? await open(input.path, constants.O_RDONLY | constants.O_NONBLOCK) : undefined
   try {
-    const info = await file.stat()
-    if (
-      !info.isFile() ||
-      stat.ino !== info.ino ||
-      stat.dev !== info.dev ||
-      stat.size !== info.size ||
-      (input.size !== undefined && (info.nlink !== 1 || info.size !== input.size))
-    )
-      return
+    if (file && stat && 'path' in input) {
+      const info = await file.stat()
+      if (
+        !info.isFile() ||
+        stat.ino !== info.ino ||
+        stat.dev !== info.dev ||
+        stat.size !== info.size ||
+        (input.size !== undefined && (info.nlink !== 1 || info.size !== input.size))
+      )
+        return
+    }
     // Skip playlists, text responses and unrecognized containers.
     const header = Buffer.alloc(16)
-    await file.read(header, 0, 16, 0)
+    if (file) await file.read(header, 0, 16, 0)
+    else bytes?.copy(header, 0, 0, 16)
     if (
       !/^(?:RIFF|fLaC|ID3|OggS|FORM|wvpk|MAC |MPCK|caff|....ftyp)/s.test(header.toString('latin1')) &&
       !(header[0] === 255 && (header[1] & 224) === 224)
@@ -51,7 +59,7 @@ export async function decodeChorus(
           '!',
           'audioresample',
           '!',
-          'audio/x-raw,format=S16LE,channels=1,rate=8000',
+          'audio/x-raw,format=S16LE,channels=' + channels + ',rate=' + rate,
           '!',
           'fdsink',
           'fd=1'
@@ -66,14 +74,15 @@ export async function decodeChorus(
           'pipe:0',
           '-vn',
           '-ac',
-          '1',
+          String(channels),
           '-ar',
-          '8000',
+          String(rate),
           '-f',
           's16le',
           'pipe:1'
         ]
-    const pcm = new Uint8Array(Math.ceil(duration + 3) * 16000)
+    const bytesPerSecond = rate * channels * 2
+    const pcm = new Uint8Array(Math.ceil(duration + 3) * bytesPerSecond)
     let size = 0
     const ok = await new Promise<boolean>((resolve, reject) => {
       const child = spawn(gstCommand || ffmpeg!, args, {
@@ -81,9 +90,13 @@ export async function decodeChorus(
         windowsHide: true,
         env,
         signal,
-        stdio: [file.fd, 'pipe', 'ignore']
+        stdio: [file?.fd ?? 'pipe', 'pipe', 'ignore']
       })
       child.once('error', reject)
+      if (bytes && child.stdin) {
+        child.stdin.on('error', () => child.kill())
+        child.stdin.end(bytes)
+      }
       child.stdout!.on('error', () => child.kill())
       child.stdout!.on('data', (chunk: Buffer) => {
         size += chunk.length
@@ -97,11 +110,17 @@ export async function decodeChorus(
     })
     // Partial downloads, previews and mismatched recordings cannot provide
     // an accurate timeline. Never stretch their timestamps to fit.
-    if (!ok || signal.aborted || size > pcm.length || size % 2 || Math.abs(size / 16000 - duration) > 2)
+    if (
+      !ok ||
+      signal.aborted ||
+      size > pcm.length ||
+      size % 2 ||
+      Math.abs(size / bytesPerSecond - duration) > 2
+    )
       return
     return new Int16Array(pcm.buffer, 0, size / 2)
   } finally {
-    await file.close()
+    await file?.close()
   }
 }
 

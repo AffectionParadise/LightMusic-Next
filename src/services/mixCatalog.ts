@@ -1,0 +1,19 @@
+import { createHash } from 'node:crypto'
+import { lstat, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+// HyPlayer Nightday model catalog. Never load arbitrary graphs supplied by media.
+export const files = [
+  ['beat_this.onnx', 190649026, '1337dc6c21257ed6b803418efc320df42b5d8eb296ef16648ef60457cd4b9e55'],
+  ['skey.onnx', 324536, '50bac66d5b02868afad07a0b159f08495cc3f5d8492654587e828ed4686412b1'],
+  ['UVR-MDX-NET-Voc_FT.onnx', 66762490, '534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111'],
+  ['mel-filterbank.bin', 262656, '1ee975d96f44ccf2c3bfe37825c1c1f0b089f5703c7a12a84b1f0a3bce004533']
+] as const
+export async function verified(dir: string, index: number) {
+  const [name, size, digest] = files[index]
+  const path = join(dir, name)
+  const info = await lstat(path)
+  if (!info.isFile() || info.size !== size) throw Error('Model size')
+  const bytes = await readFile(path)
+  if (createHash('sha256').update(bytes).digest('hex') !== digest) throw Error('Model identity')
+  return bytes
+}

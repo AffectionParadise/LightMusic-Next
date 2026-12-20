@@ -36,7 +36,7 @@ export const themeCommand = (id: string) => 'theme-' + id
 export const commandGroups = {
   panel: 'palette execute help settingsFind',
   playback:
-    'toggle play pause previous next stop rewind forward seek volume volumeUp volumeDown mute speed pitch loop endAfterTrack repeatOne sequence repeat shuffle sleep cancelTimer playbackTools mark loopStart loopEnd clearLoop repeatLine chapterEnd restart sleepOptions endOfTrack chapters chapterPrevious chapterNext chapterLoop importChapters bookmarks bookmarkPrevious bookmarkNext normalTransition gapless crossfade fadeStop mixRing mixCard videoStop videoRepeat videoNext resumeVideo videoFit videoStats pip videoFocus videoOnly closeVideo',
+    'toggle play pause previous next stop rewind forward seek volume volumeUp volumeDown mute speed pitch loop endAfterTrack repeatOne sequence repeat shuffle sleep cancelTimer playbackTools mark loopStart loopEnd clearLoop repeatLine chapterEnd restart sleepOptions endOfTrack chapters chapterPrevious chapterNext chapterLoop importChapters bookmarks bookmarkPrevious bookmarkNext normalTransition gapless crossfade autoMix fadeStop mixRing mixCard videoStop videoRepeat videoNext resumeVideo videoFit videoStats pip videoFocus videoOnly closeVideo',
   queue:
     'find queuePanel queuePage locate saveQueue shuffleQueue dedupe reverse undo redoQueue clearUpcoming clearQueue queueNext queueEnd queueRemove queueKeepOpen',
   track:

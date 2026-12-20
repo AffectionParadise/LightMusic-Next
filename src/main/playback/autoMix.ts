@@ -1,0 +1,302 @@
+import { lstat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { parseLyric } from '../../core/lyrics'
+import { addLyrics, planAutoMix, sameAlbum, type MixKind, type MixView } from '../../core/autoMix'
+import type { MixFeatures } from '../../core/mixAnalysis'
+import type { Local, Prefs, State } from '../../shared/model'
+import { isXmLive } from '../../shared/ximalaya'
+import { task } from '../worker'
+import { files } from '../../services/mixCatalog'
+import { decodeChorus } from './chorusAnalysis'
+import { fullLength, type AudioCache, type Writer } from './mediaBuffer'
+
+type Input = { path: string; size?: number } | { bytes: Buffer }
+type Pair = { a: MixFeatures; b: MixFeatures }
+export class AutoMix {
+  private job?: AbortController
+  private token = ''
+  private pair?: Pair
+  private lines?: State['lines']
+  private sections?: State['songSections']
+  private previous?: MixKind
+  // A promoted remote deck will not fetch its beginning again. Retain only
+  // features for the exact media session, never the compressed response.
+  private streamed = new Map<Local, { session: number; key: string; models: string; scan: MixFeatures }>()
+  private scans = new Map<string, MixFeatures>()
+  private listeners = new Map<Local, (input: Input) => void>()
+  private pending = new Set<Local>()
+  constructor(
+    private root: string,
+    private cache: string,
+    private modelDir: () => string,
+    private audioCache: AudioCache,
+    private publish: () => void
+  ) {}
+  stop() {
+    this.job?.abort()
+    this.job = undefined
+    this.pair = undefined
+    this.lines = undefined
+    this.sections = undefined
+    this.token = ''
+    this.listeners.clear()
+    this.pending.clear()
+  }
+
+  // Observe the same response being played, without another request or a disk
+  // cache. Reject fragments, live streams and permission-limited deliveries.
+  observe(t: Local, r: Response, session: string | null, s: State): Writer | undefined {
+    const resolve = this.listeners.get(t)
+    const size = fullLength(r),
+      range = r.headers.get('content-range')
+    if (
+      !resolve ||
+      this.pending.has(t) ||
+      t.noDownload ||
+      t.restricted ||
+      !size ||
+      size > 32 * 1024 * 1024 ||
+      (session !== String(s.session) && session !== 'next-' + s.session) ||
+      !r.ok ||
+      (r.status !== 200 && r.status !== 206) ||
+      ((range || r.status === 206) && range !== 'bytes 0-' + (size - 1) + '/' + size)
+    )
+      return
+    this.pending.add(t)
+    let buf: Buffer | undefined = Buffer.allocUnsafe(size),
+      offset = 0
+    const cancel = () => {
+      buf = undefined
+    }
+    const signal = this.job!.signal
+    signal.addEventListener('abort', cancel, { once: true })
+    return {
+      write: async (chunk) => {
+        if (!buf) return
+        if (offset + chunk.length > size) return cancel()
+        buf.set(chunk, offset)
+        offset += chunk.length
+      },
+      finish: async (ok) => {
+        signal.removeEventListener('abort', cancel)
+        if (signal.aborted) return
+        this.pending.delete(t)
+        if (ok && buf && offset === size && resolve === this.listeners.get(t)) resolve({ bytes: buf })
+        cancel()
+      }
+    }
+  }
+
+  private async input(t: Local, key: string, signal: AbortSignal): Promise<Input | undefined> {
+    if (t.path) return { path: t.path }
+    if (!t.source || t.restricted || t.noDownload || t.format === 'M3U8') return
+    const observer = new Promise<Input | undefined>((resolve) => {
+      this.listeners.set(t, resolve)
+      signal.addEventListener('abort', () => resolve(undefined), { once: true })
+    })
+    try {
+      return await (key ? Promise.race([this.audioCache.completeFile(key, signal), observer]) : observer)
+    } finally {
+      if (!signal.aborted) this.listeners.delete(t)
+    }
+  }
+  private async analyze(
+    t: Local,
+    key: string,
+    duration: number,
+    p: Prefs,
+    signal: AbortSignal,
+    side: keyof Pair,
+    progress: (value: MixFeatures) => void
+  ) {
+    const input = await this.input(t, key, signal)
+    if (!input || signal.aborted) return
+    const dir = this.modelDir()
+    const models = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel].map((on) => on && !p.mixSuspend)
+    let identity = ''
+    if ('path' in input) {
+      const info = await lstat(input.path)
+      if (!info.isFile()) return
+      identity = JSON.stringify([
+        dir,
+        input.path,
+        info.size,
+        info.mtimeMs,
+        Math.round(duration),
+        ...models,
+        p.mixVocalModel ? side : ''
+      ])
+      const hit = this.scans.get(identity)
+      if (hit) return hit
+    }
+    const bounded = AbortSignal.any([signal, AbortSignal.timeout(models.some(Boolean) ? 180000 : 40000)])
+    const stereo =
+      models[2] &&
+      duration <= 480 &&
+      !!(await lstat(join(dir, files[2][0])).catch(() => undefined))?.isFile()
+    const rate = stereo ? 44100 : 22050,
+      channels = stereo ? 2 : 1
+    const pcm = await decodeChorus(this.root, this.cache, input, duration, bounded, rate, channels)
+    if (!pcm || signal.aborted) return
+    const features = await task<MixFeatures>(
+      new URL('./mixWorker.js', import.meta.url),
+      { pcm, rate, channels, models, side, dir, threads: p.mixThreads },
+      bounded,
+      [pcm.buffer],
+      progress
+    )
+    if (identity && !signal.aborted && features.models.length === models.filter(Boolean).length) {
+      if (this.scans.size >= 40) this.scans.delete(this.scans.keys().next().value!)
+      this.scans.set(identity, features)
+    }
+    return features
+  }
+  sync(s: State, a: Local | undefined, b: Local | undefined, currentPrefs: Prefs) {
+    if (s.prefs.transition !== 'automix' || s.stopping) this.streamed.clear()
+    const p = s.prefs,
+      key = s.nextKey,
+      session = s.session
+    if (
+      p.transition !== 'automix' ||
+      !a ||
+      !b ||
+      !key ||
+      !s.playing ||
+      s.stopping ||
+      s.deferred ||
+      s.error
+    ) {
+      if (this.job) this.stop()
+      s.autoMix = undefined
+      return
+    }
+    const duration = s.duration || a.duration
+    if (
+      a.video ||
+      b.video ||
+      a.missing ||
+      b.missing ||
+      a.id === b.id ||
+      s.mePlayback ||
+      s.lxPlayback?.used ||
+      p.speed !== 1 ||
+      (p.effectsOn && p.tape) ||
+      s.tools?.b != null ||
+      s.tools?.stopAt != null ||
+      s.tools?.notes.speed ||
+      isXmLive(a) ||
+      isXmLive(b) ||
+      a.format === 'M3U8' ||
+      b.format === 'M3U8' ||
+      ![duration, b.duration].every((n) => n >= 12 && n <= 900)
+    ) {
+      if (this.job) this.stop()
+      s.autoMix = { session, key, status: 'unsupported' }
+      return
+    }
+    const ak = this.audioCache.key(a, currentPrefs),
+      bk = this.audioCache.key(b, p)
+    const token = JSON.stringify([
+      session,
+      key,
+      a.id,
+      b.id,
+      s.handoff,
+      ak,
+      bk,
+      Math.round(duration),
+      p.crossfadeSeconds,
+      ...Object.entries(p)
+        .filter(([k]) => k.startsWith('mix'))
+        .map(([, v]) => v)
+    ])
+    if (token === this.token) {
+      if (s.autoMix?.plan && s.time >= s.autoMix.plan.exit - 0.5) return
+      if (this.pair && (this.lines !== s.lines || this.sections !== s.songSections)) this.decide(s, a, b)
+      return
+    }
+    if (s.autoMix?.plan && s.transitionFrom === s.autoMix.session) this.previous = s.autoMix.plan.kind
+    this.stop()
+    this.token = token
+    const job = (this.job = new AbortController())
+    const view: MixView = (s.autoMix = { session, key, status: 'analyzing' })
+    const signal = AbortSignal.any([
+      job.signal,
+      AbortSignal.timeout(
+        Math.min(
+          920000,
+          Math.max(15000, Math.ceil((duration - (Number.isFinite(s.time) ? s.time : 0)) * 1000))
+        )
+      )
+    ])
+    // Publish DSP immediately. Optional inference may outlast a short song.
+    // Freeze the chosen plan before preroll so a late model can never move the handoff.
+    const modelKey = JSON.stringify([
+      this.modelDir(),
+      p.mixSuspend,
+      p.mixBeatModel,
+      p.mixKeyModel,
+      p.mixVocalModel
+    ])
+    const available: Partial<Pair> = {}
+    const accept = (side: keyof Pair, value?: MixFeatures) => {
+      if (this.job !== job || s.autoMix !== view || !value || signal.aborted) return
+      if (view.plan && s.time >= view.plan.exit - 0.5) return
+      const t = side === 'a' ? a : b
+      if (!t.path && t.source && !s.handoff) {
+        if (this.streamed.size >= 4) this.streamed.delete(this.streamed.keys().next().value!)
+        this.streamed.set(t, {
+          session,
+          key: side === 'a' ? s.current : key,
+          models: modelKey,
+          scan: value
+        })
+      }
+      available[side] = value
+      if (!available.a || !available.b) return
+      this.pair = { a: available.a, b: available.b }
+      this.decide(s, a, b)
+      this.publish()
+    }
+    const run = async (side: keyof Pair, t: Local, cacheKey: string, length: number) => {
+      const prior = this.streamed.get(t)
+      if (
+        prior &&
+        !s.handoff &&
+        prior.models === modelKey &&
+        Math.abs(prior.scan.duration - length) < 0.5 &&
+        (prior.session === session || (side === 'a' && prior.session === s.transitionFrom)) &&
+        prior.key === (side === 'a' ? s.current : key)
+      ) {
+        accept(side, prior.scan)
+        return
+      }
+      const result = await this.analyze(t, cacheKey, length, p, signal, side, (x) => accept(side, x))
+      if (!available[side]) accept(side, result)
+    }
+    void Promise.allSettled([run('a', a, ak, duration), run('b', b, bk, b.duration)]).then(() => {
+      if (this.job !== job || s.autoMix !== view || this.pair) return
+      view.status = 'unavailable'
+      this.publish()
+    })
+  }
+  private decide(s: State, a: Local, b: Local) {
+    const { a: x, b: y } = this.pair!
+    const view = s.autoMix!
+    this.lines = s.lines
+    this.sections = s.songSections
+    const lines = b.lyric && b.lyric.length < 250000 ? parseLyric(b.lyric) : []
+    const plan = planAutoMix(
+      addLyrics(x, s.lines),
+      addLyrics(y, lines),
+      s.prefs,
+      sameAlbum(a, b),
+      s.songSections,
+      this.previous
+    )
+    view.bpm = [x.outro.bpm, y.intro.bpm]
+    view.models = x.models.filter((m) => y.models.includes(m))
+    view.status = !plan ? 'unavailable' : s.time > plan.exit + 0.12 ? 'late' : 'ready'
+    view.plan = view.status === 'ready' ? plan : undefined
+  }
+}

@@ -568,6 +568,8 @@ import compress from '../../../../resources/icon/action/compress.svg?inline'
 import coverAccent from '../../../../resources/icon/action/coverAccent.svg?inline'
 import coverBounce from '../../../../resources/icon/action/coverBounce.svg?inline'
 import coverTilt from '../../../../resources/icon/action/coverTilt.svg?inline'
+import autoMix from '../../../../resources/icon/action/autoMix.svg?inline'
+import mixModels from '../../../../resources/icon/action/mixModels.svg?inline'
 import crossfade from '../../../../resources/icon/action/crossfade.svg?inline'
 import deleteLater from '../../../../resources/icon/action/deleteLater.svg?inline'
 import deskCountdown from '../../../../resources/icon/action/deskCountdown.svg?inline'
@@ -844,6 +846,8 @@ const art = {
   coverAccent,
   coverBounce,
   coverTilt,
+  autoMix,
+  mixModels,
   crossfade,
   deleteLater,
   deskCountdown,

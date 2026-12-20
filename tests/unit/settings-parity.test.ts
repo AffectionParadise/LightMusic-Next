@@ -98,6 +98,8 @@ const alternate: Partial<Prefs> = {
   deskBackground: 'contrast',
   corners: 'large',
   transition: 'crossfade',
+  mixStyle: 'dj',
+  mixThreads: 2,
   crossfadeCurve: 'linear',
   spectrumType: 'wave',
   spectrumResponse: 'fast',

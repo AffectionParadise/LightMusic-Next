@@ -10,7 +10,10 @@ export function transitionDuration(
   next: number,
   speed: number
 ) {
-  if (mode !== 'crossfade' || ![seconds, current, next, speed].every((n) => Number.isFinite(n) && n > 0))
+  if (
+    (mode !== 'crossfade' && mode !== 'automix') ||
+    ![seconds, current, next, speed].every((n) => Number.isFinite(n) && n > 0)
+  )
     return 0
   return Math.min(seconds, Math.min(current, next) / (2 * speed))
 }

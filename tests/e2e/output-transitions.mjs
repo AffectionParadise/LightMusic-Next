@@ -10,7 +10,8 @@ const ids = ['a', 'b', 'c', 'd'].map((c) => c.repeat(64))
 const weak = process.argv.includes('--weak')
 const fixtures = {}
 const routing = process.argv.includes('--devices')
-const duration = routing ? 30 : weak ? 6 : 4,
+const smart = process.argv[3]==='mix'
+const duration = smart?24:routing ? 30 : weak ? 6 : 4,
   rate = 48000
 function tone(id, frequency) {
   const path = join(dir, id + '.wav')
@@ -28,7 +29,17 @@ function tone(id, frequency) {
   data.write('data', 36)
   data.writeUInt32LE(data.length - 44, 40)
   for (let i = 0; i < rate * duration; i++)
-    data.writeInt16LE(Math.round(10000 * Math.sin((i * 2 * Math.PI * frequency) / rate)), 44 + i * 2)
+    data.writeInt16LE(
+      Math.round(
+        (smart ? 5000 : 10000) * Math.sin((i * 2 * Math.PI * frequency) / rate) +
+          (smart
+            ? 16000 *
+              Math.exp(-((i / rate) % (60 / (frequency === 880 ? 117 : 120))) * 38) *
+              Math.cos((2 * Math.PI * 100 * i) / rate)
+            : 0)
+      ),
+      44 + i * 2
+    )
   writeFileSync(path, data)
   return {
     id,
@@ -47,7 +58,7 @@ const output = process.argv[2] || 'browser'
 assert.ok(['browser', 'shared', 'exclusive'].includes(output))
 const kind = process.argv[3]
 const converted = kind === 'pcm'
-const segmented = kind !== 'wav' && !converted
+const segmented = !smart && kind !== 'wav' && !converted
 function aiff(id, frequency) {
   const track = tone(id, frequency)
   const samples = readFileSync(track.path).subarray(44).swap16()
@@ -177,6 +188,12 @@ const tracks = ids.map((id, i) =>
       ? tone(id, 440 * (i + 1))
       : playlist(id, 440 * (i + 1), i === 1 ? 44100 : 48000)
 )
+const remoteMix=smart && process.argv.includes('--network-fixture')
+if(remoteMix){
+  fixtures.wav=readFileSync(tracks[1].path).toString('base64')
+  ids[1]='KW-721'
+  tracks[1]={...tracks[1],path:undefined,id:ids[1],source:'KW',format:'KW',remote:{id:'721'}}
+}
 const queue = ids.map((id, i) => ({ id, key: 'song-' + i }))
 writeFileSync(
   join(dir, 'library.json'),
@@ -207,7 +224,7 @@ writeFileSync(
     }
   })
 )
-const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_OUTPUT: '1' }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: dir, LIGHTMUSIC_TEST_OUTPUT: '1', ...(smart?{LIGHTMUSIC_TEST_WINDOWS:'hidden'}:{}) }
 delete env.ELECTRON_RUN_AS_NODE
 const releaseOutput = await reserveAudioOutput()
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
@@ -215,6 +232,29 @@ try {
   app.process().stderr.on('data', (c) => {
     if (/WASAPI/.test(String(c))) console.log(String(c).slice(0, 240))
   })
+  if (remoteMix)
+    await app.evaluate((_, encoded) => {
+      const wav = Buffer.from(encoded, 'base64')
+      globalThis.fetch = async (input, options) => {
+        const u = new URL(input.url || input)
+        if (u.host === 'mobi.kuwo.cn')
+          return Response.json({
+            code: 200,
+            data: { rid: 721, duration: 24, url: 'https://cdn.kuwo.cn/test.wav' }
+          })
+        if (u.host !== 'cdn.kuwo.cn') return new Response(null, { status: 404 })
+        const match = new Headers(options?.headers).get('range')?.match(/^bytes=(\d+)-(\d*)$/)
+        const from = Number(match?.[1] || 0),
+          to = Math.min(wav.length - 1, Number(match?.[2] || wav.length - 1))
+        const headers = new Headers({
+          'content-type': 'audio/wav',
+          'content-length': String(to - from + 1),
+          'accept-ranges': 'bytes'
+        })
+        if (match) headers.set('content-range', 'bytes ' + from + '-' + to + '/' + wav.length)
+        return new Response(wav.subarray(from, to + 1), { status: match ? 206 : 200, headers })
+      }
+    }, fixtures.wav)
   if (weak)
     await app.evaluate((_, parts) => {
       globalThis.failures = 0
@@ -412,7 +452,77 @@ try {
     await send({ type: 'stop' })
     await send({ type: 'settings', patch: { mode: 102, shuffleRoundNoRepeat: true } })
   }
-  if (routing) await verifyRouting({ w, app, send, state, id: ids[0], output })
+  if (smart) {
+    await send({
+      type: 'settings',
+      patch: {
+        transition: 'automix',
+        mixAlbum: false,
+        mixMax: 8,
+        mixStyle: 'dj',
+        mode: 102,
+        autoUpgrade: false,
+        diskCache: false
+      }
+    })
+    await send({ type: 'play', ids, index: 0 })
+    const first = await wait((s) => s.time > 0.3 && s.autoMix && s.autoMix.status !== 'analyzing')
+    console.log(output, first.autoMix)
+    const plan = first.autoMix.plan
+    assert.ok(plan && ['beat', 'bars', 'beats'].includes(plan.kind))
+    assert.ok(plan.rate > 1.015 && plan.rate < 1.04)
+    const metrics = async () => JSON.parse(await send({ type: 'streamMetrics' }))
+    const before = await metrics()
+    await send({ type: 'seek', session: first.session, time: plan.exit - 1 })
+    const mid = await wait((s) => s.session !== first.session)
+    console.log('handover', mid.time, mid.transitionFrom)
+    assert.ok(mid.time > plan.seconds * 0.4 && mid.time < plan.seconds * 0.8)
+    assert.equal(mid.current, mid.queue[1].key)
+    assert.equal(mid.transitionFrom, first.session)
+    assert.equal(mid.pcmSession, first.session)
+    const at = await wait((s) => s.time > 0)
+    assert.ok(at.time > plan.seconds * 0.4 && at.time < plan.seconds * 0.8)
+    await wait((s) => s.time > plan.seconds + 1)
+    const frames =
+      output === 'browser'
+        ? await w.evaluate(() => window.framesAudio)
+        : await app.evaluate(() => globalThis.blocks)
+    const both = frames.filter((f) => f[1] > 0.009 && f[2] > 0.009)
+    console.log('PCM overlap', both.length, 'frames', 'duration', both.at(-1)?.[0] - both[0]?.[0])
+    assert.ok(both.length > 25)
+    assert.ok(both.at(-1)[0] - both[0][0] > plan.seconds * 0.55)
+    const tail = frames.slice(-40)
+    // A percussion transient can leak into both bins for a single frame.
+    const rms = (i) => Math.sqrt(tail.reduce((n, f) => n + f[i] ** 2, 0) / tail.length)
+    console.log('tail RMS', rms(1), rms(2))
+    assert.ok(rms(2) > 0.01 && rms(1) < rms(2) * 0.1)
+    assert.ok(tail.every((f) => f[2] > 0.002))
+    assert.equal((await metrics()).outputOpenings, before.outputOpenings)
+    await send({ type: 'settings', patch: { mixAlbum: true } })
+    const album = await wait((s) => s.autoMix && s.autoMix.status !== 'analyzing')
+    assert.equal(album.session, mid.session)
+    assert.equal(album.autoMix.plan?.kind, 'gapless')
+    await send({ type: 'seek', session: album.session, time: duration - 0.9 })
+    const third = await wait((s) => s.current === s.queue[2].key && s.time > 0.15)
+    assert.equal(third.transitionFrom, album.session)
+    await send({ type: 'settings', patch: { mixAlbum: false } })
+    const last = await wait((s) => s.autoMix?.plan?.seconds > 0)
+    await send({ type: 'seek', session: last.session, time: last.autoMix.plan.exit - 0.5 })
+    await wait((s) => s.time > last.autoMix.plan.exit + 0.5)
+    await send({ type: 'seek', session: last.session, time: 1 })
+    await w.waitForTimeout(700)
+    const recovered = await state()
+    assert.equal(recovered.session, last.session)
+    assert.ok(recovered.time > 1 && recovered.time < 3)
+    await send({ type: 'settings', patch: { speed: 1.1, crossfadeSeconds: 2 } })
+    await wait((s) => s.autoMix?.status === 'unsupported')
+    await send({ type: 'seek', session: last.session, time: duration - 3 })
+    const final = await wait((s) => s.current === s.queue[3].key && s.time > 0.2)
+    assert.equal(final.transitionFrom, last.session)
+    await send({ type: 'stop' })
+    console.log('PASS AutoMix, album and seek cancellation', output)
+  }
+  else if (routing) await verifyRouting({ w, app, send, state, id: ids[0], output })
   else
     for (const transition of ['gapless', 'crossfade']) {
       await send({ type: 'settings', patch: { transition, crossfadeSeconds: 1 } })

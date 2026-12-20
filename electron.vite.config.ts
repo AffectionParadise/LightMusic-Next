@@ -6,10 +6,11 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        external: ['koffi', 'kuromoji', 'node-taglib-sharp', 'undici', 'cheerio'],
+        external: ['onnxruntime-web', 'koffi', 'kuromoji', 'node-taglib-sharp', 'undici', 'cheerio'],
         input: {
           metadata: 'src/services/metadata.ts',
           json5Worker: 'src/services/json5Worker.ts',
+          mixWorker: 'src/services/mixWorker.ts',
           chorusWorker: 'src/services/chorusWorker.ts',
           language: 'src/services/language.ts',
           index: 'src/main/index.ts',

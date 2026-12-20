@@ -55,6 +55,9 @@ export function update(prefs: Prefs, data: unknown) {
     videoHideMs: [0, 15000],
     wheelStep: [40, 600],
     mediaTimeout: [3, 120],
+    mixThreads: [1, 8],
+    mixMax: [8, 60],
+    mixDeviation: [1, 12],
     crossfadeSeconds: [1, 12],
     pauseFadeMs: [20, 1000],
     resumeFadeMs: [20, 1000],
@@ -115,7 +118,8 @@ export function update(prefs: Prefs, data: unknown) {
     }
     if (k === 'crossfadeCurve' && value !== 'power' && value !== 'linear') continue
     if (k === 'queuePlacement' && !['append', 'insert'].includes(value)) continue
-    if (k === 'transition' && !['normal', 'gapless', 'crossfade'].includes(value)) continue
+    if (k === 'mixStyle' && !['natural', 'balanced', 'dj'].includes(value)) continue
+    if (k === 'transition' && !['normal', 'gapless', 'crossfade', 'automix'].includes(value)) continue
     if (k === 'barStyle' && !barStyles.includes(value)) continue
     if (k === 'appearanceMode' && !['theme', 'auto', 'light', 'dark'].includes(value)) continue
     if (k === 'updateChannel' && value !== 'stable' && value !== 'preview') continue
@@ -142,6 +146,9 @@ export function update(prefs: Prefs, data: unknown) {
         'bufferMiB',
         'bufferSeconds',
         'preloadSeconds',
+        'mixMax',
+        'mixDeviation',
+        'mixThreads',
         'crossfadeSeconds',
         'pauseFadeMs',
         'resumeFadeMs',

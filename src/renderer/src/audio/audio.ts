@@ -266,6 +266,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         id: string
         mode: string
         seconds: number
+        smart?: import('../../../core/autoMix').MixDecision
         remote: boolean
         hls: boolean
         settings: State['prefs']
@@ -275,20 +276,28 @@ export function attachAudio(notify: (c: Clock) => void) {
     const plan = advance
     if (!plan || !playing || waitingOutput || media.paused || !Number.isFinite(media.duration)) return
     const left = (media.duration - media.currentTime) / media.playbackRate
+    const lead =
+      plan.mode === 'automix'
+        ? Math.max(plan.seconds, plan.smart ? media.duration - plan.smart.exit : 0)
+        : plan.mode === 'crossfade'
+          ? plan.seconds
+          : 0
     if (
       plan.remote &&
       (media.readyState < 3 ||
-        left > Math.max(plan.settings.preloadSeconds, plan.mode === 'crossfade' ? plan.seconds + 5 : 0))
+        left >
+          Math.max(
+            plan.settings.preloadSeconds,
+            plan.mode === 'automix' ? Math.max(80, lead + 8) : lead + 5
+          ))
     )
       return
     if (liveStream(media) || media.seeking) return
     // After a remote seek, let the current decoder build a short reserve
     // before competing for bandwidth. Always leave time for the next deck.
-    const lead = plan.mode === 'crossfade' ? plan.seconds : 0
-    if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25)
-      return
+    if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25) return
     handoff.prepare(plan.key, plan.id, plan.hls, plan.settings, plan.remote)
-    if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds)
+    if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart)
   }
   let firLag = 0
   let advanceTimer = 0
@@ -297,7 +306,11 @@ export function attachAudio(notify: (c: Clock) => void) {
     const remaining = (media.duration - media.currentTime) / media.playbackRate
     if (!advance || !playing || media.paused || !Number.isFinite(remaining)) return
     planNext()
-    const boundary = advance.mode === 'crossfade' ? advance.seconds : 0
+    const boundary = advance.smart
+      ? media.duration - advance.smart.exit
+      : ['automix', 'crossfade'].includes(advance.mode)
+        ? advance.seconds
+        : 0
     if ((remaining < 0.15 || (remaining > boundary && remaining - boundary < 0.15)) && remaining > 0)
       advanceTimer = window.setTimeout(scheduleBoundary, 6)
   }
@@ -464,7 +477,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         ? handoff.promote(session, s.current, p, advance?.seconds ?? p.crossfadeSeconds)
         : local
     if (changed && s.transitionFrom === session)
-      engine.lastTransition = !promoted ? 'stale' : media.ended ? 'buffer' : p.transition
+      engine.lastTransition = !promoted ? 'stale' : media.ended ? 'buffer' : handoff.outcome()
     if (changed && !promoted) {
       handoff.stopOverlap()
       handoff.clearPrepared()
@@ -514,6 +527,7 @@ export function attachAudio(notify: (c: Clock) => void) {
             key: s.nextKey,
             id: upcoming.id,
             mode: p.transition,
+            smart: s.autoMix?.session === token && s.autoMix.key === s.nextKey ? s.autoMix.plan : undefined,
             seconds: mixPlan(p, practice?.notes.measurement?.bpm ?? track.bpm, upcoming.bpm).seconds,
             remote: !!upcoming.source,
             hls: upcoming.format === 'M3U8' || upcoming.source === 'ME',
@@ -522,6 +536,8 @@ export function attachAudio(notify: (c: Clock) => void) {
         : undefined
     // An edit can replace the candidate before the new remote preload window.
     // Release the superseded decoder immediately, even while seeking.
+    if (handoff.blending() && (p.transition !== 'automix' || p.speed !== 1 || fx.tape || !mixing || s.stopping))
+      handoff.stopOverlap()
     if (!advance) handoff.clearPrepared()
     else handoff.retain(advance.key, advance.id)
     if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
@@ -564,7 +580,8 @@ export function attachAudio(notify: (c: Clock) => void) {
       pcm.reset()
       desired = live ? 0 : s.time
       if (next) {
-        started = !promoted
+        started = !promoted || handoff.blending()
+        if (handoff.blending()) report('started')
         if (promoted && media.readyState < 3) monitor(true)
         engine.waiting = false
         tick()
@@ -648,9 +665,9 @@ export function attachAudio(notify: (c: Clock) => void) {
       monitor(true)
     }
     media.defaultPlaybackRate = practice?.notes.speed || (track?.video ? p.videoSpeed : p.speed)
-    media.playbackRate = media.defaultPlaybackRate
+    if (!handoff.blending()) media.playbackRate = media.defaultPlaybackRate
     firLag = fx.fir ? fx.firLatency / ctx.sampleRate : 0
-    media.preservesPitch = !fx.tape
+    if (!handoff.blending()) media.preservesPitch = !fx.tape
     amp.gain.setTargetAtTime(
       p.mute ? 0 : active(s)?.video && p.separateVideoVolume ? p.videoVolume : p.volume,
       ctx.currentTime,

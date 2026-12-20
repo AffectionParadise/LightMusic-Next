@@ -117,7 +117,8 @@ export function setupProtocol(
   ) => void,
   watch?: (id: string, track: Local) => (e?: unknown, timeout?: boolean) => void,
   audioCache?: AudioCache,
-  profile?: string
+  profile?: string,
+  observeMix?: (t: Local, response: Response, session: string | null) => import('./mediaBuffer').Writer | undefined
 ) {
   const displays = session.fromPartition(displayPartition)
   displays.setPermissionCheckHandler(() => false)
@@ -344,7 +345,9 @@ export function setupProtocol(
             cacheable && !lx?.used && prefs(id).diskCache && audioCache
               ? await audioCache.begin(key, r, label, source === t.source ? undefined : source)
               : undefined
-          return new Response(readAhead(r.body, budget, writer, audioCache?.measure(budget)), {
+          const observer=writer || lx?.used || t.noDownload || t.restricted || t.video || settings.transition!=='automix'
+            ? undefined : observeMix?.(t,r,u.searchParams.get('session'))
+          return new Response(readAhead(r.body, budget, writer??observer, audioCache?.measure(budget)), {
             headers: h,
             status: r.status
           })
