@@ -1,5 +1,5 @@
 import { SegmentNav } from '../../ui/SegmentNav'
-import { Check, ChevronDown, ArrowDownWideNarrow } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronDown, ArrowDownWideNarrow } from 'lucide-react'
 import { defaultHistory, type HistoryFilter, type HistoryIndex } from '../../../../core/historyView'
 import { bounds, type Query } from '../../../../core/listeningRange'
 import { Reveal } from '../../ui/Disclosure'
@@ -210,51 +210,70 @@ export function HistoryFilters({
             onChange={(index) => change({ range: dates[Number(index)][1] })}
           />
         </div>
-        {f.view !== 'timeline' ? (
-          <label className="hist-sort">
-            <ArrowDownWideNarrow size={16} />
-            <span>{sort.find((v) => v[0] === f.sort)?.[1]}</span>
-            <select
-              aria-label={t('排序', 'Sort')}
-              value={f.sort}
-              onChange={(e) => change({ sort: e.target.value as HistoryFilter['sort'] })}
-            >
-              {sort.map(([key, v]) => (
-                <option key={key} value={key}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <div className="hist-organize">
-            <button
-              aria-pressed={!!f.sessions}
-              onClick={() => change({ sessions: !f.sessions })}
-              data-tip={
-                f.sessions
-                  ? t('切换为按日期分组', 'Group by day')
-                  : t('间隔超过 30 分钟分为两次收听', 'Separate sessions after 30 minutes')
-              }
-            >
-              <Icon name={f.sessions ? 'historyDays' : 'historySessions'} size={15} />
-              {f.sessions ? t('按日期', 'By day') : t('按收听片段', 'By session')}
-            </button>
-            <button aria-pressed={gather} onClick={group}>
-              {t('合并连播', 'Group repeats')}
-            </button>
-          </div>
-        )}
-        <button
-          aria-expanded={expanded}
-          aria-controls={expanded ? 'hist-options' : undefined}
-          onClick={toggle}
-          className="hist-filter-button"
-        >
-          <Icon name="filterHistory" size={15} />
-          {t('筛选', 'Filters')}
-          {!!chips.length && ' · ' + chips.length}
-        </button>
+        <div className="hist-view-tools">
+          {f.view !== 'timeline' ? (
+            <label className="hist-sort">
+              <ArrowDownWideNarrow size={16} />
+              <span>{sort.find((v) => v[0] === f.sort)?.[1]}</span>
+              <select
+                aria-label={t('排序', 'Sort')}
+                value={f.sort}
+                onChange={(e) => change({ sort: e.target.value as HistoryFilter['sort'] })}
+              >
+                {sort.map(([key, v]) => (
+                  <option key={key} value={key}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <div className="hist-organize" role="group" aria-label={t('时间轴显示方式', 'Timeline display')}>
+              <button
+                className="hist-grouping"
+                aria-pressed={!!f.sessions}
+                aria-label={t('按收听片段分组', 'Group by session')}
+                aria-description={f.sessions
+                  ? t('当前按收听片段分组，间隔超过 30 分钟另起一组', 'A gap over 30 minutes starts a new session')
+                  : t('当前按日期分组', 'Currently grouped by day')}
+                onClick={() => change({ sessions: !f.sessions })}
+                data-tip={
+                  f.sessions
+                    ? t('当前按收听片段分组，点击切换为按日期分组', 'Grouped by session. Switch to grouping by day.')
+                    : t('切换为按收听片段分组，间隔超过 30 分钟另起一组', 'Group by session. A gap over 30 minutes starts a new session.')
+                }
+              >
+                <Icon name={f.sessions ? 'historySessions' : 'historyDays'} size={16} />
+                {f.sessions ? t('按片段', 'By session') : t('按日期', 'By day')}
+                <ArrowLeftRight size={14} aria-hidden />
+              </button>
+              <button
+                className="hist-merge"
+                aria-pressed={gather}
+                onClick={group}
+                data-tip={gather
+                  ? t('逐条显示连续播放的同一首歌', 'Show each consecutive play of the same track')
+                  : t('将同一首歌的连续播放记录合并显示', 'Group consecutive plays of the same track')}
+              >
+                <Icon name="historyMerge" size={16} />
+                {t('合并连播', 'Group repeats')}
+                <span className="hist-merge-check" aria-hidden><Check /></span>
+              </button>
+            </div>
+          )}
+          <button
+            aria-expanded={expanded}
+            aria-controls={expanded ? 'hist-options' : undefined}
+            onClick={toggle}
+            className="hist-filter-button"
+            data-tip={expanded ? t('收起筛选条件', 'Hide filters') : t('展开筛选条件', 'Show filters')}
+          >
+            <Icon name="filterHistory" size={16} />
+            {t('筛选', 'Filters')}
+            {!!chips.length && <span className="hist-filter-count">{chips.length}</span>}
+            <ChevronDown size={14} aria-hidden />
+          </button>
+        </div>
       </div>
       <Reveal>
         {expanded && (

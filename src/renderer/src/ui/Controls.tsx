@@ -441,6 +441,7 @@ import historyClear from '../../../../resources/icon/action/historyClear.svg?inl
 import historyDelete from '../../../../resources/icon/action/historyDelete.svg?inline'
 import historyReport from '../../../../resources/icon/action/historyReport.svg?inline'
 import historySessions from '../../../../resources/icon/action/historySessions.svg?inline'
+import historyMerge from '../../../../resources/icon/action/historyMerge.svg?inline'
 import historyDays from '../../../../resources/icon/action/historyDays.svg?inline'
 import historyDetails from '../../../../resources/icon/action/historyDetails.svg?inline'
 import historyFinish from '../../../../resources/icon/action/historyFinish.svg?inline'
@@ -1002,6 +1003,7 @@ const art = {
   historyReport,
   historySessions,
   historyDays,
+  historyMerge,
   historyDetails,
   historyFinish,
   historyForget,

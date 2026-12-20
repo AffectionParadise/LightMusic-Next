@@ -63,6 +63,7 @@
 }
 .hist-head,
 .hist-summary,
+.hist-view-tools,
 .hist-organize,
 .hist-discover,
 .hist-notice,
@@ -349,9 +350,6 @@
     gap: 3px;
   }
 }
-.hist-organize {
-  gap: 4px;
-}
 .hist-organize button,
 .hist-day small,
 .hist-discover button {
@@ -498,35 +496,133 @@ button.hist-report {
   flex: 1;
 }
 .hist-selection {
-  display: grid;
+  /* Reserve the largest state without leaving a hole between the actions. */
   flex: none;
-  grid-template-columns: 32px 7.6em 5.7em 8.6em;
-  justify-items: center;
+  display: grid;
+  grid-template-columns: 6.5em 32px 6.75em 8em;
+  gap: 4px;
+  justify-items: end;
   font-size: 12px;
 }
 .hist-selection:lang(en) {
-  grid-template-columns: 32px 8.4em 5.7em 10em;
+  grid-template-columns: 6.5em 32px 7.25em 10em;
 }
 .hist-selection button {
   white-space: nowrap;
-  max-width: 100%;
 }
-.hist-selection .hist-check { grid-column: 2 }
-.hist-selection .hist-count { grid-column: 3 }
-.hist-selection .hist-play { grid-column: 4 }
-.hist-page .hist-filter-button {
+.hist-selection .hist-count {
+  grid-column: 1;
+}
+.hist-selection .hist-locate {
+  grid-column: 2;
+  width: 32px;
+  padding: 0;
+}
+.hist-selection .hist-check {
+  grid-column: 3;
+  justify-self: start;
+  padding-inline: 6px;
+  gap: 4px;
+}
+.hist-selection .hist-play {
+  grid-column: 4;
+  justify-self: stretch;
+}
+.hist-view-tools {
   flex: none;
-  min-width: 7.5em;
-}
-.hist-page .hist-filter-button:lang(en) {
-  min-width: 8.5em;
+  margin-inline-start: auto;
 }
 .hist-page .hist-organize,
-.hist-page .hist-sort {
+.hist-page .hist-sort,
+.hist-page .hist-filter-button {
   flex: none;
 }
-.hist-page .hist-organize button {
+.hist-page :is(.hist-organize button, .hist-filter-button) {
+  min-height: 34px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--base) 35%, transparent);
+  color: var(--fg);
   font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition: background-color var(--disclosure-fade), border-color var(--disclosure-fade), color var(--disclosure-fade);
+}
+.hist-page .hist-grouping:lang(en) {
+  min-width: 10.25em;
+}
+/* Keep the neighbouring actions still as the filter count appears or gains a digit. */
+.hist-page .hist-filter-button {
+  min-width: 8.75em;
+}
+.hist-page .hist-filter-button:lang(en) {
+  min-width: 10em;
+}
+.hist-page .hist-filter-button:has(.hist-filter-count) {
+  padding-inline: 6px;
+  gap: 4px;
+}
+.hist-view-tools :is(.hist-grouping, .hist-filter-button) > svg:last-child {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.hist-page .hist-merge[aria-pressed='true'],
+.hist-page .hist-filter-button:is([aria-expanded='true'], :has(.hist-filter-count)) {
+  background: var(--selected);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--ink);
+}
+:where(html:not([data-list-keys])) .hist-page .hist-tools :is(.hist-organize button, .hist-filter-button):hover {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 14%, var(--hover));
+}
+.hist-merge-check {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  transition: background-color var(--disclosure-fade), border-color var(--disclosure-fade);
+}
+.hist-merge[aria-pressed='true'] .hist-merge-check {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.hist-merge-check svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+  transition: opacity var(--disclosure-fade), scale var(--disclosure-time) var(--ease-out);
+}
+.hist-merge[aria-pressed='false'] .hist-merge-check svg {
+  scale: .65;
+  opacity: 0;
+}
+.hist-filter-button > svg:last-child {
+  transition: rotate var(--disclosure-time) var(--ease-out);
+}
+.hist-filter-button[aria-expanded='true'] > svg:last-child {
+  rotate: 180deg;
+}
+.hist-filter-count {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 18px;
+  min-width: 18px;
+  padding-inline: 4px;
+  border-radius: 10px;
+}
+@media (forced-colors: active) {
+  .hist-merge[aria-pressed='true'] .hist-merge-check,
+  .hist-filter-count {
+    outline: 1px solid ButtonText;
+  }
 }
 .hist-page .hist-sort span {
   white-space: nowrap;
@@ -546,14 +642,6 @@ button.hist-report {
 @container history (max-width: 920px) {
   .hist-dates {
     flex: 0 0 100%;
-  }
-  .hist-tools > :nth-child(2) {
-    margin-inline-start: auto;
-  }
-}
-@container history (min-width: 921px) {
-  .hist-page:lang(en) .hist-dates {
-    flex: 1 1 0;
   }
 }
 .hist-loading {
@@ -741,7 +829,6 @@ button.hist-report {
 }
 
 .hist-selection button,
-.hist-tools > button,
 .hist-sort {
   font-size: 12px;
   color: var(--muted);
@@ -756,19 +843,18 @@ button.hist-report {
   padding: 10px 0;
 }
 .hist-dates {
+  flex-shrink: 0;
   min-width: 0;
   max-width: 100%;
   margin-right: auto;
 }
-.hist-tools > button,
 .hist-sort {
   border-radius: 15px;
   min-height: 29px;
 }
-.hist-page :is(.hist-filter-button, .hist-quick button) {
+.hist-page .hist-quick button {
   transition: background-color var(--disclosure-fade), color var(--disclosure-fade);
 }
-.hist-tools > button:is([aria-pressed='true'], [aria-expanded='true']),
 .hist-chips button,
 .hist-fields label[data-active='true'] {
   background: var(--selected);
@@ -1352,15 +1438,20 @@ button.hist-report {
     display: none;
   }
   .hist-tools,
-  .hist-dates {
-    gap: 1px;
+  .hist-view-tools,
+  .hist-organize {
+    gap: 5px;
+  }
+  .hist-page :is(.hist-organize button, .hist-filter-button) {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .hist-page .hist-grouping:lang(en) {
+    min-width: 9.75em;
   }
   .hist-dates .segments > button {
     padding-inline: 6px;
     font-size: 12px;
-  }
-  .hist-tools > button {
-    padding: 0 6px;
   }
   .hist-summary {
     padding: 9px 12px;
@@ -1382,15 +1473,6 @@ button.hist-report {
   }
   .hist-reading div span {
     font-size: 11px;
-  }
-  .hist-selection {
-    gap: 2px;
-  }
-  .hist-selection button {
-    padding: 0 6px;
-  }
-  .hist-tools {
-    flex-wrap: wrap;
   }
 }
 @container history (max-width:490px) {

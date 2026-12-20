@@ -46,6 +46,8 @@ writeFileSync(
   join(profile.path, 'library.json'),
   JSON.stringify({
     version: 1,
+    queue: [{ id: 'h2', key: 'now' }],
+    current: 'now',
     history: ids,
     historyLog,
     historyLegacy: [],
@@ -202,23 +204,62 @@ try {
     await toggle.click()
     await w.locator('.hist-options').waitFor({ state: 'detached' })
   }
+  const selection = async () => {
+    const locate = await w.locator('.hist-locate').boundingBox()
+    const all = await w.locator('.hist-check').boundingBox()
+    const gap = all.x - locate.x - locate.width
+    assert.ok(gap >= 3 && gap <= 5, 'locate / select all gap ' + gap)
+    return [locate.x, all.x, (await w.locator('.hist-play').boundingBox()).x]
+  }
+  const toolbar = async () => {
+    const boxes = await w.locator('.hist-view-tools button').evaluateAll((buttons) => buttons.map((el) => {
+      const { left, right, top } = el.getBoundingClientRect()
+      return { left, right, top, extra: el.scrollWidth - el.clientWidth }
+    }))
+    assert.equal(boxes.length, 3)
+    assert.ok(await w.locator('.hist-merge-check').evaluate((mark) => {
+      const bounds = mark.getBoundingClientRect()
+      const icon = mark.querySelector('svg').getBoundingClientRect()
+      return icon.left >= bounds.left && icon.right <= bounds.right &&
+        icon.top >= bounds.top && icon.bottom <= bounds.bottom
+    }), 'merge check must fit its circle')
+    assert.ok(boxes.every((b, i) => b.extra <= 1 && Math.abs(b.top - boxes[0].top) <= 1 &&
+      (!i || b.left - boxes[i - 1].right >= 4)), JSON.stringify(boxes))
+    assert.ok(await w.locator('.hist-header').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+    return boxes.map((b) => b.left)
+  }
   await resize(1320, 850)
   await sample('recent')
   await periodTest()
+  const initial = await selection()
   await w.locator('.hist-selection button:has([data-icon="selectAll"])').click()
   await w.locator('.hist-batch').waitFor()
   await w.waitForTimeout(380)
+  assert.deepEqual(await selection(), initial)
   await sample('selection')
   await w.keyboard.press('Escape')
   await w.locator('.hist-tabs button').nth(1).click()
   await w.locator('.hist-day').first().waitFor()
+  const grouping = w.locator('.hist-grouping')
+  const mode = await toolbar()
+  assert.equal(await grouping.innerText(), '按日期')
+  await grouping.press('Enter')
+  assert.equal(await grouping.innerText(), '按片段')
+  assert.deepEqual(await toolbar(), mode)
+  await grouping.click()
   await resize(1000, 710)
   await sample('timeline')
   await send({ language: 'en' })
+  await resize(1220, 810)
+  const english = await toolbar()
+  await grouping.click()
+  assert.deepEqual(await toolbar(), english)
+  assert.ok(await w.locator('.hist-dates .segment-nav').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   await resize(850, 610)
   await sample('English')
   await periodTest()
   await resize(760, 550)
+  await toolbar()
   await sample('compact')
   await toggle.click()
   const last = w.locator('.hist-fields select').last()
@@ -247,8 +288,11 @@ try {
   assert.equal(await w.locator('.hist-overview[inert]').count(), 0)
   await toggle.click()
   const quick = w.locator('.hist-quick button').nth(1)
+  const beforeFilters = await toolbar()
   await quick.click()
   await w.locator('.hist-chips').waitFor()
+  assert.equal(await toggle.locator('.hist-filter-count').innerText(), '1')
+  assert.deepEqual(await toolbar(), beforeFilters)
   await quick.click()
   await w.locator('.hist-chips').waitFor({ state: 'detached' })
   await toggle.click()

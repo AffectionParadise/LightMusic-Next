@@ -618,6 +618,17 @@ export function HistoryPage(props: Props) {
             }
           />
           <div className="hist-selection">
+            {!!selected.length && (
+              <button
+                disabled={busy || overLimit}
+                className="hist-count"
+                aria-label={t('已选操作', 'Selection actions')}
+                onClick={(ev) => show({ anchor: ev.currentTarget })}
+              >
+                {selected.length}
+                <Icon name="selectionMenu" size={14} />
+              </button>
+            )}
             {playingRow && (
               <button
                 disabled={busy}
@@ -633,17 +644,6 @@ export function HistoryPage(props: Props) {
               <Icon name={rows.length && selected.length === rows.length ? 'clearSelection' : 'selectAll'} size={15} />
               {rows.length && selected.length === rows.length ? t('取消全选', 'Deselect') : t('全选', 'Select all')}
             </button>
-            {!!selected.length && (
-              <button
-                disabled={busy || overLimit}
-                className="hist-count"
-                aria-label={t('已选操作', 'Selection actions')}
-                onClick={(ev) => show({ anchor: ev.currentTarget })}
-              >
-                {selected.length}
-                <Icon name="selectionMenu" size={14} />
-              </button>
-            )}
             <button className="hist-play" disabled={busy || !playable || overLimit} onClick={playChosen}>
               <Icon name={selected.length ? 'playSelection' : 'playAll'} size={13} />
               {selected.length ? t('播放所选', 'Play selected') : t('播放全部', 'Play all')}
