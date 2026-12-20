@@ -22,6 +22,20 @@ it('locates rows and section headings without materializing the 100,000-row list
   expect(queueLayout(0, 64, [], 24).rows(0, 500)).toEqual([])
 })
 
+it('bounds jump overscan without dropping partial rows or headings at either end', () => {
+  const layout = queueLayout(100000, 52, [0, 17, 199, 99998], 28)
+  expect(layout.rows(0, 0, true)).toEqual(layout.rows(0, 0))
+  for (const height of [1, 208, 251, 600]) {
+    for (const y of [0, 1, 76, layout.offset(17) - 1, layout.offset(199) + 2, layout.total - height]) {
+      const visible = (r: { start: number; end: number }) => r.start < y + height && r.end > y
+      const normal = layout.rows(y, height)
+      const jump = layout.rows(y, height, true)
+      expect(jump.filter(visible)).toEqual(normal.filter(visible))
+      expect(jump.length).toBeLessThanOrEqual(Math.ceil(height / 52) + 3)
+    }
+  }
+})
+
 it('matches multilingual fields, exact occurrence numbers and replacement metadata', () => {
   const t = { title: 'Ｓｕｍｍｅｒ 海', artist: 'ÅBC', album: 'Urban Folk' } as Track
   const search = queueTextSearch(['one', 'two'], () => t)

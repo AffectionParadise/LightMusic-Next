@@ -46,6 +46,23 @@ async function benchmark(app) {
     console.log('error', err.message.slice(0, 160))
   })
   const cdp = await w.context().newCDPSession(w)
+  // Collect only raster timing and our own marks. Tracing can affect timing,
+  // so keep it separate from the repeated untraced latency measurements.
+  const tracing = process.argv.includes('--raster')
+  const raster = []
+  if (tracing) {
+    cdp.on('Tracing.dataCollected', ({ value }) => {
+      for (const { name, ts, dur } of value) {
+        if (name === 'queue-click' || name === 'queue-frame' ||
+            (name === 'RasterDecoderImpl::DoEndRasterCHROMIUM' && dur))
+          raster.push({ name, ts, dur })
+      }
+    })
+    await cdp.send('Tracing.start', {
+      categories: 'blink.user_timing,gpu',
+      transferMode: 'ReportEvents'
+    })
+  }
   const memory = async (stage) => {
     const info = await app.evaluate(({ app }) =>
       app
@@ -127,11 +144,13 @@ async function benchmark(app) {
       observer.disconnect()
     })
     observer.observe(document.body, { subtree: true, childList: true })
+    performance.mark('queue-click')
     query('.queue-trigger').click()
     await wait(() => query('.queue-panel .queue-entry'))
     await frame()
     if (Number(query('.queue-heading .muted').textContent) !== size) throw Error('size')
     const elapsed = performance.now() - start
+    performance.mark('queue-frame')
     if (query('.library-launch')?.getClientRects().length) throw Error('startup layer obscures queue')
     if (commit == null) throw Error('missing queue row')
     const panel = query('.queue-panel')
@@ -140,6 +159,23 @@ async function benchmark(app) {
       : Math.max(0, ...panel.getAnimations().map((a) => Number(a.effect.getTiming().duration)))
     return { times: [elapsed], extra: { commit, animation } }
   })
+  if (tracing) {
+    const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve))
+    await cdp.send('Tracing.end')
+    await done
+    const start = raster.find((e) => e.name === 'queue-click')?.ts
+    const end = raster.find((e) => e.name === 'queue-frame')?.ts
+    assert.ok(start && end > start, 'missing queue trace marks')
+    const spans = raster.filter((e) => e.dur && e.ts < end && e.ts + e.dur > start)
+    console.log('raster', JSON.stringify({
+      captured: raster.filter((e) => e.dur).length,
+      spans: spans.map((e) => ({
+        fromMs: Math.round((e.ts - start) / 1000),
+        durationMs: Math.round(e.dur / 1000),
+        overlapMs: Math.round((Math.min(end, e.ts + e.dur) - Math.max(e.ts, start)) / 1000)
+      }))
+    }))
+  }
   if (process.argv.includes('--immediate')) {
     await report('immediate', async ({ size }) => {
       const { query, frame, wait } = window.qLab
@@ -180,6 +216,7 @@ async function benchmark(app) {
     assert.deepEqual(errors, [])
     return
   }
+  if (process.argv.includes('--profile')) await memory('opened')
   if (process.argv.includes('--keyboard')) {
     await report('keyboard', async ({ size, n }) => {
       const { query, wait, frame } = window.qLab
@@ -214,6 +251,7 @@ async function benchmark(app) {
       return { times, extra: { select, undo, remove: times.map(Math.round) } }
     })
   }
+  if (process.argv.includes('--profile')) await memory('selected')
   await report('reopen', async ({ n }) => {
     const { query, frame, wait } = window.qLab
     const times = []
@@ -229,6 +267,7 @@ async function benchmark(app) {
     }
     return { times }
   })
+  if (process.argv.includes('--profile')) await memory('reopened')
   await report('scroll', async ({ n }) => {
     const { query, frame } = window.qLab
     const el = query('.queue-panel .queue-list')
@@ -322,6 +361,7 @@ async function benchmark(app) {
     await wait(() => !query('.queue-board .filter small'))
     return { times, extra: { text, digits } }
   })
+  if (process.argv.includes('--profile')) await memory('searched')
   await report('bulk', async ({ n, size }) => {
     const { query, wait, frame } = window.qLab
     const keys = Array.from(

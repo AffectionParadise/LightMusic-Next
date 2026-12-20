@@ -23,9 +23,13 @@ export function queueLayout(count: number, height: number, headers: number[], ex
     }
     return lo
   }
-  function rows(y: number, viewport: number) {
-    const start = Math.max(0, at(y) - 5)
-    const end = Math.min(count, at(y + viewport) + 6)
+  function rows(y: number, viewport: number, jumping = false) {
+    // Thumb jumps replace a viewport at a time. Keep one neighbour on each
+    // side until fine scrolling resumes, instead of decoding ten offscreen
+    // covers after every stop. Include the section heading in the bounds.
+    const margin = jumping && viewport > 0 ? 1 : 5
+    const start = Math.max(0, at(y) - margin)
+    const end = Math.min(count, at(y + viewport) + 1 + margin)
     const items = []
     for (let i = start; i < end; i++) items.push({ index: i, start: offset(i), end: offset(i + 1) })
     return items
@@ -110,7 +114,7 @@ export function useQueueWindow(
     reuse,
     getTotalSize: () => layout.total,
     getVirtualItems: () =>
-      layout.rows(Math.min(box.top, Math.max(0, layout.total - box.height)), box.height),
+      layout.rows(Math.min(box.top, Math.max(0, layout.total - box.height)), box.height, reuse),
     scrollToIndex,
     scrollToOffset
   }
