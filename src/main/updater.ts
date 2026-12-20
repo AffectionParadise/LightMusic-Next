@@ -34,7 +34,7 @@ function failureReason(error: unknown, en: boolean) {
     if ('code' in error) {
       if (error.code === 'ENOSPC') return t('磁盘空间不足', 'Not enough disk space.')
       if (error.code === 'EACCES' || error.code === 'EPERM')
-        return t('请检查安装目录的写入权限', 'Check write access to the installation folder.')
+        return t('安装目录没有写入权限。请从官方发行页下载新版安装包，以相同安装范围升级。', 'No write access. Download the installer from the official release page and choose the same installation scope.')
     }
     switch (error.message) {
       case 'fetch failed':

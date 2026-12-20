@@ -39,15 +39,15 @@
 
 ## 下载与启动
 
-1. 打开 [GitHub Releases](https://github.com/AffectionParadise/LightMusic-Next/releases/latest)，展开 **Assets**，根据系统和处理器选择压缩包。初次安装可按下表查看文件名末尾。
+1. 打开 [GitHub Releases](https://github.com/AffectionParadise/LightMusic-Next/releases/latest)，展开 **Assets**，根据系统和处理器选择安装包。初次安装可按下表查看文件名末尾。
 2. 将同名 `.sha256` 与发行包放在一起，[核对摘要](docs/architecture/platforms.md#复核发行版)。升级前先[备份资料](docs/guides/backup.md)。
-3. 在 Windows 上运行安装向导。macOS 和 Linux 请完整解压。保留程序目录，包括应用内的 `resources`。发行版无需源码目录。启动播放器，第一次使用可先拖入一首本地歌曲，确认声音、封面和歌词，再配置在线来源。
+3. 打开安装包，选择仅为自己安装或为所有用户安装。后者需要管理员授权。旧的 macOS 和 Linux 压缩包需手动迁移一次。启动播放器，第一次使用可先拖入一首本地歌曲，确认声音、封面和歌词，再配置在线来源。
 
 | 系统 | x64 | ARM64 | 启动方法 |
 | --- | --- | --- | --- |
-| Windows | `win-x64.exe` | `win-arm64.exe` | 运行当前账户的安装向导，可选择安装目录。旧便携版首次迁移请先[备份资料](docs/guides/backup.md) |
-| macOS | `mac-x64.tar.gz` | `mac-arm64.tar.gz` | 打开 `LightMusic.app`。Intel 选 x64，Apple Silicon 选 ARM64 |
-| Linux | `linux-x64.tar.gz` | `linux-arm64.tar.gz` | 保留执行权限，运行 `./LightMusic/lightmusic` |
+| Windows | `win-x64.exe` | `win-arm64.exe` | 在向导中选择安装范围和目录。旧便携版首次迁移请先[备份资料](docs/guides/backup.md) |
+| macOS | `mac-x64.pkg` | `mac-arm64.pkg` | 打开 PKG 选择安装目标。Intel 选 x64，Apple Silicon 选 ARM64 |
+| Linux | `linux-x64.run` | `linux-arm64.run` | 在终端运行 `sh LightMusic-Next-linux-x64.run`，ARM64 请换用对应文件名 |
 
 Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证。Windows ARM64 的部分音频功能依赖 x64 兼容能力。Linux 桌面环境会影响托盘、置顶和鼠标穿透。[平台差异](docs/architecture/platforms.md) · [中文发行说明](docs/release.md) · [早期版本记录](docs/planning/release-history.md)
 

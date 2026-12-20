@@ -6,9 +6,9 @@
 
 | 平台 | x64 | ARM64 | 启动与数据目录 |
 | --- | --- | --- | --- |
-| Windows | `win-x64.exe` | `win-arm64.exe` | 运行当前用户的安装向导。资料在 `%APPDATA%\LightMusic-Next`。首次从便携版迁移请先[备份](../guides/backup.md)。 |
-| macOS | `mac-x64.tar.gz` | `mac-arm64.tar.gz` | Intel 选 x64，Apple Silicon 选 ARM64。解压后将 `LightMusic.app` 放入可写的应用目录。资料在 `~/Library/Application Support/LightMusic-Next`。 |
-| Linux | `linux-x64.tar.gz` | `linux-arm64.tar.gz` | 用 `tar -xzf` 解压后运行 `./LightMusic/lightmusic`。资料在 `$XDG_CONFIG_HOME/LightMusic-Next`，默认 `~/.config/LightMusic-Next`。 |
+| Windows | `win-x64.exe` | `win-arm64.exe` | 在向导中选择仅为我或所有用户。资料在 `%APPDATA%\LightMusic-Next`。首次从便携版迁移请先[备份](../guides/backup.md)。 |
+| macOS | `mac-x64.pkg` | `mac-arm64.pkg` | Intel 选 x64，Apple Silicon 选 ARM64。打开 PKG，将应用安装到 `~/Applications` 或 `/Applications`。资料在 `~/Library/Application Support/LightMusic-Next`。 |
+| Linux | `linux-x64.run` | `linux-arm64.run` | 用 `sh 文件名.run` 启动安装，选择个人或系统范围。资料在 `$XDG_CONFIG_HOME/LightMusic-Next`，默认 `~/.config/LightMusic-Next`。 |
 
 表中列出文件名末尾的系统与架构，发行包统一使用 `LightMusic-Next-` 前缀。以所选版本在 **Assets** 中的完整文件名为准。只需下载一个匹配的程序包和校验文件。源码压缩包供构建或审阅使用。
 
@@ -16,7 +16,7 @@
 
 - Windows 使用系统共享输出或 WASAPI。ARM64 版本使用原生 Electron。兼容解码子进程和 WASAPI 依赖 Windows 11 的 x64 应用兼容能力。可通过 GSTREAMER_1_0_ROOT_MSVC_ARM64 指定本地原生 GStreamer 解码运行时。
 - macOS 和 Linux 通过 Chromium 音频设备接口输出。额外格式可以安装系统 GStreamer 或 FFmpeg。macOS 支持程序坞恢复、菜单、托盘和跨空间桌面歌词。
-- Linux 可选运行 `./LightMusic/install-desktop.sh` 注册当前用户的应用菜单。移动程序目录后需要重新注册。请保留发行包的文件权限。原生 Wayland 的置顶、托盘、全局热键和点击穿透取决于桌面环境。
+- Linux 安装器会创建应用菜单项。交互模式优先使用 Zenity 或 KDialog，无图形组件时请在终端运行。可显式传入 `--user` 安装到 `~/.local/opt/LightMusic`，或传入 `--system` 经管理员授权安装到 `/opt/LightMusic`。原生 Wayland 的置顶、托盘、全局热键和点击穿透取决于桌面环境。
 - Windows 包未做 Authenticode 签名。macOS 使用本地签名，尚未获得 Apple Developer ID 签名和公证。Gatekeeper 可能阻止首次打开。请遵循系统和组织的安全策略。签名更新清单与系统发行证书相互独立。
 
 ## 生成与验证

@@ -145,7 +145,7 @@ node tests/live/resolver-parity.mjs
 
 ## 打包和交付
 
-1. 在与目标系统和架构匹配的环境安装依赖及 SDK。备份 `dist` 中的发行件和便携资料，按当前平台选用 `npm run dist:win`、`npm run dist:mac` 或 `npm run dist:linux`。Windows 生成当前用户安装包 `dist/LightMusic-Next-win-<架构>.exe`，保留同名校验文件。安装向导和自动更新共享[同一份程序文件](../scripts/nsis-stage.nsh)。打包结束后还会运行[历史版本保留脚本](../scripts/retain.mjs)。
+1. 在与目标系统和架构匹配的环境安装依赖及 SDK。备份 `dist` 中的发行件和便携资料，按当前平台选用 `npm run dist:win`、`npm run dist:mac` 或 `npm run dist:linux`。macOS 生成可选安装目标的 PKG，Linux 生成可选择个人或系统目录的 RUN 安装器。Windows 生成双范围安装包 `dist/LightMusic-Next-win-<架构>.exe`，保留同名校验文件。安装向导和自动更新共享[同一份程序文件](../scripts/nsis-stage.nsh)。打包结束后还会运行[历史版本保留脚本](../scripts/retain.mjs)。
 2. 对生成的包执行 `npm run test:platform`。Windows x64 可进一步执行 `npm run smoke:packaged -- --layout --styles --wasapi` 检查从安装包提取的界面、歌词样式和实际设备环境。Linux 的图形验收需要可用的显示环境，持续集成使用 Xvfb。
 3. 在干净的输出目录执行 `node scripts/source.mjs` 生成 `dist/LightMusic-Next-source.zip` 和摘要。Windows 使用 tar.exe，其他系统需要 zip。解压后检查 README、所引图片、脚本、上游源码与许可证是否齐全。
 4. 正式发布前同步版本、标签和 [release.md](release.md) 的首行标题。按[中文发布说明](updating.md#中文发布说明)准备升级提示和摘要，运行 `npm run release:notes` 逐条核对本次提交。工作流核对六个平台与架构组合、源码包和摘要。按[签名及回退流程](updating.md)核验清单、取包、重启和失败恢复。已发布说明和清单不随普通文字润色改写。

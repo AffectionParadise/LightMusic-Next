@@ -52,14 +52,16 @@ jobs:
           name: lightmusic-${{ env.BUILD_TARGET }}
           path: |
             dist/LightMusic-Next-*.exe
-            dist/LightMusic-Next-source.zip
-            dist/LightMusic-Next-*.tar.gz
-            dist/LightMusic-Next-*.sha256
+            dist/LightMusic-Next-*.pkg
+            dist/LightMusic-Next-*.run
+            dist/LightMusic-Next-*.exe.sha256
+            dist/LightMusic-Next-*.pkg.sha256
+            dist/LightMusic-Next-*.run.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
   publish:
-    name: Publish tested archives
+    name: Publish tested installers
     needs: native
     permissions:
       contents: write
@@ -78,7 +80,7 @@ jobs:
           pattern: lightmusic-*
           merge-multiple: true
           path: dist
-      - name: Check seven archives and create one release
+      - name: Check six installers and create one release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -95,5 +97,5 @@ jobs:
           node scripts/release-notes.mjs --final
           node scripts/release-assets.mjs
           files=(dist/release/*)
-          test "${#files[@]}" = 14
+          test "${#files[@]}" = 12
           gh release create "$tag" --target "$GITHUB_SHA" --title "LightMusic-Next $tag" --notes-file dist/release-notes.md "${files[@]}"

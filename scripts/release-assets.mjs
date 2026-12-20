@@ -26,4 +26,3 @@ for (const platform of ['win32', 'darwin', 'linux'])
     const { file, releaseFile } = update.target(platform, arch)
     await stage(file, releaseFile)
   }
-await stage('LightMusic-Next-source.zip', 'LightMusic-Next-source.zip')

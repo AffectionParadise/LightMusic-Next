@@ -41,13 +41,13 @@ LightMusic-Next is the Electron, React and TypeScript edition of [LightMusic for
 
 1. Open [Releases](https://github.com/AffectionParadise/LightMusic-Next/releases/latest) and expand **Assets**. Match the end of the filename to your system and CPU.
 2. Download the matching `.sha256` file. Compare the digest with `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux. Back up your profile before upgrading.
-3. Run the Windows installer or extract the entire macOS or Linux archive to a new writable directory. Keep the bundled `resources` folder. A source checkout is unnecessary. Launch the player, then drop in a local track to test playback before configuring online sources.
+3. Choose installation for your account or for all users. The latter requires administrator approval. Older macOS and Linux archives require a one-time manual upgrade. Launch the player, then drop in a local track to test playback before configuring online sources.
 
 | System | x64 | ARM64 | Launch |
 | --- | --- | --- | --- |
-| Windows | `win-x64.exe` | `win-arm64.exe` | Install for your account. Choose a writable directory. |
-| macOS | `mac-x64.tar.gz` | `mac-arm64.tar.gz` | Open `LightMusic.app`. Choose x64 for Intel, ARM64 for Apple Silicon. |
-| Linux | `linux-x64.tar.gz` | `linux-arm64.tar.gz` | Preserve executable permissions. Run `./LightMusic/lightmusic`. |
+| Windows | `win-x64.exe` | `win-arm64.exe` | Choose the installation scope and folder. |
+| macOS | `mac-x64.pkg` | `mac-arm64.pkg` | Open the PKG and choose a destination. Choose x64 for Intel, ARM64 for Apple Silicon. |
+| Linux | `linux-x64.run` | `linux-arm64.run` | Run `sh LightMusic-Next-linux-x64.run` in a terminal. Substitute the ARM64 filename when appropriate. |
 
 Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without notarization. Some Windows ARM64 audio components need x64 compatibility. Linux tray, click-through and always-on-top support varies by desktop. See [release notes in Chinese](docs/release.md) and [earlier versions](docs/planning/release-history.md#english).
 

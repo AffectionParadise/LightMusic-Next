@@ -1,5 +1,6 @@
 'use strict'
 const fs = require('node:fs')
+const { pipeline } = require('node:stream/promises')
 const { join, dirname, basename, resolve } = require('node:path')
 const { execFile, execFileSync, spawn } = require('node:child_process')
 const { createHash, createPublicKey, verify, randomBytes } = require('node:crypto')
@@ -10,12 +11,12 @@ function target(platform = process.platform, arch = process.arch) {
   const system = { win32: 'win', linux: 'linux', darwin: 'mac' }[platform]
   if (!system || !['arm64', 'x64'].includes(arch)) throw Error('Unsupported desktop target')
   const key = system + '-' + arch
-  const suffix = key + (platform === 'win32' ? '.exe' : '.tar.gz')
+  const suffix = key + { win32: '.exe', darwin: '.pkg', linux: '.run' }[platform]
   return {
     key,
     file: 'LightMusic-Next-' + suffix,
     releaseFile: 'LightMusic-Next-' + suffix,
-    kind: platform === 'win32' ? 'electron-nsis' : 'electron-portable',
+    kind: { win32: 'electron-nsis', darwin: 'electron-pkg', linux: 'electron-run' }[platform],
     feed: 'latest-' + key + '.json'
   }
 }
@@ -64,7 +65,10 @@ function inspectRelease(config, envelope, platform = process.platform, arch = pr
   const delivery = target(platform, arch)
   const priorFile =
     ['LightMusic', 'Electron', delivery.key].join('-') + (platform === 'win32' ? '.zip' : '.tar.gz')
-  const legacy = m.file === priorFile && m.kind === 'electron-portable'
+  const legacy =
+    m.kind === 'electron-portable' &&
+    (m.file === priorFile ||
+      (platform !== 'win32' && m.file === 'LightMusic-Next-' + delivery.key + '.tar.gz'))
   must(
     m.appId === 'org.lightmusic.desktop.electron' &&
       m.platform === platform &&
@@ -199,7 +203,40 @@ async function verifyStage(stage, config, current, expected) {
 }
 async function extract(stage, config, current, expected) {
   await verifyStage(stage, config, current, expected)
-  if (!windows) return unpackArchive(stage)
+  if (mac) {
+    // Expand only the verified product package. Never invoke the privileged installer for an update.
+    const expanded = join(stage, 'expanded')
+    const fresh = freshPath(stage)
+    execFileSync('/usr/sbin/pkgutil', ['--expand-full', join(stage, artifact), expanded], {
+      timeout: 240000
+    })
+    fs.mkdirSync(dirname(fresh))
+    fs.renameSync(join(expanded, 'LightMusic.pkg', 'Payload', bundle), fresh)
+    return checkBundle(fresh)
+  }
+  if (!windows) {
+    const file = join(stage, artifact)
+    const fd = await fs.promises.open(file, 'r')
+    const header = Buffer.alloc(16384)
+    try {
+      await fd.read(header)
+    } finally {
+      await fd.close()
+    }
+    const marker = '\n__LIGHTMUSIC_PAYLOAD__\n'
+    const index = header.indexOf(marker)
+    must(index > 0 && header.subarray(0, 10).toString() === '#!/bin/sh\n', '无效安装程序')
+    const payload = 'payload.tar.gz'
+    await pipeline(
+      fs.createReadStream(file, { start: index + marker.length }),
+      fs.createWriteStream(join(stage, payload), { flags: 'wx' })
+    )
+    try {
+      return unpackArchive(stage, payload)
+    } finally {
+      fs.unlinkSync(join(stage, payload))
+    }
+  }
   const fresh = freshPath(stage)
   must(!fs.existsSync(fresh), '暂存目录已使用')
   const installer = join(stage, artifact)
@@ -228,10 +265,8 @@ async function extract(stage, config, current, expected) {
   must(!fs.existsSync(join(fresh, 'portable.flag')), '无效安装类型')
   return fresh
 }
-function unpackArchive(stage) {
-  // Windows tar can lose non-ASCII characters in command-line arguments.
-  // Pass the Unicode directory through CreateProcess's working directory instead.
-  const zip = artifact
+function unpackArchive(stage, zip = artifact) {
+  // Keep the archive name relative for Windows paths containing non-ASCII characters.
   const tar = windows ? join(process.env.SystemRoot, 'System32', 'tar.exe') : '/usr/bin/tar'
   const run = (args) =>
     execFileSync(tar, args, {
@@ -263,27 +298,14 @@ function unpackArchive(stage) {
     essential.every((f) => paths.has(windows ? f.toLowerCase() : f)),
     '安装包缺少 Electron 文件'
   )
-  must(
-    run(['-tvf', zip])
-      .split(/\r?\n/)
-      .every((l) => {
-        if (!l || /^[-d]/.test(l)) return true
-        if (!mac || !l.startsWith('l')) return false
-        const start = l.indexOf('LightMusic.app/')
-        const [path, link] = l.slice(start).split(' -> ')
-        return (
-          start >= 0 &&
-          path.startsWith('LightMusic.app/Contents/Frameworks/') &&
-          !!link &&
-          !link.startsWith('/') &&
-          resolve(dirname('/' + path), link).startsWith('/LightMusic.app/Contents/Frameworks/')
-        )
-      }),
-    '安装包含链接'
-  )
+  must(run(['-tvf', zip]).split(/\r?\n/).every((l) => !l || /^[-d]/.test(l)), '安装包含链接')
   const fresh = freshPath(stage)
   fs.mkdirSync(join(stage, 'fresh'))
   run(['-xf', zip, '-C', 'fresh'])
+  return checkBundle(fresh)
+}
+function checkBundle(fresh) {
+  must(fs.lstatSync(fresh).isDirectory(), '无效应用目录')
   layout(fresh)
   if (!windows) {
     fs.accessSync(join(fresh, exe), fs.constants.X_OK)
@@ -292,6 +314,8 @@ function unpackArchive(stage) {
       if (item.isSymbolicLink())
         must(
           mac &&
+            join(item.parentPath, item.name).startsWith(fresh + '/Contents/Frameworks/') &&
+            !fs.readlinkSync(join(item.parentPath, item.name)).startsWith('/') &&
             fs.realpathSync(join(item.parentPath, item.name)).startsWith(base + '/Contents/Frameworks/'),
           '无效应用链接'
         )

@@ -105,8 +105,8 @@ jobs:
         with:
           name: lightmusic-mac-arm64
           path: |
-            dist/LightMusic-Next-mac-arm64.tar.gz
-            dist/LightMusic-Next-mac-arm64.tar.gz.sha256
+            dist/LightMusic-Next-mac-arm64.pkg
+            dist/LightMusic-Next-mac-arm64.pkg.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -141,7 +141,7 @@ jobs:
           run-id: ${{ needs.verify.outputs.appleRun || github.run_id }}
           name: lightmusic-mac-arm64
           path: dist
-      - name: Verify source revision and all seven archive checksums
+      - name: Verify source revision and all six installer checksums
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.verify.outputs.sha }}
@@ -154,7 +154,7 @@ jobs:
           node scripts/release-notes.mjs --final
           node scripts/release-assets.mjs
           files=(dist/release/*)
-          test "${#files[@]}" = 14
+          test "${#files[@]}" = 12
           echo "tag=$tag" >> "$GITHUB_ENV"
       - name: Publish the verified release to GitHub
         env:
@@ -172,7 +172,7 @@ jobs:
             gh api "$repo/releases?per_page=100" | jq --arg tag "$tag" --arg sha "$SHA" '
               [.[] | select(.tag_name == $tag and .target_commitish == $sha and .draft and
                 .author.login == "github-actions[bot]" and .name == ("LightMusic-Next " + $tag) and
-                (.assets | length) == 14)]' > "$drafts"
+                (.assets | length) == 12)]' > "$drafts"
             if jq -e 'length > 0' "$drafts" >/dev/null; then
               for file in dist/release/*; do
                 hash=$(sha256sum "$file" | cut -d' ' -f1)

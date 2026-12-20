@@ -1,7 +1,7 @@
 {
   "name": "lightmusic-next",
   "productName": "LightMusic",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "LightMusic 桌面音乐播放器",
   "author": "LightMusic contributors",
   "license": "AGPL-3.0-only",
@@ -157,7 +157,8 @@
       "artifactName": "LightMusic-Next-win-${arch}.exe",
       "oneClick": false,
       "perMachine": false,
-      "allowElevation": false,
+      "allowElevation": true,
+      "selectPerMachineByDefault": false,
       "allowToChangeInstallationDirectory": true,
       "deleteAppDataOnUninstall": false,
       "differentialPackage": false,

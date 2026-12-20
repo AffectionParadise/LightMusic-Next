@@ -103,6 +103,17 @@ try {
     file: ['LightMusic', 'Electron', 'win-x64.zip'].join('-'),
     kind: 'electron-portable'
   })
+  for (const platform of ['linux', 'darwin']) {
+    for (const arch of ['x64', 'arm64']) {
+      const { key, file, kind } = update.target(platform, arch)
+      const previous = manifest({ platform, arch, file: 'LightMusic-Next-' + key + '.tar.gz', kind: 'electron-portable' })
+      assert.equal(update.inspectRelease(config, previous, platform, arch).legacy, true)
+      assert.throws(() => update.authenticate(config, version, previous, platform, arch), /旧格式/)
+      const valid = manifest({ platform, arch, file, kind })
+      assert.equal(update.authenticate(config, version, valid, platform, arch).file, file)
+      assert.throws(() => update.authenticate(config, version, manifest({ platform, arch, file, kind: 'electron-portable' }), platform, arch), /类型/)
+    }
+  }
   assert.equal(update.inspectRelease(config, legacy).legacy, true)
   assert.equal(update.authenticate(config, '0.3.0', legacy), null)
   assert.throws(() => update.authenticate(config, version, legacy), /旧格式/)

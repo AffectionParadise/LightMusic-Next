@@ -39,7 +39,7 @@ function envelope(platform, arch, name) {
   })
 }
 const prev = '0.20.0'
-assert.equal(releaseFile, 'LightMusic-Next-' + key + (platform === 'win32' ? '.exe' : '.tar.gz'))
+assert.equal(releaseFile, 'LightMusic-Next-' + key + { win32: '.exe', darwin: '.pkg', linux: '.run' }[platform])
 assert.equal(update.authenticate(config, prev, envelope(platform, arch, file)).file, file)
 const signed = envelope(platform, arch, releaseFile)
 const manifest = update.authenticate(config, prev, signed)
@@ -71,6 +71,20 @@ try {
   if (platform === 'win32') {
     assert.ok(fs.statSync(join(fresh, 'Uninstall LightMusic.exe')).size > 0)
     assert.equal(fs.existsSync(join(fresh, 'portable.flag')), false)
+  }
+  if (platform === 'linux') {
+    const home = join(root, 'sample-home')
+    const env = { ...process.env, HOME: home, XDG_DATA_HOME: join(home, '.local/share'), DISPLAY: '', WAYLAND_DISPLAY: '' }
+    for (let i = 0; i < 2; i++) execFileSync('/bin/sh', [zip, '--user'], { env, timeout: 180000 })
+    const installed = join(home, '.local/opt/LightMusic')
+    assert.ok(fs.statSync(join(installed, update.exe)).isFile())
+    assert.ok(fs.readFileSync(join(home, '.local/share/applications/org.lightmusic.desktop.electron.desktop'), 'utf8')
+      .includes('Exec="' + join(installed, update.exe) + '"'))
+  }
+  if (platform === 'darwin') {
+    const distribution = fs.readFileSync(join(stage, 'expanded', 'Distribution'), 'utf8')
+    for (const name of ['enable_currentUserHome', 'enable_localSystem'])
+      assert.match(distribution, new RegExp(name + '="true"'))
   }
   console.log('Extracted', key, version, sha256)
   await assert.rejects(

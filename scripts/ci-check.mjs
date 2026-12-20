@@ -49,4 +49,4 @@ if (key === 'win-x64') {
 }
 await run('npm run dist:' + key.split('-')[0])
 await run((process.platform === 'linux' ? 'xvfb-run -a ' : '') + 'node tests/integration/platform.mjs')
-if (key === 'win-x64') await run('node scripts/source.mjs')
+if (key === 'win-x64') await run('node scripts/source.mjs') // Validate source packaging separately from binary assets.

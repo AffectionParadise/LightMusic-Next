@@ -8,7 +8,7 @@
 
 从 0.19.1 开始，应用在启动约 12 秒后自动检查稳定版，默认仅检查。没有新版时不弹提示，最小化或托盘启动也不会弹出确认框。在「常规 → 语言与更新」可关闭启动检查，或选择自动下载。开启自动下载后，启动检查找到新版会在后台下载并校验，安装前仍需确认。0.19.1 支持 Windows x64。从 0.20.0 开始支持 Windows、macOS 和 Linux 的 x64 和 ARM64 发行包。
 
-旧客户端对文件名和包类型有严格限制，请从发行页手动迁移一次。完全退出程序后先[备份资料](guides/backup.md)。Windows 运行安装向导，macOS 和 Linux 解压完整应用。确认曲库和下载记录无误后再处理旧目录。
+旧客户端对文件名和包类型有严格限制，请从发行页手动迁移一次。完全退出程序后先[备份资料](guides/backup.md)。Windows 运行安装向导。macOS 和 Linux 从旧压缩包迁移到 0.24.0 时，请分别打开 PKG 或运行 `sh 文件名.run`。安装时选择仅为自己或为所有用户安装。系统级安装需要管理员权限，遇到写入限制请重新运行安装包升级。确认曲库和下载记录无误后再处理旧目录。
 
 ## 发布与信任
 
@@ -29,11 +29,11 @@
 ### 发布者操作
 
 1. 同步 package.json、package-lock.json 和 [发布说明](release.md)，完成类型检查、单元测试、更新器测试和安装包及归档验收。按上方[中文发布说明](#中文发布说明)核对逐条变更，正式版本号应未被使用。
-2. 推送发行标签或在 main 更新 `.github/release-request.txt` 触发[发布工作流](../.github/workflows/release.yml)。每种平台执行原生编译、签名与回滚演练、实际启动和 LX 播放测试。六项任务全部成功后发布六个应用包、源码归档及校验文件。从 main 发布时由工作流在验收后创建标签。macOS Intel 使用 macOS 26，Apple Silicon 使用上次发布通过验收的 macOS 15。若执行机不足，在 Actions 重新运行失败任务时分别切换到 macOS 15 和 macOS 26 的同架构镜像。
+2. 推送发行标签或在 main 更新 `.github/release-request.txt` 触发[发布工作流](../.github/workflows/release.yml)。每种平台执行原生编译、签名与回滚演练、实际启动和 LX 播放测试。六项任务全部成功后发布六个安装包及对应的校验文件，源码由 GitHub 按标签提供。从 main 发布时由工作流在验收后创建标签。macOS Intel 使用 macOS 26，Apple Silicon 使用上次发布通过验收的 macOS 15。若执行机不足，在 Actions 重新运行失败任务时分别切换到 macOS 15 和 macOS 26 的同架构镜像。
 3. 验证 Release 和运行记录后，发布者可在保存私钥的电脑执行 `npm run update:sign -- --published`。它读取官方 API 的文件大小和 SHA-256，并验证配套散列文件的摘要。也可将全部正式应用归档与散列文件放到同版本源码目录的 dist 后执行 `npm run update:sign`。将六个已验签的 `docs/latest-*.json` 一次提交到 main。推送会触发[正式包升级实测](../.github/workflows/verify-updates.yml)。不向 Actions 提供发布密钥。
 4. 发布私钥由 Windows DPAPI 绑定到发布账户，存放于 `%LOCALAPPDATA%\LightMusic-Next\publisher\update-ed25519.dpapi`。请妥善备份发布账户及其密钥恢复环境。单独复制密文不能保证异机恢复。不要把私钥文件放进仓库、工作流或安装包。更换公钥需要由旧密钥签发过渡版本。若丢失旧密钥，已有客户端需手动迁移。
 
-如果仅 Apple Silicon 因 GitHub 无可用执行机而失败，可在原任务的产物过期前，将该次 main 推送的工作流 ID 和完整提交 SHA 写入 [.github/resume-release.json](../.github/resume-release.json) 并推送，或在配置未变时手动运行[定向重试](../.github/workflows/resume.yml)。重试请求可通过 `runner` 在 `macos-26`（默认）、`macos-15` 和 `xcode-27` 三种 Apple Silicon 执行机之间切换。工作流核对仓库、分支、提交、其他五项成功记录、零执行步骤和 GitHub 的机器分配失败注释，随后在同一提交重测 Apple Silicon。六项均通过、14 个文件完整且校验一致后才创建 Release。编译、签名或播放测试失败需要先修复，再走完整构建流程。
+如果仅 Apple Silicon 因 GitHub 无可用执行机而失败，可在原任务的产物过期前，将该次 main 推送的工作流 ID 和完整提交 SHA 写入 [.github/resume-release.json](../.github/resume-release.json) 并推送，或在配置未变时手动运行[定向重试](../.github/workflows/resume.yml)。重试请求可通过 `runner` 在 `macos-26`（默认）、`macos-15` 和 `xcode-27` 三种 Apple Silicon 执行机之间切换。工作流核对仓库、分支、提交、其他五项成功记录、零执行步骤和 GitHub 的机器分配失败注释，随后在同一提交重测 Apple Silicon。六项均通过、12 个文件完整且校验一致后才创建 Release。编译、签名或播放测试失败需要先修复，再走完整构建流程。
 
 更新清单签名与 Windows 可执行文件签名相互独立。仅本机回环测试允许 127.0.0.1 的 HTTP 服务。
 
@@ -42,10 +42,10 @@
 | 字段 | 约束 |
 | --- | --- |
 | appId | org.lightmusic.desktop.electron |
-| kind | Windows 使用 `electron-nsis`，macOS 与 Linux 使用 `electron-portable` |
+| kind | Windows 使用 `electron-nsis`，macOS 使用 `electron-pkg`，Linux 使用 `electron-run` |
 | platform、arch | win32、darwin 或 linux，x64 或 arm64，必须与当前进程一致 |
 | version | 三段数字版本，必须高于本地版本 |
-| file | 固定平台和架构文件名。Windows 使用 EXE，macOS 与 Linux 使用 tar.gz |
+| file | 固定平台和架构文件名。Windows 使用 EXE，macOS 使用 PKG，Linux 使用 RUN |
 | size、sha256 | 实际字节数，低于 1 GiB，以及 64 位小写十六进制 SHA-256 |
 | notes | 字符串更新说明，最长 8000 字符 |
 
@@ -53,7 +53,7 @@
 
 ## 替换与恢复
 
-需要安装目录的上级目录可写。macOS 保留应用框架内部链接，解压后校验应用签名。Linux 保留原有权限位。三种系统的配置都保存在用户目录。程序把新版本和辅助进程放在同卷新建的 `.lightmusic-*` 目录中。辅助进程等主进程退出，保留旧程序到 previous，切换目录，然后启动新程序。主界面加载后写入该次启动的随机确认标记。45 秒内未确认或提前退出会尝试恢复旧目录和数据。文件锁、断电及磁盘失败可能阻止自动恢复。程序不会自动删除 previous、失败副本或未完成的临时目录。
+需要安装目录的上级目录可写。macOS 使用 `pkgutil` 提取已验证安装包中的应用并检查签名和框架链接。Linux 只读取安装器内的压缩数据并检查路径、文件类型和权限，不执行安装脚本。三种系统的配置都保存在用户目录。程序把新版本和辅助进程放在同卷新建的 `.lightmusic-*` 目录中。辅助进程等主进程退出，保留旧程序到 previous，切换目录，然后启动新程序。主界面加载后写入该次启动的随机确认标记。45 秒内未确认或提前退出会尝试恢复旧目录和数据。文件锁、断电及磁盘失败可能阻止自动恢复。程序不会自动删除 previous、失败副本或未完成的临时目录。
 
 如遇启动失败，先退出所有轻音进程，将安装目录和对应暂存目录完整备份，核对 `broker/failure.log`、previous、failed 以及各自的 LightMusic Data。保留含有最新曲库的数据副本，用旧程序和已确认的数据在另一个可写目录恢复。用户自己指定的下载位置不随安装目录移动。
 
