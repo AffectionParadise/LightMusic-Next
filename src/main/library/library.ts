@@ -13,6 +13,7 @@ import { playbackRestricted, deniesTrackDownload, restrictionHint } from '../../
 import { audit } from '../audit'
 import { entityKey } from '../../shared/model'
 import fs from 'node:fs'
+import { libraryChunks, SnapshotWriter } from './snapshotWriter'
 import { join, basename, isAbsolute } from 'node:path'
 import { stat, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { dialog } from 'electron'
@@ -137,6 +138,7 @@ export class Library {
   published: Record<string, string> = {}
   bounds: Partial<Record<'main' | 'mini' | 'desktop', import('../../core/layout').Rect>> = {}
   private timer?: NodeJS.Timeout
+  private writer = new SnapshotWriter()
   readonly resumeDir:string
   queueSave?: import('../../core/queueEdits').QueueSave
   private file: string
@@ -315,19 +317,17 @@ export class Library {
       trackChanged(this.s, t.id)
     }
   }
-  save = () => {
-    clearTimeout(this.timer)
+  private snapshot() {
     const { lists, history, current, queue, prefs, time, jobs, searches } = this.s
-    const file = this.file
     const retained = new Set([
-      ...lists.flatMap((l) => l.ids),
       ...history,
-      ...queue.map((e) => e.id),
-      ...Object.values(this.queueSave?.slots ?? {}).flatMap(slot=>slot.queue.map(e=>e.id)),
       ...jobs.map((j) => j.trackId || j.id)
     ])
-    const data = Object.fromEntries(Object.entries(this.data).filter(([id]) => retained.has(id)))
-    const raw = JSON.stringify({
+    for (const list of lists) for (const id of list.ids) retained.add(id)
+    for (const e of queue) retained.add(e.id)
+    for (const slot of Object.values(this.queueSave?.slots ?? {}))
+      for (const e of slot.queue) retained.add(e.id)
+    const fields = {
       version: 1,
       catalogs: [...this.catalogs.values()],
       folderSettings: this.folderSettings,
@@ -371,18 +371,33 @@ export class Library {
       searches,
       folder: this.folder,
       videoFolder: this.videoFolder,
-      data,
       extra: this.extra
-    })
+    }
+    return { fields, retained }
+  }
+  save = () => {
+    clearTimeout(this.timer)
+    this.writer.cancel()
+    const file = this.file
+    const { fields, retained } = this.snapshot()
+    const data = Object.create(null)
+    for (const id of retained) if (Object.hasOwn(this.data, id)) data[id] = this.data[id]
+    const raw = JSON.stringify({ ...fields, data })
     fs.writeFileSync(file + '.new', raw, { flush: true })
     if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak')
     fs.renameSync(file + '.new', file)
   }
   later() {
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => {
+    this.writer.cancel()
+    this.timer = setTimeout(async () => {
       try {
-        this.save()
+        if (this.s.queue.length >= 5000 || this.s.lists.some((list) => list.ids.length >= 5000)) {
+          await this.writer.save(this.file, () => {
+            const { fields, retained } = this.snapshot()
+            return libraryChunks(fields, this.data, retained)
+          })
+        } else this.save()
       } catch {
         this.s.error = '无法写入曲库，请检查可用空间'
       }
@@ -671,6 +686,7 @@ export class Library {
       throw Error(en ? 'Invalid snapshot' : '快照损坏')
     await copyFile(snapshot, this.file + '.rollback')
     clearTimeout(this.timer)
+    this.writer.cancel()
     fs.renameSync(this.file + '.rollback', this.file)
     return 'restart'
   }
