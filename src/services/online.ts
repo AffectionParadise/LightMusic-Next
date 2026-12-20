@@ -313,6 +313,40 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
     const verified = fresh(posts.filter((post) => post.duration > 0))
     if (verified.length) yield verified
   }
+
+  // Qishui can omit an exact Qianqian recording from both title searches.
+  // Only after those batches fail, try its release metadata. Do not query
+  // a second time for a denied file or relax the recording checks.
+  if (mode !== 'download' || t.source !== 'QI' || !t.album?.trim() || !t.duration) return
+  const soda = sourceAdapter('QS')
+  if (!soda) return
+  const budget = AbortSignal.any([signal, AbortSignal.timeout(6000)])
+  for (const q of new Set([t.title + ' ' + t.album, t.artist + ' ' + t.album])) {
+    signal.throwIfAborted()
+    if (keywords.includes(q) || q.length > 120 || budget.aborted) continue
+    const page = await soda.search(q, 1, budget).catch(() => undefined)
+    signal.throwIfAborted()
+    if (!page || budget.aborted) return
+    const candidates = matchSources(t, page)
+      .filter(
+        (item) =>
+          item.source === 'QS' && !item.noDownload && !playbackRestricted(item) && !tried.has(item.id)
+      )
+      .slice(0, 3)
+    if (!candidates.length) continue
+    await soda.enrich?.(candidates, budget).catch(() => undefined)
+    signal.throwIfAborted()
+    const exact = rankSources(
+      t,
+      candidates.filter((item) => sameRecording(t, item) && !item.noDownload && !playbackRestricted(item))
+    )
+    if (exact.length) {
+      for (const row of exact) sourceCandidates.add(row.t)
+      if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK qi.album')
+      yield exact
+      return
+    }
+  }
 }
 export async function lyrics(t: Local, signal?: AbortSignal): Promise<SourceLyrics | undefined> {
   if (t.video) return

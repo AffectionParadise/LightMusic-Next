@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { stream } from '../../src/services/online'
+import { stream, alternativeBatches } from '../../src/services/online'
+import { requireSource } from '../../src/services/sources/registry'
 import { NotAvailable } from '../../src/services/media/mediaPolicy'
 import { remoteTrack } from '../../src/services/media/remote'
 
@@ -8,6 +9,45 @@ import { video as biliVideo } from '../../src/services/sources/bi/common'
 import { dash } from '../../src/services/sources/bi/playback'
 import { renditionChecksums } from '../../src/services/media/mediaResponse'
 const signal = new AbortController().signal
+
+it.each(['title', 'artist', 'wrong album', 'different edit', 'restricted', 'cancel'])(
+  'tries release metadata after ordinary Qianqian switch candidates fail (%s)',
+  async (mode) => {
+    const ref = remoteTrack('QI', 'T42', 'Missing', 'Artist', 'Release', 64)[0]
+    const alt = remoteTrack('QS', '991', 'Missing', 'Artist', '', mode === 'different edit' ? 69 : 64)[0]
+    if (mode === 'restricted') alt.noDownload = true
+    const ctl = new AbortController()
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 403 }))
+    const api = requireSource('QS')
+    const query = vi.spyOn(api, 'search').mockImplementation(async (text) => {
+      if (!text.endsWith(' Release')) return []
+      if (mode === 'cancel') ctl.abort()
+      if (mode === 'artist' && text === 'Missing Release') return []
+      return [alt]
+    })
+    const fill = vi.spyOn(api, 'enrich').mockImplementation(async (items) => {
+      items.forEach((t) => {
+        t.album = mode === 'wrong album' ? 'Other' : 'Release'
+      })
+    })
+    try {
+      const results = alternativeBatches(ref, ctl.signal, 'download')
+      if (mode === 'cancel') await expect(results.next()).rejects.toMatchObject({ name: 'AbortError' })
+      else {
+        const hits = []
+        for await (const row of results) hits.push(...row)
+        expect(hits.map((t) => t.id)).toEqual(mode === 'title' || mode === 'artist' ? [alt.id] : [])
+      }
+      const terms = query.mock.calls.map(([q]) => q)
+      expect(terms.indexOf('Missing Release')).toBeGreaterThan(terms.indexOf('Missing Artist'))
+      if (mode === 'artist') expect(terms).toContain('Artist Release')
+      if (mode === 'restricted') expect(fill).not.toHaveBeenCalled()
+    } finally {
+      query.mockRestore()
+      fill.mockRestore()
+    }
+  }
+)
 
 it.each(['authorized', 'missing', 'denied', 'paid', 'cid', 'bvid', 'explicit', 'details'])(
   'requires a fresh matching grant for a popular video with a placeholder flag (%s)',

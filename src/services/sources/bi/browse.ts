@@ -5,7 +5,6 @@ import {
   get,
   tiles,
   tracks,
-  metadata,
   seconds,
   type Context,
   type Results
