@@ -247,9 +247,15 @@ export class QueueEdits {
       const positions = queuePositions(q)
       const drop = new Uint8Array(q.length)
       let count = 0
+      // Shift selections, select-all and reversed views often form long runs.
+      // Check both neighbours by key before growing the full occurrence map.
+      let last = keys.length >= 512 ? q.findIndex((e) => e.key === keys[0]) - 1 : -2
       for (const key of keys) {
-        const i = positions.get(key)
+        const i = q[last + 1]?.key === key ? last + 1
+          : q[last - 1]?.key === key ? last - 1
+          : positions.get(key)
         if (i === undefined) return stale
+        last = i
         if (key === current || drop[i]) continue
         drop[i] = 1
         count++

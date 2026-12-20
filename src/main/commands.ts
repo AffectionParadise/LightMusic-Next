@@ -12,7 +12,17 @@ export const guideImportSchema = z.union([
   z.enum(['files', 'folder']),
   z.array(z.string().min(1).max(32768)).min(1).max(20000)
 ])
-const id = z.string().max(512)
+const idLimit = 512
+const id = z.string().max(idLimit)
+// Electron already cloned the command. Validate the entire list, including
+// holes, without allocating another 200k element array or per-key issues.
+const queueKeys = z.custom<string[]>((keys) => {
+  if (!Array.isArray(keys) || keys.length > 200000) return false
+  for (let i = 0; i < keys.length; i++) {
+    if (typeof keys[i] !== 'string' || keys[i].length > idLimit) return false
+  }
+  return true
+})
 const color = z.string().regex(/^#[a-f0-9]{6}$/i)
 const unit = z.enum([
   'toggle',
@@ -259,7 +269,7 @@ export const commandSchema = z.union([
   z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional(), pending:z.boolean().optional() }),
   z.object({
     type:z.literal('queueEdit'), action:z.enum(queueActions),
-    keys:z.array(id).max(200000).optional(), anchor:id.optional(),
+    keys:queueKeys.optional(), anchor:id.optional(),
     version:z.number().int().nonnegative().optional(), name:z.string().trim().max(48).optional()
   }).strict(),
   z.object({

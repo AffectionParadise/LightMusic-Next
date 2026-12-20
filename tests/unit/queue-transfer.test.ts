@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { empty, type Track, type Bridge } from '../../src/shared/model'
 import { QueueSender, QueueReceiver, publishTrack, trackChanged } from '../../src/core/queueTransfer'
+import { commandSchema } from '../../src/main/commands'
+import { isQueueSuffix } from '../../src/core/queue'
 import { QueueEdits } from '../../src/core/queueEdits'
 import { playbackBridge } from '../../src/renderer/src/audio/playbackBridge'
 
@@ -150,4 +152,76 @@ it('validates the whole removal atomically, protects the current occurrence and 
   edit.sync(s)
   expect(s.queue).toBe(before)
   expect(receiver.receive(send())).toEqual(s)
+})
+
+it('checks suffix ownership across queues and preserves out-of-order heard items', () => {
+  const { s, edit, send, receiver } = init()
+  const first = s.queueView!.upcoming
+  expect(isQueueSuffix(s.queue, first)).toBe(true)
+  const other = s.queue.slice()
+  ;[other[9], other[10]] = [other[10], other[9]]
+  expect(isQueueSuffix(other, first)).toBe(false)
+  edit.order.restore({ ...edit.order.plan, seen: [s.current, 'k7'] }, s.queue, s.current)
+  edit.sync(s)
+  expect(s.queueView!.upcoming).not.toContain('k7')
+  expect(receiver.receive(send())).toEqual(s)
+  edit.order.accept('k1', 1, 1000)
+  s.current = 'k1'
+  edit.sync(s)
+  expect(s.queueView!.upcoming).not.toContain('k7')
+  expect(receiver.receive(send())).toEqual(s)
+})
+
+it('validates long selections in both directions including gaps, duplicates and stale keys', () => {
+  for (const reverse of [false, true]) {
+    const { s, edit, send, receiver } = init()
+    const before = s.queue
+    const keys = before.map((e) => e.key).filter((_, i) => i % 213 !== 10)
+    if (reverse) keys.reverse()
+    const drop = (keys: string[]) => edit.edit(s, { type: 'queueEdit', action: 'remove', keys }, () => {})
+    expect(drop([...keys, 'unknown'])).toBeTruthy()
+    expect(s.queue).toBe(before)
+    expect(drop([...keys, 'k15', s.current])).toBe('')
+    expect(s.queue).toEqual(before.filter((e, i) => i % 213 === 10 || e.key === s.current))
+    edit.sync(s)
+    expect(receiver.receive(send())).toEqual(s)
+    edit.edit(s, { type: 'queueEdit', action: 'undo' }, () => {})
+    edit.sync(s)
+    expect(receiver.receive(send())).toEqual(s)
+  }
+})
+
+it('keeps occurrence key limits and rejects malformed batch payloads before editing', () => {
+  const valid = (keys: unknown) =>
+    commandSchema.safeParse({ type: 'queueEdit', action: 'remove', keys }).success
+  expect(valid(['x'.repeat(512), ''])).toBe(true)
+  expect(valid(Array(200000).fill('ok'))).toBe(true)
+  for (const keys of [null, 'a', [false], new Array(2), ['ok', undefined], ['x'.repeat(513)], Array(200001).fill('x')])
+    expect(valid(keys)).toBe(false)
+})
+
+it('round trips a paged catalog, preserves keys and values, then applies ordinary metadata deltas', () => {
+  const { s, edit } = init()
+  const tracks = Object.create(null)
+  s.queue = Array.from({ length: 8193 }, (_, i) => {
+    const id = i === 0 ? '__proto__' : 'track-' + i
+    tracks[id] = { ...s.tracks.a, id, title: '歌 🎵 ' + i, plays: 0, missing: false,
+      credits: [{ name: '演奏者' }], artist: '' }
+    return { key: 'k' + i, id }
+  })
+  s.tracks = tracks
+  edit.sync(s)
+  const sender = new QueueSender(), receiver = new QueueReceiver()
+  const wire = structuredClone(sender.send(s))
+  expect(wire).not.toHaveProperty('tracks')
+  expect(wire).toHaveProperty('catalogPages.length', 9)
+  const first = receiver.receive(wire)!
+  expect(first.tracks).toEqual(tracks)
+  expect(first.queue).toEqual(s.queue)
+  const id = 'track-1024'
+  publishTrack(s, { ...s.tracks[id], artist: 'Updated' })
+  const update = structuredClone(sender.send(s))
+  expect(update).not.toHaveProperty('catalogPages')
+  expect(receiver.receive(update)?.tracks[id].artist).toBe('Updated')
+  expect(first.tracks[id].artist).toBe('')
 })

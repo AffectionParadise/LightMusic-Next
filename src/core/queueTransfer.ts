@@ -1,5 +1,5 @@
 import type { State, Track } from '../shared/model'
-import { queuePositions, type Entry, type QueueView } from './queue'
+import { isQueueSuffix, queuePositions, queueSuffix, type Entry, type QueueView } from './queue'
 
 // The library owns a mutable dictionary. Journal IDs only, never historical
 // track objects. A window that sleeps through a bulk import gets a new base.
@@ -43,19 +43,53 @@ type Delta = Omit<State, keyof Base> & {
   inserted?: Entry[]
   restorePrevious?: boolean
 }
-export type QueueUpdate = State | Delta
+// A full catalog otherwise crosses two structured-clone boundaries with
+// dozens of optional fields per song. Encode only the public JSON metadata
+// in bounded pages, leaving the queue, preferences and all deltas typed.
+type CatalogBase = Omit<State, 'tracks'> & { catalogPages: Uint8Array[] }
+export type QueueUpdate = State | CatalogBase | Delta
+
+function initialState(s: State): State | CatalogBase {
+  if (s.queue.length < 8192 && !s.lists.some((l) => l.ids.length >= 8192)) return s
+  const { tracks, ...state } = s
+  const encoder = new TextEncoder()
+  const catalogPages: Uint8Array[] = []
+  const batch: (string | Track)[] = []
+  function flush() {
+    catalogPages.push(encoder.encode(JSON.stringify(batch)))
+    batch.length = 0
+  }
+  for (const id in tracks) {
+    if (!Object.hasOwn(tracks, id)) continue
+    batch.push(id, tracks[id])
+    if (batch.length === 2048) flush()
+  }
+  if (batch.length) flush()
+  return { ...state, catalogPages }
+}
+function unpack({ catalogPages, ...state }: CatalogBase): State {
+  const decoder = new TextDecoder()
+  const tracks: State['tracks'] = Object.create(null)
+  for (const bytes of catalogPages) {
+    const batch = JSON.parse(decoder.decode(bytes))
+    for (let i = 0; i < batch.length; i += 2) tracks[batch[i]] = batch[i + 1]
+  }
+  return { ...state, tracks }
+}
+
 function sameLists(a: State['lists'], b: State['lists']) {
   return (
     a.length === b.length &&
     a.every((list, i) => {
       const other = b[i]
-      return (
-        list.id === other.id &&
-        list.title === other.title &&
-        list.kind === other.kind &&
-        list.ids.length === other.ids.length &&
-        list.ids.every((id, j) => id === other.ids[j])
-      )
+      if (
+        list.id !== other.id ||
+        list.title !== other.title ||
+        list.kind !== other.kind ||
+        list.ids.length !== other.ids.length
+      ) return false
+      for (let j = 0; j < list.ids.length; j++) if (list.ids[j] !== other.ids[j]) return false
+      return true
     })
   )
 }
@@ -80,7 +114,7 @@ export class QueueSender {
       this.origin = this.cursor = end
       this.prior = undefined
       this.previous = { queue, queueView, tracks, lists: snapshot(lists) }
-      return s
+      return initialState(s)
     }
     if (!previous?.queueView || previous.tracks !== tracks || this.cursor < log.first) return reset()
     let indices: Uint32Array | undefined, inserted: Entry[] | undefined
@@ -118,7 +152,7 @@ export class QueueSender {
       delta.queueView = fields
       if (upcoming !== previous.queueView.upcoming) {
         const start = queue.length - upcoming.length
-        if (start >= 0 && upcoming.every((key, i) => queue[start + i].key === key)) {
+        if (isQueueSuffix(queue, upcoming)) {
           delta.upcoming = start
         } else {
           const offsets = queuePositions(queue)
@@ -147,6 +181,7 @@ export class QueueReceiver {
   private previous?: Base
   private cursor = 0
   receive(update: QueueUpdate): State | undefined {
+    if ('catalogPages' in update) update = unpack(update)
     if ('queue' in update) {
       const { queue, queueView, tracks, lists } = update
       this.prior = undefined
@@ -186,8 +221,7 @@ export class QueueReceiver {
     let keys = p.queueView.upcoming
     if (typeof upcoming === 'number') {
       if (!Number.isInteger(upcoming) || upcoming < 0 || upcoming > queue.length) return
-      keys = new Array<string>(queue.length - upcoming)
-      for (let i = upcoming; i < queue.length; i++) keys[i - upcoming] = queue[i].key
+      keys = queueSuffix(queue, upcoming)
     } else if (upcoming) {
       keys = new Array<string>(upcoming.length)
       for (let i = 0; i < upcoming.length; i++) {

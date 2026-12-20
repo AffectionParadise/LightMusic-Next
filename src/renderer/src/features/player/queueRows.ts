@@ -1,11 +1,11 @@
 import { queueTextSearch } from '../commands/commandSyntax'
-import { queuePositions, type Entry } from '../../../../core/queue'
+import { isQueueSuffix, queueKeys, queuePositions, type Entry } from '../../../../core/queue'
 import type { State } from '../../../../shared/model'
 
 // Only occurrence keys are needed for the first viewport. Allocate row
 // objects on demand and leave full-library counts off the first paint.
 function createIndex(queue: Entry[]) {
-  return { all: queue.map((e) => e.key), position: queuePositions(queue).get }
+  return { all: queueKeys(queue), position: queuePositions(queue).get }
 }
 
 // Metadata patches replace the track dictionary, not the occurrence order.
@@ -96,7 +96,7 @@ function createRows(queue: Entry[], tracks: State['tracks'], show: boolean, inde
   }
   function totals(keys: string[]) {
     const offset = all.length - keys.length
-    if (stats && offset >= 0 && (keys === all || keys.every((key, i) => key === all[offset + i]))) {
+    if (stats && (keys === all || isQueueSuffix(queue, keys))) {
       if (!keys.length) return [0, 0]
       const block = Math.floor(offset / stride)
       let duration = stats.seconds[stats.seconds.length - 1] - stats.seconds[block]

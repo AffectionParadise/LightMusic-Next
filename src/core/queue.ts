@@ -27,6 +27,33 @@ export function queuePositions(queue: Entry[]) {
   }
   return result
 }
+// Each queue and each upcoming list is immutable. A sequential handoff only
+// needs a slice of the keys, not a scan and two Set lookups per unplayed song.
+// Track provenance locally. Never trust a length alone across IPC or after edits.
+const keysByQueue = new WeakMap<Entry[], string[]>()
+const suffixes = new WeakMap<Entry[], WeakSet<string[]>>()
+export function queueKeys(queue: Entry[]) {
+  let keys = keysByQueue.get(queue)
+  if (!keys) {
+    keys = queue.map((e) => e.key)
+    keysByQueue.set(queue, keys)
+  }
+  return keys
+}
+export function queueSuffix(queue: Entry[], start: number) {
+  const keys = queueKeys(queue).slice(start)
+  let known = suffixes.get(queue)
+  if (!known) suffixes.set(queue, (known = new WeakSet()))
+  known.add(keys)
+  return keys
+}
+export function isQueueSuffix(queue: Entry[], keys: string[]) {
+  if (suffixes.get(queue)?.has(keys)) return true
+  const start = queue.length - keys.length
+  if (start < 0) return false
+  for (let i = 0; i < keys.length; i++) if (queue[start + i].key !== keys[i]) return false
+  return true
+}
 export const entries = (ids: string[]): Entry[] => ids.map((id) => ({ id, key: crypto.randomUUID() }))
 // Java QueueSelection moves a single existing occurrence and immediately plays it.
 export function chooseQueue(
@@ -263,24 +290,32 @@ export class Order {
     const pending = new Set(p.pins.concat(p.tail))
     const forward = [...new Set(p.forward.filter((k) => !pending.has(k) && k !== cur))]
     const blocked = new Set([...pending, ...forward, cur])
-    const seen = new Set(p.seen)
     this.held = undefined
     this.newRound = false
     let normal: string[] = []
     if (mode !== 104) {
       const start = positions.get(p.anchor) ?? -1
-      normal = new Array<string>(q.length - start - 1)
-      let count = 0
-      for (let j = start + 1; j < q.length; j++) {
-        const k = q[j].key
-        if (!blocked.has(k) && !seen.has(k)) normal[count++] = k
+      if (
+        !pending.size && !forward.length && i <= start &&
+        p.seen.every((key) => (positions.get(key) ?? -1) <= start)
+      ) {
+        normal = queueSuffix(q, start + 1)
+      } else {
+        const seen = new Set(p.seen)
+        normal = new Array<string>(q.length - start - 1)
+        let count = 0
+        for (let j = start + 1; j < q.length; j++) {
+          const k = q[j].key
+          if (!blocked.has(k) && !seen.has(k)) normal[count++] = k
+        }
+        normal.length = count
       }
-      normal.length = count
     }
     let deck = p.deck,
       draw = p.draw
     if (mode === 104 && this.roundMode) {
-      const keys = q.map((e) => e.key)
+      const seen = new Set(p.seen)
+      const keys = queueKeys(q)
       const existing = new Set(deck)
       const additions = keys.filter((k) => !seen.has(k) && !existing.has(k))
       if (additions.length) deck = deck.concat(this.round(additions, cur))
@@ -299,7 +334,7 @@ export class Order {
         this.held = draw
       }
     } else if (mode === 104) {
-      const candidates = q.map((e) => e.key).filter((k) => !blocked.has(k))
+      const candidates = queueKeys(q).filter((k) => !blocked.has(k))
       // Honour an announced draw once before consuming the explicit tail.
       // Drawing again with a non-empty tail would starve those requests.
       if (!draw || !candidates.includes(draw))
