@@ -204,7 +204,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 ## 数据、备份与更新
 
 - 彻底退出应用后，**备份资料目录**。Windows 安装版使用 `%APPDATA%\LightMusic-Next`。macOS 和 Linux 使用用户配置目录。另行保留音乐、下载和外部图片。列表 JSON 只适合迁移列表。
-- **从 Java 版迁移**时，在 **设置 → 存储与备份 → 导入与备份** 选择旧版目录、LMD 或 BAK。可只合并列表及收藏，也可完整导入并替换队列和历史。JSON 只合并列表及收藏。核对缺失文件和冲突后再确认。支持回滚到最近两次导入前。[操作与恢复](docs/guides/backup.md) · [迁移实测](docs/parity/java-next-implementation.md)
+- **从 Java 版迁移**时，在 **设置 → 存储与备份 → 导入与备份** 选择旧版目录、LMD 或 BAK。可只合并列表及收藏，也可完整导入并替换队列和历史。JSON 只合并列表及收藏。核对缺失文件和冲突后再确认。支持回滚到最近两次导入前。[操作与恢复](docs/guides/backup.md) · [迁移实测](docs/parity/java-next-implementation.md) · [待迁移功能与接口](docs/reports/java-catalogue-gaps.md)
 - 从 **设置 → 关于** 手动检查更新。默认启动检查，自动下载需单独开启，安装前仍须确认。旧文件名的客户端需手动升级一次。[更新校验与恢复](docs/updating.md)
 - 检查**联网选项**时请留意，播放失败自动换源、第三方解析和本地缺词联网匹配默认开启，下载失败自动换源默认关闭。第三方解析可能发送曲目编号或哈希与音质。LX 脚本导入时即执行初始化，只导入可信来源。[数据与联网选项](docs/guides/backup.md#联网与隐私)
 

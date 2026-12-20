@@ -83,6 +83,7 @@ const files = [
   'docs/parity/java-next-ui.md',
   'docs/parity/java-next-evidence.md',
   'docs/parity/java-next-implementation.md',
+  'docs/reports/java-catalogue-gaps.md',
   'docs/parity/java-next-spoken.md',
   'docs/planning/release-history.md',
   'docs/reports/mv-association-check.md',
