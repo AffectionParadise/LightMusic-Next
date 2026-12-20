@@ -5,7 +5,8 @@ import { copyFile, lstat, open, rename, unlink } from 'node:fs/promises'
 import { MessageChannelMain, nativeImage, type WebContents } from 'electron'
 import type { Local, TagPatch } from '../../shared/model'
 import { maxArt } from '../../shared/tags'
-import { artworkCandidates, avatarHeaders, rasterMime } from '../../shared/picture'
+import { artworkCandidates, rasterMime } from '../../shared/picture'
+import { fetchArtwork } from '../fetchArtwork'
 import { fitsCover } from '../coverSize'
 import { downloadFields } from '../../shared/download'
 import { artwork } from '../../services/search/sourceSearch'
@@ -89,12 +90,7 @@ export async function coverImage(
   for (const candidate of urls) {
     if (signal.aborted) break
     try {
-      const response = await fetch(candidate, {
-        headers: avatarHeaders(candidate),
-        signal: AbortSignal.any([signal, AbortSignal.timeout(2000)]),
-        redirect: 'error',
-        credentials: 'omit'
-      })
+      const response = await fetchArtwork(candidate, AbortSignal.any([signal, AbortSignal.timeout(2000)]))
       if (Number(response.headers.get('content-length')) > maxArt) {
         await response.body?.cancel()
         continue

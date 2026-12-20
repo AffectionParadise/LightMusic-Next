@@ -3,7 +3,8 @@ import { requireSource } from '../../services/sources/registry'
 import { isXmLive, replayId } from '../../shared/ximalaya'
 import { sourceManifest } from '../../shared/sources'
 import { responseBytes } from '../../services/media/remote'
-import { artworkCandidates, avatarCandidates, avatarHeaders, rasterMime } from '../../shared/picture'
+import { artworkCandidates, avatarCandidates, rasterMime } from '../../shared/picture'
+import { fetchArtwork } from '../fetchArtwork'
 import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
 import { openStream } from './openStream'
 import { lxStream } from '../integrations/lx'
@@ -188,11 +189,8 @@ export function setupProtocol(
           : artworkCandidates(url, large || (u.searchParams.has('tile') ? 'tile' : false))
         for (const candidate of candidates) {
           req.signal.throwIfAborted()
-          const r = await fetch(candidate, {
-            headers: avatarHeaders(candidate),
-            redirect: 'error',
-            signal: AbortSignal.any([req.signal, AbortSignal.timeout(candidate === url ? 6000 : 3000)])
-          }).catch(() => undefined)
+          const signal = AbortSignal.any([req.signal, AbortSignal.timeout(candidate === url ? 6000 : 3000)])
+          const r = await fetchArtwork(candidate, signal).catch(() => undefined)
           if (!r) continue
           let mime = (r.headers.get('content-type') || '')
             .split(';')[0]

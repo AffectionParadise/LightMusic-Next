@@ -68,13 +68,14 @@ try {
       return img.naturalWidth
     }
     for (const row of rows.filter((t) => t.cover).slice(0, 3)) {
-      sizes.push([await width(row.cover), await width(row.cover + '?large')])
+      sizes.push([await width(row.cover), await width(row.cover + '?tile'), await width(row.cover + '?large')])
     }
     return sizes
   })
-  console.log('KW thumbnail / full (pixels)', results)
+  console.log('KW thumbnail / tile / full (pixels)', results)
   assert.equal(results.length, 3)
-  assert.ok(results.every(([a, b]) => a > 0 && b >= a) && results.some(([a, b]) => b >= 500 && b > a))
+  assert.ok(results.every(([a, tile, b]) => a > 0 && tile >= a && b >= a))
+  assert.ok(results.some(([a, , b]) => b >= 500 && b > a))
   assert.deepEqual(errors, [])
 } finally {
   await app.close()
