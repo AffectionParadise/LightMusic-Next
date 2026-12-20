@@ -7,6 +7,7 @@ import { dirname, extname, join } from 'node:path'
 import { File } from 'node-taglib-sharp'
 import { parseFile } from 'music-metadata'
 import type { TagPatch } from '../shared/model'
+let stage = 'open'
 async function saveAndVerify(path: string, patch: TagPatch, download = false) {
   const file = File.createFromPath(path)
   // TagLib reads sample entries that music-metadata can miss on some M4A files.
@@ -18,11 +19,14 @@ async function saveAndVerify(path: string, patch: TagPatch, download = false) {
       channels = file.properties.audioChannels
       if (!(rate > 0 && channels > 0)) throw Error('Missing audio stream')
     }
+    stage = 'fields'
     writeFields(file, path, patch)
+    stage = 'save'
     file.save()
   } finally {
     file.dispose()
   }
+  stage = 'readback'
   const check = File.createFromPath(path)
   try {
     if (
@@ -34,6 +38,7 @@ async function saveAndVerify(path: string, patch: TagPatch, download = false) {
   } finally {
     check.dispose()
   }
+  stage = 'parse'
   const { common } = await parseFile(path)
   for (const k of ['title', 'album', 'artist'] as const)
     if (patch[k] !== undefined && (common[k] || '') !== patch[k]) throw Error('Mismatch: ' + k)
@@ -96,7 +101,14 @@ for (const path of files) {
       ['EBUSY', 'EAGAIN', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code || '')
     )
       throw error
-    if (process.env.LIGHTMUSIC_TAG_TEST) console.error(error)
+    if (process.env.LIGHTMUSIC_TAG_TEST) {
+      const reason = (error as Error).message
+        ?.match(
+          /^(Missing audio stream|Audio parameters changed|Mismatch: (?:title|album|artist)|Tag format unavailable|Failed verification: \w+|Cover verification failed)/
+        )?.[0]
+        .replace(/[: ]+/g, '-')
+      console.error('LM_CHECK tag.' + stage + '.' + (reason || 'error'))
+    }
   } finally {
     if (owned) await unlink(tmp).catch(() => {})
   }

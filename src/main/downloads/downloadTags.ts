@@ -156,6 +156,15 @@ async function stagedTags(part: string, ext: string, patch: TagPatch, control: A
     } catch (error) {
       control.throwIfAborted()
       const code = (error as NodeJS.ErrnoException).code
+      if (process.env.LIGHTMUSIC_TAG_TEST) {
+        const reason =
+          code && /^E[A-Z_]+$/.test(code)
+            ? code
+            : error instanceof Error && error.name === 'TimeoutError'
+              ? 'timeout'
+              : 'worker'
+        console.error('LM_CHECK tag.' + reason)
+      }
       if (attempt || !code || !['EBUSY', 'EAGAIN', 'EPERM', 'EACCES'].includes(code)) return
       await delay(150, undefined, { signal: control })
     }
@@ -170,7 +179,10 @@ async function writeCopy(part: string, ext: string, patch: TagPatch, control: Ab
     owned = true
     const signal = AbortSignal.any([control, AbortSignal.timeout(20000)])
     const written = await metadataTask<string[]>({ files: [staged], patch, download: true }, signal)
-    if (written[0] !== staged) return
+    if (written[0] !== staged) {
+      if (process.env.LIGHTMUSIC_TAG_TEST) console.error('LM_CHECK tag.rejected')
+      return
+    }
     const file = await lstat(staged)
     signal.throwIfAborted()
     if (!file.isFile() || file.nlink !== 1 || !file.size) return

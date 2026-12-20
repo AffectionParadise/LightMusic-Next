@@ -103,7 +103,12 @@ const fileDigest = async (p) => {
   for await (const chunk of createReadStream(p)) hash.update(chunk)
   return hash.digest('hex')
 }
-const env = { ...process.env, LIGHTMUSIC_PROFILE: home, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const env = {
+  ...process.env,
+  LIGHTMUSIC_PROFILE: home,
+  LIGHTMUSIC_TEST_WINDOWS: 'hidden',
+  LIGHTMUSIC_TAG_TEST: '1'
+}
 delete env.ELECTRON_RUN_AS_NODE
 let app
 try {
@@ -111,13 +116,48 @@ try {
     args: [resolve(process.env.LIGHTMUSIC_TEST_APP || '.'), '--mute-audio'],
     env
   })
-  if (process.env.LIGHTMUSIC_TAG_TEST)
-    app.process().stderr.on('data', (chunk) => {
-      const reason = String(chunk).match(
-        /Missing audio stream|Audio parameters changed|Mismatch: (?:title|album|artist)|Tag format unavailable|Failed verification: \w+|Cover verification failed|EBUSY|EACCES|EPERM/
-      )
-      if (reason) console.log('TAG', reason[0])
-    })
+  const events = []
+  app.process().stderr.on('data', (chunk) => {
+    for (const m of String(chunk).matchAll(/LM_CHECK ([a-zA-Z0-9_.-]{1,72})/g)) {
+      events.push(m[1])
+      console.log('CHECK', m[1])
+    }
+  })
+  // Only retain HTTP status, validator capabilities and known transport errors.
+  // Never serialize a URL, request headers, a cookie or a response body.
+  await app.evaluate(() => {
+    const request = globalThis.fetch
+    globalThis.downloadAudit = []
+    globalThis.fetch = async (...args) => {
+      const log = globalThis.downloadAudit
+      try {
+        const r = await request(...args)
+        if (r.status >= 400) log.push(String(r.status))
+        if (/^(audio|video)\//i.test(r.headers.get('content-type') || '')) {
+          const h = r.headers
+          const tag = h.get('etag')
+          log.push(
+            'M' +
+              r.status +
+              (tag ? (tag.startsWith('"') ? 'E' : 'W') : '-') +
+              (h.has('last-modified') ? 'D' : '-') +
+              (h.has('content-digest') ? 'H' : '-') +
+              (h.has('accept-ranges') ? 'R' : '-') +
+              (h.has('content-md5') ? 'C' : '-')
+          )
+        }
+        return r
+      } catch (error) {
+        const code = error.cause?.code || error.code
+        if (/^(E[A-Z_]+|UND_ERR_[A-Z_]+)$/.test(code)) log.push(code)
+        throw error
+      }
+    }
+  })
+  const diagnostics = async () => {
+    const http = await app.evaluate(() => globalThis.downloadAudit.splice(0))
+    return [...new Set([...events.splice(0), ...http])].slice(0, 18)
+  }
   const w = await app.firstWindow()
   await w.waitForSelector('main')
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
@@ -231,6 +271,7 @@ try {
     return result
   }
   async function transfer(t, mode, base) {
+    await diagnostics()
     const before = await state()
     const prior = before.find((j) => j.id === t.id)
     const pause = mode === 'direct' || mode === 'switch'
@@ -285,6 +326,7 @@ try {
     }
     if (!j) throw Error('missing job')
     const result = await inspect(t, j)
+    result.trace = await diagnostics()
     if (stop) result.limit = stop
     if (paused)
       result.pause = { ...paused, restored: j.resumedBytes || 0, reason: j.restartReason || paused.reason }
@@ -301,7 +343,9 @@ try {
     const row = { src, term, videoProbe: videos.includes(route) || undefined }
     rows.push(row)
     try {
+      await diagnostics()
       const items = await catalogue(src, term)
+      row.catalogue = await diagnostics()
       if (sample && src === 'QS') {
         for (let page = 2; page <= 7 && !items.some((t) => t.id?.endsWith(sample)); page++) {
           const more = await w.evaluate(({ term, page }) => window.light.search(term, 'QS', page), {
@@ -355,6 +399,7 @@ try {
         row.switch = (await transfer(track, 'switch')).result
       }
     } catch (e) {
+      row.trace = await diagnostics()
       row.error = ['file', 'missing job', 'timed out', 'sample unavailable'].includes(e.message)
         ? e.message
         : 'catalogue or transfer error'

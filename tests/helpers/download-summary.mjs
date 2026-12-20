@@ -36,6 +36,39 @@ const result = rows
   })
   .join(' ')
 console.log(result)
+if (process.env.GITHUB_ACTIONS) {
+  for (const row of rows) {
+    if (row.scope === 'catalogue') continue
+    const results =
+      row.tried
+        ?.flatMap((t) => [t.direct, t.upgrade])
+        .concat(row.switch)
+        .filter(Boolean) || []
+    const codes = (a) => (a || []).filter((v) => /^[a-zA-Z0-9_.-]{1,72}$/.test(v)).join(',')
+    const summary = results
+      .map((j) =>
+        [
+          j.integrity ? j.source : j.issue || (j.state === '已跳过' ? 'skip' : 'none'),
+          j.pause?.reason,
+          codes(j.trace)
+        ]
+          .filter(Boolean)
+          .join('/')
+      )
+      .join(' ')
+    console.log(
+      '::notice::' +
+        (row.videoProbe ? 'v' : '') +
+        row.src +
+        ' ' +
+        (codes(row.catalogue) || codes(row.trace) || 'query') +
+        ' ' +
+        row.count +
+        ' ' +
+        summary
+    )
+  }
+}
 if (process.env.GITHUB_OUTPUT)
   appendFileSync(
     process.env.GITHUB_OUTPUT,

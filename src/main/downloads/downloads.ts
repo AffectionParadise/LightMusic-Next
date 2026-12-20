@@ -1265,6 +1265,21 @@ export class Downloads {
     }
     run()
       .catch((e) => {
+        if (process.env.LIGHTMUSIC_TAG_TEST && !control.signal.aborted) {
+          const cause =
+            e instanceof EmptyMediaLink
+              ? 'empty'
+              : e instanceof NotAvailable
+                ? e.detail
+                : /^HTTP \d{3}$/.test(e?.message)
+                  ? e.message.slice(5)
+                  : e?.message === 'incomplete'
+                    ? 'incomplete'
+                    : e?.name === 'TimeoutError'
+                      ? 'timeout'
+                      : 'other'
+          console.error('LM_CHECK ' + job.phase + '.' + cause)
+        }
         if (!control.signal.aborted) {
           const en = this.lib.s.prefs.language === 'en'
           const say = (zh: string, eng: string) => (en ? eng : zh)
