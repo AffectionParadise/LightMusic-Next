@@ -38,16 +38,20 @@ async function testFieldSurfaces({ app, w, set, shot }) {
   const panel = w.locator('.kg-extras')
   await panel.getByRole('button', { name: '免费听书' }).click()
   const summary = panel.locator('summary')
-  await summary.press('Enter')
-  await panel.locator('meter').first().waitFor()
-  assert.ok(await summary.evaluate((el) =>
-    getComputedStyle(el).listStyleType === 'none' && getComputedStyle(el, '::before').content !== 'none'
-  ))
+  const arrow = () => summary.evaluate((el) => getComputedStyle(el, '::before').rotate)
   for (const en of [false, true]) {
     await set({ language: en ? 'en' : 'zh', theme: en ? 'day' : 'default', reduce: true })
+    // Submitting the first search replaces the trend with a new, closed introduction.
+    assert.equal(await arrow(), '-45deg')
+    await summary.press('Enter')
+    await panel.locator(en ? 'details p' : 'meter').first().waitFor()
+    assert.ok(await summary.evaluate((el) =>
+      getComputedStyle(el).listStyleType === 'none' && getComputedStyle(el, '::before').content !== 'none'
+    ))
     const field = panel.getByRole('searchbox', { name: en ? 'Title or narrator' : '书名或主播' })
     await field.focus()
     await shot(en ? 'books-en' : 'books-zh')
+    assert.equal(await arrow(), '45deg')
     assert.ok(await field.evaluate((el) => {
       const frame = el.closest('.filter')
       const css = getComputedStyle(frame)

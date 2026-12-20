@@ -77,7 +77,7 @@ details > summary {
   list-style: none;
 }
 /* Keep the trailing chevron on rows that already provide one. */
-details > summary:not(:has(> svg.lucide-chevron-down))::before {
+details > summary:where(:not(:has(> svg.lucide-chevron-down)))::before {
   content: '';
   display: inline-block;
   flex: none;
