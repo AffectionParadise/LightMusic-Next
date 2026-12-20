@@ -1,0 +1,335 @@
+// Built Electron renderer and real controls. Only the catalogue IPC replies are fixtures.
+import assert from 'node:assert/strict'
+import { mkdtempDisposableSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron } from 'playwright'
+import { profileTabs } from '../../src/shared/profiles.ts'
+import { recommendationTab } from './recommendation-tab.mjs'
+
+const entries = []
+for (const dir of readdirSync('src/services/sources', { withFileTypes: true })) {
+  if (!dir.isDirectory()) continue
+  const source = dir.name.toUpperCase()
+  for (const kind of ['user', 'artist', 'playlist', 'radio']) {
+    const id = source === 'ME' && kind === 'artist' ? 'org_124' : '123'
+    const tabs = profileTabs(source, kind + 'Id', id)
+    if (tabs.length) entries.push({ source, kind, id, name: source + ' ' + kind, by: '', tabs })
+  }
+}
+entries.push({ source: 'KG', kind: 'rank', id: '33911', name: 'KG chart', by: '' })
+entries.push({ source: 'KG', kind: 'rank', id: '888', name: 'KG periods', by: '' })
+entries.push({ source: 'NC', kind: 'album', id: '321', name: 'NC album', by: '' })
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-detail-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+const scale = process.env.LIGHTMUSIC_TEST_SCALE || '1'
+let app,
+  step = 'launch'
+try {
+  app = await electron.launch({
+    env,
+    args: [resolve('.'), '--mute-audio', '--force-device-scale-factor=' + scale]
+  })
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(7000)
+  const errors = []
+  w.on('pageerror', (e) => errors.push(e.message))
+  await w.waitForSelector('main')
+  await app.evaluate(({ ipcMain }, entries) => {
+    globalThis.hits = 0
+    for (const type of ['artist', 'playlist', 'user', 'radio', 'rank']) {
+      ipcMain.removeHandler(type + '-info')
+      ipcMain.handle(type + '-info', (_, source, id) => {
+        globalThis.hits++
+        return {
+          item: { source, id, kind: type, name: source + ' ' + type, by: '' },
+          tags: [],
+          description: '第一段简介\n第二段简介\n第三段简介\n第四段简介'
+        }
+      })
+    }
+    ipcMain.removeHandler('recommendation-tags')
+    ipcMain.handle('recommendation-tags', () => ({ tags: [], failed: [] }))
+    ipcMain.removeHandler('discover')
+    ipcMain.handle('discover', async (_, kind, term) => {
+      const result = { items: [], songs: [], more: false }
+      if (kind === 'rank') return { ...result, items: entries }
+      if (globalThis.hold === kind) {
+        globalThis.hold = ''
+        await new Promise((r) => {
+          globalThis.release = r
+        })
+      }
+      if (globalThis.rejectView === kind) {
+        globalThis.rejectView = ''
+        throw Error('catalog-timeout')
+      }
+      if (kind === 'userFansId') return result
+      if (kind === 'artistVideosId') result.categories = ['0 全部', '22 现场']
+      if (kind === 'rankId')
+        result.kg =
+          term === '888' ? { periods: [{ id: '888_202501', name: '202501' }] } : { special: 'uni' }
+      const count = kind === 'userWeekId' ? 1 : 42
+      const firstId = kind === 'albumId' ? 8000 : 9000
+      result.items = Array.from({ length: count }, (_, i) => ({
+        source: 'NC',
+        kind: 'album',
+        id: String(firstId + i),
+        name: kind + ' row ' + i,
+        by: '示例'
+      }))
+      return result
+    })
+  }, entries)
+  const resize = async (width, height = 720) => {
+    await app.evaluate(
+      ({ BrowserWindow }, size) =>
+        BrowserWindow.getAllWindows()
+          .find((x) => x.webContents.getURL().includes('index.html'))
+          .setContentSize(...size),
+      [width, height]
+    )
+    await w.waitForFunction((width) => Math.abs(innerWidth - width) < 3, width)
+  }
+  await resize(1120)
+  await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
+  const page = w.locator('.discover-page:visible')
+  const scroll = page.locator('.catalogue-scroll')
+  const ready = () => page.locator('.catalogue-scroll[aria-busy=false]').waitFor()
+  await page.locator('select.station').selectOption('NC')
+  await ready()
+  await recommendationTab(w, '榜单')
+  await ready()
+  const card = scroll.locator('.playlist-summary')
+  const bar = scroll.locator('.detail-navigation')
+  const tabs = scroll.locator('.profile-tabs button')
+  const first = scroll.locator('.tile').first()
+  const back = async () => {
+    await page.locator('.result-back').first().click()
+    await ready()
+  }
+  const open = async (name) => {
+    step = 'open ' + name
+    await scroll.locator('.tile').getByText(name, { exact: true }).click()
+    await card.waitFor()
+    await ready()
+    await scroll.locator('.playlist-summary[aria-busy=false]').waitFor()
+  }
+  const geometry = () =>
+    scroll.evaluate((el) => {
+      const rect = (s) => el.querySelector(s)?.getBoundingClientRect()
+      const viewport = el.getBoundingClientRect(),
+        nav = rect('.detail-navigation'),
+        info = rect('.playlist-summary'),
+        row = rect('.tile')
+      // Ximalaya puts host recommendations above the first album.
+      const content = rect('.xm-panel, .detail-navigation ~ .kg-extras:not(:empty), .tile')
+      return {
+        y: el.scrollTop,
+        top: nav.top - viewport.top,
+        left: nav.left - viewport.left,
+        right: viewport.right - nav.right,
+        gap: nav.top - info.bottom,
+        below: row ? row.top - nav.bottom : null,
+        card: info.top - viewport.top,
+        content: content ? content.top - nav.bottom : null,
+        height: viewport.bottom - nav.bottom,
+        overflow: el.scrollWidth - el.clientWidth
+      }
+    })
+  const shot = async (name) => {
+    if (process.env.LIGHTMUSIC_SHOTS)
+      await w.screenshot({
+        path: join(process.env.LIGHTMUSIC_SHOTS, 'detail-' + name + '.png'),
+        animations: 'disabled'
+      })
+  }
+  const pin = async () => {
+    await scroll.evaluate((el) => {
+      el.scrollTop = el.scrollHeight / 2
+    })
+    await w.waitForFunction(() => {
+      const nav = document.querySelector('.discover-page .detail-navigation')
+      return (
+        nav &&
+        Math.abs(nav.getBoundingClientRect().top - nav.closest('.scroll').getBoundingClientRect().top) < 2
+      )
+    })
+  }
+  const pinned = async () => {
+    const g = await geometry()
+    assert.ok(Math.abs(g.top) < 2 && g.overflow <= 1 && g.left >= -1 && g.right >= -1, JSON.stringify(g))
+    if (g.content != null) assert.ok(g.content >= -1 && g.content < 24, JSON.stringify(g))
+    if (g.below != null) assert.ok(g.below >= -1 && g.below < g.height, JSON.stringify(g))
+  }
+  const hits = () => app.evaluate(() => globalThis.hits)
+  const active = async (kind) => {
+    await ready()
+    await first.getByText(kind + ' row 0', { exact: true }).waitFor()
+  }
+  await open('NC user')
+  const header = await card.elementHandle()
+  const initial = await geometry()
+  assert.ok(initial.gap >= 9 && initial.below >= 9 && initial.y < 2, JSON.stringify(initial))
+  const spacing = await bar.evaluate((el) => {
+    const r = (s) => el.parentElement.querySelector(s).getBoundingClientRect()
+    return [
+      r('.profile-tabs').top - r('.playlist-summary').bottom,
+      r('.tile').top - r('.profile-tabs').bottom
+    ]
+  })
+  assert.ok(
+    spacing.every((n) => n >= 15 && n <= 21),
+    JSON.stringify(spacing)
+  )
+  await shot('initial')
+  await card.locator('.playlist-description button').click()
+  await card.locator('[aria-expanded=true]').waitFor()
+  await card.evaluate(
+    async (el) => await Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished))
+  )
+  await scroll.evaluate((el) => (el.scrollTop = 65))
+  const partial = await geometry()
+  await tabs.nth(2).click()
+  await active('userAllId')
+  const afterSwitch = await geometry()
+  assert.ok(Math.abs(afterSwitch.top - partial.top) < 2, JSON.stringify({ partial, afterSwitch }))
+  assert.equal(await card.getAttribute('data-expanded'), 'true')
+  await pin()
+  await shot('pinned')
+  step = 'short result and delayed response'
+  await app.evaluate(() => {
+    globalThis.hold = 'userWeekId'
+  })
+  await tabs.nth(1).click()
+  await scroll.locator('.detail-feedback').waitFor()
+  await pinned()
+  assert.equal(await scroll.locator('.tile').count(), 0)
+  await app.evaluate(() => globalThis.release())
+  await active('userWeekId')
+  await pinned()
+  assert.equal(await scroll.locator('.tile').count(), 1)
+  step = 'empty result'
+  await tabs.last().click()
+  await ready()
+  await pinned()
+  assert.equal(await scroll.locator('.tile').count(), 0)
+  step = 'failure and retry'
+  await app.evaluate(() => {
+    globalThis.rejectView = 'userAllId'
+  })
+  await tabs.nth(2).click()
+  await scroll.locator('.detail-feedback button').waitFor()
+  await pinned()
+  await scroll.locator('.detail-feedback button').click()
+  await active('userAllId')
+  await pinned()
+  step = 'rapid switching and stale reply'
+  await app.evaluate(() => {
+    globalThis.hold = 'userWeekId'
+  })
+  await tabs.nth(1).click()
+  await scroll.locator('.detail-feedback').waitFor()
+  await tabs.nth(4).click()
+  await active('userFollowsId')
+  await app.evaluate(() => globalThis.release())
+  await w.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  await active('userFollowsId')
+  assert.ok(await header.evaluate((el) => el.isConnected))
+  assert.equal(await hits(), 1)
+  await pinned()
+  step = 'back from a child'
+  await first.locator('button').first().click()
+  await active('albumId')
+  assert.equal(await bar.count(), 0)
+  await back()
+  await active('userFollowsId')
+  await card.locator('.playlist-name').waitFor()
+  await pinned()
+  await scroll.evaluate((el) => (el.scrollTop = 0))
+  assert.equal((await geometry()).gap, initial.gap)
+  await back()
+  console.log(
+    'PASS card stability, partial scroll, sticky tabs, short/empty/error, retry, stale replies and Back'
+  )
+  for (const entry of entries) {
+    if (entry.name === 'NC user') continue
+    if (entry.name === 'BI user') await w.emulateMedia({ reducedMotion: 'reduce' })
+    await open(entry.name)
+    if (!entry.tabs) {
+      if (entry.kind === 'rank') {
+        const original = await card.elementHandle()
+        const requests = await hits()
+        await pin()
+        if (entry.name === 'KG periods') {
+          await bar.getByLabel('切换期号').selectOption('888_202501')
+          await active('kgPeriodId')
+          assert.equal(await bar.getByLabel('切换期号').locator('option').count(), 2)
+        } else {
+          await bar.getByRole('button', { name: '浪潮榜' }).click()
+          await active('kgChartsId')
+        }
+        await pinned()
+        assert.equal(await card.count(), 1)
+        assert.ok(await original.evaluate((el) => el.isConnected))
+        assert.equal(await hits(), requests)
+      } else assert.equal(await bar.count(), 0)
+      await back()
+      continue
+    }
+    const original = await card.elementHandle()
+    const requests = await hits()
+    assert.equal(await tabs.count(), entry.tabs.length)
+    const g = await geometry()
+    assert.ok(g.gap >= 9 && g.below >= 9 && g.overflow <= 1, JSON.stringify(g))
+    if (entry.tabs.length > 1) {
+      await pin()
+      await tabs.nth(1).click()
+      await ready()
+      await pinned()
+      assert.equal(await tabs.nth(1).getAttribute('aria-pressed'), 'true')
+      assert.ok(await original.evaluate((el) => el.isConnected))
+      assert.equal(await hits(), requests)
+    }
+    if (entry.name === 'BI user') {
+      await resize(840, 660)
+      await w.evaluate(() =>
+        window.light.send({ type: 'settings', patch: { language: 'en', theme: 'day' } })
+      )
+      await bar.getByRole('group', { name: 'Resource views' }).waitFor()
+      await tabs.last().focus()
+      await tabs.last().press('Enter')
+      await ready()
+      await pinned()
+      const visible = await tabs.last().evaluate((el) => {
+        const t = el.getBoundingClientRect(),
+          b = el.parentElement.getBoundingClientRect()
+        return document.activeElement === el && t.right <= b.right + 1 && t.left >= b.left - 1
+      })
+      assert.ok(visible)
+      await shot('narrow')
+      await w.evaluate(() =>
+        window.light.send({ type: 'settings', patch: { language: 'zh', theme: 'default' } })
+      )
+      await w.emulateMedia({ reducedMotion: 'no-preference' })
+      await resize(1120)
+    }
+    await back()
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS',
+    entries.length,
+    'detail routes across',
+    new Set(entries.map((e) => e.source)).size,
+    'sources at scale',
+    scale
+  )
+} catch (error) {
+  console.error('FAIL', step)
+  throw error
+} finally {
+  await app?.close()
+  profile.remove()
+}

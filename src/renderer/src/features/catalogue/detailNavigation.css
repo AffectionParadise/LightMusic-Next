@@ -1,0 +1,82 @@
+/* Keep a full viewport available from the natural tab position when the
+   replacement is short, empty or still loading. The scrollport remains the
+   offset parent and the direct parent of the lazy pagination sentinel. */
+.catalogue-scroll:has(.detail-navigation) {
+  padding-top: 0;
+  overflow-anchor: none;
+}
+/* The sticky buttons are already visible. Padding the whole scrollport would
+   scroll the card back into view when focusing one of those buttons. */
+.catalogue-scroll:has(.detail-navigation)
+  :is(.tile, .resource-song, .gallery, .lazy-tail, .detail-feedback, .catalogue-scroll > .kg-extras)
+  :is(button, a, input, select, [tabindex]),
+.catalogue-scroll:has(.detail-navigation) :is(.resource-song, .lazy-tail) {
+  scroll-margin-top: calc(var(--detail-nav-height, 0px) + 8px);
+}
+.catalogue-scroll[data-switched] .detail-origin::after {
+  content: '';
+  position: absolute;
+  width: 1px;
+  height: 100%;
+  pointer-events: none;
+}
+.detail-navigation {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  isolation: isolate;
+  container-type: scroll-state;
+  padding: 7px 6px;
+  margin-bottom: 9px;
+}
+.catalogue-scroll:has(.detail-navigation) > .playlist-summary {
+  margin-bottom: 9px;
+}
+.detail-navigation::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--base) 86%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 1px var(--line);
+}
+@container not scroll-state(stuck: top) {
+  .detail-navigation::before {
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+.catalogue-scroll .detail-navigation .profile-tabs {
+  margin: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.detail-navigation :is(.kg-extras, .qq-actions, .kg-chart-controls) {
+  padding: 0;
+  margin: 10px 0 0;
+}
+.detail-navigation .kg-chart-controls {
+  margin-top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.kg-chart-controls select {
+  max-width: min(100%, 22em);
+  min-height: 35px;
+  text-overflow: ellipsis;
+}
+.detail-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 22px;
+  color: var(--muted);
+}

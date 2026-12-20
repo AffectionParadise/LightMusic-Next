@@ -24,7 +24,13 @@ try {
   await w.emulateMedia({ reducedMotion: 'reduce' })
   const btn = (name) => w.getByRole('button', { name, exact: true })
   const select = async (kind) => {
-    await w.getByLabel('搜索类型', { exact: true }).selectOption(kind)
+    // A reload keeps the last search mode. Wide windows can show all the
+    // ID choices directly, with no overflow selector.
+    const leaveId = w.locator('.lookup-return:visible')
+    if (!kind.endsWith('Id') && await leaveId.count()) await leaveId.click()
+    const direct = w.locator('.lookup-tabs button[data-kind="' + kind + '"]:visible')
+    if (await direct.count()) await direct.click()
+    else await w.getByLabel('搜索类型', { exact: true }).selectOption(kind)
     await w.getByLabel('搜索音源', { exact: true }).selectOption('QQ')
   }
   const find = async (label, text) => {

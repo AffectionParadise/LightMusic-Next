@@ -13,6 +13,7 @@ import { QqPanel } from './QqPanel'
 import { QiPanel } from './QiPanel'
 import { Gallery } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
+import { DetailNavigation, detailOffset, detailRank } from './DetailNavigation'
 import { RecommendationChoices } from './RecommendationChoices'
 import { XmPanel } from './XmPanel'
 import { compareSections, sectionTerm, sourceSectionOwner } from '../../../../shared/sourceSections'
@@ -83,6 +84,12 @@ import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
   pendingView?: boolean
+  // Belongs to the current entity. A sibling response describes only its list.
+  detailCard?: {
+    info?: PlaylistInfo
+    preview?: Entity
+    count?: { value: number; loaded: boolean; photos: boolean }
+  }
   episodeId?: string
   pendingActions?: boolean
   loadingKey?: number
@@ -176,12 +183,14 @@ function artistSection(kind: string) {
 // Keep only the controls for this visit while replacing its rows. The Back
 // stack contains parent pages, so it must never supply sibling filters.
 function filterChoices(previous: Result | undefined, kind: string, term: string) {
-  if (previous?.source === 'KG' && previous.kind === kind) {
+  if (previous?.source === 'KG') {
     const prior = previous.kg
-    if (kind === 'kgBooksId' || kind === 'kgSheetsId')
+    if (previous.kind === kind && (kind === 'kgBooksId' || kind === 'kgSheetsId'))
       return { kg: { tags: prior?.tags, bookRanks: prior?.bookRanks } }
     if (prior?.chartIssues?.some((option) => option.id === term))
       return { kg: { chartIssues: prior.chartIssues, chartIssue: term } }
+    if (kind === 'kgPeriodId' && prior?.periods?.some((option) => option.id === term))
+      return { kg: { periods: prior.periods } }
   }
   if (previous?.source === 'QQ' && artistSection(kind) === 'artistVideosId' &&
       artistSection(previous.kind) === 'artistVideosId' &&
@@ -361,10 +370,12 @@ function Station({
   const captureCover = useEntityMotion(view, result, useMotion(s.prefs).collections)
   const positionKey = (kind: string, term: string, text: string) =>
     scope + '.' + kind + '.' + viewId(term + '\n' + text)
-  const scrollKey = result && !result.pendingView && (result.items.length || result.songs.length)
+  // A sibling view starts at the visible card or the first row below the
+  // pinned tabs. Back already restores the precise row from this visit.
+  const scrollKey = result && !result.pendingView && !result.detailCard && (result.items.length || result.songs.length)
     ? rootView ? positionKey(result.kind, result.term, filter)
       : result.kind === 'saved' ? 'favorites.' + saved?.kind
-      : !request && memoryScope ? sectionKey + '.detail.' + viewId(result.kind + ':' + result.term) : ''
+      : !request && memoryScope ? sectionKey + '.detail.' + viewId(result.source + ':' + result.kind + ':' + result.term) : ''
     : ''
   const itemCount = Math.max(result?.items.length ?? 0, result?.songs.length ?? 0)
   const portions = batchWindow(s.prefs.pageSize, result?.batches ?? 1, itemCount)
@@ -667,6 +678,19 @@ function Station({
       saveView('filter', sectionKey, term)
       saveView('detail', sectionKey, '')
     }
+    const sameDetail = push === 'replace' && result?.source === target && (
+      (views.includes(artistSection(kind)) &&
+        (kind === artistSection(kind) ? term : term.replace(/_\d+$/, '')) === profileTerm) ||
+      (rankId && rankId === detailRank(target, kind, term))
+    )
+    const detailCard = sameDetail && result
+      ? result.detailCard ?? { info: result.album, preview, count }
+      : undefined
+    if (detailCard && result) {
+      name = result.name
+      author = result.author
+    }
+    const startY = detailCard ? detailOffset(view.current) : 0
     const choices = push === 'replace' || (force && result?.kind === kind && result.term === term)
       ? filterChoices(result, kind, term)
       : {}
@@ -687,7 +711,7 @@ function Station({
       // A second navigation can arrive before this placeholder receives any rows.
       show({
         ...(filtering ? { categories: result?.categories } : choices),
-        items: [], songs: [], kind, term, name, page, source: target, y: 0,
+        items: [], songs: [], kind, term, name, page, source: target, detailCard, y: startY,
         more: false, author, pendingView: true, pendingActions: push === 'replace' && (result?.pendingActions || canPlay)
       })
       toggleFilter(false)
@@ -697,7 +721,7 @@ function Station({
       error('')
       return
     }
-    setAttempt(() => () => void load(kind, term, page, name, false, target, true, programCategory, author))
+    setAttempt(() => () => void load(kind, term, page, name, detailCard ? 'replace' : false, target, true, programCategory, author))
     error('')
     let previewed = false
     try {
@@ -742,7 +766,7 @@ function Station({
         kind !== 'saved' &&
         !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop'))) &&
         !(target === 'QQ' && ['related', 'programSearch', 'qqLists'].includes(kind)) &&
-        !profileTabs(target, kind, term).length
+        !detailCard && !profileTabs(target, kind, term).length
       ) {
         if (!data) error(
           failed?.length
@@ -791,6 +815,7 @@ function Station({
           ...kg,
           tags: kg?.tags?.length ? kg.tags : choices.kg.tags,
           bookRanks: choices.kg.bookRanks?.length ? choices.kg.bookRanks : kg?.bookRanks,
+          periods: kg?.periods?.length ? kg.periods : choices.kg.periods,
           chartIssues: kg?.chartIssues?.length ? kg.chartIssues : choices.kg.chartIssues,
           chartIssue: kg?.chartIssue ?? choices.kg.chartIssue
         } : kg,
@@ -809,7 +834,8 @@ function Station({
         page,
         name,
         source: target,
-        y: previewed?view.current?.scrollTop || 0:0
+        detailCard,
+        y: previewed || detailCard ? view.current?.scrollTop || 0 : 0
       }
       if (previewed) next.settledKey = key
       if(data&&!items.length&&!songs.length&&data.failed.length){
@@ -829,7 +855,7 @@ function Station({
             (t) => t.source === 'DB' && t.kind === 'radio' && t.id === term
           )
           if (film?.image) {
-            show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false,
+            show({ items: [], songs: [], kind, term, name, page, source: target, detailCard, y: startY, more: false,
               photos: [{ src: 'light://art/tile-' + entityKey(film), title: film.name }] })
             status(cn('图集受限，仅显示搜索海报', 'Gallery restricted. Showing the search poster.'))
             return
@@ -1099,6 +1125,8 @@ function Station({
   const profileKind = artistSection(section)
   const profileTerm = result && profileKind !== section ? result.term.replace(/_\d+$/, '') : result?.term ?? ''
   const views = result && !result.author?.local ? profileTabs(result.source, profileKind, profileTerm) : []
+  const rankId = result && detailRank(result.source, result.kind, result.term)
+  const artistView = !!views.length && profileKind.startsWith('artist')
   const detail = !!(history.current.length || request)
   const entityPage = !!(
     (history.current.length && result?.kind !== 'byTag') ||
@@ -1111,7 +1139,8 @@ function Station({
     ? history.current.at(-1)?.items.find(matchesDetail) ?? s.favorites.find(matchesDetail)
     : undefined
   const previewCount = cardPreview && detailCounts.current.get(entityKey(cardPreview))
-  const preview = cardPreview && previewCount != null ? { ...cardPreview, plays: previewCount } : cardPreview
+  const preview = result?.detailCard?.preview ??
+    (cardPreview && previewCount != null ? { ...cardPreview, plays: previewCount } : cardPreview)
   const galleryDetail = result?.source === 'DB' && /^(artist|radio).*Id$/.test(result.kind)
   const photoCount = result?.photos?.length
   const loaded = photoCount ?? result?.songs.length
@@ -1119,9 +1148,11 @@ function Station({
     result && (result.total != null || loaded)
       ? { value: result.total ?? loaded ?? 0, loaded: result.total == null, photos: photoCount != null }
       : undefined
+  const cardCount = result?.detailCard ? result.detailCard.count : count
+  const detailId = rankId || profileTerm
   const pageTitle =
-    result?.kind.endsWith('Id') && (!result.name || result.name === result.term)
-      ? entityPageTitle(result.kind, result.source, result.term, en)
+    result?.kind.endsWith('Id') && (!result.name || result.name === detailId)
+      ? entityPageTitle(rankId ? 'rankId' : profileKind, result.source, detailId, en)
       : ''
   const queueNext = s.prefs.queuePlacement === 'insert'
   const playLabel = selected.length ? cn('播放选中', 'Play selected') : cn('播放全部', 'Play all')
@@ -1193,6 +1224,34 @@ function Station({
       />
     </div>
   )
+  const kugouPanel = result?.source === 'KG' && (
+    <KugouPanel
+      key={result.kind === 'kgBookSearch' ? 'search:' + result.term : 'catalogue'}
+      kind={result.kind}
+      term={result.term}
+      data={result.kg}
+      en={en}
+      open={openKugou}
+    />
+  )
+  const showQqPanel = artistView || !loading || !!result?.items.length || !!result?.songs.length
+  const qqPanel = result?.source === 'QQ' && showQqPanel && (
+    <QqPanel
+      kind={result.kind}
+      term={result.term}
+      items={result.items}
+      en={en}
+      more={result.more}
+      categories={result.categories}
+      notes={result.notes}
+      matches={matches}
+      open={(kind, id, label) => {
+        const artist = artistSection(kind).startsWith('artist')
+        const replace = artist || kind === 'qqLists'
+        void load(kind, id, 1, replace ? result.name : label, replace ? 'replace' : true, 'QQ')
+      }}
+    />
+  )
   const heading = (
     <>
       <Layer portal>
@@ -1239,22 +1298,6 @@ function Station({
           <BrowseNav source={source} active={active} available={available} choose={choose} en={en} />
         </>
       )}
-      {result && views.length > 0 && (
-        <div className="row categories profile-tabs">
-          {views.map((kind) => (
-            <button
-              key={kind}
-              aria-pressed={profileKind === kind}
-              className={profileKind === kind ? 'selected' : ''}
-              onClick={() => void load(kind, profileTerm, 1, result.name,
-                ['KG', 'QQ'].includes(result.source) ? 'replace' : false, result.source)}
-            >
-              <ProfileIcon source={result.source} kind={kind} />
-              {detailTitle(kind, result.source, en, profileTerm)}
-            </button>
-          ))}
-        </div>
-      )}
     </>
   )
   // The instrument view has playback actions, the collections view does
@@ -1265,7 +1308,7 @@ function Station({
         className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
       >
         {detail && <ResultBack back={pop} en={en} label="Back" />}
-        <Reveal mode="inline" className="catalogue-busy">{loading && (!result?.ended || entityPage) && <LoaderCircle aria-hidden="true" size={16} />}</Reveal>
+        <Reveal mode="inline" className="catalogue-busy">{!result?.detailCard && loading && (!result?.ended || entityPage) && <LoaderCircle aria-hidden="true" size={16} />}</Reveal>
         {result?.ended && !entityPage ? (
           <LookupSummary term={result.term} kind={result.kind} source={result.source}
             count={result.items.length + result.songs.length} en={en}
@@ -1275,7 +1318,7 @@ function Station({
               false, result.programCategory, undefined, !result.originalOrder)} />
         ) : (
           <strong>
-            {msg || retryStatus ||
+            {(!result?.detailCard && msg) || retryStatus ||
               ((saved && result?.kind === 'saved') ||
               (!detail && categories.length > 0 && result?.kind === active)
                 ? ''
@@ -1392,7 +1435,7 @@ function Station({
           </select>
         )}
         <Reveal mode="inline">
-          {msg && (
+          {msg && !result?.detailCard && (
             <button className="pill" onClick={attempt}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />
               {cn('重试', 'Retry')}
             </button>
@@ -1459,31 +1502,9 @@ function Station({
       {heading}
       {!sheetSection && toolbar}
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
+        data-switched={result?.detailCard ? '' : undefined}
         data-source-section={sourceRoot ? active : undefined}
         data-lookup={result?.ended && !entityPage ? result.kind : undefined}>
-        <Reveal>
-          {result?.ncGap && (
-            <p className="lookup-notice" role="status">
-              {cn('网易云未列出 ' + result.ncGap.unlisted + ' 首，已加载页中有 ' + result.ncGap.positions.length + ' 首缺少详情。', 'NetEase omitted ' + result.ncGap.unlisted + ' IDs. Missing details on loaded pages: ' + result.ncGap.positions.length + '. ')}
-              <button type="button" disabled={loading} onClick={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}>{cn('从首页重试', 'Reload from start')}</button>
-            </p>
-          )}
-          {result?.incomplete && !msg && !retryStatus && (
-            <p className="lookup-notice" role="status">{cn('仅显示已收到的结果，请重新搜索。', 'Showing partial results. Search again to retry.')}</p>
-          )}
-          {result?.ended && (msg || retryStatus) && !entityPage && (
-            <p className="lookup-notice" role="status">{msg || retryStatus}</p>
-          )}
-        </Reveal>
-        {!loading && result?.source === 'HK' && result.kind === 'user' &&
-          result.failed?.includes('HK') && !result.items.length && (
-            <p className="empty">
-              {cn('可输入 id: 加作者编号，或粘贴好看视频作者主页链接。', 'Enter id: followed by the author ID, or paste a Haokan profile link.')}
-            </p>
-          )}
-        {result?.source === 'XM' && result.kind === 'radioId' && result.songs[0]?.catalogueMatch && (
-          <p role="status">{cn('完整节目单暂不可用，仅显示同一主播在该专辑中公开收录的节目。', 'Only indexed episodes from this album and host are available.')}</p>
-        )}
         {result &&
           profileKind.startsWith('artist') &&
           profileKind.endsWith('Id') &&
@@ -1514,24 +1535,24 @@ function Station({
               }
             />
           )}
-        {result?.kind === 'rankId' && (
+        {result && rankId && (
           <PlaylistHeader
-            key={'rank-' + result.source + '-' + result.term}
+            key={'rank-' + result.source + '-' + rankId}
             kind="rank"
             s={s}
             send={send}
             en={en}
             source={result.source}
-            id={result.term}
-            name={pageTitle || result.name || result.term}
+            id={rankId}
+            name={pageTitle || result.name || rankId}
             preview={preview}
-            count={count}
+            count={cardCount}
             onInfo={rememberCount}
           />
         )}
         {result && (result.kind === 'albumId' || galleryDetail) && (
           <CollectionHeader
-            key={result.kind + '-' + result.source + '-' + result.term}
+            key={(galleryDetail ? result.kind.startsWith('artist') ? 'artist' : 'radio' : 'album') + '-' + result.source + '-' + result.term}
             kind={result.kind === 'albumId' ? 'album' : result.kind.startsWith('artist') ? 'artist' : 'radio'}
             s={s}
             send={send}
@@ -1539,9 +1560,9 @@ function Station({
             source={result.source}
             id={result.term}
             name={pageTitle || result.name || result.term}
-            info={result.album ?? (preview ? { item: preview, tags: [] } : undefined)}
-            count={galleryDetail && !result.photos ? undefined : count}
-            loading={loading}
+            info={result.detailCard?.info ?? result.album ?? (preview ? { item: preview, tags: [] } : undefined)}
+            count={galleryDetail && !cardCount?.photos ? undefined : cardCount}
+            loading={loading && !result.detailCard}
             owner={(id, name) => void load('artistId', id, 1, name, true, result.source)}
             refresh={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}
           />
@@ -1598,7 +1619,7 @@ function Station({
             preview={preview}
             onInfo={rememberCount}
             kind="playlist"
-            count={result.kind === 'playlistId' ? count : undefined}
+            count={cardCount}
             key={result.source + '-' + result.term}
             related={
               result.source === 'NC' || result.source === 'KG'
@@ -1622,6 +1643,51 @@ function Station({
             owner={(id, name, author) => void load('userId', id, 1, name, true, result.source, false, '', author)}
           />
         )}
+        {result && views.length > 0 && (
+          <DetailNavigation>
+            <div className="row categories profile-tabs" role="group" aria-label={cn('资源视图', 'Resource views')}>
+              {views.map((kind) => (
+                <button
+                  key={kind}
+                  aria-pressed={profileKind === kind}
+                  className={profileKind === kind ? 'selected' : ''}
+                  onClick={() => {
+                    if (result.kind !== kind || result.term !== profileTerm)
+                      void load(kind, profileTerm, 1, result.name, 'replace', result.source)
+                  }}
+                >
+                  <ProfileIcon source={result.source} kind={kind} />
+                  {detailTitle(kind, result.source, en, profileTerm)}
+                </button>
+              ))}
+            </div>
+            {artistView && kugouPanel}
+            {artistView && qqPanel}
+          </DetailNavigation>
+        )}
+        <Reveal>
+          {result?.ncGap && (
+            <p className="lookup-notice" role="status">
+              {cn('网易云未列出 ' + result.ncGap.unlisted + ' 首，已加载页中有 ' + result.ncGap.positions.length + ' 首缺少详情。', 'NetEase omitted ' + result.ncGap.unlisted + ' IDs. Missing details on loaded pages: ' + result.ncGap.positions.length + '. ')}
+              <button type="button" disabled={loading} onClick={() => void load(result.kind, result.term, 1, result.name, false, result.source, true)}>{cn('从首页重试', 'Reload from start')}</button>
+            </p>
+          )}
+          {result?.incomplete && !msg && !retryStatus && (
+            <p className="lookup-notice" role="status">{cn('仅显示已收到的结果，请重新搜索。', 'Showing partial results. Search again to retry.')}</p>
+          )}
+          {result?.ended && (msg || retryStatus) && !entityPage && (
+            <p className="lookup-notice" role="status">{msg || retryStatus}</p>
+          )}
+        </Reveal>
+        {!loading && result?.source === 'HK' && result.kind === 'user' &&
+          result.failed?.includes('HK') && !result.items.length && (
+            <p className="empty">
+              {cn('可输入 id: 加作者编号，或粘贴好看视频作者主页链接。', 'Enter id: followed by the author ID, or paste a Haokan profile link.')}
+            </p>
+          )}
+        {result?.source === 'XM' && result.kind === 'radioId' && result.songs[0]?.catalogueMatch && (
+          <p role="status">{cn('完整节目单暂不可用，仅显示同一主播在该专辑中公开收录的节目。', 'Only indexed episodes from this album and host are available.')}</p>
+        )}
         {result?.source === 'QI' && !loading && (
           <QiPanel
             kind={result.kind}
@@ -1630,23 +1696,7 @@ function Station({
             open={(kind, id, label) => void load(kind, id, 1, label, true, 'QI')}
           />
         )}
-        {result?.source === 'QQ' && (profileKind.startsWith('artist') || !loading || result.items.length > 0 || result.songs.length > 0) && (
-          <QqPanel
-            kind={result.kind}
-            term={result.term}
-            items={result.items}
-            en={en}
-            more={result.more}
-            categories={result.categories}
-            notes={result.notes}
-            matches={matches}
-            open={(kind, id, label) => {
-              const artist = artistSection(kind).startsWith('artist')
-              const replace = artist || kind === 'qqLists'
-              void load(kind, id, 1, replace ? result.name : label, replace ? 'replace' : true, 'QQ')
-            }}
-          />
-        )}
+        {!artistView && qqPanel}
         {result?.source === 'XM' && (
           <XmPanel episodePicker={episodePicker} initialEpisode={result.episodeId} key={result.kind + ':' + result.term} kind={result.kind} term={result.term} en={en}
             recording={s.fmRecording} record={id=>send({type:'fmRecord',id})}
@@ -1655,17 +1705,18 @@ function Station({
             open={(kind, id, label) => void load(kind, id, 1, label, kind !== result.kind, 'XM')}
           />
         )}
-        {result?.source === 'KG' && (
-          <KugouPanel
-            key={result.kind === 'kgBookSearch' ? 'search:' + result.term : 'catalogue'}
-            kind={result.kind}
-            term={result.term}
-            data={result.kg}
-            en={en}
-            open={openKugou}
-          />
-        )}
+        {!artistView && kugouPanel}
         {sheetSection && toolbar}
+        {result?.detailCard && (loading || msg) && (
+          <div className="detail-feedback" role="status">
+            {loading ? cn('正在加载…', 'Loading…') : (
+              <>
+                {msg}
+                <button className="pill" onClick={attempt}>{cn('重试', 'Retry')}</button>
+              </>
+            )}
+          </div>
+        )}
         {result?.photos && (
           <Gallery
             key={result.source + result.kind + result.term}

@@ -4,6 +4,7 @@ import type { KugouDetails } from '../../../../shared/kugou'
 import { FilterField } from './FilterField'
 import { ClearField } from '../../ui/Inputs'
 import { SegmentNav } from '../../ui/SegmentNav'
+import { DetailNavigation } from './DetailNavigation'
 import './kugou.css'
 
 type Props = {
@@ -22,7 +23,7 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   const videos = kind === 'artistVideosId' || kind === 'kgVideosId'
   const scores = kind === 'kgSheetsId'
   const albums = kind === 'artistAlbumsId' || kind === 'kgAlbumsId'
-  const chart = kind === 'rankId' || kind === 'kgChartsId'
+  const chart = kind === 'rankId' || kind === 'kgChartsId' || kind === 'kgPeriodId'
   useRecord('filter', 'online.KG.instruments', term, scores && /^(rank|rec)_[1-4]_\d+$/.test(term))
   useRecord('filter', 'online.KG.category', term, books && kind === 'kgBooksId' && /^\d+$/.test(term))
   useRecord('filter', 'online.KG.rank', term, books && kind === 'kgBooksId' && term.startsWith('rank_'))
@@ -45,7 +46,13 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
       {label}
     </button>
   )
-  return (
+  const hasNavigation =
+    chart &&
+    (['67149', 'salesAll', '33911', 'wave', '44687', '141931'].includes(chartKey) ||
+      /^(rings_|physical_)/.test(term) ||
+      !!data?.chartIssues?.length ||
+      !!data?.periods?.length)
+  const extras = (
     <section className="kg-extras" aria-label={cn('酷狗音乐', 'KuGou Music')}>
       {scores && (
         <SegmentNav
@@ -280,74 +287,13 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           }
         />
       )}
-      {chart && ['67149', 'salesAll'].includes(chartKey) && (
-        <SegmentNav
-          label={cn('数字专辑销量', 'Digital album sales')}
-          value={chartKey}
-          options={[
-            ['67149', cn('数字专辑日榜', 'Daily album sales')],
-            ['salesAll', cn('数字专辑总榜', 'All-time album sales')]
-          ]}
-          onChange={changeChart}
-        />
-      )}
-      {chart && ['33911', 'wave'].includes(chartKey) && (
-        <SegmentNav
-          label={cn('音乐榜单', 'Music charts')}
-          value={chartKey}
-          options={[
-            ['33911', cn('由你榜', 'UNI Chart')],
-            ['wave', cn('浪潮榜', 'Wave Chart')]
-          ]}
-          onChange={changeChart}
-        />
-      )}
       {chart && (term === '44687' || term.startsWith('rings_')) && (
-        <>
-          <SegmentNav
-            label={cn('铃声榜单', 'Ringtone charts')}
-            value={term}
-            options={[
-              ['44687', cn('铃声榜', 'Highlights')],
-              ['rings_920', cn('热门铃声原曲', 'Popular ringtones')],
-              ['rings_936', cn('来电铃声原曲', 'Call ringtones')],
-              ['rings_932', cn('短信铃声原曲', 'Message tones')]
-            ]}
-            onChange={changeChart}
-          />
-          <small>
-            {cn(
-              '另列酷狗铃声分类中可核实的原曲，按分类顺序排列。',
-              'These separate categories list verified original songs in ringtone catalogue order.'
-            )}
-          </small>
-        </>
-      )}
-      {chart && (term === '141931' || term.startsWith('physical_')) && (
-        <SegmentNav
-          label={cn('实体榜单', 'Physical sales')}
-          value={chartKey}
-          options={[
-            ['141931', cn('实体商品榜', 'Highlights')],
-            ['physical_week', cn('实体专辑周榜', 'Weekly physical albums')],
-            ['physical_month', cn('实体专辑月榜', 'Monthly physical albums')],
-            ['physical_year', cn('实体专辑年榜', 'Annual physical albums')]
-          ]}
-          onChange={changeChart}
-        />
-      )}
-      {!!data?.chartIssues?.length && (
-        <select
-          value={data.chartIssue}
-          aria-label={cn('榜单期号', 'Chart issue')}
-          onChange={(e) => open('kgChartsId', e.target.value, e.target.selectedOptions[0].text)}
-        >
-          {data.chartIssues.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
+        <small>
+          {cn(
+            '另列酷狗铃声分类中可核实的原曲，按分类顺序排列。',
+            'These separate categories list verified original songs in ringtone catalogue order.'
+          )}
+        </small>
       )}
       {data?.chartSize && (
         <small>
@@ -468,22 +414,93 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           <p>{data.intro}</p>
         </details>
       )}
-      {!!data?.periods?.length && (
-        <select
-          value=""
-          aria-label={cn('切换期号', 'Change issue')}
-          onChange={(e) => open('kgPeriodId', e.target.value, e.target.selectedOptions[0].text)}
-        >
-          <option value="" disabled>
-            {cn('切换期号', 'Change issue')}
-          </option>
-          {data.periods.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      )}
     </section>
+  )
+  if (!hasNavigation) return extras
+  return (
+    <>
+      <DetailNavigation>
+        <div className="kg-chart-controls">
+          {chart && ['67149', 'salesAll'].includes(chartKey) && (
+            <SegmentNav
+              label={cn('数字专辑销量', 'Digital album sales')}
+              value={chartKey}
+              options={[
+                ['67149', cn('数字专辑日榜', 'Daily album sales')],
+                ['salesAll', cn('数字专辑总榜', 'All-time album sales')]
+              ]}
+              onChange={changeChart}
+            />
+          )}
+          {chart && ['33911', 'wave'].includes(chartKey) && (
+            <SegmentNav
+              label={cn('音乐榜单', 'Music charts')}
+              value={chartKey}
+              options={[
+                ['33911', cn('由你榜', 'UNI Chart')],
+                ['wave', cn('浪潮榜', 'Wave Chart')]
+              ]}
+              onChange={changeChart}
+            />
+          )}
+          {chart && (term === '44687' || term.startsWith('rings_')) && (
+            <SegmentNav
+              label={cn('铃声榜单', 'Ringtone charts')}
+              value={term}
+              options={[
+                ['44687', cn('铃声榜', 'Highlights')],
+                ['rings_920', cn('热门铃声原曲', 'Popular ringtones')],
+                ['rings_936', cn('来电铃声原曲', 'Call ringtones')],
+                ['rings_932', cn('短信铃声原曲', 'Message tones')]
+              ]}
+              onChange={changeChart}
+            />
+          )}
+          {chart && (term === '141931' || term.startsWith('physical_')) && (
+            <SegmentNav
+              label={cn('实体榜单', 'Physical sales')}
+              value={chartKey}
+              options={[
+                ['141931', cn('实体商品榜', 'Highlights')],
+                ['physical_week', cn('实体专辑周榜', 'Weekly physical albums')],
+                ['physical_month', cn('实体专辑月榜', 'Monthly physical albums')],
+                ['physical_year', cn('实体专辑年榜', 'Annual physical albums')]
+              ]}
+              onChange={changeChart}
+            />
+          )}
+          {!!data?.chartIssues?.length && (
+            <select
+              value={data.chartIssue}
+              aria-label={cn('榜单期号', 'Chart issue')}
+              onChange={(e) => open('kgChartsId', e.target.value, e.target.selectedOptions[0].text)}
+            >
+              {data.chartIssues.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {!!data?.periods?.length && (
+            <select
+              value=""
+              aria-label={cn('切换期号', 'Change issue')}
+              onChange={(e) => open('kgPeriodId', e.target.value, e.target.selectedOptions[0].text)}
+            >
+              <option value="" disabled>
+                {cn('切换期号', 'Change issue')}
+              </option>
+              {data.periods.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      </DetailNavigation>
+      {extras}
+    </>
   )
 }
