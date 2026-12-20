@@ -521,17 +521,16 @@ export async function stream(
     const link: Link = direct
       ? { url: direct, format: '' }
       : await resolveLink(track, probe, quality, purpose).catch(async (error) => {
-          // A resumed 5sing transfer may get a successful but empty reply
-          // shortly after the first URL. Obtain a new decision for exactly
+          // A 5sing lookup can return an empty result even for the first
+          // request or a separate upgrade. Obtain a new decision for exactly
           // the same song and tier. A denial is final, even on the retry.
           if (
-            range &&
             purpose === 'download' &&
             track.source === 'FS' &&
             !track.video &&
             error instanceof EmptyMediaLink
           ) {
-            await delay(850, undefined, { signal: probe })
+            await delay(range ? 850 : 1800, undefined, { signal: probe })
             return resolveLink(track, probe, quality, purpose)
           }
           // A successful but empty NetEase result can be specific to the

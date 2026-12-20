@@ -51,7 +51,13 @@ if (fallback) {
     recordings[src] = { ...recordings.NC, duration: 271, remote: { id } }
   }
 }
-const selected = continuation ? ['FS', 'QS'] : forumCheck ? ['HF', 'GG'] : fallback ? ['QQ', 'KW'] : process.argv.slice(2)
+const selected = continuation
+  ? ['FS', 'QS']
+  : forumCheck
+    ? ['HF', 'GG']
+    : fallback
+      ? ['QQ', 'KW']
+      : process.argv.slice(2)
 const videos = [
   'NC=mvTop',
   'KG=mvTop',

@@ -91,7 +91,7 @@ it('requires a matching measured duration for automatic 5sing candidates with no
   expect(probes).toEqual(Array(6).fill('bytes=0-16383'))
 })
 
-it.each(['empty', 'denied', 'other', 'trial'])(
+it.each(['empty', 'initial', 'denied', 'other', 'trial'])(
   'revalidates an empty 5sing resume but never retries a refusal or another recording (%s)',
   async (mode) => {
     let count = 0
@@ -114,6 +114,10 @@ it.each(['empty', 'denied', 'other', 'trial'])(
         })
       }
       const headers = new Headers(init.headers)
+      if (mode === 'initial') {
+        expect(headers.has('range')).toBe(false)
+        return audio()
+      }
       expect(headers.get('range')).toBe('bytes=6-')
       expect(headers.get('if-range')).toBe('"file"')
       return new Response('dio', {
@@ -121,9 +125,18 @@ it.each(['empty', 'denied', 'other', 'trial'])(
         headers: { 'content-range': 'bytes 6-8/9', 'content-type': 'audio/mpeg', etag: '"file"' }
       })
     })
-    const response = stream(song('FS', 'bz_42'), 'bytes=6-', signal, 128000, 'download', false, false, '"file"')
-    if (mode === 'empty') {
-      expect((await response).status).toBe(206)
+    const response = stream(
+      song('FS', 'bz_42'),
+      mode === 'initial' ? null : 'bytes=6-',
+      signal,
+      128000,
+      'download',
+      false,
+      false,
+      mode === 'initial' ? undefined : '"file"'
+    )
+    if (mode === 'empty' || mode === 'initial') {
+      expect((await response).status).toBe(mode === 'empty' ? 206 : 200)
       expect(requests).toEqual(['service.5sing.kugou.com', 'service.5sing.kugou.com', 'cdn.kugou.com'])
     } else {
       await expect(response).rejects.toThrow(NotAvailable)
