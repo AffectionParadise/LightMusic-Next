@@ -142,6 +142,7 @@ const files = [
   'docs/reports/search-refactor.md',
   'docs/reports/netease-api-audit.md',
   'docs/reports/netease-api-verification.md',
+  'docs/reports/ximalaya-api-audit.md',
   'docs/reports/qi-api-audit.md',
   'docs/reports/kugou-api-audit.md',
   'docs/reports/kugou-api-verification.md',
