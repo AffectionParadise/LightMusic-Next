@@ -26,8 +26,6 @@
 .device-name .pattern {
   min-width: 0;
   color: inherit;
-  background: var(--well);
-  border: 1px solid var(--edge);
 }
 .device-export .segments {
   width: 100%;

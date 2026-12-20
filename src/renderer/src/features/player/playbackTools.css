@@ -143,14 +143,10 @@
   flex-shrink: 1;
   word-break: break-all;
 }
-.playback-tools .lm-spinner,
-.playback-tools :is(.tool-section, .caption-edit) input:not([type]),
-.playback-tools .caption-edit textarea {
+.playback-tools .lm-spinner {
   border-radius: 10px;
   background: var(--control-well);
   color: var(--fg);
-}
-.playback-tools .lm-spinner {
   box-shadow: inset 0 0 0 1px var(--control-edge);
 }
 .playback-tools .lm-spinner:focus-within {
@@ -161,14 +157,9 @@
 .playback-tools :is(.tool-section, .caption-edit) input:not([type]),
 .playback-tools .caption-edit textarea {
   font: inherit;
-  border: 1px solid var(--control-edge);
-  padding: 7px 11px;
+  padding: 8px 12px;
   min-width: 0;
   width: 100%;
-}
-.playback-tools :is(input:not([type]), textarea):focus {
-  outline: 2px solid var(--selected);
-  border-color: var(--accent);
 }
 .playback-tools .media-actions,
 .playback-tools .media-mark {

@@ -2,7 +2,7 @@ import { recall, remember } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Import as ActionImport, Type as ActionType, PanelsTopLeft as ActionPanelsTopLeft, Captions as ActionCaptions } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
-import { ActionSwitch, Disclosure, Reveal } from '../../ui/Disclosure'
+import { Disclosure, Reveal } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import {
   Children,
@@ -35,12 +35,11 @@ import {
   CodeXml,
   Cable,
   RadioTower,
-  TextQuote,
-  X
+  TextQuote
 } from 'lucide-react'
 import { fonts, fontFamily, type FontItem } from '../../../../shared/fonts'
 import { bindFont, unregisterFont, cssFont } from '../../../../shared/registerFont'
-import { ClearField } from '../../ui/Inputs'
+import { ClearField, FieldClear } from '../../ui/Inputs'
 import { FilePlus2, RefreshCw, Trash2 } from 'lucide-react'
 import { useSlidingSelection } from '../../lib/Interactions'
 import type { Shared } from '../../App'
@@ -305,22 +304,15 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
               }
             }}
           />
-          <ActionSwitch selected={!!query} className="pref-search-end">
-            {query ? (
-              <button
-                aria-label={cn('清空搜索', 'Clear search')}
-                onClick={() => {
-                  search('')
-                  highlight(0)
-                  field.current?.focus()
-                }}
-              >
-                <X size={15} />
-              </button>
-            ) : (
-              <kbd>Ctrl F</kbd>
-            )}
-          </ActionSwitch>
+          <FieldClear
+            visible={!!query}
+            label={cn('清空搜索', 'Clear search')}
+            onClear={() => {
+              search('')
+              highlight(0)
+            }}
+          />
+          <kbd aria-hidden={!!query}>Ctrl F</kbd>
         </div>
         <nav ref={nav} aria-label={cn('设置分类', 'Settings categories')} className="sliding">
           <i className="slide-mark" aria-hidden="true" />

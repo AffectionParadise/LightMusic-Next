@@ -1,4 +1,5 @@
 import { Icon as ControlIcon } from '../../ui/Controls'
+import { FieldClear } from '../../ui/Inputs'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, LoaderCircle, Search, X, type LucideIcon } from 'lucide-react'
 import type { PodcastCommand } from '../../../../shared/podcast'
@@ -212,19 +213,14 @@ export function MediaSearch({
         value={value}
         onChange={(e) => edit(e.target.value)}
       />
-      {value && (
-        <button
-          type="button"
-          aria-label={en ? 'Clear search' : '清空搜索'}
-          onClick={(e) => {
-            e.currentTarget.parentElement?.querySelector('input')?.focus()
-            edit('')
-            reset?.()
-          }}
-        >
-          <ControlIcon name="clearInput" />
-        </button>
-      )}
+      <FieldClear
+        visible={!!value}
+        label={en ? 'Clear search' : '清空搜索'}
+        onClear={() => {
+          edit('')
+          reset?.()
+        }}
+      />
     </div>
   )
 }

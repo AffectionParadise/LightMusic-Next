@@ -98,9 +98,13 @@ option.source-option {
   margin: 2px 2px 21px;
   padding: 0 10px 0 19px;
   flex: none;
+  --field-time: var(--field-out);
   transition:
-    background 180ms,
-    box-shadow 180ms;
+    background-color var(--field-time) ease-out,
+    box-shadow var(--field-time) ease-out;
+}
+.search-field:focus-within {
+  --field-time: var(--field-in);
 }
 .search-field > svg {
   color: var(--muted);
@@ -324,9 +328,9 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   overflow: hidden;
   border-radius: 25px;
   transition:
-    background-color 160ms,
+    background-color var(--field-out) ease-out,
     border-radius var(--disclosure-time) var(--ease-out),
-    box-shadow 160ms;
+    box-shadow var(--field-in) ease-out;
 }
 .page-filter:hover {
   background: var(--hover);

@@ -1,5 +1,6 @@
 import { Icon, type IconName } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
+import { FieldClear } from '../../ui/Inputs'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
   ArrowRight,
@@ -647,22 +648,15 @@ export function SearchPanel({
               }
             }}
           />
-          <Reveal mode="inline">
-            {q && (
-              <button
-                type="button"
-                className="btn"
-                aria-label={cn('清除输入', 'Clear input')}
-                onClick={() => {
-                  edit('')
-                  setProblem('')
-                  input.current?.focus()
-                }}
-              >
-                <X size={17} />
-              </button>
-            )}
-          </Reveal>
+          <FieldClear
+            visible={!!q}
+            label={cn('清除输入', 'Clear input')}
+            size={17}
+            onClear={() => {
+              edit('')
+              setProblem('')
+            }}
+          />
           <button
             className="search-submit"
             aria-label={byId || deep ? cn('打开', 'Open') : cn('搜索', 'Search')}

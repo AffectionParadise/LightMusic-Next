@@ -4,6 +4,7 @@ import { viewId } from '../../../../core/browseMemory'
 import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
+import { FieldClear } from '../../ui/Inputs'
 import { ListFilter as ActionListFilter } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -30,7 +31,6 @@ import {
   Search,
   Video,
   FileText,
-  X,
   SkipForward
 } from 'lucide-react'
 import { acceptsJob, canMatchDownload, describeBytes, type JobAction } from '../../../../shared/download'
@@ -692,19 +692,14 @@ export function DownloadList({ s, en, send }: Props) {
               }
             }}
           />
-          <Reveal mode="inline">
-            {query && (
-              <button
-                aria-label={cn('清空搜索', 'Clear search')}
-                onClick={() => {
-                  search('')
-                  reset()
-                }}
-              >
-                <X />
-              </button>
-            )}
-          </Reveal>
+          <FieldClear
+            visible={!!query}
+            label={cn('清空搜索', 'Clear search')}
+            onClear={() => {
+              search('')
+              reset()
+            }}
+          />
         </div>
       </div>
       {menu && target && (

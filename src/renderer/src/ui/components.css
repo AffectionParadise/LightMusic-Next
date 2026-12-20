@@ -381,7 +381,6 @@
   width: 100%;
   height: 35px;
   padding: 0 32px 0 11px;
-  border-radius: 9px;
 }
 .clear-field.filter {
   padding-right: 34px;
@@ -393,55 +392,26 @@
 .style-tools .clear-field {
   flex: 1;
 }
-.clear-field button {
+.clear-field .field-clear {
   position: absolute;
   right: 4px;
-  width: 26px;
-  height: 26px;
-  opacity: 1;
-  color: var(--muted);
-  border-radius: 50%;
-  transition:
-    background-color 0.15s,
-    opacity 0.15s;
-}
-.clear-field button:hover {
-  background: var(--line);
-}
-.clear-field button:disabled {
-  opacity: 0;
-  pointer-events: none;
 }
 .clear-field .control-icon {
   width: 14px;
   height: 14px;
 }
-.dialog .lm-spinner,
-.dialog .pattern,
-.dialog .name,
-.filter {
+.dialog .lm-spinner {
   transition:
     box-shadow 160ms ease-out,
     background-color 160ms ease-out;
 }
-.lm-spinner input:focus,
-.dialog :is(.pattern, .name):focus {
+.lm-spinner input:focus {
   outline: none;
 }
-.lm-spinner:focus-within,
-.dialog :is(.pattern, .name):focus {
+.lm-spinner:focus-within {
   box-shadow:
     inset 0 0 0 1.5px var(--accent),
     0 0 0 2px var(--selected);
-}
-input,
-textarea {
-  caret-color: var(--accent);
-}
-input::selection,
-textarea::selection {
-  background: var(--accent);
-  color: var(--base);
 }
 .dialog :is(.pattern, .name)::placeholder {
   color: var(--muted);

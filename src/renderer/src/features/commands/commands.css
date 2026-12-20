@@ -53,8 +53,8 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
 }
 .command-search {
   flex: none;
-  padding: 12px 15px 12px 20px;
-  border-bottom: 1px solid var(--line);
+  margin: 9px 10px 4px;
+  padding: 3px 8px 3px 10px;
   color: var(--mark);
 }
 .command-palette .command-search input {

@@ -1,4 +1,4 @@
-import { Reveal } from '../../ui/Disclosure'
+import { FieldClear } from '../../ui/Inputs'
 import { imageAction } from '../../ui/ResourceTools'
 import { largeCover } from '../../../../shared/picture'
 import { rubyText } from '../lyrics/RubyText'
@@ -16,7 +16,7 @@ import {
   type RefObject
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronDown, Disc3, Play, ListMusic, Search, X } from 'lucide-react'
+import { ChevronDown, Disc3, Play, ListMusic, Search } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
 import { active, trackByline, type Track } from '../../../../shared/model'
 import { currentLine } from '../../../../core/lyrics'
@@ -481,19 +481,12 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
                   controls.current?.first(e.key === 'Enter')
                 }}
               />
-              <Reveal mode="inline">
-                {query && (
-                  <button
-                    aria-label={en ? 'Clear search' : '清空搜索'}
-                    onClick={() => {
-                      search('')
-                      input.current?.focus()
-                    }}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </Reveal>
+              <FieldClear
+                visible={!!query}
+                label={en ? 'Clear search' : '清空搜索'}
+                size={14}
+                onClear={() => search('')}
+              />
             </div>
             {t && (
               <button

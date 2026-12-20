@@ -263,20 +263,37 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  padding: 6px 10px;
+  padding: 7px 11px;
   gap: 3px;
-  border-radius: 11px;
-  border: 1px solid var(--line);
+  border-radius: var(--field-radius);
+  box-shadow: inset 0 0 0 1px var(--line);
   background: color-mix(in srgb, var(--base) 78%, transparent);
   cursor: text;
 }
 .date-inputs label[data-active='true'] {
-  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
   background: var(--date-fill);
   color: var(--ink);
 }
-.date-inputs label:focus-within {
-  box-shadow: 0 0 0 2px var(--date-band);
+.date-inputs label,
+.date-jump {
+  transition:
+    box-shadow var(--field-out) ease-out,
+    background-color var(--field-out) ease-out;
+}
+.date-inputs label:focus-within,
+.date-jump:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  transition-duration: var(--field-in);
+
+  @media (forced-colors: active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+.date-inputs label:has(input[aria-invalid='true']),
+.date-jump:has(input[aria-invalid='true']) {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
 }
 .date-inputs input {
   width: 100%;
@@ -345,12 +362,9 @@
   border-radius: 8px;
 }
 .date-jump {
-  border: 1px solid var(--ink);
+  border-radius: var(--field-radius);
   background-color: var(--date-fill);
-  padding-right: 0;
-}
-.date-jump:has(input[aria-invalid='true']) {
-  border-color: var(--danger);
+  padding: 1px 1px 1px 10px;
 }
 .date-jump input {
   width: 93px;

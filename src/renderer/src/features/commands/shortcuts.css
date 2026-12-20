@@ -118,10 +118,6 @@
   font-size: 0.89em;
   cursor: pointer;
 }
-.shortcut-field input.hotkey:focus {
-  box-shadow: 0 0 0 1.5px var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-}
 .shortcut-entry [role='alert'] {
   grid-column: 1/-1;
   font-size: 0.9em;

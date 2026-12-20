@@ -531,14 +531,11 @@
   color: var(--danger);
 }
 .studio .fx-taps {
-  border: 1px solid var(--edge);
   width: 100%;
-  padding: 10px;
+  padding: 11px;
   resize: vertical;
   min-height: 68px;
-  border-radius: 9px;
   line-height: 1.6;
-  background: var(--well);
   font:
     13px Consolas,
     monospace;
@@ -591,8 +588,6 @@
   margin: 0;
   width: 100%;
   padding: 9px 32px 9px 12px;
-  border-radius: 9px;
-  background: var(--well);
 }
 .fx-saved {
   padding: 6px 0;

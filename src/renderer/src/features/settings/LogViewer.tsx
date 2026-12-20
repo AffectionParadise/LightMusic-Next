@@ -1,6 +1,7 @@
 import { Icon } from '../../ui/Controls'
 import { useRef, useState, useMemo } from 'react'
 import { Segments } from '../../ui/Controls'
+import { FieldClear } from '../../ui/Inputs'
 import { Check, Copy, Search } from 'lucide-react'
 import { formatLine, type LogLine, type Level } from '../../../../shared/developer'
 
@@ -90,17 +91,16 @@ export function LogViewer({ lines, en, clear }: Props) {
             aria-label={cn('搜索运行日志', 'Search logs')}
             placeholder={cn('搜索日志或模块', 'Find text or module')}
           />
-          {filter && (
-            <button
-              aria-label={cn('清除筛选', 'Clear filter')}
-              onClick={() => {
-                search('')
-                reset()
-              }}
-            >
-              <Icon name="clearFilters" size={14} />
-            </button>
-          )}
+          <FieldClear
+            visible={!!filter}
+            label={cn('清除筛选', 'Clear filter')}
+            size={14}
+            icon="clearFilters"
+            onClear={() => {
+              search('')
+              reset()
+            }}
+          />
         </div>
         <Segments
           label={cn('日志级别', 'Log level')}

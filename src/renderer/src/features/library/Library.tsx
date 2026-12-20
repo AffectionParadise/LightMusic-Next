@@ -4,6 +4,7 @@ import { launchPage, listMemoryKey, viewId } from '../../../../core/browseMemory
 import { choice, recall, remember, useRecord, useText } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
+import { FieldClear } from '../../ui/Inputs'
 import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
@@ -1015,20 +1016,14 @@ export function Library({
                         find(e.target.value)
                       }}
                     />
-                    <Reveal mode="inline">
-                      {filter && (
-                        <Btn
-                          title={cn('清除输入', 'Clear input')}
-                          click={() => {
-                            find('')
-                            choose([])
-                            input.current?.focus()
-                          }}
-                        >
-                          <Icon name="close" />
-                        </Btn>
-                      )}
-                    </Reveal>
+                    <FieldClear
+                      visible={!!filter}
+                      label={cn('清除输入', 'Clear input')}
+                      onClear={() => {
+                        find('')
+                        choose([])
+                      }}
+                    />
                   </div>
                 )}
               </div>

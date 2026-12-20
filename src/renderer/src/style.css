@@ -1235,10 +1235,8 @@ footer {
   margin-left: auto;
 }
 .dialog .name {
-  background: var(--hover);
   width: 100%;
   padding: 12px;
-  border-radius: 9px;
   margin: 16px 0;
 }
 .dialog p {
@@ -1467,21 +1465,13 @@ footer {
     margin: 4px auto;
   }
 }
-.pattern {
-  width: 60%;
-  background: var(--hover);
-  padding: 6px 12px;
-  border-radius: 9px;
-}
 .mini .cover {
   flex-shrink: 0;
 }
 .param input,
 .pattern {
   width: 28%;
-  border-radius: 8px;
-  padding: 7px;
-  background: var(--hover);
+  padding: 7px 11px;
   color: inherit;
   min-width: 0;
 }
@@ -1544,8 +1534,6 @@ footer {
 }
 .hotkey {
   padding: 8px 12px;
-  background: var(--hover);
-  border-radius: 8px;
   width: 210px;
   text-align: center;
 }

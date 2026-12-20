@@ -424,6 +424,40 @@ export function TimeField({
   )
 }
 
+// Keep the slot mounted so the input width and caret do not jump on the first
+// keystroke. The sibling input also receives focus after keyboard activation.
+export function FieldClear({
+  visible,
+  label,
+  onClear,
+  size = 15,
+  icon = 'clearInput'
+}: {
+  visible: boolean
+  label: string
+  onClear: () => void
+  size?: number
+  icon?: 'clearInput' | 'clearFilters'
+}) {
+  return (
+    <button
+      type="button"
+      className="field-clear"
+      aria-label={label}
+      data-tip={label}
+      disabled={!visible}
+      aria-hidden={!visible}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.currentTarget.parentElement?.querySelector('input')?.focus({ preventScroll: true })
+        onClear()
+      }}
+    >
+      <Icon name={icon} size={size} />
+    </button>
+  )
+}
+
 export function ClearField({
   value,
   change,
@@ -436,7 +470,6 @@ export function ClearField({
   clearLabel: string
   searchIcon?: IconName
 }) {
-  const input = useRef<HTMLInputElement>(null)
   return (
     <span className={searchIcon ? 'clear-field filter' : 'clear-field'}>
       {searchIcon && <Icon name={searchIcon} />}
@@ -444,7 +477,6 @@ export function ClearField({
         {...props}
         type={searchIcon ? 'search' : 'text'}
         value={value}
-        ref={input}
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && value && !props.readOnly && !e.nativeEvent.isComposing) {
@@ -454,19 +486,12 @@ export function ClearField({
           } else props.onKeyDown?.(e)
         }}
       />
-      <button
-        type="button"
-        aria-label={clearLabel}
-        disabled={!value || props.disabled || props.readOnly}
-        data-tip={clearLabel}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          change('')
-          input.current?.focus()
-        }}
-      >
-        <Icon name="clearInput" />
-      </button>
+      <FieldClear
+        visible={!!value && !props.disabled && !props.readOnly}
+        label={clearLabel}
+        size={14}
+        onClear={() => change('')}
+      />
     </span>
   )
 }

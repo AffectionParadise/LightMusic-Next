@@ -109,9 +109,6 @@
   max-width: 242px;
   padding: 0 9px 0 11px;
   height: 31px;
-  transition:
-    background-color 0.18s,
-    box-shadow 0.18s;
 }
 .wall-search > svg {
   flex: none;

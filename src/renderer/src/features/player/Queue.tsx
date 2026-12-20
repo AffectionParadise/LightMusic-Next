@@ -58,6 +58,7 @@ import { queueMatcher, parseQueue } from '../commands/commandSyntax'
 import { Btn, type Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { ActionSwitch } from '../../ui/Disclosure'
+import { FieldClear } from '../../ui/Inputs'
 import { PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { askUser } from '../../ui/DecisionDialog'
 import { TrackCells, trackHeight } from '../tracks/TrackRow'
@@ -788,22 +789,19 @@ export function QueueBoard({
                     <ChevronDown />
                   </button>
                 )}
-                <button {...iconHint(cn('清除查找', 'Clear search'))} onClick={() => input('')}>
-                  <X />
-                </button>
               </>
             )}
+            <FieldClear visible={!!query} label={cn('清除查找', 'Clear search')} onClear={() => input('')} />
           </div>
-          {isSearching && (
-            <button
-              className="btn"
-              {...iconHint(cn('仅看匹配', 'Matches only'))}
-              aria-pressed={filter}
-              onClick={() => only(!filter)}
-            >
-              <Filter />
-            </button>
-          )}
+          <button
+            className="btn qb-matches"
+            {...iconHint(cn('仅看匹配', 'Matches only'))}
+            disabled={!isSearching}
+            aria-pressed={isSearching && filter}
+            onClick={() => only(!filter)}
+          >
+            <Filter />
+          </button>
         </div>
       )}
       {review && (

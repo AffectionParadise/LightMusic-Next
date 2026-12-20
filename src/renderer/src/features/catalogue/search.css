@@ -100,8 +100,8 @@
       margin-top: calc(var(--lookup-heading-height) + 14px);
       margin-inline-end: calc(100% - 100cqw + 2px);
       transition:
-        background 180ms,
-        box-shadow 180ms,
+        background-color var(--field-time) ease-out,
+        box-shadow var(--field-time) ease-out,
         height var(--disclosure-time) var(--ease-out),
         margin-bottom var(--disclosure-time) var(--ease-out),
         margin-inline-end var(--disclosure-fade) var(--ease-out) var(--lookup-delay),
@@ -812,17 +812,9 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     width: 15px;
     height: 15px;
   }
+  /* The submit button already shows the search glyph at this width. */
   .lookup-chrome .lookup-field > svg {
-    width: 20px;
-    transition:
-      width var(--disclosure-time) var(--ease-out),
-      margin-inline-end var(--disclosure-time) var(--ease-out),
-      opacity var(--disclosure-fade);
-  }
-  .lookup-chrome .lookup-field:has(input:not(:placeholder-shown)) > svg {
-    width: 0;
-    margin-inline-end: calc(-1 * var(--reveal-gap));
-    opacity: 0;
+    display: none;
   }
   .lookup-recent {
     padding: 12px;

@@ -24,21 +24,74 @@ async function checkRoundedField(frame, radius) {
   assert.deepEqual(actual.input, ['0px', 'none', 'none', 'rgba(0, 0, 0, 0)'])
 }
 
+// Exercise a full reversal, including a keyboard clear before the exit finishes.
+async function checkFieldMotion(w, frame) {
+  const input = frame.locator('input')
+  const clear = frame.locator('.field-clear')
+  const geometry = () => input.evaluate((el) => [el.offsetLeft, el.offsetWidth, el.offsetHeight])
+  const before = await geometry()
+  assert.ok(await clear.isDisabled())
+  await input.evaluate((el) => el.blur())
+  const settle = () => frame.evaluate(async (el) => {
+    await Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished))
+  })
+  await settle()
+  await frame.evaluate((el) => {
+    el.addEventListener('transitionrun', (event) => {
+      if (event.target === el && event.propertyName === 'box-shadow')
+        el.dataset[el.matches(':focus-within') ? 'focusIn' : 'focusOut'] = 'yes'
+      if (event.target.matches('.field-clear') && event.propertyName === 'opacity')
+        el.dataset[event.target.disabled ? 'clearOut' : 'clearIn'] = 'yes'
+    })
+  })
+  await input.fill('你')
+  await settle()
+  assert.deepEqual(await geometry(), before)
+  await input.press('Tab')
+  assert.ok(await clear.evaluate((el) => el === document.activeElement))
+  await clear.press('Enter')
+  assert.ok(await input.evaluate((el) => !el.value && el === document.activeElement))
+  assert.ok(await clear.isDisabled())
+  await settle()
+  assert.equal(await clear.isVisible(), false)
+  await input.fill('新的搜索')
+  await input.press('Escape')
+  await input.fill('再次输入')
+  await settle()
+  assert.deepEqual(await geometry(), before)
+  assert.ok(await clear.isVisible())
+  await clear.click()
+  assert.ok(await input.evaluate((el) => !el.value && el === document.activeElement))
+  await input.evaluate((el) => el.blur())
+  await settle()
+  if (!(await w.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches))) {
+    for (const phase of ['focusIn', 'focusOut', 'clearIn', 'clearOut'])
+      assert.equal(await frame.evaluate((el, key) => el.dataset[key], phase), 'yes', phase)
+  }
+}
+
 // Exercise the defaults without any feature CSS, then the actual catalogue
 // field. Only the catalogue response is a fixture. Chromium renders the UI.
 async function testFieldSurfaces({ app, w, set, shot }) {
   const missing = await w.locator('main').evaluate((root) => {
     const host = document.createElement('div')
-    host.innerHTML = `<input><input type="search"><input type="password"><input type="url">
-      <textarea></textarea><input type="radio"><progress value="0.5"></progress><meter value="0.5"></meter>`
+    host.innerHTML = `<input><input type="text"><input type="search"><input type="password"><input type="url">
+      <input type="tel"><input type="email"><textarea></textarea><input type="radio">
+      <progress value="0.5"></progress><meter value="0.5"></meter>`
     root.append(host)
     try {
       return Array.from(host.children).flatMap((field) => {
         const css = getComputedStyle(field)
         const text = field.matches('textarea, input:not([type=radio])')
-        if (text) field.focus()
+        if (text) {
+          field.focus()
+          for (const a of field.getAnimations()) a.finish()
+        }
+        const selected = getComputedStyle(field, '::selection')
         const styled = css.appearance === 'none' && parseFloat(css.borderRadius) > 0 &&
-          (!text || (css.backgroundColor !== 'rgba(0, 0, 0, 0)' && css.boxShadow !== 'none'))
+          (!text || (css.borderRadius === '11px' && css.outlineStyle === 'none' &&
+            css.backgroundColor !== 'rgba(0, 0, 0, 0)' && css.boxShadow.endsWith(' inset') &&
+            selected.backgroundColor !== 'rgba(0, 0, 0, 0)' && selected.color !== selected.backgroundColor))
         return styled ? [] : [field.outerHTML]
       })
     } finally {
@@ -284,6 +337,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await click('设置')
   const search = $('.pref-search')
   const query = search.locator('input')
+  await checkFieldMotion(w, search)
   await query.fill('你')
   await query.press('ControlOrMeta+a')
   await checkRoundedField(search, '11px')
@@ -361,6 +415,9 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await set({ theme: 'day', reduce: true, corners: 'small' })
   await w.waitForSelector('main.light.reduce.corners-small')
   await checkRoundedField(search, '4px')
+  await query.fill('abc')
+  assert.equal(await search.evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  await query.press('Escape')
   await shot('light')
   await number.click()
   assert.ok(
@@ -403,6 +460,19 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await w.waitForFunction(() => document.querySelectorAll('.eq .lm-slider')[4].value === '12')
   assert.equal(await gain.textContent(), '+12')
   await w.keyboard.press('Escape')
+  await $('aside .nav').filter({ hasText: '播放队列' }).click()
+  const queueSearch = $('.queue-board .filter input')
+  const matches = $('.queue-board .qb-matches')
+  await queueSearch.focus()
+  const origin = await queueSearch.evaluate((el) => el.offsetLeft)
+  assert.ok(await matches.isDisabled())
+  await queueSearch.fill('你')
+  assert.ok(await matches.isEnabled())
+  assert.equal(await queueSearch.evaluate((el) => el.offsetLeft), origin)
+  await $('.queue-board .field-clear').click()
+  assert.ok(await queueSearch.evaluate((el) => el === document.activeElement && !el.value))
+  assert.ok(await matches.isDisabled())
+  assert.equal(await queueSearch.evaluate((el) => el.offsetLeft), origin)
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((x) => x.webContents.getURL().endsWith('#main'))

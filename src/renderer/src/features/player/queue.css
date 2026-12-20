@@ -134,6 +134,12 @@
 .queue-board .filter input {
   padding-inline: 0;
 }
+.queue-board .qb-matches {
+  transition:
+    opacity var(--field-in) ease-out,
+    background-color var(--field-in) ease-out,
+    color var(--field-in) ease-out;
+}
 .queue-board .filter small {
   white-space: nowrap;
   font-size: 11px;
