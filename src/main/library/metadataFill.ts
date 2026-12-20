@@ -1,3 +1,4 @@
+import { trackChanged } from '../../core/queueTransfer'
 import { setTimeout as delay } from 'node:timers/promises'
 import { rankSources, knownArtist } from '../../core/match'
 import { picture } from '../../shared/picture'
@@ -159,6 +160,7 @@ export class MetadataFill {
           if (this.lib.data[t.id] === t && t.localMatch) {
             delete t.localMatch
             s.tracks[t.id] = publicInfo(t)
+            trackChanged(s, t.id)
             n++
           }
         this.invalidate()
@@ -211,6 +213,7 @@ export class MetadataFill {
             if (!Object.keys(next).length) continue
             t.localMatch = { ...t.localMatch, ...next }
             this.lib.s.tracks[t.id] = publicInfo(t)
+            trackChanged(this.lib.s, t.id)
             progress.updated++
             break
           }

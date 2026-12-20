@@ -1,3 +1,4 @@
+import { trackChanged } from '../../core/queueTransfer'
 import { libraryPage } from '../../core/libraryPage'
 import { ListeningLog } from '../../core/listening'
 import { mergeJavaDesigns } from '../../core/javaDesigns'
@@ -311,6 +312,7 @@ export class Library {
       }
       this.data[t.id] = t
       this.s.tracks[t.id] = publicInfo(t)
+      trackChanged(this.s, t.id)
     }
   }
   save = () => {

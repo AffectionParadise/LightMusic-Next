@@ -85,7 +85,8 @@ export class Order {
   started(key: string) {
     if (!key || this.p.at !== key) return
     this.pendingStart = undefined
-    this.patch({ heard: (this.p.heard ?? []).concat(key).slice(-2048) })
+    // Starting a decoder changes history, never the reserved next draw.
+    this.p = { ...this.p, heard: (this.p.heard ?? []).concat(key).slice(-2048) }
   }
   private previousPath() {
     const p = this.p

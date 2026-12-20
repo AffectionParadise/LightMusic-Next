@@ -56,6 +56,7 @@ function listen<T>(name: string, fn: (v: T) => void) {
 const queueReceiver = new QueueReceiver()
 const observers = new Set<(s:State)=>void>()
 listen<QueueUpdate>('state',update=>{
+  if (!observers.size) return
   const value=queueReceiver.receive(update)
   if(!value){ipcRenderer.send('queue-resync');return}
   for(const observer of observers)observer(value)
@@ -109,6 +110,8 @@ const bridge: Bridge = {
   cancelSources: (token) => ipcRenderer.send('cancel-sources', token),
   captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
+  requestState: () => ipcRenderer.send('queue-resync'),
+  onQueueUpdate: (cb) => listen<QueueUpdate>('state', cb),
   exportV4a: (options) => ipcRenderer.invoke('export-v4a', options),
   deviceEffects: (request) => ipcRenderer.invoke('device-effects', request),
   ddcLibrary: (request) => ipcRenderer.invoke('ddc-library', request),
@@ -123,6 +126,7 @@ const bridge: Bridge = {
   send: (cmd) => ipcRenderer.invoke('command', cmd),
   pcm: (token, rate, bytes) => ipcRenderer.send('pcm', token, rate, bytes),
   onState: (cb) => {
+    if (!observers.size) ipcRenderer.send('queue-resync')
     observers.add(cb)
     return ()=>{observers.delete(cb)}
   },

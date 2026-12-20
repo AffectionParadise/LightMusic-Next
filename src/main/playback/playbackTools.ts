@@ -1,3 +1,4 @@
+import { trackChanged } from '../../core/queueTransfer'
 import { SleepClock } from '../../core/sleepClock'
 import { ask } from '../decision'
 import { albumMembers } from '../../shared/albumAnalysis'
@@ -306,6 +307,7 @@ export class PlaybackTools {
     s.tracks[this.current.id].bpm = this.current.bpm ?? bpm
     s.tracks[this.current.id].musicalKey = this.current.musicalKey || musicalKey
     s.tracks[this.current.id].energy = lufs
+    trackChanged(s, this.current.id)
     this.current.playbackNotes = s.tools.notes
     this.refresh()
     return ''
@@ -493,6 +495,7 @@ export class PlaybackTools {
         delete n.measurement
         delete n.target
         delete s.tracks[t.id].energy
+        trackChanged(s, t.id)
         break
       case 'chapterLoop': {
         const chapter = tools.chapters.find((m) => m.time === v)

@@ -1,58 +1,193 @@
-import type { State } from '../shared/model'
+import type { State, Track } from '../shared/model'
 import type { Entry, QueueView } from './queue'
 
-// Each renderer has its own cursor. A hidden window can miss any number of
-// revisions, so deltas always refer to the last delivery to that window.
-type Delta = Omit<State, 'queue' | 'queueView'> & {
+// The library owns a mutable dictionary. Journal IDs only, never historical
+// track objects. A window that sleeps through a bulk import gets a new base.
+type Journal = { first: number; ids: string[] }
+const journals = new WeakMap<State['tracks'], Journal>()
+function journal(tracks: State['tracks']) {
+  let log = journals.get(tracks)
+  if (!log) {
+    log = { first: 0, ids: [] }
+    journals.set(tracks, log)
+  }
+  return log
+}
+export function trackChanged(s: Pick<State, 'tracks'>, id: string) {
+  const log = journals.get(s.tracks)
+  if (!log) return
+  if (log.ids.length === 4096) {
+    log.first += 2048
+    log.ids.splice(0, 2048)
+  }
+  log.ids.push(id)
+}
+
+export function publishTrack(s: Pick<State, 'tracks'>, track: Track) {
+  s.tracks[track.id] = track
+  trackChanged(s, track.id)
+}
+
+type Base = Pick<State, 'queue' | 'queueView' | 'tracks' | 'lists'>
+type Delta = Omit<State, keyof Base> & {
   queueBase: number
-  queueView?: QueueView
+  catalogBase: number
+  cursor: number
+  lists?: State['lists']
+  changes?: [string, Track | null][]
+  queueView?: Omit<QueueView, 'upcoming'>
+  upcoming?: Uint32Array
   indices?: Uint32Array
   inserted?: Entry[]
 }
 export type QueueUpdate = State | Delta
-type Base = Pick<State, 'queue' | 'queueView'>
+function sameLists(a: State['lists'], b: State['lists']) {
+  return (
+    a.length === b.length &&
+    a.every((list, i) => {
+      const other = b[i]
+      return (
+        list.id === other.id &&
+        list.title === other.title &&
+        list.kind === other.kind &&
+        list.ids.length === other.ids.length &&
+        list.ids.every((id, j) => id === other.ids[j])
+      )
+    })
+  )
+}
+
+// Each renderer has its own cursor. Update lists even if an editor changed
+// the ID array in place. Index by occurrence, not song ID, for repeated songs.
 export class QueueSender {
   private previous?: Base
+  private offsets?: Map<string, number>
+  private cursor = 0
+  private origin = 0
   send(s: State): QueueUpdate {
     const previous = this.previous
-    const { queue, queueView, ...rest } = s
-    this.previous = queue.length >= 512 && queueView ? { queue, queueView } : undefined
-    if (!this.previous || !previous?.queueView) return s
+    const { queue, queueView, tracks, lists, ...rest } = s
+    if (!queueView || (queue.length < 512 && !lists.some((l) => l.ids.length >= 512))) {
+      this.previous = this.offsets = undefined
+      return s
+    }
+    const log = journal(tracks)
+    const end = log.first + log.ids.length
+    const reset = () => {
+      this.origin = this.cursor = end
+      this.offsets = undefined
+      this.previous = { queue, queueView, tracks, lists: snapshot(lists) }
+      return s
+    }
+    if (!previous?.queueView || previous.tracks !== tracks || this.cursor < log.first) return reset()
     let indices: Uint32Array | undefined, inserted: Entry[] | undefined
     if (queue !== previous.queue) {
-      const known = new Map(previous.queue.map((e, i) => [e, i]))
+      this.offsets = undefined
+      const known = new Map<Entry, number>()
+      previous.queue.forEach((e, i) => known.set(e, i))
       inserted = []
       indices = new Uint32Array(queue.length)
       for (let i = 0; i < queue.length; i++) {
         const index = known.get(queue[i])
         indices[i] = index ?? previous.queue.length + inserted.push(queue[i]) - 1
-        if (inserted.length > queue.length / 2) return s
+        if (inserted.length > queue.length / 2) return reset()
       }
     }
-    return {
+    const delta: Delta = {
       ...rest,
       queueBase: previous.queueView.version,
+      catalogBase: this.cursor - this.origin,
+      cursor: end - this.origin,
       indices,
-      inserted,
-      queueView: queueView === previous.queueView ? undefined : queueView
+      inserted
     }
+    if (this.cursor !== end) {
+      const ids = new Set(log.ids.slice(this.cursor - log.first))
+      delta.changes = Array.from(ids, (id) => [id, tracks[id] ?? null])
+    }
+    if (!sameLists(lists, previous.lists)) delta.lists = lists
+    if (queueView !== previous.queueView) {
+      const { upcoming, ...fields } = queueView
+      delta.queueView = fields
+      if (upcoming !== previous.queueView.upcoming) {
+        const offsets = (this.offsets ??= new Map<string, number>())
+        if (!offsets.size) queue.forEach((e, i) => offsets.set(e.key, i))
+        const wire = new Uint32Array(upcoming.length)
+        for (let i = 0; i < upcoming.length; i++) {
+          const pos = offsets.get(upcoming[i])
+          if (pos === undefined) return reset()
+          wire[i] = pos
+        }
+        delta.upcoming = wire
+      }
+    }
+    this.cursor = end
+    this.previous = { queue, queueView, tracks, lists: delta.lists ? snapshot(lists) : previous.lists }
+    return delta
   }
 }
+function snapshot(lists: State['lists']) {
+  return lists.map((l) => ({ ...l, ids: l.ids.slice() }))
+}
+
 export class QueueReceiver {
   private previous?: Base
+  private cursor = 0
   receive(update: QueueUpdate): State | undefined {
     if ('queue' in update) {
-      this.previous = { queue: update.queue, queueView: update.queueView }
+      const { queue, queueView, tracks, lists } = update
+      this.previous = { queue, queueView, tracks, lists }
+      this.cursor = 0
       return update
     }
-    const { queueBase, indices, inserted, queueView, ...rest } = update
+    const {
+      queueBase,
+      catalogBase,
+      cursor,
+      indices,
+      inserted,
+      queueView,
+      upcoming,
+      changes,
+      lists,
+      ...rest
+    } = update
     const p = this.previous
-    if (!p || p.queueView?.version !== queueBase) return
-    const queue = indices
-      ? Array.from(indices, (i) => (i < p.queue.length ? p.queue[i] : inserted![i - p.queue.length]))
-      : p.queue
-    if (indices && queue.some((e) => !e)) return
-    this.previous = { queue, queueView: queueView ?? p.queueView }
+    if (!p?.queueView || p.queueView.version !== queueBase || catalogBase !== this.cursor) return
+    let queue = p.queue
+    if (indices) {
+      queue = new Array<Entry>(indices.length)
+      for (let i = 0; i < indices.length; i++) {
+        const pos = indices[i]
+        const e = pos < p.queue.length ? p.queue[pos] : inserted?.[pos - p.queue.length]
+        if (!e) return
+        queue[i] = e
+      }
+    }
+    let keys = p.queueView.upcoming
+    if (upcoming) {
+      keys = new Array<string>(upcoming.length)
+      for (let i = 0; i < upcoming.length; i++) {
+        const e = queue[upcoming[i]]
+        if (!e) return
+        keys[i] = e.key
+      }
+    }
+    let tracks = p.tracks
+    if (changes) {
+      tracks = { ...tracks }
+      for (const [id, track] of changes) {
+        if (track) tracks[id] = track
+        else delete tracks[id]
+      }
+    }
+    this.cursor = cursor
+    this.previous = {
+      queue,
+      queueView: queueView ? { ...queueView, upcoming: keys } : p.queueView,
+      tracks,
+      lists: lists ?? p.lists
+    }
     return { ...rest, ...this.previous }
   }
 }

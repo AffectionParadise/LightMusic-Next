@@ -1,3 +1,4 @@
+import { trackChanged } from '../../core/queueTransfer'
 import { lstat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import { fileIdentity, pathKey } from '../library/fileIdentity'
@@ -184,6 +185,7 @@ export async function removeDownloads(lib: Source, selected: Job[], forget: (rec
       if (!t.path || !affected.has(pathKey(t.path))) continue
       t.missing = true
       if (lib.s.tracks[t.id]) lib.s.tracks[t.id].missing = true
+      trackChanged(lib.s, t.id)
       missing.add(t.id)
     }
     const local = lib.s.lists.find((l) => l.id === 'local')

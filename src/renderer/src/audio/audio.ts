@@ -1,3 +1,4 @@
+import { playbackBridge } from './playbackBridge'
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
 import { pcmStartup } from './pcmStartup'
@@ -14,8 +15,10 @@ declare global {
     light: Bridge
   }
 }
-export const api = window.light
 export const role = location.hash.slice(1) || 'main'
+export const api = ['main', 'mini', 'desktop'].includes(role) && typeof window.light?.onQueueUpdate === 'function'
+  ? playbackBridge(window.light)
+  : window.light
 export let media = document.createElement('video')
 media.crossOrigin = 'anonymous'
 media.preload = 'auto'

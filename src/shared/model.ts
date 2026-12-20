@@ -675,6 +675,8 @@ export type Bridge = {
   cancelSources: (token: string) => void
   captions: (revision:number) => Promise<import('./playbackTools').SubtitleRow[][]>
   initial: () => Promise<State>
+  requestState: () => void
+  onQueueUpdate: (cb: (state: import('../core/queueTransfer').QueueUpdate) => void) => () => void
   exportV4a: (options: import('./v4aExport').V4aExport) => Promise<boolean>
   deviceEffects: (request: import('./deviceEffects').DeviceEffectsRequest) => Promise<boolean>
   ddcLibrary: (request: DdcRequest) => Promise<DdcReply>

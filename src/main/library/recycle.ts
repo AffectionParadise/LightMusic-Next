@@ -1,3 +1,4 @@
+import { trackChanged } from '../../core/queueTransfer'
 import { ask } from '../decision'
 import { planLyricRemoval } from '../downloads/lyricRemoval'
 import { shell } from 'electron'
@@ -82,6 +83,7 @@ export async function recycle(lib: Library, ids: string[]) {
       moved.add(pathKey(file))
       data[id].missing = true
       s.tracks[id].missing = true
+      trackChanged(s, id)
     } catch {
       /* Retain inaccessible items in their original lists. */
     }

@@ -89,7 +89,7 @@ import { audit } from './audit'
 import { sections, startPreferences } from '../core/behavior'
 import { playbackEnvironment } from './playback/playbackEnvironment'
 import { entries, chooseQueue } from '../core/queue'
-import { QueueSender } from '../core/queueTransfer'
+import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
 import { update } from './preferences/preferences'
@@ -284,7 +284,7 @@ const desktopSettings = new DesktopSettings({
   notify: () => {
     if (exiting) return
     const main = windows.get('main')
-    if (main && !main.isDestroyed()) main.webContents.send('state', s)
+    if (main && !main.isDestroyed()) main.webContents.send('state', stateFor(main))
     trayMenu?.refresh()
     if (s.windowing?.wallpaper === 'error') trayActions()
     lib.later()
@@ -449,6 +449,7 @@ async function restoreAudioMetadata() {
         delete t.cover
         delete t.coverChecked
         if (s.tracks[t.id]) delete s.tracks[t.id].cover
+        trackChanged(s, t.id)
       }
       broadcast('state', s)
     }
@@ -474,7 +475,7 @@ async function restoreAudioMetadata() {
       }
       if (found.coverChecked) t.coverChecked = true
       if (!t.cover && found.cover) t.cover = found.cover
-      if (s.tracks[t.id]) s.tracks[t.id] = publicInfo(t)
+      if (s.tracks[t.id]) publishTrack(s, publicInfo(t))
       changed = true
     }
     if (changed) refresh()
@@ -488,6 +489,7 @@ function restoreCovers() {
     if (!t.remote) continue
     registerCover(t)
     if (s.tracks[t.id]) s.tracks[t.id].cover = t.cover
+    trackChanged(s, t.id)
   }
 }
 function putSongs(tracks: import('../shared/model').Local[]) {
@@ -501,7 +503,6 @@ function putSongs(tracks: import('../shared/model').Local[]) {
 }
 const queueSenders = new WeakMap<BrowserWindow,QueueSender>()
 function stateFor(w:BrowserWindow) {
-  if(w.webContents.isLoadingMainFrame())return s
   let sender=queueSenders.get(w)
   if(!sender){sender=new QueueSender();queueSenders.set(w,sender)}
   return sender.send(s)
@@ -702,7 +703,6 @@ function show(role: Role) {
   })
   windows.set(role, w)
   w.webContents.on('did-start-loading',()=>queueSenders.delete(w))
-  w.webContents.on('did-finish-load',()=>queueSenders.delete(w))
   if (role === 'main') recorder.attach(w.webContents)
   if (main) {
     desktopSettings.attach(w)
@@ -736,7 +736,7 @@ function show(role: Role) {
   if (main) {
     const displayMaximized = (maximized: boolean) => {
       s.maximized = maximized
-      if (!exiting && !w.isDestroyed()) w.webContents.send('state', s)
+      if (!exiting && !w.isDestroyed()) w.webContents.send('state', stateFor(w))
     }
     w.on('maximize', () => displayMaximized(true))
     w.on('unmaximize', () => displayMaximized(false))
@@ -2726,7 +2726,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const items = [...new Set(list.ids)].map((id) => lib.data[id]).filter((t) => t?.path)
         if (!items.length) return en ? 'No local files to check' : '歌单中没有可检查的本地文件'
         const bad = await audit(items)
-        for (const t of items) if (lib.data[t.id] === t) s.tracks[t.id] = publicInfo(t)
+        for (const t of items) if (lib.data[t.id] === t) publishTrack(s, publicInfo(t))
         refresh()
         if (!bad.length) return en ? 'All files are accessible' : '所有本地文件均可访问'
         const canRelink=items.some(t=>t.missing&&t.fingerprint&&!t.remote)
@@ -2768,6 +2768,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           queueEdits.replaceId(replace)
           delete lib.data[from.id]
           delete s.tracks[from.id]
+          trackChanged(s, from.id)
           if(active(s)?.id===to.id)select(s.current,false,s.time)
           changed++
         }
@@ -3781,7 +3782,7 @@ else {
         const info = await localHlsInfo(t.path!).catch(() => undefined)
         if (!info || info.video || lib.data[t.id] !== t) return
         Object.assign(t, info)
-        s.tracks[t.id] = publicInfo(t)
+        publishTrack(s, publicInfo(t))
       }
       const initial = active(s)
       if (initial?.format === 'M3U8' && lib.data[initial.id]?.path) await inspect(lib.data[initial.id])
@@ -3794,7 +3795,7 @@ else {
       const legacyFiles = Object.values(lib.data).filter((t) => t.path && !t.filename)
       if (legacyFiles.length)
         void audit(legacyFiles).then(() => {
-          for (const t of legacyFiles) if (lib.data[t.id] === t) s.tracks[t.id] = publicInfo(t)
+          for (const t of legacyFiles) if (lib.data[t.id] === t) publishTrack(s, publicInfo(t))
           refresh()
         })
       startPreferences(s.prefs)
@@ -3875,6 +3876,7 @@ else {
             (!via || via === track.source)
           ) {
             track.lastQuality = s.tracks[id].lastQuality = label
+            trackChanged(s, id)
             lib.later()
           }
           broadcast('state', s)
