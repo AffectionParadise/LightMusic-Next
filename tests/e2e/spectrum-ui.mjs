@@ -86,7 +86,7 @@ export async function testSpectrum({ app, w, send, read, snap, click }) {
     spectrum: true,
     spectrumFps: 0
   })
-  await click('Now playing')
+  await w.getByRole('button', { name: /^(打开播放页|Now playing)$/ }).click()
   await bars.waitFor()
   await capture('player')
   const full = await measure(bars)
@@ -190,12 +190,43 @@ export async function testSpectrum({ app, w, send, read, snap, click }) {
   await set({ theme: 'day' })
   await selectMode(5)
   await capture('light')
+  // Sample before paint. A screenshot after the transition misses a cleared canvas.
+  const background = await w.locator('.spectrum .dialog > .ambient[data-art]').evaluateHandle((el) => {
+    const alpha = []
+    const observer = new ResizeObserver(() => {
+      alpha.push(el.getContext('2d').getImageData(el.width / 2, el.height / 2, 1, 1).data[3])
+    })
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      return alpha
+    }
+  })
+  for (const pref of ['spectrum', 'spectrumType']) {
+    const row = w.locator('.spectrum [data-pref="' + pref + '"]')
+    const info = row.locator('.setting-info')
+    const help = row.locator('.setting-description')
+    await info.scrollIntoViewIfNeeded()
+    const start = await info.boundingBox()
+    for (const expanded of [true, false]) {
+      if (expanded) await info.click()
+      else await info.press('Enter')
+      await help.evaluate((el) => Promise.allSettled(el.getAnimations().map((a) => a.finished)))
+      assert.equal(await info.getAttribute('aria-expanded'), String(expanded))
+      assert.equal(await help.isVisible(), expanded)
+      const end = await info.boundingBox()
+      assert.ok(Math.abs(end.y - start.y) <= 1 && Math.abs(end.x - start.x) <= 1, pref + ' help moved')
+    }
+  }
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((x) => x.webContents.getURL().endsWith('#main'))
       .setContentSize(740, 560)
   )
   await capture('small')
+  const alpha = await background.evaluate((finish) => finish())
+  await background.dispose()
+  assert.ok(alpha.length >= 2 && alpha.every((a) => a > 0), 'Spectrum backdrop during resize: ' + alpha)
   assert.ok(await w.locator('.spectrum .body').evaluate((el) => el.scrollWidth <= el.clientWidth))
   await w.keyboard.press('Escape')
   await app.evaluate(({ BrowserWindow }) =>

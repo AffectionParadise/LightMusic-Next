@@ -1,12 +1,16 @@
 .spectrum .dialog {
   width: min(812px, 94vw);
+  /* Keep the dialog centered without moving its controls as help expands. */
+  height: 620px;
   max-height: 91vh;
 }
 .spectrum .body {
+  scrollbar-gutter: stable;
   padding: 16px 2px 3px;
 }
 .spectrum-layout {
   display: grid;
+  align-items: start;
   grid-template-columns: 1.1fr 1fr;
   gap: clamp(18px, 3vw, 32px);
 }

@@ -604,7 +604,7 @@ try {
   } else if (process.argv.includes('--widgets')) {
     await testWidgets({ app, w, send, read, snap, click })
   } else {
-    await click('Now playing')
+    await w.getByRole('button', { name: /^(打开播放页|Now playing)$/ }).click()
     await w.waitForSelector('.line.now .word')
     const state = await read()
     await send({ type: 'settings', patch: { coverAccent: true } })

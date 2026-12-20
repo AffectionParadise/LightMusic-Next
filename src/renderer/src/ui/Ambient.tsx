@@ -129,17 +129,11 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       const scale = Math.min(devicePixelRatio, limit / Math.max(w, h))
       const width = Math.max(1, Math.round(w * scale)),
         height = Math.max(1, Math.round(h * scale))
-      if (raw && width === el.width && height === el.height) return
+      if (raw && width === raw.canvas.width && height === raw.canvas.height) return
       if (fade && el.dataset.art && !raw) {
         const old = surface(el.width, el.height)
         old.drawImage(el, 0, 0)
         previous = old.canvas
-      }
-      // Resizing clears the canvas, so keep the last frame until the new art is ready.
-      if (width !== el.width || height !== el.height) {
-        el.width = width
-        el.height = height
-        if (previous) g.drawImage(previous, 0, 0, width, height)
       }
       raw = surface(width, height)
       out = surface(width, height)
@@ -188,10 +182,14 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
         textureTime += (step * settings.strength) / 100
         phase.current = { time: elapsed, texture: textureTime }
       }
-      const { width: w, height: h } = el
+      const { width: w, height: h } = raw.canvas
       if (dirty || (animateTexture && step > 0)) {
         render(raw, art, settings, animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0)
         filters(raw, out, mask, settings, baseRGB, textRGB)
+        // Resizing clears the visible canvas. Commit its size and pixels in the
+        // same frame, even if several ResizeObserver notifications preceded it.
+        if (el.width !== w) el.width = w
+        if (el.height !== h) el.height = h
         dirty = false
         el.dataset.art = identity
       }
