@@ -46,7 +46,7 @@
 | 范围 | 对照与实测 |
 | --- | --- |
 | 网易云 | [接口排查与数据修复建议](reports/netease-api-audit.md) · [接入实测与限制](reports/netease-api-verification.md) · [歌单缺曲与分页](reports/netease-api-audit.md#歌单缺曲与分页) · [节目详情与时间文本](reports/netease-api-audit.md#节目详情与时间文本) |
-| QQ 音乐 | [接口排查与数据修复建议](reports/qq-api-audit.md) · [批量补全与身份校验](reports/qq-api-audit.md#批量补全与身份校验) · [搜索与节目](reports/qq-api-audit.md#搜索与节目) |
+| QQ 音乐 | [接入与逐项实测](reports/qq-api-audit.md#接入后逐项复测) · [接口排查](reports/qq-api-audit.md) · [批量补全与身份校验](reports/qq-api-audit.md#批量补全与身份校验) · [搜索与节目](reports/qq-api-audit.md#搜索与节目) |
 | 咪咕音乐 | [接口排查与数据修复建议](reports/migu-api-audit.md) · [曲目补全与封面](reports/migu-api-audit.md#曲目补全与封面) · [MV 搜索与详情](reports/migu-api-audit.md#mv-搜索与详情) |
 | 与 Java 版的关系 | [文档主题逐篇对照](parity/java-docs.md) · [迁移进度与逐项实测](parity/java-next-implementation.md) · [喜马拉雅与猫耳播放实测](parity/java-next-spoken.md) · [功能与界面迁移报告](parity/java-next-comparison.md) · [功能复核](parity/java-audit.md) · [设置明细](parity/settings-parity.md) · [早期迁移记录](parity/parity.md) |
 | 搜索、推荐和评论 | [全部音源相关度排序方案](planning/search-relevance.md) · [搜索界面与宽窄屏布局](planning/search-ui.md) · [九个入口复测](reports/search-recovery.md) · [搜索重构与逐源验证](reports/search-refactor.md) · [早期搜索实测](reports/search-check.md) · [搜索评估与整改建议](planning/search-redesign.md) · [动态标签](reports/recommendation-check.md) · [评论](parity/comments-parity.md) · [分站历史](architecture/sources.md) |
