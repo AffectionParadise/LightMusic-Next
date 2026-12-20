@@ -465,6 +465,7 @@ const files = [
   'docs/reports/data/java-media-samples.json',
   'docs/reports/data/search-reference-paced.json',
   'docs/reports/data/media-check.json',
+  'docs/reports/update-transfer.md',
   'docs/updating.md'
 ]
 if (process.platform === 'win32')

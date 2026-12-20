@@ -48,6 +48,8 @@ const alternate: Partial<Prefs> = {
   theme: 'day',
   style: 'sonnet',
   language: 'en',
+  updateChannel: 'preview',
+  updateReminder: 'preview:1.2.3:0',
   windowSize: '1200',
   uiFont: 'sourcehan',
   lyricFont: 'system',

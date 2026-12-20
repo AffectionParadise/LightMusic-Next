@@ -240,6 +240,14 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '保存当前排序会改写歌单顺序。去重和清空只修改歌单，保留磁盘上的音乐文件。',
     'Saving the current order updates the playlist. Removing duplicates and clearing the list leave music files on disk.'
   ],
+  updateChannel: [
+    '默认只接收稳定版。测试版也会检查已签名的预发布版本，可能存在不稳定功能。切回稳定版不会降级，等更高版本发布后再更新。',
+    'Stable is the default. Preview also checks signed prereleases, which may be unstable. Switching back never downgrades your installation.'
+  ],
+  updateReminder: [
+    '跳过和延后只影响该通道的这个版本。可在「关于」恢复提醒或直接检查更新。',
+    'Skipping or deferring only affects this version on its channel. Restore reminders or check manually in About.'
+  ],
   autoCheckUpdates: [
     '启动后从 GitHub 检查适用于当前系统和处理器的签名更新清单。有新版才提示，关闭后仍可从主菜单或「关于」手动检查。',
     'Check the signed GitHub feed for your system and processor at startup. You can still check manually from the main menu or About.'

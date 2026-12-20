@@ -21,6 +21,7 @@ import { validProxy } from '../../shared/keys'
 import { applyCommandKeys, migrateShortcutPrefs } from '../../shared/commandKeys'
 import { sourceManifest } from '../../shared/sources'
 import { defaults, type Prefs } from '../../shared/model'
+import { readReminder } from '../../shared/update'
 import catalog from '../../shared/catalog.json'
 // Only migrate a complete saved library. An ordinary live settings patch
 // (for example the master toggle by itself) must never change the tuning.
@@ -117,6 +118,8 @@ export function update(prefs: Prefs, data: unknown) {
     if (k === 'transition' && !['normal', 'gapless', 'crossfade'].includes(value)) continue
     if (k === 'barStyle' && !barStyles.includes(value)) continue
     if (k === 'appearanceMode' && !['theme', 'auto', 'light', 'dark'].includes(value)) continue
+    if (k === 'updateChannel' && value !== 'stable' && value !== 'preview') continue
+    if (k === 'updateReminder' && value !== '' && !readReminder(value)) continue
     if (k === 'localLyricsPriority' && !['local', 'online'].includes(value)) continue
     if (k === 'cachePolicy' && !['exit', 'trim', 'manual', 'overflow'].includes(value)) continue
     if (k === 'spectrumResponse' && !['smooth', 'balanced', 'fast'].includes(value)) continue

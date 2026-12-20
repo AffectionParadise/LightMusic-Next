@@ -190,6 +190,8 @@ export const defaults = {
   language: 'zh',
   autoCheckUpdates: true,
   autoDownloadUpdates: false,
+  updateChannel: 'stable' as import('./update').UpdateChannel,
+  updateReminder: '',
   showTabText: true,
   showSongPlays: true,
   annualTabEnabled: true,
@@ -432,6 +434,9 @@ export type State = {
     manual: boolean
     time: number
     percent?: number
+    transfer?: import('./update').UpdateTransfer
+    interrupted?: boolean
+    reminder?: boolean
   }
   wallpaperEnabled: boolean
   windowing?: Windowing
@@ -576,6 +581,7 @@ export type Command =
   | { type: 'searchWebsite'; source: 'HK' | 'YY'; term: string }
   | { type: 'aboutLink'; target: 'project' | 'issues' | 'java' | 'license' | 'notices' | 'guide' }
   | { type: 'updateLink'; url: string }
+  | { type: 'updateAction'; action: 'cancel' | 'clearCache' | 'history' | 'closeHistory' }
   | import('../core/lists').ListEdit
   | { type: 'files' | 'folder' | 'checkFiles'; list?: string }
   | { type: 'refreshTracks'; items: string[] }

@@ -1,4 +1,5 @@
 import { UpdateStatus } from '../../ui/UpdateStatus'
+import { UpdateOptions } from './UpdateOptions'
 import { useMotion } from '../../lib/useMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { helpTip } from './settingHelp'
@@ -566,7 +567,7 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
     </>
   )
 }
-export function About({ s, send, en }: Part) {
+export function About({ s, send, set, en }: Part) {
   const tr = (zh: string, english: string) => (en ? english : zh)
   const busy = s.updateFeedback?.kind === 'loading' || s.updateFeedback?.kind === 'prompt'
   const links = [
@@ -600,7 +601,8 @@ export function About({ s, send, en }: Part) {
           {tr('检查更新', 'Check for updates')}
         </button>
       </div>
-      <Reveal>{s.updateMessage && <UpdateStatus s={s} en={en} />}</Reveal>
+      <Reveal>{s.updateMessage && <UpdateStatus s={s} en={en} send={send} />}</Reveal>
+      <UpdateOptions s={s} send={send} set={set} en={en} busy={busy} />
       <p>
         {tr(
           'LightMusic 是一款桌面音乐播放器，延续 Java 版的本地曲库、多音源搜索和逐字歌词体验。',

@@ -1,6 +1,7 @@
 .update-status {
   --update-tone: var(--accent);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
@@ -32,6 +33,18 @@
   min-width: 0;
   flex: 1;
 }
+.update-status .update-details {
+  flex-basis: min(160px, 70%);
+}
+.update-speed {
+  display: block;
+  font-size: 0.9em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.toast[data-update] .toast-source {
+  white-space: nowrap;
+}
 .update-status time {
   display: block;
   margin-top: 2px;
@@ -39,7 +52,7 @@
   font-size: 0.9em;
   font-variant-numeric: tabular-nums;
 }
-.toast[data-update][data-kind='loading'] .toast-message {
+.toast[data-update][data-kind='loading'] .update-details {
   min-width: min(200px, 55vw);
 }
 .update-meter {

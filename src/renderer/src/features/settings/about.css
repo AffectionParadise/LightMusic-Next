@@ -15,6 +15,31 @@
     ),
     var(--hover);
 }
+.about-updates, .update-history {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.update-history {
+  --border: var(--line);
+  --tone: color-mix(in srgb, var(--accent) 70%, var(--fg));
+  --ink: var(--tone);
+  border-radius: 12px;
+}
+.update-history > button {
+  justify-self: start;
+}
+.update-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.update-tools > span {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--muted);
+}
 .about-heading {
   display: flex;
   align-items: center;

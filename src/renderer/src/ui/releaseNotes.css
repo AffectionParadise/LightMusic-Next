@@ -30,8 +30,7 @@ dialog.decision[data-release] {
 .decision[data-release] .decision-body[hidden] {
   display: none;
 }
-.decision .release-notes {
-  flex: auto;
+.release-notes {
   max-height: min(52dvh, 480px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -43,6 +42,9 @@ dialog.decision[data-release] {
   padding: 16px 18px;
   font-size: 0.95em;
   line-height: 1.72;
+}
+.decision .release-notes {
+  flex: auto;
 }
 .release-notes :is(h3, h4, h5, h6) {
   font-size: 1.04em;
@@ -130,6 +132,20 @@ dialog.decision[data-release] {
 }
 .decision[data-release] .decision-actions {
   flex-wrap: wrap;
+}
+.decision[data-release] .decision-actions button {
+  padding-inline: 12px;
+  min-width: 0;
+}
+.decision[data-release] .decision-actions button:nth-last-child(n+3) {
+  background: transparent;
+  color: var(--tone);
+}
+.decision[data-release] .decision-actions button:nth-last-child(n+3):hover {
+  background: var(--border);
+}
+.decision[data-release] .decision-actions [data-answer='cancel'] {
+  margin-left: auto;
 }
 @media (max-height: 540px) {
   .decision[data-release] .decision-body {

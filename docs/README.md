@@ -34,7 +34,7 @@
 
 ## 开发与维护
 
-- **环境和交付** · [开发、构建与复验](development.md) · [代码目录与依赖](project-layout.md) · [发布和更新](updating.md) · [逐条提交说明规范](updating.md#中文发布说明) · [资源出处与鸣谢](credits.md)
+- **环境和交付** · [开发、构建与复验](development.md) · [代码目录与依赖](project-layout.md) · [更新通道、提醒和续传](updating.md#更新通道和下载管理) · [更新与传输验证](reports/update-transfer.md) · [发布和更新](updating.md) · [逐条提交说明规范](updating.md#中文发布说明) · [资源出处与鸣谢](credits.md)
 - **程序结构** · [架构与调用路径](architecture/architecture.md) · [来源拆装](architecture/source-modules.md) · [播放管线与 Java 的差异](architecture/java-runtime.md)
 - **界面和渲染** · [控件、窗口和资源页](architecture/interaction.md) · [歌词实现说明](guides/apple-music-lyrics.md) · [可交互示例](guides/apple-music-lyrics.html) · [原生录屏对照](guides/lyrics-native.md) · [Lyricify 高亮与滚动](reports/lyricify-lyrics-motion.md)
 - **首次使用指南** · [操作说明](guides/widgets.md#首次使用指南) · [设计与实施清单](planning/quick-start.md) · [交互原型](planning/quick-start.html) · [逐项验收记录](reports/quick-start.md)

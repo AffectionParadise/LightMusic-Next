@@ -178,7 +178,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 | Network | Timeouts, read-ahead and proxy |
 | [Connections](docs/guides/connections.md) | OBS browser source, local lyric API, external stage, Navidrome, Jellyfin, Folia visual sync and Discord presence |
 | [Storage & backup](docs/guides/storage.md) | Inspect and clear individual caches, set limits and folders, transfer display preferences, back up playlists and roll back imports |
-| About | Project links and manual updates |
+| About | Project links, update channels, manual checks and release history |
 | Engine | Buffer history, negotiated output, codecs and events |
 | Developer | Filter runtime logs, monitor memory and CPU, check runtime and resource files, copy diagnostics or open DevTools and engine diagnostics |
 
@@ -213,7 +213,7 @@ An existing profile from an earlier Electron build may still be in its original 
 
 **Java migration.** Open **Settings → Storage & backup → Import & backup**. Choose a trusted Java folder, LMD or BAK. Select lists and favorites only to keep your playback session, or choose full import to replace the queue and history and restore compatible settings. JSON merges lists and favorites only. Review missing files before confirming. You can restore either of the two latest pre-import snapshots. Keep a separate backup of your media files. [Migration checks in Chinese](docs/parity/java-next-implementation.md) · [Remaining features and APIs (Chinese)](docs/reports/java-catalogue-gaps.md)
 
-**Updates.** Check manually in About. Startup checks are on by default. Background downloads are optional and installation needs confirmation. Clients expecting previous filenames need one manual upgrade. For a portable Windows installation, quit the app and back up `LightMusic Data`. Copy its contents into an empty `%APPDATA%\LightMusic-Next` before first launch. Keep the original until you verify your library.
+**Updates.** In **Settings → About**, check for updates, browse release history or opt into preview builds. Startup checks use the stable channel by default. You can skip a release, defer reminders for a day or resume a cancelled download. The updater reuses matching installer blocks when available. Background downloads are optional and installation needs confirmation. Clients expecting previous filenames need one manual upgrade. For a portable Windows installation, quit the app and back up `LightMusic Data`. Copy its contents into an empty `%APPDATA%\LightMusic-Next` before first launch. Keep the original until you verify your library.
 
 **Network choices.** Third-party resolvers, playback recovery and online lookup for missing lyrics are enabled by default. Download recovery across providers is initially off. External resolvers may receive a track ID or hash and requested quality. Online lyric matching can use song and artist names. LX scripts initialize during import and may make network requests. Only import trusted scripts and keep LX backups private.
 

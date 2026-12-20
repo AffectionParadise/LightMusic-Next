@@ -8,7 +8,7 @@ import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../core/mini'
 import { z } from 'zod'
-import { isReleaseLink } from '../shared/update'
+import { isReleaseLink, readReminder } from '../shared/update'
 import { queueActions } from '../core/queueEdits'
 import { motions, scenes, textures } from '../shared/appearance'
 export const guideImportSchema = z.union([
@@ -194,6 +194,10 @@ export const commandSchema = z.union([
     term: z.string().trim().min(1).max(200)
   }).strict(),
   z.strictObject({
+    type: z.literal('updateAction'),
+    action: z.enum(['cancel', 'clearCache', 'history', 'closeHistory'])
+  }),
+  z.strictObject({
     type: z.literal('updateLink'),
     url: z.string().max(512).refine(isReleaseLink)
   }),
@@ -305,6 +309,8 @@ export const commandSchema = z.union([
   z.object({
     type: z.literal('settings'),
     patch: z.object({
+      updateChannel: z.enum(['stable', 'preview']).optional(),
+      updateReminder: z.string().max(64).refine(value => !value || !!readReminder(value)).optional(),
       commandKeys: z.record(z.string().max(64), z.strictObject({
         key: z.string().max(48), global: z.boolean().optional()
       })).optional()

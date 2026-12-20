@@ -10,4 +10,23 @@ export function isReleaseLink(url: string) {
   )
 }
 
-export type ReleaseInfo = { version: string; notes: string; size: number }
+export type UpdateChannel = 'stable' | 'preview'
+export type ReleaseInfo = { version: string; notes: string; size: number; channel?: UpdateChannel }
+export type ReleaseEntry = { version: string; notes: string; date: string; preview: boolean }
+export type UpdateTransfer = {
+  mode: 'full' | 'resume' | 'delta' | 'fallback'
+  speed: number
+  received: number
+  total: number
+}
+
+export const day = 24 * 60 * 60 * 1000
+export function readReminder(value: unknown) {
+  if (typeof value !== 'string') return
+  const match = /^(stable|preview):(\d{1,6}\.\d{1,6}\.\d{1,6}):(0|[1-9]\d{12})$/.exec(value)
+  if (match) return { channel: match[1], version: match[2], until: Number(match[3]) }
+}
+export function suppressUpdate(value: string, channel: UpdateChannel, version: string, now = Date.now()) {
+  const item = readReminder(value)
+  return item?.channel === channel && item.version === version && (!item.until || item.until > now)
+}

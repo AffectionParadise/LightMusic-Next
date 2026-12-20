@@ -48,6 +48,7 @@ import { windowPresets } from '../../../../core/layout'
 import { SettingsPanel, FontPicker, settingsPages, type SettingsTab } from './SettingsPanel'
 import { useDialogFocus } from '../../ui/Popups'
 import { Icon, Segments, SegmentSetting } from '../../ui/Controls'
+import { UpdateChannelSetting } from './UpdateOptions'
 import { DesktopChoices, DesktopLyricPreview } from '../lyrics/DesktopLyrics'
 import { Slider, ClearField } from '../../ui/Inputs'
 import { Btn, type Shared } from '../../App'
@@ -1395,7 +1396,7 @@ export function Options({
                   {
                     title: cn('语言与更新', 'Language and updates'),
                     keywords:
-                      'language 语言 中文 英文 更新 自动检查 下载 关于 语言与更新 Language update download',
+                      'language 语言 中文 英文 更新 自动检查 下载 关于 语言与更新 更新通道 稳定版 测试版 Language update download channel preview',
                     body: (
                       <>
                         {segmented('language', '界面语言 / Language', [
@@ -1403,6 +1404,7 @@ export function Options({
                           ['en', 'English']
                         ])}
 
+                        <UpdateChannelSetting s={s} en={en} set={set} />
                         {check(
                           'autoCheckUpdates',
                           cn('启动后自动检查更新', 'Check for updates on startup')

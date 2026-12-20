@@ -32,7 +32,7 @@ import { useMotion } from './lib/useMotion'
 import { useInputModality, useScrollMotion } from './lib/Interactions'
 import { speedControl } from './features/settings/ToneControls'
 import { Choice, MenuButton, Hints, Layer, Submenu, useToastAnchor } from './ui/Popups'
-import { UpdateMeter } from './ui/UpdateStatus'
+import { UpdateAction, UpdateMeter } from './ui/UpdateStatus'
 import { Queue } from './features/player/Queue'
 import { MiniPlayer } from './features/mini/MiniPlayer'
 import { PlaybackBar } from './features/player/PlaybackBar'
@@ -1383,12 +1383,15 @@ export function App() {
               <span className="toast-icon" aria-hidden="true">
                 <ToastIcon toast={toast} />
               </span>
-              <span className="toast-message">
-                {toast.message}
+              <span className={toast.kind === 'loading' && toast.update ? 'update-details' : undefined}>
+                <span className="toast-message">{toast.message}</span>
                 {toast.kind === 'loading' && toast.update && (
-                  <UpdateMeter label={toast.message} percent={s.updateFeedback?.percent} />
+                  <UpdateMeter label={toast.message} feedback={s.updateFeedback} en={en} />
                 )}
               </span>
+              {'update' in toast && toast.update && (
+                <UpdateAction feedback={s.updateFeedback} en={en} send={send} toast />
+              )}
               {toast.kind === 'error' && toast.update && (
                 <button type="button" className="toast-source" onClick={() => send({ type: 'updates' })}>
                   {cn('重试', 'Retry')}

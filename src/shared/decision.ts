@@ -49,4 +49,6 @@ export type DecisionAnswer =
   | 'trashAllLyrics'
   | 'alternate'
   | 'skipDesigns'
+  | 'skipUpdate'
+  | 'remindUpdate'
 export type DecisionRequest = { token: string; decision?: Decision }

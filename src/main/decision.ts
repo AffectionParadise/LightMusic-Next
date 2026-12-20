@@ -42,6 +42,8 @@ export function answerDecision(token: unknown, answer: unknown) {
     answer !== 'cancel' &&
     !(answer === 'confirm' && item.decision.confirm) &&
     !(answer === 'skipDesigns' && item.decision.kind === 'backup' && item.decision.includeDesigns) &&
+    !((answer === 'skipUpdate' || answer === 'remindUpdate') && item.decision.release &&
+      (item.decision.kind === 'update' || item.decision.kind === 'install')) &&
     !(answer === 'alternate' && item.decision.alternate) &&
     !(answer === 'trash' && item.decision.files?.count) &&
     !(

@@ -26,7 +26,7 @@ import { Icon as ControlIcon } from './Controls'
 import './decision.css'
 import './releaseNotes.css'
 
-const ReleaseNotes = lazy(async () => {
+export const ReleaseNotes = lazy(async () => {
   try {
     return await import('./ReleaseNotes')
   } catch {
@@ -255,6 +255,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
             <div className="release-title">
               <span>
                 {kind === 'install' ? tr('可以安装', 'Ready to install') : tr('发现新版本', 'Update available')}
+                {release.channel === 'preview' && tr(' · 测试版', ' · Preview')}
                 {' · '}
                 {describeBytes(release.size)}
               </span>
@@ -387,6 +388,16 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           {offerInferred && lyricOption(true)}
         </div>
         <div className="decision-actions">
+          {release && (
+            <>
+              <button type="button" onClick={() => finish('skipUpdate')}>
+                {tr('跳过此版本', 'Skip this version')}
+              </button>
+              <button type="button" onClick={() => finish('remindUpdate')}>
+                {tr('明天提醒', 'Remind tomorrow')}
+              </button>
+            </>
+          )}
           <button ref={safe} type="button" data-answer="cancel" onClick={cancel}>
             {CancelIcon ? <CancelIcon size={15} aria-hidden="true" className="action-symbol" /> : <ControlIcon name="cancelEdit" size={15} cls="action-symbol" />}
             {spec.cancel || (confirm ? tr('取消', 'Cancel') : tr('知道了', 'OK'))}

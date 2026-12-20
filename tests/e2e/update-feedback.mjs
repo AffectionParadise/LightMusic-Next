@@ -25,7 +25,7 @@ let app, server
 const bytes = Buffer.alloc(65536, 42)
 const { privateKey, publicKey } = generateKeyPairSync('ed25519')
 const delivery = update.target()
-const manifest = (version, notes) => {
+const manifest = (version, notes, channel) => {
   const data = Buffer.from(
     JSON.stringify({
       appId: 'org.lightmusic.desktop.electron',
@@ -34,6 +34,7 @@ const manifest = (version, notes) => {
       kind: delivery.kind,
       file: delivery.file,
       version,
+      channel,
       size: bytes.length,
       sha256: createHash('sha256').update(bytes).digest('hex'),
       notes:
@@ -70,6 +71,8 @@ const manifest = (version, notes) => {
 }
 let checks = 0,
   downloads = 0,
+  resumed = 0,
+  preview,
   releaseCheck,
   releaseDownload,
   response,
@@ -82,9 +85,18 @@ async function localFeed(path) {
       const reply = () => (response ? res.end(response) : res.writeHead(503).end())
       if (hold) releaseCheck = reply
       else reply()
+    } else if (req.url === '/' + delivery.feed.replace('latest-', 'preview-')) {
+      if (preview) res.end(preview)
+      else res.writeHead(404).end()
     } else if (req.url === '/' + delivery.file) {
       downloads++
-      res.write(bytes.subarray(0, bytes.length / 2))
+      if (req.headers.range) {
+        assert.equal(req.headers.range, 'bytes=32768-65535')
+        resumed++
+        res.writeHead(206, { 'Content-Range': 'bytes 32768-65535/65536' })
+        return res.end(bytes.subarray(32768))
+      }
+      setTimeout(() => res.write(bytes.subarray(0, bytes.length / 2)), 350)
       releaseDownload = () =>
         res.end(badFile ? Buffer.alloc(bytes.length / 2) : bytes.subarray(bytes.length / 2))
     } else res.writeHead(404).end()
@@ -146,7 +158,11 @@ try {
     assert.equal(await item.getAttribute('data-kind'), kind)
     assert.equal(await item.getAttribute('role'), 'status')
     assert.equal(await item.locator('.toast-message').innerText(), (await read()).updateMessage)
-    assert.equal(await item.getByRole('button').count(), kind === 'error' ? 1 : 0)
+    const feedback = (await read()).updateFeedback
+    assert.equal(
+      await item.getByRole('button').count(),
+      kind === 'error' || feedback.interrupted || feedback.reminder || feedback.percent != null ? 1 : 0
+    )
     assert.ok(
       await item.evaluate((el) => {
         const r = el.getBoundingClientRect()
@@ -187,6 +203,35 @@ try {
     await button('检查更新').click()
     await inAbout.filter({ hasText: '仅支持正式分发版本更新' }).waitFor()
     await w.locator('.update-status[data-kind=info] time[datetime]').waitFor()
+    await app.evaluate(() => {
+      const real = globalThis.fetch
+      let count = 0
+      globalThis.fetch = async (url, options) => {
+        if (
+          !String(url).startsWith(
+            'https://api.github.com/repos/AffectionParadise/LightMusic-Next/releases?'
+          )
+        )
+          return real(url, options)
+        if (++count === 1) return new Response('', { status: 503 })
+        if (count === 2) return Response.json([])
+        return Response.json([
+          { tag_name: 'v2.0.0', body: '## 预览日志', prerelease: true },
+          { tag_name: 'v1.0.0', body: '## 历史日志\n- **曲库**' }
+        ])
+      }
+    })
+    await button('历史版本与更新日志').click()
+    const history = w.locator('.update-history')
+    await history.getByText('无法读取历史版本，请检查网络。').waitFor()
+    await button('重试', history).click()
+    await history.getByText('暂无历史版本').waitFor()
+    await button('重试', history).click()
+    await history.getByRole('heading', { name: '预览日志' }).waitFor()
+    await history.locator('select').selectOption('1')
+    await history.locator('strong').filter({ hasText: '曲库' }).waitFor()
+    await button('收起更新日志').click()
+    await history.waitFor({ state: 'detached' })
     assert.equal(await toast.count(), 0)
     await w.keyboard.press('Escape')
     await w.locator('.about-music').waitFor({ state: 'detached' })
@@ -264,6 +309,37 @@ try {
     await w.keyboard.press('Escape')
     await notice('info', '暂缓下载')
     assert.equal(downloads, 0)
+    await about()
+    await w.locator('.about-updates [data-value=preview]').click()
+    await button('检查更新').click()
+    await button('稍后', prompt).click()
+    await inAbout.filter({ hasText: '暂缓下载' }).waitFor()
+    const candidate = '9.0.0'
+    preview = manifest(candidate, '## 测试版变更', 'preview')
+    await button('检查更新').click()
+    await prompt.getByRole('heading', { name: '测试版变更' }).waitFor()
+    await button('跳过此版本', prompt).click()
+    await inAbout.filter({ hasText: '已跳过此版本' }).waitFor()
+    assert.equal((await read()).prefs.updateReminder, 'preview:' + candidate + ':0')
+    await button('检查更新').click()
+    await button('明天提醒', prompt).click()
+    await inAbout.filter({ hasText: '24 小时' }).waitFor()
+    assert.ok(Number((await read()).prefs.updateReminder.split(':').at(-1)) > Date.now())
+    await button('恢复提醒').click()
+    await button('恢复提醒').waitFor({ state: 'hidden' })
+    assert.equal((await read()).prefs.updateReminder, '')
+    await w.locator('.about-updates [data-value=stable]').click()
+    await w.keyboard.press('Escape')
+    await w.locator('.about-music').waitFor({ state: 'detached' })
+    console.log('PASS preview selection, missing channel fallback, skip, manual override and deferral')
+    const beforeReminder = checks
+    await settings({ autoCheckUpdates: false, updateReminder: 'stable:' + next + ':' + (Date.now() + 600) })
+    await notice('info', '更新提醒')
+    assert.equal(checks, beforeReminder)
+    assert.equal((await read()).prefs.updateReminder, '')
+    await button('检查更新', toast).click()
+    await button('稍后', prompt).click()
+    await notice('info', '暂缓下载')
     await settings({ language: 'en', appearanceMode: 'light' })
     response = manifest(next, '')
     await check(true)
@@ -286,16 +362,22 @@ try {
     await check()
     await button('下载更新', prompt).click()
     await notice('loading', '50%')
-    releaseDownload()
+    assert.match(await toast.locator('.update-speed').innerText(), /\/s.*约剩/)
+    await button('取消下载', toast).click()
+    await notice('info', '已取消下载')
+    assert.equal(existsSync(record), false)
+    await button('继续下载', toast).click()
+    await button('下载更新', prompt).click()
     await button('稍后安装', prompt).waitFor()
+    assert.equal(resumed, 1)
     assert.match(await prompt.innerText(), /更新包已通过校验/)
     await notes.locator('blockquote').waitFor()
     await button('稍后安装', prompt).click()
     await notice('success', '再次检查更新可继续安装')
-    assert.equal(downloads, 2)
+    assert.equal(downloads, 3)
     await check()
     await button('重启并安装', prompt).waitFor()
-    assert.equal(downloads, 2)
+    assert.equal(downloads, 3)
     // Force a verification failure before extraction. Never run a downloaded executable.
     const { name } = JSON.parse(readFileSync(record, 'utf8'))
     assert.match(name, /^\.lightmusic-[a-zA-Z0-9]{6}$/)
@@ -331,6 +413,10 @@ try {
     response = JSON.stringify(bad)
     await about()
     const aboutButton = button('检查更新')
+    await button('清理更新缓存').click()
+    await inAbout.filter({ hasText: '更新缓存已清理' }).waitFor()
+    assert.equal(existsSync(join(profile, 'update-cache', 'base.bin')), false)
+    assert.equal(existsSync(record), true)
     hold = true
     await Promise.all([once(server, 'request', { signal: AbortSignal.timeout(9000) }), aboutButton.click()])
     await inAbout.filter({ hasText: '正在检查更新' }).waitFor()

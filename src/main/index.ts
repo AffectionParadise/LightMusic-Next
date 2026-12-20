@@ -47,8 +47,9 @@ import { join, dirname, extname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import { z } from 'zod'
-import { acknowledge, checkUpdate, type UpdateProgress } from './updater'
-import { projectUrl } from '../shared/update'
+import { acknowledge, checkUpdate, cancelUpdate, clearUpdateCache, type UpdateProgress } from './updater'
+import { projectUrl, readReminder } from '../shared/update'
+import { updateHistory, closeUpdateHistory } from './updateHistory'
 import { DeveloperRecorder } from './diagnostics/recordings'
 import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
@@ -610,11 +611,57 @@ function syncBackgroundKeys(){
     broadcast('state',s)
   }
 }
-const reportUpdate: UpdateProgress = (message, kind, manual, percent) => {
+const reportUpdate: UpdateProgress = (message, kind, manual, detail) => {
   s.updateMessage = message
-  s.updateFeedback = { id: (s.updateFeedback?.id ?? 0) + 1, kind, manual, time: Date.now(), percent }
+  s.updateFeedback = { id: (s.updateFeedback?.id ?? 0) + 1, kind, manual, time: Date.now(), ...detail }
   // Download progress is transient. It must not schedule library writes or resync audio.
   if (!exiting) broadcast('state', s)
+}
+let startupUpdateTimer: NodeJS.Timeout | undefined
+let reminderTimer: NodeJS.Timeout | undefined
+function scheduleUpdateReminder() {
+  clearTimeout(reminderTimer)
+  const reminder = readReminder(s.prefs.updateReminder)
+  if (!reminder?.until || !app.isPackaged) return
+  const { until, version } = reminder
+  const delay = Math.max(0, until - Date.now())
+  reminderTimer = setTimeout(() => {
+    if (exiting) return
+    if (Date.now() < until) return scheduleUpdateReminder()
+    const main = windows.get('main')
+    if (!main || main.isDestroyed()) return
+    if (!main.isVisible() || main.isMinimized() ||
+      s.updateFeedback?.kind === 'loading' || s.updateFeedback?.kind === 'prompt') {
+      reminderTimer = setTimeout(scheduleUpdateReminder, 30000)
+      reminderTimer.unref()
+      return
+    }
+    s.prefs.updateReminder = ''
+    lib.later()
+    if (s.prefs.autoCheckUpdates && !process.env.LIGHTMUSIC_PROFILE) void runUpdate(main, true)
+    else reportUpdate(
+      (s.prefs.language === 'en' ? 'Update reminder · LightMusic ' : '更新提醒 · LightMusic ') + version,
+      'info', true, { reminder: true }
+    )
+  }, Math.min(delay, 2147483647))
+  reminderTimer.unref()
+}
+function runUpdate(main: BrowserWindow, automatic = false) {
+  // An earlier manual check or a due reminder already covers the startup check.
+  clearTimeout(startupUpdateTimer)
+  return checkUpdate(
+    main, root, profile, s.prefs.language === 'en', reportUpdate,
+    {
+      channel: s.prefs.updateChannel,
+      get reminder() { return s.prefs.updateReminder },
+      remember(value) {
+        s.prefs.updateReminder = value
+        lib.later()
+        scheduleUpdateReminder()
+      }
+    },
+    automatic ? { download: s.prefs.autoDownloadUpdates } : undefined
+  )
 }
 function refresh() {
   syncBackgroundKeys()
@@ -2347,6 +2394,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const previousSize = s.prefs.windowSize
         const diskCache = s.prefs.diskCache
         update(s.prefs, c.patch)
+        if ('updateReminder' in c.patch || 'autoCheckUpdates' in c.patch || 'updateChannel' in c.patch)
+          scheduleUpdateReminder()
         if ('rememberSort' in c.patch && !s.prefs.rememberSort) {
           s.prefs.sort = ''
           s.prefs.desc = false
@@ -2947,8 +2996,14 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           return podcastFailure(c.action, err, en)
         }
       }
+      case 'updateAction':
+        if (c.action === 'history') return updateHistory()
+        if (c.action === 'closeHistory') closeUpdateHistory()
+        if (c.action === 'cancel') cancelUpdate()
+        if (c.action === 'clearCache') await clearUpdateCache(root, profile, s.prefs.language === 'en', reportUpdate)
+        return ''
       case 'updates':
-        await checkUpdate(main, root, profile, s.prefs.language === 'en', reportUpdate)
+        await runUpdate(main)
         return ''
       case 'picture': {
         if (c.name) {
@@ -4066,6 +4121,10 @@ else {
     tools.close()
     sink.stop()
     exiting = true
+    clearTimeout(startupUpdateTimer)
+    clearTimeout(reminderTimer)
+    closeUpdateHistory()
+    cancelUpdate()
     island?.close()
     switching?.finish(s.mini)
     trayMenu?.dispose()
@@ -4301,18 +4360,14 @@ else {
       trayActions()
       if (s.desktop) show('desktop')
       if (s.mini) show('mini')
+      scheduleUpdateReminder()
       if (app.isPackaged && !process.env.LIGHTMUSIC_PROFILE && s.prefs.autoCheckUpdates) {
-        setTimeout(() => {
+        startupUpdateTimer = setTimeout(() => {
           const main = windows.get('main')
           if (exiting || !main || main.isDestroyed() || !s.prefs.autoCheckUpdates) return
-          void checkUpdate(
-            main,
-            root,
-            profile,
-            s.prefs.language === 'en',
-            reportUpdate,
-            { download: s.prefs.autoDownloadUpdates }
-          )
+          const due = readReminder(s.prefs.updateReminder)?.until
+          if (due && due <= Date.now()) return
+          void runUpdate(main, true)
         }, 12000).unref()
       }
     })
