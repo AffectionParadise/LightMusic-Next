@@ -70,7 +70,10 @@ export async function improveDownload(
   // An explicit alternate job may already have a list of peers from its own lookup.
   if (needsUpgrade()) {
     refresh()
-    const search = AbortSignal.any([signal, AbortSignal.timeout(4500)])
+    // An empty compound search must leave time for the title-only lookup.
+    // Share one budget with the tier probes rather than waiting on each
+    // provider for another full round.
+    const search = AbortSignal.any([signal, AbortSignal.timeout(8500)])
     // A provider reporting milliseconds can rank behind multiple whole-second ties.
     // Budget lookup time, never discard an exact recording by its list position.
     const deadline = Date.now() + 8500

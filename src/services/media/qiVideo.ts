@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import { resolveMedia, NotAvailable } from './mediaSources'
 import { responseBytes } from './remote'
 import type { Local } from '../../shared/model'
@@ -76,7 +76,24 @@ export async function qiParts(t: Local, url: URL, signal: AbortSignal) {
     for (let i = 188; i < b.length; i += 188) if (b[i] !== 0x47) throw Error('incomplete')
     return b
   })
-  return { duration, parts }
+  // Bind offline checkpoints to the ordered, validated playlist, including
+  // segment names and times. Never persist the signed manifest itself.
+  // xcode rotates on every request. Ignore only this transport token in
+  // the comparison, retaining every path, order, timing and other query.
+  // Fetch each remaining segment with the new, unmodified provider URL.
+  const stable = raw
+    .toString('utf8')
+    .split(/\r?\n/)
+    .map((line) => {
+      if (!line.trim().startsWith('https://')) return line.trim()
+      const url = new URL(line.trim())
+      url.searchParams.delete('xcode')
+      return url.href
+    })
+  const fingerprint = createHash('sha256')
+    .update(JSON.stringify([t.id, stable]))
+    .digest('hex')
+  return { duration, parts, fingerprint }
 }
 export function qiManifest(id: string, raw: string) {
   const { safe, pending } = parseManifest(id, raw)

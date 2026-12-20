@@ -1,11 +1,11 @@
 import { app } from 'electron'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { constants, createWriteStream } from 'node:fs'
+import { constants } from 'node:fs'
 import { copyFile, mkdtemp, rm, stat, open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { pipeline } from 'node:stream/promises'
+import type { TransferCheckpoint } from './transferCheckpoint'
 import { mediaRuntime } from '../playback/mediaRuntime'
 import type { Job, Local } from '../../shared/model'
 import { resolveMedia, allowed } from '../../services/media/mediaSources'
@@ -117,24 +117,38 @@ export async function saveQiMovie(
   owned: () => void,
   refresh: () => void,
   timeout: number,
-  throttle?: (bytes: number, signal: AbortSignal) => Promise<void>
+  throttle?: (bytes: number, signal: AbortSignal) => Promise<void>,
+  checkpoint?: TransferCheckpoint
 ) {
   job.bytes = job.total = 0
   job.actualSource = 'QI'
   const bounded = () => AbortSignal.any([control, AbortSignal.timeout(timeout * 1000)])
   const url = new URL(await resolveMedia(track, bounded(), quality, 'download'))
   if (url.pathname.endsWith('.mp4')) return false
-  const { duration, parts } = await qiParts(track, url, bounded())
+  const { duration, parts, fingerprint } = await qiParts(track, url, bounded())
+  const identity = quality + '-' + fingerprint
   const dir = await mkdtemp(join(tmpdir(), 'LightMusic-mv-'))
   try {
+    const stream = join(dir, 'stream.ts')
+    let index = (await checkpoint?.nextSegment(identity, parts.length)) ?? 0
+    if (index && checkpoint) {
+      job.bytes = job.resumedBytes = await checkpoint.restore(stream, () => {})
+      delete job.restartReason
+    } else if (job.checkpointBytes) job.restartReason = 'invalid'
+    delete job.checkpointBytes
     let last = Date.now(),
-      previous = 0
-    async function* chunks() {
-      for (const part of parts) {
+      previous = job.bytes
+    const file = await open(stream, index ? 'a' : 'wx')
+    try {
+      for (; index < parts.length; index++) {
         control.throwIfAborted()
-        const bytes = await part(bounded())
+        const bytes = await parts[index](bounded())
         job.phase = 'transfer'
         await throttle?.(bytes.length, control)
+        control.throwIfAborted()
+        // Only count fully written, validated MPEG-TS segments. A partial
+        // final write must never be included in the resumable prefix.
+        await file.writeFile(bytes)
         job.bytes += bytes.length
         const now = Date.now()
         if (now - last >= 400) {
@@ -143,12 +157,17 @@ export async function saveQiMovie(
           last = now
           refresh()
         }
-        yield bytes
+      }
+    } finally {
+      await file.close()
+      if (checkpoint && index && index < parts.length) {
+        job.checkpointBytes = await checkpoint
+          .saveSegments(stream, identity, parts.length, index, job.bytes)
+          .catch(() => undefined)
+        if (job.checkpointBytes) delete job.restartReason
+        else job.restartReason = 'save'
       }
     }
-    await pipeline(chunks(), createWriteStream(join(dir, 'stream.ts'), { flags: 'wx' }), {
-      signal: control
-    })
     delete job.speed
     refresh()
     const root = app.isPackaged

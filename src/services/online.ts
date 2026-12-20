@@ -217,6 +217,10 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
   const targets = [...songChannels, 'ME'].filter((k) => k !== t.source && sourceManifest(k))
   const tried = new Set<string>()
   const keywords = [t.title + ' ' + t.artist, mode === 'upgrade' ? '' : alternateKeywords(t)]
+  // Some catalogues return nothing for "title artist" despite having an
+  // exact match indexed under the title. Only reach this extra page after
+  // the first candidates fail. Keep the same artist and version checks.
+  if (mode === 'download' && t.duration > 0 && t.title.trim().length >= 2) keywords.push(t.title)
   for (const query of new Set(keywords)) {
     if (!query.trim()) continue
     signal.throwIfAborted()
@@ -429,13 +433,16 @@ export async function stream(
   quality: MediaQuality = 128000,
   purpose: Purpose = 'play',
   reuse = false,
-  javaResolvers = false
+  javaResolvers = false,
+  ifRange?: string
 ) {
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
   if (!adapter) throw new NotAvailable()
   checkCatalogue(t, purpose)
   const remember = reuse && purpose === 'play'
+  const open = (link: Link, probe = signal) =>
+    openMedia(t, range, probe, link, purpose === 'download', ifRange)
   const fileId = purpose === 'download' && javaResolvers ? netEaseFileId(t) : undefined
   const cached = recent.get(t)?.get(quality)
   const embedded = t.source === 'HF' || t.source === 'GG'
@@ -454,7 +461,7 @@ export async function stream(
     (remember || sameFile || (fileId && cached.link.netEaseFileId === fileId && !cached.link.via))
   ) {
     try {
-      return await openMedia(t, range, signal, cached.link, purpose === 'download')
+      return await open(cached.link)
     } catch (e) {
       signal.throwIfAborted()
       if (recent.get(t)?.get(quality) === cached) recent.get(t)?.delete(quality)
@@ -498,7 +505,7 @@ export async function stream(
       }
     }
     if (via) link.via = via
-    return { link, response: await openMedia(t, range, probe, link, purpose === 'download') }
+    return { link, response: await open(link, probe) }
   }
   function accept({ link, response }: { link: Link; response: Response }) {
     if (remember) {
@@ -513,7 +520,7 @@ export async function stream(
     for await (const url of javaLinks(track, quality, purpose, signal, report, javaBudget)) {
       const link: Link = { url, format: '', via, netEaseFileId: report.netEaseFileId }
       try {
-        const response = await openMedia(t, range, signal, link, purpose === 'download')
+        const response = await open(link)
         const initial = { link, response }
         return accept(
           track.video || (range && !/^bytes=0-/.test(range))
@@ -553,7 +560,7 @@ export async function stream(
       )) {
         const link: Link = { url, format: '', via, musicdl: true }
         try {
-          const response = await openMedia(t, range, signal, link, purpose === 'download')
+          const response = await open(link)
           return accept({ link, response })
         } catch (failure) {
           signal.throwIfAborted()
@@ -583,7 +590,8 @@ async function openMedia(
   range: string | null,
   signal: AbortSignal,
   link: Link,
-  download = false
+  download = false,
+  ifRange?: string
 ) {
   if (link.playlist) return audioFile(link.playlist, range, signal, download)
   const urls = [link.url, ...(link.backups || [])]
@@ -596,7 +604,8 @@ async function openMedia(
         range,
         signal,
         { ...link, url },
-        download
+        download,
+        ifRange
       )
       const delivered = t.video
         ? response
@@ -634,7 +643,8 @@ async function fetchMedia(
   range: string | null,
   signal: AbortSignal,
   { url, format, musicdl, netEaseFileId, recording }: Link,
-  download = false
+  download = false,
+  ifRange?: string
 ) {
   for (let i = 0; i < 4; i++) {
     const u = new URL(url)
@@ -642,6 +652,7 @@ async function fetchMedia(
     if (!direct && !mediaHost(provider, u)) break
     if (musicdl && !musicdlMedia(provider, u)) throw new NotAvailable()
     const headers: Record<string, string> = range ? { Range: range } : {}
+    if (download && range && ifRange) headers['If-Range'] = ifRange
     // Migu can return a capped response to a plain GET even though it
     // advertises the whole object to the player. Start at byte zero explicitly.
     if (download && provider === 'MG' && recording && !range) headers.Range = 'bytes=0-'

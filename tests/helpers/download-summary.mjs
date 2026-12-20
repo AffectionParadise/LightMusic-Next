@@ -37,6 +37,7 @@ const result = rows
   .join(' ')
 console.log(result)
 if (process.env.GITHUB_ACTIONS) {
+  const details = []
   for (const row of rows) {
     if (row.scope === 'catalogue') continue
     const results =
@@ -56,9 +57,8 @@ if (process.env.GITHUB_ACTIONS) {
           .join('/')
       )
       .join(' ')
-    console.log(
-      '::notice::' +
-        (row.videoProbe ? 'v' : '') +
+    details.push(
+      (row.videoProbe ? 'v' : '') +
         row.src +
         ' ' +
         (codes(row.catalogue) || codes(row.trace) || 'query') +
@@ -68,6 +68,9 @@ if (process.env.GITHUB_ACTIONS) {
         summary
     )
   }
+  // Keep all provider outcomes visible even when the runner caps annotations.
+  for (let i = 0; i < details.length; i += 7)
+    console.log('::notice::' + details.slice(i, i + 7).join(' | '))
 }
 if (process.env.GITHUB_OUTPUT)
   appendFileSync(

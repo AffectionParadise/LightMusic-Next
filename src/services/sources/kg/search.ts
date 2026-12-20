@@ -2,7 +2,7 @@ import { str, searchRows, make, request } from '../../search/sourceSearch'
 import { providerPlays } from '../../../shared/playCount'
 import { catalogueQuality } from '../../catalogue/catalogueQuality'
 import { type Local } from '../../../shared/model'
-import { obj, credits } from '../../media/remote'
+import { obj, credits, rowsOf, clean } from '../../media/remote'
 import { mvBinding } from '../../media/mvBinding'
 import { z } from 'zod'
 
@@ -38,26 +38,30 @@ export function decode(raw: unknown): Local[] {
     .parse(raw)
     .data.lists.map((t) => {
       const singers = kugouCredits(t)
-      return make('KG', {
-        id: t.ID,
-        playCount: providerPlays(t),
-        mvId: mvBinding('KG', t),
-        qualityType: catalogueQuality('KG', t),
-        hash: t.FileHash,
-        hqHash: t.HQFileHash || '',
-        sqHash: t.SQFileHash || '',
-        hrHash: t.ResFileHash || '',
-        albumThumbUrl: t.Image || '',
-        name: t.SongName,
-        artist:
-          singers.length > 1 && t.SingerName.includes('/')
-            ? singers.map((c) => c.name).join(' / ')
-            : t.SingerName,
-        credits: singers,
-        releaseId: t.AlbumID || undefined,
-        duration: t.Duration || 0,
-        albumName: t.AlbumName || ''
-      }, t)
+      return make(
+        'KG',
+        {
+          id: t.ID,
+          playCount: providerPlays(t),
+          mvId: mvBinding('KG', t),
+          qualityType: catalogueQuality('KG', t),
+          hash: t.FileHash,
+          hqHash: t.HQFileHash || '',
+          sqHash: t.SQFileHash || '',
+          hrHash: t.ResFileHash || '',
+          albumThumbUrl: t.Image || '',
+          name: t.SongName,
+          artist:
+            singers.length > 1 && t.SingerName.includes('/')
+              ? singers.map((c) => c.name).join(' / ')
+              : t.SingerName,
+          credits: singers,
+          releaseId: t.AlbumID || undefined,
+          duration: t.Duration || 0,
+          albumName: t.AlbumName || ''
+        },
+        t
+      )
     })
 }
 export async function search(q: string, page: number, signal: AbortSignal): Promise<Local[]> {
@@ -68,8 +72,64 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
     '&page=' +
     page +
     '&pagesize=30&userid=0&clientver=&platform=WebFilter&filter=2&iscorrection=1&privilege_filter=0'
-  const data = await request(url, signal)
-  const code = Number(obj(data).code)
-  if ([401, 403, 405, 429].includes(code)) throw Error(code === 429 ? 'HTTP 429' : 'restricted')
-  return decode(data)
+  try {
+    const data = obj(await request(url, signal))
+    const code = Number(data.code)
+    if ([401, 403, 405, 429].includes(code)) throw Error(code === 429 ? 'HTTP 429' : 'restricted')
+    const tracks = decode(data)
+    if (
+      tracks.length ||
+      page !== 1 ||
+      (data.status != null && Number(data.status) !== 1) ||
+      Number(data.errcode) ||
+      (data.code != null && ![0, 200].includes(code))
+    )
+      return tracks
+  } catch (error) {
+    signal.throwIfAborted()
+    if (
+      !(error instanceof Error) ||
+      !/^(?:HTTP (?:404|408|500|502|503|504)|fetch failed)$/.test(error.message)
+    )
+      throw error
+  }
+  // The mobile and web catalogues share album_audio_id (not audio_id).
+  // This only supplements missing search results. Media still goes through
+  // the ordinary provider checks for the selected recording and quality.
+  const second = obj(
+    await request(
+      'https://mobiles.kugou.com/api/v3/search/song?format=json&keyword=' +
+        s +
+        '&page=' +
+        page +
+        '&pagesize=30',
+      signal
+    )
+  )
+  if (Number(second.status) !== 1 || Number(second.errcode)) return []
+  const lists = rowsOf(obj(second.data).info)
+    .slice(0, 30)
+    .flatMap((row) => {
+      const id = clean(row.album_audio_id)
+      const name = clean(row.songname)
+      const artist = clean(row.singername)
+      const hash = clean(row.hash)
+      if (!/^[1-9]\d{0,19}$/.test(id) || !name || !artist || !/^[a-f\d]{32}$/i.test(hash)) return []
+      return [
+        {
+          ID: id,
+          SongName: name,
+          SingerName: artist,
+          AlbumID: row.album_id,
+          AlbumName: clean(row.album_name),
+          FileHash: hash,
+          HQFileHash: clean(row['320hash']),
+          SQFileHash: clean(row.sqhash),
+          Duration: Number(row.duration) || 0,
+          Image: clean(obj(row.trans_param).union_cover),
+          MvHash: clean(row.mvhash)
+        }
+      ]
+    })
+  return decode({ data: { lists } })
 }

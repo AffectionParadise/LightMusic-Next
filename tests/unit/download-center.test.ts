@@ -3,9 +3,11 @@ import { mkdtempSync, realpathSync, writeFileSync, readFileSync, rmSync, readdir
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { shell } from 'electron'
+import { search as searchKg } from '../../src/services/sources/kg/search'
+import { qiParts } from '../../src/services/media/qiVideo'
 import { Library } from '../../src/main/library/library'
 import { Downloads } from '../../src/main/downloads/downloads'
-import { checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
+import { TransferCheckpoint, checkpointProblem } from '../../src/main/downloads/transferCheckpoint'
 import {
   applyMeasuredRate,
   Bandwidth,
@@ -100,6 +102,123 @@ it('uses measured MP3 rates without overwriting known tiers or advertising unsup
   applyMeasuredRate(job)
   expect(job.actualQuality).toBe('FLAC · Hi-Res')
 })
+it('keeps mobile KuGou results bound to the same release and never falls back after a refusal', async () => {
+  const file = 'a'.repeat(32)
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ status: 1, data: { lists: [] } }))
+    .mockResolvedValueOnce(
+      Response.json({
+        status: 1,
+        data: {
+          info: [
+            {
+              album_audio_id: 42,
+              audio_id: 12,
+              songname: 'Sea',
+              singername: 'Coast',
+              duration: 171,
+              hash: file,
+              album_name: 'Ocean',
+              sqhash: file
+            },
+            { album_audio_id: 99, hash: 'bad' }
+          ]
+        }
+      })
+    )
+    .mockResolvedValueOnce(Response.json({ code: 403, data: { lists: [] } }))
+  vi.stubGlobal('fetch', request)
+  const signal = new AbortController().signal
+  const tracks = await searchKg('Sea', 1, signal)
+  expect(tracks).toHaveLength(1)
+  expect(tracks[0]).toMatchObject({
+    artist: 'Coast',
+    duration: 171,
+    album: 'Ocean',
+    remote: { id: '42', hash: file, sqHash: file }
+  })
+  await expect(searchKg('Sea', 1, signal)).rejects.toThrow('restricted')
+  expect(request).toHaveBeenCalledTimes(3)
+})
+it('ignores only a rotated Qianqian transport token when identifying the playlist', async () => {
+  async function signature(segment: string) {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          ['#EXTM3U', '#EXTINF:4,', 'https://video01.dmhmusic.com/' + segment, '#EXT-X-ENDLIST'].join('\n')
+        )
+    )
+    return (
+      await qiParts(
+        lib.data.a,
+        new URL('https://api-m3u8.dmhmusic.com/a.m3u8'),
+        new AbortController().signal
+      )
+    ).fingerprint
+  }
+  const expected = await signature('a.ts?xcode=old&v=2')
+  expect(await signature('a.ts?xcode=new&v=2')).toBe(expected)
+  expect(await signature('b.ts?xcode=new&v=2')).not.toBe(expected)
+  expect(await signature('a.ts?xcode=new&v=3')).not.toBe(expected)
+})
+it('restores only complete segments of the same validated playlist and detects disk changes', async () => {
+  const prefix = join(dir, 'prefix.ts')
+  const data = Buffer.alloc(188 * 2, 0x47)
+  writeFileSync(prefix, data)
+  const next = () => new TransferCheckpoint(lib.resumeDir, 'ts')
+  expect(await next().saveSegments(prefix, 'version-A', 5, 2, 375)).toBeUndefined()
+  expect(await next().saveSegments(prefix, 'version-A', 5, 2, 376)).toBe(376)
+  const same = next()
+  expect(await same.nextSegment('version-A', 5)).toBe(2)
+  const dest = join(dir, 'restored.ts')
+  expect(await same.restore(dest, () => {})).toBe(376)
+  expect(readFileSync(dest)).toEqual(data)
+  expect(await next().nextSegment('version-B', 5)).toBe(0)
+  expect(readdirSync(lib.resumeDir)).toEqual([])
+  await next().saveSegments(prefix, 'version-A', 5, 2, 376)
+  const partial = readdirSync(lib.resumeDir).find((f) => f.endsWith('.partial'))!
+  writeFileSync(join(lib.resumeDir, partial), Buffer.alloc(data.length, 0))
+  expect(await next().nextSegment('version-A', 5)).toBe(0)
+})
+it('discards a range with a changed version even if Date and file length still look valid', async () => {
+  const prefix = join(dir, 'prefix.mp3')
+  writeFileSync(prefix, 'ID3')
+  const part = new TransferCheckpoint(lib.resumeDir, 'version')
+  const headers = {
+    'last-modified': 'Thu, 17 Dec 2026 00:00:00 GMT',
+    date: 'Fri, 18 Dec 2026 00:00:00 GMT'
+  }
+  expect(await part.save(prefix, new Response(null, { headers }), 'source', 10)).toBe(3)
+  expect(await part.range()).toBe('bytes=3-')
+  const reply = (modified: string) =>
+    new Response(null, {
+      status: 206,
+      headers: { ...headers, 'last-modified': modified, 'content-range': 'bytes 3-9/10' }
+    })
+  expect(part.accepts(reply(headers['last-modified']), 'source')).toBe(true)
+  expect(part.accepts(reply('Thu, 17 Dec 2026 00:00:01 GMT'), 'source')).toBe(false)
+})
+it('never uses a weak ETag, a malformed date or a nearly simultaneous modification as If-Range', () => {
+  const modified = 'Thu, 17 Dec 2026 00:00:00 GMT'
+  const problem = (extra: Record<string, string>) =>
+    checkpointProblem(
+      new Response(null, {
+        headers: {
+          'last-modified': modified,
+          date: 'Fri, 18 Dec 2026 00:00:00 GMT',
+          ...extra
+        }
+      }),
+      500
+    )
+  expect(problem({})).toBeUndefined()
+  expect(problem({ date: 'Thu, 17 Dec 2026 00:00:30 GMT' })).toBe('noTag')
+  expect(problem({ 'last-modified': 'unknown' })).toBe('noTag')
+  expect(problem({ date: 'Wed, 16 Dec 2026 00:00:00 GMT' })).toBe('noTag')
+  expect(problem({ etag: 'W/"test"' })).toBe('weakTag')
+})
 it('moves a waiting job in both directions, including onto the last row', () => {
   const jobs = ['b', 'a'].map((id) => make(id))
   moveJobs(jobs, [jobs[1]], 'move', 'b')
@@ -150,9 +269,14 @@ it('retains a scheduled batch across restart, never retries cancelled or paused 
   expect(await op('schedule', ['a'], at + 500)).toBe('')
   expect(lib.s.jobs[2].state).toBe('等待中')
 })
-it.each([false, true])(
-  'restores verified bytes only and emits one queue completion (alternate source %s)',
-  async (alternate) => {
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true]
+])(
+  'restores verified bytes and emits one queue completion (alternate %s, date %s)',
+  async (alternate, dateOnly) => {
     const bytes = Buffer.from('ID3-Audio-Example')
     const ranges: (string | null)[] = []
     const drained = vi.fn()
@@ -175,7 +299,15 @@ it.each([false, true])(
       if (u.hostname !== 'cdn.music.126.net') throw Error('Unexpected source')
       const range = new Headers(init.headers).get('range')
       ranges.push(range)
-      const headers = { etag: '"full"', 'content-type': 'audio/mpeg' }
+      const modified = 'Thu, 17 Dec 2026 00:00:00 GMT'
+      const headers: Record<string, string> = { 'content-type': 'audio/mpeg' }
+      if (dateOnly) {
+        headers['last-modified'] = modified
+        headers.date = 'Fri, 18 Dec 2026 00:00:00 GMT'
+      } else headers.etag = '"full"'
+      expect(new Headers(init.headers).get('if-range')).toBe(
+        range ? (dateOnly ? modified : '"full"') : null
+      )
       if (range)
         return new Response(bytes.subarray(6), {
           status: 206,

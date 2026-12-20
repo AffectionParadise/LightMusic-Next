@@ -5,19 +5,31 @@ import { copyFile, lstat, mkdir, readFile, rename, unlink, writeFile } from 'nod
 import { join } from 'node:path'
 import { validMediaRange } from '../../services/media/mediaResponse'
 
-type Stamp = { tag: string; size: number; digest: string; source: string; bytes: number }
+type Stamp = { tag: string; size: number; digest: string; source: string; bytes: number; segments?: number }
 async function hash(path: string) {
   const h = createHash('sha256')
   for await (const chunk of createReadStream(path)) h.update(chunk)
   return h.digest('hex')
 }
-export const strongTag = (tag: string | null) => !!tag && /^"[^"\r\n]{1,250}"$/.test(tag)
+export const strongTag = (tag: string | null) => !!tag && /^"[!#-~]{1,250}"$/.test(tag)
+// RFC 9110 §§8.8.2.2, 13.1.5. Only fall back to Last-Modified when the
+// server sent no entity tag. Require canonical HTTP dates with a generous
+// clock margin on BOTH replies. A weak ETag never becomes a strong date.
+function httpDate(value: unknown): value is string {
+  return typeof value === 'string' && value.length === 29 && new Date(value).toUTCString() === value
+}
+function validator(r: Response) {
+  const tag = r.headers.get('etag')
+  if (tag !== null) return strongTag(tag) ? tag : undefined
+  const modified = r.headers.get('last-modified')
+  const date = r.headers.get('date')
+  if (httpDate(modified) && httpDate(date) && Date.parse(date) - Date.parse(modified) >= 60000)
+    return modified
+}
 export function checkpointProblem(r: Response, size: number) {
   if (!Number.isSafeInteger(size) || size <= 0) return 'size'
   if (r.headers.has('content-encoding')) return 'encoded'
-  const tag = r.headers.get('etag')
-  if (!tag) return 'noTag'
-  if (!strongTag(tag)) return 'weakTag'
+  if (!validator(r)) return r.headers.has('etag') ? 'weakTag' : 'noTag'
 }
 const erase = (path: string) => unlink(path).catch(() => {})
 
@@ -37,7 +49,34 @@ export class TransferCheckpoint {
   async clear() {
     await Promise.all([erase(this.meta), erase(this.file)])
   }
+  get ifRange() {
+    return this.checked?.tag
+  }
   async range() {
+    const stamp = await this.read(
+      (v) =>
+        typeof v.tag === 'string' &&
+        (strongTag(v.tag) || httpDate(v.tag)) &&
+        v.bytes < v.size &&
+        v.segments === undefined
+    )
+    return stamp ? 'bytes=' + stamp.bytes + '-' : null
+  }
+  async nextSegment(source: string, count: number) {
+    const stamp = await this.read(
+      (v) =>
+        v.tag === 'ts' &&
+        v.source === source &&
+        v.size === count &&
+        Number.isSafeInteger(v.segments) &&
+        v.segments! > 0 &&
+        v.segments! < count &&
+        v.bytes % 188 === 0
+    )
+    return stamp?.segments ?? 0
+  }
+  private async read(valid: (v: Stamp) => boolean) {
+    this.checked = undefined
     try {
       const info = await lstat(this.meta)
       if (!info.isFile() || info.size > 2048 || Date.now() - info.mtimeMs > 7 * 86400000) throw Error()
@@ -45,16 +84,15 @@ export class TransferCheckpoint {
       const part = await lstat(this.file)
       if (
         !part.isFile() ||
-        !strongTag(value.tag) ||
+        !valid(value) ||
         !Number.isSafeInteger(value.size) ||
         part.size !== value.bytes ||
         !value.bytes ||
-        value.bytes >= value.size ||
         value.digest !== (await hash(this.file))
       )
         throw Error()
       this.checked = value
-      return 'bytes=' + value.bytes + '-'
+      return value
     } catch {
       await this.clear()
       return null
@@ -66,7 +104,7 @@ export class TransferCheckpoint {
       !!c &&
       response.status === 206 &&
       source === c.source &&
-      response.headers.get('etag') === c.tag &&
+      validator(response) === c.tag &&
       !response.headers.has('content-encoding') &&
       validMediaRange(response, 'bytes=' + c.bytes + '-') &&
       response.headers.get('content-range')?.endsWith('/' + c.size) === true
@@ -88,10 +126,26 @@ export class TransferCheckpoint {
     size: number,
     written?: number
   ): Promise<number | undefined> {
-    const tag = r.headers.get('etag')
-    if (checkpointProblem(r, size)) return
+    const tag = validator(r)
+    if (!tag || checkpointProblem(r, size)) return
     const bytes = written ?? (await lstat(temp)).size
     if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes >= size) return
+    return this.persist(temp, { tag, source, size, bytes })
+  }
+  async saveSegments(temp: string, source: string, size: number, segments: number, bytes: number) {
+    if (
+      !Number.isSafeInteger(segments) ||
+      segments < 1 ||
+      segments >= size ||
+      !Number.isSafeInteger(bytes) ||
+      bytes <= 0 ||
+      bytes % 188
+    )
+      return
+    return this.persist(temp, { tag: 'ts', source, size, segments, bytes })
+  }
+  private async persist(temp: string, stamp: Omit<Stamp, 'digest'>) {
+    const { bytes } = stamp
     await mkdir(this.root, { recursive: true })
     const tmp = join(this.root, crypto.randomUUID() + '.partial')
     try {
@@ -100,7 +154,7 @@ export class TransferCheckpoint {
       if ((await lstat(tmp)).size !== bytes) throw Error('incomplete checkpoint')
       const digest = await hash(tmp)
       await rename(tmp, this.file)
-      const data = JSON.stringify({ tag, source, size, bytes, digest })
+      const data = JSON.stringify({ ...stamp, digest })
       const prepared = this.meta + '.' + crypto.randomUUID()
       await writeFile(prepared, data, { flag: 'wx' })
       try {

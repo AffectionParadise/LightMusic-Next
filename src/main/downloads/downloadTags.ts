@@ -1,4 +1,5 @@
 import { constants } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { copyFile, lstat, open, rename, unlink } from 'node:fs/promises'
 import { MessageChannelMain, nativeImage, type WebContents } from 'electron'
@@ -147,6 +148,24 @@ export async function tagDownload(
   // fresh copy of the original bytes, not a partly rewritten container.
   return stagedTags(part, ext, patch, control)
 }
+function locked(error: unknown) {
+  return ['EBUSY', 'EAGAIN', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException)?.code || '')
+}
+
+// A Windows indexer may open the completed file between verification and
+// publication. Preserve the verified work instead of rewriting a large tag.
+async function retryLocked(operation: () => Promise<void>, signal?: AbortSignal) {
+  for (const wait of [0, 60, 140, 260, 500]) {
+    if (wait) await delay(wait, undefined, { signal })
+    signal?.throwIfAborted()
+    try {
+      await operation()
+      return
+    } catch (error) {
+      if (!locked(error) || wait === 500) throw error
+    }
+  }
+}
 async function stagedTags(part: string, ext: string, patch: TagPatch, control: AbortSignal) {
   // Indexers can hold a newly written file briefly. Retry just once on
   // transient filesystem errors, always from the intact original transfer.
@@ -165,13 +184,13 @@ async function stagedTags(part: string, ext: string, patch: TagPatch, control: A
               : 'worker'
         console.error('LM_CHECK tag.' + reason)
       }
-      if (attempt || !code || !['EBUSY', 'EAGAIN', 'EPERM', 'EACCES'].includes(code)) return
+      if (attempt || !locked(error)) return
       await delay(150, undefined, { signal: control })
     }
   }
 }
 async function writeCopy(part: string, ext: string, patch: TagPatch, control: AbortSignal) {
-  const staged = part + ext
+  const staged = join(dirname(part), crypto.randomUUID() + '.part' + ext)
   let owned = false
   try {
     control.throwIfAborted()
@@ -186,10 +205,23 @@ async function writeCopy(part: string, ext: string, patch: TagPatch, control: Ab
     const file = await lstat(staged)
     signal.throwIfAborted()
     if (!file.isFile() || file.nlink !== 1 || !file.size) return
-    await rename(staged, part)
+    await retryLocked(async () => {
+      const current = await lstat(staged)
+      if (
+        !current.isFile() ||
+        current.nlink !== 1 ||
+        current.ino !== file.ino ||
+        current.dev !== file.dev ||
+        current.size !== file.size ||
+        current.mtimeMs !== file.mtimeMs
+      )
+        throw Error('Tagged copy changed')
+      signal.throwIfAborted()
+      await rename(staged, part)
+    }, signal)
     owned = false
     return file.size
   } finally {
-    if (owned) await unlink(staged).catch(() => {})
+    if (owned) await retryLocked(() => unlink(staged)).catch(() => {})
   }
 }

@@ -1,5 +1,6 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { deflateSync } from 'node:zlib'
+import { once } from 'node:events'
 import { picture } from '../../src/shared/appearance'
 import { readLyrics } from '../../src/services/lyrics/localLyrics'
 import { join } from 'node:path'
@@ -763,6 +764,30 @@ it('retries transient tag locks on a clean copy without reusing partially writte
   expect(lib.s.jobs[0].tagWarning).toBeUndefined()
   expect(readFileSync(lib.published.x)).toEqual(bytes)
   expect(readdirSync(dir).some((n) => n.includes('.part'))).toBe(false)
+})
+it.runIf(process.platform === 'win32')('survives a brief Windows indexer lock spanning tag publication and cleanup', async () => {
+  const { spawn } = await import('node:child_process')
+  lib.s.prefs.downloadLyrics = false
+  let finished: Promise<unknown> | undefined
+  tagWorker.mockImplementation(async data => {
+    const { files } = data as { files: string[] }
+    writeFileSync(files[0], 'verified')
+    if (!finished) {
+      const proc = spawn('powershell.exe', ['-NoProfile','-NonInteractive','-Command',
+        '$h=[IO.File]::Open($env:TEST_LOCK_FILE,"Open","Read","ReadWrite"); try { Write-Output "ready"; Start-Sleep -Milliseconds 380 } finally { $h.Dispose() }'
+      ], { env: { ...process.env, TEST_LOCK_FILE:files[0] }, windowsHide:true })
+      finished = once(proc, 'exit')
+      await once(proc.stdout, 'data')
+    }
+    return files
+  })
+  d.add('x')
+  await done()
+  await finished
+  expect(tagWorker).toHaveBeenCalledTimes(1)
+  expect(lib.s.jobs[0].tagWarning).toBeUndefined()
+  expect(readFileSync(lib.published.x,'utf8')).toBe('verified')
+  expect(readdirSync(dir).some(n=>n.includes('.part'))).toBe(false)
 })
 it('discards a partially tagged copy after worker failure and publishes the intact transfer', async () => {
   lib.s.prefs.downloadLyrics = false

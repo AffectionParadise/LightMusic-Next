@@ -19,6 +19,7 @@ import {
 } from './transferPolicy'
 import { flagDuplicates, recordsFile, repairFile, verifyFile } from './downloadRecords'
 import { createHash } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { saveQiMovie } from './qiMovie'
 import { lyricSources } from '../../shared/sources'
 import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
@@ -175,7 +176,8 @@ async function transfer(
       owned,
       refresh,
       prefs.mediaTimeout,
-      (n, s) => bandwidth.take(n, s)
+      (n, s) => bandwidth.take(n, s),
+      checkpoint
     ))
   ) {
     await checkpoint?.clear()
@@ -195,7 +197,16 @@ async function transfer(
         .update(JSON.stringify([recording.id, recording.source, quality, source]))
         .digest('hex')
     const request = (range: string | null) =>
-      stream(recording, range, signal, quality, 'download', false, prefs.javaResolvers)
+      stream(
+        recording,
+        range,
+        signal,
+        quality,
+        'download',
+        false,
+        prefs.javaResolvers,
+        range ? checkpoint?.ifRange : undefined
+      )
     const range = (await checkpoint?.range()) ?? null
     let r = await request(range).catch((error) => {
       if (range && error instanceof Error && /^(incomplete|HTTP 416)$/.test(error.message))
@@ -1069,20 +1080,29 @@ export class Downloads {
               }
               const code =
                 (e as NodeJS.ErrnoException)?.code || ((e as Error)?.cause as NodeJS.ErrnoException)?.code
-              if (
-                n >= prefs.connectionRetries ||
-                !retryDownload(e) ||
-                !/^(ECONNRESET|ECONNABORTED|ETIMEDOUT|EPIPE|UND_ERR_(SOCKET|BODY_TIMEOUT|CONNECT_TIMEOUT|RES_CONTENT_LENGTH_MISMATCH)|ERR_STREAM_PREMATURE_CLOSE)$/.test(
+              const transient =
+                /^(ECONNRESET|ECONNABORTED|ETIMEDOUT|EPIPE|EAI_AGAIN|UND_ERR_(SOCKET|HEADERS_TIMEOUT|BODY_TIMEOUT|CONNECT_TIMEOUT|RES_CONTENT_LENGTH_MISMATCH)|ERR_STREAM_PREMATURE_CLOSE)$/.test(
                   code || ''
-                )
-              )
-                throw e
+                ) ||
+                (e instanceof Error &&
+                  (e.name === 'TimeoutError' || /^HTTP (408|502|504)$/.test(e.message)))
+              if (n >= prefs.connectionRetries || !retryDownload(e) || !transient) throw e
+              await delay(Math.min(1200, 150 * 2 ** n), undefined, { signal: control.signal })
             }
           }
         }
         const context = this.playback.get(job)
-        const reference =
-          !t.duration && context && context.duration > 0 ? { ...t, duration: context.duration } : t
+        const original =
+          job.upgradeOf &&
+          this.lib.s.jobs.find(
+            (j) =>
+              j.id === job.upgradeOf &&
+              (j.trackId || j.id) === t.id &&
+              j.state === '已完成' &&
+              j.integrity === 'ok'
+          )
+        const seconds = (original && original.duration) || context?.duration
+        const reference = !t.duration && seconds && seconds > 0 ? { ...t, duration: seconds } : t
         const preferred = context?.replacement
         const eligible =
           preferred && !preferred.path && preferred.remote && rankSources(reference, [preferred]).length > 0
@@ -1277,7 +1297,13 @@ export class Downloads {
                     ? 'incomplete'
                     : e?.name === 'TimeoutError'
                       ? 'timeout'
-                      : 'other'
+                      : e?.message === 'no matching download'
+                        ? 'no-match'
+                        : e?.message === '来源没有提供可用音频'
+                          ? 'bad-type'
+                          : /^(?:E[A-Z_]+|UND_ERR_[A-Z_]+)$/.test(e?.cause?.code)
+                            ? e.cause.code
+                            : 'other'
           console.error('LM_CHECK ' + job.phase + '.' + cause)
         }
         if (!control.signal.aborted) {

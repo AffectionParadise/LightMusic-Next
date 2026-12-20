@@ -123,7 +123,20 @@ try {
     }
   })
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
-  const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
+  const click = async (name) => {
+    const target = w.getByRole('button', { name, exact: true }).filter({ visible: true }).first()
+    try {
+      await target.click()
+    } catch (error) {
+      const code = Array.from(name)
+        .map((c) => c.codePointAt(0).toString(16))
+        .join('.')
+      throw new Error(
+        'button ' + code + ' visible ' + (await target.count()) + ' ' + error.message.split('\n')[0],
+        { cause: error }
+      )
+    }
+  }
   const shot = async (name) => {
     await w.waitForTimeout(350)
     await w.screenshot({ path: join(out, name + '.png') })

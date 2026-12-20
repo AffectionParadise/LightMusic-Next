@@ -182,7 +182,7 @@ try {
     javaResolvers: true,
     hotSearch: false,
     diskCache: false,
-    connectionRetries: 0,
+    connectionRetries: 2,
     mediaTimeout: 15,
     concurrency: 1,
     downloadPreview: false
@@ -220,6 +220,7 @@ try {
       source: j.actualSource,
       quality: j.actualQuality,
       issue: j.issue,
+      attempts: j.attempts,
       reason: j.reason?.replace(/(?:https?:|[a-z]:[\\/]|\/)[^\s]+/gi, '…').slice(0, 110)
     }
     if (j.state !== '已完成') return result
