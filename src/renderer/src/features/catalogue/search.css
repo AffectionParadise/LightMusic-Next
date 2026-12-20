@@ -540,22 +540,6 @@ main .lookup-state .lookup-retry select:not([multiple]) {
     width: 1px;
   }
 }
-.tile .user-portrait {
-  display: block;
-  position: absolute;
-  inset: 0 0 auto;
-  width: 100%;
-  aspect-ratio: 1;
-  cursor: zoom-in;
-  border-radius: 14px;
-}
-.tile .user-portrait:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.tile:has(.user-portrait) .btn {
-  z-index: 1;
-}
 @container (max-width:719px) {
   .lookup-state {
     --reveal-gap: 8px;

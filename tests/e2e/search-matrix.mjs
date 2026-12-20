@@ -147,10 +147,21 @@ try {
         kind === 'music'
           ? w.locator('.track.item[data-row="30"] .credit').first()
           : w.locator('.catalogue-scroll .tile>button:first-child,.catalogue-scroll .credit').last()
-      if (kind === 'user') {
-        await w.locator('.user-portrait').first().click()
-        await w.getByRole('dialog').last().waitFor()
-        await w.keyboard.press('Escape')
+      if (kind === 'user' || (source === 'NC' && ['artist', 'album', 'playlist', 'radio'].includes(kind))) {
+        const card = w.locator('.tile').filter({ has: at(31) })
+        if (kind === 'user') {
+          await card.hover()
+          await card.locator('.resource-more').click()
+          await w.getByRole('menuitem', { name: '查看封面' }).click()
+          await w.locator('.photo-view').waitFor()
+          await w.keyboard.press('Escape')
+          await w.locator('.photo-view').waitFor({ state: 'detached' })
+        }
+        await card.locator('.tile-art img').click()
+        await w.locator('.entity-detail').waitFor()
+        assert.equal(await w.locator('.photo-view').count(), 0)
+        await w.keyboard.press('Alt+ArrowLeft')
+        await at(31).waitFor({ state: 'attached' })
       }
       await click.scrollIntoViewIfNeeded()
       await click.focus()

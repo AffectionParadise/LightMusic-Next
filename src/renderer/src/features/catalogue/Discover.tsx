@@ -11,7 +11,7 @@ import { localizedCount } from '../../../../shared/playCount'
 import { PlayCount } from '../tracks/PlayCount'
 import { QqPanel } from './QqPanel'
 import { QiPanel } from './QiPanel'
-import { Gallery, AvatarViewer, type Avatar } from './Gallery'
+import { Gallery } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
 import { XmPanel } from './XmPanel'
@@ -445,7 +445,6 @@ function Station({
     : ids
   const favorites = useMemo(() => new Set(liked?.ids), [liked?.ids])
   const allLiked = batch.length > 0 && batch.every((id) => favorites.has(id))
-  const [avatar,viewAvatar]=useState<Avatar>()
   const appended = useRef<Result | undefined>(undefined)
   async function moreResults(current: Result) {
     if (batched && portions.pending) {
@@ -1459,7 +1458,6 @@ function Station({
     <>
       {heading}
       {!sheetSection && toolbar}
-      <AvatarViewer avatar={avatar} en={en} close={()=>viewAvatar(undefined)}/>
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-source-section={sourceRoot ? active : undefined}
         data-lookup={result?.ended && !entityPage ? result.kind : undefined}>
@@ -1788,7 +1786,6 @@ function Station({
                     <small>{subtitle}</small>
                     {hero && <ArrowUpRight size={18} aria-hidden />}
                   </button>
-                  {t.kind==='user'&&t.image&&<button type="button" className="user-portrait" aria-label={cn('查看头像 · ','View avatar · ')+t.name} onClick={()=>viewAvatar({src:url,name:t.name})} />}
                   {resourceMenu(t)}
                   <Btn
                     title={cn('收藏资源', 'Favorite')}
