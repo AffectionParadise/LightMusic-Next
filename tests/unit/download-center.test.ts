@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { shell } from 'electron'
 import { search as searchKg } from '../../src/services/sources/kg/search'
+import { videoDownloadMirror } from '../../src/services/media/mediaResponse'
 import { qiParts } from '../../src/services/media/qiVideo'
 import { Library } from '../../src/main/library/library'
 import { Downloads } from '../../src/main/downloads/downloads'
@@ -78,6 +79,54 @@ afterEach(() => {
   vi.unstubAllGlobals()
   rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
 })
+it.each(['weak', 'matched', 'different', 'denied', 'short', 'aborted'] as const)(
+  'compares only authorized mirrors for a %s video delivery',
+  async (variant) => {
+    const signal = new AbortController()
+    const full = variant === 'weak'
+    const headers: Record<string, string> = full
+      ? { 'content-length': '12' }
+      : { 'content-range': 'bytes 4-11/12', 'content-length': '8' }
+    const body = () => new ReadableStream<Uint8Array>()
+    const makeResponse = (etag: string) =>
+      new Response(body(), { status: full ? 200 : 206, headers: { ...headers, etag } })
+    const first = { url: 'primary', response: makeResponse('W/"old"') }
+    const ignored = makeResponse('"changed"')
+    const other = makeResponse('"old"')
+    if (variant === 'short') other.headers.set('content-range', 'bytes 4-11/20')
+    const request = vi.fn(async (url: string) => {
+      if (variant === 'denied') throw Error('HTTP 403')
+      if (variant === 'aborted') signal.abort()
+      return url === 'one' && !full ? ignored : other
+    })
+    const next = videoDownloadMirror(
+      first,
+      ['one', 'two'],
+      signal.signal,
+      full ? null : 'bytes=4-',
+      full ? undefined : variant === 'different' ? '"unknown"' : '"old"',
+      request
+    )
+    if (variant === 'aborted') {
+      await expect(next).rejects.toMatchObject({ name: 'AbortError' })
+      expect(first.response.bodyUsed).toBe(true)
+      expect(ignored.bodyUsed).toBe(true)
+      return
+    }
+    const chosen = await next
+    if (variant === 'matched' || full) {
+      expect(chosen.response).toBe(other)
+      expect(first.response.bodyUsed).toBe(true)
+      if (!full) expect(ignored.bodyUsed).toBe(true)
+    } else {
+      expect(chosen.response).toBe(first.response)
+      if (variant === 'denied') expect(request).toHaveBeenCalledOnce()
+      else expect(other.bodyUsed).toBe(true)
+    }
+    expect(chosen.response.bodyUsed).toBe(false)
+    await chosen.response.body?.cancel()
+  }
+)
 it('distinguishes unsafe range responses without accepting weak validators', () => {
   expect(checkpointProblem(new Response(), 500)).toBe('noTag')
   expect(checkpointProblem(new Response(null, { headers: { etag: 'W/"weak"' } }), 500)).toBe('weakTag')

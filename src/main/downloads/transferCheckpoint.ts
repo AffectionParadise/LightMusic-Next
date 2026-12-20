@@ -3,7 +3,7 @@ import { pipeline } from 'node:stream/promises'
 import { constants, createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, lstat, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { renditionChecksums, validMediaRange } from '../../services/media/mediaResponse'
+import { renditionChecksums, strongTag, validMediaRange } from '../../services/media/mediaResponse'
 
 type Stamp = { tag: string; size: number; digest: string; source: string; bytes: number; segments?: number }
 async function hash(path: string) {
@@ -11,7 +11,7 @@ async function hash(path: string) {
   for await (const chunk of createReadStream(path)) h.update(chunk)
   return h.digest('hex')
 }
-export const strongTag = (tag: string | null) => !!tag && /^"[!#-~]{1,250}"$/.test(tag)
+export { strongTag }
 // RFC 9110 §§8.8.2.2, 13.1.5. Only fall back to Last-Modified when the
 // server sent no entity tag. Require canonical HTTP dates with a generous
 // clock margin on BOTH replies. A weak ETag never becomes a strong date.

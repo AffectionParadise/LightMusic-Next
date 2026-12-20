@@ -455,6 +455,23 @@ try {
     } finally {
       write()
       console.log('SOURCE', JSON.stringify(row))
+      if (fixed && selected.length === 1 && route === 'BI=mvTop') {
+        const job = row.tried?.[0]?.direct
+        const p = job?.pause
+        if (
+          !row.pin ||
+          !job?.integrity ||
+          job.source !== 'BI' ||
+          (p?.restored && p.restored !== p.checkpoint)
+        )
+          process.exitCode = 1
+        const media = job?.trace?.filter((code) => /^M[0-9A-Z-]+$/.test(code)).join(',')
+        console.log(
+          (process.env.GITHUB_ACTIONS ? '::notice::' : '') +
+            'MIRROR ' +
+            [row.pin, job?.bytes, p?.checkpoint || 0, p?.restored || 0, media].join(' ')
+        )
+      }
       if (fallback) {
         const trial = row.tried?.[0]
         const describe = (job) => {

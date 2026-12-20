@@ -13,7 +13,7 @@ import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './m
 import { sourceAdapter } from './sources/registry'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { sourceManifest, songChannels } from '../shared/sources'
-import { renditionChecksums, validMediaRange } from './media/mediaResponse'
+import { renditionChecksums, validMediaRange, videoDownloadMirror } from './media/mediaResponse'
 import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
 import { javaLinks, netEaseFileId, type JavaResolverReport } from './integrations/javaResolvers'
@@ -607,18 +607,17 @@ async function openMedia(
 ) {
   if (link.playlist) return audioFile(link.playlist, range, signal, download)
   const urls = [link.url, ...(link.backups || [])]
-  for (const [index, url] of urls.entries()) {
+  const provider = link.via || t.source || ''
+  const fetchUrl = (url: string, requestSignal: AbortSignal) =>
+    fetchMedia(provider, t, range, requestSignal, { ...link, url }, download, ifRange)
+  for (const [index, candidate] of urls.entries()) {
     signal.throwIfAborted()
     try {
-      const response = await fetchMedia(
-        link.via || t.source || '',
-        t,
-        range,
-        signal,
-        { ...link, url },
-        download,
-        ifRange
-      )
+      const first = { url: candidate, response: await fetchUrl(candidate, signal) }
+      const { url, response } =
+        download && t.video && provider === 'BI'
+          ? await videoDownloadMirror(first, urls.slice(index + 1), signal, range, ifRange, fetchUrl)
+          : first
       const delivered = t.video
         ? response
         : rememberDelivery(response, download ? {} : link, link.enhancement)
@@ -631,7 +630,7 @@ async function openMedia(
           fetchMedia(link.via || t.source || '', t, range, signal, { ...link, url }, true)
         )
       // Keep subsequent seeks on the working mirror for this short-lived playback link.
-      if (index > 0) {
+      if (url !== link.url) {
         link.url = url
         link.backups = urls.filter((candidate) => candidate !== url)
       }

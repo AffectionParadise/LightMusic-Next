@@ -2,6 +2,67 @@
 // Never trust an arbitrary CDN header or a value imported from the library.
 export const renditionChecksums = new WeakMap<Response, string>()
 
+export const strongTag = (tag: string | null) => !!tag && /^"[!#-~]{1,250}"$/.test(tag)
+
+// Only use alternatives from the freshly authorised single-file response.
+// Some Bilibili CDNs drop ETag on ranges or substitute a weak tag. Keep the
+// working stream until a mirror returns the same size and a usable version.
+export async function videoDownloadMirror(
+  first: { url: string; response: Response },
+  backups: string[],
+  signal: AbortSignal,
+  range: string | null,
+  ifRange: string | undefined,
+  open: (url: string, signal: AbortSignal) => Promise<Response>
+) {
+  const { response } = first
+  const tag = response.headers.get('etag')
+  if (!backups.length || response.headers.has('content-encoding')) return first
+  if (range) {
+    if (response.status !== 206 || !ifRange || !strongTag(ifRange) || tag === ifRange) return first
+  } else if (response.status !== 200 || strongTag(tag) || (!tag && response.headers.has('last-modified')))
+    return first
+  const size = (r: Response) =>
+    Number(
+      r.status === 206 ? r.headers.get('content-range')?.split('/')[1] : r.headers.get('content-length')
+    )
+  const length = size(response)
+  if (!Number.isSafeInteger(length) || length <= 0) return first
+  for (const url of backups.slice(0, 2)) {
+    const timer = new AbortController()
+    const stop = setTimeout(() => timer.abort(), 1500)
+    let other: Response | undefined
+    try {
+      other = await open(url, AbortSignal.any([signal, timer.signal]))
+      const version = other.headers.get('etag')
+      if (
+        !timer.signal.aborted &&
+        !signal.aborted &&
+        other.status === response.status &&
+        size(other) === length &&
+        !other.headers.has('content-encoding') &&
+        strongTag(version) &&
+        (!range || version === ifRange) &&
+        validMediaRange(other, range)
+      ) {
+        void response.body?.cancel().catch(() => {})
+        return { url, response: other }
+      }
+    } catch (error) {
+      if (error instanceof Error && /^HTTP (401|402|403|429|451)$/.test(error.message)) break
+    } finally {
+      clearTimeout(stop)
+    }
+    void other?.body?.cancel().catch(() => {})
+    if (signal.aborted) break
+  }
+  if (signal.aborted) {
+    void response.body?.cancel().catch(() => {})
+    signal.throwIfAborted()
+  }
+  return first
+}
+
 // A 206 reply belongs to the particular seek that requested it. A full 200
 // is also legal when a server does not support byte ranges.
 export function validMediaRange(response: Response, range: string | null) {
