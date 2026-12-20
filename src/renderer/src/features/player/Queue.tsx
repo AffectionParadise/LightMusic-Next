@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useLayoutEffect,
   useImperativeHandle,
   useMemo,
@@ -9,7 +8,7 @@ import {
   type MouseEvent,
   type KeyboardEvent
 } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { useQueueWindow } from './queueWindow'
 import {
   Check,
   ChevronDown,
@@ -49,7 +48,7 @@ import { active, duration, type Track } from '../../../../shared/model'
 import { sourceName } from '../../../../shared/catalogue'
 import type { QueueCommand } from '../../../../core/queueEdits'
 import { selectRows } from '../../../../core/queueView'
-import { matchesQueue, parseQueue } from '../commands/commandSyntax'
+import { queueMatcher, parseQueue } from '../commands/commandSyntax'
 import { Btn, type Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { ActionSwitch } from '../../ui/Disclosure'
@@ -228,20 +227,25 @@ export function QueueBoard({
     drag = useRef<string[]>([])
   const anchor = useRef(initial?.anchor ?? ''),
     capture = useRef(false)
-  const all = useMemo(() => queue.map((e) => e.key), [queue])
-  const byKey = useMemo(
-    () => new Map(queue.map((e, i) => [e.key, { track: tracks[e.id], i }])),
-    [queue, tracks]
-  )
+  const { all, byKey, dup, missing, hasPlays } = useMemo(() => {
+    const all: string[] = [], missing: string[] = []
+    const byKey = new Map<string, { i: number; track: Track }>()
+    const ids = new Set<string>()
+    let hasPlays = false
+    for (const { key, id } of queue) {
+      const track = tracks[id]
+      byKey.set(key, { track, i: all.length })
+      all.push(key)
+      ids.add(id)
+      if (track?.missing) missing.push(key)
+      if (track && !hasPlays && visiblePlays(track, prefs) != null) hasPlays = true
+    }
+    return { all, byKey, dup: all.length - ids.size, missing, hasPlays }
+  }, [queue, tracks, prefs.showSongPlays])
   const pins = useMemo(() => new Set(view?.pins), [view?.pins])
   const tails = useMemo(() => new Set(view?.tail), [view?.tail])
-  const bad = useMemo(() => {
-    const failures = new Set(view?.failed)
-    for (const e of queue) if (tracks[e.id]?.missing) failures.add(e.key)
-    return failures
-  }, [view?.failed, queue, tracks])
+  const bad = useMemo(() => new Set(missing.concat(view?.failed ?? [])), [missing, view?.failed])
   const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
-  const dup = useMemo(() => all.length - new Set(queue.map((e) => e.id)).size, [queue, all])
   const played = useMemo(
     () => toKeys((view?.played ?? []).slice().reverse()).filter((k) => byKey.has(k)),
     [view?.played, byKey]
@@ -287,16 +291,19 @@ export function QueueBoard({
   const base = reviewRows?.keys ?? (tab === 'played' ? played : tab === 'all' ? all : upcoming)
   const needle = query.trim(),
     parsed = useMemo(() => parseQueue(query), [query])
-  const matches = useMemo(
-    () =>
-      !needle
-        ? []
-        : base.filter((k) => {
-            const row = byKey.get(k)
-            return row?.track && !parsed.action && matchesQueue(row.track, row.i, parsed)
-          }),
-    [byKey, base, parsed, needle]
-  )
+  const matches = useMemo(() => {
+    if (!needle || parsed.invalid || parsed.action) return []
+    const match = queueMatcher(parsed)
+    if (/^#\d+$/.test(parsed.query)) {
+      const key = all[Number(parsed.query.slice(1)) - 1]
+      const row = byKey.get(key)
+      return row?.track && match(row.track, row.i) && (base === all || base.includes(key)) ? [key] : []
+    }
+    return base.filter((k) => {
+      const row = byKey.get(k)
+      return row?.track && match(row.track, row.i)
+    })
+  }, [all, byKey, base, parsed, needle])
   const hits = useMemo(() => new Set(matches), [matches])
   const keys = filter && needle ? matches : base
   const groupAt = useMemo(() => {
@@ -314,6 +321,10 @@ export function QueueBoard({
                 ? cn('本轮随机', 'This shuffle round')
                 : cn('本次抽取', 'Next draw')
               : cn('按队列顺序', 'In order')
+    if (!reviewRows && !pins.size && !tails.size && keys.length) {
+      headings.set(0, label(keys[0]) + ' · ' + keys.length)
+      return headings
+    }
     for (let i = 0; i < keys.length;) {
       const start = i,
         group = label(keys[i])
@@ -324,29 +335,15 @@ export function QueueBoard({
     }
     return headings
   }, [keys, pins, tails, tab, mode, en, prefs.shuffleRoundNoRepeat, video, reviewRows])
-  const keyAt = useCallback((i: number) => keys[i], [keys])
-  const v = useVirtualizer({
-    count: keys.length,
-    getScrollElement: () => list.current,
-    estimateSize: (i) => size + (groupAt.has(i) ? groupHeight : 0),
-    getItemKey: keyAt,
-    overscan: 5
-  })
-  useLayoutEffect(() => {
-    v.measure()
-  }, [size, groupAt])
-  const exists = useMemo(() => new Set(all), [all])
+  const v = useQueueWindow(list, keys.length, size, groupAt, groupHeight)
+  const exists = byKey
   const picked = useMemo(() => new Set(chosen.filter((k) => exists.has(k))), [chosen, exists])
-  const selected = useMemo(() => keys.filter((k) => picked.has(k)), [keys, picked])
+  const selected = useMemo(() => picked.size ? keys.filter((k) => picked.has(k)) : [], [keys, picked])
   const selectedIds = useMemo(() => selected.map((k) => byKey.get(k)!.track.id), [selected, byKey])
-  const index = keys.indexOf(cursor)
+  const index = useMemo(() => keys.indexOf(cursor), [keys, cursor])
   const indexBefore = useRef(0)
   const hit = matches.indexOf(cursor)
   const isSearching = !!needle
-  const hasPlays = useMemo(
-    () => queue.some((e) => tracks[e.id] && visiblePlays(tracks[e.id], prefs) != null),
-    [queue, tracks, prefs]
-  )
   const [known, unknown] = useMemo(() => {
     let sum = 0,
       missing = 0
@@ -861,7 +858,7 @@ export function QueueBoard({
           </div>
         ) : (
           <div style={{ height: v.getTotalSize(), position: 'relative' }}>
-            {renderRows.map(({ index: i, start }) => {
+            {renderRows.map(({ index: i, start }, slot) => {
               const heading = groupAt.get(i)
               const key = keys[i],
                 row = byKey.get(key),
@@ -887,7 +884,7 @@ export function QueueBoard({
               const movable = !review && tab !== 'played' && !(filter && needle)
               return (
                 <div
-                  key={key}
+                  key={v.fast ? 'scroll-' + slot : key}
                   role="row"
                   aria-rowindex={i + 1}
                   data-index={i}
@@ -964,6 +961,7 @@ export function QueueBoard({
                     data-plays={hasPlays || undefined}
                   >
                     <TrackCells
+                      deferCover={v.fast}
                       s={s}
                       en={en}
                       track={track}

@@ -42,6 +42,7 @@ type LinkProps = ComponentProps<typeof TrackLinks>
 type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   track: Track
   index: number
+  deferCover?: boolean
   current: boolean
   selected: boolean
   liked: boolean
@@ -68,6 +69,7 @@ export function TrackCells({
   send,
   current,
   selected,
+  deferCover,
   liked,
   play,
   guided,
@@ -107,7 +109,7 @@ export function TrackCells({
           loading="lazy"
           decoding="async"
           draggable={false}
-          src={t.cover || fallback}
+          src={deferCover ? fallback : t.cover || fallback}
           alt=""
           onError={(e) => {
             if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback

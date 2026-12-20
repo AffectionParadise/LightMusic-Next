@@ -13,7 +13,7 @@ import { chord } from '../../../../shared/keys'
 import { askUser } from '../../ui/DecisionDialog'
 import { groupNames } from './ShortcutEditor'
 import { PaletteTools } from './PaletteTools'
-import { parseQueue, matchesQueue } from './commandSyntax'
+import { parseQueue, queueMatcher } from './commandSyntax'
 import { loadPhonetics, parseQuery } from './commandQuery'
 import { playerCommands, type Action, type PaletteContext } from './playerCommands'
 import './commands.css'
@@ -91,9 +91,10 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
   const [category, showGroup] = useState<CommandGroup>()
   const tracks = useMemo(() => {
     if (!queue) return []
+    const match = queueMatcher(filter)
     return s.queue.flatMap(({ key, id }, index) => {
       const track = s.tracks[id]
-      if (!track || !matchesQueue(track, index, filter)) return []
+      if (!track || !match(track, index)) return []
       return [{ key, track, index }]
     })
   }, [queue, filter, s.queue, s.tracks])
