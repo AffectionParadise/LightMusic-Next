@@ -33,7 +33,7 @@ export function deniesTrackDownload(t: Local) {
     playbackRestricted(t) ||
     (t.video && deniesDownload(t.remote || {})) ||
     (t.source === 'QQ' && t.remote?.suggestion) ||
-    (t.source === 'XM' && t.remote?.publicFeed)
+    (t.source === 'XM' && t.remote?.publicFeed && t.remote.podcastAttachment !== true)
   )
 }
 

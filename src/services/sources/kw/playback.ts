@@ -49,6 +49,12 @@ async function kuwo(
         id,
       signal
     )
+    // A 407 reply can include an unrelated announcement instead of music.
+    if (
+      Number(r.code) === 407 &&
+      /海外|地区|区域|国外|境外|地域|region|country|overseas/i.test(String(r.msg || r.message || ''))
+    )
+      throw new NotAvailable('region')
     const info = mediaItem(r.data, id, 'rid') ?? obj(r.data)
     allowed(!info.rid || String(info.rid).replace(/^MUSIC_/, '') === id)
     allowed(r.code == null || [0, 200].includes(Number(r.code)))

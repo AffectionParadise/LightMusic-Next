@@ -6,18 +6,14 @@ import { obj, mediaItem } from '../../media/remote'
 
 export async function link({ song, id, purpose, signal }: PlaybackRequest): Promise<Link | undefined> {
   if (!/^\d+$/.test(id)) throw new NotAvailable()
-  if (song.remote?.publicFeed) {
-    if (purpose !== 'play') throw new NotAvailable('audio-download')
-    return publicEpisode(song, id, signal)
-  }
+  if (song.remote?.publicFeed || song.remote?.releaseId) return publicEpisode(song, id, signal, purpose)
   let data: unknown
   try {
     data = await request('https://www.ximalaya.com/revision/play/v1/audio?ptype=1&id=' + id, signal)
   } catch (error) {
     signal.throwIfAborted()
-    if (purpose !== 'play' || !(error instanceof Error && /^HTTP (404|410)$/.test(error.message)))
-      throw error
-    return publicEpisode(song, id, signal)
+    if (!(error instanceof Error && /^HTTP (404|410)$/.test(error.message))) throw error
+    return publicEpisode(song, id, signal, purpose)
   }
   const info = mediaItem(obj(data).data, id, 'trackId')
   if (!info) throw new NotAvailable()

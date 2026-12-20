@@ -70,6 +70,10 @@ export function mediaIssue(e: unknown, en: boolean, timedOut = false) {
       return en
         ? 'Vkeys returned ' + e.vkeysCode + '. QQ Music did not provide the full track.'
         : 'Vkeys 返回 ' + e.vkeysCode + '，QQ 音乐也未提供完整音频'
+    if (e.detail === 'region')
+      return en ? 'Kuwo restricts this track in the current region' : '酷我限制了当前地区对该曲目的访问'
+    if (e.detail === 'qq-address')
+      return en ? 'QQ Music did not issue a track URL (104003)' : 'QQ 音乐未提供该录音的地址（104003）'
     if (e.detail === 'video-address')
       return en ? 'The source returned no MP4 address for this video' : '来源未返回该 MV 的 MP4 地址'
     if (e.detail === 'audio-download')

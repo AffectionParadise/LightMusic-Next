@@ -399,6 +399,56 @@ it('resumes a higher tier selected automatically without sending its validator t
   expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'KW', resumedBytes: 4096 })
   expect(readFileSync(lib.published.a)).toEqual(content)
 })
+it.each(['KW', 'QQ'])(
+  'reports the provider refusal and only switches on an opted-in exact match for %s',
+  async (source) => {
+    const track = lib.data.a
+    Object.assign(track, { source, format: source, remote: { id: '44', mediaMid: '44' } })
+    const replacement = { ...track, source: 'NC', id: 'NC_13', remote: { id: 13 } }
+    d = new Downloads(
+      lib,
+      () => {},
+      () => ({ duration: 4, replacement })
+    )
+    const content = Buffer.alloc(64000)
+    content.write('ID3')
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (input: URL | string) => {
+      const u = new URL(input)
+      calls.push(u.hostname)
+      if (u.hostname === 'mobi.kuwo.cn')
+        return Response.json({
+          code: 407,
+          msg: '当前地区不可用',
+          data: { url: 'https://file.kuwo.cn/notice.mp3' }
+        })
+      if (u.hostname === 'u.y.qq.com')
+        return Response.json({
+          code: 0,
+          req: { code: 0, data: { midurlinfo: [{ songmid: '44', result: 104003, purl: '' }] } }
+        })
+      if (u.pathname.includes('player/url'))
+        return Response.json({
+          data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/full.mp3' }]
+        })
+      if (u.hostname === 'cdn.music.126.net')
+        return new Response(content, {
+          headers: { 'content-type': 'audio/mpeg', 'content-length': '64000' }
+        })
+      throw Error('unexpected')
+    })
+    d.add('a')
+    await vi.waitFor(() => expect(d.running.size).toBe(0))
+    expect(lib.s.jobs[0].reason).toMatch(source === 'QQ' ? /104003/ : /地区|region/)
+    expect(calls).toEqual([source === 'QQ' ? 'u.y.qq.com' : 'mobi.kuwo.cn'])
+    lib.s.prefs.downloadSwitch = true
+    lib.s.jobs = []
+    d.add('a')
+    await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3000 })
+    expect(lib.s.jobs[0]).toMatchObject({ actualSource: 'NC', state: '已完成' })
+    expect(readFileSync(lib.published.a)).toEqual(content)
+  }
+)
 it('recovers Hi-Res from FLAC stream info even when a range omitted the header', () => {
   const job = { ...make('a'), actualQuality: 'FLAC · ≈2220 kbps', sampleRate: 96000, bitDepth: 24 }
   applyMeasuredRate(job)

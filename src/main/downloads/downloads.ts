@@ -336,7 +336,10 @@ async function transfer(
       const { parseFile } = await import('music-metadata')
       const { format } = await parseFile(temp, { duration: true, skipCovers: true })
       signal.throwIfAborted()
-      if (recording.source === 'QS' && (format.hasVideo || format.hasAudio === false))
+      if (
+        (recording.source === 'QS' || recording.source === 'XM') &&
+        (format.hasVideo || format.hasAudio === false)
+      )
         throw new NotAvailable('audio-download')
       if (!format.duration || !Number.isFinite(format.duration) || Math.abs(format.duration - expected) > 3)
         throw new NotAvailable('audio-download')
@@ -1192,7 +1195,10 @@ export class Downloads {
             // match may replace it. Never retry previews, login pages or partial files.
             const unavailable =
               error instanceof NotAvailable &&
-              error.detail === 'audio-download' &&
+              (error.detail === 'audio-download' ||
+                error.detail === 'qq-address' ||
+                error.detail === 'region' ||
+                error instanceof EmptyMediaLink) &&
               !ownTemp &&
               !job.bytes &&
               reference.duration > 0 &&

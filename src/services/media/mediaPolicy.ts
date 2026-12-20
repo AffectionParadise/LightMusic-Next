@@ -13,6 +13,8 @@ export type Purpose = 'play' | 'download'
 export class NotAvailable extends Error {
   constructor(
     readonly detail:
+      | 'region'
+      | 'qq-address'
       | 'video-address'
       | 'video-download'
       | 'audio-download'
@@ -37,7 +39,10 @@ export function checkCatalogue(t: Local, purpose: Purpose) {
   const meta = t.remote || {}
   if (!t.video) {
     if (playbackRestricted(t) && !t.path) throw new NotAvailable()
-    if (purpose === 'download' && (t.noDownload || (t.source === 'XM' && meta.publicFeed)))
+    if (
+      purpose === 'download' &&
+      (t.noDownload || (t.source === 'XM' && meta.publicFeed && meta.podcastAttachment !== true))
+    )
       throw new NotAvailable('audio-download')
     return
   }

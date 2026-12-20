@@ -71,6 +71,8 @@ async function tencent(
         !hasTrialMarker(item.trialInfo) &&
         (!item.songmid || item.songmid === id)
     )
+    // A successful RPC can still carry a refusal for this recording.
+    if (Number(item.result) === 104003) throw new NotAvailable('qq-address')
     if (!item.purl) continue
     checkLength(song, item.duration)
     allowed(!/(?:^|\/)L(?:400|500)/i.test(String(item.purl)))

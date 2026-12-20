@@ -8,7 +8,7 @@ import { monitorMePlayback } from '../helpers/me-playback.mjs'
 const profile = mkdtempSync(join(tmpdir(), 'LightMusic-spoken-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+const app = await electron.launch({ env, args: [resolve(process.env.LIGHTMUSIC_TEST_APP || '.'), '--mute-audio'] })
 try {
   const w = await app.firstWindow()
   await w.waitForSelector('main')
@@ -83,7 +83,7 @@ try {
       assert.ok(second.songs.length && !first.songs.some((t) => second.songs.some((v) => v.id === t.id)))
       assert.ok(first.songs.some((t) => t.id === song.id))
       const listing = first.songs.find((t) => t.id === song.id)
-      assert.equal(listing.noDownload, true)
+      assert.equal(listing.noDownload, false)
       await send({ type: 'play', ids: [listing.id] })
       const audible = (s) => s.playing && s.current && s.peak > 0
       const before = await check((s) => audible(s) && s.clock > 1)

@@ -5,19 +5,20 @@ const file = readdirSync(root)
   .filter((f) => f.startsWith('download-center-' + process.platform + '-'))
   .sort()
   .at(-1)
-const { rows } = JSON.parse(readFileSync(join(root, file), 'utf8'))
+const { rows, fixed } = JSON.parse(readFileSync(join(root, file), 'utf8'))
 const result = rows
   .map((row) => {
     if (row.scope === 'catalogue') return row.src + (row.count ? 'C' : '-')
     const match = row.tried?.find((i) => i.direct?.integrity)
     const j = match?.direct
-    const missing = !row.count
-      ? '0'
-      : row.tried?.some((t) => t.direct?.limit)
-        ? '!'
-        : row.tried?.some((t) => t.direct?.issue === 'network')
-          ? 'N'
-          : '-'
+    const missing =
+      !row.count && !row.pin
+        ? '0'
+        : row.tried?.some((t) => t.direct?.limit)
+          ? '!'
+          : row.tried?.some((t) => t.direct?.issue === 'network')
+            ? 'N'
+            : '-'
     return (
       (row.videoProbe ? 'v' : '') +
       row.src +
@@ -62,6 +63,9 @@ if (process.env.GITHUB_ACTIONS) {
       (row.videoProbe ? 'v' : '') +
         row.src +
         ' ' +
+        (row.pin && /^[a-f0-9]{12}$/.test(row.pin)
+          ? row.pin + (row.selection === 'saved' ? '.saved ' : '.live ')
+          : '') +
         (codes(row.catalogue) || codes(row.trace) || 'query') +
         ' ' +
         row.count +
@@ -80,6 +84,9 @@ if (process.env.GITHUB_OUTPUT)
   )
 if (
   rows.length !== 28 ||
+  (fixed &&
+    (rows.filter((r) => r.pin).length !== 26 ||
+      rows.some((r) => r.pin && (r.tried?.length !== 1 || r.tried[0].key !== r.pin)))) ||
   !rows.some((r) => r.tried?.some((t) => t.direct?.integrity)) ||
   rows.some((r) => r.error && r.tried?.length)
 )

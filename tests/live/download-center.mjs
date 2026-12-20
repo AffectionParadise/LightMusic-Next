@@ -14,6 +14,8 @@ import { join, resolve, extname, basename } from 'node:path'
 import { tmpdir } from 'node:os'
 import { parseFile } from 'music-metadata'
 import { publicSamples } from '../helpers/media-samples.mjs'
+import recordings from '../helpers/download-recordings.json' with { type: 'json' }
+const fixed = process.env.LIGHTMUSIC_TEST_RECORDINGS === '1'
 
 const specs = {
   NC: ['城南花已开', '三亩地'],
@@ -74,6 +76,18 @@ for (const src of ['XM', 'YY']) {
     }
   }
 }
+// Save only public catalogue metadata in this disposable profile. Prefer
+// the live result when present. A different chart rank must never change IDs.
+const pinned = new Map()
+if (fixed) {
+  for (const [key, entry] of Object.entries(recordings)) {
+    const source = key.slice(-2)
+    const video = key.startsWith('v') || ['HK', 'YY'].includes(key)
+    const id = source + (video ? '-MV-' : '-') + createHash('sha256').update(entry.remote.id).digest('hex')
+    pinned.set(key, id)
+    data[id] = { ...entry, source, video, id, format: video ? 'MV' : source }
+  }
+}
 writeFileSync(
   join(home, 'library.json'),
   JSON.stringify({
@@ -92,7 +106,7 @@ function write() {
   writeFileSync(
     report,
     JSON.stringify(
-      { platform: process.platform, arch: process.arch, time: new Date().toISOString(), rows },
+      { platform: process.platform, arch: process.arch, time: new Date().toISOString(), fixed, rows },
       null,
       2
     ) + '\n'
@@ -350,7 +364,18 @@ try {
     rows.push(row)
     try {
       await diagnostics()
-      const items = await catalogue(src, term)
+      const pin = fixed && pinned.get((row.videoProbe ? 'v' : '') + src)
+      const items = await catalogue(src, term).catch((error) => {
+        if (!pin) throw error
+        row.lookupFailed = true
+        return []
+      })
+      if (pin) {
+        row.pin = pin.slice(-12)
+        const live = items.find((t) => t.id === pin)
+        row.selection = live ? 'live' : 'saved'
+        if (!live) items.push(data[pin])
+      }
       row.catalogue = await diagnostics()
       if (sample && src === 'QS') {
         for (let page = 2; page <= 7 && !items.some((t) => t.id?.endsWith(sample)); page++) {
@@ -363,7 +388,7 @@ try {
         }
         if (!items.some((t) => t.id?.endsWith(sample))) throw Error('sample unavailable')
       }
-      row.count = items.length
+      row.count = items.length - Number(row.selection === 'saved')
       if (src === 'DB' || src === 'DT') {
         row.scope = 'catalogue'
         continue
@@ -378,11 +403,17 @@ try {
         Number(!t.noDownload)
       const tracks = items
         .filter(
-          (t) => t.source === src && !!t.video === video && t.id && (!sample || t.id.endsWith(sample))
+          (t) =>
+            t.source === src &&
+            !!t.video === video &&
+            t.id &&
+            (!pin || t.id === pin) &&
+            (!sample || t.id.endsWith(sample))
         )
         .sort((a, b) => rank(b) - rank(a))
       row.scope = video ? 'video' : 'audio'
       row.tried = []
+      if (pin && tracks.length !== 1) throw Error('sample unavailable')
       for (const t of tracks.slice(0, src === 'YY' ? 3 : 2)) {
         const trial = { key: t.id.slice(-12) }
         row.tried.push(trial)
@@ -409,7 +440,7 @@ try {
       row.error = ['file', 'missing job', 'timed out', 'sample unavailable'].includes(e.message)
         ? e.message
         : 'catalogue or transfer error'
-      if (row.tried?.length) process.exitCode = 1
+      if (row.pin || row.tried?.length) process.exitCode = 1
     } finally {
       write()
       console.log('SOURCE', JSON.stringify(row))
