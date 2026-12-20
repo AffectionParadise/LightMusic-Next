@@ -89,6 +89,13 @@ for (const path of files) {
     await rename(tmp, path)
     results.push(path)
   } catch (error) {
+    // Only disposable download copies may be retried by the parent. Never
+    // repeat a manual edit or expose paths in the renderer's job record.
+    if (
+      download &&
+      ['EBUSY', 'EAGAIN', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code || '')
+    )
+      throw error
     if (process.env.LIGHTMUSIC_TAG_TEST) console.error(error)
   } finally {
     if (owned) await unlink(tmp).catch(() => {})

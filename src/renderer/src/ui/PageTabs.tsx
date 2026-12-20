@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
+import { Icon, type IconName } from './Controls'
 import { MenuButton } from './Popups'
 import './pageTabs.css'
 
 type Item<K> = {
   id: K
   label: string
-  icon: LucideIcon
+  icon: LucideIcon | IconName
   count?: number | string
   description?: string
 }
@@ -26,8 +27,9 @@ type Props<K extends string> = {
 export function moveTabFocus(e: KeyboardEvent<HTMLElement>) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-  const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button:enabled'))
-    .filter((b) => b.checkVisibility({ visibilityProperty: true }))
+  const buttons = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button:enabled')
+  ).filter((b) => b.checkVisibility({ visibilityProperty: true }))
   const i = buttons.indexOf(e.target as HTMLButtonElement)
   if (i < 0) return
   e.preventDefault()
@@ -39,7 +41,14 @@ export function moveTabFocus(e: KeyboardEvent<HTMLElement>) {
 }
 
 export function PageTabs<K extends string>({
-  className, label, en, items, current, onChange, navigation, moreClassName = ''
+  className,
+  label,
+  en,
+  items,
+  current,
+  onChange,
+  navigation,
+  moreClassName = ''
 }: Props<K>) {
   const nav = useRef<HTMLElement>(null)
   const [limit, setLimit] = useState(items.length)
@@ -75,7 +84,8 @@ export function PageTabs<K extends string>({
       const hideTab = focused >= count && focused < widths.length && focused !== selected
       const hideMore =
         count === widths.length &&
-        (focused === widths.length || (row.querySelector('[aria-expanded=true]') && document.activeElement?.closest('.page-tab-menu')))
+        (focused === widths.length ||
+          (row.querySelector('[aria-expanded=true]') && document.activeElement?.closest('.page-tab-menu')))
       if (hideTab || hideMore) (cells[selected] ?? cells[0])?.parentElement?.focus({ preventScroll: true })
       setLimit(count)
     }
@@ -107,7 +117,7 @@ export function PageTabs<K extends string>({
           onClick={() => onChange(id)}
         >
           <span className="page-tab-content">
-            <Glyph size={17} aria-hidden />
+            {typeof Glyph === 'string' ? <Icon name={Glyph} size={17} /> : <Glyph size={17} aria-hidden />}
             {name}
             {!!count && <small>{count}</small>}
           </span>
@@ -126,7 +136,7 @@ export function PageTabs<K extends string>({
             aria-current={id === current ? 'page' : undefined}
             onClick={() => onChange(id)}
           >
-            <Glyph size={17} aria-hidden />
+            {typeof Glyph === 'string' ? <Icon name={Glyph} size={17} /> : <Glyph size={17} aria-hidden />}
             <span>{name}</span>
             {id === current && <Check size={15} aria-hidden />}
             {count != null && <small>{count}</small>}

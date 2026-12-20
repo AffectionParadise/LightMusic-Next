@@ -745,6 +745,25 @@ it('retries text tags on a clean copy when the cover cannot be written', async (
   expect(readFileSync(lib.published.x)).toEqual(bytes)
 })
 
+it('retries transient tag locks on a clean copy without reusing partially written bytes', async () => {
+  lib.s.prefs.downloadLyrics = false
+  const seen: Buffer[] = []
+  tagWorker.mockImplementation(async (data) => {
+    const {files} = data as {files:string[]}
+    seen.push(readFileSync(files[0]))
+    if(seen.length===1) {
+      writeFileSync(files[0], 'partial')
+      throw Object.assign(Error('temporarily busy'), {code:'EBUSY'})
+    }
+    return files
+  })
+  d.add('x')
+  await done()
+  expect(seen).toEqual([bytes,bytes])
+  expect(lib.s.jobs[0].tagWarning).toBeUndefined()
+  expect(readFileSync(lib.published.x)).toEqual(bytes)
+  expect(readdirSync(dir).some((n) => n.includes('.part'))).toBe(false)
+})
 it('discards a partially tagged copy after worker failure and publishes the intact transfer', async () => {
   lib.s.prefs.downloadLyrics = false
   tagWorker.mockImplementationOnce(async (data) => {

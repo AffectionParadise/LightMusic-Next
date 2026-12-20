@@ -107,7 +107,17 @@ const env = { ...process.env, LIGHTMUSIC_PROFILE: home, LIGHTMUSIC_TEST_WINDOWS:
 delete env.ELECTRON_RUN_AS_NODE
 let app
 try {
-  app = await electron.launch({ args: [resolve(process.env.LIGHTMUSIC_TEST_APP || '.'), '--mute-audio'], env })
+  app = await electron.launch({
+    args: [resolve(process.env.LIGHTMUSIC_TEST_APP || '.'), '--mute-audio'],
+    env
+  })
+  if (process.env.LIGHTMUSIC_TAG_TEST)
+    app.process().stderr.on('data', (chunk) => {
+      const reason = String(chunk).match(
+        /Missing audio stream|Audio parameters changed|Mismatch: (?:title|album|artist)|Tag format unavailable|Failed verification: \w+|Cover verification failed|EBUSY|EACCES|EPERM/
+      )
+      if (reason) console.log('TAG', reason[0])
+    })
   const w = await app.firstWindow()
   await w.waitForSelector('main')
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
@@ -223,7 +233,7 @@ try {
   async function transfer(t, mode, base) {
     const before = await state()
     const prior = before.find((j) => j.id === t.id)
-    const pause = mode === 'direct'
+    const pause = mode === 'direct' || mode === 'switch'
     await settings({ downloadLimit: pause ? 384 : 0 })
     if (mode === 'upgrade') await manage('upgrade', base.id)
     else
@@ -285,13 +295,24 @@ try {
     return { j, result }
   }
   for (const route of routes) {
-    const [src, custom, artist] = route.split('=')
+    const [src, custom, artist, sample] = route.split('=')
     if (!specs[src]) throw Error('Unknown source')
     const [term, preferred] = custom ? [custom, artist] : specs[src]
     const row = { src, term, videoProbe: videos.includes(route) || undefined }
     rows.push(row)
     try {
       const items = await catalogue(src, term)
+      if (sample && src === 'QS') {
+        for (let page = 2; page <= 7 && !items.some((t) => t.id?.endsWith(sample)); page++) {
+          const more = await w.evaluate(({ term, page }) => window.light.search(term, 'QS', page), {
+            term,
+            page
+          })
+          items.push(...more)
+          if (more.length < 30) break
+        }
+        if (!items.some((t) => t.id?.endsWith(sample))) throw Error('sample unavailable')
+      }
       row.count = items.length
       if (src === 'DB' || src === 'DT') {
         row.scope = 'catalogue'
@@ -306,7 +327,9 @@ try {
         Number(t.duration > 10 && t.duration < 360) * 2 +
         Number(!t.noDownload)
       const tracks = items
-        .filter((t) => t.source === src && !!t.video === video && t.id)
+        .filter(
+          (t) => t.source === src && !!t.video === video && t.id && (!sample || t.id.endsWith(sample))
+        )
         .sort((a, b) => rank(b) - rank(a))
       row.scope = video ? 'video' : 'audio'
       row.tried = []
@@ -315,7 +338,8 @@ try {
         row.tried.push(trial)
         const { j, result } = await transfer(t, 'direct')
         trial.direct = result
-        if (src === 'ME' && !result.integrity) trial.lyricOnly = (await transfer(t, 'lyrics')).result
+        if (!video && ['ME', 'BI', 'QI'].includes(src) && !result.lyrics?.length)
+          trial.lyricOnly = (await transfer(t, 'lyrics')).result
         write()
         if (!j || j.state !== '已完成') continue
         if (!video) {
@@ -331,7 +355,7 @@ try {
         row.switch = (await transfer(track, 'switch')).result
       }
     } catch (e) {
-      row.error = ['file', 'missing job', 'timed out'].includes(e.message)
+      row.error = ['file', 'missing job', 'timed out', 'sample unavailable'].includes(e.message)
         ? e.message
         : 'catalogue or transfer error'
       if (row.tried?.length) process.exitCode = 1

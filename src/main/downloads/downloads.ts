@@ -202,7 +202,7 @@ async function transfer(
         return request(null)
       throw error
     })
-    const initialResponse = r
+    const rangeReturned = r.status === 206
     let prefixBytes = 0
     if (range && checkpoint && r.status === 206) {
       if (checkpoint.accepts(r, identity(deliveredSource(recording, r)))) {
@@ -235,7 +235,7 @@ async function transfer(
       restartTimer
     )
     if (prefixBytes) delete job.restartReason
-    else if (range) job.restartReason = r.status === 200 && r === initialResponse ? 'range' : 'invalid'
+    else if (range) job.restartReason = rangeReturned ? 'invalid' : 'range'
     else if (pending) job.restartReason = 'invalid'
     else if (job.restartReason === 'segments') delete job.restartReason
     job.resumedBytes = prefixBytes
@@ -1038,7 +1038,9 @@ export class Downloads {
             },
             this.refresh,
             this.bandwidth,
-            track === t && this.lib.resumeDir
+            // The recording ID, provider, chosen quality and delivered provider
+            // are checked again before a matched recording can reuse its prefix.
+            (track === t || job.matchOnly) && this.lib.resumeDir
               ? new TransferCheckpoint(this.lib.resumeDir, job.id)
               : undefined,
             upgrade
@@ -1149,7 +1151,7 @@ export class Downloads {
             if (!(await match(unavailable || !!job.upgradeOf))) throw error
           }
         }
-        if (!deliveredLevel(job.actualQuality)) await readFormat(job, temp)
+        if (!recording.video && !deliveredLevel(job.actualQuality)) await readFormat(job, temp)
         if (missedPlayback(job.actualQuality, prefs.downloadQuality, context?.quality))
           job.higherPlaybackQuality = context?.quality
       }

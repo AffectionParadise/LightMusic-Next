@@ -25,6 +25,7 @@ const result = rows
         j && 'D',
         j?.pause?.restored && 'R',
         row.switch?.integrity && 'S',
+        row.switch?.integrity && row.switch.pause?.restored && 'X',
         match?.upgrade?.integrity && 'U',
         j?.tags?.title && !j.tags.warning && 'T',
         (j?.lyrics?.length || row.tried?.some((t) => t.lyricOnly?.integrity)) && 'L'

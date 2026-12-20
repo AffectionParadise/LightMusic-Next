@@ -1,4 +1,5 @@
 import { constants } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 import { copyFile, lstat, open, rename, unlink } from 'node:fs/promises'
 import { MessageChannelMain, nativeImage, type WebContents } from 'electron'
 import type { Local, TagPatch } from '../../shared/model'
@@ -71,7 +72,12 @@ function decodeWebP(contents: WebContents, bytes: Buffer, signal: AbortSignal) {
   })
 }
 
-export async function coverImage(track: Local, recording: Local, signal: AbortSignal, contents?: WebContents) {
+export async function coverImage(
+  track: Local,
+  recording: Local,
+  signal: AbortSignal,
+  contents?: WebContents
+) {
   const urls = new Set<string>()
   for (const item of [track, recording]) {
     for (const value of [item.remote?.albumThumbUrl, item.remote?.coverImgUrl]) {
@@ -122,15 +128,17 @@ export async function tagDownload(
   control: AbortSignal,
   recording = track,
   contents?: WebContents,
-  mode:'all'|'tags'|'cover'='all'
+  mode: 'all' | 'tags' | 'cover' = 'all'
 ) {
   if (!/^\.(mp3|m4a|flac|aiff?|ogg|opus|wav)$/.test(ext)) return
   if (ext === '.m4a' && !(await regularM4a(part).catch(() => false))) return
   const patch = downloadFields(track, recording)
   if (!Object.keys(patch).length) return
-  if(mode==='tags')return stagedTags(part,ext,patch,control)
-  const cover = await optionalAsset(control, 4500, (signal) => coverImage(track, recording, signal, contents))
-  if(mode==='cover')return cover ? stagedTags(part,ext,{cover},control):undefined
+  if (mode === 'tags') return stagedTags(part, ext, patch, control)
+  const cover = await optionalAsset(control, 4500, (signal) =>
+    coverImage(track, recording, signal, contents)
+  )
+  if (mode === 'cover') return cover ? stagedTags(part, ext, { cover }, control) : undefined
   if (cover) {
     const tagged = await stagedTags(part, ext, { ...patch, cover }, control)
     if (tagged !== undefined) return tagged
@@ -140,6 +148,20 @@ export async function tagDownload(
   return stagedTags(part, ext, patch, control)
 }
 async function stagedTags(part: string, ext: string, patch: TagPatch, control: AbortSignal) {
+  // Indexers can hold a newly written file briefly. Retry just once on
+  // transient filesystem errors, always from the intact original transfer.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await writeCopy(part, ext, patch, control)
+    } catch (error) {
+      control.throwIfAborted()
+      const code = (error as NodeJS.ErrnoException).code
+      if (attempt || !code || !['EBUSY', 'EAGAIN', 'EPERM', 'EACCES'].includes(code)) return
+      await delay(150, undefined, { signal: control })
+    }
+  }
+}
+async function writeCopy(part: string, ext: string, patch: TagPatch, control: AbortSignal) {
   const staged = part + ext
   let owned = false
   try {
@@ -155,8 +177,6 @@ async function stagedTags(part: string, ext: string, patch: TagPatch, control: A
     await rename(staged, part)
     owned = false
     return file.size
-  } catch {
-    control.throwIfAborted()
   } finally {
     if (owned) await unlink(staged).catch(() => {})
   }

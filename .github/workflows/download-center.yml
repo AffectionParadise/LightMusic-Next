@@ -80,4 +80,4 @@ jobs:
           - "Linux ${{ needs.desktop.outputs.linux }}"
     runs-on: ubuntu-latest
     steps:
-      - run: echo "D download, R resume, S switch, U upgrade, T metadata, L lyrics. v video, C catalogue, 0 no result, N network, ! capped, dash unavailable. See individual steps for detail."
+      - run: echo "D download, R resume, S switch, X resumed switch, U upgrade, T metadata, L lyrics. v video, C catalogue, 0 no result, N network, ! capped, dash unavailable. See individual steps for detail."

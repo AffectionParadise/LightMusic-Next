@@ -32,7 +32,6 @@ import {
   CircleAlert,
   Clock3,
   FileMusic,
-  FolderOpen,
   FolderSearch,
   Link2,
   Unlink2,
@@ -43,7 +42,6 @@ import {
   Search,
   Video,
   FileText,
-  X,
   SkipForward
 } from 'lucide-react'
 import { acceptsJob, canMatchDownload, describeBytes, type JobAction } from '../../../../shared/download'
@@ -90,7 +88,7 @@ export function DownloadActions({ s, en, send }: Props) {
         disabled={!enabled('retry')}
         onClick={() => send({ type: 'retryJobs' })}
       >
-        <Icon name="downloadAgain" />
+        <Icon name="retryUnfinished" />
         {en ? 'Retry unfinished' : '重试未完成任务'}
       </button>
       <button
@@ -106,7 +104,7 @@ export function DownloadActions({ s, en, send }: Props) {
         disabled={!enabled('remove')}
         onClick={() => send({ type: 'clearJobs' })}
       >
-        <Icon name="downloadRemove" />
+        <Icon name="downloadsClear" />
         {en ? 'Clear records' : '清理记录'}
       </button>
     </>
@@ -128,7 +126,7 @@ export function DownloadActions({ s, en, send }: Props) {
         content={
           <>
             <button role="menuitem" onClick={() => send({ type: 'downloadFolder' })}>
-              <FolderOpen />
+              <Icon name="downloadFolder" />
               <span>
                 {en ? 'Audio and lyrics' : '音频与歌词'}
                 <small>{s.downloadDestination || (en ? 'Downloads' : '下载')}</small>
@@ -144,7 +142,7 @@ export function DownloadActions({ s, en, send }: Props) {
           </>
         }
       >
-        <FolderOpen />
+        <Icon name="jobFolders" />
         {en ? 'Folder' : '下载目录'}
         <ChevronDown />
       </MenuButton>
@@ -254,7 +252,7 @@ function JobMenu({
       <hr />
       {ready && (
         <button role="menuitem" onClick={() => send({ type: 'playDownload', id: j.id })}>
-          <Icon name="play" />
+          <Icon name="playDownloaded" />
           {cn('播放下载文件', 'Play downloaded file')}
         </button>
       )}
@@ -545,14 +543,14 @@ function DownloadRow({
       </div>
       <div className="dl-controls">
         {canManage(j, 'pause') &&
-          primary(cn('暂停下载', 'Pause download'), cn('暂停', 'Pause'), <Pause />, () =>
+          primary(cn('暂停下载', 'Pause download'), cn('暂停', 'Pause'), <Icon name="taskPause" />, () =>
             send({ type: 'downloadCenter', operation: 'pause', jobIds: [j.id] })
           )}
         {canManage(j, 'resume') &&
           primary(
             cn('继续下载', 'Resume download'),
             cn('继续', 'Resume'),
-            <Icon name="resumeDownloads" />,
+            <Icon name="taskResume" />,
             () => send({ type: 'downloadCenter', operation: 'resume', jobIds: [j.id] })
           )}
         {(retry || j.state === '已取消') &&
@@ -713,6 +711,7 @@ export function DownloadList({ s, en, send }: Props) {
   })
   // Offset the visible range once. Its rows stay in flow while a detail card changes height.
   const virtualItems = rows.getVirtualItems()
+  const lastItem = virtualItems.at(-1)
   const selected = jobs.filter((j) => selection.has(j.id))
   const target = menu ? jobs.find((j) => j.id === menu.id) : undefined
   const inSelection = !!target && selection.has(target.id)
@@ -751,11 +750,11 @@ export function DownloadList({ s, en, send }: Props) {
     select(next)
   }
   const actions = [
-    ['pause', cn('暂停所选', 'Pause selected'), <Icon name="pauseDownloads" />],
-    ['resume', cn('继续所选', 'Resume selected'), <Icon name="resumeDownloads" />],
-    ['retry', cn('重试选中', 'Retry selected'), <Icon name="downloadAgain" />],
+    ['pause', cn('暂停所选', 'Pause selected'), <Icon name="pauseSelection" />],
+    ['resume', cn('继续所选', 'Resume selected'), <Icon name="resumeSelection" />],
+    ['retry', cn('重试选中', 'Retry selected'), <Icon name="retrySelection" />],
     ['cancel', cn('取消选中下载', 'Cancel selected'), <Ban />],
-    ['remove', cn('移除选中记录', 'Remove selected'), <Icon name="downloadRemove" />]
+    ['remove', cn('移除选中记录', 'Remove selected'), <Icon name="removeSelection" />]
   ] as const
   const heading = (key: Order, text: string) => (
     <button
@@ -866,7 +865,7 @@ export function DownloadList({ s, en, send }: Props) {
                     reset()
                   }}
                 >
-                  <X />
+                  <Icon name="clearInput" />
                 </button>
               )}
             </Reveal>
@@ -876,7 +875,7 @@ export function DownloadList({ s, en, send }: Props) {
             content={
               <>
                 <button onClick={() => sort(undefined)}>
-                  <ListChecks />
+                  <Icon name="resetSort" />
                   {cn('默认顺序', 'Default order')}
                   {!order && <Check />}
                 </button>
@@ -995,7 +994,13 @@ export function DownloadList({ s, en, send }: Props) {
           </ActionSwitch>
         </div>
         {jobs.length ? (
-          <div role="list" style={{ height: rows.getTotalSize(), paddingTop: virtualItems[0]?.start }}>
+          <div
+            role="list"
+            style={{
+              paddingTop: virtualItems[0]?.start,
+              paddingBottom: lastItem ? Math.max(0, rows.getTotalSize() - lastItem.end) : 0
+            }}
+          >
             {virtualItems.map((item) => {
               const j = visible[item.index]
               const batch =
@@ -1069,7 +1074,7 @@ export function DownloadList({ s, en, send }: Props) {
                         disabled={members.length > limit}
                         onClick={() => select(new Set(members.map((x) => x.id)))}
                       >
-                        <ListChecks />
+                        <Icon name="selectGroup" />
                         {cn('选择整组', 'Select group')}
                       </button>
                     </div>

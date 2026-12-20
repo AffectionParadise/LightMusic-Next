@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+import { checkDisclosure } from '../helpers/disclosure.mjs'
 if (process.env.GITHUB_ACTIONS) {
   process.on('uncaughtExceptionMonitor', (error) => {
     const line = error.stack?.match(/download-center\.mjs:(\d+):/)?.[1] || 1
@@ -77,7 +78,7 @@ const app = await electron.launch({
 })
 try {
   const w = await app.firstWindow()
-  w.setDefaultTimeout(12000)
+  w.setDefaultTimeout(5500)
   await w.waitForSelector('main')
   const errors = []
   w.on('pageerror', (e) => errors.push(e.message))
@@ -141,8 +142,9 @@ try {
   await batch.getByText('批次一').click()
   assert.equal(await w.locator('.job[data-state="active"]').count(), 0)
   await batch.getByText('批次一').click()
+  await batch.locator('[data-icon=selectGroup]').waitFor()
   await batch.getByText('选择整组').click()
-  await w.getByRole('button', { name: '继续所选', exact: true }).waitFor()
+  await w.getByRole('button', { name: '继续所选', exact: true }).locator('[data-icon=resumeSelection]').waitFor()
   await click('更多批量操作')
   await w.getByRole('menuitem', { name: /定时开始/ }).click()
   await w.getByLabel('开始时间').fill('2090-09-01T09:30')
@@ -156,6 +158,7 @@ try {
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   const title = w.locator('.dl-open').first()
   const card = w.locator('.dl-detail')
+  await checkDisclosure(w.locator('.dl-slot').first(), '.dl-open', '.dl-detail-reveal')
   const spacing = async (gap) => {
     await w.waitForFunction(() => {
       const reveal = document.querySelector('.dl-detail-reveal:not([inert])')
@@ -203,6 +206,7 @@ try {
   await send({ type: 'downloadCenter', operation: 'unschedule', jobIds: [id] })
   await w.locator('.job progress').first().waitFor()
   await w.locator('.job .dl-primary').first().click()
+  await w.getByRole('button', { name: '继续下载', exact: true }).locator('[data-icon=taskResume]').waitFor()
   await w.getByRole('button', { name: '继续下载', exact: true }).click()
   if (process.platform === 'win32') {
     await app.evaluate(({ Tray }) => {
@@ -322,14 +326,12 @@ try {
   await click('取消选择')
   await w.locator('.dl-tabs button').filter({ hasText: '全部' }).click()
   await click('更多下载操作')
-  await w.getByText('清理记录', { exact: true }).waitFor()
+  await w.getByText('清理记录', { exact: true }).locator('[data-icon=downloadsClear]').waitFor()
   await w.keyboard.press('Escape')
   await send({ type: 'settings', patch: { language: 'en' } })
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()
-      .find((w) => w.webContents.getURL().includes('index.html'))
-      .setSize(720, 530)
-  )
+  const mainWindow = await app.browserWindow(w)
+  await mainWindow.evaluate((win) => win.setSize(720, 530))
+  await w.waitForFunction(() => innerWidth === 720 && innerHeight === 530)
   await w.getByLabel('Filter downloads').getByRole('button', { name: /^All/ }).click()
   await shot('downloads-narrow')
   await w.locator('.dl-more').first().click()
@@ -363,6 +365,33 @@ try {
         parseFloat(getComputedStyle(document.querySelector('.jobs')).paddingBottom) +
         2
   )
+  await w.emulateMedia({ reducedMotion: 'reduce' })
+  const lastTitle = w.locator('.dl-open').last()
+  await lastTitle.click()
+  await card.waitFor()
+  assert.equal(await card.evaluate((el) => el.parentElement.getAnimations().length), 0)
+  const visibleAbovePlayer = (selector) => {
+    const box = document.querySelector(selector)?.getBoundingClientRect()
+    if (!box) return false
+    const list = document.querySelector('.jobs')
+    const bottom =
+      list.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).scrollPaddingBottom)
+    return (
+      box.top >= document.querySelector('.dl-labels').getBoundingClientRect().bottom &&
+      box.bottom <= bottom
+    )
+  }
+  await w.waitForFunction(visibleAbovePlayer, '.dl-detail')
+  await shot('downloads-details-narrow')
+  await lastTitle.press('Space')
+  await card.waitFor({ state: 'detached' })
+  await lastTitle.press('Enter')
+  await card.waitFor()
+  await w.waitForFunction(visibleAbovePlayer, '.dl-open[aria-expanded="true"]:focus')
+  await lastTitle.press('Space')
+  await card.waitFor({ state: 'detached' })
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  console.log('PASS reduced motion and last download details above the player at 720x530')
   assert.deepEqual(errors, [])
   await w.locator('.jobs').evaluate((el) => (el.scrollTop = 0))
   await send({ type: 'cancel', id })

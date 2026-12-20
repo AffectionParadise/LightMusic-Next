@@ -12,6 +12,8 @@
   overflow: clip;
 }
 .page-tabs > button {
+  position: relative;
+  isolation: isolate;
   flex: 1 0 auto;
   width: auto;
   height: 36px;
@@ -41,14 +43,37 @@
   background: var(--hover);
   color: var(--fg);
 }
-.page-tabs > button:is([aria-current], [aria-pressed='true']) {
+.page-tabs > button:is([aria-current], [aria-pressed='true'], [aria-selected='true']) {
   font-weight: 650;
-  background: color-mix(in srgb, var(--accent) 19%, transparent);
+  background: transparent;
   color: var(--fg);
+}
+/* Animate only the selection surface, never the label or the hit area. */
+.page-tabs > button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 19%, transparent);
   outline: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
   outline-offset: -1px;
+  opacity: 0;
+  transform: scale(0.94);
 }
-.page-tabs > button:is([aria-current], [aria-pressed='true']) :is(svg, .control-icon),
+@media (prefers-reduced-motion: no-preference) {
+  .page-tabs > button::after {
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
+  }
+}
+.page-tabs > button:is([aria-current], [aria-pressed='true'], [aria-selected='true'])::after {
+  opacity: 1;
+  transform: none;
+}
+.page-tabs
+  > button:is([aria-current], [aria-pressed='true'], [aria-selected='true'])
+  :is(svg, .control-icon),
 .page-tabs .page-tab-more[aria-expanded='true'] svg {
   color: var(--control-focus);
 }
@@ -70,7 +95,7 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
-.page-tabs :is([aria-current], [aria-pressed='true']) small,
+.page-tabs :is([aria-current], [aria-pressed='true'], [aria-selected='true']) small,
 .page-tab-menu [aria-current] small {
   background: var(--accent);
   color: var(--on-accent);
@@ -92,7 +117,7 @@
   left: 0;
   visibility: hidden;
 }
-.page-tab-menu button[aria-current] > svg {
+.page-tab-menu button[aria-current] > :is(svg, .control-icon) {
   color: var(--control-focus);
 }
 .page-tab-menu button > svg:not(:first-child) {

@@ -72,8 +72,7 @@
   top: 0;
   z-index: 1;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--panel) 63%, transparent);
-  backdrop-filter: blur(28px);
+  background: var(--panel);
   color: var(--muted);
   font-size: 12px;
 }
@@ -475,8 +474,8 @@
     border-radius: 9px;
   }
   .dl-controls .btn {
-    width: 27px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
   .dl-meta > span.dl-small-size:not(.track-mark) {
     display: none;
@@ -680,7 +679,8 @@
 .dl-group svg {
   width: 15px;
 }
-.dl-detail-reveal {
+/* Keep the keyboard trigger visible even when the card fills the viewport. */
+.dl-slot:has(.dl-open:focus-visible) .dl-detail-reveal {
   scroll-margin-block-start: var(--job-height);
 }
 .dl-detail {
@@ -797,11 +797,6 @@
   width: 100%;
 }
 @container downloads (max-width:1160px) {
-  .dl-batch button > span:not(.control-icon) {
-    display: none;
-  }
-}
-@container downloads (max-width:970px) {
   .dl-batch button > span:not(.control-icon) {
     display: none;
   }
@@ -951,6 +946,16 @@
   }
   .dl-labels {
     height: 30px;
+  }
+  .download-center .jobs {
+    scroll-padding-top: 30px;
+  }
+  .dl-detail {
+    padding: 8px 12px;
+  }
+  .dl-detail dl {
+    row-gap: 5px;
+    margin-bottom: 5px;
   }
   .dl-search-tools .dl-search.filter {
     height: 29px;

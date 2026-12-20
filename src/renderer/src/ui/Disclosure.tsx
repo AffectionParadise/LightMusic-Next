@@ -57,6 +57,11 @@ export function Reveal({ children, mode = 'block', className = '' }: RevealProps
     }
     // Never wait for a child spinner. Cancelling/reversing a transition also settles it.
     const pending = el.getAnimations().filter((a) => a instanceof CSSTransition)
+    if (open && !pending.length) {
+      // With motion off, let the parent commit row measurements before scrolling.
+      const frame = requestAnimationFrame(settle)
+      return () => cancelAnimationFrame(frame)
+    }
     if (pending.length) void Promise.allSettled(pending.map((a) => a.finished)).then(settle)
     else settle()
     return () => {

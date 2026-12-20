@@ -7,13 +7,13 @@ import {
   CalendarClock,
   CalendarOff,
   CircleArrowUp,
+  Link2,
   Ban,
   FileDown,
   FileUp,
   FileWarning,
   CopyCheck,
   ListMusic,
-  FolderOpen,
   Image,
   Captions,
   Rows2,
@@ -22,8 +22,8 @@ import {
   Gauge,
   Check
 } from 'lucide-react'
-import { canManage, jobProgress, type CenterOp } from '../../../../shared/downloadCenter'
-import { acceptsJob, describeBytes } from '../../../../shared/download'
+import { canManage, jobProgress, needsFile, type CenterOp } from '../../../../shared/downloadCenter'
+import { acceptsJob, canMatchDownload, describeBytes } from '../../../../shared/download'
 import type { Job } from '../../../../shared/model'
 import { qualityName, type AudioLevel } from '../../../../shared/quality'
 import { Btn, type Shared } from '../../App'
@@ -167,8 +167,12 @@ export function JobTools({ jobs, s, send, en, schedule }: ToolsProps) {
   const lists = s.lists.filter((l) => l.id !== 'local')
   return (
     <>
-      {op('pause', tr('暂停下载', 'Pause download'), <Icon name="pauseDownloads" />)}
-      {op('resume', tr('继续下载', 'Resume download'), <Icon name="resumeDownloads" />)}
+      {op('pause', tr('暂停下载', 'Pause download'), <Icon name={many ? 'pauseSelection' : 'taskPause'} />)}
+      {op(
+        'resume',
+        tr('继续下载', 'Resume download'),
+        <Icon name={many ? 'resumeSelection' : 'taskResume'} />
+      )}
       {op('first', tr('移到队首', 'Move to front'), <ArrowUpToLine />)}
       {!many && op('up', tr('上移', 'Move up'), <ArrowUp />)}
       {!many && op('down', tr('下移', 'Move down'), <ArrowDown />)}
@@ -202,8 +206,8 @@ export function JobTools({ jobs, s, send, en, schedule }: ToolsProps) {
           {op('repairLyrics', tr('补全缺失歌词', 'Fetch missing lyrics'), <Captions />)}
         </Submenu>
       )}
-      {op('verify', tr('校验文件', 'Verify file'), <Icon name="downloadAudit" />)}
-      {!many && op('details', tr('查看文件路径', 'View file paths'), <FolderOpen />)}
+      {op('verify', tr('校验文件', 'Verify file'), <Icon name="jobVerify" />)}
+      {!many && op('details', tr('查看文件路径', 'View file paths'), <Icon name="jobPaths" />)}
     </>
   )
 }
@@ -249,6 +253,7 @@ export function ScheduleBar({
         {en ? 'Apply' : '确定'}
       </button>
       <button type="button" onClick={() => close()}>
+        <Icon name="cancelEdit" size={15} />
         {en ? 'Cancel' : '取消'}
       </button>
     </form>
@@ -380,13 +385,13 @@ export function DownloadDetails(props: ToolsProps) {
       <div className="dl-detail-actions">
         {canManage(j, 'details') && (
           <button className="btn" onClick={() => op('details')}>
-            <FolderOpen />
+            <Icon name="jobPaths" />
             {tr('查看文件路径', 'View file paths')}
           </button>
         )}
         {canManage(j, 'verify') && (
           <button className="btn" onClick={() => op('verify')}>
-            <Icon name="downloadAudit" />
+            <Icon name="jobVerify" />
             {tr('校验文件', 'Verify file')}
           </button>
         )}
@@ -396,13 +401,32 @@ export function DownloadDetails(props: ToolsProps) {
             {tr('升级音质并保留原件', 'Upgrade and keep original')}
           </button>
         )}
+        {needsFile(j) && !j.busy && (
+          <button className="btn" onClick={() => send({ type: 'relinkDownload', id: j.id })}>
+            <Link2 />
+            {tr('关联下载文件…', 'Relink file…')}
+          </button>
+        )}
+        {(acceptsJob(j, 'retry') || j.state === '已取消') &&
+          !j.busy &&
+          !j.matchOnly &&
+          j.kind === 'music' &&
+          canMatchDownload(t) && (
+            <button
+              className="btn"
+              onClick={() => send({ type: 'downloadAlternative', id: j.trackId || j.id })}
+            >
+              <Icon name="downloadSource" />
+              {tr('查找同版音源', 'Find another source')}
+            </button>
+          )}
         {acceptsJob(j, 'retry') && (
           <button
             className="btn"
             onClick={() => send({ type: 'manageJobs', action: 'retry', jobIds: [j.id] })}
           >
-            <Icon name="downloadAgain" />
-            {tr('重试下载', 'Retry download')}
+            <Icon name={j.matchOnly ? 'matchRecording' : 'downloadAgain'} />
+            {j.matchOnly ? tr('重新查找其他来源', 'Retry other sources') : tr('重试下载', 'Retry download')}
           </button>
         )}
         {acceptsJob(j, 'cancel') && (

@@ -143,53 +143,67 @@ it('retains a scheduled batch across restart, never retries cancelled or paused 
   expect(await op('schedule', ['a'], at + 500)).toBe('')
   expect(lib.s.jobs[2].state).toBe('等待中')
 })
-it('resumes an explicitly paused download only from a validated prefix and emits one queue completion', async () => {
-  const bytes = Buffer.from('ID3-Audio-Example')
-  const ranges: (string | null)[] = []
-  const drained = vi.fn()
-  d = new Downloads(lib, () => {}, undefined, undefined, drained)
-  vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit) => {
-    const u = new URL(input)
-    if (u.pathname.endsWith('player/url/v1'))
-      return Response.json({
-        data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/demo.mp3' }]
-      })
-    if (u.hostname !== 'cdn.music.126.net') throw Error('Unexpected source')
-    const range = new Headers(init.headers).get('range')
-    ranges.push(range)
-    const headers = { etag: '"full"', 'content-type': 'audio/mpeg' }
-    if (range)
-      return new Response(bytes.subarray(6), {
-        status: 206,
-        headers: { ...headers, 'content-range': 'bytes 6-16/17', 'content-length': '11' }
-      })
-    return new Response(
-      new ReadableStream({
-        start(c) {
-          c.enqueue(bytes.subarray(0, 6))
-        }
-      }),
-      { headers: { ...headers, 'content-length': '17' } }
+it.each([false, true])(
+  'restores verified bytes only and emits one queue completion (alternate source %s)',
+  async (alternate) => {
+    const bytes = Buffer.from('ID3-Audio-Example')
+    const ranges: (string | null)[] = []
+    const drained = vi.fn()
+    lib.s.prefs.downloadQuality = 128000
+    const replacement = { ...lib.data.a, id: 'nc-alternative' }
+    if (alternate) lib.data.a.source = 'KG'
+    d = new Downloads(
+      lib,
+      () => {},
+      alternate ? () => ({ duration: 4, replacement }) : undefined,
+      undefined,
+      drained
     )
-  })
-  d.add('a')
-  await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(6), { timeout: 3500 })
-  await op('pause', ['a'])
-  await vi.waitFor(() => expect(d.running.size).toBe(0))
-  expect(lib.s.jobs[0].state).toBe('已暂停')
-  expect(lib.s.jobs[0].checkpointBytes).toBe(6)
-  expect(drained).not.toHaveBeenCalled()
-  await op('resume', ['a'])
-  await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 4000 })
-  expect(ranges).toEqual([null, 'bytes=6-'])
-  expect(lib.s.jobs[0].resumedBytes).toBe(6)
-  expect(lib.s.jobs[0].checkpointBytes).toBeUndefined()
-  expect(lib.s.jobs[0].state).toBe('已完成')
-  expect(readFileSync(lib.published.a)).toEqual(bytes)
-  expect(lib.s.jobs[0].digest).toBe(await checksum(lib.published.a))
-  expect(readdirSync(lib.resumeDir)).toEqual([])
-  expect(drained).toHaveBeenCalledTimes(1)
-})
+    vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit) => {
+      const u = new URL(input)
+      if (u.pathname.endsWith('player/url/v1'))
+        return Response.json({
+          data: [{ id: 13, code: 200, type: 'mp3', url: 'https://cdn.music.126.net/demo.mp3' }]
+        })
+      if (u.hostname !== 'cdn.music.126.net') throw Error('Unexpected source')
+      const range = new Headers(init.headers).get('range')
+      ranges.push(range)
+      const headers = { etag: '"full"', 'content-type': 'audio/mpeg' }
+      if (range)
+        return new Response(bytes.subarray(6), {
+          status: 206,
+          headers: { ...headers, 'content-range': 'bytes 6-16/17', 'content-length': '11' }
+        })
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(bytes.subarray(0, 6))
+          }
+        }),
+        { headers: { ...headers, 'content-length': '17' } }
+      )
+    })
+    d.add('a', 'music', alternate)
+    await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(6), { timeout: 3500 })
+    await op('pause', ['a'])
+    await vi.waitFor(() => expect(d.running.size).toBe(0))
+    expect(lib.s.jobs[0].state).toBe('已暂停')
+    expect(lib.s.jobs[0].checkpointBytes).toBe(6)
+    expect(drained).not.toHaveBeenCalled()
+    await op('resume', ['a'])
+    await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 4000 })
+    expect(ranges).toEqual([null, 'bytes=6-'])
+    expect(lib.s.jobs[0].actualSource).toBe('NC')
+    expect(lib.s.jobs[0].originalSource).toBe(alternate ? 'KG' : 'NC')
+    expect(lib.s.jobs[0].resumedBytes).toBe(6)
+    expect(lib.s.jobs[0].checkpointBytes).toBeUndefined()
+    expect(lib.s.jobs[0].state).toBe('已完成')
+    expect(readFileSync(lib.published.a)).toEqual(bytes)
+    expect(lib.s.jobs[0].digest).toBe(await checksum(lib.published.a))
+    expect(readdirSync(lib.resumeDir)).toEqual([])
+    expect(drained).toHaveBeenCalledTimes(1)
+  }
+)
 it('wakes for a scheduled job and keeps the previous file on a non-improving upgrade', async () => {
   const first = await media()
   first.actualQuality = 'FLAC · 880 kbps'
