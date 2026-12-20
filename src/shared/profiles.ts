@@ -7,6 +7,7 @@ export const subPages = [
   'userWeekId',
   'userAllId',
   'userDescId',
+  'userRecommendedId',
   'userHotId',
   'userVideosId',
   'userVideosPlayedId',
@@ -66,7 +67,15 @@ const profiles: Record<string, Record<string, string[]>> = {
       'userFollowsId',
       'userFansId'
     ],
-    XM: ['userId', 'userDescId', 'userRadiosId', 'userSubscriptionsId', 'userFollowsId', 'userFansId'],
+    XM: [
+      'userId',
+      'userDescId',
+      'userRadiosId',
+      'userSubscriptionsId',
+      'userFollowsId',
+      'userFansId',
+      'userRecommendedId'
+    ],
     DT: ['userId', 'userFollowsId', 'userFansId'],
     DB: ['userId', 'userRadiosId']
   }
@@ -150,14 +159,15 @@ export const detailTitle = (id: string, source: string, en: boolean, term?: stri
     artistVideosId: ['MV', 'Videos'],
     userWeekId: ['最近一周', 'Last week'],
     userAllId: ['所有时间', 'All time'],
-    userDescId: ['降序', 'Descending'],
+    userDescId: ['声音降序', 'Episodes (desc.)'],
+    userRecommendedId: ['相关推荐', 'Recommended'],
     userHotId: ['最多播放', 'Most played'],
     userVideosId: ['视频', 'Videos'],
     userVideosPlayedId: ['视频播放量', 'Most watched'],
     userVideosSavedId: ['视频收藏量', 'Most saved videos'],
     userId:
       source === 'XM'
-        ? ['升序', 'Ascending']
+        ? ['声音升序', 'Episodes (asc.)']
         : source === 'ME'
           ? ['最新作品', 'Latest works']
           : source === 'BI'
@@ -174,7 +184,8 @@ export const detailTitle = (id: string, source: string, en: boolean, term?: stri
     userCreatedId: ['创建的歌单', 'Created playlists'],
     userSavedId: ['收藏的歌单', 'Saved playlists'],
     userAlbumsId: ['收藏的专辑', 'Saved albums'],
-    userRadiosId: source === 'DB' ? ['电影', 'Movies'] : ['电台', 'Radio'],
+    userRadiosId:
+      source === 'XM' ? ['专辑', 'Albums'] : source === 'DB' ? ['电影', 'Movies'] : ['电台', 'Radio'],
     userSubscriptionsId: ['订阅', 'Subscriptions']
   }
   return labels[id]?.[en ? 1 : 0] || id

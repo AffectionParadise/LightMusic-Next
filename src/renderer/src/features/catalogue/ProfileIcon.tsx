@@ -19,6 +19,7 @@ import {
   MicVocal,
   Music2,
   Radio,
+  Sparkles,
   Star,
   UserRoundPlus,
   Users,
@@ -36,6 +37,7 @@ const sections = {
   userWeekId: CalendarDays,
   userAllId: History,
   userDescId: ArrowDownWideNarrow,
+  userRecommendedId: Sparkles,
   userHotId: Flame,
   userVideosId: Video,
   userVideosPlayedId: ChartNoAxesColumn,
@@ -73,6 +75,7 @@ function glyph(source: string, kind: string): LucideIcon {
     if (source === 'QQ' || source === 'NC') return ListMusic
     return AudioLines
   }
+  if (source === 'XM' && kind === 'userRadiosId') return Disc3
   if (source === 'DB' && kind === 'userRadiosId') return Film
   return Object.hasOwn(sections, kind) ? sections[kind as SubPage] : ListMusic
 }

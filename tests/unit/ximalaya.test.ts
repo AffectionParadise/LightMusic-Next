@@ -11,7 +11,8 @@ import { radioInput, radioLink } from '../../src/shared/radio'
 import { canComment } from '../../src/shared/comments'
 import { playCount, entityPlays } from '../../src/shared/playCount'
 import { coverUrl } from '../../src/shared/picture'
-import { profileTabs } from '../../src/shared/profiles'
+import { currentEntity, detailTitle, profileTabs } from '../../src/shared/profiles'
+import { pageable, supports } from '../../src/shared/catalogue'
 
 const sig = () => AbortSignal.timeout(4000)
 const reply = (data: unknown, ret = 200) => Response.json({ ret, data })
@@ -36,6 +37,64 @@ const segments = (s: string) =>
     .filter((t) => t.includes('.ts?'))
     .map((t) => t.split('?')[0])
 afterEach(() => vi.unstubAllGlobals())
+
+it('keeps Ximalaya host views on the same profile with one direct recommendation request', async () => {
+  const tabs = profileTabs('XM', 'userId')
+  expect(tabs.map((kind) => detailTitle(kind, 'XM', false))).toEqual([
+    '声音升序',
+    '声音降序',
+    '专辑',
+    '订阅',
+    '关注',
+    '粉丝',
+    '相关推荐'
+  ])
+  for (const kind of tabs) {
+    expect(profileTabs('XM', kind)).toEqual(tabs)
+    expect(
+      currentEntity({ source: 'XM', kind, name: '主播', term: '47581300' }, 'XM', 'user', '47581300')
+    ).toBe(true)
+    expect(pageable('XM', kind)).toBe(kind !== 'userRecommendedId')
+  }
+  expect(supports('NC', 'userRecommendedId')).toBe(false)
+  expect(detailTitle('userRadiosId', 'NC', false)).toBe('电台')
+  expect(detailTitle('radioId', 'XM', false)).toBe('升序')
+  const album = { albumId: 42, albumTitle: '示例专辑', albumUserNickName: '主播' }
+  const fetch = vi.fn(async (_url: string) => reply({ ranks: [album, album] }))
+  vi.stubGlobal('fetch', fetch)
+  const r = await discover('userRecommendedId', '47581300', 1, sig(), 'XM')
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(String(fetch.mock.calls[0][0])).toContain(
+    'rank/user/recommend/album?clusterTypeId=12&count=10&uid=47581300'
+  )
+  expect(r.items).toMatchObject([{ id: '42', source: 'XM', kind: 'radio', name: '示例专辑' }])
+  expect(r.more).toBe(false)
+  expect(r.xm?.groups).toBeUndefined()
+  await expect(discover('userRecommendedId', '47581300_rec', 1, sig(), 'XM')).rejects.toThrow()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('keeps empty, private and restricted host responses distinct from navigation', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(reply({ ranks: [] }))
+    .mockResolvedValueOnce(reply({ riskLevel: 1 }))
+    .mockResolvedValueOnce(
+      reply({
+        uid: 17,
+        subscriptionPageInfo: { privateSub: true, subscribeInfoList: [{ albumId: 4, title: 'Private' }] }
+      })
+    )
+  vi.stubGlobal('fetch', fetch)
+  expect(await discover('userRecommendedId', '17', 1, sig(), 'XM')).toMatchObject({
+    items: [],
+    more: false
+  })
+  await expect(discover('userRecommendedId', '17', 1, sig(), 'XM')).rejects.toThrow('restricted')
+  const legacy = await discover('xmHost', '17_sub', 1, sig(), 'XM')
+  expect(legacy.items).toHaveLength(0)
+  expect(legacy.xm?.groups).toBeUndefined()
+})
 
 it('keeps same-number FM and album identities distinct throughout navigation and playback', async () => {
   expect(radioInput('https://www.ximalaya.com/radio/1011?tracking=abc', 'NC')).toEqual({

@@ -337,10 +337,18 @@ async function chart({ term, page, signal }: Context): Promise<Results> {
   }
 }
 
+async function hostRecommendations(uid: string, signal: AbortSignal): Promise<Results> {
+  if (!numeric.test(uid)) throw Error('id')
+  const data = await web('rank/user/recommend/album?clusterTypeId=12&count=10&uid=' + uid, signal)
+  return { ...albums(data.ranks), more: false }
+}
+
+// Old xmHost requests can still read the homepage excerpts, without a second navigation bar.
 async function host({ term, signal }: Context): Promise<Results> {
   const m = /^([1-9]\d{0,19})(?:_(pub|tracks|sub|follow|fans|rec))?$/.exec(term)
   if (!m) throw Error('id')
   const [, uid, view = 'pub'] = m
+  if (view === 'rec') return hostRecommendations(uid, signal)
   const data = await web('user?uid=' + uid, signal)
   if (String(data.uid) !== uid) throw Error('schema id')
   const pub = obj(data.pubPageInfo),
@@ -348,48 +356,19 @@ async function host({ term, signal }: Context): Promise<Results> {
     sub = obj(data.subscriptionPageInfo),
     following = obj(data.followingPageInfo),
     fans = obj(data.fansPageInfo)
-  const tabs: [string, string, string, Row][] = [
-    ['pub', '专辑', 'Albums', pub],
-    ['tracks', '声音', 'Episodes', tracks],
-    ['sub', '订阅', 'Subscriptions', sub],
-    ['follow', '关注', 'Following', following],
-    ['fans', '粉丝', 'Followers', fans],
-    ['rec', '相关推荐', 'Recommended', {}]
-  ]
-  const groups = [
-    choices(
-      '主播速览',
-      'Host preview',
-      uid + '_' + view,
-      tabs
-        .filter(([key]) => key !== 'sub' || !sub.privateSub)
-        .map(([key, zh, en, t]) => {
-          const n = resultCount(t.totalCount)
-          return named(
-            uid + '_' + key,
-            zh + (n == null ? '' : ' · ' + n.toLocaleString('zh-CN')),
-            en + (n == null ? '' : ' · ' + n.toLocaleString('en-US'))
-          )
-        })
-    )
-  ]
   const result =
-    view === 'rec'
-      ? albums((await web('rank/user/recommend/album?clusterTypeId=12&count=10&uid=' + uid, signal)).ranks)
-      : view === 'tracks'
-        ? episodes(
-            uniqueRows(tracks.trackInfoList || [], (t) => t.trackId).filter(
-              (t) => String(t.anchorUid) === uid
-            )
-          )
-        : view === 'sub'
-          ? albums(sub.privateSub ? [] : sub.subscribeInfoList || [])
-          : view === 'follow'
-            ? hosts(following.followInfoList || [])
-            : view === 'fans'
-              ? hosts(fans.fansInfoList || [])
-              : albums(rowsOf(pub.pubInfoList).filter((t) => String(t.anchorUid) === uid))
-  return { ...result, xm: { groups }, more: false }
+    view === 'tracks'
+      ? episodes(
+          uniqueRows(tracks.trackInfoList || [], (t) => t.trackId).filter((t) => String(t.anchorUid) === uid)
+        )
+      : view === 'sub'
+        ? albums(sub.privateSub ? [] : sub.subscribeInfoList || [])
+        : view === 'follow'
+          ? hosts(following.followInfoList || [])
+          : view === 'fans'
+            ? hosts(fans.fansInfoList || [])
+            : albums(rowsOf(pub.pubInfoList).filter((t) => String(t.anchorUid) === uid))
+  return { ...result, more: false }
 }
 async function siteSearch({
   term,
@@ -421,6 +400,8 @@ export async function features(ctx: Context): Promise<Results> {
       return latest(ctx)
     case 'xmAnchors':
       return chart(ctx)
+    case 'userRecommendedId':
+      return hostRecommendations(ctx.term, ctx.signal)
     case 'xmHost':
       return host(ctx)
     case 'xmSearch':

@@ -36,6 +36,7 @@ function entityLabel(kind: string, source: string, id: string, en: boolean) {
       if (id.startsWith('game_')) return en ? 'Game' : '游戏'
       return en ? 'Film' : '电影'
     }
+    if (source === 'XM' && !id.startsWith('fm_')) return en ? 'Album' : '专辑'
     if (source === 'ME') return en ? 'Drama' : '广播剧'
     return en ? 'Station' : '电台'
   }
@@ -355,7 +356,7 @@ export function CollectionHeader({
           {user && info?.radios != null && (
             <span>
               {formatted(info.radios)}
-              {cn(' 个电台', ' stations')}
+              {source === 'XM' ? cn(' 张专辑', ' albums') : cn(' 个电台', ' stations')}
             </span>
           )}
           {info?.saves != null && <span>{formatted(info.saves)} {cn('收藏', 'saves')}</span>}

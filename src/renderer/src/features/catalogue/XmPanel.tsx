@@ -198,14 +198,13 @@ export function XmPanel(props: Props) {
   const [query, setQuery] = useState(kind === 'xmSearch' ? term.slice(term.indexOf('_') + 1) : '')
   const [selected, select] = useState(props.initialEpisode || '')
   const album = kind === 'radioId' || kind === 'radioDescId'
-  const host = kind === 'userId' || kind === 'userDescId'
   const search = ['programSearch', 'radio', 'user'].includes(kind) && term && !/^https?:|^id:/i.test(term)
   const episode = songs.find((t) => t.resourceId === selected) || songs[0]
   const id = episode?.resourceId
   const words = kind === 'xmHome' && term === 'words'
   const find = (q: string) => open('xmSearch', 'track_' + q.trim().slice(0, 160), q.trim())
   if (data?.station) return <Station {...props} />
-  if (!album && !host && !search && !data && !id) return null
+  if (!album && !search && !data && !id) return null
   const partial = data?.partial
   return (
     <section className="xm-panel" aria-label={cn('喜马拉雅内容导航', 'Ximalaya navigation')}>
@@ -419,15 +418,7 @@ export function XmPanel(props: Props) {
           {cn('专辑评论 ', 'Album comments · ') + data.comments.toLocaleString(en ? 'en-US' : 'zh-CN')}
         </small>
       )}
-      {kind === 'xmHost' && (
-        <small>
-          {cn(
-            '仅显示官网首页摘要，完整分页请返回主播页。',
-            'Preview only. Return to the host page for full lists.'
-          )}
-        </small>
-      )}
-      {(host || album || search) && (
+      {(album || search) && (
         <div className="xm-line">
           {search && (
             <button
@@ -442,15 +433,6 @@ export function XmPanel(props: Props) {
               }
             >
               {cn('切到网页搜索', 'Search website index')}
-            </button>
-          )}
-          {host && (
-            <button
-              type="button"
-              className="pill"
-              onClick={() => open('xmHost', term, cn('主播速览', 'Host preview'))}
-            >
-              {cn('主播速览与推荐', 'Host preview & picks')}
             </button>
           )}
           {album && (

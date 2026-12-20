@@ -11,7 +11,7 @@ import { link } from './playback'
 import type { SourceAdapter } from '../contract'
 
 export default {
-  directBrowse: ['userDescId', 'radioDescId'],
+  directBrowse: ['userDescId', 'userRecommendedId', 'radioDescId'],
   live: liveResponse,
   capture,
   async stationInfo(id, signal) {

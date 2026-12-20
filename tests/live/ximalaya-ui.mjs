@@ -222,6 +222,7 @@ try {
       ['xmHost', '4584385_fans'],
       ['xmHost', '4584385_follow'],
       ['xmHost', '4584385_rec'],
+      ['userRecommendedId', '4584385'],
       ['userRadiosId', '4584385'],
       ['userSubscriptionsId', '4584385'],
       ['userFansId', '4584385'],

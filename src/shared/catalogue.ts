@@ -113,7 +113,11 @@ export function pageable(source: string, kind: string): boolean {
   if (source !== 'ALL' && !sourceManifest(source)) return false
   if (source === 'ALL') return !kind.endsWith('Id') && sourcesFor(kind).some((s) => pageable(s, kind))
   if (profileTabs(source, kind).length)
-    return !((source === 'NC' && kind === 'userRadiosId') || kind === 'radioArtistsId')
+    return !(
+      (source === 'NC' && kind === 'userRadiosId') ||
+      kind === 'radioArtistsId' ||
+      kind === 'userRecommendedId'
+    )
   // Empty-key Java modules can paginate even if the old landing page was fixed.
   if (presetTags(source, kind)['']) return true
   if (

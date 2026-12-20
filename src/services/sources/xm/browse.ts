@@ -34,7 +34,7 @@ export async function browse(ctx: Context): Promise<Results> {
     return playerWindow(match[1], match[2] === '1', ctx.signal, match[3])
   }
   if (ctx.kind === 'xmContext') return context(ctx.term, ctx.signal)
-  if (ctx.kind.startsWith('xm')) return features(ctx)
+  if (ctx.kind.startsWith('xm') || ctx.kind === 'userRecommendedId') return features(ctx)
   if (ctx.kind.startsWith('radio') && ctx.term.startsWith('fm_') && ctx.kind.endsWith('Id')) return stationPage(ctx)
   if (ctx.kind !== 'hotRadio') return xmPage(ctx)
   const dynamic = await radioGroups(ctx.signal)
