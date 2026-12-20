@@ -58,6 +58,38 @@ try {
     for (const id of ['8888', '124354', '115076', '108338']) assert.ok(d.items.some((t) => t.id === id))
     return d.items.length
   })
+  await check('featured charts and full historical issue', async () => {
+    const picks = await page('kgChartsId', 'recommended')
+    const current = await page('rankId', '8888')
+    const issue = current.kg.periods[2]
+    const first = await page('kgPeriodId', issue.id)
+    const last = await page('kgPeriodId', issue.id, Math.ceil(first.total / 30))
+    assert.ok(picks.items.length && first.kg.issue === issue.name && first.more && first.total > 30)
+    assert.equal(last.more, false)
+    assert.equal(last.songs.length, first.total % 30 || 30)
+    return {
+      featured: picks.items.length,
+      issue: issue.id,
+      total: first.total,
+      first: stats(first.songs),
+      last: last.songs.length
+    }
+  })
+  await check('artist albums and alternate album catalogue', async () => {
+    const partners = await page('kgCollaboratorsId', '6539')
+    assert.ok(partners.items.length && partners.items.every((t) => t.id !== '6539'))
+    const { liteAlbum } = await load('sources/kg/collections')
+    const latest = await page('kgAlbumsId', '6539_1')
+    const hot = await page('kgAlbumsId', '6539_3')
+    const album = await liteAlbum('973001', 1, signal())
+    assert.ok(latest.items.length && hot.items.length && album.album.item.id === '973001')
+    return {
+      partners: partners.items.length,
+      latest: latest.items.length,
+      hot: hot.items.length,
+      album: stats(album.songs)
+    }
+  })
   for (const id of ['8888', '124354', '115076', '108338'])
     await check('chart ' + id, async () => {
       const d = await page('rankId', id)
@@ -116,7 +148,14 @@ try {
   await check('versions', async () => {
     const d = await page('related', 'song.' + mix)
     assert.ok(d.kg.index.score && d.photos?.length && d.songs.every((t) => t.remote.id !== mix))
-    return { versions: stats(d.songs).rows, portraits: d.photos.length, score: d.kg.index.score }
+    assert.ok(d.kg.trend.length && d.kg.charts.length)
+    return {
+      versions: stats(d.songs).rows,
+      portraits: d.photos.length,
+      score: d.kg.index.score,
+      days: d.kg.trend.length,
+      charts: d.kg.charts.length
+    }
   })
   await check('lyrics', async () => {
     const data = await lyrics(song, signal())
@@ -149,11 +188,32 @@ try {
     assert.ok(d.rows.length && d.rows.every((x) => x.catalogueOnly) && !d.images.length)
     return d.rows.length
   })
+  await check('score charts and recommendations', async () => {
+    const counts = []
+    for (const key of ['rank_1_0', 'rank_2_87898', 'rec_3_0', 'rec_4_0']) {
+      const d = await page('kgSheetsId', key)
+      assert.ok(d.kg.tags.length && d.songs.every((t) => t.remote.kgMixId))
+      counts.push(stats(d.songs).rows)
+    }
+    return counts
+  })
   await check('related videos', async () => {
     const d = await page('songVideosId', mix)
     mv = d.songs[0]
     assert.ok(mv?.video && mv.remote.albumThumbUrl)
     return d.songs.length
+  })
+  await check('verified video rendition lookup', async () => {
+    const { get } = await load('catalogue/catalogue')
+    const { videoFile } = await load('sources/kg/playback')
+    const info = await get(
+      'https://m.kugou.com/app/i/mv.php?cmd=100&ismp3=1&ext=mp4&hash=' + mv.remote.hash,
+      signal()
+    )
+    const clip = info.mvdata.sq
+    const file = await videoFile(clip.hash, Number(clip.filesize), 'play', signal())
+    assert.ok(file.downurl)
+    return Number(file.filesize)
   })
   for (const tag of ['18', '20', '23', '42419'])
     await check('videos ' + tag, async () => {
@@ -174,6 +234,21 @@ try {
       chapters: first.total,
       rows: stats(first.songs).rows
     }
+  })
+  await check('book categories, cards and chapters', async () => {
+    const books = await page('kgBooksId', '906')
+    const counts = []
+    for (const key of ['907', 'daily', 'week', books.kg.bookRanks[0].id]) {
+      const d = await page('kgBooksId', key)
+      assert.ok(d.items.length && d.kg.tags.some((t) => t.id === '907'))
+      counts.push(d.items.length)
+    }
+    const chapters = await page('albumId', '73611840')
+    const second = await page('albumId', '73611840', 2)
+    assert.equal(chapters.songs[0].remote.kgMixId, '516369085')
+    assert.equal(second.songs[0].trackNo, 31)
+    assert.ok(chapters.album.description && chapters.total > 30)
+    return { tags: books.kg.tags.length, counts, total: chapters.total }
   })
   // Request only a leading range through the normal player, with no third-party resolvers.
   for (const [name, t] of [

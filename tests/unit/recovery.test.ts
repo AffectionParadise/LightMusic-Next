@@ -1011,9 +1011,16 @@ it('publishes an opted-in exact match without replacing the original track', asy
           lists: [{ ID: 44, FileHash: 'a'.repeat(32), SongName: title, SingerName: '测试', Duration: 4 }]
         }
       })
-    if (u.hostname === 'm.kugou.com')
+    if (
+      u.hostname === 'gateway.kugou.com' &&
+      u.pathname === '/v5/url' &&
+      u.searchParams.get('behavior') === 'download' &&
+      u.searchParams.get('hash') === 'a'.repeat(32)
+    )
       return Response.json({
         status: 1,
+        priv_status: 1,
+        hash: 'a'.repeat(32),
         url: 'https://cdn.kugou.com/demo.mp3',
         timeLength: 4,
         bitRate: 128
@@ -1027,6 +1034,8 @@ it('publishes an opted-in exact match without replacing the original track', asy
   expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'KG', trackId: 'x' })
   expect(lib.data.x.source).toBe('NC')
   expect(readFileSync(join(dir, file + '.mp3'))).toEqual(bytes)
+  expect(sent).toContain('gateway.kugou.com')
+  expect(sent).not.toContain('m.kugou.com')
   expect(sent).toContain('cdn.kugou.com')
 })
 it.each(['denied', 'html'])(

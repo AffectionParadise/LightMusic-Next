@@ -182,6 +182,8 @@ export async function* javaLinks(
     return
   const fileId = netEaseFileId(t)
   const verifyKG = t.source === 'KG' && t.duration > 0
+  // The hash-only resolver cannot confirm a KuGou download grant.
+  if (purpose === 'download' && t.source === 'KG') return
   if (purpose === 'download' && (t.noDownload || !(t.duration > 0) || (t.source === 'NC' && !fileId)))
     return
   const id = String(meta.id || ''),

@@ -35,7 +35,8 @@ it.each([...new Set([...songChannels, 'ME', 'XM'])])(
     expect(deniesTrackDownload(t)).toBe(false)
     expect(() => checkCatalogue(t, 'play')).not.toThrow()
     expect(() => checkCatalogue(t, 'download')).not.toThrow()
-    expect(sameDownloadFile(t, proof)).toBe(true)
+    // KuGou requires a fresh download decision even when playback used the same file.
+    expect(sameDownloadFile(t, proof)).toBe(source !== 'KG')
     for (const override of [{ id: '43' }, { source: 'other' }, { seconds: 248 }])
       expect(sameDownloadFile(t, { ...proof, ...override })).toBe(false)
     for (const invalid of [{ suggestion: true }, { isTrial: true }, { previewOnly: 1 }, { isDrm: true }])

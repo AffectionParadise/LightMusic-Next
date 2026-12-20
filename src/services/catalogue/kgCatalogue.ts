@@ -27,6 +27,19 @@ export function kgClient() {
   const key = md5(appid + signKey + clientver + clienttime)
   return { appid, clientver, clienttime, mid, uuid, key, userid: 0 }
 }
+// Public catalogue operations with a documented, endpoint-specific service ID.
+const catalogueTid = new Map([
+  ['/kmr/v2/audio', '238'],
+  ['/kmr/v1/audio/mv', '38'],
+  ['/kmr/v2/albums', '255'],
+  ['/v1/album_audio/lite', '255'],
+  ['/kmr/v1/author/albums', '36'],
+  ['/kmr/v3/author', '36'],
+  ['/openapi/kmr/v2/audio_group/author', '36'],
+  ['/openapi/kmr/v2/rank/audio', '369'],
+  ['/openapi/v2/broadcast', '78'],
+  ['/longaudio/v2/album_audios', '78']
+])
 export async function kgCatalogue(
   path: string,
   signal: AbortSignal,
@@ -37,6 +50,11 @@ export async function kgCatalogue(
   const { appid, clientver, userid, clienttime } = kgClient()
   // Anonymous hot_tab returns status 1 but an empty list with the legacy apiver/userid fields.
   const trends = path === '/api/v3/search/hot_tab'
+  // These public H5 catalogue requests use the Web parameter format from
+  // MakcRe/KuGouMusicApi, util/helper.js (signatureWebParams).
+  const web = ['/count/v1/audio/exponent', '/ocean/v6/song/rank_data', '/kmrservicep2/v2/author'].includes(
+    path
+  )
   const direct =
     path === '/v3/album_audio/related'
       ? 'https://listkmrp3cdnretry.kugou.com'
@@ -51,7 +69,7 @@ export async function kgCatalogue(
       : {
           ...query,
           appid: String(appid),
-          ...(trends ? {} : { apiver: '20', userid: String(userid) }),
+          ...(trends || web ? {} : { apiver: '20', userid: String(userid) }),
           clientver: trends ? '20489' : String(clientver),
           mid,
           uuid,
@@ -59,12 +77,13 @@ export async function kgCatalogue(
           clienttime: String(clienttime)
         }
   )
-  if (router === 'trackercdn.kugou.com')
+  if (router === 'trackercdn.kugou.com' || router === 'trackermv.kugou.com')
     params.set('key', md5(query.hash + '57ae12eb6890223e355ccfcb74edf70d' + appid + mid + userid))
   params.sort()
   const body = JSON.stringify(data)
   const content = Array.from(params, ([k, v]) => k + '=' + v).join('')
-  params.set('signature', md5(signKey + content + (body || '') + signKey))
+  const salt = web ? 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt' : signKey
+  params.set('signature', md5(salt + content + (body || '') + salt))
   // These Java comment endpoints return fields at the root. The legacy
   // song host only serves HTTP. Never follow a redirect or send credentials.
   const rank = path === '/r/v1/rank/topliked' || path === '/r/v1/rank/newest'
@@ -83,6 +102,7 @@ export async function kgCatalogue(
     redirect: 'manual',
     headers: {
       'Content-Type': 'application/json',
+      ...(catalogueTid.has(path) ? { 'kg-tid': catalogueTid.get(path)! } : {}),
       dfid: '-',
       mid,
       clienttime: String(clienttime),

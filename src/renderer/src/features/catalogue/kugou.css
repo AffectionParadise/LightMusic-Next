@@ -26,13 +26,35 @@
   width: 100%;
 }
 
-.kg-extras p {
+.kg-extras p,
+.kg-history {
   max-height: 10em;
   overflow: auto;
   margin: 6px 0;
 }
 
-.kg-extras input {
+.kg-history > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  max-width: 42em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kg-history meter {
+  flex: 1;
+  min-width: 4em;
+}
+
+.kg-extras input,
+.kg-extras select {
   min-width: 0;
   max-width: 100%;
+}
+
+.kg-extras select {
+  max-width: min(100%, 22em);
+  text-overflow: ellipsis;
 }

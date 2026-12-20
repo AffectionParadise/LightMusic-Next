@@ -56,7 +56,7 @@ export function recording(row: Row, albumId?: string) {
       b.album_name || album.album_name,
       Number(a.timelength || a.duration || a.duration_128) / 1000
     ),
-    album.cover || obj(row.trans_param).union_cover,
+    album.cover || album.sizable_cover || obj(row.trans_param).union_cover,
     {
       hash,
       releaseId,

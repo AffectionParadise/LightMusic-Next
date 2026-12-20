@@ -8,6 +8,7 @@ import { NotAvailable, resolveMedia } from '../../src/services/media/mediaSource
 import { enrich, numeric, tiers } from '../../src/services/sources/kg/records'
 import { lyrics } from '../../src/services/sources/kg/lyrics'
 import { search } from '../../src/services/sources/kg/search'
+import { downloadTiers } from '../../src/services/sources/kg/availability'
 import { publicInfo } from '../../src/main/library/library'
 import { relatedTerm, songVideoTerm } from '../../src/shared/related'
 
@@ -145,9 +146,12 @@ it.each([{ is_pri: 1 }, { is_publish: 0 }, { is_drop: 1 }, { global_collection_i
   }
 )
 it('checks the numeric playlist points back to the same global list before requesting comments', async () => {
-  const fetch = vi.fn()
+  const fetch = vi
+    .fn()
     .mockResolvedValueOnce(Response.json({ status: 1, data: [{ ...header, specialid: 55 }] }))
-    .mockResolvedValueOnce(Response.json({ status: 1, data: { specialid: 55, global_specialid: globalId + '2' } }))
+    .mockResolvedValueOnce(
+      Response.json({ status: 1, data: { specialid: 55, global_specialid: globalId + '2' } })
+    )
   vi.stubGlobal('fetch', fetch)
   await expect(comments('KG', 'new.playlist.' + globalId, 1, sig())).rejects.toThrow('schema id')
   expect(fetch).toHaveBeenCalledTimes(2)
@@ -310,6 +314,190 @@ it('sends verified release IDs and keeps listening and downloading separate', as
   expect(queries[0].get('album_audio_id')).toBe('42')
   expect(queries[0].get('album_id')).toBe('7')
   await expect(resolveMedia(song(), sig(), 128000, 'download')).rejects.toBeInstanceOf(NotAvailable)
+  expect(queries.map((q) => q.get('behavior'))).toEqual(['play', 'download'])
+})
+it('keeps the download intent across tier negotiation and never consults playInfo for an empty download', async () => {
+  const requests: string[] = []
+  vi.stubGlobal('fetch', async (input: string) => {
+    const u = new URL(input)
+    requests.push(u.pathname + ':' + u.searchParams.get('behavior') + ':' + u.searchParams.get('quality'))
+    return Response.json(
+      requests.length === 1
+        ? { status: 2, priv_status: 0, fail_process: ['pkg'] }
+        : { status: 1, priv_status: 1, hash, timeLength: 240, url: [] }
+    )
+  })
+  await expect(resolveMedia(song(), sig(), 320000, 'download')).rejects.toBeInstanceOf(NotAvailable)
+  expect(requests).toEqual(['/v5/url:download:320', '/v5/url:download:128'])
+})
+it('exposes only published download tiers of the same mix, album and original hash', async () => {
+  const row = {
+    album_audio_id: 42,
+    album_id: '7',
+    hash,
+    level: 2,
+    _errno: 0,
+    is_publish: 1,
+    status: 1,
+    pay_type: 0,
+    info: { filesize: 64000 }
+  }
+  vi.stubGlobal('fetch', async (_input: string, init: RequestInit) => {
+    expect(JSON.parse(String(init.body)).behavior).toBe('download')
+    return Response.json({
+      status: 1,
+      data: [
+        {
+          ...row,
+          relate_goods: [
+            { ...row, hash: other, level: 4, pay_type: 3 },
+            { ...row, hash: other, level: 5, album_audio_id: 44 },
+            { ...row, hash: other, level: 6, status: 0 }
+          ]
+        }
+      ]
+    })
+  })
+  expect(await downloadTiers('42', '7', hash, sig())).toEqual(['128 kbps'])
+  expect(await downloadTiers('42', '7', other, sig())).toBeUndefined()
+})
+it.each(['ok', 'mismatch', 'denied', 'size'] as const)(
+  'verifies MV grants and exact rendition size (%s)',
+  async (variant) => {
+    const t = remoteTrack('KG', hash, '星光', '歌手', 'MV', 240, true)[0]
+    const seen: string[] = []
+    vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+      const u = new URL(input)
+      seen.push(u.pathname)
+      if (u.hostname === 'm.kugou.com')
+        return Response.json({ mvdata: { sq: { hash: other, filesize: 8000 } } })
+      if (u.pathname === '/v1/get_video_privilege') {
+        expect(JSON.parse(String(init.body)).behavior).toBe('download')
+        return Response.json({
+          status: 1,
+          data: [
+            {
+              id: 34,
+              status: 1,
+              hash: variant === 'mismatch' ? other : hash,
+              pay_type: variant === 'denied' ? 3 : 0,
+              _errno: 0
+            }
+          ]
+        })
+      }
+      expect(u.searchParams.get('hash')).toBe(other)
+      return Response.json({
+        status: 1,
+        data: {
+          [other]: {
+            filesize: variant === 'size' ? 7900 : 8000,
+            downurl: 'https://cdn.kugou.com/track.mp4'
+          }
+        }
+      })
+    })
+    const request = resolveMedia(t, sig(), 720, 'download')
+    if (variant === 'ok') await expect(request).resolves.toBe('https://cdn.kugou.com/track.mp4')
+    else await expect(request).rejects.toBeInstanceOf(NotAvailable)
+    expect(seen.length).toBe(variant === 'denied' || variant === 'mismatch' ? 2 : 3)
+  }
+)
+it.each(['ok', 'stale', 'unavailable', 'mobile'] as const)(
+  'requires a public issue and a matching period on every row (%s)',
+  async (variant) => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+      const u = new URL(input)
+      calls.push(u.pathname)
+      if (u.pathname.endsWith('/rank/info'))
+        return Response.json({
+          status: 1,
+          data: {
+            rankid: 8888,
+            rank_cid: 12,
+            is_publish: 1,
+            is_limit_view_vol: variant === 'unavailable' ? 1 : 0
+          }
+        })
+      if (u.pathname.endsWith('/rank/vol'))
+        return Response.json({
+          status: 1,
+          data: { rank_cid: 13, info: [{ vols: [{ volid: 12, outer_text: '第 12 期' }] }] }
+        })
+      if (u.pathname.endsWith('/rank/song')) {
+        expect(u.searchParams.get('rank_cid')).toBe('12')
+        return Response.json({
+          status: 1,
+          data: {
+            total: 1,
+            info: [
+              {
+                rank_cid: 12,
+                album_audio_id: 42,
+                songname: '星光',
+                hash,
+                duration: 240,
+                album_name: '星光',
+                authors: [{ author_name: '甲', author_id: 7 }]
+              }
+            ]
+          }
+        })
+      }
+      if (u.pathname !== '/openapi/kmr/v2/rank/audio') return Response.json({ status: 1, data: [] })
+      expect(new Headers(init.headers).get('kg-tid')).toBe('369')
+      expect(JSON.parse(String(init.body))).toMatchObject({ rank_id: '8888', rank_cid: '12', page: 1 })
+      if (variant === 'mobile') return new Response(null, { status: 502 })
+      return Response.json({
+        status: 1,
+        data: {
+          total: 1,
+          songlist: [
+            {
+              rank_cid: variant === 'stale' ? 13 : 12,
+              album_audio_id: 42,
+              songname: '星光',
+              audio_info: { duration_128: 240000, hash_128: hash }
+            }
+          ]
+        }
+      })
+    })
+    const p = discover('kgPeriodId', '8888_12', 1, sig(), 'KG')
+    if (variant === 'ok' || variant === 'mobile') {
+      const d = await p
+      expect(d.kg?.issue).toBe('第 12 期')
+      expect(d.songs[0].remote?.kgMixId).toBe('42')
+      expect(d.more).toBe(false)
+    } else await expect(p).rejects.toThrow(variant === 'stale' ? 'schema id' : 'restricted')
+    expect(calls.includes('/api/v3/rank/song')).toBe(variant === 'mobile')
+  }
+)
+it('joins score rows by mix ID and excludes private or mislabelled entries', async () => {
+  const entry = (mixsongid: number, privacy = 1, instruments = 1) => ({
+    mixsongid,
+    list: [{ mixsongid, privacy, instruments, status: 1, can_play: 1 }]
+  })
+  vi.stubGlobal('fetch', async (input: string) => {
+    const u = new URL(input)
+    if (u.pathname.endsWith('get_tags')) return Response.json({ status: 1, data: [] })
+    if (u.pathname.endsWith('get_rank_opern'))
+      return Response.json({
+        status: 1,
+        data: { list: [entry(2), entry(3, 0), entry(4, 1, 3), entry(1)], have_next_page: 0 }
+      })
+    return Response.json({
+      status: 1,
+      data: [1, 2, 3, 4].map((id) => ({
+        ...detail(id),
+        base: { ...detail(id).base, songname: '歌曲' + id }
+      }))
+    })
+  })
+  const d = await discover('kgSheetsId', 'rank_1_0', 1, sig(), 'KG')
+  expect(d.songs.map((t) => t.remote?.id)).toEqual(['2', '1'])
+  await expect(discover('kgSheetsId', 'rank_5_0', 1, sig(), 'KG')).rejects.toThrow('id')
 })
 it('passes cancellation through optional repairs without mutating data afterwards', async () => {
   const t = song(),

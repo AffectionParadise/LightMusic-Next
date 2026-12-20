@@ -8,7 +8,8 @@ export async function kgTracker(
   hash: string,
   quality: MediaQuality,
   signal: AbortSignal,
-  release?: { mix: string; album: string }
+  release?: { mix: string; album: string },
+  behavior: 'play' | 'download' = 'play'
 ) {
   const tier =
     typeof quality === 'string'
@@ -27,7 +28,7 @@ export async function kgTracker(
       hash,
       vipType: '0',
       vipToken: '0',
-      behavior: 'play',
+      behavior,
       pid: '2',
       cmd: '26',
       version: '11709',

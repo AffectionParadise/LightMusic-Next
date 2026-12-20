@@ -6,6 +6,8 @@ import { playbackRestricted } from '../../shared/access'
 export function sameDownloadFile(track: Local, proof?: { source: string; id: string; seconds: number }) {
   return !!(
     proof &&
+    // KuGou grants listening and downloading separately, even for identical bytes.
+    track.source !== 'KG' &&
     !track.video &&
     !track.path &&
     !track.noDownload &&

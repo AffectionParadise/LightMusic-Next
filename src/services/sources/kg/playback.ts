@@ -13,7 +13,9 @@ import {
 } from '../../media/mediaPolicy'
 import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
-import { obj } from '../../media/remote'
+import { deniesDownload, onFlag } from '../../../shared/access'
+import { obj, rowsOf } from '../../media/remote'
+import { kgCatalogue, kgClient } from '../../catalogue/kgCatalogue'
 import { type MediaQuality } from '../../../shared/quality'
 import { numeric, fileHash } from './records'
 import { kgTracker } from '../../media/mediaRequests'
@@ -27,6 +29,61 @@ function checkKugouLimit(service: keyof typeof kugouRetryAt, info: Row) {
     kugouRetryAt[service] = Date.now() + 60000
     throw Error('HTTP 429')
   }
+}
+async function videoGrant(hash: string, purpose: Purpose, signal: AbortSignal) {
+  const { appid, clientver, mid } = kgClient()
+  const data = await kgCatalogue(
+    '/v1/get_video_privilege',
+    signal,
+    {},
+    {
+      appid,
+      area_code: 1,
+      behavior: purpose,
+      clientver,
+      dfid: '-',
+      mid,
+      resource: [{ hash, id: 0, name: '' }],
+      token: '',
+      userid: 0,
+      vip: 0
+    },
+    'media.store.kugou.com'
+  )
+  const rows = rowsOf(data.list)
+  const row = rows[0]
+  if (
+    rows.length !== 1 ||
+    fileHash(row.hash).toLowerCase() !== hash.toLowerCase() ||
+    !numeric(row.id) ||
+    Number(row.status) !== 1 ||
+    String(row._errno) !== '0' ||
+    String(row.pay_type) !== '0'
+  )
+    throw new NotAvailable(purpose === 'download' ? 'video-download' : 'unavailable')
+  checkVideoAccess(row, purpose)
+}
+export async function videoFile(hash: string, size: number, purpose: Purpose, signal: AbortSignal) {
+  if (!fileHash(hash) || !(size > 0 && Number.isSafeInteger(size))) throw new NotAvailable()
+  const d = await kgCatalogue(
+    '/v2/interface/index',
+    signal,
+    {
+      backupdomain: '1',
+      cmd: '123',
+      ext: 'mp4',
+      ismp3: '0',
+      hash,
+      pid: '1',
+      type: '1'
+    },
+    undefined,
+    'trackermv.kugou.com'
+  )
+  const file = obj(d[hash.toLowerCase()])
+  checkVideoAccess(file, purpose)
+  allowed(Number(file.filesize) === size)
+  return file
 }
 async function kugou(
   song: Local,
@@ -59,7 +116,28 @@ async function kugou(
     const choices = levels
       .filter(([, size]) => size <= quality)
       .map(([name]) => obj(mv[name]))
-      .filter((clip) => clip.downurl || clip.backupdownurl)
+      .filter(
+        (clip) =>
+          clip.downurl ||
+          (Array.isArray(clip.backupdownurl) ? clip.backupdownurl.length : clip.backupdownurl)
+      )
+    // A video ID, the MV catalogue hash and a resolution-specific file hash
+    // are distinct. Resolve only a named, sized rendition after a fresh grant.
+    if (!choices.length) {
+      const clips = levels
+        .filter(([, size]) => size <= quality)
+        .map(([name]) => obj(mv[name]))
+        .filter((clip) => fileHash(clip.hash) && Number(clip.filesize) > 0)
+      const selected = videoRendition(clips, purpose, (clip) => fileHash(clip.hash))
+      const clip = clips.find((c) => c.hash === selected)!
+      await videoGrant(hash, purpose, signal)
+      const file = await videoFile(selected, Number(clip.filesize), purpose, signal)
+      choices.push({ ...clip, downurl: file.downurl, backupdownurl: file.backupdownurl })
+    } else if (
+      purpose === 'download' &&
+      choices.some((clip) => !onFlag(clip.canDownload ?? clip.can_download) && !deniesDownload(clip))
+    )
+      await videoGrant(hash, purpose, signal)
     return videoRendition(choices, purpose, (clip) =>
       mirrors('KG', [clip.downurl, clip.backupdownurl].flat(), backups, true)
     )
@@ -68,7 +146,7 @@ async function kugou(
     album = numeric(song.remote?.releaseId)
   const release = mix && mix === String(song.remote?.id) && album ? { mix, album } : undefined
   const standard = typeof requested === 'number' && requested < 192000
-  let tracker = await kgTracker(hash, requested, signal, release).catch((error) => {
+  let tracker = await kgTracker(hash, requested, signal, release, purpose).catch((error) => {
     signal.throwIfAborted()
     if (error instanceof Error && error.message === 'HTTP 429') kugouRetryAt.tracker = Date.now() + 60000
     if (error instanceof Error && /restricted|HTTP (401|403|429|451)/.test(error.message)) throw error
@@ -97,7 +175,7 @@ async function kugou(
     ) {
       checkAccess(tracker, purpose)
       signal.throwIfAborted()
-      tracker = await kgTracker(hash, 128000, signal, release)
+      tracker = await kgTracker(hash, 128000, signal, release, purpose)
       checkKugouLimit('tracker', tracker)
       if (Number(tracker.status) === 2 || tracker.priv_status === 0 || tracker.priv_status === '0')
         throw new NotAvailable(purpose === 'download' ? 'audio-download' : 'unavailable')
@@ -155,6 +233,11 @@ async function kugou(
     }
   }
   if (Date.now() < kugouRetryAt.fallback) throw Error('HTTP 429')
+  // playInfo has no download mode. The legacy tracker in musicdlLinks does.
+  if (purpose === 'download') {
+    if (tracker && Number(tracker.status) === 0) throw new NotAvailable('audio-download')
+    throw new EmptyMediaLink()
+  }
   let empty = false
   const hashes = new Set([
     enhanced ? song.remote?.hrHash : '',
@@ -191,11 +274,6 @@ async function kugou(
       Number(info.is_trial) ||
       info.trial_url ||
       Number(info.bitRate || 128) < 32
-    )
-      continue
-    if (
-      purpose === 'download' &&
-      (Number(info.pay_for_download) || info.can_download === false || Number(info.can_download) === 0)
     )
       continue
     checkAccess(info, purpose)

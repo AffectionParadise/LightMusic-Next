@@ -9,6 +9,11 @@ export default {
   browse: [
     'songVideosId',
     'kgBooksId',
+    'kgPeriodId',
+    'kgAlbumsId',
+    'kgCollaboratorsId',
+    'kgSheetsId',
+    'kgChartsId',
     'kgRecentId',
     'kgVideosId',
     'kgBookSearch',

@@ -63,16 +63,17 @@ async function kugou(id: string, signal: AbortSignal) {
     return info
   }
   try {
-    const t = await kgCatalogue('/kmr/v3/author', signal, {}, { author_id: Number(id) })
+    const t = await kgCatalogue('/kmr/v3/author', signal, {}, { author_id: Number(id) }, 'openapi.kugou.com')
+    if (Number(t.is_publish) === 0) throw Error('restricted')
     const info = details('KG', id, {
       id: t.author_id,
       name: t.author_name,
       image: t.sizable_avatar || t.avatar,
       text: t.intro,
-      tracks: t.audio_count,
+      tracks: t.audio_count ?? t.song_count,
       albums: t.album_count,
-      videos: t.video_count,
-      fans: t.fans_count
+      videos: t.video_count ?? t.mv_count,
+      fans: t.fans_count ?? t.fansnums
     })
     return listeners(info)
   } catch (e) {

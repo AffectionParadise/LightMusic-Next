@@ -72,10 +72,32 @@ try {
     await w.getByRole('menuitemradio', { name: '榜单', exact: true }).click()
   }
   await ready()
+  step = 'scores'
+  await button('曲谱目录').click()
+  await ready()
+  await rows.first().waitFor()
+  await panel.getByLabel('乐器').selectOption('3')
+  await ready()
+  await button('推荐曲谱').click()
+  await ready()
+  await rows.first().waitFor()
+  await panel.getByLabel('曲谱风格').waitFor()
+  console.log('PASS scores', await rows.count())
+  for (let i = 0; i < 3; i++) {
+    await w.locator('.result-back').first().click()
+    await ready()
+  }
+  step = 'book categories'
   await button('免费听书').click()
   await ready()
   await cards.first().waitFor()
   console.log('PASS books', await cards.count())
+  await panel.getByLabel('免费听书分类').selectOption('907')
+  await ready()
+  await button('本周新书').click()
+  await ready()
+  await cards.first().waitFor()
+  console.log('PASS weekly shelf', await cards.count())
   step = 'search books'
   const search = panel.getByRole('searchbox')
   await search.fill('三国演义')

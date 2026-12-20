@@ -17,9 +17,15 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   const artist = kind === 'artistId' || kind === 'kgRecentId'
   const videos = kind === 'artistVideosId' || kind === 'kgVideosId'
   const showBooks = ['rank', 'newAlbum', 'recommended'].includes(kind)
-  if (!books && !artist && !videos && !showBooks && !data) return null
+  const scores = kind === 'kgSheetsId'
+  const albums = kind === 'artistAlbumsId' || kind === 'kgAlbumsId'
+  if (!books && !artist && !albums && !videos && !showBooks && !scores && !data) return null
+  const [mode, instrument, genre] = term.split('_')
+  const scoreTitle = cn('曲谱目录', 'Sheet music')
+  const score = (value: string) => open('kgSheetsId', value, scoreTitle)
   const [author, tag] = term.split('_')
   const index = data?.index
+  const peak = Math.max(1, ...(data?.trend || []).map((r) => r.score))
   const format = (n: number) => n.toLocaleString(en ? 'en' : 'zh-CN')
   const button = (dest: string, id: string, label: string, selected = false) => (
     <button
@@ -36,6 +42,83 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   return (
     <section className="kg-extras" aria-label={cn('酷狗音乐', 'KuGou Music')}>
       {showBooks && button('kgBooksId', '906', cn('免费听书', 'Free audiobooks'))}
+      {showBooks && button('kgSheetsId', 'rank_1_0', scoreTitle)}
+      {kind === 'rank' && button('kgChartsId', 'recommended', cn('推荐榜单', 'Featured charts'))}
+      {scores && (
+        <>
+          {button(
+            'kgSheetsId',
+            'rank_' + instrument + '_' + genre,
+            cn('曲谱榜', 'Top scores'),
+            mode === 'rank'
+          )}
+          {button(
+            'kgSheetsId',
+            'rec_' + instrument + '_' + genre,
+            cn('推荐曲谱', 'Featured scores'),
+            mode === 'rec'
+          )}
+          <select
+            aria-label={cn('乐器', 'Instrument')}
+            value={instrument}
+            onChange={(e) => score(mode + '_' + e.target.value + '_' + genre)}
+          >
+            <option value="1">{cn('吉他', 'Guitar')}</option>
+            <option value="2">{cn('尤克里里', 'Ukulele')}</option>
+            <option value="3">{cn('钢琴', 'Piano')}</option>
+            <option value="4">{cn('简谱', 'Numbered notation')}</option>
+          </select>
+          {!!data?.tags?.length && (
+            <select
+              aria-label={cn('曲谱风格', 'Score genre')}
+              value={genre}
+              onChange={(e) => score(mode + '_' + instrument + '_' + e.target.value)}
+            >
+              <option value="0">{cn('全部风格', 'All genres')}</option>
+              {data.tags.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <small>
+            {cn(
+              '在歌曲菜单中查看曲谱资料，仅提供目录。',
+              'Open the song menu for score details. Catalogue only.'
+            )}
+          </small>
+        </>
+      )}
+      {kind === 'kgBooksId' && (
+        <>
+          {!!data?.tags?.length && (
+            <select
+              aria-label={cn('免费听书分类', 'Free audiobook category')}
+              value={data.tags.some((t) => t.id === term) ? term : ''}
+              onChange={(e) =>
+                open(
+                  'kgBooksId',
+                  e.target.value,
+                  cn('免费听书', 'Free audiobooks') + ' · ' + e.target.selectedOptions[0].text
+                )
+              }
+            >
+              <option value="" disabled>
+                {cn('免费听书分类', 'Free audiobook category')}
+              </option>
+              {data.tags.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {button('kgBooksId', 'week', cn('本周新书', 'New this week'), term === 'week')}
+          {button('kgBooksId', 'daily', cn('每日书单', 'Daily picks'), term === 'daily')}
+          {data?.bookRanks?.map((t) => button('kgBooksId', t.id, t.name, term === t.id))}
+        </>
+      )}
       {books && (
         <form
           onSubmit={(e) => {
@@ -62,6 +145,13 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         <>
           {button('artistId', term, cn('热门歌曲', 'Popular songs'), kind === 'artistId')}
           {button('kgRecentId', term, cn('最新歌曲', 'Latest songs'), kind === 'kgRecentId')}
+          {button('kgCollaboratorsId', term, cn('合作歌手', 'Collaborators'))}
+        </>
+      )}
+      {albums && (
+        <>
+          {button('kgAlbumsId', author + '_1', cn('最新专辑', 'Latest albums'), tag === '1')}
+          {button('kgAlbumsId', author + '_3', cn('热门专辑', 'Popular albums'), tag === '3')}
         </>
       )}
       {videos && (
@@ -106,6 +196,49 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         </>
       )}
       {data?.dynamicCover && <span>{cn('原站提供动态封面', 'Animated cover on KuGou')}</span>}
+      {!!data?.trend?.length && (
+        <details>
+          <summary>{cn('音乐指数趋势', 'Music index history')}</summary>
+          <div className="kg-history" tabIndex={0}>
+            {data.trend.map((t) => (
+              <div key={t.date}>
+                <time dateTime={t.date}>{t.date}</time>
+                <meter aria-label={t.date} value={t.score} max={peak} />
+                <span>{format(t.score)}</span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+      {!!data?.charts?.length && (
+        <details>
+          <summary>{cn('上榜记录', 'Chart history')}</summary>
+          <div className="kg-history" tabIndex={0}>
+            {data.charts.map((c) => (
+              <div key={c.id}>
+                <span>{c.name}</span>
+                <span>
+                  {cn('最高排名 ', 'Peak ')}
+                  {format(c.highest)}
+                </span>
+                <span>
+                  {cn('上榜次数 ', 'Appearances ')}
+                  {format(c.times)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+      {data?.downloadTiers && (
+        <span>
+          {data.downloadTiers.length
+            ? cn('来源显示可下载 ', 'Listed for download · ') +
+              data.downloadTiers.join(' / ') +
+              cn('，下载时复核', ' · Checked again on download')
+            : cn('来源未列出可下载音质', 'No downloadable quality listed')}
+        </span>
+      )}
       {data?.issue && <strong>{data.issue}</strong>}
       {data?.intro && (
         <details>
@@ -114,11 +247,20 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         </details>
       )}
       {!!data?.periods?.length && (
-        <details>
-          <summary>{cn('往期期号', 'Past issues')}</summary>
-          <small>{cn('仅提供期号，曲目列表为当前期。', 'Only the current track list is available.')}</small>
-          <p tabIndex={0}>{data.periods.join(' · ')}</p>
-        </details>
+        <select
+          value=""
+          aria-label={cn('切换期号', 'Change issue')}
+          onChange={(e) => open('kgPeriodId', e.target.value, e.target.selectedOptions[0].text)}
+        >
+          <option value="" disabled>
+            {cn('切换期号', 'Change issue')}
+          </option>
+          {data.periods.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
       )}
     </section>
   )

@@ -1,7 +1,7 @@
 import { supplement } from '../../catalogue/songFields'
 import { entityPlays } from '../../../shared/playCount'
-import { enrich, kgRows, numeric, tiers, temporary } from './records'
-import { albumPage, globalPage } from './collections'
+import { enrich, kgRows, numeric, recording, tiers, temporary } from './records'
+import { albumPage, globalPage, liteAlbum } from './collections'
 import { collectionId } from '../../catalogue/kgCollections'
 import { extraPage, mvSearch, artistSongs, chartInfo, charts } from './explore'
 import { withAlbum, type AlbumFields } from '../../catalogue/collectionInfo'
@@ -85,6 +85,13 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     } catch (error) {
       signal.throwIfAborted()
       if (!temporary(error) || (error instanceof Error && error.message === 'schema id')) throw error
+      try {
+        return await liteAlbum(term, page, signal)
+      } catch (fallback) {
+        signal.throwIfAborted()
+        if (!temporary(fallback) || (fallback instanceof Error && fallback.message === 'schema id'))
+          throw fallback
+      }
     }
   }
   if (kind === 'mv') {
@@ -96,6 +103,16 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     }
   }
   if (kind === 'rank') return charts(signal)
+  if (kind === 'kgChartsId' && term === 'recommended')
+    return { ...(await charts(signal, true)), more: false }
+  let period: string | undefined
+  if (kind === 'kgPeriodId') {
+    const match = /^(\d+)_(\d+)$/.exec(term)
+    if (!match || !numeric(match[1]) || !numeric(match[2])) throw Error('id')
+    term = match[1]
+    period = match[2]
+    kind = 'rankId'
+  }
   if (kind === 'related' || kind === 'songVideosId' || kind.startsWith('kg'))
     return extraPage(kind, term, page, signal)
   const param = recommendationParam('KG', kind, term)
@@ -285,7 +302,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     return playlistPage(found, page, data.count, entries.length)
   }
   const routes = {
-    rankId: 'v3/rank/song?rankid=' + term,
+    rankId: 'v3/rank/song?rankid=' + term + (period ? '&rank_cid=' + period : ''),
     rising: 'v3/rank/song?rankid=6666',
     new: 'v3/rank/newsong?type=' + param,
     playlistId: 'v3/special/song?specialid=' + term,
@@ -294,8 +311,44 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     mv: 'v3/search/mv' + search
   }
   let list: unknown
+  const history = period && (await chartInfo(term, signal, period))
+  if (period && !history) throw Error('restricted')
+  if (period) {
+    try {
+      const data = await kgCatalogue(
+        '/openapi/kmr/v2/rank/audio',
+        signal,
+        {},
+        {
+          show_portrait_mv: 1,
+          show_type_total: 1,
+          filter_original_remarks: 1,
+          area_code: 1,
+          pagesize: 30,
+          rank_cid: period,
+          type: 1,
+          page,
+          rank_id: term
+        }
+      )
+      const rows = asRows(data.songlist)
+      if (rows.some((t) => numeric(t.rank_cid) !== period)) throw Error('schema id')
+      const result = playlistPage(
+        tracks(rows, (row) => recording(row)),
+        page,
+        data.total,
+        rows.length
+      )
+      if (page === 1 && history) result.kg = history
+      return result
+    } catch (error) {
+      signal.throwIfAborted()
+      if (!temporary(error) || (error instanceof Error && error.message === 'schema id')) throw error
+    }
+  }
   try {
     list = await pull(routes[kind as keyof typeof routes])
+    if (period && asRows(list).some((t) => numeric(t.rank_cid) !== period)) throw Error('schema id')
   } catch (error) {
     signal.throwIfAborted()
     if (kind === 'artistId' && temporary(error)) return artistSongs(term, page, signal, '1')
@@ -338,7 +391,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     )
   }
   const chart =
-    page === 1 && (kind === 'rankId' || kind === 'rising')
+    page === 1 && !period && (kind === 'rankId' || kind === 'rising')
       ? chartInfo(kind === 'rising' ? '6666' : term, signal).catch(() => undefined)
       : undefined
   if (kind === 'playlistId') {
@@ -361,6 +414,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     await enrich(found.songs, signal)
   }
   if (chart) found.kg = await chart
+  if (history && page === 1) found.kg = history
   signal.throwIfAborted()
   if (kind === 'mv' && resultCount != null) return { ...found, more: page * 30 < Number(resultCount) }
   return kind === 'playlistId' ||
