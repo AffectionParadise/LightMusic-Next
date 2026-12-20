@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { createReadStream, readFileSync, existsSync, mkdirSync, writeFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import update from '../resources/update.cjs'
+import blocks from '../resources/update-blocks.cjs'
 import { releaseSummary } from './release-notes.mjs'
 
 // Only encrypted PKCS#8 leaves memory. The private key never goes into the checkout or CI.
@@ -65,6 +66,8 @@ if (process.argv[2] === '--init') {
   if (createPublicKey(key).export(pem) !== config.publicKey) throw Error('Pinned public key does not match')
   const { notes } = releaseSummary(version)
   const published = process.argv.includes('--published')
+  const preview = process.argv.includes('--preview')
+  config.channel = preview ? 'preview' : 'stable'
   let release
   if (published) {
     const endpoint =
@@ -74,7 +77,7 @@ if (process.argv[2] === '--init') {
     release = await res.json()
     if (
       release.draft ||
-      release.prerelease ||
+      release.prerelease !== preview ||
       release.tag_name !== 'v' + version ||
       release.html_url !== 'https://github.com/AffectionParadise/LightMusic-Next/releases/tag/v' + version
     )
@@ -83,8 +86,9 @@ if (process.argv[2] === '--init') {
   const signed = []
   for (const platform of ['win32', 'darwin', 'linux'])
     for (const arch of ['x64', 'arm64']) {
-      const { file: localFile, releaseFile: file, feed } = update.target(platform, arch)
-      let size, sha256
+      const { releaseFile: file, feed: stableFeed } = update.target(platform, arch)
+      const feed = preview ? stableFeed.replace(/^latest-/, 'preview-') : stableFeed
+      let indexed
       if (published) {
         const asset = release.assets.find((a) => a.name === file)
         const expected = new URL('v' + version + '/' + file, config.releaseRoot).href
@@ -107,18 +111,23 @@ if (process.argv[2] === '--init') {
                 .digest('hex')
         )
           throw Error('Checksum file disagrees with GitHub ' + file)
-        size = asset.size
-        sha256 = asset.digest.slice(7)
+        const response = await update.request(new URL(expected), AbortSignal.timeout(600000), true)
+        if (response.status !== 200 || !response.body) throw Error('Cannot index release ' + file)
+        indexed = await blocks.indexBlocks(response.body)
+        if (indexed.size !== asset.size || 'sha256:' + indexed.sha256 !== asset.digest)
+          throw Error('Downloaded release differs from published asset ' + file)
       } else {
-        const name = existsSync(join('dist', file)) ? file : localFile
-        const path = join('dist', name)
-        const hash = createHash('sha256')
-        for await (const chunk of createReadStream(path)) hash.update(chunk)
-        sha256 = hash.digest('hex')
-        size = statSync(path).size
-        if (readFileSync(path + '.sha256', 'utf8').trim() !== sha256 + '  ' + name)
+        const path = join('dist', file)
+        indexed = await blocks.indexBlocks(createReadStream(path))
+        if (
+          indexed.size !== statSync(path).size ||
+          readFileSync(path + '.sha256', 'utf8').trim() !== indexed.sha256 + '  ' + file
+        )
           throw Error('Checksum mismatch: ' + file)
       }
+      const { size, sha256 } = indexed
+      const map = Buffer.from(JSON.stringify(indexed.blocks) + '\n')
+      if (map.length > blocks.limit) throw Error('Block map too large')
       const body = Buffer.from(
         JSON.stringify({
           appId: build.appId,
@@ -129,6 +138,8 @@ if (process.argv[2] === '--init') {
           file,
           size,
           sha256,
+          channel: config.channel,
+          blocks: blocks.digest(map),
           notes
         })
       )
@@ -142,8 +153,12 @@ if (process.argv[2] === '--init') {
         update.authenticate(config, version, envelope, platform, arch)
       )
         throw Error('Invalid release')
-      signed.push({ feed, envelope })
+      if (Buffer.byteLength(envelope) > 32768) throw Error('Release manifest too large')
+      signed.push({ feed, envelope, map })
       console.log('Verified', file, size, sha256)
     }
-  for (const { feed, envelope } of signed) writeFileSync(join('docs', feed), envelope)
+  for (const { feed, envelope, map } of signed) {
+    writeFileSync(join('docs', update.blockFile(feed)), map)
+    writeFileSync(join('docs', feed), envelope)
+  }
 }

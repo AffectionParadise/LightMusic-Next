@@ -85,6 +85,9 @@ function inspectRelease(config, envelope, platform = process.platform, arch = pr
       m.notes.length <= 8000,
     '发布清单无效'
   )
+  must(m.channel === undefined || ['stable', 'preview'].includes(m.channel), '发布清单无效')
+  must((m.channel ?? 'stable') === (config.channel ?? 'stable'), '更新通道不匹配')
+  must(m.blocks === undefined || (typeof m.blocks === 'string' && /^[a-f0-9]{64}$/.test(m.blocks)), '发布清单无效')
   version(m.version)
   return { manifest: m, legacy }
 }
@@ -95,7 +98,7 @@ function authenticate(config, current, envelope, platform = process.platform, ar
   return manifest
 }
 function asset(config, m) {
-  const filename = artifact
+  const filename = target(m.platform, m.arch).file
   if (!config.releaseRoot) return new URL(filename, source(config))
   const root = new URL(config.releaseRoot)
   must(
@@ -107,9 +110,9 @@ function asset(config, m) {
   )
   return new URL('v' + m.version + '/' + filename, root)
 }
-async function read(url, max, receive, ms, release = false) {
-  const signal = AbortSignal.timeout(ms)
-  let res = await fetch(url, { redirect: 'manual', signal })
+async function request(url, signal, release = false, range) {
+  const headers = range ? { Range: range, 'Accept-Encoding': 'identity' } : undefined
+  let res = await fetch(url, { redirect: 'manual', signal, headers })
   if (release && [301, 302, 303, 307, 308].includes(res.status)) {
     await res.body?.cancel()
     const target = new URL(res.headers.get('location') || '', url)
@@ -122,9 +125,16 @@ async function read(url, max, receive, ms, release = false) {
         ),
       '非法下载重定向'
     )
-    res = await fetch(target, { redirect: 'error', signal })
+    res = await fetch(target, { redirect: 'error', signal, headers })
   }
-  must(res.status === 200 && res.body, '更新服务器不可用')
+  return res
+}
+async function read(url, max, receive, ms) {
+  const res = await request(url, AbortSignal.timeout(ms))
+  if (res.status !== 200 || !res.body) {
+    await res.body?.cancel()
+    throw Error(res.status === 404 ? '未发布更新清单' : '更新服务器不可用')
+  }
   let bytes = 0
   for await (const buf of res.body) {
     bytes += buf.length
@@ -139,37 +149,25 @@ async function check(config, current) {
   const envelope = Buffer.concat(chunks).toString()
   return { envelope, m: authenticate(config, current, envelope) }
 }
-async function download(install, config, current, envelope, progress = () => {}) {
+function blockFile(feed) {
+  return feed.replace(/\.json$/, '.blocks.json')
+}
+async function download(install, config, current, envelope, progress = () => {}, options = {}) {
   const m = authenticate(config, current, envelope)
   must(m, '已是最新版本')
   const stage = fs.mkdtempSync(join(dirname(install), '.lightmusic-'))
   const target = join(stage, artifact)
-  let saved = 0,
-    percent = -1
-  const file = await fs.promises.open(target, 'wx')
-  const sum = createHash('sha256')
   try {
-    const bytes = await read(
-      asset(config, m),
-      m.size,
-      async (b) => {
-        sum.update(b)
-        await file.writeFile(b)
-        saved += b.length
-        const next = Math.floor((saved * 100) / m.size)
-        if (next > percent) progress((percent = next))
-      },
-      600000,
-      Boolean(config.releaseRoot)
-    )
-    must(bytes === m.size && sum.digest('hex') === m.sha256, '更新包校验失败')
-    await file.sync()
-    await file.close()
+    const url = source(config)
+    url.pathname = blockFile(url.pathname)
+    await require('./update-transfer.cjs').transfer(target, m, asset(config, m), url, request, progress, options)
     fs.writeFileSync(join(stage, 'manifest.json'), envelope, { flag: 'wx' })
+    if (options.cache) await verifyStage(stage, config, current, envelope)
+    options.signal?.throwIfAborted()
     return stage
   } catch (error) {
-    await file.close().catch(() => {})
     await fs.promises.unlink(target).catch(() => {})
+    await fs.promises.unlink(join(stage, 'manifest.json')).catch(() => {})
     await fs.promises.rmdir(stage).catch(() => {})
     throw error
   }
@@ -469,7 +467,10 @@ module.exports = {
   inspectRelease,
   authenticate,
   check,
+  blockFile,
+  request,
   download,
+  clearCache: dir => require('./update-transfer.cjs').prepareCache(dir),
   verifyStage,
   extract,
   unpackArchive,

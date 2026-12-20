@@ -106,7 +106,7 @@
     "test:providers": "node tests/live/providers.mjs && node tests/live/providers.mjs nc-recommended nc-rising nc-hotRadio nc-newRadio nc-program nc-mvTop nc-comments nc-suggest nc-trends nc-tags && node tests/live/media-live.mjs",
     "test:legacy": "node tests/reference/legacy-reader.mjs",
     "update:sign": "node scripts/sign-update.mjs",
-    "test:updater": "node tests/integration/updater.mjs",
+    "test:updater": "node tests/integration/updater.mjs && node tests/integration/update-transfer.mjs",
     "test:behavior": "npm run build && node tests/e2e/behavior-ui.mjs",
     "test:profiles": "node tests/live/profile-live.mjs",
     "test:features": "npm run build && node tests/e2e/features.mjs && node tests/e2e/access-switch.mjs",

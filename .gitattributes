@@ -2,6 +2,7 @@
 third-party/folia/** text=auto eol=lf
 *.tar.gz -text
 *.sh text eol=lf
+docs/*.blocks.json text eol=lf
 *.png -text
 *.jpg -text
 *.dll -text
