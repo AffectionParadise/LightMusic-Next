@@ -97,7 +97,8 @@ npm run build
 | 变更 | 选择的脚本 | 观察结果 |
 | --- | --- | --- |
 | 主窗口、队列与公共控件 | `test:e2e`、`test:widgets`、`test:components`、`test:forms` | 键盘路径、焦点、长列表和弹层关闭 |
-| 导入、标签和下载 | `test:library`、`test:tags`、`test:download` | 重复导入、文件写入、重试、取消和重连 |
+| 导入、标签和下载 | `test:library`、`test:tags`、`test:download` | 重复导入、文件写入、批次定时、暂停续传、托盘控制、音频修复、离线播放、记录迁移和安全移除 |
+| 大曲库 | `test:library-scale` | 使用 1 万、5 万和 10 万条合成记录测量启动到首屏、直接搜索和专辑视图切换。不会打开用户音乐文件，不包含磁盘扫描和解码耗时 |
 | 设置与外观 | `test:settings`、`test:appearance`、`test:background` | 切换、重启保留、浅色与深色对比度 |
 | 歌词和小窗 | `test:lyrics`、`test:mini`、`test:desktop`、`test:spectrum` | 同步、定位、长行、缩放及隐藏恢复 |
 | 播放与设备 | `test:player-ui`、`test:transitions`、`test:output-devices`、`test:output-transitions` | 无缝衔接、设备变更、协商失败与恢复 |
@@ -147,6 +148,6 @@ node tests/live/resolver-parity.mjs
 1. 在与目标系统和架构匹配的环境安装依赖及 SDK。备份 `dist` 中的发行件和便携资料，按当前平台选用 `npm run dist:win`、`npm run dist:mac` 或 `npm run dist:linux`。Windows 生成当前用户安装包 `dist/LightMusic-Next-win-<架构>.exe`，保留同名校验文件。安装向导和自动更新共享[同一份程序文件](../scripts/nsis-stage.nsh)。打包结束后还会运行[历史版本保留脚本](../scripts/retain.mjs)。
 2. 对生成的包执行 `npm run test:platform`。Windows x64 可进一步执行 `npm run smoke:packaged -- --layout --styles --wasapi` 检查从安装包提取的界面、歌词样式和实际设备环境。Linux 的图形验收需要可用的显示环境，持续集成使用 Xvfb。
 3. 在干净的输出目录执行 `node scripts/source.mjs` 生成 `dist/LightMusic-Next-source.zip` 和摘要。Windows 使用 tar.exe，其他系统需要 zip。解压后检查 README、所引图片、脚本、上游源码与许可证是否齐全。
-4. 正式发布前同步版本、标签和 [release.md](release.md) 的首行标题。工作流核对六个平台与架构组合、源码包和摘要。按[签名及回退流程](updating.md)核验清单、取包、重启和失败恢复。已发布说明和清单不随普通文字润色改写。
+4. 正式发布前同步版本、标签和 [release.md](release.md) 的首行标题。按[中文发布说明](updating.md#中文发布说明)准备升级提示和摘要，运行 `npm run release:notes` 逐条核对本次提交。工作流核对六个平台与架构组合、源码包和摘要。按[签名及回退流程](updating.md)核验清单、取包、重启和失败恢复。已发布说明和清单不随普通文字润色改写。
 
 [发布工作流](../.github/workflows/release.yml) · [持续集成检查](../scripts/ci-check.mjs) · [平台验收](architecture/platforms.md) · [历史验证记录](reports/verification.md)

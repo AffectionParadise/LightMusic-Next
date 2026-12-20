@@ -68,7 +68,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
       - uses: actions/download-artifact@v7
         with:
           pattern: lightmusic-*
@@ -83,12 +87,13 @@ jobs:
           tag="v$version"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$tag" = "$GITHUB_REF_NAME"; fi
-          grep -Fx "# LightMusic-Next $version" docs/release.md
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           if gh release view "$tag" --json url --jq '.url'; then
             echo "Release already exists. Leaving published files unchanged."
             exit 0
           fi
+          node scripts/release-notes.mjs --final
           node scripts/release-assets.mjs
           files=(dist/release/*)
           test "${#files[@]}" = 14
-          gh release create "$tag" --target "$GITHUB_SHA" --title "LightMusic-Next $tag" --notes-file docs/release.md "${files[@]}"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "LightMusic-Next $tag" --notes-file dist/release-notes.md "${files[@]}"

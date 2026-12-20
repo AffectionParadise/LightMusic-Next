@@ -1,0 +1,6350 @@
+{
+  "control": {
+    "id": 50569912463,
+    "sha": "28b68b8510b0849e3d2d58302a099121015c2339",
+    "localWindows": [
+      "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.0.error.-.url.1.hosts.2",
+      "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.0.error.-.url.1.hosts.2",
+      "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.1",
+      "KW.27983925dd.http200.api.200.region.0.match.1.url.1.placeholder.0.seconds.220.rate.100",
+      "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+    ],
+    "darwin": [
+      "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+      "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+      "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+      "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+      "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+    ],
+    "linux": [
+      "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+      "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+      "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+      "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+      "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+    ],
+    "win32": [
+      "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+      "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+      "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+      "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+      "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+    ]
+  },
+  "pins": {
+    "NC": "e5b1555b587c",
+    "KG": "b06c9f2403c0",
+    "QQ": "7c635438d9a1",
+    "KW": "4088596c3c5b",
+    "QS": "bfb3ce82f8ce",
+    "MG": "27cfbf824598",
+    "QI": "dc3a210dd883",
+    "XM": "19b94197a0f3",
+    "ME": "8a364c38c8d4",
+    "FS": "e189f39ec727",
+    "HF": "d1dd84dd91d1",
+    "GG": "ef13ad31eb9a",
+    "BI": "b8bbb94bc08b",
+    "LZ": "0dee5f5fb3f6",
+    "FA": "9b03ade0fede",
+    "HK": "3e1f964d9ccc",
+    "YY": "dd40c8eb5045",
+    "vNC": "174365a4ec57",
+    "vKG": "9dbef7047bbb",
+    "vQQ": "77222a5e0390",
+    "vKW": "bd62cd7e1eda",
+    "vQI": "d2c1803ec48b",
+    "vFS": "ce9fd5a04b1a",
+    "vBI": "110866a294ae",
+    "vFA": "ec3274ed1f2c",
+    "vLZ": "5e910c0b18a5"
+  },
+  "legend": {
+    "0": "empty or unavailable",
+    "v": "video",
+    "D": "download verified",
+    "R": "restored bytes",
+    "S": "alternate downloaded",
+    "X": "alternate restored bytes",
+    "U": "upgraded",
+    "T": "title matched",
+    "L": "lyric saved including standalone",
+    "C": "catalogue",
+    "N": "network",
+    "!": "test cap",
+    "-": "unavailable",
+    "Y": "upgraded and restored bytes"
+  },
+  "selection": "live = same public identifier in the latest catalogue, saved = same public identifier from the frozen metadata. All addresses are freshly resolved. YY uses a saved catalogue.",
+  "fallbackLegend": "Source.bytes.restoredByteCount.roundedSeconds.tagCheck, or unavailable. Direct in the second sample means automatic selection enabled.",
+  "tests": [
+    {
+      "id": 50570491423,
+      "sha": "1e15d235c37e575a8eeb259e72c4ca3ff8b25c54",
+      "Windows": "NCDRSUYTL KGDSXUYTL QQDRSUTL KWDRSUTL QSDRSXUYTL MGDRSXUYTL QIDRSXUYT XMDRT MEL FSDRUYT HFDRTL GGDRTL BIDRT LZDRTL FADRT HKDR YY- DBC DTC vNCDR vKGD vQQDR vKWDR vQIDR vFSDR vBID vFADR vLZDR",
+      "macOS": "NCDRSXUYTL KGSX QQ- KW- QSDRSXUTL MGSX QISX XMDRT MEL FS- HF- GG- BIDRT LZDRTL FADRT HK- YY- DBC DTC vNCDR vKGD vQQ- vKWDR vQI- vFSDR vBID vFADR vLZDR",
+      "Linux": "NCDRUYTL KGSX QQ- KW- QSDRSXUYTL MGSX QI- XMDRT MEL FS- HF- GG- BIDRT LZDRTL FADRT HK- YY- DBC DTC vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBID vFADR vLZDR",
+      "diagnostics": {
+        "macOS": {
+          "vQI": "d2c1803ec48b.live query 30 source/resolve.unavailable,403",
+          "vFS": "ce9fd5a04b1a.live query 30 FS/video_mp4,M200ED-R-,M206ED---",
+          "vBI": "110866a294ae.live query 20 BI/weakTag/video_mp4,M200WD-R-",
+          "vFA": "ec3274ed1f2c.live query 176 FA/video_mp4,M200ED-R-,M206ED---",
+          "vLZ": "5e910c0b18a5.live query 24 LZ/video_mp4,M200ED-R-,M206ED-R-",
+          "FA": "9b03ade0fede.live query 30 FA/audio_mpeg,M200ED-R-,M206ED--- skip/audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+          "HK": "3e1f964d9ccc.live query 17 source/resolve.unavailable",
+          "YY": "dd40c8eb5045.live query 3 source/resolve.unavailable",
+          "vNC": "174365a4ec57.live query 60 NC/video_mp4,M200-D---,M206-D---",
+          "vKG": "9dbef7047bbb.live query 22 KG/noTag/video_mp4,M200-D-R-",
+          "vQQ": "77222a5e0390.live query 30 source/resolve.video-address",
+          "vKW": "bd62cd7e1eda.live query 30 KW/video_mp4,M200ED-R-,M206ED---",
+          "XM": "19b94197a0f3.live query 1 XM/audio_mp4,M200ED---,M206ED--- skip/audio_mp4,M200ED---,M206ED---",
+          "ME": "8a364c38c8d4.live query 1 source/resolve.audio-download",
+          "FS": "e189f39ec727.live query 10 source/resolve.empty,audio_mpeg,M200ED-R- source/resolve.no-match",
+          "HF": "d1dd84dd91d1.live query 20 source/resolve.region source/resolve.no-match",
+          "GG": "ef13ad31eb9a.live query 11 source/resolve.region source/resolve.no-match",
+          "BI": "b8bbb94bc08b.live 404 3 BI skip source/resolve.no-match",
+          "LZ": "0dee5f5fb3f6.live query 26 LZ/audio_mp4,M200ED-R-,M206ED--- skip/audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match",
+          "NC": "e5b1555b587c.live query 30 NC/audio_mpeg,M200ED---,M206ED--- NC/audio_mpeg,M200ED---,401,M206ED--- QS/401,audio_mp4,M200ED-R-,M206ED---",
+          "KG": "b06c9f2403c0.live query 30 source/resolve.unavailable,401 NC/audio_mpeg,M200ED---,M206ED---",
+          "QQ": "7c635438d9a1.live query 30 source/resolve.qq-address source/resolve.no-match,401",
+          "KW": "4088596c3c5b.live query 30 source/resolve.region source/resolve.no-match,401",
+          "QS": "bfb3ce82f8ce.saved query 30 QS/UND_ERR_CONNECT_TIMEOUT,audio_mp4,M200ED-RC,M206ED--C QS/noTag/video_mp4,M200---RC NC/401,audio_mpeg,M200ED---,M206ED---",
+          "MG": "27cfbf824598.live query 9 source/resolve.unavailable NC/audio_mpeg,M200ED---,M206ED---",
+          "QI": "dc3a210dd883.live query 30 source/resolve.unavailable,403 QS/401,audio_mp4,M200ED-RC,M206ED--C"
+        },
+        "Linux": {
+          "vQI": "d2c1803ec48b.live query 30 source/resolve.unavailable,403",
+          "vFS": "ce9fd5a04b1a.live query 30 FS/video_mp4,M200ED-R-,M206ED---",
+          "vBI": "110866a294ae.live query 20 BI/weakTag/video_mp4,M200WD-R-",
+          "vFA": "ec3274ed1f2c.live query 176 FA/video_mp4,M200ED-R-,M206ED---",
+          "vLZ": "5e910c0b18a5.live query 24 LZ/video_mp4,M200ED-R-,M206ED-R-",
+          "FA": "9b03ade0fede.live query 30 FA/audio_mpeg,M200ED-R-,M206ED--- skip/audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match,ETIMEDOUT",
+          "HK": "3e1f964d9ccc.live query 17 source/resolve.unavailable",
+          "YY": "dd40c8eb5045.live query 3 source/resolve.unavailable",
+          "vNC": "174365a4ec57.live query 60 NC/video_mp4,M200-D---,M206-D---",
+          "vKG": "9dbef7047bbb.live query 22 KG/video_mp4,M200-D-R-,M206-D-R-",
+          "vQQ": "77222a5e0390.live query 30 source/resolve.video-address",
+          "vKW": "bd62cd7e1eda.live query 30 KW/video_mp4,M200ED-R-,M206ED---",
+          "XM": "19b94197a0f3.live query 1 XM/audio_mp4,M200ED---,M206ED--- skip/audio_mp4,M200ED---,M206ED---",
+          "ME": "8a364c38c8d4.live query 1 source/resolve.audio-download",
+          "FS": "e189f39ec727.live query 10 source/resolve.empty,audio_mpeg,M200ED-R- source/resolve.no-match,ETIMEDOUT",
+          "HF": "d1dd84dd91d1.live query 20 source/resolve.region source/resolve.no-match,ETIMEDOUT",
+          "GG": "ef13ad31eb9a.live query 11 source/resolve.region source/resolve.no-match,ETIMEDOUT",
+          "BI": "b8bbb94bc08b.live 404 3 BI/UND_ERR_CONNECT_TIMEOUT skip/ETIMEDOUT source/resolve.no-match,ETIMEDOUT",
+          "LZ": "0dee5f5fb3f6.live query 26 LZ/audio_mp4,M200ED-R-,M206ED--- skip/audio_mp4,M200ED-R-,ETIMEDOUT,M206ED--- source/resolve.no-match,ETIMEDOUT",
+          "NC": "e5b1555b587c.live query 30 NC/audio_mpeg,M200ED---,M206ED--- NC/audio_mpeg,M200ED---,ETIMEDOUT,401,M206ED--- source/resolve.no-match,ETIMEDOUT,401,audio_mp4,M200ED-R-",
+          "KG": "b06c9f2403c0.live query 30 source/resolve.unavailable,401 NC/ETIMEDOUT,audio_mpeg,M200ED---,M206ED---",
+          "QQ": "7c635438d9a1.live query 30 source/resolve.qq-address source/resolve.no-match,ETIMEDOUT,401",
+          "KW": "4088596c3c5b.live query 30 source/resolve.region source/resolve.no-match,ETIMEDOUT,401",
+          "QS": "bfb3ce82f8ce.saved query 30 QS/audio_mp4,M200ED-RC,M206ED--C QS/audio_mp4,M200ED-R-,M206ED--- NC/ETIMEDOUT,401,audio_mpeg,M200ED---,M206ED---",
+          "MG": "27cfbf824598.saved ETIMEDOUT 0 network/resolve.ETIMEDOUT,ETIMEDOUT NC/audio_mpeg,M200ED---,ETIMEDOUT,M206ED---",
+          "QI": "dc3a210dd883.live query 30 source/resolve.unavailable,403 source/resolve.no-match,ETIMEDOUT,401"
+        }
+      },
+      "windowsDetails": {
+        "platform": "win32",
+        "arch": "x64",
+        "time": "2026-12-20T02:31:15.311Z",
+        "fixed": true,
+        "rows": [
+          {
+            "src": "NC",
+            "term": "城南花已开",
+            "pin": "e5b1555b587c",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "e5b1555b587c",
+                "direct": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 4850551,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 271.05,
+                  "expected": 271.016,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED---",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 310284,
+                    "checkpoint": 310284,
+                    "restored": 310284
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                  "attempts": 2,
+                  "bytes": 149419539,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 271.02,
+                  "expected": 271.016,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 4395,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED---",
+                    "401",
+                    "M200-D-R-",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 278547,
+                    "checkpoint": 278547,
+                    "restored": 278547
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 4850670,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 271.06,
+              "expected": 271.016,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200-D-R-"
+              ],
+              "pause": {
+                "received": 310404,
+                "checkpoint": 0,
+                "reason": "noTag",
+                "restored": 0
+              }
+            }
+          },
+          {
+            "src": "KG",
+            "term": "城南花已开",
+            "pin": "b06c9f2403c0",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "b06c9f2403c0",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KG",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 6685292,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 271.06,
+                  "expected": 271,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "401",
+                    "audio_mpeg",
+                    "M200-D-R-"
+                  ],
+                  "pause": {
+                    "received": 294020,
+                    "checkpoint": 0,
+                    "reason": "noTag",
+                    "restored": 0
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                  "attempts": 2,
+                  "bytes": 151254161,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 271.02,
+                  "expected": 271,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 4395,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "401",
+                    "audio_mpeg",
+                    "M200-D-R-",
+                    "M200ED-R-",
+                    "M200ED---",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 267043,
+                    "checkpoint": 267043,
+                    "restored": 267043
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "QQ",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 6685149,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 271.05,
+              "expected": 271,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "lrc"
+              ],
+              "trace": [
+                "audio_mpeg",
+                "M200ED-R-",
+                "M206ED---"
+              ],
+              "pause": {
+                "received": 294912,
+                "checkpoint": 294912,
+                "restored": 294912
+              }
+            }
+          },
+          {
+            "src": "QQ",
+            "term": "Baptism Paul Cardall",
+            "pin": "7c635438d9a1",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "7c635438d9a1",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QQ",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 5501285,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 220.45,
+                  "expected": 220,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 311296,
+                    "checkpoint": 311296,
+                    "restored": 311296
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "KG",
+                  "quality": "FLAC · Hi-Res · ≈2763 kbps",
+                  "attempts": 2,
+                  "bytes": 77943126,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 220.45,
+                  "expected": 220,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 2757,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "401",
+                    "audio_flac",
+                    "M200-D-R-",
+                    "audio_mpeg",
+                    "M200ED-R-"
+                  ],
+                  "pause": {
+                    "received": 244870,
+                    "checkpoint": 0,
+                    "reason": "noTag",
+                    "restored": 0
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 5501285,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 220.45,
+              "expected": 220,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200-D-R-"
+              ],
+              "pause": {
+                "received": 228424,
+                "checkpoint": 0,
+                "reason": "noTag",
+                "restored": 0
+              }
+            }
+          },
+          {
+            "src": "KW",
+            "term": "Baptism",
+            "pin": "4088596c3c5b",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "4088596c3c5b",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KW",
+                  "quality": "M4A · ≈97 kbps",
+                  "attempts": 2,
+                  "bytes": 3332878,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 220.47,
+                  "expected": 220,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 95,
+                  "lyrics": [
+                    "lrcx",
+                    "lrc"
+                  ],
+                  "trace": [],
+                  "pause": {
+                    "received": 327680,
+                    "checkpoint": 327680,
+                    "restored": 327680
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "KG",
+                  "quality": "FLAC · Hi-Res · ≈2763 kbps",
+                  "attempts": 2,
+                  "bytes": 76636744,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 220.45,
+                  "expected": 220,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 2757,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "401",
+                    "audio_flac",
+                    "M200-D-R-"
+                  ],
+                  "pause": {
+                    "received": 277638,
+                    "checkpoint": 0,
+                    "reason": "noTag",
+                    "restored": 0
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 4194903,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 220.45,
+              "expected": 220,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200-D-R-"
+              ],
+              "pause": {
+                "received": 293960,
+                "checkpoint": 0,
+                "reason": "noTag",
+                "restored": 0
+              }
+            }
+          },
+          {
+            "src": "QS",
+            "term": "晚风",
+            "pin": "bfb3ce82f8ce",
+            "selection": "saved",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "bfb3ce82f8ce",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QS",
+                  "quality": "M4A · ≈65 kbps",
+                  "attempts": 2,
+                  "bytes": 1516263,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 185.11,
+                  "expected": 185,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 64,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED-RC",
+                    "M206ED--C"
+                  ],
+                  "pause": {
+                    "received": 304888,
+                    "checkpoint": 304888,
+                    "restored": 304888
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "QS",
+                  "quality": "M4A · ≈258 kbps",
+                  "attempts": 2,
+                  "bytes": 5960590,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 185.11,
+                  "expected": 185,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 256,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED-RC",
+                    "M206ED--C"
+                  ],
+                  "pause": {
+                    "received": 235043,
+                    "checkpoint": 235043,
+                    "restored": 235043
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 4948534,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 185.16,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200ED-R-",
+                "M206ED-R-"
+              ],
+              "pause": {
+                "received": 310026,
+                "checkpoint": 310026,
+                "restored": 310026
+              }
+            }
+          },
+          {
+            "src": "MG",
+            "term": "new",
+            "pin": "27cfbf824598",
+            "selection": "live",
+            "catalogue": [],
+            "count": 9,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "27cfbf824598",
+                "direct": {
+                  "state": "已完成",
+                  "source": "MG",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 4006760,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 247.12,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M206ED-R-"
+                  ],
+                  "pause": {
+                    "received": 255980,
+                    "checkpoint": 255980,
+                    "restored": 255980
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "FLAC · ≈1625 kbps",
+                  "attempts": 2,
+                  "bytes": 50241770,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 247.09,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 1625,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M206ED-R-",
+                    "M200ED---",
+                    "401",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 277131,
+                    "checkpoint": 277131,
+                    "restored": 277131
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "NC",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 4006819,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 247.13,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "lrc"
+              ],
+              "trace": [
+                "audio_mpeg",
+                "M200ED---",
+                "M206ED---"
+              ],
+              "pause": {
+                "received": 309912,
+                "checkpoint": 309912,
+                "restored": 309912
+              }
+            }
+          },
+          {
+            "src": "QI",
+            "term": "晚风",
+            "pin": "dc3a210dd883",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "dc3a210dd883",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QI",
+                  "quality": "MP3 · ≈130 kbps",
+                  "attempts": 2,
+                  "bytes": 1524460,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 65.02,
+                  "expected": 64,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200-D-R-",
+                    "M206-D-R-"
+                  ],
+                  "pause": {
+                    "received": 310705,
+                    "checkpoint": 310705,
+                    "restored": 310705
+                  }
+                },
+                "lyricOnly": {
+                  "state": "失败",
+                  "source": "QI",
+                  "issue": "lyrics",
+                  "attempts": 1,
+                  "reason": "Lyrics unavailable",
+                  "trace": [
+                    "resolve.other"
+                  ]
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "QI",
+                  "quality": "FLAC · ≈734 kbps",
+                  "attempts": 2,
+                  "bytes": 6345128,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 64.98,
+                  "expected": 64,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 722,
+                  "lyrics": [],
+                  "trace": [
+                    "401",
+                    "audio_x-flac",
+                    "M200ED-R-"
+                  ],
+                  "pause": {
+                    "received": 294309,
+                    "checkpoint": 294309,
+                    "restored": 294309
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈130 kbps",
+              "attempts": 2,
+              "bytes": 1524438,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 65.02,
+              "expected": 64,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200ED-R-",
+                "M206ED-R-"
+              ],
+              "pause": {
+                "received": 309932,
+                "checkpoint": 309932,
+                "restored": 309932
+              }
+            }
+          },
+          {
+            "src": "XM",
+            "term": "id:886263989",
+            "pin": "19b94197a0f3",
+            "selection": "live",
+            "catalogue": [],
+            "count": 1,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "19b94197a0f3",
+                "direct": {
+                  "state": "已完成",
+                  "source": "XM",
+                  "quality": "M4A · ≈65 kbps",
+                  "attempts": 2,
+                  "bytes": 7238158,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 777.54,
+                  "expected": 777,
+                  "tags": {
+                    "title": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 64,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED---",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 343047,
+                    "checkpoint": 343047,
+                    "restored": 343047
+                  }
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "XM",
+                  "quality": "M4A · ≈65 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED---",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 261127,
+                    "checkpoint": 261127,
+                    "restored": 261127
+                  }
+                },
+                "originalRetained": true
+              }
+            ]
+          },
+          {
+            "src": "ME",
+            "term": "id:5883161",
+            "pin": "8a364c38c8d4",
+            "selection": "live",
+            "catalogue": [],
+            "count": 1,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "8a364c38c8d4",
+                "direct": {
+                  "state": "失败",
+                  "source": "ME",
+                  "issue": "source",
+                  "attempts": 1,
+                  "reason": "This source does not offer a full download",
+                  "trace": [
+                    "resolve.audio-download"
+                  ]
+                },
+                "lyricOnly": {
+                  "state": "已完成",
+                  "source": "ME",
+                  "attempts": 1,
+                  "bytes": 1055,
+                  "integrity": true,
+                  "ext": "lrc",
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": []
+                }
+              }
+            ]
+          },
+          {
+            "src": "FS",
+            "term": "轻音乐",
+            "pin": "e189f39ec727",
+            "selection": "live",
+            "catalogue": [],
+            "count": 10,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "e189f39ec727",
+                "direct": {
+                  "state": "已完成",
+                  "source": "FS",
+                  "quality": "MP3 · 128 kbps",
+                  "attempts": 2,
+                  "bytes": 6240965,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 389.96,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED-R-"
+                  ],
+                  "pause": {
+                    "received": 294912,
+                    "checkpoint": 294912,
+                    "restored": 294912
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "FS",
+                  "quality": "MP3 · 192 kbps",
+                  "attempts": 2,
+                  "bytes": 9359543,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 389.9,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 192,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED-R-"
+                  ],
+                  "pause": {
+                    "received": 327680,
+                    "checkpoint": 327680,
+                    "restored": 327680
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "FS",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "HF",
+            "term": "海阔天空",
+            "pin": "d1dd84dd91d1",
+            "selection": "live",
+            "catalogue": [],
+            "count": 20,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "d1dd84dd91d1",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KW",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 5322594,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 322.38,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "lrcx",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 262144,
+                    "checkpoint": 262144,
+                    "restored": 262144
+                  }
+                },
+                "upgrade": {
+                  "state": "失败",
+                  "source": "HF",
+                  "issue": "source",
+                  "attempts": 1,
+                  "reason": "No authorized full media",
+                  "trace": [
+                    "resolve.unavailable"
+                  ]
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "HF",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "GG",
+            "term": "海阔天空",
+            "pin": "ef13ad31eb9a",
+            "selection": "live",
+            "catalogue": [],
+            "count": 11,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "ef13ad31eb9a",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KW",
+                  "quality": "MP3 · ≈321 kbps",
+                  "attempts": 2,
+                  "bytes": 12996622,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 324.86,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 320,
+                  "lyrics": [
+                    "lrcx",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 262144,
+                    "checkpoint": 262144,
+                    "restored": 262144
+                  }
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "KW",
+                  "quality": "MP3 · ≈321 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "audio_x-flac"
+                  ],
+                  "pause": {
+                    "received": 262144,
+                    "checkpoint": 262144,
+                    "reason": "range",
+                    "restored": 0
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "GG",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "BI",
+            "term": "recommended",
+            "pin": "b8bbb94bc08b",
+            "selection": "live",
+            "catalogue": [
+              "404"
+            ],
+            "count": 3,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "b8bbb94bc08b",
+                "direct": {
+                  "state": "已完成",
+                  "source": "BI",
+                  "quality": "M4A · ≈195 kbps",
+                  "attempts": 2,
+                  "bytes": 3990670,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 112.77,
+                  "expected": 112,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 192,
+                  "lyrics": [],
+                  "trace": [],
+                  "pause": {
+                    "received": 310242,
+                    "checkpoint": 310242,
+                    "restored": 310242
+                  }
+                },
+                "lyricOnly": {
+                  "state": "失败",
+                  "source": "BI",
+                  "issue": "lyrics",
+                  "attempts": 1,
+                  "reason": "Lyrics unavailable",
+                  "trace": [
+                    "resolve.other"
+                  ]
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "BI",
+                  "quality": "M4A · ≈195 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [],
+                  "pause": {
+                    "received": 326627,
+                    "checkpoint": 326627,
+                    "restored": 326627
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "BI",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "LZ",
+            "term": "newAlbum",
+            "pin": "0dee5f5fb3f6",
+            "selection": "live",
+            "catalogue": [],
+            "count": 26,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "0dee5f5fb3f6",
+                "direct": {
+                  "state": "已完成",
+                  "source": "LZ",
+                  "quality": "M4A · ≈66 kbps",
+                  "attempts": 2,
+                  "bytes": 2804104,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 317.31,
+                  "expected": 317.27,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 64,
+                  "lyrics": [
+                    "json",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 278242,
+                    "checkpoint": 278242,
+                    "restored": 278242
+                  }
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "LZ",
+                  "quality": "M4A · ≈66 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 229090,
+                    "checkpoint": 311010,
+                    "restored": 311010
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "LZ",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "FA",
+            "term": "hotSongs",
+            "pin": "9b03ade0fede",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "9b03ade0fede",
+                "direct": {
+                  "state": "已完成",
+                  "source": "FA",
+                  "quality": "MP3 · 320 kbps",
+                  "attempts": 2,
+                  "bytes": 12333552,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 257.96,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 320,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 202965,
+                    "checkpoint": 202965,
+                    "restored": 202965
+                  }
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "FA",
+                  "quality": "MP3 · 320 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 123496,
+                    "checkpoint": 123496,
+                    "restored": 123496
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "FA",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "HK",
+            "term": "mvTop",
+            "pin": "3e1f964d9ccc",
+            "selection": "live",
+            "catalogue": [],
+            "count": 17,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "3e1f964d9ccc",
+                "direct": {
+                  "state": "已完成",
+                  "source": "HK",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 6331947,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 80.79,
+                  "expected": 81,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-RC",
+                    "M206ED-RC"
+                  ],
+                  "pause": {
+                    "received": 260968,
+                    "checkpoint": 260968,
+                    "restored": 260968
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "YY",
+            "term": "saved",
+            "pin": "dd40c8eb5045",
+            "selection": "live",
+            "catalogue": [],
+            "count": 3,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "dd40c8eb5045",
+                "direct": {
+                  "state": "失败",
+                  "source": "YY",
+                  "issue": "source",
+                  "attempts": 1,
+                  "reason": "No authorized full media",
+                  "trace": [
+                    "resolve.unavailable"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "src": "DB",
+            "term": "hotRadio",
+            "catalogue": [],
+            "count": 45,
+            "scope": "catalogue"
+          },
+          {
+            "src": "DT",
+            "term": "newAlbum",
+            "catalogue": [],
+            "count": 3,
+            "scope": "catalogue"
+          },
+          {
+            "src": "NC",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "174365a4ec57",
+            "selection": "live",
+            "catalogue": [],
+            "count": 60,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "174365a4ec57",
+                "direct": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 25920248,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 244.03,
+                  "expected": 244,
+                  "trace": [
+                    "video_mp4",
+                    "M200-D---",
+                    "M206-D---"
+                  ],
+                  "pause": {
+                    "received": 293827,
+                    "checkpoint": 293827,
+                    "restored": 293827
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "KG",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "9dbef7047bbb",
+            "selection": "live",
+            "catalogue": [],
+            "count": 22,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "9dbef7047bbb",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KG",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 17344089,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 258.89,
+                  "expected": 258.921,
+                  "trace": [
+                    "video_mp4",
+                    "M200-D-R-"
+                  ],
+                  "pause": {
+                    "received": 301480,
+                    "checkpoint": 0,
+                    "reason": "noTag",
+                    "restored": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "QQ",
+            "term": "mv",
+            "videoProbe": true,
+            "pin": "77222a5e0390",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "77222a5e0390",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QQ",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 24255178,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 230.94,
+                  "expected": 230,
+                  "trace": [
+                    "video_mp4",
+                    "M200-D-R-",
+                    "M206-D---"
+                  ],
+                  "pause": {
+                    "received": 308771,
+                    "checkpoint": 308771,
+                    "restored": 308771
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "KW",
+            "term": "mv",
+            "videoProbe": true,
+            "pin": "bd62cd7e1eda",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "bd62cd7e1eda",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KW",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 18768479,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 231.79,
+                  "expected": 226,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 262144,
+                    "checkpoint": 262144,
+                    "restored": 262144
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "QI",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "d2c1803ec48b",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "d2c1803ec48b",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QI",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 32511021,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "expected": 293.095,
+                  "trace": [],
+                  "pause": {
+                    "received": 1057312,
+                    "checkpoint": 1057312,
+                    "restored": 1057312
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "FS",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "ce9fd5a04b1a",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "ce9fd5a04b1a",
+                "direct": {
+                  "state": "已完成",
+                  "source": "FS",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 21435809,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 271.06,
+                  "expected": 271,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 262144,
+                    "checkpoint": 262144,
+                    "restored": 262144
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "BI",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "110866a294ae",
+            "selection": "live",
+            "catalogue": [],
+            "count": 20,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "110866a294ae",
+                "direct": {
+                  "state": "已完成",
+                  "source": "BI",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 24516477,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 218.57,
+                  "expected": 219,
+                  "trace": [
+                    "video_mp4",
+                    "M200-D-R-",
+                    "M206-D---"
+                  ],
+                  "pause": {
+                    "received": 277907,
+                    "checkpoint": 277907,
+                    "reason": "invalid",
+                    "restored": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "FA",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "ec3274ed1f2c",
+            "selection": "live",
+            "catalogue": [],
+            "count": 176,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "ec3274ed1f2c",
+                "direct": {
+                  "state": "已完成",
+                  "source": "FA",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 46089676,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 106.9,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 123412,
+                    "checkpoint": 123412,
+                    "restored": 123412
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "LZ",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "5e910c0b18a5",
+            "selection": "live",
+            "catalogue": [],
+            "count": 24,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "5e910c0b18a5",
+                "direct": {
+                  "state": "已完成",
+                  "source": "LZ",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 130643964,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 126.19,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-R-",
+                    "M206ED-R-"
+                  ],
+                  "pause": {
+                    "received": 339255,
+                    "checkpoint": 339255,
+                    "restored": 339255
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "secondRecording": {
+        "macOS": {},
+        "Linux": {},
+        "Windows": {
+          "platform": "win32",
+          "arch": "x64",
+          "time": "2026-12-20T02:35:03.044Z",
+          "fixed": true,
+          "rows": [
+            {
+              "src": "QQ",
+              "term": "城南花已开",
+              "pin": "a67c78fc8ea9",
+              "selection": "live",
+              "catalogue": [],
+              "count": 30,
+              "scope": "audio",
+              "tried": [
+                {
+                  "key": "a67c78fc8ea9",
+                  "direct": {
+                    "state": "已完成",
+                    "source": "QQ",
+                    "quality": "MP3 · ≈128 kbps",
+                    "attempts": 2,
+                    "bytes": 6677949,
+                    "integrity": true,
+                    "ext": "mp3",
+                    "duration": 271.05,
+                    "expected": 271,
+                    "tags": {
+                      "title": true,
+                      "artist": true,
+                      "album": true,
+                      "art": true,
+                      "warning": false
+                    },
+                    "kbps": 128,
+                    "lyrics": [
+                      "lrc"
+                    ],
+                    "trace": [
+                      "audio_mpeg",
+                      "M200ED-R-",
+                      "M206ED---"
+                    ],
+                    "pause": {
+                      "received": 262144,
+                      "checkpoint": 262144,
+                      "restored": 262144
+                    }
+                  },
+                  "upgrade": {
+                    "state": "已完成",
+                    "source": "NC",
+                    "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                    "attempts": 2,
+                    "bytes": 151246961,
+                    "integrity": true,
+                    "ext": "flac",
+                    "duration": 271.02,
+                    "expected": 271,
+                    "tags": {
+                      "title": true,
+                      "artist": true,
+                      "album": true,
+                      "art": true,
+                      "warning": false
+                    },
+                    "kbps": 4395,
+                    "lyrics": [
+                      "lrc"
+                    ],
+                    "trace": [
+                      "401",
+                      "audio_mpeg",
+                      "M200-D-R-",
+                      "M200ED-R-",
+                      "M200ED---",
+                      "M206ED---"
+                    ],
+                    "pause": {
+                      "received": 286241,
+                      "checkpoint": 286241,
+                      "restored": 286241
+                    }
+                  },
+                  "originalRetained": true
+                }
+              ],
+              "switch": {
+                "state": "已完成",
+                "source": "KG",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 6678092,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 271.06,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "krc",
+                  "lrc"
+                ],
+                "trace": [
+                  "401",
+                  "audio_mpeg",
+                  "M200-D-R-"
+                ],
+                "pause": {
+                  "received": 310404,
+                  "checkpoint": 0,
+                  "reason": "noTag",
+                  "restored": 0
+                }
+              }
+            },
+            {
+              "src": "KW",
+              "term": "城南花已开",
+              "pin": "fb2076f0d4dd",
+              "selection": "live",
+              "catalogue": [],
+              "count": 30,
+              "scope": "audio",
+              "tried": [
+                {
+                  "key": "fb2076f0d4dd",
+                  "direct": {
+                    "state": "已完成",
+                    "source": "KW",
+                    "quality": "MP3 · ≈128 kbps",
+                    "attempts": 2,
+                    "bytes": 6084775,
+                    "integrity": true,
+                    "ext": "mp3",
+                    "duration": 271.05,
+                    "expected": 271,
+                    "tags": {
+                      "title": true,
+                      "artist": true,
+                      "album": true,
+                      "art": true,
+                      "warning": false
+                    },
+                    "kbps": 128,
+                    "lyrics": [
+                      "lrcx",
+                      "lrc"
+                    ],
+                    "trace": [
+                      "audio_mpeg",
+                      "M200ED-R-",
+                      "M206ED---"
+                    ],
+                    "pause": {
+                      "received": 311296,
+                      "checkpoint": 311296,
+                      "restored": 311296
+                    }
+                  },
+                  "upgrade": {
+                    "state": "已完成",
+                    "source": "NC",
+                    "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                    "attempts": 2,
+                    "bytes": 150653787,
+                    "integrity": true,
+                    "ext": "flac",
+                    "duration": 271.02,
+                    "expected": 271,
+                    "tags": {
+                      "title": true,
+                      "artist": true,
+                      "album": true,
+                      "art": true,
+                      "warning": false
+                    },
+                    "kbps": 4395,
+                    "lyrics": [
+                      "lrc"
+                    ],
+                    "trace": [
+                      "audio_mpeg",
+                      "M200ED-R-",
+                      "M200-D-R-",
+                      "M200ED---",
+                      "M206ED---"
+                    ],
+                    "pause": {
+                      "received": 308936,
+                      "checkpoint": 308936,
+                      "restored": 308936
+                    }
+                  },
+                  "originalRetained": true
+                }
+              ],
+              "switch": {
+                "state": "已完成",
+                "source": "KG",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 6084918,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 271.06,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "krc",
+                  "lrc"
+                ],
+                "trace": [
+                  "401",
+                  "audio_mpeg",
+                  "M200-D-R-"
+                ],
+                "pause": {
+                  "received": 310404,
+                  "checkpoint": 0,
+                  "reason": "noTag",
+                  "restored": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 50571485994,
+      "sha": "8f2b59a1a54f7e8e4306ae3995a5be533d0a90ab",
+      "Windows": "NCDRSXUYTL KGDRSXUYTL QQDRSXUYTL KWDRSXUYTL QSDRSXUYTL MGDRSXUYTL QIDRSXUYT XMDRT MEL FSDRUYT HFDRTL GGDRTL BIDRT LZDRTL FADRT HKDR YY- DBC DTC vNCDR vKGDR vQQDR vKWDR vQIDR vFSDR vBID vFADR vLZDR",
+      "macOS": "NCDRSUYTL KGSX QQ- KW- QSDSXUYTL MGSX QI- XMDRT MEL FS- HF- GG- BIDRT LZDRTL FADRT HK- YY- DBC DTC vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBID vFADR vLZDR",
+      "Linux": "NCDRUYTL KGSX QQ- KW- QSDRSXTL MGSX QI- XMDRT MEL FS- HF- GG- BIDRT LZDRTL FADRT HK- YY- DBC DTC vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBID vFADR vLZDR",
+      "diagnostics": {
+        "macOS": {
+          "vQI": "d2c1803ec48b.live query 30 source/resolve.unavailable,403",
+          "vFS": "ce9fd5a04b1a.live query 30 FS/video_mp4,M200ED-R-,M206ED---",
+          "vBI": "110866a294ae.live query 20 BI/weakTag/video_mp4,M200WD-R-",
+          "vFA": "ec3274ed1f2c.live query 176 FA/video_mp4,M200ED-R-,M206ED---",
+          "vLZ": "5e910c0b18a5.live query 24 LZ/video_mp4,M200ED-R-,M206ED-R-",
+          "FA": "9b03ade0fede.live query 30 FA/audio_mpeg,M200ED-R-,M206ED--- skip/audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+          "HK": "3e1f964d9ccc.live query 17 source/resolve.unavailable",
+          "YY": "dd40c8eb5045.live query 3 source/resolve.unavailable",
+          "vNC": "174365a4ec57.live query 60 NC/video_mp4,M200-D---,M206-D---",
+          "vKG": "9dbef7047bbb.live query 22 KG/video_mp4,M200-D-R-,M206-D-R-",
+          "vQQ": "77222a5e0390.live query 30 source/resolve.video-address",
+          "vKW": "bd62cd7e1eda.live query 30 KW/video_mp4,M200ED-R-,M206ED---",
+          "XM": "19b94197a0f3.live query 1 XM/audio_mp4,M200ED---,M206ED--- skip/UND_ERR_CONNECT_TIMEOUT,audio_mp4,M200ED---,M206ED---",
+          "ME": "8a364c38c8d4.live query 1 source/resolve.audio-download",
+          "FS": "e189f39ec727.live query 10 source/resolve.empty,audio_mpeg,M200ED-R- source/resolve.no-match",
+          "HF": "d1dd84dd91d1.live query 20 source/resolve.region source/resolve.no-match",
+          "GG": "ef13ad31eb9a.live query 11 source/resolve.region source/resolve.no-match",
+          "BI": "b8bbb94bc08b.live 404 3 BI skip source/resolve.no-match",
+          "LZ": "0dee5f5fb3f6.live query 26 LZ/audio_mp4,M200ED-R-,M206ED--- skip/audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match",
+          "NC": "e5b1555b587c.live query 30 NC/audio_mpeg,M200ED---,M206ED--- NC/audio_mpeg,M200ED---,401,M206ED--- QS/invalid/401,audio_mp4,M200ED-R-",
+          "KG": "b06c9f2403c0.live query 30 source/resolve.unavailable,401 NC/audio_mpeg,M200ED---,M206ED---",
+          "QQ": "7c635438d9a1.live query 30 source/resolve.qq-address source/resolve.no-match,401",
+          "KW": "4088596c3c5b.live query 30 source/resolve.region source/resolve.no-match,401",
+          "QS": "bfb3ce82f8ce.saved query 30 QS/range/audio_mp4,M200ED-RC,M200-D-R- QS/audio_mp4,M200ED-R-,M206ED--- NC/401,audio_mpeg,M200ED---,M206ED---",
+          "MG": "27cfbf824598.live query 9 source/resolve.unavailable NC/audio_mpeg,M200ED---,M206ED---",
+          "QI": "dc3a210dd883.live query 30 source/resolve.unavailable,403 source/resolve.no-match,401"
+        },
+        "Linux": {
+          "vQI": "d2c1803ec48b.live query 30 source/resolve.unavailable,403",
+          "vFS": "ce9fd5a04b1a.live query 30 FS/video_mp4,M200ED-R-,M206ED---",
+          "vBI": "110866a294ae.live query 20 BI/weakTag/video_mp4,M200WD-R-",
+          "vFA": "ec3274ed1f2c.live query 176 FA/video_mp4,M200ED-R-,M206ED---",
+          "vLZ": "5e910c0b18a5.live query 24 LZ/video_mp4,M200ED-R-,M206ED-R-",
+          "FA": "9b03ade0fede.live query 30 FA/audio_mpeg,M200ED-R-,M206ED--- skip/audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+          "HK": "3e1f964d9ccc.live query 17 source/resolve.unavailable",
+          "YY": "dd40c8eb5045.live query 3 source/resolve.unavailable",
+          "vNC": "174365a4ec57.live query 60 NC/video_mp4,M200-D---,M206-D---",
+          "vKG": "9dbef7047bbb.live query 22 KG/video_mp4,M200-D-R-,M206-D-R-",
+          "vQQ": "77222a5e0390.live query 30 source/resolve.video-address",
+          "vKW": "bd62cd7e1eda.live query 30 KW/video_mp4,M200ED-R-,M206ED---",
+          "XM": "19b94197a0f3.live query 1 XM/audio_mp4,M200ED-R-,M206ED--- skip/audio_mp4,M200ED---,M206ED---",
+          "ME": "8a364c38c8d4.live query 1 source/resolve.audio-download",
+          "FS": "e189f39ec727.live query 10 source/resolve.empty,audio_mpeg,M200ED-R- source/resolve.no-match,ETIMEDOUT",
+          "HF": "d1dd84dd91d1.live query 20 source/resolve.region source/resolve.no-match",
+          "GG": "ef13ad31eb9a.live query 11 source/resolve.region source/resolve.no-match",
+          "BI": "b8bbb94bc08b.live 404 3 BI skip source/resolve.no-match",
+          "LZ": "0dee5f5fb3f6.live query 26 LZ/audio_mp4,M200ED-R-,M206ED--- skip/audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match",
+          "NC": "e5b1555b587c.live query 30 NC/audio_mpeg,M200ED---,M206ED--- NC/audio_mpeg,M200ED---,401,M206ED--- source/resolve.no-match,401",
+          "KG": "b06c9f2403c0.live query 30 source/resolve.unavailable,401 NC/audio_mpeg,M200ED---,M206ED---",
+          "QQ": "7c635438d9a1.live query 30 source/resolve.qq-address source/resolve.no-match,401",
+          "KW": "4088596c3c5b.live query 30 source/resolve.region source/resolve.no-match,401",
+          "QS": "bfb3ce82f8ce.saved query 30 QS/audio_mp4,M200ED-RC,M206ED--C network/resolve.bad-type,video_mp4,M200---RC NC/401,audio_mpeg,M200ED---,M206ED---",
+          "MG": "27cfbf824598.live query 9 source/resolve.unavailable NC/audio_mpeg,M200ED---,M206ED---",
+          "QI": "dc3a210dd883.live query 30 source/resolve.unavailable,403 source/resolve.no-match,401"
+        }
+      },
+      "windowsDetails": {
+        "platform": "win32",
+        "arch": "x64",
+        "time": "2026-12-20T02:44:18.241Z",
+        "fixed": true,
+        "rows": [
+          {
+            "src": "NC",
+            "term": "城南花已开",
+            "pin": "e5b1555b587c",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "e5b1555b587c",
+                "direct": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 4850551,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 271.05,
+                  "expected": 271.016,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED---",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 244377,
+                    "checkpoint": 244377,
+                    "restored": 244377
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                  "attempts": 2,
+                  "bytes": 149419539,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 271.02,
+                  "expected": 271.016,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 4395,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED---",
+                    "401",
+                    "M200-D-R-",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 326709,
+                    "checkpoint": 326709,
+                    "restored": 326709
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 4850670,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 271.06,
+              "expected": 271.016,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200-D-R-",
+                "M206-D-R-"
+              ],
+              "pause": {
+                "received": 310404,
+                "checkpoint": 310404,
+                "restored": 310404
+              }
+            }
+          },
+          {
+            "src": "KG",
+            "term": "城南花已开",
+            "pin": "b06c9f2403c0",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "b06c9f2403c0",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KG",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 6685292,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 271.06,
+                  "expected": 271,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "401",
+                    "audio_mpeg",
+                    "M200-D-R-",
+                    "M206-D-R-"
+                  ],
+                  "pause": {
+                    "received": 310404,
+                    "checkpoint": 310404,
+                    "restored": 310404
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                  "attempts": 2,
+                  "bytes": 151254161,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 271.02,
+                  "expected": 271,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 4395,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "401",
+                    "audio_mpeg",
+                    "M200-D-R-",
+                    "M200ED-R-",
+                    "M200ED---",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 244789,
+                    "checkpoint": 244789,
+                    "restored": 244789
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "QQ",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 6685149,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 271.05,
+              "expected": 271,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "lrc"
+              ],
+              "trace": [
+                "audio_mpeg",
+                "M200ED-R-",
+                "M206ED---"
+              ],
+              "pause": {
+                "received": 262144,
+                "checkpoint": 262144,
+                "restored": 262144
+              }
+            }
+          },
+          {
+            "src": "QQ",
+            "term": "Baptism Paul Cardall",
+            "pin": "7c635438d9a1",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "7c635438d9a1",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QQ",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 5501285,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 220.45,
+                  "expected": 220,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 311296,
+                    "checkpoint": 311296,
+                    "restored": 311296
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "KG",
+                  "quality": "FLAC · Hi-Res · ≈2763 kbps",
+                  "attempts": 2,
+                  "bytes": 77943126,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 220.45,
+                  "expected": 220,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 2757,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "401",
+                    "audio_flac",
+                    "M200-D-R-",
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206-D-R-"
+                  ],
+                  "pause": {
+                    "received": 310406,
+                    "checkpoint": 310406,
+                    "restored": 310406
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 5501285,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 220.45,
+              "expected": 220,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200-D-R-",
+                "M206-D-R-"
+              ],
+              "pause": {
+                "received": 293960,
+                "checkpoint": 293960,
+                "restored": 293960
+              }
+            }
+          },
+          {
+            "src": "KW",
+            "term": "Baptism",
+            "pin": "4088596c3c5b",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "4088596c3c5b",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KW",
+                  "quality": "M4A · ≈97 kbps",
+                  "attempts": 2,
+                  "bytes": 3332878,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 220.47,
+                  "expected": 220,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 95,
+                  "lyrics": [
+                    "lrcx",
+                    "lrc"
+                  ],
+                  "trace": [],
+                  "pause": {
+                    "received": 311296,
+                    "checkpoint": 311296,
+                    "restored": 311296
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "KG",
+                  "quality": "FLAC · Hi-Res · ≈2763 kbps",
+                  "attempts": 2,
+                  "bytes": 76636744,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 220.45,
+                  "expected": 220,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 2757,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "401",
+                    "audio_flac",
+                    "M200-D-R-",
+                    "M206-D-R-"
+                  ],
+                  "pause": {
+                    "received": 277638,
+                    "checkpoint": 277638,
+                    "restored": 277638
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 4194903,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 220.45,
+              "expected": 220,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200-D-R-",
+                "M206-D-R-"
+              ],
+              "pause": {
+                "received": 277576,
+                "checkpoint": 277576,
+                "restored": 277576
+              }
+            }
+          },
+          {
+            "src": "QS",
+            "term": "晚风",
+            "pin": "bfb3ce82f8ce",
+            "selection": "saved",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "bfb3ce82f8ce",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QS",
+                  "quality": "M4A · ≈65 kbps",
+                  "attempts": 2,
+                  "bytes": 1516263,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 185.11,
+                  "expected": 185,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 64,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED-RC",
+                    "M206ED--C"
+                  ],
+                  "pause": {
+                    "received": 299095,
+                    "checkpoint": 299095,
+                    "restored": 299095
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "QS",
+                  "quality": "M4A · ≈258 kbps",
+                  "attempts": 2,
+                  "bytes": 5960590,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 185.11,
+                  "expected": 185,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 256,
+                  "lyrics": [
+                    "krc",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED-RC",
+                    "M206ED--C"
+                  ],
+                  "pause": {
+                    "received": 277946,
+                    "checkpoint": 277946,
+                    "restored": 277946
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 4948534,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 185.16,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200ED-R-",
+                "M206ED-R-"
+              ],
+              "pause": {
+                "received": 310026,
+                "checkpoint": 310026,
+                "restored": 310026
+              }
+            }
+          },
+          {
+            "src": "MG",
+            "term": "new",
+            "pin": "27cfbf824598",
+            "selection": "live",
+            "catalogue": [],
+            "count": 9,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "27cfbf824598",
+                "direct": {
+                  "state": "已完成",
+                  "source": "MG",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 4006760,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 247.12,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M206ED-R-"
+                  ],
+                  "pause": {
+                    "received": 277757,
+                    "checkpoint": 277757,
+                    "restored": 277757
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "FLAC · ≈1625 kbps",
+                  "attempts": 2,
+                  "bytes": 50241770,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 247.09,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 1625,
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M206ED-R-",
+                    "M200ED---",
+                    "401",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 270807,
+                    "checkpoint": 270807,
+                    "restored": 270807
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "NC",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 4006819,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 247.13,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "lrc"
+              ],
+              "trace": [
+                "audio_mpeg",
+                "M200ED---",
+                "M206ED---"
+              ],
+              "pause": {
+                "received": 309916,
+                "checkpoint": 309916,
+                "restored": 309916
+              }
+            }
+          },
+          {
+            "src": "QI",
+            "term": "晚风",
+            "pin": "dc3a210dd883",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "dc3a210dd883",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QI",
+                  "quality": "MP3 · ≈130 kbps",
+                  "attempts": 2,
+                  "bytes": 1524460,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 65.02,
+                  "expected": 64,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200-D-R-",
+                    "M206-D-R-"
+                  ],
+                  "pause": {
+                    "received": 310705,
+                    "checkpoint": 310705,
+                    "restored": 310705
+                  }
+                },
+                "lyricOnly": {
+                  "state": "失败",
+                  "source": "QI",
+                  "issue": "lyrics",
+                  "attempts": 1,
+                  "reason": "Lyrics unavailable",
+                  "trace": [
+                    "resolve.other"
+                  ]
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "QI",
+                  "quality": "FLAC · ≈734 kbps",
+                  "attempts": 2,
+                  "bytes": 6345128,
+                  "integrity": true,
+                  "ext": "flac",
+                  "duration": 64.98,
+                  "expected": 64,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 722,
+                  "lyrics": [],
+                  "trace": [
+                    "401",
+                    "audio_x-flac",
+                    "M200ED-R-"
+                  ],
+                  "pause": {
+                    "received": 327077,
+                    "checkpoint": 327077,
+                    "restored": 327077
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈130 kbps",
+              "attempts": 2,
+              "bytes": 1524438,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 65.02,
+              "expected": 64,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200ED-R-",
+                "M206ED-R-"
+              ],
+              "pause": {
+                "received": 309932,
+                "checkpoint": 309932,
+                "restored": 309932
+              }
+            }
+          },
+          {
+            "src": "XM",
+            "term": "id:886263989",
+            "pin": "19b94197a0f3",
+            "selection": "live",
+            "catalogue": [],
+            "count": 1,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "19b94197a0f3",
+                "direct": {
+                  "state": "已完成",
+                  "source": "XM",
+                  "quality": "M4A · ≈65 kbps",
+                  "attempts": 2,
+                  "bytes": 7238158,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 777.54,
+                  "expected": 777,
+                  "tags": {
+                    "title": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 64,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED---",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 261127,
+                    "checkpoint": 261127,
+                    "restored": 261127
+                  }
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "XM",
+                  "quality": "M4A · ≈65 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED---",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 244743,
+                    "checkpoint": 244743,
+                    "restored": 244743
+                  }
+                },
+                "originalRetained": true
+              }
+            ]
+          },
+          {
+            "src": "ME",
+            "term": "id:5883161",
+            "pin": "8a364c38c8d4",
+            "selection": "live",
+            "catalogue": [],
+            "count": 1,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "8a364c38c8d4",
+                "direct": {
+                  "state": "失败",
+                  "source": "ME",
+                  "issue": "source",
+                  "attempts": 1,
+                  "reason": "This source does not offer a full download",
+                  "trace": [
+                    "resolve.audio-download"
+                  ]
+                },
+                "lyricOnly": {
+                  "state": "已完成",
+                  "source": "ME",
+                  "attempts": 1,
+                  "bytes": 1055,
+                  "integrity": true,
+                  "ext": "lrc",
+                  "lyrics": [
+                    "lrc"
+                  ],
+                  "trace": []
+                }
+              }
+            ]
+          },
+          {
+            "src": "FS",
+            "term": "轻音乐",
+            "pin": "e189f39ec727",
+            "selection": "live",
+            "catalogue": [],
+            "count": 10,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "e189f39ec727",
+                "direct": {
+                  "state": "已完成",
+                  "source": "FS",
+                  "quality": "MP3 · 128 kbps",
+                  "attempts": 2,
+                  "bytes": 6240965,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 389.96,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED-R-"
+                  ],
+                  "pause": {
+                    "received": 278528,
+                    "checkpoint": 278528,
+                    "restored": 278528
+                  }
+                },
+                "upgrade": {
+                  "state": "已完成",
+                  "source": "FS",
+                  "quality": "MP3 · 192 kbps",
+                  "attempts": 2,
+                  "bytes": 9359543,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 389.9,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 192,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED-R-"
+                  ],
+                  "pause": {
+                    "received": 311296,
+                    "checkpoint": 311296,
+                    "restored": 311296
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "FS",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "HF",
+            "term": "海阔天空",
+            "pin": "d1dd84dd91d1",
+            "selection": "live",
+            "catalogue": [],
+            "count": 20,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "d1dd84dd91d1",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KW",
+                  "quality": "MP3 · ≈128 kbps",
+                  "attempts": 2,
+                  "bytes": 5322594,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 322.38,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 128,
+                  "lyrics": [
+                    "lrcx",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 262144,
+                    "checkpoint": 262144,
+                    "restored": 262144
+                  }
+                },
+                "upgrade": {
+                  "state": "失败",
+                  "source": "HF",
+                  "issue": "source",
+                  "attempts": 1,
+                  "reason": "No authorized full media",
+                  "trace": [
+                    "resolve.unavailable"
+                  ]
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "HF",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "GG",
+            "term": "海阔天空",
+            "pin": "ef13ad31eb9a",
+            "selection": "live",
+            "catalogue": [],
+            "count": 11,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "ef13ad31eb9a",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KW",
+                  "quality": "MP3 · ≈321 kbps",
+                  "attempts": 2,
+                  "bytes": 12996622,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 324.86,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": false,
+                    "warning": false
+                  },
+                  "kbps": 320,
+                  "lyrics": [
+                    "lrcx",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 229376,
+                    "checkpoint": 229376,
+                    "restored": 229376
+                  }
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "KW",
+                  "quality": "MP3 · ≈321 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 311296,
+                    "checkpoint": 311296,
+                    "restored": 311296
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "GG",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "BI",
+            "term": "recommended",
+            "pin": "b8bbb94bc08b",
+            "selection": "live",
+            "catalogue": [
+              "404"
+            ],
+            "count": 3,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "b8bbb94bc08b",
+                "direct": {
+                  "state": "已完成",
+                  "source": "BI",
+                  "quality": "M4A · ≈195 kbps",
+                  "attempts": 2,
+                  "bytes": 3990670,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 112.77,
+                  "expected": 112,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 192,
+                  "lyrics": [],
+                  "trace": [],
+                  "pause": {
+                    "received": 310247,
+                    "checkpoint": 310247,
+                    "restored": 310247
+                  }
+                },
+                "lyricOnly": {
+                  "state": "失败",
+                  "source": "BI",
+                  "issue": "lyrics",
+                  "attempts": 1,
+                  "reason": "Lyrics unavailable",
+                  "trace": [
+                    "resolve.other"
+                  ]
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "BI",
+                  "quality": "M4A · ≈195 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [],
+                  "pause": {
+                    "received": 261095,
+                    "checkpoint": 261095,
+                    "restored": 261095
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "BI",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "LZ",
+            "term": "newAlbum",
+            "pin": "0dee5f5fb3f6",
+            "selection": "live",
+            "catalogue": [],
+            "count": 26,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "0dee5f5fb3f6",
+                "direct": {
+                  "state": "已完成",
+                  "source": "LZ",
+                  "quality": "M4A · ≈66 kbps",
+                  "attempts": 2,
+                  "bytes": 2804104,
+                  "integrity": true,
+                  "ext": "m4a",
+                  "duration": 317.31,
+                  "expected": 317.27,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "album": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 64,
+                  "lyrics": [
+                    "json",
+                    "lrc"
+                  ],
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 261858,
+                    "checkpoint": 261858,
+                    "restored": 261858
+                  }
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "LZ",
+                  "quality": "M4A · ≈66 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [
+                    "audio_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 343778,
+                    "checkpoint": 343778,
+                    "restored": 343778
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "LZ",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "FA",
+            "term": "hotSongs",
+            "pin": "9b03ade0fede",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "audio",
+            "tried": [
+              {
+                "key": "9b03ade0fede",
+                "direct": {
+                  "state": "已完成",
+                  "source": "FA",
+                  "quality": "MP3 · 320 kbps",
+                  "attempts": 2,
+                  "bytes": 10485723,
+                  "integrity": true,
+                  "ext": "mp3",
+                  "duration": 257.96,
+                  "tags": {
+                    "title": true,
+                    "artist": true,
+                    "art": true,
+                    "warning": false
+                  },
+                  "kbps": 320,
+                  "lyrics": [],
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 134044,
+                    "checkpoint": 134044,
+                    "restored": 134044
+                  }
+                },
+                "upgrade": {
+                  "state": "已跳过",
+                  "source": "FA",
+                  "quality": "MP3 · 320 kbps",
+                  "attempts": 2,
+                  "reason": "No higher quality found. Original retained.",
+                  "trace": [
+                    "audio_mpeg",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 220724,
+                    "checkpoint": 220724,
+                    "restored": 220724
+                  }
+                },
+                "originalRetained": true
+              }
+            ],
+            "switch": {
+              "state": "失败",
+              "source": "FA",
+              "issue": "source",
+              "attempts": 1,
+              "reason": "No matching download available",
+              "trace": [
+                "resolve.no-match"
+              ]
+            }
+          },
+          {
+            "src": "HK",
+            "term": "mvTop",
+            "pin": "3e1f964d9ccc",
+            "selection": "live",
+            "catalogue": [],
+            "count": 17,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "3e1f964d9ccc",
+                "direct": {
+                  "state": "已完成",
+                  "source": "HK",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 6331947,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 80.79,
+                  "expected": 81,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-RC",
+                    "M206ED-RC"
+                  ],
+                  "pause": {
+                    "received": 310120,
+                    "checkpoint": 310120,
+                    "restored": 310120
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "YY",
+            "term": "saved",
+            "pin": "dd40c8eb5045",
+            "selection": "live",
+            "catalogue": [],
+            "count": 3,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "dd40c8eb5045",
+                "direct": {
+                  "state": "失败",
+                  "source": "YY",
+                  "issue": "source",
+                  "attempts": 1,
+                  "reason": "No authorized full media",
+                  "trace": [
+                    "resolve.unavailable"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "src": "DB",
+            "term": "hotRadio",
+            "catalogue": [],
+            "count": 45,
+            "scope": "catalogue"
+          },
+          {
+            "src": "DT",
+            "term": "newAlbum",
+            "catalogue": [],
+            "count": 3,
+            "scope": "catalogue"
+          },
+          {
+            "src": "NC",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "174365a4ec57",
+            "selection": "live",
+            "catalogue": [],
+            "count": 60,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "174365a4ec57",
+                "direct": {
+                  "state": "已完成",
+                  "source": "NC",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 25920248,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 244.03,
+                  "expected": 244,
+                  "trace": [
+                    "video_mp4",
+                    "M200-D---",
+                    "M206-D---"
+                  ],
+                  "pause": {
+                    "received": 330939,
+                    "checkpoint": 330939,
+                    "restored": 330939
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "KG",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "9dbef7047bbb",
+            "selection": "live",
+            "catalogue": [],
+            "count": 22,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "9dbef7047bbb",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KG",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 17344089,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 258.89,
+                  "expected": 258.921,
+                  "trace": [
+                    "video_mp4",
+                    "M200-D-R-",
+                    "M206-D-R-"
+                  ],
+                  "pause": {
+                    "received": 237712,
+                    "checkpoint": 237712,
+                    "restored": 237712
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "QQ",
+            "term": "mv",
+            "videoProbe": true,
+            "pin": "77222a5e0390",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "77222a5e0390",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QQ",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 24255178,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 230.94,
+                  "expected": 230,
+                  "trace": [
+                    "video_mp4",
+                    "M200-D-R-",
+                    "M206-D---"
+                  ],
+                  "pause": {
+                    "received": 262144,
+                    "checkpoint": 262144,
+                    "restored": 262144
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "KW",
+            "term": "mv",
+            "videoProbe": true,
+            "pin": "bd62cd7e1eda",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "bd62cd7e1eda",
+                "direct": {
+                  "state": "已完成",
+                  "source": "KW",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 61328853,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 231.79,
+                  "expected": 226,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 262144,
+                    "checkpoint": 262144,
+                    "restored": 262144
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "QI",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "d2c1803ec48b",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "d2c1803ec48b",
+                "direct": {
+                  "state": "已完成",
+                  "source": "QI",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 32511021,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "expected": 293.095,
+                  "trace": [],
+                  "pause": {
+                    "received": 1057312,
+                    "checkpoint": 1057312,
+                    "restored": 1057312
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "FS",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "ce9fd5a04b1a",
+            "selection": "live",
+            "catalogue": [],
+            "count": 30,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "ce9fd5a04b1a",
+                "direct": {
+                  "state": "已完成",
+                  "source": "FS",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 21435809,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 271.06,
+                  "expected": 271,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 294912,
+                    "checkpoint": 294912,
+                    "restored": 294912
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "BI",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "110866a294ae",
+            "selection": "live",
+            "catalogue": [],
+            "count": 20,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "110866a294ae",
+                "direct": {
+                  "state": "已完成",
+                  "source": "BI",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 24516477,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 218.57,
+                  "expected": 219,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-RC",
+                    "M206-D---",
+                    "M200-D-R-"
+                  ],
+                  "pause": {
+                    "received": 302486,
+                    "checkpoint": 302486,
+                    "reason": "invalid",
+                    "restored": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "FA",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "ec3274ed1f2c",
+            "selection": "live",
+            "catalogue": [],
+            "count": 176,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "ec3274ed1f2c",
+                "direct": {
+                  "state": "已完成",
+                  "source": "FA",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 46089676,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 106.9,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-R-",
+                    "M206ED---"
+                  ],
+                  "pause": {
+                    "received": 217487,
+                    "checkpoint": 217487,
+                    "restored": 217487
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "src": "LZ",
+            "term": "mvTop",
+            "videoProbe": true,
+            "pin": "5e910c0b18a5",
+            "selection": "live",
+            "catalogue": [],
+            "count": 24,
+            "scope": "video",
+            "tried": [
+              {
+                "key": "5e910c0b18a5",
+                "direct": {
+                  "state": "已完成",
+                  "source": "LZ",
+                  "quality": "MP4",
+                  "attempts": 2,
+                  "bytes": 130643964,
+                  "integrity": true,
+                  "ext": "mp4",
+                  "duration": 126.19,
+                  "trace": [
+                    "video_mp4",
+                    "M200ED-R-",
+                    "M206ED-R-"
+                  ],
+                  "pause": {
+                    "received": 315392,
+                    "checkpoint": 315392,
+                    "restored": 315392
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "secondRecording": {
+        "macOS": {
+          "KW": {
+            "pin": "fb2076f0d4dd",
+            "automatic": "NC.6084799.311296.271.tags",
+            "upgrade": "NC.150653787.245760.271.tags",
+            "explicit": "NC.6084799.268640.271.tags"
+          },
+          "QQ": {
+            "pin": "a67c78fc8ea9",
+            "automatic": "NC.6677973.311296.271.tags",
+            "upgrade": "NC.151246961.254040.271.tags",
+            "explicit": "NC.6677973.260436.271.tags"
+          }
+        },
+        "Linux": {
+          "KW": {
+            "pin": "fb2076f0d4dd",
+            "automatic": "NC.6084799.335892.271.tags",
+            "upgrade": "NC.150653787.245760.271.tags",
+            "explicit": "NC.4884532.245280.271.tags"
+          },
+          "QQ": {
+            "pin": "a67c78fc8ea9",
+            "automatic": "NC.6677973.245760.271.tags",
+            "upgrade": "NC.151246961.245760.271.tags",
+            "explicit": "NC.6677973.256960.271.tags"
+          }
+        },
+        "Windows": {
+          "platform": "win32",
+          "arch": "x64",
+          "time": "2026-12-20T02:45:15.025Z",
+          "fixed": true,
+          "rows": [
+            {
+              "src": "QQ",
+              "term": "城南花已开",
+              "pin": "a67c78fc8ea9",
+              "selection": "live",
+              "catalogue": [],
+              "count": 30,
+              "scope": "audio",
+              "tried": [
+                {
+                  "key": "a67c78fc8ea9",
+                  "direct": {
+                    "state": "已完成",
+                    "source": "QQ",
+                    "quality": "MP3 · ≈128 kbps",
+                    "attempts": 2,
+                    "bytes": 6677949,
+                    "integrity": true,
+                    "ext": "mp3",
+                    "duration": 271.05,
+                    "expected": 271,
+                    "tags": {
+                      "title": true,
+                      "artist": true,
+                      "album": true,
+                      "art": true,
+                      "warning": false
+                    },
+                    "kbps": 128,
+                    "lyrics": [
+                      "lrc"
+                    ],
+                    "trace": [
+                      "audio_mpeg",
+                      "M200ED-R-",
+                      "M206ED---"
+                    ],
+                    "pause": {
+                      "received": 262144,
+                      "checkpoint": 262144,
+                      "restored": 262144
+                    }
+                  },
+                  "upgrade": {
+                    "state": "已完成",
+                    "source": "NC",
+                    "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                    "attempts": 2,
+                    "bytes": 151246961,
+                    "integrity": true,
+                    "ext": "flac",
+                    "duration": 271.02,
+                    "expected": 271,
+                    "tags": {
+                      "title": true,
+                      "artist": true,
+                      "album": true,
+                      "art": true,
+                      "warning": false
+                    },
+                    "kbps": 4395,
+                    "lyrics": [
+                      "lrc"
+                    ],
+                    "trace": [
+                      "401",
+                      "audio_mpeg",
+                      "M200ED-R-",
+                      "M200ED---",
+                      "M206ED---"
+                    ],
+                    "pause": {
+                      "received": 287773,
+                      "checkpoint": 287773,
+                      "restored": 287773
+                    }
+                  },
+                  "originalRetained": true
+                }
+              ],
+              "switch": {
+                "state": "已完成",
+                "source": "KG",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 6678092,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 271.06,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "krc",
+                  "lrc"
+                ],
+                "trace": [
+                  "401",
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "M206ED-R-"
+                ],
+                "pause": {
+                  "received": 323792,
+                  "checkpoint": 323792,
+                  "restored": 323792
+                }
+              }
+            },
+            {
+              "src": "KW",
+              "term": "城南花已开",
+              "pin": "fb2076f0d4dd",
+              "selection": "live",
+              "catalogue": [],
+              "count": 30,
+              "scope": "audio",
+              "tried": [
+                {
+                  "key": "fb2076f0d4dd",
+                  "direct": {
+                    "state": "已完成",
+                    "source": "KW",
+                    "quality": "MP3 · ≈128 kbps",
+                    "attempts": 2,
+                    "bytes": 6084775,
+                    "integrity": true,
+                    "ext": "mp3",
+                    "duration": 271.05,
+                    "expected": 271,
+                    "tags": {
+                      "title": true,
+                      "artist": true,
+                      "album": true,
+                      "art": true,
+                      "warning": false
+                    },
+                    "kbps": 128,
+                    "lyrics": [
+                      "lrcx",
+                      "lrc"
+                    ],
+                    "trace": [
+                      "audio_mpeg",
+                      "M200ED-R-",
+                      "M206ED---"
+                    ],
+                    "pause": {
+                      "received": 294912,
+                      "checkpoint": 294912,
+                      "restored": 294912
+                    }
+                  },
+                  "upgrade": {
+                    "state": "已完成",
+                    "source": "NC",
+                    "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                    "attempts": 2,
+                    "bytes": 150653787,
+                    "integrity": true,
+                    "ext": "flac",
+                    "duration": 271.02,
+                    "expected": 271,
+                    "tags": {
+                      "title": true,
+                      "artist": true,
+                      "album": true,
+                      "art": true,
+                      "warning": false
+                    },
+                    "kbps": 4395,
+                    "lyrics": [
+                      "lrc"
+                    ],
+                    "trace": [
+                      "audio_mpeg",
+                      "M200ED-R-",
+                      "401",
+                      "M200ED---",
+                      "M206ED---"
+                    ],
+                    "pause": {
+                      "received": 251573,
+                      "checkpoint": 251573,
+                      "restored": 251573
+                    }
+                  },
+                  "originalRetained": true
+                }
+              ],
+              "switch": {
+                "state": "已完成",
+                "source": "KG",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 6084918,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 271.06,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "krc",
+                  "lrc"
+                ],
+                "trace": [
+                  "401",
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "M206ED-R-"
+                ],
+                "pause": {
+                  "received": 228157,
+                  "checkpoint": 228157,
+                  "restored": 228157
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "videoFollowUp": [
+    {
+      "id": 50572276433,
+      "sha": "2b1b4a8aea614775768b8b1ac537ad0870bd040d",
+      "macOS": {
+        "pin": "110866a294ae",
+        "bytes": 24516477,
+        "checkpoint": 0,
+        "restored": 0,
+        "trace": [
+          "M200WD-R-"
+        ]
+      },
+      "Linux": {
+        "pin": "110866a294ae",
+        "bytes": 24516477,
+        "checkpoint": 0,
+        "restored": 0,
+        "trace": [
+          "M200WD-R-"
+        ]
+      },
+      "Windows": {
+        "src": "BI",
+        "term": "mvTop",
+        "videoProbe": true,
+        "pin": "110866a294ae",
+        "selection": "live",
+        "catalogue": [],
+        "count": 20,
+        "scope": "video",
+        "tried": [
+          {
+            "key": "110866a294ae",
+            "direct": {
+              "state": "已完成",
+              "source": "BI",
+              "quality": "MP4",
+              "attempts": 2,
+              "bytes": 24516477,
+              "integrity": true,
+              "ext": "mp4",
+              "duration": 218.57,
+              "expected": 219,
+              "trace": [
+                "video_mp4",
+                "M200-D-R-",
+                "M206-D---"
+              ],
+              "pause": {
+                "received": 294291,
+                "checkpoint": 294291,
+                "reason": "invalid",
+                "restored": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 50572426387,
+      "sha": "8b61c694350a60636cda50fa28998ac9eba4b4c7",
+      "macOS": {
+        "pin": "110866a294ae",
+        "bytes": 24516477,
+        "checkpoint": 0,
+        "restored": 0,
+        "trace": [
+          "M200WD-R-"
+        ]
+      },
+      "Linux": {
+        "pin": "110866a294ae",
+        "bytes": 24516477,
+        "checkpoint": 0,
+        "restored": 0,
+        "trace": [
+          "M200WD-R-"
+        ]
+      },
+      "Windows": {
+        "src": "BI",
+        "term": "mvTop",
+        "videoProbe": true,
+        "pin": "110866a294ae",
+        "selection": "live",
+        "catalogue": [],
+        "count": 20,
+        "scope": "video",
+        "tried": [
+          {
+            "key": "110866a294ae",
+            "direct": {
+              "state": "已完成",
+              "source": "BI",
+              "quality": "MP4",
+              "attempts": 2,
+              "bytes": 24516477,
+              "integrity": true,
+              "ext": "mp4",
+              "duration": 218.57,
+              "expected": 219,
+              "trace": [
+                "video_mp4",
+                "M200-D-R-",
+                "M200ED-RC",
+                "M206-D---",
+                "M206ED-R-"
+              ],
+              "pause": {
+                "received": 273814,
+                "checkpoint": 273814,
+                "restored": 273814
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "audioFollowUp": [
+    {
+      "id": 50573353873,
+      "sha": "dc1cbcd0248525ba3fde4a5e059da5cfc9f06406",
+      "macOS": {
+        "pin": "bfb3ce82f8ce",
+        "direct": {
+          "source": "QS",
+          "bytes": 1516263,
+          "checkpoint": 311296,
+          "restored": 311296,
+          "trace": [
+            "audio_mp4",
+            "M200ED-RC",
+            "M206ED--C"
+          ]
+        },
+        "upgrade": {
+          "source": "QS",
+          "bytes": 5960590,
+          "checkpoint": 294752,
+          "restored": 0,
+          "trace": [
+            "audio_mp4",
+            "M200ED-R-",
+            "video_mp4",
+            "M206---RC",
+            "M206ED--C"
+          ]
+        },
+        "alternate": {
+          "source": "NC",
+          "bytes": 4899564,
+          "checkpoint": 242360,
+          "restored": 242360,
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED---",
+            "M206ED---"
+          ]
+        }
+      },
+      "Linux": {
+        "pin": "bfb3ce82f8ce",
+        "direct": {
+          "source": "QS",
+          "bytes": 1516263,
+          "checkpoint": 229376,
+          "restored": 229376,
+          "trace": [
+            "audio_mp4",
+            "M200ED-RC",
+            "M206ED--C"
+          ]
+        },
+        "upgrade": {
+          "source": "QS",
+          "bytes": 5960590,
+          "checkpoint": 293625,
+          "restored": 293625,
+          "trace": [
+            "video_mp4",
+            "M200---RC",
+            "audio_mp4",
+            "M206ED-R-"
+          ]
+        },
+        "alternate": {
+          "source": "NC",
+          "bytes": 4899564,
+          "checkpoint": 243820,
+          "restored": 243820,
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED---",
+            "M206ED---"
+          ]
+        }
+      },
+      "Windows": {
+        "src": "QS",
+        "term": "晚风",
+        "lookupFailed": true,
+        "pin": "bfb3ce82f8ce",
+        "selection": "saved",
+        "catalogue": [
+          "ENOTFOUND"
+        ],
+        "count": 0,
+        "scope": "audio",
+        "tried": [
+          {
+            "key": "bfb3ce82f8ce",
+            "direct": {
+              "state": "已完成",
+              "source": "QS",
+              "quality": "M4A · ≈65 kbps",
+              "attempts": 2,
+              "bytes": 1516263,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 185.11,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": false,
+                "warning": false
+              },
+              "kbps": 64,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "audio_mp4",
+                "M200ED-RC",
+                "M206ED--C"
+              ],
+              "pause": {
+                "received": 264877,
+                "checkpoint": 264877,
+                "restored": 264877
+              }
+            },
+            "upgrade": {
+              "state": "已完成",
+              "source": "QS",
+              "quality": "M4A · ≈258 kbps",
+              "attempts": 2,
+              "bytes": 5960590,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 185.11,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": false,
+                "warning": false
+              },
+              "kbps": 256,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "audio_mp4",
+                "M200ED-RC",
+                "M206ED--C"
+              ],
+              "pause": {
+                "received": 293339,
+                "checkpoint": 293339,
+                "restored": 293339
+              }
+            },
+            "originalRetained": true
+          }
+        ],
+        "switch": {
+          "state": "已完成",
+          "source": "KG",
+          "quality": "MP3 · ≈128 kbps",
+          "attempts": 2,
+          "bytes": 4948534,
+          "integrity": true,
+          "ext": "mp3",
+          "duration": 185.16,
+          "expected": 185,
+          "tags": {
+            "title": true,
+            "artist": true,
+            "art": true,
+            "warning": false
+          },
+          "kbps": 128,
+          "lyrics": [
+            "krc",
+            "lrc"
+          ],
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED-R-",
+            "M206ED-R-"
+          ],
+          "pause": {
+            "received": 310000,
+            "checkpoint": 310000,
+            "restored": 310000
+          }
+        }
+      }
+    },
+    {
+      "id": 50574040893,
+      "sha": "982419d3758fff97580199dc59a1e5b683ed8942",
+      "macOS": {
+        "pin": "bfb3ce82f8ce",
+        "direct": {
+          "source": "QS",
+          "bytes": 1516263,
+          "checkpoint": 278528,
+          "restored": 278528,
+          "trace": [
+            "audio_mp4",
+            "M200ED-RC",
+            "M206-D-R-"
+          ]
+        },
+        "upgrade": {
+          "source": "QS",
+          "bytes": 5960590,
+          "checkpoint": 228353,
+          "restored": 228353,
+          "trace": [
+            "audio_mp4",
+            "M200ED-R-",
+            "video_mp4",
+            "M206---RC"
+          ]
+        },
+        "alternate": {
+          "source": "NC",
+          "bytes": 2964182,
+          "checkpoint": 311296,
+          "restored": 311296,
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED---",
+            "M206ED---"
+          ]
+        }
+      },
+      "Linux": {
+        "pin": "bfb3ce82f8ce",
+        "direct": {
+          "source": "QS",
+          "bytes": 3474647,
+          "checkpoint": 180224,
+          "restored": 180224,
+          "trace": [
+            "audio_mp4",
+            "M200ED-RC",
+            "UND_ERR_CONNECT_TIMEOUT",
+            "M206ED--C"
+          ]
+        },
+        "upgrade": {
+          "source": "unavailable",
+          "bytes": 0,
+          "checkpoint": 0,
+          "restored": 0,
+          "trace": [
+            "resolve.bad-type"
+          ]
+        },
+        "alternate": {
+          "source": "NC",
+          "bytes": 4922570,
+          "checkpoint": 327680,
+          "restored": 327680,
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED---",
+            "M206ED---"
+          ]
+        }
+      },
+      "Windows": {
+        "src": "QS",
+        "term": "晚风",
+        "pin": "bfb3ce82f8ce",
+        "selection": "saved",
+        "catalogue": [],
+        "count": 30,
+        "scope": "audio",
+        "tried": [
+          {
+            "key": "bfb3ce82f8ce",
+            "direct": {
+              "state": "已完成",
+              "source": "QS",
+              "quality": "M4A · ≈65 kbps",
+              "attempts": 2,
+              "bytes": 1516263,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 185.11,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": false,
+                "warning": false
+              },
+              "kbps": 64,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "audio_mp4",
+                "M200ED-RC",
+                "M206ED--C"
+              ],
+              "pause": {
+                "received": 260482,
+                "checkpoint": 260482,
+                "restored": 260482
+              }
+            },
+            "upgrade": {
+              "state": "已完成",
+              "source": "QS",
+              "quality": "M4A · ≈258 kbps",
+              "attempts": 2,
+              "bytes": 5960590,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 185.11,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": false,
+                "warning": false
+              },
+              "kbps": 256,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "audio_mp4",
+                "M200ED-RC",
+                "M206ED--C"
+              ],
+              "pause": {
+                "received": 220107,
+                "checkpoint": 220107,
+                "restored": 220107
+              }
+            },
+            "originalRetained": true
+          }
+        ],
+        "switch": {
+          "state": "已完成",
+          "source": "KG",
+          "quality": "MP3 · ≈128 kbps",
+          "attempts": 2,
+          "bytes": 4948534,
+          "integrity": true,
+          "ext": "mp3",
+          "duration": 185.16,
+          "expected": 185,
+          "tags": {
+            "title": true,
+            "artist": true,
+            "art": true,
+            "warning": false
+          },
+          "kbps": 128,
+          "lyrics": [
+            "krc",
+            "lrc"
+          ],
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED-R-",
+            "M206ED-R-"
+          ],
+          "pause": {
+            "received": 228106,
+            "checkpoint": 228106,
+            "restored": 228106
+          }
+        }
+      }
+    },
+    {
+      "id": 50574731560,
+      "sha": "a052807086c8206cd7abaa1aa72cbb2813e555fa",
+      "macOS": {
+        "pin": "bfb3ce82f8ce",
+        "direct": {
+          "source": "QS",
+          "bytes": 3474647,
+          "checkpoint": 277592,
+          "restored": 277592,
+          "trace": [
+            "audio_mp4",
+            "M200-D-R-",
+            "video_mp4",
+            "M206---RC"
+          ]
+        },
+        "upgrade": {
+          "source": "QS",
+          "bytes": 7918974,
+          "checkpoint": 277342,
+          "restored": 277342,
+          "trace": [
+            "audio_mp4",
+            "M200ED-R-",
+            "M206ED-R-"
+          ]
+        },
+        "alternate": {
+          "source": "NC",
+          "bytes": 4922570,
+          "checkpoint": 319740,
+          "restored": 319740,
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED---",
+            "M206ED---"
+          ]
+        }
+      },
+      "Linux": {
+        "pin": "bfb3ce82f8ce",
+        "direct": {
+          "source": "QS",
+          "bytes": 1516263,
+          "checkpoint": 293578,
+          "restored": 293578,
+          "trace": [
+            "video_mp4",
+            "M200----C",
+            "audio_mp4",
+            "M206ED--C"
+          ]
+        },
+        "upgrade": {
+          "source": "QS",
+          "bytes": 5960590,
+          "checkpoint": 293869,
+          "restored": 293869,
+          "trace": [
+            "audio_mp4",
+            "M200---R-",
+            "M206ED---"
+          ]
+        },
+        "alternate": {
+          "source": "NC",
+          "bytes": 4899564,
+          "checkpoint": 332880,
+          "restored": 332880,
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED---",
+            "M206ED---"
+          ]
+        }
+      },
+      "Windows": {
+        "src": "QS",
+        "term": "晚风",
+        "pin": "bfb3ce82f8ce",
+        "selection": "live",
+        "catalogue": [],
+        "count": 30,
+        "scope": "audio",
+        "tried": [
+          {
+            "key": "bfb3ce82f8ce",
+            "direct": {
+              "state": "已完成",
+              "source": "QS",
+              "quality": "M4A · ≈65 kbps",
+              "attempts": 2,
+              "bytes": 3474647,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 185.11,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 64,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "audio_mp4",
+                "M200ED-RC",
+                "M206ED--C"
+              ],
+              "pause": {
+                "received": 303437,
+                "checkpoint": 303437,
+                "restored": 303437
+              }
+            },
+            "upgrade": {
+              "state": "已完成",
+              "source": "QS",
+              "quality": "M4A · ≈258 kbps",
+              "attempts": 2,
+              "bytes": 7918974,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 185.11,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 256,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "audio_mp4",
+                "M200ED-RC",
+                "M206ED--C"
+              ],
+              "pause": {
+                "received": 306371,
+                "checkpoint": 306371,
+                "restored": 306371
+              }
+            },
+            "originalRetained": true
+          }
+        ],
+        "switch": {
+          "state": "已完成",
+          "source": "KG",
+          "quality": "MP3 · ≈128 kbps",
+          "attempts": 2,
+          "bytes": 4922520,
+          "integrity": true,
+          "ext": "mp3",
+          "duration": 185.16,
+          "expected": 185,
+          "tags": {
+            "title": true,
+            "artist": true,
+            "art": true,
+            "warning": false
+          },
+          "kbps": 128,
+          "lyrics": [
+            "krc",
+            "lrc"
+          ],
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED-R-",
+            "M206ED-R-"
+          ],
+          "pause": {
+            "received": 310026,
+            "checkpoint": 310026,
+            "restored": 310026
+          }
+        }
+      }
+    },
+    {
+      "id": 50575039043,
+      "sha": "d85f2ba7e7971de1cc79d1a2ae60bdaebc2f4ffa",
+      "macOS": {
+        "pin": "bfb3ce82f8ce",
+        "direct": {
+          "source": "QS",
+          "bytes": 1516263,
+          "checkpoint": 212992,
+          "restored": 212992,
+          "trace": [
+            "UND_ERR_CONNECT_TIMEOUT",
+            "audio_mp4",
+            "M200ED-RC",
+            "video_mp4",
+            "M206---RC"
+          ]
+        },
+        "upgrade": {
+          "source": "QS",
+          "bytes": 5960590,
+          "checkpoint": 244792,
+          "restored": 244792,
+          "trace": [
+            "audio_mp4",
+            "M200ED-R-",
+            "UND_ERR_CONNECT_TIMEOUT",
+            "M206ED---"
+          ]
+        },
+        "alternate": {
+          "source": "NC",
+          "bytes": 4899564,
+          "checkpoint": 309588,
+          "restored": 309588,
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED---",
+            "M206ED---"
+          ]
+        }
+      },
+      "Linux": {
+        "pin": "bfb3ce82f8ce",
+        "direct": {
+          "source": "QS",
+          "bytes": 1516263,
+          "checkpoint": 310031,
+          "restored": 310031,
+          "trace": [
+            "video_mp4",
+            "M200---RC",
+            "M206---RC"
+          ]
+        },
+        "upgrade": {
+          "source": "QS",
+          "bytes": 5960590,
+          "checkpoint": 178018,
+          "restored": 178018,
+          "trace": [
+            "audio_mp4",
+            "M200ED-RC",
+            "M206ED--C"
+          ]
+        },
+        "alternate": {
+          "source": "NC",
+          "bytes": 4899564,
+          "checkpoint": 245760,
+          "restored": 245760,
+          "trace": [
+            "ETIMEDOUT",
+            "401",
+            "audio_mpeg",
+            "M200ED---",
+            "M206ED---"
+          ]
+        }
+      },
+      "Windows": {
+        "src": "QS",
+        "term": "晚风",
+        "lookupFailed": true,
+        "pin": "bfb3ce82f8ce",
+        "selection": "saved",
+        "catalogue": [
+          "ENOTFOUND"
+        ],
+        "count": 0,
+        "scope": "audio",
+        "tried": [
+          {
+            "key": "bfb3ce82f8ce",
+            "direct": {
+              "state": "已完成",
+              "source": "QS",
+              "quality": "M4A · ≈65 kbps",
+              "attempts": 2,
+              "bytes": 1516263,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 185.11,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": false,
+                "warning": false
+              },
+              "kbps": 64,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "audio_mp4",
+                "M200ED-RC",
+                "M206ED--C"
+              ],
+              "pause": {
+                "received": 301989,
+                "checkpoint": 301989,
+                "restored": 301989
+              }
+            },
+            "upgrade": {
+              "state": "已完成",
+              "source": "QS",
+              "quality": "M4A · ≈258 kbps",
+              "attempts": 2,
+              "bytes": 5960590,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 185.11,
+              "expected": 185,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "art": false,
+                "warning": false
+              },
+              "kbps": 256,
+              "lyrics": [
+                "krc",
+                "lrc"
+              ],
+              "trace": [
+                "audio_mp4",
+                "M200ED-RC",
+                "M206ED--C"
+              ],
+              "pause": {
+                "received": 236035,
+                "checkpoint": 236035,
+                "restored": 236035
+              }
+            },
+            "originalRetained": true
+          }
+        ],
+        "switch": {
+          "state": "已完成",
+          "source": "KG",
+          "quality": "MP3 · ≈128 kbps",
+          "attempts": 2,
+          "bytes": 4948534,
+          "integrity": true,
+          "ext": "mp3",
+          "duration": 185.16,
+          "expected": 185,
+          "tags": {
+            "title": true,
+            "artist": true,
+            "art": true,
+            "warning": false
+          },
+          "kbps": 128,
+          "lyrics": [
+            "krc",
+            "lrc"
+          ],
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200ED-R-",
+            "M206ED-R-"
+          ],
+          "pause": {
+            "received": 310026,
+            "checkpoint": 310026,
+            "restored": 310026
+          }
+        }
+      }
+    }
+  ],
+  "windowsFollowUp": {
+    "sha": "982419d3758fff97580199dc59a1e5b683ed8942",
+    "primary": {
+      "platform": "win32",
+      "arch": "x64",
+      "time": "2026-12-20T03:12:31.373Z",
+      "fixed": true,
+      "rows": [
+        {
+          "src": "KG",
+          "term": "城南花已开",
+          "pin": "b06c9f2403c0",
+          "selection": "live",
+          "catalogue": [],
+          "count": 30,
+          "scope": "audio",
+          "tried": [
+            {
+              "key": "b06c9f2403c0",
+              "direct": {
+                "state": "已完成",
+                "source": "KG",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 6685292,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 271.06,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "krc",
+                  "lrc"
+                ],
+                "trace": [
+                  "401",
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "M206ED-R-"
+                ],
+                "pause": {
+                  "received": 314216,
+                  "checkpoint": 314216,
+                  "restored": 314216
+                }
+              },
+              "upgrade": {
+                "state": "已完成",
+                "source": "NC",
+                "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                "attempts": 2,
+                "bytes": 151254161,
+                "integrity": true,
+                "ext": "flac",
+                "duration": 271.02,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 4395,
+                "lyrics": [
+                  "lrc"
+                ],
+                "trace": [
+                  "401",
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "M200ED---",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 317168,
+                  "checkpoint": 317168,
+                  "restored": 317168
+                }
+              },
+              "originalRetained": true
+            }
+          ],
+          "switch": {
+            "state": "已完成",
+            "source": "QQ",
+            "quality": "MP3 · ≈128 kbps",
+            "attempts": 2,
+            "bytes": 6685149,
+            "integrity": true,
+            "ext": "mp3",
+            "duration": 271.05,
+            "expected": 271,
+            "tags": {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "art": true,
+              "warning": false
+            },
+            "kbps": 128,
+            "lyrics": [
+              "lrc"
+            ],
+            "trace": [
+              "audio_mpeg",
+              "M200ED-R-",
+              "M206ED---"
+            ],
+            "pause": {
+              "received": 262144,
+              "checkpoint": 262144,
+              "restored": 262144
+            }
+          }
+        },
+        {
+          "src": "KG",
+          "term": "mvTop",
+          "videoProbe": true,
+          "pin": "9dbef7047bbb",
+          "selection": "live",
+          "catalogue": [],
+          "count": 22,
+          "scope": "video",
+          "tried": [
+            {
+              "key": "9dbef7047bbb",
+              "direct": {
+                "state": "已完成",
+                "source": "KG",
+                "quality": "MP4",
+                "attempts": 2,
+                "bytes": 17344089,
+                "integrity": true,
+                "ext": "mp4",
+                "duration": 258.89,
+                "expected": 258.921,
+                "trace": [
+                  "video_mp4",
+                  "M200-D-R-",
+                  "M206-D-R-"
+                ],
+                "pause": {
+                  "received": 316136,
+                  "checkpoint": 316136,
+                  "restored": 316136
+                }
+              }
+            }
+          ]
+        },
+        {
+          "src": "QQ",
+          "term": "Baptism Paul Cardall",
+          "pin": "7c635438d9a1",
+          "selection": "live",
+          "catalogue": [],
+          "count": 30,
+          "scope": "audio",
+          "tried": [
+            {
+              "key": "7c635438d9a1",
+              "direct": {
+                "state": "已完成",
+                "source": "QQ",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 5501285,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 220.45,
+                "expected": 220,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "lrc"
+                ],
+                "trace": [
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 262144,
+                  "checkpoint": 262144,
+                  "restored": 262144
+                }
+              },
+              "upgrade": {
+                "state": "已完成",
+                "source": "KG",
+                "quality": "FLAC · Hi-Res · ≈2763 kbps",
+                "attempts": 2,
+                "bytes": 77943126,
+                "integrity": true,
+                "ext": "flac",
+                "duration": 220.45,
+                "expected": 220,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 2757,
+                "lyrics": [
+                  "krc",
+                  "lrc"
+                ],
+                "trace": [
+                  "401",
+                  "audio_mpeg",
+                  "M200ED-R-"
+                ],
+                "pause": {
+                  "received": 257440,
+                  "checkpoint": 257440,
+                  "restored": 257440
+                }
+              },
+              "originalRetained": true
+            }
+          ],
+          "switch": {
+            "state": "已完成",
+            "source": "KG",
+            "quality": "MP3 · ≈128 kbps",
+            "attempts": 2,
+            "bytes": 5501285,
+            "integrity": true,
+            "ext": "mp3",
+            "duration": 220.45,
+            "expected": 220,
+            "tags": {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "art": true,
+              "warning": false
+            },
+            "kbps": 128,
+            "lyrics": [
+              "krc",
+              "lrc"
+            ],
+            "trace": [
+              "401",
+              "audio_mpeg",
+              "M200ED-R-",
+              "M206ED-R-"
+            ],
+            "pause": {
+              "received": 319576,
+              "checkpoint": 319576,
+              "restored": 319576
+            }
+          }
+        },
+        {
+          "src": "KW",
+          "term": "Baptism",
+          "pin": "4088596c3c5b",
+          "selection": "live",
+          "catalogue": [],
+          "count": 30,
+          "scope": "audio",
+          "tried": [
+            {
+              "key": "4088596c3c5b",
+              "direct": {
+                "state": "已完成",
+                "source": "KW",
+                "quality": "M4A · ≈97 kbps",
+                "attempts": 2,
+                "bytes": 3332878,
+                "integrity": true,
+                "ext": "m4a",
+                "duration": 220.47,
+                "expected": 220,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 95,
+                "lyrics": [
+                  "lrcx",
+                  "lrc"
+                ],
+                "trace": [],
+                "pause": {
+                  "received": 245760,
+                  "checkpoint": 245760,
+                  "restored": 245760
+                }
+              },
+              "upgrade": {
+                "state": "已完成",
+                "source": "KG",
+                "quality": "FLAC · Hi-Res · ≈2763 kbps",
+                "attempts": 2,
+                "bytes": 76636744,
+                "integrity": true,
+                "ext": "flac",
+                "duration": 220.45,
+                "expected": 220,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 2757,
+                "lyrics": [
+                  "krc",
+                  "lrc"
+                ],
+                "trace": [
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "401"
+                ],
+                "pause": {
+                  "received": 278528,
+                  "checkpoint": 278528,
+                  "restored": 278528
+                }
+              },
+              "originalRetained": true
+            }
+          ],
+          "switch": {
+            "state": "已完成",
+            "source": "KG",
+            "quality": "MP3 · ≈128 kbps",
+            "attempts": 2,
+            "bytes": 4194903,
+            "integrity": true,
+            "ext": "mp3",
+            "duration": 220.45,
+            "expected": 220,
+            "tags": {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "art": true,
+              "warning": false
+            },
+            "kbps": 128,
+            "lyrics": [
+              "krc",
+              "lrc"
+            ],
+            "trace": [
+              "401",
+              "audio_mpeg",
+              "M200ED-R-",
+              "M206ED-R-"
+            ],
+            "pause": {
+              "received": 310000,
+              "checkpoint": 310000,
+              "restored": 310000
+            }
+          }
+        },
+        {
+          "src": "NC",
+          "term": "城南花已开",
+          "pin": "e5b1555b587c",
+          "selection": "live",
+          "catalogue": [],
+          "count": 30,
+          "scope": "audio",
+          "tried": [
+            {
+              "key": "e5b1555b587c",
+              "direct": {
+                "state": "已完成",
+                "source": "NC",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 4850551,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 271.05,
+                "expected": 271.016,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "lrc"
+                ],
+                "trace": [
+                  "audio_mpeg",
+                  "M200ED---",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 304592,
+                  "checkpoint": 304592,
+                  "restored": 304592
+                }
+              },
+              "upgrade": {
+                "state": "已完成",
+                "source": "NC",
+                "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                "attempts": 2,
+                "bytes": 149419539,
+                "integrity": true,
+                "ext": "flac",
+                "duration": 271.02,
+                "expected": 271.016,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 4395,
+                "lyrics": [
+                  "lrc"
+                ],
+                "trace": [
+                  "audio_mpeg",
+                  "M200ED---",
+                  "401",
+                  "M200ED-R-",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 284795,
+                  "checkpoint": 284795,
+                  "restored": 284795
+                }
+              },
+              "originalRetained": true
+            }
+          ],
+          "switch": {
+            "state": "已完成",
+            "source": "KG",
+            "quality": "MP3 · ≈128 kbps",
+            "attempts": 2,
+            "bytes": 4850670,
+            "integrity": true,
+            "ext": "mp3",
+            "duration": 271.06,
+            "expected": 271.016,
+            "tags": {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "art": true,
+              "warning": false
+            },
+            "kbps": 128,
+            "lyrics": [
+              "krc",
+              "lrc"
+            ],
+            "trace": [
+              "401",
+              "audio_mpeg",
+              "M200ED-R-",
+              "M206ED-R-"
+            ],
+            "pause": {
+              "received": 306920,
+              "checkpoint": 306920,
+              "restored": 306920
+            }
+          }
+        },
+        {
+          "src": "XM",
+          "term": "id:886263989",
+          "pin": "19b94197a0f3",
+          "selection": "live",
+          "catalogue": [],
+          "count": 1,
+          "scope": "audio",
+          "tried": [
+            {
+              "key": "19b94197a0f3",
+              "direct": {
+                "state": "已完成",
+                "source": "XM",
+                "quality": "M4A · ≈65 kbps",
+                "attempts": 2,
+                "bytes": 7238158,
+                "integrity": true,
+                "ext": "m4a",
+                "duration": 777.54,
+                "expected": 777,
+                "tags": {
+                  "title": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 64,
+                "lyrics": [],
+                "trace": [
+                  "audio_mp4",
+                  "M200ED---",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 261127,
+                  "checkpoint": 261127,
+                  "restored": 261127
+                }
+              },
+              "upgrade": {
+                "state": "已跳过",
+                "source": "XM",
+                "quality": "M4A · ≈65 kbps",
+                "attempts": 2,
+                "reason": "No higher quality found. Original retained.",
+                "trace": [
+                  "audio_mp4",
+                  "M200ED---",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 310279,
+                  "checkpoint": 310279,
+                  "restored": 310279
+                }
+              },
+              "originalRetained": true
+            }
+          ]
+        },
+        {
+          "src": "BI",
+          "term": "mvTop",
+          "videoProbe": true,
+          "pin": "110866a294ae",
+          "selection": "live",
+          "catalogue": [],
+          "count": 20,
+          "scope": "video",
+          "tried": [
+            {
+              "key": "110866a294ae",
+              "direct": {
+                "state": "已完成",
+                "source": "BI",
+                "quality": "MP4",
+                "attempts": 2,
+                "bytes": 24516477,
+                "integrity": true,
+                "ext": "mp4",
+                "duration": 218.57,
+                "expected": 219,
+                "trace": [
+                  "video_mp4",
+                  "M200-D-R-",
+                  "M200ED-RC",
+                  "M206-D---",
+                  "M206ED-R-"
+                ],
+                "pause": {
+                  "received": 269718,
+                  "checkpoint": 269718,
+                  "restored": 269718
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "secondRecording": {
+      "platform": "win32",
+      "arch": "x64",
+      "time": "2026-12-20T03:13:22.817Z",
+      "fixed": true,
+      "rows": [
+        {
+          "src": "QQ",
+          "term": "城南花已开",
+          "pin": "a67c78fc8ea9",
+          "selection": "live",
+          "catalogue": [],
+          "count": 30,
+          "scope": "audio",
+          "tried": [
+            {
+              "key": "a67c78fc8ea9",
+              "direct": {
+                "state": "已完成",
+                "source": "QQ",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 6677949,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 271.05,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "lrc"
+                ],
+                "trace": [
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 278528,
+                  "checkpoint": 278528,
+                  "restored": 278528
+                }
+              },
+              "upgrade": {
+                "state": "已完成",
+                "source": "NC",
+                "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                "attempts": 2,
+                "bytes": 151246961,
+                "integrity": true,
+                "ext": "flac",
+                "duration": 271.02,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 4395,
+                "lyrics": [
+                  "lrc"
+                ],
+                "trace": [
+                  "401",
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "M200ED---",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 312309,
+                  "checkpoint": 312309,
+                  "restored": 312309
+                }
+              },
+              "originalRetained": true
+            }
+          ],
+          "switch": {
+            "state": "已完成",
+            "source": "KG",
+            "quality": "MP3 · ≈128 kbps",
+            "attempts": 2,
+            "bytes": 6678092,
+            "integrity": true,
+            "ext": "mp3",
+            "duration": 271.06,
+            "expected": 271,
+            "tags": {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "art": true,
+              "warning": false
+            },
+            "kbps": 128,
+            "lyrics": [
+              "krc",
+              "lrc"
+            ],
+            "trace": [
+              "401",
+              "audio_mpeg",
+              "M200ED-R-",
+              "M206ED-R-"
+            ],
+            "pause": {
+              "received": 332060,
+              "checkpoint": 332060,
+              "restored": 332060
+            }
+          }
+        },
+        {
+          "src": "KW",
+          "term": "城南花已开",
+          "pin": "fb2076f0d4dd",
+          "selection": "live",
+          "catalogue": [],
+          "count": 30,
+          "scope": "audio",
+          "tried": [
+            {
+              "key": "fb2076f0d4dd",
+              "direct": {
+                "state": "已完成",
+                "source": "KW",
+                "quality": "MP3 · ≈128 kbps",
+                "attempts": 2,
+                "bytes": 6084775,
+                "integrity": true,
+                "ext": "mp3",
+                "duration": 271.05,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 128,
+                "lyrics": [
+                  "lrcx",
+                  "lrc"
+                ],
+                "trace": [
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 262144,
+                  "checkpoint": 262144,
+                  "restored": 262144
+                }
+              },
+              "upgrade": {
+                "state": "已完成",
+                "source": "NC",
+                "quality": "FLAC · Hi-Res · ≈4396 kbps",
+                "attempts": 2,
+                "bytes": 150653787,
+                "integrity": true,
+                "ext": "flac",
+                "duration": 271.02,
+                "expected": 271,
+                "tags": {
+                  "title": true,
+                  "artist": true,
+                  "album": true,
+                  "art": true,
+                  "warning": false
+                },
+                "kbps": 4395,
+                "lyrics": [
+                  "lrc"
+                ],
+                "trace": [
+                  "audio_mpeg",
+                  "M200ED-R-",
+                  "401",
+                  "M200ED---",
+                  "M206ED---"
+                ],
+                "pause": {
+                  "received": 277502,
+                  "checkpoint": 277502,
+                  "restored": 277502
+                }
+              },
+              "originalRetained": true
+            }
+          ],
+          "switch": {
+            "state": "已完成",
+            "source": "KG",
+            "quality": "MP3 · ≈128 kbps",
+            "attempts": 2,
+            "bytes": 6084918,
+            "integrity": true,
+            "ext": "mp3",
+            "duration": 271.06,
+            "expected": 271,
+            "tags": {
+              "title": true,
+              "artist": true,
+              "album": true,
+              "art": true,
+              "warning": false
+            },
+            "kbps": 128,
+            "lyrics": [
+              "krc",
+              "lrc"
+            ],
+            "trace": [
+              "401",
+              "audio_mpeg",
+              "M200ED-R-",
+              "M206ED-R-"
+            ],
+            "pause": {
+              "received": 229376,
+              "checkpoint": 229376,
+              "restored": 229376
+            }
+          }
+        }
+      ]
+    }
+  },
+  "windowsWorkspaceCheck": {
+    "platform": "win32",
+    "arch": "x64",
+    "time": "2026-12-20T03:26:16.799Z",
+    "fixed": true,
+    "rows": [
+      {
+        "src": "QQ",
+        "term": "Baptism Paul Cardall",
+        "pin": "7c635438d9a1",
+        "selection": "live",
+        "catalogue": [],
+        "count": 30,
+        "scope": "audio",
+        "tried": [
+          {
+            "key": "7c635438d9a1",
+            "direct": {
+              "state": "已完成",
+              "source": "QQ",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 5501285,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 220.45,
+              "expected": 220,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [
+                "lrc"
+              ],
+              "trace": [
+                "audio_mpeg",
+                "M200ED-R-",
+                "M206ED---"
+              ],
+              "pause": {
+                "received": 327680,
+                "checkpoint": 327680,
+                "restored": 327680
+              }
+            },
+            "upgrade": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "FLAC · Hi-Res · ≈2763 kbps",
+              "attempts": 2,
+              "bytes": 77943126,
+              "integrity": true,
+              "ext": "flac",
+              "duration": 220.45,
+              "expected": 220,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 2757,
+              "lyrics": [],
+              "trace": [
+                "ENOTFOUND",
+                "401",
+                "audio_flac",
+                "M200-D-R-",
+                "audio_mpeg",
+                "M200ED-R-",
+                "M206-D-R-"
+              ],
+              "pause": {
+                "received": 277638,
+                "checkpoint": 277638,
+                "restored": 277638
+              }
+            },
+            "originalRetained": true
+          }
+        ],
+        "switch": {
+          "state": "已完成",
+          "source": "KG",
+          "quality": "MP3 · ≈128 kbps",
+          "attempts": 2,
+          "bytes": 5501285,
+          "integrity": true,
+          "ext": "mp3",
+          "duration": 220.45,
+          "expected": 220,
+          "tags": {
+            "title": true,
+            "artist": true,
+            "album": true,
+            "art": true,
+            "warning": false
+          },
+          "kbps": 128,
+          "lyrics": [],
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200-D-R-",
+            "M206-D-R-"
+          ],
+          "pause": {
+            "received": 310344,
+            "checkpoint": 310344,
+            "restored": 310344
+          }
+        }
+      },
+      {
+        "src": "KW",
+        "term": "Baptism",
+        "pin": "4088596c3c5b",
+        "selection": "live",
+        "catalogue": [],
+        "count": 30,
+        "scope": "audio",
+        "tried": [
+          {
+            "key": "4088596c3c5b",
+            "direct": {
+              "state": "已完成",
+              "source": "KW",
+              "quality": "M4A · ≈97 kbps",
+              "attempts": 2,
+              "bytes": 3332878,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 220.47,
+              "expected": 220,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 95,
+              "lyrics": [
+                "lrcx",
+                "lrc"
+              ],
+              "trace": [],
+              "pause": {
+                "received": 278528,
+                "checkpoint": 278528,
+                "restored": 278528
+              }
+            },
+            "upgrade": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "FLAC · Hi-Res · ≈2763 kbps",
+              "attempts": 2,
+              "bytes": 76636744,
+              "integrity": true,
+              "ext": "flac",
+              "duration": 220.45,
+              "expected": 220,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 2757,
+              "lyrics": [],
+              "trace": [
+                "audio_mpeg",
+                "M200ED-R-",
+                "401",
+                "audio_flac",
+                "M200-D-R-",
+                "M206-D-R-"
+              ],
+              "pause": {
+                "received": 195718,
+                "checkpoint": 277638,
+                "restored": 277638
+              }
+            },
+            "originalRetained": true
+          }
+        ],
+        "switch": {
+          "state": "已完成",
+          "source": "KG",
+          "quality": "MP3 · ≈128 kbps",
+          "attempts": 2,
+          "bytes": 4194903,
+          "integrity": true,
+          "ext": "mp3",
+          "duration": 220.45,
+          "expected": 220,
+          "tags": {
+            "title": true,
+            "artist": true,
+            "album": true,
+            "art": true,
+            "warning": false
+          },
+          "kbps": 128,
+          "lyrics": [],
+          "trace": [
+            "401",
+            "audio_mpeg",
+            "M200-D-R-",
+            "M206-D-R-"
+          ],
+          "pause": {
+            "received": 277576,
+            "checkpoint": 277576,
+            "restored": 277576
+          }
+        }
+      },
+      {
+        "src": "KG",
+        "term": "城南花已开",
+        "pin": "b06c9f2403c0",
+        "selection": "live",
+        "catalogue": [],
+        "count": 30,
+        "scope": "audio",
+        "tried": [
+          {
+            "key": "b06c9f2403c0",
+            "direct": {
+              "state": "已完成",
+              "source": "KG",
+              "quality": "MP3 · ≈128 kbps",
+              "attempts": 2,
+              "bytes": 6685292,
+              "integrity": true,
+              "ext": "mp3",
+              "duration": 271.06,
+              "expected": 271,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 128,
+              "lyrics": [],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200-D-R-",
+                "M206-D-R-"
+              ],
+              "pause": {
+                "received": 277636,
+                "checkpoint": 277636,
+                "restored": 277636
+              }
+            },
+            "upgrade": {
+              "state": "已完成",
+              "source": "NC",
+              "quality": "FLAC · Hi-Res · ≈4396 kbps",
+              "attempts": 2,
+              "bytes": 151254161,
+              "integrity": true,
+              "ext": "flac",
+              "duration": 271.02,
+              "expected": 271,
+              "tags": {
+                "title": true,
+                "artist": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 4395,
+              "lyrics": [
+                "lrc"
+              ],
+              "trace": [
+                "401",
+                "audio_mpeg",
+                "M200-D-R-",
+                "M200ED-R-",
+                "M200ED---",
+                "M206ED---"
+              ],
+              "pause": {
+                "received": 244784,
+                "checkpoint": 244784,
+                "restored": 244784
+              }
+            },
+            "originalRetained": true
+          }
+        ],
+        "switch": {
+          "state": "已完成",
+          "source": "QQ",
+          "quality": "MP3 · ≈128 kbps",
+          "attempts": 2,
+          "bytes": 6685149,
+          "integrity": true,
+          "ext": "mp3",
+          "duration": 271.05,
+          "expected": 271,
+          "tags": {
+            "title": true,
+            "artist": true,
+            "album": true,
+            "art": true,
+            "warning": false
+          },
+          "kbps": 128,
+          "lyrics": [
+            "lrc"
+          ],
+          "trace": [
+            "audio_mpeg",
+            "M200ED-R-",
+            "M206ED---"
+          ],
+          "pause": {
+            "received": 278528,
+            "checkpoint": 278528,
+            "restored": 278528
+          }
+        }
+      },
+      {
+        "src": "XM",
+        "term": "id:886263989",
+        "pin": "19b94197a0f3",
+        "selection": "live",
+        "catalogue": [],
+        "count": 1,
+        "scope": "audio",
+        "tried": [
+          {
+            "key": "19b94197a0f3",
+            "direct": {
+              "state": "已完成",
+              "source": "XM",
+              "quality": "M4A · ≈65 kbps",
+              "attempts": 2,
+              "bytes": 7238158,
+              "integrity": true,
+              "ext": "m4a",
+              "duration": 777.54,
+              "expected": 777,
+              "tags": {
+                "title": true,
+                "album": true,
+                "art": true,
+                "warning": false
+              },
+              "kbps": 64,
+              "lyrics": [],
+              "trace": [
+                "audio_mp4",
+                "M200ED---",
+                "M206ED---"
+              ],
+              "pause": {
+                "received": 261127,
+                "checkpoint": 261127,
+                "restored": 261127
+              }
+            },
+            "upgrade": {
+              "state": "已跳过",
+              "source": "XM",
+              "quality": "M4A · ≈65 kbps",
+              "attempts": 2,
+              "reason": "No higher quality found. Original retained.",
+              "trace": [
+                "audio_mp4",
+                "M200ED---",
+                "M206ED---"
+              ],
+              "pause": {
+                "received": 326663,
+                "checkpoint": 326663,
+                "restored": 326663
+              }
+            },
+            "originalRetained": true
+          }
+        ]
+      }
+    ]
+  },
+  "notes": "Results describe the tested public sample only. Job success and media availability are independent. Test 50574040893 failed the separate macOS keyboard check. windowsWorkspaceCheck uses a local build including concurrent source edits."
+}

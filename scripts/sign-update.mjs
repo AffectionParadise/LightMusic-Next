@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { createReadStream, readFileSync, existsSync, mkdirSync, writeFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import update from '../resources/update.cjs'
+import { releaseSummary } from './release-notes.mjs'
 
 // Only encrypted PKCS#8 leaves memory. The private key never goes into the checkout or CI.
 if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Windows x64 publisher required')
@@ -62,8 +63,7 @@ if (process.argv[2] === '--init') {
 } else {
   const key = loadKey()
   if (createPublicKey(key).export(pem) !== config.publicKey) throw Error('Pinned public key does not match')
-  const notes = readFileSync('docs/release.md', 'utf8').replaceAll('\r\n', '\n').trim()
-  if (!notes.startsWith('# LightMusic-Next ' + version + '\n')) throw Error('Wrong release notes')
+  const { notes } = releaseSummary(version)
   const published = process.argv.includes('--published')
   let release
   if (published) {

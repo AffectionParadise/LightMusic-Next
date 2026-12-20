@@ -2,12 +2,13 @@ import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import update from '../resources/update.cjs'
+import { releaseSummary } from './release-notes.mjs'
 
 const { key } = update.target()
 assert.equal(key, process.env.BUILD_TARGET)
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 assert.match(version, /^\d+\.\d+\.\d+$/)
-assert.equal(readFileSync('docs/release.md', 'utf8').split(/\r?\n/)[0], '# LightMusic-Next ' + version)
+releaseSummary(version)
 async function run(command) {
   console.log('::group::' + command)
   const child = spawn(command, { shell: true, windowsHide: true })
@@ -36,6 +37,7 @@ async function run(command) {
 }
 await run('npm ci --no-audit --no-fund')
 await run('npm run typecheck')
+if (key === 'linux-x64') await run('npm run test:release-notes')
 // Keep DSP and the other CPU-heavy suites from starving each other
 // on the shared Intel macOS runner. Run the same suite with its usual deadlines.
 await run(key === 'mac-x64' ? 'npm test -- --maxWorkers=2' : 'npm test')

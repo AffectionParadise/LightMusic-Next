@@ -1,0 +1,1156 @@
+{
+  "measured": "2026-12-20",
+  "branch": "test/download-center-20261220-0823",
+  "suite": "tests/live/download-center.mjs",
+  "pins": {
+    "NC": "e5b1555b587c",
+    "KG": "b06c9f2403c0",
+    "QQ": "7c635438d9a1",
+    "KW": "4088596c3c5b",
+    "QS": "bfb3ce82f8ce",
+    "MG": "27cfbf824598",
+    "QI": "dc3a210dd883",
+    "XM": "19b94197a0f3",
+    "ME": "8a364c38c8d4",
+    "FS": "e189f39ec727",
+    "HF": "d1dd84dd91d1",
+    "GG": "ef13ad31eb9a",
+    "BI": "b8bbb94bc08b",
+    "LZ": "0dee5f5fb3f6",
+    "FA": "9b03ade0fede",
+    "HK": "3e1f964d9ccc",
+    "YY": "dd40c8eb5045",
+    "vNC": "174365a4ec57",
+    "vKG": "9dbef7047bbb",
+    "vQQ": "77222a5e0390",
+    "vKW": "bd62cd7e1eda",
+    "vQI": "d2c1803ec48b",
+    "vFS": "ce9fd5a04b1a",
+    "vBI": "110866a294ae",
+    "vFA": "ec3274ed1f2c",
+    "vLZ": "5e910c0b18a5"
+  },
+  "format": {
+    "pins": "Last 12 hex characters of SHA-256 of the public recording ID from tests/helpers/download-recordings.json. v prefix indicates a separate MV entry.",
+    "rows": "localWindows is the same test revision built locally. windows, macos and linux are separate GitHub-hosted runners. No guaranteed shared IP.",
+    "flags": "D direct, R resumed direct, S requested alternate by entry, X resumed alternate, U higher quality saved, Y resumed upgrade, T direct title read back, L lyric, C catalogue. union counts entries with any completed media.",
+    "files": "direct/explicitAlternate/upgrade. Each tuple is provider.finalFileBytes.checkpointBytes.restoredBytes or - for no verified file. A zero restored count means no checkpoint reuse.",
+    "saved": "Pinned catalogue metadata used when the online page did not contain this ID. All media addresses were requested during the test. YY and XM select existing IDs from the local test catalogue.",
+    "trace": "Distinct diagnostic codes by task (direct, upgrade if attempted, explicit alternate). May include unsuccessful candidate and catalogue requests. A code alone does not imply a root cause.",
+    "paired": "Additional 271 s release. Provider and short ID, then automatic, upgrade, explicit with delivered provider.bytes.restored.roundedSeconds.tags.",
+    "forum": "Additional automatic forum check. Direct, upgrade, explicit. Each line has provider/bytes/checkpoint/restored/trace. Only a verified file counts. Unavailable includes skipped upgrades.",
+    "control": "Provider endpoint, request digest prefix, HTTP and business outcome. The independent control does not determine whether a player download succeeded.",
+    "live": "For that delivered provider, a matching pair park.N and continue.N preserves N bytes within the running transfer (DASH session or single response). It does not prove reconnection or application restart. Other positive offsets are checkpoint restores.",
+    "videoCheck": "One fixed MV. Bytes is final output size after remux, saved and restored are retained bytes during a live pause. This run also verifies the keyboard layout.",
+    "focused": "Only KG, QS, MG, QI, FS, HF, GG. Separate checks do not change the full run counts."
+  },
+  "full": {
+    "32": {
+      "run": 50583456415,
+      "sha": "177a321c56ada2402ca6a3499669c30299f035a8",
+      "rows": {
+        "localWindows": {
+          "files": {
+            "NC": "NC.4850551.326620.326620/KG.4850670.261252.261252/NC.149419539.277555.277555",
+            "KG": "KG.6685292.261252.261252/QQ.6685149.262144.262144/NC.151254161.277555.277555",
+            "QQ": "QQ.5501285.278528.278528/KG.5501285.310344.310344/KG.77943126.277638.277638",
+            "KW": "KW.3332878.262144.262144/KG.4194903.310344.310344/KG.76636744.310406.310406",
+            "QS": "QS.3474647.264879.264879/KG.4922520.244490.244490/QS.7918974.293339.293339",
+            "MG": "MG.4006760.326911.326911/NC.4006819.310291.310291/NC.50241770.277135.277135",
+            "QI": "QI.1524460.327089.327089/KG.1524438.326315.326315/QI.6345128.261541.261541",
+            "XM": "XM.7238158.261127.261127/-/-",
+            "ME": "-/-/-",
+            "FS": "FS.6240965.245760.245760/-/FS.9359543.262144.262144",
+            "HF": "KW.5322594.262144.262144/NC.5293357.228516.228516/-",
+            "GG": "KW.12996622.262144.0/KW.5746368.311296.311296/KW.33419099.278528.0",
+            "BI": "BI.3990670.310250.310250/-/-",
+            "LZ": "LZ.2804104.114402.114402/-/-",
+            "FA": "FA.12333552.67447.67447/-/-",
+            "HK": "HK.6331947.326504.326504/-/-",
+            "YY": "-/-/-",
+            "vNC": "NC.25920248.293828.293828/-/-",
+            "vKG": "KG.17344089.253400.253400/-/-",
+            "vQQ": "QQ.24255178.245760.245760/-/-",
+            "vKW": "KW.18768479.294912.294912/-/-",
+            "vQI": "QI.32511021.1057312.1057312/-/-",
+            "vFS": "FS.21435809.279340.279340/-/-",
+            "vBI": "BI.24516477.277910.277910/-/-",
+            "vFA": "FA.46089676.110725.110725/-/-",
+            "vLZ": "LZ.130643964.299008.299008/-/-"
+          },
+          "trace": {
+            "NC": "NC/save.326620,restore.326620,timeout,audio_mpeg,M200ED---,M206ED--- NC/save.277555,restore.277555,timeout,audio_mpeg,M200ED---,401,M200-D-R-,M200ED-R-,M206ED--- KG/save.261252,restore.261252,timeout,audio_mpeg,M200-D-R-,M206-D-R-",
+            "KG": "KG/save.261252,restore.261252,401,audio_mpeg,M200-D-R-,M206-D-R- NC/save.277555,restore.277555,401,audio_mpeg,M200-D-R-,M200ED-R-,timeout,M200ED---,M206ED--- QQ/save.262144,restore.262144,audio_mpeg,M200ED-R-,M206ED---",
+            "QQ": "QQ/save.278528,restore.278528,audio_mpeg,M200ED-R-,M206ED--- KG/save.277638,restore.277638,401,audio_flac,M200-D-R-,audio_mpeg,M200ED-R-,M206-D-R- KG/save.310344,restore.310344,401,audio_mpeg,M200-D-R-,M206-D-R-",
+            "KW": "KW/save.262144,restore.262144 KG/save.310406,restore.310406,audio_mpeg,M200ED-R-,401,audio_flac,M200-D-R-,timeout,M206-D-R- KG/save.310344,restore.310344,401,audio_mpeg,M200-D-R-,M206-D-R-",
+            "QS": "QS/save.264879,restore.264879,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.293339,restore.293339,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C KG/save.244490,restore.244490,401,audio_mpeg,M200ED-R-,M206ED-R-",
+            "MG": "MG/save.326911,restore.326911,audio_mpeg,M206ED-R- NC/save.277135,restore.277135,audio_mpeg,M206ED-R-,timeout,M200ED---,401,M200ED-R-,M206ED--- NC/save.310291,restore.310291,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "QI/save.327089,restore.327089,qi.link.200,qi.file.200,audio_mpeg,M200-D-R-,qi.file.206,M206-D-R- QI/save.261541,restore.261541,qi.link.200,qi.file.200,401,audio_x-flac,M200ED-R-,qi.file.206 KG/save.326315,restore.326315,401,audio_mpeg,M200ED-R-,M206ED-R-,qi.file.200",
+            "XM": "XM/save.261127,restore.261127,audio_mp4,M200ED---,M206ED--- skip/saved.277511,save.277511,restore.277511,audio_mp4,M200ED---,M206ED---",
+            "ME": "source/resolve.audio-download",
+            "FS": "FS/save.245760,restore.245760,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.262144,restore.262144,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "KW/save.262144,restore.262144,audio_mpeg,M200ED-R-,M206ED--- source/resolve.unavailable NC/park.228516,continue.228516,timeout,audio_mpeg,M200WD---",
+            "GG": "KW/range/save.262144,audio_mpeg,M200ED-R-,range.ignored KW/range/save.278528,audio_mpeg,M200ED-R-,audio_x-flac,timeout,M200ED---,M206ED-R-,401,range.ignored KW/save.311296,restore.311296,401,audio_mpeg,M200ED-R-,M206ED---",
+            "BI": "BI/save.310250,restore.310250 skip/saved.277481,save.277481,restore.277481 source/resolve.no-match",
+            "LZ": "LZ/save.114402,restore.114402,audio_mp4,M200ED-R-,M206ED--- skip/saved.245474,save.245474,restore.245474,audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match",
+            "FA": "FA/save.67447,restore.67447,audio_mpeg,M200ED-R-,M206ED--- skip/saved.76971,save.76971,restore.76971,audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+            "HK": "HK/save.326504,restore.326504,video_mp4,M200ED-RC,M206ED-RC",
+            "YY": "source/resolve.yy-missing,yy.detail.200",
+            "vNC": "NC/save.293828,restore.293828,video_mp4,M200-D---,M206-D---",
+            "vKG": "KG/save.253400,restore.253400,video_mp4,M200-D-R-,M206-D-R-",
+            "vQQ": "QQ/save.245760,restore.245760,video_mp4,M200-D-R-,M206-D---",
+            "vKW": "KW/save.294912,restore.294912,video_mp4,M200ED-R-,M206ED---",
+            "vQI": "QI/qi.video.200,qi.list.200,qi.segment.200",
+            "vFS": "FS/save.279340,restore.279340,fs.service.200.x2,fs.service.200,video_mp4,M200ED-R-,M206ED---",
+            "vBI": "BI/save.277910,restore.277910,video_mp4,M200ED-RC,M206-D---,M206ED-R-",
+            "vFA": "FA/save.110725,restore.110725,video_mp4,M200ED-R-,M206ED---",
+            "vLZ": "LZ/save.299008,restore.299008,video_mp4,M200ED-R-,M206ED-R-"
+          },
+          "saved": [
+            "FS"
+          ],
+          "control": [
+            "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.0.error.-.url.1.hosts.2",
+            "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.0.error.-.url.1.hosts.2",
+            "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.1",
+            "KW.27983925dd.http200.api.200.region.0.match.1.url.1.placeholder.0.seconds.220.rate.100",
+            "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+          ],
+          "flags": "NCDRSXUYTL KGDRSXUYTL QQDRSXUYTL KWDRSXUYTL QSDRSXUYTL MGDRSXUYTL QIDRSXUYT XMDRT MEL FSDRUYT HFDRSXTL GGDSXUTL BIDRT LZDRTL FADRT HKDR YY- DBC DTC vNCDR vKGDR vQQDR vKWDR vQIDR vFSDR vBIDR vFADR vLZDR",
+          "paired": [
+            "QQ a67c78fc8ea9 automatic QQ.6677949.245760.271.tags upgrade NC.151246961.310323.271.tags explicit KG.6678092.238136.271.tags",
+            "KW fb2076f0d4dd automatic KW.6084775.311296.271.tags upgrade NC.150653787.312307.271.tags explicit KG.6084918.309520.271.tags"
+          ],
+          "forum": [
+            "HF d1dd84dd91d1 KW/5322594/262144/262144/save.262144,restore.262144,audio_mpeg,M200ED-R-,M206ED--- unavailable/0/0/0/resolve.unavailable NC/5293357/310438/310438/park.310438,continue.310438,timeout,audio_mpeg,M200WD---",
+            "GG ef13ad31eb9a KW/12996622/262144/0/save.262144,audio_mpeg,M200ED-R-,range.ignored KW/33419099/294912/294912/save.294912,restore.294912,audio_mpeg,M200ED-R-,timeout,M200ED---,M206ED-R-,401,audio_x-flac,M206ED--- KW/5746368/262144/262144/save.262144,restore.262144,401,audio_mpeg,M200ED-R-,M206ED---"
+          ],
+          "counts": {
+            "D": 24,
+            "R": 23,
+            "S": 9,
+            "X": 9,
+            "U": 9,
+            "Y": 8,
+            "T": 14,
+            "L": 10,
+            "C": 2,
+            "union": 24
+          }
+        },
+        "windows": {
+          "files": {
+            "NC": "NC.4850551.309512.309512/QS.2730324.294912.294912/NC.149419539.289080.289080",
+            "KG": "-/NC.6685173.294912.294912/-",
+            "QQ": "-/-/-",
+            "KW": "-/-/-",
+            "QS": "QS.1516263.162389.162389/NC.4899564.321200.321200/QS.5960590.195156.195156",
+            "MG": "-/NC.4006819.273020.273020/-",
+            "QI": "-/QS.1017620.211753.211753/-",
+            "XM": "XM.7238158.310327.310327/-/-",
+            "ME": "-/-/-",
+            "FS": "FS.6240965.294912.294912/-/FS.9359543.38890.38890",
+            "HF": "-/NC.5293357.312112.312112/-",
+            "GG": "-/NC.5199404.318280.318280/-",
+            "BI": "BI.3990670.162715.162715/-/-",
+            "LZ": "LZ.2804104.278242.278242/-/-",
+            "FA": "FA.12333552.293681.293681/-/-",
+            "HK": "-/-/-",
+            "YY": "-/-/-",
+            "vNC": "NC.25920248.277258.277258/-/-",
+            "vKG": "KG.17344089.95327.95327/-/-",
+            "vQQ": "-/-/-",
+            "vKW": "KW.18768479.229376.229376/-/-",
+            "vQI": "-/-/-",
+            "vFS": "FS.21435809.311296.311296/-/-",
+            "vBI": "BI.24516477.294912.294912/-/-",
+            "vFA": "FA.46089676.250255.250255/-/-",
+            "vLZ": "LZ.130643964.236855.236855/-/-"
+          },
+          "trace": {
+            "NC": "NC/save.309512,restore.309512,timeout,audio_mpeg,M200ED---,M206ED--- NC/save.289080,restore.289080,timeout,audio_mpeg,M200ED---,401,M206ED--- QS/save.294912,restore.294912,401,qs.200.audio_mp4,audio_mp4,M200ED-R-,qs.206.audio_mp4,M206ED-R-",
+            "KG": "source/resolve.unavailable,401 NC/save.294912,restore.294912,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QQ": "source/resolve.qq-address source/resolve.no-match,401",
+            "KW": "source/resolve.region source/resolve.no-match,401",
+            "QS": "QS/save.162389,restore.162389,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.195156,restore.195156,qs.302.text_html,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.video_mp4,video_mp4,M206---RC NC/save.321200,restore.321200,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.273020,restore.273020,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 QS/save.211753,restore.211753,401,qs.200.audio_mp4,audio_mp4,M200ED-R-,qs.206.audio_mp4,M206ED--C,qi.file.200",
+            "XM": "XM/save.310327,restore.310327,audio_mp4,M200ED---,M206ED--- skip/saved.277559,save.277559,restore.277559,audio_mp4,M200ED---,M206ED---",
+            "ME": "source/resolve.audio-download",
+            "FS": "FS/save.294912,restore.294912,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.38890,restore.38890,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "source/resolve.region NC/park.312112,continue.312112,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.318280,restore.318280,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "BI": "BI/save.162715,restore.162715 skip/saved.277403,save.277403,restore.277403 source/resolve.no-match",
+            "LZ": "LZ/save.278242,restore.278242,audio_mp4,M200ED-R-,M206ED--- skip/saved.294626,save.294626,restore.294626,audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match",
+            "FA": "FA/save.293681,restore.293681,audio_mpeg,M200ED-R-,M206ED--- skip/saved.278528,save.278528,restore.278528,audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+            "HK": "source/resolve.unavailable",
+            "YY": "source/resolve.yy-missing,yy.detail.200",
+            "vNC": "NC/save.277258,restore.277258,video_mp4,M200-D---,M206-D---",
+            "vKG": "KG/save.95327,restore.95327,video_mp4,M200-D-R-,M206-D-R-",
+            "vQQ": "source/resolve.video-address",
+            "vKW": "KW/save.229376,restore.229376,video_mp4,M200ED-R-,M206ED---",
+            "vQI": "source/resolve.unavailable,qi.video.200,qi.list.200,403,qi.segment.403",
+            "vFS": "FS/save.311296,restore.311296,fs.service.200.x2,fs.service.200,video_mp4,M200ED-R-,M206ED---",
+            "vBI": "BI/park.294912,continue.294912,video_mp4,M200WD-R-",
+            "vFA": "FA/save.250255,restore.250255,video_mp4,M200ED-R-,M206ED---",
+            "vLZ": "LZ/save.236855,restore.236855,video_mp4,M200ED-R-,M206ED-R-"
+          },
+          "saved": [
+            "QS"
+          ],
+          "forum": [
+            "HF d1dd84dd91d1 unavailable/0/0/0/resolve.region unavailable/0/0/0/ NC/5293357/247064/247064/park.247064,continue.247064,timeout,audio_mpeg,M200WD-R-",
+            "GG ef13ad31eb9a NC/5533507/265720/265720/save.265720,restore.265720,401,timeout,audio_mpeg,M200ED---,M206ED--- NC/189339501/278528/278528/save.278528,restore.278528,timeout,audio_mpeg,M200ED---,401,M206ED--- NC/5533507/286160/286160/save.286160,restore.286160,401,timeout,audio_mpeg,M200ED---,M206ED---"
+          ],
+          "paired": [
+            "QQ a67c78fc8ea9 automatic NC.6677973.306600.271.tags upgrade NC.151246961.278528.271.tags explicit NC.6677973.294912.271.tags",
+            "KW fb2076f0d4dd automatic NC.6084799.292000.271.tags upgrade NC.150653787.276748.271.tags explicit NC.6084799.294912.271.tags"
+          ],
+          "flags": "NCDRSXUYTL KGSX QQ- KW- QSDRSXUYTL MGSX QISX XMDRT MEL FSDRUYT HFSX GGSX BIDRT LZDRTL FADRT HK- YY- DBC DTC vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBIDR vFADR vLZDR",
+          "control": [
+            "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+            "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+            "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+          ],
+          "counts": {
+            "D": 14,
+            "R": 14,
+            "S": 7,
+            "X": 7,
+            "U": 3,
+            "Y": 3,
+            "T": 7,
+            "L": 4,
+            "C": 2,
+            "union": 19
+          }
+        },
+        "macos": {
+          "files": {
+            "NC": "NC.4850551.311296.311296/QS.2730324.262144.262144/NC.149419539.257280.257280",
+            "KG": "-/NC.6685173.311296.311296/-",
+            "QQ": "-/-/-",
+            "KW": "-/-/-",
+            "QS": "QS.3474647.277265.277265/NC.4922570.220460.220460/QS.7918974.277196.277196",
+            "MG": "-/NC.4006819.244144.244144/-",
+            "QI": "-/QS.1017620.277173.277173/-",
+            "XM": "XM.7238158.310323.310323/-/-",
+            "ME": "-/-/-",
+            "FS": "FS.6240965.245760.245760/-/FS.9359543.327680.327680",
+            "HF": "-/NC.5293357.311296.311296/-",
+            "GG": "-/NC.5533507.262144.262144/-",
+            "BI": "BI.3990670.129940.129940/-/-",
+            "LZ": "LZ.2804104.294626.294626/-/-",
+            "FA": "FA.12333552.301801.301801/-/-",
+            "HK": "-/-/-",
+            "YY": "-/-/-",
+            "vNC": "NC.25920248.300760.300760/-/-",
+            "vKG": "KG.17344089.172312.172312/-/-",
+            "vQQ": "-/-/-",
+            "vKW": "KW.18768479.196608.196608/-/-",
+            "vQI": "-/-/-",
+            "vFS": "FS.21435809.278528.278528/-/-",
+            "vBI": "BI.24516477.278528.278528/-/-",
+            "vFA": "FA.46089676.303104.303104/-/-",
+            "vLZ": "LZ.130643964.208896.208896/-/-"
+          },
+          "trace": {
+            "NC": "NC/save.311296,restore.311296,timeout,audio_mpeg,M200ED---,M206ED--- NC/save.257280,restore.257280,timeout,audio_mpeg,M200ED---,401,M206ED--- QS/save.262144,restore.262144,401,qs.200.audio_mp4,audio_mp4,M200ED-R-,qs.206.video_mp4,video_mp4,M206---RC",
+            "KG": "source/resolve.unavailable,401 NC/save.311296,restore.311296,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QQ": "source/resolve.qq-address source/resolve.no-match,401",
+            "KW": "source/resolve.region source/resolve.no-match,401",
+            "QS": "QS/save.277265,restore.277265,qs.200.video_mp4,video_mp4,M200----C,qs.206.audio_mp4,audio_mp4,M206ED--C QS/save.277196,restore.277196,qs.200.video_mp4,video_mp4,M200---RC,qs.206.video_mp4,M206---RC NC/save.220460,restore.220460,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.244144,restore.244144,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 QS/save.277173,restore.277173,401,qs.200.video_mp4,video_mp4,M200---RC,qs.206.audio_mp4,audio_mp4,M206-D-R-,qi.file.200",
+            "XM": "XM/save.310323,restore.310323,audio_mp4,M200ED---,M206ED--- skip/saved.293982,save.293982,restore.293982,audio_mp4,M200ED---,M206ED---",
+            "ME": "source/resolve.audio-download",
+            "FS": "FS/save.245760,restore.245760,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.327680,restore.327680,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "source/resolve.region NC/park.311296,continue.311296,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.262144,restore.262144,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "BI": "BI/save.129940,restore.129940 skip/saved.310105,save.310105,restore.310105,timeout source/resolve.no-match",
+            "LZ": "LZ/save.294626,restore.294626,audio_mp4,M200ED-R-,M206ED--- skip/saved.311010,save.311010,restore.311010,audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match",
+            "FA": "FA/save.301801,restore.301801,audio_mpeg,M200ED-R-,M206ED--- skip/saved.244513,save.244513,restore.244513,audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+            "HK": "source/resolve.unavailable",
+            "YY": "source/resolve.yy-missing,yy.detail.200",
+            "vNC": "NC/save.300760,restore.300760,video_mp4,M200-D---,M206-D---",
+            "vKG": "KG/save.172312,restore.172312,video_mp4,M200-D-R-,M206-D-R-",
+            "vQQ": "source/resolve.video-address",
+            "vKW": "KW/save.196608,restore.196608,video_mp4,M200ED-R-,M206ED---",
+            "vQI": "source/resolve.unavailable,qi.video.200,qi.list.200,403,qi.segment.403",
+            "vFS": "FS/save.278528,restore.278528,fs.service.200.x2,fs.service.200,video_mp4,M200ED-R-,M206ED---",
+            "vBI": "BI/park.278528,continue.278528,video_mp4,M200WD-R-",
+            "vFA": "FA/save.303104,restore.303104,video_mp4,M200ED-R-,M206ED---",
+            "vLZ": "LZ/save.208896,restore.208896,video_mp4,M200ED-R-,M206ED-R-"
+          },
+          "saved": [],
+          "forum": [
+            "HF d1dd84dd91d1 unavailable/0/0/0/resolve.region unavailable/0/0/0/ NC/5293357/251120/251120/park.251120,continue.251120,timeout,audio_mpeg,M200WD-R-",
+            "GG ef13ad31eb9a NC/5533507/245280/245280/save.245280,restore.245280,401,timeout,audio_mpeg,M200ED---,M206ED--- NC/187930437/251440/251440/save.251440,restore.251440,timeout,audio_mpeg,M200ED---,401,M206ED--- NC/6942571/245280/245280/save.245280,restore.245280,401,timeout,audio_mpeg,M200ED---,M206ED---"
+          ],
+          "paired": [
+            "QQ a67c78fc8ea9 automatic NC.6677973.311296.271.tags upgrade NC.151246961.261340.271.tags explicit NC.6677973.251120.271.tags",
+            "KW fb2076f0d4dd automatic NC.6084799.330932.271.tags upgrade NC.150653787.327680.271.tags explicit NC.6084799.309588.271.tags"
+          ],
+          "flags": "NCDRSXUYTL KGSX QQ- KW- QSDRSXUYTL MGSX QISX XMDRT MEL FSDRUYT HFSX GGSX BIDRT LZDRTL FADRT HK- YY- DBC DTC vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBIDR vFADR vLZDR",
+          "control": [
+            "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+            "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+            "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+          ],
+          "counts": {
+            "D": 14,
+            "R": 14,
+            "S": 7,
+            "X": 7,
+            "U": 3,
+            "Y": 3,
+            "T": 7,
+            "L": 4,
+            "C": 2,
+            "union": 19
+          }
+        },
+        "linux": {
+          "files": {
+            "NC": "NC.4850551.249660.249660/-/NC.149419539.329960.329960",
+            "KG": "-/NC.6685173.245280.245280/-",
+            "QQ": "-/-/-",
+            "KW": "-/-/-",
+            "QS": "QS.1516263.293639.293639/NC.4899564.294912.294912/QS.5960590.186000.186000",
+            "MG": "-/NC.4006819.245760.245760/-",
+            "QI": "-/-/-",
+            "XM": "XM.7238158.293995.293995/-/-",
+            "ME": "-/-/-",
+            "FS": "FS.6240965.311296.311296/-/FS.9359543.327680.327680",
+            "HF": "-/NC.5293357.239440.239440/-",
+            "GG": "-/NC.6942571.252580.252580/-",
+            "BI": "BI.3990670.179099.179099/-/-",
+            "LZ": "LZ.2804104.294626.294626/-/-",
+            "FA": "FA.12333552.213524.213524/-/-",
+            "HK": "-/-/-",
+            "YY": "-/-/-",
+            "vNC": "NC.25920248.293642.293642/-/-",
+            "vKG": "KG.17344089.330496.330496/-/-",
+            "vQQ": "-/-/-",
+            "vKW": "KW.18768479.147456.147456/-/-",
+            "vQI": "-/-/-",
+            "vFS": "FS.21435809.294912.294912/-/-",
+            "vBI": "BI.24516477.311296.311296/-/-",
+            "vFA": "FA.46089676.253952.253952/-/-",
+            "vLZ": "LZ.130643964.286720.286720/-/-"
+          },
+          "trace": {
+            "NC": "NC/save.249660,restore.249660,timeout,audio_mpeg,M200ED---,M206ED--- NC/save.329960,restore.329960,timeout,audio_mpeg,M200ED---,M206ED--- source/resolve.no-match,401,UND_ERR_CONNECT_TIMEOUT,qs.302.audio_mp4,audio_mp4,M302-----",
+            "KG": "source/resolve.unavailable,401 NC/save.245280,restore.245280,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QQ": "source/resolve.qq-address source/resolve.no-match,401",
+            "KW": "source/resolve.region source/resolve.no-match,401",
+            "QS": "QS/save.293639,restore.293639,qs.200.video_mp4,video_mp4,M200----C,qs.206.video_mp4,M206---RC QS/save.186000,restore.186000,qs.200.audio_mp4,audio_mp4,M200-D-R-,qs.206.video_mp4,video_mp4,M206---RC NC/save.294912,restore.294912,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.245760,restore.245760,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 source/resolve.no-match,ETIMEDOUT,timeout,401",
+            "XM": "XM/save.293995,restore.293995,audio_mp4,M200ED---,M206ED--- skip/saved.310323,save.310323,restore.310323,audio_mp4,M200ED---,M206ED---",
+            "ME": "source/resolve.audio-download",
+            "FS": "FS/save.311296,restore.311296,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.327680,restore.327680,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "source/resolve.region NC/park.239440,continue.239440,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.252580,restore.252580,timeout,audio_mpeg,M200ED---,M206ED---",
+            "BI": "BI/save.179099,restore.179099 skip/saved.244630,save.244630,restore.244630 source/resolve.no-match",
+            "LZ": "LZ/save.294626,restore.294626,audio_mp4,M200ED-R-,M206ED--- skip/saved.311010,save.311010,restore.311010,audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match,ETIMEDOUT",
+            "FA": "FA/save.213524,restore.213524,audio_mpeg,M200ED-R-,M206ED--- skip/saved.313818,save.313818,restore.313818,audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+            "HK": "source/resolve.unavailable",
+            "YY": "source/resolve.yy-missing,yy.detail.200",
+            "vNC": "NC/save.293642,restore.293642,video_mp4,M200-D---,M206-D---",
+            "vKG": "KG/save.330496,restore.330496,video_mp4,M200-D-R-,M206-D-R-",
+            "vQQ": "source/resolve.video-address",
+            "vKW": "KW/save.147456,restore.147456,video_mp4,M200ED-R-,M206ED---",
+            "vQI": "source/resolve.unavailable,qi.video.200,qi.list.200,403,qi.segment.403",
+            "vFS": "FS/save.294912,restore.294912,fs.service.200.x2,fs.service.200,video_mp4,M200ED-R-,M206ED---",
+            "vBI": "BI/park.311296,continue.311296,video_mp4,M200WD-R-",
+            "vFA": "FA/save.253952,restore.253952,video_mp4,M200ED-R-,M206ED---",
+            "vLZ": "LZ/save.286720,restore.286720,video_mp4,M200ED-R-,M206ED-R-"
+          },
+          "saved": [
+            "QS",
+            "QI"
+          ],
+          "forum": [
+            "HF d1dd84dd91d1 unavailable/0/0/0/resolve.region unavailable/0/0/0/ unavailable/0/0/0/resolve.no-match,ETIMEDOUT",
+            "GG ef13ad31eb9a NC/6942571/264260/264260/save.264260,restore.264260,401,timeout,audio_mpeg,M200ED---,M206ED--- NC/189339501/245280/245280/save.245280,restore.245280,timeout,audio_mpeg,M200ED---,401,M206ED--- NC/6942571/249660/249660/save.249660,restore.249660,timeout,audio_mpeg,M200ED---,M206ED---"
+          ],
+          "paired": [
+            "QQ a67c78fc8ea9 automatic NC.6677973.311296.271.tags upgrade NC.151246961.240900.271.tags explicit NC.6677973.294912.271.tags",
+            "KW fb2076f0d4dd automatic NC.6084799.270100.271.tags upgrade NC.150653787.258420.271.tags explicit NC.4884532.268640.271.tags"
+          ],
+          "flags": "NCDRUYTL KGSX QQ- KW- QSDRSXUYTL MGSX QI- XMDRT MEL FSDRUYT HFSX GGSX BIDRT LZDRTL FADRT HK- YY- DBC DT- vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBIDR vFADR vLZDR",
+          "control": [
+            "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+            "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+            "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+          ],
+          "counts": {
+            "D": 14,
+            "R": 14,
+            "S": 5,
+            "X": 5,
+            "U": 3,
+            "Y": 3,
+            "T": 7,
+            "L": 4,
+            "C": 1,
+            "union": 18
+          }
+        }
+      }
+    },
+    "33": {
+      "run": 50584142348,
+      "sha": "8aeb191bbda8a80a84f66b5c4768af5a33df14b8",
+      "rows": {
+        "localWindows": {
+          "files": {
+            "NC": "NC.4850551.289656.289656/KG.4850670.310404.310404/NC.149419539.277176.277176",
+            "KG": "KG.6685292.277636.277636/QQ.6685149.294912.294912/NC.151254161.277176.277176",
+            "QQ": "QQ.5501285.278528.278528/KG.5501285.310344.310344/KG.77943126.277638.277638",
+            "KW": "KW.3332878.294912.294912/KG.4194903.293960.293960/KG.76636744.310406.310406",
+            "QS": "QS.1516263.300544.300544/KG.4948534.310026.310026/QS.5960590.246171.246171",
+            "MG": "MG.4006760.245031.245031/NC.4006819.317608.317608/NC.50241770.278501.278501",
+            "QI": "QI.1524460.310705.310705/KG.1524438.309931.309931/QI.6345128.310693.310693",
+            "XM": "XM.7238158.228359.228359/-/-",
+            "ME": "-/-/-",
+            "FS": "FS.6240965.278528.278528/-/FS.9359543.278528.278528",
+            "HF": "KW.5322594.278528.278528/NC.8074744.228464.228464/-",
+            "GG": "KW.12996622.311296.311296/KW.5746368.229376.229376/KW.33419099.278528.278528",
+            "BI": "BI.3990670.261098.261098/-/-",
+            "LZ": "LZ.2804104.229090.229090/-/-",
+            "FA": "FA.10485723.68513.68513/-/-",
+            "HK": "HK.6331947.310120.310120/-/-",
+            "YY": "-/-/-",
+            "vNC": "NC.25920248.293774.293774/-/-",
+            "vKG": "KG.17344089.286400.286400/-/-",
+            "vQQ": "QQ.24255178.311296.311296/-/-",
+            "vKW": "KW.18768479.327680.327680/-/-",
+            "vQI": "QI.32511021.1057312.1057312/-/-",
+            "vFS": "FS.21435809.294912.294912/-/-",
+            "vBI": "BI.27683967.2098658.2098658/-/-",
+            "vFA": "-/-/-",
+            "vLZ": "LZ.130643964.282624.282624/-/-"
+          },
+          "trace": {
+            "NC": "NC/save.289656,restore.289656,timeout,audio_mpeg,M200ED---,M206ED--- NC/save.277176,restore.277176,timeout,audio_mpeg,M200ED---,401,M200-D-R-,M200ED-R-,M206ED--- KG/save.310404,restore.310404,401,audio_mpeg,M200-D-R-,M206-D-R-",
+            "KG": "KG/save.277636,restore.277636,401,audio_mpeg,M200-D-R-,M206-D-R- NC/save.277176,restore.277176,401,audio_mpeg,M200-D-R-,M200ED-R-,timeout,M200ED---,M206ED--- QQ/save.294912,restore.294912,audio_mpeg,M200ED-R-,M206ED---",
+            "QQ": "QQ/save.278528,restore.278528,audio_mpeg,M200ED-R-,M206ED--- KG/save.277638,restore.277638,401,audio_flac,M200-D-R-,audio_mpeg,M200ED-R-,M206-D-R- KG/save.310344,restore.310344,401,audio_mpeg,M200-D-R-,M206-D-R-",
+            "KW": "KW/save.294912,restore.294912 KG/save.310406,restore.310406,audio_mpeg,M200ED-R-,401,audio_flac,M200-D-R-,M206-D-R- KG/save.293960,restore.293960,401,audio_mpeg,M200-D-R-,M206-D-R-",
+            "QS": "QS/save.300544,restore.300544,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.246171,restore.246171,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C KG/save.310026,restore.310026,401,audio_mpeg,M200ED-R-,M206ED-R-",
+            "MG": "MG/save.245031,restore.245031,audio_mpeg,M206ED-R- NC/save.278501,restore.278501,audio_mpeg,M206ED-R-,timeout,M200ED---,401,M200ED-R-,M206ED--- NC/save.317608,restore.317608,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "QI/save.310705,restore.310705,qi.link.200,qi.file.200,audio_mpeg,M200-D-R-,qi.file.206,M206-D-R- QI/save.310693,restore.310693,qi.link.200,qi.file.200,401,audio_x-flac,M200ED-R-,qi.file.206 KG/save.309931,restore.309931,401,audio_mpeg,M200ED-R-,M206ED-R-,qi.file.200",
+            "XM": "XM/save.228359,restore.228359,audio_mp4,M200ED---,M206ED--- skip/saved.293895,save.293895,restore.293895,audio_mp4,M200ED---,M206ED---",
+            "ME": "source/resolve.audio-download",
+            "FS": "FS/save.278528,restore.278528,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.278528,restore.278528,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "KW/save.278528,restore.278528,audio_mpeg,M200ED-R-,M206ED--- source/resolve.unavailable NC/park.228464,continue.228464,timeout,audio_mpeg,M200WD---",
+            "GG": "KW/save.311296,restore.311296,audio_mpeg,M200ED-R-,M206ED--- KW/save.278528,restore.278528,audio_mpeg,M200ED-R-,timeout,M200ED---,M206ED-R-,401,audio_x-flac,M206ED--- KW/save.229376,restore.229376,401,audio_mpeg,M200ED-R-,M206ED---",
+            "BI": "BI/save.261098,restore.261098 skip/saved.277481,save.277481,restore.277481 source/resolve.no-match",
+            "LZ": "LZ/save.229090,restore.229090,audio_mp4,M200ED-R-,M206ED--- skip/saved.278242,save.278242,restore.278242,audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match",
+            "FA": "FA/save.68513,restore.68513,audio_mpeg,M200ED-R-,M206ED--- skip/saved.97046,save.97046,restore.97046,audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+            "HK": "HK/save.310120,restore.310120,video_mp4,M200ED-RC,M206ED-RC",
+            "YY": "source/resolve.yy-missing,yy.detail.200",
+            "vNC": "NC/save.293774,restore.293774,video_mp4,M200-D---,M206-D---",
+            "vKG": "KG/save.286400,restore.286400,video_mp4,M200-D-R-,M206-D-R-",
+            "vQQ": "QQ/save.311296,restore.311296,video_mp4,M200-D-R-,M206-D---",
+            "vKW": "KW/save.327680,restore.327680,video_mp4,M200ED-R-,M206ED---",
+            "vQI": "QI/qi.video.200,qi.list.200,qi.segment.200",
+            "vFS": "FS/save.294912,restore.294912,fs.service.200.x2,fs.service.200,video_mp4,M200ED-R-,M206ED---",
+            "vBI": "BI/dash.live,park.2098658,continue.2098658",
+            "vFA": "none/saved.69765,save.69765,restore.69765,save.4698236,video_mp4,M200ED-R-,M206ED---",
+            "vLZ": "LZ/save.282624,restore.282624,video_mp4,M200ED-R-,M206ED-R-"
+          },
+          "saved": [
+            "QS",
+            "FS"
+          ],
+          "control": [
+            "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.0.error.-.url.1.hosts.2",
+            "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.0.error.-.url.1.hosts.2",
+            "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.1",
+            "KW.27983925dd.http200.api.200.region.0.match.1.url.1.placeholder.0.seconds.220.rate.100",
+            "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+          ],
+          "flags": "NCDRSXUYTL KGDRSXUYTL QQDRSXUYTL KWDRSXUYTL QSDRSXUYTL MGDRSXUYTL QIDRSXUYT XMDRT MEL FSDRUYT HFDRSXTL GGDRSXUYTL BIDRT LZDRTL FADRT HKDR YY- DBC DTC vNCDR vKGDR vQQDR vKWDR vQIDR vFSDR vBIDR vFA! vLZDR",
+          "paired": [
+            "QQ a67c78fc8ea9 automatic QQ.6677949.262144.271.tags upgrade NC.151246961.277181.271.tags explicit KG.6678092.326788.271.tags",
+            "KW fb2076f0d4dd automatic KW.6084775.229376.271.tags upgrade NC.150653787.277179.271.tags explicit KG.6084918.310404.271.tags"
+          ],
+          "forum": [
+            "HF d1dd84dd91d1 KW/5322594/311296/311296/save.311296,restore.311296,audio_mpeg,M200ED-R-,M206ED--- unavailable/0/0/0/resolve.unavailable NC/5293357/311296/311296/park.311296,continue.311296,timeout,audio_mpeg,M200WD---",
+            "GG ef13ad31eb9a KW/5199384/311296/0/save.311296,audio_mpeg,M200ED-R-,range.ignored KW/33419099/278528/278528/save.278528,restore.278528,audio_mpeg,M200ED-R-,timeout,M200ED---,M206ED-R-,401,audio_x-flac,M206ED--- KW/5746368/262144/262144/save.262144,restore.262144,401,audio_mpeg,M200ED-R-,M206ED---"
+          ],
+          "counts": {
+            "D": 23,
+            "R": 23,
+            "S": 9,
+            "X": 9,
+            "U": 9,
+            "Y": 9,
+            "T": 14,
+            "L": 10,
+            "C": 2,
+            "union": 23
+          }
+        },
+        "windows": {
+          "files": {
+            "NC": "NC.4850551.334340.334340/QS.2730324.245760.245760/NC.149419539.281780.281780",
+            "KG": "-/NC.6685173.271560.271560/-",
+            "QQ": "-/-/-",
+            "KW": "-/-/-",
+            "QS": "QS.1516263.293656.293656/NC.4899564.293204.293204/QS.5960590.277200.277200",
+            "MG": "-/NC.5259966.294912.294912/-",
+            "QI": "-/QS.1017620.278528.278528/-",
+            "XM": "XM.7238158.277559.277559/-/-",
+            "ME": "-/-/-",
+            "FS": "FS.6240965.262144.262144/-/FS.9359543.311296.311296",
+            "HF": "-/NC.5293357.280320.280320/-",
+            "GG": "-/NC.5199404.268640.268640/-",
+            "BI": "BI.3990670.244569.244569/-/-",
+            "LZ": "LZ.2804104.311010.311010/-/-",
+            "FA": "FA.12333552.283289.283289/-/-",
+            "HK": "-/-/-",
+            "YY": "-/-/-",
+            "vNC": "NC.25920248.303680.303680/-/-",
+            "vKG": "KG.17344089.288000.288000/-/-",
+            "vQQ": "-/-/-",
+            "vKW": "KW.18768479.180224.180224/-/-",
+            "vQI": "-/-/-",
+            "vFS": "FS.21435809.245760.245760/-/-",
+            "vBI": "BI.27683967.2098658.2098658/-/-",
+            "vFA": "FA.46089676.286720.286720/-/-",
+            "vLZ": "LZ.130643964.161792.161792/-/-"
+          },
+          "trace": {
+            "NC": "NC/save.334340,restore.334340,timeout,audio_mpeg,M200ED---,M206ED--- NC/save.281780,restore.281780,timeout,audio_mpeg,M200ED---,401,M206ED--- QS/save.245760,restore.245760,timeout,401,qs.200.audio_mp4,audio_mp4,M200ED-R-,qs.206.audio_mp4,M206ED-R-",
+            "KG": "source/resolve.unavailable,401 NC/save.271560,restore.271560,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QQ": "source/resolve.qq-address source/resolve.no-match,timeout,401",
+            "KW": "source/resolve.region source/resolve.no-match,timeout,401",
+            "QS": "QS/save.293656,restore.293656,qs.200.video_mp4,video_mp4,M200---RC,qs.206.video_mp4,M206---RC QS/save.277200,restore.277200,qs.200.video_mp4,video_mp4,M200---RC,qs.206.audio_mp4,audio_mp4,M206ED-R- NC/save.293204,restore.293204,timeout,401,audio_mpeg,M200ED---,M206ED---",
+            "MG": "network/resolve.UND_ERR_CONNECT_TIMEOUT,UND_ERR_CONNECT_TIMEOUT NC/save.294912,restore.294912,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 QS/save.278528,restore.278528,timeout,401,qs.200.audio_mp4,audio_mp4,M200-D-R-,qs.302.text_html,qs.206.audio_mp4,M206ED--C,qi.file.200",
+            "XM": "XM/save.277559,restore.277559,audio_mp4,M200ED---,M206ED--- skip/saved.293943,save.293943,restore.293943,audio_mp4,M200ED---,M206ED---",
+            "ME": "source/resolve.audio-download",
+            "FS": "FS/save.262144,restore.262144,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.311296,restore.311296,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match,timeout",
+            "HF": "source/resolve.region NC/park.280320,continue.280320,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.268640,restore.268640,timeout,401,audio_mpeg,M200ED---,M206ED---",
+            "BI": "BI/save.244569,restore.244569 skip/saved.277397,save.277397,restore.277397,timeout source/resolve.no-match,timeout",
+            "LZ": "LZ/save.311010,restore.311010,audio_mp4,M200ED-R-,M206ED--- skip/saved.278242,save.278242,restore.278242,audio_mp4,M200ED-R-,timeout,M206ED--- source/resolve.no-match,timeout",
+            "FA": "FA/save.283289,restore.283289,audio_mpeg,M200ED-R-,M206ED--- skip/saved.327680,save.327680,restore.327680,audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match,timeout",
+            "HK": "source/resolve.unavailable",
+            "YY": "source/resolve.yy-missing,yy.detail.200",
+            "vNC": "NC/save.303680,restore.303680,video_mp4,M200-D---,M206-D---",
+            "vKG": "KG/save.288000,restore.288000,video_mp4,M200-D-R-,M206-D-R-",
+            "vQQ": "source/resolve.video-address",
+            "vKW": "KW/save.180224,restore.180224,video_mp4,M200ED-R-,M206ED---",
+            "vQI": "source/resolve.unavailable,qi.video.200,qi.list.200,403,qi.segment.403",
+            "vFS": "FS/save.245760,restore.245760,fs.service.200.x2,fs.service.200,video_mp4,M200ED-R-,M206ED---",
+            "vBI": "BI/dash.live,park.2098658,continue.2098658,video_mp4,M206WD---",
+            "vFA": "FA/save.286720,restore.286720,video_mp4,M200ED-R-,M206ED---",
+            "vLZ": "LZ/save.161792,restore.161792,video_mp4,M200ED-R-,M206ED-R-"
+          },
+          "saved": [
+            "QS",
+            "MG"
+          ],
+          "forum": [
+            "HF d1dd84dd91d1 unavailable/0/0/0/resolve.region,timeout unavailable/0/0/0/ NC/5293357/318280/318280/park.318280,continue.318280,timeout,audio_mpeg,M200WD-R-",
+            "GG ef13ad31eb9a NC/6942571/284700/284700/save.284700,restore.284700,timeout,401,audio_mpeg,M200ED---,M206ED--- NC/189339501/278860/278860/save.278860,restore.278860,timeout,audio_mpeg,M200ED---,401,M206ED--- NC/5533507/293460/293460/save.293460,restore.293460,timeout,401,audio_mpeg,M200ED---,M206ED---"
+          ],
+          "paired": [
+            "QQ a67c78fc8ea9 automatic NC.4884491.294912.271.tags upgrade NC.151246961.278528.271.tags explicit NC.6677973.276588.271.tags",
+            "KW fb2076f0d4dd automatic NC.6084799.294912.271.tags upgrade NC.150653787.278528.271.tags explicit NC.6084799.294912.271.tags"
+          ],
+          "flags": "NCDRSXUYTL KGSX QQ- KW- QSDRSXUYTL MGSX QISX XMDRT MEL FSDRUYT HFSX GGSX BIDRT LZDRTL FADRT HK- YY- DBC DTC vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBIDR vFADR vLZDR",
+          "control": [
+            "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+            "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+            "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+          ],
+          "counts": {
+            "D": 14,
+            "R": 14,
+            "S": 7,
+            "X": 7,
+            "U": 3,
+            "Y": 3,
+            "T": 7,
+            "L": 4,
+            "C": 2,
+            "union": 19
+          }
+        },
+        "macos": {
+          "files": {
+            "NC": "NC.4850551.238304.238304/QS.2730324.293435.293435/NC.149047829.245760.245760",
+            "KG": "-/NC.6685173.245760.245760/-",
+            "QQ": "-/-/-",
+            "KW": "-/-/-",
+            "QS": "QS.3474647.311296.311296/NC.4922570.262144.262144/QS.7918974.278528.278528",
+            "MG": "-/NC.4006819.311296.311296/-",
+            "QI": "-/-/-",
+            "XM": "XM.6297362.310419.310419/-/-",
+            "ME": "-/-/-",
+            "FS": "FS.6240965.245760.245760/-/FS.9359543.229376.229376",
+            "HF": "-/NC.5293357.256960.256960/-",
+            "GG": "-/NC.6942571.311296.311296/-",
+            "BI": "BI.3990670.129941.129941/-/-",
+            "LZ": "LZ.2804104.294626.294626/-/-",
+            "FA": "FA.12333552.327680.327680/-/-",
+            "HK": "-/-/-",
+            "YY": "-/-/-",
+            "vNC": "NC.25920248.229376.229376/-/-",
+            "vKG": "KG.17344089.270100.270100/-/-",
+            "vQQ": "-/-/-",
+            "vKW": "KW.18768479.311296.311296/-/-",
+            "vQI": "-/-/-",
+            "vFS": "FS.21435809.278528.278528/-/-",
+            "vBI": "BI.27832319.2098658.2098658/-/-",
+            "vFA": "FA.46089676.204800.204800/-/-",
+            "vLZ": "LZ.130643964.225280.225280/-/-"
+          },
+          "trace": {
+            "NC": "NC/save.238304,restore.238304,timeout,audio_mpeg,M200ED---,M206ED--- NC/save.245760,restore.245760,timeout,audio_mpeg,M200ED---,401,M206ED--- QS/save.293435,restore.293435,401,qs.200.video_mp4,video_mp4,M200---RC,qs.206.audio_mp4,audio_mp4,M206---RC",
+            "KG": "source/resolve.unavailable,401 NC/save.245760,restore.245760,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QQ": "source/resolve.qq-address source/resolve.no-match,401",
+            "KW": "source/resolve.region source/resolve.no-match,401",
+            "QS": "QS/save.311296,restore.311296,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206-D-R- QS/save.278528,restore.278528,qs.200.audio_mp4,audio_mp4,M200ED-R-,qs.206.audio_mp4,M206ED--- NC/save.262144,restore.262144,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.311296,restore.311296,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 source/resolve.no-match,401",
+            "XM": "XM/save.310419,restore.310419,audio_mp4,M200ED---,M206ED--- skip/saved.310368,save.310368,restore.310368,audio_mp4,M200ED---,M206ED---",
+            "ME": "source/resolve.audio-download",
+            "FS": "FS/save.245760,restore.245760,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.229376,restore.229376,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "source/resolve.region NC/park.256960,continue.256960,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.311296,restore.311296,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "BI": "BI/save.129941,restore.129941 skip/saved.310103,save.310103,restore.310103 source/resolve.no-match",
+            "LZ": "LZ/save.294626,restore.294626,audio_mp4,M200ED-R-,M206ED--- skip/saved.311010,save.311010,restore.311010,audio_mp4,M200ED-R-,M206ED--- source/resolve.no-match",
+            "FA": "FA/save.327680,restore.327680,audio_mpeg,M200ED-R-,M206ED--- skip/saved.262135,save.262135,restore.262135,audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match",
+            "HK": "source/resolve.unavailable",
+            "YY": "source/resolve.yy-missing,yy.detail.200",
+            "vNC": "NC/save.229376,restore.229376,video_mp4,M200-D---,M206-D---",
+            "vKG": "KG/save.270100,restore.270100,video_mp4,M200-D-R-,M206-D-R-",
+            "vQQ": "source/resolve.video-address",
+            "vKW": "KW/save.311296,restore.311296,video_mp4,M200ED-R-,M206ED---",
+            "vQI": "source/resolve.unavailable,qi.video.200,qi.list.200,403,qi.segment.403",
+            "vFS": "FS/save.278528,restore.278528,fs.service.200.x2,fs.service.200,video_mp4,M200ED-R-,M206ED---",
+            "vBI": "BI/dash.live,park.2098658,continue.2098658,video_mp4,M206WD---",
+            "vFA": "FA/save.204800,restore.204800,video_mp4,M200ED-R-,M206ED---",
+            "vLZ": "LZ/save.225280,restore.225280,video_mp4,M200ED-R-,M206ED-R-"
+          },
+          "saved": [],
+          "forum": [
+            "HF d1dd84dd91d1 unavailable/0/0/0/resolve.region unavailable/0/0/0/ NC/5293357/287620/287620/park.287620,continue.287620,timeout,audio_mpeg,M200WD-R-",
+            "GG ef13ad31eb9a NC/6942571/245760/245760/save.245760,restore.245760,401,timeout,audio_mpeg,M200ED---,M206ED--- NC/189339501/341640/341640/save.341640,restore.341640,timeout,audio_mpeg,M200ED---,401,M206ED--- NC/6942571/229376/229376/save.229376,restore.229376,401,timeout,audio_mpeg,M200ED---,M206ED---"
+          ],
+          "paired": [
+            "QQ a67c78fc8ea9 automatic NC.6677973.252904.271.tags upgrade NC.151246961.260511.271.tags explicit NC.6677973.319740.271.tags",
+            "KW fb2076f0d4dd automatic NC.4884532.325972.271.tags upgrade NC.150653787.235216.271.tags explicit NC.6084799.331736.271.tags"
+          ],
+          "flags": "NCDRSXUYTL KGSX QQ- KW- QSDRSXUYTL MGSX QI- XMDRT MEL FSDRUYT HFSX GGSX BIDRT LZDRTL FADRT HK- YY- DBC DTC vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBIDR vFADR vLZDR",
+          "control": [
+            "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+            "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+            "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+          ],
+          "counts": {
+            "D": 14,
+            "R": 14,
+            "S": 6,
+            "X": 6,
+            "U": 3,
+            "Y": 3,
+            "T": 7,
+            "L": 4,
+            "C": 2,
+            "union": 18
+          }
+        },
+        "linux": {
+          "files": {
+            "NC": "NC.4850551.280320.280320/-/NC.149419539.254040.254040",
+            "KG": "-/NC.6685173.225164.225164/-",
+            "QQ": "-/-/-",
+            "KW": "-/-/-",
+            "QS": "QS.1516263.294912.294912/NC.4899564.254040.254040/QS.5960590.293586.293586",
+            "MG": "-/NC.4006819.260449.260449/-",
+            "QI": "-/QS.829064.294912.294912/-",
+            "XM": "XM.6297362.293987.293987/-/-",
+            "ME": "-/-/-",
+            "FS": "FS.6240965.311296.311296/-/FS.9359543.237472.237472",
+            "HF": "-/NC.5293357.268640.268640/-",
+            "GG": "-/NC.5533507.344064.344064/-",
+            "BI": "BI.3990670.113557.113557/-/-",
+            "LZ": "LZ.2804104.311010.311010/-/-",
+            "FA": "FA.12333552.190278.190278/-/-",
+            "HK": "-/-/-",
+            "YY": "-/-/-",
+            "vNC": "NC.25920248.274480.274480/-/-",
+            "vKG": "KG.17344089.279360.279360/-/-",
+            "vQQ": "-/-/-",
+            "vKW": "KW.18768479.245760.245760/-/-",
+            "vQI": "-/-/-",
+            "vFS": "FS.21435809.344064.344064/-/-",
+            "vBI": "BI.27832319.2098658.2098658/-/-",
+            "vFA": "FA.46089676.221184.221184/-/-",
+            "vLZ": "LZ.130643964.282624.282624/-/-"
+          },
+          "trace": {
+            "NC": "NC/save.280320,restore.280320,timeout,audio_mpeg,M200ED---,M206ED--- NC/save.254040,restore.254040,timeout,audio_mpeg,M200ED---,401,M206ED--- source/resolve.no-match,ETIMEDOUT,401",
+            "KG": "source/resolve.unavailable,401 NC/save.225164,restore.225164,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QQ": "source/resolve.qq-address source/resolve.no-match,timeout,401",
+            "KW": "source/resolve.region source/resolve.no-match,401",
+            "QS": "QS/save.294912,restore.294912,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.293586,restore.293586,qs.200.video_mp4,video_mp4,M200---RC,UND_ERR_CONNECT_TIMEOUT,qs.206.audio_mp4,audio_mp4,M206ED--C NC/save.254040,restore.254040,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.260449,restore.260449,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,ETIMEDOUT,qi.link.200,403,qi.file.403 QS/save.294912,restore.294912,401,qs.302.text_html,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C",
+            "XM": "XM/save.293987,restore.293987,audio_mp4,M200ED---,M206ED---,timeout skip/saved.293997,save.293997,restore.293997,audio_mp4,M200ED---,M206ED---",
+            "ME": "source/resolve.audio-download",
+            "FS": "FS/save.311296,restore.311296,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.237472,restore.237472,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "source/resolve.region NC/park.268640,continue.268640,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.344064,restore.344064,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "BI": "BI/save.113557,restore.113557,UND_ERR_CONNECT_TIMEOUT skip/saved.228185,save.228185,restore.228185,ETIMEDOUT,timeout source/resolve.no-match,timeout",
+            "LZ": "LZ/save.311010,restore.311010,audio_mp4,M200ED-R-,M206ED--- skip/saved.229090,save.229090,restore.229090,audio_mp4,M200ED-R-,timeout,M206ED--- source/resolve.no-match",
+            "FA": "FA/save.190278,restore.190278,audio_mpeg,M200ED-R-,M206ED--- skip/saved.245760,save.245760,restore.245760,audio_mpeg,M200ED-R-,M206ED--- source/resolve.no-match,timeout",
+            "HK": "source/resolve.unavailable",
+            "YY": "source/resolve.yy-missing,yy.detail.200",
+            "vNC": "NC/save.274480,restore.274480,video_mp4,M200-D---,M206-D---",
+            "vKG": "KG/save.279360,restore.279360,video_mp4,M200-D-R-,M206-D-R-",
+            "vQQ": "source/resolve.video-address",
+            "vKW": "KW/save.245760,restore.245760,video_mp4,M200ED-R-,M206ED---",
+            "vQI": "source/resolve.unavailable,qi.video.200,qi.list.200,403,qi.segment.403",
+            "vFS": "FS/save.344064,restore.344064,fs.service.200.x2,fs.service.200,video_mp4,M200ED-R-,M206ED---",
+            "vBI": "BI/dash.live,park.2098658,continue.2098658,video_mp4,M206WD---",
+            "vFA": "FA/save.221184,restore.221184,video_mp4,M200ED-R-,M206ED---",
+            "vLZ": "LZ/save.282624,restore.282624,video_mp4,M200ED-R-,M206ED-R-"
+          },
+          "saved": [
+            "QS",
+            "QI"
+          ],
+          "forum": [
+            "HF d1dd84dd91d1 unavailable/0/0/0/resolve.region,ETIMEDOUT,timeout unavailable/0/0/0/ NC/5293357/261336/261336/park.261336,continue.261336,timeout,audio_mpeg,M200WD-R-",
+            "GG ef13ad31eb9a NC/5533507/262144/262144/save.262144,restore.262144,401,timeout,audio_mpeg,M200ED---,M206ED--- NC/187930437/327680/327680/save.327680,restore.327680,ETIMEDOUT,timeout,audio_mpeg,M200ED---,401,M206ED--- NC/6942571/262144/262144/save.262144,restore.262144,401,timeout,audio_mpeg,M200ED---,M206ED---"
+          ],
+          "paired": [
+            "QQ a67c78fc8ea9 automatic NC.6677973.280320.271.tags upgrade NC.151246961.316820.271.tags explicit NC.6677973.262144.271.tags",
+            "KW fb2076f0d4dd automatic NC.4884532.262144.271.tags upgrade NC.150653787.245760.271.tags explicit NC.6084799.292000.271.tags"
+          ],
+          "flags": "NCDRUYTL KGSX QQ- KW- QSDRSXUYTL MGSX QISX XMDRT MEL FSDRUYT HFSX GGSX BIDRT LZDRTL FADRT HK- YY- DBC DT- vNCDR vKGDR vQQ- vKWDR vQI- vFSDR vBIDR vFADR vLZDR",
+          "control": [
+            "QQ-M500.5598fbd202.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-default.a942c59e09.http200.api.0.0.0.match.1.result.104003.error.-.url.0.hosts.2",
+            "QQ-MV.6e76686d9f.http200.api.0.0.mv.-.mp4.7.links.0",
+            "KW.27983925dd.http200.api.407.region.1.match.0.url.1.placeholder.0.seconds.-.rate.-",
+            "XM.cc0bf3936c.http200.api.200.id.1.free.1.auth.1.duration.777"
+          ],
+          "counts": {
+            "D": 14,
+            "R": 14,
+            "S": 6,
+            "X": 6,
+            "U": 3,
+            "Y": 3,
+            "T": 7,
+            "L": 4,
+            "C": 1,
+            "union": 19
+          }
+        }
+      }
+    }
+  },
+  "videoCheck": {
+    "run": 50585266970,
+    "sha": "8b6d8cd6ba6f3932e62fdbed6f2d150d1f8120a2",
+    "id": "vBI",
+    "rows": {
+      "localWindows": {
+        "bytes": 27683967,
+        "saved": 2098658,
+        "restored": 2098658
+      },
+      "macos": {
+        "bytes": 27832319,
+        "saved": 2098658,
+        "restored": 2098658,
+        "media": "M206WD---"
+      },
+      "windows": {
+        "bytes": 27683967,
+        "saved": 2098658,
+        "restored": 2098658,
+        "media": "M206WD---"
+      },
+      "linux": {
+        "bytes": 27832319,
+        "saved": 2098658,
+        "restored": 2098658,
+        "media": "M206WD---"
+      }
+    }
+  },
+  "focused": {
+    "35": {
+      "run": 50585737246,
+      "sha": "7e5ab846f5a41a0cbf3d2773a0ea57bbe28d9e2d",
+      "rows": {
+        "localWindows": {
+          "files": {
+            "KG": "KG.6685292.294912.294912/QQ.6685149.229376.229376/NC.151254161.244785.244785",
+            "QS": "QS.1516263.235007.235007/KG.4948534.260990.260990/QS.5960590.328546.328546",
+            "MG": "MG.4006760.261413.261413/NC.4006819.228371.228371/NC.50241770.277134.277134",
+            "QI": "QI.1524460.228785.228785/KG.1524438.322288.322288/QI.6345128.310693.310693",
+            "FS": "FS.6240965.278528.278528/-/FS.9359543.245760.245760",
+            "HF": "KW.5322594.245760.245760/NC.5293357.282872.282872/-",
+            "GG": "KW.12996622.245760.245760/KW.5746368.262144.262144/KW.33419099.278528.0"
+          },
+          "trace": {
+            "KG": "KG/save.294912,restore.294912,401,audio_mpeg,M200ED-R-,M206ED-R- NC/save.244785,restore.244785,401,audio_mpeg,M200ED-R-,timeout,M200ED---,M206ED--- QQ/save.229376,restore.229376,audio_mpeg,M200ED-R-,M206ED---",
+            "QS": "QS/save.235007,restore.235007,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.328546,restore.328546,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C KG/save.260990,restore.260990,401,audio_mpeg,M200ED-R-,M206ED-R-",
+            "MG": "MG/save.261413,restore.261413,audio_mpeg,M206ED-R- NC/save.277134,restore.277134,audio_mpeg,M206ED-R-,timeout,M200ED---,401,M200ED-R-,M206ED--- NC/save.228371,restore.228371,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "QI/save.228785,restore.228785,qi.link.200,qi.file.200,audio_mpeg,M200-D-R-,qi.file.206,M206-D-R- QI/save.310693,restore.310693,qi.link.200,qi.file.200,401,audio_x-flac,M200ED-R-,qi.file.206 KG/save.322288,restore.322288,401,audio_mpeg,M200ED-R-,M206ED-R-,qi.file.200",
+            "FS": "FS/save.278528,restore.278528,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.245760,restore.245760,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "KW/save.245760,restore.245760,audio_mpeg,M200ED-R-,M206ED--- source/resolve.unavailable NC/park.282872,continue.282872,timeout,audio_mpeg,M200WD---",
+            "GG": "KW/save.245760,restore.245760,audio_mpeg,M200ED-R-,M206ED--- KW/range/save.278528,audio_mpeg,M200ED-R-,audio_x-flac,timeout,M200ED---,M206ED-R-,401,range.ignored KW/save.262144,restore.262144,401,audio_mpeg,M200ED-R-,M206ED---"
+          },
+          "saved": [
+            "FS",
+            "QS"
+          ],
+          "flags": "FSDRUYT QIDRSXUYT QSDRSXUYTL KGDRSXUYTL MGDRSXUYTL HFDRSXTL GGDRSXUTL",
+          "counts": {
+            "D": 7,
+            "R": 7,
+            "S": 6,
+            "X": 6,
+            "U": 6,
+            "Y": 5,
+            "T": 7,
+            "L": 5,
+            "C": 0,
+            "union": 7
+          }
+        },
+        "windows": {
+          "files": {
+            "KG": "-/NC.6685173.286160.286160/-",
+            "QS": "QS.3474647.227807.227807/NC.4922570.256960.256960/QS.7918974.145440.145440",
+            "MG": "-/NC.5259966.282584.282584/-",
+            "QI": "-/-/-",
+            "FS": "FS.6240965.278528.278528/-/FS.9359543.294912.294912",
+            "HF": "-/NC.5293357.294912.294912/-",
+            "GG": "-/NC.5533507.293041.293041/-"
+          },
+          "trace": {
+            "KG": "source/resolve.unavailable,401 NC/save.286160,restore.286160,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QS": "QS/save.227807,restore.227807,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.145440,restore.145440,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED-R- NC/save.256960,restore.256960,timeout,401,audio_mpeg,M200ED---,M206ED---",
+            "MG": "network/resolve.UND_ERR_CONNECT_TIMEOUT,UND_ERR_CONNECT_TIMEOUT NC/save.282584,restore.282584,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,UND_ERR_CONNECT_TIMEOUT,403,qi.file.403 source/resolve.no-match,timeout,401",
+            "FS": "FS/save.278528,restore.278528,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.294912,restore.294912,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match,timeout",
+            "HF": "source/resolve.region NC/park.294912,continue.294912,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.293041,restore.293041,timeout,401,audio_mpeg,M200ED---,M206ED---"
+          },
+          "saved": [
+            "MG"
+          ],
+          "flags": "FSDRUYT QI- QSDRSXUYTL KGSX MGSX HFSX GGSX",
+          "counts": {
+            "D": 2,
+            "R": 2,
+            "S": 5,
+            "X": 5,
+            "U": 2,
+            "Y": 2,
+            "T": 2,
+            "L": 1,
+            "C": 0,
+            "union": 6
+          }
+        },
+        "macos": {
+          "files": {
+            "KG": "-/NC.6685173.290864.290864/-",
+            "QS": "QS.1516263.262144.262144/NC.4899564.249660.249660/QS.5960590.293616.293616",
+            "MG": "-/NC.4006819.327680.327680/-",
+            "QI": "-/QS.829064.196608.196608/-",
+            "FS": "FS.6240965.278528.278528/-/FS.9359543.311296.311296",
+            "HF": "-/NC.5293357.251600.251600/-",
+            "GG": "-/NC.5533507.248356.248356/-"
+          },
+          "trace": {
+            "KG": "source/resolve.unavailable,401 NC/save.290864,restore.290864,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QS": "QS/save.262144,restore.262144,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.293616,restore.293616,qs.302.text_html,qs.200.video_mp4,video_mp4,M200---RC,qs.206.audio_mp4,audio_mp4,M206ED-R- NC/save.249660,restore.249660,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.327680,restore.327680,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 QS/save.196608,restore.196608,401,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206-D-R-,timeout",
+            "FS": "FS/save.278528,restore.278528,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.311296,restore.311296,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "source/resolve.region NC/park.251600,continue.251600,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.248356,restore.248356,401,timeout,audio_mpeg,M200ED---,M206ED---"
+          },
+          "saved": [
+            "QS"
+          ],
+          "flags": "FSDRUYT QISX QSDRSXUYTL KGSX MGSX HFSX GGSX",
+          "counts": {
+            "D": 2,
+            "R": 2,
+            "S": 6,
+            "X": 6,
+            "U": 2,
+            "Y": 2,
+            "T": 2,
+            "L": 1,
+            "C": 0,
+            "union": 7
+          }
+        },
+        "linux": {
+          "files": {
+            "KG": "-/NC.4885630.245760.245760/-",
+            "QS": "QS.3474647.145990.145990/NC.4922570.259880.259880/QS.7918974.178288.178288",
+            "MG": "-/NC.4006819.327680.327680/-",
+            "QI": "-/QS.829064.195028.195028/-",
+            "FS": "FS.6240965.294912.294912/-/FS.9359543.327680.327680",
+            "HF": "-/-/-",
+            "GG": "-/-/-"
+          },
+          "trace": {
+            "KG": "source/resolve.unavailable,401 NC/save.245760,restore.245760,ETIMEDOUT,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QS": "QS/save.145990,restore.145990,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.video_mp4,video_mp4,M206---RC QS/save.178288,restore.178288,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C NC/save.259880,restore.259880,ETIMEDOUT,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.327680,restore.327680,ETIMEDOUT,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "network/resolve.ETIMEDOUT,ETIMEDOUT QS/save.195028,restore.195028,qi.album,ETIMEDOUT,timeout,401,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.302.audio_mp4,M302-----,qs.206.audio_mp4,M206ED--C",
+            "FS": "FS/save.294912,restore.294912,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.327680,restore.327680,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match,ETIMEDOUT,timeout",
+            "HF": "network/resolve.ETIMEDOUT,ETIMEDOUT,429,timeout source/resolve.no-match,ETIMEDOUT,timeout",
+            "GG": "network/resolve.ETIMEDOUT,ETIMEDOUT,timeout source/resolve.no-match,ETIMEDOUT"
+          },
+          "saved": [
+            "QI"
+          ],
+          "flags": "FSDRUYT QISX QSDRSXUYTL KGSX MGSX HFN GGN",
+          "counts": {
+            "D": 2,
+            "R": 2,
+            "S": 4,
+            "X": 4,
+            "U": 2,
+            "Y": 2,
+            "T": 2,
+            "L": 1,
+            "C": 0,
+            "union": 5
+          }
+        }
+      }
+    },
+    "36": {
+      "run": 50586850203,
+      "sha": "babe4f9c7fb026deeaf9902e045e8be87cd7a8ea",
+      "rows": {
+        "localWindows": {
+          "files": {
+            "KG": "KG.6685292.323792.323792/QQ.6685149.311296.311296/NC.151254161.266488.266488",
+            "QS": "QS.1516263.249943.249943/KG.4948534.245760.245760/QS.5960590.293285.293285",
+            "MG": "MG.4006760.277797.277797/NC.4006819.311296.311296/NC.50241770.282416.282416",
+            "QI": "QI.1524460.310705.310705/KG.1524438.229376.229376/QI.6345128.294309.294309",
+            "FS": "FS.6240965.294912.294912/-/FS.9359543.311296.311296",
+            "HF": "KW.5322594.311296.311296/NC.5293357.311296.311296/-",
+            "GG": "KW.12996622.294912.294912/KW.5746368.262144.262144/KW.33419099.262144.262144"
+          },
+          "trace": {
+            "KG": "KG/save.323792,restore.323792,401,audio_mpeg,M200ED-R-,M206ED-R- NC/save.266488,restore.266488,401,audio_mpeg,M200ED-R-,timeout,M200ED---,M206ED--- QQ/save.311296,restore.311296,audio_mpeg,M200ED-R-,M206ED---",
+            "QS": "QS/save.249943,restore.249943,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.293285,restore.293285,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C KG/save.245760,restore.245760,401,audio_mpeg,M200ED-R-,M206ED-R-",
+            "MG": "MG/save.277797,restore.277797,audio_mpeg,M206ED-R- NC/save.282416,restore.282416,audio_mpeg,M206ED-R-,timeout,M200ED---,401,M200ED-R-,M206ED--- NC/save.311296,restore.311296,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "QI/save.310705,restore.310705,qi.link.200,qi.file.200,audio_mpeg,M200-D-R-,qi.file.206,M206-D-R- QI/save.294309,restore.294309,qi.link.200,qi.file.200,401,audio_x-flac,M200ED-R-,qi.file.206 KG/save.229376,restore.229376,401,audio_mpeg,M200ED-R-,M206ED-R-,qi.file.200",
+            "FS": "FS/save.294912,restore.294912,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.311296,restore.311296,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match",
+            "HF": "KW/save.311296,restore.311296,audio_mpeg,M200ED-R-,M206ED--- source/resolve.unavailable NC/park.311296,continue.311296,timeout,audio_mpeg,M200WD---",
+            "GG": "KW/save.294912,restore.294912,audio_mpeg,M200ED-R-,M206ED--- KW/save.262144,restore.262144,audio_mpeg,M200ED-R-,timeout,M200ED---,M206ED-R-,401,audio_x-flac,M206ED--- KW/save.262144,restore.262144,401,audio_mpeg,M200ED-R-,M206ED---"
+          },
+          "saved": [
+            "FS",
+            "QS"
+          ],
+          "flags": "FSDRUYT QIDRSXUYT QSDRSXUYTL KGDRSXUYTL MGDRSXUYTL HFDRSXTL GGDRSXUYTL",
+          "counts": {
+            "D": 7,
+            "R": 7,
+            "S": 6,
+            "X": 6,
+            "U": 6,
+            "Y": 6,
+            "T": 7,
+            "L": 5,
+            "C": 0,
+            "union": 7
+          }
+        },
+        "windows": {
+          "files": {
+            "KG": "-/NC.6685173.271560.271560/-",
+            "QS": "QS.1516263.245760.245760/NC.4899564.297840.297840/QS.5960590.113231.113231",
+            "MG": "-/NC.4006819.297840.297840/-",
+            "QI": "-/QS.1017620.278528.278528/-",
+            "FS": "FS.6240965.245760.245760/-/FS.9359543.279920.279920",
+            "HF": "-/NC.5293357.296380.296380/-",
+            "GG": "-/NC.5533507.276658.276658/-"
+          },
+          "trace": {
+            "KG": "source/resolve.unavailable,401 NC/save.271560,restore.271560,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QS": "QS/save.245760,restore.245760,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.113231,restore.113231,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--- NC/save.297840,restore.297840,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.297840,restore.297840,timeout,audio_mpeg,M200ED---,500,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 QS/save.278528,restore.278528,timeout,401,qs.200.audio_mp4,audio_mp4,M200-D-R-,qs.206.audio_mp4,M206-D-R-,qi.file.200",
+            "FS": "FS/save.245760,restore.245760,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.279920,restore.279920,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match,timeout",
+            "HF": "source/resolve.region NC/park.296380,continue.296380,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.276658,restore.276658,401,500,audio_mpeg,M200ED---,M206ED---"
+          },
+          "saved": [
+            "QS"
+          ],
+          "flags": "FSDRUYT QISX QSDRSXUYTL KGSX MGSX HFSX GGSX",
+          "counts": {
+            "D": 2,
+            "R": 2,
+            "S": 6,
+            "X": 6,
+            "U": 2,
+            "Y": 2,
+            "T": 2,
+            "L": 1,
+            "C": 0,
+            "union": 7
+          }
+        },
+        "macos": {
+          "files": {
+            "KG": "-/NC.6685173.245760.245760/-",
+            "QS": "QS.1516263.212992.212992/NC.4899564.245760.245760/QS.5960590.278528.278528",
+            "MG": "-/NC.4006819.261664.261664/-",
+            "QI": "-/QS.829064.269500.269500/-",
+            "FS": "-/-/-",
+            "HF": "-/NC.5293357.245760.245760/-",
+            "GG": "-/NC.5533507.211700.211700/-"
+          },
+          "trace": {
+            "KG": "source/resolve.unavailable,401 NC/save.245760,restore.245760,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QS": "QS/save.212992,restore.212992,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.278528,restore.278528,qs.200.audio_mp4,audio_mp4,M200ED-R-,qs.206.audio_mp4,M206ED-R- NC/save.245760,restore.245760,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.261664,restore.261664,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 QS/save.269500,restore.269500,qi.album,401,qs.200.audio_mp4,audio_mp4,M200-D-R-,qs.206.video_mp4,video_mp4,M206---RC,timeout",
+            "FS": "source/resolve.empty,fs.service.200.x2,fs.page.200.x1,fs.service.200,fs.page.200 source/resolve.no-match",
+            "HF": "source/resolve.region NC/park.245760,continue.245760,500,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.211700,restore.211700,401,timeout,audio_mpeg,M200ED---,500,M206ED---"
+          },
+          "saved": [
+            "QS"
+          ],
+          "flags": "FS- QISX QSDRSXUYTL KGSX MGSX HFSX GGSX",
+          "counts": {
+            "D": 1,
+            "R": 1,
+            "S": 6,
+            "X": 6,
+            "U": 1,
+            "Y": 1,
+            "T": 1,
+            "L": 1,
+            "C": 0,
+            "union": 6
+          }
+        },
+        "linux": {
+          "files": {
+            "KG": "-/NC.6685173.258420.258420/-",
+            "QS": "QS.1516263.278528.278528/NC.4899564.315360.315360/QS.5960590.229376.229376",
+            "MG": "-/NC.4006819.294912.294912/-",
+            "QI": "-/QS.1017620.293581.293581/-",
+            "FS": "FS.6240965.229376.229376/-/FS.9359543.327680.327680",
+            "HF": "-/NC.5293357.275940.275940/-",
+            "GG": "-/NC.5533507.260273.260273/-"
+          },
+          "trace": {
+            "KG": "source/resolve.unavailable,401 NC/save.258420,restore.258420,ETIMEDOUT,timeout,audio_mpeg,M200ED---,M206ED---",
+            "QS": "QS/save.278528,restore.278528,qs.200.audio_mp4,audio_mp4,M200ED-RC,qs.206.audio_mp4,M206ED--C QS/save.229376,restore.229376,qs.200.audio_mp4,audio_mp4,M200ED-R-,qs.206.audio_mp4,M206ED--- NC/save.315360,restore.315360,ETIMEDOUT,401,timeout,audio_mpeg,M200ED---,M206ED---",
+            "MG": "source/resolve.unavailable NC/save.294912,restore.294912,timeout,audio_mpeg,M200ED---,500,M206ED---",
+            "QI": "source/resolve.unavailable,qi.link.200,403,qi.file.403 QS/save.293581,restore.293581,401,qs.200.video_mp4,video_mp4,M200---RC,qs.206.audio_mp4,audio_mp4,M206ED--C,qi.file.200",
+            "FS": "FS/save.229376,restore.229376,fs.service.200.x1,fs.service.200,fs.levels.lq.hq,audio_mpeg,M200ED-R-,M206ED-R- FS/save.327680,restore.327680,fs.offer,audio_mpeg,M200ED-R-,M206ED-R- source/resolve.no-match,timeout",
+            "HF": "source/resolve.region NC/park.275940,continue.275940,timeout,audio_mpeg,M200WD-R-",
+            "GG": "source/resolve.region NC/save.260273,restore.260273,401,500,audio_mpeg,M200ED---,timeout,M206ED---"
+          },
+          "saved": [
+            "QS"
+          ],
+          "flags": "FSDRUYT QISX QSDRSXUYTL KGSX MGSX HFSX GGSX",
+          "counts": {
+            "D": 2,
+            "R": 2,
+            "S": 6,
+            "X": 6,
+            "U": 2,
+            "Y": 2,
+            "T": 2,
+            "L": 1,
+            "C": 0,
+            "union": 7
+          }
+        }
+      }
+    }
+  },
+  "additional": {
+    "localDash": {
+      "environment": "Windows, local HTTP test server, generated H264 + AAC, GStreamer, fresh transfer and checkpoint instance after socket disconnect. Not a live CDN result.",
+      "outputBytes": 11287426,
+      "durationSeconds": 6.016,
+      "completed": [
+        {
+          "scenario": "same-version",
+          "saved": 2098046,
+          "reused": 2098046
+        },
+        {
+          "scenario": "changed-version",
+          "saved": 2098046,
+          "reused": 0
+        },
+        {
+          "scenario": "audio-disconnected",
+          "saved": 11191150,
+          "reused": 11191150
+        }
+      ]
+    },
+    "workspaceWindows": {
+      "environment": "Separate local build. No change to the original matrix.",
+      "vFA": {
+        "bytes": 46089676,
+        "saved": 73728,
+        "restored": 73728
+      },
+      "vBI": {
+        "before": "resolve.unavailable",
+        "after": "dash.live",
+        "quality": 480,
+        "bytes": 27683967,
+        "saved": 2098658,
+        "restored": 2098658
+      }
+    },
+    "yyDetail": {
+      "localWindows": {
+        "requests": 3,
+        "http": 200,
+        "code": 0,
+        "data": null,
+        "search": "ENOTFOUND"
+      }
+    }
+  }
+}

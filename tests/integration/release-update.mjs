@@ -145,7 +145,8 @@ await legacy.replace(install, stage, async () => {
     // Await the IPC result on every poll. A Promise itself is truthy in waitForFunction.
     for (let attempt = 0; ; attempt++) {
       const message = await page.evaluate(async () => (await window.light.initial()).updateMessage)
-      if (message.includes(version) || /失败|failed/i.test(message) || attempt >= 90) {
+      // The startup acknowledgement also shows the version before the scheduled check.
+      if (/已经是最新版本|Up to date|失败|failed/i.test(message) || attempt >= 90) {
         assert.match(message, /已经是最新版本|Up to date/)
         assert.ok(message.includes(version))
         console.log(message)

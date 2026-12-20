@@ -19,6 +19,12 @@
 3. 优先保留文件内的翻译、音译和假名。可另放 `雨季.trans.lrc`、`雨季.roma.yrc`、`雨季.kana.lrc`，按各轨时间匹配。没有时间时仅在行数一致的情况下按行对齐。
 4. 在「设置 → 本地曲库 → 歌词来源」选择匹配顺序。默认本地优先，缺失时联网。选在线优先时，匹配失败会回到本地。先尝试曲目已有的音源标识，再按 QQ 音乐、网易云音乐、酷狗、酷我、咪咕依次在时限内查询。只用歌名和歌手搜索，缺失必要信息时跳过。版本、歌手或时长不合适时跳过候选，已知时长相差超过 3 秒会排除。结果只用于当前播放，不写回音频或歌词。关闭此项可停止本地歌曲在线查词。
 
+### 歌词没有时间轴时
+
+- 在播放页手动滚动阅读。只有部分歌词带时间时，题记、独白等文字仍按原位置显示，只有带时间的句子会高亮、支持定位和练习循环。播放器会临时使用普通歌词布局，保留你选择的歌词特效。
+- 整首都没有时间轴时，解锁桌面歌词或展开音乐岛，在歌词上滚动，或聚焦后按 ↑、↓、Home、End 阅读。翻行不会改变播放进度。迷你播放器和壁纸开启歌词后显示首行。
+- 播放器不会为纯文本补造时间戳。想恢复同步，可从歌词菜单打开带有效时间的文件。
+
 ### AMLL 与 Lyricify
 
 在播放页打开歌词菜单，选择「打开歌词文件」，或把 `雨季.amll.json`、`雨季.amll.ttml`、`雨季.amll`、`雨季.json` 或 `雨季.ttml` 放在 `雨季.flac` 旁。双后缀文件与单后缀文件一样参与精度比较，同等精度先查找双后缀。扩展名 `.amll` 用于识别 TTML 或 JSON 内容，下载仍保留音源文件原格式。
@@ -54,8 +60,9 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 | YRC、QRC、KRC、LRCX、MRC | 对应平台的逐字文本或已支持的编码封装，详见下文 |
 | LYS、ELRC、KSC、TRC | 词起点和时长、绝对时间、KSC 字组和 TRC 逐字时长 |
 | WEBVTT、SBV、SMI、SAMI、DFXP | WebVTT 别名、SBV 和 SAMI 字幕、TTML 兼容的 DFXP |
+| PJS、MPL2 | `15,35,"Hello"` 和 `[15][35]Hello` 默认都在 1.5 至 3.5 秒显示。开启「PJS / 方括号按帧」并按 25 帧/秒重新导入后，同一条在 0.6 至 1.4 秒显示 |
 | SRT、VTT、ASS、SSA | 字幕起止时间、VTT 行内时标、ASS 卡拉 OK 计时。SRT 和 VTT 的后续文本行显示为副歌词 |
-| XML、JSON、TXT | TTML 或 QQ 歌词 XML，网易云、LX 歌词字段、李志 `lines` 或酷我 `lrclist` 的 JSON，无时间轴文本 |
+| XML、JSON、TXT | TTML、QQ 歌词 XML、OpenLyrics 和 OpenSong 的歌词正文，网易云、LX、李志 `lines`、酷我 `lrclist`、LRCLIB、Spotify `lines`、Musixmatch `lyrics_body` 和 `subtitle_body` 等 JSON 字段，无时间轴文本 |
 | JSONL、CHO、CHOPRO、CHORDPRO | 逐行 JSON 时间与文字，和弦谱的歌词正文 |
 | MID、MIDI、KAR、歌唱谱 TXT | 标准 MIDI 0、1 类的歌词或文本事件，处理变速和 SMPTE 时基。歌唱谱识别常用 UltraStar、Vocaluxe 音节、节拍、间隔和分部，不做评分 |
 | MUSICXML、MXL、MEI、LY、ABC | MusicXML 按首个含词声部第一段的音符、速度和休止计算，MXL 读取单份压缩谱。MEI、LilyPond 和 ABC 提取常见歌词文字。复杂反复、不同录音的速度和完整谱面排版需要手动校对 |
@@ -107,6 +114,10 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 5. 脚本存放在用户数据目录的 `lx-source.json`，其中可能包含密钥。请勿随问题报告或公开备份分享。
 
 ## English
+
+Scroll to read lyrics without timestamps. When a track mixes timed and untimed lines, only timed lines highlight, seek or set practice loops. The player temporarily uses the regular lyrics layout and keeps your preferred effects. To restore sync, open a timed file from the lyrics menu.
+
+For fully untimed lyrics, scroll over unlocked desktop lyrics or the expanded Music Island, or focus the text and use ↑, ↓, Home and End. Reading leaves playback unchanged. The mini player and wallpaper show the first line when lyrics are enabled.
 
 A paused track loads lyrics independently of audio. Supplied readings take priority. The player checks the full original text before generating readings for Japanese lines, including kanji-only lines and backing vocals. Clear Chinese phrases and translations are skipped. Use **Japanese** for a song without kana or **Provided only** to disable generation. A personal dictionary and track-specific line corrections are saved locally and leave the lyric file unchanged.
 

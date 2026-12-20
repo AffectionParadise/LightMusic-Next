@@ -171,8 +171,11 @@ async function download(install, config, current, envelope, progress = () => {})
   }
 }
 function layout(base) {
+  // Electron virtualizes app.asar as a directory, including in the detached
+  // ELECTRON_RUN_AS_NODE broker where process.type is undefined.
+  const disk = process.versions.electron ? require('original-fs') : fs
   must(
-    essential.every((f) => fs.statSync(join(base, f)).isFile()),
+    essential.every((f) => disk.statSync(join(base, f)).isFile()),
     '不完整的 Electron 安装'
   )
 }
@@ -348,6 +351,7 @@ function start(install, nonce) {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   if (nonce) env.LIGHTMUSIC_CONFIRM = nonce
+  else env.LIGHTMUSIC_ROLLBACK = '1'
   const child = spawn(join(install, exe), [], {
     cwd: install,
     env,

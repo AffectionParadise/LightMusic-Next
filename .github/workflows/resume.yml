@@ -123,7 +123,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.verify.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
       - uses: actions/download-artifact@v7
         with:
           github-token: ${{ github.token }}
@@ -147,7 +151,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tag="v$version"
-          grep -Fx "# LightMusic-Next $version" docs/release.md
+          node scripts/release-notes.mjs --final
           node scripts/release-assets.mjs
           files=(dist/release/*)
           test "${#files[@]}" = 14
@@ -176,11 +180,12 @@ jobs:
                   any(.[0].assets[]; .name == $name and .state == "uploaded" and .digest == $digest)' "$drafts"
               done
               id=$(jq -er '.[0].id' "$drafts")
-              gh api -X PATCH "$repo/releases/$id" -F draft=false -F prerelease=false --jq .html_url
+              jq -n --rawfile body dist/release-notes.md '{body: $body, draft: false, prerelease: false}' |
+                gh api -X PATCH "$repo/releases/$id" --input - --jq .html_url
               exit 0
             fi
           fi
-          if ! gh release create "$tag" "${target[@]}" --title "LightMusic-Next $tag" --notes-file docs/release.md dist/release/* 2>"$RUNNER_TEMP/release-error"; then
+          if ! gh release create "$tag" "${target[@]}" --title "LightMusic-Next $tag" --notes-file dist/release-notes.md dist/release/* 2>"$RUNNER_TEMP/release-error"; then
             message=$(head -c 600 "$RUNNER_TEMP/release-error" | tr '\n\r' '  ' | sed -E 's~https?://[^ ]+~[URL]~g')
             echo "::error::Release upload failed ${message//%/%25}"
             exit 1

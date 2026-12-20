@@ -49,7 +49,7 @@ LightMusic-Next is the Electron, React and TypeScript edition of [LightMusic for
 | macOS | `mac-x64.tar.gz` | `mac-arm64.tar.gz` | Open `LightMusic.app`. Choose x64 for Intel, ARM64 for Apple Silicon. |
 | Linux | `linux-x64.tar.gz` | `linux-arm64.tar.gz` | Preserve executable permissions. Run `./LightMusic/lightmusic`. |
 
-Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without notarization. Some Windows ARM64 audio components need x64 compatibility. Linux tray, click-through and always-on-top support varies by desktop. See [release notes](docs/release.md) and [earlier versions](docs/planning/release-history.md#english).
+Windows builds lack Authenticode signing. macOS builds are ad-hoc signed without notarization. Some Windows ARM64 audio components need x64 compatibility. Linux tray, click-through and always-on-top support varies by desktop. See [release notes in Chinese](docs/release.md) and [earlier versions](docs/planning/release-history.md#english).
 
 ## Screenshot
 
@@ -79,8 +79,8 @@ Images show several builds and themes. The listening report uses simulated data.
 | Listen and practice | Queue management, gapless playback or crossfade, independent pitch and speed, EQ presets, lyric loops and A–B practice |
 | Read along | Word highlighting, glow and lift, spring scrolling, duet and backing parts, translations, romanization, Japanese readings and dual subtitles |
 | Personalize | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
-| Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, task filters, retries and local playback |
-| Listen elsewhere | Desktop lyrics, mini player, tray controls, public podcasts, Jellyfin and system media controls |
+| Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, scheduled batches, pause and resume, quality upgrades, integrity checks, tag and artwork repairs, and offline playback |
+| Listen elsewhere | Desktop lyrics, mini player, [Windows taskbar playback controls](docs/guides/desktop.md#windows-任务栏播放控制), tray controls, public podcasts, Jellyfin and system media controls |
 | Listening report | Compare periods, explore daily to yearly patterns and replay your top tracks, all calculated on this device |
 
 ## User guide
@@ -94,7 +94,7 @@ To hide the shortcut, turn off **Listening report** under **Settings → Appeara
 Explore [listening patterns](docs/screenshots/listening-patterns.png) to see how often songs carry over across days. Choose **Create poster** to preview five designs. The brightest point in **Orbit** marks your peak listening time. You can hide the track and artist before saving a 1200 × 1600 PNG. [Preview the story](docs/screenshots/annual-story.png)
 
 > [!NOTE]
-> Totals start with new playback. Older history has no listening dates or durations. Clearing history or setting its limit to zero erases all listening totals. [How it works](docs/guides/annual.md#listening-report) · [Sample poster](docs/screenshots/annual-poster.png)
+> Group the [playback timeline](docs/guides/history.md#playback-history) by date or session. Create a report for a track or a selection, then open individual plays from the calendar and rankings. Pausing recording or setting the recent limit to zero preserves totals. [How it works](docs/guides/annual.md#listening-report) · [Sample poster](docs/screenshots/annual-poster.png)
 
 ### Import local music
 
@@ -106,11 +106,15 @@ Double-click a track to play it. Click the cover in the playback bar to open the
 
 For an external drive, scan the library while the drive is available. If paths change, check local files, pick the new folder and review the proposed matches. Relinking updates library references and leaves the files in place.
 
+In **[Favorites](docs/guides/library.md#我的收藏)**, press Ctrl+F to search across tracks, videos, playlists and other saved items. Select tracks to add them to a playlist. If you remove a favorite by mistake, choose **Undo** in the notification.
+
 ### Search and save online playlists
 
 In **Discover**, select **KuGou** and open **Featured charts**, **Free audiobooks** or **Sheet music** in the top row. The score button beside a song opens public excerpts, locally rendered numbered notation and ukulele chord shapes when available. Under **Charts**, open the Tencent Music chart to switch between UNI and Wave. A song’s related versions include its music index and chart history. [Score reader and chart tests (Chinese)](docs/reports/kugou-reader.md) · [Playback and download tests (Chinese)](docs/reports/kugou-full-verification.md)
 
-[Cross-provider relevance ranking proposal (Chinese)](docs/planning/search-relevance.md) · [Search layouts and review (Chinese)](docs/planning/search-ui.md) · [Nine provider searches retested](docs/reports/search-recovery.md) · [Search interactions, provider checks and timing results (Chinese)](docs/reports/search-refactor.md) · [NetEase API audit (Chinese)](docs/reports/netease-api-audit.md) · [NetEase integration tests (Chinese)](docs/reports/netease-api-verification.md) · [Qianqian Music API audit (Chinese)](docs/reports/qi-api-audit.md) · [QQ Music API audit (Chinese)](docs/reports/qq-api-audit.md) · [Migu Music API audit (Chinese)](docs/reports/migu-api-audit.md) · [Migu search, playback and download tests (Chinese)](docs/reports/migu-api-verification.md)
+Enter a Bilibili AU, AV or BV ID in Search, or paste a video link with a part number. Select Bilibili in **Charts** to browse the music and original song charts by issue. [Legacy playlists, uploads and video resolution (Chinese)](docs/guides/library.md#哔哩哔哩音乐和视频) · [Integration checks and limitations (Chinese)](docs/reports/bilibili-api-audit.md#接入与复测)
+
+[Cross-provider relevance ranking proposal (Chinese)](docs/planning/search-relevance.md) · [Search layouts and review (Chinese)](docs/planning/search-ui.md) · [Nine provider searches retested](docs/reports/search-recovery.md) · [Search interactions, provider checks and timing results (Chinese)](docs/reports/search-refactor.md) · [NetEase API audit (Chinese)](docs/reports/netease-api-audit.md) · [NetEase integration tests (Chinese)](docs/reports/netease-api-verification.md) · [Qianqian Music API audit (Chinese)](docs/reports/qi-api-audit.md) · [QQ Music API audit (Chinese)](docs/reports/qq-api-audit.md) · [Migu Music API audit (Chinese)](docs/reports/migu-api-audit.md) · [Migu search, playback and download tests (Chinese)](docs/reports/migu-api-verification.md) · [Kuwo API audit (Chinese)](docs/reports/kuwo-api-audit.md)
 
 - **Search** works best for known titles. Choose the category before the provider. NetEase songs and programs have separate searches. Lyric results highlight the matching words. Artist, album and host links open their pages or search by name when an ID is missing. Toggle song play counts in **Settings → Appearance → Window & list**. [Search review and proposals (Chinese)](docs/planning/search-redesign.md)
 - Select **Qishui (汽水音乐)** with an empty search field to see trending terms. Start typing for suggestions. Both suggestions and trending searches must be enabled in **Settings → Search**.
@@ -141,7 +145,7 @@ On Windows, choose **LightMusic → Windows · Auto** at the top of the card, or
 
 **Check a recording.** The audio badge shows the actual playback quality when known. To compare versions, open track information and select manual source switching. Check the artist, album, duration and live or studio version. Playback recovery and automatic quality upgrades have separate switches. The player verifies a replacement before handing over.
 
-**Save a file.** The track menu groups comments, downloads and linked videos. Click **MV** next to a song title to play the video, or right-click it for playback and download options. In Downloads, filter by status, search by name or artist, sort by column, then select the jobs to retry, cancel or remove. `Shift` selects a range, `Ctrl+A` selects the filtered results and `Esc` clears selection. Double-click a completed, linked audio or video file for local playback. Removing records keeps files by default. Check the confirmation before choosing the trash option. [Batch selection](docs/screenshots/download-center-batch.png) · [Playback and download results](docs/reports/resolver-parity.md) · [Lossless playback and download tests](docs/reports/download-parity.md)
+**Save a file.** The track menu groups comments, downloads and linked videos. Click **MV** next to a song title to play the video, or right-click it for playback and download options. In Downloads, filter by status, search by name or artist, sort by column, then select jobs to pause, resume, retry, cancel or remove. Expand a job to check how many bytes were restored, verify the file or request a higher-quality copy. `Shift` selects a range, `Ctrl+A` selects the filtered results and `Esc` clears selection. Double-click a completed, linked audio or video file for local playback. Removing records keeps files by default. Check the confirmation before choosing the trash option. [Batch selection](docs/screenshots/download-center-batch.png) · [Cross-platform download checks](docs/reports/download-center-live.md) · [Playback and download results](docs/reports/resolver-parity.md) · [Lossless playback and download tests](docs/reports/download-parity.md)
 
 ### Themes and colors
 
@@ -180,7 +184,7 @@ Press `Ctrl+F` in Settings, choose a result with the arrow keys and press `Enter
 
 ### Default keyboard shortcuts
 
-Press `Ctrl+K` (`⌘K` on macOS) in the main window or choose **Main menu → [Command palette](docs/guides/playback.md#命令面板)**. Try `volume 35`, `queue #2` or `search Coastline`, then press Enter. Use the back arrow beside the search results or `Alt+Left` to go back one level.
+Press `Ctrl+K` (`⌘K` on macOS) in the main window or choose **Main menu → [Command palette](docs/guides/playback.md#命令面板)**. Try `volume 35`, `queue #2` or `search Coastline`, then press Enter. [English commands](docs/guides/playback.md#英文命令速查) such as `jot`, `note Chorus`, `visualizer sonnet` and `sleep --tracks 3` work in both languages. See [desktop hotkey tests](docs/reports/command-shortcuts.md) for platform coverage and Wayland requirements. Use the back arrow beside the search results or `Alt+Left` to go back one level.
 
 Choose **Settings → Shortcuts** to customize the palette key and individual commands. Press Backspace to clear a binding. Shortcuts are in-app by default. Enable **Global** for a combination you want to use in the background. Text fields, menus and dialogs can take precedence. Use the tray to restore a hidden main window.
 

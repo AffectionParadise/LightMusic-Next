@@ -89,8 +89,10 @@
 ## 管理本机记录
 
 - **第一次打开没有数字**　旧版播放历史只有去重后的曲目编号，缺少收听日期与时长。播放一首音频后重新打开报告即可查看新记录。播放期间报告会定期刷新。
-- **调整最近播放数量**　在 **设置 → 本地曲库 → 历史** 调整上限。大于零时，上限只控制最近列表长度。较早的曲目从列表自动退出后仍保留累计时长。
-- **删除记录**　从播放历史手动移除曲目，会同步删除该曲的收听记录。点报告标题旁的问号，可确认清空播放历史和所有年份的报告。已有听歌统计时，将历史上限设为零会先请求确认。确认后清空并停用两项记录。恢复正值后，从下一次开始播放时重新累计。
+- **调整最近播放数量**　在 **设置 → 本地曲库 → 播放历史与隐私** 调整上限。大于零时，上限只控制最近列表长度。较早的曲目从列表自动退出后仍保留累计时长。
+- **删除记录**　从最近播放移除或暂停记录都会保留报告。删除时间轴上的播放明细会扣除对应时长。只有删除曲目全部历史与统计时才会移除该曲的旧版累计。点报告标题旁的问号可确认清空所有年份的记录。
+- **从统计回到单次播放**　用「查看明细」打开对应的[播放历史](history.md)。日历、时段、趋势、分段对比、上期和排行榜都可查看对应的播放。点返回可回到原来的图表和所选项。早期汇总和到期的明细可能只有统计。
+- **只看部分播放**　从历史的筛选结果、所选记录或单曲详情打开报告。统计、对比和回顾只使用这些明细实际计入的时长。海报标出「所选播放」。点「切换到完整报告」可解除限制，「恢复所选范围」可在同一日期范围内重新查看原选择。如果记录只在部分日期有计入时长，顶部会同时显示当前计入条数与所选条数。
 - **更换电脑**　退出应用后按[迁移指南](backup.md)复制整个资料目录。统计按曲目、日期、时段汇总在 `library.json` 中。歌单 JSON 不含听歌统计。以前的备份和已经导出的海报需要单独管理。
 
 ## Listening report
@@ -113,4 +115,4 @@ The record and calendar show daily totals, four time slots for one day or groupe
 
 Audio and spoken programmes count while their playback clock advances, including when muted. Video, pauses, stalls and skipped sections are excluded. Dates follow local time. The report starts with new playback because older history contains no listening dates or durations.
 
-The player stores totals in the local profile. A positive history limit caps the recent list only. Removing a track from history deletes its totals. Clearing history or setting the limit to zero deletes all reports. Back up the full profile to move them. Playlist exports omit these totals.
+The player stores totals in the local profile. A positive history limit caps the recent list only. Removing a track from Recent or setting the limit to zero keeps totals. Deleting plays in Timeline removes their contributions. Use View plays to inspect a period, track or artist. Calendar dates, time slots and comparisons also link to plays. Reports opened from a selection, filtered results or a single track use only the credited time in those plays. Choose Show full report to remove this limit and Restore selection to apply it again. When dates exclude some plays, the header shows both counts. Older totals may have no matching detail. Back up the full profile to move them. Playlist exports omit these totals.

@@ -8,20 +8,29 @@
 
 ## 本次更新
 
-- **副歌与歌词**　进度条可显示音源给出的副歌和高潮。没有标记时，可结合歌词、完整本地录音或播放缓存提前识别。改进导歌、尾音和后段重唱的区分，支持 AMLL 歌词。
-- **音效与播放**　新增推荐音效、设备调音和左右耳试听，优化音效切换、过载保护和播放中断恢复。改进播客下载和续播。
-- **桌面与控制**　新增桌面、动态壁纸、迷你窗口与音乐岛设置。可按场景调整动画和帧率，通过命令面板快速控制播放。
-- **曲库与搜索**　改进多音源搜索排序、拼音回退和首屏显示。新增本地曲库管理、资料匹配与存储空间管理。
-- **连接与集成**　集中管理 OBS 浏览器源、歌词接口和音乐服务。设置中可查看运行日志和进程资源用量。
+### 搜索与曲库
 
-## English
+- 搜索会结合歌名、歌手署名和版本排序，分散同一录音的重复结果。高匹配度结果可以先显示，首屏出现后保持顺序。对应提交 `258956e`、`fbc0898`、`f40e34c`。
+- 新增本地曲库管理、资料匹配和存储空间管理。对应提交 `9fbc1c8`。
 
-**Upgrading from 0.22.0 or earlier requires one manual installation.** Back up your library and quit the old app first. Windows portable users should follow the [migration guide](https://github.com/AffectionParadise/LightMusic-Next/blob/v0.23.0/docs/guides/backup.md) before opening the installed app for the first time.
+### 音效与播放
 
-Choose x64 or ARM64. Run the per-user EXE on Windows or extract the entire tar.gz on macOS and Linux. Windows builds lack Authenticode signatures. Some Windows ARM64 components require x64 emulation. macOS builds are ad-hoc signed and unnotarized.
+- 新增推荐音效、设备调音、左右耳试听和慢歌均衡曲线。对应提交 `e1d35ca`、`e724dd3`。
+- 参考 ViPER4Android 2.3.4.0 的实测响应，调整双耳相位、虚拟耳机、混响尾音和电子管效果。对应提交 `48fb09e`、`89bba5a`、`f17bae3`、`8d6ec5d`、`39575f9`。
+- 切换滤波与空间效果时平滑过渡，减轻延迟、混响和卷积启用时的突跳。对应提交 `1e00c59`、`ffefe88`、`e293370`、`18242a3`。
+- 双声道联动保护，按实际音量校正和采样间峰值控制过载。对应提交 `ecdce21`、`472a0bc`、`723492c`。
+- 修复转码期间重复报错、播放时钟停顿后反复重试和首次读取 PCM 失败的问题。对应提交 `074c7d6`、`b29d7f0`、`5079f4f`。
+- 改进播客下载与续播。对应提交 `9fbc1c8`。
 
-- View provider chorus and highlight markers on the timeline. When markers are missing, estimate choruses from lyrics, local tracks and complete playback caches. This release improves phrase boundaries and adds AMLL lyric support.
-- Try sound presets, device tuning and left/right listening tests. Improved overload protection, playback recovery, podcast downloads and resume behavior.
-- Customize the desktop, live wallpaper, mini player, Music Island, animations and frame rate. Control playback from the command palette.
-- Find songs faster with revised ranking and pinyin matching. Manage local tracks, metadata matches and storage.
-- Configure OBS output, lyric interfaces and music services in one place. Inspect runtime logs and resource usage in Settings.
+### 歌词与桌面
+
+- 进度条可显示音源提供的副歌和高潮。缺少标记时，可结合歌词、完整本地录音或播放缓存提前识别。改进导歌、尾音和后段重唱的区分，支持 AMLL 歌词。对应提交 `9fbc1c8`。
+- 可分别调整界面动效、Folia 舞台画质和帧率。修复恢复设置时遗漏场景背景或舞台参数的问题。对应提交 `5199d8e`、`9bbf676`、`ebdd5f2`、`682652c`。
+- 新增桌面、动态壁纸、迷你窗口和音乐岛设置，支持通过命令面板控制播放。对应提交 `9fbc1c8`。
+
+### 集成与诊断
+
+- 集中管理 OBS 浏览器源、歌词接口和音乐服务。对应提交 `9fbc1c8`。
+- 设置中可筛选运行日志，查看各进程的资源用量。对应提交 `fbed755`、`6b80df6`。
+
+[核对 0.22.0 至 0.23.0 的全部 63 次提交](https://github.com/AffectionParadise/LightMusic-Next/compare/v0.22.0...v0.23.0)

@@ -29,7 +29,7 @@ Java 版鸣谢的以下项目为接口设计、格式理解和实现思路提供
 | --- | --- |
 | 网易云音乐 | [Binaryify/NeteaseCloudMusicApi](https://github.com/Binaryify/NeteaseCloudMusicApi) |
 | 酷狗 | [ecitlm/Kugou-api](https://github.com/ecitlm/Kugou-api) · [MakcRe/KuGouMusicApi](https://github.com/MakcRe/KuGouMusicApi) · [热搜榜请求](https://github.com/MakcRe/KuGouMusicApi/blob/main/module/search_hot.js) |
-| QQ 音乐、酷我、咪咕 | [jsososo/QQMusicApi](https://github.com/jsososo/QQMusicApi) · [QiuYaohong/kuwoMusicApi](https://github.com/QiuYaohong/kuwoMusicApi) · [jsososo/MiguMusicApi](https://github.com/jsososo/MiguMusicApi) |
+| QQ 音乐、酷我、咪咕 | [jsososo/QQMusicApi](https://github.com/jsososo/QQMusicApi) · [qyhqiu/kuwoMusicApi](https://github.com/qyhqiu/kuwoMusicApi) · [jsososo/MiguMusicApi](https://github.com/jsososo/MiguMusicApi) |
 | 哔哩哔哩 | [SocialSisterYi/bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect) |
 | 音源脚本、解析与下载 | [lyswhut/lx-music-source](https://github.com/lyswhut/lx-music-source) · [QiuChenlyOpenSource/MusicDownload](https://github.com/QiuChenlyOpenSource/MusicDownload) · [CharlesPikachu/musicdl](https://github.com/CharlesPikachu/musicdl) |
 

@@ -49,7 +49,7 @@
 | macOS | `mac-x64.tar.gz` | `mac-arm64.tar.gz` | 打开 `LightMusic.app`。Intel 选 x64，Apple Silicon 选 ARM64 |
 | Linux | `linux-x64.tar.gz` | `linux-arm64.tar.gz` | 保留执行权限，运行 `./LightMusic/lightmusic` |
 
-Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证。Windows ARM64 的部分音频功能依赖 x64 兼容能力。Linux 桌面环境会影响托盘、置顶和鼠标穿透。[平台差异](docs/architecture/platforms.md) · [发行说明](docs/release.md) · [早期版本记录](docs/planning/release-history.md)
+Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证。Windows ARM64 的部分音频功能依赖 x64 兼容能力。Linux 桌面环境会影响托盘、置顶和鼠标穿透。[平台差异](docs/architecture/platforms.md) · [中文发行说明](docs/release.md) · [早期版本记录](docs/planning/release-history.md)
 
 ## 软件截图
 
@@ -80,7 +80,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 | 歌词与字幕 | 逐字扫色、发光与上浮，弹簧滚动，对唱与和声，翻译、罗马音、日语假名、双轨字幕及时间校准 |
 | 画面 | 普通歌词与 57 种 Folia 动效、19 套内置主题、分场景背景、八种频谱及系统和外部字体 |
 | 下载与离线 | 分别设置播放和下载质量，保存歌曲、歌词及 MV，筛选任务、重试、关联已有文件和本地回放 |
-| 其他播放方式 | 桌面歌词、迷你窗口、系统托盘、公开播客、Jellyfin 家庭媒体库和系统媒体控制 |
+| 其他播放方式 | 桌面歌词、迷你窗口、[Windows 任务栏播放控制](docs/guides/desktop.md#windows-任务栏播放控制)、系统托盘、公开播客、Jellyfin 家庭媒体库和系统媒体控制 |
 | 听歌报告 | 按日、周、月、季度、年或自选范围在本机查看趋势与曲目足迹，按听歌时长查看曲目和歌手前十 |
 
 ## 使用指南
@@ -94,7 +94,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 在 [曲目足迹](docs/screenshots/listening-patterns.png) 查看首次记录和跨日听过的歌曲。**制作海报** 提供五款封面，默认的「落日星环」用光点标出收听高峰。预览时可隐藏曲名与歌手，再保存为 1200 × 1600 的 PNG。[回顾预览](docs/screenshots/annual-story.png) · [海报示例](docs/screenshots/annual-poster.png)
 
 > [!NOTE]
-> 听歌时长从新播放的音频开始累计。旧历史缺少日期与时长。清空播放历史或将历史上限设为 0 会删除所有年份的统计。[统计说明与海报示例](docs/guides/annual.md)
+> 在[播放历史](docs/guides/history.md)按日期或连续收听片段回看时间轴。为一首歌或一组播放生成报告，也可以从日历和榜单返回明细。暂停记录或把最近播放上限设为 0 会保留已有统计。[统计说明与海报示例](docs/guides/annual.md)
 
 ### 导入本地音乐
 
@@ -104,16 +104,20 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 双击曲目播放，点击底栏封面进入播放页。按住 `Ctrl` 逐项选择，`Shift` 选择连续区间。右键可加入歌单、放入队列或编辑标签。**从列表移除**只改变列表，**移到回收站**涉及磁盘文件，请在确认窗口核对路径。[曲库管理与修复路径](docs/guides/library.md)
 
+在 **[我的收藏](docs/guides/library.md#我的收藏)** 按 Ctrl+F 跨分类查找歌曲、MV 和歌单。选择多首可加入自建歌单，误取消时可从提示中撤销。
+
 ### 搜索与收藏在线歌单
 
 - 在「推荐」选择**酷狗**，可直接切换到「推荐榜单」「免费听书」或「曲谱目录」。点击歌名旁的曲谱按钮，可查看公开片段、切换本地数字简谱或查看尤克里里指法。在「榜单」中打开腾讯音乐榜可切换由你榜和浪潮榜。打开歌曲的关联版本可查看音乐指数和上榜记录。[曲谱阅读器与榜单实测](docs/reports/kugou-reader.md) · [完整播放和下载实测](docs/reports/kugou-full-verification.md)
+
+- **哔哩哔哩**支持直接输入 `au13598`、`av170001`、BV 号或带分 P 的视频链接。从「榜单」选择哔哩哔哩，可按期浏览音乐热榜和原创榜。[恢复旧歌单、查看投稿和核对画质](docs/guides/library.md#哔哩哔哩音乐和视频) · [接入与复测](docs/reports/bilibili-api-audit.md#接入与复测)
 
 - **搜索**用来找已知内容。先选分类再选音源。网易云的歌曲和节目分开检索。搜索歌词时可查看命中片段和高亮词。点击歌手、专辑或主播继续浏览。可在「设置 → 外观 → 窗口与列表」开关歌曲播放量。[搜索评估与整改建议](docs/planning/search-redesign.md)
 - 选择**汽水音乐**，在空搜索框下查看热门搜索，输入文字后查看联想词。若未显示，检查「设置 → 搜索与推荐」中的搜索建议和热搜开关。
 - **推荐**用来逛榜单和分类。打开榜单即可查看来源、ID、封面和简介等可用资料。资料可以单独刷新，曲目列表会保留。右上角切换音源，展开筛选后选择标签。列表接近底部时继续加载，部分栏目只有一批。
 - 已有公开歌单链接时，直接粘贴到搜索框，核对音源后按回车。只有编号时，在 **更多 → 按 ID 打开 → 歌单 ID** 选择音源并输入编号。也可从用户主页进入公开歌单。打开详情后可收藏歌单，或把其中选中的歌加入自己的歌单。按 `Alt+←` 返回。
 
-[按资源类型查入口](docs/guides/library.md#在线资源速查) · [全部音源相关度排序方案](docs/planning/search-relevance.md) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md) · [网易云接口排查](docs/reports/netease-api-audit.md) · [网易云接入实测](docs/reports/netease-api-verification.md) · [千千音乐接口排查](docs/reports/qi-api-audit.md) · [QQ 音乐接口排查](docs/reports/qq-api-audit.md) · [咪咕音乐接口排查](docs/reports/migu-api-audit.md) · [咪咕搜索与播放下载复测](docs/reports/migu-api-verification.md)
+[按资源类型查入口](docs/guides/library.md#在线资源速查) · [全部音源相关度排序方案](docs/planning/search-relevance.md) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md) · [网易云接口排查](docs/reports/netease-api-audit.md) · [网易云接入实测](docs/reports/netease-api-verification.md) · [千千音乐接口排查](docs/reports/qi-api-audit.md) · [QQ 音乐接口排查](docs/reports/qq-api-audit.md) · [咪咕音乐接口排查](docs/reports/migu-api-audit.md) · [咪咕搜索与播放下载复测](docs/reports/migu-api-verification.md) · [酷我接口排查](docs/reports/kuwo-api-audit.md)
 
 在「推荐」选择「喜马拉雅」，可在顶部分栏浏览分类专辑、主播榜和最近更新，部分无公开 RSS 的免费声音可通过官方播放器收听。FM 电台提供三天节目单，支持回听已播节目、录制直播和断网重连。公开播客、播放器目录和直播的可用范围见[喜马拉雅使用说明](docs/reports/ximalaya-integration.md)。
 
@@ -147,7 +151,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 #### 查看评论、MV 和下载
 
-点当前歌曲或曲目行的 **更多操作**，按来源选择评论、下载或关联 MV。也可单击歌名旁的 **MV** 按钮播放，右键打开播放和下载菜单。播放与下载各有音质和画质偏好。下载管理可按状态、歌手或文件名筛选，按列排序，再勾选需要处理的任务。双击已关联的音视频记录从磁盘播放。移除下载记录时默认保留文件，核对路径后也可选择**同时将文件移到回收站**。[下载管理与换源](docs/guides/playback.md#下载管理) · [分来源播放和下载实测](docs/reports/resolver-parity.md) · [双无损偏好下的下载音质](docs/reports/download-parity.md)
+点当前歌曲或曲目行的 **更多操作**，按来源选择评论、下载或关联 MV。也可单击歌名旁的 **MV** 按钮播放，右键打开播放和下载菜单。播放与下载各有音质和画质偏好。下载管理可按状态、歌手、专辑或文件名筛选，按批次暂停、继续、定时排队或升级音质。还可独立修复标签、封面和歌词，校验文件并导出记录。双击已关联的音视频记录从磁盘播放。移除下载记录时默认保留文件，核对路径后也可选择**同时将文件移到回收站**。[下载管理与换源](docs/guides/playback.md#下载管理) · [三平台下载与断点实测](docs/reports/download-center-live.md) · [分来源播放和下载实测](docs/reports/resolver-parity.md) · [双无损偏好下的下载音质](docs/reports/download-parity.md)
 
 ### 主题与配色
 
@@ -186,7 +190,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ### 默认快捷键
 
-在主窗口按 `Ctrl+K`（macOS 用 `⌘K`）或选择 **主菜单 → [命令面板](docs/guides/playback.md#命令面板)**。输入 `音量 35`、`队列 #2` 或 `搜索 晴天`，按回车执行。搜索结果左侧的返回箭头和 `Alt+←` 都可以返回上一层。
+在主窗口按 `Ctrl+K`（macOS 用 `⌘K`）或选择 **主菜单 → [命令面板](docs/guides/playback.md#命令面板)**。输入 `音量 35`、`队列 #2` 或 `搜索 晴天`，按回车执行。也可以直接输入 [英文命令](docs/guides/playback.md#英文命令速查)，例如 `jot` 加入稍后再听、`note 副歌` 记录当前时间点、`visualizer sonnet` 切换歌词样式。后台按键支持情况见[跨平台实测](docs/reports/command-shortcuts.md)。搜索结果左侧的返回箭头和 `Alt+←` 都可以返回上一层。
 
 以下是应用内按键。输入文字、浏览菜单或打开对话框时，当前控件优先处理按键。隐藏主窗后可从托盘恢复。
 

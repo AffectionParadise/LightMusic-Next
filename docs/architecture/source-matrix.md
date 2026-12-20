@@ -19,7 +19,7 @@
 | [HK 好看视频](../../src/services/sources/hk/manifest.ts) | — | — | — | — | ✓ | 视频搜索、推荐、用户 |
 | [DB 豆瓣](../../src/services/sources/db/manifest.ts) | — | — | — | — | — | 专辑、歌手、电台与用户资料 |
 | [DT 堆糖](../../src/services/sources/dt/manifest.ts) | — | — | — | — | — | 图册、图册 ID 与用户 |
-| [BI 哔哩哔哩](../../src/services/sources/bi/manifest.ts) | — | — | — | ✓ | ✓ | 音频歌单、视频分集、作者 |
+| [BI 哔哩哔哩](../../src/services/sources/bi/manifest.ts) | — | — | — | ✓ | ✓ | [音乐榜、音频歌单、公开收藏夹、分集、UP 主与合集](../reports/bilibili-api-audit.md#接入与复测) |
 | [HF HiFiTi](../../src/services/sources/hf/manifest.ts) | ✓ | — | — | ✓ | — | 帖子、新歌、热歌 |
 | [GG 咕咕音乐](../../src/services/sources/gg/manifest.ts) | ✓ | — | — | ✓ | — | 帖子、新歌、热歌 |
 | [FS 5sing](../../src/services/sources/fs/manifest.ts) | ✓ | — | — | — | ✓ | 歌单、用户、新歌、MV |
