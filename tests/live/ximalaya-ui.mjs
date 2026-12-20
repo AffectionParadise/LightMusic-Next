@@ -19,8 +19,13 @@ try {
   const errors = []
   w.setDefaultTimeout(18000)
   w.on('pageerror', (e) => errors.push(e.name))
+  const hls = { manifests: 0, segments: 0, failed: 0 }
   w.on('response', (r) => {
-    if (r.url().startsWith('light://hls/XM-') && r.status() !== 200) console.log('HLS error', r.status())
+    const url = new URL(r.url())
+    if (url.protocol !== 'light:' || url.hostname !== 'hls') return
+    if (r.status() !== 200) hls.failed++
+    else if (url.pathname.endsWith('.m3u8')) hls.manifests++
+    else if (url.pathname.endsWith('.ts')) hls.segments++
   })
   await w.waitForSelector('main')
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
@@ -48,7 +53,7 @@ try {
       if (last.error) break
       await w.waitForTimeout(140)
     } while (Date.now() < end)
-    throw Error(JSON.stringify(last))
+    throw Error(JSON.stringify({ ...last, hls }))
   }
   await send({
     type: 'settings',
@@ -65,8 +70,60 @@ try {
     w.evaluate((a) => window.light.discover(...a), [kind, term, page, 'XM'])
   const playing = (id, start = 0) =>
     check((v) => v.id === id && v.current && v.playing && v.clock > start + 0.6 && v.peak > 0)
+  const stall = process.argv.includes('--stall-first')
+  if (stall) {
+    // Stall exactly one manifest up to the app's own cancellation. Every
+    // successful playlist, TS segment and audio sample still comes from XM.
+    await app.evaluate(() => {
+      const original = globalThis.fetch
+      globalThis.fetch = async (input, options) => {
+        const url = new URL(input.url ?? input)
+        if (url.hostname !== 'live.ximalaya.com' || !url.pathname.endsWith('.m3u8'))
+          return original(input, options)
+        globalThis.fetch = original
+        globalThis.firstManifestStalled = true
+        return new Promise((_, reject) => {
+          options.signal.throwIfAborted()
+          options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true })
+        })
+      }
+    })
+  }
+  let strip, card
+  const island = process.argv.includes('--island')
+  async function openIslandWindow(trigger, mode) {
+    const created = app.waitForEvent('window')
+    await trigger()
+    const page = await created
+    page.setDefaultTimeout(8000)
+    page.on('pageerror', (e) => errors.push(e.name))
+    await page.locator('.music-island[data-mode="' + mode + '"]').waitFor()
+    return page
+  }
+  async function synced(t, running) {
+    if (!island) return
+    if (!strip) strip = await openIslandWindow(() => send({ type: 'island' }), 'strip')
+    if (!card || card.isClosed())
+      card = await openIslandWindow(() => strip.locator('[data-action="expand"]').click(), 'wide')
+    for (const window of [strip, card]) {
+      await window
+        .locator('[data-action="toggle"] [data-icon="' + (running ? 'pauseSolid' : 'playSolid') + '"]')
+        .waitFor()
+    }
+    await card.locator('.island-cover strong').filter({ hasText: t.title }).waitFor()
+    const live = t.resourceId.startsWith('fm_')
+    await card.locator(live ? '.xm-progress' : 'input[aria-label="Progress"]').waitFor()
+    assert.equal(await card.locator(live ? 'input[aria-label="Progress"]' : '.xm-progress').count(), 0)
+    if (live)
+      assert.equal(await card.locator('.xm-progress span').textContent(), running ? '正在直播' : '已暂停')
+    const state = await read()
+    assert.equal(state.id, t.resourceId)
+    assert.equal(state.playing, running)
+    console.log('PASS island', state.id, state.session, running ? 'playing' : 'paused')
+  }
   for (const id of ['fm_1011', 'fm_966']) {
     stage = id
+    const before = { ...hls }
     const r = await get('radioId', id)
     assert.equal(r.songs.length, 1)
     const t = r.songs[0]
@@ -77,16 +134,28 @@ try {
     assert.doesNotMatch(JSON.stringify(r), /playUrl|listenBackUrl|https?:\/\/live\.ximalaya/)
     await send({ type: 'play', ids: [t.id] })
     const a = await playing(id)
+    if (stall && id === 'fm_1011') {
+      assert.equal(await app.evaluate(() => globalThis.firstManifestStalled), true)
+      console.log('PASS startup recovery after stalled first manifest', id)
+    }
     assert.equal(a.duration, 0)
     await w.locator('.xm-progress').first().waitFor()
+    await synced(t, true)
     const b = await playing(id, a.clock + 8)
-    console.log('PASS live clock, signal and playlist', id, a.clock, b.clock, b.peak)
-    await send({ type: 'toggle' })
+    const manifests = hls.manifests - before.manifests
+    const segments = hls.segments - before.segments
+    console.log('Live clock, signal and HLS', id, a.clock, b.clock, b.peak, { manifests, segments, failed: hls.failed - before.failed })
+    assert.ok(manifests >= 1 && segments >= 2,'Playlist and audio segments must reach the player')
+    if (island) await card.locator('[data-action="toggle"]').click()
+    else await send({ type: 'toggle' })
     const pause = await check((v) => !v.playing)
+    await synced(t, false)
     await w.waitForTimeout(1250)
     assert.ok(Math.abs((await read()).clock - pause.clock) < 0.8)
     await send({ type: 'toggle' })
     const c = await playing(id, b.clock + 0.25)
+    await synced(t, true)
+    assert.equal(c.session, a.session)
     console.log('PASS pause and resume', id, c.clock)
   }
   await send({ type: 'toggle' })
@@ -97,8 +166,35 @@ try {
     assert.ok(t.artist && t.cover && t.credits?.[0]?.id && t.plays)
     await send({ type: 'play', ids: [t.id] })
     const a = await playing(id)
+    await synced(t, true)
     console.log('PASS cold podcast', id, a.clock, a.peak)
     await send({ type: 'toggle' })
+    await synced(t, false)
+  }
+  if (island) {
+    for (const [album, kind] of [
+      ['96978008', 'radioId'],
+      ['84674973', 'radioDescId']
+    ]) {
+      stage = 'RSS playback ' + album + ' ' + kind
+      const first = await get(kind, album)
+      assert.ok(first.xm?.feedCount > 30)
+      const next = await get(kind, album, 2)
+      const t = next.songs[0]
+      assert.ok(t?.resourceId && t.duration > 0)
+      await send({ type: 'play', ids: [t.id] })
+      const a = await playing(t.resourceId)
+      await synced(t, true)
+      assert.ok(a.duration > 0)
+      const b = await playing(t.resourceId, a.clock + 1)
+      assert.equal(b.session, a.session)
+      await strip.locator('[data-action="toggle"]').click()
+      await check((v) => !v.playing)
+      await synced(t, false)
+      console.log('PASS RSS playback', album, kind, t.resourceId, a.clock, b.clock, b.peak)
+    }
+    await send({ type: 'island' })
+    assert.deepEqual(errors, [])
   }
   if (process.argv.includes('--catalogue')) {
     stage = 'web catalogue'
