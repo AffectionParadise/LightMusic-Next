@@ -199,6 +199,63 @@ async function category({ term, page, signal }: Context) {
     groups
   )
 }
+// The latest track index can be populated for "all" but return total=0
+// for every category. Use the category's actual update order, never the
+// unfiltered feed. Each public album summary identifies its latest episode.
+async function latestByAlbum(
+  category: string,
+  page: number,
+  groups: XmGroup[],
+  signal: AbortSignal
+): Promise<Results> {
+  const size = 9
+  const data = await web(
+    'category/v2/albums?categoryId=' + category + '&sort=2&pageNum=' + page + '&pageSize=' + size,
+    signal
+  )
+  const rows = asRows(data.albums)
+  if (Number(data.pageNum) !== page || Number(data.pageSize) !== size || rows.length > size)
+    throw Error('schema page')
+  const list = uniqueRows(rows, (t) => t.albumId)
+  const docs: Row[] = []
+  let missed = 0
+  for (let i = 0; i < list.length; i += 3) {
+    signal.throwIfAborted()
+    const batch = await Promise.all(
+      list.slice(i, i + 3).map(async (album) => {
+        const id = clean(album.albumId)
+        const summary = await optional(signal, (s) => web('/tdk-web/seo/search/albumInfo?albumId=' + id, s))
+        if (
+          !summary ||
+          String(summary.albumId) !== id ||
+          !numeric.test(clean(summary.lastUptrackId)) ||
+          !clean(summary.trackTitle)
+        )
+          return
+        return {
+          albumId: id,
+          anchorId: album.anchorId,
+          albumCoverPath: album.albumCoverPath || summary.coverPath,
+          trackId: summary.lastUptrackId,
+          trackTitle: summary.trackTitle,
+          anchorName: album.albumUserNickName,
+          albumTitle: album.albumTitle || summary.albumTitle
+        }
+      })
+    )
+    for (const item of batch) {
+      if (item) docs.push(item)
+      else missed++
+    }
+  }
+  if (rows.length && !docs.length) throw Error('unavailable')
+  const total = resultCount(data.total)
+  return {
+    ...episodes(uniqueRows(docs, (t) => t.trackId)),
+    more: rows.length === size && (total == null || page * size < total),
+    xm: { groups, latestByAlbum: true, missingUpdates: missed }
+  }
+}
 async function latest({ term, page, signal }: Context): Promise<Results> {
   if (term && term !== 'albums' && !numeric.test(term)) throw Error('id')
   const groups = [
@@ -219,6 +276,8 @@ async function latest({ term, page, signal }: Context): Promise<Results> {
   ])
   groups.push(choices('分类', 'Category', term, [named('', '全部', 'All'), ...(cats || [])]))
   const docs = asRows(data.trackInfos)
+  if (!docs.length && (data.total === 0 || data.total === '0') && cats?.some((c) => c.term === term))
+    return latestByAlbum(term, page, groups, signal)
   return {
     ...playlistPage(episodes(uniqueRows(docs, (t) => t.trackId)), page, data.total, docs.length),
     xm: { groups }

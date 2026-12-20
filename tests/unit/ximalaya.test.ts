@@ -248,3 +248,60 @@ it('uses the visible comment page boundary and deduplicates XM threads by stable
   expect(page.more).toBe(false)
   await expect(discover('comments', 'new.radio.123', 2, sig(), 'XM')).rejects.toThrow('schema page')
 })
+
+it('uses verified latest episodes only for empty XM categories and keeps the category order', async () => {
+  const fetch = vi.fn(async (raw: string) => {
+    const u = new URL(raw)
+    if (u.pathname.endsWith('allCategory')) return reply({ categories: [{ id: 2, title: '音乐' }] })
+    if (u.pathname.endsWith('/search/track'))
+      return Response.json({ code: 0, data: { trackInfos: [], total: 0 } })
+    if (u.pathname.endsWith('/category/v2/albums')) {
+      expect(u.searchParams.get('sort')).toBe('2')
+      expect(u.searchParams.get('categoryId')).toBe('2')
+      return reply({
+        pageNum: 1,
+        pageSize: 9,
+        total: 3,
+        albums: [
+          {
+            albumId: 41,
+            id: 43,
+            title: '专辑',
+            albumTitle: '钢琴',
+            albumUserNickName: '作者',
+            anchorId: 6,
+            playCount: 998
+          },
+          { albumId: 42 },
+          { albumId: 43 }
+        ]
+      })
+    }
+    const id = Number(u.searchParams.get('albumId'))
+    return reply({ albumId: id === 42 ? 88 : id, lastUptrackId: id + 100, trackTitle: '单期' + id })
+  })
+  vi.stubGlobal('fetch', fetch)
+  const r = await discover('xmLatest', '2', 1, sig(), 'XM')
+  expect(r.songs.map((t) => t.title)).toEqual(['单期41', '单期43'])
+  expect(String(r.songs[0].remote?.releaseId)).toBe('41')
+  expect(r.songs[0].remote?.playCount).toBeUndefined()
+  expect(r.xm).toMatchObject({ latestByAlbum: true, missingUpdates: 1 })
+  expect(r.more).toBe(false)
+  await expect(discover('xmLatest', '2', 2, sig(), 'XM')).rejects.toThrow('schema page')
+})
+
+it('keeps the original XM index for populated categories and empty global results', async () => {
+  const fetch = vi.fn(async (raw: string) => {
+    const u = new URL(raw)
+    if (u.pathname.endsWith('allCategory')) return reply({ categories: [{ id: 2, title: '音乐' }] })
+    const trackInfos =
+      u.searchParams.get('categoryId') === '2' ? [{ trackId: 8, trackTitle: '原始声音' }] : []
+    return Response.json({ code: 0, data: { trackInfos, total: trackInfos.length } })
+  })
+  vi.stubGlobal('fetch', fetch)
+  const r = await discover('xmLatest', '2', 1, sig(), 'XM')
+  expect(r.songs.map((t) => t.title)).toEqual(['原始声音'])
+  expect(r.xm?.latestByAlbum).toBeUndefined()
+  expect((await discover('xmLatest', '', 1, sig(), 'XM')).songs).toEqual([])
+  expect(fetch).toHaveBeenCalledTimes(4)
+})

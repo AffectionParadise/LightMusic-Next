@@ -11,7 +11,7 @@ import { Gallery, AvatarViewer, type Avatar } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
 import { XmPanel } from './XmPanel'
-import { sectionTerm, sourceSectionOwner, sourceSections } from '../../../../shared/sourceSections'
+import { compareSections, sectionTerm, sourceSectionOwner, sourceSections } from '../../../../shared/sourceSections'
 import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
@@ -104,6 +104,7 @@ type Result = {
   categories?: string[]
   programCategory?: string
   batches?: number
+  deferFill?: boolean
   emptyPages?: number
   kg?: import('../../../../shared/kugou').KugouDetails
   xm?: import('../../../../shared/ximalaya').XmDetails
@@ -190,18 +191,11 @@ function BrowseNav({
   choose: (key: string) => void
   en: boolean
 }) {
-  const order = [
-    'rank', 'hotSongs', 'new', ...(source === 'XM' ? ['hotRadio'] : []),
-    ...sourceSections(source).map(({ kind }) => kind),
-    'recommended', 'newAlbum', 'mvTop'
-  ]
-  const sorted = order.flatMap((key) => available.filter(([id]) => key === id))
-  for (const entry of available) if (!order.includes(entry[0])) sorted.push(entry)
   return (
     <RecommendationChoices
       sectionSource={source}
       label={en ? 'Discover sections' : '推荐分类'}
-      items={sorted.map(([id, name]) => [id, name])}
+      items={available.map(([id, name]) => [id, name])}
       value={active}
       onChange={choose}
       en={en}
@@ -241,7 +235,7 @@ function Station({
     ...Object.fromEntries(sourceSections(source).map(({ kind, zh, en: english }) => [kind, en ? english : zh])),
     saved: cn('已收藏', 'Saved')
   }
-  const available = Object.entries(kinds).filter(([key]) => supports(source, key))
+  const available = Object.entries(kinds).filter(([key]) => supports(source, key)).sort(compareSections)
   const [filterOpen, toggleFilter] = useState(false)
   const [comments, setComments] = useState<CommentTarget>()
   const [localFilter, setLocalFilter] = useState('')
@@ -270,7 +264,9 @@ function Station({
   function position(result: Result): Result {
     if (result.source === 'XM') result = { ...result, episodeId: episodePicker.current?.value }
     const selection = selected.map((index) => ({ index, id: ids[index] }))
-    result = { ...result, selection, rangeStart: anchor.current }
+    // A short provider batch may still be filling when we leave. Restoring
+    // it should resume on a visible tail, not replay the interrupted fetch.
+    result = { ...result, selection, rangeStart: anchor.current, deferFill: !!sourceSectionOwner(result.kind) }
     const active = document.activeElement
     const row = active?.closest<HTMLElement>('[data-result-id]')
     const y = view.current?.scrollTop || 0
@@ -392,7 +388,7 @@ function Station({
     !!result && (pageable(result.source, result.kind) || !!(result.term && isRecommendation(result.kind)))
   const lyricSearch = result?.kind === 'lyricSearch'
   const batched =
-    !!result && !filter && result.kind !== 'saved' && !result.kind.endsWith('Id') && result.kind !== 'tags'
+    !!result && !result.xm?.latestByAlbum && !filter && result.kind !== 'saved' && !result.kind.endsWith('Id') && result.kind !== 'tags'
   const portions = batchWindow(
     s.prefs.pageSize,
     result?.batches ?? 1,
@@ -449,6 +445,11 @@ function Station({
     if (key !== token.current) return
     if (r.failed?.length && !r.items.length && !r.songs.length && !r.photos?.length && !r.notes?.length)
       throw Error('unavailable')
+    // Do not mix two different cursors if the provider recovers between pages.
+    if (kind === 'xmLatest' && !!current.xm?.latestByAlbum !== !!r.xm?.latestByAlbum) {
+      await load(kind, term, 1, current.name, false, source, true)
+      return
+    }
     const previousPeriod = current.songs[0]?.chart?.period
     const period = r.songs[0]?.chart?.period
     if (previousPeriod && period && previousPeriod !== period) {
@@ -477,7 +478,9 @@ function Station({
     const pending = missedPages(current.pending, page, r.failed)
     const merged: Result = {
       ...current,
-      xm: subjects ? { ...current.xm, subjects } : current.xm,
+      xm: subjects ? { ...current.xm, subjects } : current.xm?.latestByAlbum
+        ? { ...current.xm, missingUpdates: (current.xm.missingUpdates || 0) + (r.xm?.missingUpdates || 0) }
+        : current.xm,
       kg: r.kg?.unavailable
         ? {
             ...current.kg,
@@ -495,6 +498,7 @@ function Station({
       issues: data ? { ...current.issues, ...data.issues } : current.issues,
       ended,
       batches: batched ? portions.next : current.batches,
+      deferFill: false,
       items,
       songs,
       photos,
@@ -783,7 +787,9 @@ function Station({
           (
             {
               certificate: cn('来源证书验证失败，连接已停止', 'Source certificate validation failed'),
-              restricted: cn('来源限制访问', 'Access restricted'),
+              restricted: target === 'XM' && /^radio(Desc)?Id$/.test(kind) && /^\d+$/.test(term)
+                ? cn('喜马拉雅限制了此专辑的节目列表', 'Ximalaya restricts the episode list for this album')
+                : cn('来源限制访问', 'Access restricted'),
               limited: cn('请求过于频繁', 'Rate limited'),
               timeout: cn('请求超时', 'Request timed out'),
               offline: cn('来源地址失效', 'Endpoint unavailable'),
@@ -1386,6 +1392,7 @@ function Station({
       </div>
       <AvatarViewer avatar={avatar} en={en} close={()=>viewAvatar(undefined)}/>
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
+        data-source-section={sourceRoot ? active : undefined}
         data-lookup={result?.ended && !entityPage ? result.kind : undefined}>
         <Reveal>
           {result?.ncGap && (
@@ -1997,7 +2004,7 @@ function Station({
             <LazyTail
               batch={result.ended ? result.page + 1 : undefined}
               key={JSON.stringify([result.kind, result.source, result.term, result.page, result.batches])}
-              fill={batched && portions.short && result.more === true && !result.failed?.length}
+              fill={batched && !result.deferFill && portions.short && result.more === true && !result.failed?.length}
               en={en}
               auto={
                 !filter &&

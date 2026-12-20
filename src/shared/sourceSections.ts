@@ -56,3 +56,45 @@ export function sectionTerm(source: string, kind: string) {
   const section = sourceSections(source).find((item) => item.kind === kind)
   return section && 'term' in section ? section.term : ''
 }
+
+// Preserve the order of the common sections across providers. Exclusive
+// sections sit alongside their peers, even inside the overflow menu.
+const sectionOrder = [
+  'xmHome',
+  'xmCategory',
+  'xmLatest',
+  'xmAnchors',
+  'rank',
+  'kgChartsId',
+  'hotSongs',
+  'new',
+  'rising',
+  'qqRadar',
+  'qiRadio',
+  'qiBanners',
+  'recommended',
+  'qqFeed',
+  'hot',
+  'latestPlaylists',
+  'allPlaylists',
+  'tags',
+  'newAlbum',
+  'singers',
+  'qiArtists',
+  'mvTop',
+  'qiVideos',
+  'hotRadio',
+  'xmFm',
+  'newRadio',
+  'program',
+  'kgBooksId',
+  'kgSheetsId'
+]
+const sectionRank = new Map(sectionOrder.map((kind, index) => [kind, index]))
+
+const rank = (id: string) =>
+  id === 'saved' ? sectionOrder.length + 1 : (sectionRank.get(id) ?? sectionOrder.length)
+
+export function compareSections([a]: readonly string[], [b]: readonly string[]) {
+  return rank(a) - rank(b)
+}

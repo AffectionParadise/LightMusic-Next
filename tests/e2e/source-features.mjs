@@ -46,6 +46,7 @@ try {
   const errors = []
   w.on('pageerror', (error) => errors.push(error.message))
   await w.waitForSelector('main')
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { pageSize: 30 } }))
   const shot = async (name) => {
     if (shots)
       await w.screenshot({
@@ -121,14 +122,20 @@ try {
           }
         }
       }
-      const items = Array.from({ length: 24 }, (_, i) => ({
+      const radar = kind === 'qqRadar' && globalThis.shortBatch
+      if (radar && page === 2 && !globalThis.resumeRadar) {
+        await new Promise((resolve) => {
+          globalThis.resumeRadar = resolve
+        })
+      }
+      const items = Array.from({ length: radar ? 28 : 24 }, (_, i) => ({
         source,
         kind: 'rank',
-        id: String(i + 1),
+        id: String(i + 1 + (page - 1) * 28),
         name: source + ' · ' + kind + ' ' + (i + 1),
         by: ''
       }))
-      return { items, songs: [], notes: [], more: false }
+      return { items, songs: [], notes: [], more: !!radar && page === 1 }
     })
   })
   const requests = () => app.evaluate(() => globalThis.requests)
@@ -171,6 +178,12 @@ try {
   for (const [source, actions] of Object.entries(entries)) {
     await station.selectOption(source)
     await ready()
+    if (source === 'XM') {
+      assert.equal(await active.innerText(), '精选与频道')
+      assert.deepEqual((await requests()).at(-1), ['XM', 'xmHome', '', 1])
+      await recommendationTab(w, '热门电台')
+      await ready()
+    }
     const original = await active.innerText()
     const y = await scroll.evaluate((el) => {
       el.scrollTop = 155
@@ -189,7 +202,8 @@ try {
       const icon = await active.locator('.choice-icon').getAttribute('data-icon')
       assert.ok(icon)
       icons.add(icon)
-      assert.deepEqual((await requests()).slice(before), [[source, kind, term, 1]])
+      // The provider landing page was loaded before switching to radio.
+      assert.deepEqual((await requests()).slice(before), kind === 'xmHome' ? [] : [[source, kind, term, 1]])
     }
     await shot(source)
     const before = (await requests()).length
@@ -222,13 +236,31 @@ try {
   await scroll.locator('.chart-feature').first().waitFor()
   await app.evaluate(() => {
     globalThis.fail = 'qqRadar'
+    globalThis.shortBatch = true
   })
   await station.selectOption('QQ')
   await ready()
   await recommendationTab(w, '音乐雷达')
   await page.getByRole('button', { name: '重试', exact: true }).click()
   await scroll.locator('.tile').first().waitFor()
-  assert.deepEqual((await requests()).slice(-1), [['QQ', 'qqRadar', '', 1]])
+  await scroll.locator('.lazy-tail[data-state=busy]').waitFor()
+  assert.deepEqual((await requests()).slice(-2), [
+    ['QQ', 'qqRadar', '', 1],
+    ['QQ', 'qqRadar', '', 2]
+  ])
+  await recommendationTab(w, '热门歌曲')
+  await ready()
+  await app.evaluate(() => globalThis.resumeRadar())
+  const prior = (await requests()).length
+  await recommendationTab(w, '音乐雷达')
+  await ready()
+  await w.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  assert.deepEqual((await requests()).slice(prior), [], 'return must not restart an interrupted prefill')
+  assert.equal(await scroll.locator('.tile').count(), 28)
+  await scroll.evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await scroll.locator('.tile').nth(29).waitFor()
+  assert.deepEqual((await requests()).slice(prior), [['QQ', 'qqRadar', '', 2]])
+  console.log('PASS partial radar batch resumes its cursor on scroll, without a request on return')
   await recommendationTab(w, '热门歌曲')
   await ready()
   await resize(720)

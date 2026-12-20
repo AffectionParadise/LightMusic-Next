@@ -21,6 +21,8 @@ export interface XmSchedule {
 }
 export interface XmDetails {
   groups?: XmGroup[]
+  latestByAlbum?: boolean
+  missingUpdates?: number
   tags?: string[]
   comments?: number
   partial?: { page: number; count?: number; sort: number; previous?: string; next?: string }

@@ -1,12 +1,12 @@
 .catalogue-filters {
   container: catalogue-filters / inline-size;
-  --tool-height: 36px;
+  --tool-height: 35px;
   display: flex;
   flex: 0 0 100%;
   min-width: 0;
   align-items: end;
   flex-wrap: wrap;
-  gap: 12px 14px;
+  gap: 12px;
 }
 .catalogue-filters:empty {
   display: none;
@@ -23,7 +23,6 @@
   font-size: 12px;
   font-weight: 500;
   line-height: 1.35;
-  padding-inline-start: 2px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -154,4 +153,60 @@
 }
 .reduce .catalogue-filters .pill {
   transition: none;
+}
+
+/* Match the existing secondary track and the inset of the primary row.
+   Scroll padding belongs to the results, not the space between levels. */
+.discover-page:has(.catalogue-scroll[data-source-section]) .browse-nav {
+  margin-bottom: 12px;
+}
+.catalogue-scroll[data-source-section] {
+  padding-top: 0;
+}
+.catalogue-scroll[data-source-section] > :is(.xm-panel, .kg-extras) {
+  margin: 0 6px 12px;
+  padding: 0;
+  row-gap: 12px;
+}
+.catalogue-scroll[data-source-section] .kg-extras > .segment-nav {
+  margin-bottom: 0;
+}
+
+/* A navigation group owns a whole line. Keeping each track intact lets the
+   same indicator and arrow-key navigation work at every window width. */
+.catalogue-field.field-wide:has(> .segment-nav) {
+  flex-basis: 100%;
+  grid-template-columns: 5em minmax(0, 1fr);
+  align-items: center;
+  font-size: 12px;
+}
+.catalogue-field.field-wide:only-child:has(> .segment-nav) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.catalogue-field.field-wide:only-child:has(> .segment-nav) > .field-caption {
+  display: none;
+}
+.catalogue-filters .field-wide .segment-nav,
+.catalogue-scroll[data-source-section] .kg-extras > .segment-nav {
+  width: 100%;
+}
+.catalogue-filters .field-wide .segment-nav .segments,
+.catalogue-scroll[data-source-section] .kg-extras > .segment-nav .segments {
+  width: 100%;
+}
+.catalogue-filters .field-wide .segments > button,
+.catalogue-scroll[data-source-section] .kg-extras > .segment-nav .segments > button {
+  min-width: 0;
+  padding-inline: 5px;
+}
+.catalogue-filters .field-wide .segment-label,
+.catalogue-scroll[data-source-section] .kg-extras > .segment-nav .segment-label {
+  text-wrap: balance;
+  min-width: 0;
+  max-width: 100%;
+}
+@container catalogue-filters (max-width: 560px) {
+  .catalogue-field.field-wide:has(> .segment-nav) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -260,6 +260,12 @@ export function XmPanel(props: Props) {
           </div>
         )}
       </div>
+      {data?.latestByAlbum && (
+        <small role="status">
+          {cn('按专辑更新时间排列，每张专辑展示最新一期。', 'Latest episode per album, in order of album updates.')}
+          {!!data.missingUpdates && cn('有 ' + data.missingUpdates + ' 张专辑暂未取得单期资料。', ' Episode details unavailable for ' + data.missingUpdates + ' albums.')}
+        </small>
+      )}
       {!!data?.tags?.length && (
         <div className="xm-line xm-tags">
           {data.tags.map((t) => (
