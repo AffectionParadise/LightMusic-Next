@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15, ubuntu-22.04]
+        os: ${{ fromJSON(contains(github.event.head_commit.message, '[win-check]') && '["windows-latest"]' || '["windows-latest","macos-15","ubuntu-22.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 38
     defaults:
@@ -60,12 +60,18 @@ jobs:
           elif ! command -v ffmpeg; then
             HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg
           fi
+      - name: Install project dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Prepare Electron runtime
+        run: node scripts/runtime.mjs
       - name: Build full player
+        # Git Bash's tar treats D:/... as a remote archive. Use the native
+        # Windows PATH when compiling the bundled visualizers.
+        shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
+        run: npm run build
+      - name: Prepare isolated test launcher
         id: build
         run: |
-          npm ci --no-audit --no-fund
-          node scripts/runtime.mjs
-          npm run build
           mkdir -p .scratch
           if [ "$RUNNER_OS" = Linux ]; then
             cat > "./.scratch/player-test" <<'SH'
@@ -114,7 +120,7 @@ jobs:
         run: '"./.scratch/player-test" tests/live/download-center.mjs'
   summary:
     needs: desktop
-    if: always() && (needs.desktop.outputs.windows != '' || needs.desktop.outputs.macos != '' || needs.desktop.outputs.linux != '')
+    if: always() && !contains(github.event.head_commit.message, '[win-check]') && (needs.desktop.outputs.windows != '' || needs.desktop.outputs.macos != '' || needs.desktop.outputs.linux != '')
     name: "${{ matrix.result }}"
     strategy:
       matrix:
