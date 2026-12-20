@@ -5,9 +5,7 @@ import {
   CheckCheck,
   CircleCheck,
   CloudOff,
-  Download,
   FileInput,
-  FileOutput,
   GitMerge,
   House,
   KeyRound,
@@ -263,6 +261,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                       void browse('')
                     }}
                   >
+                    <Icon name="libraryAll" size={15} />
                     {cn('查看全部', 'Show all')}
                   </button>
                 )}
@@ -298,7 +297,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                     send({ type: 'home', action: 'download', value: item.id })
                   }}
                 >
-                  {item.download ? <Download /> : <LockKeyhole />}
+                  {item.download ? <Icon name="homeDownload" /> : <LockKeyhole />}
                   {cn('保存到本地', 'Save locally')}
                 </button>
               </div>
@@ -410,7 +409,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               disabled={task.busy}
               onClick={() => void act('export')}
             >
-              <FileOutput />
+              <Icon name="syncExport" />
               <b>{cn('导出进度', 'Export progress')}</b>
               <span>
                 {cn(

@@ -1,6 +1,5 @@
 import { useMotion } from '../../lib/useMotion'
 import { Reveal } from '../../ui/Disclosure'
-import { ImagePlus as ActionImagePlus } from 'lucide-react'
 import { helpTip } from './settingHelp'
 import { ChoiceSetting, ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
 import { version, devDependencies } from '../../../../../package.json'
@@ -9,15 +8,12 @@ import {
   Check,
   Play,
   ArrowUpRight,
-  Trash2,
   BookOpen,
   Code2,
   MessageCircle,
   Scale,
   Heart,
   GitBranch,
-  RotateCcw,
-  Save,
   Layers
 } from 'lucide-react'
 import './about.css'
@@ -193,7 +189,7 @@ export function PaletteSettings({ s, set, en }: Part) {
               )}
             </small>
             <button disabled={s.prefs.glassTint === 125} onClick={() => set({ glassTint: 125 })}>
-              <RotateCcw size={16} aria-hidden />
+              <ActionIcon name="resetTint" size={16} />
               {cn('恢复默认', 'Reset')}
             </button>
           </div>
@@ -447,7 +443,7 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
         {...helpTip('wallpaper', en)}
         onClick={() => send({ type: 'wallpaper', id: key })}
       >
-        <ActionImagePlus size={15} aria-hidden="true" className="action-symbol" />
+        <ActionIcon name="wallpaperAdd" size={15} cls="action-symbol" />
         {fields.choosePicture}
       </button>
       <SettingRow pref="texture" title={fields.texture} en={en}>
@@ -541,7 +537,7 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
             label('')
           }}
         >
-          <Save size={16} aria-hidden />
+          <ActionIcon name="wallpaperSave" size={16} />
           {cn('保存预设', 'Save')}
         </button>
       </div>
@@ -555,7 +551,7 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
             aria-label={cn('删除背景预设', 'Delete background preset') + ' · ' + d.name}
             onClick={() => send({ type: 'picture', key, name: d.name })}
           >
-            <Trash2 size={16} aria-hidden />
+            <ActionIcon name="wallpaperDelete" size={16} />
           </button>
         </div>
       ))}
@@ -564,7 +560,7 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
         {...helpTip(key === 'home' ? 'resetScene' : 'inheritScene', en)}
         onClick={() => send({ type: 'picture', key })}
       >
-        {key === 'home' ? <RotateCcw size={16} /> : <Layers size={16} />}
+        {key === 'home' ? <ActionIcon name="wallpaperReset" size={16} /> : <Layers size={16} />}
         {key === 'home' ? cn('恢复默认', 'Reset') : cn('继承主界面', 'Use home settings')}
       </button>
     </>

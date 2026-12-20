@@ -162,7 +162,7 @@
   }
   .mini-strip .btn {
     width: 28px;
-    height: 30px;
+    height: 28px;
   }
   .mini-strip .grow {
     margin-right: 3px;
@@ -214,8 +214,9 @@
   height: 26px;
   color: var(--muted);
 }
-.mini-tabs .btn svg {
+.mini-tabs .btn :is(svg, .control-icon) {
   width: 15px;
+  height: 15px;
 }
 .mini-tabs [aria-selected='true'],
 .mini-actions [aria-pressed='true'],

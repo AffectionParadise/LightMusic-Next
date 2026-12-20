@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react'
 import {
   Check,
   Save,
-  Trash2,
   ArrowRight,
   type LucideIcon,
   SlidersHorizontal,
@@ -296,7 +295,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
             change={input}
           />
           <button className="studio-done" disabled={!name.trim()}>
-            <Save size={16} />
+            <Icon name="presetSave" size={16} />
             {tr('存为预设', 'Save preset')}
           </button>
         </form>
@@ -342,7 +341,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
               aria-label={tr('删除音效预设', 'Delete effect preset') + ' · ' + x.name}
               onClick={() => send({ type: 'dropEffect', id: x.name })}
             >
-              <Trash2 size={16} />
+              <Icon name="presetDelete" size={16} />
             </button>
           </div>
         ))}

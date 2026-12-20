@@ -1,5 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
-import { Square as StopAnalysis, AudioLines as ActionAudioLines, Disc3 as ActionDisc3, Trash2 as ActionTrash2 } from 'lucide-react'
+import { Square as StopAnalysis, Disc3 as ActionDisc3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { PlaybackNotes } from '../../../../shared/playbackTools'
 import type { Shared } from '../../App'
@@ -112,7 +113,7 @@ export function AudioAnalysis({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>
         <button onClick={() => (busy ? current.current?.abort() : void analyse())}>
           {busy
             ? <StopAnalysis size={15} aria-hidden="true" className="action-symbol" />
-            : <ActionAudioLines size={15} aria-hidden="true" className="action-symbol" />}
+            : <Icon name="analyzeTrack" size={15} cls="action-symbol" />}
           {busy ? cn('取消分析', 'Cancel') : cn('分析响度与波形', 'Analyze loudness')}
         </button>
         {!!members.length && (
@@ -124,7 +125,7 @@ export function AudioAnalysis({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>
         {meter && (
           <button
             onClick={() => send({ type: 'playbackTools', session: s.session, action: 'clearMeasurement' })}
-          ><ActionTrash2 size={15} aria-hidden="true" className="action-symbol" />
+          ><Icon name="analysisRemove" size={15} cls="action-symbol" />
             {cn('删除分析结果', 'Delete analysis')}
           </button>
         )}
@@ -162,7 +163,7 @@ export function AudioAnalysis({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>
               onClick={() =>
                 send({ type: 'playbackTools', session: s.session, action: 'clearAlbumAnalysis' })
               }
-            ><ActionTrash2 size={15} aria-hidden="true" className="action-symbol" />
+            ><Icon name="albumAnalysisRemove" size={15} cls="action-symbol" />
               {cn('删除专辑分析', 'Remove album analysis')}
             </button>
           </div>

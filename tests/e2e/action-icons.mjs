@@ -43,7 +43,27 @@ try {
     await verifyIcon('menuitem', label, glyph)
   }
   await w.keyboard.press('Escape')
-  await verifyIcon('button', '新建歌单', 'newPlaylist')
+  for (const showTabText of [true, false]) {
+    await w.evaluate((showTabText) => window.light.send({ type: 'settings', patch: { showTabText } }), showTabText)
+    await w.locator(showTabText ? 'aside:not(.icons-only)' : 'aside.icons-only').waitFor()
+    const create = w.getByRole('button', { name: '新建歌单', exact: true })
+    await verifyIcon('button', '新建歌单', 'newPlaylist')
+    await create.hover()
+    const margin = await create.evaluate(async (button) => {
+      const icon = button.querySelector('[data-icon]')
+      await Promise.all(icon.getAnimations().map((animation) => animation.finished))
+      const box = button.getBoundingClientRect()
+      const glyph = icon.getBoundingClientRect()
+      return Math.min(glyph.left - box.left, glyph.top - box.top, box.bottom - glyph.bottom, box.right - glyph.right)
+    })
+    assert.ok(margin >= 5, 'Insufficient new playlist hover inset: ' + margin)
+    await create.screenshot({ path: join(out, showTabText ? 'playlist-hover.png' : 'playlist-icons-only.png') })
+    await create.click()
+    await w.getByRole('textbox', { name: '歌单名称', exact: true }).waitFor()
+    await w.keyboard.press('Escape')
+    await w.locator('input.name').waitFor({ state: 'hidden' })
+  }
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { showTabText: true } }))
   await verifyIcon('button', '音效', 'effects')
   await w.locator('footer .queue-trigger').click()
   await verifyIcon('button', '反选队列', 'invertSelection')

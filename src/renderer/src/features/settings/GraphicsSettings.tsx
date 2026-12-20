@@ -1,5 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
-import { Activity, Check, Gauge, Leaf, Sparkles, Square, RotateCcw } from 'lucide-react'
+import { Check, Gauge, Leaf, Sparkles } from 'lucide-react'
 import { graphicsDefaults, pixelScales, renderRates } from '../../../../shared/graphics'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
@@ -138,7 +139,7 @@ function FrameCheck({
             run(!running)
           }}
         >
-          {running ? <Square size={15} /> : <Activity size={15} />}
+          {running ? <Icon name="gpuCancel" size={15} /> : <Icon name="gpuCheck" size={15} />}
           {running ? cn('停止', 'Stop') : result ? cn('重新检测', 'Run again') : cn('开始检测', 'Run test')}
         </button>
       </div>
@@ -356,7 +357,7 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
                 })
               }
             >
-              <RotateCcw size={15} />
+              <Icon name="gpuReset" size={15} />
               {cn('恢复本页默认值', 'Reset this page')}
             </button>
           </div>

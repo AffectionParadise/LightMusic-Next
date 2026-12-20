@@ -445,7 +445,7 @@ export function Submenu({
       >
         <Icon name={icon} />
         <span>{label}</span>
-        <Icon name="pageNext" />
+        <Icon name="submenuMore" />
       </button>
       {visible && trigger.current && (
         <PopupMenu cls="child-menu" label={label} anchor={trigger.current} close={close}>

@@ -1,5 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { AudioLines, ArrowLeft, ArrowRight, Check, Download, Pause, Play, RotateCcw, X } from 'lucide-react'
+import { AudioLines, ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
 import { api } from '../../audio/audio'
 import {
@@ -448,7 +449,7 @@ function Studio({
           {t('隐藏曲名和歌手', 'Hide track and artist')}
         </label>
         <button className="story-save" aria-disabled={saving} aria-busy={saving} onClick={save}>
-          <Download />
+          <Icon name="reportPoster" />
           {saving ? t('正在生成…', 'Saving…') : t('保存海报', 'Save poster')}
         </button>
         <div className="annual-notice" role="status">
@@ -599,7 +600,7 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
               aria-label={paused ? t('继续回顾', 'Resume story') : t('暂停回顾', 'Pause story')}
               onClick={() => pause(!paused)}
             >
-              {paused ? <Play /> : <Pause />}
+              {paused ? <Icon name="resumeSlides" /> : <Icon name="pauseSlides" />}
             </button>
           )}
           {page === last && (
@@ -610,7 +611,7 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
                 pause(false)
               }}
             >
-              <RotateCcw />
+              <Icon name="replayStory" />
             </button>
           )}
           <span>

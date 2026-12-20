@@ -1,5 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Check, FileAudio, FolderPlus, Trash2 } from 'lucide-react'
+import { Check, FileAudio } from 'lucide-react'
 import type { Shared } from '../../App'
 import { importImpulse, impulseList, removeImpulse, type ImpulseInfo } from '../../audio/impulseLibrary'
 import { impulseStatus, subscribeImpulse } from '../../audio/impulseNode'
@@ -107,7 +108,7 @@ export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) 
               }}
             />
             <button ref={importer} className="pill" disabled={busy} onClick={() => input.current?.click()}>
-              <FolderPlus size={14} aria-hidden />
+              <Icon name="sampleImport" size={14} />
               {tr('导入样本', 'Import')}
             </button>
           </div>
@@ -144,7 +145,7 @@ export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) 
               onClick={() => void remove(id)}
               onBlur={() => ask('')}
             >
-              {id === confirm ? tr('确认删除', 'Remove?') : <Trash2 size={15} aria-hidden />}
+              {id === confirm ? tr('确认删除', 'Remove?') : <Icon name="sampleDelete" size={15} />}
             </button>
           </div>
         ))}
@@ -154,7 +155,8 @@ export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) 
       </small>
       {missing && (
         <button className="pill" onClick={() => set({ viperImpulse: '' })}>
-          {tr('清除引用', 'Clear reference')}
+          <Icon name="clearSample" size={15} />
+            {tr('清除引用', 'Clear reference')}
         </button>
       )}
       <small>

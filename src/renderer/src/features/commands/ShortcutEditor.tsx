@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react'
-import { RotateCcw, Search, Globe, X } from 'lucide-react'
+import { Search, Globe } from 'lucide-react'
 import { chord, shortcuts } from '../../../../shared/keys'
 import {
   commandForKey,
@@ -258,7 +258,7 @@ export const Shortcuts = memo(
                     title={base ? displayChord(base) : tr('解除绑定', 'Clear')}
                     onClick={() => bind(id, base, false, true)}
                   >
-                    {base ? <RotateCcw size={15} /> : <X size={15} />}
+                    {base ? <Icon name="resetKey" size={15} /> : <Icon name="unbindKey" size={15} />}
                   </button>
                   {error && <div role="alert">{error}</div>}
                 </div>
@@ -286,7 +286,7 @@ export const Shortcuts = memo(
             }
           }}
         >
-          <RotateCcw size={16} aria-hidden />
+          <Icon name="resetKeys" size={16} />
           {tr('恢复默认快捷键', 'Reset shortcuts')}
         </button>
       </div>

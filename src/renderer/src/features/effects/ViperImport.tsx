@@ -1,5 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
-import { Check, FileInput, RotateCcw, Undo2, X } from 'lucide-react'
+import { Check, FileInput, RotateCcw, X } from 'lucide-react'
 import { viperDefaults, type ViperSettings } from '../../../../shared/viper'
 import type { Shared } from '../../App'
 import { profileLimit, readV4aProfile } from '../../audio/v4aProfile'
@@ -161,7 +162,7 @@ export function ViperImport({ en, set, s: { prefs } }: Props) {
                 dismiss()
               }}
             >
-              <Undo2 size={14} />
+              <Icon name="importUndo" size={14} />
               {tr('恢复导入前', 'Restore previous')}
             </button>
           )}

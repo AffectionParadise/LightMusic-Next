@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Ellipsis, Pin, RotateCcw, Scan } from 'lucide-react'
+import { Ellipsis, Pin, Scan } from 'lucide-react'
 import { miniEdges, miniLimits, miniWidths } from '../../../../core/mini'
 import type { Theme } from '../../../../core/theme'
 import type { Send } from '../../App'
@@ -273,7 +273,7 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
             )}
             onClick={() => set({ ...miniDefaults })}
           >
-            <RotateCcw size={15} aria-hidden />
+            <Icon name="miniReset" size={15} />
             {cn('恢复迷你模式默认设置', 'Reset mini player settings')}
           </button>
         </>

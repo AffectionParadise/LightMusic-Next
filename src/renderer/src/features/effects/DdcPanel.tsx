@@ -1,16 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import {
-  BadgeCheck,
-  Check,
-  Database,
-  Download,
-  FileUp,
-  Headphones,
-  RotateCcw,
-  Search,
-  Trash2,
-  X
-} from 'lucide-react'
+import { BadgeCheck, Check, Database, Headphones, Search } from 'lucide-react'
 import {
   ddcDb,
   ddcDefaults,
@@ -71,24 +61,24 @@ export function DdcTools(props: Props) {
         />
         {pending === 'download' ? (
           <button onClick={() => void changeDdc('cancel')}>
-            <X size={15} />
+            <Icon name="ddcCancel" size={15} />
             {tr('取消下载', 'Cancel')}
           </button>
         ) : (
           !installed && (
             <button className="ddc-get" disabled={!!pending} onClick={() => void changeDdc('download')}>
-              <Download size={15} />
+              <Icon name="ddcDownload" size={15} />
               {tr('获取原版库', 'Get original library')}
             </button>
           )
         )}
         <button onClick={() => file.current?.click()} disabled={!!pending}>
-          <FileUp size={15} />
+          <Icon name="ddcImport" size={15} />
           {tr('导入 DB / VDC', 'Import DB / VDC')}
         </button>
         {(installed || damaged) && (
           <button onBlur={() => ask(false)} disabled={!!pending} onClick={() => void remove()}>
-            <Trash2 size={15} />
+            <Icon name="ddcRemove" size={15} />
             {confirm ? tr('确认移除原版库', 'Confirm removal') : tr('移除原版库', 'Remove library')}
           </button>
         )}
@@ -98,7 +88,7 @@ export function DdcTools(props: Props) {
         aria-label={tr('重置 DDC 校正', 'Reset DDC')}
         onClick={() => set(ddcDefaults)}
       >
-        <RotateCcw size={15} />
+        <Icon name="ddcReset" size={15} />
         {tr('重置校正', 'Reset DDC')}
       </button>
     </>
@@ -434,7 +424,8 @@ export function DdcPanel(props: Props) {
             onBlur={() => ask(false)}
             onClick={() => void forget()}
           >
-            {confirm ? tr('确认移除', 'Confirm removal') : tr('移除这个 VDC', 'Remove this VDC')}
+            <Icon name="removeCorrection" size={15} />
+              {confirm ? tr('确认移除', 'Confirm removal') : tr('移除这个 VDC', 'Remove this VDC')}
           </button>
         )}
       </Module>

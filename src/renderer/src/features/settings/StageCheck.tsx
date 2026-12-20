@@ -1,5 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
-import { Activity, Check, Square } from 'lucide-react'
+import { Check } from 'lucide-react'
 import type { Shared } from '../../App'
 import { useMotion } from '../../lib/useMotion'
 
@@ -122,7 +123,7 @@ export function StageCheck({
             })
           }}
         >
-          {config ? <Square size={15} /> : <Activity size={15} />}
+          {config ? <Icon name="stopCompare" size={15} /> : <Icon name="startCompare" size={15} />}
           {config ? cn('停止对比', 'Stop comparison') : cn('开始对比', 'Compare')}
         </button>
       </div>
@@ -187,7 +188,7 @@ export function StageCheck({
                 })
               }
             >
-              <Check size={15} />
+              <Icon name="applyPreset" size={15} />
               {same ? cn('当前已使用', 'In use') : cn('使用建议值', 'Apply suggestion')}
             </button>
           </div>

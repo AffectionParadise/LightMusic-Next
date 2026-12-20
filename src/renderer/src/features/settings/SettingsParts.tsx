@@ -1,7 +1,7 @@
+import { Icon } from '../../ui/Controls'
 import { parseReadings, type ReadingMode } from '../../../../core/japanese'
 import { SegmentSetting } from '../../ui/Controls'
 import { SettingExplanation } from './SettingExplanation'
-import { Check, FileInput, FileOutput } from 'lucide-react'
 import { useState } from 'react'
 import { validProxy } from '../../../../shared/keys'
 import type { Shared } from '../../App'
@@ -79,7 +79,7 @@ export function ReadingEditor({ s, en, track }: { s: Shared['s']; en: boolean; t
           )}
           <div className="reading-save">
             <button className="pill" type="button" onClick={() => void importDictionary()}>
-              <FileInput size={15} />
+              <Icon name="dictionaryRead" size={15} />
               {cn('导入词典', 'Import dictionary')}
             </button>
             <button
@@ -88,7 +88,7 @@ export function ReadingEditor({ s, en, track }: { s: Shared['s']; en: boolean; t
               disabled={!dictionary.trim() || !parseReadings(dictionary)}
               onClick={async () => message(await window.light.send({ type: 'exportReadings', dictionary }))}
             >
-              <FileOutput size={15} />
+              <Icon name="dictionaryWrite" size={15} />
               {cn('导出词典', 'Export dictionary')}
             </button>
           </div>
@@ -128,7 +128,7 @@ export function ReadingEditor({ s, en, track }: { s: Shared['s']; en: boolean; t
                 : '')}
         </span>
         <button type="button" className="pill" disabled={!dirty || !valid} onClick={() => void save()}>
-          <Check size={16} />
+          <Icon name="dictionarySave" size={16} />
           {cn('保存读音', 'Save readings')}
         </button>
       </div>
@@ -157,7 +157,7 @@ export function Network({ s, set, en }: Part) {
           disabled={!validProxy(url) || p.proxy === url}
           onClick={() => set({ proxy: url })}
         >
-          <Check size={16} aria-hidden />
+          <Icon name="proxyApply" size={16} />
           {en ? 'Apply' : '应用代理'}
         </button>
       </div>

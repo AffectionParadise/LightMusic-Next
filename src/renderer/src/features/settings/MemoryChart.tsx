@@ -1,5 +1,5 @@
+import { Icon } from '../../ui/Controls'
 import { useId, useState } from 'react'
-import { Trash2 } from 'lucide-react'
 import type { Point, ProcessReading } from '../../../../shared/developer'
 
 const series = {
@@ -89,7 +89,7 @@ export function MemoryChart({ points, processes, en, clear }: Props) {
           {count} {cn('次采样', 'samples')}
         </small>
         <button onClick={clear}>
-          <Trash2 size={14} />
+          <Icon name="memoryClear" size={14} />
           {cn('清空曲线', 'Clear chart')}
         </button>
       </div>

@@ -382,9 +382,9 @@
 }
 .clear-field button {
   position: absolute;
-  right: 6px;
-  width: 22px;
-  height: 22px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
   opacity: 1;
   color: var(--muted);
   border-radius: 50%;

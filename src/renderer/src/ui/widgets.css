@@ -285,8 +285,8 @@ main:has(select:open, .popup-menu) .control-hint {
   background: var(--selected);
 }
 .filter .btn {
-  width: 23px;
-  height: 23px;
+  width: 27px;
+  height: 27px;
 }
 .filter .btn .control-icon,
 .filter > .control-icon {

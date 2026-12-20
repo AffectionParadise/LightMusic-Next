@@ -1,3 +1,4 @@
+import { Icon } from '../../ui/Controls'
 import { useEffect, useState } from 'react'
 import { Check, AudioLines, FileOutput, Link2, MonitorSpeaker, RotateCcw, Unlink } from 'lucide-react'
 import { routeKey, maxBindings, type DeviceEffectsRequest } from '../../../../shared/deviceEffects'
@@ -297,7 +298,7 @@ function ViperExport({ s: { prefs: p }, en }: Props) {
           )}
         </div>
         <button className="device-main" disabled={!valid || busy} onClick={save}>
-          <FileOutput size={15} />
+          <Icon name="exportFx" size={15} />
           {folder
             ? text('导出完整预设', 'Export profile folder')
             : text('导出 ', 'Export ') + options.format.toUpperCase()}

@@ -1,3 +1,4 @@
+import { Icon } from '../../ui/Controls'
 import { useMotion } from '../../lib/useMotion'
 import { ChartNoAxesColumn as ActionChartNoAxesColumn } from 'lucide-react'
 import { SettingExplanation } from '../settings/SettingExplanation'
@@ -6,7 +7,7 @@ import { MenuButton } from '../../ui/Popups'
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { frequencies, type Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Segments } from '../../ui/Controls'
 import { engine } from '../../audio/dsp'
 import { Slider, Spinner } from '../../ui/Inputs'
@@ -400,7 +401,7 @@ export function Equalizer({
                 set(p.parametric ? { peaks: p.peaks.map(() => 0) } : { eq: p.eq.map(() => 0) })
               }
             >
-              <RotateCcw size={16} aria-hidden />
+              <Icon name="eqZero" size={16} />
               {cn('增益归零', 'Flat')}
             </button>
           </div>

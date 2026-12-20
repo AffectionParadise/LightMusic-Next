@@ -348,9 +348,13 @@ aside {
   font-size: 12px;
   letter-spacing: 0.8px;
 }
+.library > aside .caption.row {
+  /* Keep the heading row height while giving the icon a full hit target. */
+  padding-block: 10px 3px;
+}
 .caption .btn {
-  width: 22px;
-  height: 22px;
+  width: 34px;
+  height: 34px;
 }
 .nav {
   width: 100%;

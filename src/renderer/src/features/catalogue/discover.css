@@ -63,8 +63,9 @@
   left: 8px;
   right: auto;
 }
-.tile .btn svg {
+.tile .btn :is(svg, .control-icon) {
   width: 16px;
+  height: 16px;
 }
 :is(.track-credits, .resource-song) .credit {
   display: inline;

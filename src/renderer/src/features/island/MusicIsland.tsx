@@ -11,8 +11,6 @@ import {
   AppWindow,
   Check,
   ChevronDown,
-  Maximize,
-  Minimize,
   PanelBottom,
   PanelBottomOpen,
   RectangleHorizontal,
@@ -327,7 +325,7 @@ function Surface({ s, layout }: View) {
             {button(
               'focus',
               focus ? cn('退出专注模式', 'Exit focus mode') : cn('专注模式', 'Focus mode'),
-              focus ? <Minimize /> : <Maximize />
+              focus ? <Icon name="leaveIslandFocus" /> : <Icon name="focusIsland" />
             )}
             {!focus && button('collapse', cn('收起音乐卡片', 'Collapse music card'), <ChevronDown />)}
             {!focus && button('close', cn('关闭音乐岛', 'Close Music Island'), <X />)}

@@ -1,12 +1,11 @@
+import { Icon } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   FileCode2,
   Link2,
   Power,
-  Trash2,
   FileDown,
-  FileOutput,
   ShieldCheck,
   ShieldAlert,
   ChevronDown,
@@ -283,7 +282,7 @@ export function LxSourceSettings({
               clearLabel={cn('清空', 'Clear')}
             />
             <button className="pill" disabled={!!busy} onClick={() => void run({ type: 'lxExport' })}>
-              <FileOutput size={16} aria-hidden />
+              <Icon name="lxBackup" size={16} />
               {fields.backup}
             </button>
           </div>
@@ -348,7 +347,7 @@ export function LxSourceSettings({
                           disabled={!!busy}
                           onClick={() => void run({ type: 'lxExport', id: x.id })}
                         >
-                          <FileOutput size={15} />
+                          <Icon name="lxExport" size={15} />
                           {cn('导出脚本', 'Export JS')}
                         </button>
                         <button className="pill" disabled={!!busy} onClick={async () => {
@@ -364,7 +363,7 @@ export function LxSourceSettings({
                           })
                           if (answer === 'confirm') void run({ type: 'lxDelete', id: x.id })
                         }}>
-                          <Trash2 size={15} />
+                          <Icon name="lxRemove" size={15} />
                           {cn('移除', 'Remove')}
                         </button>
                       </div>

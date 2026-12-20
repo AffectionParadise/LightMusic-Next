@@ -419,7 +419,7 @@ export function ClearField({
           input.current?.focus()
         }}
       >
-        <Icon name="close" />
+        <Icon name="clearInput" />
       </button>
     </span>
   )

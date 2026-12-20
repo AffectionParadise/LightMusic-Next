@@ -175,12 +175,116 @@ import volumeUp from '../../../../resources/icon/action/volumeUp.svg?inline'
 import volumeDown from '../../../../resources/icon/action/volumeDown.svg?inline'
 import fullscreen from '../../../../resources/icon/action/fullscreen.svg?inline'
 import backupLibrary from '../../../../resources/icon/action/backupLibrary.svg?inline'
+import albumAnalysisRemove from '../../../../resources/icon/action/albumAnalysisRemove.svg?inline'
+import analysisRemove from '../../../../resources/icon/action/analysisRemove.svg?inline'
+import analyzeTrack from '../../../../resources/icon/action/analyzeTrack.svg?inline'
+import applyPreset from '../../../../resources/icon/action/applyPreset.svg?inline'
+import clearInput from '../../../../resources/icon/action/clearInput.svg?inline'
+import clearSample from '../../../../resources/icon/action/clearSample.svg?inline'
+import ddcCancel from '../../../../resources/icon/action/ddcCancel.svg?inline'
+import ddcDownload from '../../../../resources/icon/action/ddcDownload.svg?inline'
+import ddcImport from '../../../../resources/icon/action/ddcImport.svg?inline'
+import ddcRemove from '../../../../resources/icon/action/ddcRemove.svg?inline'
+import ddcReset from '../../../../resources/icon/action/ddcReset.svg?inline'
+import dictionaryRead from '../../../../resources/icon/action/dictionaryRead.svg?inline'
+import dictionarySave from '../../../../resources/icon/action/dictionarySave.svg?inline'
+import dictionaryWrite from '../../../../resources/icon/action/dictionaryWrite.svg?inline'
+import eqZero from '../../../../resources/icon/action/eqZero.svg?inline'
+import exportFx from '../../../../resources/icon/action/exportFx.svg?inline'
+import focusIsland from '../../../../resources/icon/action/focusIsland.svg?inline'
+import gpuCancel from '../../../../resources/icon/action/gpuCancel.svg?inline'
+import gpuCheck from '../../../../resources/icon/action/gpuCheck.svg?inline'
+import gpuReset from '../../../../resources/icon/action/gpuReset.svg?inline'
+import homeDownload from '../../../../resources/icon/action/homeDownload.svg?inline'
+import importUndo from '../../../../resources/icon/action/importUndo.svg?inline'
+import leaveIslandFocus from '../../../../resources/icon/action/leaveIslandFocus.svg?inline'
+import libraryAll from '../../../../resources/icon/action/libraryAll.svg?inline'
+import lxBackup from '../../../../resources/icon/action/lxBackup.svg?inline'
+import lxExport from '../../../../resources/icon/action/lxExport.svg?inline'
+import lxRemove from '../../../../resources/icon/action/lxRemove.svg?inline'
+import memoryClear from '../../../../resources/icon/action/memoryClear.svg?inline'
+import miniReset from '../../../../resources/icon/action/miniReset.svg?inline'
+import pauseSlides from '../../../../resources/icon/action/pauseSlides.svg?inline'
+import presetDelete from '../../../../resources/icon/action/presetDelete.svg?inline'
+import presetSave from '../../../../resources/icon/action/presetSave.svg?inline'
+import proxyApply from '../../../../resources/icon/action/proxyApply.svg?inline'
+import removeCorrection from '../../../../resources/icon/action/removeCorrection.svg?inline'
+import replayStory from '../../../../resources/icon/action/replayStory.svg?inline'
+import reportPoster from '../../../../resources/icon/action/reportPoster.svg?inline'
+import resetKey from '../../../../resources/icon/action/resetKey.svg?inline'
+import resetKeys from '../../../../resources/icon/action/resetKeys.svg?inline'
+import resetScene from '../../../../resources/icon/action/resetScene.svg?inline'
+import resetTint from '../../../../resources/icon/action/resetTint.svg?inline'
+import resumeSlides from '../../../../resources/icon/action/resumeSlides.svg?inline'
+import sampleDelete from '../../../../resources/icon/action/sampleDelete.svg?inline'
+import sampleImport from '../../../../resources/icon/action/sampleImport.svg?inline'
+import startCompare from '../../../../resources/icon/action/startCompare.svg?inline'
+import stopCompare from '../../../../resources/icon/action/stopCompare.svg?inline'
+import submenuMore from '../../../../resources/icon/action/submenuMore.svg?inline'
+import syncExport from '../../../../resources/icon/action/syncExport.svg?inline'
+import unbindKey from '../../../../resources/icon/action/unbindKey.svg?inline'
+import wallpaperAdd from '../../../../resources/icon/action/wallpaperAdd.svg?inline'
+import wallpaperDelete from '../../../../resources/icon/action/wallpaperDelete.svg?inline'
+import wallpaperReset from '../../../../resources/icon/action/wallpaperReset.svg?inline'
+import wallpaperSave from '../../../../resources/icon/action/wallpaperSave.svg?inline'
 
 const art = {
   volumeUp,
   volumeDown,
   fullscreen,
   backupLibrary,
+  albumAnalysisRemove,
+  analysisRemove,
+  analyzeTrack,
+  applyPreset,
+  clearInput,
+  clearSample,
+  ddcCancel,
+  ddcDownload,
+  ddcImport,
+  ddcRemove,
+  ddcReset,
+  dictionaryRead,
+  dictionarySave,
+  dictionaryWrite,
+  eqZero,
+  exportFx,
+  focusIsland,
+  gpuCancel,
+  gpuCheck,
+  gpuReset,
+  homeDownload,
+  importUndo,
+  leaveIslandFocus,
+  libraryAll,
+  lxBackup,
+  lxExport,
+  lxRemove,
+  memoryClear,
+  miniReset,
+  pauseSlides,
+  presetDelete,
+  presetSave,
+  proxyApply,
+  removeCorrection,
+  replayStory,
+  reportPoster,
+  resetKey,
+  resetKeys,
+  resetScene,
+  resetTint,
+  resumeSlides,
+  sampleDelete,
+  sampleImport,
+  startCompare,
+  stopCompare,
+  submenuMore,
+  syncExport,
+  unbindKey,
+  wallpaperAdd,
+  wallpaperDelete,
+  wallpaperReset,
+  wallpaperSave,
   commandPalette,
   skipAhead,
   skipBack,

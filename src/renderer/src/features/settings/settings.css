@@ -84,8 +84,17 @@
 .pref-search button {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 24px;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+}
+.pref-search button:hover {
+  background: var(--line);
+}
+.pref-search button :is(svg, .control-icon) {
+  width: 15px;
+  height: 15px;
 }
 .pref-category {
   font-size: 11px;
