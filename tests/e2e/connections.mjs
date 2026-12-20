@@ -1,3 +1,4 @@
+import { clickGlyph } from '../helpers/icon-target.mjs'
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
@@ -223,7 +224,7 @@ try {
   await config({ keepMotion: true })
   assert.equal(await throttled(), true)
   const preview = app.waitForEvent('window')
-  assert.ok(!(await send({ type: 'preview' })).error)
+  await clickGlyph(page, page.getByRole('button', { name: '打开实时预览' }), 'svg')
   const obs = await preview
   obs.setDefaultTimeout(6000)
   obs.on('pageerror', (e) => errors.push(e.message))

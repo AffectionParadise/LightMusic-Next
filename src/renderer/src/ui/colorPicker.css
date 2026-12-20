@@ -19,6 +19,7 @@
 }
 .color-trigger > svg {
   width: 15px;
+  height: 15px;
   color: var(--muted);
 }
 .color-trigger:hover {

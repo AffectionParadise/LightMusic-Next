@@ -1,3 +1,4 @@
+import { clickGlyph } from '../helpers/icon-target.mjs'
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
@@ -179,6 +180,13 @@ try {
   await click('清空搜索')
   assert.equal(await count(), 0)
   await click('文件大小')
+  const sizeHeading = w.getByRole('button', { name: '文件大小', exact: true })
+  for (const direction of ['升序', '降序']) {
+    assert((await sizeHeading.getAttribute('aria-description')).startsWith('当前' + direction))
+    await clickGlyph(w, sizeHeading, 'svg')
+  }
+  await sizeHeading.locator('svg').waitFor({ state: 'detached' })
+  await sizeHeading.click()
   await w.locator('.dl-tabs button').filter({ hasText: '失败和中断' }).click()
   assert.equal(await boxes.count(), 2)
   await w.getByLabel('全选当前任务').check()

@@ -112,7 +112,9 @@
   font-size: 12px;
 }
 .dl-order {
-  padding: 0;
+  padding-inline: 6px;
+  border-radius: 8px;
+  max-width: 100%;
   justify-content: flex-start;
   height: 100%;
   font-size: inherit;
@@ -135,7 +137,12 @@
   text-align: right;
   padding-right: 10px;
 }
+.dl-order:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--fg);
+}
 .dl-order svg {
+  flex: none;
   height: 14px;
   width: 14px;
 }

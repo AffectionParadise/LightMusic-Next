@@ -1,6 +1,7 @@
+import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
-import { Undo2 as ActionUndo2, Eraser as ActionEraser, X as ActionX } from 'lucide-react'
-import { ImagePlus, ImageMinus, RotateCcw, Save, FolderOpen, Disc3 } from 'lucide-react'
+import { Eraser as ActionEraser, X as ActionX } from 'lucide-react'
+import { ImagePlus, ImageMinus, Save, FolderOpen, Disc3 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { duration, type TagPatch, type Track } from '../../../../shared/model'
 import { tagFields, maxArt, numericTags, tagLength, validNumber, type TagDetails } from '../../../../shared/tags'
@@ -179,7 +180,7 @@ export function Tags({
                   </button>
                   {patch.cover !== undefined && (
                     <button className="pill" onClick={() => change('cover')}>
-                      <RotateCcw size={16} aria-hidden />
+                      <Icon name="coverRestore" size={16} />
                       {cn('还原', 'Reset')}
                     </button>
                   )}
@@ -215,7 +216,10 @@ export function Tags({
                             {patch[key] !== undefined ? ' •' : ''}
                           </span>
                           {patch[key] !== undefined ? (
-                            <button onClick={() => change(key)}><ActionUndo2 size={15} aria-hidden="true" className="action-symbol" />{cn('还原', 'Reset')}</button>
+                            <button onClick={() => change(key)}>
+                              <Icon name="fieldRestore" size={15} cls="action-symbol" />
+                              {cn('还原', 'Reset')}
+                            </button>
                           ) : (
                             mixed && <button onClick={() => change(key, '')}><ActionEraser size={15} aria-hidden="true" className="action-symbol" />{cn('清空', 'Clear')}</button>
                           )}

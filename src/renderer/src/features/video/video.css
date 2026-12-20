@@ -260,8 +260,8 @@
     gap: 1px;
   }
   .video-chrome .btn {
-    width: 31px;
-    height: 31px;
+    width: 32px;
+    height: 32px;
   }
   .movie-transport .volume {
     margin: 0;
@@ -278,8 +278,12 @@
   }
 }
 @container (max-width:700px) {
+  .video-chrome .btn :is(svg, .control-icon) {
+    width: 18px;
+    height: 18px;
+  }
   .video-chrome .btn {
-    width: 29px;
+    width: 30px;
     height: 30px;
   }
   .movie-controls {

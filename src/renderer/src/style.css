@@ -80,7 +80,7 @@ button svg,
 .filter svg {
   height: 19px;
   width: 19px;
-  stroke-width: 1.7;
+  stroke-width: 1.8;
   flex: none;
 }
 img {
@@ -949,9 +949,7 @@ footer {
   opacity: 0;
   transition: opacity 180ms ease;
 }
-.stamp svg {
-  width: 11px;
-  height: 11px;
+.stamp .control-icon {
   flex: none;
   pointer-events: none;
 }
@@ -1149,6 +1147,7 @@ footer {
 }
 .context button svg {
   width: 16px;
+  height: 16px;
 }
 .toast {
   position: absolute;
@@ -1731,7 +1730,7 @@ main.system-material {
 }
 
 /* Text actions keep their accessible labels. Numeric controls stay compact. */
-button > svg.action-symbol {
+button > :is(svg, .control-icon).action-symbol {
   display: inline-block;
   flex: none;
   width: 1.04em;

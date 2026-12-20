@@ -292,10 +292,15 @@
 .playlist-description button {
   flex: none;
   margin-inline-start: auto;
-  min-height: 21px;
+  min-height: 28px;
+  border-radius: 7px;
+  padding-inline: 7px;
   color: var(--accent);
   gap: 4px;
   font-size: 12px;
+}
+.playlist-description button:is(:hover, :focus-visible) {
+  background: var(--hover);
 }
 .playlist-description button svg {
   width: 14px;

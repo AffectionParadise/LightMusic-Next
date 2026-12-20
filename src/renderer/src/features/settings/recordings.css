@@ -143,6 +143,17 @@
 .dev-query svg {
   flex: none;
 }
+.dev-query > div:not(.segments) > button {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  margin-inline-end: -6px;
+}
+.dev-query > div:not(.segments) > button:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--fg);
+}
 .dev-query button {
   padding: 3px;
   display: grid;
@@ -213,7 +224,7 @@
   gap: 6px;
   height: auto;
 }
-.dev-line:hover {
+:where(html:not([data-list-keys])) .dev-line:hover {
   background: var(--hover);
 }
 .dev-recorder .dev-line[aria-pressed='true'] {

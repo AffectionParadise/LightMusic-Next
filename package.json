@@ -49,6 +49,7 @@
     "test:widgets": "npm run build && node tests/e2e/appearance.mjs --widgets",
     "test:commands": "npm run build && node tests/e2e/command-palette.mjs && node tests/e2e/search-layout.mjs",
     "test:icons": "npm run build && node tests/e2e/action-icons.mjs",
+    "test:icon-interactions": "npm run build && node tests/e2e/icon-interactions.mjs && node tests/e2e/shortcut-icons.mjs",
     "test:sound": "npm run build && node tests/e2e/sound-controls-ui.mjs && node tests/e2e/sound-scenes.mjs && node tests/e2e/viper.mjs",
     "test:components": "npm run build && node tests/e2e/appearance.mjs --components && node tests/e2e/text-edges.mjs",
     "test:forms": "npm run build && node tests/e2e/appearance.mjs --forms",

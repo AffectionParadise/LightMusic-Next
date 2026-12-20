@@ -1,4 +1,4 @@
-import { RotateCcw as ResetOffset, FileMusic as ActionFileMusic } from 'lucide-react'
+import { Icon } from '../../ui/Controls'
 import {
   createContext,
   memo,
@@ -12,7 +12,7 @@ import {
   type PointerEvent
 } from 'react'
 import { GraphicLyrics } from './GraphicLyrics'
-import { CornerDownLeft, Play } from 'lucide-react'
+import { CornerDownLeft } from 'lucide-react'
 import { withInterludes, lineEnd, lyricWords, type Line } from '../../../../core/lyrics'
 import { paintWords, paintedProgress, type PaintedWord } from '../../../../core/lyricLayout'
 import { active, timestamp, type State } from '../../../../shared/model'
@@ -454,7 +454,7 @@ const LyricRows = memo(function LyricRows({
               if (e.detail < 2) locate(l)
             }}
           >
-            <Play size={10} fill="currentColor" strokeWidth={1.5} aria-hidden="true" />
+            <Icon name="seekLine" size={11} />
             {timestamp(Math.max(0, l.time - p.offset))}
           </button>
         )}
@@ -665,7 +665,7 @@ export function Lyrics({
           {s.loadingLyrics ? cn('正在加载歌词…', 'Loading lyrics…') : cn('暂无歌词', 'No lyrics available')}
         </span>
         {track && (
-          <button className="pill" onClick={() => send({ type: 'openLyrics' })}><ActionFileMusic size={15} aria-hidden="true" className="action-symbol" />
+          <button className="pill" onClick={() => send({ type: 'openLyrics' })}><Icon name="lyricOpen" size={15} cls="action-symbol" />
             {cn('打开歌词文件', 'Open lyrics file')}
           </button>
         )}
@@ -832,7 +832,7 @@ export function Lyrics({
                     title={step === 0 ? cn('重置', 'Reset') : undefined}
                     aria-label={step === 0 ? cn('重置', 'Reset') : undefined}
                   >
-                    {step === 0 ? <ResetOffset size={15} aria-hidden="true" /> : (step > 0 ? '+' : '') + step}
+                    {step === 0 ? <Icon name="lyricReset" size={15} /> : (step > 0 ? '+' : '') + step}
                   </button>
                 ))}
               </div>

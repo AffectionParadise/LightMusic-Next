@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { clickGlyph } from '../helpers/icon-target.mjs'
+
 async function checkPlayerSwitch(app, w, player, send, read) {
   await player.evaluate(() => {
     window.switchSizes = []
@@ -371,6 +373,9 @@ export async function testMini({ app, w, send, read, snap, click }) {
   assert.ok((await mini.evaluate(() => window.sizes)).every((h) => Math.abs(h - base) <= 2))
   await btn('More actions')
   await shot('actions')
+  await clickGlyph(mini, mini.locator('.mini-tabs button:has([data-icon=collapseMini])'))
+  await mini.locator('.mini-drawer').waitFor({ state: 'hidden' })
+  await btn('More actions')
   await btn('Track details')
   await w.locator('[role=dialog]').first().waitFor()
   assert.equal((await read()).mini, false)

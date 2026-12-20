@@ -229,7 +229,7 @@ try {
     document.querySelector('main > .ambient').dataset.art.includes('light://cover')
   )
   await w.waitForTimeout(1100)
-  if (sectionTest || detectTest || process.argv.includes('--surfaces')) {
+  if (sectionTest || detectTest || lyricTest || process.argv.includes('--surfaces')) {
     const hint = w.locator('.qs-player')
     if (await hint.isVisible()) {
       await hint.getByRole('button', { name: '完成', exact: true }).click()

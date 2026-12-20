@@ -271,11 +271,18 @@ button.island-source:hover,
   line-height: 1.5;
 }
 .island-browse {
-  margin-top: 6px;
+  min-height: 28px;
+  margin-top: 3px;
+  padding-inline: 8px;
+  border-radius: 8px;
   color: var(--accent);
+}
+.island-browse:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 12%);
 }
 .island-browse svg {
   width: 16px;
+  height: 16px;
 }
 .music-island .progress {
   grid-area: progress;

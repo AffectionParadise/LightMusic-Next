@@ -592,6 +592,13 @@ export function DownloadList({ s, en, send }: Props) {
   const heading = (key: Order, text: string) => (
     <button
       className={'dl-order dl-' + key + '-order'}
+      aria-description={
+        order?.key !== key
+          ? cn('按此列升序排列', 'Sort ascending')
+          : order.desc
+            ? cn('当前降序，点击恢复原始顺序', 'Descending. Click for original order')
+            : cn('当前升序，点击切换为降序', 'Ascending. Click to sort descending')
+      }
       onClick={() =>
         sort(order?.key !== key ? { key, desc: false } : order.desc ? undefined : { key, desc: true })
       }

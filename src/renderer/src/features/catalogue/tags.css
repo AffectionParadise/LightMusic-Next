@@ -49,10 +49,18 @@
   color: var(--muted);
   margin-bottom: 4px;
   justify-content: space-between;
-  height: 18px;
+  min-height: 28px;
 }
 .tag-field .row button {
+  min-height: 28px;
+  padding: 3px 7px;
+  gap: 5px;
+  border-radius: 7px;
   font-size: 12px;
+}
+.tag-field .row button:is(:hover, :focus-visible) {
+  color: var(--fg);
+  background: var(--hover);
 }
 .tag-field input,
 .tag-field textarea {

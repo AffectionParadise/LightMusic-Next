@@ -251,7 +251,7 @@
   width: 42px;
   flex: none;
   color: var(--accent);
-  height: 21px;
+  height: 20px;
 }
 :is(.popup-menu, .menu-exit).preset-menu {
   width: 248px;

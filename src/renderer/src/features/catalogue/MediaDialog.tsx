@@ -1,3 +1,4 @@
+import { Icon as ControlIcon } from '../../ui/Controls'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, LoaderCircle, Search, X, type LucideIcon } from 'lucide-react'
 import type { PodcastCommand } from '../../../../shared/podcast'
@@ -221,7 +222,7 @@ export function MediaSearch({
             reset?.()
           }}
         >
-          <X />
+          <ControlIcon name="clearInput" />
         </button>
       )}
     </div>

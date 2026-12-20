@@ -1,3 +1,4 @@
+import { clickGlyph } from '../helpers/icon-target.mjs'
 import { answerPrompt } from '../helpers/decision.mjs'
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
@@ -213,14 +214,27 @@ try {
   const editTags = w.getByRole('menuitem', { name: '编辑文件标签' })
   await editTags.locator('[data-icon="editTags"]').waitFor()
   await editTags.click()
+  const originalTitle = await w.locator('.tag-editor input[aria-label=title]').inputValue()
+  await w.locator('.tag-editor input[aria-label=title]').fill('预览')
+  const restoreField = w.locator('.tag-field button:has([data-icon="fieldRestore"])').first()
+  await clickGlyph(w, restoreField)
+  await restoreField.waitFor({ state: 'hidden' })
+  assert.equal(await w.locator('.tag-editor input[aria-label=title]').inputValue(), originalTitle)
   await w.locator('.tag-editor input[aria-label=title]').fill('倾听')
   await w.locator('.tag-editor input[aria-label=rating]').fill('300')
   assert(await w.getByRole('button', { name: '保存标签' }).isDisabled())
   await w.locator('.tag-editor input[aria-label=rating]').fill('220')
-  await w
-    .locator('.tag-editor input[type=file]')
-    .setInputFiles(resolve('resources/theme/images/default.png'))
-  await w.locator('.tag-cover img').waitFor()
+  const setCover = async () => {
+    await w.locator('.tag-editor input[type=file]').setInputFiles(resolve('resources/theme/images/default.png'))
+    await w.locator('.tag-cover img').waitFor()
+  }
+  await setCover()
+  await clickGlyph(w, w.getByRole('button', { name: '移除封面' }), 'svg')
+  await w.locator('.tag-cover img').waitFor({ state: 'hidden' })
+  await setCover()
+  await clickGlyph(w, w.locator('.tag-editor button:has([data-icon="coverRestore"])'))
+  await w.locator('.tag-editor [data-icon="coverRestore"]').waitFor({ state: 'hidden' })
+  await setCover()
   if (!packaged)
     await w.screenshot({
       path: resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/screenshots', 'metadata.png')

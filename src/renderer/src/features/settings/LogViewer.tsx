@@ -1,6 +1,7 @@
+import { Icon } from '../../ui/Controls'
 import { useRef, useState, useMemo } from 'react'
 import { Segments } from '../../ui/Controls'
-import { Check, Copy, Search, Trash2, X, Pause, Play } from 'lucide-react'
+import { Check, Copy, Search } from 'lucide-react'
 import { formatLine, type LogLine, type Level } from '../../../../shared/developer'
 
 const levelNames: Record<Level, [string, string]> = {
@@ -97,7 +98,7 @@ export function LogViewer({ lines, en, clear }: Props) {
                 reset()
               }}
             >
-              <X size={14} />
+              <Icon name="clearFilters" size={14} />
             </button>
           )}
         </div>
@@ -181,7 +182,7 @@ export function LogViewer({ lines, en, clear }: Props) {
           }}
           aria-pressed={!!paused}
         >
-          {paused ? <Play size={14} /> : <Pause size={14} />}
+          {paused ? <Icon name="logsResume" size={14} /> : <Icon name="logsPause" size={14} />}
           {paused ? cn('继续刷新', 'Resume') : cn('暂停刷新', 'Pause view')}
         </button>
         <button disabled={!target.length} onClick={() => void copy()}>
@@ -196,7 +197,7 @@ export function LogViewer({ lines, en, clear }: Props) {
           }}
           disabled={!lines.length && !paused}
         >
-          <Trash2 size={14} />
+          <Icon name="logsClear" size={14} />
           {cn('清空', 'Clear')}
         </button>
       </div>

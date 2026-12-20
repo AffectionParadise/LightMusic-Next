@@ -1,6 +1,7 @@
 import { answerPrompt } from '../helpers/decision.mjs'
 import '../helpers/test-output.mjs'
 import { sample } from '../helpers/hls-sample.mjs'
+import { clickGlyph } from '../helpers/icon-target.mjs'
 import { _electron as electron } from 'playwright'
 import { join, resolve } from 'node:path'
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
@@ -185,7 +186,7 @@ try {
   await choose(film)
   assert.match(await send({ type: 'files' }), /已添加/)
   async function checkVideoQueue(mode) {
-    await w.locator('.video .queue-trigger').click()
+    await clickGlyph(w, w.locator('.video .queue-trigger'))
     const queue = w.locator('.queue-panel')
     await queue.waitFor()
     await w.waitForTimeout(300)

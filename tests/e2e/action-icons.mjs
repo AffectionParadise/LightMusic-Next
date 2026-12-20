@@ -1,18 +1,15 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
-import { readFileSync, mkdirSync, mkdtempSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { mkdirSync, mkdtempSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
+import { projectArtwork, verifySheet, verifyLabels } from '../helpers/icon-inventory.mjs'
+
 const out = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/icons')
 mkdirSync(out, { recursive: true })
-const controls = resolve('src/renderer/src/ui/Controls.tsx')
-const source = readFileSync(controls, 'utf8')
-const icons = [...source.matchAll(/import (\w+) from '([^']+\.svg)\?inline'/g)].map(([, name, path]) => {
-  const bytes = readFileSync(resolve(dirname(controls), path))
-  return { name, src: 'data:image/svg+xml;base64,' + bytes.toString('base64') }
-})
+const { icons, labels } = projectArtwork()
 const app = await electron.launch({
   args: [resolve('.'), '--mute-audio'],
   env: {
@@ -95,54 +92,35 @@ try {
   await verifyIcon('button', '还原窗口', 'restoreWindow')
   await windowEvent('unmaximize')
   await verifyIcon('button', '最大化', 'maximize')
-  const results = await w.evaluate(async (icons) => {
-    const sheet = document.createElement('div')
-    sheet.style.cssText =
-      'position:absolute;z-index:100000;inset:0;background:white;display:grid;grid-template-columns:repeat(10,1fr);grid-auto-rows:68px;align-content:start;color:#182134'
-    document.body.append(sheet)
-    return Promise.all(
-      icons.map(async ({ name, src }) => {
-        const item = document.createElement('div')
-        item.style.cssText =
-          'display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;font:12px sans-serif'
-        const i = document.createElement('i')
-        i.style.cssText =
-          'background:currentColor;mask:url(' + src + ') center /contain no-repeat;width:26px;height:26px'
-        item.append(i, name)
-        sheet.append(item)
-        const img = new Image()
-        img.src = src
-        await img.decode()
-        const canvas = document.createElement('canvas')
-        const ctx = canvas.getContext('2d')
-        ctx.drawImage(img, 0, 0, 16, 16)
-        const small = ctx.getImageData(0, 0, 16, 16).data.filter((_, j) => j % 4 === 3)
-        ctx.clearRect(0, 0, 24, 24)
-        ctx.drawImage(img, 0, 0, 24, 24)
-        const pixels = ctx.getImageData(0, 0, 24, 24).data.filter((_, j) => j % 4 === 3)
-        const area = pixels.reduce((a, v) => a + v / 255, 0)
-        return { name, area, small: small.reduce((a, v) => a + v / 255, 0), signature: pixels.join(',') }
-      })
-    )
-  }, icons)
-  const height = Math.ceil(icons.length / 10) * 68
-  await app.evaluate(
-    ({ BrowserWindow }, height) =>
-      BrowserWindow.getAllWindows()
-        .find((win) => win.webContents.getURL().endsWith('#main'))
-        .setContentSize(1120, height),
-    height
-  )
-  await w.waitForTimeout(350)
-  await w.screenshot({ path: join(out, 'action-icons.png'), scale: 'css' })
-  const drawn = new Map()
-  for (const { name, area, small, signature } of results) {
-    assert(small > 4 && small < 235, name + ' unreadable at 16 px')
-    assert(area > 8 && area < 525, name + ' empty or completely filled')
-    assert(!drawn.has(signature), name + ' duplicates ' + drawn.get(signature))
-    drawn.set(signature, name)
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((win) => win.webContents.getURL().endsWith('#main'))
+      .setContentSize(1200, 800)
+  })
+  await verifyLabels(w, labels)
+  // The alpha mask is independent of the theme. Compare all pages in one browser-side map.
+  const signatures = await w.evaluateHandle(() => new Map())
+  for (const [prefix, group] of [
+    ['action-icons', icons]
+  ]) {
+    for (const [suffix, bg, fg] of [
+      ['', '#f8fafc', '#182134'],
+      ['-dark', '#151b24', '#eaf2fc'],
+      ['-custom', 'linear-gradient(110deg, #253950, #453753)', '#f3e7ca']
+    ]) {
+      const count = await verifySheet(w, out, prefix + suffix, group, bg, fg, suffix ? null : signatures)
+      assert.equal(count, group.length)
+    }
   }
-  console.log('PASS', results.length, 'SVG masks rendered at 16 and 24 px')
+  await signatures.dispose()
+  console.log(
+    'PASS',
+    icons.length,
+    'project icons,',
+    'at 16/24/32 px on 3 surfaces,',
+    labels.length,
+    'identity assets decoded'
+  )
 } finally {
   await app.close()
 }

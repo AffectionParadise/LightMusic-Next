@@ -1,3 +1,4 @@
+import { clickGlyph } from '../helpers/icon-target.mjs'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -277,7 +278,8 @@ try {
   assert.equal(await panel.locator('.podcast-feed').count(), 1)
   await button('一间录音室').click()
   await panel.getByRole('heading', { name: '一间录音室' }).waitFor()
-  await panel.getByLabel('搜索订阅').fill('')
+  await clickGlyph(w, panel.getByRole('button', { name: '清空搜索', exact: true }))
+  assert.equal(await panel.getByLabel('搜索订阅').inputValue(), '')
   const episodeId = (await state()).podcasts.episodes[0].localId
   const metadata = panel.locator('.hub-entry p').first()
   assert.match(await metadata.textContent(), /00:18 · WAV/)

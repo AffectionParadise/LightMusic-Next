@@ -4,7 +4,7 @@ import type { CommentAuthor } from '../../../../shared/comments'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { PlayCount } from '../tracks/PlayCount'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { Heart, ExternalLink, RotateCw, ChevronDown, LoaderCircle } from 'lucide-react'
+import { ExternalLink, ChevronDown, LoaderCircle } from 'lucide-react'
 import { DisclosureLabel } from '../../ui/Disclosure'
 import { entityKey, type Entity } from '../../../../shared/model'
 import { userLink } from '../../../../shared/user'
@@ -407,10 +407,11 @@ export function CollectionHeader({
                 <button
                   className="playlist-save"
                   aria-pressed={saved}
+                  aria-label={saved?cn('取消收藏'+noun,'Unsave '+noun):cn('收藏'+noun,'Save '+noun)}
                   onClick={() => send({ type: 'favorite', key })}
                 >
-                  <Heart size={15} fill={saved ? 'currentColor' : 'none'} />
-                  {saved ? cn('已收藏', 'Saved') : cn('收藏' + noun, 'Save ' + noun)}
+                  <Icon size={15} name={saved ? 'favorited' : 'favorite'} />
+                  {saved ? cn('取消收藏'+noun, 'Unsave '+noun) : cn('收藏' + noun, 'Save ' + noun)}
                 </button>
               )}
               {related && (
@@ -435,14 +436,14 @@ export function CollectionHeader({
                 title={cn('刷新' + noun + (album ? '' : '资料'), 'Refresh ' + noun + ' details')}
                 onClick={refresh}
               >
-                <RotateCw size={15} />
+                <Icon name="refresh" size={15} />
               </button>
             </div>
           )}
         </div>
         {!loading && !gallery && (!info || info.partial) && (
           <button className="playlist-retry" onClick={refresh}>
-            <RotateCw size={14} aria-hidden="true" className="action-symbol" />
+            <Icon name="refresh" size={14} cls="action-symbol" />
             {cn('未能获取完整资料，点击重试', 'Details unavailable. Retry')}
           </button>
         )}

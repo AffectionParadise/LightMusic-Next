@@ -1,3 +1,4 @@
+import { clickGlyph } from '../helpers/icon-target.mjs'
 import { _electron as electron } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
@@ -135,7 +136,8 @@ try {
   await click('复制结果')
   await w.waitForFunction(() => window.testLogCopy.includes('[Player] Waiting for buffer'))
   assert.ok(!(await w.evaluate(() => window.testLogCopy)).includes('decoder error'))
-  await query.fill('')
+  await clickGlyph(w, form.getByRole('button', { name: '清除筛选', exact: true }))
+  assert.equal(await query.inputValue(), '')
   await form.getByLabel('日志级别').locator('[data-value=all]').click()
   await form.locator('.dev-line').first().click()
   await form

@@ -85,6 +85,8 @@
   color: var(--muted);
 }
 .shortcut-entry {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 34px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
@@ -101,6 +103,18 @@
   opacity: 0.5;
 }
 .shortcut-global:has(:checked) {
+  color: var(--accent);
+}
+.settings .shortcut-editor .shortcut-entry > .shortcut-field {
+  min-width: 0;
+  padding-inline: 7px 2px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.shortcut-entry .shortcut-field:is(:hover, :focus-within) {
+  background: var(--hover);
+}
+.shortcut-entry .shortcut-field:is(:hover, :focus-within) .control-icon {
   color: var(--accent);
 }
 .shortcut-field span {
@@ -139,16 +153,16 @@
     grid-template-columns: 1fr auto auto;
     gap: 7px;
   }
-  .shortcut-field {
-    display: contents;
+  .shortcut-entry .shortcut-field {
+    display: grid;
+    grid-template-columns: 17px minmax(0, 1fr);
+    gap: 4px 6px;
   }
-  .shortcut-field .control-icon {
-    display: none;
-  }
-  .shortcut-field span {
-    grid-column: 1/-1;
+  .settings .shortcut-editor .shortcut-entry > .shortcut-field {
+    padding-block: 6px 2px;
   }
   .shortcut-field input.hotkey {
+    grid-column: 1/-1;
     width: 100%;
   }
 }

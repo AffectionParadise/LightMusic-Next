@@ -454,7 +454,7 @@
   margin: 4px 0;
   background: var(--hover);
 }
-.pref-results button:is(.picked, :focus-visible, :hover) {
+.pref-results button.picked {
   background: var(--selected);
   color: var(--accent);
 }

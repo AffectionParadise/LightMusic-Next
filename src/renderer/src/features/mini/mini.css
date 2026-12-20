@@ -214,8 +214,8 @@
 }
 .mini-tabs .btn {
   margin-left: auto;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   color: var(--muted);
 }
 .mini-tabs .btn :is(svg, .control-icon) {
@@ -312,6 +312,7 @@
 }
 .mini-list svg {
   width: 15px;
+  height: 15px;
   color: var(--accent);
 }
 .mini-options {

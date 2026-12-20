@@ -8,10 +8,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import {
   AudioLines,
   ChevronRight,
-  Ellipsis,
   Music2,
-  Power,
-  X
+  Power
 } from 'lucide-react'
 import { miniEdges, miniPanels, miniWheelVolume, miniWidths, type MiniLayout, type MiniPanel } from '../../../../core/mini'
 import { type Theme } from '../../../../core/theme'
@@ -464,7 +462,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
           <Icon name={p.mute || !p[volumeKey] ? 'mute' : 'volume'} />
         </button>
         {trigger('queue', cn('播放队列', 'Queue'), <Icon name="queue" />)}
-        {trigger('tools', cn('更多操作', 'More actions'), <Ellipsis />)}
+        {trigger('tools', cn('更多操作', 'More actions'), <Icon name="miniTools" />)}
         <button title={cn('展开', 'Expand')} className="btn mini-expand" onClick={expand}>
           <Icon name="mainWindow" />
         </button>
@@ -506,7 +504,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
                 </button>
               ))}
               <button className="btn" title={cn('收起', 'Collapse')} onClick={() => change(null)}>
-                <X />
+                <Icon name="collapseMini" />
               </button>
             </div>
             <div

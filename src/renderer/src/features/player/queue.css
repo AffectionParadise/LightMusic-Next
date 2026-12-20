@@ -182,7 +182,12 @@
   align-self: center;
   font-size: 12px;
   color: var(--accent);
-  padding: 4px;
+  min-height: 28px;
+  padding: 5px 7px;
+  border-radius: 7px;
+}
+.qb-note:is(:hover, :focus-visible) {
+  background: var(--hover);
 }
 .queue-board .queue-list {
   position: relative;

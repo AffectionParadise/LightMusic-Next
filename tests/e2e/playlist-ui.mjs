@@ -1,3 +1,4 @@
+import { clickGlyph } from '../helpers/icon-target.mjs'
 import '../helpers/test-output.mjs'
 import { checkDisclosure } from '../helpers/disclosure.mjs'
 import { dragAndCopy } from '../helpers/select-text.mjs'
@@ -88,7 +89,7 @@ try {
   assert(!(await w.locator('.playlist-description').innerText()).includes('bad'))
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await checkDisclosure(w.locator('.playlist-description'), 'button[aria-expanded]', 'p')
-  await btn('展开简介').click()
+  await clickGlyph(w, btn('展开简介'), 'svg')
   await btn('收起简介').waitFor()
   assert.equal(await w.getByRole('button', { name: /^复制/ }).count(), 0)
   await dragAndCopy(w, w.locator('.playlist-tags span').first(), '民谣')

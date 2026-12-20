@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { clickGlyph } from '../helpers/icon-target.mjs'
 
 // Run with node tests/e2e/appearance.mjs --lyrics and an isolated temporary library.
 export async function testLyrics({ w, send, read, snap, click }) {
@@ -97,9 +98,9 @@ export async function testLyrics({ w, send, read, snap, click }) {
   await w.waitForFunction(async () => (await window.light.initial()).prefs.offset === 0.5)
   const stamp = row.getByRole('button', { name: '定位到 00:07', exact: true })
   assert.equal(await stamp.innerText(), '00:07')
-  assert.equal(await stamp.locator('svg[aria-hidden="true"]').count(), 1)
+  assert.equal(await stamp.locator('[data-icon="seekLine"][aria-hidden="true"]').count(), 1)
   assert.ok(await stamp.evaluate(el => {
-    const icon = el.querySelector('svg').getBoundingClientRect()
+    const icon = el.querySelector('[data-icon="seekLine"]').getBoundingClientRect()
     const box = el.getBoundingClientRect()
     return icon.width === 11 && icon.height === 11 && el.scrollWidth <= el.clientWidth && icon.left >= box.left && icon.right < box.left + box.width / 2
   }))
@@ -120,6 +121,10 @@ export async function testLyrics({ w, send, read, snap, click }) {
   await stamp.hover()
   await w.waitForFunction(() => Number(getComputedStyle(document.querySelector('.line.now .stamp')).opacity) > 0.98)
   await snap('lyric-jump')
+  await seek(7.8)
+  await clickGlyph(w, stamp)
+  await at(7.5)
+  await seek(7.8)
   await stamp.press('Enter')
   await at(7.5)
   assert.equal((await read()).playing, false)

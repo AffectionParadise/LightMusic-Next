@@ -1,7 +1,8 @@
+import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
-import { Activity, FileText, FolderOpen, Maximize2, X } from 'lucide-react'
+import { Activity, FileText, FolderOpen, Maximize2 } from 'lucide-react'
 import type { Shared } from '../../App'
-import { bindings, chord } from '../../../../shared/keys'
+import { bindings, chord, blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import {
   sampleIntervals,
   type RecordPage,
@@ -268,7 +269,7 @@ function MonitorDialog({ close, ...props }: View & { close: () => void }) {
         <header>
           <h3>{title}</h3>
           <button aria-label={en ? 'Close' : '关闭'} onClick={close}>
-            <X size={19} />
+            <Icon name="close" size={19} />
           </button>
         </header>
         <div className="body">
@@ -296,7 +297,7 @@ export function DeveloperOverlay(props: Props) {
         open(undefined)
         return
       }
-      if (!p.shortcutsOn || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return
+      if (!p.shortcutsOn || blockedShortcut(e, 'recordings') || editingShortcut(e) || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return
       const value = chord(e)
       const target =
         value === chordFor('runtime') ? 'runtime' : value === chordFor('memory') ? 'memory' : null
