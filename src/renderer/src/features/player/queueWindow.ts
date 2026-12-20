@@ -46,7 +46,9 @@ export function useQueueWindow(
   )
   // Cover the drawer's first paint without forcing synchronous layout.
   // ResizeObserver supplies the actual height, including expanded views.
-  const [box, setBox] = useState({ top: 0, height: height * 6 })
+  // rows() already includes six extra entries. A zero estimate avoids
+  // laying out a second viewport before the initial ResizeObserver fires.
+  const [box, setBox] = useState({ top: 0, height: 0 })
   const [fast, setFast] = useState(false)
   const [reuse, setReuse] = useState(false)
   function measure() {
@@ -98,6 +100,7 @@ export function useQueueWindow(
     if (!el || i < 0 || i >= count) return
     const a = layout.offset(i),
       b = layout.offset(i + 1)
+    if (a === 0 && el.scrollTop === 0 && align === 'center') return
     if (align === 'center') scrollToOffset((a + b - el.clientHeight) / 2)
     else if (a < el.scrollTop) scrollToOffset(a)
     else if (b > el.scrollTop + el.clientHeight) scrollToOffset(b - el.clientHeight)

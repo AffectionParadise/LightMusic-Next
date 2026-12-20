@@ -33,15 +33,19 @@ export const BarSurface = memo(function BarSurface({
     // frame. Keep the tint opaque until Chromium has presented the controls.
     el.dataset.starting = ''
     let idle = 0
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
+    // Let the library finish its entrance before rasterizing the frosted
+    // surface. Two frames can both land during the first GPU upload.
+    let timer = 0
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
         idle = requestIdleCallback(() => {
           delete el.dataset.starting
         }, { timeout: 500 })
-      })
+      }, reduce ? 0 : 260)
     })
     return () => {
       cancelAnimationFrame(frame)
+      clearTimeout(timer)
       cancelIdleCallback(idle)
       delete el.dataset.starting
     }

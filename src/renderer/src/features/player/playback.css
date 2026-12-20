@@ -148,6 +148,11 @@ main.visual-page .folia {
   box-shadow: none;
   backdrop-filter: none;
 }
+/* The initial list is moving as a unit. Activate its scroll-edge masks
+   when the entrance settles, without interfering with the popup animation. */
+main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
+  mask-image: none;
+}
 /* Keep the optics on a single plane below the live playback controls. */
 .playback-bar[data-mode='full']:has(> [data-finish='liquid']) {
   border-radius: 31px;
