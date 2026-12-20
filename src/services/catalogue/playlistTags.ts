@@ -157,28 +157,22 @@ export async function playlistTags(
 }
 export async function kwTagPlaylists(id: string, special: boolean, page: number, signal: AbortSignal) {
   if (!/^\d+$/.test(id)) throw Error('schema')
-  const rows = special
-    ? asRows(
-        json(
-          await body(
-            'https://mobileinterfaces.kuwo.cn/er.s?type=get_pc_qz_data&f=web&id=' + id + '&prod=pc',
-            signal
-          )
-        )
-      )
-        .flatMap((g) => rowsOf(g.list))
-        .slice((page - 1) * 30, page * 30)
-    : field(
-        await get(
-          'https://wapi.kuwo.cn/api/pc/classify/playlist/getTagPlayList?id=' +
-            id +
-            '&pn=' +
-            page +
-            '&rn=30',
-          signal
-        ),
-        'data',
-        'data'
-      )
+  if (!special) {
+    const data = await get(
+      'https://wapi.kuwo.cn/api/pc/classify/playlist/getTagPlayList?id=' + id + '&pn=' + page + '&rn=30',
+      signal
+    )
+    return tiles('KW', 'playlist', field(data, 'data', 'data'), (t) => [t.id, t.name, t.uname, t.img])
+  }
+  // Some digest-43 directories (e.g. 241) have retired the group endpoint.
+  // Only the same tag ID is eligible for the regular classified list.
+  const data = json(
+    await body('https://mobileinterfaces.kuwo.cn/er.s?type=get_pc_qz_data&f=web&id=' + id + '&prod=pc', signal)
+  )
+  signal.throwIfAborted()
+  if (obj(data).result === 'error') return kwTagPlaylists(id, false, page, signal)
+  const rows = asRows(data)
+    .flatMap((g) => rowsOf(g.list))
+    .slice((page - 1) * 30, page * 30)
   return tiles('KW', 'playlist', rows, (t) => [t.id, t.name, t.uname, t.img])
 }

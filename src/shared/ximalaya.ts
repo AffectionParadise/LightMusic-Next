@@ -1,10 +1,7 @@
-import type { BrowseKind } from './catalogue'
-
 export interface XmOption {
   term: string
   label: string
   en?: string
-  kind?: BrowseKind
 }
 export interface XmGroup {
   label: string

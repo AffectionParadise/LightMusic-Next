@@ -24,7 +24,7 @@ type Props = {
   current: string
   busy: boolean
   play: (id: string) => void
-  open: (kind: BrowseKind, id: string, label: string) => void
+  open: (kind: BrowseKind, id: string, label: string, filter?: boolean) => void
 }
 function Station({ recording, record, data, term, en, songs, current, playing, play, busy }: Props) {
   const [day, setDay] = useState('1')
@@ -216,7 +216,7 @@ export function XmPanel(props: Props) {
           const selected = g.options.find((o) => o.term === g.selected)
           const choose = (value: string) => {
             const o = g.options.find((o) => o.term === value)
-            if (o && !busy) open(o.kind || (kind as BrowseKind), o.term, label(o))
+            if (o && value !== g.selected) open(kind as BrowseKind, o.term, label(o), true)
           }
           return (
             <FilterField
@@ -228,7 +228,6 @@ export function XmPanel(props: Props) {
                 <select
                   aria-label={title}
                   data-tip={selected && label(selected)}
-                  disabled={busy}
                   value={g.selected}
                   onChange={(e) => choose(e.target.value)}
                 >

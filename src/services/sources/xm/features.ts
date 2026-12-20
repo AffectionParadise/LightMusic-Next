@@ -97,16 +97,6 @@ async function home({ term, page, signal }: Context): Promise<Results> {
         list.map((t) => ({ term: 'group_' + t.groupId, label: clean(t.groupName) }))
       )
     )
-    // Channel links and category metadata use different internal IDs.
-    const links: XmOption[] = rowsOf(active.channels).flatMap((t) => {
-      const m = /^\/category\/a(\d+)(?:_b(\d+))?(?:_c(\d+))?\/?$/.exec(clean(t.channelLink))
-      const label = clean(t.channelName)
-      if (!m || !label) return []
-      return [
-        { term: m[1] + '_' + (m[3] || m[2] || '0') + '_' + label, label, kind: 'xmCategory' as const }
-      ]
-    })
-    if (links.length) groups.push(choices('子频道', 'Subchannels', '', links))
     return pageOf(
       await web(
         'metadata/v2/channel/albums?groupId=' +
@@ -137,53 +127,75 @@ async function home({ term, page, signal }: Context): Promise<Results> {
   )
   return { ...albums(soar ? active.soar : active.albumList), xm: { groups }, more: false }
 }
-async function categories(signal: AbortSignal) {
-  return uniqueRows((await web('category/v2/allCategory', signal)).categories, (t) => t.id)
-    .filter((t) => t.isDisplay !== false)
-    .map((t) => ({ term: clean(t.id), label: clean(t.title) }))
+// Reuse only completed, validated directories. In-flight requests are owned
+// by their view and can be aborted when the user changes category.
+const menus = new Map<string, { until: number; options: XmOption[] }>()
+async function menu(id: string, signal: AbortSignal, read: () => Promise<XmOption[]>) {
+  const hit = menus.get(id)
+  if (hit && hit.until > Date.now()) return hit.options
+  const options = await read()
+  signal.throwIfAborted()
+  if (options.length) {
+    if (menus.size >= 32) menus.delete(menus.keys().next().value!)
+    menus.set(id, { until: Date.now() + 300000, options })
+  }
+  return options
 }
-function values(data: unknown, depth = 0): Row[] {
-  if (depth > 6) return []
-  return rowsOf(data)
-    .flatMap((t) => [t, ...values(t.metadataValues, depth + 1)])
-    .slice(0, 500)
+function categories(signal: AbortSignal) {
+  return menu('all', signal, async () =>
+    uniqueRows((await web('category/v2/allCategory', signal)).categories, (t) => t.id)
+      .filter((t) => t.isDisplay !== false)
+      .map((t) => ({ term: clean(t.id), label: clean(t.title) }))
+  )
+}
+
+function topics(id: string, signal: AbortSignal) {
+  return menu(id, signal, async () => {
+    const tree = await web('category/v2/metadata/info?categoryId=' + id, signal)
+    // A single branch (男频) has over 1,700 nodes. Walk level by level so
+    // sibling roots (女频) win over duplicate labels in deeper branches.
+    let level = rowsOf(tree.metadata)
+    const labels = new Set<string>()
+    const ids = new Set<string>()
+    const options: XmOption[] = []
+    let budget = 32768
+    for (let depth = 0; depth < 7 && level.length && budget > 0; depth++) {
+      const next: Row[] = []
+      for (const parent of level) {
+        for (const item of rowsOf(parent.metadataValues)) {
+          if (--budget < 0) break
+          next.push(item)
+          const label = clean(item.displayName),
+            key = clean(item.id)
+          if (!label || !numeric.test(key) || labels.has(label) || ids.has(key)) continue
+          labels.add(label)
+          ids.add(key)
+          options.push({ term: id + '_' + key, label })
+        }
+        if (budget <= 0) break
+      }
+      level = next
+    }
+    return options
+  })
 }
 async function category({ term, page, signal }: Context) {
   const m = /^([1-9]\d{0,8})(?:_(\d{1,12})(?:_(.{1,50}))?)?$/.exec(term || '2')
   if (!m) throw Error('id')
   const [, id, child, title] = m
-  const [cats, tree] = await Promise.all([
+  const [cats, options] = await Promise.all([
     optional(signal, categories),
-    optional(signal, (s) => web('category/v2/metadata/info?categoryId=' + id, s))
+    child ? topics(id, signal) : optional(signal, (s) => topics(id, s))
   ])
   const groups = [choices('分类', 'Category', id, cats || [])]
-  const fields = rowsOf(tree?.metadata)
-  const all = fields.flatMap((t) => values(t.metadataValues))
-  const current = child
-    ? all.find((t) => String(t.id) === child && (!title || clean(t.displayName) === title)) ||
-      (title ? all.find((t) => clean(t.displayName) === title) : undefined)
-    : undefined
-  if (child && !current) {
-    // Stale channel links must not masquerade as a filtered category.
-    if (title) return siteSearch({ term: 'album_' + title, page, signal })
-    throw Error('schema category')
-  }
-  const options = new Map<string, XmOption>()
-  // The same label may appear in several levels. Keep the official top-level
-  // ID stable when a descendant repeats it.
-  const top = fields.flatMap((t) => rowsOf(t.metadataValues))
-  for (const t of [...top, ...all]) {
-    const label = clean(t.displayName)
-    if (label && !options.has(label) && numeric.test(clean(t.id)))
-      options.set(label, { term: id + '_' + t.id, label })
-  }
-  const name = clean(current?.displayName)
-  if (options.size)
+  // Legacy channel links used a different ID space. Only accept labels
+  // present in this category, never substitute an unrelated search.
+  const selected = child && options?.find((o) => (title ? o.label === title : o.term === term))
+  if (child && !selected) throw Error('schema category')
+  const name = selected ? selected.label : ''
+  if (options?.length)
     groups.push(
-      choices('细分', 'Topic', options.get(name)?.term || id, [
-        named(id, '全部', 'All'),
-        ...options.values()
-      ])
+      choices('细分', 'Topic', selected ? selected.term : id, [named(id, '全部', 'All'), ...options])
     )
   return pageOf(
     await web(

@@ -153,6 +153,7 @@ export function Discover(props: DiscoverProps) {
   })
   const switched = useRef(false)
   function changeSource(id: string) {
+    if (id === source) return
     switched.current = true
     if (props.memoryScope) saveView('source', 'online.' + props.memoryScope, id)
     if (props.s.prefs.rememberSources) props.send({ type: 'rememberSource', id: 'discover', name: id })
@@ -183,6 +184,17 @@ function artistSection(kind: string) {
 // Keep only the controls for this visit while replacing its rows. The Back
 // stack contains parent pages, so it must never supply sibling filters.
 function filterChoices(previous: Result | undefined, kind: string, term: string) {
+  if (previous?.source === 'XM' && previous.kind === kind && previous.xm?.groups) {
+    const groups = previous.xm.groups
+    const index = groups.findIndex((group) =>
+      group.selected !== term && group.options.some((option) => option.term === term)
+    )
+    // A parent change invalidates only its descendants. Keep the chosen
+    // control interactive while the request for its new list is in flight.
+    if (index >= 0) return {
+      xm: { groups: [...groups.slice(0, index), { ...groups[index], selected: term }] }
+    }
+  }
   if (previous?.source === 'KG') {
     const prior = previous.kg
     if (previous.kind === kind && (kind === 'kgBooksId' || kind === 'kgSheetsId'))
@@ -278,7 +290,7 @@ function Station({
     const selection = selected.map((index) => ({ index, id: ids[index] }))
     // A short provider batch may still be filling when we leave. Restoring
     // it should resume on a visible tail, not replay the interrupted fetch.
-    result = { ...result, selection, rangeStart: anchor.current, deferFill: !!sourceSectionOwner(result.kind) }
+    result = { ...result, selection, rangeStart: anchor.current, deferFill: !request && !saved && !history.current.length }
     const active = document.activeElement
     const row = active?.closest<HTMLElement>('[data-result-id]')
     const y = view.current?.scrollTop || 0
@@ -311,13 +323,12 @@ function Station({
       })
   }
   function choose(id: string) {
+    // Refresh has its own button. A repeat click must not reset a loaded
+    // cursor, cancel the in-flight filter, or replay the first page.
+    if (id === tab.current && !history.current.length) return
     resumeDetail.current = undefined
     if (memoryScope) saveView('tab', scope, id)
     onSection?.(id)
-    if (id === tab.current && !history.current.length && result?.kind === id) {
-      void load(id, result.term)
-      return
-    }
     remember()
     tab.current = id
     const page = tabs.current.get(id)
@@ -667,6 +678,9 @@ function Station({
     author?: CommentAuthor,
     originalOrder=result?.originalOrder??false
   ) {
+    if (!force && page === 1 && !msg && !request && !saved &&
+        kind === tab.current && result?.kind === kind && result.source === target && result.term === term &&
+        !history.current.length && push !== true) return
     if (push === true && kind.endsWith('Id') && currentEntity(result, target, kind.slice(0, -2), term)) return
     // Commit the user's last choice before starting I/O. An interrupted
     // request never gets a result render, and a detail ID is not a filter.
@@ -1361,7 +1375,7 @@ function Station({
             value={result?.term || ''}
             disabled={loading && !(memoryScope && !detail && result?.pendingView)}
             onChange={(term) => {
-              if (!loading || term !== result?.term) void load(section, term, 1, result?.name, false, station)
+              if (term !== result?.term) void load(section, term, 1, result?.name, false, station)
             }}
           />
         )}
@@ -1702,7 +1716,9 @@ function Station({
             recording={s.fmRecording} record={id=>send({type:'fmRecord',id})}
             data={result.xm} songs={result.songs} playing={s.playing} current={activeTrack(s)?.id || ''} busy={loading}
             play={id => send(activeTrack(s)?.id === id ? { type: 'toggle' } : { type: 'play', ids: [id] })}
-            open={(kind, id, label) => void load(kind, id, 1, label, kind !== result.kind, 'XM')}
+            open={(kind, id, label, filter) =>
+              void load(kind, id, 1, filter ? result.name : label, filter ? 'replace' : kind !== result.kind, 'XM')
+            }
           />
         )}
         {!artistView && kugouPanel}
