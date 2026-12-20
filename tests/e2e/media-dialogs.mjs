@@ -305,7 +305,8 @@ try {
   const metadata = panel.locator('.hub-entry p').first()
   assert.match(await metadata.textContent(), /00:18 · WAV/)
   const title = (await state()).podcasts.episodes[0].title
-  await button('下载到本地音乐 · ' + title).click()
+  await button('下载到本地音乐 · ' + title).press('Shift+F10')
+  await w.getByRole('menuitem', { name: '下载', exact: true }).click()
   const retryDownload = button('重试 · ' + title)
   for (let failure = 0; failure < 2; failure++) {
     await retryDownload.waitFor()
@@ -370,7 +371,8 @@ try {
     return JSON.parse(readFileSync(file, 'utf8')).records[0]
   }
   assert.equal((await exportRecord('before')).position, 16)
-  await button('采用进度并合并书签').click()
+  await button('采用进度并合并书签').click({ button: 'right' })
+  await w.getByRole('menuitem', { name: '采用进度并合并书签', exact: true }).click()
   await panel.getByText('没有待合并的差异').waitFor()
   const updated = await exportRecord('after')
   assert.equal(updated.position, 75)
@@ -410,7 +412,12 @@ try {
   await search.fill('absent')
   await search.press('Enter')
   await button('查看全部').click()
-  await panel.getByText('星河旅途', { exact: true }).waitFor()
+  await panel.getByText('星河旅途', { exact: true }).click({ button: 'right' })
+  assert.ok(await w.getByRole('menuitem', { name: '服务器不允许下载' }).isDisabled())
+  await w.keyboard.press('Escape')
+  await panel.getByText('风从海上来', { exact: true }).click({ button: 'right' })
+  assert.ok(await w.getByRole('menuitem', { name: '保存到本地' }).isEnabled())
+  await w.keyboard.press('Escape')
   await button('遥控设备').click()
   await button('播放或暂停').waitFor()
   await shot('remote')
@@ -418,7 +425,8 @@ try {
   assert.equal(await panel.getByText('其他账户').count(), 0)
   const commands = ['PreviousTrack', 'PlayPause', 'NextTrack', 'Stop']
   for (const name of ['上一首', '播放或暂停', '下一首', '停止']) {
-    await button(name).click()
+    await button(name).click({ button: 'right' })
+    await w.getByRole('menuitem', { name, exact: true }).click()
     await waitForState((s) => !s.home.busy)
   }
   assert.deepEqual(await app.evaluate(() => globalThis.remoteActions), commands)

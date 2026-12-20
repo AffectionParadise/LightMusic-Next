@@ -1,3 +1,5 @@
+import { Choice } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { tileCover } from '../../../../shared/picture'
@@ -188,6 +190,7 @@ function Floor({ term, item, ...props }: RowProps & { term: string }) {
 }
 
 const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, term }: RowProps) {
+  const menu = useItemMenu()
   const ncFloor = source === 'NC' && term && item.id && !!item.replyCount
   const author = commentAuthor(source, item)
   const name = item.author || (en ? 'Anonymous' : '匿名')
@@ -220,8 +223,33 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
       updateFloor({ ...floor, busy: false, failed: true })
     }
   }
+  function visit(row: Element) {
+    if (!author) return
+    const avatar = row.querySelector<HTMLElement>(':scope > button.comment-avatar:enabled')
+    const key = entityKey({ source: author.source, kind: 'user', id: author.id })
+    onAuthor(author, avatar ? coverPosition(avatar, key) : undefined)
+  }
+  const key = item.id || JSON.stringify([item.author, item.timestamp, item.text])
+  const replies = !!item.replies.length || !!item.floor || !!ncFloor
   return (
-    <article className="comment-row">
+    <article className="comment-row" {...((author || item.avatar || replies) && menu.bind(key))}>
+      {menu.render(key, name, (row) => (
+        <>
+          {author && <Choice icon="users" click={() => visit(row)}>{en ? 'View user' : '查看用户'}</Choice>}
+          {item.avatar && (
+            <Choice icon="coverView" disabled={!row.querySelector(':scope > button.comment-avatar:enabled')}
+              click={() => view({ src: item.avatar!, name })}>
+              {en ? 'View avatar' : '查看头像'}
+            </Choice>
+          )}
+          {replies && <Choice icon="comment" click={() => {
+            const thread = row.querySelector<HTMLDetailsElement>(':scope > .comment-content > .comment-thread')
+            if (thread) thread.open = !thread.open
+          }}>
+            {opened ? (en ? 'Hide replies' : '收起回复') : (en ? 'Show replies' : '展开回复')}
+          </Choice>}
+        </>
+      ))}
       <CommentAvatar key={item.avatar} src={item.avatar} name={name} en={en} view={view} />
       <div className="comment-content">
         <div className="comment-meta">
@@ -233,10 +261,7 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
               onMouseDown={selectLinkText}
               onClick={(e) => {
                 if (selectedTextIn(e)) return
-                const avatar = e.currentTarget.closest('.comment-row')
-                  ?.querySelector<HTMLElement>(':scope > button.comment-avatar:enabled')
-                const key = entityKey({ source: author.source, kind: 'user', id: author.id })
-                onAuthor(author, avatar ? coverPosition(avatar, key) : undefined)
+                visit(e.currentTarget.closest('.comment-row')!)
               }}
             >
               {name}
@@ -267,7 +292,7 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
           )}
         </div>
         <RichText text={item.text} runs={item.runs} en={en} />
-        {(!!item.replies.length || !!item.floor || ncFloor) && (
+        {replies && (
           <details className="comment-thread" onToggle={(e) => toggle(e.currentTarget.open)}>
             <summary>
               <MessageSquareText size={14} />

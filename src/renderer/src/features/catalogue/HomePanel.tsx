@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 import type { Shared } from '../../App'
 import { Icon, type IconName } from '../../ui/Controls'
+import { Choice } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { LazyTail } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
@@ -42,6 +44,7 @@ const remoteActions = {
 export function HomePanel({ s, en, open, send }: Shared) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const h = s.home
+  const menu = useItemMenu()
   const [tab, choose] = useState(() => Number(choice('tab', 'home.tab', ['0','1','2'], '0')))
   const host = viewId(h?.host || '')
   const currentDraft = () => ({ host, text: h?.query || (h?.host ? recall('search', 'home.' + host) : '') || '' })
@@ -60,6 +63,10 @@ export function HomePanel({ s, en, open, send }: Shared) {
     opts: Omit<HomeCommand, 'type' | 'action'> = {},
     status = cn('处理中…', 'Working…')
   ) => task.run({ type: 'home', action, ...opts }, status)
+  const save = (value: string) => {
+    task.clear()
+    send({ type: 'home', action: 'download', value })
+  }
   const refresh = () => act('sessions', {}, cn('正在查找设备…', 'Finding devices…'))
   const connect = cn('正在连接服务器…', 'Connecting…')
   const browse = (value: string) => act('browse', { value: value.trim() }, cn('正在搜索…', 'Searching…'))
@@ -279,7 +286,12 @@ export function HomePanel({ s, en, open, send }: Shared) {
               </MediaEmpty>
             )}
             {h.items.map((item) => (
-              <div className="hub-entry" key={item.id}>
+              <div className="hub-entry" key={item.id} {...menu.bind('audio:' + item.id)}>
+                {menu.render('audio:' + item.id, item.title, () => (
+                  <Choice icon="homeDownload" disabled={task.busy || !item.download} click={() => save(item.id)}>
+                    {item.download ? cn('保存到本地', 'Save locally') : cn('服务器不允许下载', 'Download unavailable')}
+                  </Choice>
+                ))}
                 <span className="hub-badge">
                   <Music2 />
                 </span>
@@ -303,10 +315,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                       ? cn('保存到本地音乐', 'Save to Local Music')
                       : cn('服务器不允许下载', 'Download unavailable')
                   }
-                  onClick={() => {
-                    task.clear()
-                    send({ type: 'home', action: 'download', value: item.id })
-                  }}
+                  onClick={() => save(item.id)}
                 >
                   {item.download ? <Icon name="homeDownload" /> : <LockKeyhole />}
                   {cn('保存到本地', 'Save locally')}
@@ -375,7 +384,13 @@ export function HomePanel({ s, en, open, send }: Shared) {
             </MediaEmpty>
           )}
           {h.sessions.map((device) => (
-            <div className="hub-device" key={device.id} role="group" aria-label={device.device}>
+            <div className="hub-device" key={device.id} role="group" aria-label={device.device}
+              {...menu.bind('device:' + device.id)}>
+              {menu.render('device:' + device.id, device.device, () => remoteKeys.map((key) => {
+                const [icon, zh, english] = remoteActions[key]
+                return <Choice key={key} icon={icon} disabled={task.busy}
+                  click={() => void act('remote', { value: device.id, key })}>{cn(zh, english)}</Choice>
+              }))}
               <div className="hub-bar">
                 <span className="hub-badge">
                   <MonitorSpeaker />
@@ -463,7 +478,13 @@ export function HomePanel({ s, en, open, send }: Shared) {
                 <MediaEmpty icon={CheckCheck} title={cn('没有待合并的差异', 'No pending changes')} />
               )}
               {h.preview.map((item) => (
-                <div className="hub-entry" key={item.key}>
+                <div className="hub-entry" key={item.key} {...menu.bind('progress:' + item.key)}>
+                  {menu.render('progress:' + item.key, item.title, () => (
+                    <button role="menuitem" disabled={task.busy} onClick={() => void act('merge', { value: item.key })}>
+                      <GitMerge />
+                      {cn('采用进度并合并书签', 'Apply and merge')}
+                    </button>
+                  ))}
                   <div className="hub-copy">
                     <b>{item.title}</b>
                     <p>

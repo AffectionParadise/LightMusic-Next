@@ -30,6 +30,7 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
   const [rows] = useState(currentRows)
   const tr = (a: string, b: string) => (en ? b : a)
   const menu = useItemMenu()
+  const presetsMenu = useItemMenu()
   const [saved, setSaved] = useState(load)
   const [draft, change] = useState<MusicRule>({
     ...defaultRule,
@@ -161,7 +162,10 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
               {presets.map((r, i) => {
                 const Symbol = picks[i]
                 return (
-                  <button key={r.name} type="button" onClick={() => apply(r)}>
+                  <button key={r.name} type="button" onClick={() => apply(r)} {...presetsMenu.bind(r.name)}>
+                    {presetsMenu.render(r.name, r.name, () => (
+                      <Choice icon="open" click={() => apply(r)}>{tr('打开', 'Open')}</Choice>
+                    ))}
                     <Symbol aria-hidden="true" size={16} />
                     {r.name}
                   </button>

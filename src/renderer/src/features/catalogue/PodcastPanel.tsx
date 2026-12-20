@@ -61,6 +61,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
   useRecord('detail', 'podcasts.selected', view?.selected ? viewId(view.selected) : '', !!view?.selected)
   const task = useMediaTask(en, view?.busy)
   const menu = useItemMenu()
+  const episodesMenu = useItemMenu()
   function openFeed(id: string, el: HTMLElement) {
     if (id !== view?.selected) covers.capture(el.querySelector<HTMLElement>('.hub-cover'))
     void load(id)
@@ -321,8 +322,22 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                     : retry
                       ? cn('重试', 'Retry')
                       : cn('下载', 'Download')
+                  const activate = () => {
+                    if (downloaded) send(current === local.id ? { type: 'toggle' } : { type: 'play', ids: [local.id] })
+                    else {
+                      task.clear()
+                      send({ type: 'podcast', action: 'get', id: item.id })
+                    }
+                  }
                   return (
-                    <div className="hub-entry" key={item.id}>
+                    <div className="hub-entry" key={item.id} {...episodesMenu.bind(item.id)}>
+                      {episodesMenu.render(item.id, item.title, () => (
+                        <button role="menuitem" disabled={!downloaded && task.busy} onClick={activate}>
+                          {downloaded ? <PlaybackToggleIcon playing={playing} /> :
+                            <Icon name={retry ? 'downloadAgain' : 'podcastDownload'} />}
+                          {downloaded ? play : label}
+                        </button>
+                      ))}
                       <div className="hub-copy">
                         <b data-tip={item.title}>{item.title}</b>
                         <p>
@@ -340,11 +355,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                         <button
                           className="hub-action"
                           data-tip={play + ' · ' + item.title}
-                          onClick={() =>
-                            send(
-                              current === local.id ? { type: 'toggle' } : { type: 'play', ids: [local.id] }
-                            )
-                          }
+                          onClick={activate}
                         >
                           <PlaybackToggleIcon playing={playing} />
                           {play}
@@ -354,10 +365,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                           className="hub-action"
                           disabled={task.busy}
                           {...iconHint((retry || downloading ? label : download) + ' · ' + item.title)}
-                          onClick={() => {
-                            task.clear()
-                            send({ type: 'podcast', action: 'get', id: item.id })
-                          }}
+                          onClick={activate}
                         >
                           {downloading ? <BusyIcon inline={false} /> : retry ? <Icon name="downloadAgain" /> : <Icon name="podcastDownload" />}
                           {label}

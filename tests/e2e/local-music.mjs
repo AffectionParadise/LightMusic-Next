@@ -465,6 +465,9 @@ try {
   assert.equal(await w.locator('.tag-editor #tag-range-rating').count(), 0)
   await w.locator('.tag-editor .end').getByRole('button', { name: '取消' }).click()
   await click('智能歌单')
+  await w.locator('.smart-presets button').first().press('Shift+F10')
+  await w.getByRole('menuitem', { name: '打开', exact: true }).waitFor()
+  await w.keyboard.press('Escape')
   await click('保存并打开')
   assert.ok(
     await w

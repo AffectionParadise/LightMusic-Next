@@ -1,5 +1,7 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
+import { Choice } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { askUser } from '../../ui/DecisionDialog'
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -48,6 +50,7 @@ export function LxSourceSettings({
   const [search, filter] = useState('')
   const [activate, selectAfter] = useState(true)
   const [details, inspect] = useState('')
+  const menu = useItemMenu()
 
   const names: Record<string, string> = {
     wy: cn('网易云', 'NetEase'),
@@ -78,6 +81,19 @@ export function LxSourceSettings({
     setUrl('')
     setError('')
     requestAnimationFrame(() => link.current?.focus({ preventScroll: true }))
+  }
+  async function remove(x: (typeof sources)[number]) {
+    const answer = await askUser({
+      kind: 'audio',
+      title: cn('移除 LX 音源？', 'Remove LX source?'),
+      description: x.enabled
+        ? cn('正在使用此音源。移除后将回到内置解析。', 'This is the active source. Removing it switches to built-in resolution.')
+        : cn('从音源库中移除此脚本，不影响其他音源。', 'Remove this script from the library. Other sources are kept.'),
+      items: [{ title: x.name, badge: x.version }],
+      danger: true,
+      confirm: cn('确认移除', 'Remove source')
+    })
+    if (answer === 'confirm') void run({ type: 'lxDelete', id: x.id })
   }
   async function run(command: LxCommand) {
     if (busy) return
@@ -289,7 +305,27 @@ export function LxSourceSettings({
           <div className="lx-list" aria-label={cn('已添加的 LX 音源', 'Saved LX sources')}>
             {!items.length && <p>{cn('没有匹配的音源', 'No matching sources')}</p>}
             {items.map((x) => (
-              <div className="lx-record" key={x.id} data-selected={x.selected}>
+              <div className="lx-record" key={x.id} data-selected={x.selected} {...menu.bind(x.id)}>
+                {menu.render(x.id, x.name, () => (
+                  <>
+                    <Choice icon="enableLx" disabled={!!busy || x.enabled} click={() => void run({ type: 'lxSelect', id: x.id })}>
+                      {x.enabled ? cn('使用中', 'Active') : cn('切换使用', 'Use')}
+                    </Choice>
+                    <Choice icon={details === x.id ? 'hideDetails' : 'open'} click={() => inspect(details === x.id ? '' : x.id)}>
+                      {details === x.id ? cn('收起详情', 'Hide details') : cn('查看详情', 'View details')}
+                    </Choice>
+                    <hr />
+                    <button role="menuitem" disabled={!!busy} onClick={() => void run({ type: 'lxVerify', id: x.id })}>
+                      <ShieldCheck size={15} />{cn('重新校验', 'Revalidate')}
+                    </button>
+                    <Choice icon="lxExport" disabled={!!busy} click={() => void run({ type: 'lxExport', id: x.id })}>
+                      {cn('导出脚本', 'Export JS')}
+                    </Choice>
+                    <Choice icon="lxRemove" danger disabled={!!busy} click={() => void remove(x)}>
+                      {cn('移除', 'Remove')}
+                    </Choice>
+                  </>
+                ))}
                 <div className="lx-entry">
                   <button
                     className="lx-choose"
@@ -350,19 +386,7 @@ export function LxSourceSettings({
                           <Icon name="lxExport" size={15} />
                           {cn('导出脚本', 'Export JS')}
                         </button>
-                        <button className="pill" disabled={!!busy} onClick={async () => {
-                          const answer = await askUser({
-                            kind: 'audio',
-                            title: cn('移除 LX 音源？', 'Remove LX source?'),
-                            description: x.enabled
-                              ? cn('正在使用此音源。移除后将回到内置解析。', 'This is the active source. Removing it switches to built-in resolution.')
-                              : cn('从音源库中移除此脚本，不影响其他音源。', 'Remove this script from the library. Other sources are kept.'),
-                            items: [{ title: x.name, badge: x.version }],
-                            danger: true,
-                            confirm: cn('确认移除', 'Remove source')
-                          })
-                          if (answer === 'confirm') void run({ type: 'lxDelete', id: x.id })
-                        }}>
+                        <button className="pill" disabled={!!busy} onClick={() => void remove(x)}>
                           <Icon name="lxRemove" size={15} />
                           {cn('移除', 'Remove')}
                         </button>

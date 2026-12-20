@@ -430,7 +430,10 @@ try {
   assert.equal(await panel.locator('.lx-entry').count(), 1)
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await checkDisclosure(panel.locator('.lx-record'), '.lx-entry [aria-expanded]', '.disclosure')
-  await panel.getByRole('button', { name: /管理 Mirror/ }).click()
+  await panel.locator('.lx-entry').click({ button: 'right' })
+  for (const name of ['重新校验', '导出脚本', '移除'])
+    await w.getByRole('menuitem', { name, exact: true }).waitFor()
+  await w.getByRole('menuitem', { name: '查看详情', exact: true }).click()
   await panel.locator('.lx-tiers').getByText('128K').waitFor()
   await panel.getByRole('button', { name: '重新校验' }).click()
   await panel

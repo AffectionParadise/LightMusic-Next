@@ -1,4 +1,6 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { Choice } from '../../ui/Popups'
+import { useItemMenu } from '../../ui/useItemMenu'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, FileAudio } from 'lucide-react'
@@ -9,7 +11,13 @@ import { SettingExplanation } from '../settings/SettingExplanation'
 
 export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) {
   const tr = (zh: string, english: string) => (en ? english : zh)
+  const menu = useItemMenu()
   const selected = s.prefs.viperImpulse
+  function toggle(id: string) {
+    ask('')
+    fail('')
+    set({ viperImpulse: id === selected ? '' : id })
+  }
   const status = useSyncExternalStore(subscribeImpulse, impulseStatus)
   const importer = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -117,15 +125,25 @@ export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) 
       />
       <div className="ir-list">
         {list.map(({ id, name, rate, channels, frames }) => (
-          <div className="ir-item" key={id}>
+          <div className="ir-item" key={id} {...menu.bind(id)}>
+            {menu.render(id, name, (row) => (
+              <>
+                <Choice icon={selected === id ? 'clearSample' : 'open'} disabled={busy} click={() => toggle(id)}>
+                  {selected === id ? tr('停用', 'Disable') : tr('使用', 'Use')}
+                </Choice>
+                <Choice icon="sampleDelete" danger disabled={busy} click={() => {
+                  // Keep the same second confirmation as the inline button.
+                  ask(id)
+                  row.querySelector<HTMLButtonElement>(':scope > button:last-child')?.focus({ preventScroll: true })
+                }}>
+                  {tr('删除副本', 'Remove copy')}
+                </Choice>
+              </>
+            ))}
             <button
               disabled={busy}
               aria-pressed={id === selected}
-              onClick={() => {
-                ask('')
-                fail('')
-                set({ viperImpulse: id === selected ? '' : id })
-              }}
+              onClick={() => toggle(id)}
             >
               {id === selected ? <Check size={16} aria-hidden /> : <FileAudio size={16} aria-hidden />}
               <span>
