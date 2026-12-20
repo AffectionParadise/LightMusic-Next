@@ -1,4 +1,4 @@
-import { Order, entries, type Entry, type QueuePlan, type QueueView } from './queue'
+import { Order, entries, queuePositions, type Entry, type QueuePlan, type QueueView } from './queue'
 import type { State } from '../shared/model'
 
 export const queueActions = [
@@ -117,8 +117,8 @@ export class QueueEdits {
     const upcoming = this.order.upcoming(s.queue, s.current, mode)
     const p = this.order.plan
     if (!this.changed && this.last === s.queue && this.plan === p && mode === this.mode) return
-    if (this.last !== s.queue) {
-      const keys = new Set(keysOf(s.queue))
+    if (this.failed.size && this.last !== s.queue) {
+      const keys = queuePositions(s.queue)
       this.failed = new Set([...this.failed].filter((k) => keys.has(k)))
     }
     this.last = s.queue
@@ -172,7 +172,9 @@ export class QueueEdits {
     this.changed = true
   }
   private recall(s: State, snap: QueueSnapshot, select: Select, force = false) {
-    const queue = snap.queue.filter((e) => Object.hasOwn(s.tracks, e.id))
+    const queue = snap.queue.every((e) => Object.hasOwn(s.tracks, e.id))
+      ? snap.queue
+      : snap.queue.filter((e) => Object.hasOwn(s.tracks, e.id))
     const live = s.current && queue.some((e) => e.key === s.current)
     const canResume = queue.some((e) => e.key === snap.current)
     s.queue = queue
@@ -240,7 +242,7 @@ export class QueueEdits {
       current = s.current
     const selected = new Set(keys)
     if (action !== 'addLast' && selected.size) {
-      const valid = new Set(keysOf(q))
+      const valid = queuePositions(q)
       if (keys.some((k) => !valid.has(k))) return stale
     }
     const p = order.plan

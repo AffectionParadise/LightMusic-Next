@@ -94,3 +94,22 @@ it('bootstraps audio and UI once and requests a new base after dropped updates',
   deliver(s)
   expect(await api.initial()).toBe(s)
 })
+
+it('restores the prior occurrence array without resending removed tracks and discards it on reset', () => {
+  const { s, edit, receiver, send, first } = init()
+  const run = (action: 'remove' | 'undo' | 'redo') => {
+    edit.edit(s, { type: 'queueEdit', action, keys: action === 'remove' ? ['k8', 'k9'] : [] }, () => {})
+    edit.sync(s)
+    return send()
+  }
+  const without = receiver.receive(run('remove'))!
+  const undo = run('undo')
+  expect(undo).toHaveProperty('restorePrevious', true)
+  expect(undo).toHaveProperty('inserted', undefined)
+  expect(receiver.receive(undo)?.queue).toBe(first.queue)
+  const redo = run('redo')
+  expect(receiver.receive(redo)?.queue).toBe(without.queue)
+  const reset = new QueueReceiver()
+  reset.receive(structuredClone(without))
+  expect(reset.receive(undo)).toBeUndefined()
+})

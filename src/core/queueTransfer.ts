@@ -1,5 +1,5 @@
 import type { State, Track } from '../shared/model'
-import type { Entry, QueueView } from './queue'
+import { queuePositions, type Entry, type QueueView } from './queue'
 
 // The library owns a mutable dictionary. Journal IDs only, never historical
 // track objects. A window that sleeps through a bulk import gets a new base.
@@ -39,6 +39,7 @@ type Delta = Omit<State, keyof Base> & {
   upcoming?: Uint32Array
   indices?: Uint32Array
   inserted?: Entry[]
+  restorePrevious?: boolean
 }
 export type QueueUpdate = State | Delta
 function sameLists(a: State['lists'], b: State['lists']) {
@@ -61,35 +62,38 @@ function sameLists(a: State['lists'], b: State['lists']) {
 // the ID array in place. Index by occurrence, not song ID, for repeated songs.
 export class QueueSender {
   private previous?: Base
-  private offsets?: Map<string, number>
+  private prior?: Entry[]
   private cursor = 0
   private origin = 0
   send(s: State): QueueUpdate {
     const previous = this.previous
     const { queue, queueView, tracks, lists, ...rest } = s
     if (!queueView || (queue.length < 512 && !lists.some((l) => l.ids.length >= 512))) {
-      this.previous = this.offsets = undefined
+      this.previous = this.prior = undefined
       return s
     }
     const log = journal(tracks)
     const end = log.first + log.ids.length
     const reset = () => {
       this.origin = this.cursor = end
-      this.offsets = undefined
+      this.prior = undefined
       this.previous = { queue, queueView, tracks, lists: snapshot(lists) }
       return s
     }
     if (!previous?.queueView || previous.tracks !== tracks || this.cursor < log.first) return reset()
     let indices: Uint32Array | undefined, inserted: Entry[] | undefined
-    if (queue !== previous.queue) {
-      this.offsets = undefined
-      const known = new Map<Entry, number>()
-      previous.queue.forEach((e, i) => known.set(e, i))
+    // Reuse one prior occurrence array on undo/redo. Never retain its catalog.
+    const restorePrevious = queue !== previous.queue && queue === this.prior
+    if (queue !== previous.queue && !restorePrevious) {
+      const known = queuePositions(previous.queue)
       inserted = []
       indices = new Uint32Array(queue.length)
       for (let i = 0; i < queue.length; i++) {
-        const index = known.get(queue[i])
-        indices[i] = index ?? previous.queue.length + inserted.push(queue[i]) - 1
+        const index = known.get(queue[i].key)
+        indices[i] =
+          index != null && previous.queue[index] === queue[i]
+            ? index
+            : previous.queue.length + inserted.push(queue[i]) - 1
         if (inserted.length > queue.length / 2) return reset()
       }
     }
@@ -99,7 +103,8 @@ export class QueueSender {
       catalogBase: this.cursor - this.origin,
       cursor: end - this.origin,
       indices,
-      inserted
+      inserted,
+      restorePrevious
     }
     if (this.cursor !== end) {
       const ids = new Set(log.ids.slice(this.cursor - log.first))
@@ -110,8 +115,7 @@ export class QueueSender {
       const { upcoming, ...fields } = queueView
       delta.queueView = fields
       if (upcoming !== previous.queueView.upcoming) {
-        const offsets = (this.offsets ??= new Map<string, number>())
-        if (!offsets.size) queue.forEach((e, i) => offsets.set(e.key, i))
+        const offsets = queuePositions(queue)
         const wire = new Uint32Array(upcoming.length)
         for (let i = 0; i < upcoming.length; i++) {
           const pos = offsets.get(upcoming[i])
@@ -122,6 +126,7 @@ export class QueueSender {
       }
     }
     this.cursor = end
+    if (queue !== previous.queue) this.prior = previous.queue
     this.previous = { queue, queueView, tracks, lists: delta.lists ? snapshot(lists) : previous.lists }
     return delta
   }
@@ -131,11 +136,13 @@ function snapshot(lists: State['lists']) {
 }
 
 export class QueueReceiver {
+  private prior?: Entry[]
   private previous?: Base
   private cursor = 0
   receive(update: QueueUpdate): State | undefined {
     if ('queue' in update) {
       const { queue, queueView, tracks, lists } = update
+      this.prior = undefined
       this.previous = { queue, queueView, tracks, lists }
       this.cursor = 0
       return update
@@ -146,6 +153,7 @@ export class QueueReceiver {
       cursor,
       indices,
       inserted,
+      restorePrevious,
       queueView,
       upcoming,
       changes,
@@ -155,6 +163,10 @@ export class QueueReceiver {
     const p = this.previous
     if (!p?.queueView || p.queueView.version !== queueBase || catalogBase !== this.cursor) return
     let queue = p.queue
+    if (restorePrevious) {
+      if (!this.prior || indices) return
+      queue = this.prior
+    }
     if (indices) {
       queue = new Array<Entry>(indices.length)
       for (let i = 0; i < indices.length; i++) {
@@ -181,6 +193,7 @@ export class QueueReceiver {
         else delete tracks[id]
       }
     }
+    if (queue !== p.queue) this.prior = p.queue
     this.cursor = cursor
     this.previous = {
       queue,

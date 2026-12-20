@@ -1,4 +1,16 @@
 export type Entry = { id: string; key: string }
+// Queue arrays and entries are immutable. Share one occurrence index between
+// validation, order calculation and all window senders until the edit expires.
+const positions = new WeakMap<Entry[], Map<string, number>>()
+export function queuePositions(queue: Entry[]) {
+  let result = positions.get(queue)
+  if (!result) {
+    result = new Map<string, number>()
+    for (let i = 0; i < queue.length; i++) result.set(queue[i].key, i)
+    positions.set(queue, result)
+  }
+  return result
+}
 export const entries = (ids: string[]): Entry[] => ids.map((id) => ({ id, key: crypto.randomUUID() }))
 // Java QueueSelection moves a single existing occurrence and immediately plays it.
 export function chooseQueue(
@@ -126,7 +138,7 @@ export class Order {
     const previous = input === this.p ? this.validated : undefined
     this.reset(at)
     if (input?.version !== 1 || input.at !== at) return
-    const valid = new Set(q.map((e) => e.key))
+    const valid = queuePositions(q)
     const clean = (v: unknown, unique = true): string[] => {
       if (!Array.isArray(v)) return []
       const list = v.filter((k) => typeof k === 'string' && valid.has(k))
@@ -231,16 +243,22 @@ export class Order {
     if (this.validated !== q) this.restore(this.p, q, cur)
     const p = this.p,
       keys = q.map((e) => e.key)
-    const i = keys.indexOf(cur)
+    const positions = queuePositions(q)
+    const i = positions.get(cur) ?? -1
     const pending = new Set(p.pins.concat(p.tail))
     const forward = [...new Set(p.forward.filter((k) => !pending.has(k) && k !== cur))]
     const blocked = new Set([...pending, ...forward, cur])
     const seen = new Set(p.seen)
-    const start = keys.indexOf(p.anchor)
-    const sequential = keys.slice(start + 1).filter((k) => !blocked.has(k) && !seen.has(k))
     this.held = undefined
     this.newRound = false
-    let normal = sequential
+    let normal: string[] = []
+    if (mode !== 104) {
+      const start = positions.get(p.anchor) ?? -1
+      for (let j = start + 1; j < keys.length; j++) {
+        const k = keys[j]
+        if (!blocked.has(k) && !seen.has(k)) normal.push(k)
+      }
+    }
     let deck = p.deck,
       draw = p.draw
     if (mode === 104 && this.roundMode) {
@@ -271,7 +289,9 @@ export class Order {
     }
     this.p = { ...p, deck, draw }
     const front = p.ahead ?? 0
-    this.remaining = p.pins.slice(0, front).concat(forward, p.pins.slice(front), normal, p.tail)
+    this.remaining = pending.size || forward.length
+      ? p.pins.slice(0, front).concat(forward, p.pins.slice(front), normal, p.tail)
+      : normal
     const fallback = mode === 104 ? (this.held ?? keys[0]) : keys[0]
     this.offered = this.remaining.length ? this.remaining : fallback ? [fallback] : []
     this.prior = p.back.at(-1) ?? keys[(i - 1 + keys.length) % keys.length]
