@@ -479,7 +479,18 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
       .setContentSize(740, 560)
   )
   await $('aside .nav').filter({ hasText: '搜索' }).click()
-  await checkRoundedField($('.lookup-field'), '11px')
+  const lookup = $('.lookup-field')
+  await checkRoundedField(lookup, '13px')
+  const surface = await lookup.evaluate(async (el) => {
+    const focused = getComputedStyle(el).backgroundColor
+    el.querySelector('input').blur()
+    await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+    const css = getComputedStyle(el)
+    return { focused, idle: css.backgroundColor, shadow: css.boxShadow }
+  })
+  assert.notEqual(surface.idle, surface.focused)
+  assert.match(surface.shadow, /1px inset/)
+  assert.match(surface.shadow, /6px 20px/)
   await $('.source-picker select').click()
   await $('select:open').waitFor()
   await shot('sources')
