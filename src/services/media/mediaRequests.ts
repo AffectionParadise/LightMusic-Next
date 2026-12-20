@@ -1,4 +1,5 @@
 import { body, field, json, obj, rowsOf } from './remote'
+import { qqKey, qqNumber, verifyTrack, RecordingMismatch } from '../catalogue/qqTracks'
 import { kgCatalogue } from '../catalogue/kgCatalogue'
 import type { MediaQuality } from '../../shared/quality'
 
@@ -66,18 +67,21 @@ export async function qqVideo(id: string, signal: AbortSignal) {
     'getMvUrl'
   )
 }
-export async function qqMediaId(mid: string, signal: AbortSignal) {
+export async function qqMediaId(mid: string, signal: AbortSignal, known?: unknown) {
   const data = await qqMedia(
     {
       comm: { ct: '19', cv: '1859', uin: '0' },
       req: {
         module: 'music.pf_song_detail_svr',
         method: 'get_song_detail_yqq',
-        param: { song_type: 0, song_mid: mid }
+        param: { song_type: 0, ...qqKey(mid) }
       }
     },
     signal
   )
+  const track = verifyTrack(obj(data.track_info), mid, known)
+  if (track.mid !== mid && !(qqNumber(track.id) && qqNumber(track.id) === qqNumber(known ?? mid)))
+    throw new RecordingMismatch()
   const id = String(field(data, 'track_info', 'file', 'media_mid') || '')
   return /^[a-zA-Z0-9]{1,64}$/.test(id) ? id : ''
 }

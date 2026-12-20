@@ -1,0 +1,33 @@
+.qq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px 16px;
+}
+.qq-actions .pill {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.qq-facts {
+  margin: 8px 0 24px;
+  max-width: 72ch;
+  line-height: 1.65;
+}
+.qq-facts > div {
+  display: grid;
+  grid-template-columns: minmax(70px, 24%) 1fr;
+  gap: 14px;
+  padding: 12px 4px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.qq-facts dt {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.qq-facts dd {
+  margin: 0;
+  min-width: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

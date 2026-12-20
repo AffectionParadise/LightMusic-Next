@@ -37,7 +37,7 @@ it('uses one six-second budget for all programme sources while retaining timely 
   deadline.abort()
   const data = await job
   expect(timeout.mock.calls.filter(([n]) => n === 6000)).toHaveLength(1)
-  expect(data.failed?.sort()).toEqual(['NC', 'XM'])
+  expect(data.failed?.sort()).toEqual(['NC', 'QQ', 'XM'])
   expect(data.categories).toEqual(['原创音乐'])
   expect(data.songs.map((t) => t.source)).toEqual(['ME'])
 })

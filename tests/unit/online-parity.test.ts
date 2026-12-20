@@ -267,6 +267,12 @@ it.each(Object.entries(hosts))('publishes a complete synthetic download via %s',
   vi.stubGlobal('fetch', async (input: string) => {
     const href = String(input)
     if (href === url) return file(movie)
+    if (site === 'QQ' && href.includes('get_song_detail_yqq')) {
+      const detail = JSON.parse(new URL(href).searchParams.get('data')!).req
+      expect(detail.param).toEqual({ song_id: 123 })
+      const track = { id: 123, mid: 'sampleMid', file: { media_mid: 'sampleFileMid' } }
+      return Response.json({ code: 0, req: { code: 0, data: { track_info: track } } })
+    }
     if (site === 'MG' && href.includes('resourceinfo'))
       return Response.json({ resource: [{ contentId: '123', vipType: 0, canDownload: 1 }] })
     if (site === 'BI' && href.endsWith('/nav'))

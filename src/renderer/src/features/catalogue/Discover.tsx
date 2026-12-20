@@ -5,6 +5,7 @@ import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { ResourceMenu } from '../../ui/ResourceTools'
 import { localizedCount } from '../../../../shared/playCount'
 import { PlayCount } from '../tracks/PlayCount'
+import { QqPanel } from './QqPanel'
 import { Gallery, AvatarViewer, type Avatar } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
@@ -305,7 +306,9 @@ function Station({
             ...new Set([
               ...recommendationTags(station, section),
               ...(currentFeed?.tags || []),
-              ...(result?.categories || []).filter(
+              ...(result?.source === 'QQ' && ['artistVideosId', 'qqVideosId'].includes(result.kind)
+                ? []
+                : result?.categories || []).filter(
                 (t) => section !== 'hotRadio' || !t.startsWith('分类 - ')
               ),
               ...(result?.term ? [result.term] : [])
@@ -378,6 +381,12 @@ function Station({
     if (key !== token.current) return
     if (r.failed?.length && !r.items.length && !r.songs.length && !r.photos?.length && !r.notes?.length)
       throw Error('unavailable')
+    const previousPeriod = current.songs[0]?.chart?.period
+    const period = r.songs[0]?.chart?.period
+    if (previousPeriod && period && previousPeriod !== period) {
+      await load(kind, term, 1, current.name, false, source, true)
+      return
+    }
     const items = appendPage(current.items, r.items, entityKey)
     // A playlist is an ordered sequence. Identical IDs on two consecutive
     // pages can represent two distinct positions in the same list.
@@ -575,6 +584,7 @@ function Station({
         !album && !ncGap &&
         kind !== 'saved' &&
         !(more && (kind.endsWith('Id') || (target === 'KG' && kind === 'mvTop'))) &&
+        !(target === 'QQ' && ['related', 'programSearch', 'qqLists'].includes(kind)) &&
         !profileTabs(target, kind, term).length
       ) {
         if (!data) error(
@@ -1397,6 +1407,19 @@ function Station({
             owner={(id, name) => void load('userId', id, 1, name, true, result.source)}
           />
         )}
+        {result?.source === 'QQ' && (!loading || result.items.length > 0 || result.songs.length > 0) && (
+          <QqPanel
+            kind={result.kind}
+            term={result.term}
+            items={result.items}
+            en={en}
+            more={result.more}
+            categories={result.categories}
+            notes={result.notes}
+            matches={matches}
+            open={(kind, id, label) => void load(kind, id, 1, label, true, 'QQ')}
+          />
+        )}
         {result?.source === 'KG' && (
           <KugouPanel
             key={result.kind + result.term}
@@ -1435,7 +1458,7 @@ function Station({
           </div>
         )}
         <div className={'tiles' + (feature ? ' featured-grid' : '')}>
-          {result?.notes?.filter(matches).map((tag) => (
+          {result?.kind !== 'qqCreditsId' && result?.kind !== 'qqMomentsId' && result?.notes?.filter(matches).map((tag) => (
             <button
               className="pill"
               key={tag}
@@ -1459,7 +1482,7 @@ function Station({
               (saved || source === 'ALL' || t.source !== source || !t.by || t.kind === 'user' || t.kind === 'artist') && sourceName(t.source),
               t.catalogueMatch && cn('目录匹配', 'Catalogue match'),
               t.suggestion && cn('搜索建议', 'Suggestion'),
-              t.trackCount != null && (t.kind === 'radio'
+              t.trackCount != null && (t.kind === 'radio' || result?.kind === 'qqShowSearch'
                 ? cn(number(t.trackCount) + ' 集', number(t.trackCount) + ' episodes')
                 : cn(number(t.trackCount) + ' 首', number(t.trackCount) + ' tracks')),
               t.albumCount != null && cn(number(t.albumCount) + ' 张专辑', number(t.albumCount) + ' albums'),
@@ -1468,7 +1491,9 @@ function Station({
               t.userStats?.fans != null &&
                 cn(number(t.userStats.fans) + ' 粉丝', number(t.userStats.fans) + ' followers'),
               t.userStats?.works != null &&
-                cn(number(t.userStats.works) + ' 作品', number(t.userStats.works) + ' works'),
+                (t.source === 'QQ'
+                  ? cn(number(t.userStats.works) + ' 个歌单', number(t.userStats.works) + ' playlists')
+                  : cn(number(t.userStats.works) + ' 作品', number(t.userStats.works) + ' works')),
               t.by
             ]
               .filter(Boolean)
@@ -1642,6 +1667,12 @@ function Station({
             <div
               key={t.id + i}
               data-result-id={t.id}
+              title={t.chart && [
+                t.chart.period,
+                cn('排名 ', 'Rank ') + t.chart.rank,
+                t.chart.value && t.chart.change === 1 && cn('上升 ', 'Up ') + t.chart.value,
+                t.chart.value && t.chart.change === 2 && cn('下降 ', 'Down ') + t.chart.value
+              ].filter(Boolean).join(' · ')}
               data-plays={!t.video && showPlays || undefined}
               data-extra={!t.video || undefined}
               aria-current={t.id === playingId || undefined}
@@ -1697,7 +1728,7 @@ function Station({
             >
               {!t.video ? (
                 <TrackCells
-                  s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={i}
+                  s={s} send={send} en={en} track={s.tracks[t.id] ?? t} index={t.chart ? t.chart.rank - 1 : i}
                   current={playingId === t.id} selected={selected.includes(i)} liked={favorites.has(t.id)}
                   play={() => play(i)} external={!playable(t.id)}
                   page={result}

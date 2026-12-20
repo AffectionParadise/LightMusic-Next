@@ -27,6 +27,7 @@ type NetEaseKind = Exclude<
   Kind,
   | SubPage
   | `kg${string}`
+  | `qq${string}`
   | 'songVideosId'
   | 'partsId'
   | 'allPlaylists'

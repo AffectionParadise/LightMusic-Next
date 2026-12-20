@@ -10,6 +10,7 @@ import {
   EmptyMediaLink,
   type Purpose
 } from '../../media/mediaPolicy'
+import { qqDetail, qqNumber } from '../../catalogue/qqTracks'
 import { type PlaybackRequest } from '../contract'
 import { type Local } from '../../../shared/model'
 import { obj, mediaRows, mediaItem } from '../../media/remote'
@@ -50,8 +51,16 @@ async function tencent(
     })
   }
   if (purpose === 'download') allowed(!song.remote?.suggestion)
+  if (qqNumber(id) && !song.remote?.mediaMid) {
+    const { track } = await qqDetail(id, signal, song.remote?.songId)
+    allowed(String(track.id) === id && typeof track.mid === 'string' && /^[a-z0-9]{1,64}$/i.test(track.mid))
+    id = track.mid
+    song = { ...song, remote: { ...song.remote, id, mediaMid: obj(track.file).media_mid } }
+  }
   const embedded = String(song.remote?.mediaMid || '')
-  const mid = /^[A-Za-z0-9]{1,64}$/.test(embedded) ? embedded : await qqMediaId(id, signal)
+  const mid = /^[A-Za-z0-9]{1,64}$/.test(embedded)
+    ? embedded
+    : await qqMediaId(id, signal, song.remote?.songId)
   // The provider default may be a low-rate AAC. Check intermediate tiers
   // only after a successful response with no address, never after a denial.
   const files = new Set([qqFile(mid, requested)])
@@ -71,6 +80,8 @@ async function tencent(
         !hasTrialMarker(item.trialInfo) &&
         (!item.songmid || item.songmid === id)
     )
+    // Device restrictions and explicit failures must not be treated as a missing rendition.
+    allowed(item.result === undefined || item.result === 0 || item.result === '0')
     if (!item.purl) continue
     checkLength(song, item.duration)
     allowed(!/(?:^|\/)L(?:400|500)/i.test(String(item.purl)))

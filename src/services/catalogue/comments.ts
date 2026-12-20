@@ -7,6 +7,7 @@ import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
 import { body, field, obj, rowsOf, clean, responseBytes, json } from '../media/remote'
 import { avatarPicture } from '../../shared/picture'
 import { get, qqRequest, type Results, type Row } from './catalogue'
+import { qqDetail } from './qqTracks'
 import { miguInfo } from '../media/mediaSources'
 import { richComment } from './richComment'
 
@@ -165,6 +166,66 @@ const numberId = (id: unknown) => {
   if (!/^\d{1,120}$/.test(String(id))) throw Error('id')
   return String(id)
 }
+// Use a separate cursor for a QQ session that started on the RPC fallback.
+// Never merge a page or a count from the H5 feed into that session.
+export async function qqCommentPage(
+  id: string,
+  page: number,
+  hot: boolean,
+  signal: AbortSignal,
+  cursor?: string
+) {
+  numberId(id)
+  const data = await qqRequest(
+    'music.globalComment.CommentRead',
+    hot ? 'GetHotCommentList' : 'GetNewCommentList',
+    {
+      BizType: 1,
+      BizId: id,
+      PageSize: 15,
+      PageNum: page - 1,
+      LastCommentSeqNo: cursor?.slice(3) || '',
+      PicEnable: 1,
+      ...(hot ? { HotType: 1, WithAirborne: 0 } : { HashTagID: '', SelfSeeEnable: 1, AudioEnable: 1 })
+    },
+    signal
+  )
+  if (Number(data.SubCode) || Number(data.NoCopyRight) || Number(data.IsBlacked)) throw Error('restricted')
+  const list = obj(data.CommentList)
+  if (!Array.isArray(list.Comments)) throw Error('schema')
+  const seen = new Set<string>()
+  const rows = rowsOf(list.Comments).slice(0, 30)
+  const threads = rows.flatMap((row) => {
+    const key = clean(row.CmId)
+    if (!key || seen.has(key) || Number(row.IsBlocked)) return []
+    seen.add(key)
+    return (
+      entry([row.Nick, row.Content, row.PraiseNum], {
+        commentId: key,
+        avatar: row.Avatar,
+        encrypt_uin: row.EncryptUin,
+        time: row.PubTime
+      }) || []
+    )
+  })
+  const seq = clean(rows.at(-1)?.SeqNo)
+  const more =
+    Number(list.HasMore) === 1 &&
+    threads.length > 0 &&
+    page < 500 &&
+    (!Number(data.MaxShowPageNum) || page < Number(data.MaxShowPageNum)) &&
+    /^\d{0,21}$/.test(seq) &&
+    (!seq || seq !== cursor?.slice(3))
+  return {
+    items: [],
+    songs: [],
+    threads,
+    notes: threads.map(note),
+    more,
+    cursor: more ? String(page + 1).padStart(3, '0') + seq : undefined,
+    total: totalCount(list.Total)
+  }
+}
 export async function comments(
   source: string,
   term: string,
@@ -224,7 +285,8 @@ export async function comments(
   const [, order, kind = 'song', id, hash, cursor] = match,
     hot = order === 'hot'
   if (
-    (cursor && (!['NC', 'MG', 'HF'].includes(source) || hot || page === 1)) ||
+    (cursor && !(source === 'QQ' && kind === 'song' && page > 1 && cursor.startsWith(String(page).padStart(3, '0'))) &&
+      (!['NC', 'MG', 'HF'].includes(source) || hot || page === 1)) ||
     (hash && source !== 'KG') ||
     !Object.hasOwn(commentKinds, source) ||
     !commentKinds[source].includes(kind) ||
@@ -484,31 +546,30 @@ export async function comments(
               )
             )
           : kind === 'song' && !/^\d+$/.test(id)
-            ? numberId(
-                field(
-                  await qqRequest(
-                    'music.pf_song_detail_svr',
-                    'get_song_detail_yqq',
-                    { song_mid: id },
-                    signal
-                  ),
-                  'track_info',
-                  'id'
-                )
-              )
+            ? numberId((await qqDetail(id, signal)).track.id)
             : id
-      const r = await query(
-        'https://c.y.qq.com/base/fcgi-bin/fcg_global_comment_h5.fcg?format=json&biztype=' +
-          type +
-          '&topid=' +
-          key +
-          '&loginUin=0&cmd=' +
-          (hot ? (type === 1 || type === 5 ? 6 : 9) : 8) +
-          '&pagenum=' +
-          (page - 1) +
-          '&pagesize=' +
-          size
-      )
+      if (cursor) return qqCommentPage(key, page, hot, signal, cursor)
+      let r: Row
+      try {
+        r = await query(
+          'https://c.y.qq.com/base/fcgi-bin/fcg_global_comment_h5.fcg?format=json&biztype=' +
+            type +
+            '&topid=' +
+            key +
+            '&loginUin=0&cmd=' +
+            (hot ? (type === 1 || type === 5 ? 6 : 9) : 8) +
+            '&pagenum=' +
+            (page - 1) +
+            '&pagesize=' +
+            size
+        )
+      } catch (error) {
+        signal.throwIfAborted()
+        if (page === 1 && kind === 'song' && error instanceof Error && /^HTTP 5\d\d$/.test(error.message))
+          return qqCommentPage(key, page, hot, signal)
+        throw error
+      }
+      if (Number(r.code) || Number(r.subcode)) throw Error('restricted')
       const data = obj(r.comment)
       // QQ can return multiple full pages with commenttotal=0. In that case
       // its paging flag is independent of the unavailable total.

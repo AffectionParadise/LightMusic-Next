@@ -54,10 +54,14 @@ it('keeps NetEase voice search, recommendations, playback, comments and navigati
   })
 })
 it('aggregates only searchable program services and keeps available results on partial failure', async () => {
-  expect(sourcesFor('programSearch').sort()).toEqual(['ME', 'NC', 'XM'])
+  expect(sourcesFor('programSearch').sort()).toEqual(['ME', 'NC', 'QQ', 'XM'])
   vi.stubGlobal('fetch', async (url: string) => {
     const u = new URL(url)
     if (u.hostname === 'music.163.com') throw Error('timeout')
+    if (u.hostname === 'u.y.qq.com')
+      return Response.json({ code: 0, req: { code: 0, data: { body: {
+        song: { list: [{mid:'showMID', title:'夜晚电台', interval:501}] }
+      } } } })
     if (u.searchParams.get('kw') === '夜晚')
       return Response.json({
         data: {
@@ -74,7 +78,7 @@ it('aggregates only searchable program services and keeps available results on p
   })
   const result = await discover('programSearch', '夜晚', 1, signal(), 'ALL')
   expect(result.failed).toEqual(['NC'])
-  expect(result.songs.map((t) => t.source).sort()).toEqual(['ME', 'XM'])
+  expect(result.songs.map((t) => t.source).sort()).toEqual(['ME', 'QQ', 'XM'])
   await expect(discover('programSearch', '夜晚', 1, signal(), 'KG')).rejects.toThrow('source')
 })
 it('pairs each Kugou singer and the album with their own IDs', () => {

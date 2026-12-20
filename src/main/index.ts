@@ -3530,6 +3530,8 @@ function connect() {
       items,
       album,
       songs: data.songs.map((song) => {
+        const position = data.chart?.[song.id]
+        if (position) return { ...publicInfo(song), chart: position }
         const hit = data.lyricHits?.[song.id]
         return hit ? { ...publicInfo(song), lyricHit: hit } : publicInfo(song)
       }),

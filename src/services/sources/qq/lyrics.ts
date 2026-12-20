@@ -1,21 +1,19 @@
 import { type Local } from '../../../shared/model'
-import { body, field } from '../../media/remote'
+import { qqDetail, qqNumber, RecordingMismatch } from '../../catalogue/qqTracks'
+import { body } from '../../media/remote'
 import { sourceLyrics } from '../../lyrics/sourceLyrics'
 import { qqRequest, type Row } from '../../catalogue/catalogue'
-import { qqDocuments } from '../../lyrics/lyricFormats'
+import { qqDocuments, qrcDocument } from '../../lyrics/lyricFormats'
 
 export async function lyrics(t: Local, signal: AbortSignal) {
-  const id = String(t.remote?.id)
+  const id = String(t.remote?.id || t.remote?.songId || '')
+  let expected = qqNumber(t.remote?.songId) ?? qqNumber(id)
   if (t.video || !/^[a-z0-9_-]{1,120}$/i.test(id)) return
   const timedSignal = AbortSignal.any([signal, AbortSignal.timeout(3300)])
   try {
-    const song = await qqRequest(
-      'music.pf_song_detail_svr',
-      'get_song_detail_yqq',
-      { song_mid: id },
-      timedSignal
-    )
-    const musicId = String(field(song, 'track_info', 'id'))
+    const { track } = await qqDetail(id, timedSignal, expected)
+    expected = qqNumber(track.id) ?? expected
+    const musicId = String(expected)
     if (/^\d+$/.test(musicId)) {
       const xml = await body(
         'https://c.y.qq.com/qqmusic/fcgi-bin/lyric_download.fcg?version=15&miniversion=82&lrctype=4&musicid=' +
@@ -26,21 +24,29 @@ export async function lyrics(t: Local, signal: AbortSignal) {
       const result = await sourceLyrics(main, undefined, translation, roman)
       if (/\[\d+:\d+/.test(result.lyric)) return result
     }
-  } catch {
+  } catch (error) {
     signal.throwIfAborted()
+    if (error instanceof RecordingMismatch) throw error
   }
   const data = await qqRequest(
     'music.musichallSong.PlayLyricInfo',
     'GetPlayLyricInfo',
-    { songMID: id, trans: 1, roma: 1 },
+    { ...(qqNumber(id) ? { songId: Number(id) } : { songMID: id }), trans: 1, roma: 1 },
     signal
   )
-  const text = (k: keyof Row) => {
+  if (
+    (expected && data.songID != null && qqNumber(data.songID) !== expected) ||
+    (data.songMID != null && !qqNumber(id) && data.songMID !== id)
+  )
+    throw new RecordingMismatch()
+  const text = async (k: keyof Row) => {
     const raw = data[k]
     if (typeof raw !== 'string' || raw.length > 4000000) return
+    if (Number(data.crypt) === 1 && /^[a-f0-9]+$/i.test(raw)) return qrcDocument(raw).catch(() => undefined)
     const s = Buffer.from(raw, 'base64').toString('utf8')
     if (/\[\d+:\d+/.test(s)) return s
   }
-  const lyric = text('lyric')
-  if (lyric) return sourceLyrics(lyric, undefined, text('trans'), text('roma'))
+  const [lyric, trans, roma] = await Promise.all([text('lyric'), text('trans'), text('roma')])
+  signal.throwIfAborted()
+  if (lyric) return sourceLyrics(lyric, undefined, trans, roma)
 }

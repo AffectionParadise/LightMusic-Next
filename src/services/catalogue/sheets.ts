@@ -1,13 +1,13 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomInt } from 'node:crypto'
 import { type Sheet, type SheetResult, supportsSheets } from '../../shared/sheets'
 import type { Local } from '../../shared/model'
 import { kgCatalogue } from './kgCatalogue'
-import { get } from './catalogue'
+import { get, qqRequest, asRows } from './catalogue'
 import { clean, obj, rowsOf } from '../media/remote'
 const pictures = new Map<string, string>()
 const seen = new WeakMap<Local, Set<string>>()
 export const sheetImage = (key: string) => pictures.get(key)
-function picture(raw: unknown) {
+function picture(raw: unknown, qq=false) {
   if (typeof raw !== 'string' || raw.length > 4096) return
   const url = URL.parse(raw.replace(/^http:/, 'https:'))
   if (
@@ -16,7 +16,7 @@ function picture(raw: unknown) {
     url.port ||
     url.username ||
     url.password ||
-    !url.hostname.endsWith('.music.126.net')
+    (qq ? !qqPage(raw) : !url.hostname.endsWith('.music.126.net'))
   )
     return
   const key = 'sheet-' + createHash('sha256').update(url.href).digest('hex')
@@ -26,8 +26,60 @@ function picture(raw: unknown) {
 }
 const count = (v: unknown) =>
   Number.isSafeInteger(Number(v)) && Number(v) > 0 && Number(v) < 10000 ? Number(v) : 0
+const qqPage = (url: unknown): url is string =>
+  typeof url === 'string' &&
+  /^https:\/\/y\.gtimg\.cn\/music\/photo_new\/T063M000[a-zA-Z0-9_-]{1,80}\.jpg$/.test(url)
+// The renderer gets a temporary decimal handle, never a URL or an arbitrary score ID.
+const qqPreviews = new WeakMap<Local, Map<string, { mid: string; pages: string[] }>>()
+async function qqSheets(t: Local, mid: string, key?: string): Promise<SheetResult> {
+  if (t.video || !/^[a-zA-Z0-9]{5,64}$/.test(mid)) throw Error('Unsupported song')
+  if (key !== undefined) {
+    const entry = qqPreviews.get(t)?.get(key)
+    if (!entry || entry.mid !== mid) throw Error('Unknown sheet')
+    return { rows: [], images: entry.pages.flatMap((url) => picture(url, true) || []) }
+  }
+  const d = await qqRequest(
+    'music.mir.SheetMusicSvr',
+    'GetMoreSheetMusic',
+    {
+      songMid: mid,
+      begin: 0,
+      end: 100,
+      scoreType: -1,
+      ttype: 0
+    },
+    AbortSignal.timeout(7500)
+  )
+  const handles = new Map<string, { mid: string; pages: string[] }>()
+  const rows: Sheet[] = []
+  const ids = new Set<string>()
+  for (const r of asRows(d.result).slice(0, 100)) {
+    const score = clean(r.scoreMID)
+    if (r.songMID !== mid || !/^[a-zA-Z0-9]{1,64}$/.test(score) || ids.has(score) || !clean(r.scoreName))
+      continue
+    ids.add(score)
+    const id = String(randomInt(1e12, 1e13))
+    const pages = Array.isArray(r.picURLs) ? r.picURLs.slice(0, 50).filter(qqPage) : []
+    handles.set(id, { mid, pages })
+    rows.push({
+      id,
+      name: clean(r.scoreName),
+      credit: clean(r.author),
+      pages: pages.length,
+      version: [r.strInsType, r.strScoreType, r.version].map(clean).filter(Boolean).join(' · '),
+      key: clean(r.tonality2),
+      difficulty: clean(r.difficulty),
+      chords: '',
+      bpm: 0
+    })
+  }
+  qqPreviews.set(t, handles)
+  return { rows, images: [] }
+}
+
 export async function sheets(t: Local, sheet?: string): Promise<SheetResult> {
   const id = String(t.remote?.id)
+  if(t.source==='QQ')return qqSheets(t,id,sheet)
   if (t.source === 'KG') {
     if (
       sheet !== undefined ||

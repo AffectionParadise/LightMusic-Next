@@ -32,6 +32,16 @@ export const browseKinds = [
   'kgRecentId',
   'kgVideosId',
   'kgBookSearch',
+  'qqVersionsId',
+  'qqSongsId',
+  'qqCreditsId',
+  'qqMomentsId',
+  'qqAlbumsId',
+  'qqVideosId',
+  'qqLists',
+  'qqRadar',
+  'qqFeed',
+  'qqShowSearch',
   'songVideosId',
   'lyricSearch',
   'programSearch',
@@ -65,7 +75,7 @@ const searchOrder: Partial<Record<BrowseKind, string[]>> = {
   album: ['NC', 'KG', 'QQ', 'KW', 'MG', 'QI', 'DB', 'DT', 'QS', 'LZ'],
   mv: ['NC', 'KG', 'QQ', 'KW', 'HK', 'BI', 'YY'],
   user: ['NC', 'QQ', 'XM', 'ME', 'FS', 'HK', 'DB', 'DT', 'BI'],
-  programSearch: ['NC', 'XM', 'ME'],
+  programSearch: ['NC', 'XM', 'ME', 'QQ'],
   radio: ['NC', 'XM', 'ME', 'DB']
 }
 export function sourcesFor(kind: string) {
@@ -148,7 +158,10 @@ export function pageable(source: string, kind: string): boolean {
           'mvTop',
           'rising'
         ],
-        QQ: ['hot', 'hotSongs', 'playlistId', 'rankId', 'albumId', 'rising', 'newAlbum'],
+        QQ: [
+          'hot', 'hotSongs', 'playlistId', 'rankId', 'albumId', 'rising', 'newAlbum',
+          'qqRadar', 'qqShowSearch', 'qqVideosId', 'qqAlbumsId'
+        ],
         KW: ['hotSongs', 'mvTop', 'recommended', 'hot', 'albumId', 'playlistId', 'rankId', 'new', 'rising'],
         HK: ['mvTop'],
         MG: ['latestPlaylists', 'new', 'newAlbum', 'albumId', 'radioId', 'hotSongs', 'rankId', 'playlistId', 'hot'],

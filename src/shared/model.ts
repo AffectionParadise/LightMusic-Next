@@ -33,7 +33,8 @@ export type Entity = {
 }
 // Search context only. Excerpts must never replace synced playback lyrics.
 export type LyricHit = { text: string; ranges: [number, number][] }
-export type CatalogueTrack = Track & { lyricHit?: LyricHit }
+export type ChartPosition = { rank: number; change?: number; value?: number; period: string }
+export type CatalogueTrack = Track & { lyricHit?: LyricHit; chart?: ChartPosition }
 export type Track = {
   filename?: string
   tagTitle?: string

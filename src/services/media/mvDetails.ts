@@ -26,18 +26,34 @@ export async function ncMvInfo(id: string, signal: AbortSignal) {
 }
 export async function qqMvInfo(id: string, signal: AbortSignal) {
   if (!/^[a-zA-Z0-9]{5,32}$/.test(id)) throw Error('id')
-  const videos = await qqRequest(
-    'video.VideoDataServer',
-    'get_video_info_batch',
-    {
-      vidlist: [id],
-      required: ['vid', 'type', 'cover_pic', 'duration', 'singers', 'name', 'playcnt', 'pubdate']
-    },
-    signal
-  )
+  const videos = await qqMvBatch([id], signal)
   const video = obj(videos[id])
   if (video.vid != null && video.vid !== id) throw Error('schema id')
   return video
+}
+
+export async function qqMvBatch(ids: string[], signal: AbortSignal) {
+  if (!ids.length || ids.length > 30 || !ids.every((id) => /^[a-zA-Z0-9]{5,32}$/.test(id)))
+    throw Error('id')
+  return qqRequest(
+    'video.VideoDataServer',
+    'get_video_info_batch',
+    {
+      vidlist: ids,
+      required: [
+        'vid',
+        'type',
+        'cover_pic',
+        'duration',
+        'singers',
+        'name',
+        'playcnt',
+        'pubdate',
+        'related_songs'
+      ]
+    },
+    signal
+  )
 }
 
 export function videoDate(raw: unknown) {

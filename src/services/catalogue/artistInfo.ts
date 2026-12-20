@@ -143,7 +143,8 @@ export async function artistInfo(source: string, id: string, signal: AbortSignal
         name: base.name,
         image: 'https://y.gtimg.cn/music/photo_new/T001R500x500M000' + id + '.jpg',
         text: ext.desc,
-        tags: labels(ext.foreign_name, ext.tag, ext.identity)
+        tags: labels(ext.foreign_name, ext.birthday, ext.area, ext.genre, ext.tag, ext.identity)
+          .filter((tag) => !/^[\d,\s]+$/.test(String(tag)))
       })
     }
     case 'KW': {

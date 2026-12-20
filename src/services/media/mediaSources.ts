@@ -17,7 +17,7 @@ export async function resolveMedia(
   checkCatalogue(song, purpose)
   const enhanced = typeof requested === 'string'
   const quality = enhanced ? 999000 : requested
-  const id = String(song.remote?.id)
+  const id = String(song.remote?.id || (song.source === 'QQ' && !song.video ? song.remote?.songId || '' : ''))
   allowed(/^[a-z0-9_-]{1,120}$/i.test(id))
 
   const resolve = sourceAdapter(song.source)?.media

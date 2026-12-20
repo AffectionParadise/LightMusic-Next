@@ -13,6 +13,22 @@ export const hints: NonNullable<SourceAdapter['hints']> = async (kind, term, sig
     )
     notes = rowsOf(r.vec_hotkey).map((t) => clean(t.title))
   } else {
+    const smart = await qqRequest(
+      'music.smartboxCgi.SmartBoxCgi',
+      'GetSmartBoxResult',
+      {
+        search_id: String(Date.now()),
+        query: term,
+        num_per_page: 0,
+        page_idx: 0
+      },
+      signal
+    ).catch(() => undefined)
+    signal.throwIfAborted()
+    const suggestions = rowsOf(smart?.items)
+      .map((t) => clean(t.hint))
+      .filter(Boolean)
+    if (suggestions.length) return suggestions
     const r = await get(
       'https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key=' +
         q +

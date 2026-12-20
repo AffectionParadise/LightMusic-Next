@@ -1,3 +1,4 @@
+import { verifyDiss } from './qqTracks'
 import { playlistInfo as kugouPlaylist } from './kgCollections'
 import { entityPlays } from '../../shared/playCount'
 import { qiDirectory } from './qiDirectory'
@@ -62,7 +63,7 @@ export async function playlistInfo(source: string, id: string, signal: AbortSign
         { disstid: Number(id), onlysong: 0, song_begin: 0, song_num: 1 },
         signal
       )
-      const t = obj(r.dirinfo),
+      const t = verifyDiss(r,id),
         owner = obj(t.creator)
       return make({
         id: t.id,

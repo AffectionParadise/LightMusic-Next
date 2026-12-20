@@ -1,3 +1,4 @@
+import { qqDetail } from '../catalogue/qqTracks'
 import { canRetry, budget } from '../integrations/neteaseRead'
 import { mvBinding } from './mvBinding'
 import { ncMvInfo, qqMvInfo } from './mvDetails'
@@ -8,15 +9,9 @@ import { clean, credits, obj, remoteTrack, rowsOf } from './remote'
 
 export async function qqSongDetail(id: string, signal: AbortSignal) {
   if (!validSongVideoId('QQ', id)) throw Error('id')
-  const detail = await qqRequest(
-    'music.pf_song_detail_svr',
-    'get_song_detail_yqq',
-    { song_mid: id },
-    signal
-  )
-  const track = obj(detail.track_info)
+  const { track } = await qqDetail(id, signal)
   const songid = Number(track.id)
-  if (!Number.isSafeInteger(songid) || songid <= 0 || (track.mid != null && track.mid !== id))
+  if (!Number.isSafeInteger(songid) || songid <= 0)
     throw Error('schema')
   return { songid, track }
 }

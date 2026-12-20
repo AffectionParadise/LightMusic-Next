@@ -71,6 +71,11 @@ it('joins excerpts to valid song IDs across four engines without writing them in
           status: 1,
           data: { lists: [{ MixSongID: 100, SongName: '酷狗', Lyric: '<em>晚风</em>轻轻吹  月光落下来' }] }
         })
+      case '/cgi-bin/musicu.fcg':
+        return Response.json({
+          code: 0,
+          req: { code: 0, data: { tracks: [{ id: 102, mid: 'mid2', title: 'QQ2', interval: 182 }] } }
+        })
       case '/cgi-bin/musics.fcg':
         return Response.json({
           req: {
@@ -114,7 +119,9 @@ it('joins excerpts to valid song IDs across four engines without writing them in
     'ALL'
   )
   expect(failed).toEqual([])
-  expect(request).toHaveBeenCalledTimes(5)
+  expect(request).toHaveBeenCalledTimes(6)
+  expect(songs.find((song) => song.title === 'QQ2')?.duration).toBe(182)
+  expect(songs.find((song) => song.title === 'QQ')?.duration).toBe(0)
   expect(songs.find((t) => t.title === '网易云')?.remote?.qualityType).toBe(1)
   expect(songs.find((t) => t.title === '空片段')?.remote?.qualityType).toBe(2)
   const lines = Object.fromEntries(songs.map((t) => [t.title, lyricHits?.[t.id]?.text]))

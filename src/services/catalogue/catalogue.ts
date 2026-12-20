@@ -16,6 +16,7 @@ export type Results = import('../../shared/comments').CommentPage & {
   songs: Local[]
   ncGap?: { positions: number[]; unlisted: number }
   lyricHits?: Record<string, LyricHit>
+  chart?: Record<string, import('../../shared/model').ChartPosition>
   categories?: string[]
   kg?: import('../../shared/kugou').KugouDetails
   photos?: import('../../shared/model').GalleryPhoto[]
@@ -145,7 +146,7 @@ export function qqSong(t: Row) {
   return metadata(
     remoteTrack(
       'QQ',
-      song.mid || song.songmid,
+      song.mid || song.songmid || song.id || song.songid,
       song.title || song.name || song.songname,
       song.singer,
       album.title || album.name || song.albumname,
@@ -158,6 +159,7 @@ export function qqSong(t: Row) {
       releaseId: album.mid || song.albummid,
       mvId: mvBinding('QQ', song),
       songId: song.id || song.songid,
+      ...(Number.isSafeInteger(song.type) && Number(song.type)>0 ? {songType:song.type} : {}),
       qualityType: catalogueQuality('QQ', song),
       mediaMid: obj(song.file).media_mid || song.strMediaMid
     }

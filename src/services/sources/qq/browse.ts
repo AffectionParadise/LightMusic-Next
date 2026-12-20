@@ -1,15 +1,18 @@
+import { extraPage } from './extras'
+import { qqVideoRow } from '../../catalogue/qqArtist'
+import { qqNumber, verifyDiss, enrich } from '../../catalogue/qqTracks'
 import type { AlbumFields } from '../../catalogue/collectionInfo'
 import { qqSearch } from '../../search/searchApi'
 import { recommendationParam } from '../../../shared/recommendations'
-import { clean, obj, field, remoteTrack, rowsOf } from '../../media/remote'
+import { clean, obj, field, rowsOf } from '../../media/remote'
 import {
   playlistPage,
+  resultCount,
   asRows,
   get,
   tiles,
   tracks,
   lyricTracks,
-  metadata,
   qqRequest,
   qqSong,
   qqCover,
@@ -19,6 +22,8 @@ import {
   type Results
 } from '../../catalogue/catalogue'
 export async function browse({ kind, term, page, signal }: Context): Promise<Results> {
+  if (kind.startsWith('qq') && kind !== 'qqShowSearch')
+    return extraPage({ source: 'QQ', kind, term, page, signal })
   const param = recommendationParam('QQ', kind, term)
   const [sex, genre, index, area] = param.split(' ').map(Number)
   const begin = (page - 1) * 30
@@ -70,17 +75,29 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       asRows((await req(rank, 'GetAll', {})).group).flatMap((g) => rowsOf(g.toplist)),
       (t) => [t.topId, t.title, t.updateTime, t.frontPicUrl || t.headPicUrl]
     )
-  if (kind === 'rankId' || kind === 'rising')
-    return tracks(
-      (
-        await req(rank, 'GetDetail', {
-          topid: kind === 'rising' ? 62 : Number(term),
-          offset: begin,
-          num: 30
-        })
-      ).songInfoList,
-      qqSong
-    )
+  if (kind === 'rankId' || kind === 'rising') {
+    const topid = kind === 'rising' ? 62 : qqNumber(term)
+    if (!topid) throw Error('id')
+    const d = await req(rank, 'GetDetail', { topid, offset: begin, num: 30 })
+    const info = obj(d.data)
+    if (info.topId != null && Number(info.topId) !== topid) throw Error('schema id')
+    const rows = asRows(d.songInfoList)
+    const result = playlistPage(tracks(rows, qqSong), page, info.totalNum, rows.length)
+    const chart = new Map(rowsOf(info.song).map((t) => [String(t.songId), t]))
+    result.chart = {}
+    for (const song of result.songs) {
+      const entry = chart.get(String(song.remote?.songId))
+      const rank = qqNumber(entry?.rank)
+      if (entry && rank)
+        result.chart[song.id] = {
+          rank,
+          period: clean(info.period),
+          change: resultCount(entry.rankType),
+          value: resultCount(entry.rankValue)
+        }
+    }
+    return result
+  }
   if (kind === 'recommended')
     return tiles(
       'QQ',
@@ -96,13 +113,27 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       song_begin: begin,
       song_num: 30
     })
+    const info = verifyDiss(r, term)
     const entries = asRows(r.songlist)
-    return playlistPage(
-      tracks(entries, qqSong),
-      page,
-      obj(r.dirinfo).songnum ?? r.total_song_num,
-      entries.length
+    const count = resultCount(r.total_song_num) ?? resultCount(info.songnum)
+    const advertised = resultCount(info.songnum)
+    const hasMore = r.hasmore == null ? undefined : !!Number(r.hasmore)
+    if (
+      Number(r.filter_song_num) > 0 ||
+      rowsOf(r.filtered_song).length ||
+      rowsOf(r.invalid_song).length ||
+      (advertised != null && count != null && advertised !== count) ||
+      (count != null && begin < count && entries.length !== Math.min(30, count - begin)) ||
+      (count != null && entries.length && begin + entries.length > count) ||
+      (hasMore != null && count != null && hasMore !== begin + entries.length < count) ||
+      (hasMore && entries.length !== 30)
     )
+      throw Error('schema incomplete playlist')
+    const result = tracks(entries, qqSong)
+    if (result.songs.length !== entries.length) throw Error('schema incomplete playlist')
+    await enrich(result.songs, signal)
+    const out = playlistPage(result, page, count, entries.length)
+    return hasMore == null ? out : { ...out, more: hasMore }
   }
   if (kind === 'new')
     return tracks(
@@ -151,27 +182,27 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
   }
   if (kind === 'albumId') {
     const r = await req('music.musichallAlbum.AlbumSongList', 'GetAlbumSongList', {
-      albumMid: term,
+      ...albumKey(term),
       begin,
       num: 30
     })
-    if (r.albumMid && clean(r.albumMid) !== term) throw Error('schema id')
     const rows = asRows(r.songList)
+    if (qqNumber(term)) {
+      const id = r.albumID ?? r.albumId
+      if (id != null && String(id) !== term) throw Error('schema id')
+      for (const row of rows) {
+        const album = obj(obj(row.songInfo || row).album)
+        if (
+          (id == null && album.id == null) ||
+          (album.id != null && String(album.id) !== term) ||
+          (album.mid && r.albumMid && album.mid !== r.albumMid)
+        )
+          throw Error('schema id')
+      }
+    } else if (r.albumMid && clean(r.albumMid) !== term) throw Error('schema id')
     return playlistPage(tracks(rows, qqSong), page, r.totalNum, rows.length)
   }
-  const mv = (t: Row) =>
-    metadata(
-      remoteTrack(
-        'QQ',
-        t.vid || t.v_id,
-        t.mvtitle || t.mv_name,
-        t.singers || t.singer_name || t.singername,
-        'MV',
-        t.duration,
-        true
-      ),
-      t.picurl || t.mv_pic_url
-    )
+  const mv = (t: Row) => qqVideoRow(t)
   if (kind === 'mvTop')
     return tracks(
       field(
@@ -184,10 +215,21 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       ),
       mv
     )
-  const types = { lyricSearch: 7, artist: 1, album: 2, playlist: 3, mv: 4, user: 8 }
+  const types = {
+    lyricSearch: 7,
+    artist: 1,
+    album: 2,
+    playlist: 3,
+    mv: 4,
+    user: 8,
+    qqShowSearch: 15,
+    programSearch: 18
+  }
   let res: unknown
+  let meta: Row = {}
   try {
     const response = await qqSearch(term, types[kind as keyof typeof types], page, signal)
+    meta = obj(field(response, 'req', 'data', 'meta'))
     res = field(response, 'req', 'data', 'body')
     if (!res && field(response, 'req', 'data', 'meta', 'sum') === 0)
       return { items: [], songs: [], more: false }
@@ -210,9 +252,17 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       t.pic
     ])
   }
+  const finish = (result: Results): Results => {
+    const total = resultCount(meta.sum)
+    if (total != null) result.total = total
+    if (Number(meta.nextpage) === -1 || total === 0) result.more = false
+    else if (Number(meta.nextpage) > page) result.more = true
+    return result
+  }
+  if (kind === 'programSearch') return finish(tracks(field(res, 'song', 'list'), qqSong))
   if (kind === 'lyricSearch') {
     const songs = field(res, 'song', 'list')
-    return lyricTracks(
+    const result = lyricTracks(
       Array.isArray(songs) && songs.length ? songs : field(res, 'lyric', 'list') || songs,
       term,
       (t) => [
@@ -225,46 +275,89 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       ],
       qqSong
     )
+    await enrich(result.songs, signal)
+    return finish(result)
   }
-  const list = field(res, kind === 'artist' ? 'singer' : kind === 'playlist' ? 'songlist' : kind, 'list')
+  const key =
+    kind === 'artist'
+      ? 'singer'
+      : kind === 'playlist'
+        ? 'songlist'
+        : kind === 'qqShowSearch'
+          ? 'album'
+          : kind
+  const list = field(res, key, 'list')
   if (kind === 'artist')
-    return tiles('QQ', 'artist', list, (t) => [
-      t.singerMID || t.singer_mid,
-      t.singerName || t.singer_name,
-      t.country,
-      qqCover(t.singerMID, true)
-    ])
-  if (kind === 'album')
-    return tiles('QQ', 'album', list, (t) => [
-      t.albumMID || t.album_mid,
-      t.albumName || t.album_name,
-      t.singerName || t.singer_list,
-      t.albumPic || qqCover(t.albumMID)
-    ])
+    return finish(
+      tiles('QQ', 'artist', list, (t) => [
+        t.singerMID || t.singer_mid,
+        t.singerName || t.singer_name,
+        t.country,
+        qqCover(t.singerMID || t.singer_mid, true),
+        {
+          trackCount: resultCount(t.songNum),
+          albumCount: resultCount(t.albumNum),
+          mvCount: resultCount(t.mvNum)
+        }
+      ])
+    )
+  if (key === 'album')
+    return finish(
+      tiles('QQ', 'album', list, (t) => [
+        t.albumMID || t.album_mid,
+        t.albumName || t.album_name,
+        t.singerName || t.singer_list,
+        t.albumPic || qqCover(t.albumMID || t.album_mid),
+        { trackCount: resultCount(t.song_count) }
+      ])
+    )
   if (kind === 'playlist')
-    return tiles('QQ', 'playlist', list, (t) => [
-      t.dissid || t.tid,
-      t.dissname || t.title,
-      obj(t.creator).name,
-      t.imgurl || t.cover
-    ])
+    return finish(
+      tiles('QQ', 'playlist', list, (t) => [
+        t.dissid || t.tid,
+        t.dissname || t.title,
+        obj(t.creator).name,
+        t.imgurl || t.cover,
+        { trackCount: resultCount(t.song_count) }
+      ])
+    )
   if (kind === 'user')
-    return tiles('QQ', 'user', list, (t) => [t.encrypt_uin, t.title, t.fans_title, t.pic])
-  return tracks(list, mv)
+    return finish(
+      tiles('QQ', 'user', list, (t) => [
+        t.encrypt_uin,
+        t.title,
+        t.fans_title,
+        t.pic,
+        { userStats: { fans: resultCount(t.fans_num), works: resultCount(t.diss_num) } }
+      ])
+    )
+  return finish(tracks(list, mv))
+}
+
+function albumKey(term: string) {
+  if (!/^\d+$/.test(term)) return { albumMid: term }
+  const albumId = qqNumber(term)
+  if (!albumId) throw Error('id')
+  return { albumId }
 }
 
 export async function albumFields(term: string, signal: AbortSignal): Promise<AlbumFields | undefined> {
   const data = await qqRequest(
     'music.musichallAlbum.AlbumInfoServer',
     'GetAlbumDetail',
-    { albumMid: term },
+    albumKey(term),
     signal
   )
   const t = obj(data.basicInfo)
-  if (t.albumMid !== term) return
+  if (
+    typeof t.albumMid !== 'string' ||
+    !/^[\w-]{1,80}$/.test(t.albumMid) ||
+    (qqNumber(term) ? String(t.albumID) !== term : t.albumMid !== term)
+  )
+    return
   const artist = rowsOf(obj(data.singer).singerList)
   return {
-    id: t.albumMid,
+    id: term,
     name: t.albumName,
     by: artist,
     owner: artist.length === 1 ? artist[0].mid : undefined,
@@ -273,6 +366,6 @@ export async function albumFields(term: string, signal: AbortSignal): Promise<Al
     company: obj(data.company).name,
     tags: [t.albumType, t.genre],
     text: t.desc,
-    image: 'https://y.gtimg.cn/music/photo_new/T002R500x500M000' + term + '.jpg'
+    image: 'https://y.gtimg.cn/music/photo_new/T002R500x500M000' + t.albumMid + '.jpg'
   }
 }

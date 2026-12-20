@@ -36,7 +36,7 @@ const profiles: Record<string, Record<string, string[]>> = {
     QI: ['artistId', 'artistAlbumsId'],
     KG: ['artistId', 'artistAlbumsId', 'artistVideosId'],
     KW: ['artistId', 'artistAlbumsId', 'artistVideosId'],
-    QQ: ['artistId', 'artistAlbumsId', 'artistVideosId'],
+    QQ: ['artistId', 'artistAlbumsId', 'artistVideosId', 'artistPhotosId'],
     MG: ['artistId', 'artistAlbumsId'],
     QS: ['artistId', 'artistAlbumsId']
   },
@@ -130,7 +130,7 @@ export const detailTitle = (id: string, source: string, en: boolean, term?: stri
     radioSubscribersId: ['订阅者', 'Subscribers'],
     artistFansId: source === 'ME' ? ['社团职员', 'Staff'] : ['粉丝', 'Fans'],
     artistPartnersId: source === 'ME' ? ['声优', 'Cast'] : ['合作影人', 'Co-stars'],
-    artistPhotosId: ['影人照片', 'Photos'],
+    artistPhotosId: source === 'QQ' ? ['歌手写真', 'Photos'] : ['影人照片', 'Photos'],
     userFollowsId: ['关注', 'Following'],
     userFansId: ['粉丝', 'Fans'],
     userCoversId: ['翻唱', 'Covers'],

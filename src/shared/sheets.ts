@@ -17,6 +17,7 @@ export const supportsSheets = (t?: Track) =>
   !!t &&
   !t.video &&
   (t.source === 'NC' ||
+    t.source === 'QQ' ||
     (t.source === 'KG' &&
       /^[1-9]\d{0,15}$/.test(t.resourceId || '') &&
       Number.isSafeInteger(Number(t.resourceId))))

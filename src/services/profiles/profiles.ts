@@ -1,4 +1,5 @@
 import { dtProfile } from './dtProfile'
+import { artistAlbums, artistVideos, artistPhotos } from '../catalogue/qqArtist'
 import { qqUser } from './qqUser'
 import { ncWeapi } from '../integrations/neteaseApi'
 import { kgCatalogue } from '../catalogue/kgCatalogue'
@@ -10,7 +11,6 @@ import {
   playlistPage,
   metadata,
   get,
-  qqRequest,
   type Results,
   type Row
 } from '../catalogue/catalogue'
@@ -64,35 +64,9 @@ export async function profile(
     ])
   }
   if (source === 'QQ') {
-    if (albums || kind === 'artistVideosId') {
-      const data = albums
-        ? await qqRequest(
-            'music.web_singer_info_svr',
-            'get_singer_album',
-            { singermid: id, order: 'time', begin: offset, num: size, exstatus: 1 },
-            signal
-          )
-        : await qqRequest(
-            'MvService.MvInfoProServer',
-            'GetSingerMvList',
-            { singermid: id, order: 1, start: offset, count: size },
-            signal
-          )
-      if (albums)
-        return tiles(source, 'album', data.list, (t) => [
-          t.album_mid,
-          t.album_name,
-          t.pub_time,
-          'https://y.gtimg.cn/music/photo_new/T002R300x300M000' + t.album_mid + '.jpg'
-        ])
-      return video(data.list, (t) => [
-        t.vid,
-        t.title,
-        t.singers || t.singer_name,
-        t.duration || t.interval,
-        t.picurl
-      ])
-    }
+    if (albums) return artistAlbums(id, page, signal)
+    if (kind === 'artistVideosId') return artistVideos(id, page, signal)
+    if (kind === 'artistPhotosId') return artistPhotos(id, signal)
     return qqUser(id, kind, page, signal)
   }
   if (source === 'KG') {

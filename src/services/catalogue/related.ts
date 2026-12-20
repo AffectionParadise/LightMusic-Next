@@ -5,7 +5,7 @@ import { kgCatalogue, kgClient } from './kgCatalogue'
 import { relatedKinds } from '../../shared/related'
 import { body, clean, json, obj, field, remoteTrack, responseBytes } from '../media/remote'
 import { forumRelated } from './forumCatalogue'
-import { qqSong, qqRequest, tiles, tracks, metadata, get, type Results } from './catalogue'
+import { qqSong, qqRequest, resultCount, tiles, tracks, metadata, get, type Results } from './catalogue'
 import { sound } from './stations'
 import { decodeSongs } from '../online'
 
@@ -17,19 +17,54 @@ export async function related(source: string, term: string, signal: AbortSignal)
   const req = (url: string) => get(url, signal)
   if (source === 'HF' || source === 'GG') return forumRelated(source, id, signal)
   if (source === 'QQ' && kind === 'song') {
-    const { songid } = await qqSongDetail(id, signal)
+    const { songid, track } = await qqSongDetail(id, signal)
+    const relation = async (method: string) => {
+      signal.throwIfAborted()
+      const r = await qqRequest(
+        'music.recommend.TrackRelationServer',
+        method,
+        method === 'GetSimilarSongs' ? { songid } : { songid, vecPlaylist: [] },
+        signal
+      )
+      if (Number(r.retcode) !== 0) throw Error('schema')
+      return r
+    }
     const [songs, lists] = await Promise.allSettled([
-      qqRequest('rcmusic.similarSongRadioServer', 'get_simsongs', { songid }, signal).then((r) =>
-        tracks(r.songInfoList, qqSong).songs.filter((t) => t.remote?.id !== id)
-      ),
+      qqRequest('rcmusic.similarSongRadioServer', 'get_simsongs', { songid }, signal).then(async (r) => {
+        if (Number(r.retcode)) throw Error('restricted')
+        const entries =
+          Array.isArray(r.songInfoList) && !r.songInfoList.length
+            ? tracks((await relation('GetSimilarSongs')).vecSong, (row) => qqSong(obj(row.track)))
+            : tracks(r.songInfoList, qqSong)
+        const unique = new Map(
+          entries.songs
+            .filter(
+              (t) =>
+                t.remote?.id !== id && t.remote?.id !== track.mid && Number(t.remote?.songId) !== songid
+            )
+            .map((t) => [t.id, t])
+        )
+        return [...unique.values()]
+      }),
       qqRequest(
         'music.mb_gedan_recommend_svr',
         'get_related_gedan',
         { sin: 0, last_id: 0, song_type: 1, song_id: songid },
         signal
-      ).then(
-        (r) => tiles('QQ', 'playlist', r.vec_gedan, (t) => [t.tid, t.dissname, t.creator, t.imgurl]).items
-      )
+      ).then(async (r) => {
+        if (Number(r.retcode)) throw Error('restricted')
+        if (Array.isArray(r.vec_gedan) && !r.vec_gedan.length) {
+          const data = await relation('GetRelatedPlaylist')
+          return tiles('QQ', 'playlist', data.vecPlaylist, (t) => [
+            t.tid,
+            t.title,
+            t.creator,
+            t.cover,
+            { trackCount: resultCount(t.songNum) }
+          ]).items
+        }
+        return tiles('QQ', 'playlist', r.vec_gedan, (t) => [t.tid, t.dissname, t.creator, t.imgurl]).items
+      })
     ])
     signal.throwIfAborted()
     if (songs.status === 'rejected' && lists.status === 'rejected') throw songs.reason
