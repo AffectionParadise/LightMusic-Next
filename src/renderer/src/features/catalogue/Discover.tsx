@@ -152,6 +152,23 @@ function artistSection(kind: string) {
       return kind
   }
 }
+// Keep only the controls for this visit while replacing its rows. The Back
+// stack contains parent pages, so it must never supply sibling filters.
+function filterChoices(previous: Result | undefined, kind: string, term: string) {
+  if (previous?.source === 'KG' && previous.kind === kind) {
+    const prior = previous.kg
+    if (kind === 'kgBooksId' || kind === 'kgSheetsId')
+      return { kg: { tags: prior?.tags, bookRanks: prior?.bookRanks } }
+    if (prior?.chartIssues?.some((option) => option.id === term))
+      return { kg: { chartIssues: prior.chartIssues, chartIssue: term } }
+  }
+  if (previous?.source === 'QQ' && artistSection(kind) === 'artistVideosId' &&
+      artistSection(previous.kind) === 'artistVideosId' &&
+      previous.term.replace(/_\d+$/, '') === term.replace(/_\d+$/, ''))
+    return { categories: previous.categories }
+  return {}
+}
+
 function BrowseNav({
   source,
   available,
@@ -529,14 +546,17 @@ function Station({
     term = '',
     page = 1,
     name = kinds[kind],
-    push: boolean | 'feature' = false,
+    push: boolean | 'feature' | 'replace' = false,
     target = source,
     force = false,
     programCategory = '',
     author?: CommentAuthor,
     originalOrder=result?.originalOrder??false
   ) {
-    if (push && kind.endsWith('Id') && currentEntity(result, target, kind.slice(0, -2), term)) return
+    if (push === true && kind.endsWith('Id') && currentEntity(result, target, kind.slice(0, -2), term)) return
+    const choices = push === 'replace' || (force && result?.kind === kind && result.term === term)
+      ? filterChoices(result, kind, term)
+      : {}
     const key = ++token.current
     if (force && isRecommendation(kind)) reloadTags((n) => n + 1)
     status('')
@@ -552,12 +572,15 @@ function Station({
         origin.featureReturn = !result || msg ? 'reload' : 'restore'
         history.current = [...history.current.slice(-23), origin]
         focusHeader('.result-back')
-      } else if (push && result && !(loading && result.pendingView)) {
+      } else if (push === true && result && !(loading && result.pendingView)) {
         history.current = [...history.current.slice(-23), position(result)]
       }
       filterBy('')
       // A second navigation can arrive before this placeholder receives any rows.
-      show({ items: [], songs: [], kind, term, name, page, source: target, y: 0, more: false, author, pendingView: true })
+      show({
+        ...choices, items: [], songs: [], kind, term, name, page, source: target, y: 0,
+        more: false, author, pendingView: true
+      })
       toggleFilter(false)
     }
     if (author?.local) {
@@ -644,7 +667,7 @@ function Station({
             more: false,
             failed,
             pending: missedPages(undefined, page, failed),
-            categories,
+            categories: choices.categories?.length ? choices.categories : categories,
             programCategory
           })
         return
@@ -658,14 +681,20 @@ function Station({
         songs,
         ncGap,
         album,
-        kg,
+        kg: choices.kg ? {
+          ...kg,
+          tags: kg?.tags?.length ? kg.tags : choices.kg.tags,
+          bookRanks: choices.kg.bookRanks?.length ? choices.kg.bookRanks : kg?.bookRanks,
+          chartIssues: kg?.chartIssues?.length ? kg.chartIssues : choices.kg.chartIssues,
+          chartIssue: kg?.chartIssue ?? choices.kg.chartIssue
+        } : kg,
         notes,
         failed,
         pending: missedPages(undefined, page, failed),
         more,
         total,
         photos,
-        categories,
+        categories: choices.categories?.length ? choices.categories : categories,
         programCategory,
         author,
         kind,
@@ -714,6 +743,21 @@ function Station({
     } finally {
       if (key === token.current) wait(false)
     }
+  }
+  function openKugou(kind: string, id: string, label: string) {
+    const parent = history.current.at(-1)
+    if (result?.kind === 'kgBookSearch' && kind === 'kgBooksId' && parent?.kind === kind)
+      return pop()
+    const sample = kind === 'kgSheetsId' && /^pick_\d+_[1-9]\d*$/.test(id)
+    if (!sample && kind === 'kgSheetsId' && parent?.kind === kind) {
+      // A collection's sample list is a detail. Leaving it via another
+      // section must also leave the collection's saved parent behind.
+      if (parent.term === id) return pop()
+      history.current.pop()
+    }
+    const child = sample || (kind === 'kgBookSearch' && result?.kind !== kind)
+    const name = result && artistSection(kind).startsWith('artist') ? result.name : label
+    void load(kind, id, 1, name, child ? true : 'replace', 'KG')
   }
   function focusHeader(selector: string) {
     requestAnimationFrame(() => {
@@ -1111,7 +1155,8 @@ function Station({
               key={kind}
               aria-pressed={profileKind === kind}
               className={profileKind === kind ? 'selected' : ''}
-              onClick={() => void load(kind, profileTerm, 1, result.name, false, result.source)}
+              onClick={() => void load(kind, profileTerm, 1, result.name,
+                ['KG', 'QQ'].includes(result.source) ? 'replace' : false, result.source)}
             >
               <ProfileIcon source={result.source} kind={kind} />
               {detailTitle(kind, result.source, en, profileTerm)}
@@ -1485,40 +1530,23 @@ function Station({
             items={result.items}
             en={en}
             more={result.more}
-            categories={result.categories?.length || profileKind !== 'artistVideosId'
-              ? result.categories
-              : history.current.findLast((entry) => entry.source === 'QQ' &&
-                  artistSection(entry.kind) === profileKind && entry.term.replace(/_\d+$/, '') === profileTerm &&
-                  entry.categories?.length)?.categories}
+            categories={result.categories}
             notes={result.notes}
             matches={matches}
-            open={(kind, id, label) =>
-              void load(kind, id, 1, artistSection(kind).startsWith('artist') ? result.name : label, true, 'QQ')
-            }
+            open={(kind, id, label) => {
+              const filter = artistSection(kind).startsWith('artist')
+              void load(kind, id, 1, filter ? result.name : label, filter ? 'replace' : true, 'QQ')
+            }}
           />
         )}
         {result?.source === 'KG' && (
           <KugouPanel
             key={result.kind === 'kgBookSearch' ? 'search:' + result.term : 'catalogue'}
-            previous={history.current.findLast((entry) =>
-              entry.source === 'KG' && entry.kind === result.kind && !!entry.kg
-            )}
             kind={result.kind}
             term={result.term}
             data={result.kg}
             en={en}
-            open={(kind, id, label) =>
-              void load(
-                kind,
-                id,
-                1,
-                artistSection(kind).startsWith('artist')
-                  ? result.name
-                  : label,
-                true,
-                'KG'
-              )
-            }
+            open={openKugou}
           />
         )}
         {result?.photos && (

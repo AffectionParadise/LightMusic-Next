@@ -448,6 +448,8 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   font-size: 13px;
 }
 .catalogue-scroll {
+  /* Fetching the next segment temporarily removes the rows below the track. */
+  scrollbar-gutter: stable;
   margin-inline: -6px;
   padding-top: 4px;
 }

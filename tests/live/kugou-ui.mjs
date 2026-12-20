@@ -26,9 +26,7 @@ try {
     if (kind === 'artistId') await nav('搜索')
     else {
       await w.locator('.result-back').first().click()
-      await button('最新歌曲').waitFor()
-      await w.locator('.result-back').first().click()
-      await w.locator('main').waitFor()
+      await w.getByLabel('搜索音源', { exact: true }).waitFor({ state: 'attached' })
     }
     step = kind + ' type'
     const tab = w.locator('button[data-kind="' + kind + '"]:visible')
@@ -242,15 +240,14 @@ try {
   assert.equal(await w.getByText('没有匹配的内容').count(), 0)
   await button('古典钢琴').click()
   await button('查看示例曲目').first().waitFor()
-  for (let i = 0; i < 4; i++) {
+  const backToCharts = async () => {
     await w.locator('.result-back').first().click()
     await ready()
+    await w.getByRole('button', { name: '音源特色' }).waitFor()
+    assert.ok(await cards.count())
   }
   console.log('PASS collections, courses and classical piano')
-  for (let i = 0; i < 3; i++) {
-    await w.locator('.result-back').first().click()
-    await ready()
-  }
+  await backToCharts()
   for (const [name, text] of [
     ['铃声榜', '铃声榜摘要'],
     ['畅销实体榜', '实体商品榜摘要']
@@ -270,10 +267,7 @@ try {
       await panel.getByLabel('榜单期号').waitFor()
       assert.equal(await panel.locator('li').count(), 20)
     }
-    await w.locator('.result-back').first().click()
-    await ready()
-    await w.locator('.result-back').first().click()
-    await ready()
+    await backToCharts()
   }
   for (const [name, size] of [
     ['腾讯音乐榜', 200],
@@ -298,10 +292,7 @@ try {
     await ready()
     await rows.first().waitFor()
     assert.equal(await issues.inputValue(), previous)
-    for (let i = 0; i < (size === 200 ? 3 : 2); i++) {
-      await w.locator('.result-back').first().click()
-      await ready()
-    }
+    await backToCharts()
     console.log('PASS chart and issue', name)
   }
   step = 'album sales'
@@ -313,10 +304,10 @@ try {
   await cards.first().locator('button').first().click()
   await rows.first().waitFor()
   console.log('PASS sales and excerpts')
-  for (let i = 0; i < 3; i++) {
-    await w.locator('.result-back').first().click()
-    await ready()
-  }
+  await w.locator('.result-back').first().click()
+  await ready()
+  assert.equal(await button('数字专辑总榜').getAttribute('aria-pressed'), 'true')
+  await backToCharts()
   step = 'book categories'
   await w.getByRole('button', { name: '音源特色' }).click()
   await w.getByRole('menuitem', { name: '免费听书' }).click()

@@ -1546,6 +1546,7 @@ export function Segments({
       aria-label={label}
       style={{ '--count': items.length, '--index': value } as CSSProperties}
       onKeyDown={(e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
         e.preventDefault()
         e.stopPropagation()

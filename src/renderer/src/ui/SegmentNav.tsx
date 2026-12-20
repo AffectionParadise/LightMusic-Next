@@ -7,6 +7,7 @@ type Props<K extends string> = {
   level?: 'primary' | 'secondary'
   options: readonly (readonly [K, string])[]
   value?: K
+  disabled?: readonly K[]
   icons?: ReactNode[]
   onReselect?: () => void
   onChange: (key: K, label: string) => void
@@ -19,6 +20,7 @@ export function SegmentNav<K extends string>({
   level = 'secondary',
   options,
   value,
+  disabled,
   icons,
   onChange,
   onReselect
@@ -48,6 +50,7 @@ export function SegmentNav<K extends string>({
         label={label}
         keys={options.map(([key]) => key)}
         items={options.map(([, name]) => name)}
+        disabled={disabled && options.map(([key]) => disabled.includes(key))}
         icons={icons}
         value={selected}
         change={(index) => {

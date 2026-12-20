@@ -8,12 +8,11 @@ type Props = {
   kind: string
   term: string
   data?: KugouDetails
-  previous?: { kind: string; kg?: KugouDetails }
   en: boolean
   open: (kind: string, term: string, title: string) => void
 }
 
-export function KugouPanel({ kind, term, data, previous, en, open }: Props) {
+export function KugouPanel({ kind, term, data, en, open }: Props) {
   const [query, setQuery] = useState(kind === 'kgBookSearch' ? term : '')
   const cn = (zh: string, english: string) => (en ? english : zh)
   const books = kind === 'kgBooksId' || kind === 'kgBookSearch'
@@ -23,10 +22,8 @@ export function KugouPanel({ kind, term, data, previous, en, open }: Props) {
   const albums = kind === 'artistAlbumsId' || kind === 'kgAlbumsId'
   const chart = kind === 'rankId' || kind === 'kgChartsId'
   if (!books && !artist && !albums && !videos && !scores && !chart && !data) return null
-  // Keep the picker options while a sibling loads, never the previous results.
-  const prior = previous?.kind === kind ? previous.kg : undefined
-  const tags = data?.tags ?? prior?.tags
-  const ranks = data?.bookRanks ?? prior?.bookRanks ?? []
+  const tags = data?.tags
+  const ranks = data?.bookRanks ?? []
   const shelf = term.startsWith('rank_') ? 'rank' : /^\d+$/.test(term) ? 'category' : term
   const chartKey = term.replace(/^(wave|physical_(?:week|month|year))_\d+$/, '$1')
   const changeChart = (key: string, label: string) =>
@@ -143,11 +140,12 @@ export function KugouPanel({ kind, term, data, previous, en, open }: Props) {
             level="primary"
             label={cn('听书栏目', 'Audiobook sections')}
             value={shelf}
+            disabled={ranks.length ? undefined : ['rank']}
             options={[
               ['category', cn('分类听书', 'Categories')],
               ['week', cn('本周新书', 'New this week')],
               ['daily', cn('每日书单', 'Daily picks')],
-              ...(ranks.length ? [['rank', cn('听书榜单', 'Book charts')] as const] : [])
+              ['rank', cn('听书榜单', 'Book charts')]
             ]}
             onChange={(id, label) => {
               const rank = id === 'rank' && ranks[0]
@@ -251,26 +249,6 @@ export function KugouPanel({ kind, term, data, previous, en, open }: Props) {
           }
         />
       )}
-      {!!data?.unavailable && (
-        <div role="status">
-          {en
-            ? data.unavailable + ' unavailable entries in the loaded pages'
-            : (kind === 'rankId' || data.special ? '已加载的榜单中有 ' : '已加载的歌单中有 ') +
-              data.unavailable +
-              ' 个位置暂不可用'}
-          {!!data.unavailablePositions?.length && (
-            <details>
-              <summary>
-                {cn(
-                  kind === 'rankId' || data.special ? '查看原榜位' : '查看原歌单序号',
-                  'Show original positions'
-                )}
-              </summary>
-              <p>{data.unavailablePositions.join(en ? ', ' : '、')}</p>
-            </details>
-          )}
-        </div>
-      )}
       {chart && ['67149', 'salesAll'].includes(chartKey) && (
         <SegmentNav
           label={cn('数字专辑销量', 'Digital album sales')}
@@ -292,25 +270,6 @@ export function KugouPanel({ kind, term, data, previous, en, open }: Props) {
           ]}
           onChange={changeChart}
         />
-      )}
-      {!!data?.chartIssues?.length && (
-        <select
-          value={data.chartIssue}
-          aria-label={cn('榜单期号', 'Chart issue')}
-          onChange={(e) => open('kgChartsId', e.target.value, e.target.selectedOptions[0].text)}
-        >
-          {data.chartIssues.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      )}
-      {data?.chartSize && (
-        <small>
-          {data.partial ? cn('仅首屏 · ', 'Preview · ') : ''}
-          {data.chartSize + cn(' 个榜位', ' positions')}
-        </small>
       )}
       {chart && (term === '44687' || term.startsWith('rings_')) && (
         <>
@@ -345,6 +304,45 @@ export function KugouPanel({ kind, term, data, previous, en, open }: Props) {
           ]}
           onChange={changeChart}
         />
+      )}
+      {!!data?.chartIssues?.length && (
+        <select
+          value={data.chartIssue}
+          aria-label={cn('榜单期号', 'Chart issue')}
+          onChange={(e) => open('kgChartsId', e.target.value, e.target.selectedOptions[0].text)}
+        >
+          {data.chartIssues.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {data?.chartSize && (
+        <small>
+          {data.partial ? cn('仅首屏 · ', 'Preview · ') : ''}
+          {data.chartSize + cn(' 个榜位', ' positions')}
+        </small>
+      )}
+      {!!data?.unavailable && (
+        <div role="status">
+          {en
+            ? data.unavailable + ' unavailable entries in the loaded pages'
+            : (kind === 'rankId' || data.special ? '已加载的榜单中有 ' : '已加载的歌单中有 ') +
+              data.unavailable +
+              ' 个位置暂不可用'}
+          {!!data.unavailablePositions?.length && (
+            <details>
+              <summary>
+                {cn(
+                  kind === 'rankId' || data.special ? '查看原榜位' : '查看原歌单序号',
+                  'Show original positions'
+                )}
+              </summary>
+              <p>{data.unavailablePositions.join(en ? ', ' : '、')}</p>
+            </details>
+          )}
+        </div>
       )}
       {data?.excerpt && (
         <div>

@@ -71,12 +71,13 @@ try {
       }
       if (kind === 'kgBooksId')
         result.kg = {
-          tags: [{ id: '906', name: '小说' }],
-          bookRanks: [
+          tags: term === '906' ? [{ id: '906', name: '小说' }, { id: '907', name: '故事' }] : [],
+          bookRanks: term === '906' ? [
             { id: 'rank_1', name: '热度榜' },
             { id: 'rank_2', name: '人气榜' }
-          ]
+          ] : []
         }
+      if (kind === 'qqVideosId') result.categories = []
       if (kind === 'artistVideosId') result.categories = ['0 全部', '22 现场', '23 官方', '22 重复']
       return result
     })
@@ -153,6 +154,10 @@ try {
   await check('曲谱分类', '精选谱单')
   await button(main, '精选谱单').click()
   await button(page, '查看示例曲目').waitFor()
+  await button(page, '查看示例曲目').click()
+  await ready()
+  await button(main, '钢琴教材').click()
+  await ready()
   await button(main, '按乐器找谱').click()
   await ready()
   await resize(720)
@@ -167,14 +172,58 @@ try {
   await w.evaluate(() => window.light.send({ type: 'settings', patch: { language: 'zh', reduce: false } }))
   await resize(960)
   const back = () => page.locator('.result-back').click()
-  for (let i = 0; i < 12 && !(await station.isVisible()); i++) await back()
-  await choose('免费听书')
+  const exitDetail = async () => {
+    const before = await app.evaluate(() => globalThis.requests.length)
+    await back()
+    assert.ok(await station.isVisible(), 'one Back must restore the source, not the previous filter')
+    assert.equal(await app.evaluate(() => globalThis.requests.length), before)
+  }
+  await exitDetail()
+  await app.evaluate(() => { globalThis.hold = '906' })
+  await button(page, '音源特色').click()
+  await w.getByRole('menuitem', { name: '免费听书' }).click()
+  await page.locator('.catalogue-scroll[aria-busy=true]').waitFor()
+  const shelf = control('听书栏目')
+  const marker = () => shelf.evaluate((el) => parseFloat(getComputedStyle(el, '::before').width))
+  const initialWidth = await marker()
+  assert.ok(await button(shelf, '听书榜单').isDisabled())
+  await app.evaluate(() => globalThis.resume())
+  await ready()
+  assert.ok(await button(shelf, '听书榜单').isEnabled())
+  assert.equal(await marker(), initialWidth)
   await check('听书栏目', '分类听书')
+  await page.getByLabel('免费听书分类').selectOption('907')
+  await ready()
+  assert.equal(await page.getByLabel('免费听书分类').inputValue(), '907')
+  await button(control('听书栏目'), '本周新书').click()
+  await ready()
+  await button(control('听书栏目'), '每日书单').click()
+  await ready()
+  assert.equal(await page.locator('.discoveryTitle strong').first().innerText(), '免费听书')
   await button(control('听书栏目'), '听书榜单').click()
   await button(control('听书榜单'), '人气榜').click()
   await ready()
   await check('听书榜单', '人气榜')
-  for (let i = 0; i < 3; i++) await back()
+  await page.locator('.tile').first().locator('button').first().click()
+  await ready()
+  await back()
+  await check('听书榜单', '人气榜')
+  const search = page.locator('.kg-extras').getByRole('searchbox')
+  await search.fill('故事')
+  await search.press('Enter')
+  await ready()
+  await button(page, '免费听书').click()
+  await check('听书榜单', '人气榜')
+  await exitDetail()
+  await choose('免费听书')
+  await app.evaluate(() => { globalThis.hold = 'week' })
+  await button(control('听书栏目'), '本周新书').click()
+  await page.locator('.catalogue-scroll[aria-busy=true]').waitFor()
+  await check('听书栏目', '本周新书')
+  await w.keyboard.press('Alt+ArrowLeft')
+  await app.evaluate(() => globalThis.resume())
+  await station.waitFor()
+  assert.ok(await button(page, '音源特色').evaluate((el) => el === document.activeElement))
   const openTile = (name) =>
     page.locator('.tile').filter({ hasText: name }).first().locator('button').first().click()
   for (const [tile, label, choice] of [
@@ -187,8 +236,7 @@ try {
     await button(control(label), choice).click()
     await ready()
     await check(label, choice)
-    await back()
-    await back()
+    await exitDetail()
   }
   for (const source of ['KG', 'QQ']) {
     await station.selectOption(source)
@@ -214,7 +262,7 @@ try {
     await button(control('视频分类'), '全部视频').click()
     await ready()
     assert.deepEqual(await last(), [source, 'artistVideosId', '123'])
-    for (let i = 0; i < 8 && !(await station.isVisible()); i++) await back()
+    await exitDetail()
   }
   assert.deepEqual(errors, [])
   console.log(

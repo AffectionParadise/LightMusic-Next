@@ -117,7 +117,7 @@ try {
   await w.locator('.qq-actions button[aria-pressed="false"]').first().click()
   await w.locator('.video-card').first().waitFor()
   console.log('Filtered MVs', await w.locator('.video-card').count())
-  await btn('Back').click()
+  assert.equal(await w.locator('.qq-actions [aria-pressed=true]').count(), 1)
   await tab('专辑')
   await btn('录音室专辑').waitFor()
   await w.evaluate(() =>
@@ -126,6 +126,8 @@ try {
   await btn('Studio albums').click()
   await w.locator('.tile').first().waitFor()
   console.log('Studio albums', await w.locator('.tile').count())
+  await btn('Back').click()
+  await w.locator('.profile-tabs').waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
 } finally {
   await app.close()
