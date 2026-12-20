@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 import { get, asRows, tiles, tracks, metadata, seconds, type Context, type Results } from './catalogue'
 import { field, body, json, obj, remoteTrack, clean } from '../media/remote'
 import { qiDirectory } from './qiDirectory'
+import { qiCards, qiPage } from './qiCards'
 import { combineTagged, localPage, pageRows } from './tagResults'
 import { fiveSingDirectory } from '../integrations/fiveSing'
 import { rankedRadio } from './radioGroups'
@@ -84,9 +85,8 @@ export async function otherTag(ctx: Context, key: string, p: string): Promise<Re
       },
       signal
     )
-    return tiles('QI', list ? 'playlist' : 'artist', field(data, 'data', 'result'), (t) =>
-      list ? [t.id, t.title, t.desc, t.pic] : [t.artistCode, t.name, t.country, t.pic]
-    )
+    const response = obj(data.data)
+    return qiPage(qiCards(list ? 'playlist' : 'artist', response.result), response, page)
   }
   if (key === 'CAT_PLAYLIST_MG') {
     const data = await get(

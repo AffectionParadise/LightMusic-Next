@@ -60,6 +60,11 @@ export function artistInput(input: string, source: string) {
       site = 'QQ'
       id = path.match(/^\/n\/ryqq\/singer\/([\w-]+)$/)?.[1]
       break
+    case 'music.baidu.com':
+      site = 'QI'
+      id = path.match(/^\/artist\/([1-9]\d{0,23})$/)?.[1]
+      break
+    case 'music.taihe.com':
     case 'music.91q.com':
       site = 'QI'
       id = path.match(/^\/artist\/([\w-]+)$/)?.[1]

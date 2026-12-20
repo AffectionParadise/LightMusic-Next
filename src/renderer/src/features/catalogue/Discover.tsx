@@ -6,6 +6,7 @@ import { ResourceMenu } from '../../ui/ResourceTools'
 import { localizedCount } from '../../../../shared/playCount'
 import { PlayCount } from '../tracks/PlayCount'
 import { QqPanel } from './QqPanel'
+import { QiPanel } from './QiPanel'
 import { Gallery, AvatarViewer, type Avatar } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
@@ -1405,6 +1406,14 @@ function Station({
             id={result.term}
             name={result.name || result.term}
             owner={(id, name, author) => void load('userId', id, 1, name, true, result.source, false, '', author)}
+          />
+        )}
+        {result?.source === 'QI' && !loading && (
+          <QiPanel
+            kind={result.kind}
+            term={result.term}
+            en={en}
+            open={(kind, id, label) => void load(kind, id, 1, label, true, 'QI')}
           />
         )}
         {result?.source === 'QQ' && (!loading || result.items.length > 0 || result.songs.length > 0) && (

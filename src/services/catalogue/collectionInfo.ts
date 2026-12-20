@@ -77,7 +77,7 @@ export interface AlbumFields extends CollectionFields {
   company?: unknown
   language?: unknown
 }
-function releaseDate(value: unknown) {
+export function releaseDate(value: unknown) {
   const raw = clean(value)
   if (/^\d{10}(?:\d{3})?$/.test(raw)) {
     const date = new Date(Number(raw) * (raw.length === 10 ? 1000 : 1))

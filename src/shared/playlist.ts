@@ -46,6 +46,8 @@ export function playlistLink(source: string, id: string): string | undefined {
       if (/^collection_[\w-]{1,69}$/.test(id))
         return 'https://activity.kugou.com/share/v-a00a45b0/index.html?specialid=0&global_specialid=' + id
       return /^\d+$/.test(id) ? 'https://www.kugou.com/yy/special/single/' + id + '.html' : undefined
+    case 'QI':
+      return 'https://music.91q.com/songlist/' + id
     case 'KW':
       return 'https://www.kuwo.cn/playlist_detail/' + id
     case 'BI':
@@ -109,7 +111,7 @@ export function playlistInput(text: string, source: string) {
       const types = route.searchParams.getAll('playlistType')
       if (ids.length === 1 && types.every(type => type === 'ordinary')) id = ids[0]
     }
-  } else if (host === 'music.91q.com') {
+  } else if (host === 'music.91q.com' || host === 'music.taihe.com') {
     site = 'QI'
     id = path.match(/^\/(?:songlist|tracklist)\/([\w-]+)$/)?.[1]
   }

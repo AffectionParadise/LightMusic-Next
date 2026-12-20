@@ -8,7 +8,7 @@ import { get, qqRequest, resultCount } from './catalogue'
 import { body, clean, obj, rowsOf } from '../media/remote'
 import { collectionInfo, type CollectionFields } from './collectionInfo'
 import { kgCatalogue } from './kgCatalogue'
-import { qiDirectory } from './qiDirectory'
+import { qiDirectory, qiId } from './qiDirectory'
 import { sodaCover } from './sodaCover'
 
 interface ArtistFields extends CollectionFields {
@@ -198,8 +198,9 @@ export async function artistInfo(source: string, id: string, signal: AbortSignal
       })
     }
     case 'QI': {
-      const t = obj((await qiDirectory('artist/info', { artistCode: id }, signal)).data)
-      return make({
+      const artistCode = await qiId('artist', id, signal)
+      const t = obj((await qiDirectory('artist/info', { artistCode }, signal)).data)
+      return details(source, artistCode, {
         id: t.artistCode,
         name: t.name,
         image: t.pic,

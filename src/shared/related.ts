@@ -3,6 +3,7 @@ export const relatedKinds: Record<string, string[]> = {
   NC: ['song', 'playlist', 'artist', 'video'],
   KG: ['artist', 'song', 'playlist'],
   QQ: ['artist', 'song', 'video'],
+  QI: ['video'],
   HF: ['song'],
   GG: ['song'],
   ME: ['song', 'radio'],

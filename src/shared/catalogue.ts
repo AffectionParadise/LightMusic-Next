@@ -46,6 +46,11 @@ export const browseKinds = [
   'qqLists',
   'qqRadar',
   'qqFeed',
+  'qiRadio',
+  'qiBanners',
+  'qiArtists',
+  'qiVideos',
+  'qiOverview',
   'qqShowSearch',
   'songVideosId',
   'lyricSearch',
@@ -146,7 +151,7 @@ export function pageable(source: string, kind: string): boolean {
   return (
     (
       {
-        QI: ['mvTop', 'newAlbum', 'hot', 'rankId', 'playlistId', 'albumId'],
+        QI: ['mvTop', 'newAlbum', 'hotSongs', 'hot', 'rankId', 'playlistId', 'albumId'],
         KG: [
           'kgBooksId',
           'kgPeriodId',

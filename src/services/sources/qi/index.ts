@@ -12,7 +12,8 @@ export default {
   lyrics,
   media,
   browse,
+  directBrowse: ['related'],
   page(t, id) {
-    return 'https://music.91q.com/' + (t.video ? 'video/' : 'song/') + id
+    return 'https://music.91q.com/' + (t.video ? 'mv/' : 'song/') + id
   }
 } satisfies SourceAdapter

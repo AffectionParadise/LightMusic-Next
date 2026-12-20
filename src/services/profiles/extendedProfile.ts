@@ -1,7 +1,8 @@
 import { validUserId } from '../../shared/user'
 import { dtProfile } from './dtProfile'
 import { ncEapi, ncWeapi } from '../integrations/neteaseApi'
-import { qiDirectory } from '../catalogue/qiDirectory'
+import { qiDirectory, qiId } from '../catalogue/qiDirectory'
+import { qiCards, qiPage } from '../catalogue/qiCards'
 import { forumAuthor } from '../catalogue/forumCatalogue'
 import { biliAuthor } from '../media/biliAudio'
 import { load } from 'cheerio'
@@ -133,21 +134,10 @@ async function subscribers(id: string, page: number, signal: AbortSignal): Promi
 async function credits(source: string, kind: string, id: string, page: number, signal: AbortSignal) {
   const start = (page - 1) * 30
   if (source === 'QI') {
-    const r = await qiDirectory(
-      'artist/album',
-      { artistCode: id, pageNo: String(page), pageSize: '30' },
-      signal
-    )
-    return paged(
-      tiles(source, 'album', field(r, 'data', 'result'), (t) => [
-        t.albumAssetCode,
-        t.title,
-        t.artist || t.releaseDate,
-        t.pic
-      ]),
-      field(r, 'data', 'total'),
-      page
-    )
+    const artistCode = await qiId('artist', id, signal)
+    const r = await qiDirectory('artist/album', { artistCode, pageNo: String(page), pageSize: '30' }, signal)
+    const data = obj(r.data)
+    return qiPage(qiCards('album', data.result), data, page)
   }
   if (!/^[1-9]\d{0,22}$/.test(id)) throw Error('id')
   if (source === 'ME') {

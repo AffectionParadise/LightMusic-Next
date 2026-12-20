@@ -62,6 +62,11 @@ export function albumInput(text: string, source: string) {
           ? route.searchParams.get('albumId') || ''
           : path.match(/^\/v3\/music\/album\/(\d+)$/)?.[1]
       break
+    case 'music.baidu.com':
+      site = 'QI'
+      id = path.match(/^\/album\/([1-9]\d{0,23})$/)?.[1]
+      break
+    case 'music.taihe.com':
     case 'music.91q.com':
       site = 'QI'
       id = path.match(/^\/album\/([\w-]+)$/)?.[1]
