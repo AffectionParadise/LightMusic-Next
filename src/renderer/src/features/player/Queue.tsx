@@ -186,6 +186,10 @@ function indexRows({ queue, tracks, prefs }: Props['s']) {
   const all: string[] = [], missing: string[] = []
   const byKey = new Map<string, { i: number; track: Track }>()
   const ids = new Set<string>()
+  // Prefix totals let sequential queues advance without a second pass over
+  // all metadata. Other orders and explicit selections use exact key lookup.
+  const seconds = new Float64Array(queue.length + 1)
+  const unknowns = new Uint32Array(queue.length + 1)
   let hasPlays = false
   for (const { key, id } of queue) {
     const track = tracks[id]
@@ -193,9 +197,26 @@ function indexRows({ queue, tracks, prefs }: Props['s']) {
     all.push(key)
     ids.add(id)
     if (track?.missing) missing.push(key)
+    const n = all.length
+    const duration = track?.duration
+    const valid = duration && duration > 0
+    seconds[n] = seconds[n - 1] + (valid ? duration : 0)
+    unknowns[n] = unknowns[n - 1] + (valid ? 0 : 1)
     if (track && !hasPlays && visiblePlays(track, prefs) != null) hasPlays = true
   }
-  return { all, byKey, dup: all.length - ids.size, missing, hasPlays, tracks, show: prefs.showSongPlays }
+  function totals(keys: string[]) {
+    const offset = all.length - keys.length
+    if (offset >= 0 && (keys === all || keys.every((key, i) => key === all[offset + i])))
+      return [seconds[all.length] - seconds[offset], unknowns[all.length] - unknowns[offset]]
+    let sum = 0, unknown = 0
+    for (const key of keys) {
+      const duration = byKey.get(key)?.track?.duration
+      if (duration && duration > 0) sum += duration
+      else unknown++
+    }
+    return [sum, unknown]
+  }
+  return { all, byKey, totals, dup: all.length - ids.size, missing, hasPlays, tracks, show: prefs.showSongPlays }
 }
 const rowIndexes = new WeakMap<Props['s']['queue'], ReturnType<typeof indexRows>>()
 function rowsFor(s: Props['s']) {
@@ -253,7 +274,7 @@ export function QueueBoard({
     drag = useRef<string[]>([])
   const anchor = useRef(initial?.anchor ?? ''),
     capture = useRef(false)
-  const { all, byKey, dup, missing, hasPlays } = rowsFor(s)
+  const { all, byKey, totals, dup, missing, hasPlays } = rowsFor(s)
   const pins = useMemo(() => new Set(view?.pins), [view?.pins])
   const tails = useMemo(() => new Set(view?.tail), [view?.tail])
   const bad = useMemo(() => new Set(missing.concat(view?.failed ?? [])), [missing, view?.failed])
@@ -358,16 +379,9 @@ export function QueueBoard({
   const indexBefore = useRef(0)
   const hit = matches.indexOf(cursor)
   const isSearching = !!needle
-  const [known, unknown] = useMemo(() => {
-    let sum = 0,
-      missing = 0
-    for (const k of selected.length ? selected : base) {
-      const t = byKey.get(k)?.track?.duration
-      if (t && t > 0) sum += t
-      else missing++
-    }
-    return [sum, missing]
-  }, [base, byKey, selected])
+  const [known, unknown] = useMemo(
+    () => totals(selected.length ? selected : base), [base, totals, selected]
+  )
   const randomOpen = mode === 104 && !prefs.shuffleRoundNoRepeat && !video
   const edit = (action: Action, keys?: string[], extra?: Partial<QueueCommand>) => {
     send({ type: 'queueEdit', action, version: view?.version, keys, ...extra })
