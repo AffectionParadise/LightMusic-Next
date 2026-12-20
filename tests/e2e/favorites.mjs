@@ -18,7 +18,8 @@ const base = realpathSync(tmpdir()),
   root = mkdtempSync(join(base, 'lm-favorites-')),
   profile = join(root, 'profile')
 const listen = process.argv.includes('--listen')
-const bulk = process.argv.includes('--bulk')
+const menus = process.argv.includes('--menus')
+const bulk = menus || process.argv.includes('--bulk')
 const baseline = process.argv.includes('--baseline')
 const scale = baseline || process.argv.includes('--scale')
 const appRoot = baseline
@@ -71,6 +72,11 @@ const groups = [
   { id: 'local', kind: 'local', title: '本地音乐', ids: ['a', 'b'] },
   { id: 'liked', kind: 'collection', title: '我的收藏', ids: ['v', 'a', 'b'] }
 ]
+if (menus) {
+  groups.push({ id: 'check', kind: 'local', title: '菜单校验', ids: ['a', 'b'] })
+  data.v2 = { ...track('v2', '星海'), video: true }
+  groups[1].ids.push('v2')
+}
 if (bulk) {
   for (let i = 1; i <= 98; i++) {
     const id = 'p' + i
@@ -115,7 +121,7 @@ writeFileSync(
       language: 'zh',
       followOS: false,
       autoCheckUpdates: false,
-      reduce: true,
+      reduce: !menus,
       rememberLibraryPage: true
     }
   })
@@ -293,7 +299,131 @@ try {
   let search = w.getByPlaceholder('搜索全部收藏')
   let song = w.locator('[data-track="落日列车"]')
   await song.waitFor()
-  if (listen) {
+  if (menus) {
+    const win = await app.browserWindow(w)
+    const rootMenu = w.locator('.popup-menu:not(.child-menu)')
+    async function inspect() {
+      await rootMenu.waitFor()
+      assert.equal(await rootMenu.count(), 1)
+      return rootMenu.evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((anim) => anim.finished))
+        const r = el.getBoundingClientRect()
+        if (r.left < 7 || r.top < 7 || r.right > innerWidth - 7 || r.bottom > innerHeight - 7)
+          throw Error(JSON.stringify({ rect: r, innerWidth, innerHeight }))
+        return Array.from(el.querySelectorAll('button'), (b) => [
+          b.textContent, b.querySelector('[data-icon]')?.dataset.icon, b.disabled, b.getAttribute('aria-haspopup')
+        ])
+      })
+    }
+    async function close() {
+      await w.keyboard.press('Escape')
+      await rootMenu.waitFor({ state: 'detached' })
+    }
+    async function compare(row) {
+      await row.click({ button: 'right' })
+      const expected = await inspect()
+      assert.ok(expected.length > 0)
+      await close()
+      await row.hover()
+      const more = row.locator('button.resource-more,button.search-row-more')
+      await more.click()
+      assert.deepEqual(await inspect(), expected)
+      await close()
+      assert.ok(await more.evaluate((b) => b === document.activeElement))
+      await more.press('Shift+F10')
+      assert.deepEqual(await inspect(), expected)
+      await close()
+    }
+    const second = w.locator('[data-track="晨光"]')
+    const third = w.locator('[data-track="早班车1"]')
+    const append = async (ids) => {
+      const first = (await read()).queue.length
+      await rootMenu.getByRole('menuitem', { name: '追加到队尾', exact: true }).click()
+      await w.waitForFunction(async (n) => (await window.light.initial()).queue.length > n, first)
+      assert.deepEqual((await read()).queue.slice(first).map((item) => item.id), ids)
+    }
+    for (const width of [1200, 860, 720]) {
+      await win.evaluate((window, width) => window.setSize(width, width > 900 ? 780 : 560), width)
+      await w.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))))
+      await compare(song)
+      await second.click({ modifiers: ['Control'] })
+      await w.locator('[data-track].selected').nth(1).waitFor()
+      await compare(second)
+      await song.locator('.search-row-more').press('ArrowDown')
+      await w.keyboard.press('Control+a')
+      await append(['a', 'b'])
+      await song.click({ button: 'right' })
+      await second.click({ modifiers: ['Control'] })
+      await song.click({ button: 'right' })
+      await third.evaluate((el) => el.dispatchEvent(new MouseEvent('contextmenu',
+        { bubbles: true, cancelable: true, clientX: innerWidth - 2, clientY: innerHeight - 2 })))
+      await inspect()
+      await append(['p1'])
+      await song.click({ button: 'right' })
+      await rootMenu.waitFor()
+      await song.evaluate((el) => {
+        let parent = el.parentElement
+        while (parent && parent.scrollHeight <= parent.clientHeight + 10) parent = parent.parentElement
+        if (!parent) throw Error('missing scroll container')
+        parent.scrollTop += 120
+      })
+      await rootMenu.waitFor({ state: 'detached' })
+      await w.locator('.menu-exit').first().waitFor({ state: 'detached' })
+      console.log('PASS menu equivalence, selection, rapid retarget, scroll and boundaries',
+        await w.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]))
+    }
+    await song.click({ button: 'right' })
+    await rootMenu.waitFor()
+    await win.evaluate((window) => window.setSize(960, 640))
+    await rootMenu.waitFor({ state: 'detached' })
+    await song.locator('.search-row-more').press('ArrowDown')
+    await rootMenu.waitFor()
+    await win.evaluate((window) => window.setSize(720, 560))
+    await w.waitForFunction(() => innerWidth < 780)
+    await inspect()
+    await close()
+    await win.dispose()
+    for (const kind of ['歌单', '专辑', '歌手', '榜单', '电台', '用户', 'MV']) {
+      await category(kind)
+      await compare(w.locator(kind === 'MV' ? '.video-card' : '.tile').first())
+      console.log('PASS menu equivalence', kind)
+    }
+    const posters = w.locator('.video-card')
+    const preserved = await posters.first().getAttribute('data-result-id')
+    const moved = await posters.last().getAttribute('data-result-id')
+    assert.notEqual(preserved, moved)
+    await posters.first().click({ button: 'right' })
+    await rootMenu.waitFor()
+    await send({ type: 'favoritePin', key: 't:' + moved, value: true })
+    await rootMenu.waitFor({ state: 'detached' })
+    assert.equal(await posters.first().getAttribute('data-result-id'), moved)
+    assert.deepEqual(await w.locator('.video-card.selected').evaluateAll((rows) =>
+      rows.map((row) => row.dataset.resultId)), [preserved])
+    console.log('PASS resizing open menus and pinning an MV without changing the selection')
+    await search.fill('落日')
+    await compare(w.locator('.fav-result').first())
+    const playlist = button('菜单校验', w.locator('aside'))
+    await playlist.click()
+    await button('歌单操作').click()
+    const listCommands = await inspect()
+    await close()
+    await w.locator('.heading h1').filter({ hasText: '菜单校验' }).click({ button: 'right' })
+    assert.deepEqual(await inspect(), listCommands)
+    await close()
+    await playlist.click({ button: 'right' })
+    await rootMenu.getByRole('menuitem', { name: '歌单操作', exact: true }).click()
+    const nested = w.locator('.popup-menu.child-menu')
+    await nested.waitFor()
+    assert.deepEqual(await nested.locator('button').evaluateAll((rows) =>
+      rows.map((b) => [b.textContent, b.querySelector('[data-icon]')?.dataset.icon, b.disabled, b.getAttribute('aria-haspopup')])),
+      listCommands)
+    await w.keyboard.press('ArrowLeft')
+    await close()
+    await compare(song)
+    await song.locator('.search-row-more').click()
+    await append(['a'])
+    console.log('PASS mixed favorites and custom playlist commands')
+  } else if (listen) {
     // Explicit, attended mode only. The tester controls their own screen reader.
     console.log('F11 ready')
     await w.waitForTimeout(4500)

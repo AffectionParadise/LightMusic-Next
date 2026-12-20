@@ -27,7 +27,7 @@ import { useMotion } from '../../lib/useMotion'
 import { useCoverFlight, useCoverFollow } from './useCoverFlight'
 import './coverBrowser.css'
 
-type CoverAction = { x: number; y: number; track: Track; entry?: string; play: () => void }
+type CoverAction = { x: number; y: number; origin?: HTMLElement; track: Track; entry?: string; play: () => void }
 function CoverMenu({
   menu,
   s,
@@ -240,6 +240,7 @@ const Wall = memo(function Wall({
     context({
       x,
       y,
+      origin: viewport.current ?? undefined,
       track: s.tracks[item.id],
       entry: collection ? undefined : item.key,
       play: () => choose(i)
@@ -374,7 +375,6 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
   const t = active(s)
   const [menu, context] = useState<CoverAction>()
   const hero = useCoverFlight(s.current, t?.id, useMotion(s.prefs).collections)
-  useLayoutEffect(() => context(undefined), [s.current])
   // The playback clock rerenders the lyric preview, not the cover grid.
   const dispatch = useRef(send)
   useLayoutEffect(() => {
@@ -406,6 +406,20 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
     return () => window.removeEventListener('keydown', find, true)
   }, [query])
   const list = s.lists.find((l) => l.id === id)
+  // Cover commands capture an occurrence index. A reorder must invalidate it, including duplicate tracks.
+  useLayoutEffect(() => {
+    context(undefined)
+  }, [s.current, list?.id, query])
+  const order = list?.ids ?? s.queue
+  const before = useRef(order)
+  useLayoutEffect(() => {
+    const previous = before.current
+    before.current = order
+    if (menu && previous !== order && (previous.length !== order.length ||
+        previous.some((entry, i) => typeof entry === 'string'
+          ? entry !== order[i]
+          : entry.key !== s.queue[i]?.key || entry.id !== s.queue[i]?.id))) context(undefined)
+  }, [order, menu, s.queue])
   const at = Math.max(0, currentLine(s.lines, time + s.prefs.offset))
   const line = s.lines[at]
   const second =
@@ -438,6 +452,7 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits }: Prop
               context({
                 x: e.clientX,
                 y: e.clientY,
+                origin: e.currentTarget,
                 track: t,
                 entry: s.current,
                 play: () => send({ type: 'toggle' })

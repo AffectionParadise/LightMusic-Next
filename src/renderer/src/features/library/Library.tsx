@@ -37,7 +37,7 @@ import { DownloadList, DownloadActions } from './DownloadList'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { useArtworkMotion } from '../../lib/entityMotion'
-import { Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
+import { type MenuAnchor, Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { ListPlayback } from './ListPlayback'
 import { TrackCells, TrackHeading, trackHeight, visiblePlays } from '../tracks/TrackRow'
@@ -108,6 +108,7 @@ export function Library({
   creditRequest?: Omit<CatalogueRequest, 'id'>
 }) {
   const sidebarMenu = useItemMenu()
+  const headingMenu = useItemMenu()
   const [start] = useState(() => launchPage(s))
   const [section,rememberSection]=useState(start?.section)
   const fixedStart = useRef(!s.prefs.rememberLibraryPage && !!s.prefs.fixedPage)
@@ -167,7 +168,7 @@ export function Library({
   const [results, rows] = useState<Track[]>([]),
     [message, hint] = useState(''),
     [pickedKeys, pickKeys] = useState<string[]>([]),
-    [menu, context] = useState<{ x: number; y: number; i: number } | null>(null)
+    [menu, context] = useState<{ i: number; anchor: MenuAnchor } | null>(null)
   const [initialFavorite] = useState(() => start.page === 'liked' || s.navigation
     ? start.page === 'liked' ? start.favorite : choice('tab', 'favorites.tab', favoritePages, s.navigation!.favorite)
     : favoritePages.find((id) => id === recall('tab', 'favorites.tab')))
@@ -236,6 +237,40 @@ export function Library({
       change(id)
     }
   }
+  function playlistActions() {
+    return (
+      <>
+        <Choice icon="saveOrder" disabled={scoped || !p.sort} click={() => editList('sort')}>
+          {cn('保存当前排序', 'Save current order')}
+        </Choice>
+        <Choice icon="reverse" disabled={scoped} click={() => editList('reverse')}>
+          {cn('倒序', 'Reverse')}
+        </Choice>
+        <hr />
+        <Choice icon="deduplicate" disabled={scoped} click={() => editList('dedupe')}>
+          {cn('移除重复项', 'Remove duplicates')}
+        </Choice>
+        <Choice
+          icon="reloadTags"
+          disabled={!tracks.some(({ t }) => !t.source)}
+          click={() => send({ type: 'refreshTracks', items: tracks.map(({ t }) => t.id) })}
+        >
+          {cn('重新读取标签', 'Reload tags')}
+        </Choice>
+        <Choice
+          icon="missingFile"
+          disabled={!hasMissing}
+          click={() => choose(tracks.flatMap(({ t }, i) => (t.missing ? [i] : [])))}
+        >
+          {cn('选中失效文件', 'Select missing files')}
+        </Choice>
+        <hr />
+        <Choice icon="playlistEmpty" danger disabled={scoped} click={() => editList('clear')}>
+          {cn('清空歌单', 'Clear playlist')}
+        </Choice>
+      </>
+    )
+  }
   function navigationMenu(id: string, name: string, playlist = false) {
     return sidebarMenu.render(id, name, () => {
       const group = s.lists.find((l) => l.id === id)
@@ -288,6 +323,11 @@ export function Library({
                 {cn('添加文件夹', 'Add folder')}
               </Choice>
             </>
+          )}
+          {id === page && canEditList && (
+            <Submenu icon="playlistActions" label={cn('歌单操作', 'Playlist actions')}>
+              {playlistActions()}
+            </Submenu>
           )}
           {playlist ? (
             <Choice icon="managePlaylist" click={() => open('rename:' + id)}>
@@ -467,6 +507,13 @@ export function Library({
   function choose(indices:number[]){
     pickKeys(indices.flatMap(i=>keys[i]?[keys[i]]:[]))
   }
+  function openTrackMenu(i: number, at: NonNullable<typeof menu>['anchor']) {
+    if (!picked.has(i)) {
+      anchor.current = i
+      choose([i])
+    }
+    context({ i, anchor: at })
+  }
   const beforeRows=useRef(keys)
   useLayoutEffect(()=>{
     const old=beforeRows.current
@@ -482,6 +529,9 @@ export function Library({
     () => tracks.some(({ t }) => visiblePlays(t, p) != null),
     [tracks, p.showSongPlays]
   )
+  // Sorting, missing-file selection and edits belong to the current filtered view only.
+  const canEditList = list && !fav.on && !music.browsing && !!(tracks.length || scoped) &&
+    (!local || (!music.rule && music.view === 'songs'))
   const hasMissing = useMemo(() => tracks.some(({ t }) => t.missing), [tracks])
   const {a,b,density,width}=music.layout
   const height=local&&density!=='auto'?(density==='roomy'?76:trackHeight(density==='tight')):trackHeight(p.compact)
@@ -1377,7 +1427,8 @@ export function Library({
         ) : (
           <>
             {!online && (
-              <div className="row heading">
+              <div className="row heading" {...(canEditList && headingMenu.bind(page))}>
+                {canEditList && headingMenu.render(page, cn('歌单操作', 'Playlist actions'), playlistActions, 'library-actions')}
                 {local?<div className="music-heading"><h1>{title}</h1><MusicSummary music={music} en={en}/></div>:<h1 data-tip={list ? title : undefined}>{title}</h1>}
                 {!local && <span className="count">
                   {page === 'liked'
@@ -1503,7 +1554,7 @@ export function Library({
                             </Btn>
                           )}
                           <div className="grow" />
-                          {list && (!local||(!music.rule&&music.view==='songs')) && (
+                          {canEditList && (
                             <>
                               <select
                                 aria-label={cn('歌曲排序', 'Sort tracks')}
@@ -1537,38 +1588,7 @@ export function Library({
                                 cls="list-more"
                                 align="end"
                                 menuClass="library-actions"
-                                content={
-                                  <>
-                                    <Choice icon="saveOrder" disabled={scoped || !p.sort} click={() => editList('sort')}>
-                                      {cn('保存当前排序', 'Save current order')}
-                                    </Choice>
-                                    <Choice icon="reverse" disabled={scoped} click={() => editList('reverse')}>
-                                      {cn('倒序', 'Reverse')}
-                                    </Choice>
-                                    <hr />
-                                    <Choice icon="deduplicate" disabled={scoped} click={() => editList('dedupe')}>
-                                      {cn('移除重复项', 'Remove duplicates')}
-                                    </Choice>
-                                    <Choice
-                                      icon="reloadTags"
-                                      disabled={!tracks.some(({ t }) => !t.source)}
-                                      click={() => send({ type: 'refreshTracks', items: tracks.map(({ t }) => t.id) })}
-                                    >
-                                      {cn('重新读取标签', 'Reload tags')}
-                                    </Choice>
-                                    <Choice
-                                      icon="missingFile"
-                                      disabled={!hasMissing}
-                                      click={() => choose(tracks.flatMap(({ t }, i) => (t.missing ? [i] : [])))}
-                                    >
-                                      {cn('选中失效文件', 'Select missing files')}
-                                    </Choice>
-                                    <hr />
-                                    <Choice icon="playlistEmpty" danger disabled={scoped} click={() => editList('clear')}>
-                                      {cn('清空歌单', 'Clear playlist')}
-                                    </Choice>
-                                  </>
-                                }
+                                content={playlistActions()}
                               >
                                 <Icon name="playlistActions" size={17} />
                                 <span>{cn('更多', 'More')}</span>
@@ -1684,7 +1704,7 @@ export function Library({
                   )
                 ) : (
                   <>
-                    <TrackHeading en={en} showPlays={showPlays} extra={online||local||fav.on} columns={local?{first:labelOf(a,en),second:labelOf(b,en)}:undefined}/>
+                    <TrackHeading en={en} showPlays={showPlays} extra columns={local?{first:labelOf(a,en),second:labelOf(b,en)}:undefined}/>
                     <div className="scroll" ref={scroll}>
                       <div style={{ height: v.getTotalSize(), position: 'relative' }}>
                         {v.getVirtualItems().map((item) => {
@@ -1699,7 +1719,7 @@ export function Library({
                                 (on ? 'current ' : '') +
                                 (picked.has(i) ? 'selected' : '')
                               }
-                              data-extra={online || local || fav.on || undefined}
+                              data-extra
                               data-plays={showPlays || undefined}
                               data-track={t.title}
                               data-favorite-key={fav.on?trackKey(t.id):undefined}
@@ -1774,8 +1794,7 @@ export function Library({
                                 if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
                                   e.preventDefault()
                                   const r = e.currentTarget.getBoundingClientRect()
-                                  if (!chosen.includes(i)) choose([i])
-                                  context({ x: r.left + 42, y: r.top + r.height / 2, i })
+                                  openTrackMenu(i, { x: r.left + 42, y: r.top + r.height / 2, origin: e.currentTarget })
                                 }
                               }}
                               onDoubleClick={(e) => {
@@ -1806,9 +1825,8 @@ export function Library({
                               }}
                               onContextMenu={(e) => {
                                 e.preventDefault()
-                                if (!chosen.includes(i)) choose([i])
                                 e.currentTarget.focus({ preventScroll: true })
-                                context({ x: e.clientX, y: e.clientY, i })
+                                openTrackMenu(i, { x: e.clientX, y: e.clientY, origin: e.currentTarget })
                               }}
                             >
                               <TrackCells
@@ -1824,10 +1842,8 @@ export function Library({
                                   setRetrying(false)
                                   context(null)
                                 } : undefined}
-                                more={online || local || fav.on ? (x, y) => {
-                                  if (!chosen.includes(i)) choose([i])
-                                  context({ x, y, i })
-                                } : undefined}
+                                more={(button) => openTrackMenu(i, button)}
+                                closeMore={menu?.i === i && menu.anchor instanceof HTMLElement ? () => context(null) : undefined}
                               />
                             </div>
                           )
@@ -1868,9 +1884,9 @@ export function Library({
       <Layer portal>
         {!!editing.length && <Tags tracks={editing} send={send} close={() => edit([])} en={en} />}
       </Layer>
-      {menu && tracks[menu.i] && (
+      {menu && tracks[menu.i] && picked.has(menu.i) && (
         <PopupMenu
-          anchor={menu}
+          anchor={menu.anchor}
           label={cn('歌曲操作', 'Track actions')}
           close={() => context(null)}
           cls="track-menu"

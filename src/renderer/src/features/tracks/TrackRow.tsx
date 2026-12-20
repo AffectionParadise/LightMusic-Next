@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { duration, type Prefs, type Track } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
+import { menuTrigger } from '../../ui/useItemMenu'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import { PlayingMark, TrackBadges } from './TrackBadges'
 import { LinkedMv } from './TrackShortcuts'
@@ -54,7 +55,8 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   external?: boolean
   page?: LinkProps['page']
   navigate?: LinkProps['navigate']
-  more?: (x: number, y: number) => void
+  more?: (button: HTMLButtonElement) => void
+  closeMore?: () => void
   remove?: () => void
   columns?: Columns
   queueTitle?: ReactNode
@@ -82,6 +84,7 @@ export function TrackCells({
   page,
   navigate,
   more,
+  closeMore,
   queueTitle,queueStatus,queueAction,
   remove,
   columns,
@@ -163,11 +166,7 @@ export function TrackCells({
             className={page ? 'search-row-more resource-more' : 'search-row-more'}
             aria-label={en ? 'More actions' : '更多操作'}
             data-tip={en ? 'More actions' : '更多操作'}
-            aria-haspopup="menu"
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect()
-              more(rect.right, rect.bottom)
-            }}
+            {...menuTrigger(!!closeMore, more, closeMore)}
           >
             <Icon name="more" size={17} />
           </button>

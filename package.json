@@ -28,7 +28,7 @@
     "test:streams": "npm run build && node tests/e2e/public-streams.mjs",
     "test:library": "npm run build && node tests/e2e/metadata.mjs && node tests/e2e/library-ui.mjs && node tests/e2e/local-library.mjs && node tests/e2e/local-music.mjs && node tests/e2e/entity-motion.mjs",
     "test:library-scale": "npm run build && node tests/e2e/local-music-scale.mjs",
-    "test:favorites": "npm run build && node tests/e2e/favorites.mjs && node tests/e2e/favorites.mjs --bulk && node tests/e2e/favorites.mjs --scale",
+    "test:favorites": "npm run build && node tests/e2e/favorites.mjs && node tests/e2e/favorites.mjs --bulk && node tests/e2e/favorites.mjs --menus && node tests/e2e/favorites.mjs --scale",
     "test:annual": "npm run build && node tests/e2e/annual.mjs",
     "test:e2e": "npm run build && node tests/e2e/app.mjs",
     "test:appearance": "npm run build && node tests/e2e/appearance.mjs",

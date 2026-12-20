@@ -27,7 +27,7 @@ import { PageTabs } from '../../ui/PageTabs'
 import { ActionSwitch } from '../../ui/Disclosure'
 import { FieldClear } from '../../ui/Inputs'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
-import { PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
+import { type MenuAnchor, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { askUser } from '../../ui/DecisionDialog'
 import { TrackCells, trackHeight } from '../tracks/TrackRow'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
@@ -197,9 +197,9 @@ export function QueueBoard({
   const [cursor, point] = useState(initial?.cursor ?? (tab === 'plan' && !video ? view?.upcoming[0] ?? current : current)),
     [chosen, select] = useState<string[]>(initial?.selected ?? [])
   const [menu, popup] = useState<{
-    x: number
-    y: number
+    anchor: MenuAnchor
     key?: string
+    batch?: boolean
     type: 'row' | 'edit' | 'mode' | 'saved'
   }>()
   const [naming, namePanel] = useState(false),
@@ -494,12 +494,13 @@ export function QueueBoard({
     })
   }
   function show(e: MouseEvent, type: NonNullable<typeof menu>['type']) {
-    const rect = e.currentTarget.getBoundingClientRect()
-    popup({ type, x: rect.right, y: rect.bottom })
+    if (e.currentTarget instanceof HTMLElement)
+      popup(menu?.anchor === e.currentTarget ? undefined : { type, anchor: e.currentTarget })
   }
-  function rowMenu(k: string, x: number, y: number) {
+  function rowMenu(k: string, at: MenuAnchor, batch = false) {
     if (!picked.has(k)) pick(k)
-    popup({ type: 'row', key: k, x, y })
+    else if (!batch) point(k)
+    popup({ type: 'row', key: k, anchor: at, batch })
   }
   const menuTrack = menu?.key ? byKey.get(menu.key)?.track : undefined
   const group = menu?.key && picked.has(menu.key) ? selected : menu?.key ? [menu.key] : selected
@@ -546,7 +547,7 @@ export function QueueBoard({
       const rect =
         list.current?.querySelector('[data-index="' + index + '"]')?.getBoundingClientRect() ??
         list.current!.getBoundingClientRect()
-      rowMenu(cursor, rect.left + 40, rect.top + 22)
+      rowMenu(cursor, { x: rect.left + 40, y: rect.top + 22, origin: list.current! })
     } else if (['arrowdown', 'arrowup', 'home', 'end'].includes(k)) {
       const d = k === 'arrowup' ? -1 : 1
       if (e.altKey && selected.length && tab !== 'played') {
@@ -926,7 +927,7 @@ export function QueueBoard({
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault()
-                    rowMenu(key, e.clientX, e.clientY)
+                    rowMenu(key, { x: e.clientX, y: e.clientY, origin: e.currentTarget })
                   }}
                   draggable={movable}
                   onDragStart={(e) => {
@@ -986,7 +987,8 @@ export function QueueBoard({
                         send(cmd)
                       }}
                       play={() => send({ type: 'select', id: key })}
-                      more={(x, y) => rowMenu(key, x, y)}
+                      more={(button) => rowMenu(key, button)}
+                      closeMore={menu?.key === key && !menu.batch && menu.anchor instanceof HTMLElement ? () => popup(undefined) : undefined}
                       queueTitle={hits.has(key) ? highlight(track.title, query) : undefined}
                       queueStatus={
                         status && (
@@ -1027,8 +1029,8 @@ export function QueueBoard({
               disabled={!selected.length}
               {...iconHint(cn('批量操作', 'Selection actions'))}
               onClick={(e) => {
-                const box = e.currentTarget.getBoundingClientRect()
-                rowMenu(selected[0], box.left, box.top)
+                if (menu?.anchor === e.currentTarget) popup(undefined)
+                else rowMenu(selected[0], e.currentTarget, true)
               }}
             >
               <Icon name="selectionMenu" />
@@ -1081,7 +1083,7 @@ export function QueueBoard({
         )}
       </ActionSwitch>
       {menu && (
-        <PopupMenu anchor={menu} label={editMenu} close={() => popup(undefined)} cls="qb-menu">
+        <PopupMenu anchor={menu.anchor} label={editMenu} close={() => popup(undefined)} cls="qb-menu">
           {menu.type === 'mode' ? (
             <>
               {modes.map((m, i) => {

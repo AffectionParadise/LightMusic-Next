@@ -50,8 +50,8 @@ import { useArtworkMotion, type ArtworkMotion } from '../../lib/entityMotion'
 import { PlaylistHeader, CollectionHeader, CommentProfile, entityPageTitle } from './PlaylistHeader'
 import { TrackShortcuts } from '../tracks/TrackShortcuts'
 import { TrackLinks } from '../tracks/TrackLinks'
-import { Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
-import { useItemMenu } from '../../ui/useItemMenu'
+import { type MenuAnchor, Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
+import { menuTrigger, useItemMenu } from '../../ui/useItemMenu'
 import { Btn, type Shared } from '../../App'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
@@ -280,7 +280,7 @@ function Station({
   const filterBy = setLocalFilter
   const [selected, selectRows] = useState<number[]>([])
   const tileMenu = useItemMenu()
-  const [context, showContext] = useState<{ index: number; id: string; x: number; y: number }>()
+  const [context, showContext] = useState<{ index: number; id: string; anchor: MenuAnchor }>()
   const anchor = useRef(0),
     filterInput = useRef<HTMLInputElement>(null)
   const tabs = useRef(new Map<string, { current: Result; trail: Result[] }>())
@@ -623,9 +623,16 @@ function Station({
     show(merged)
   }
   const [attempt, setAttempt] = useState<() => void>()
+  // A pin or a sort can replace the item at a selected position without changing the count.
+  const savedOrder = result?.kind === 'saved' ? ids : undefined
+  const previousSaved = useRef<{ result: typeof result; filter: string; ids: string[] } | undefined>(undefined)
   const previewRows = useRef<{ key: number; ids: string[] } | undefined>(undefined)
   useLayoutEffect(() => {
-    const prior = previewRows.current
+    const savedBefore = previousSaved.current
+    const sameList = savedOrder && savedBefore && savedBefore.result === result && savedBefore.filter === filter
+    if (sameList && savedBefore.ids.length === ids.length && ids.every((id, i) => id === savedBefore.ids[i])) return
+    previousSaved.current = savedOrder ? { result, filter, ids } : undefined
+    const prior = sameList ? savedBefore : previewRows.current
     previewRows.current = result?.loadingKey == null ? undefined : { key: result.loadingKey, ids }
     if (result && appended.current === result) {
       appended.current = undefined
@@ -633,7 +640,7 @@ function Station({
     }
     const snapshot = restoring.current
     restoring.current = undefined
-    const late = prior && prior.key === result?.settledKey
+    const late = prior && (!('key' in prior) || prior.key === result?.settledKey)
     const picked = late
       ? selected.map((index) => ({ index, id: prior.ids[index] }))
       : snapshot && snapshot === result ? snapshot.selection : undefined
@@ -654,7 +661,7 @@ function Station({
     selectRows([...restored])
     showContext(undefined)
     anchor.current = nextAnchor ?? restored.values().next().value ?? 0
-  }, [result, filter, savedVideos.length])
+  }, [result, filter, savedOrder])
   async function retrySite(site: string) {
     if (!result || loading || !result.failed?.includes(site)) return
     const key = ++token.current
@@ -1000,7 +1007,7 @@ function Station({
     const key = (e: KeyboardEvent) => {
       if (
         view.current?.closest('[hidden]') ||
-        document.querySelector('.popup-layer:not([inert]) > .backdrop')
+        document.querySelector('.popup-menu,.popup-layer:not([inert]) > .backdrop')
       )
         return
       if ((history.current.length || request) && !e.defaultPrevented && !e.isComposing && e.altKey && e.key === 'ArrowLeft') {
@@ -1058,12 +1065,12 @@ function Station({
     captureCover(card.querySelector<HTMLImageElement>('img'))
     void load(kind, t.id, 1, t.name, true, station)
   }
-  function rowMenu(index: number, x: number, y: number) {
+  function rowMenu(index: number, at: NonNullable<typeof context>['anchor']) {
     if (!selected.includes(index)) {
       selectRows([index])
       anchor.current = index
     }
-    showContext({ index, id: ids[index], x, y })
+    showContext({ index, id: ids[index], anchor: at })
   }
   const playingId = activeTrack(s)?.id
   const currentRow = context && songsVisible?.[context.index]
@@ -1074,16 +1081,6 @@ function Station({
   function favoriteMark(t: Entity | Track) {
     const key = savedKey(t)
     return key && s.favoriteMeta?.[key]?.pinned ? <FavoriteMark en={en} /> : null
-  }
-  function resourceMenu(t: Entity | Track) {
-    const content = resourceActions(t)
-    return (
-      content && (
-        <MenuButton title={cn('更多操作', 'More actions')} cls="resource-more" content={content}>
-          <Icon name="entityActions" />
-        </MenuButton>
-      )
-    )
   }
   function resourceActions(t: Entity | Track) {
     const term = relatedTerm(t)
@@ -1940,10 +1937,10 @@ function Station({
                   </button>
                   {tileMenu.render(key, t.name, (row) => (
                     <>
+                      {resourceActions(t)}
                       <Choice icon={external ? 'external' : 'open'} click={() => openTile(t, row)}>
                         {external ? cn('打开来源网页', 'Open source page') : cn('查看详情', 'View details')}
                       </Choice>
-                      {resourceActions(t)}
                       <hr />
                       <Choice icon={favorite(t) ? 'selectionUnlike' : 'favorite'}
                         click={() => send({ type: 'favorite', key })}>
@@ -1951,7 +1948,10 @@ function Station({
                       </Choice>
                     </>
                   ))}
-                  {resourceMenu(t)}
+                  <button className="btn resource-more" {...tileMenu.trigger(key)}
+                    aria-label={cn('更多操作', 'More actions')} data-tip={cn('更多操作', 'More actions')}>
+                    <Icon name="entityActions" />
+                  </button>
                   <Btn
                     pressed={favorite(t)}
                     title={favorite(t)?cn('取消收藏','Remove favorite'):cn('收藏资源', 'Favorite')}
@@ -1986,11 +1986,11 @@ function Station({
                 ? cn('该用户暂无公开作品', 'No public works to display')
                 : cn('没有匹配的内容', 'No matching items')}</p>
           ))}
-        {context && currentRow && currentRow.id === context.id && (
+        {context && currentRow && currentRow.id === context.id && selected.includes(context.index) && (
           <PopupMenu
             cls="discovery-context"
             label={cn('曲目操作', 'Track actions')}
-            anchor={context}
+            anchor={context.anchor}
             close={() => showContext(undefined)}
           >
             {playable(currentRow.id) && (
@@ -2063,14 +2063,14 @@ function Station({
                 e.preventDefault()
                 e.stopPropagation()
                 e.currentTarget.focus({ preventScroll: true })
-                rowMenu(i, e.clientX, e.clientY)
+                rowMenu(i, { x: e.clientX, y: e.clientY, origin: e.currentTarget })
               }}
               onKeyDown={(e) => {
                 if (e.target === e.currentTarget && e.key === 'Enter') play(i)
                 if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
                   e.preventDefault()
                   const rect = e.currentTarget.getBoundingClientRect()
-                  rowMenu(i, rect.left + 32, rect.top + rect.height / 2)
+                  rowMenu(i, { x: rect.left + 32, y: rect.top + rect.height / 2, origin: e.currentTarget })
                 }
               }}
               className={
@@ -2124,7 +2124,8 @@ function Station({
                     </button>
                   )}
                   navigate={target => void load(target.kind, target.term, 1, target.name, true, target.source)}
-                  more={(x, y) => rowMenu(i, x, y)}
+                  more={(button) => rowMenu(i, button)}
+                  closeMore={context?.index === i && context.anchor instanceof HTMLElement ? () => showContext(undefined) : undefined}
                 >
                   {lyricSearch && <LyricExcerpt hit={t.lyricHit} en={en} />}
                 </TrackCells>
@@ -2179,17 +2180,7 @@ function Station({
                 </span>
               </div>
               <div className="video-actions">
-                {result?.ended ? (
-                  <button className="search-row-more resource-more"
-                    aria-label={cn('更多操作 · ', 'More actions · ') + t.title}
-                    aria-haspopup="menu"
-                    onClick={(e) => {
-                      const bounds = e.currentTarget.getBoundingClientRect()
-                      rowMenu(i, bounds.right, bounds.bottom)
-                    }}>
-                    <Icon name="more" size={18} />
-                  </button>
-                ) : <>
+                {!result?.ended && <>
                 <Btn
                   cls="save-resource"
                   pressed={favorites.has(t.id)}
@@ -2208,8 +2199,14 @@ function Station({
                     <Icon name={queueNext ? 'playNext' : 'append'} />
                   </Btn>
                 )}
-                {resourceMenu(t)}
                 </>}
+                <button className={(result?.ended ? 'search-row-more' : 'btn') + ' resource-more'}
+                  aria-label={result?.ended ? cn('更多操作 · ', 'More actions · ') + t.title : cn('更多操作', 'More actions')}
+                  data-tip={cn('更多操作', 'More actions')}
+                  {...menuTrigger(context?.index === i && context.anchor instanceof HTMLElement,
+                    (button) => rowMenu(i, button), () => showContext(undefined))}>
+                  <Icon name={result?.ended ? 'more' : 'entityActions'} size={18} />
+                </button>
               </div>
                 </>
               )}

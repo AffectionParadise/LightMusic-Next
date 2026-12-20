@@ -368,7 +368,31 @@ async function run() {
     await grid.press('ArrowDown')
     await grid.press('Space')
     assert.deepEqual(await keys(panel), [B])
+    // Leave the keyboard cursor on C without changing the selected occurrence B.
+    await grid.press('ArrowDown')
+    await row(C).locator('strong').waitFor()
+    assert.equal(await row(C).getAttribute('data-focus'), 'true')
+    assert.deepEqual(await keys(panel), [B])
+    const actions = w.locator('.qb-menu:not(.child-menu)')
+    const choices = () => actions.locator('button').evaluateAll((nodes) =>
+      nodes.map((b) => [b.textContent, b.disabled, b.querySelector('[data-icon]')?.dataset.icon]))
+    await row(B).click({ button: 'right' })
+    await actions.waitFor()
+    const expected = await choices()
+    assert.ok(expected.length)
+    await w.keyboard.press('Escape')
+    const more = row(B).locator('.search-row-more')
+    for (const via of ['click', 'Shift+F10']) {
+      if (via === 'click') await more.click()
+      else await more.press(via)
+      await actions.waitFor()
+      assert.deepEqual(await choices(), expected)
+      await w.keyboard.press('Escape')
+      assert.ok(await more.evaluate((b) => b === document.activeElement))
+    }
     await grid.press('Shift+F10')
+    await actions.waitFor()
+    assert.deepEqual(await choices(), expected)
     for (const [name, icon] of [
       ['下一首播放', 'queueMoveNext'],
       ['加到点播末尾', 'requestEnd'],
