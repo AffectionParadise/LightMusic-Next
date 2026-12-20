@@ -78,7 +78,7 @@ try {
   assert.deepEqual(initial.queueView.upcoming, ['k3', 'k2', 'k4'])
   await open()
   assert.ok(await all.isChecked())
-  assert.deepEqual(await dialog.locator('.queue-save-count').allInnerTexts(), ['5 首', '3 首'])
+  assert.deepEqual(await dialog.locator('.playlist-choice-count').allInnerTexts(), ['5 首', '3 首'])
   await field.fill('    ')
   assert.ok(await save.isDisabled())
   await field.fill('  完整队列  ')
@@ -138,7 +138,7 @@ try {
   await w.waitForFunction(() => innerWidth <= 465)
   assert.ok(
     await dialog.evaluate((el) =>
-      [...el.querySelectorAll('.body, form, label, .queue-save-title')].every(
+      [...el.querySelectorAll('.body, form, label, .playlist-choice-title')].every(
         (node) => node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1
       )
     )

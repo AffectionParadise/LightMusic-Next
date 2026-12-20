@@ -825,6 +825,7 @@ export function HistoryPage(props: Props) {
         {playlist && (
           <PlaylistDialog
             rows={playlist}
+            tracks={s.tracks}
             en={en}
             close={() => save(undefined)}
             save={(keys, title) => send({ type: 'history', action: 'playlist', keys, title })}

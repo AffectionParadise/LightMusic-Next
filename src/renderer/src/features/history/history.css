@@ -16,7 +16,6 @@
   font-variant-numeric: tabular-nums;
 }
 .hist-page button,
-.hist-create button,
 .history-private-badge {
   border-radius: 10px;
   gap: 6px;
@@ -24,7 +23,7 @@
   min-height: 30px;
   transition: color 100ms ease-out;
 }
-:where(html:not([data-list-keys])) :is(.hist-page button, .hist-create button, .history-private-badge):hover:where(:enabled) {
+:where(html:not([data-list-keys])) :is(.hist-page button, .history-private-badge):hover:where(:enabled) {
   background: var(--hover);
 }
 .hist-page button:active:not(:disabled) {
@@ -48,8 +47,7 @@
 .hist-page :is(svg, .control-icon) {
   flex: none;
 }
-.hist-page :is(small, p),
-.hist-create span {
+.hist-page :is(small, p) {
   color: var(--muted);
   font-size: 12px;
 }
@@ -445,7 +443,6 @@ button.hist-play,
 .hist-notice button,
 .hist-play-actions button,
 .hist-head > button[aria-pressed='true'],
-.hist-create button[aria-pressed='true'],
 .history-private-badge {
   background: var(--selected);
   color: var(--ink);
@@ -1255,37 +1252,65 @@ button.hist-report {
   transform-origin: left;
   animation: hist-time 10s linear forwards;
 }
-.hist-create {
-  width: min(400px, 90vw);
-  background: var(--base);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  padding: 24px;
-  box-shadow: 0 20px 60px #0003;
+.dialog.hist-create {
+  max-height: min(92vh, 100vh - 22px);
 }
-.hist-create h2 {
-  margin: 0;
-  font-size: 18px;
+.hist-create > .row,
+.hist-create > input.name {
+  flex: none;
 }
-.hist-create > input {
-  display: block;
-  width: 100%;
-  background: var(--hover);
-  padding: 10px 14px;
-  border-radius: 12px;
-  margin: 18px 0 10px;
+.hist-create > input.name {
+  margin: 12px 0 0;
 }
-.hist-create > div {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  font-size: 13px;
+.hist-create-body {
+  overflow: auto;
+  margin: 0 -2px;
+  padding: 0 2px;
+  scroll-padding-block: 8px;
+}
+.hist-create > p {
+  flex: none;
+  margin: 6px 0 0;
+  font-size: 12px;
 }
 .hist-create footer {
-  margin-top: 18px;
   position: static;
-  height: auto;
   width: auto;
+  min-height: 0;
+  padding: 12px 0 0;
+  gap: 9px;
+}
+.hist-create footer span {
+  margin-right: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.hist-create footer strong {
+  font-size: 18px;
+}
+.hist-create footer small {
+  color: var(--muted);
+  margin-left: 10px;
+  font-size: 12px;
+}
+@media (max-height: 460px), (max-width: 550px) {
+  .dialog.hist-create {
+    padding: 12px 16px 16px;
+    width: min(550px, 100vw - 28px);
+    max-height: calc(100vh - 22px);
+  }
+  .hist-create > input.name {
+    margin-top: 6px;
+    padding-block: 9px;
+  }
+  .hist-create footer {
+    padding-top: 9px;
+  }
+}
+@media (max-width: 490px) {
+  .hist-create footer small {
+    display: none;
+  }
 }
 .hist-head .hist-report-alt {
   transition:
@@ -1342,9 +1367,6 @@ button.hist-report {
   .hist-options .report-range {
     margin-bottom: 6px;
   }
-}
-.hist-create footer span {
-  margin-right: auto;
 }
 .hist-page:not([data-reduce='true'])
   :is(.hist-notice, .hist-undo, .hist-empty) {

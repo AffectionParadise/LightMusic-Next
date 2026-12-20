@@ -53,7 +53,7 @@
     "test:widgets": "npm run build && node tests/e2e/appearance.mjs --widgets",
     "test:shortcuts:native": "node tests/e2e/native-shortcuts.mjs",
     "test:commands": "npm run build && node tests/e2e/command-palette.mjs && node tests/e2e/search-layout.mjs",
-    "test:history": "npm run build && node tests/e2e/history.mjs && node tests/e2e/annual.mjs",
+    "test:history": "npm run build && node tests/e2e/history.mjs && node tests/e2e/history-playlist.mjs && node tests/e2e/annual.mjs",
     "test:icons": "npm run build && node tests/e2e/action-icons.mjs",
     "test:buttons": "npm run build && node tests/e2e/button-feedback.mjs && node tests/e2e/button-feedback.mjs --125 && node tests/e2e/button-feedback.mjs --150 && node tests/e2e/button-motion.mjs && node tests/e2e/action-motion.mjs",
     "test:taskbar": "npm run build && node tests/e2e/button-feedback.mjs --taskbar",

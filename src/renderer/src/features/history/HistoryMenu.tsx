@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { iconHint } from '../../ui/Tooltip'
+import { PlaylistChoices } from '../../ui/PlaylistChoices'
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { Choice, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
@@ -10,27 +12,70 @@ import { clock } from './HistoryDetail'
 
 export function PlaylistDialog({
   rows,
+  tracks,
   en,
   close,
   save
 }: {
   rows: Row[]
+  tracks: Shared['s']['tracks']
   en: boolean
   close: () => void
   save: (keys: string[], title: string) => void
 }) {
   const t = (a: string, b: string) => (en ? b : a)
   const ref = useDialogFocus<HTMLFormElement>('history-playlist')
+  const field = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    field.current?.focus({ preventScroll: true })
+    field.current?.select()
+  }, [])
   const [title, name] = useState(t('我的听歌足迹', 'My listening history'))
-  const [order, sort] = useState('unique')
-  const keys = useMemo(() => {
-    if (order === 'all') return rows.map((r) => r.id)
-    if (order === 'chronological') return [...rows].sort((a, b) => a.started - b.started).map((r) => r.id)
-    const count = new Map<string, number>()
-    for (const row of rows) count.set(row.id, (count.get(row.id) || 0) + 1)
-    const ids = [...count.keys()]
-    return order === 'count' ? ids.sort((a, b) => count.get(b)! - count.get(a)!) : ids
-  }, [rows, order])
+  const [order, sort] = useState<'unique' | 'all' | 'chronological' | 'count'>('unique')
+  // Match the library's playlist membership check, including offline tracks.
+  const { entries, counts, undated } = useMemo(() => {
+    const entries = rows.filter((row) => Object.hasOwn(tracks, row.id))
+    const counts = new Map<string, number>()
+    let undated = false
+    for (const row of entries) {
+      counts.set(row.id, (counts.get(row.id) ?? 0) + 1)
+      if (!row.started) undated = true
+    }
+    return { entries, counts, undated }
+  }, [rows, tracks])
+  const unique = order === 'unique' || order === 'count'
+  const total = unique ? counts.size : entries.length
+  const skipped = rows.length - entries.length
+  const options = [
+    {
+      key: 'unique',
+      title: t('按列表去重', 'Unique tracks'),
+      detail: t('按当前顺序，每首只留一次', 'First entry in list order')
+    },
+    {
+      key: 'all',
+      title: t('保留重复', 'Keep repeats'),
+      detail: t('按当前顺序，保留每条记录', 'Every entry in list order')
+    },
+    {
+      key: 'chronological',
+      title: t('按播放先后', 'Oldest first'),
+      detail: undated
+        ? t('无日期的排在最前，保留重复', 'Undated first, with repeats')
+        : t('从早到晚，保留重复曲目', 'Time order, with repeats')
+    },
+    {
+      key: 'count',
+      title: t('按播放次数', 'Most played'),
+      detail: t('次数从多到少，每首只留一次', 'Unique tracks by play count')
+    }
+  ] as const
+  function playlistIds() {
+    if (order === 'all') return entries.map((r) => r.id)
+    if (order === 'chronological') return [...entries].sort((a, b) => a.started - b.started).map((r) => r.id)
+    const ids = [...counts.keys()]
+    return order === 'count' ? ids.sort((a, b) => counts.get(b)! - counts.get(a)!) : ids
+  }
   return (
     <div
       className="backdrop"
@@ -39,7 +84,7 @@ export function PlaylistDialog({
       }}
     >
       <form
-        className="hist-create"
+        className="dialog hist-create"
         ref={ref}
         tabIndex={-1}
         role="dialog"
@@ -47,46 +92,63 @@ export function PlaylistDialog({
         aria-label={t('保存为歌单', 'Save as playlist')}
         onSubmit={(e) => {
           e.preventDefault()
-          if (title.trim()) {
-            save(keys, title.trim())
+          if (title.trim() && total) {
+            save(playlistIds(), title.trim())
             close()
           }
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
+          if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
             e.stopPropagation()
             close()
           }
         }}
       >
-        <h2>{t('保存为歌单', 'Save as playlist')}</h2>
+        <div className="row">
+          <h2>{t('保存为歌单', 'Save as playlist')}</h2>
+          <div className="grow" />
+          <button type="button" className="btn" {...iconHint(t('关闭', 'Close'))} onClick={close}>
+            <Icon name="close" />
+          </button>
+        </div>
         <input
+          ref={field}
+          className="name"
           aria-label={t('歌单名称', 'Playlist name')}
+          placeholder={t('输入歌单名称', 'Enter a playlist name')}
           value={title}
           maxLength={100}
           onChange={(e) => name(e.target.value)}
-          onFocus={(e) => e.currentTarget.select()}
         />
-        <div>
-          {[
-            ['unique', t('当前顺序去重', 'Unique in view order')],
-            ['all', t('保留重复', 'Keep repeats')],
-            ['chronological', t('按播放先后', 'Chronological')],
-            ['count', t('按次数去重', 'Unique by play count')]
-          ].map(([id, label]) => (
-            <button type="button" key={id} aria-pressed={order === id} onClick={() => sort(id)}>
-              {label}
-            </button>
-          ))}
+        <div className="hist-create-body">
+          <PlaylistChoices
+            label={t('生成方式', 'Playlist order')}
+            note={en ? `${rows.length} ${rows.length === 1 ? 'record' : 'records'}` : `${rows.length} 条播放记录`}
+            options={options}
+            value={order}
+            change={sort}
+          />
         </div>
+        {!!skipped && (
+          <p role="status">
+            {t(
+              `有 ${skipped} 条记录的曲目不在曲库中，将跳过`,
+              `Skipping ${skipped} ${skipped === 1 ? 'entry' : 'entries'} missing from the library.`
+            )}
+          </p>
+        )}
         <footer>
-          <span>{keys.length + t(' 首', ' tracks')}</span>
-          <button type="button" onClick={close}>
-            <Icon name="cancelEdit" size={15} />
+          <span role="status" aria-live="polite" aria-atomic="true">
+            <strong>{total}</strong>
+            {en ? (total === 1 ? ' track' : ' tracks') : ' 首'}
+            <small>{unique ? t('已去重', 'Unique') : t('保留重复曲目', 'Repeats included')}</small>
+          </span>
+          <button type="button" className="pill" onClick={close}>
+            <Icon name="cancelEdit" size={16} />
             {t('取消', 'Cancel')}
           </button>
-          <button className="pill primary" type="submit" disabled={!title.trim()}>
-            <Icon name="savePlaylist" size={15} />
+          <button className="pill primary" type="submit" disabled={!title.trim() || !total}>
+            <Icon name="savePlaylist" size={16} />
             {t('保存', 'Save')}
           </button>
         </footer>
