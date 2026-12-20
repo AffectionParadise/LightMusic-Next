@@ -94,7 +94,7 @@
           }
           if (frame) return
           frame = document.createElement('iframe')
-          frame.title = 'Folia'
+          frame.setAttribute('aria-label', 'Folia')
           frame.style.opacity = c.effect.profile?.opacity ?? 1
           frame.onload = () => {
             if (!frame || !config.effect) return

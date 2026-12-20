@@ -2,6 +2,17 @@ import { recommendationTab } from './recommendation-tab.mjs'
 import assert from 'node:assert/strict'
 import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
 
+async function checkNumberHint(page, input, message) {
+  const tip = page.locator('.control-hint[data-kind="validation"]:popover-open')
+  await tip.waitFor()
+  assert.equal(await tip.innerText(), message)
+  assert.ok(await input.evaluate((field) => {
+    const hint = document.querySelector('.control-hint:popover-open')
+    return field.form?.noValidate && field.matches(':focus:invalid') &&
+      !field.closest('[title]') && field.getAttribute('aria-describedby')?.split(/\s+/).includes(hint.id)
+  }))
+}
+
 // A transparent rounded input still clips the selection of the first or last character.
 async function checkRoundedField(frame, radius) {
   const field = frame.locator('input')
@@ -334,6 +345,15 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await shot('player')
   await verifyRails('.progress input:visible', true)
   await verifyRails('.volume input:visible', true)
+  await $('.volume').first().hover()
+  await $('.volume .exact-readout:visible').first().click()
+  const volumeDraft = $('.volume .exact-editor input')
+  await volumeDraft.fill('101')
+  await volumeDraft.hover()
+  await checkNumberHint(w, volumeDraft, '请输入不大于 100 的数值。')
+  await volumeDraft.press('Escape')
+  assert.equal((await read()).prefs.volume, 0.58)
+  assert.equal(await $('.control-hint[data-kind="validation"]:popover-open').count(), 0)
   await click('设置')
   const search = $('.pref-search')
   const query = search.locator('input')
@@ -380,7 +400,10 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
     })
   })
   await number.click()
+  await draft.fill('41')
+  await checkNumberHint(w, draft, '请从 40 起按 10 的步长输入。')
   await draft.fill('380')
+  assert.equal(await $('.control-hint[data-kind="validation"]:popover-open').count(), 0)
   await shot('settings-edit')
   if (!(await w.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)))
     assert.equal(await number.getAttribute('data-animated'), 'true')
@@ -442,6 +465,17 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await w.keyboard.press('Escape')
   await radius.getByRole('button', { name: '小' }).press('ArrowRight')
   await w.waitForSelector('.corners-normal')
+  await query.fill('容量上限')
+  await $('.pref-results button').filter({ hasText: '转码容量上限' }).first().click()
+  const cache = w.getByLabel('转码容量上限（MiB）', { exact: true })
+  const previous = await cache.inputValue()
+  await cache.fill('-1')
+  await checkNumberHint(w, cache, '请输入不小于 0 的数值。')
+  await cache.fill('4097')
+  await checkNumberHint(w, cache, '请输入不大于 4096 的数值。')
+  await cache.press('Tab')
+  assert.equal(await cache.inputValue(), previous)
+  assert.equal(await $('.control-hint[data-kind="validation"]:popover-open').count(), 0)
   await w.keyboard.press('Escape')
   await $('.dialog').waitFor({ state: 'hidden' })
   await shot('player-light')
@@ -456,6 +490,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await gain.click()
   const editGain = $('.eq input[type=number]')
   await editGain.fill('20')
+  await checkNumberHint(w, editGain, '请输入不大于 12 的数值。')
   await editGain.press('Tab')
   await w.waitForFunction(() => document.querySelectorAll('.eq .lm-slider')[4].value === '12')
   assert.equal(await gain.textContent(), '+12')
@@ -540,6 +575,8 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   const readout = mini.locator('.mini-volume .exact-readout')
   await readout.click()
   const level = mini.locator('.mini-volume .exact-editor input')
+  await level.fill('-1')
+  await checkNumberHint(mini, level, '请输入不小于 0 的数值。')
   await level.fill('57')
   await level.press('Escape')
   assert.equal(await readout.textContent(), '38%')

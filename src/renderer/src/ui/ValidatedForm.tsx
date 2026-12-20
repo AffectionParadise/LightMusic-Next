@@ -2,6 +2,11 @@ import type { ComponentPropsWithoutRef } from 'react'
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 
+// Chromium also generates validation tooltips for standalone number inputs.
+// Give local drafts a non-submitting form owner, retaining native spinbutton
+// semantics, valueAsNumber and validity without joining a surrounding form.
+export const numberDraftForm = 'lm-number-drafts'
+
 // Keep Chromium's constraint checks, but use the app language and never
 // include the field value (which may be a password or token) in a hint.
 export function validationHint(field: Element) {
@@ -11,9 +16,12 @@ export function validationHint(field: Element) {
     !(field instanceof HTMLSelectElement)
   )
     return
-  const language = field.form?.dataset.validation
-  if (!language || !field.willValidate || field.validity.valid) return
-  const en = language === 'en'
+  if (!field.willValidate || field.validity.valid) return
+  const form = field.form
+  const language =
+    form?.id === numberDraftForm ? field.closest<HTMLElement>('[lang]')?.lang : form?.dataset.validation
+  if (!language) return
+  const en = language.startsWith('en')
   const v = field.validity
   if (v.badInput) return en ? 'Enter a number.' : '请输入数字。'
   if (v.valueMissing) return en ? 'Please fill out this field.' : '请填写此字段。'
@@ -21,6 +29,11 @@ export function validationHint(field: Element) {
   if (field instanceof HTMLInputElement) {
     if (v.rangeUnderflow) return en ? `Enter ${field.min} or more.` : `请输入不小于 ${field.min} 的数值。`
     if (v.rangeOverflow) return en ? `Enter ${field.max} or less.` : `请输入不大于 ${field.max} 的数值。`
+    if (v.stepMismatch) {
+      const step = field.step || '1'
+      const start = field.min || '0'
+      return en ? `Use steps of ${step} starting at ${start}.` : `请从 ${start} 起按 ${step} 的步长输入。`
+    }
   }
   return en ? 'Check the format of this field.' : '请检查此字段的格式。'
 }

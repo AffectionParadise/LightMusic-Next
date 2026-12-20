@@ -275,6 +275,7 @@ try {
   assert.equal(settings.data.lyricsFontScale, 1.16)
   await config({ layout: 'folia' })
   const stage = obs.frameLocator('iframe').locator('#stage')
+  await obs.locator('iframe[aria-label="Folia"]:not([title])').waitFor({ state: 'attached' })
   await stage.locator(':scope > *').first().waitFor({ state: 'attached' })
   await wait(
     async () =>

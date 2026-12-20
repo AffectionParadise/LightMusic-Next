@@ -169,6 +169,15 @@ try {
     await inspector.locator('html[data-hint-regions=""]').waitFor({ state: 'attached' })
     console.log('PASS Folia clipping across parent and sandboxed frame')
   }
+  const opacity = inspector.locator('.lm-common .exact-readout').first()
+  await opacity.click()
+  const draft = inspector.locator('.lm-common .exact-editor input')
+  await draft.fill('101')
+  await localHint.filter({ hasText: '请输入不大于 100 的数值。' }).waitFor()
+  assert.ok(await draft.evaluate((el) => el.form.noValidate && el.validity.rangeOverflow))
+  await closed()
+  await draft.press('Escape')
+  await draft.waitFor({ state: 'detached' })
   assert.deepEqual(errors, [])
   console.log('PASS Folia parameter hint in its own document')
 } finally {

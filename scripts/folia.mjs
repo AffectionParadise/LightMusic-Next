@@ -87,6 +87,8 @@ async function compile(work, outDir) {
           if (id === 'virtual:folia-locale-zh-TW') return join(src, 'i18n/locales/zh-CN.ts')
         },
         transform(code, id) {
+          // Community entries are resolved as native paths on Windows.
+          id = id.replaceAll('\\', '/')
           // The inspector lives in a separate document. Delegate the kit's
           // wrapper to its own instance of the shared window hint layer.
           if (id.endsWith('/settings/kit/Tooltip.tsx')) {
@@ -103,6 +105,15 @@ async function compile(work, outDir) {
             return code.replace('title={writeLocked', 'data-tip={writeLocked')
           if (id.endsWith('/backgrounds/url/UrlBackgroundLayer.tsx'))
             return code.replace('title={selectedItem.note', 'aria-label={selectedItem.note')
+          if (id.endsWith('/params/FoliumSecretField.tsx'))
+            return code.replace('title={description ?', 'data-tip={description ?')
+          if (/\/visualizer-(kinetic|prompt)\/client\.mjs$/.test(id)) {
+            code = code
+              .replace(/frame\.title = ('[^']+');/g, "frame.setAttribute('aria-label', $1);")
+              .replace(/\b(chip|exportBtn)\.title =/g, '$1.dataset.tip =')
+          }
+          if (id.endsWith('/lizi-542-thunderhead/stage.mjs'))
+            return code.replace("n.title = '歌词同步未连接';", "n.setAttribute('aria-label', '歌词同步未连接');")
           // Keep upstream panels and their validation, including conditional fields and coupled sliders.
           if (id.endsWith('/settings/kit/Slider.tsx') || id.endsWith('/params/FoliumParamFields.tsx')) {
             const kit = id.endsWith('/Slider.tsx')
@@ -155,6 +166,7 @@ export async function buildFolia(output) {
     join(root, 'src/renderer/src/ui/ExactValue.tsx'),
     join(root, 'src/shared/hintRegions.ts'),
     join(root, 'src/renderer/src/ui/Tooltip.tsx'),
+    join(root, 'src/renderer/src/ui/ValidatedForm.tsx'),
     join(root, 'src/renderer/src/ui/tooltip.css'),
     join(root, 'src/renderer/src/ui/precision.css'),
     join(root, 'src/renderer/src/ui/textFields.css'),

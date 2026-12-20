@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type AriaAttributes } from 'react'
 import { snapValue } from '../../../core/componentMotion'
+import { numberDraftForm } from './ValidatedForm'
 import './precision.css'
 
 type Props = {
@@ -97,6 +98,7 @@ export function ExactValue({
           <input
             ref={input}
             type="number"
+            form={numberDraftForm}
             min={min}
             max={max}
             step={step}

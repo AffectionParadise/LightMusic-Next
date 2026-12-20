@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -8,6 +9,7 @@ import {
 } from 'react'
 import { snapValue } from '../../../core/componentMotion'
 import { ExactValue } from './ExactValue'
+import { numberDraftForm } from './ValidatedForm'
 import { Icon, type IconName } from './Controls'
 
 // A fractional device-pixel diameter makes Chromium round the two moving
@@ -296,6 +298,13 @@ export function SpinnerField({
   const timer = useRef(0),
     input = useRef<HTMLInputElement>(null),
     current = useRef(+value)
+  useLayoutEffect(() => {
+    const field = input.current
+    // Named fields in cue and metadata forms must stay with their real owner.
+    if (!field || field.form) return
+    field.setAttribute('form', numberDraftForm)
+    return () => field.removeAttribute('form')
+  }, [])
   const applyStep = onStep ?? ((n: number) => change(String(n)))
   const latest = useRef(applyStep)
   latest.current = applyStep

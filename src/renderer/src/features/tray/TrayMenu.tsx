@@ -64,6 +64,7 @@ export function TrayMenu() {
   }
   return (
     <main
+      lang={en ? 'en' : 'zh-CN'}
       className={'tray-window' + (view.reduce ? ' reduce' : '') + (closing ? ' closing' : '')}
       style={
         { '--base': view.background, '--fg': view.foreground, '--accent': view.accent } as CSSProperties

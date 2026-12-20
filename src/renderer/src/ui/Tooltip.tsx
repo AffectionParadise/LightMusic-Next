@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import { hintRegion, parseHintRegions, type Region } from '../../../shared/hintRegions'
-import { validationHint } from './ValidatedForm'
+import { numberDraftForm, validationHint } from './ValidatedForm'
 import './tooltip.css'
 
 type Trigger = HTMLElement | SVGElement
@@ -185,7 +185,8 @@ function content(tip: HTMLElement, target: Trigger) {
   return true
 }
 
-const blocked = 'option, optgroup, select:open, .popup-menu, .menu-exit, [inert], .volume output'
+const blocked =
+  'option, optgroup, select:open, .popup-menu, .menu-exit, [inert], .volume output:not(:has(.exact-editor))'
 const openMenu = 'select:open, .popup-menu:not([inert])'
 
 // One delegated listener set per window. Observe only the active control,
@@ -247,6 +248,7 @@ function connect(tip: HTMLDivElement) {
   function follow() {
     if (!owner || tip.hidden) return
     if (!valid(owner) || !tip.matches(':popover-open')) return reset()
+    if (tip.dataset.kind === 'validation' && !owner.matches(':invalid')) return reset()
     const rect = owner.getBoundingClientRect()
     const view = viewport()
     if (!inView(rect, view)) return reset()
@@ -341,6 +343,9 @@ function connect(tip: HTMLDivElement) {
       attributeFilter: [
         'data-tip',
         'data-tip-key',
+        'min',
+        'max',
+        'step',
         'aria-expanded',
         'aria-label',
         'aria-labelledby',
@@ -368,7 +373,27 @@ function connect(tip: HTMLDivElement) {
     update()
   }
   function editing(event: Event) {
-    if (event.target === owner && owner?.closest('form[data-validation]')) reset()
+    const field = event.target
+    if (
+      field === owner &&
+      (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+      (field.form?.id === numberDraftForm || field.form?.dataset.validation)
+    )
+      reset()
+    // Wait for a pause so a minus sign or an intermediate digit doesn't
+    // flash an error. Pasting or typing a correction cancels the same timer.
+    if (
+      !(field instanceof HTMLInputElement) ||
+      field.type !== 'number' ||
+      field !== document.activeElement ||
+      (event instanceof InputEvent && event.isComposing) ||
+      !validationHint(field)
+    )
+      return
+    hide('fast')
+    owner = field
+    pointer = false
+    timer = window.setTimeout(update, 300)
   }
   function point(event: PointerEvent | FocusEvent) {
     const source = event.target
@@ -493,6 +518,9 @@ export function Hints() {
   const id = useId()
   useLayoutEffect(() => connect(tip.current!), [])
   return (
-    <div ref={tip} role="tooltip" dir="auto" popover="manual" id={id} className="control-hint" hidden />
+    <>
+      <div ref={tip} role="tooltip" dir="auto" popover="manual" id={id} className="control-hint" hidden />
+      <form id={numberDraftForm} hidden noValidate onSubmit={(event) => event.preventDefault()} />
+    </>
   )
 }

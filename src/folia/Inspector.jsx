@@ -83,6 +83,7 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   return (
     <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
       <div
+        lang={en ? 'en' : 'zh-CN'}
         className={
           'st-window lm-inspector corners-' + corners +
           (reduce ? ' reduce' : stillFeedback ? ' still-feedback' : '')
