@@ -1,3 +1,5 @@
+@import '../renderer/src/ui/textFields.css';
+
 .lm-tune-words {
   display: grid;
   gap: 8px;
@@ -6,16 +8,16 @@
 }
 .lm-tune-words input {
   width: 100%;
-  padding: 9px 12px;
+  padding: 10px 13px;
   font: inherit;
   color: inherit;
-  background: var(--st-fill);
-  border: 1px solid var(--st-line2);
-  border-radius: 10px;
 }
-.lm-tune-words input:focus-visible { outline: 2px solid var(--st-accent); }
 .lm-tune-words small { color: var(--st-t2); }
 .lm-inspector {
+  --accent: var(--st-accent);
+  --hover: var(--st-fill);
+  --selected: color-mix(in srgb, var(--accent) 17%, transparent);
+  --muted: var(--st-t2);
   height: 100%;
   overflow: auto;
   color: var(--text-primary);

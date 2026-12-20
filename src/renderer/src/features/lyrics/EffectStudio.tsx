@@ -149,6 +149,8 @@ export function EffectStudio(props: Props) {
       profile,
       ...(mode === 'tune' ? { keywords } : {}),
       reduce: motion.reduce || p.powerSave,
+      stillFeedback: motion.feedback,
+      corners: p.corners,
       language: en ? 'en' : 'zh-CN',
       isDaylight: theme.mode === 'LIGHT',
       theme: {

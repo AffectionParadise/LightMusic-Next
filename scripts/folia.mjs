@@ -157,6 +157,7 @@ export async function buildFolia(output) {
     join(root, 'src/renderer/src/ui/Tooltip.tsx'),
     join(root, 'src/renderer/src/ui/tooltip.css'),
     join(root, 'src/renderer/src/ui/precision.css'),
+    join(root, 'src/renderer/src/ui/textFields.css'),
     join(root, 'src/shared/fonts.css'),
     join(root, 'src/shared/fonts.ts'),
     join(root, 'src/shared/registerFont.ts'),

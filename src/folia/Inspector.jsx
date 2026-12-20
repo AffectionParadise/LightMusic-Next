@@ -26,7 +26,7 @@ export class Inspector extends React.Component {
   }
 }
 
-function Controls({ mode, profile, port, theme, isDaylight, section, language, keywords, reduce }) {
+function Controls({ mode, profile, port, theme, isDaylight, section, language, keywords, reduce, corners, stillFeedback }) {
   const entry = getVisualizerRegistryEntry(mode)
   const adapter = getVisualizerTuning(mode)
   const en = language === 'en'
@@ -83,7 +83,10 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
   return (
     <SettingsKitThemeContext.Provider value={{ theme, isDaylight }}>
       <div
-        className={'st-window lm-inspector' + (reduce ? ' reduce' : '')}
+        className={
+          'st-window lm-inspector corners-' + corners +
+          (reduce ? ' reduce' : stillFeedback ? ' still-feedback' : '')
+        }
         style={{
           ...settingsTokens(isDaylight, theme),
           '--base': theme.backgroundColor,

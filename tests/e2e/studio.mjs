@@ -106,6 +106,14 @@ try {
       const initial = (await state()).prefs.tuneKeywords
       assert.equal(await words.inputValue(), initial)
       await words.fill('夜空，海，光')
+      const radius = await w.locator('main').evaluate((el) => getComputedStyle(el).getPropertyValue('--field-radius'))
+      const textStyle = await words.evaluate(async (el) => {
+        await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+        const css = getComputedStyle(el)
+        const selected = getComputedStyle(el, '::selection')
+        return [css.borderRadius, css.outlineStyle, css.boxShadow.endsWith(' inset'), selected.color !== selected.backgroundColor]
+      })
+      assert.deepEqual(textStyle, [radius.trim(), 'none', true, true])
       const toggle = frame.getByRole('switch', { name: /关键字着色/ })
       await toggle.click()
       await words.waitFor({ state: 'hidden' })
