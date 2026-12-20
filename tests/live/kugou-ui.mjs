@@ -1,3 +1,4 @@
+import { recommendationTab } from '../e2e/recommendation-tab.mjs'
 import { _electron as electron } from 'playwright'
 import { mkdtempSync, rmSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -74,8 +75,7 @@ try {
   }
   await ready()
   step = 'scores'
-  await w.getByRole('button', { name: '音源特色' }).click()
-  await w.getByRole('menuitem', { name: '曲谱目录' }).click()
+  await recommendationTab(w, '曲谱目录')
   await ready()
   await rows.first().waitFor()
   step = 'guitar excerpt'
@@ -241,9 +241,11 @@ try {
   await button('古典钢琴').click()
   await button('查看示例曲目').first().waitFor()
   const backToCharts = async () => {
-    await w.locator('.result-back').first().click()
+    if (await w.locator('.result-back').first().isVisible())
+      await w.locator('.result-back').first().click()
+    else await recommendationTab(w, '榜单')
     await ready()
-    await w.getByRole('button', { name: '音源特色' }).waitFor()
+    await w.locator('.browse-nav [aria-current]').filter({hasText: /^榜单$/}).waitFor()
     assert.ok(await cards.count())
   }
   console.log('PASS collections, courses and classical piano')
@@ -309,8 +311,7 @@ try {
   assert.equal(await button('数字专辑总榜').getAttribute('aria-pressed'), 'true')
   await backToCharts()
   step = 'book categories'
-  await w.getByRole('button', { name: '音源特色' }).click()
-  await w.getByRole('menuitem', { name: '免费听书' }).click()
+  await recommendationTab(w, '免费听书')
   await ready()
   await cards.first().waitFor()
   console.log('PASS books', await cards.count())

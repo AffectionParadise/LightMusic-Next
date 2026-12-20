@@ -1,3 +1,4 @@
+import { recommendationTab } from '../e2e/recommendation-tab.mjs'
 // Run after npm run build. Public catalogue, temporary library, muted output.
 import assert from 'node:assert/strict'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -213,14 +214,12 @@ try {
   stage = 'navigation'
   await w.locator('aside .nav').filter({ hasText: '推荐' }).first().click()
   await w.getByLabel('推荐音源', { exact: true }).selectOption('XM')
-  const menu = w.locator('.source-features')
   const ready = () => w.locator('.catalogue-scroll[aria-busy=false]').waitFor()
   const back = () => w.locator('.result-back').first().click()
   const panel = w.locator('.xm-panel')
   const choose = async (title) => {
     stage = title
-    await menu.press('ArrowDown')
-    await w.getByRole('menuitem', { name: title, exact: true }).press('Enter')
+    await recommendationTab(w, title)
     await panel.waitFor()
     await ready()
     assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
@@ -267,9 +266,8 @@ try {
       await back()
       await panel.waitFor()
     }
+    assert.ok(await w.locator('.browse-nav').isVisible())
     console.log('PASS UI', title)
-    await back()
-    await ready()
   }
   assert.deepEqual(errors, [])
 } catch (e) {

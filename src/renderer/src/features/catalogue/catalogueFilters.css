@@ -1,0 +1,157 @@
+.catalogue-filters {
+  container: catalogue-filters / inline-size;
+  --tool-height: 36px;
+  display: flex;
+  flex: 0 0 100%;
+  min-width: 0;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+.catalogue-filters:empty {
+  display: none;
+}
+.catalogue-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.field-caption {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  padding-inline-start: 2px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.field-switch {
+  flex: 0 1 auto;
+}
+.field-choice {
+  flex: 1 1 146px;
+  max-width: min(100%, 300px);
+}
+.field-wide {
+  flex: 2 1 290px;
+}
+.field-query {
+  flex: 2 1 320px;
+}
+.catalogue-field .segments {
+  min-height: var(--tool-height);
+}
+.catalogue-field.field-wide .segments {
+  min-width: 100%;
+}
+.catalogue-filters .catalogue-field select {
+  width: 100%;
+  max-width: 100%;
+  height: var(--tool-height);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Keep the arrow independent of the selected title, including unbroken names. */
+@supports (appearance: base-select) {
+  .catalogue-filters .catalogue-field select:not([multiple]) {
+    position: relative;
+    display: -webkit-inline-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    align-content: center;
+    padding-inline-end: 34px;
+    line-height: 28px;
+  }
+  .catalogue-field select::picker-icon {
+    position: absolute;
+    inset-inline-end: 11px;
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
+
+.episode-tools {
+  display: flex;
+  flex: 3 1 430px;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  min-width: 0;
+  container: episodes / inline-size;
+}
+.episode-tools .catalogue-field {
+  flex-basis: 192px;
+}
+.episode-actions,
+.catalogue-filters .catalogue-query {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.catalogue-filters .pill {
+  min-height: var(--tool-height);
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 11%, var(--hover));
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 140ms,
+    border-color 140ms;
+}
+.catalogue-filters .pill:enabled:hover {
+  background: color-mix(in srgb, var(--accent) 20%, var(--hover));
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.catalogue-filters .pill:disabled {
+  opacity: 0.55;
+}
+.catalogue-query .clear-field.filter {
+  min-width: 0;
+  width: auto;
+  flex: 1;
+  height: var(--tool-height);
+  border-radius: 10px;
+}
+.catalogue-query .pill {
+  max-width: 48%;
+  flex: none;
+}
+@container episodes (max-width: 415px) {
+  .episode-actions {
+    width: 100%;
+  }
+  .episode-actions .pill {
+    flex: 1 1 0;
+  }
+}
+@container catalogue-filters (max-width: 550px) {
+  .field-choice {
+    max-width: 100%;
+  }
+  .field-switch:only-child,
+  .field-switch:has(+ .field-choice + .field-choice) {
+    flex-basis: 100%;
+  }
+  .field-switch .segments {
+    min-width: 100%;
+  }
+  .catalogue-filters .pill {
+    padding-inline: 10px;
+  }
+}
+.reduce .catalogue-filters .pill {
+  transition: none;
+}

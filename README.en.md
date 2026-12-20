@@ -108,7 +108,7 @@ For an external drive, scan the library while the drive is available. If paths c
 
 ### Search and save online playlists
 
-Select **KuGou** in **Discover → Highlights** for sheet music and audiobook categories. The score button beside a song opens public excerpts, locally rendered numbered notation and ukulele chord shapes when available. Under **Charts**, open the Tencent Music chart to switch between UNI and Wave. A song’s related versions include its music index and chart history. [Score reader and chart tests (Chinese)](docs/reports/kugou-reader.md) · [Playback and download tests (Chinese)](docs/reports/kugou-full-verification.md)
+In **Discover**, select **KuGou** and open **Featured charts**, **Free audiobooks** or **Sheet music** in the top row. The score button beside a song opens public excerpts, locally rendered numbered notation and ukulele chord shapes when available. Under **Charts**, open the Tencent Music chart to switch between UNI and Wave. A song’s related versions include its music index and chart history. [Score reader and chart tests (Chinese)](docs/reports/kugou-reader.md) · [Playback and download tests (Chinese)](docs/reports/kugou-full-verification.md)
 
 [Cross-provider relevance ranking proposal (Chinese)](docs/planning/search-relevance.md) · [Search layouts and review (Chinese)](docs/planning/search-ui.md) · [Nine provider searches retested](docs/reports/search-recovery.md) · [Search interactions, provider checks and timing results (Chinese)](docs/reports/search-refactor.md) · [NetEase API audit (Chinese)](docs/reports/netease-api-audit.md) · [NetEase integration tests (Chinese)](docs/reports/netease-api-verification.md) · [Qianqian Music API audit (Chinese)](docs/reports/qi-api-audit.md) · [QQ Music API audit (Chinese)](docs/reports/qq-api-audit.md) · [Migu Music API audit (Chinese)](docs/reports/migu-api-audit.md) · [Migu search, playback and download tests (Chinese)](docs/reports/migu-api-verification.md)
 
@@ -117,7 +117,7 @@ Select **KuGou** in **Discover → Highlights** for sheet music and audiobook ca
 - **Discover** groups charts and recommendations by provider. Open a chart to see its provider, ID, artwork and available description. Refresh those details independently of the tracks. Change the source in the upper right, then open the filter to pick tags. Scroll near the end to request more items where available.
 - Paste a supported public playlist URL into Search, check the provider and press Enter. For a numeric ID, choose **More → Open by ID → Playlist ID**, select the provider and enter the number. You can also browse public playlists from a profile. Save the playlist itself or copy selected tracks into one of your own lists. `Alt+←` takes you back.
 
-Open **Recommendations → Ximalaya → Source highlights** for live FM, a three-day schedule, topics, new episodes and host charts. [Ximalaya playback and catalog notes](docs/reports/ximalaya-integration.md) (Chinese) explain which episodes have public podcast audio.
+Choose **Ximalaya** in **Discover** to browse live FM, topics, new episodes and host charts from the top row. Select a station for its three-day schedule. [Ximalaya playback and catalog notes](docs/reports/ximalaya-integration.md) (Chinese) explain which episodes have public podcast audio.
 
 ### Playback, lyrics and downloads
 

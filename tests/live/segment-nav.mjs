@@ -1,3 +1,4 @@
+import { recommendationTab } from '../e2e/recommendation-tab.mjs'
 // Run after npm run build. Public catalogue only, with an isolated profile.
 // Hold an actual reply after the source returns to force out-of-order delivery.
 import assert from 'node:assert/strict'
@@ -157,18 +158,16 @@ try {
     assert.ok(Math.max(...drift, reverse) <= 1, label + ' moved during loading')
   }
   const feature = async (name) => {
-    await button('音源特色').click()
-    await w.getByRole('menuitem', { name }).click()
+    await recommendationTab(w, name)
     await ready()
   }
   await nav('推荐')
   await root.selectOption('KG')
   await ready()
-  await button('音源特色').click()
   await app.evaluate(() => {
     globalThis.delay = '906'
   })
-  await w.getByRole('menuitem', { name: '免费听书' }).click()
+  await recommendationTab(w, '免费听书')
   await w.locator('.catalogue-scroll[aria-busy=true]:visible').waitFor()
   const chart = button('听书榜单')
   const size = () => group('听书栏目').evaluate((el) => getComputedStyle(el, '::before').width)
@@ -201,8 +200,8 @@ try {
   await ready()
   await w.getByLabel('免费听书分类').selectOption('907')
   await content('KG', 'kgBooksId', '907')
-  await back()
-  assert.ok(await root.isVisible(), 'one Back must leave the book feature')
+  assert.ok(await root.isVisible())
+  assert.equal(await w.locator('.result-back:visible').count(), 0)
   console.log('PASS book hierarchy')
   await feature('曲谱目录')
   await content('KG', 'kgSheetsId', 'rank_1_0')
@@ -216,8 +215,9 @@ try {
   await back()
   await button('查看示例曲目').first().waitFor()
   await hold('按乐器找谱', 'rank_1_0')
-  await w.keyboard.press('Alt+ArrowLeft')
+  await recommendationTab(w, '榜单')
   await release()
+  assert.equal(await w.locator('.browse-nav [aria-current]').innerText(), '榜单')
   assert.ok(await root.isVisible(), 'delayed result must not reopen the sheet catalogue')
   console.log('PASS sheet hierarchy')
   for (const [source, id] of [

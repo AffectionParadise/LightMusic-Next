@@ -1,3 +1,5 @@
+import { sourceSections } from '../../../../shared/sourceSections'
+import { Icon as ControlIcon } from '../../ui/Controls'
 import {
   ChevronDown,
   ChartNoAxesColumn,
@@ -48,6 +50,7 @@ export function RecommendationChoices({
   disabled
 }: Props) {
   const sections = !!sectionSource
+  const sectionIcon = sectionSource && sourceSections(sectionSource).find((item) => item.kind === value)?.icon
   const Icon = sections
     ? sectionSource === 'DB' && value === 'hotRadio'
       ? Film
@@ -132,7 +135,7 @@ export function RecommendationChoices({
           aria-pressed={sections ? undefined : key === value}
           onClick={() => onChange(key)}
         >
-          {key === value && <Icon className="choice-icon" aria-hidden="true" />}
+          {key === value && (sectionIcon ? <ControlIcon name={sectionIcon} cls="choice-icon" /> : <Icon className="choice-icon" aria-hidden="true" />)}
           <span>{name}</span>
         </button>
       ))}
@@ -141,7 +144,7 @@ export function RecommendationChoices({
           title={moreTitle}
           disabled={disabled}
           cls="browse-more"
-          content={<OverflowItems items={items} from={layout.count} value={value} onChange={onChange} />}
+          content={<OverflowItems sectionSource={sectionSource} items={items} from={layout.count} value={value} onChange={onChange} />}
         >
           {more}
           <ChevronDown size={14} />
@@ -171,17 +174,20 @@ const sectionIcons: Record<string, LucideIcon> = {
 }
 
 function OverflowItems({
+  sectionSource,
   items,
   from,
   value,
   onChange
-}: Pick<Props, 'items' | 'value' | 'onChange'> & { from: number }) {
+}: Pick<Props, 'sectionSource' | 'items' | 'value' | 'onChange'> & { from: number }) {
   return (
     <>
       {items.slice(from).map(([key, name]) => {
         if (key === value) return null
+        const glyph = sectionSource && sourceSections(sectionSource).find((item) => item.kind === key)?.icon
         return (
           <button role="menuitemradio" key={key} aria-checked={false} onClick={() => onChange(key)}>
+            {glyph && <ControlIcon name={glyph} size={17} />}
             <span>{name}</span>
           </button>
         )

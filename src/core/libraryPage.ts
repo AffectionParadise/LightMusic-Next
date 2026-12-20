@@ -1,3 +1,4 @@
+import { sourceSectionOwner } from '../shared/sourceSections'
 import type { List } from '../shared/model'
 export const favoritePages = ['song', 'playlist', 'rank', 'album', 'artist', 'radio', 'mv', 'user'] as const
 export const recommendations = [
@@ -39,7 +40,7 @@ export function libraryPage(value: unknown, lists: List[]): LibraryPage | undefi
   return {
     page,
     favorite: favoritePages.includes(favorite) ? favorite : 'song',
-    section: recommendations.find((x) => x === section)
+    section: section && sourceSectionOwner(section) ? section : recommendations.find((x) => x === section)
   }
 }
 export function javaPage(raw: Record<string, unknown>, lists: List[]) {

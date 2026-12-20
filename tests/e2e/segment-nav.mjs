@@ -1,3 +1,4 @@
+import { recommendationTab } from './recommendation-tab.mjs'
 // Run after npm run build. Only catalogue responses are fixtures.
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempDisposableSync } from 'node:fs'
@@ -99,8 +100,7 @@ try {
   const choose = async (title) => {
     await station.selectOption('KG')
     await ready()
-    await button(page, '音源特色').click()
-    await w.getByRole('menuitem', { name: title }).click()
+    await recommendationTab(w, title)
     await ready()
   }
   const check = async (label, expected) => {
@@ -216,10 +216,9 @@ try {
     assert.ok(await station.isVisible(), 'one Back must restore the source, not the previous filter')
     assert.equal(await app.evaluate(() => globalThis.requests.length), before)
   }
-  await exitDetail()
+  assert.equal(await page.locator('.result-back').count(), 0)
   await app.evaluate(() => { globalThis.hold = '906' })
-  await button(page, '音源特色').click()
-  await w.getByRole('menuitem', { name: '免费听书' }).click()
+  await recommendationTab(w, '免费听书')
   await page.locator('.catalogue-scroll[aria-busy=true]').waitFor()
   const shelf = control('听书栏目')
   const marker = () => shelf.evaluate((el) => parseFloat(getComputedStyle(el, '::before').width))
@@ -252,16 +251,19 @@ try {
   await ready()
   await button(page, '免费听书').click()
   await check('听书榜单', '人气榜')
-  await exitDetail()
-  await choose('免费听书')
+  await recommendationTab(w, '曲谱目录')
+  await check('曲谱排序', '曲谱榜')
+  await recommendationTab(w, '免费听书')
+  await check('听书榜单', '人气榜')
   await app.evaluate(() => { globalThis.hold = 'week' })
   await button(control('听书栏目'), '本周新书').click()
   await page.locator('.catalogue-scroll[aria-busy=true]').waitFor()
   await check('听书栏目', '本周新书')
-  await w.keyboard.press('Alt+ArrowLeft')
+  await recommendationTab(w, '榜单')
   await app.evaluate(() => globalThis.resume())
-  await station.waitFor()
-  assert.ok(await button(page, '音源特色').evaluate((el) => el === document.activeElement))
+  await ready()
+  assert.equal(await page.locator('.browse-nav [aria-current]').innerText(), '榜单')
+  assert.equal(await page.locator('.result-back').count(), 0)
   const openTile = (name) =>
     page.locator('.tile').filter({ hasText: name }).first().locator('button').first().click()
   for (const [tile, label, choice] of [

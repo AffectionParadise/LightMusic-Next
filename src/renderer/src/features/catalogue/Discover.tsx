@@ -11,7 +11,7 @@ import { Gallery, AvatarViewer, type Avatar } from './Gallery'
 import { ProfileIcon } from './ProfileIcon'
 import { RecommendationChoices } from './RecommendationChoices'
 import { XmPanel } from './XmPanel'
-import { SourceFeatures, sourceFeatureTitle } from './SourceFeatures'
+import { sectionTerm, sourceSectionOwner, sourceSections } from '../../../../shared/sourceSections'
 import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
@@ -79,7 +79,8 @@ import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
   pendingView?: boolean
-  featureReturn?: 'restore' | 'reload'
+  episodeId?: string
+  pendingActions?: boolean
   loadingKey?: number
   settledKey?: number
   incomplete?: boolean
@@ -117,7 +118,7 @@ type Result = {
   y: number
 }
 type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
-  onSection?: (id:string)=>void
+  onSection?: (id?: string) => void
   initialSection?: string
   playingPage: () => void
   request?: CatalogueRequest
@@ -128,12 +129,15 @@ export function Discover(props: DiscoverProps) {
   const [source, switchTo] = useState(() => {
     if (props.request?.source) return props.request.source
     const previous = (props.s.prefs.rememberSources && props.s.sourceMemory.discover) || 'NC'
+    const owner = props.initialSection && sourceSectionOwner(props.initialSection)
+    if (owner && props.initialSection && supports(owner, props.initialSection)) return owner
     if (props.initialSection && !supports(previous, props.initialSection))
       return sourcesFor(props.initialSection)[0] || 'ALL'
     return previous === 'ALL' || sourceManifest(previous) ? previous : installedSources[0] || 'ALL'
   })
   function changeSource(id: string) {
     if (props.s.prefs.rememberSources) props.send({ type: 'rememberSource', id: 'discover', name: id })
+    if (props.initialSection && sourceSectionOwner(props.initialSection)) props.onSection?.()
     switchTo(id)
   }
   return <Station key={source} {...props} source={source} changeSource={changeSource} />
@@ -186,7 +190,11 @@ function BrowseNav({
   choose: (key: string) => void
   en: boolean
 }) {
-  const order = ['rank', 'hotSongs', 'new', 'recommended', 'newAlbum', 'mvTop']
+  const order = [
+    'rank', 'hotSongs', 'new', ...(source === 'XM' ? ['hotRadio'] : []),
+    ...sourceSections(source).map(({ kind }) => kind),
+    'recommended', 'newAlbum', 'mvTop'
+  ]
   const sorted = order.flatMap((key) => available.filter(([id]) => key === id))
   for (const entry of available) if (!order.includes(entry[0])) sorted.push(entry)
   return (
@@ -230,6 +238,7 @@ function Station({
     program: cn('节目', 'Programs'),
     mvTop: cn('新 MV', 'New videos'),
     tags: cn('分类', 'Categories'),
+    ...Object.fromEntries(sourceSections(source).map(({ kind, zh, en: english }) => [kind, en ? english : zh])),
     saved: cn('已收藏', 'Saved')
   }
   const available = Object.entries(kinds).filter(([key]) => supports(source, key))
@@ -257,7 +266,9 @@ function Station({
   }, [])
   const startSection = available.find(([key]) => key === initialSection)?.[0] ?? available[0][0]
   const tab = useRef(saved ? 'saved' : startSection)
+  const episodePicker = useRef<HTMLSelectElement>(null)
   function position(result: Result): Result {
+    if (result.source === 'XM') result = { ...result, episodeId: episodePicker.current?.value }
     const selection = selected.map((index) => ({ index, id: ids[index] }))
     result = { ...result, selection, rangeStart: anchor.current }
     const active = document.activeElement
@@ -279,6 +290,12 @@ function Station({
     show(page)
   }
   function remember() {
+    // A pending filter is only a placeholder. Its request will be superseded
+    // when switching tabs and must never become a cached empty page.
+    if (result?.pendingView || msg) {
+      tabs.current.delete(tab.current)
+      return
+    }
     if (result)
       tabs.current.set(tab.current, {
         current: position(result),
@@ -288,7 +305,7 @@ function Station({
   function choose(id: string) {
     onSection?.(id)
     if (id === tab.current && !history.current.length && result?.kind === id) {
-      void load(id)
+      void load(id, sourceSectionOwner(id) ? result.term : '')
       return
     }
     remember()
@@ -298,6 +315,7 @@ function Station({
       history.current = []
       show(undefined)
       filterBy('')
+      toggleFilter(false)
       void load(id)
       return
     }
@@ -592,10 +610,10 @@ function Station({
   }
   async function load(
     kind: string,
-    term = '',
+    term: string = sectionTerm(source, kind),
     page = 1,
     name = kinds[kind],
-    push: boolean | 'feature' | 'replace' = false,
+    push: boolean | 'replace' = false,
     target = source,
     force = false,
     programCategory = '',
@@ -612,23 +630,16 @@ function Station({
     wait(true)
     // Give the destination the whole pane before its request resolves. This
     // also leaves a working Back action while loading, retrying or offline.
-    if (page === 1 && (push || (!result && (kind.endsWith('Id') || request?.name)))) {
-      if (push === 'feature') {
-        // The header is usable even before the first page has produced a snapshot.
-        const origin: Result = result ? position(result) : {
-          kind: tab.current, name: kinds[tab.current], term: '', page: 1, source, items: [], songs: [], y: 0
-        }
-        origin.featureReturn = !result || msg ? 'reload' : 'restore'
-        history.current = [...history.current.slice(-23), origin]
-        focusHeader('.result-back')
-      } else if (push === true && result && !(loading && result.pendingView)) {
+    const root = !push && kind === tab.current && result?.kind !== kind && sourceSectionOwner(kind) === target
+    if (page === 1 && (push || root || (!result && (kind.endsWith('Id') || request?.name)))) {
+      if (push === true && result && !(loading && result.pendingView)) {
         history.current = [...history.current.slice(-23), position(result)]
       }
       filterBy('')
       // A second navigation can arrive before this placeholder receives any rows.
       show({
         ...choices, items: [], songs: [], kind, term, name, page, source: target, y: 0,
-        more: false, author, pendingView: true
+        more: false, author, pendingView: true, pendingActions: push === 'replace' && (result?.pendingActions || canPlay)
       })
       toggleFilter(false)
     }
@@ -800,27 +811,14 @@ function Station({
     const name = result && artistSection(kind).startsWith('artist') ? result.name : label
     void load(kind, id, 1, name, child ? true : 'replace', 'KG')
   }
-  function focusHeader(selector: string) {
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body)
-        view.current?.parentElement?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true })
-    })
-  }
   function pop() {
     token.current++
     status('')
     wait(false)
     error('')
     captureCover(view.current?.querySelector<HTMLImageElement>('.playlist-cover'))
-    const entry = history.current.pop()
-    if (entry) {
-      const { featureReturn, ...r } = entry
-      if (featureReturn) focusHeader('.source-features')
-      if (featureReturn === 'reload') {
-        show(undefined)
-        void load(r.kind, r.term, 1, r.name, false, r.source)
-        return
-      }
+    const r = history.current.pop()
+    if (r) {
       restorePage(r)
       const revision = token.current
       requestAnimationFrame(()=>{
@@ -1078,23 +1076,19 @@ function Station({
           by: ''
         })
       : undefined
+  const active = tab.current
+  const sourceRoot = !detail && sourceSectionOwner(active) === source
   const tools =
     detail ||
     msg ||
-    loading ||
+    (!sourceRoot && (loading || !!ids.length || canPage)) ||
     !!result?.failed?.length ||
-    !!ids.length ||
-    canPage ||
+    (sourceRoot && (canPlay || (loading && result?.pendingActions))) ||
     !!categories.length ||
     !!currentFeed?.failed.length
-  const active = tab.current
-  // Tab and feature labels can change language while their cached results stay open.
-  const sectionTitle =
-    !detail && result?.kind === active
-      ? kinds[active]
-      : result && (result.kind === 'kgSheetsId' || history.current.at(-1)?.featureReturn)
-        ? sourceFeatureTitle(result, en)
-        : ''
+  const sectionTitle = !detail && result?.kind === active
+    ? kinds[active]
+    : result?.kind === 'kgSheetsId' ? kinds.kgSheetsId : ''
   const expanded = filterOpen || !!filter
   const closeFilter = () => {
     filterBy('')
@@ -1169,13 +1163,10 @@ function Station({
                   : void load(active)
               }
             >
-              <Icon name="refreshDiscover" size={16} />
+              {loading && sourceRoot && !tools
+                ? <span className="catalogue-busy"><LoaderCircle aria-hidden="true" size={16} /></span>
+                : <Icon name="refreshDiscover" size={16} />}
             </Btn>
-            <SourceFeatures
-              source={source}
-              en={en}
-              open={(kind, term, label) => void load(kind, term, 1, label, 'feature')}
-            />
             <SourcePicker
               value={source}
               options={['ALL', ...installedSources]}
@@ -1583,7 +1574,7 @@ function Station({
           />
         )}
         {result?.source === 'XM' && (
-          <XmPanel key={result.kind + ':' + result.term} kind={result.kind} term={result.term} en={en}
+          <XmPanel episodePicker={episodePicker} initialEpisode={result.episodeId} key={result.kind + ':' + result.term} kind={result.kind} term={result.term} en={en}
             data={result.xm} songs={result.songs} playing={s.playing} current={activeTrack(s)?.id || ''} busy={loading}
             play={id => send(activeTrack(s)?.id === id ? { type: 'toggle' } : { type: 'play', ids: [id] })}
             open={(kind, id, label) => void load(kind, id, 1, label, kind !== result.kind, 'XM')}

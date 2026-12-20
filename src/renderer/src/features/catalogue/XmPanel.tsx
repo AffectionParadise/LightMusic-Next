@@ -1,15 +1,18 @@
 import { showArtwork } from '../../ui/ResourceTools'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import type { Track } from '../../../../shared/model'
 import type { BrowseKind } from '../../../../shared/catalogue'
 import type { XmDetails, XmOption } from '../../../../shared/ximalaya'
 import { api } from '../../audio/audio'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { SegmentNav } from '../../ui/SegmentNav'
+import { FilterField } from './FilterField'
 import { ClearField } from '../../ui/Inputs'
 import './ximalaya.css'
 
 type Props = {
+  initialEpisode?: string
+  episodePicker: Ref<HTMLSelectElement>
   kind: string
   term: string
   en: boolean
@@ -136,7 +139,7 @@ export function XmPanel(props: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   const label = (o: XmOption) => (en && o.en ? o.en : o.label)
   const [query, setQuery] = useState(kind === 'xmSearch' ? term.slice(term.indexOf('_') + 1) : '')
-  const [selected, select] = useState('')
+  const [selected, select] = useState(props.initialEpisode || '')
   const album = kind === 'radioId' || kind === 'radioDescId'
   const host = kind === 'userId' || kind === 'userDescId'
   const search = ['programSearch', 'radio', 'user'].includes(kind) && term && !/^https?:|^id:/i.test(term)
@@ -149,64 +152,116 @@ export function XmPanel(props: Props) {
   const partial = data?.partial
   return (
     <section className="xm-panel" aria-label={cn('喜马拉雅内容导航', 'Ximalaya navigation')}>
-      {data?.groups?.map((g, i) => {
-        if (!g.options.length) return null
-        const title = en ? g.en : g.label
-        const choose = (value: string) => {
-          const o = g.options.find((o) => o.term === value)
-          if (o && !busy) open(o.kind || (kind as BrowseKind), o.term, label(o))
-        }
-        return (
-          <div className="xm-filter" key={i}>
-            <span>{title}</span>
-            {g.options.length > 8 ? (
-              <select
-                aria-label={title}
-                disabled={busy}
-                value={g.selected}
-                onChange={(e) => choose(e.target.value)}
-              >
-                {g.options.map((o) => (
-                  <option key={o.term} value={o.term}>
-                    {label(o)}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <SegmentNav
-                label={title}
-                value={g.selected}
-                options={g.options.map((o) => [o.term, label(o)] as const)}
-                onChange={choose}
+      <div className="catalogue-filters">
+        {data?.groups?.map((g, i) => {
+          if (!g.options.length) return null
+          const title = en ? g.en : g.label
+          const selected = g.options.find((o) => o.term === g.selected)
+          const choose = (value: string) => {
+            const o = g.options.find((o) => o.term === value)
+            if (o && !busy) open(o.kind || (kind as BrowseKind), o.term, label(o))
+          }
+          return (
+            <FilterField
+              key={i}
+              label={title}
+              size={g.options.length > 8 ? 'choice' : g.options.length > 3 ? 'wide' : 'switch'}
+            >
+              {g.options.length > 8 ? (
+                <select
+                  aria-label={title}
+                  data-tip={selected && label(selected)}
+                  disabled={busy}
+                  value={g.selected}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  {!selected && (
+                    <option value={g.selected} disabled>
+                      {cn('请选择', 'Select…')}
+                    </option>
+                  )}
+                  {g.options.map((o) => (
+                    <option key={o.term} value={o.term}>
+                      {label(o)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <SegmentNav
+                  label={title}
+                  value={g.selected}
+                  options={g.options.map((o) => [o.term, label(o)] as const)}
+                  onChange={choose}
+                />
+              )}
+            </FilterField>
+          )
+        })}
+        {(words || kind === 'xmSearch') && (
+          <FilterField label={cn('关键词', 'Keywords')} size="query">
+            <form
+              className="catalogue-query"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (query.trim()) find(query)
+              }}
+            >
+              <ClearField
+                searchIcon="search"
+                maxLength={160}
+                clearLabel={cn('清空搜索', 'Clear search')}
+                value={query}
+                change={setQuery}
+                aria-label={cn('搜索喜马拉雅', 'Search Ximalaya')}
+                placeholder={cn('搜索声音、专辑或主播', 'Find episodes, albums or hosts')}
               />
+              <button type="submit" className="pill" disabled={busy || !query.trim()}>
+                {cn('网页搜索', 'Website search')}
+              </button>
+            </form>
+          </FilterField>
+        )}
+        {id && /^\d+$/.test(id) && (
+          <div className="episode-tools">
+            {songs.length > 1 && (
+              <FilterField label={cn('单期', 'Episode')} size="wide">
+                <select
+                  ref={props.episodePicker}
+                  data-tip={episode.title}
+                  aria-label={cn('选择单期', 'Select episode')}
+                  value={id}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  {songs.map((t) => (
+                    <option key={t.id} value={t.resourceId}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
+              </FilterField>
             )}
+            <div className="episode-actions">
+              <button
+                className="pill"
+                type="button"
+                disabled={kind === 'xmContext' && id === term}
+                onClick={() => open('xmContext', id, episode.title)}
+              >
+                {cn('相邻节目', 'Nearby episodes')}
+              </button>
+              <button
+                className="pill"
+                type="button"
+                onClick={() => open('xmRelated', '2_' + id, episode.title)}
+              >
+                {cn('单期相关推荐', 'Episode recommendations')}
+              </button>
+            </div>
           </div>
-        )
-      })}
-      {(words || kind === 'xmSearch') && (
-        <form
-          className="xm-line"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (query.trim()) find(query)
-          }}
-        >
-          <ClearField
-            searchIcon="search"
-            maxLength={160}
-            clearLabel={cn('清空搜索', 'Clear search')}
-            value={query}
-            change={setQuery}
-            aria-label={cn('搜索喜马拉雅', 'Search Ximalaya')}
-            placeholder={cn('搜索声音、专辑或主播', 'Find episodes, albums or hosts')}
-          />
-          <button type="submit" className="pill" disabled={busy || !query.trim()}>
-            {cn('网页搜索', 'Website search')}
-          </button>
-        </form>
-      )}
+        )}
+      </div>
       {!!data?.tags?.length && (
-        <div className="xm-line">
+        <div className="xm-line xm-tags">
           {data.tags.map((t) => (
             <button className="pill" type="button" key={t} onClick={() => find(t)}>
               {t}
@@ -344,38 +399,6 @@ export function XmPanel(props: Props) {
               {cn('相关专辑', 'Related albums')}
             </button>
           )}
-        </div>
-      )}
-      {id && /^\d+$/.test(id) && (
-        <div className="xm-line">
-          {songs.length > 1 && (
-            <select
-              aria-label={cn('选择单期', 'Select episode')}
-              value={id}
-              onChange={(e) => select(e.target.value)}
-            >
-              {songs.map((t) => (
-                <option key={t.id} value={t.resourceId}>
-                  {t.title}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            className="pill"
-            type="button"
-            disabled={kind === 'xmContext' && id === term}
-            onClick={() => open('xmContext', id, episode.title)}
-          >
-            {cn('相邻节目', 'Nearby episodes')}
-          </button>
-          <button
-            className="pill"
-            type="button"
-            onClick={() => open('xmRelated', '2_' + id, episode.title)}
-          >
-            {cn('单期相关推荐', 'Episode recommendations')}
-          </button>
         </div>
       )}
     </section>

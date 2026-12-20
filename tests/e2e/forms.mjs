@@ -1,3 +1,4 @@
+import { recommendationTab } from './recommendation-tab.mjs'
 import assert from 'node:assert/strict'
 import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
 
@@ -37,8 +38,7 @@ async function testFieldSurfaces({ app, w, set, shot }) {
   await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
   await w.getByLabel('推荐音源', { exact: true }).selectOption('KG')
   const panel = w.locator('.kg-extras')
-  await w.getByRole('button', { name: '音源特色' }).click()
-  await w.getByRole('menuitem', { name: '免费听书' }).click()
+  await recommendationTab(w, '免费听书')
   const summary = panel.locator('summary')
   const arrow = () => summary.evaluate((el) => getComputedStyle(el, '::before').rotate)
   for (const en of [false, true]) {

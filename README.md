@@ -106,7 +106,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 ### 搜索与收藏在线歌单
 
-- **酷狗**在「推荐 → 音源特色」提供曲谱目录和分类听书。点击歌名旁的曲谱按钮，可查看公开片段、切换本地数字简谱或查看尤克里里指法。在「榜单」中打开腾讯音乐榜可切换由你榜和浪潮榜。打开歌曲的关联版本可查看音乐指数和上榜记录。[曲谱阅读器与榜单实测](docs/reports/kugou-reader.md) · [完整播放和下载实测](docs/reports/kugou-full-verification.md)
+- 在「推荐」选择**酷狗**，可直接切换到「推荐榜单」「免费听书」或「曲谱目录」。点击歌名旁的曲谱按钮，可查看公开片段、切换本地数字简谱或查看尤克里里指法。在「榜单」中打开腾讯音乐榜可切换由你榜和浪潮榜。打开歌曲的关联版本可查看音乐指数和上榜记录。[曲谱阅读器与榜单实测](docs/reports/kugou-reader.md) · [完整播放和下载实测](docs/reports/kugou-full-verification.md)
 
 - **搜索**用来找已知内容。先选分类再选音源。网易云的歌曲和节目分开检索。搜索歌词时可查看命中片段和高亮词。点击歌手、专辑或主播继续浏览。可在「设置 → 外观 → 窗口与列表」开关歌曲播放量。[搜索评估与整改建议](docs/planning/search-redesign.md)
 - 选择**汽水音乐**，在空搜索框下查看热门搜索，输入文字后查看联想词。若未显示，检查「设置 → 搜索与推荐」中的搜索建议和热搜开关。
@@ -115,7 +115,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 [按资源类型查入口](docs/guides/library.md#在线资源速查) · [全部音源相关度排序方案](docs/planning/search-relevance.md) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md) · [网易云接口排查](docs/reports/netease-api-audit.md) · [网易云接入实测](docs/reports/netease-api-verification.md) · [千千音乐接口排查](docs/reports/qi-api-audit.md) · [QQ 音乐接口排查](docs/reports/qq-api-audit.md) · [咪咕音乐接口排查](docs/reports/migu-api-audit.md) · [咪咕搜索与播放下载复测](docs/reports/migu-api-verification.md)
 
-在「推荐 → 喜马拉雅 → 音源特色」可浏览分类、主播榜和最新声音，也能收听 FM 直播、查看三天的节目单。公开播客、播放器目录和直播的可用范围见[喜马拉雅使用说明](docs/reports/ximalaya-integration.md)。
+在「推荐」选择「喜马拉雅」，可在顶部分栏浏览分类专辑、主播榜和最近更新，也能收听 FM 直播、查看三天的节目单。公开播客、播放器目录和直播的可用范围见[喜马拉雅使用说明](docs/reports/ximalaya-integration.md)。
 
 ### 播放、歌词与下载
 

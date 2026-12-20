@@ -723,7 +723,6 @@ import freeAudiobooks from '../../../../resources/icon/action/freeAudiobooks.svg
 import musicRadar from '../../../../resources/icon/action/musicRadar.svg?inline'
 import randomRadio from '../../../../resources/icon/action/randomRadio.svg?inline'
 import scoreCatalogue from '../../../../resources/icon/action/scoreCatalogue.svg?inline'
-import sourceFeatures from '../../../../resources/icon/action/sourceFeatures.svg?inline'
 
 const art = {
   liveFm,
@@ -740,7 +739,6 @@ const art = {
   musicRadar,
   randomRadio,
   scoreCatalogue,
-  sourceFeatures,
   appendVisible,
   applyStyle,
   applyTheme,

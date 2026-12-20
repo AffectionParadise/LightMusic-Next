@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { KugouDetails } from '../../../../shared/kugou'
+import { FilterField } from './FilterField'
 import { ClearField } from '../../ui/Inputs'
 import { SegmentNav } from '../../ui/SegmentNav'
 import './kugou.css'
@@ -47,7 +48,9 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           level="primary"
           label={cn('曲谱分类', 'Sheet music sections')}
           value={mode === 'pick' ? instrument : 'instruments'}
-          onReselect={mode === 'pick' && genre !== '0' ? () => score('pick_' + instrument + '_0') : undefined}
+          onReselect={
+            mode === 'pick' && genre !== '0' ? () => score('pick_' + instrument + '_0') : undefined
+          }
           options={[
             ['instruments', cn('按乐器找谱', 'Instruments')],
             ['2', cn('精选谱单', 'Selections')],
@@ -93,39 +96,47 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
       )}
       {scores && mode !== 'pick' && (
         <>
-          <SegmentNav
-            label={cn('曲谱排序', 'Score order')}
-            value={mode}
-            options={[
-              ['rank', cn('曲谱榜', 'Top scores')],
-              ['rec', cn('推荐曲谱', 'Featured scores')]
-            ]}
-            onChange={(id) => score(id + '_' + instrument + '_' + genre)}
-          />
-          <select
-            aria-label={cn('乐器', 'Instrument')}
-            value={instrument}
-            onChange={(e) => score(mode + '_' + e.target.value + '_' + genre)}
-          >
-            <option value="1">{cn('吉他', 'Guitar')}</option>
-            <option value="2">{cn('尤克里里', 'Ukulele')}</option>
-            <option value="3">{cn('钢琴', 'Piano')}</option>
-            <option value="4">{cn('简谱', 'Numbered notation')}</option>
-          </select>
-          {!!tags?.length && (
-            <select
-              aria-label={cn('曲谱风格', 'Score genre')}
-              value={genre}
-              onChange={(e) => score(mode + '_' + instrument + '_' + e.target.value)}
-            >
-              <option value="0">{cn('全部风格', 'All genres')}</option>
-              {tags.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          )}
+          <div className="catalogue-filters">
+            <FilterField label={cn('曲谱排序', 'Score order')} size="switch">
+              <SegmentNav
+                label={cn('曲谱排序', 'Score order')}
+                value={mode}
+                options={[
+                  ['rank', cn('曲谱榜', 'Top scores')],
+                  ['rec', cn('推荐曲谱', 'Featured scores')]
+                ]}
+                onChange={(id) => score(id + '_' + instrument + '_' + genre)}
+              />
+            </FilterField>
+            <FilterField label={cn('乐器', 'Instrument')}>
+              <select
+                aria-label={cn('乐器', 'Instrument')}
+                value={instrument}
+                onChange={(e) => score(mode + '_' + e.target.value + '_' + genre)}
+              >
+                <option value="1">{cn('吉他', 'Guitar')}</option>
+                <option value="2">{cn('尤克里里', 'Ukulele')}</option>
+                <option value="3">{cn('钢琴', 'Piano')}</option>
+                <option value="4">{cn('简谱', 'Numbered notation')}</option>
+              </select>
+            </FilterField>
+            {!!tags?.length && (
+              <FilterField label={cn('曲谱风格', 'Score genre')}>
+                <select
+                  aria-label={cn('曲谱风格', 'Score genre')}
+                  value={genre}
+                  onChange={(e) => score(mode + '_' + instrument + '_' + e.target.value)}
+                >
+                  <option value="0">{cn('全部风格', 'All genres')}</option>
+                  {tags.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </FilterField>
+            )}
+          </div>
           <small>
             {cn(
               '点击歌名旁的曲谱按钮查看版本，部分曲谱可预览片段。',
@@ -135,77 +146,84 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         </>
       )}
       {kind === 'kgBooksId' && (
-        <>
-          <SegmentNav
-            level="primary"
-            label={cn('听书栏目', 'Audiobook sections')}
-            value={shelf}
-            disabled={ranks.length ? undefined : ['rank']}
-            options={[
-              ['category', cn('分类听书', 'Categories')],
-              ['week', cn('本周新书', 'New this week')],
-              ['daily', cn('每日书单', 'Daily picks')],
-              ['rank', cn('听书榜单', 'Book charts')]
-            ]}
-            onChange={(id, label) => {
-              const rank = id === 'rank' && ranks[0]
-              open('kgBooksId', rank ? rank.id : id === 'category' ? '906' : id, rank ? rank.name : label)
-            }}
-          />
-          {shelf === 'category' && !!tags?.length && (
-            <select
-              aria-label={cn('免费听书分类', 'Free audiobook category')}
-              value={tags.some((t) => t.id === term) ? term : ''}
-              onChange={(e) =>
-                open(
-                  'kgBooksId',
-                  e.target.value,
-                  cn('免费听书', 'Free audiobooks') + ' · ' + e.target.selectedOptions[0].text
-                )
-              }
-            >
-              <option value="" disabled>
-                {cn('免费听书分类', 'Free audiobook category')}
-              </option>
-              {tags.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {shelf === 'rank' && ranks.length > 0 && (
-            <SegmentNav
-              label={cn('听书榜单', 'Book charts')}
-              value={term}
-              options={ranks.map(({ id, name }) => [id, name])}
-              onChange={(id, name) => open('kgBooksId', id, name)}
-            />
-          )}
-        </>
+        <SegmentNav
+          level="primary"
+          label={cn('听书栏目', 'Audiobook sections')}
+          value={shelf}
+          disabled={ranks.length ? undefined : ['rank']}
+          options={[
+            ['category', cn('分类听书', 'Categories')],
+            ['week', cn('本周新书', 'New this week')],
+            ['daily', cn('每日书单', 'Daily picks')],
+            ['rank', cn('听书榜单', 'Book charts')]
+          ]}
+          onChange={(id, label) => {
+            const rank = id === 'rank' && ranks[0]
+            open('kgBooksId', rank ? rank.id : id === 'category' ? '906' : id, rank ? rank.name : label)
+          }}
+        />
       )}
       {books && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (query.trim())
-              open('kgBookSearch', query.trim(), cn('听书搜索', 'Audiobooks') + ' · ' + query.trim())
-          }}
-        >
+        <div className="catalogue-filters">
+          {kind === 'kgBooksId' && shelf === 'category' && !!tags?.length && (
+            <FilterField label={cn('听书分类', 'Category')}>
+              <select
+                aria-label={cn('免费听书分类', 'Free audiobook category')}
+                value={tags.some((t) => t.id === term) ? term : ''}
+                onChange={(e) =>
+                  open(
+                    'kgBooksId',
+                    e.target.value,
+                    cn('免费听书', 'Free audiobooks') + ' · ' + e.target.selectedOptions[0].text
+                  )
+                }
+              >
+                <option value="" disabled>
+                  {cn('免费听书分类', 'Free audiobook category')}
+                </option>
+                {tags.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </FilterField>
+          )}
+          {kind === 'kgBooksId' && shelf === 'rank' && ranks.length > 0 && (
+            <FilterField label={cn('听书榜单', 'Book charts')} size="wide">
+              <SegmentNav
+                label={cn('听书榜单', 'Book charts')}
+                value={term}
+                options={ranks.map(({ id, name }) => [id, name])}
+                onChange={(id, name) => open('kgBooksId', id, name)}
+              />
+            </FilterField>
+          )}
           {kind === 'kgBookSearch' && button('kgBooksId', '906', cn('免费听书', 'Free audiobooks'))}
-          <ClearField
-            searchIcon="search"
-            clearLabel={cn('清空搜索', 'Clear search')}
-            maxLength={120}
-            aria-label={cn('书名或主播', 'Title or narrator')}
-            placeholder={cn('书名或主播', 'Title or narrator')}
-            value={query}
-            change={setQuery}
-          />
-          <button className="pill" disabled={!query.trim()} type="submit">
-            {cn('搜索听书', 'Search audiobooks')}
-          </button>
-        </form>
+          <FilterField label={cn('听书搜索', 'Find audiobooks')} size="query">
+            <form
+              className="catalogue-query"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (query.trim())
+                  open('kgBookSearch', query.trim(), cn('听书搜索', 'Audiobooks') + ' · ' + query.trim())
+              }}
+            >
+              <ClearField
+                searchIcon="search"
+                clearLabel={cn('清空搜索', 'Clear search')}
+                maxLength={120}
+                aria-label={cn('书名或主播', 'Title or narrator')}
+                placeholder={cn('书名或主播', 'Title or narrator')}
+                value={query}
+                change={setQuery}
+              />
+              <button className="pill" disabled={!query.trim()} type="submit">
+                {cn('搜索听书', 'Search audiobooks')}
+              </button>
+            </form>
+          </FilterField>
+        </div>
       )}
       {artist && (
         <SegmentNav
@@ -229,7 +247,9 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
             ['3', cn('热门专辑', 'Popular albums')]
           ]}
           onChange={(id, label) =>
-            id === 'all' ? open('artistAlbumsId', author, label) : open('kgAlbumsId', author + '_' + id, label)
+            id === 'all'
+              ? open('artistAlbumsId', author, label)
+              : open('kgAlbumsId', author + '_' + id, label)
           }
         />
       )}
@@ -245,7 +265,9 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
             ['42419', cn('歌手发布', 'Artist uploads')]
           ]}
           onChange={(id, label) =>
-            id === 'all' ? open('artistVideosId', author, label) : open('kgVideosId', author + '_' + id, label)
+            id === 'all'
+              ? open('artistVideosId', author, label)
+              : open('kgVideosId', author + '_' + id, label)
           }
         />
       )}

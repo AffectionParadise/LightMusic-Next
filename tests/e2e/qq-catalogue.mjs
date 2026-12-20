@@ -1,3 +1,4 @@
+import { recommendationTab } from './recommendation-tab.mjs'
 // Live smoke test. Use an isolated profile and public catalogue entries only.
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync } from 'node:fs'
@@ -94,13 +95,10 @@ try {
     await w.locator('.browse-nav .browse-more').click()
     await w.getByRole('menuitemradio', { name: '推荐歌单', exact: true }).click()
   }
-  await btn('音源特色').click()
-  await w.getByRole('menuitem', { name: '音乐雷达' }).click()
+  await recommendationTab(w, '音乐雷达')
   await w.locator('.resource-song').first().waitFor()
   console.log('Radar', await w.locator('.resource-song').count())
-  await btn('Back').click()
-  await btn('音源特色').click()
-  await w.getByRole('menuitem', { name: '更多推荐歌单' }).click()
+  await recommendationTab(w, '更多推荐歌单')
   await w.locator('.tile').first().waitFor()
   console.log('Feed', await w.locator('.tile').count())
   await w.reload()
