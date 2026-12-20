@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { KugouDetails } from '../../../../shared/kugou'
+import { ClearField } from '../../ui/Inputs'
 import './kugou.css'
 
 type Props = {
@@ -128,13 +129,14 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           }}
         >
           {kind === 'kgBookSearch' && button('kgBooksId', '906', cn('免费听书', 'Free audiobooks'))}
-          <input
-            type="search"
+          <ClearField
+            searchIcon="search"
+            clearLabel={cn('清空搜索', 'Clear search')}
             maxLength={120}
             aria-label={cn('书名或主播', 'Title or narrator')}
             placeholder={cn('书名或主播', 'Title or narrator')}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            change={setQuery}
           />
           <button className="pill" disabled={!query.trim()} type="submit">
             {cn('搜索听书', 'Search audiobooks')}

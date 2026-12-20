@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { snapValue } from '../../../core/componentMotion'
 import { ExactValue } from './ExactValue'
-import { Icon } from './Controls'
+import { Icon, type IconName } from './Controls'
 
 // A fractional device-pixel diameter makes Chromium round the two moving
 // edges independently (17/18px at 125%). Keep paint and hit testing in sync.
@@ -287,7 +287,7 @@ export function SpinnerField({
 }: SpinnerProps &
   Pick<
     InputHTMLAttributes<HTMLInputElement>,
-    'name' | 'required' | 'placeholder' | 'onBlur' | 'onKeyDown'
+    'name' | 'required' | 'placeholder' | 'onBlur' | 'onKeyDown' | 'aria-invalid'
   > & {
     value: string
     change: (v: string) => void
@@ -382,26 +382,72 @@ export function SpinnerField({
   )
 }
 
+// Keep wall-clock values in local HH:mm format. An empty part remains
+// incomplete until the user chooses it, including when the other part is 00.
+export function TimeField({
+  en,
+  label,
+  value,
+  change
+}: {
+  en: boolean
+  label: string
+  value: string
+  change: (value: string) => void
+}) {
+  const [hour, minute = ''] = value.split(':')
+  function part(name: string, count: number, selected: string, set: (v: string) => void) {
+    return (
+      <select aria-label={name} value={selected} onChange={(e) => set(e.currentTarget.value)}>
+        {!selected && (
+          <option value="" disabled>
+            --
+          </option>
+        )}
+        {Array.from({ length: count }, (_, n) => {
+          const digits = String(n).padStart(2, '0')
+          return (
+            <option key={digits} value={digits}>
+              {digits}
+            </option>
+          )
+        })}
+      </select>
+    )
+  }
+  return (
+    <span className="time-field" role="group" aria-label={label}>
+      {part(en ? 'Hour' : '小时', 24, hour, (h) => change(h + ':' + minute))}
+      <span aria-hidden="true">:</span>
+      {part(en ? 'Minute' : '分钟', 60, minute, (m) => change(hour + ':' + m))}
+    </span>
+  )
+}
+
 export function ClearField({
   value,
   change,
   clearLabel,
+  searchIcon,
   ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'type'> & {
   value: string
   change: (v: string) => void
   clearLabel: string
+  searchIcon?: IconName
 }) {
   const input = useRef<HTMLInputElement>(null)
   return (
-    <span className="clear-field">
+    <span className={searchIcon ? 'clear-field filter' : 'clear-field'}>
+      {searchIcon && <Icon name={searchIcon} />}
       <input
         {...props}
+        type={searchIcon ? 'search' : 'text'}
         value={value}
         ref={input}
         onChange={(e) => change(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && value && !e.nativeEvent.isComposing) {
+          if (e.key === 'Escape' && value && !props.readOnly && !e.nativeEvent.isComposing) {
             e.stopPropagation()
             e.preventDefault()
             change('')
@@ -411,7 +457,7 @@ export function ClearField({
       <button
         type="button"
         aria-label={clearLabel}
-        disabled={!value}
+        disabled={!value || props.disabled || props.readOnly}
         data-tip={clearLabel}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {

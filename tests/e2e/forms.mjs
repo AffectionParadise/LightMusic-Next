@@ -1,5 +1,79 @@
 import assert from 'node:assert/strict'
 
+// Exercise the defaults without any feature CSS, then the actual catalogue
+// field. Only the catalogue response is a fixture. Chromium renders the UI.
+async function testFieldSurfaces({ app, w, set, shot }) {
+  const missing = await w.locator('main').evaluate((root) => {
+    const host = document.createElement('div')
+    host.innerHTML = `<input><input type="search"><input type="password"><input type="url">
+      <textarea></textarea><input type="radio"><progress value="0.5"></progress><meter value="0.5"></meter>`
+    root.append(host)
+    try {
+      return Array.from(host.children).flatMap((field) => {
+        const css = getComputedStyle(field)
+        const text = field.matches('textarea, input:not([type=radio])')
+        if (text) field.focus()
+        const styled = css.appearance === 'none' && parseFloat(css.borderRadius) > 0 &&
+          (!text || (css.backgroundColor !== 'rgba(0, 0, 0, 0)' && css.boxShadow !== 'none'))
+        return styled ? [] : [field.outerHTML]
+      })
+    } finally {
+      host.remove()
+    }
+  })
+  assert.deepEqual(missing, [])
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('recommendation-tags')
+    ipcMain.handle('recommendation-tags', () => ({ tags: [], failed: [] }))
+    ipcMain.removeHandler('discover')
+    ipcMain.handle('discover', (_, kind, term) => ({
+      items: [], songs: [], notes: [], more: false,
+      kg: kind === 'kgBookSearch'
+        ? { intro: term }
+        : { trend: [{ date: '2026-01-01', score: 45 }, { date: '2026-01-02', score: 90 }] }
+    }))
+  })
+  await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
+  await w.getByLabel('推荐音源', { exact: true }).selectOption('KG')
+  const panel = w.locator('.kg-extras')
+  await panel.getByRole('button', { name: '免费听书' }).click()
+  const summary = panel.locator('summary')
+  await summary.press('Enter')
+  await panel.locator('meter').first().waitFor()
+  assert.ok(await summary.evaluate((el) =>
+    getComputedStyle(el).listStyleType === 'none' && getComputedStyle(el, '::before').content !== 'none'
+  ))
+  for (const en of [false, true]) {
+    await set({ language: en ? 'en' : 'zh', theme: en ? 'day' : 'default', reduce: true })
+    const field = panel.getByRole('searchbox', { name: en ? 'Title or narrator' : '书名或主播' })
+    await field.focus()
+    await shot(en ? 'books-en' : 'books-zh')
+    assert.ok(await field.evaluate((el) => {
+      const frame = el.closest('.filter')
+      const css = getComputedStyle(frame)
+      const inner = getComputedStyle(el)
+      return el === document.activeElement && el.maxLength === 120 && frame.clientHeight >= 32 &&
+        frame.scrollWidth <= frame.clientWidth + 1 && parseFloat(css.borderRadius) > 0 &&
+        css.boxShadow.includes('inset') && inner.outlineStyle === 'none' && inner.boxShadow === 'none' &&
+        getComputedStyle(el, '::placeholder').color === css.color
+    }))
+    await field.fill('   ')
+    assert.ok(await panel.locator('[type=submit]').isDisabled())
+    await field.fill('很长的书名'.repeat(30))
+    await panel.getByRole('button', { name: en ? 'Clear search' : '清空搜索' }).click()
+    assert.ok(await field.evaluate((el) => !el.value && el === document.activeElement))
+    await field.fill('清空')
+    await field.press('Escape')
+    assert.equal(await field.inputValue(), '')
+    const query = en ? 'Daybreak' : '晨光'
+    await field.fill('  ' + query + '  ')
+    await field.press('Enter')
+    await panel.locator('details p').filter({ hasText: query }).waitFor({ state: 'attached' })
+    assert.equal(await field.inputValue(), query)
+  }
+  await set({ language: 'zh', theme: 'default', reduce: false })
+}
+
 // Run the same controls at actual Chromium device scale factors, including 125%.
 export async function testForms({ app, w, send, read, snap, click, scale }) {
   const $ = (s) => w.locator(s)
@@ -227,6 +301,7 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
   await shot('last-group')
   await w.keyboard.press('Escape')
   assert.equal(await $('select:open').count(), 0)
+  await testFieldSurfaces({ app, w, set, shot })
   const opened = app.waitForEvent('window', { timeout: 7000 })
   await send({ type: 'mini' })
   const mini = await opened

@@ -6,6 +6,7 @@ import { searchModes, searchArgument } from './commandSyntax'
 import { sourceName } from '../../../../shared/catalogue'
 import { searchSources } from '../catalogue/SearchPanel'
 import { Icon } from '../../ui/Controls'
+import { rangeStyle } from '../../ui/Inputs'
 import { sourceIcon } from '../tracks/TrackBadges'
 
 type Props = { ctx: PaletteContext; id: Parameter; text: string; edit: (text: string) => void }
@@ -104,6 +105,7 @@ export function PaletteTools({ ctx, id, text, edit }: Props) {
       </button>
       <input
         type="range"
+        style={rangeStyle(max > min ? (value - min) / (max - min) : 0, min < 0 ? 0.5 : 0)}
         aria-label={parameterName(id, en)}
         aria-valuetext={caption(value)}
         min={min}

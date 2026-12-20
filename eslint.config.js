@@ -1,5 +1,68 @@
 import ts from 'typescript-eslint'
+
+// Ordinary text fields, buttons, selects, switches and meters are themed by
+// forms.css. Other Chromium widgets need an explicit LightMusic design first.
+const styledTypes = new Set(['text', 'url', 'password', 'tel', 'email', 'radio', 'checkbox', 'hidden'])
+const themedControls = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    const file = context.filename.replaceAll('\\', '/')
+    return {
+      JSXOpeningElement(node) {
+        const tag = node.name.name
+        const attr = (name, el = node) => el.attributes.find((a) => a.name?.name === name)
+        const reject = (message) => context.report({ node, message })
+        if (tag === 'datalist' || (tag === 'select' && (attr('multiple') || attr('size'))))
+          reject('请使用主题下拉框、列表多选或自绘候选面板。')
+        if ((tag === 'video' || tag === 'audio') && attr('controls')) reject('请复用播放器控制栏。')
+        if (tag === 'dialog' && !attr('className')) reject('弹窗需提供主题样式和遮罩。')
+        if (tag !== 'input') return
+        const type = attr('type')
+        if (!type) return
+        const parent = node.parent.parent?.openingElement
+        const wrapper = parent && attr('className', parent)?.value?.value
+        const themed = (kind) =>
+          styledTypes.has(kind) ||
+          (kind === 'search' &&
+            (file.endsWith('/ui/Inputs.tsx') ||
+              /(?:^|\s)(hub-input|hist-search|filter)(?:\s|$)/.test(wrapper)))
+        const value = type.value?.expression ?? type.value
+        if (
+          value?.type === 'ConditionalExpression' &&
+          themed(value.consequent.value) &&
+          themed(value.alternate.value)
+        )
+          return
+        const kind = value?.value
+        if (kind === 'file') {
+          if (attr('hidden')?.value !== null) reject('请隐藏文件框，由主题按钮触发选择。')
+        } else if (kind === 'number') {
+          if (!/\/ui\/(Inputs|ExactValue)\.tsx$/.test(file))
+            reject('请复用 Spinner、SpinnerField 或 ExactValue。')
+        } else if (kind === 'range') {
+          const hasRangeStyle = (el) => attr('style', el)?.value?.expression?.callee?.name === 'rangeStyle'
+          if (
+            !/\/ui\/(Inputs|ColorPicker|Progress)\.tsx$/.test(file) &&
+            !hasRangeStyle(node) &&
+            !(parent && hasRangeStyle(parent))
+          )
+            reject('请复用 Slider 或传入 rangeStyle。')
+        } else if (kind === 'search' && !themed(kind)) {
+          reject('请复用带搜索图标的 ClearField，或使用已有的主题搜索栏。')
+        } else if (!themed(kind)) {
+          reject('请使用 TimeField、DatePicker、ColorButton 等已有控件。新类型需先在 ui 中实现主题样式。')
+        }
+      }
+    }
+  }
+}
+
 export default [
   ...ts.configs.recommended,
+  {
+    files: ['src/renderer/**/*.{jsx,tsx}'],
+    plugins: { lightmusic: { rules: { 'themed-controls': themedControls } } },
+    rules: { 'lightmusic/themed-controls': 'error' }
+  },
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } }
 ]

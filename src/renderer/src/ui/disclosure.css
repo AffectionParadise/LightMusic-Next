@@ -72,12 +72,15 @@ details[open]::details-content,
 .disclosure-label > :last-child[aria-hidden='true'] {
   translate: 0 55%;
 }
-:is(.picture-settings, .reading-fields, .playback-tools details) > summary {
+details > summary {
+  cursor: pointer;
   list-style: none;
 }
-:is(.picture-settings, .reading-fields, .playback-tools details) > summary::before {
+/* Keep the trailing chevron on rows that already provide one. */
+details > summary:not(:has(> svg.lucide-chevron-down))::before {
   content: '';
   display: inline-block;
+  flex: none;
   width: 0.43em;
   height: 0.43em;
   margin: 0 0.8em 0.1em 0.2em;
@@ -86,7 +89,7 @@ details[open]::details-content,
   rotate: -45deg;
   transition: rotate var(--disclosure-time) var(--ease-out);
 }
-:is(.picture-settings, .reading-fields, .playback-tools details)[open] > summary::before {
+details[open] > summary::before {
   rotate: 45deg;
 }
 :is(.comment-expand, .playlist-description [aria-expanded], .lx-entry [aria-expanded]) svg,

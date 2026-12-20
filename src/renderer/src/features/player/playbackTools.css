@@ -130,7 +130,7 @@
 .playback-tools .setting-line > label > span {
   overflow-wrap: anywhere;
 }
-.playback-tools .setting-line :is(select, .lm-spinner) {
+.playback-tools .setting-line :is(select, .lm-spinner):where(:not(.time-field *)) {
   width: min(138px, 44%);
   max-width: 100%;
   flex: none;

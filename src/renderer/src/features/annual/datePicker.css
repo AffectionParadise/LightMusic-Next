@@ -1,4 +1,5 @@
 .date-picker {
+  --ink: color-mix(in srgb, var(--accent) 60%, var(--fg));
   --date-fill: color-mix(in srgb, var(--ink) 14%, transparent);
   --date-band: color-mix(in srgb, var(--ink) 19%, transparent);
   --cell: clamp(29px, 5.2vh, 37px);

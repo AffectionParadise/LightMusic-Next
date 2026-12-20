@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react'
-import { Search, Globe } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import { chord, shortcuts } from '../../../../shared/keys'
 import {
   commandForKey,
@@ -16,6 +16,7 @@ import {
 import type { Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
+import { ClearField } from '../../ui/Inputs'
 import { helpTip } from '../settings/settingHelp'
 import { loadPhonetics, matchCommands } from './commandQuery'
 import { playerCommands, type Action } from './playerCommands'
@@ -149,16 +150,14 @@ export const Shortcuts = memo(
           )}
         </p>
         <div className="shortcut-filters">
-          <label>
-            <Search size={16} aria-hidden />
-            <input
-              type="search"
-              value={filter}
-              onChange={(e) => search(e.target.value)}
-              placeholder={tr('搜索命令或按键', 'Find command or key')}
-              aria-label={tr('搜索命令或按键', 'Find command or key')}
-            />
-          </label>
+          <ClearField
+            searchIcon="commandFind"
+            value={filter}
+            change={search}
+            clearLabel={tr('清空搜索', 'Clear search')}
+            placeholder={tr('搜索命令或按键', 'Find command or key')}
+            aria-label={tr('搜索命令或按键', 'Find command or key')}
+          />
           <div className="shortcut-scopes" role="group" aria-label={tr('显示范围', 'Show')}>
             {(
               [

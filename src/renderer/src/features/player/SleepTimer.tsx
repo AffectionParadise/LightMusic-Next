@@ -2,7 +2,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useState } from 'react'
 import { AlarmClock, ClockPlus, Hourglass, ListMusic, MoonStar, Timer, TimerReset } from 'lucide-react'
 import { timerLabel, wallTime, type SleepPlan } from '../../../../core/sleepClock'
-import { SpinnerField } from '../../ui/Inputs'
+import { SpinnerField, TimeField } from '../../ui/Inputs'
 import { SettingExplanation } from '../settings/SettingExplanation'
 import './sleep.css'
 
@@ -119,12 +119,7 @@ export function SleepTimer({
           <>
             {!active &&
               (mode === 1 ? (
-                <input
-                  aria-label={cn('停止时刻', 'Stop at')}
-                  type="time"
-                  value={clock}
-                  onChange={(e) => at(e.target.value)}
-                />
+                <TimeField en={en} label={cn('停止时刻', 'Stop at')} value={clock} change={at} />
               ) : (
                 <SpinnerField label={unit} min={1} max={limit} value={value} change={change} />
               ))}

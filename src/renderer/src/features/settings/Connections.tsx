@@ -1,4 +1,5 @@
 import { ColorButton } from '../../ui/ColorPicker'
+import { SpinnerField } from '../../ui/Inputs'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
   AudioLines,
@@ -193,15 +194,13 @@ function Field({
   const invalid = !draft || !Number.isInteger(num) || num < min || num > max
   return (
     <div className="cx-number">
-      <input
-        type="number"
-        aria-label={label}
+      <SpinnerField
+        label={label}
         aria-invalid={invalid}
         min={min}
         max={max}
-        step={1}
         value={draft}
-        onChange={(e) => set(e.target.value)}
+        change={set}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault()

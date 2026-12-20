@@ -60,9 +60,8 @@
   min-width: 4em;
 }
 
-.kg-extras input,
-.kg-extras select {
-  min-width: 0;
+.kg-extras .filter {
+  width: clamp(204px, 23vw, 280px);
   max-width: 100%;
 }
 

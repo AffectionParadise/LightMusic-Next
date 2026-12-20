@@ -57,7 +57,7 @@ export function ExactValue({
     <span
       className="exact-value"
       data-editing={editing || undefined}
-      data-tip={label + ' · ' + min + ' – ' + max + unit}
+      data-tip={editing ? undefined : label + ' · ' + min + ' – ' + max + unit}
     >
       <button
         ref={button}

@@ -26,7 +26,6 @@
 }
 .shortcut-filters,
 .shortcut-field,
-.shortcut-filters label,
 .shortcut-global,
 .shortcut-scopes {
   display: flex;
@@ -38,25 +37,8 @@
   justify-content: space-between;
   gap: 10px;
 }
-.shortcut-filters label {
+.shortcut-filters .filter {
   flex: 1 1 175px;
-  background: var(--hover);
-  padding: 0 9px;
-  color: var(--muted);
-  border-radius: 10px;
-}
-.shortcut-filters label:focus-within {
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.shortcut-editor .shortcut-filters input[type='search'] {
-  width: 100%;
-  min-width: 0;
-  background: none;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-  outline: none;
-  height: 34px;
 }
 .shortcut-scopes {
   background: var(--hover);

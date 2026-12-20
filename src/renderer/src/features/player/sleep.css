@@ -84,14 +84,6 @@
   gap: 6px;
   align-items: center;
 }
-.sleep-card input[type='time'] {
-  color: var(--fg);
-  background: var(--hover);
-  font: inherit;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 6px;
-}
 .sleep-card p {
   font-size: 13px;
   color: var(--muted);

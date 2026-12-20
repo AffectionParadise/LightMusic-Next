@@ -35,6 +35,7 @@ export async function testListeningControls({ w, click, read, send, snap }) {
     await w.waitForTimeout(220)
     assert.deepEqual(await rail.boundingBox(), bounds)
     await snap('exact-edit')
+    assert.equal(await w.locator('.exact-value[data-editing][data-tip]').count(), 0)
     await exact.click()
     assert.equal(await exact.count(), 0)
     await readout.press('Enter')
@@ -99,9 +100,14 @@ export async function testListeningControls({ w, click, read, send, snap }) {
     await w.waitForTimeout(360)
     await snap('timer')
     await click('指定时刻')
-    await w.locator('.sleep-card input[type=time]').fill('23:17')
+    const clock = w.getByRole('group', { name: '停止时刻' })
+    await clock.getByLabel('小时').selectOption('23')
+    await clock.getByLabel('分钟').selectOption('17')
     await click('开始计时')
-    await check((s) => assert.equal(new Date(s.tools.timer).getMinutes(), 17))
+    await check((s) => {
+      assert.equal(new Date(s.tools.timer).getHours(), 23)
+      assert.equal(new Date(s.tools.timer).getMinutes(), 17)
+    })
     await click('取消定时')
     await click('倒计时')
     await click('15')
@@ -148,6 +154,22 @@ export async function testListeningControls({ w, click, read, send, snap }) {
     await click('At time')
     await w.waitForTimeout(350)
     await snap('timer-en')
+    const fields = w.getByRole('group', { name: 'Stop at' }).getByRole('combobox')
+    assert.equal(await fields.count(), 2)
+    assert.ok(
+      await fields.evaluateAll((els) =>
+        els.every((el) =>
+          getComputedStyle(el).appearance === 'base-select' &&
+          getComputedStyle(el).whiteSpace === 'nowrap' &&
+          el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1
+        )
+      ),
+      'Hours and minutes must fit on one line next to the chevrons'
+    )
+    await fields.last().click()
+    await w.locator('.time-field select:open').waitFor()
+    await w.keyboard.press('Escape')
+    assert.ok(await fields.last().evaluate((el) => document.activeElement === el))
     assert.ok(await w.locator('.sleep-dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
     await w.keyboard.press('Escape')
     console.log(

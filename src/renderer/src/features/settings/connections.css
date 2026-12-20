@@ -197,7 +197,7 @@
   outline: 2px solid var(--fg);
   outline-offset: 1px;
 }
-.cx input:not([type='checkbox'], [type='color']) {
+.cx input:not([type='checkbox'], [type='color'], [type='number']) {
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
@@ -213,15 +213,16 @@
 .cx form label input:not([type='checkbox']) {
   width: min(70%, 345px);
 }
-.cx .cx-number input {
-  width: 101px;
-  font-variant-numeric: tabular-nums;
+.cx-number .lm-spinner {
+  width: 108px;
 }
-.cx input[aria-invalid='true'] {
+.cx-number .lm-spinner:has([aria-invalid='true']) {
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+.cx form input[aria-invalid='true'] {
   outline: 1px solid #ff784a;
 }
-.cx form input:not([type='checkbox']):focus,
-.cx .cx-number input:focus {
+.cx form input:not([type='checkbox']):focus {
   outline: 1px solid var(--accent);
 }
 .cx-body button:disabled {

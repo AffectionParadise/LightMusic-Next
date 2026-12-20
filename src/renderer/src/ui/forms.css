@@ -7,6 +7,99 @@ main,
   --control-focus: color-mix(in srgb, var(--accent) 55%, var(--fg));
 }
 
+/* Standalone fields inherit the same well as .pattern and .name. Keep the
+   specificity low so editors can still set their own dimensions and font. */
+button,
+input:where(:not([type='checkbox'])),
+textarea {
+  appearance: none;
+}
+input:where(:not([type]), [type='text'], [type='search'], [type='url'], [type='password'], [type='email'], [type='tel']),
+textarea {
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--hover);
+  color: var(--fg);
+  font: inherit;
+  -webkit-app-region: no-drag;
+
+  &::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  &:disabled {
+    opacity: 0.48;
+    cursor: default;
+  }
+  &:focus {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 1.5px var(--accent),
+      0 0 0 2px var(--selected);
+  }
+}
+textarea {
+  line-height: 1.5;
+  resize: vertical;
+}
+/* Compound fields draw a single surface and focus ring around all their parts. */
+:is(.filter, .hub-input, .search-field, .command-search, .date-inputs, .date-jump, .wall-search, .ddc-search,
+    .dev-query, .hist-search, .pref-search, .page-filter) input {
+  background: none;
+  padding-block: 0;
+  box-shadow: none;
+}
+.filter input,
+.search-field input {
+  padding-inline: 0;
+}
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+input:where([type='radio']) {
+  margin: 0;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  cursor: pointer;
+}
+input:where([type='radio']:checked) {
+  border: 5px solid var(--accent);
+}
+input:where([type='radio']:disabled) {
+  opacity: 0.48;
+  cursor: default;
+}
+
+progress,
+meter {
+  appearance: none;
+  height: 5px;
+  min-width: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar,
+meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: inherit;
+  background: var(--line);
+}
+progress::-webkit-progress-value,
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  border-radius: inherit;
+  background: var(--accent);
+}
+
 main select {
   height: 34px;
   min-width: 0;
@@ -71,7 +164,7 @@ main option {
   }
   /* Long filenames and font names must not push the picker icon out of the field. */
   @media (forced-colors: none) {
-    main :is(.dialog, .movie-settings) select:where(:not([multiple], .audio-quality, .source-level)) {
+    main :is(.dialog, .movie-settings) select:where(:not([multiple], .audio-quality, .source-level, .time-field *)) {
       display: -webkit-inline-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 1;
@@ -85,7 +178,7 @@ main option {
     }
     main
       :is(.dialog, .movie-settings)
-      select:where(:not([multiple], .audio-quality, .source-level))::picker-icon {
+      select:where(:not([multiple], .audio-quality, .source-level, .time-field *))::picker-icon {
       position: absolute;
       inset-inline-end: 10px;
       top: 50%;
@@ -226,6 +319,27 @@ main option {
   main.reduce select::picker-icon {
     transition: none;
   }
+}
+
+.time-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+main .time-field > select:not([multiple]) {
+  width: 64px;
+  max-width: none;
+  padding-inline: 10px 7px;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+main .time-field > select::picker-icon {
+  margin-left: 0;
+}
+main .time-field > select::picker(select) {
+  min-width: 82px;
 }
 
 /* Leave multi-select checkboxes native. Keep the thumb 3px from the track edge at any scale. */
@@ -410,6 +524,17 @@ input[type='range']:disabled {
   background-color: var(--accent) !important;
 }
 @media (forced-colors: active) {
+  :is(input, textarea):focus-visible,
+  .filter:focus-within,
+  .lm-spinner:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  progress,
+  meter,
+  input[type='radio'] {
+    appearance: auto;
+  }
   main input[type='checkbox']:not([data-multi]) {
     forced-color-adjust: none;
     --fg: ButtonText;
