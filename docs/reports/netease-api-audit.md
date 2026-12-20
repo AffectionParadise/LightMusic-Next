@@ -117,10 +117,10 @@
 
 ## 复核方法
 
-从仓库根目录在 Node.js 26 下执行。本次 7 个文件、149 个现有单元测试通过，覆盖目录、封面、歌词搜索、关联视频和资料映射。候选接口的联网抽样和离线复现单独进行，未计入这 149 项。
+从仓库根目录在 Node.js 26 下执行。初查工作区的 7 个文件、149 项测试通过，其中包含未随报告提交的封面测试。下面只列可从提交快照复跑的目录、歌曲字段、歌单、歌词、评论与关联视频测试。候选接口的联网抽样和离线复现单独进行。
 
 ```sh
-npm test -- tests/unit/catalogue.test.ts tests/unit/cover-quality.test.ts tests/unit/lyric-search.test.ts tests/unit/linked-video.test.ts tests/unit/artist-pages.test.ts tests/unit/album-pages.test.ts tests/unit/entity-play-count.test.ts
+npm test -- tests/unit/catalogue.test.ts tests/unit/search-fields.test.ts tests/unit/playlist-info.test.ts tests/unit/comment-pages.test.ts tests/unit/lyric-search.test.ts tests/unit/linked-video.test.ts tests/unit/artist-pages.test.ts tests/unit/album-pages.test.ts tests/unit/entity-play-count.test.ts
 node scripts/check-docs.mjs
 ```
 
