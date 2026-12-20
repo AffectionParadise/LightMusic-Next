@@ -414,6 +414,7 @@ type PlaybackContext = { duration: number; replacement?: Local; quality?: string
 export class Downloads {
   private publishing = new Set<string>()
   private playback = new WeakMap<Job, PlaybackContext>()
+  private pausedMatches = new WeakMap<Job, Local>()
   running = new Map<string, AbortController>()
   constructor(
     private lib: Library,
@@ -1093,6 +1094,17 @@ export class Downloads {
               await write(track, upgrade)
               return
             } catch (e) {
+              const selected = upgrade?.used || track
+              if (
+                job.checkpointBytes &&
+                selected.source !== t.source &&
+                selected.source === job.actualSource &&
+                selected.remote
+              ) {
+                // Retain the catalogue entry in memory only. A fresh object
+                // avoids reusing the resolver's cached delivery or permission.
+                this.pausedMatches.set(job, { ...selected, remote: { ...selected.remote } })
+              }
               control.signal.throwIfAborted()
               // A digest mismatch invalidates the entire prefix. The next
               // write opens a fresh file and re-resolves this recording.
@@ -1180,6 +1192,8 @@ export class Downloads {
         // looking for a new best candidate, even after a process restart.
         const resumeMatch = async () => {
           const provider = job.actualSource
+          const paused = this.pausedMatches.get(job)
+          this.pausedMatches.delete(job)
           if (
             !provider ||
             provider === t.source ||
@@ -1196,6 +1210,10 @@ export class Downloads {
             candidate.source === provider &&
             saved.matches(transferIdentity(candidate, prefs.downloadQuality, provider)) &&
             (job.matchOnly || sameRecording(reference, candidate))
+          // Search order can change during a pause. Revalidate the recording,
+          // authorization and file version before trusting any previous bytes.
+          if (paused && accepts(paused) && rankSources(reference, [paused]).length > 0)
+            return tryMatch(paused, [paused])
           if (eligible && accepts(eligible)) return tryMatch(eligible, [eligible])
           for await (const batch of alternativeBatches(reference, control.signal, 'download')) {
             const candidate = batch.find(accepts)

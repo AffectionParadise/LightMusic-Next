@@ -616,7 +616,7 @@ async function openMedia(
       const first = { url: candidate, response: await fetchUrl(candidate, signal) }
       const { url, response } =
         download && ((t.video && provider === 'BI') || (range && provider === 'QS' && link.recording))
-          ? await downloadMirror(first, urls.slice(index + 1), signal, range, ifRange, fetchUrl)
+          ? await downloadMirror(first, urls.slice(index + 1), signal, range, ifRange, fetchUrl, link.fileChecksum)
           : first
       const delivered = t.video
         ? response

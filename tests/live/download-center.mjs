@@ -159,6 +159,10 @@ try {
       try {
         const r = await request(...args)
         if (r.status >= 400) log.push(String(r.status))
+        const host = new URL(r.url || 'https://invalid.example').hostname
+        if (host === '5sing.kugou.com') log.push('fs.page.' + r.status)
+        if (host === 'mobileapi.5sing.kugou.com') log.push('fs.mobile.' + r.status)
+        if (host === 'service.5sing.kugou.com') log.push('fs.service.' + r.status)
         if (args[1]?.headers?.Range && r.status === 200) log.push('range.ignored')
         if (/^(audio|video)\//i.test(r.headers.get('content-type') || '')) {
           const h = r.headers
@@ -177,6 +181,7 @@ try {
         }
         return r
       } catch (error) {
+        if (error.name === 'TimeoutError') log.push('timeout')
         const code = error.cause?.code || error.code
         if (/^(E[A-Z_]+|UND_ERR_[A-Z_]+)$/.test(code)) log.push(code)
         throw error

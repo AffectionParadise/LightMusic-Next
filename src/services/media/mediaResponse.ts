@@ -13,17 +13,21 @@ export async function downloadMirror(
   signal: AbortSignal,
   range: string | null,
   ifRange: string | undefined,
-  open: (url: string, signal: AbortSignal) => Promise<Response>
+  open: (url: string, signal: AbortSignal) => Promise<Response>,
+  fileChecksum?: string
 ) {
   const { response } = first
   const tag = response.headers.get('etag')
   if (!backups.length || response.headers.has('content-encoding')) return first
+  // With a fresh provider checksum the checkpoint does not send If-Range.
+  // A mirror may still serve the requested interval when the first CDN
+  // ignores Range. The manager checks the saved checksum and the final file.
+  const byFile = !!range && !ifRange && !!fileChecksum && /^[a-f0-9]{32}$/.test(fileChecksum)
   if (range) {
     if (
-      !ifRange ||
-      !strongTag(ifRange) ||
+      (!byFile && !strongTag(ifRange || null)) ||
       (response.status !== 206 && response.status !== 200) ||
-      (response.status === 206 && tag === ifRange)
+      (response.status === 206 && (byFile ? tag === null || strongTag(tag) : tag === ifRange))
     )
       return first
   } else if (response.status !== 200 || strongTag(tag)) return first
@@ -46,8 +50,8 @@ export async function downloadMirror(
         other.status === (range ? 206 : 200) &&
         size(other) === length &&
         !other.headers.has('content-encoding') &&
-        strongTag(version) &&
-        (!range || version === ifRange) &&
+        (strongTag(version) || (byFile && version === null)) &&
+        (!range || byFile || version === ifRange) &&
         validMediaRange(other, range)
       ) {
         void response.body?.cancel().catch(() => {})

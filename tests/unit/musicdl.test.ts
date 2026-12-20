@@ -111,6 +111,31 @@ it('checks the author setting before 5sing mobile downloads', async () => {
     expect(urls).toEqual(granted ? ['5sing.kugou.com', 'mobileapi.5sing.kugou.com'] : ['5sing.kugou.com'])
   }
 })
+it('gives 5sing a fresh lookup deadline after checking the author page on each attempt', async () => {
+  const t = song('FS', 'bz_42')
+  const budgets: AbortSignal[] = []
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+    if (new URL(input).hostname === '5sing.kugou.com') {
+      budgets.push(init.signal!)
+      return new Response('<li><em>下载设置：</em>免费下载</li>')
+    }
+    return Response.json({
+      code: 1000,
+      success: true,
+      data: { songid: 42, songtype: 'bz', lqurl: 'https://cdn.kugou.com/demo.mp3' }
+    })
+  })
+  const timeout = vi.spyOn(AbortSignal, 'timeout')
+  try {
+    for (let n = 0; n < 2; n++)
+      expect((await musicdlLinks(t, 128000, 'download', signal, false).next()).done).toBe(false)
+    expect(budgets).toHaveLength(2)
+    expect(budgets[0]).not.toBe(budgets[1])
+    expect(timeout.mock.calls.flat()).toEqual([5000, 3200, 2200, 5000, 3200, 2200])
+  } finally {
+    timeout.mockRestore()
+  }
+})
 it('requests a usable standard version if Kuwo sends the short error track', async () => {
   const t = song('KW')
   t.remote!.download = 1

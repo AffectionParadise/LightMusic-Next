@@ -148,11 +148,12 @@ it.each(['full', 'trial', 'wrong-id', 'encrypted'])(
   }
 )
 
-it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document', 'missing', 'generic', 'json'])(
+it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document', 'missing', 'generic', 'json', 'digest', 'weak-digest'])(
   'accepts a verified Qishui MP4 and requires the original ETag on a backup range (%s)',
   async (mode) => {
     const requests: string[] = []
     const full = ['full', 'missing', 'generic', 'json'].includes(mode)
+    const digest = mode.endsWith('digest')
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       if (u.hostname === 'beta-luna.douyin.com')
@@ -169,7 +170,8 @@ it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document', 'missin
                   Quality: 'medium',
                   Duration: 180,
                   MainPlayUrl: 'https://v.douyinvod.com/one',
-                  BackupPlayUrl: 'https://v.douyinvod.com/two'
+                  BackupPlayUrl: 'https://v.douyinvod.com/two',
+                  FileHash: digest ? 'a'.repeat(32) : undefined
                 }
               ]
             }
@@ -179,7 +181,7 @@ it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document', 'missin
       if (!full) {
         const headers = new Headers(init?.headers)
         expect(headers.get('range')).toBe('bytes=512-')
-        expect(headers.get('if-range')).toBe('"song"')
+        expect(headers.get('if-range')).toBe(digest ? null : '"song"')
       }
       if (mode === 'forbidden') return new Response(null, { status: 403 })
       if (u.pathname === '/one') {
@@ -195,7 +197,7 @@ it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document', 'missin
             'content-range': 'bytes 512-999999/1000000',
             'content-length': '999488',
             ...(u.pathname === '/two' ? { 'content-type': 'audio/mp4' } : {}),
-            etag: mode === 'changed' ? '"new"' : '"song"'
+            etag: mode === 'changed' ? '"new"' : mode === 'weak-digest' ? 'W/"weak"' : '"song"'
           }
         })
       const data = new Uint8Array(1000000)
@@ -212,7 +214,7 @@ it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document', 'missin
       'download',
       false,
       false,
-      full ? undefined : '"song"'
+      full || digest ? undefined : '"song"'
     )
     if (mode === 'json') {
       await expect(save).rejects.toThrow('来源没有提供可用音频')
@@ -225,7 +227,7 @@ it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document', 'missin
       return
     }
     const response = await save
-    expect(response.status).toBe(full || mode === 'changed' ? 200 : 206)
+    expect(response.status).toBe(full || mode === 'changed' || mode === 'weak-digest' ? 200 : 206)
     expect(expectedDuration(response)).toBe(180)
     expect(response.headers.get('content-type')).toBe('audio/mp4')
     expect(requests).toEqual(mode === 'full' ? ['/one'] : ['/one', '/two'])

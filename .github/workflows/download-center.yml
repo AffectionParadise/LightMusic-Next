@@ -88,7 +88,12 @@ jobs:
           chmod +x "./.scratch/player-test"
       - name: Engine, checkpoints, integrity and protection
         if: always() && steps.build.outcome == 'success'
-        run: npm test -- tests/unit/direct-files.test.ts tests/unit/download-reference.test.ts tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts tests/unit/spoken.test.ts --maxWorkers=2
+        run: npm test -- tests/unit/direct-files.test.ts tests/unit/musicdl.test.ts tests/unit/download-reference.test.ts tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts tests/unit/spoken.test.ts --maxWorkers=2
+      - name: Check paused alternates and refreshed 5sing decisions
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[resume-check]')
+        run: |
+          "./.scratch/player-test" tests/live/download-center.mjs FS QI QS KG MG HF GG
+          node tests/helpers/download-summary.mjs
       - name: Recheck the same audio file, upgrade and alternate
         if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[audio-check]')
         run: '"./.scratch/player-test" tests/live/download-center.mjs QS'

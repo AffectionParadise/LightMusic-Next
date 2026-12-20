@@ -260,17 +260,20 @@ export async function* musicdlLinks(
   if (!r) return
   // QQ has a single fallback. It can take several seconds even for a
   // successful reply. The player's and download manager's deadlines still win.
-  const budget = AbortSignal.any([signal, AbortSignal.timeout(r.source === 'QQ' ? 8000 : 3200)])
   const seen = new Set<string>()
   let count = 0
   if (purpose === 'download' && r.source === 'FS') {
     try {
-      if (!(await fiveSingDownload(r.id, budget))) return
+      // Author permission and media resolution are two sequential requests.
+      // A slow page must not consume the fresh address lookup's entire budget.
+      const page = AbortSignal.any([signal, AbortSignal.timeout(5000)])
+      if (!(await fiveSingDownload(r.id, page)) || page.aborted) return
     } catch {
       signal.throwIfAborted()
       return
     }
   }
+  const budget = AbortSignal.any([signal, AbortSignal.timeout(r.source === 'QQ' ? 8000 : 3200)])
   const options = requests(r, quality, purpose)
   const cursor = next[purpose]
   const start = (cursor.get(track) || 0) % options.length
