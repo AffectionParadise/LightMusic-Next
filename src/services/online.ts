@@ -758,17 +758,17 @@ async function fetchMedia(
       return res
     }
     await res.body?.cancel()
-    // Some audio mirrors send an untyped range after serving a typed full
-    // response. Do not append it. Try the authorized backup, then a fresh GET.
-    if (
-      range &&
-      download &&
-      provider === 'QS' &&
-      recording &&
-      res.status === 206 &&
-      !res.headers.get('content-type')
-    )
-      throw Error('incomplete')
+    // A mirror can omit the media type even for the initial GET. Discard
+    // the body and try only the same rendition's authorized alternative.
+    // Never reinterpret a document, an access denial or an unknown payload.
+    if (download && provider === 'QS' && recording && (res.status === 200 || res.status === 206)) {
+      const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+      if (
+        !mime ||
+        /^(?:binary\/octet-stream|application\/(?:binary|download|force-download|x-download))$/.test(mime)
+      )
+        throw Error('incomplete')
+    }
     if (range && res.status === 416) throw Error('HTTP 416')
     if ([404, 408, 410, 429, 500, 502, 503, 504].includes(res.status)) throw Error('HTTP ' + res.status)
     if ([401, 402, 403, 451].includes(res.status)) {

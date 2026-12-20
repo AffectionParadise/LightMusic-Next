@@ -148,10 +148,11 @@ it.each(['full', 'trial', 'wrong-id', 'encrypted'])(
   }
 )
 
-it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document'])(
+it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document', 'missing', 'generic', 'json'])(
   'accepts a verified Qishui MP4 and requires the original ETag on a backup range (%s)',
   async (mode) => {
     const requests: string[] = []
+    const full = ['full', 'missing', 'generic', 'json'].includes(mode)
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       if (u.hostname === 'beta-luna.douyin.com')
@@ -175,13 +176,19 @@ it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document'])(
           }
         })
       requests.push(u.pathname)
-      if (mode !== 'full') {
+      if (!full) {
         const headers = new Headers(init?.headers)
         expect(headers.get('range')).toBe('bytes=512-')
         expect(headers.get('if-range')).toBe('"song"')
       }
       if (mode === 'forbidden') return new Response(null, { status: 403 })
-      if (u.pathname === '/two' || mode === 'untyped')
+      if (u.pathname === '/one') {
+        if (mode === 'json') return Response.json({ error: 'login' })
+        if (mode === 'missing') return new Response(new Uint8Array(256))
+        if (mode === 'generic')
+          return new Response(new Uint8Array(256), { headers: { 'content-type': 'binary/octet-stream' } })
+      }
+      if (!full && (u.pathname === '/two' || mode === 'untyped'))
         return new Response(new Uint8Array(999488), {
           status: 206,
           headers: {
@@ -199,21 +206,26 @@ it.each(['full', 'range', 'untyped', 'changed', 'forbidden', 'document'])(
     })
     const save = stream(
       track('QS'),
-      mode === 'full' ? null : 'bytes=512-',
+      full ? null : 'bytes=512-',
       signal,
       128000,
       'download',
       false,
       false,
-      mode === 'full' ? undefined : '"song"'
+      full ? undefined : '"song"'
     )
+    if (mode === 'json') {
+      await expect(save).rejects.toThrow('来源没有提供可用音频')
+      expect(requests).toEqual(['/one'])
+      return
+    }
     if (mode === 'forbidden' || mode === 'document') {
       await expect(save).rejects.toThrow(NotAvailable)
       expect(requests).toEqual(['/one'])
       return
     }
     const response = await save
-    expect(response.status).toBe(mode === 'full' || mode === 'changed' ? 200 : 206)
+    expect(response.status).toBe(full || mode === 'changed' ? 200 : 206)
     expect(expectedDuration(response)).toBe(180)
     expect(response.headers.get('content-type')).toBe('audio/mp4')
     expect(requests).toEqual(mode === 'full' ? ['/one'] : ['/one', '/two'])
