@@ -281,9 +281,10 @@ main .lookup-more.search-type select:not([multiple]) {
 .popup-layer .lookup-tips:has(> .picker-highlight) button[role='option'] {
   background: transparent;
 }
-.lookup-tips svg,
-.lookup-guide svg {
+.lookup-tips .category-icon {
   color: var(--muted);
+  width: 17px;
+  height: 17px;
 }
 .lookup-guide {
   display: flex;
@@ -293,7 +294,7 @@ main .lookup-more.search-type select:not([multiple]) {
   margin-top: 8vh;
   color: var(--muted);
 }
-.lookup-guide svg {
+.lookup-guide .category-icon {
   width: 34px;
   height: 34px;
 }
@@ -650,8 +651,9 @@ main .lookup-state .lookup-retry select:not([multiple]) {
 .search-caption .btn {
   width: 32px;
   height: 32px;
+  color: var(--muted);
 }
-.search-caption .btn:hover svg {
+.search-caption .btn:hover {
   color: var(--fg);
 }
 .history-chips {

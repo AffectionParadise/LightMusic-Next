@@ -207,10 +207,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   width: 28px;
   height: 28px;
 }
-.search-caption button svg {
-  width: 15px;
-  color: var(--muted);
-}
 .trending-terms,
 .quick-types {
   display: grid;

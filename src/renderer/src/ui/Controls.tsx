@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import favorite from '../../../../resources/icon/action/favorite.svg?inline'
 import favorited from '../../../../resources/icon/action/favorited.svg?inline'
 import search from '../../../../resources/icon/action/search.svg?inline'
+import songSearch from '../../../../resources/icon/action/songSearch.svg?inline'
 import desktop from '../../../../resources/icon/lyrics/desktop.svg?inline'
 import translate from '../../../../resources/icon/lyrics/translate.svg?inline'
 import style from '../../../../resources/icon/lyrics/style.svg?inline'
@@ -1415,6 +1416,7 @@ const art = {
   favorite,
   favorited,
   search,
+  songSearch,
   desktop,
   translate,
   style,

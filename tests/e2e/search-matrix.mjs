@@ -124,6 +124,18 @@ try {
   const keys = await type
     .locator('option')
     .evaluateAll((rows) => rows.map((t) => t.value).filter((k) => !k.endsWith('Id')))
+  const categoryIcons = {
+    music: 'songSearch',
+    programSearch: 'episodeSearch',
+    artist: 'artistSearch',
+    album: 'albumSearch',
+    playlist: 'playlistSearch',
+    lyricSearch: 'lyricSearch',
+    mv: 'videoSearch',
+    radio: 'radioSearch',
+    user: 'userSearch'
+  }
+  const selectedIcon = w.locator('.lookup-tabs button[aria-pressed="true"] .category-icon')
   const done = []
   for (const kind of keys) {
     await type.selectOption(kind)
@@ -140,6 +152,8 @@ try {
       const title = '样本 ' + current + ' '
       const at = (n) => w.getByText(title + n, { exact: true }).first()
       await at(1).waitFor()
+      const icon = source === 'DB' && kind === 'radio' ? 'sourceFilm' : categoryIcons[kind]
+      assert.equal(await selectedIcon.getAttribute('data-icon'), icon, current)
       if (kind === 'music' && source === 'NC') {
         const credits = w.locator('.track.item[data-row="0"] .artists .credit')
         assert.deepEqual(await credits.evaluateAll((names) => names.map((el) => ({

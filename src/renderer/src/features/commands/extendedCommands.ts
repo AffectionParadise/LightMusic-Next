@@ -12,7 +12,7 @@ import type { IconName } from '../../ui/Controls'
 import type { Action, PaletteContext } from './playerCommands'
 import { searchArgument, searchModes } from './commandSyntax'
 import { sourceName } from '../../../../shared/catalogue'
-import { searchSources } from '../catalogue/SearchPanel'
+import { searchIcons, searchSources } from '../catalogue/SearchPanel'
 import { parameterName, type parseQuery } from './commandQuery'
 
 type ToggleKey = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof Prefs]
@@ -110,7 +110,7 @@ export function extendedCommands(
     const tail = query ? ' · ' + query : ''
     add(
       id,
-      kind === 'mv' ? 'videoSearch' : 'search',
+      searchIcons[kind],
       zh + tail,
       english + tail,
       () => visit('search', query, kind, source),

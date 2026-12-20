@@ -1,3 +1,4 @@
+import { Icon, type IconName } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import {
@@ -8,23 +9,9 @@ import {
   ArrowUpLeft,
   Search,
   Link2,
-  Ellipsis,
-  ChartNoAxesColumn,
-  type LucideIcon,
   X,
   History,
-  TrendingUp,
-  Trash2,
-  Mic2,
-  Disc3,
-  ListMusic,
-  Music2,
-  Clapperboard,
-  Film,
-  Podcast,
-  Radio,
-  UserRound,
-  Captions
+  TrendingUp
 } from 'lucide-react'
 import { channels, songChannels, otherChannels, programOnly } from '../../../../shared/sources'
 import { userInput } from '../../../../shared/user'
@@ -59,22 +46,25 @@ function validTarget(kind: string, text: string, source: string) {
   return openers[kind]?.(text, source)
 }
 
-const searchIcons: Record<string, LucideIcon> = {
-  music: Music2,
-  programSearch: Podcast,
-  lyricSearch: Captions,
-  artist: Mic2,
-  album: Disc3,
-  playlist: ListMusic,
-  radio: Radio,
-  user: UserRound,
-  mv: Clapperboard,
-  rank: ChartNoAxesColumn
-}
+export const searchIcons = {
+  music: 'songSearch',
+  programSearch: 'episodeSearch',
+  lyricSearch: 'lyricSearch',
+  artist: 'artistSearch',
+  album: 'albumSearch',
+  playlist: 'playlistSearch',
+  radio: 'radioSearch',
+  user: 'userSearch',
+  mv: 'videoSearch',
+  rank: 'searchCharts'
+} as const satisfies Record<string, IconName>
+
 function CategoryIcon({ kind, source }: { kind: string; source: string }) {
   const category = kind.replace(/Id$/, '')
-  const Glyph = category === 'radio' && source === 'DB' ? Film : searchIcons[category] ?? Search
-  return <Glyph aria-hidden="true" className="category-icon" size={17} />
+  const icon = category === 'radio' && source === 'DB'
+    ? 'sourceFilm'
+    : Object.hasOwn(searchIcons, category) ? searchIcons[category as keyof typeof searchIcons] : 'search'
+  return <Icon name={icon} cls="category-icon" />
 }
 
 export type CatalogueRequest = {
@@ -223,7 +213,7 @@ function SearchTypes({
   }, [selected, openId, measureKey, bar])
   const moreLabel = (
     <span>
-      <Ellipsis size={16} />
+      <Icon name="more" size={16} />
       {en ? 'More' : '更多'}
     </span>
   )
@@ -465,7 +455,7 @@ export function SearchPanel({
           data-tip={clearTitle}
           onClick={clearHistory}
         >
-          <Trash2 size={16} />
+          <Icon name="clearSearches" size={18} />
         </button>
       </div>
       <div className="history-chips">

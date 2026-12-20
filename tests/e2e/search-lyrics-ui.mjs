@@ -135,6 +135,8 @@ try {
   assert.equal(await row.count(), 31)
   await w.getByRole('button', { name: '最近搜索' }).click()
   await w.locator('.history-chips button').filter({ hasText: '晚风' }).first().waitFor()
+  const clear = w.getByRole('button', { name: '清除此分类的搜索历史 · 歌词', exact: true })
+  assert.ok(await clear.locator('[data-icon="clearSearches"]').isVisible())
   await focus()
   assert.deepEqual(errors, [])
   console.log('PASS lyric search focus, excerpts, markup, links, narrow layout, paging, search history')
