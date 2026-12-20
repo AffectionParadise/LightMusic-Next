@@ -984,7 +984,7 @@ export function Library({
           <>
             {!online && (
               <div className="row heading">
-                <h1>{title}</h1>
+                <h1 data-tip={list ? title : undefined}>{title}</h1>
                 <span className="count">
                   {page === 'liked'
                     ? liked.size + s.favorites.length

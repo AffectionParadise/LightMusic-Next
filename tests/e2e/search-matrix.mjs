@@ -54,7 +54,9 @@ try {
               duration: 188,
               format: source,
               video: kind === 'mv',
-              credits: [{ id: '1122', name: '歌手' }],
+              credits: kind === 'music' && n === 1
+                ? [{ id: '1122', name: '歌手' }, { id: '1123', name: '合唱乐团'.repeat(20) }]
+                : [{ id: '1122', name: '歌手' }],
               releaseId: '1234',
               lyricHit: kind === 'lyricSearch' ? { text: term, ranges: [[0, term.length]] } : undefined
             }
@@ -138,6 +140,13 @@ try {
       const title = '样本 ' + current + ' '
       const at = (n) => w.getByText(title + n, { exact: true }).first()
       await at(1).waitFor()
+      if (kind === 'music' && source === 'NC') {
+        const credits = w.locator('.track.item[data-row="0"] .artists .credit')
+        assert.deepEqual(await credits.evaluateAll((names) => names.map((el) => ({
+          fits: el.clientWidth >= el.scrollWidth,
+          readable: el.clientWidth >= 2 * parseFloat(getComputedStyle(el).fontSize)
+        }))), [{ fits: true, readable: true }, { fits: false, readable: true }])
+      }
       const scroll = w.locator(
         kind === 'music' ? '.search-page .scroll:has(.track.item)' : '.catalogue-scroll'
       )

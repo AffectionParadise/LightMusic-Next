@@ -280,6 +280,24 @@
     max-width: 50%;
     flex-shrink: 0;
   }
+  /* Keep a readable title beside status labels and MV. Leave room for the
+     source mark and wrap excess badges out of the single visible line. */
+  .track-line .trackTitle .track-name:has(> small) {
+    flex: 1 0 auto;
+    max-width: calc(100% - 24px);
+  }
+  .track-line .track-name:has(> small) strong {
+    width: 4em;
+    max-width: max-content;
+    flex-grow: 1;
+  }
+  .track-line .trackTitle .track-name:has(> small) + .track-badges {
+    flex-shrink: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    height: 18px;
+  }
   .track-line.track.item > :is(.track-credits, .track-by, .track-record) {
     grid-row: 2;
     align-self: start;

@@ -9,6 +9,7 @@ import { fonts } from '../../src/shared/fonts.ts'
 
 const samples = [
   'button.nav.playlist-nav span',
+  'div.heading h1',
   'div.trackTitle strong',
   'div.song span',
   'div.album div.song span button.credit',
@@ -24,8 +25,10 @@ const samples = [
   'div.annual-bucket button span',
   'div.annual-title b',
   'div.story-ranks span b',
+  'div.tile strong',
   'div.tile small',
   'div.item span.track-credits.artists button.credit',
+  'div.item span.track-credits.artists span.credit-label',
   'div.trending-terms span',
   'div.entity-detail strong',
   'div.photo-view header span',

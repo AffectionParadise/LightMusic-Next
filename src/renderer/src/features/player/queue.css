@@ -327,6 +327,12 @@
   .queue-board .track-actions .favorite {
     display: none;
   }
+  .queue-board .track-name {
+    gap: 3px;
+  }
+  .queue-board .qb-label {
+    padding-inline: 3px;
+  }
 }
 @container queue-shell (max-width:475px) {
   .queue-board .qb-clock,

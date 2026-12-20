@@ -79,14 +79,17 @@
   opacity: 0.52;
 }
 .item > .track-credits.artists {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
   align-items: center;
   gap: 5px;
   min-width: 0;
 }
-.track-credits.artists .credit {
+.track-credits.artists :is(.credit, .credit-label) {
   min-width: 0;
   display: block;
+  text-align: start;
   overflow: clip;
   overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;

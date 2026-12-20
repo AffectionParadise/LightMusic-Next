@@ -1752,7 +1752,7 @@ function Station({
                           ]
                             .filter(Boolean)
                             .join(' · ')
-                        : undefined
+                        : [t.name, subtitle].filter(Boolean).join(' · ')
                     }
                   >
                     {hero && (

@@ -31,7 +31,7 @@ export function TrackLinks({
   function link(type: keyof typeof labels, name: string, id?: string, menu = false) {
     if (!name || name === '—' || name === '-') return name
     if (currentEntity(page, source, type, id, name))
-      return columns ? name : <span className="credit-label">{name}</span>
+      return menu ? name : <span className="credit-label" data-tip={name}>{name}</span>
     const direct = id && source !== 'ALL' && supports(source, type + 'Id')
     const title = (en ? (direct ? '' : 'Find ') : direct ? '查看' : '搜索') + labels[type] + ' · ' + name
     return (
