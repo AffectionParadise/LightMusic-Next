@@ -155,6 +155,8 @@ const files = [
   '.github/workflows/verify-updates.yml',
   'docs/guides/lyrics-and-sources.md',
   'docs/guides/lyrics-subtitle-formats.md',
+  'docs/reports/lyric-format-audit.md',
+  'docs/reports/data/lyric-formats.md',
   'docs/guides/subtitle-format-index.md',
   'docs/architecture/media-capabilities.md',
   'docs/architecture/media-implementation.md',

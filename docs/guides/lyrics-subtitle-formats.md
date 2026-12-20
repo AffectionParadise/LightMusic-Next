@@ -6,6 +6,8 @@
 
 ## 轻音现在能打开什么
 
+遇到歌词能打开却缺译文、逐字时间不对或同名文件未被选中的情况，可以查看[按入口排查的格式缺口和临时处理方法](../reports/lyric-format-audit.md)与[逐例回读表](../reports/data/lyric-formats.md)。
+
 | 场景 | 可选文件 | 处理范围 |
 | --- | --- | --- |
 | 歌曲旁的歌词、手动加载歌词 | `.ttml .amll .lqe .yrc .qrc .krc .lrcx .mrc .lys .alrc .eslrc .spl .lyl .elrc .ksc .trc .dfxp .xml .json .lrc .srt .vtt .webvtt .sbv .smi .sami .ass .ssa .txt` | 优先逐字、逐行、纯文本，同档按列表顺序选择。通用 JSON/XML 需包含可识别的歌词结构 |
