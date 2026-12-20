@@ -111,7 +111,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 - **推荐**用来逛榜单和分类。打开榜单即可查看来源、ID、封面和简介等可用资料。资料可以单独刷新，曲目列表会保留。右上角切换音源，展开筛选后选择标签。列表接近底部时继续加载，部分栏目只有一批。
 - 已有公开歌单链接时，直接粘贴到搜索框，核对音源后按回车。只有编号时，在 **更多 → 按 ID 打开 → 歌单 ID** 选择音源并输入编号。也可从用户主页进入公开歌单。打开详情后可收藏歌单，或把其中选中的歌加入自己的歌单。按 `Alt+←` 返回。
 
-[按资源类型查入口](docs/guides/library.md#在线资源速查) · [全部音源相关度排序方案](docs/planning/search-relevance.md) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md) · [网易云接口排查](docs/reports/netease-api-audit.md) · [网易云接入实测](docs/reports/netease-api-verification.md) · [QQ 音乐接口排查](docs/reports/qq-api-audit.md) · [咪咕音乐接口排查](docs/reports/migu-api-audit.md)
+[按资源类型查入口](docs/guides/library.md#在线资源速查) · [全部音源相关度排序方案](docs/planning/search-relevance.md) · [搜索界面与宽窄屏布局](docs/planning/search-ui.md) · [九个入口复测](docs/reports/search-recovery.md) · [搜索重构实测](docs/reports/search-refactor.md) · [早期搜索实测](docs/reports/search-check.md) · [推荐标签实测](docs/reports/recommendation-check.md) · [网易云接口排查](docs/reports/netease-api-audit.md) · [网易云接入实测](docs/reports/netease-api-verification.md) · [QQ 音乐接口排查](docs/reports/qq-api-audit.md) · [咪咕音乐接口排查](docs/reports/migu-api-audit.md) · [咪咕搜索与播放下载复测](docs/reports/migu-api-verification.md)
 
 ### 播放、歌词与下载
 

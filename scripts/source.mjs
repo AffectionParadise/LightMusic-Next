@@ -144,6 +144,7 @@ const files = [
   'docs/reports/netease-api-verification.md',
   'docs/reports/qq-api-audit.md',
   'docs/reports/migu-api-audit.md',
+  'docs/reports/migu-api-verification.md',
   'docs/reports/data/search-matrix.json',
   'docs/reports/recommendation-check.md',
   '.github/workflows/release.yml',
