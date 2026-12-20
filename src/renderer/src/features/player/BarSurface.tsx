@@ -4,6 +4,9 @@ import { bleed, contour, followLight, lensMap } from './barLens'
 import { buttonGlass } from './barButtons'
 import { GlassFilters } from './GlassFilters'
 
+// The library placeholder can paint before the first real playback bar.
+let firstBar = true
+
 export const BarSurface = memo(function BarSurface({
   finish,
   lightTheme,
@@ -23,8 +26,9 @@ export const BarSurface = memo(function BarSurface({
   const lens = finish === 'liquid' && refract
   useLayoutEffect(() => {
     const el = surface.current
-    if (!el || finish !== 'frosted' || performance.getEntriesByName('first-contentful-paint').length)
-      return
+    if (!el || !firstBar) return
+    firstBar = false
+    if (finish !== 'frosted') return
     // Initial blur shader compilation competes with the first interactive
     // frame. Keep the tint opaque until Chromium has presented the controls.
     el.dataset.starting = ''

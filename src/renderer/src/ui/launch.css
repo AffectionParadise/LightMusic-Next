@@ -1,0 +1,118 @@
+/* Paint during the initial state transfer. Reuse the same mask, text, shadow
+   and glass operations as the player without mounting another real list. */
+.library-launch {
+  display: none;
+}
+#root:empty + .library-launch:target {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: clamp(144px, 20vw, 204px) auto;
+  background: radial-gradient(95% 100% at 80% 15%, #1a3045, transparent), #101927;
+  color: #89a6bf;
+  pointer-events: none;
+}
+.launch-rail {
+  background: #060a1728;
+  padding: 65px 24px;
+  mask-image: linear-gradient(#000 78%, transparent);
+}
+.launch-rail strong {
+  position: absolute;
+  top: 22px;
+  font-size: 17px;
+  color: #dae8ef;
+}
+.launch-songs {
+  padding: 72px 5vw 110px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 62%, transparent 90%);
+}
+.library-launch i {
+  display: block;
+  position: relative;
+  height: 40px;
+  width: 40px;
+  background: currentColor;
+  opacity: 0.13;
+  border-radius: 8px;
+  margin: 0 0 17px;
+  border: 1px solid #e1edfc6a;
+  box-shadow:
+    0 4px 14px #0003,
+    inset 0 1px #fff5;
+}
+.library-launch i::before,
+.library-launch i::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 7px;
+  height: 8px;
+  width: clamp(108px, 19vw, 260px);
+  border-radius: 5px;
+  background: currentColor;
+}
+.library-launch i::after {
+  width: 10vw;
+  top: 23px;
+  opacity: 0.65;
+}
+.launch-songs i:nth-child(2n)::before {
+  width: 13vw;
+}
+.launch-rail i {
+  height: 18px;
+  width: 18px;
+  border: none;
+  background: none;
+  opacity: 0.27;
+  box-shadow: none;
+  margin-bottom: 24px;
+}
+.launch-rail i::before {
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  mask: url('../../../../resources/icon/nav/local.svg') center/contain no-repeat;
+}
+.launch-rail i::after {
+  width: 72px;
+  top: 5px;
+}
+.launch-strip {
+  position: absolute;
+  bottom: 18px;
+  left: 5%;
+  right: 5%;
+  border-radius: 24px;
+  background: linear-gradient(168deg, #ffffff13, transparent 55%), #10192795;
+  box-shadow:
+    0 12px 32px #03051b2e,
+    inset 0 1px #ffffff0d;
+  backdrop-filter: blur(30px) saturate(165%);
+  padding: 18px;
+  border: 1px solid #ffe6ef14;
+}
+.launch-strip i {
+  margin: 0;
+}
+.launch-strip::after {
+  position: absolute;
+  content: '';
+  height: 40px;
+  width: 40px;
+  background: currentColor;
+  opacity: 0.2;
+  top: 18px;
+  left: 50%;
+  border-radius: 50%;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .launch-strip {
+    backdrop-filter: none;
+    background: #101927;
+  }
+}

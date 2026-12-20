@@ -8,9 +8,19 @@
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' light: data: https://*.music.126.net; font-src 'self' light://font; media-src light: blob:; frame-src light://folia; connect-src 'self' light: ws://localhost:*; object-src 'none'; base-uri 'none'"
     />
     <title>LightMusic</title>
+    <link rel="stylesheet" href="./src/ui/launch.css" />
   </head>
   <body style="margin: 0">
     <div id="root"></div>
+    <!-- Only #main has a library. This sibling never enters the React tree. -->
+    <div class="library-launch" id="main" aria-hidden="true" inert>
+      <div class="launch-rail">
+        <strong>LightMusic</strong>
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <div class="launch-songs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="launch-strip"><i></i></div>
+    </div>
     <script type="module" src="./src/index.tsx"></script>
   </body>
 </html>
