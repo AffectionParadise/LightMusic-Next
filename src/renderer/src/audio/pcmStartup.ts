@@ -1,7 +1,6 @@
 // A native output can become ready while Chromium is still rejecting
 // the original source. There is one owner per media load, not per event.
-export function pcmStartup(convert: (id: string) => Promise<boolean>) {
-  const jobs = new Map<string, Promise<boolean>>()
+export function pcmStartup(convert: (id: string) => Promise<boolean>, jobs = new Map<string, Promise<boolean>>()) {
   let generation = 0
   let pending = false
   let reads = 0

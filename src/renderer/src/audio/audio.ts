@@ -20,9 +20,6 @@ export let media = document.createElement('video')
 media.crossOrigin = 'anonymous'
 media.preload = 'auto'
 media.playsInline = true
-const preload = new Audio()
-preload.crossOrigin = 'anonymous'
-preload.preload = 'metadata'
 
 // Tap the post-effects signal only while a spectrum is visible. Reading the
 // clock's analyser on every refresh would change its smoothing and peak reports.
@@ -68,12 +65,16 @@ export function attachAudio(notify: (c: Clock) => void) {
   } catch {
     ctx = new AudioContext()
   }
+  // Separate deck lifetimes, one writer per PCM cache file.
+  const jobs = new Map<string, Promise<boolean>>()
+  const convert = async (id: string) => !(await api.send({ type: 'convert', id }))
   const handoff = audioHandoff(
       ctx,
       media,
       api,
       () => session,
-      () => playing && !waitingOutput
+      () => playing && !waitingOutput,
+      pcmStartup(convert, jobs)
     ),
     eq = frequencies.map((freq) => {
       const b = ctx.createBiquadFilter()
@@ -262,8 +263,8 @@ export function attachAudio(notify: (c: Clock) => void) {
     const lead = plan.mode === 'crossfade' ? plan.seconds : 0
     if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25)
       return
-    handoff.prepare(plan.key, plan.id, plan.hls, plan.settings)
-    handoff.consider(plan.mode, plan.seconds)
+    handoff.prepare(plan.key, plan.id, plan.hls, plan.settings, plan.remote)
+    if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds)
   }
   let firLag = 0
   let advanceTimer = 0
@@ -314,7 +315,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   const timer = setInterval(() => {
     if (!media.paused || performance.now() - last < 450) tick()
   }, 40)
-  const pcm = pcmStartup(async (id) => !(await api.send({ type: 'convert', id })))
+  const pcm = pcmStartup(convert, jobs)
   const play = async () => {
     const token = session
     try {
@@ -453,8 +454,13 @@ export function attachAudio(notify: (c: Clock) => void) {
     timeout = p.mediaTimeout * 1000
     const mixing = p.transition !== 'normal' && !!track && !track.video && practice?.b==null && practice?.stopAt==null && !practice?.notes.speed
     const upcoming = s.next && s.tracks[s.next]
+    // For ordinary playback warm one local decoder only. Never schedule
+    // an early advance or overlap. The end event rechecks the planned key.
+    const warm = p.transition === 'normal' && p.preload && !s.deferred && !!upcoming &&
+      !upcoming.source && s.next !== track?.id && !!track && !track.video &&
+      practice?.b == null && practice?.stopAt == null && !practice?.notes.speed
     advance =
-      mixing &&
+      (mixing || warm) &&
       !s.stopping &&
       s.playing &&
       s.nextKey &&
@@ -593,21 +599,6 @@ export function attachAudio(notify: (c: Clock) => void) {
     glide(ctx, low.frequency, fx.low >= 20000 ? ctx.sampleRate / 2 : Math.min(ctx.sampleRate / 2, fx.low))
     balance(fx)
     if (playing && (!next || promoted) && (changed || start) && !(changed && hls && !promoted)) void play()
-    if ((!p.preload || mixing || !s.next || s.next === id) && preload.hasAttribute('src')) {
-      preload.removeAttribute('src')
-      preload.load()
-    }
-    if (
-      !mixing &&
-      p.preload &&
-      !s.deferred &&
-      (!s.next || s.tracks[s.next]?.format !== 'M3U8') &&
-      s.next &&
-      s.next !== id &&
-      preload.src !== 'light://media/' + s.next &&
-      /^[0-9a-f]{64}$/.test(s.next)
-    )
-      preload.src = 'light://media/' + s.next
   }
   const probeOff = api.onProbe(({ id, track }) => {
     if (!track) {

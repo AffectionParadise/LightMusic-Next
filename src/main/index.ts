@@ -3658,7 +3658,7 @@ function connect() {
         typeof msg === 'string' &&
         s.playing &&
         !active(s)?.video &&
-        s.prefs.transition !== 'normal' &&
+        (s.prefs.transition !== 'normal' || (s.prefs.preload && !!s.next && !s.tracks[s.next]?.source)) &&
         s.nextKey === msg &&
         order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg
       move(1, true, prepared)

@@ -45,7 +45,30 @@ function tone(id, frequency) {
 import { execFileSync } from 'node:child_process'
 const output = process.argv[2] || 'browser'
 assert.ok(['browser', 'shared', 'exclusive'].includes(output))
-const segmented = process.argv[3] !== 'wav'
+const kind = process.argv[3]
+const converted = kind === 'pcm'
+const segmented = kind !== 'wav' && !converted
+function aiff(id, frequency) {
+  const track = tone(id, frequency)
+  const samples = readFileSync(track.path).subarray(44).swap16()
+  const head = Buffer.alloc(54)
+  head.write('FORM')
+  head.writeUInt32BE(samples.length + 46, 4)
+  head.write('AIFFCOMM', 8)
+  head.writeUInt32BE(18, 16)
+  head.writeUInt16BE(1, 20)
+  head.writeUInt32BE(samples.length / 2, 22)
+  head.writeUInt16BE(16, 26)
+  // Extended precision sample rate, 48000 Hz.
+  head.writeUInt16BE(0x400e, 28)
+  head.writeUInt16BE(48000, 30)
+  head.write('SSND', 38)
+  head.writeUInt32BE(samples.length + 8, 42)
+  const filename = id + '.aiff',
+    path = join(dir, filename)
+  writeFileSync(path, Buffer.concat([head, samples]))
+  return { ...track, filename, path, format: 'AIFF' }
+}
 function playlist(id, hz, sampleRate) {
   const gst = resolve('resources/gstreamer')
   const bin = join(gst, 'bin')
@@ -139,7 +162,7 @@ function playlist(id, hz, sampleRate) {
     id,
     path,
     filename: id + '.m3u8',
-    video: true,
+    video: kind !== 'hls',
     title: 'Segmented ' + hz,
     artist: 'test',
     album: '',
@@ -148,9 +171,11 @@ function playlist(id, hz, sampleRate) {
   }
 }
 const tracks = ids.map((id, i) =>
-  !segmented || !i || i === 3
-    ? tone(id, 440 * (i + 1))
-    : playlist(id, 440 * (i + 1), i === 1 ? 44100 : 48000)
+  converted
+    ? aiff(id, 440 * (i + 1))
+    : !segmented || (kind !== 'hls' && (!i || i === 3))
+      ? tone(id, 440 * (i + 1))
+      : playlist(id, 440 * (i + 1), i === 1 ? 44100 : 48000)
 )
 const queue = ids.map((id, i) => ({ id, key: 'song-' + i }))
 writeFileSync(
@@ -170,6 +195,8 @@ writeFileSync(
       autoResume: false,
       bufferSeconds: weak ? 8 : 1,
       skipFailed: false,
+      transcodeFallback: true,
+      preload: true,
       autoSwitch: false,
       javaResolvers: false,
       connectionRetries: 2,
@@ -319,14 +346,79 @@ try {
       })
     })
   }
+  // Record actual decode readiness before each handoff. Force Chromium to
+  // reject AIFF even on builds that can play it, but use the real PCM converter.
+  await w.evaluate((pcm) => {
+    const media = HTMLMediaElement.prototype
+    const src = Object.getOwnPropertyDescriptor(media, 'src')
+    window.queueLoads = []
+    Object.defineProperty(media, 'src', {
+      ...src,
+      set(value) {
+        const url = String(value)
+        if (pcm && url.startsWith('light://media/')) return src.set.call(this, 'data:audio/wav,invalid')
+        const record = {
+          scheme: url.split(':')[0],
+          type: url.split('/')[2],
+          at: performance.now(),
+          ready: 0
+        }
+        window.queueLoads.push(record)
+        this.addEventListener('canplay', () => (record.ready = performance.now()), { once: true })
+        return src.set.call(this, value)
+      }
+    })
+  }, converted)
   await w.evaluate(recordRamps)
   await wait((s) => ids.every((id) => s.tracks[id] && !s.tracks[id].video))
+  // Exercise the actual end event, including stop, repeat, an edit while the
+  // spare deck is ready, wrap-around and both shuffle policies.
+  if (['wav', 'pcm', 'hls'].includes(kind)) {
+    for (const [mode, round] of [[100, true], [101, true], [102, true], [103, true], [104, true], [104, false]]) {
+      const index = mode === 103 ? 3 : 0
+      await send({ type: 'stop' })
+      await send({ type: 'settings', patch: { mode, transition: 'normal', shuffleRoundNoRepeat: round, preload: mode !== 102 } })
+      await w.evaluate(() => { window.queueLoads = [] })
+      await send({ type: 'play', ids, index })
+      let first = await wait((s) => s.playing && s.queue[index]?.key === s.current && s.time > 0.35 && s.duration > 2)
+      const ready = (n) => w.waitForFunction((n) => window.queueLoads.filter((d) => d.ready).length >= n, n, { timeout: 2500 })
+      if (mode === 100) assert.equal(first.nextKey, undefined)
+      if (mode === 101) assert.equal(first.nextKey, first.current)
+      if (mode === 103) assert.equal(first.next, ids[0])
+      if (mode === 104) assert.notEqual(first.nextKey, first.current)
+      if (mode === 102) {
+        assert.equal(first.next, ids[1])
+        assert.equal(await w.evaluate(() => window.queueLoads.filter((d) => d.ready).length), 1)
+        await send({ type: 'settings', patch: { preload: true } })
+        await ready(2)
+        const key = first.queue[3].key
+        await send({ type: 'queueEdit', action: 'next', keys: [key] })
+        first = await wait((s) => s.nextKey === key)
+        await ready(3)
+      } else if (mode >= 103) await ready(2)
+      await send({ type: 'seek', session: first.session, time: first.duration - 0.5 })
+      const after = await wait((s) => mode === 100 ? !s.playing : s.session !== first.session && s.time > 0.12)
+      if (mode !== 100) assert.equal(after.current, first.nextKey)
+      if (mode >= 102) assert.equal(after.transitionFrom, first.session, 'ordinary preload ' + mode)
+      if (mode === 102) {
+        assert.equal(after.next, ids[1])
+        await send({ type: 'previous' })
+        await wait((s) => s.current === first.current && s.time > 0.1)
+        await send({ type: 'next' })
+        await wait((s) => s.current === after.current && s.time > 0.1)
+      }
+      console.log('PASS order', mode, round)
+    }
+    await send({ type: 'stop' })
+    await send({ type: 'settings', patch: { mode: 102, shuffleRoundNoRepeat: true } })
+  }
   if (routing) await verifyRouting({ w, app, send, state, id: ids[0], output })
   else
     for (const transition of ['gapless', 'crossfade']) {
       await send({ type: 'settings', patch: { transition, crossfadeSeconds: 1 } })
       await w.evaluate(() => {
         window.ramps = []
+        window.queueLoads = []
       })
       if (output === 'browser')
         await w.evaluate(() => {
@@ -339,6 +431,8 @@ try {
       await send({ type: 'play', ids, index: 0 })
       const metrics = async () => JSON.parse(await send({ type: 'streamMetrics' }))
       const first = await wait((s) => s.time > 0.35 && s.queue[0].key === s.current)
+      assert.equal(first.nextKey, first.queue[1].key)
+      assert.equal(first.next, ids[1])
       const before = await metrics()
       if (output !== 'browser') {
         assert.match(first.outputInfo, /WASAPI/)
@@ -347,9 +441,17 @@ try {
       for (let i = 1; i < 4; i++) {
         const s = await wait((s) => s.current === s.queue[i].key && s.time > (weak ? 2 : 1.1))
         assert.equal(s.transitionFrom, s.session - 1, 'preloaded decoder was not promoted, index ' + i)
+        assert.equal(s.nextKey, s.queue[i + 1]?.key)
+        assert.equal(s.next, ids[i + 1])
         assert.equal(s.pcmSession, first.session)
         assert.equal(s.outputInfo, first.outputInfo)
       }
+      if (converted)
+        assert.ok(
+          await w.evaluate(
+            () => window.queueLoads.filter((d) => d.type === 'pcm' && d.ready > 0).length >= 4
+          )
+        )
       assert.equal((await metrics()).outputOpenings, before.outputOpenings, 'native endpoint reopened')
       const frames =
         output === 'browser'
@@ -428,7 +530,13 @@ try {
         console.log(
           output,
           first.outputInfo,
-          segmented ? ['', 'WAV→HLS', 'HLS→HLS', 'HLS→WAV'][i] : 'WAV→WAV',
+          converted
+            ? 'PCM→PCM'
+            : kind === 'hls'
+              ? 'HLS→HLS'
+              : segmented
+                ? ['', 'WAV→HLS', 'HLS→HLS', 'HLS→WAV'][i]
+                : 'WAV→WAV',
           transition,
           { delta, silent }
         )
