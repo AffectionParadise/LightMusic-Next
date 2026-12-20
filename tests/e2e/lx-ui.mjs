@@ -44,6 +44,31 @@ mkdirSync(shots, { recursive: true })
 const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
 delete env.ELECTRON_RUN_AS_NODE
 let app, w
+// Xvfb can leave Chromium's screenshot compositor waiting after a relaunch.
+// Capture the same WebContents without bringing the test window to the foreground.
+async function screenshot(name) {
+  await w.waitForFunction(() => document.fonts.status === 'loaded')
+  const win = await app.browserWindow(w)
+  const png = await win.evaluate(async (window) => {
+    let timer
+    try {
+      const image = await Promise.race([
+        window.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true }),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error('Window capture timed out')), 18000)
+        })
+      ])
+      if (image.isEmpty()) throw Error('Empty window capture')
+      const pixels = image.resize({ width: 32, height: 24 }).toBitmap()
+      if (!pixels.some((value, i) => value !== pixels[i % 4])) throw Error('Blank window capture')
+      return image.toPNG().toString('base64')
+    } finally {
+      clearTimeout(timer)
+    }
+  })
+  writeFileSync(join(shots, name), Buffer.from(png, 'base64'))
+}
+
 async function launch() {
   const binary = process.env.PACKAGED_EXE
   app = await electron.launch({
@@ -284,10 +309,10 @@ try {
   await w.locator('.pref-grid nav').getByText('关于', { exact: true }).click()
   await w.locator('.about-music').waitFor()
   await w.waitForTimeout(500)
-  await w.screenshot({ path: join(shots, 'about.png') })
+  await screenshot('about.png')
   await w.locator('.pref-grid nav').getByText('音源', { exact: true }).click()
   await w.locator('.lx-current').waitFor()
-  await w.screenshot({ path: join(shots, 'lx.png') })
+  await screenshot('lx.png')
   await send('lxToggle')
   assert.equal((await state()).lxSource.enabled, false)
   await app.close()
@@ -399,7 +424,7 @@ try {
   await panel.locator('.lx-current button').click()
   await panel.locator('.lx-current[data-active="true"]').waitFor()
   await w.locator('.pref-page').evaluate((el) => el.scrollTo(0, 0))
-  await w.screenshot({ path: join(shots, 'sources-library.png') })
+  await screenshot('sources-library.png')
   const search = panel.getByRole('textbox', { name: '搜索音源' })
   await search.fill('酷我')
   assert.equal(await panel.locator('.lx-entry').count(), 1)
