@@ -1,5 +1,7 @@
 # 网易云接口排查与数据修复建议
 
+后续已接入并复测，见[网易云资料与获取接口接入验证](netease-api-verification.md)。以下保留接入前的观察。
+
 2026-12-20 · LightMusic 0.23.0 工作区 · [laoshuikaixue/api-enhanced 4.41.1，固定提交 23d9e9d](https://github.com/laoshuikaixue/api-enhanced/tree/23d9e9d7ee5dfeccfc3b15916ccd9da1f76d3ea4/module)
 
 **先修歌单校验和精品歌单分页，再接节目详情与字幕。** 已知歌曲 ID 时，轻音现有的批量详情接口就能补齐多项资料。新增接口中，节目字幕、分角色署名、歌曲语种与 BPM、楼中楼都拿到了可解析的样本。匿名抽查两首歌，下载专用接口均未返回地址。
