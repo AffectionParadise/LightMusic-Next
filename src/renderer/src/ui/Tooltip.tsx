@@ -10,52 +10,91 @@ export function iconHint(label: string) {
 
 const bounded = (x: number, min: number, max: number) => Math.max(min, Math.min(x, max))
 
-// Top-layer coordinates are viewport CSS pixels, including in zoomed and
-// transparent windows. A strip window may have room only beside its buttons.
-function position(tip: HTMLElement, owner: Trigger) {
-  const rect = owner.getBoundingClientRect()
-  // Measure intrinsic size before constraining a bubble beside a strip control.
-  tip.style.removeProperty('--tip-space')
-  let w = tip.offsetWidth,
-    h = tip.offsetHeight
-  const inset = innerHeight <= 96 ? 4 : 8,
-    gap = 9
-  const top = rect.top - gap - h
-  const bottom = rect.bottom + gap
-  const center = bounded(rect.left + rect.width / 2, 0, innerWidth)
-  let x = center - w / 2,
-    y = top
-  let side = 'top'
-  if (top < inset) {
-    if (bottom + h <= innerHeight - inset) {
-      y = bottom
-      side = 'bottom'
-    } else if (Math.max(rect.left, innerWidth - rect.right) >= inset + gap + Math.min(w, 64)) {
-      const left = rect.left > innerWidth - rect.right
-      const room = Math.floor((left ? rect.left : innerWidth - rect.right) - inset - gap)
-      if (room < w) {
-        tip.style.setProperty('--tip-space', room + 'px')
-        w = tip.offsetWidth
-        h = tip.offsetHeight
-      }
-      x = left ? rect.left - gap - w : rect.right + gap
-      y = rect.top + (rect.height - h) / 2
-      side = left ? 'left' : 'right'
-    } else {
-      // In a very small transparent window the trigger can fill the
-      // entire surface. Never cover it with a clipped, unreadable bubble.
-      return false
-    }
+// A DOMRect and the visual viewport share layout CSS coordinates. Screen
+// coordinates are only used to invalidate a hover, never to place a popover.
+function viewport() {
+  const v = window.visualViewport
+  const left = v?.offsetLeft ?? 0
+  const top = v?.offsetTop ?? 0
+  const width = Math.min(v?.width ?? innerWidth, innerWidth - left)
+  const height = Math.min(v?.height ?? innerHeight, innerHeight - top)
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    density: window.devicePixelRatio * (v?.scale ?? 1)
   }
-  x = Math.round(bounded(x, inset, innerWidth - inset - w))
+}
+
+type Viewport = ReturnType<typeof viewport>
+
+function inView(rect: DOMRect, view: Viewport) {
+  return (
+    rect.right > view.left && rect.bottom > view.top && rect.left < view.right && rect.top < view.bottom
+  )
+}
+
+function position(tip: HTMLElement, rect: DOMRect, view: Viewport) {
+  if (!inView(rect, view)) return false
+  const narrow = view.height <= 96
+  const inset = narrow ? 4 : 8,
+    gap = 9
+  const width = Math.floor(view.width - inset * 2)
+  const height = Math.floor(view.height - inset * 2)
+  if (width < 48 || height < 24) return false
+  const snap = (v: number) => Math.round(v * view.density) / view.density
+  const above = rect.top - gap - view.top - inset
+  const below = view.bottom - inset - rect.bottom - gap
+  const left = rect.left - gap - view.left - inset
+  const right = view.right - inset - rect.right - gap
+  const across = Math.floor(Math.max(left, right))
+  const center = (Math.max(view.left, rect.left) + Math.min(view.right, rect.right)) / 2
+  const maxWidth = Math.min(width, narrow ? 240 : 336)
+  tip.style.setProperty('--tip-space', maxWidth + 'px')
+  tip.style.removeProperty('--tip-lines')
+  // offsetWidth is rounded, and getBoundingClientRect includes the entrance
+  // transform. Use fractional, untransformed border-box dimensions instead.
+  const size = getComputedStyle(tip)
+  const fullWidth = parseFloat(size.width),
+    fullHeight = parseFloat(size.height)
+  let side: 'top' | 'bottom' | 'left' | 'right'
+  if (above >= fullHeight) side = 'top'
+  else if (below >= fullHeight) side = 'bottom'
+  else if (across >= Math.min(64, fullWidth) && (across >= fullWidth || Math.max(above, below) < 64)) {
+    side = left > right ? 'left' : 'right'
+    if (across < fullWidth) tip.style.setProperty('--tip-space', across + 'px')
+  } else side = above > below ? 'top' : 'bottom'
+
+  const room = side === 'top' ? above : side === 'bottom' ? below : height
+  if (parseFloat(size.height) > room) {
+    const copy = tip.querySelector<HTMLElement>('.hint-copy')
+    if (!copy) return false
+    const textStyle = getComputedStyle(copy)
+    const free = room - parseFloat(size.height) + parseFloat(textStyle.height)
+    const lines = Math.floor(free / parseFloat(textStyle.lineHeight))
+    if (lines < 1) return false
+    tip.style.setProperty('--tip-lines', String(lines))
+  }
+  const w = parseFloat(size.width),
+    h = parseFloat(size.height)
+  if (h > room || w > width) return false
+  const idealX =
+    side === 'left' ? rect.left - gap - w : side === 'right' ? rect.right + gap : center - w / 2
+  const idealY =
+    side === 'top'
+      ? rect.top - gap - h
+      : side === 'bottom'
+        ? rect.bottom + gap
+        : rect.top + (rect.height - h) / 2
+  const x = bounded(snap(idealX), view.left + inset, view.right - inset - w)
+  const y = bounded(snap(idealY), view.top + inset, view.bottom - inset - h)
   tip.style.left = x + 'px'
-  tip.style.top = Math.round(bounded(y, inset, innerHeight - inset - h)) + 'px'
+  tip.style.top = y + 'px'
   tip.style.setProperty('--tip-anchor', bounded(center - x, 14, w - 14) + 'px')
   tip.dataset.side = side
-  // The arrow extends the scroll box by seven pixels. Only measure
-  // overflow at the actual viewport limit, with the arrow suppressed.
-  const capped = h >= innerHeight - (innerHeight <= 96 ? 8 : 16) - 1
-  tip.toggleAttribute('data-overflow', capped)
   return true
 }
 
@@ -81,12 +120,19 @@ function hintText(target: Trigger) {
   return accessibleName(target)
 }
 
+function copyBlock(text: string) {
+  const copy = document.createElement('span')
+  copy.className = 'hint-copy'
+  copy.textContent = text
+  return copy
+}
+
 function content(tip: HTMLElement, target: Trigger) {
   const text = hintText(target)
   if (!text) return false
   const label = accessibleName(target)
   const detail = target.getAttribute('aria-description')?.trim()
-  const key = target.dataset.tipKey || target.getAttribute('aria-keyshortcuts')
+  const key = (target.dataset.tipKey || target.getAttribute('aria-keyshortcuts'))?.trim()
   const heading = label && detail && text === label + ' · ' + detail
   tip.dataset.kind = key ? 'shortcut' : heading ? 'help' : 'label'
   if (key) {
@@ -101,21 +147,23 @@ function content(tip: HTMLElement, target: Trigger) {
       )
       return badge
     })
-    tip.replaceChildren(caption, ...badges)
+    const shortcuts = document.createElement('span')
+    shortcuts.className = 'hint-keys'
+    shortcuts.dir = 'ltr'
+    shortcuts.append(...badges)
+    tip.replaceChildren(copyBlock(caption), shortcuts)
   } else if (heading && label && detail && detail !== label) {
     if (/^\d{1,9}\+?$/.test(detail)) {
       tip.dataset.kind = 'count'
       const count = document.createElement('b')
       count.textContent = detail
-      tip.replaceChildren(label, count)
+      tip.replaceChildren(copyBlock(label), count)
       return true
     }
     const title = document.createElement('strong')
     title.textContent = label
-    const help = document.createElement('span')
-    help.textContent = detail
-    tip.replaceChildren(title, help)
-  } else tip.textContent = text
+    tip.replaceChildren(title, copyBlock(detail))
+  } else tip.replaceChildren(copyBlock(text))
   return true
 }
 
@@ -136,11 +184,26 @@ function connect(tip: HTMLDivElement) {
     blockedAt: [number, number] | null = null
   let frame = 0
   let lastRect: DOMRect | undefined
+  let lastView: Viewport | undefined
+  let originX = 0,
+    originY = 0,
+    density = 0
+  // A move between monitors may change the backing scale without a DOM
+  // resize. An old client point then no longer identifies the pointer.
+  function stalePoint() {
+    return (
+      pointer &&
+      (originX !== window.screenX ||
+        originY !== window.screenY ||
+        Math.abs(density - devicePixelRatio) > 0.0001)
+    )
+  }
 
   function place() {
     if (!owner || tip.hidden) return
     lastRect = owner.getBoundingClientRect()
-    if (!position(tip, owner)) hide('now')
+    lastView = viewport()
+    if (stalePoint() || !position(tip, lastRect, lastView)) reset()
   }
   const resize = new ResizeObserver(place)
   const changes = new MutationObserver(update)
@@ -148,6 +211,7 @@ function connect(tip: HTMLDivElement) {
   function valid(target: Trigger) {
     if (
       !shown ||
+      stalePoint() ||
       document.hidden ||
       !target.isConnected ||
       !target.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) ||
@@ -163,11 +227,24 @@ function connect(tip: HTMLDivElement) {
   // without a resize or a scroll event. Only follow the single visible hint.
   function follow() {
     if (!owner || tip.hidden) return
-    if (!valid(owner)) return hide('now')
+    if (!valid(owner) || !tip.matches(':popover-open')) return reset()
     const rect = owner.getBoundingClientRect()
-    if (rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth)
-      return hide('now')
-    if (!lastRect || lastRect.left !== rect.left || lastRect.top !== rect.top) place()
+    const view = viewport()
+    if (!inView(rect, view)) return reset()
+    if (
+      !lastRect ||
+      lastRect.left !== rect.left ||
+      lastRect.top !== rect.top ||
+      lastRect.width !== rect.width ||
+      lastRect.height !== rect.height ||
+      !lastView ||
+      view.left !== lastView.left ||
+      view.top !== lastView.top ||
+      view.width !== lastView.width ||
+      view.height !== lastView.height ||
+      view.density !== lastView.density
+    )
+      place()
     if (owner) frame = requestAnimationFrame(follow)
   }
 
@@ -197,6 +274,23 @@ function connect(tip: HTMLDivElement) {
     tip.hidden = true
   }
   function update() {
+    // A small entry animation (notably mini mode) can finish during the
+    // first dwell. Require fresh hover and hit tests after movement settles.
+    if (owner && tip.hidden && stalePoint()) {
+      const rect = owner.getBoundingClientRect()
+      if (
+        Math.abs(density - devicePixelRatio) > 0.0001 ||
+        Math.abs(originX - window.screenX) >= rect.width ||
+        Math.abs(originY - window.screenY) >= rect.height ||
+        !owner.matches(':hover') ||
+        !owner.contains(document.elementFromPoint(x, y))
+      )
+        return reset()
+      originX = window.screenX
+      originY = window.screenY
+      timer = window.setTimeout(update, 85)
+      return
+    }
     if (!owner || !valid(owner) || document.querySelector(openMenu) || !content(tip, owner))
       return hide('now')
     // Keep accessible names and explicit help intact. Only describe
@@ -220,18 +314,26 @@ function connect(tip: HTMLDivElement) {
       resize.observe(owner)
       resize.observe(tip)
       frame = requestAnimationFrame(follow)
-      changes.observe(owner, {
-        attributes: true,
-        attributeFilter: [
-          'data-tip',
-          'data-tip-key',
-          'aria-expanded',
-          'aria-label',
-          'aria-labelledby',
-          'aria-description',
-          'aria-keyshortcuts'
-        ]
-      })
+    }
+    changes.disconnect()
+    changes.observe(owner, {
+      attributes: true,
+      attributeFilter: [
+        'data-tip',
+        'data-tip-key',
+        'aria-expanded',
+        'aria-label',
+        'aria-labelledby',
+        'aria-description',
+        'aria-keyshortcuts'
+      ]
+    })
+    // Folia switches can keep their ID while their external label changes
+    // language. Watch only those labels, never the full settings document.
+    for (const id of owner.getAttribute('aria-labelledby')?.split(/\s+/) ?? []) {
+      const ref: HTMLElement | null = document.getElementById(id)
+      if (ref && ref !== owner && !ref.contains(tip))
+        changes.observe(ref, { childList: true, characterData: true, subtree: true })
     }
     place()
   }
@@ -255,6 +357,11 @@ function connect(tip: HTMLDivElement) {
     hide('fast')
     owner = target
     pointer = byPointer
+    if (pointer) {
+      originX = window.screenX
+      originY = window.screenY
+      density = devicePixelRatio
+    }
     timer = window.setTimeout(update, !pointer ? 110 : performance.now() < warmUntil ? 85 : 420)
   }
   function reset() {
@@ -275,12 +382,22 @@ function connect(tip: HTMLDivElement) {
     // A passive hint must not consume Escape or change focus.
     reset()
   }
+  function viewportChanged() {
+    if (!owner || pointer) return reset()
+    // Focus survives native maximize/restore. Reposition the same layer
+    // before paint without restarting the entrance animation.
+    if (!valid(owner)) return reset()
+    place()
+  }
   const controller = new AbortController()
   const { signal } = controller
   const unsubscribe = window.light?.onMainVisible?.((visible) => {
     shown = visible
     if (!visible) reset()
   })
+  window.addEventListener('resize', viewportChanged, { signal })
+  window.visualViewport?.addEventListener('resize', viewportChanged, { signal })
+  window.visualViewport?.addEventListener('scroll', viewportChanged, { signal })
   document.addEventListener('pointerover', point, { signal, capture: true })
   document.addEventListener(
     'pointermove',
@@ -305,7 +422,6 @@ function connect(tip: HTMLDivElement) {
     'scroll',
     'focusout',
     'blur',
-    'resize',
     'dragstart',
     'contextmenu',
     'fullscreenchange',

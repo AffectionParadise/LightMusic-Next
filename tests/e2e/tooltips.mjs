@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { testTooltipMotion } from './tooltip-motion.mjs'
+import { testDisplays } from './tooltip-displays.mjs'
 
 // No network requests or changes to the live profile.
 const profile = mkdtempSync(join(tmpdir(), 'LightMusic-hints-'))
@@ -56,6 +57,7 @@ try {
   console.log('PASS toolbar, queue, menu suppression and native title migration')
 
   await testTooltipMotion(app, w)
+  await testDisplays(app, w)
 
   // Exercise geometry and live updates using actual pointer and keyboard
   // events in the application, independent of changing catalogue metadata.

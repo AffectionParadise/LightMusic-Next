@@ -34,7 +34,6 @@
   inset: auto;
   margin: 0;
   max-width: min(var(--tip-space, 336px), 100vw - 16px);
-  max-height: calc(100vh - 16px);
   overflow: visible;
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -55,10 +54,7 @@
   visibility: hidden;
   transition: none;
 }
-.control-hint[data-overflow] {
-  overflow: hidden;
-}
-.control-hint:not([data-overflow]):is([data-side='top'], [data-side='bottom'])::before {
+.control-hint:is([data-side='top'], [data-side='bottom'])::before {
   content: '';
   position: absolute;
   width: 8px;
@@ -71,7 +67,7 @@
   border-width: 0 1px 1px 0;
   border-bottom-right-radius: 2px;
 }
-.control-hint[data-side='bottom']:not([data-overflow])::before {
+.control-hint[data-side='bottom']::before {
   top: -5px;
   bottom: auto;
   transform: rotate(225deg);
@@ -100,13 +96,24 @@
   padding: 9px 12px 10px;
   border-radius: 12px;
 }
+.control-hint .hint-copy,
 .control-hint strong {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--tip-lines, 12);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+.control-hint strong {
+  -webkit-line-clamp: 2;
   margin-bottom: 3px;
   font-size: 13px;
   font-weight: 650;
 }
-.control-hint span {
+.control-hint[data-kind='help'] .hint-copy {
   font-weight: 400;
   color: color-mix(in srgb, var(--tip-ink) 85%, var(--tip-fill));
 }
@@ -126,12 +133,25 @@
   font-weight: 650;
   padding: 0 6px;
 }
-.control-hint kbd + kbd {
-  margin-inline-start: 4px;
+.control-hint[data-kind='shortcut'],
+.control-hint .hint-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  align-items: center;
+}
+.control-hint .hint-keys {
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  unicode-bidi: isolate;
 }
 .control-hint kbd {
-  display: inline-block;
-  margin-inline-start: 10px;
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 0 5px;
   border: 1px solid var(--tip-edge);
   border-radius: 5px;
@@ -178,7 +198,6 @@
   .control-hint {
     padding: 4px 8px;
     max-width: min(var(--tip-space, 240px), 100vw - 8px);
-    max-height: calc(100vh - 8px);
     border-radius: 8px;
   }
 }
