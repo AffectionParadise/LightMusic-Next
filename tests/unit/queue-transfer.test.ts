@@ -204,6 +204,37 @@ it('keeps occurrence key limits and rejects malformed batch payloads before edit
     expect(valid(keys)).toBe(false)
 })
 
+it('keeps list and queue pages independent across boundaries, undo and an irregular order', () => {
+  const { s, edit } = init()
+  const id = '同曲 🎼'
+  s.tracks[id] = { ...s.tracks.a, id }
+  s.queue = Array.from({ length: 8193 }, (_, i) => ({
+    key: 'k' + i,
+    id: i % 2 ? 'a' : id
+  }))
+  s.lists[0].ids = [...s.queue.map((e) => e.id), 'not-in-catalog']
+  edit.sync(s)
+  const sender = new QueueSender()
+  const receiver = new QueueReceiver()
+  const send = () => structuredClone(sender.send(s))
+  const base = send()
+  expect(base).toHaveProperty('queuePages.length', 9)
+  expect(base).toHaveProperty('suffixStart', 1)
+  expect(base).not.toHaveProperty('queue')
+  expect(receiver.receive(base)).toEqual(s)
+  for (const action of ['remove', 'undo'] as const) {
+    edit.edit(s, { type: 'queueEdit', action, keys: ['k1023', 'k1024', 'k8192'] }, () => {})
+    edit.sync(s)
+    expect(receiver.receive(send())).toEqual(s)
+  }
+  edit.order.schedule(['k6000'], 'next')
+  edit.sync(s)
+  const shuffled = structuredClone(new QueueSender().send(s))
+  expect(new QueueReceiver().receive(shuffled)).toEqual(s)
+  s.lists[0].ids[1024] = 'a'
+  expect(receiver.receive(send())).toEqual(s)
+})
+
 it('round trips a paged catalog, preserves keys and values, then applies ordinary metadata deltas', () => {
   const { s, edit } = init()
   const tracks = Object.create(null)

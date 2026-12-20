@@ -43,15 +43,21 @@ type Delta = Omit<State, keyof Base> & {
   inserted?: Entry[]
   restorePrevious?: boolean
 }
-// A full catalog otherwise crosses two structured-clone boundaries with
-// dozens of optional fields per song. Encode only the public JSON metadata
-// in bounded pages, leaving the queue, preferences and all deltas typed.
-type CatalogBase = Omit<State, 'tracks'> & { catalogPages: Uint8Array[] }
+// Large object graphs would otherwise be cloned once by Electron and once
+// by contextBridge before the renderer can use them. Bound temporary JSON
+// strings and share the catalog's identifier strings after decoding.
+const pageSize = 1024
+type CatalogBase = Omit<State, 'tracks' | 'queue' | 'lists'> & {
+  catalogPages: Uint8Array[]
+  queuePages: Uint8Array[]
+  listPages: (Omit<State['lists'][number], 'ids'> & { pages: Uint8Array[] })[]
+  suffixStart?: number
+}
 export type QueueUpdate = State | CatalogBase | Delta
 
 function initialState(s: State): State | CatalogBase {
   if (s.queue.length < 8192 && !s.lists.some((l) => l.ids.length >= 8192)) return s
-  const { tracks, ...state } = s
+  const { tracks, queue, lists, queueView, ...state } = s
   const encoder = new TextEncoder()
   const catalogPages: Uint8Array[] = []
   const batch: (string | Track)[] = []
@@ -62,19 +68,56 @@ function initialState(s: State): State | CatalogBase {
   for (const id in tracks) {
     if (!Object.hasOwn(tracks, id)) continue
     batch.push(id, tracks[id])
-    if (batch.length === 2048) flush()
+    if (batch.length === pageSize * 2) flush()
   }
   if (batch.length) flush()
-  return { ...state, catalogPages }
+  function pages(rows: Entry[] | string[]) {
+    const result: Uint8Array[] = []
+    for (let i = 0; i < rows.length; i += pageSize)
+      result.push(encoder.encode(JSON.stringify(rows.slice(i, i + pageSize))))
+    return result
+  }
+  const suffixStart = queueView && isQueueSuffix(queue, queueView.upcoming)
+    ? queue.length - queueView.upcoming.length : undefined
+  return {
+    ...state,
+    catalogPages,
+    queuePages: pages(queue),
+    listPages: lists.map(({ ids, ...list }) => ({ ...list, pages: pages(ids) })),
+    queueView: queueView && suffixStart != null ? { ...queueView, upcoming: [] } : queueView,
+    suffixStart
+  }
 }
-function unpack({ catalogPages, ...state }: CatalogBase): State {
+
+function unpack({ catalogPages, queuePages, listPages, suffixStart, queueView, ...state }: CatalogBase): State {
   const decoder = new TextDecoder()
   const tracks: State['tracks'] = Object.create(null)
   for (const bytes of catalogPages) {
     const batch = JSON.parse(decoder.decode(bytes))
     for (let i = 0; i < batch.length; i += 2) tracks[batch[i]] = batch[i + 1]
   }
-  return { ...state, tracks }
+  const canonical = (id: string) => tracks[id]?.id === id ? tracks[id].id : id
+  const queue: Entry[] = []
+  for (const bytes of queuePages) {
+    const rows: Entry[] = JSON.parse(decoder.decode(bytes))
+    for (const entry of rows) {
+      entry.id = canonical(entry.id)
+      queue.push(entry)
+    }
+  }
+  const lists = listPages.map(({ pages, ...list }) => {
+    const ids: string[] = []
+    for (const bytes of pages)
+      for (const id of JSON.parse(decoder.decode(bytes))) ids.push(canonical(id))
+    return { ...list, ids }
+  })
+  return {
+    ...state,
+    tracks,
+    queue,
+    lists,
+    queueView: queueView && suffixStart != null ? { ...queueView, upcoming: queueSuffix(queue, suffixStart) } : queueView
+  }
 }
 
 function sameLists(a: State['lists'], b: State['lists']) {
