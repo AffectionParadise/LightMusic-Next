@@ -9,7 +9,11 @@ export function appendPage<T>(previous: T[], incoming: T[], key: (row: T) => str
 // Keep retries with their original page even when other sites keep scrolling.
 export type MissingPages = Record<string, number[]>
 export function missedPages(previous: MissingPages = {}, page: number, sites: string[] = []) {
-  const pending = { ...previous }
+  let pending = { ...previous }
+  // The load-more button retries a whole page, unlike a single-source retry.
+  for (const [site, pages] of Object.entries(previous)) {
+    if (pages.includes(page) && !sites.includes(site)) pending = restoredPage(pending, site, page)
+  }
   for (const site of sites) {
     const pages = pending[site] || []
     if (!pages.includes(page)) pending[site] = [...pages, page]
