@@ -1,0 +1,54 @@
+/* The top fade ends above the first baseline. Leave space below the last
+   verse so it can land in the same place as a verse in the middle. */
+.lyric-scroll.lyricify {
+  --feather: 0.48em;
+  --unsung: color-mix(in srgb, var(--sung) 42%, transparent);
+  mask-image: linear-gradient(transparent, #000 11%, #000 78%, transparent);
+}
+.lyric-scroll.lyricify:not(.untimed)::before {
+  height: 12%;
+}
+.lyric-scroll.lyricify:not(.untimed)::after {
+  height: 88%;
+}
+.lyricify .line:not([data-wait]) {
+  padding-block: 0.5em;
+  line-height: 1.19;
+}
+.lyricify .line .line-body > div {
+  letter-spacing: -0.012em;
+  text-wrap: wrap;
+}
+.lyricify .line .line-body p {
+  margin-top: 0.28em;
+  font-size: 0.55em;
+  line-height: 1.35;
+}
+.lyric-scroll.lyricify .line .line-body,
+.lyric-scroll.lyricify:not(.reading) .line.now .line-body {
+  transform: none;
+}
+.lyric-scroll.lyricify:not(.low-motion, [data-seeking]) .line-body {
+  transition:
+    opacity 240ms ease-out,
+    filter 210ms ease-out;
+}
+.lyric-scroll.lyricify:not(.low-motion, .reading)
+  .line:not(.now, :hover, :focus-within)
+  .line-body:not([data-unplaced]) {
+  filter: blur(0.065em);
+  opacity: 0.38;
+}
+.lyric-scroll.lyricify .line:not(.now) .word {
+  --unsung: var(--sung);
+}
+.lyric-scroll.lyricify.playing:not([data-seeking]) .word,
+.lyric-scroll.lyricify[data-seeking] .line-body {
+  transition: none;
+}
+.lyricify .line .word:not(.sustained),
+.lyricify .line .lyric-glyph {
+  text-shadow:
+    0 0 0.16em color-mix(in srgb, var(--shine) calc(32% * var(--glow)), transparent),
+    0 0 0.4em color-mix(in srgb, var(--sung) calc(48% * var(--glow)), transparent);
+}

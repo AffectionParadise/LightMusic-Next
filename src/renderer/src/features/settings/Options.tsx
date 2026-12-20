@@ -57,6 +57,7 @@ import { TrackInfo } from '../tracks/TrackInfo'
 import { SourcePicker } from '../tracks/SourcePicker'
 import { SpectrumSettings } from '../spectrum/SpectrumSettings'
 import catalog from '../../../../shared/catalog.json'
+import { nativeLyrics } from '../../../../shared/effectProfiles'
 import { RecordingPanel } from './Recordings'
 import { RuntimeReport, DeveloperTools } from './DeveloperPanel'
 import { EngineReport, EngineChecks } from './EngineReport'
@@ -549,7 +550,7 @@ export function Options({
             <>
               <SettingExplanation pref="style" title={cn('显示效果', 'Lyric layout')} en={en} />
               <div className="row style-tools">
-                {p.style !== 'normal' && (
+                {!nativeLyrics(p.style) && (
                   <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
                     <SlidersHorizontal size={15} />
                     {cn('调整当前效果', 'Tune current')}
@@ -582,7 +583,7 @@ export function Options({
                     >
                       {en ? l.en : l.zh}
                     </button>
-                    {l.id !== 'normal' && (
+                    {!nativeLyrics(l.id) && (
                       <button
                         className="style-edit"
                         data-edit={l.id}

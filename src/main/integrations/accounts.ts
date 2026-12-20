@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { writeFile, readFile, lstat, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { saveHomeAudio } from '../../services/library/homeServer'
-import { effectProfile } from '../../shared/effectProfiles'
+import { effectProfile, nativeLyrics } from '../../shared/effectProfiles'
 import type { Account, AccountState, ConnectionAction, RemoteSong } from '../../shared/connections'
 import type { Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
@@ -112,9 +112,9 @@ async function syncVisual(
   const data = raw === null ? {} : dict(dict(raw).data)
   if (raw !== null && dict(raw).schemaVersion !== 1) throw Error('badData')
   const en = prefs.language === 'en'
-  if (upload && prefs.style === 'normal') throw Error('style')
+  if (upload && nativeLyrics(prefs.style)) throw Error('style')
   const mode = upload ? prefs.style : str(data.visualizerMode)
-  const style = catalog.styles.find((s) => s.id === mode && s.id !== 'normal')
+  const style = catalog.styles.find((s) => s.id === mode && !nativeLyrics(s.id))
   if (!style) throw Error('style')
   const action = upload ? (en ? 'Upload' : '上传') : en ? 'Apply' : '应用'
   const confirm = await ask(

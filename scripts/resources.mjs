@@ -73,6 +73,8 @@ const themes = JSON.parse(read('theme/presets.json')).presets.map((t) => ({
 if (!styles.some((style) => style.id === 'tune')) styles.splice(1, 0, { id: 'tune', zh: '调谐', en: 'Tune' })
 if (styles.length !== 58 || themes.length !== 19 || styles.some((x) => !x.zh))
   throw Error(JSON.stringify(styles))
+// This player-native layout has no upstream Folia module.
+styles.splice(1, 0, { id: 'lyricify', zh: 'Lyricify 律动', en: 'Lyricify Motion' })
 fs.mkdirSync('src/shared', { recursive: true })
 fs.writeFileSync('src/shared/catalog.json', JSON.stringify({ themes, styles }, null, 2))
 fs.mkdirSync('docs', { recursive: true })

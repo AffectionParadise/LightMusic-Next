@@ -54,6 +54,7 @@ import {
 import { chord, bindings } from '../../shared/keys'
 import { commandForKey, commandKey, displayChord, legacyBinding } from '../../shared/commandKeys'
 import catalog from '../../shared/catalog.json'
+import { nativeLyrics } from '../../shared/effectProfiles'
 import { api, attachAudio, media, role } from './audio/audio'
 import type { Theme } from '../../core/theme'
 import { Spectrum } from './features/spectrum/Spectrum'
@@ -220,7 +221,7 @@ export function App() {
     !s.lyricGraphic &&
     full &&
     !picking &&
-    p.style !== 'normal' &&
+    !nativeLyrics(p.style) &&
     (s.lines.some((l) => l.time >= 0) || p.style.includes('52hz')) &&
     !t?.video
   const musicPage = full && !animated && !t?.video && !picking

@@ -257,7 +257,8 @@ try {
   console.log('PASS', pages.length, 'preference groups, update status, wallpaper load & reset')
   await click('歌词选项')
   await w.getByRole('menuitem', { name: '歌词样式' }).click()
-  assert.equal(await w.locator('[data-style]').count(), 58)
+  assert.equal(await w.locator('[data-style]').count(), 59)
+  assert.equal(await w.locator('[data-style="lyricify"]').count(), 1)
   const external = []
   w.on('request', (request) => {
     if (!/^https?:/.test(request.url())) return
@@ -305,7 +306,7 @@ try {
       if (m.type() === 'error') errors.push(m.text().split('\n')[0].slice(0, 160))
     })
     await send({ type: 'settings', patch: { mode: 101 } })
-    for (const style of styles.slice(1)) {
+    for (const style of styles.filter(({ id }) => id !== 'normal' && id !== 'lyricify')) {
       errors = []
       await send({ type: 'settings', patch: { style: style.id } })
       await w.waitForTimeout(style.id.includes('go-code') ? 2800 : 1250)

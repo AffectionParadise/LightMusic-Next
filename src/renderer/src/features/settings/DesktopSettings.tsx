@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { displayKey, requestedZoom, zoomSteps } from '../../../../shared/desktop'
 import { active, type Prefs } from '../../../../shared/model'
+import { nativeLyrics } from '../../../../shared/effectProfiles'
 import type { Shared } from '../../App'
 import { Reveal } from '../../ui/Disclosure'
 import type { SettingSection } from './SettingsPanel'
@@ -220,7 +221,7 @@ function WallpaperPreview({ s, en }: SharedProps) {
               ? en
                 ? 'Cover'
                 : '歌曲封面'
-              : p.wallpaperStyle === 'follow' && p.style !== 'normal'
+              : p.wallpaperStyle === 'follow' && !nativeLyrics(p.style)
                 ? 'Folia · ' + p.style
                 : en
                   ? 'Lyrics'

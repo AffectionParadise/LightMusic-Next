@@ -27,6 +27,12 @@ AMLL JSON 可直接提供歌词行数组，也可放在 `lines` 或 `lyricLines`
 
 Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文件只提供行级时间，不能恢复原唱的真实逐字时间。[上游格式说明](https://github.com/amll-dev/applemusic-like-lyrics/blob/main/packages/docs/src/content/docs/en/guides/lyric/quickstart.mdx)
 
+### Lyricify 律动
+
+在播放页打开 **歌词选项 → 歌词样式 → Lyricify 律动**。换行时上一句先移走，后面的行依次跟上。当前句靠近歌词区上方，长句换行后首行仍停在同一高度。
+
+开启逐字歌词并播放带音节时间的 TTML、LQE 等文件。拖长的字会缓慢放大、发亮，英文单词里的字母依次抬升。只有逐行时间时，模拟逐字可以估算扫色进度，无法确定真实长音。开启减少动效可保留高亮并停用位移和放大，切回 **普通** 可恢复原来的排版。[查看换行与长音实测](../reports/lyricify-motion.md)
+
 ### 假名和音源
 
 假名可独立于罗马音显示。先使用 QRC 的 `[kana:]` 和 TTML 的 ruby 注音，再匹配假名轨、带时间的音译和整行音译，最后由本地词典补缺。整首 QRC 的汉字计数不符时不套用这份标记，避免后续各行错位。自动推断可能误读人名、特殊唱法和多音字。
@@ -107,6 +113,8 @@ Lyricify 快速导出文件可同时包含音节、译文和读音。逐行文�
 5. 脚本存放在用户数据目录的 `lx-source.json`，其中可能包含密钥。请勿随问题报告或公开备份分享。
 
 ## English
+
+In the player, select **Lyric options → Lyric style → Lyricify Motion**. Enable word highlighting and use a syllable-timed file to see letters rise and swell on long notes. Line timing alone can only approximate the sweep. Reduced motion keeps highlighting and disables scrolling animations and scaling.
 
 A paused track loads lyrics independently of audio. Supplied readings take priority. The player checks the full original text before generating readings for Japanese lines, including kanji-only lines and backing vocals. Clear Chinese phrases and translations are skipped. Use **Japanese** for a song without kana or **Provided only** to disable generation. A personal dictionary and track-specific line corrections are saved locally and leave the lyric file unchanged.
 

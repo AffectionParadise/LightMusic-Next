@@ -10,7 +10,8 @@ export type EffectProfile = {
 }
 export type EffectProfiles = Record<string, EffectProfile>
 
-const modes = new Set(catalog.styles.filter((s) => s.id !== 'normal').map((s) => s.id))
+export const nativeLyrics = (id: string) => id === 'normal' || id === 'lyricify'
+const modes = new Set(catalog.styles.filter((s) => !nativeLyrics(s.id)).map((s) => s.id))
 function safe(value: unknown, depth = 0): boolean {
   if (depth > 6) return false
   if (value === null || typeof value === 'boolean') return true

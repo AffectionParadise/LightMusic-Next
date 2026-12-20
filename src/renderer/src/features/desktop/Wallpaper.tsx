@@ -5,6 +5,7 @@ import { lyricFamily } from '../../../../shared/fonts'
 import { resolvePalette } from '../../../../core/palette'
 import { currentLine } from '../../../../core/lyrics'
 import catalog from '../../../../shared/catalog.json'
+import { nativeLyrics } from '../../../../shared/effectProfiles'
 import { Ambient } from '../../ui/Ambient'
 import { useCover } from '../settings/Appearance'
 import { Folia } from '../lyrics/Folia'
@@ -42,7 +43,7 @@ function Stage({ s, clock }: { s: State; clock: Clock }) {
     showLyrics &&
     p.wallpaperStyle === 'follow' &&
     !s.lyricGraphic &&
-    p.style !== 'normal' &&
+    !nativeLyrics(p.style) &&
     (s.lines[0]?.time >= 0 || p.style.includes('52hz'))
   const i = showLyrics ? currentLine(s.lines, time + p.offset) : -1
   const line = s.lines[i]
