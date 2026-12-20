@@ -511,7 +511,6 @@
   width: min(348px, calc(100cqw - 14px));
   max-height: calc(100vh - var(--reading-height) - 60px);
   overflow: auto;
-  scrollbar-width: thin;
   padding: 5px 10px;
   border-radius: 16px;
 }

@@ -556,6 +556,34 @@ try {
   assert.equal(glyphs.size, 15)
   await choose(nav, '新歌')
   await filters.locator('.choice-icon').waitFor()
+  const moreTags = filters.locator('.browse-more')
+  await moreTags.click()
+  const tagMenu = w.getByRole('menu').filter({ hasText: '动态标签 44' })
+  await tagMenu.waitFor()
+  const bar = await tagMenu.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const width = el.offsetWidth - el.clientWidth - 2 * el.clientLeft
+    return {
+      style: getComputedStyle(el).scrollbarWidth,
+      overflow: el.scrollHeight - el.clientHeight,
+      x: rect.right - el.clientLeft - width / 2,
+      top: rect.top + el.clientTop + width / 2,
+      bottom: rect.bottom - el.clientTop - width / 2
+    }
+  })
+  assert.ok(bar.overflow > 0)
+  assert.equal(bar.style, 'thin')
+  // Windows draws a line-scroll button at each end of the picker scrollbar.
+  if (process.platform === 'win32') {
+    await w.mouse.click(bar.x, bar.bottom)
+    await w.waitForFunction(() => document.querySelector('.popup-menu')?.scrollTop > 0)
+    assert.ok(await tagMenu.evaluate((el) => el.scrollTop < el.clientHeight / 2))
+    await w.mouse.click(bar.x, bar.top)
+    await w.waitForFunction(() => document.querySelector('.popup-menu')?.scrollTop === 0)
+  }
+  await w.keyboard.press('Escape')
+  await tagMenu.waitFor({ state: 'detached' })
+  assert.ok(await moreTags.evaluate((el) => document.activeElement === el))
   const tagIcon = await choose(filters, '动态标签 44')
   if (shots) await w.screenshot({ path: join(shots, 'recommend-active-tag.png') })
   assert.notEqual(await choose(filters, '默认分类'), tagIcon)

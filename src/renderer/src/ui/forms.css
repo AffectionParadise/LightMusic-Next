@@ -265,9 +265,18 @@ main option {
   main select:open::picker-icon {
     rotate: 180deg;
   }
-  main select::picker(select) {
-    scrollbar-color: color-mix(in srgb, var(--fg) 34%, transparent) transparent;
+  /* Keep the picker's line-scroll arrows on long menus. The generic
+     ::-webkit-scrollbar rules below only draw a thumb and track. */
+  main select::picker(select),
+  .popup-menu,
+  .menu-exit,
+  .lookup-tips,
+  .command-list,
+  .desk-choices {
+    scrollbar-color: color-mix(in srgb, currentColor 34%, transparent) transparent;
     scrollbar-width: thin;
+  }
+  main select::picker(select) {
     min-width: max(156px, anchor-size(width));
     max-width: min(420px, calc(100vw - 18px));
     max-height: min(52vh, 402px);
