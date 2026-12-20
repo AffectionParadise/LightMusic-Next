@@ -140,10 +140,22 @@ try {
     ipcMain.removeHandler('recommendation-tags')
     ipcMain.handle('recommendation-tags', () => ({ tags: [], failed: [] }))
     ipcMain.removeHandler('discover')
-    ipcMain.handle('discover', (_, kind, term, page, source) => ({
-      items: [{ source, kind: 'album', id: '42', name: kind + ':' + term, by: '' }],
-      songs: [], more: false, kg: { tags: [{ id: '9', name: '流行' }] }
-    }))
+    ipcMain.handle('discover', async (_, kind, term, page, source) => {
+      if (kind === 'singers') {
+        if (globalThis.holdFilter === term) {
+          globalThis.holdFilter = undefined
+          await new Promise((resolve) => { globalThis.releaseFilter = resolve })
+        }
+        const items = Array.from({ length: 90 }, (_, i) => ({
+          source, kind: 'artist', id: String(i + 1), name: (term || '默认') + '-' + i, by: ''
+        }))
+        return { items, songs: [], more: false }
+      }
+      return {
+        items: [{ source, kind: 'album', id: '42', name: kind + ':' + term, by: '' }],
+        songs: [], more: false, kg: { tags: [{ id: '9', name: '流行' }] }
+      }
+    })
   })
   const ready = () => w.locator('.catalogue-scroll[aria-busy=false]').waitFor()
   await nav('推荐')
@@ -171,6 +183,39 @@ try {
   await w.locator('.tile').filter({ hasText: 'rec_3_9' }).waitFor()
   assert.equal(await station.inputValue(), 'KG')
   console.log('PASS provider switching, nested controls, detail Back and renderer reload')
+  await settings({ pageSize: 30 })
+  await station.selectOption('QQ')
+  await recommendationTab(w, '热门歌手')
+  await ready()
+  const group = w.locator('.recommendation-filters')
+  const pickFilter = (name) => group.getByRole('button', { name, exact: true }).click()
+  const pane = w.locator('.catalogue-scroll')
+  const tiles = pane.locator('.tile')
+  await app.evaluate(() => { globalThis.holdFilter = '男' })
+  await pickFilter('男')
+  await group.locator('[aria-pressed=true]').filter({ hasText: '男' }).waitFor()
+  assert.equal(await tiles.count(), 0, 'pending selection must not show rows for the old filter')
+  await pickFilter('组合')
+  await ready()
+  await app.evaluate(() => globalThis.releaseFilter())
+  await tiles.first().filter({ hasText: '组合-0' }).waitFor()
+  assert.equal(await group.locator('[aria-pressed=true]').innerText(), '组合')
+  const firstEnd = await pane.evaluate((n) => (n.scrollTop = n.scrollHeight, n.scrollTop))
+  await tiles.nth(42).waitFor()
+  const deep = await pane.evaluate((n, y) => (n.scrollTop = y + 300, n.scrollTop), firstEnd)
+  assert.ok(deep > firstEnd + 1)
+  await w.reload()
+  await tiles.nth(42).filter({ hasText: '组合-42' }).waitFor()
+  assert.ok(Math.abs(await pane.evaluate((n) => n.scrollTop) - deep) <= 1)
+  await app.evaluate(() => { globalThis.holdFilter = '女' })
+  await pickFilter('女')
+  await w.locator('.catalogue-scroll[aria-busy=true]').waitFor()
+  await w.reload()
+  await tiles.first().filter({ hasText: '女-0' }).waitFor()
+  await app.evaluate(() => globalThis.releaseFilter())
+  assert.equal(await group.locator('[aria-pressed=true]').innerText(), '女')
+  assert.equal(await pane.evaluate((n) => n.scrollTop), 0, 'different filters have independent scroll positions')
+  console.log('PASS pending filter, late response, deep scroll and filter isolation')
   await general()
   await w.locator('.browse-management select').selectOption('online.')
   await w.locator('.browse-management button').click()

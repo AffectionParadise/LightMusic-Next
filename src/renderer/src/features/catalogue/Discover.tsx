@@ -1,5 +1,5 @@
 import { sectionNames } from './sectionNames'
-import { useBrowsePosition } from '../../ui/useBrowsePosition'
+import { restoredBatches, useBrowsePosition } from '../../ui/useBrowsePosition'
 import { recall, remember as saveView, useRecord } from '../../ui/browseMemory'
 import { viewId } from '../../../../core/browseMemory'
 import { Reveal } from '../../ui/Disclosure'
@@ -337,7 +337,6 @@ function Station({
   const loading = fetching || result?.loadingKey != null
   const rootView = !!memoryScope && !history.current.length && result?.kind === tab.current && !result?.pendingView
   const sectionKey = scope + '.' + tab.current
-  useRecord('filter', sectionKey, result?.term ?? '', rootView && !msg)
   useRecord('text', sectionKey, filter, rootView && !msg)
   const resumeDetail = useRef(!!memoryScope && s.prefs.rememberDetails ? recall('detail', sectionKey) : undefined)
   useLayoutEffect(() => {
@@ -360,12 +359,18 @@ function Station({
     }
   }, [result, msg])
   const captureCover = useEntityMotion(view, result, useMotion(s.prefs).collections)
+  const positionKey = (kind: string, term: string, text: string) =>
+    scope + '.' + kind + '.' + viewId(term + '\n' + text)
   const scrollKey = result && !result.pendingView && (result.items.length || result.songs.length)
-    ? rootView ? sectionKey + '.' + viewId(result.term + '\n' + filter)
+    ? rootView ? positionKey(result.kind, result.term, filter)
       : result.kind === 'saved' ? 'favorites.' + saved?.kind
       : !request && memoryScope ? sectionKey + '.detail.' + viewId(result.kind + ':' + result.term) : ''
     : ''
-  useBrowsePosition(view, scrollKey)
+  const itemCount = Math.max(result?.items.length ?? 0, result?.songs.length ?? 0)
+  const portions = batchWindow(s.prefs.pageSize, result?.batches ?? 1, itemCount)
+  const batched =
+    !!result && !result.xm?.latestByAlbum && !filter && result.kind !== 'saved' && !result.kind.endsWith('Id') && result.kind !== 'tags'
+  useBrowsePosition(view, scrollKey, rootView && batched ? { visible: Math.min(itemCount, portions.limit) } : undefined)
   const matches = (text: string) => text.toLowerCase().includes(filter.toLowerCase())
   const liked = s.lists.find((l) => l.id === 'liked')
   const savedVideos =
@@ -422,13 +427,6 @@ function Station({
   const canPage =
     !!result && (pageable(result.source, result.kind) || !!(result.term && isRecommendation(result.kind)))
   const lyricSearch = result?.kind === 'lyricSearch'
-  const batched =
-    !!result && !result.xm?.latestByAlbum && !filter && result.kind !== 'saved' && !result.kind.endsWith('Id') && result.kind !== 'tags'
-  const portions = batchWindow(
-    s.prefs.pageSize,
-    result?.batches ?? 1,
-    Math.max(result?.items.length ?? 0, result?.songs.length ?? 0)
-  )
   const resultSongs: CatalogueTrack[] | undefined =
     result?.kind === 'saved' ? savedVideos : batched ? result.songs.slice(0, portions.limit) : result?.songs
   const songsVisible = filter
@@ -660,6 +658,16 @@ function Station({
     originalOrder=result?.originalOrder??false
   ) {
     if (push === true && kind.endsWith('Id') && currentEntity(result, target, kind.slice(0, -2), term)) return
+    // Commit the user's last choice before starting I/O. An interrupted
+    // request never gets a result render, and a detail ID is not a filter.
+    const atRoot = memoryScope && page === 1 && push !== true && !history.current.length &&
+      kind === tab.current && target === source
+    const changingFilter = atRoot && result?.kind === kind && result.term !== term
+    if (changingFilter && !force) {
+      resumeDetail.current = undefined
+      saveView('filter', sectionKey, term)
+      saveView('detail', sectionKey, '')
+    }
     const choices = push === 'replace' || (force && result?.kind === kind && result.term === term)
       ? filterChoices(result, kind, term)
       : {}
@@ -669,15 +677,18 @@ function Station({
     wait(true)
     // Give the destination the whole pane before its request resolves. This
     // also leaves a working Back action while loading, retrying or offline.
-    const root = !push && kind === tab.current && result?.kind !== kind && sourceSectionOwner(kind) === target
-    if (page === 1 && (push || root || (!result && (kind.endsWith('Id') || request?.name)))) {
+    const root = !push && kind === tab.current && result?.kind !== kind &&
+      (sourceSectionOwner(kind) === target || (atRoot && isRecommendation(kind)))
+    const filtering = changingFilter && isRecommendation(kind)
+    if (page === 1 && (push || root || filtering || (!result && (kind.endsWith('Id') || request?.name)))) {
       if (push === true && result && !(loading && result.pendingView)) {
         history.current = [...history.current.slice(-23), position(result)]
       }
       filterBy('')
       // A second navigation can arrive before this placeholder receives any rows.
       show({
-        ...choices, items: [], songs: [], kind, term, name, page, source: target, y: 0,
+        ...(filtering ? { categories: result?.categories } : choices),
+        items: [], songs: [], kind, term, name, page, source: target, y: 0,
         more: false, author, pendingView: true, pendingActions: push === 'replace' && (result?.pendingActions || canPlay)
       })
       toggleFilter(false)
@@ -763,13 +774,15 @@ function Station({
       }
       if (kind !== 'saved') for (const item of items) detailCounts.current.delete(entityKey(item))
       if (album) rememberCount(album)
+      const text = atRoot ? recall('text', scope + '.' + kind) ?? '' : ''
       if (!previewed) {
-        const text = memoryScope && kind === tab.current && !history.current.length
-          ? recall('text', scope + '.' + kind) ?? '' : ''
         filterBy(text)
         toggleFilter(!!text)
       }
       const next:Result={
+        batches: atRoot && !text
+          ? restoredBatches(positionKey(kind, term, text), Math.max(items.length, songs.length), s.prefs.pageSize)
+          : undefined,
         ended:data?.ended, responded:data?.responded, issues:data?.issues, originalOrder,
         items,
         songs,
@@ -1181,7 +1194,7 @@ function Station({
       />
     </div>
   )
-  return (
+  const heading = (
     <>
       <Layer portal>
         {comments && (
@@ -1243,6 +1256,12 @@ function Station({
           ))}
         </div>
       )}
+    </>
+  )
+  // The instrument view has playback actions, the collections view does
+  // not. Keep the category controls above that variable-height row.
+  const sheetSection = sourceRoot && active === 'kgSheetsId'
+  const toolbar = (
       <div
         className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
       >
@@ -1298,8 +1317,10 @@ function Station({
             en={en}
             items={categoryOptions}
             value={result?.term || ''}
-            disabled={loading}
-            onChange={(term) => void load(section, term, 1, result?.name, false, station)}
+            disabled={loading && !(memoryScope && !detail && result?.pendingView)}
+            onChange={(term) => {
+              if (!loading || term !== result?.term) void load(section, term, 1, result?.name, false, station)
+            }}
           />
         )}
         {!!currentFeed?.failed.length && (
@@ -1433,6 +1454,11 @@ function Station({
           </>
         )}
       </div>
+  )
+  return (
+    <>
+      {heading}
+      {!sheetSection && toolbar}
       <AvatarViewer avatar={avatar} en={en} close={()=>viewAvatar(undefined)}/>
       <div className="scroll catalogue-scroll" ref={view} aria-busy={loading}
         data-source-section={sourceRoot ? active : undefined}
@@ -1640,6 +1666,7 @@ function Station({
             open={openKugou}
           />
         )}
+        {sheetSection && toolbar}
         {result?.photos && (
           <Gallery
             key={result.source + result.kind + result.term}
@@ -1649,7 +1676,7 @@ function Station({
             filter={filter}
           />
         )}
-        {!result && loading && (
+        {loading && (!result || (result.pendingView && !detail && isRecommendation(result.kind))) && (
           <div aria-hidden className="album-skeletons">
             {Array.from({ length: 8 }, (_, i) => (
               <i key={i} />

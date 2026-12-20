@@ -1,4 +1,5 @@
 import { _electron as electron } from 'playwright'
+import { recommendationTab } from './recommendation-tab.mjs'
 import { completedDownload } from './completed-download.mjs'
 import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs'
 import { sample } from '../helpers/hls-sample.mjs'
@@ -371,6 +372,7 @@ try {
   await w.getByText('图册 2', { exact: true }).first().waitFor()
   console.log('PASS explicit refresh bypasses cache, gallery proxy, zoom, keyboard, cursor and back')
   await source.selectOption('BI')
+  await recommendationTab(w, '推荐歌单')
   await w.getByText('公开歌单', { exact: true }).first().waitFor()
   await w.locator('.tile>button').first().click()
   await w.locator('.resource-song').first().getByText('榜单节选', { exact: true }).waitFor()
