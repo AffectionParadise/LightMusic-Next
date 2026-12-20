@@ -170,6 +170,8 @@ const files = [
   'docs/parity/lyrics-parity.md',
   'docs/guides/lyrics-native.md',
   'docs/reports/data/lyrics-native-frames.csv',
+  'docs/reports/lyricify-lyrics-motion.md',
+  'docs/reports/lyricify-lyrics-motion.svg',
   'docs/guides/apple-music-lyrics.md',
   'docs/guides/apple-music-lyrics.html',
   'docs/architecture/architecture.md',

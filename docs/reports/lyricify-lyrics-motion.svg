@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 650" width="1000" height="650" role="img" aria-labelledby="title desc">
+  <title id="title">歌词的明暗层次与换句时的拖动效果</title>
+  <desc id="desc">自拟示意。上图中当前句折为三行，亮色在第二行中段过渡到灰色，后续文字仍清晰，邻句变暗虚化。下图三个时刻显示上行先移动、下行跟随、行距恢复。</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2=".8">
+      <stop stop-color="#383654"/>
+      <stop offset="1" stop-color="#142130"/>
+    </linearGradient>
+    <linearGradient id="progress" gradientUnits="userSpaceOnUse" x1="206" x2="242">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#9393aa"/>
+    </linearGradient>
+    <filter id="soft" x="-10%" y="-30%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="1.7"/>
+    </filter>
+    <style>
+      text { font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #f7f9ff }
+      .caption { font-size: 19px; fill: #bfc9dc }
+      .label { font-size: 21px; font-weight: 600 }
+      .accent { fill: #8de6d6 }
+      .note { stroke: #8de6d6; fill: none; stroke-width: 1.5 }
+      .track { stroke: #8293ab; stroke-linecap: round; stroke-width: 10 }
+      .lit { stroke: #fff }
+    </style>
+  </defs>
+  <rect width="1000" height="650" rx="24" fill="url(#paper)"/>
+  <text x="46" y="48" class="label accent">01　同一句里的明暗变化</text>
+  <text x="952" y="48" text-anchor="end" class="caption">自拟示意 · 非客户端截图</text>
+  <g font-size="40" font-weight="700">
+    <g filter="url(#soft)" opacity=".36">
+      <text x="48" y="104">Before the day begins</text>
+      <text x="48" y="351">The city wakes again</text>
+    </g>
+    <text x="48" y="163">Morning light</text>
+    <text x="48" y="210" style="fill:url(#progress)">drifts over the</text>
+    <text x="48" y="257" style="fill:#9393aa">quiet avenue</text>
+  </g>
+  <text x="49" y="295" font-size="23" style="fill:#d4d4e2">晨光漫过静谧的街道</text>
+  <path class="note" d="M338 198 H526 L562 153 H594 M341 249 H520 L560 226 H594 M314 287 H594 M494 340 H594"/>
+  <g class="label">
+    <text x="614" y="160">亮色进入当前词，边缘柔和</text>
+    <text x="614" y="233">同句未唱部分较暗，字形仍清晰</text>
+    <text x="614" y="294">译文紧随原句，字号较小</text>
+    <text x="614" y="347">前后句降低亮度，轮廓虚化</text>
+  </g>
+  <path d="M46 388 H954" stroke="#536076"/>
+  <text x="46" y="433" class="label accent">02　换句时，相邻行先后跟随</text>
+  <text x="952" y="433" text-anchor="end" class="caption">虚线标出同一高度</text>
+  <path d="M48 514 H952" stroke="#91a0be" stroke-dasharray="4 7"/>
+  <g class="track">
+    <path d="M72 476 h132 M72 552 h184"/>
+    <path class="lit" d="M72 514 h151"/>
+    <path d="M400 460 h132 M400 500 h151" style="stroke:#a7b8d0"/>
+    <path class="lit" d="M400 547 h184"/>
+    <path d="M728 476 h151 M728 552 h121"/>
+    <path class="lit" d="M728 514 h184"/>
+  </g>
+  <path class="note" d="M304 514 h36 m-10 -9 10 9 -10 9 M632 514 h36 m-10 -9 10 9 -10 9"/>
+  <g text-anchor="middle" class="caption">
+    <text class="caption" x="164" y="610">上一句在阅读位置</text>
+    <text class="caption" x="492" y="610">上行先移，间距暂时拉开</text>
+    <text class="caption" x="820" y="610">下一句跟上，间距恢复</text>
+  </g>
+</svg>
