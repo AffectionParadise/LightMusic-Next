@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { Track } from '../../../../shared/model'
 import type { Sheet, SheetResult } from '../../../../shared/sheets'
@@ -207,7 +208,7 @@ function Reader({
         </div>
       ) : !data ? (
         <p className="score-message" role="status">
-          {cn('正在加载谱面…', 'Loading score…')}
+          <BusyIcon />{cn('正在加载谱面…', 'Loading score…')}
         </p>
       ) : data.musicXml ? (
         <KugouScore
@@ -492,7 +493,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
               </div>
             ) : !rows ? (
               <p role="status" className="score-message">
-                {cn('正在查询曲谱…', 'Finding scores…')}
+                <BusyIcon />{cn('正在查询曲谱…', 'Finding scores…')}
               </p>
             ) : edition ? (
               <Reader

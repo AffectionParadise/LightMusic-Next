@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { X as ActionX } from 'lucide-react'
@@ -133,6 +134,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
     if (!options.length)
       return (
         <span className="level-placeholder">
+          {result === undefined && <BusyIcon size={13} />}
           {result === undefined
             ? cn('检测中…', 'Checking…')
             : result
@@ -395,7 +397,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
           disabled={!!pending || !selected}
           onClick={() => void apply(selected)}
         >
-          {!pending && <Icon name="sourceSwitch" size={16} />}
+          {pending ? <BusyIcon size={16} inline={false} /> : <Icon name="sourceSwitch" size={16} />}
           {pending ? cn('正在验证…', 'Checking…') : cn('切换音源', 'Switch source')}
         </button>
       </div>

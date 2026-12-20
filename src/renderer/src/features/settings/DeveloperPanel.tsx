@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useState } from 'react'
 import {
   Activity,
@@ -111,7 +112,7 @@ export function RuntimeReport({ en }: { en: boolean }) {
           {cn('复制诊断摘要', 'Copy diagnostics')}
         </button>
         <button className="pill" disabled={busy} onClick={() => retry((n) => n + 1)}>
-          <RefreshCw size={15} aria-hidden />
+          {busy ? <BusyIcon inline={false} /> : <RefreshCw size={15} aria-hidden />}
           {busy ? cn('检查中…', 'Checking…') : cn('重新检查', 'Check again')}
         </button>
       </div>

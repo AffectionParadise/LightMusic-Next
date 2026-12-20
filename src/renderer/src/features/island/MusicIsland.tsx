@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Hints } from '../../ui/Tooltip'
 import {
   useEffect,
@@ -561,6 +562,7 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
           )}
           {!line && (
             <div className="island-translation">
+              {(media?.status === 'connecting' || (!connection && !s.error && s.loadingLyrics)) && <BusyIcon size={12} />}
               {track?.artist ? track.artist + ' · ' : ''}
               {status}
             </div>

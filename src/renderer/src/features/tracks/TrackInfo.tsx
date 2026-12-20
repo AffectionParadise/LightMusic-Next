@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { imageAction } from '../../ui/ResourceTools'
 import { NetEasePanel } from './NetEaseInfo'
 import { PlayCount } from './PlayCount'
@@ -177,7 +178,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
           </div>
           <div>
             <dt>DSP</dt>
-            <dd>{en ? engine.state : states[engine.state] || engine.state}</dd>
+            <dd>{engine.state === 'loading' && <BusyIcon />}{en ? engine.state : states[engine.state] || engine.state}</dd>
           </div>
           {t.replayGain != null && (
             <div>

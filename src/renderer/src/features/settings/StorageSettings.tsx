@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -199,7 +200,7 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
         aria-label={bulk ? name : cn('清理' + label(scope), 'Clear ' + label(scope))}
         onClick={() => void clean(scope)}
       >
-        {bulk && <Trash2 size={14} aria-hidden />}
+        {busy === scope ? <BusyIcon size={14} inline={false} /> : bulk && <Trash2 size={14} aria-hidden />}
         {busy === scope ? cn('清理中…', 'Clearing…') : name}
       </button>
     )
@@ -213,7 +214,7 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
           title={cn('媒体缓存', 'Media cache')}
           action={
             <button type="button" className="pill" disabled={loading || !!busy} onClick={refresh}>
-              <RefreshCw size={14} aria-hidden />
+              {loading ? <BusyIcon size={14} inline={false} /> : <RefreshCw size={14} aria-hidden />}
               {loading ? cn('统计中…', 'Scanning…') : cn('刷新统计', 'Refresh')}
             </button>
           }

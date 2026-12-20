@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -272,7 +273,7 @@ export function StartCard({ s, guide, en, open }: Props & { open?: () => void })
         </div>
         {blank && task.phase === 'choose' && (
           <div className="guide-feedback" role="status">
-            {feedback(guide, en)}
+            {task.busy && <BusyIcon />}{feedback(guide, en)}
           </div>
         )}
         {blank && task.folder && task.result?.kind === 'empty' && (
@@ -504,8 +505,8 @@ export function TrackHint({
         <span className="qs-announcement">
           {cn('第 ' + step + ' 步，共 3 步。', 'Step ' + step + ' of 3. ')}
         </span>
-        <strong data-tip={title}>{title}</strong>
-        <span data-tip={text}>{text}</span>
+        <strong data-tip={title}>{waiting && <BusyIcon />}{title}</strong>
+        <span data-tip={text}>{online && !track && phase === 'search' && searching && <BusyIcon />}{text}</span>
       </div>
       <div className="qs-actions">{action}</div>
       <button className="qs-dismiss" aria-label={cn('收起指南', 'Dismiss guide')} onClick={guide.close}>
@@ -705,7 +706,7 @@ export function PlayerHint({
           {cn('第 3 步，共 3 步。', 'Step 3 of 3. ')}
           {caption} · {title}{' '}
         </span>
-        {message}
+        {!help && !done && media === 'loading' && <BusyIcon />}{message}
       </p>
       <div className="qs-actions">
         {help ? (

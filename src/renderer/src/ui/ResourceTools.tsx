@@ -1,3 +1,4 @@
+import { BusyIcon } from './BusyIcon'
 import { useEffect, useState } from 'react'
 import { Check, CircleAlert } from 'lucide-react'
 import { canSaveArtwork } from '../../../shared/artwork'
@@ -52,7 +53,7 @@ export function ResourceButton({
       aria-label={label}
       onClick={() => void perform()}
     >
-      {Symbol ? <Symbol aria-hidden size={15} /> : <Icon name="saveArt" size={15} />}
+      {saving ? <BusyIcon inline={false} /> : Symbol ? <Symbol aria-hidden size={15} /> : <Icon name="saveArt" size={15} />}
       {status && (
         <span aria-live="polite" style={{ position: 'absolute', clipPath: 'inset(100%)' }}>
           {status}

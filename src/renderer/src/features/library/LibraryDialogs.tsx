@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -294,7 +295,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
         </div>
         <div className="row">{actions}</div>
         <div className="guide-feedback" role="status">
-          {pending ? cn('正在选择或读取音乐…', 'Choosing or reading music…') : message}
+          {pending && <BusyIcon />}{pending ? cn('正在选择或读取音乐…', 'Choosing or reading music…') : message}
         </div>
         {folderResult && adding && (
           <button className="guide-recover" onClick={() => settings('local')}>

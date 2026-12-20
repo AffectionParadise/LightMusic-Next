@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   Check,
@@ -167,7 +168,7 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
         <Folder size={19} aria-hidden />
         <strong>{name}</strong>
         <span className="library-state" data-state={state}>
-          {states[state]}
+          {(state === 'starting' || state === 'scanning') && <BusyIcon size={13} />}{states[state]}
         </span>
         <label className="library-watch">
           <input
@@ -480,6 +481,7 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
             <div className="library-progress" role="status">
               <progress max={job.total} value={job.done} aria-label={fill} />
               <span>
+                {running && !job.resumeAt && <BusyIcon size={13} />}
                 {job.resumeAt
                   ? tr('已暂停', 'Paused')
                   : running

@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { Eraser as ActionEraser, X as ActionX } from 'lucide-react'
@@ -141,7 +142,7 @@ export function Tags({
               {tracks.length > 100 && <p>{cn('仅预览前 100 个文件', 'Showing the first 100 files')}</p>}
             </div>
           ) : !info ? (
-            <p role="status">{cn('正在读取标签…', 'Reading tags…')}</p>
+            <p role="status"><BusyIcon />{cn('正在读取标签…', 'Reading tags…')}</p>
           ) : !info.read ? (
             <p role="alert">{cn('无法读取所选文件的标签', 'Unable to read tags')}</p>
           ) : (

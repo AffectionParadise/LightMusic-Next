@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Import as ActionImport, Type as ActionType, PanelsTopLeft as ActionPanelsTopLeft, Captions as ActionCaptions } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
 import { ActionSwitch, Disclosure, Reveal } from '../../ui/Disclosure'
@@ -610,7 +611,7 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
             )}
           </div>
         ) : null}
-        <Reveal>{busy && <p role="status">{cn('正在读取和校验字体…', 'Reading and validating fonts…')}</p>}</Reveal>
+        <Reveal>{busy && <p role="status"><BusyIcon />{cn('正在读取和校验字体…', 'Reading and validating fonts…')}</p>}</Reveal>
         <Reveal>{message && <p role="status">{message}</p>}</Reveal>
         {!!rows.length && (
           <div className="type-list">

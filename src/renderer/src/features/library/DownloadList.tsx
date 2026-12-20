@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { ListFilter as ActionListFilter } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
@@ -414,7 +415,7 @@ function DownloadRow({
       </div>
       <div className="job-status">
         <div>
-          <Status />
+          {active ? <BusyIcon inline={false} /> : <Status />}
           <span>{status}</span>
           {active && pct !== undefined && <b>{pct}%</b>}
         </div>

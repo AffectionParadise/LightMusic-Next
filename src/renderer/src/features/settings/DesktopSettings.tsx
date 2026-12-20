@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import type { CSSProperties, ReactNode } from 'react'
 import {
@@ -103,7 +104,7 @@ function Zoom({ s, set, send, en }: SharedProps) {
 }
 function Displays({ s, en, set }: SharedProps) {
   const list = s.windowing?.displays ?? []
-  if (!list.length) return <p>{en ? 'Reading display layout…' : '正在读取屏幕布局…'}</p>
+  if (!list.length) return <p><BusyIcon />{en ? 'Reading display layout…' : '正在读取屏幕布局…'}</p>
   const left = Math.min(...list.map((d) => d.bounds.x)),
     top = Math.min(...list.map((d) => d.bounds.y))
   const width = Math.max(...list.map(({ bounds: b }) => b.x + b.width)) - left
@@ -230,7 +231,7 @@ function WallpaperPreview({ s, en }: SharedProps) {
         </div>
       </div>
       <div className="desk-state" role="status" data-on={state === 'active'}>
-        <span />
+        {state === 'starting' ? <BusyIcon inline={false} /> : <span />}
         {status}
       </div>
       {state === 'error' && (

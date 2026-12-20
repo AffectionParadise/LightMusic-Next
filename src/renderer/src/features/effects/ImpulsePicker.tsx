@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Check, FileAudio } from 'lucide-react'
@@ -151,6 +152,7 @@ export function ImpulsePicker({ en, s, set }: Pick<Shared, 'en' | 's' | 'set'>) 
         ))}
       </div>
       <small role="status" data-error={!!error || !!missing || status === 'failed'}>
+        {!error && (busy || (!missing && status === 'loading')) && <BusyIcon />}
         {note}
       </small>
       {missing && (

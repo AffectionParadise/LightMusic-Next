@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import {
   createContext,
@@ -662,6 +663,7 @@ export function Lyrics({
     return (
       <div className="no-lyrics">
         <span>
+          {s.loadingLyrics && <BusyIcon />}
           {s.loadingLyrics ? cn('正在加载歌词…', 'Loading lyrics…') : cn('暂无歌词', 'No lyrics available')}
         </span>
         {track && (

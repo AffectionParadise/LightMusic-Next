@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { correctionFor } from '../../audio/ddcLibrary'
 import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useState } from 'react'
@@ -290,7 +291,7 @@ export function EngineReport({ s, en }: { s: State; en: boolean }) {
               {cn('信号处理', 'Processing')}
             </span>
             <strong>{s.mePlayback ? cn('猫耳官方播放器', 'Maoer player') : rate(engine.sampleRate)}</strong>
-            <small>{s.mePlayback ? cn('本地处理已旁路', 'Local DSP bypassed') : 'Web Audio · DSP ' + (p.effectsOn ? dsp : cn('旁路', 'Bypass'))}</small>
+            <small>{!s.mePlayback && p.effectsOn && engine.state === 'loading' && <BusyIcon />}{s.mePlayback ? cn('本地处理已旁路', 'Local DSP bypassed') : 'Web Audio · DSP ' + (p.effectsOn ? dsp : cn('旁路', 'Bypass'))}</small>
           </div>
           <ArrowRight />
           <div>

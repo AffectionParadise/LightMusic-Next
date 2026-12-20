@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { iconHint } from '../../ui/Tooltip'
 import { useMemo, useState } from 'react'
 import {
@@ -315,7 +316,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                             send({ type: 'podcast', action: 'get', id: item.id })
                           }}
                         >
-                          {retry ? <RefreshCw /> : <Download />}
+                          {downloading ? <BusyIcon inline={false} /> : retry ? <RefreshCw /> : <Download />}
                           {label}
                         </button>
                       )}

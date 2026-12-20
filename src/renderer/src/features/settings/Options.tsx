@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { iconHint } from '../../ui/Tooltip'
 import { Reveal } from '../../ui/Disclosure'
 import {
@@ -346,16 +347,13 @@ export function Options({
           </Btn>
         </div>
         <div className="body" key={draft ? 'editor' : 'body'}>
-          {kind === 'lyricFile' && (
+          {kind === 'lyricFile' && !lyricSource && s.loadingLyrics ? (
+            <p role="status"><BusyIcon />{cn('正在加载歌词…', 'Loading lyrics…')}</p>
+          ) : kind === 'lyricFile' && (
             <textarea
               aria-label={title.lyricFile}
               readOnly
-              value={
-                lyricSource ||
-                (s.loadingLyrics
-                  ? cn('正在加载歌词…', 'Loading lyrics…')
-                  : cn('暂无歌词', 'No lyrics available'))
-              }
+              value={lyricSource || cn('暂无歌词', 'No lyrics available')}
             />
           )}
           {kind === 'guide' && guidedStart && <StartCard s={s} en={en} guide={guide} />}

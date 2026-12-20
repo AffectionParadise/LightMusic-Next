@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import { useState, useRef, useEffect } from 'react'
@@ -138,7 +139,7 @@ function Browser({ track, en, tool, close, send }: Props) {
         </div>
         <div className="body" key={source}>
           {loading ? (
-            <p role="status">{cn('正在加载…', 'Loading…')}</p>
+            <p role="status"><BusyIcon />{cn('正在加载…', 'Loading…')}</p>
           ) : failed ? (
             <div role="alert">
               <p>{cn('暂时无法取得数据，请稍后重试。', 'Unable to load results.')}</p>

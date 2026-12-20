@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Reveal } from '../../ui/Disclosure'
 import {
   FileText as ActionFileText,
@@ -104,7 +105,7 @@ export function CaptionSettings({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
             {cn('清除', 'Clear')}
           </button>
         </div>
-        <Reveal>{tools.busy && <p role="status">{cn('正在解析…', 'Reading…')}</p>}</Reveal>
+        <Reveal>{tools.busy && <p role="status"><BusyIcon />{cn('正在解析…', 'Reading…')}</p>}</Reveal>
         <Reveal>{tools.issue && <p role="alert">{tools.issue}</p>}</Reveal>
 
         <div className="tool-grid">

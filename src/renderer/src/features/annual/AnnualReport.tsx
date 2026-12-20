@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { SegmentNav } from '../../ui/SegmentNav'
 import { useMotion } from '../../lib/useMotion'
 import { useEffect, useRef, useState } from 'react'
@@ -153,7 +154,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
       ) : ready && report ? (
         <Edition key={key} {...props} report={report} begin={() => begin(false)} />
       ) : (
-        <p role="status">{t('正在整理记录…', 'Loading…')}</p>
+        <p role="status"><BusyIcon />{t('正在整理记录…', 'Loading…')}</p>
       )}
     </div>
   )

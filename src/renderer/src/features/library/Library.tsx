@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
@@ -1203,6 +1204,7 @@ export function Library({
                     <div className="search-feedback">
                       {!report && <ResultBack back={backToSearch} en={en} />}
                       <span className="search-status" role="status">
+                        {retrying && !report && <BusyIcon />}
                         {message}
                         {!retrying && (!report || ((source !== 'ALL' || (guiding && guide.active && !report.responded)) && !!report.failed.length)) && <button className="link" onClick={()=>void search(submitted.current||q)}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />{cn('重试','Retry')}</button>}
                       </span>

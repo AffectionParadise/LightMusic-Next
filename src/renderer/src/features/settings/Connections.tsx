@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { ColorButton } from '../../ui/ColorPicker'
 import { SpinnerField } from '../../ui/Inputs'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
@@ -293,7 +294,7 @@ function Card({
         <div>
           <div className="cx-title">
             <strong>{title}</strong>
-            <span data-state={status}>{state}</span>
+            <span data-state={status}>{(status === 'starting' || status === 'busy') && <BusyIcon size={13} />}{state}</span>
             {extra}
           </div>
           <small>{detail}</small>

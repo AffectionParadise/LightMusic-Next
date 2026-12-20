@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { BadgeCheck, Check, Database, Headphones, Search } from 'lucide-react'
@@ -290,6 +291,7 @@ export function DdcPanel(props: Props) {
         </div>
         {note && (
           <p className="ddc-note" role="status">
+            {pending && <BusyIcon />}
             {note}
           </p>
         )}

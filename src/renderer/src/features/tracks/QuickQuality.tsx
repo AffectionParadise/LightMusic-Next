@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../ui/Controls'
 import { AudioLines, Check, LoaderCircle, ShieldCheck } from 'lucide-react'
@@ -21,7 +22,7 @@ export function QuickQuality({ s, en }: { s: State; en: boolean }) {
         : '猫耳授权播放 · 原站控制音质，使用系统输出。本地音效、频谱和独占输出不可用。'
     return (
       <span className="quality-trigger me-playback" role="status" aria-label={label} data-tip={label}>
-        {loading ? <LoaderCircle size={17} /> : <ShieldCheck size={17} />}
+        {loading ? <BusyIcon size={17} inline={false} /> : <ShieldCheck size={17} />}
       </span>
     )
   }

@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
 import { useEffect, useRef, useState } from 'react'
@@ -213,7 +214,7 @@ export function EffectStudio(props: Props) {
             sandbox="allow-scripts allow-same-origin"
             onLoad={(e) => connect(e.currentTarget)}
           />
-          {!ready && !error && <small>{cn('正在载入参数…', 'Loading controls…')}</small>}
+          {!ready && !error && <small><BusyIcon />{cn('正在载入参数…', 'Loading controls…')}</small>}
         </div>
       </div>
       <footer>

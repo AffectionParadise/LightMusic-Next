@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
@@ -130,6 +131,7 @@ export function StageCheck({
       {config && (
         <>
           <p className="graphics-caption" role="status">
+            <BusyIcon />
             {progress
               ? progress.run + ' / ' + progress.total + ' · ' + label(progress.settings)
               : cn('正在准备歌词舞台…', 'Preparing stage…')}

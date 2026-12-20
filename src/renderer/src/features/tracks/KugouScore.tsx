@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { SegmentNav } from '../../ui/SegmentNav'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
@@ -202,7 +203,7 @@ function Staff({ doc, en }: { doc: Document; en: boolean }) {
   }, [doc, retry])
   return (
     <>
-      {state === 'loading' && <p role="status">{en ? 'Preparing notation…' : '正在排版…'}</p>}
+      {state === 'loading' && <p role="status"><BusyIcon />{en ? 'Preparing notation…' : '正在排版…'}</p>}
       {state === 'failed' && (
         <div role="alert">
           <p>{en ? 'Unable to engrave this excerpt.' : '这段曲谱暂时无法排版。'}</p>

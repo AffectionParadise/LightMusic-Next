@@ -1,0 +1,24 @@
+svg.busy-indicator {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.16em;
+  pointer-events: none;
+  transform-origin: center;
+  animation: lm-busy-turn 900ms linear infinite;
+}
+svg.busy-indicator[data-inline] {
+  margin-inline-end: 0.35em;
+}
+@keyframes lm-busy-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  svg.busy-indicator {
+    animation: none;
+  }
+}
+:is(.reduce, .still-feedback) svg.busy-indicator {
+  animation: none;
+}

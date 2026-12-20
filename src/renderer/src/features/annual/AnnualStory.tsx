@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { AudioLines, ArrowLeft, ArrowRight, Check } from 'lucide-react'
@@ -446,7 +447,7 @@ function Studio({
           {t('隐藏曲名和歌手', 'Hide track and artist')}
         </label>
         <button className="story-save" aria-disabled={saving} aria-busy={saving} onClick={save}>
-          <Icon name="reportPoster" />
+          {saving ? <BusyIcon inline={false} /> : <Icon name="reportPoster" />}
           {saving ? t('正在生成…', 'Saving…') : t('保存海报', 'Save poster')}
         </button>
         <div className="annual-notice" role="status">

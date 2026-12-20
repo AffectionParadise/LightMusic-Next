@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { imageAction } from '../../ui/ResourceTools'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail } from '../../ui/LazyTail'
@@ -173,7 +174,7 @@ function Floor({ term, item, ...props }: RowProps & { term: string }) {
   }, [term, item, page, attempt])
   return <>
     {rows.map(r => <CommentRow key={r.id} {...props} item={r} />)}
-    {status === 'loading' && <span role="status">{props.en ? 'Loading replies…' : '正在获取回复…'}</span>}
+    {status === 'loading' && <span role="status"><BusyIcon />{props.en ? 'Loading replies…' : '正在获取回复…'}</span>}
     {status === 'done' && !rows.length && !item.replies.length && <span>{props.en ? 'No replies available' : '暂无可用回复'}</span>}
     {(status === 'more' || status === 'failed') && <button type="button" onClick={() => {
       update('loading')
@@ -287,6 +288,7 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
                       disabled={floor.busy}
                       onClick={() => void moreReplies()}
                     >
+                      {floor.busy && <BusyIcon />}
                       {floor.busy
                         ? en
                           ? 'Loading…'
@@ -482,7 +484,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
               </button>
             </div>
           ) : !data ? (
-            <div className="comment-state">{cn('正在加载评论…', 'Loading comments…')}</div>
+            <div className="comment-state" role="status"><BusyIcon />{cn('正在加载评论…', 'Loading comments…')}</div>
           ) : data.threads?.length ? (
             data.threads
               .slice(0, batch.limit)

@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -252,11 +253,11 @@ export function LxSourceSettings({
       </Disclosure>
       <Reveal>
         {busy === 'lxImportUrl' && (
-          <p role="status">{cn('正在下载并校验脚本…', 'Downloading and checking script…')}</p>
+          <p role="status"><BusyIcon />{cn('正在下载并校验脚本…', 'Downloading and checking script…')}</p>
         )}
       </Reveal>
-      <Reveal>{busy === 'lxImport' && <p role="status">{cn('正在导入脚本…', 'Importing script…')}</p>}</Reveal>
-      <Reveal>{busy === 'lxVerify' && <p role="status">{cn('正在重新初始化脚本…', 'Reinitializing source…')}</p>}</Reveal>
+      <Reveal>{busy === 'lxImport' && <p role="status"><BusyIcon />{cn('正在导入脚本…', 'Importing script…')}</p>}</Reveal>
+      <Reveal>{busy === 'lxVerify' && <p role="status"><BusyIcon />{cn('正在重新初始化脚本…', 'Reinitializing source…')}</p>}</Reveal>
       <Reveal>
         {feedback && (
           <p role="status" className="lx-message">

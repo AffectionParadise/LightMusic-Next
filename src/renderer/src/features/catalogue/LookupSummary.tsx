@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Reveal } from '../../ui/Disclosure'
 import { useRef } from 'react'
 import { ArrowDownWideNarrow, ArrowLeft, RefreshCw } from 'lucide-react'
@@ -83,7 +84,7 @@ export function LookupSummary({
       </span>
       <span className="lookup-count" ref={countLabel} tabIndex={-1} role="status">
         {loaded}
-        <Reveal mode="inline">{loading && <span className="lookup-busy">{tr(' · 查询中', ' · Searching')}</span>}</Reveal>
+        <Reveal mode="inline">{loading && <span className="lookup-busy">{' · '}<BusyIcon size={13} />{tr('查询中', 'Searching')}</span>}</Reveal>
       </span>
       <Reveal mode="inline">
         {!!failures.length && (

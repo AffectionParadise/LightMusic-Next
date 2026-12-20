@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { Shared } from '../../App'
@@ -68,7 +69,7 @@ export function NetEasePanel({ track, en, send }: Props) {
         >
           {cn('用网易云匹配这首歌…', 'Match this song with NetEase…')}
         </button>
-        {status && <p role="status">{labels[status]}</p>}
+        {status && <p role="status">{status === 'loading' && <BusyIcon />}{labels[status]}</p>}
       </div>
     )
   if (track.source !== 'NC') return null
@@ -96,7 +97,7 @@ export function NetEasePanel({ track, en, send }: Props) {
       </summary>
       {open && (
         <>
-          {status && <p role="status">{labels[status]}</p>}
+          {status && <p role="status">{status === 'loading' && <BusyIcon />}{labels[status]}</p>}
           {!!visible.length && (
             <dl>
               {visible.map(([label, value], i) => (

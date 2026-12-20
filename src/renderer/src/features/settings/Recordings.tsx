@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import { Activity, FileText, FolderOpen, Maximize2 } from 'lucide-react'
@@ -165,6 +166,7 @@ function RecordingView({ kind, s, set, en, expanded }: View) {
       {!expanded && controls}
       {(failed || data.problem) && (
         <p role="alert">
+          {failed && <BusyIcon />}
           {failed
             ? cn('诊断数据读取失败，正在重试…', 'Could not read diagnostics. Retrying…')
             : data.problem === 'sample'

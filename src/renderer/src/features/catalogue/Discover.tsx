@@ -1174,7 +1174,7 @@ function Station({
         className={'row discoveryTitle' + (tools ? '' : ' minimal') + (entityPage ? ' entity-detail' : '')}
       >
         {detail && <ResultBack back={pop} en={en} label="Back" />}
-        <Reveal mode="inline" className="catalogue-busy">{loading && <LoaderCircle size={16} />}</Reveal>
+        <Reveal mode="inline" className="catalogue-busy">{loading && (!result?.ended || entityPage) && <LoaderCircle aria-hidden="true" size={16} />}</Reveal>
         {result?.ended && !entityPage ? (
           <LookupSummary term={result.term} kind={result.kind} source={result.source}
             count={result.items.length + result.songs.length} en={en}
