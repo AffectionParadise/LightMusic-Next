@@ -1,4 +1,5 @@
 import { useMotion } from '../../lib/useMotion'
+import { watchFrameRegions } from './frameHintRegions'
 import { tuneColors } from '../../../../shared/tune'
 import { largeCover } from '../../../../shared/picture'
 import { lyricFamily } from '../../../../shared/fonts'
@@ -41,6 +42,10 @@ type Props = {
 // selected song, lyric timeline and audio samples, never the player API.
 export function Folia({ s, coverColor, theme, clock, time, duration, preview }: Props) {
   const [port, setPort] = useState<MessagePort>()
+  const stageFrame = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    if (port && stageFrame.current) return watchFrameRegions(stageFrame.current, port)
+  }, [port])
   const p = s.prefs
   const { lyrics: still, fps } = useMotion(p)
   const song = active(s)
@@ -138,6 +143,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
   }, [port, clock, s.session, time, p.offset, p.speed, paused, still])
   return (
     <iframe
+      ref={stageFrame}
       className="folia"
       style={{ opacity: p.foliaProfiles?.[p.style]?.opacity ?? 1 }}
       src="light://folia/index.html"

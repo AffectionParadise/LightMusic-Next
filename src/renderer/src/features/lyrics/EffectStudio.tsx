@@ -1,4 +1,5 @@
 import { useMotion } from '../../lib/useMotion'
+import { watchFrameRegions } from './frameHintRegions'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, RotateCcw, Pause, Play, Save, Check } from 'lucide-react'
 import { effectProfile, tunePatch, type EffectProfile } from '../../../../shared/effectProfiles'
@@ -111,10 +112,17 @@ export function EffectStudio(props: Props) {
   const channel = useRef<MessagePort | null>(null)
   const backRef = useRef(back)
   backRef.current = back
-  useEffect(() => () => channel.current?.close(), [])
+  const stopRegions = useRef<() => void>(undefined)
+  function disconnect() {
+    stopRegions.current?.()
+    stopRegions.current = undefined
+    channel.current?.close()
+    channel.current = null
+  }
+  useEffect(() => disconnect, [])
   function connect(frame: HTMLIFrameElement) {
     const { port1, port2 } = new MessageChannel()
-    channel.current?.close()
+    disconnect()
     channel.current = port1
     port1.onmessage = ({ data }) => {
       if (channel.current !== port1) return
@@ -134,6 +142,7 @@ export function EffectStudio(props: Props) {
       }
     }
     frame.contentWindow?.postMessage('lightmusic-stage', 'light://folia', [port2])
+    stopRegions.current = watchFrameRegions(frame, port1)
     port1.postMessage({
       mode,
       profile,
@@ -178,8 +187,7 @@ export function EffectStudio(props: Props) {
         <button
           className="fx-reset"
           onClick={() => {
-            channel.current?.close()
-            channel.current = null
+            disconnect()
             if (mode === 'tune') setKeywords(defaults.tuneKeywords)
             update(
               mode === 'tune'

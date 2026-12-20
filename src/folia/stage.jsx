@@ -192,6 +192,12 @@ function connect(event) {
   if (event.source !== parent || event.data !== 'lightmusic-stage' || !event.ports[0]) return
   window.removeEventListener('message', connect)
   const port = event.ports[0]
+  // Layout updates are independent of profile edits and playback ticks.
+  port.addEventListener('message', (e) => {
+    if (typeof e.data?.hintRegions !== 'string') return
+    e.stopImmediatePropagation()
+    document.documentElement.dataset.hintRegions = e.data.hintRegions
+  })
   const root = createRoot(document.getElementById('stage'))
   if (location.hash === '#benchmark') {
     port.onmessage = async ({ data }) => {

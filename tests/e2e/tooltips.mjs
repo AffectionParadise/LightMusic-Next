@@ -137,6 +137,38 @@ try {
     (el) => document.getElementById(el.getAttribute('aria-labelledby')).textContent
   )
   await localHint.filter({ hasText: name }).waitFor()
+  if (process.platform === 'win32') {
+    const win = await app.browserWindow(w)
+    const bounds = await win.evaluate((b) => b.getBounds())
+    const left = await app.evaluate(({ screen }) =>
+      Math.min(...screen.getAllDisplays().map((d) => d.bounds.x))
+    )
+    const panel = await w.locator('.fx-parameters iframe').boundingBox()
+    const cut = Math.round(panel.x + panel.width / 4)
+    try {
+      await win.evaluate((b, x) => b.setPosition(x, b.getBounds().y), left - cut)
+      const html = inspector.locator('html')
+      await inspector
+        .locator('html[data-hint-regions]:not([data-hint-regions=""])')
+        .waitFor({ state: 'attached' })
+      const regions = JSON.parse(await html.getAttribute('data-hint-regions'))
+      assert.ok(Math.abs(regions[0][0] - 0.25) < 0.04, 'frame origin was not projected into the inspector')
+      await localHint.waitFor({ state: 'detached' })
+      await w.mouse.move(20, 32)
+      await switchButton.hover()
+      await localHint.waitFor()
+      assert(
+        await localHint.evaluate(
+          (el, x) => el.getBoundingClientRect().left >= x * innerWidth,
+          regions[0][0]
+        )
+      )
+    } finally {
+      await win.evaluate((b, r) => b.setBounds(r), bounds)
+    }
+    await inspector.locator('html[data-hint-regions=""]').waitFor({ state: 'attached' })
+    console.log('PASS Folia clipping across parent and sandboxed frame')
+  }
   assert.deepEqual(errors, [])
   console.log('PASS Folia parameter hint in its own document')
 } finally {
