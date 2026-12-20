@@ -78,6 +78,8 @@ if (bulk) {
     groups[1].ids.push(id)
   }
   favorites[0].image = 'https://invalid.invalid/not-available.png'
+  for (const kind of ['artist', 'rank', 'radio', 'user'])
+    favorites.push({ kind, id: '301', name: '测试 ' + kind, by: '山屿', source: 'NC' })
 }
 if (scale) {
   groups[1].ids = ['a']
@@ -160,6 +162,26 @@ const category = async (name) => {
     await button('更多分类', nav).click()
     await w.getByRole('menuitem', { name: new RegExp('^' + name + ' · ') }).click()
   }
+}
+async function togglePin(row, pinned, via = 'more') {
+  await row.waitFor()
+  assert.equal(await row.locator('button [data-icon="pin"], button [data-icon="unpin"]').count(), 0)
+  const mark = row.locator('[data-icon="pinned"][aria-label="已置顶"]')
+  assert.equal(await mark.count(), Number(pinned))
+  const more = row.locator('button.resource-more')
+  if (via === 'context') await row.click({ button: 'right' })
+  else if (via === 'keyboard') await more.press('ArrowDown')
+  else {
+    await row.hover()
+    await more.click()
+  }
+  const action = w.getByRole('menuitem', { name: pinned ? '取消置顶' : '置顶', exact: true })
+  await action.locator(pinned ? '[data-icon="unpin"]' : '[data-icon="pin"]').waitFor()
+  if (via === 'keyboard') {
+    assert.ok(await action.evaluate((el) => el === document.activeElement))
+    await w.keyboard.press('Enter')
+  } else await action.click()
+  await mark.waitFor({ state: pinned ? 'detached' : 'visible' })
 }
 const snap = async (name) => {
   if (!process.env.LIGHTMUSIC_SHOTS) return
@@ -401,6 +423,13 @@ try {
     await button('清除筛选').click()
     await song.waitFor()
     console.log('PASS F10 offline renderer, broken cover, missing files and rescan')
+    for (const kind of ['歌单', '专辑', '歌手', '榜单', '电台', '用户', 'MV']) {
+      await category(kind)
+      const row = w.locator(kind === 'MV' ? '.video-card' : '.tile')
+      await togglePin(row, false)
+      await togglePin(row, true, kind === 'MV' ? 'context' : 'keyboard')
+    }
+    console.log('PASS F04 pin and unpin from every resource menu, keyboard and video context menu')
   } else if (scale) {
     await w.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     const firstPageMs = Date.now() - navStart
@@ -565,8 +594,7 @@ try {
     await w.getByText('暂未收藏歌单').waitFor()
     await button('撤销', w.locator('.favorite-toast')).click()
     await tile.waitFor()
-    await button('置顶 · 落日时分').click()
-    await button('取消置顶 · 落日时分').waitFor()
+    await togglePin(tile, false)
     console.log('PASS F03 F04 song and resource pressed state, undo and pin')
     await search.fill('落日')
     await w.locator('.fav-result').first().waitFor()
@@ -574,6 +602,9 @@ try {
     await verifyTabs('全部', 'tabs-search')
     assert.equal(await button('全部', tabs).locator('small').innerText(), '2')
     assert.equal(await button('歌曲', tabs).locator('small').innerText(), '1')
+    const mixedList = w.locator('.fav-result[data-favorite-key="e:playlist-101"]')
+    await togglePin(mixedList, true)
+    await togglePin(mixedList, false, 'keyboard')
     await snap('search')
     await category('歌曲')
     assert.equal(await search.inputValue(), '落日')
@@ -660,6 +691,10 @@ try {
     await category('歌单')
     const savedLists = w.locator('.tile')
     await savedLists.nth(1).waitFor()
+    const otherList = w.locator('.tile[data-favorite-key="e:QQ-playlist-101"]')
+    await togglePin(otherList, false)
+    assert.equal(await savedLists.locator('[data-icon="pinned"]').count(), 2)
+    await togglePin(otherList, true)
     await button('取消收藏', savedLists.first()).click()
     await w.waitForFunction(async () => (await window.light.initial()).favorites.length === 2)
     assert.equal((await read()).favorites.find((e) => e.kind === 'playlist').source, 'QQ')

@@ -124,7 +124,7 @@
   background: var(--hover);
   border-radius: 7px;
 }
-.fav-pin,
+.fav-result .resource-more,
 .fav-heart {
   width: 32px;
   height: 32px;
@@ -135,35 +135,18 @@
   border-radius: 50%;
   color: var(--muted);
 }
-.fav-pin[aria-pressed='true'],
 .fav-heart,
 .favorites-page .favorite[aria-pressed='true'] {
   color: var(--accent);
 }
 .fav-heart:hover,
-.fav-pin:hover {
+.fav-result .resource-more:hover {
   background: var(--hover);
   color: var(--fg);
 }
-.favorites-page .tile > .fav-pin {
-  position: absolute;
-  left: 6px;
-  bottom: 5px;
-  color: var(--fg);
-  background: var(--panel);
-  border: 1px solid var(--line);
-}
-.favorites-page .tile > .fav-pin[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--panel);
-}
-.favorites-page .tile:has(> .fav-pin) :is(strong, small) {
-  padding-left: 40px;
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.favorites-page :is(.tile, .video-card) strong > .fav-mark {
+  margin-inline-end: 5px;
+  vertical-align: -2px;
 }
 .favorites-page .tile[data-favorite-kind='artist'] .tile-art,
 .favorites-page .tile[data-favorite-kind='user'] .tile-art {

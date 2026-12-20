@@ -63,7 +63,7 @@ import { QueueBoard,type QueueContext,type QueueControls } from '../player/Queue
 import { StartCard, TrackHint } from './QuickStart'
 import { guidedStart, type Guide } from './useQuickStart'
 import { candidate } from '../../../../core/quickStart'
-import {FavoriteTabs,FavoriteTools,FavoriteResults,FavoriteEmpty,useFavorites} from './Favorites'
+import {FavoriteTabs,FavoriteTools,FavoriteResults,FavoriteEmpty,FavoritePinChoice,useFavorites} from './Favorites'
 import {favoritePlayable,trackKey} from '../../../../core/favorites'
 export type LibraryRequest = { page: string; queueContext?:QueueContext; favoriteKey?:string; guide?: boolean; query?: string; kind?: string; source?: string }
 export type ListControls = {
@@ -1824,10 +1824,7 @@ export function Library({
             {cn('全选当前列表', 'Select all visible tracks')}
           </button>
           {local&&<button role="menuitem" onClick={()=>music.show('details')}><Icon name="musicDetails" size={17} />{cn('音乐资料与维护','Details and library care')}</button>}
-          {fav.on&&<button role="menuitem" onClick={()=>send({type:'favoritePin',key:fav.rows[menu.i].key,value:!fav.rows[menu.i].pinned})}>
-            <Icon name={fav.rows[menu.i].pinned ? 'unpin' : 'pin'} />
-            {fav.rows[menu.i].pinned ? cn('取消置顶','Unpin') : cn('置顶','Pin')}
-          </button>}
+          {fav.on && <FavoritePinChoice favoriteKey={fav.rows[menu.i].key} s={s} send={send} en={en} />}
           {fav.on&&<button role="menuitem" onClick={()=>visitFavorite('search','music',tracks[menu.i].t.title+' '+tracks[menu.i].t.artist)}>
             <Icon name="findTrack" />
             {cn('查找其他版本','Find other versions')}

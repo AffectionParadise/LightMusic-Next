@@ -25,9 +25,7 @@ import {
   orderFavorites,
   searchFavorites,
   suspectDuplicates,
-  trackKey,
   type Category,
-  type FavoriteRow,
   type FavoriteSort
 } from '../../../../core/favorites'
 import { shuffledIds } from '../../../../core/localMusic'
@@ -369,7 +367,7 @@ export function FavoriteTools({
   const tr = (a: string, b: string) => (en ? b : a)
   const [copy, copyTo] = useState<string[]>()
   const song = v.scope === 'song'
-  const { rows, ids, playable, pinned, selection } = useMemo(() => {
+  const { rows, ids, playable, selection } = useMemo(() => {
     const selection = new Set(selected)
     const rows = selected.length ? v.rows.filter((r) => r.track && selection.has(r.track.id)) : v.rows
     const ids = song ? rows.flatMap((r) => (r.track ? [r.track.id] : [])) : []
@@ -377,8 +375,7 @@ export function FavoriteTools({
       rows,
       ids,
       selection,
-      playable: ids.filter((id) => favoritePlayable(s.tracks[id])),
-      pinned: rows.some((r) => r.pinned)
+      playable: ids.filter((id) => favoritePlayable(s.tracks[id]))
     }
   }, [selected, v.rows, song, s.tracks])
   const n = rows.length
@@ -496,13 +493,8 @@ export function FavoriteTools({
                         {tr('定位当前曲目', 'Locate current track')}
                       </Choice>
                     )}
-                    {selected.length === 1 && (
-                      <Choice
-                        icon={pinned ? 'unpin' : 'pin'}
-                        click={() => send({ type: 'favoritePin', key: trackKey(ids[0]), value: !pinned })}
-                      >
-                        {pinned ? tr('取消置顶', 'Unpin') : tr('置顶', 'Pin')}
-                      </Choice>
+                    {selected.length === 1 && rows.length === 1 && (
+                      <FavoritePinChoice favoriteKey={rows[0].key} s={s} send={send} en={en} />
                     )}
                     {!selected.length && (
                       <Choice icon="savePlaylist" click={() => copyTo(ids)}>
@@ -693,22 +685,30 @@ export function FavoriteEmpty({
     </div>
   )
 }
-export function FavoritePin({ row, send, en }: { row: FavoriteRow; send: Send; en: boolean }) {
-  const title = row.pinned ? (en ? 'Unpin' : '取消置顶') : en ? 'Pin' : '置顶'
+export function FavoritePinChoice({
+  favoriteKey,
+  s,
+  send,
+  en
+}: Pick<Props, 's' | 'send' | 'en'> & { favoriteKey: string }) {
+  const pinned = s.favoriteMeta?.[favoriteKey]?.pinned
   return (
-    <button
-      className="fav-pin"
-      aria-label={title + ' · ' + row.title}
-      data-tip={title}
-      aria-pressed={!!row.pinned}
-      onClick={() => send({ type: 'favoritePin', key: row.key, value: !row.pinned })}
+    <Choice
+      icon={pinned ? 'unpin' : 'pin'}
+      click={() => send({ type: 'favoritePin', key: favoriteKey, value: !pinned })}
     >
-      <Icon name={row.pinned ? 'unpin' : 'pin'} size={15} />
-    </button>
+      {pinned ? (en ? 'Unpin' : '取消置顶') : en ? 'Pin' : '置顶'}
+    </Choice>
   )
 }
+
+export function FavoriteMark({ en }: Pick<Props, 'en'>) {
+  return <Icon name="pinned" size={13} label={en ? 'Pinned' : '已置顶'} cls="fav-mark" />
+}
+
 export function FavoriteResults({
   view: v,
+  s,
   send,
   en,
   detail,
@@ -781,11 +781,19 @@ export function FavoriteResults({
                     {by}
                   </small>
                 </span>
+                {r.pinned && <FavoriteMark en={en} />}
                 {external && <ArrowUpRight size={14} aria-hidden />}
                 {v.mode === 'recent' && <small className="fav-date">{date}</small>}
                 <span className="fav-type">{label(r.kind, en)}</span>
               </button>
-              <FavoritePin row={r} en={en} send={send} />
+              <MenuButton
+                title={tr('更多操作 · ', 'More actions · ') + r.title}
+                hint={tr('更多操作', 'More actions')}
+                cls="resource-more"
+                content={<FavoritePinChoice favoriteKey={r.key} s={s} send={send} en={en} />}
+              >
+                <Icon name="entityActions" size={17} />
+              </MenuButton>
               <button
                 className="fav-heart"
                 aria-label={tr('取消收藏', 'Remove favorite') + ' · ' + r.title}

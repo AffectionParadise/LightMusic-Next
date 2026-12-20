@@ -145,8 +145,8 @@ type Result = {
   total?: number
   y: number
 }
-import { FavoritePin } from '../library/Favorites'
-import { resourceKey,favoritePlayable,type FavoriteRow } from '../../../../core/favorites'
+import { FavoriteMark, FavoritePinChoice } from '../library/Favorites'
+import { favoritePlayable, resourceKey, trackKey, type FavoriteRow } from '../../../../core/favorites'
 type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
   onSection?: (id?: string) => void
   initialSection?: string
@@ -1065,6 +1065,14 @@ function Station({
   }
   const playingId = activeTrack(s)?.id
   const currentRow = context && songsVisible?.[context.index]
+  function savedKey(t: Entity | Track) {
+    if (!saved || result?.kind !== 'saved') return
+    return 'kind' in t ? resourceKey(t) : trackKey(t.id)
+  }
+  function favoriteMark(t: Entity | Track) {
+    const key = savedKey(t)
+    return key && s.favoriteMeta?.[key]?.pinned ? <FavoriteMark en={en} /> : null
+  }
   function resourceMenu(t: Entity | Track) {
     const content = resourceActions(t)
     return (
@@ -1080,10 +1088,12 @@ function Station({
     const title = cn('相关推荐', 'Related')
     const tile = 'kind' in t
     const videoSong = !tile && songVideoTerm(t)
-    if (tile && !t.image && !term && !canComment(t)) return null
+    const key = savedKey(t)
+    if (!key && tile && !t.image && !term && !canComment(t)) return null
 
     return (
       <>
+        {key && <FavoritePinChoice favoriteKey={key} s={s} send={send} en={en} />}
         {tile ? (
           canComment(t) && (
             <CommentMenuItem target={t} label={cn('查看评论', 'Comments')} onClick={() => setComments(t)} />
@@ -1915,12 +1925,11 @@ function Station({
                         </span>
                       )}
                     </span>
-                    <strong>{t.name}</strong>
+                    <strong>{favoriteMark(t)}{t.name}</strong>
                     <small>{subtitle}</small>
                     {hero && <ArrowUpRight size={18} aria-hidden />}
                   </button>
                   {resourceMenu(t)}
-                  {result?.kind==='saved'&&saved?.rows[index]&&<FavoritePin row={saved.rows[index]} send={send} en={en}/>}
                   <Btn
                     pressed={favorite(t)}
                     title={favorite(t)?cn('取消收藏','Remove favorite'):cn('收藏资源', 'Favorite')}
@@ -2135,7 +2144,7 @@ function Station({
                   </span>
                 </button>
               <div className="song grow">
-                <strong data-tip={t.title}>{t.title}</strong>
+                <strong data-tip={t.title}>{favoriteMark(t)}{t.title}</strong>
                 <span>
                   <TrackLinks
                     page={result}
@@ -2148,7 +2157,6 @@ function Station({
                 </span>
               </div>
               <div className="video-actions">
-                {result?.kind==='saved'&&saved?.rows[i]&&<FavoritePin row={saved.rows[i]} send={send} en={en}/>}
                 {result?.ended ? (
                   <button className="search-row-more resource-more"
                     aria-label={cn('更多操作 · ', 'More actions · ') + t.title}
