@@ -131,6 +131,7 @@
 }
 .track-line .track-actions button,
 .track-line .number {
+  transition-property: color;
   display: inline-grid;
   place-items: center;
   min-width: 32px;
@@ -138,7 +139,8 @@
   border-radius: 9px;
   color: var(--muted);
 }
-.track-line .track-actions button:is(:hover, :focus-visible) {
+:where(html:not([data-list-keys])) .track-line .track-actions button:hover,
+.track-line .track-actions button:focus-visible {
   color: var(--fg);
   background: var(--hover);
 }
@@ -159,12 +161,12 @@
     scale var(--disclosure-fade) var(--ease-out);
 }
 .track-line .number .hoverPlay,
-.track-line:hover .number > :not(.hoverPlay),
+:where(html:not([data-list-keys])) .track-line:hover .number > :not(.hoverPlay),
 .track-line .number:focus-visible > :not(.hoverPlay) {
   opacity: 0;
   scale: 0.8;
 }
-.track-line:hover .number .hoverPlay,
+:where(html:not([data-list-keys])) .track-line:hover .number .hoverPlay,
 .track-line .number:focus-visible .hoverPlay {
   opacity: 1;
   scale: 1;

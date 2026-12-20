@@ -1,4 +1,5 @@
 // Rendering and keyboard checks. Source traffic is replaced with deterministic lookup responses.
+import { clickGlyph } from '../helpers/icon-target.mjs'
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
@@ -83,7 +84,7 @@ try {
         await new Promise((resolve) => { globalThis.finishAfterBack = resolve })
         return { ...preview, songs: [rows[35], ...rows.slice(0, 35)] }
       }
-      return {
+      const page = {
         songs: rows,
         items: [],
         responded: 1,
@@ -92,6 +93,11 @@ try {
         failed: partial ? ['XM'] : [],
         issues: partial ? { XM: 'timeout' } : {}
       }
+      if (term === '分批查询') {
+        event.sender.send('lookup-ready', { id, page: { ...page, songs: rows.slice(0, 3) } })
+        await new Promise((resolve) => { globalThis.finishPreview = resolve })
+      }
+      return page
     })
   })
   await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
@@ -163,6 +169,15 @@ try {
     if (width >= 920) assert.deepEqual(layout.visible, ids)
     if (width === 350) assert.ok(layout.overflow.length > 0)
   }
+  await source.selectOption('ALL')
+  const direct = section.locator('.lookup-direct')
+  for (const target of ['BV1MU411S7iJ', 'av170001', 'au13598', 'https://www.bilibili.com/video/BV1MU411S7iJ?p=2']) {
+    await input.fill(target)
+    await direct.filter({ hasText: '音视频详情' }).waitFor()
+    assert.equal(await modes.locator('option[value="biliInfoId"]').count(), 0)
+  }
+  await input.fill('')
+  await direct.waitFor({ state: 'hidden' })
   await source.selectOption('NC')
   await input.fill('123456')
   for (const language of ['zh', 'en']) {
@@ -184,9 +199,13 @@ try {
     await checkIds(920, 'userId')
     // Keep container styles fixed and shrink just the tab row to its exact content width.
     const exact = await tabs.evaluate((bar) => {
-      const last = bar.querySelector('button[data-kind=userId]').getBoundingClientRect()
-      const padding = parseFloat(getComputedStyle(bar).paddingRight)
-      return Math.ceil(last.right - bar.getBoundingClientRect().left + padding)
+      // A full-width segmented row distributes spare space between the buttons.
+      // Measure the controls at their intrinsic widths, including both borders.
+      const previous = bar.style.width
+      bar.style.width = 'max-content'
+      const width = Math.ceil(bar.getBoundingClientRect().width)
+      bar.style.width = previous
+      return width
     })
     await tabs.evaluate((bar, width) => (bar.style.width = width + 'px'), exact - 1)
     await modes.waitFor({ state: 'attached' })
@@ -225,6 +244,12 @@ try {
     assert.ok(bounds.width >= 20 && bounds.x + bounds.width <= term.x, kind + ' back before term')
   }
   await checkBack('music')
+  const clickSelected = async (kind) => {
+    const tab = tabs.locator('button[data-kind="' + kind + '"]')
+    await clickGlyph(w, tab, '.category-icon')
+    assert.equal(await tab.getAttribute('aria-pressed'), 'true')
+  }
+  await clickSelected('music')
   for (const other of [
     'artist',
     'album',
@@ -238,6 +263,7 @@ try {
     await modes.selectOption(other)
     await section.locator('.catalogue-scroll[aria-busy=false] .resource-song').first().waitFor()
     await checkBack(other)
+    await clickSelected(other)
     assert.ok(await section.locator('[data-kind="' + other + '"] .category-icon').isVisible())
     assert.equal(await section.locator('.lookup-tabs button .category-icon').count(), 1)
     await section.locator('[data-kind=music]').click()
@@ -465,6 +491,47 @@ try {
   await source.selectOption('NC')
   console.log('PASS LZ album detail preserves song search, selection, focus and scroll')
 
+  await submit('分批查询')
+  const count = section.locator('.lookup-count')
+  const busy = count.locator('.lookup-busy')
+  await busy.waitFor()
+  const spinner = busy.locator('.busy-indicator')
+  await spinner.waitFor()
+  const animation = () => spinner.evaluate((el) => getComputedStyle(el).animationName)
+  assert.equal(await animation(), 'none')
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await settings({ reduce: false })
+  await w.waitForFunction(() => getComputedStyle(document.querySelector('.lookup-busy svg')).animationName === 'lm-busy-turn')
+  await w.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await animation(), 'none')
+  await settings({ reduce: true })
+  await w.emulateMedia({ reducedMotion: null })
+  for (const language of ['en', 'zh']) {
+    await settings({ language })
+    await busy.getByText(language === 'zh' ? '查询中' : 'Searching').waitFor()
+    for (const zoom of [1, 1.25, 1.5]) {
+      await zoomTo(zoom)
+      await size(350)
+      // Measure the text itself, not the outer box of the animated suffix.
+      const offset = await count.evaluate((el) => {
+        const top = (node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return range.getBoundingClientRect().top
+        }
+        return top(el.querySelector('.lookup-busy')) - top(el.firstChild)
+      })
+      assert.ok(Math.abs(offset) < 0.5, `${language} at ${zoom}x: status offset ${offset}px`)
+    }
+  }
+  await zoomTo(1)
+  assert.match(await count.textContent(), /已加载 3 首 · 查询中/)
+  await app.evaluate(() => globalThis.finishPreview())
+  await busy.waitFor({ state: 'detached' })
+  assert.equal(await count.innerText(), '已加载 60 首')
+  await back.click()
+  console.log('PASS bilingual progressive search status alignment and final count')
+
   // The selected ID type must stay visible even when chosen through More.
   await input.fill('')
   await modes.selectOption('playlistId')
@@ -474,6 +541,7 @@ try {
     if (!(await button.isVisible())) await modes.selectOption(kind)
     else if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click()
     await button.locator('.category-icon').waitFor()
+    await clickSelected(kind)
     assert.equal(await section.locator('.lookup-tabs button .category-icon').count(), 1)
     assert.equal(await section.locator('.lookup-more option .category-icon').count(), 0)
     if (await source.locator('option[value=NC]').count()) await source.selectOption('NC')
@@ -516,20 +584,29 @@ try {
   const filters = w.locator('.recommendation-filters')
   const choose = async (row, name) => {
     const item = row.getByRole('button', { name, exact: true })
+    const shape = (el) => el.dataset.icon || el.innerHTML
+    let fromMenu
     if (await item.isVisible()) await item.click()
     else {
       await row.locator('.browse-more').click()
       const menu = w.getByRole('menuitemradio', { name, exact: true })
       await menu.waitFor()
-      assert.equal(await menu.locator('svg').count(), 0)
-      await menu.click()
+      const choice = menu.locator(':scope > :is(svg, [data-icon])')
+      assert.equal(await choice.count(), 1)
+      fromMenu = await choice.evaluate(shape)
+      assert.ok(fromMenu)
+      await clickGlyph(w, menu, ':scope > :is(svg, [data-icon])')
     }
     const icon = item.locator('.choice-icon')
     await icon.waitFor()
+    await clickGlyph(w, item, '.choice-icon')
     assert.equal(await row.locator('.choice-icon').count(), 1)
     assert.ok(await item.evaluate((el) => el.matches('[aria-current=page],[aria-pressed=true]')))
     assert.ok(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), name)
-    return icon.evaluate((svg) => svg.innerHTML)
+    const selected = await icon.evaluate(shape)
+    assert.ok(selected)
+    if (fromMenu) assert.equal(selected, fromMenu)
+    return selected
   }
   await station.selectOption('ALL')
   await nav.locator('.choice-icon').waitFor()

@@ -35,8 +35,8 @@
   padding: 12px;
   border-radius: 12px;
 }
-.tool-row:hover,
-.tool-row:focus-visible {
+:where(html:not([data-list-keys])) .tool-row:hover,
+:where(html[data-list-keys]) .tool-row:focus-visible {
   background: var(--hover);
 }
 .tool-row img {

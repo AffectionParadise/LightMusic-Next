@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { canComment } from '../../../../shared/comments'
+import {inQueue, needsFile} from '../../../../shared/downloadCenter'
 import { acceptsJob, canRequestDownload } from '../../../../shared/download'
 import type { Job, Track } from '../../../../shared/model'
 import type { Shared } from '../../App'
@@ -76,9 +77,10 @@ export function MvActions({ track, en, send }: Pick<Props, 'track' | 'en' | 'sen
 export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   // Lyric-only tasks for the same track have their own job ID.
-  const job = useMemo(() => jobs.find((item) => item.id === track?.id), [jobs, track?.id])
-  const busy = job && acceptsJob(job, 'cancel')
-  const done = job?.state === '已完成' && !!job.fileName
+  const job = useMemo(() => jobs.find(item=>item.kind!=='lyrics'&&(item.trackId||item.id)===track?.id), [jobs, track?.id])
+  const paused=job?.state==='已暂停'&&!job.busy
+  const busy=job&&(!!job.busy||inQueue(job)&&!paused)
+  const done = job?.state === '已完成' && !needsFile(job)
   const retry = job && !job.matchOnly && acceptsJob(job, 'retry')
   const percent = busy && job.total ? Math.min(100, Math.floor((job.bytes / job.total) * 100)) : null
   const download = track?.video ? cn('下载视频', 'Download video') : cn('下载歌曲', 'Download track')
@@ -99,6 +101,7 @@ export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
 
   let label = download
   if (done) label = cn('已下载，打开所在文件夹', 'Downloaded, show in folder')
+  else if(paused)label=cn('继续下载','Resume download')
   else if (busy) {
     label = job.state === '等待中' ? cn('等待下载', 'Queued') : cn('下载中', 'Downloading')
     if (percent !== null) label += ' ' + percent + '%'
@@ -120,11 +123,13 @@ export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
         style={percent === null ? undefined : ({ '--downloaded': percent + '%' } as CSSProperties)}
         onClick={() => {
           if (!track) return
-          if (done) send({ type: 'showDownload', id: track.id })
-          else send({ type: retry ? 'retry' : 'download', id: track.id })
+          if (done) send({ type: 'showDownload', id: job.id })
+          else if(paused)send({type:'downloadCenter',operation:'resume',jobIds:[job.id]})
+          else if(retry)send({type:'retry',id:job.id})
+          else send({type:'download',id:track.id})
         }}
       >
-        <Icon name={done ? 'locateFile' : retry ? 'downloadAgain' : track?.video ? 'downloadVideo' : 'download'} />
+        <Icon name={paused ? 'taskResume' :done ? 'locateFile' : retry ? 'downloadAgain' : track?.video ? 'downloadVideo' : 'download'} />
         <span>{label}</span>
       </button>
       <CommentMenuItem

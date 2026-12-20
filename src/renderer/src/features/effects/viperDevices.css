@@ -101,8 +101,8 @@
   padding: 7px 11px;
   min-height: 32px;
 }
-.device-bindings button:hover,
-.device-actions button:hover {
+:where(html:not([data-list-keys])) .device-bindings button:hover,
+:where(html:not([data-list-keys])) .device-actions button:hover {
   background: var(--hover);
 }
 .viper-devices .device-main,

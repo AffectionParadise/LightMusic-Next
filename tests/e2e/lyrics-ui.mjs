@@ -94,6 +94,18 @@ export async function testLyrics({ w, send, read, snap, click }) {
   assert.equal(await w.evaluate(() => window.copied), '等到晚风寄来一封信')
   await rightClick()
   assert.equal(await menu.getByText('复制歌词').count(), 0)
+  for (const index of [0, 4, 2, 1]) {
+    const step = menu.locator('.offset-steps button').nth(index)
+    await step.hover()
+    const drift = await step.evaluate(async (button) => {
+      const mark = button.closest('.lyric-menu').querySelector('.menu-highlight')
+      await Promise.allSettled(mark.getAnimations().map((a) => a.finished))
+      const a = button.getBoundingClientRect()
+      const b = mark.getBoundingClientRect()
+      return Math.max(...['left', 'top', 'width', 'height'].map((edge) => Math.abs(a[edge] - b[edge])))
+    })
+    assert.ok(drift < 1, 'Offset button ' + index + ' drift ' + drift)
+  }
   await menu.getByText('+0.5', { exact: true }).click()
   await w.waitForFunction(async () => (await window.light.initial()).prefs.offset === 0.5)
   const stamp = row.getByRole('button', { name: '定位到 00:07', exact: true })

@@ -466,7 +466,7 @@ it('keeps Java user and playlist metadata and stops Bilibili at the provider pag
     total: 21
   })
   const url = new URL(f.mock.calls[3][0])
-  expect(url.pathname).toBe('/x/web-interface/search/type')
+  expect(url.pathname).toBe('/x/web-interface/wbi/search/type')
   expect(url.searchParams.get('search_type')).toBe('bili_user')
   expect(url.searchParams.get('page')).toBe('2')
   expect(url.searchParams.get('w_rid')).toMatch(/^[a-f0-9]{32}$/)

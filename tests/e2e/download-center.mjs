@@ -4,6 +4,26 @@ import { join, resolve } from 'node:path'
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
+import { checkDisclosure } from '../helpers/disclosure.mjs'
+if (process.env.GITHUB_ACTIONS) {
+  process.on('uncaughtExceptionMonitor', (error) => {
+    const line = error.stack?.match(/download-center\.mjs:(\d+):/)?.[1] || 1
+    const message = String(error.message)
+      .split('\n')[0]
+      .replace(/[^ a-zA-Z0-9.()<>_=-]/g, ' ')
+      .slice(0, 120)
+    console.error(
+      '::error file=tests/e2e/download-center.mjs,line=' +
+        line +
+        '::' +
+        process.platform +
+        ' ' +
+        message +
+        ' at line ' +
+        line
+    )
+  })
+}
 const profile = mkdtempSync(join(tmpdir(), 'lightmusic-center-'))
 const out = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/parity-next')
 mkdirSync(out, { recursive: true })
@@ -65,16 +85,23 @@ try {
   w.on('pageerror', (e) => errors.push(e.message))
   await app.evaluate(() => {
     globalThis.fetch = async (input, init) => {
-      const host = new URL(input).hostname
+      const { hostname: host, pathname, searchParams } = new URL(input)
       if (host === 'songsearch.kugou.com')
         return Response.json({
           data: {
             lists: [
-              { ID: 123, SongName: '海岸线', SingerName: '深蓝', Duration: 240, FileHash: '1'.repeat(32) }
+              { ID: 123, SongName: '海岸线', SingerName: '深蓝', Duration: 240, FileHash: '1'.repeat(32) },
+              {
+                ID: 124,
+                SongName: '海岸线 II',
+                SingerName: '深蓝',
+                Duration: 240,
+                FileHash: '2'.repeat(32)
+              }
             ]
           }
         })
-      if (host === 'm.kugou.com')
+      if (host === 'gateway.kugou.com' && pathname === '/v5/url' && searchParams.get('behavior') === 'download')
         return Response.json({
           status: 1,
           bitRate: 320,
@@ -97,17 +124,238 @@ try {
     }
   })
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
-  const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
+  const click = async (name) => {
+    const target = w.getByRole('button', { name, exact: true }).filter({ visible: true }).first()
+    try {
+      await target.click()
+    } catch (error) {
+      const code = Array.from(name)
+        .map((c) => c.codePointAt(0).toString(16))
+        .join('.')
+      throw new Error(
+        'button ' + code + ' visible ' + (await target.count()) + ' ' + error.message.split('\n')[0],
+        { cause: error }
+      )
+    }
+  }
   const shot = async (name) => {
     await w.waitForTimeout(350)
     await w.screenshot({ path: join(out, name + '.png') })
   }
   const id = await w.evaluate(async () => (await window.light.search('海岸线', 'KG', 1))[0].id)
-  await send({ type: 'download', id })
   await click('下载管理')
+  await click('下载目录')
+  await w.getByRole('menuitem', { name: /音频与歌词/ }).waitFor()
+  await w.getByRole('menuitem', { name: /MV 视频/ }).waitFor()
+  await w.keyboard.press('Escape')
+  const pair = await w.evaluate(async () => (await window.light.search('海岸线', 'KG', 1)).map((t) => t.id))
+  const preview = send({ type: 'queueDownloads', ids: pair, name: '批次一', preview: true })
+  await w.locator('dialog.decision [data-answer="alternate"]').click()
+  await preview
+  const batch = w.locator('.dl-group')
+  await batch.getByText('批次一').click()
+  assert.equal(await w.locator('.job[data-state="active"]').count(), 0)
+  await batch.getByText('批次一').click()
+  await batch.locator('[data-icon=selectGroup]').waitFor()
+  await batch.getByText('选择整组').click()
+  await w
+    .getByRole('button', { name: '继续所选', exact: true })
+    .locator('[data-icon=resumeSelection]')
+    .waitFor()
+  await click('继续所选')
+  await w.waitForFunction(async (ids) => {
+    const jobs = (await window.light.initial()).jobs.filter((j) => ids.includes(j.id))
+    return jobs.length === ids.length && jobs.every((j) => ['等待中', '下载中'].includes(j.state))
+  }, pair)
+  await click('暂停所选')
+  await w.waitForFunction(async (ids) => {
+    const jobs = (await window.light.initial()).jobs.filter((j) => ids.includes(j.id))
+    return jobs.length === ids.length && jobs.every((j) => !j.busy && j.state === '已暂停')
+  }, pair)
+  assert.equal(await w.locator('.job input:checked').count(), 2)
+  console.log('PASS direct batch resume and pause retain both selected jobs')
+  await click('更多批量操作')
+  await w.getByRole('menuitem', { name: /定时开始/ }).click()
+  const date = w.getByRole('button', { name: /^开始日期 / })
+  await date.click()
+  await w.keyboard.press('Escape')
+  assert.ok(await date.evaluate((el) => document.activeElement === el))
+  await date.click()
+  await w.getByLabel('输入日期').click()
+  const jump = w.getByLabel('定位日期')
+  await jump.fill('2090-02-29')
+  assert.equal(await jump.getAttribute('aria-invalid'), 'true')
+  await jump.fill('2090-09-01')
+  await jump.press('Enter')
+  await w.getByLabel('小时', { exact: true }).selectOption('09')
+  assert.ok(await w.locator('.dl-schedule [type=submit]').isDisabled())
+  await w.getByLabel('分钟', { exact: true }).selectOption('30')
+  await shot('downloads-schedule')
+  await w.locator('.dl-schedule [type=submit]').click()
+  await w.waitForFunction(
+    async () =>
+      (await window.light.initial()).jobs.filter((j) => j.startAt === Date.parse('2090-09-01T09:30'))
+        .length === 2
+  )
+  assert.equal(await w.locator('.job input:checked').count(), 0)
+  await click('紧凑列表')
+  await w.locator('.download-center[data-compact=true]').waitFor()
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  const title = w.locator('.dl-open').first()
+  const card = w.locator('.dl-detail')
+  await checkDisclosure(w.locator('.dl-slot').first(), '.dl-open', '.dl-detail-reveal')
+  const spacing = async (gap) => {
+    await w.waitForFunction(() => {
+      const reveal = document.querySelector('.dl-detail-reveal:not([inert])')
+      return reveal && !reveal.getAnimations().length
+    })
+    const layout = await title.evaluate((button) => {
+      const row = button.closest('.job')
+      const detail = document.getElementById(button.getAttribute('aria-controls'))
+      const next = row.closest('.dl-slot').nextElementSibling.querySelector('.job')
+      const box = detail.getBoundingClientRect()
+      return [
+        Math.round(box.top - row.getBoundingClientRect().bottom),
+        Math.round(next.getBoundingClientRect().top - box.bottom)
+      ]
+    })
+    assert.deepEqual(layout, [gap, gap])
+  }
+  await title.click()
+  await w.locator('.dl-detail').getByText('计划开始').waitFor()
+  await w.locator('.dl-detail-actions').getByRole('button', { name: '取消下载' }).waitFor()
+  await spacing(10)
+  await shot('downloads-details')
+  await title.press('Space')
+  await card.waitFor({ state: 'detached' })
+  assert.ok(await title.evaluate((el) => el === document.activeElement))
+  await click('舒适列表')
+  await w.locator('.download-center[data-compact=false]').waitFor()
+  await title.press('Enter')
+  await spacing(12)
+  await shot('downloads-details-comfortable')
+  await title.click()
+  await card.waitFor({ state: 'detached' })
+  console.log('PASS compact and comfortable download details, spacing, keyboard focus and close')
+  await w.locator('.dl-more').nth(1).click()
+  await w.getByRole('menuitem', { name: '移到队首' }).click()
+  await w.waitForFunction(() => document.querySelector('.dl-open strong')?.textContent === '海岸线 II')
+  const grips = w.locator('.job .dl-grip')
+  const dragGrip = async (from, to, expected, cancel = false) => {
+    const source = grips.nth(from),
+      target = grips.nth(to)
+    await source.scrollIntoViewIfNeeded()
+    // Ensure the sticky column labels are clear of both grips after the menu
+    // has closed and the virtual list has committed its new measurements.
+    await w.locator('.jobs').evaluate(async (list) => {
+      list.scrollTop = 0
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    const center = async (grip) =>
+      grip.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const x = box.left + box.width / 2,
+          y = box.top + box.height / 2
+        const hit = document.elementFromPoint(x, y)
+        if (!box.width || !box.height || !el.contains(hit))
+          throw Error(
+            'Grip obstructed at ' +
+              [Math.round(x), Math.round(y), hit?.tagName, hit?.classList[0]].join(' ')
+          )
+        return { x, y }
+      })
+    const start = await center(source),
+      end = await center(target)
+    await w.mouse.move(start.x, start.y)
+    await w.mouse.down()
+    try {
+      await w.locator('.jobs[data-moving]').waitFor()
+      await w.mouse.move(end.x, end.y, { steps: 10 })
+      await w.locator('.dl-slot[data-over]').waitFor()
+      if (cancel) await w.keyboard.press('Escape')
+    } catch (error) {
+      const info = await w.evaluate(() => {
+        const list = document.querySelector('.jobs')
+        return [
+          list.dataset.moving || 'idle',
+          list.scrollTop,
+          ...Array.from(list.querySelectorAll('.dl-grip'), (el) => el.getBoundingClientRect().top)
+        ]
+      })
+      throw Error(
+        [
+          'Drag',
+          from,
+          to,
+          cancel,
+          Math.round(start.y),
+          Math.round(end.y),
+          ...info,
+          String(error.message).split('\n')[0]
+        ].join(' ')
+      )
+    } finally {
+      await w.mouse.up()
+    }
+    await w.waitForFunction(
+      (text) => document.querySelector('.dl-open strong')?.textContent === text,
+      expected
+    )
+    await w.locator('.dl-slot[data-over],.jobs[data-moving]').waitFor({ state: 'detached' })
+  }
+  await dragGrip(1, 0, '海岸线 II', true)
+  await dragGrip(1, 0, '海岸线')
+  await dragGrip(0, 1, '海岸线 II')
+  // End where the following cancellation and offline playback checks expect us.
+  await dragGrip(1, 0, '海岸线')
+  console.log('PASS pointer capture, Escape and both reorder directions')
+  const second = pair.find((k) => k !== id)
+  await send({ type: 'cancel', id: second })
+  const remove = send({ type: 'manageJobs', action: 'remove', jobIds: [second] })
+  await w.locator('dialog.decision [data-answer="confirm"]').click()
+  await remove
+  await send({ type: 'downloadCenter', operation: 'unschedule', jobIds: [id] })
+  await w.locator('.job progress').first().waitFor()
+  await w.locator('.job .dl-primary').first().click()
+  await w.getByRole('button', { name: '继续下载', exact: true }).locator('[data-icon=taskResume]').waitFor()
+  await w.getByRole('button', { name: '继续下载', exact: true }).click()
+  if (process.platform === 'win32') {
+    await app.evaluate(({ Tray }) => {
+      const original = Tray.prototype.setToolTip
+      Tray.prototype.setToolTip = function (tip) {
+        globalThis.downloadTestTray = this
+        Tray.prototype.setToolTip = original
+        return original.call(this, tip)
+      }
+    })
+    await send({ type: 'settings', patch: { language: 'en' } })
+    await send({ type: 'settings', patch: { language: 'zh' } })
+    const ready = app.waitForEvent('window', { timeout: 6000 })
+    await app.evaluate(() => globalThis.downloadTestTray.emit('right-click', {}))
+    const panel = await ready
+    panel.setDefaultTimeout(5500)
+    await panel.waitForURL(/#tray$/)
+    await panel.getByRole('button', { name: '暂停全部下载' }).click()
+    await w.waitForFunction(async () => (await window.light.initial()).jobs[0].state === '已暂停')
+    await panel.getByRole('button', { name: '继续全部下载' }).click()
+    await w.waitForFunction(async () => (await window.light.initial()).jobs[0].state === '下载中')
+    await panel.keyboard.press('Escape')
+    console.log('PASS Windows tray pause and resume')
+  }
+  console.log(
+    'PASS preview, paused batch, collapse, scheduled start, compact details, priority and pause/resume'
+  )
   await w.locator('.job progress').first().waitFor()
   await w.waitForTimeout(550)
   await shot('downloads-list')
+  const artwork = w.locator('.dl-track button.dl-art').first()
+  await artwork.hover()
+  await artwork.locator('.dl-play [data-icon="playSolid"]').waitFor()
+  await artwork.evaluate(async (el) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished))
+  })
+  assert.equal(await artwork.locator('.dl-play').evaluate((el) => getComputedStyle(el).opacity), '1')
+  assert.ok(await artwork.locator(':scope > svg').isHidden(), 'File placeholder overlaps the play glyph')
   const ctx = w.locator('.popup-menu.dl-menu')
   const menuItem = (name) => ctx.getByRole('menuitem', { name, exact: true })
   const dismiss = async () => {
@@ -129,7 +377,7 @@ try {
   await menuItem('取消下载').waitFor()
   assert.equal(await ctx.locator('.dl-delete').count(), 0)
   await dismiss()
-  await openRow(1)
+  await openRow(3)
   await menuItem('播放下载文件').waitFor()
   await menuItem('打开所在位置').waitFor()
   await menuItem('关联下载文件…').waitFor()
@@ -137,16 +385,18 @@ try {
   await w.keyboard.press('End')
   assert(await menuItem('移除记录…').evaluate((el) => document.activeElement === el))
   await dismiss()
-  await openRow(2)
+  await openRow(1)
   await menuItem('重新下载').waitFor()
   assert.match(await ctx.innerText(), /连接超时/)
   await dismiss()
-  await openRow(4)
+  await openRow(5)
   assert.equal(await menuItem('播放下载文件').count(), 0)
   await dismiss()
-  await openRow(6)
+  await w.locator('.dl-tabs button').filter({ hasText: '其他记录' }).click()
+  await openRow(0)
   assert.equal(await menuItem('重新下载').count(), 0)
   await dismiss()
+  await w.locator('.dl-tabs button').filter({ hasText: '全部' }).click()
   const count = () => w.locator('.job input:checked').count()
   const boxes = w.locator('.job input')
   assert.ok((await boxes.count()) < 35)
@@ -156,7 +406,7 @@ try {
   assert.equal(await count(), 3)
   await shot('downloads-batch')
   await openRow(1)
-  assert.deepEqual(await ctx.locator('.dl-menu-count').allTextContents(), ['1', '1', '2'])
+  assert.deepEqual(await ctx.locator('.dl-menu-count').allTextContents(), ['2', '1', '2'])
   await shot('downloads-context-batch')
   await dismiss()
   assert.equal(await count(), 3)
@@ -187,21 +437,19 @@ try {
   }
   await sizeHeading.locator('svg').waitFor({ state: 'detached' })
   await sizeHeading.click()
-  await w.locator('.dl-tabs button').filter({ hasText: '失败和中断' }).click()
+  await w.locator('.dl-tabs button').filter({ hasText: '待处理' }).click()
   assert.equal(await boxes.count(), 2)
   await w.getByLabel('全选当前任务').check()
   assert.equal(await count(), 2)
   await click('取消选择')
   await w.locator('.dl-tabs button').filter({ hasText: '全部' }).click()
   await click('更多下载操作')
-  await w.getByText('清理记录', { exact: true }).waitFor()
+  await w.getByText('清理记录', { exact: true }).locator('[data-icon=downloadsClear]').waitFor()
   await w.keyboard.press('Escape')
   await send({ type: 'settings', patch: { language: 'en' } })
-  await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()
-      .find((w) => w.webContents.getURL().includes('index.html'))
-      .setSize(720, 530)
-  )
+  const mainWindow = await app.browserWindow(w)
+  await mainWindow.evaluate((win) => win.setContentSize(720, 530))
+  await w.waitForFunction(() => innerWidth === 720 && innerHeight === 530)
   await w.getByLabel('Filter downloads').getByRole('button', { name: /^All/ }).click()
   await shot('downloads-narrow')
   await w.locator('.dl-more').first().click()
@@ -235,9 +483,46 @@ try {
         parseFloat(getComputedStyle(document.querySelector('.jobs')).paddingBottom) +
         2
   )
+  await w.emulateMedia({ reducedMotion: 'reduce' })
+  const lastTitle = w.locator('.dl-open').last()
+  await lastTitle.click()
+  await card.waitFor()
+  assert.equal(await card.evaluate((el) => el.parentElement.getAnimations().length), 0)
+  const visibleAbovePlayer = (selector) => {
+    const box = document.querySelector(selector)?.getBoundingClientRect()
+    if (!box) return false
+    const list = document.querySelector('.jobs')
+    const bottom =
+      list.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).scrollPaddingBottom)
+    return (
+      box.top >= document.querySelector('.dl-labels').getBoundingClientRect().bottom && box.bottom <= bottom
+    )
+  }
+  await w.waitForFunction(visibleAbovePlayer, '.dl-detail')
+  await card.getByRole('button', { name: 'Verify file', exact: true }).waitFor()
+  await card.getByRole('button', { name: 'Remove record…', exact: true }).waitFor()
+  await shot('downloads-details-narrow')
+  await lastTitle.press('Space')
+  await card.waitFor({ state: 'detached' })
+  for (const key of ['Enter', 'Space', 'Enter']) {
+    await lastTitle.press(key)
+    await card.waitFor()
+    // Wait for the virtual list to measure the new card before checking focus.
+    await w.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await w.waitForFunction(visibleAbovePlayer, '.dl-open[aria-expanded="true"]:focus')
+    await lastTitle.press('Space')
+    await card.waitFor({ state: 'detached' })
+  }
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  console.log('PASS reduced motion and last download details above the player at 720x530')
   assert.deepEqual(errors, [])
   await w.locator('.jobs').evaluate((el) => (el.scrollTop = 0))
   await send({ type: 'cancel', id })
+  await w.waitForFunction(
+    async (id) => (await window.light.initial()).jobs.find((j) => j.id === id)?.state === '已取消',
+    id
+  )
+  await w.getByLabel('Search downloads').fill('海岸线')
   await w.locator('.dl-match').first().click()
   await w.waitForFunction(async (id) => {
     const job = (await window.light.initial()).jobs.find((j) => j.id === id)

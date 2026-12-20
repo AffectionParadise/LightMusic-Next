@@ -181,6 +181,8 @@ dialog.decision[data-kind='backup'] {
 .decision-items button {
   color: var(--ink);
 }
+.decision-companion-grid {display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;margin:5px 0 6px 22px;font-size:12px}
+.decision-total{font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .decision-lyrics {
   margin-top: -4px;
   padding: 0 14px;
@@ -225,15 +227,12 @@ dialog.decision[data-kind='backup'] {
   cursor: pointer;
   border: 1px solid var(--border);
   border-radius: 12px;
-  transition:
-    background 0.14s,
-    border-color 0.14s;
 }
 .decision-choices label:has(:disabled) {
   cursor: default;
   color: var(--faint);
 }
-.decision-choices label:hover:has(:enabled) {
+:where(html:not([data-list-keys])) .decision-choices label:hover:has(:enabled) {
   border-color: var(--faint);
 }
 .decision-choices label:has(input:checked) {
@@ -279,7 +278,7 @@ dialog.decision[data-kind='backup'] {
   background: color-mix(in srgb, var(--fg) 6%, transparent);
   font-weight: 550;
 }
-.decision-actions button:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .decision-actions button:hover:not(:disabled) {
   color: var(--fg);
   background: var(--border);
 }
@@ -287,7 +286,7 @@ dialog.decision[data-kind='backup'] {
   background: var(--action);
   color: white;
 }
-.decision .decision-actions button:last-child:hover {
+:where(html:not([data-list-keys])) .decision .decision-actions button:last-child:hover {
   filter: brightness(1.08);
 }
 .decision-actions button:active {

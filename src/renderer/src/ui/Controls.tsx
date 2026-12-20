@@ -1,5 +1,5 @@
 // LightMusic controls and dedicated action glyphs. Masks inherit the theme and state.
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import favorite from '../../../../resources/icon/action/favorite.svg?inline'
 import favorited from '../../../../resources/icon/action/favorited.svg?inline'
 import search from '../../../../resources/icon/action/search.svg?inline'
@@ -1537,60 +1537,82 @@ export function SegmentSetting({
   )
 }
 
+// Move within choices only. A neighboring overflow menu owns its own keys.
+export function moveSegment(e: KeyboardEvent<HTMLDivElement>) {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+  const buttons = Array.from(
+    e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button:enabled:is([aria-pressed],[role=tab])')
+  )
+  const index = buttons.indexOf(e.target as HTMLButtonElement)
+  if (index < 0) return
+  e.preventDefault()
+  e.stopPropagation()
+  const n = buttons.length
+  const step = e.key === 'ArrowRight' ? 1 : -1
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (index + n + step) % n
+  buttons[next].focus({ preventScroll: true })
+  buttons[next].click()
+}
+
 // SegmentedControl: one moving selection and one tab stop per group.
 export function Segments({
+  className,
+  role = 'group',
   label,
   items,
   icons,
+  iconOnly,
+  title,
   keys,
   disabled,
   value,
   change
 }: {
+  className?: string
+  role?: 'group' | 'tablist'
   label: string
   items: string[]
   icons?: ReactNode[]
+  iconOnly?: boolean
+  title?: string
   keys?: string[]
   disabled?: boolean[]
   value: number
   change: (i: number) => void
 }) {
+  // A custom value (e.g. 1.1×) may not be one of the available presets.
+  const selected = value >= 0 && value < items.length
+  const tabStop = selected && !disabled?.[value] ? value : items.findIndex((_, i) => !disabled?.[i])
   return (
     <div
-      className="segments"
-      role="group"
+      className={className ? 'segments ' + className : 'segments'}
+      role={role}
       aria-label={label}
-      style={{ '--count': items.length, '--index': value } as CSSProperties}
-      onKeyDown={(e) => {
-        if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-        e.preventDefault()
-        e.stopPropagation()
-        const enabled = items.map((_, i) => i).filter((i) => !disabled?.[i])
-        if (!enabled.length) return
-        const n = enabled.length
-        const next =
-          e.key === 'Home'
-            ? enabled[0]
-            : e.key === 'End'
-              ? enabled[n - 1]
-              : enabled[(enabled.indexOf(value) + n + (e.key === 'ArrowRight' ? 1 : -1)) % n]
-        change(next)
-        e.currentTarget.querySelectorAll('button')[next].focus({ preventScroll: true })
-      }}
+      data-unselected={!selected || undefined}
+      style={{ '--count': items.length, '--index': selected ? value : 0 } as CSSProperties}
+      onKeyDown={moveSegment}
     >
       {items.map((name, i) => (
         <button
           type="button"
           key={keys?.[i] ?? name}
           data-value={keys?.[i]}
+          data-tip={iconOnly ? name : title}
+          aria-label={iconOnly ? name : undefined}
           disabled={disabled?.[i]}
-          aria-pressed={value === i}
-          tabIndex={(disabled?.[value] ? disabled.findIndex((v) => !v) : value) === i ? 0 : -1}
+          role={role === 'tablist' ? 'tab' : undefined}
+          aria-selected={role === 'tablist' ? value === i : undefined}
+          aria-pressed={role === 'group' ? value === i : undefined}
+          tabIndex={tabStop === i ? 0 : -1}
           onClick={() => change(i)}
         >
           {icons?.[i]}
-          {name}
+          {!iconOnly && (
+            <span className="segment-label" data-label={name}>
+              {name}
+            </span>
+          )}
         </button>
       ))}
     </div>

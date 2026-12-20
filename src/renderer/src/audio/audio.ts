@@ -9,7 +9,7 @@ import { audioHandoff } from './audioHandoff'
 import { setupSound, engine } from './dsp'
 import { glide, onProcessorFailure, stereoInput } from './mixing'
 import { sound } from '../../../shared/effects'
-import { available, cancelProbe, attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
+import { available, cancelProbe, attachStream, endStream, liveStream, streamInfo, switchDash } from '../features/video/movie'
 import { active, frequencies, type State, type Bridge, type Clock } from '../../../shared/model'
 declare global {
   interface Window {
@@ -485,7 +485,9 @@ export function attachAudio(notify: (c: Clock) => void) {
     playing = s.playing
     if (changed || start || !playing) outputEpoch++
     const fx = p.effectsOn ? p : sound
-    const hls = track?.format === 'M3U8' || (track?.source === 'ME' && !track.video && !s.actualSource)
+    const dash = track?.source === 'BI' && track.format === 'MV' && track.video && !s.actualSource
+    const hls = track?.format === 'M3U8' || !!dash || (track?.source === 'ME' && !track.video && !s.actualSource)
+    if (!changed && dash && s.biliDelivery?.transport === 'DASH') switchDash(media, p.mvQuality)
     isVideo = !!track?.video
     network = !!track?.source
     cap = p.connectionRetries

@@ -224,7 +224,7 @@
   border-radius: 11px;
   padding: 10px 12px;
 }
-.lx-choose:hover {
+:where(html:not([data-list-keys])) .lx-choose:hover {
   background: var(--hover);
 }
 .lx-choose > span {

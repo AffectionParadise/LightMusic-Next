@@ -71,6 +71,7 @@ listen<boolean>('main-visible', (visible) => {
   mainVisible = visible
 })
 let lookupId = 0
+let chartId = 0
 let lookupKind: string | undefined
 const bridge: Bridge = {
   cancelLookup: (kind) => {
@@ -124,7 +125,9 @@ const bridge: Bridge = {
   recording: (kind, action, after) => ipcRenderer.invoke('developer-recording', kind, action, after),
   developerInfo: () => ipcRenderer.invoke('developer-info'),
   openDeveloperTools: () => ipcRenderer.invoke('open-developer-tools'),
-  listeningReport: (query) => ipcRenderer.invoke('listening-report', query),
+  historyPage: async (offset) => JSON.parse(await ipcRenderer.invoke('history-page', offset)),
+  historyPageText: (offset) => ipcRenderer.invoke('history-page', offset),
+  listeningReport: (query, scope) => ipcRenderer.invoke('listening-report', query, scope),
   saveListeningPoster: ({start, end}, data) => ipcRenderer.invoke('listening-poster', {kind:'custom', day:start,end}, data),
   outputEvent: (event, preference) => ipcRenderer.send('outputEvent', event, preference),
   endpoints: () => ipcRenderer.invoke('endpoints'),
@@ -159,7 +162,19 @@ const bridge: Bridge = {
   neteaseInfo: id => ipcRenderer.invoke('netease-info', id),
   neteaseMatch: id => ipcRenderer.invoke('netease-match', id),
   cancelNetEase: id => ipcRenderer.send('cancel-netease', id),
-  discover: (...args) => ipcRenderer.invoke('discover', ...args),
+  discover: async (kind, term, page, source, retry, options, preview) => {
+    if (!preview || source !== 'KW' || page !== 1 || !['rankId', 'hotSongs', 'new', 'rising'].includes(kind))
+      return ipcRenderer.invoke('discover', kind, term, page, source, retry, options)
+    const previewId = ++chartId
+    const stop = listen<{ id: number; songs: import('../shared/model').CatalogueTrack[] }>('chart-ready', data => {
+      if (data.id === previewId && chartId === previewId) preview(data.songs)
+    })
+    try {
+      return await ipcRenderer.invoke('discover', kind, term, page, source, retry, { ...options, previewId })
+    } finally {
+      stop()
+    }
+  },
   search: (...args) => ipcRenderer.invoke('search', ...args),
   guideImport: (source) => ipcRenderer.invoke(
     'guide-import',

@@ -3,24 +3,21 @@ import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { viewId } from '../../../../core/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { iconHint } from '../../ui/Tooltip'
+import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMotion } from '../../lib/useMotion'
+import { useArtworkMotion } from '../../lib/entityMotion'
 import {
   ArrowDownUp,
   AudioLines,
   BellOff,
   CirclePlus,
-  Download,
   Headphones,
   Library,
   ListMusic,
-  Pause,
-  Play,
-  Podcast,
-  RefreshCw,
   Rss,
   SearchX,
-  Settings2,
-  Trash2
+  Settings2
 } from 'lucide-react'
 import type { Shared } from '../../App'
 import { askUser } from '../../ui/DecisionDialog'
@@ -35,7 +32,8 @@ function revealFeed(element: HTMLDivElement | null) {
 
 function Cover({ id }: { id: string }) {
   return (
-    <span className={'hub-cover tone-' + (parseInt(id.slice(0, 4), 16) % 5)} aria-hidden="true">
+    <span className={'hub-cover tone-' + (parseInt(id.slice(0, 4), 16) % 5)} aria-hidden="true"
+      data-entity-key={'podcast:' + id}>
       <AudioLines />
     </span>
   )
@@ -70,6 +68,11 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
     if (feed && !view.selected && s.prefs.rememberDetails)
       void task.run({ type: 'podcast', action: 'open', id: feed.id }, cn('正在刷新单集…', 'Refreshing episodes…'))
   }, [view, tab])
+  const covers = useArtworkMotion(useMotion(s.prefs).collections || tab !== 0)
+  useLayoutEffect(() => {
+    if (task.error) covers.cancel()
+    else if (view?.selected) covers.arrive(browser.current)
+  }, [covers, view?.selected, task.error])
   const dates = useMemo(
     () => new Intl.DateTimeFormat(en ? 'en-US' : 'zh-CN', { dateStyle: 'medium' }),
     [en]
@@ -135,7 +138,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
     <MediaDialog
       en={en}
       title={cn('播客订阅', 'Podcasts')}
-      icon={Podcast}
+      icon="podcast"
       close={() => open('')}
       choices={[
         [Library, cn('我的订阅', 'My shows')],
@@ -243,7 +246,10 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                     disabled={task.busy}
                     aria-pressed={selected?.id === feed.id}
                     data-tip={feed.title}
-                    onClick={() => void load(feed.id)}
+                    onClick={(event) => {
+                      if (feed.id !== selected?.id) covers.capture(event.currentTarget.querySelector<HTMLElement>('.hub-cover'))
+                      void load(feed.id)
+                    }}
                   >
                     <Cover id={feed.id} />
                     <b className="hub-line">{feed.title}</b>
@@ -261,7 +267,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
             </div>
           </div>
           {selected ? (
-            <div className="hub-browser" ref={browser}>
+            <div className="hub-browser" ref={browser} data-cover-viewport="">
               <div className="hub-bar">
                 <Cover id={selected.id} />
                 <div className="hub-copy">
@@ -271,7 +277,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   <p>{cn('共 ' + view.episodes.length + ' 集', view.episodes.length + ' episodes')}</p>
                 </div>
                 <button className="hub-action" disabled={task.busy} onClick={() => void load(selected.id)}>
-                  <RefreshCw />
+                  <Icon name="podcastSync" />
                   {cn('刷新', 'Refresh')}
                 </button>
               </div>
@@ -324,7 +330,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                             )
                           }
                         >
-                          {playing ? <Pause /> : <Play />}
+                          <PlaybackToggleIcon playing={playing} />
                           {play}
                         </button>
                       ) : (
@@ -337,7 +343,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                             send({ type: 'podcast', action: 'get', id: item.id })
                           }}
                         >
-                          {downloading ? <BusyIcon inline={false} /> : retry ? <RefreshCw /> : <Download />}
+                          {downloading ? <BusyIcon inline={false} /> : retry ? <Icon name="downloadAgain" /> : <Icon name="podcastDownload" />}
                           {label}
                         </button>
                       )}
@@ -357,7 +363,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
         <div className="hub-page scroll">
           <h3>{cn('下载与存储', 'Downloads & storage')}</h3>
           <div className="hub-setting">
-            <Download />
+            <Icon name="local" />
             <div className="hub-copy">
               <b>{cn('本地音乐', 'Local Music')}</b>
               <p>
@@ -369,7 +375,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
             </div>
           </div>
           <label className="hub-setting">
-            <Trash2 />
+            <Icon name="episodeCleanup" />
             <span className="hub-copy">
               <b>{cn('自动清理已播完的单集', 'Clean up finished episodes')}</b>
               <span>

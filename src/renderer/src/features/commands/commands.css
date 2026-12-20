@@ -87,7 +87,8 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   padding: 0 6px;
   font: inherit;
 }
-.command-palette button:is(:hover, :focus-visible, [aria-pressed='true']) {
+:where(html:not([data-list-keys])) .command-palette button:hover,
+.command-palette button:is(:focus-visible, [aria-pressed='true']) {
   background: var(--hover);
   color: var(--mark);
 }
@@ -98,31 +99,92 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   color: var(--muted);
   font-size: 0.86em;
 }
-.command-groups,
-.command-options {
+.command-rail {
   display: flex;
   align-items: center;
-  gap: 4px;
   flex: none;
-  padding: 9px 12px 4px;
-  overflow-x: auto;
+  gap: 2px;
+  padding: 4px;
+  margin: 4px 12px 3px;
+  border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  border-radius: 14px;
+}
+.command-rail .page-tabs {
+  --gap: 2px;
+  flex: 1;
+  gap: var(--gap);
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  overflow: hidden;
+  scrollbar-width: none;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
 }
-.command-groups {
-  mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 30px), transparent);
-  padding-inline-end: 28px;
+.command-rail[data-paged] .page-tabs {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
 }
-.command-groups button,
-.command-options button {
+.command-rail .page-tabs > button {
+  height: 34px;
+  padding: 0;
+  min-width: 0;
+  border-radius: 9px;
+  font-size: clamp(13px, 0.86em, 14px);
+  font-weight: 500;
+  scroll-snap-align: start;
+}
+.command-rail[data-paged] .page-tabs > button {
+  flex: 0 0 calc((100% + var(--gap)) / var(--slots) - var(--gap));
+}
+.command-rail .page-tabs > button[aria-pressed='true'] {
+  background: transparent;
+  color: var(--mark);
+}
+.command-rail .slide-mark {
+  background: color-mix(in srgb, var(--mark) 15%, transparent);
+  outline-color: color-mix(in srgb, var(--mark) 32%, transparent);
+  border-radius: 9px;
+}
+.command-choice {
+  display: inline-flex;
   flex: none;
-  font-size: 0.89em;
-  padding: 0 10px;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 4px;
   white-space: nowrap;
 }
-.command-options button {
-  background: var(--hover);
+.command-rail .command-page {
+  display: none;
+  padding: 0;
+  min-width: 0;
+  width: 28px;
+  height: 32px;
+  flex: none;
+  color: var(--fg);
+}
+.command-rail .command-page svg {
+  width: 16px;
+  height: 16px;
+}
+.command-rail[data-paged] .command-page {
+  display: flex;
+}
+.command-rail .command-page:disabled {
+  opacity: 0.28;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+.command-rail .command-page:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-feedback) .command-rail .page-tabs {
+    scroll-behavior: smooth;
+  }
 }
 .command-source {
   width: 16px;
@@ -132,14 +194,6 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
 .light .command-source {
   background-image: var(--source-light);
 }
-.command-groups button {
-  scroll-margin-inline: 12px 30px;
-}
-.command-groups button[aria-pressed='true'],
-.command-options button[aria-pressed='true'] {
-  color: var(--mark);
-  background: color-mix(in srgb, var(--mark) 13%, transparent);
-}
 .command-heading > [role='status'] {
   flex: 1;
   min-width: 0;
@@ -148,8 +202,14 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   text-overflow: ellipsis;
 }
 .command-options.parameter-control {
+  display: flex;
+  align-items: center;
+  flex: none;
   padding: 12px 20px 4px;
   gap: 10px;
+}
+.parameter-control button {
+  background: var(--hover);
 }
 .command-options input[type='range'] {
   flex: 1;
@@ -165,7 +225,14 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
 .command-palette .command-fast {
   font-size: 0.85em;
 }
-@container palette (max-width:480px) {
+@container palette (max-width: 480px) {
+  .command-rail {
+    margin-inline: 8px;
+  }
+  .command-rail .page-tabs > button {
+    font-size: 13px;
+    height: 32px;
+  }
   .command-palette .command-fast {
     display: none;
   }
@@ -173,7 +240,11 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
     gap: 2px;
   }
   .command-heading button {
-    padding-inline: 5px;
+    width: 32px;
+    padding: 0;
+  }
+  .command-heading button > span:not(.control-icon) {
+    display: none;
   }
 }
 .command-heading {
@@ -194,6 +265,8 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
   overscroll-behavior: contain;
 }
 .command-list [role='option'] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 45px;
   padding: 0 13px;
   min-height: 45px;
   cursor: pointer;
@@ -280,7 +353,18 @@ main .command-list:has(> .picker-highlight) [role='option'][aria-selected] {
 .command-empty strong {
   color: var(--fg);
 }
+.command-name {
+  font: 0.8em ui-monospace, Consolas, monospace;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 32%;
+}
 @container palette (max-width: 510px) {
+  .command-list .command-name {
+    display: none;
+  }
   .command-list kbd,
   .command-list small,
   .command-heading kbd {

@@ -1,9 +1,10 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { NetEasePanel } from './NetEaseInfo'
 import { PlayCount } from './PlayCount'
 import { settingHelp } from '../settings/settingHelp'
-import { ChevronDown, Headphones, RotateCcw } from 'lucide-react'
+import { ChevronDown, Headphones } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
 import { sourceName } from '../../../../shared/catalogue'
 import { active, duration, timestamp, trackByline } from '../../../../shared/model'
@@ -68,7 +69,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
       <div className="info-record">
         <img
           {...imageAction(t.cover, t.title, en)}
-          src={t.cover || fallback}
+          src={tileCover(t.cover) || fallback}
           alt=""
           onError={(e) => {
             if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback
@@ -214,7 +215,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
           disabled={!s.prefs.offset}
           onClick={() => set({ offset: 0 })}
         >
-          <RotateCcw />
+          <Icon name="lyricReset" />
         </button>
       </div>
     </div>

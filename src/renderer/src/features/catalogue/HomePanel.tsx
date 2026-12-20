@@ -11,7 +11,6 @@ import {
   FileInput,
   GitMerge,
   House,
-  KeyRound,
   LockKeyhole,
   MonitorSpeaker,
   Music2,
@@ -86,7 +85,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
         }
       }}
     >
-      <KeyRound />
+      <Icon name="forgetCredentials" />
       {cn('清除保存的凭证', 'Forget credentials')}
     </button>
   )

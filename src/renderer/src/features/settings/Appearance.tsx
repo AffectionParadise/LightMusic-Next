@@ -1,3 +1,4 @@
+import { BusyIcon } from '../../ui/BusyIcon'
 import { useMotion } from '../../lib/useMotion'
 import { Reveal } from '../../ui/Disclosure'
 import { helpTip } from './settingHelp'
@@ -6,7 +7,6 @@ import { version, devDependencies } from '../../../../../package.json'
 import mark from '../../../../../resources/icon/brand/mark.svg?inline'
 import {
   Check,
-  Play,
   ArrowUpRight,
   BookOpen,
   Code2,
@@ -212,9 +212,9 @@ export function PaletteSettings({ s, set, en }: Part) {
                 />
                 <span className="bar-thumbnail" aria-hidden>
                   <span className="bar-surface" data-finish={finish}>
-                    <Play size={10} fill="currentColor" />
+                    <ActionIcon name="playSolid" size={12} />
                   </span>
-                  <Check className="bar-selected" size={15} strokeWidth={3} />
+                  <Check className="bar-selected" size={15} />
                 </span>
                 {finishes[finish]}
               </label>
@@ -568,6 +568,7 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
 }
 export function About({ s, send, en }: Part) {
   const tr = (zh: string, english: string) => (en ? english : zh)
+  const busy = s.updateFeedback?.kind === 'loading' || s.updateFeedback?.kind === 'prompt'
   const links = [
     ['guide', BookOpen, tr('使用指南', 'User guide')],
     ['project', Code2, tr('项目源码', 'Source code')],
@@ -585,15 +586,26 @@ export function About({ s, send, en }: Part) {
             LightMusic <span>Next</span>
           </strong>
           <p>
-            v{version} · Electron {devDependencies.electron}
+            v{s.appVersion || version} · Electron {devDependencies.electron}
           </p>
         </div>
-        <button className="pill" onClick={() => send({ type: 'updates' })}>
+        <button
+          className="pill"
+          aria-disabled={busy}
+          aria-describedby={s.updateMessage ? 'update-status' : undefined}
+          onClick={() => !busy && send({ type: 'updates' })}
+        >
           <ActionIcon name="updateApp" size={15} />
           {tr('检查更新', 'Check for updates')}
         </button>
       </div>
-      <Reveal>{s.updateMessage && <p role="status">{s.updateMessage}</p>}</Reveal>
+      <Reveal>
+        {s.updateMessage && (
+          <p id="update-status" role="status" aria-atomic="true" data-kind={s.updateFeedback?.kind}>
+            {s.updateFeedback?.kind === 'loading' && <BusyIcon />}{s.updateMessage}
+          </p>
+        )}
+      </Reveal>
       <p>
         {tr(
           'LightMusic 是一款桌面音乐播放器，延续 Java 版的本地曲库、多音源搜索和逐字歌词体验。',

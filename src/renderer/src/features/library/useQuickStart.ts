@@ -257,7 +257,7 @@ export function useQuickStart(
     pendingLike.current = id
     save(id)
     showError(undefined)
-    void window.light.send({ type: 'like', ids: [id] }).catch(() => {
+    void window.light.send({ type: 'like', ids: [id],value:true }).catch(() => {
       if (pendingLike.current !== id) return
       pendingLike.current = undefined
       save(undefined)

@@ -1,16 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Ear,
-  Headphones,
-  Play,
-  RotateCcw,
-  Speaker,
-  Square,
-  X
-} from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Ear, Headphones, Speaker } from 'lucide-react'
 import { acousticDefaults, earBands, devices } from '../../../../shared/listening'
 import type { Shared } from '../../App'
 import { previewContext } from '../../audio/audio'
@@ -208,7 +198,7 @@ function PersonalCurve({ s, en, set }: Props) {
           </p>
           <div className="ear-actions">
             <button className="pill" disabled={!!blocked} onClick={() => void listen()}>
-              {busy ? <Square size={14} /> : <Play size={14} />}
+              {busy ? <Icon name="audioCompareStop" size={14} /> : <Icon name="audioCompare" size={14} />}
               {busy ? tr('停止试听', 'Stop') : tr('对比试听', 'Compare tones')}
             </button>
             <button
@@ -218,7 +208,7 @@ function PersonalCurve({ s, en, set }: Props) {
                 edit(undefined)
               }}
             >
-              <X size={15} />
+              <Icon name="cancelEdit" size={15} />
               {tr('取消', 'Cancel')}
             </button>
             <button
@@ -229,7 +219,7 @@ function PersonalCurve({ s, en, set }: Props) {
                 edit(undefined)
               }}
             >
-              <Check size={15} />
+              <Icon name="earSave" size={15} />
               {tr('保存耳纹', 'Save curve')}
             </button>
           </div>
@@ -251,6 +241,7 @@ function PersonalCurve({ s, en, set }: Props) {
             {remove ? (
               <>
                 <button className="pill" onClick={() => ask(false)}>
+                <Icon name="cancelEdit" size={15} />
                   {tr('取消', 'Cancel')}
                 </button>
                 <button
@@ -260,7 +251,8 @@ function PersonalCurve({ s, en, set }: Props) {
                     ask(false)
                   }}
                 >
-                  {tr('确认清除耳纹', 'Confirm deletion')}
+                  <Icon name="earRemove" size={15} />
+                {tr('确认清除耳纹', 'Confirm deletion')}
                 </button>
               </>
             ) : (
@@ -277,7 +269,7 @@ function PersonalCurve({ s, en, set }: Props) {
                 </button>
                 {saved && (
                   <button className="pill" onClick={() => ask(true)}>
-                    <RotateCcw size={15} />
+                    <Icon name="earRemove" size={15} />
                     {tr('清除耳纹', 'Clear curve')}
                   </button>
                 )}
@@ -304,7 +296,7 @@ export function Acoustics(props: Props) {
             aria-label={tr('重置设备调音', 'Reset device voicing')}
             onClick={() => set({ deviceVoice: 'flat' })}
           >
-            <RotateCcw size={16} />
+            <Icon name="deviceReset" size={16} />
           </button>
         </div>
         <SettingExplanation

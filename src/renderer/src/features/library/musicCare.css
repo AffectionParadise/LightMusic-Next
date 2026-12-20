@@ -1,0 +1,204 @@
+.music-dialog .music-care {
+  width: min(590px, 94vw);
+}
+.music-ops,
+.music-pager,
+.music-file {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.music-care-tabs,
+.music-ops,
+.music-end {
+  flex-wrap: wrap;
+}
+.music-pager button {
+  border-radius: 9px;
+  font-size: 13px;
+  padding: 8px 10px;
+  line-height: 1.45;
+  color: var(--fg);
+}
+:where(html:not([data-list-keys])) .music-care :is(.music-pager, .music-health) button:enabled:hover {
+  background: var(--selected);
+  color: var(--fg);
+}
+.music-health {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.music-health button {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  align-content: space-between;
+  text-align: left;
+  display: grid;
+  gap: 6px;
+  padding: 13px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.music-health strong {
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+.music-health button:enabled strong {
+  color: var(--control-focus);
+}
+.music-dialog .music-caution:enabled,
+.music-dialog .music-caution:enabled svg {
+  color: var(--music-danger);
+}
+:where(html:not([data-list-keys])) .music-dialog .music-caution:enabled:hover {
+  background: color-mix(in srgb, var(--music-danger) 13%, transparent);
+  color: var(--music-danger);
+}
+.music-file > .list-check,
+.music-checks .list-check {
+  margin-inline: -5px;
+}
+.music-file:has(input[data-multi]) {
+  padding: 12px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  margin-top: 9px;
+}
+.music-file:has(input:checked) {
+  background: var(--selected);
+  border-color: var(--control-focus);
+}
+.music-dialog .music-checks label {
+  cursor: pointer;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--hover);
+}
+.music-dialog .music-checks label:has(:checked) {
+  background: var(--selected);
+}
+.music-dialog .music-checks label:hover {
+  box-shadow: inset 0 0 0 1px var(--control-focus);
+}
+.music-care .music-care-tabs {
+  position: sticky;
+  top: -1px;
+  z-index: 1;
+  background: var(--music-well);
+  margin-bottom: 18px;
+}
+.music-dialog .music-care .music-body:has(.music-care-tabs) {
+  scroll-padding-top: 58px;
+}
+.music-care .music-file strong {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.music-care .music-file > div {
+  gap: 2px;
+}
+.music-care .music-file small {
+  overflow-wrap: anywhere;
+}
+.music-health button:disabled {
+  opacity: 0.72;
+}
+.music-pager {
+  justify-content: center;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.music-pager button:disabled {
+  opacity: 0.55;
+}
+.music-file {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.music-file > div {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.music-file small {
+  font-variant-numeric: tabular-nums;
+}
+.music-care h3 {
+  margin: 18px 0 4px;
+  font-size: 15px;
+}
+.music-care dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  font-size: 13px;
+}
+.music-care dl div {
+  overflow-wrap: anywhere;
+}
+.music-care dt {
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.music-care dd {
+  margin: 0;
+}
+.music-ops {
+  margin-top: 12px;
+}
+.music-dialog .music-ops label {
+  border-bottom: 0;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+@media (max-width: 550px) {
+  .music-health {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.smart-entry {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  height: 36px;
+  background: var(--hover);
+  border-radius: 10px;
+  flex: none;
+  font-size: 13px;
+}
+:where(html:not([data-list-keys])) .smart-entry:enabled:hover {
+  background: var(--selected);
+  color: var(--control-focus);
+}
+:where(html:not([data-list-keys])) .music-marks button:enabled:hover {
+  background: var(--hover);
+}
+.music-marks {
+  margin-top: 14px;
+}
+.music-care summary {
+  cursor: pointer;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.music-marks button {
+  justify-content: flex-start;
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}

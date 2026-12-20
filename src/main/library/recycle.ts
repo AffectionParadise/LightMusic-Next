@@ -55,7 +55,7 @@ export async function recycle(lib: Library, ids: string[]) {
     lyrics: companions.lyrics,
     description: companions.lyrics.length
       ? en
-        ? 'Review the files below. Companion lyrics are optional.'
+        ? 'Review the files below. Companion files are optional.'
         : '请核对原文件，可选择一并移除附带的歌词。'
       : en
         ? 'This affects the files on disk. Separate lyric and subtitle files are kept.'
@@ -67,7 +67,7 @@ export async function recycle(lib: Library, ids: string[]) {
     })),
     confirm: en ? 'Move to trash' : '移到回收站'
   })
-  if (answer !== 'confirm' && answer !== 'trashLyrics' && answer !== 'trashAllLyrics') return ''
+  if (answer !== 'confirm' && answer !== 'trashLyrics' && answer !== 'trashAllLyrics'&&!answer.startsWith('companions:')) return ''
   for (const { id, key, file } of files) {
     try {
       if (

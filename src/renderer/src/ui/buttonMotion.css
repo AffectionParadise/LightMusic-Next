@@ -22,4 +22,8 @@ button:enabled:is(
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
+  /* A keyboard focus change must drop the pointer's fill in the same frame. */
+  :where(html[data-list-keys]) & {
+    transition: none;
+  }
 }

@@ -1,15 +1,41 @@
+import {
+  canManage,
+  inQueue,
+  moveJobs,
+  nextJob,
+  type CenterRequest,
+  type QueueRequest,
+  type DownloadInfo
+} from '../../shared/downloadCenter'
+import { deliveredLevel, qualityName, type AudioLevel } from '../../shared/quality'
+import {
+  applyMeasuredRate,
+  Bandwidth,
+  betterQuality,
+  checksum,
+  freeSpace,
+  readFormat,
+  reserveSpace
+} from './transferPolicy'
+import { flagDuplicates, recordsFile, repairFile, verifyFile } from './downloadRecords'
 import { createHash } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { saveBiliMovie } from './biliMovie'
 import { saveQiMovie } from './qiMovie'
-import { TransferCheckpoint } from './transferCheckpoint'
+import { lyricSources } from '../../shared/sources'
+import { LivePauses } from './livePauses'
+import { TransferCheckpoint, checkpointProblem } from './transferCheckpoint'
 import { downloadBody, optionalAsset } from './downloadBody'
 import { tagDownload } from './downloadTags'
 import { dialog, shell, type WebContents } from 'electron'
 import type { Job, Local, Prefs } from '../../shared/model'
 import { improveDownload, missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import { rankSources, sameRecording } from '../../core/match'
+import { downloadReference } from '../../services/media/downloadReference'
 import {
   acceptsJob,
   canMatchDownload,
+  describeBytes,
   downloadName,
   extensions,
   type JobAction
@@ -19,8 +45,8 @@ import type { SourceLyrics, LyricAsset } from '../../services/lyrics/sourceLyric
 import { verifiedSize, removeDownloads } from './removal'
 import { ask } from '../decision'
 import { constants, createWriteStream } from 'node:fs'
-import { mkdir, link, unlink, open, copyFile, realpath } from 'node:fs/promises'
-import { join, basename, extname } from 'node:path'
+import { mkdir, link, unlink, open, copyFile, realpath, readdir } from 'node:fs/promises'
+import { join, basename, dirname, extname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { EmptyMediaLink, NotAvailable } from '../../services/media/mediaSources'
 import {
@@ -77,6 +103,7 @@ async function publishSidecar(
     await publish(part, stem + '.' + suffix)
     // A pre-existing file that failed exclusive publication is never ours.
     job.lyricFiles ??= []
+    job.lyricFiles = job.lyricFiles.filter((r) => r.suffix !== suffix)
     job.lyricFiles.push({
       suffix,
       bytes: asset.bytes.length,
@@ -119,6 +146,14 @@ async function companions(
   }
 }
 
+class ChangedRendition extends Error {}
+
+function transferIdentity(recording: Local, quality: Prefs['downloadQuality'] | number, source?: string) {
+  return createHash('sha256')
+    .update(JSON.stringify([recording.id, recording.source, quality, source]))
+    .digest('hex')
+}
+
 // The entire transfer belongs to a single recording. A 200 response by itself
 // cannot commit a source switch. Each attempt has an independent idle deadline.
 async function transfer(
@@ -129,10 +164,41 @@ async function transfer(
   control: AbortSignal,
   owned: () => void,
   refresh: () => void,
+  bandwidth: Bandwidth,
+  live: LivePauses,
   checkpoint?: TransferCheckpoint,
-  upgrade?: DownloadUpgrade
+  upgrade?: DownloadUpgrade,
+  original?: Job
 ) {
   control.throwIfAborted()
+  const pending = job.checkpointBytes
+  const previousSource = job.actualSource
+  if (
+    recording.video &&
+    recording.source === 'BI' &&
+    !recording.path &&
+    (await saveBiliMovie(
+      recording,
+      prefs.mvDownloadQuality,
+      job,
+      temp,
+      control,
+      owned,
+      refresh,
+      prefs.mediaTimeout,
+      (n, signal) => bandwidth.take(n, signal),
+      checkpoint,
+      live
+    ))
+  ) {
+    await checkpoint?.clear()
+    return '.mp4'
+  }
+  if (recording.video && (recording.source === 'QI' || recording.source === 'MG')) {
+    job.restartReason = 'segments'
+    job.actualSource = recording.source
+    job.actualQuality = 'MP4'
+  }
   if (
     recording.video &&
     (recording.source === 'QI' || recording.source === 'MG') &&
@@ -144,7 +210,9 @@ async function transfer(
       control,
       owned,
       refresh,
-      prefs.mediaTimeout
+      prefs.mediaTimeout,
+      (n, s) => bandwidth.take(n, s),
+      checkpoint
     ))
   ) {
     await checkpoint?.clear()
@@ -159,22 +227,34 @@ async function transfer(
   const signal = AbortSignal.any([control, stalled.signal])
   try {
     const quality = recording.video ? prefs.mvDownloadQuality : prefs.downloadQuality
-    const identity = (source?: string) =>
-      createHash('sha256')
-        .update(JSON.stringify([recording.id, recording.source, quality, source]))
-        .digest('hex')
+    const identity = (source?: string) => transferIdentity(recording, quality, source)
     const request = (range: string | null) =>
-      stream(recording, range, signal, quality, 'download', false, prefs.javaResolvers)
-    const range = (await checkpoint?.range()) ?? null
+      stream(
+        recording,
+        range,
+        signal,
+        quality,
+        'download',
+        false,
+        prefs.javaResolvers,
+        range ? checkpoint?.ifRange : undefined,
+        job,
+        original
+      )
+    const saved = await checkpoint?.range()
+    // Never send a validator belonging to a different song or provider.
+    const range = saved && checkpoint?.matches(identity(previousSource || recording.source)) ? saved : null
     let r = await request(range).catch((error) => {
       if (range && error instanceof Error && /^(incomplete|HTTP 416)$/.test(error.message))
         return request(null)
       throw error
     })
+    const rangeReturned = r.status === 206
     let prefixBytes = 0
     if (range && checkpoint && r.status === 206) {
       if (checkpoint.accepts(r, identity(deliveredSource(recording, r)))) {
         prefixBytes = await checkpoint.restore(temp, owned)
+        if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK restore.' + prefixBytes)
       } else {
         await r.body?.cancel()
         r = await request(null)
@@ -184,12 +264,11 @@ async function transfer(
     // ranges, or switch a playable original on the strength of a catalogue flag.
     if (!prefixBytes && upgrade) {
       r = await improveDownload(r, upgrade, prefs, signal, restartTimer)
-      if (upgrade.used) {
-        recording = upgrade.used
-        checkpoint = undefined
-      }
+      if (upgrade.used) recording = upgrade.used
     }
     job.actualSource = deliveredSource(recording, r)
+    if (job.actualSource && job.actualSource !== job.originalSource)
+      job.switched = [...new Set([...(job.switched || []), job.actualSource])]
     job.actualQuality = qualityLabel(recording, r)
     restartTimer()
     const body = await downloadBody(
@@ -200,19 +279,47 @@ async function transfer(
       signal,
       restartTimer
     )
+    if (prefixBytes) delete job.restartReason
+    else if (range) job.restartReason = rangeReturned ? 'invalid' : 'range'
+    else if (pending) job.restartReason = 'invalid'
+    else if (job.restartReason === 'segments') delete job.restartReason
+    job.resumedBytes = prefixBytes
+    delete job.checkpointBytes
     job.bytes = prefixBytes
     job.total = body.total
+    try {
+      await reserveSpace(dirname(temp), Math.max(0, body.total - prefixBytes), prefs.downloadReserve)
+    } catch (error) {
+      body.cancel()
+      throw error
+    }
+    job.phase = 'transfer'
     const writer = createWriteStream(temp, { flags: prefixBytes ? 'a' : 'wx' })
     let created = !!prefixBytes
     writer.once('open', () => {
       created = true
       owned()
     })
-    let snapshot: Promise<void> | undefined
+    const saveCheckpoint = (target: TransferCheckpoint, written?: number) =>
+      target.save(temp, r, identity(job.actualSource), job.total, written).catch(() => undefined)
+    let snapshot: ReturnType<typeof saveCheckpoint> | undefined
     let last = performance.now()
     let savedBytes = prefixBytes,
       savedAt = last
+    const transient = checkpointProblem(r, job.total)
+    const detach =
+      !prefixBytes &&
+      r.status === 200 &&
+      (transient === 'weakTag' || transient === 'noTag') &&
+      (recording.source === 'BI' || recording.source === 'NC' || recording.source === 'QS')
+        ? live.attach(job, writer, signal)
+        : undefined
     const timer = setInterval(() => {
+      if (live.waiting(job)) {
+        restartTimer()
+        last = performance.now()
+        return
+      }
       const now = performance.now()
       job.speed = Math.round(
         ((prefixBytes + writer.bytesWritten - job.bytes) * 1000) / Math.max(1, now - last)
@@ -229,12 +336,9 @@ async function transfer(
       ) {
         savedBytes = job.bytes
         savedAt = now
-        snapshot = checkpoint
-          .save(temp, r, identity(job.actualSource), job.total, savedBytes)
-          .catch(() => {})
-          .finally(() => {
-            snapshot = undefined
-          })
+        snapshot = saveCheckpoint(checkpoint, savedBytes).finally(() => {
+          snapshot = undefined
+        })
       }
       refresh()
     }, 500)
@@ -242,22 +346,53 @@ async function transfer(
     signal.addEventListener('abort', cancel, { once: true })
     writer.once('error', cancel)
     try {
-      await pipeline(chunks(), writer, { signal })
+      let interrupted: Error | undefined
+      async function* paced() {
+        try {
+          for await (const chunk of chunks()) {
+            await bandwidth.take(chunk.byteLength, signal, restartTimer)
+            while (live.waiting(job)) await live.waiting(job)
+            signal.throwIfAborted()
+            yield chunk
+          }
+        } catch (error) {
+          // Throwing from the generator destroys a still-opening file stream
+          // and loses bytes already accepted by write(). Drain that prefix
+          // before reporting a transport failure. Cancellation still aborts.
+          if (signal.aborted || !(error instanceof Error) || !retryDownload(error)) throw error
+          interrupted = error
+        }
+      }
+      await pipeline(paced(), writer, { signal })
       signal.throwIfAborted()
+      if (interrupted) throw interrupted
     } finally {
+      detach?.()
       signal.removeEventListener('abort', cancel)
       clearInterval(timer)
       delete job.speed
       // A rejected first chunk can race the file open. Close before unlinking on Windows.
       if (!writer.closed) await new Promise<void>((resolve) => writer.once('close', resolve))
       await snapshot
-      if (checkpoint && created && prefixBytes + writer.bytesWritten < job.total)
-        await checkpoint.save(temp, r, identity(job.actualSource), job.total).catch(() => {})
+      job.bytes = prefixBytes + writer.bytesWritten
+      if (created && job.bytes && (!job.total || job.bytes < job.total)) {
+        if (checkpoint) job.checkpointBytes = await saveCheckpoint(checkpoint)
+        if (process.env.LIGHTMUSIC_TAG_TEST === '1' && job.checkpointBytes)
+          console.error('LM_CHECK save.' + job.checkpointBytes)
+        if (job.checkpointBytes) delete job.restartReason
+        else job.restartReason = checkpoint ? checkpointProblem(r, job.total) || 'save' : 'alternate'
+      }
     }
     job.bytes = prefixBytes + writer.bytesWritten
     if (!job.bytes || (job.total && job.bytes !== job.total)) throw Error('incomplete')
     if (!job.total) job.total = job.bytes
     await checkpoint?.clear()
+    job.phase = 'verify'
+    if (prefixBytes && checkpoint && !(await checkpoint.verifyRendition(temp, signal))) {
+      job.resumedBytes = 0
+      job.restartReason = 'invalid'
+      throw new ChangedRendition('incomplete')
+    }
     const expected = expectedDuration(r)
     if (expected !== undefined) {
       // Check the completed temporary file, including any resumed prefix.
@@ -265,6 +400,11 @@ async function transfer(
       const { parseFile } = await import('music-metadata')
       const { format } = await parseFile(temp, { duration: true, skipCovers: true })
       signal.throwIfAborted()
+      if (
+        (recording.source === 'QS' || recording.source === 'XM') &&
+        (format.hasVideo || format.hasAudio === false)
+      )
+        throw new NotAvailable('audio-download')
       if (!format.duration || !Number.isFinite(format.duration) || Math.abs(format.duration - expected) > 3)
         throw new NotAvailable('audio-download')
     }
@@ -318,13 +458,29 @@ function retryDownload(error: unknown) {
 type PlaybackContext = { duration: number; replacement?: Local; quality?: string }
 
 export class Downloads {
+  private publishing = new Set<string>()
   private playback = new WeakMap<Job, PlaybackContext>()
+  private pausedMatches = new WeakMap<Job, Local>()
   running = new Map<string, AbortController>()
+  private readonly live = new LivePauses(
+    () => {
+      this.pump()
+      this.refresh()
+    },
+    (job) => {
+      // A resume queued behind a busy slot must remain queued on expiry.
+      if (job.state === '等待中' && !job.startAt) job.startAt = Date.now()
+      this.stopping.set(job.id, '已暂停')
+      job.busy = true
+      this.running.get(job.id)?.abort()
+    }
+  )
   constructor(
     private lib: Library,
     private refresh: () => void,
     private current?: (track: Local) => PlaybackContext | undefined,
-    private coverWindow?: () => WebContents | undefined
+    private coverWindow?: () => WebContents | undefined,
+    private onDrain?: () => void
   ) {}
   batch(action: JobAction, selected = this.lib.s.jobs.slice()) {
     const wanted = new Set(selected)
@@ -347,7 +503,18 @@ export class Downloads {
     if (selected.some((job) => this.removing.has(job))) return ''
     for (const job of selected) this.removing.add(job)
     try {
-      return await removeDownloads(this.lib, selected, (done) => this.batch('remove', done))
+      return await removeDownloads(this.lib, selected, (done, recordsOnly) => {
+        if (recordsOnly && done.length) {
+          const positions = new Map(this.lib.s.jobs.map((job, index) => [job, index]))
+          this.undo = done.map((job) => ({
+            job,
+            path: this.lib.published[job.id],
+            index: positions.get(job)!
+          }))
+          this.lib.s.downloadsUndo = done.length
+        }
+        this.batch('remove', done)
+      })
     } finally {
       for (const job of selected) this.removing.delete(job)
     }
@@ -361,7 +528,23 @@ export class Downloads {
   retry(jobId: string) {
     const job = this.lib.s.jobs.find((j) => j.id === jobId)
     if (job && (acceptsJob(job, 'retry') || job.state === '已跳过'))
-      this.add(job.trackId || job.id, job.kind, job.matchOnly, this.playback.get(job))
+      this.add(
+        job.trackId || job.id,
+        job.kind,
+        job.matchOnly,
+        this.playback.get(job),
+        {
+          attempts: job.attempts,
+          addedAt: job.addedAt,
+          batchName: job.batchName,
+          batchId: job.batchId,
+          requested: job.requested,
+          elapsed: job.elapsed,
+          upgradeOf: job.upgradeOf,
+          previousQuality: job.previousQuality
+        },
+        job.id
+      )
   }
   async completed(jobId: string) {
     const j = this.lib.s.jobs.find((j) => j.id === jobId)
@@ -371,7 +554,7 @@ export class Downloads {
       typeof path !== 'string' ||
       !j.fileName ||
       basename(path) !== j.fileName ||
-      !(await verifiedSize(path, j))
+      !(await verifyFile(this.lib, j, false))
     )
       return
     if (this.lib.published[jobId] !== path || !this.lib.s.jobs.includes(j)) return
@@ -404,14 +587,19 @@ export class Downloads {
     for (const job of jobs) {
       const before = this.lib.published[job.id]
       const name = downloadName(job.fileName || job.previousName || '')
-      if (folder && (!name || (before && (await verifiedSize(before, job))))) continue
+      if (folder && (!name || (before && job.integrity !== 'changed' && (await verifiedSize(before, job)))))
+        continue
       const path = folder ? join(root, name!) : chosen
       const size = await verifiedSize(path, job)
       if (!size) continue
       if (job.state !== '已完成' || !this.lib.s.jobs.includes(job) || before !== this.lib.published[job.id])
         continue
+      if (job.digest && (await checksum(path).catch(() => undefined)) !== job.digest) continue
+      if (job.busy || before !== this.lib.published[job.id] || !this.lib.s.jobs.includes(job)) continue
       this.lib.published[job.id] = path
       if (!job.bytes && !job.total) job.bytes = job.total = size
+      job.integrity = job.digest ? 'ok' : 'unchecked'
+      job.verifiedAt = Date.now()
       job.fileName = basename(path)
       job.format = extname(path).slice(1).toLowerCase()
       count++
@@ -437,22 +625,56 @@ export class Downloads {
     trackId: string,
     kind: 'lyrics' | 'music' | 'video' = 'music',
     matchOnly = false,
-    retryContext?: PlaybackContext
+    retryContext?: PlaybackContext,
+    options: DownloadInfo = {},
+    retryId?: string,
+    paused = false
   ) {
     const t = this.lib.data[trackId]
     if (t?.video && kind === 'lyrics') return
     if (kind !== 'lyrics') kind = t?.video ? 'video' : 'music'
-    const id = kind === 'lyrics' ? 'lyric-' + trackId : trackId
+    const baseId = kind === 'lyrics' ? 'lyric-' + trackId : trackId
+    const previous = this.collecting
+      ? this.collecting.byId.get(baseId)
+      : this.lib.s.jobs.find((j) => j.id === baseId)
+    const id =
+      retryId ||
+      (previous?.state === '已完成' || options.upgradeOf ? 'copy-' + crypto.randomUUID() : baseId)
+    const queueKey = kind + ':' + trackId
+    const existing =
+      id === baseId
+        ? previous
+        : this.collecting
+          ? this.collecting.byId.get(id)
+          : this.lib.s.jobs.find((j) => j.id === id)
     if (
       !t?.remote ||
       (matchOnly && (kind !== 'music' || !canMatchDownload(t))) ||
       this.running.has(id) ||
-      this.lib.s.jobs.some((j) => j.id === id && j.state === '等待中')
+      (existing && (existing.busy || this.removing.has(existing))) ||
+      (this.collecting
+        ? this.collecting.queued.has(queueKey)
+        : this.lib.s.jobs.some(
+            (j) => (j.trackId || j.id) === trackId && (j.kind || 'music') === kind && inQueue(j)
+          ))
     )
       return
     delete this.lib.published[id]
     const s = this.lib.s
     const job: Job = {
+      ...options,
+      artist: t.artist,
+      album: t.album,
+      duration: t.duration,
+      originalSource: t.source,
+      addedAt: options.addedAt || Date.now(),
+      requested:
+        options.requested ??
+        (kind === 'video'
+          ? s.prefs.mvDownloadQuality
+          : kind === 'music'
+            ? s.prefs.downloadQuality
+            : undefined),
       id,
       trackId,
       kind,
@@ -460,13 +682,369 @@ export class Downloads {
       title: t.title,
       bytes: 0,
       total: 0,
-      state: '等待中'
+      state: paused ? '已暂停' : '等待中'
     }
     if (matchOnly) job.matchOnly = true
     const current = kind === 'music' && (this.current?.(t) ?? retryContext)
     if (current) this.playback.set(job, current)
-    s.jobs = [job, ...s.jobs.filter((j) => j.id !== id)]
+    if (this.collecting) {
+      this.collecting.queued.add(queueKey)
+      this.collecting.added.set(id, job)
+    } else {
+      s.jobs = [job, ...s.jobs.filter((j) => j.id !== id)]
+      this.pump()
+    }
+    return true
+  }
+  private readonly stopping = new Map<string, '已暂停' | '已取消'>()
+  private wake?: ReturnType<typeof setTimeout>
+  private readonly bandwidth = new Bandwidth(() => this.lib.s.prefs.downloadLimit)
+  private undo?: { job: Job; path?: string; index: number }[]
+  private ended = false
+  private pendingCompletion = false
+  private collecting?: { byId: Map<string, Job>; added: Map<string, Job>; queued: Set<string> }
+  private collect(add: () => void) {
+    const { jobs } = this.lib.s
+    const added = new Map<string, Job>()
+    this.collecting = {
+      byId: new Map(jobs.map((j) => [j.id, j])),
+      added,
+      queued: new Set(jobs.filter(inQueue).map((j) => (j.kind || 'music') + ':' + (j.trackId || j.id)))
+    }
+    try {
+      add()
+    } finally {
+      this.collecting = undefined
+      if (added.size)
+        this.lib.s.jobs = [...Array.from(added.values()).reverse(), ...jobs.filter((j) => !added.has(j.id))]
+      this.pump()
+    }
+  }
+  private tr(a: string, b: string) {
+    return this.lib.s.prefs.language === 'en' ? b : a
+  }
+  shutdown() {
+    this.ended = true
+    clearTimeout(this.wake)
+    for (const control of this.running.values()) control.abort()
+  }
+  restore() {
+    if (!this.undo) return
+    const jobs = this.lib.s.jobs
+    const seen = new Set(jobs.map((j) => j.id))
+    for (const { job, path, index } of this.undo) {
+      if (seen.has(job.id)) continue
+      if (path) this.lib.published[job.id] = path
+      jobs.splice(index, 0, job)
+    }
+    this.undo = undefined
+    delete this.lib.s.downloadsUndo
+  }
+  hold(jobs: Job[], cancel = false, schedule = false) {
+    for (const j of jobs) {
+      if (!canManage(j, cancel ? 'cancel' : 'pause')) continue
+      delete j.startAt
+      const state = cancel ? '已取消' : '已暂停'
+      const control = this.running.get(j.id)
+      if (control) {
+        if (!cancel && !schedule && this.live.pause(j)) continue
+        this.stopping.set(j.id, state)
+        j.busy = true
+        control.abort()
+      } else {
+        j.state = state
+        if (cancel) {
+          delete j.checkpointBytes
+          delete j.restartReason
+          j.finishedAt = Date.now()
+          if (this.lib.resumeDir) void new TransferCheckpoint(this.lib.resumeDir, j.id).clear()
+        }
+      }
+    }
     this.pump()
+  }
+  async enqueue(c: QueueRequest) {
+    const ids = [...new Set(c.ids)].filter(
+      (id) => this.lib.data[id]?.remote && !(c.lyrics && this.lib.data[id].video)
+    )
+    if (!ids.length) return ''
+    const { prefs: p } = this.lib.s
+    const en = p.language === 'en'
+    let paused = false
+    if (c.preview || p.downloadPreview) {
+      const destinations = new Set(
+        ids.map((id) => (this.lib.data[id].video && this.lib.videoFolder) || this.lib.folder)
+      )
+      const existing = new Map<string, Set<string>>()
+      for (const dir of destinations) {
+        const names = await readdir(dir).catch(() => [])
+        existing.set(dir, new Set(names.map((file) => file.toLowerCase())))
+      }
+      const priorIds = new Set(
+        this.lib.s.jobs
+          .filter((j) => (j.kind === 'lyrics') === !!c.lyrics && j.state === '已完成')
+          .map((j) => j.trackId || j.id)
+      )
+      const seen = new Set<string>()
+      const items = ids.map((id) => {
+        const t = this.lib.data[id],
+          video = t.video && !c.lyrics
+        const folder = (video && this.lib.videoFolder) || this.lib.folder
+        const quality = c.lyrics
+          ? this.tr('仅歌词', 'Lyrics')
+          : video
+            ? p.mvDownloadQuality + 'p'
+            : qualityName(p.downloadQuality, en)
+        const filename = fileStem(p.downloadPattern, {
+          artist: t.artist,
+          title: t.title,
+          id: String(t.remote?.id || id)
+        })
+        const bytes =
+          t.bytes ||
+          (!video && !c.lyrics && typeof p.downloadQuality === 'number' && p.downloadQuality < 999000
+            ? Math.round((t.duration * p.downloadQuality) / 8)
+            : 0)
+        const prior = priorIds.has(id)
+        const key = join(folder, filename).toLowerCase()
+        const conflict =
+          seen.has(key) ||
+          extensions(c.lyrics ? 'lyrics' : video ? 'video' : 'music').some((ext) =>
+            existing.get(folder)?.has(filename.toLowerCase() + '.' + ext)
+          )
+        seen.add(key)
+        const hint =
+          t.qualityType != null && !video && !c.lyrics
+            ? this.tr('目录最高档位 ', 'Catalogue tier ') +
+              ['Hi-Res', 'SQ', 'HQ', 'MQ', 'LQ'][t.qualityType]
+            : ''
+        return {
+          title: filename,
+          detail: folder,
+          badge: quality,
+          reason: [
+            t.source,
+            hint,
+            conflict && this.tr('可能同名', 'Potential conflict'),
+            bytes && !c.lyrics ? '≈ ' + describeBytes(bytes) : this.tr('大小待确认', 'Size unknown'),
+            prior ? this.tr('已有下载记录', 'Previously downloaded') : ''
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        }
+      })
+      const policy =
+        p.duplicate === 'rename'
+          ? this.tr('自动改名', 'rename')
+          : p.duplicate === 'skip'
+            ? this.tr('跳过', 'skip')
+            : this.tr('逐项询问', 'ask')
+      const reply = await ask({
+        kind: 'audio',
+        title: this.tr('确认下载', 'Review downloads') + ' · ' + ids.length,
+        description:
+          this.tr('同名文件将按设置处理，当前为', 'Name conflicts · ') +
+          policy +
+          this.tr(
+            '。实际格式、大小和音质以音源返回为准。',
+            ' · Size and quality depend on the delivered file.'
+          ),
+        items,
+        confirm: this.tr('加入队列', 'Queue'),
+        alternate: this.tr('先加入并暂停', 'Queue paused')
+      })
+      if (reply !== 'confirm' && reply !== 'alternate') return ''
+      paused = reply === 'alternate'
+    }
+    const album = this.lib.data[ids[0]].album
+    const batch =
+      ids.length > 1
+        ? {
+            batchId: crypto.randomUUID(),
+            batchName:
+              c.name ||
+              (album && ids.every((id) => this.lib.data[id].album === album)
+                ? album
+                : this.tr('批量下载', 'Batch download'))
+          }
+        : {}
+    this.collect(() => {
+      for (const id of ids)
+        this.add(
+          id,
+          c.lyrics ? 'lyrics' : 'music',
+          false,
+          undefined,
+          { ...batch, startAt: paused ? undefined : c.at },
+          undefined,
+          paused
+        )
+    })
+    return ''
+  }
+  async operations(c: CenterRequest) {
+    const op = c.operation,
+      ids = c.jobIds ? new Set(c.jobIds) : null
+    const all = this.lib.s.jobs
+    const jobs = all.filter((j) => (!ids || ids.has(j.id)) && !this.removing.has(j) && canManage(j, op))
+    if (op === 'storage') {
+      this.lib.s.downloadFree = await freeSpace(this.lib.folder)
+      for (let i = 0; i < jobs.length && !this.ended; i += 12) {
+        await Promise.all(
+          jobs
+            .slice(i, i + 12)
+            .filter((j) => j.state === '已完成' && j.fileName && this.lib.published[j.id] && !j.busy)
+            .map((j) => verifyFile(this.lib, j, false).catch(() => false))
+        )
+      }
+      return ''
+    }
+    if (op === 'undo') {
+      this.restore()
+      return ''
+    }
+    if (['import', 'export', 'report'].includes(op))
+      return recordsFile(this.lib, op as 'import' | 'export' | 'report', jobs)
+    if (!jobs.length) return this.tr('没有适用的任务', 'No eligible downloads')
+    if (op === 'pause') {
+      this.hold(jobs)
+      return ''
+    }
+    if (op === 'resume' || op === 'schedule' || op === 'unschedule') {
+      if (op === 'schedule' && (!c.at || c.at <= Date.now()))
+        return this.tr('请选择未来时间', 'Choose a future time')
+      if (op === 'schedule')
+        this.hold(
+          jobs.filter((j) => j.state === '下载中'),
+          false,
+          true
+        )
+      for (const j of jobs) {
+        if (!this.running.has(j.id) || this.live.waiting(j)) j.state = '等待中'
+        j.startAt = op === 'schedule' ? c.at : undefined
+      }
+      this.pump()
+      return ''
+    }
+    if (op === 'first' || op === 'up' || op === 'down' || op === 'move') {
+      moveJobs(all, jobs, op, c.target)
+      return ''
+    }
+    if (op === 'upgrade' || op === 'redownload') {
+      if (op === 'upgrade') {
+        for (const j of jobs) {
+          if (deliveredLevel(j.actualQuality) || j.busy || this.removing.has(j)) continue
+          applyMeasuredRate(j)
+          if (!deliveredLevel(j.actualQuality) && this.lib.published[j.id]) {
+            j.busy = true
+            try {
+              await verifyFile(this.lib, j)
+            } catch {
+              j.integrity = 'changed'
+            } finally {
+              delete j.busy
+            }
+          }
+        }
+      }
+      let n = 0
+      this.collect(() => {
+        for (const j of jobs) {
+          const key = j.trackId || j.id
+          if (!this.lib.data[key]?.remote || j.busy || this.removing.has(j) || !all.includes(j)) continue
+          if (op === 'upgrade' && !deliveredLevel(j.actualQuality)) continue
+          if (
+            this.add(
+              key,
+              j.kind,
+              false,
+              undefined,
+              op === 'upgrade'
+                ? { upgradeOf: j.id, previousQuality: j.actualQuality, requested: 'master' }
+                : {}
+            )
+          )
+            n++
+        }
+      })
+      if (!n && op === 'upgrade' && jobs.every((j) => !deliveredLevel(j.actualQuality)))
+        return this.tr(
+          '无法确认原文件的音质，请先检查文件',
+          'Original quality unknown. Check the file first.'
+        )
+      return this.tr('已加入队列 ', 'Queued ') + n + ' / ' + jobs.length
+    }
+    if (op === 'details') {
+      const j = jobs[0],
+        path = this.lib.published[j.id]
+      if (!path) return ''
+      await ask({
+        kind: 'audio',
+        title: j.title,
+        description: this.tr('文件位置', 'File locations'),
+        items: [
+          path,
+          ...[...(j.lyricFiles || []), ...(j.coverFile ? [j.coverFile] : [])].map(
+            (r) => path.slice(0, -extname(path).length) + '.' + r.suffix
+          )
+        ].map((file) => ({ title: basename(file), detail: file }))
+      })
+      return ''
+    }
+    if (op === 'repairCover' || op === 'repairTags') {
+      if (
+        (await ask({
+          kind: 'edit',
+          title:
+            op === 'repairCover'
+              ? this.tr('更新内嵌封面？', 'Update embedded artwork?')
+              : this.tr('重新写入标签？', 'Rewrite tags?'),
+          description: this.tr(
+            '用歌曲信息更新本地文件。跳过播放中、共享和已变化的文件。',
+            'Update files using track information. Playing, shared and changed files are skipped.'
+          ),
+          items: jobs.map((j) => ({ title: j.title, detail: j.fileName })),
+          confirm: this.tr('更新', 'Update')
+        })) !== 'confirm'
+      )
+        return ''
+    }
+    let n = 0
+    for (const j of jobs) {
+      if (this.ended || !this.lib.s.jobs.includes(j) || j.busy || this.removing.has(j)) continue
+      j.busy = true
+      if (j === jobs[0] || jobs.length < 10) this.refresh()
+      try {
+        if (op === 'verify' || op === 'duplicates') {
+          if (await verifyFile(this.lib, j)) n++
+        } else if (op === 'repairLyrics') {
+          const track = this.lib.data[j.trackId || j.id],
+            file = this.lib.published[j.id]
+          if (!track?.remote || !file || !(await verifyFile(this.lib, j))) continue
+          const signal = AbortSignal.timeout(15000)
+          const source = await optionalAsset(signal, 15000, (s) => lyrics(track, s))
+          if (!source || !(await verifiedSize(file, j)) || this.lib.published[j.id] !== file) continue
+          const asset = lyricFile(source, this.lib.s.prefs.verbatimTimeline)
+          const before = new Set(j.lyricFiles),
+            stem = file.slice(0, -extname(file).length)
+          if (await publishSidecar(j, dirname(file), stem, asset, signal)) j.lyricFormat = asset.format
+          await companions(j, dirname(file), stem, source, this.lib.s.prefs, signal)
+          if (j.lyricFiles?.some((receipt) => !before.has(receipt))) {
+            delete j.lyricWarning
+            n++
+          }
+        } else if (op === 'repairTags' || op === 'repairCover' || op === 'saveCover') {
+          if (await repairFile(this.lib, j, op, this.coverWindow?.())) n++
+        }
+      } catch {
+        if (op === 'verify' || op === 'duplicates') j.integrity = 'changed'
+      } finally {
+        delete j.busy
+      }
+    }
+    if (op === 'duplicates')
+      return this.tr('可能重复的文件 ', 'Possible duplicates ') + flagDuplicates(jobs)
+    return this.tr('成功处理 ', 'Processed ') + n + ' / ' + jobs.length
   }
   stop(id: string) {
     const j = this.lib.s.jobs.find((j) => j.id === id)
@@ -474,22 +1052,56 @@ export class Downloads {
     this.running.get(id)?.abort()
   }
   pump() {
-    while (this.running.size < this.lib.s.prefs.concurrency) {
-      const job = this.lib.s.jobs.findLast((j) => j.state === '等待中')
-      if (!job) return
-      this.start(job)
+    if (this.ended || this.collecting) return
+    clearTimeout(this.wake)
+    const jobs = this.lib.s.jobs
+    const now = Date.now()
+    while (this.running.size - this.live.count < this.lib.s.prefs.concurrency) {
+      const job = nextJob(jobs, now)
+      if (!job) break
+      if (!this.live.resume(job)) this.start(job)
+    }
+    let at = Infinity
+    for (const j of jobs)
+      if (j.state === '等待中' && j.startAt && j.startAt > now) at = Math.min(at, j.startAt)
+    if (at !== Infinity) {
+      this.wake = setTimeout(
+        () => {
+          this.pump()
+          this.refresh()
+        },
+        Math.min(2147483647, Math.max(1, at - Date.now()))
+      )
+      this.wake.unref()
+    }
+    if (this.pendingCompletion && !this.running.size && !jobs.some(inQueue)) {
+      this.pendingCompletion = false
+      this.onDrain?.()
     }
   }
   private start(job: import('../../shared/model').Job) {
     const control = new AbortController()
     this.running.set(job.id, control)
     job.state = '下载中'
+    delete job.reason
+    delete job.resumedBytes
+    delete job.issue
+    delete job.tagWarning
+    delete job.lyricWarning
+    job.phase = 'resolve'
+    job.startedAt = Date.now()
+    job.attempts = (job.attempts || 0) + 1
+    delete job.startAt
+    const began = performance.now()
     const t = this.lib.data[job.trackId || job.id],
       dir = (job.kind === 'video' && this.lib.videoFolder) || this.lib.folder
     const temp = join(dir, crypto.randomUUID() + '.part')
     let ownTemp = false
+    let reserved: string | undefined
     const run = async () => {
+      if (!t?.remote) throw Error('missing recording')
       await mkdir(dir, { recursive: true })
+      await reserveSpace(dir, 0, this.lib.s.prefs.downloadReserve)
       control.signal.throwIfAborted()
       let ext = '.mp3',
         recording = t
@@ -504,7 +1116,11 @@ export class Downloads {
         })
         job.bytes = job.total = bytes.length
       } else {
-        const prefs = this.lib.s.prefs
+        const prefs = { ...this.lib.s.prefs }
+        if (job.kind === 'music' && job.requested) prefs.downloadQuality = job.requested as AudioLevel
+        if (job.kind === 'video' && typeof job.requested === 'number')
+          prefs.mvDownloadQuality = job.requested
+        if (job.upgradeOf) prefs.downloadSwitch = true
         const write = async (track: Local, upgrade?: DownloadUpgrade) => {
           control.signal.throwIfAborted()
           if (ownTemp) {
@@ -513,6 +1129,7 @@ export class Downloads {
             await unlink(temp)
             ownTemp = false
           }
+          job.phase = 'resolve'
           ext = await transfer(
             track,
             job,
@@ -523,25 +1140,46 @@ export class Downloads {
               ownTemp = true
             },
             this.refresh,
-            track === t && this.lib.resumeDir
-              ? new TransferCheckpoint(this.lib.resumeDir, job.id)
-              : undefined,
-            upgrade
+            this.bandwidth,
+            this.live,
+            // The recording ID, provider, chosen quality and delivered provider
+            // are checked again before a matched recording can reuse its prefix.
+            this.lib.resumeDir ? new TransferCheckpoint(this.lib.resumeDir, job.id) : undefined,
+            upgrade,
+            original && original.actualSource === 'FS' && track === t ? original : undefined
           )
           if (upgrade?.used) track = upgrade.used
-          if (track !== t && this.lib.resumeDir)
-            await new TransferCheckpoint(this.lib.resumeDir, job.id).clear()
           recording = track
         }
         const attempt = async (track: Local, upgrade?: DownloadUpgrade) => {
+          let restarted = false
           // Retry an interrupted connection on the same recording. transfer()
           // validates the saved prefix before it can be used on the next attempt.
           for (let n = 0; ; n++) {
             try {
+              if (n > 0) job.attempts = (job.attempts || 0) + 1
               await write(track, upgrade)
               return
             } catch (e) {
+              const selected = upgrade?.used || track
+              if (
+                control.signal.aborted &&
+                job.bytes > 0 &&
+                selected.source !== t.source &&
+                selected.source === job.actualSource &&
+                selected.remote
+              ) {
+                // Retain the catalogue entry in memory only. A fresh object
+                // avoids reusing the resolver's cached delivery or permission.
+                this.pausedMatches.set(job, { ...selected, remote: { ...selected.remote } })
+              }
               control.signal.throwIfAborted()
+              // A digest mismatch invalidates the entire prefix. The next
+              // write opens a fresh file and re-resolves this recording.
+              if (e instanceof ChangedRendition && !restarted) {
+                restarted = true
+                continue
+              }
               // A better header can still precede an interrupted transfer. Retry
               // the working candidate from byte zero before looking elsewhere.
               if (upgrade?.used && (e instanceof NotAvailable || retryDownload(e))) {
@@ -551,20 +1189,33 @@ export class Downloads {
               }
               const code =
                 (e as NodeJS.ErrnoException)?.code || ((e as Error)?.cause as NodeJS.ErrnoException)?.code
-              if (
-                n >= prefs.connectionRetries ||
-                !retryDownload(e) ||
-                !/^(ECONNRESET|ECONNABORTED|ETIMEDOUT|EPIPE|UND_ERR_(SOCKET|BODY_TIMEOUT|CONNECT_TIMEOUT|RES_CONTENT_LENGTH_MISMATCH)|ERR_STREAM_PREMATURE_CLOSE)$/.test(
+              const transient =
+                /^(ECONNRESET|ECONNABORTED|ETIMEDOUT|EPIPE|EAI_AGAIN|UND_ERR_(SOCKET|HEADERS_TIMEOUT|BODY_TIMEOUT|CONNECT_TIMEOUT|RES_CONTENT_LENGTH_MISMATCH)|ERR_STREAM_PREMATURE_CLOSE)$/.test(
                   code || ''
-                )
-              )
-                throw e
+                ) ||
+                (e instanceof Error &&
+                  (e.name === 'TimeoutError' || /^HTTP (408|502|504)$/.test(e.message)))
+              if (n >= prefs.connectionRetries || !retryDownload(e) || !transient) throw e
+              await delay(Math.min(1200, 150 * 2 ** n), undefined, { signal: control.signal })
             }
           }
         }
         const context = this.playback.get(job)
+        const original =
+          job.upgradeOf &&
+          this.lib.s.jobs.find(
+            (j) =>
+              j.id === job.upgradeOf &&
+              (j.trackId || j.id) === t.id &&
+              j.state === '已完成' &&
+              j.integrity === 'ok'
+          )
+        const seconds = (original && original.duration) || context?.duration
+        const known = !t.duration && seconds && seconds > 0 ? { ...t, duration: seconds } : t
         const reference =
-          !t.duration && context && context.duration > 0 ? { ...t, duration: context.duration } : t
+          (job.matchOnly || prefs.downloadSwitch) && canMatchDownload(known)
+            ? await downloadReference(known, control.signal)
+            : known
         const preferred = context?.replacement
         const eligible =
           preferred && !preferred.path && preferred.remote && rankSources(reference, [preferred]).length > 0
@@ -577,7 +1228,7 @@ export class Downloads {
           control.signal.throwIfAborted()
           try {
             const upgrade = sameRecording(reference, candidate)
-              ? { reference, candidate, peers, tried }
+              ? { reference, candidate, peers, tried, continueSearch: !!job.upgradeOf }
               : undefined
             await attempt(candidate, upgrade)
             return true
@@ -604,12 +1255,59 @@ export class Downloads {
           control.signal.throwIfAborted()
           return false
         }
+        // A paused automatic upgrade may have come from a completely
+        // different provider. Rediscover the authorized recording before
+        // looking for a new best candidate, even after a process restart.
+        const resumeMatch = async () => {
+          const provider = job.actualSource
+          const paused = this.pausedMatches.get(job)
+          this.pausedMatches.delete(job)
+          if (
+            !provider ||
+            provider === t.source ||
+            !(job.matchOnly || prefs.downloadSwitch) ||
+            !canMatchDownload(t)
+          )
+            return false
+          // If there was no safe validator (for example a weak ETag), the
+          // selected recording is still useful. Reopen it from byte zero.
+          if (!job.checkpointBytes || !this.lib.resumeDir) {
+            if (
+              paused?.source === provider &&
+              (job.matchOnly || sameRecording(reference, paused)) &&
+              rankSources(reference, [paused]).length > 0
+            )
+              return tryMatch(paused, [paused])
+            return false
+          }
+          const saved = new TransferCheckpoint(this.lib.resumeDir, job.id)
+          if (!(await saved.range()) || saved.matches(transferIdentity(t, prefs.downloadQuality, provider)))
+            return false
+          const accepts = (candidate: Local) =>
+            candidate.source === provider &&
+            saved.matches(transferIdentity(candidate, prefs.downloadQuality, provider)) &&
+            (job.matchOnly || sameRecording(reference, candidate))
+          // Search order can change during a pause. Revalidate the recording,
+          // authorization and file version before trusting any previous bytes.
+          if (paused && accepts(paused) && rankSources(reference, [paused]).length > 0)
+            return tryMatch(paused, [paused])
+          if (eligible && accepts(eligible)) return tryMatch(eligible, [eligible])
+          for await (const batch of alternativeBatches(reference, control.signal, 'download')) {
+            const candidate = batch.find(accepts)
+            if (candidate) return tryMatch(candidate, [candidate])
+          }
+          return false
+        }
+        const resumedMatch = await resumeMatch()
         if (job.matchOnly) {
-          if (!(await match())) throw Error('no matching download')
-        } else {
+          if (!resumedMatch && !(await match())) throw Error('no matching download')
+        } else if (!resumedMatch) {
           const upgrade: DownloadUpgrade | undefined =
             prefs.downloadSwitch && canMatchDownload(t)
-              ? { reference, playing: eligible && sameRecording(reference, eligible) ? eligible : undefined }
+              ? {
+                  reference,
+                  playing: eligible && sameRecording(reference, eligible) ? eligible : undefined
+                }
               : undefined
           try {
             await attempt(t, upgrade)
@@ -621,36 +1319,85 @@ export class Downloads {
             // match may replace it. Never retry previews, login pages or partial files.
             const unavailable =
               error instanceof NotAvailable &&
-              error.detail === 'audio-download' &&
+              (error.detail === 'audio-download' ||
+                error.detail === 'qq-address' ||
+                error.detail === 'region' ||
+                error instanceof EmptyMediaLink) &&
               !ownTemp &&
               !job.bytes &&
               reference.duration > 0 &&
               !!reference.album
             if (!unavailable && !retryDownload(error)) throw error
-            if (!(await match(unavailable))) throw error
+            if (!(await match(unavailable || !!job.upgradeOf))) throw error
           }
         }
+        if (
+          !recording.video &&
+          (!deliveredLevel(job.actualQuality) || (job.resumedBytes && ext === '.flac'))
+        )
+          await readFormat(job, temp)
         if (missedPlayback(job.actualQuality, prefs.downloadQuality, context?.quality))
           job.higherPlaybackQuality = context?.quality
       }
       if (!recording.video && job.kind !== 'video' && job.kind !== 'lyrics') {
+        if (job.upgradeOf && !betterQuality(job.previousQuality, job.actualQuality)) {
+          job.state = '已跳过'
+          job.reason = this.tr(
+            '未取得更高音质，已保留原文件',
+            'No higher quality found. Original retained.'
+          )
+          return
+        }
+        job.phase = 'tags'
+        this.refresh()
         const size = await tagDownload(temp, ext, t, control.signal, recording, this.coverWindow?.())
         // Playback, relinking and removal verify against the published file size.
         if (size !== undefined) job.bytes = job.total = size
         else job.tagWarning = true
       }
-      const { downloadPattern, duplicate } = this.lib.s.prefs
+      job.phase = 'verify'
+      await readFormat(job, temp)
+      job.digest = await checksum(temp, control.signal)
+      job.verifiedAt = Date.now()
+      job.integrity = 'ok'
+      const { downloadPattern } = this.lib.s.prefs
+      const duplicate = job.upgradeOf ? 'rename' : this.lib.s.prefs.duplicate
+      job.phase = 'publish'
       const base = fileStem(downloadPattern, {
         artist: t.artist,
         title: t.title,
         id: String(t.remote?.id || t.id)
       })
+      // Different audio extensions can share the same lyric path. Keep each
+      // downloaded copy, including upgrades, with its own companion files.
+      const withLyrics =
+        !t.video &&
+        job.kind !== 'lyrics' &&
+        this.lib.s.prefs.downloadLyrics &&
+        lyricSources.includes(recording.source || '')
+      const stemKey = (path: string) => (process.platform === 'linux' ? path : path.toLowerCase())
+      const existing =
+        withLyrics && duplicate === 'rename'
+          ? new Set(
+              (await readdir(dir).catch(() => [] as string[]))
+                .filter((name) => extensions('music').includes(extname(name).slice(1).toLowerCase()))
+                .map((name) => stemKey(join(dir, basename(name, extname(name)))))
+            )
+          : undefined
       for (let i = 0; i < 10000; i++) {
         const target = join(dir, base + (i ? ' (' + i + ')' : ''))
+        if (existing) {
+          const key = stemKey(target)
+          if (existing.has(key) || this.publishing.has(key)) continue
+          reserved = key
+          this.publishing.add(key)
+        }
         try {
           control.signal.throwIfAborted()
           await publish(temp, target + ext)
         } catch (e) {
+          if (reserved) this.publishing.delete(reserved)
+          reserved = undefined
           if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
           const en = this.lib.s.prefs.language === 'en'
           if (
@@ -680,25 +1427,49 @@ export class Downloads {
         job.fileName = basename(target + ext)
         job.format = ext.slice(1)
         this.lib.published[job.id] = target + ext
-        if (!t.video && job.kind !== 'lyrics' && this.lib.s.prefs.downloadLyrics) {
+        if (withLyrics) {
           // The media file has already been committed. An optional provider
           // ignoring cancellation must not hold the queue at 100% forever.
+          job.phase = 'lyrics'
+          this.refresh()
           const side = await optionalAsset(control.signal, 10000, (signal) => lyrics(recording, signal))
           const asset = side && lyricFile(side, this.lib.s.prefs.verbatimTimeline)
           if (asset && (await publishSidecar(job, dir, target, asset, control.signal))) {
             job.lyricFormat = asset.format
             source = side
-          }
+          } else job.lyricWarning = true
         }
         if (source && !control.signal.aborted)
           await companions(job, dir, target, source, this.lib.s.prefs, control.signal)
         job.state = '已完成'
+        this.pendingCompletion = true
         return
       }
       throw Error()
     }
     run()
       .catch((e) => {
+        if (process.env.LIGHTMUSIC_TAG_TEST && !control.signal.aborted) {
+          const cause =
+            e instanceof EmptyMediaLink
+              ? 'empty'
+              : e instanceof NotAvailable
+                ? e.detail
+                : /^HTTP \d{3}$/.test(e?.message)
+                  ? e.message.slice(5)
+                  : e?.message === 'incomplete'
+                    ? 'incomplete'
+                    : e?.name === 'TimeoutError'
+                      ? 'timeout'
+                      : e?.message === 'no matching download'
+                        ? 'no-match'
+                        : e?.message === '来源没有提供可用音频'
+                          ? 'bad-type'
+                          : /^(?:E[A-Z_]+|UND_ERR_[A-Z_]+)$/.test(e?.cause?.code)
+                            ? e.cause.code
+                            : 'other'
+          console.error('LM_CHECK ' + job.phase + '.' + cause)
+        }
         if (!control.signal.aborted) {
           const en = this.lib.s.prefs.language === 'en'
           const say = (zh: string, eng: string) => (en ? eng : zh)
@@ -729,10 +1500,42 @@ export class Downloads {
               'Check availability, connection and storage'
             )
         }
-        job.state = control.signal.aborted ? '中断' : '失败'
+        if (job.fileName && this.lib.published[job.id]) {
+          job.state = '已完成'
+          job.lyricWarning = true
+        } else if (control.signal.aborted) job.state = this.stopping.get(job.id) || '中断'
+        else {
+          job.state = '失败'
+          job.issue = ['ENOSPC', 'EDQUOT'].includes(e?.code)
+            ? 'space'
+            : ['EACCES', 'EPERM', 'EROFS'].includes(e?.code)
+              ? 'permission'
+              : e instanceof NotAvailable || e?.message === 'no matching download'
+                ? 'source'
+                : e?.message === 'incomplete'
+                  ? 'invalid'
+                  : job.kind === 'lyrics'
+                    ? 'lyrics'
+                    : 'network'
+        }
       })
       .finally(async () => {
+        if (job.state !== '已暂停') this.pausedMatches.delete(job)
+        if (reserved) this.publishing.delete(reserved)
         if (ownTemp) await unlink(temp).catch(() => {})
+        if (job.state === '已取消') {
+          delete job.checkpointBytes
+          delete job.restartReason
+        }
+        if (job.state === '已取消' && this.lib.resumeDir)
+          await new TransferCheckpoint(this.lib.resumeDir, job.id).clear()
+        if (job.state === '已暂停' && job.startAt) job.state = '等待中'
+        this.stopping.delete(job.id)
+        delete job.phase
+        delete job.busy
+        job.elapsed = (job.elapsed || 0) + Math.round(performance.now() - began)
+        if (!inQueue(job)) job.finishedAt = Date.now()
+        if (job.state === '已完成') this.lib.s.downloadFree = await freeSpace(this.lib.folder)
         this.running.delete(job.id)
         this.pump()
         this.refresh()

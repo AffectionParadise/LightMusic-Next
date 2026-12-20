@@ -2,12 +2,15 @@ import { sectionNames } from './sectionNames'
 import { restoredBatches, useBrowsePosition } from '../../ui/useBrowsePosition'
 import { recall, remember as saveView, useRecord } from '../../ui/browseMemory'
 import { viewId } from '../../../../core/browseMemory'
+import { largeCover, tileCover } from '../../../../shared/picture'
 import { Reveal } from '../../ui/Disclosure'
+import { moveTabFocus } from '../../ui/PageTabs'
+import { SlidingMark } from '../../ui/SlidingMark'
 import { LookupSummary, ResultBack } from './LookupSummary'
-import { RefreshCw as ActionRefreshCw } from 'lucide-react'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { isRowContent } from '../../ui/rowActions'
 import { ResourceMenu } from '../../ui/ResourceTools'
+import { BiliPanel } from './BiliPanel'
 import { localizedCount } from '../../../../shared/playCount'
 import { PlayCount } from '../tracks/PlayCount'
 import { QqPanel } from './QqPanel'
@@ -21,23 +24,11 @@ import { compareSections, sectionTerm, sourceSectionOwner } from '../../../../sh
 import { isRecommendation, recommendationTags } from '../../../../shared/recommendations'
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
-import { MessageSquareText } from 'lucide-react'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage, missedPages, restoredPage, type MissingPages } from '../../../../core/appendPage'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import {
-  Heart,
-  ArrowUpRight,
-  ListFilter,
-  LayoutGrid,
-  RefreshCw,
-  Play,
-  Download,
-  ExternalLink,
-  Ellipsis,
-  LoaderCircle
-} from 'lucide-react'
+import { ArrowUpRight, ExternalLink, LoaderCircle } from 'lucide-react'
 import type { PlaylistInfo } from '../../../../shared/playlist'
 import type { CatalogueTrack, Entity, LyricHit, Track } from '../../../../shared/model'
 import { sourceIcon } from '../tracks/TrackBadges'
@@ -54,8 +45,8 @@ import { Comments } from '../comments/Comments'
 import { CommentMenuItem } from '../comments/CommentMenuItem'
 import { api } from '../../audio/audio'
 import { SourcePicker, type CatalogueRequest } from './SearchPanel'
-import { useMotion } from '../../lib/useMotion'
-import { useEntityMotion } from '../../lib/entityMotion'
+import { useMotion, usePaneMotion } from '../../lib/useMotion'
+import { useArtworkMotion, type ArtworkMotion } from '../../lib/entityMotion'
 import { PlaylistHeader, CollectionHeader, CommentProfile, entityPageTitle } from './PlaylistHeader'
 import { TrackShortcuts } from '../tracks/TrackShortcuts'
 import { TrackLinks } from '../tracks/TrackLinks'
@@ -83,6 +74,29 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
 
 import { anotherPage, isLookup, repeatedSites } from '../../../../shared/lookup'
 const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
+function restoreResultFocus(node: HTMLDivElement, r: Result) {
+  const point = r.focused
+  const row = point && node.querySelector<HTMLElement>('[data-result-id="' + CSS.escape(point.key) + '"]')
+  if (point && row) {
+    node.scrollTop += row.getBoundingClientRect().top - node.getBoundingClientRect().top - point.offset
+    const target = row.querySelectorAll<HTMLElement>(focusTargets)[point.part] ?? row
+    target.focus({ preventScroll: true })
+    return
+  }
+  if (point && r.kind === 'saved') {
+    const entries = node.querySelectorAll<HTMLElement>('[data-favorite-key]')
+    const neighbor = entries[Math.min(point.index, entries.length - 1)]
+    const fallback =
+      neighbor?.querySelector<HTMLElement>(focusTargets) ??
+      document.querySelector<HTMLElement>('.favorite-tabs [aria-current]')
+    fallback?.focus({ preventScroll: true })
+    fallback?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    return
+  }
+  if (r.focusAt != null && r.focusAt >= 0)
+    node.querySelectorAll<HTMLElement>(focusTargets)[r.focusAt]?.focus({ preventScroll: true })
+}
+
 type Result = {
   pendingView?: boolean
   // Belongs to the current entity. A sibling response describes only its list.
@@ -99,7 +113,7 @@ type Result = {
   focusAt?: number
   selection?: { index: number; id: string }[]
   rangeStart?: number
-  focused?: { key: string; part: number; offset: number }
+  focused?: { key: string; part: number; offset: number; index: number }
   issues?: Record<string, string>
   ended?:string[]
   responded?:number
@@ -121,6 +135,7 @@ type Result = {
   kg?: import('../../../../shared/kugou').KugouDetails
   xm?: import('../../../../shared/ximalaya').XmDetails
   photos?: import('../../../../shared/model').GalleryPhoto[]
+  bili?: import('../../../../shared/bili').BiliDetails
   notes?: string[]
   filter?: string
   source: string
@@ -130,6 +145,8 @@ type Result = {
   total?: number
   y: number
 }
+import { FavoritePin } from '../library/Favorites'
+import { resourceKey,favoritePlayable,type FavoriteRow } from '../../../../core/favorites'
 type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
   onSection?: (id?: string) => void
   initialSection?: string
@@ -137,7 +154,8 @@ type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
   memoryScope?: string
   playingPage: () => void
   request?: CatalogueRequest
-  saved?: { kind: Entity['kind'] | 'mv'; filter: string; find: (value: string) => void }
+  entryMotion?: ArtworkMotion
+  saved?: { kind: Entity['kind'] | 'mv'; rows:FavoriteRow[]; more?:(()=>void); empty: React.ReactNode }
   back: () => void
 }
 export function Discover(props: DiscoverProps) {
@@ -182,6 +200,7 @@ function artistSection(kind: string) {
       return kind
   }
 }
+
 // Keep only the controls for this visit while replacing its rows. The Back
 // stack contains parent pages, so it must never supply sibling filters.
 function filterChoices(previous: Result | undefined, kind: string, term: string) {
@@ -239,6 +258,7 @@ function BrowseNav({
 function Station({
   source,
   request,
+  entryMotion,
   saved,
   changeSource,
   s,
@@ -255,8 +275,8 @@ function Station({
   const [filterOpen, toggleFilter] = useState(false)
   const [comments, setComments] = useState<CommentTarget>()
   const [localFilter, setLocalFilter] = useState('')
-  const filter = saved?.filter ?? localFilter
-  const filterBy = saved?.find ?? setLocalFilter
+  const filter = localFilter
+  const filterBy = setLocalFilter
   const [selected, selectRows] = useState<number[]>([])
   const [context, showContext] = useState<{ index: number; id: string; x: number; y: number }>()
   const anchor = useRef(0),
@@ -299,6 +319,7 @@ function Station({
     if (!row || !view.current?.contains(row)) return { ...result, filter, y, focusAt, focused: undefined }
     return { ...result, filter, y, focusAt, focused: {
       key: row.dataset.resultId!,
+      index: Array.from(view.current.querySelectorAll('[data-result-id]')).indexOf(row),
       part: Array.from(row.querySelectorAll(focusTargets)).findIndex(el => el === active),
       offset: row.getBoundingClientRect().top - view.current.getBoundingClientRect().top
     }}
@@ -379,7 +400,22 @@ function Station({
       if (item) saveView('detail', sectionKey, viewId(entityKey(item)))
     }
   }, [result, msg])
-  const captureCover = useEntityMotion(view, result, useMotion(s.prefs).collections)
+  const { collections } = useMotion(s.prefs)
+  usePaneMotion(view, tab.current, collections)
+  const localMotion = useArtworkMotion(collections)
+  const covers = entryMotion ?? localMotion
+  const captureCover = covers.capture
+  const returning = useRef<Result | null>(null)
+  // Restore scroll and focus before measuring the destination. A deferred
+  // callback could otherwise move a different result after a rapid reopen.
+  useLayoutEffect(() => {
+    const node = view.current
+    const previous = returning.current
+    returning.current = null
+    if (!node || !result) return
+    node.scrollTop = result.y
+    if (previous === result) restoreResultFocus(node, result)
+  }, [result])
   const positionKey = (kind: string, term: string, text: string) =>
     scope + '.' + kind + '.' + viewId(term + '\n' + text)
   // A sibling view starts at the visible card or the first row below the
@@ -394,11 +430,14 @@ function Station({
   const batched =
     !!result && !result.xm?.latestByAlbum && !filter && result.kind !== 'saved' && !result.kind.endsWith('Id') && result.kind !== 'tags'
   useBrowsePosition(view, scrollKey, rootView && batched ? { visible: Math.min(itemCount, portions.limit) } : undefined)
+  useLayoutEffect(() => {
+    if (result) covers.arrive(view.current)
+  }, [result, covers])
   const matches = (text: string) => text.toLowerCase().includes(filter.toLowerCase())
   const liked = s.lists.find((l) => l.id === 'liked')
   const savedVideos =
     result?.kind === 'saved' && (!saved || saved.kind === 'mv')
-      ? (liked?.ids ?? []).map((id) => s.tracks[id]).filter((t) => t?.video)
+      ? saved?saved.rows.flatMap(r=>r.track?[r.track]:[]):(liked?.ids ?? []).map((id) => s.tracks[id]).filter((t) => t?.video)
       : []
   const section = result?.kind ?? tab.current
   const station = result?.source ?? source
@@ -546,6 +585,7 @@ function Station({
             ]
           }
         : current.kg,
+      bili: 'bili' in r && r.bili ? r.bili : current.bili,
       ncGap: r.ncGap ? {
         positions: [...(current.ncGap?.positions || []), ...r.ncGap.positions],
         unlisted: r.ncGap.unlisted
@@ -748,27 +788,32 @@ function Station({
         show({...partial,loadingKey:key,kind,term,page,name,source:target,programCategory,originalOrder,y:0,more:false})
       }):undefined
       if (data && previewed && key !== token.current) return settlePreview(key, data)
-      const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, kg, xm } =
+      const { items, songs, notes, failed, more, total, photos, categories, album, ncGap, bili, kg, xm } =
         kind === 'saved'
           ? {
               items: s.favorites,
+              bili:undefined,
               ncGap: undefined,
               album: undefined,
               songs: [],
               notes: undefined,
               failed: undefined,
               photos: undefined,
-              kg: undefined, xm: undefined,
+              kg: undefined,
+              xm: undefined,
               categories: undefined,
               more: undefined,
               total: undefined
             }
-          : data
-            ? { ...data, photos: undefined, album: undefined, kg: undefined, xm: undefined }
-            : await api.discover(kind, term, page, target, force, {
-                category: programCategory,
-                fromPlayer: request?.fromPlayer
-              })
+          : data?{...data,photos:undefined,album:undefined,ncGap:undefined,bili:undefined,kg:undefined,xm:undefined}:await api.discover(kind, term, page, target, force, {
+              category: programCategory,
+              fromPlayer: request?.fromPlayer
+            }, (rows) => {
+              if (key !== token.current) return
+              previewed = true
+              filterBy('')
+              show({ items: [], songs: rows, kind, term, page, name, source: target, author, detailCard, y: detailCard ? view.current?.scrollTop || 0 : 0, more: false })
+            })
       if (key !== token.current) return
       if (
         !data?.failed.length &&
@@ -776,6 +821,7 @@ function Station({
         !items.length &&
         !notes?.length &&
         !photos?.length &&
+        !bili &&
         !kg && !xm &&
         !album && !ncGap &&
         kind !== 'saved' &&
@@ -835,6 +881,7 @@ function Station({
           chartIssue: kg?.chartIssue ?? choices.kg.chartIssue
         } : kg,
         xm,
+        bili,
         notes,
         failed,
         pending: missedPages(undefined, page, failed),
@@ -918,25 +965,12 @@ function Station({
     captureCover(view.current?.querySelector<HTMLImageElement>('.playlist-cover'))
     const r = history.current.pop()
     if (r) {
+      returning.current = r
       restorePage(r)
-      const revision = token.current
-      requestAnimationFrame(()=>{
-        if(!view.current || token.current !== revision)return
-        const node = view.current
-        node.scrollTop = r.y
-        const point = r.focused
-        const row = point && node.querySelector<HTMLElement>('[data-result-id="' + CSS.escape(point.key) + '"]')
-        if (point && row) {
-          node.scrollTop += row.getBoundingClientRect().top - node.getBoundingClientRect().top - point.offset
-          const target = row.querySelectorAll<HTMLElement>(focusTargets)[point.part] ?? row
-          target.focus({ preventScroll: true })
-          return
-        }
-        if(r.focusAt!=null&&r.focusAt>=0)view.current.querySelectorAll<HTMLElement>(focusTargets)[r.focusAt]?.focus({preventScroll:true})
-      })
     } else back()
   }
   useEffect(() => {
+    if (request?.coverOrigin) captureCover(request.coverOrigin)
     if (saved) void load('saved')
     else if (request)
       void load(
@@ -991,18 +1025,20 @@ function Station({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  const entityKeys=useMemo(()=>new Set(s.favorites.map(entityKey)),[s.favorites])
   function favorite(t: Entity) {
-    return s.favorites.some((x) => entityKey(x) === entityKey(t))
+    return entityKeys.has(entityKey(t))
   }
   const playable = (id: string) => {
     const t = s.tracks[id]
-    return canAttemptPlayback(t)
+    return result?.kind==='saved'?favoritePlayable(t):canAttemptPlayback(t)
   }
   const readyIds = ids.filter(playable)
   const playableBatch = batch.filter(playable)
   function play(index: number, doubleClick = false) {
     const song = songsVisible?.[index]
-    if (song?.source && !canAttemptPlayback(song)) {
+    if(result?.kind==='saved'&&song?.missing)return send({type:'checkFiles',list:'liked'})
+    if (song?.source && !playable(song.id)) {
       send({ type: 'sourcePage', id: song.id })
       return
     }
@@ -1034,7 +1070,7 @@ function Station({
     return (
       content && (
         <MenuButton title={cn('更多操作', 'More actions')} cls="resource-more" content={content}>
-          <Ellipsis />
+          <Icon name="entityActions" />
         </MenuButton>
       )
     )
@@ -1054,6 +1090,12 @@ function Station({
           )
         ) : (
           <TrackShortcuts track={t} jobs={s.jobs} en={en} send={send} open={open} />
+        )}
+        {!tile && t.source === 'BI' && t.resourceId && result?.kind !== 'biliInfoId' && (
+          <button role="menuitem" onClick={() => void load('biliInfoId', t.resourceId!, 1, t.title, true, 'BI')}>
+            <Icon name={t.video ? 'videoInfo' : 'songInfo'} />
+            <span>{cn('哔哩哔哩详情', 'Bilibili details')}</span>
+          </button>
         )}
         {!tile && videoSong && (
           <button
@@ -1126,7 +1168,7 @@ function Station({
   }
   const list =
     result?.kind === 'saved'
-      ? s.favorites.filter((t) => !saved || saved.kind === t.kind)
+      ? saved?saved.rows.flatMap(r=>r.entity?[r.entity]:[]):s.favorites
       : batched
         ? result.items.slice(0, portions.limit)
         : result?.items
@@ -1215,7 +1257,7 @@ function Station({
           }
         }}
       >
-        <ListFilter size={17} />
+        <Icon name="listFilter" size={17} />
       </button>
       <input
         ref={filterInput}
@@ -1274,7 +1316,8 @@ function Station({
           <Comments
             pageSize={s.prefs.commentPageSize}
             track={comments}
-            onAuthor={(a)=>{
+            onAuthor={(a, origin)=>{
+              captureCover(origin)
               setComments(undefined)
               void load('userId', a.id, 1, a.name, true, a.source, false, '', a)
             }}
@@ -1389,7 +1432,7 @@ function Station({
             }
             click={() => reloadTags((n) => n + 1)}
           >
-            <RefreshCw size={15} />
+            <Icon name="retryCategories" size={15} />
           </Btn>
         )}
         {result &&
@@ -1451,14 +1494,14 @@ function Station({
         )}
         <Reveal mode="inline">
           {msg && !result?.detailCard && (
-            <button className="pill" onClick={attempt}><ActionRefreshCw size={15} aria-hidden="true" className="action-symbol" />
+            <button className="pill" onClick={attempt}><Icon name="refresh" size={15} cls="action-symbol" />
               {cn('重试', 'Retry')}
             </button>
           )}
         </Reveal>
         {entity && canComment(entity) && (
           <Btn title={cn('查看评论', 'Comments')} click={() => setComments(entity)}>
-            <MessageSquareText size={17} />
+            <Icon name="comment" size={17} />
           </Btn>
         )}
         {(request || entityPage) && result && !result.author?.local && quickFilter}
@@ -1472,7 +1515,7 @@ function Station({
               title={playLabel}
               click={() => send({ type: 'play', ids: playableBatch, index: 0 })}
             >
-              <Icon name="playList" />
+              <Icon name={selected.length ? 'playSelection' : 'playAll'} />
               {entityPage && <span>{playLabel}</span>}
             </Btn>
             <Btn
@@ -1483,7 +1526,9 @@ function Station({
               }
               click={() => send({ type: queueNext ? 'insert' : 'append', ids: playableBatch })}
             >
-              <Icon name={queueNext ? 'playNext' : 'append'} />
+              <Icon name={selected.length
+                ? queueNext ? 'playNext' : 'append'
+                : queueNext ? 'insertVisible' : 'appendVisible'} />
             </Btn>
             <Reveal mode="inline">
               {!!selected.length && (
@@ -1491,21 +1536,21 @@ function Station({
                   title={cn('选中项操作', 'Selection actions')}
                   content={
                     <>
-                      <Choice icon={allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
+                      <Choice icon={batch.length > 1 ? allLiked ? 'selectionUnlike' : 'selectionLike' : allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
                         {allLiked ? cn('取消收藏选中项', 'Unfavorite selection') : cn('收藏选中项', 'Favorite selection')}
                       </Choice>
                       <button
                         role="menuitem"
                         disabled={!downloadable.length}
-                        onClick={() => downloadable.forEach((id) => send({ type: 'download', id }))}
+                        onClick={() => send({type:'queueDownloads',ids:downloadable,name:result?.name?.slice(0,160)})}
                       >
-                        <Download />
+                        <Icon name="downloadSelection" />
                         <span>{cn('下载选中项', 'Download selection')}</span>
                       </button>
                     </>
                   }
                 >
-                  <Ellipsis />
+                  <Icon name="selectionMenu" />
                 </MenuButton>
               )}
             </Reveal>
@@ -1662,7 +1707,13 @@ function Station({
         )}
         {result && views.length > 0 && (
           <DetailNavigation>
-            <div className="row categories profile-tabs" role="group" aria-label={cn('资源视图', 'Resource views')}>
+            <div
+              className="page-tabs profile-tabs"
+              role="group"
+              aria-label={en ? 'Resource views' : '资源视图'}
+              onKeyDown={moveTabFocus}
+            >
+              <SlidingMark />
               {views.map((kind) => (
                 <button
                   key={kind}
@@ -1705,17 +1756,9 @@ function Station({
         {result?.source === 'XM' && result.kind === 'radioId' && result.songs[0]?.catalogueMatch && (
           <p role="status">{cn('完整节目单暂不可用，仅显示同一主播在该专辑中公开收录的节目。', 'Only indexed episodes from this album and host are available.')}</p>
         )}
-        {result?.source === 'QI' && !loading && (
-          <QiPanel
-            kind={result.kind}
-            term={result.term}
-            en={en}
-            open={(kind, id, label) => void load(kind, id, 1, label, true, 'QI')}
-          />
-        )}
-        {!artistView && qqPanel}
         {result?.source === 'XM' && (
-          <XmPanel episodePicker={episodePicker} initialEpisode={result.episodeId} key={result.kind + ':' + result.term} kind={result.kind} term={result.term} en={en}
+          <XmPanel episodePicker={episodePicker} initialEpisode={result.episodeId} key={result.xm?.groups ? result.kind : result.kind + ':' + result.term}
+            kind={result.kind} term={result.term} en={en}
             recording={s.fmRecording} record={id=>send({type:'fmRecord',id})}
             data={result.xm} songs={result.songs} playing={s.playing} current={activeTrack(s)?.id || ''} busy={loading}
             play={id => send(activeTrack(s)?.id === id ? { type: 'toggle' } : { type: 'play', ids: [id] })}
@@ -1726,6 +1769,24 @@ function Station({
         )}
         {!artistView && kugouPanel}
         {sheetSection && toolbar}
+        {result?.bili && (
+          <BiliPanel
+            key={result.kind + result.term}
+            details={result.bili}
+            en={en}
+            matches={matches}
+            open={(id, title) => void load('biliInfoId', id, 1, title, true, 'BI')}
+          />
+        )}
+        {result?.source === 'QI' && !loading && (
+          <QiPanel
+            kind={result.kind}
+            term={result.term}
+            en={en}
+            open={(kind, id, label) => void load(kind, id, 1, label, true, 'QI')}
+          />
+        )}
+        {!artistView && qqPanel}
         {result?.detailCard && (loading || msg) && (
           <div className="detail-feedback" role="status">
             {loading ? cn('正在加载…', 'Loading…') : (
@@ -1764,7 +1825,8 @@ function Station({
           ))}
           {cards.map((t, index) => {
             const hero = feature && index < 3
-            const url = t.image ? 'light://art/tile-' + entityKey(t) : fallback
+            const art = t.image ? 'light://art/tile-' + entityKey(t) : undefined
+            const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
             const number = (n: number) => localizedCount(n, en)
             const external = (t.source === 'DB' && /^(?:book|game)_/.test(t.id)) ||
               !supports(t.source || 'NC', t.kind + 'Id')
@@ -1797,11 +1859,11 @@ function Station({
               <Fragment key={entityKey(t)}>
                 {feature && index === 3 && (
                   <h2 className="other-charts">
-                    <LayoutGrid size={17} />
+                    <Icon name="moreCharts" size={17} />
                     {cn('更多榜单', 'More charts')}
                   </h2>
                 )}
-                <div className={'tile' + (hero ? ' chart-feature' : '')} data-result-id={entityKey(t)}>
+                <div className={'tile' + (hero ? ' chart-feature' : '')} data-result-id={entityKey(t)} data-favorite-key={result?.kind==='saved'?resourceKey(t):undefined} data-favorite-kind={result?.kind==='saved'?t.kind:undefined}>
                   <button
                     onMouseDown={selectLinkText}
                     onClick={(e) => {
@@ -1858,11 +1920,13 @@ function Station({
                     {hero && <ArrowUpRight size={18} aria-hidden />}
                   </button>
                   {resourceMenu(t)}
+                  {result?.kind==='saved'&&saved?.rows[index]&&<FavoritePin row={saved.rows[index]} send={send} en={en}/>}
                   <Btn
-                    title={cn('收藏资源', 'Favorite')}
+                    pressed={favorite(t)}
+                    title={favorite(t)?cn('取消收藏','Remove favorite'):cn('收藏资源', 'Favorite')}
                     click={() => send({ type: 'favorite', key: entityKey(t) })}
                   >
-                    <Heart fill={favorite(t) ? 'currentColor' : 'none'} />
+                    <Icon name={favorite(t) ? 'favorited' : 'favorite'} />
                   </Btn>
                 </div>
               </Fragment>
@@ -1875,23 +1939,13 @@ function Station({
           !songsVisible?.length &&
           !cards.length &&
           !result.author?.local &&
+          !result.bili &&
           !result.xm?.subjects?.length && !(result.kind === 'xmHome' && result.term === 'words') &&
           !result.kg?.excerpt?.length &&
           !result.kg?.collections?.length &&
           !result.notes?.some(matches) &&
           !result.photos?.length &&
-          (result.kind === 'saved' && !filter ? (
-            <div className="empty saved-empty">
-              <Heart size={34} />
-              <h2>{cn('还没有收藏', 'No favorites yet')}</h2>
-              <p>
-                {cn(
-                  '在推荐页或搜索结果中点击心形图标，即可在这里查看。',
-                  'Use the heart in Discover or Search to save favorites here.'
-                )}
-              </p>
-            </div>
-          ) : (
+          (result.kind === 'saved' && saved ? saved.empty : (
             result.ended && !filter ? (
               <p className="lookup-notice" role="status">
                 {cn('没有找到「' + result.term + '」，试试缩短关键词或切换音源。',
@@ -1923,7 +1977,7 @@ function Station({
                 </Choice>
               </>
             )}
-            <Choice icon={allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
+            <Choice icon={batch.length > 1 ? allLiked ? 'selectionUnlike' : 'selectionLike' : allLiked ? 'favorited' : 'favorite'} click={() => send({ type: 'like', ids: batch })}>
               {cn('切换收藏', 'Toggle favorite')}
             </Choice>
             {s.lists.length > 2 && (
@@ -1934,7 +1988,7 @@ function Station({
                     key={list.id}
                     onClick={() => send({ type: 'addTo', ids: batch, list: list.id })}
                   >
-                    <Icon name="playlistFolder" />
+                    <Icon name="playlistAdd" />
                     <span>{list.title}</span>
                   </button>
                 ))}
@@ -1950,9 +2004,9 @@ function Station({
               <button
                 role="menuitem"
                 disabled={!downloadable.length}
-                onClick={() => downloadable.forEach((id) => send({ type: 'download', id }))}
+                onClick={() => send({type:'queueDownloads',ids:downloadable,name:result?.name?.slice(0,160)})}
               >
-                <Download />
+                <Icon name="downloadSelection" />
                 {cn('下载选中曲目', 'Download selection')} · {downloadable.length}
               </button>
             )}
@@ -2061,7 +2115,7 @@ function Station({
                     loading="lazy"
                     decoding="async"
                     alt=""
-                    src={t.cover || fallback}
+                    src={tileCover(t.cover) || fallback}
                     onError={(e) => {
                       if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
                     }}
@@ -2073,7 +2127,7 @@ function Station({
                     </span>
                   )}
                   <span className="video-launch">
-                    {playable(t.id) ? <Play fill="currentColor" /> : <ExternalLink />}
+                    {playable(t.id) ? <Icon name="playSolid" size={21} /> : <ExternalLink />}
                   </span>
                   <span className="cover-stats">
                     <PlayCount value={s.tracks[t.id]?.plays ?? t.plays ?? t.videoPlays} en={en} video />
@@ -2094,6 +2148,7 @@ function Station({
                 </span>
               </div>
               <div className="video-actions">
+                {result?.kind==='saved'&&saved?.rows[i]&&<FavoritePin row={saved.rows[i]} send={send} en={en}/>}
                 {result?.ended ? (
                   <button className="search-row-more resource-more"
                     aria-label={cn('更多操作 · ', 'More actions · ') + t.title}
@@ -2102,17 +2157,18 @@ function Station({
                       const bounds = e.currentTarget.getBoundingClientRect()
                       rowMenu(i, bounds.right, bounds.bottom)
                     }}>
-                    <Ellipsis size={18} />
+                    <Icon name="more" size={18} />
                   </button>
                 ) : <>
                 <Btn
                   cls="save-resource"
+                  pressed={favorites.has(t.id)}
                   title={
                     favorites.has(t.id) ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')
                   }
                   click={() => send({ type: 'like', ids: [t.id] })}
                 >
-                  <Heart fill={favorites.has(t.id) ? 'currentColor' : 'none'} />
+                  <Icon name={favorites.has(t.id) ? 'favorited' : 'favorite'} />
                 </Btn>
                 {playable(t.id) && (
                   <Btn
@@ -2130,6 +2186,7 @@ function Station({
             </div>
           ))}
         </div>
+        {result?.kind==='saved'&&saved?.more&&<button className="pill fav-more" onClick={saved.more}>{cn('加载更多收藏','Load more favorites')}</button>}
         {result &&
           !loading &&
           !msg &&

@@ -1,21 +1,27 @@
 import { Reveal } from '../../ui/Disclosure'
-import { Focus, Activity } from 'lucide-react'
 import { engine } from '../../audio/dsp'
 import { streamInfo } from './movie'
 import { settingHelp } from '../settings/settingHelp'
-import { videoHeights } from '../../../../shared/sources'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { biliLevel, biliQualityNote } from '../../../../shared/bili'
+import { videoLimits } from '../../../../shared/sources'
+import { useEffect, useRef, useState, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { CaptionOverlay } from '../player/PlaybackTools'
 import { Icon, Segments } from '../../ui/Controls'
-import { Captions, Crop, LoaderCircle, Maximize, Minimize, PictureInPicture2, Scan, X } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
 import { active, duration, trackByline } from '../../../../shared/model'
-import { chord } from '../../../../shared/keys'
+import { chord, blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { media } from '../../audio/audio'
 import { Tracks } from '../tracks/Tracks'
 import { Btn, type Shared } from '../../App'
 
+export type VideoControls = {
+  toggleFit: () => void
+  toggleStats: () => void
+  picture: () => Promise<void>
+}
 type Props = Shared & {
+  controls?: Ref<VideoControls>
   time: number
   credits: ReactNode
   actions: ReactNode
@@ -25,6 +31,7 @@ type Props = Shared & {
 }
 
 export function Video({
+  controls,
   s,
   en,
   send,
@@ -45,7 +52,7 @@ export function Video({
   const [waiting, wait] = useState(false)
   const [fullscreen, wide] = useState(false)
   const [pip, mini] = useState(false)
-  const [resolution, size] = useState('')
+  const [dimensions, size] = useState<[number,number]>([0,0])
   const [error, report] = useState('')
   const [stats, showStats] = useState(false)
   const firstFrame = useRef<number | undefined>(undefined)
@@ -69,6 +76,10 @@ export function Video({
   }, [s.session])
   const t = active(s)
   const p = s.prefs
+  const [width,height] = dimensions
+  const delivery=t?.source==='BI'?s.biliDelivery:undefined
+  const note=delivery?biliQualityNote(delivery,p.mvQuality,width,height,en):''
+  const resolution=height ? (delivery ? width+' × '+height : height+'p') : ''
   const cn = (a: string, b: string) => (en ? b : a)
 
   function reveal() {
@@ -89,11 +100,11 @@ export function Video({
     const refresh = () => {
       wide(document.fullscreenElement === el)
       mini(document.pictureInPictureElement === media)
-      size(media.videoHeight ? media.videoHeight + 'p' : '')
+      size([media.videoWidth,media.videoHeight])
     }
     refresh()
     document.addEventListener('fullscreenchange', refresh)
-    const events = ['resize', 'enterpictureinpicture', 'leavepictureinpicture']
+    const events = ['resize', 'loadedmetadata', 'emptied', 'enterpictureinpicture', 'leavepictureinpicture']
     for (const event of events) media.addEventListener(event, refresh)
     return () => {
       for (const event of events) media.removeEventListener(event, refresh)
@@ -138,6 +149,23 @@ export function Video({
       report(cn('暂时无法切换全屏', 'Fullscreen unavailable'))
     }
   }
+  function toggleFit() {
+    wake()
+    fit(value => !value)
+  }
+  useEffect(() => {
+    if (stats) box.current?.querySelector<HTMLButtonElement>('.video-stats button')?.focus({ preventScroll: true })
+  }, [stats])
+  function closeStats() {
+    showStats(false)
+    box.current?.querySelector<HTMLButtonElement>('.video-stats-trigger')?.focus({ preventScroll: true })
+  }
+  function toggleStats() {
+    reveal()
+    if (stats) closeStats()
+    else showStats(true)
+  }
+  useImperativeHandle(controls, () => ({ toggleFit, toggleStats, picture }))
   async function picture() {
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture()
@@ -149,11 +177,10 @@ export function Video({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.defaultPrevented ||
-        e.isComposing ||
+        blockedShortcut(e) ||
+        editingShortcut(e) ||
         e.repeat ||
-        box.current?.closest('[inert]') ||
-        (e.target as Element).closest('input:not([type=range]),select,textarea,.popup-menu')
+        box.current?.closest('[inert]')
       )
         return
       if (p.shortcutsOn && p.keyFull && chord(e) === p.keyFull) {
@@ -203,7 +230,7 @@ export function Video({
               <strong data-tip={t.title}>{t.title}</strong>
               <div>
                 {by && <span>{credits}</span>}
-                {resolution && <small>{resolution}</small>}
+                {resolution && <small data-tip={note || undefined}>{[resolution,note].filter(Boolean).join(' · ')}</small>}
               </div>
             </div>
           </>
@@ -212,27 +239,26 @@ export function Video({
         <div className="movie-actions">{actions}</div>
         <Btn
           title={cn('视频专注模式', 'Focus on video')}
-          cls={p.videoFocus ? 'on' : ''}
+          pressed={p.videoFocus}
+            cls={p.videoFocus ? 'on' : ''}
           click={() => set({ videoFocus: !p.videoFocus })}
         >
-          <Focus />
+          <Icon name="videoFocus" />
         </Btn>
         <Btn
           title={cn('播放统计与循环', 'Playback statistics and repeat')}
-          cls={stats ? 'on' : ''}
-          click={() => {
-            reveal()
-            showStats(!stats)
-          }}
+          pressed={stats}
+          cls={stats ? 'video-stats-trigger on' : 'video-stats-trigger'}
+          click={toggleStats}
         >
-          <Activity />
+          <Icon name="videoStats" />
         </Btn>
         <Btn
           title={cn('关闭视频', 'Close video')}
           cls="video-close"
           click={() => send({ type: 'closeVideo' })}
         >
-          <X />
+          <Icon name="close" />
         </Btn>
       </div>
       <Reveal mode="overlay" className="video-notice">
@@ -251,7 +277,7 @@ export function Video({
         {stats && (
           <VideoStats
             {...{ s, en, set }}
-            close={() => showStats(false)}
+            close={closeStats}
             first={firstFrame}
             stalls={stalled}
           />
@@ -272,9 +298,9 @@ export function Video({
               >
                 <Segments
                   label="MV quality"
-                  items={videoHeights.map((v) => (v === 1440 ? '2K' : v + 'p'))}
-                  value={videoHeights.indexOf(p.mvQuality)}
-                  change={(index) => set({ mvQuality: videoHeights[index] })}
+                  items={videoLimits.map((v) => (v === 2160 ? '4K' : v === 1440 ? '2K' : v + 'p'))}
+                  value={videoLimits.indexOf(p.mvQuality)}
+                  change={(index) => set({ mvQuality: videoLimits[index] })}
                 />
               </div>
             )}
@@ -283,16 +309,16 @@ export function Video({
               cls={s.tools?.captionLabels.length ? 'on' : ''}
               click={() => send({ type: 'subtitle', id: t.id })}
             >
-              <Captions />
+              <Icon name="loadCaption" />
             </Btn>
             <Btn title={cn('播放工具', 'Playback tools')} click={() => open('playbackTools')}>
               <Icon name="playbackTools" />
             </Btn>
             <Btn
               title={crop ? cn('完整显示', 'Fit video') : cn('裁剪填满', 'Fill frame')}
-              click={() => fit(!crop)}
+              click={toggleFit}
             >
-              {crop ? <Scan /> : <Crop />}
+              {crop ? <Icon name="fitFrame" /> : <Icon name="videoFit" />}
             </Btn>
             {document.pictureInPictureEnabled && (
               <Btn
@@ -301,14 +327,14 @@ export function Video({
                 }
                 click={() => void picture()}
               >
-                {pip ? <Icon name="exitPip" /> : <PictureInPicture2 />}
+                {pip ? <Icon name="exitPip" /> : <Icon name="enterPip" />}
               </Btn>
             )}
             <Btn
               title={fullscreen ? cn('退出全屏', 'Exit fullscreen') : cn('全屏', 'Fullscreen')}
               click={() => void toggleFullscreen()}
             >
-              {fullscreen ? <Minimize /> : <Maximize />}
+              {fullscreen ? <Icon name="videoShrink" /> : <Icon name="videoExpand" />}
             </Btn>
           </div>
         </div>
@@ -364,6 +390,9 @@ function VideoStats({
   const hls = streamInfo(media)
   const level = hls?.levels[hls.currentLevel]
   const track = active(s)
+  const delivery=track?.source==='BI'?s.biliDelivery:undefined
+  const qualityNote=delivery?biliQualityNote(delivery,s.prefs.mvQuality,media.videoWidth,media.videoHeight,en):''
+  const modes = ['stop', 'repeat', 'next']
   let ahead = 0
   for (let i = 0; i < media.buffered.length; i++) {
     if (media.buffered.start(i) <= media.currentTime && media.currentTime < media.buffered.end(i))
@@ -404,7 +433,7 @@ function VideoStats({
       cn('来源', 'Source'),
       track?.source && /^[A-Z]{2}$/.test(track.source) ? sourceName(track.source) : cn('本地', 'Local')
     ],
-    [cn('播放管线', 'Pipeline'), hls ? 'HLS · MediaSource' : 'HTMLVideoElement'],
+    [cn('播放管线', 'Pipeline'), delivery?.transport === 'DASH' ? 'DASH · MediaSource' : hls ? 'HLS · MediaSource' : 'HTMLVideoElement'],
     [
       cn('输出偏好', 'Output preference'),
       s.prefs.output === 'browser'
@@ -416,6 +445,13 @@ function VideoStats({
     [cn('当前阶段', 'Stage'), stage],
     [cn('引擎重试', 'Engine retries'), String(engine.attempt)],
     [cn('画质上限', 'Resolution limit'), active(s)?.source ? s.prefs.mvQuality + 'p' : '—'],
+    ...(delivery ? [
+      [cn('请求档位','Requested tier'),biliLevel(delivery.requested)],
+      [cn('返回档位','Returned tier'),delivery.returned?biliLevel(delivery.returned):'—'],
+      [delivery.transport === 'DASH' ? cn('DASH 可选档位','DASH tiers') : cn('MP4 可选档位','MP4 tiers'),[...new Set(delivery.available.map(biliLevel))].join(' / ') || '—'],
+      [cn('片源尺寸','Source size'),delivery.sourceSize?.join(' × ') || '—'],
+      ...(qualityNote?[[cn('画质说明','Quality note'),qualityNote]]:[])
+    ]:[]),
     [cn('时长', 'Duration'), duration(media.duration)],
     [
       cn('视频编码', 'Video codec'),
@@ -447,6 +483,7 @@ function VideoStats({
       className="video-stats"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
+          e.preventDefault()
           e.stopPropagation()
           close()
         }
@@ -456,7 +493,7 @@ function VideoStats({
         <strong>{cn('播放统计', 'Playback statistics')}</strong>
         <span className="grow" />
         <Btn title={cn('关闭统计', 'Close statistics')} click={close}>
-          <X />
+          <Icon name="close" />
         </Btn>
       </div>
       <dl>
@@ -467,21 +504,13 @@ function VideoStats({
           </div>
         ))}
       </dl>
-      <div className="row">
-        {[
-          ['stop', cn('停止', 'Stop')],
-          ['repeat', cn('单条循环', 'Repeat')],
-          ['next', cn('连续观看', 'Next')]
-        ].map(([videoMode, label]) => (
-          <button
-            key={videoMode}
-            aria-pressed={s.prefs.videoMode === videoMode}
-            onClick={() => set({ videoMode })}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label={cn('视频播放模式', 'Video playback mode')}
+        items={[cn('停止', 'Stop'), cn('单条循环', 'Repeat'), cn('连续观看', 'Next')]}
+        keys={modes}
+        value={modes.indexOf(s.prefs.videoMode)}
+        change={(i) => set({ videoMode: modes[i] })}
+      />
     </section>
   )
 }

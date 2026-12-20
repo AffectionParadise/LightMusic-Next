@@ -29,11 +29,12 @@ export interface PlaylistInfo {
 
 // Only identifiers are passed to provider adapters. Never request a pasted URL.
 export function validPlaylistId(source: string, id: string) {
+  if (source === 'BI') return /^(?:ml|(?:series|season)[1-9]\d{0,22}_)?[1-9]\d{0,23}$/.test(id)
   if (source === 'FS') return /^[1-9]\d{0,21}_[a-zA-Z0-9]{1,90}$/.test(id)
   if (source === 'QI') return /^[\w-]{1,100}$/.test(id)
   if (source === 'KG') return /^[a-zA-Z0-9_-]{1,80}$/.test(id)
   if (source === 'QQ' && !Number.isSafeInteger(Number(id))) return false
-  return ['NC', 'QQ', 'KW', 'BI', 'QS', 'MG', 'ME'].includes(source) && /^[1-9]\d{0,23}$/.test(id)
+  return ['NC', 'QQ', 'KW', 'QS', 'MG', 'ME'].includes(source) && /^[1-9]\d{0,23}$/.test(id)
 }
 export function playlistLink(source: string, id: string): string | undefined {
   if (!validPlaylistId(source, id)) return
@@ -51,6 +52,8 @@ export function playlistLink(source: string, id: string): string | undefined {
     case 'KW':
       return 'https://www.kuwo.cn/playlist_detail/' + id
     case 'BI':
+      if (id.startsWith('ml')) return 'https://www.bilibili.com/list/' + id
+      if (id.includes('_')) return undefined
       return 'https://www.bilibili.com/audio/am' + id
     case 'FS':
       return 'https://5sing.kugou.com/' + id.replace('_', '/dj/') + '.html'
@@ -60,6 +63,8 @@ export function playlistLink(source: string, id: string): string | undefined {
 }
 export function playlistInput(text: string, source: string) {
   const raw = text.trim()
+  if (/^am[1-9]\d{0,23}$/.test(raw)) return { source: 'BI', id: raw.slice(2) }
+  if (/^ml[1-9]\d{0,23}$/.test(raw)) return { source: 'BI', id: raw }
   if (validPlaylistId(source, raw)) return { source, id: raw }
   const url = URL.parse(raw)
   if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return
@@ -92,7 +97,10 @@ export function playlistInput(text: string, source: string) {
     id = path.match(/^\/playlist_detail\/(\d+)$/)?.[1]
   } else if (host === 'bilibili.com') {
     site = 'BI'
-    id = path.match(/^\/audio\/am(\d+)$/)?.[1]
+    id = path.match(/^\/audio\/am(\d+)$/)?.[1] || path.match(/^\/list\/(ml\d+)$/)?.[1]
+  } else if (host === 'space.bilibili.com' && /^\/\d+\/favlist$/.test(path)) {
+    site = 'BI'
+    id = 'ml' + (url.searchParams.get('fid') || '')
   } else if (host === 'missevan.com') {
     site = 'ME'
     id = path.match(/^\/(?:album|albumintro)\/(\d+)$/)?.[1]

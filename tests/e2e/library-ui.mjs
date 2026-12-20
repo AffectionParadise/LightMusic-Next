@@ -105,6 +105,15 @@ try {
   }
   await w.locator('[data-track="已移走的歌曲"] .missing-mark').waitFor()
   assert.equal((await read()).tracks.remote.missing, undefined)
+  const actions = w.getByRole('button', { name: '歌单操作' })
+  const runAction = async (name) => {
+    await actions.click()
+    await w.getByRole('menu', { name: '歌单操作' }).getByRole('menuitem', { name, exact: true }).click()
+  }
+  await runAction('选中失效文件')
+  await w.locator('[data-track="已移走的歌曲"] .number [data-icon="apply"]').waitFor()
+  assert.equal(await w.locator('.track.item .number [data-icon="apply"]').count(), 1)
+  await click('取消选择')
   const exportFile = join(dir, 'playlists.json')
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath })
@@ -146,8 +155,7 @@ try {
   assert.equal(list.ids.length, 3)
   assert(s.tracks[list.ids[0]].bytes > 100000)
   assert(!s.tracks[list.ids[0]].path)
-  const sort = w.getByLabel('歌曲排序'),
-    actions = w.getByLabel('歌单操作')
+  const sort = w.getByLabel('歌曲排序')
   assert.equal(await sort.locator('option').count(), 11)
   const hint = w.locator('.control-hint')
   const sortHelp = await sort.getAttribute('data-tip')
@@ -186,11 +194,11 @@ try {
   await orderButton('改为升序').click()
   const rows = w.locator('.track.item')
   await w.waitForFunction(() => document.querySelector('.track.item')?.dataset.track === '第2首')
-  await actions.selectOption('sort')
+  await runAction('保存当前排序')
   await w.waitForFunction(() => document.querySelector('[aria-label=歌曲排序]').value === '')
   const sorted = (await read()).lists.at(-1).ids
   assert.deepEqual(sorted, [list.ids[1], list.ids[2], list.ids[0]])
-  await actions.selectOption('reverse')
+  await runAction('倒序')
   await answerPrompt(w, 'playlist')
   await w.waitForFunction(() => document.querySelector('.track.item')?.dataset.track === '第10首')
   // Text is selectable. Drag from the leading edge, outside the title and artist.
@@ -202,9 +210,18 @@ try {
   await rows.first().click({ button: 'right' })
   const selectAll = w.getByRole('menuitem', { name: '全选当前列表' })
   await selectAll.locator('[data-icon="selectAll"]').waitFor()
+  for (const [name, icon] of [
+    ['下一首播放', 'playNext'],
+    ['加到点播末尾', 'requestEnd'],
+    ['追加到队尾', 'append']
+  ]) {
+    await w.getByRole('menuitem', { name, exact: true }).locator('[data-icon="' + icon + '"]').waitFor()
+  }
+  await w.getByRole('menuitem', { name: '从列表移除' }).locator('[data-icon="listRemove"]').waitFor()
   await selectAll.click()
   await orderButton('反选当前列表').locator('[data-icon="invertSelection"]').waitFor()
   await orderButton('追加到队尾').locator('[data-icon="append"]').waitFor()
+  await orderButton('移除').locator('[data-icon="listRemove"]').waitFor()
   await send({ type: 'settings', patch: { queuePlacement: 'insert' } })
   await orderButton('下一首播放').locator('[data-icon="playNext"]').waitFor()
   await orderButton('反选当前列表').click()
@@ -214,16 +231,17 @@ try {
   const editTags = w.getByRole('menuitem', { name: '编辑文件标签' })
   await editTags.locator('[data-icon="editTags"]').waitFor()
   await editTags.click()
-  const originalTitle = await w.locator('.tag-editor input[aria-label=title]').inputValue()
-  await w.locator('.tag-editor input[aria-label=title]').fill('预览')
+  const tagField = (name) => w.locator('.tag-editor').getByRole('textbox', { name, exact: true })
+  const originalTitle = await tagField('标题').inputValue()
+  await tagField('标题').fill('预览')
   const restoreField = w.locator('.tag-field button:has([data-icon="fieldRestore"])').first()
   await clickGlyph(w, restoreField)
   await restoreField.waitFor({ state: 'hidden' })
-  assert.equal(await w.locator('.tag-editor input[aria-label=title]').inputValue(), originalTitle)
-  await w.locator('.tag-editor input[aria-label=title]').fill('倾听')
-  await w.locator('.tag-editor input[aria-label=rating]').fill('300')
+  assert.equal(await tagField('标题').inputValue(), originalTitle)
+  await tagField('标题').fill('倾听')
+  await tagField('评分').fill('300')
   assert(await w.getByRole('button', { name: '保存标签' }).isDisabled())
-  await w.locator('.tag-editor input[aria-label=rating]').fill('220')
+  await tagField('评分').fill('220')
   const setCover = async () => {
     await w.locator('.tag-editor input[type=file]').setInputFiles(resolve('resources/theme/images/default.png'))
     await w.locator('.tag-cover img').waitFor()
@@ -240,9 +258,9 @@ try {
       path: resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/screenshots', 'metadata.png')
     })
   await w.getByRole('tab', { name: '详细信息' }).click()
-  await w.getByLabel('lyricist', { exact: true }).fill('早安')
+  await tagField('作词').fill('早安')
   await w.getByRole('tab', { name: '歌词与注释' }).click()
-  await w.getByLabel('lyrics', { exact: true }).fill('[00:02.00]山与海')
+  await tagField('歌词').fill('[00:02.00]山与海')
   await w.getByRole('tab', { name: '文件信息' }).click()
   await w.getByText('第3首.wav', { exact: true }).waitFor()
   await click('保存标签')
@@ -258,7 +276,7 @@ try {
   await send({ type: 'tags', ids: [id], patch: { rating: '999' } })
   assert.equal(readdirSync(dir).filter((n) => n.endsWith('.bak')).length, 1)
   await w.keyboard.press('Escape')
-  await actions.selectOption('clear')
+  await runAction('清空歌单')
   await answerPrompt(w, 'playlist')
   await w.waitForFunction(async () => !(await window.light.initial()).lists.at(-1).ids.length)
   assert(readFileSync(paths[2]).length > 100000)

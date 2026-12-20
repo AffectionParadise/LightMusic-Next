@@ -1,3 +1,4 @@
+import { openModal, closeModal } from '../../ui/modalMotion'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Hints } from '../../ui/Tooltip'
 import {
@@ -9,6 +10,7 @@ import {
   type CSSProperties,
   type ReactNode
 } from 'react'
+import { flushSync } from 'react-dom'
 import {
   AppWindow,
   Check,
@@ -16,9 +18,9 @@ import {
   PanelBottom,
   PanelBottomOpen,
   RectangleHorizontal,
-  RectangleVertical,
-  X
+  RectangleVertical
 } from 'lucide-react'
+import { useReadingLine } from '../lyrics/useReadingLine'
 import { currentLine, lineEnd } from '../../../../core/lyrics'
 import { defaults } from '../../../../shared/model'
 import type {
@@ -32,7 +34,8 @@ import { fontFamily, lyricFamily } from '../../../../shared/fonts'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import { sample } from '../../lib/artwork'
 import { useMotion } from '../../lib/useMotion'
-import { Icon } from '../../ui/Controls'
+import { useInputModality } from '../../lib/Interactions'
+import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Progress } from '../../ui/Progress'
 import { DeskLine } from '../lyrics/DeskLine'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
@@ -52,6 +55,7 @@ function subscribe(update: () => void) {
   }
 }
 export function MusicIsland() {
+  useInputModality()
   const [s, update] = useState<IslandState>()
   const [layout, resize] = useState<IslandLayout>()
   useEffect(
@@ -69,7 +73,7 @@ export function MusicIsland() {
       ),
     []
   )
-  return s && layout ? <Surface s={s} layout={layout} /> : null
+  return s && layout ? <Surface s={s} layout={layout} resize={resize} /> : null
 }
 
 function useTint(cover?: string) {
@@ -95,11 +99,28 @@ function useTint(cover?: string) {
   return colors
 }
 
-function Surface({ s, layout }: View) {
+function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) => void }) {
   const { track, prefs: p, playing, session } = s
   const en = p.language === 'en'
   const cn = (zh: string, english: string) => (en ? english : zh)
-  const act = (action: IslandAction) => bridge.act(action, session)
+  // Windows can deliver the new bounds one paint before the layout IPC.
+  // Apply only the requested mode on that resize, never on the old bounds.
+  // The main process still supplies the final layout (including dock state).
+  const requested = useRef<'focus' | 'portrait' | null>(null)
+  useLayoutEffect(() => {
+    requested.current = null
+    if (compact) return
+    const onResize = () => {
+      const key = requested.current
+      if (key) flushSync(() => resize({ ...layout, [key]: !layout[key] }))
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [layout, resize])
+  const act = (action: IslandAction) => {
+    if (action === 'focus' || action === 'portrait') requested.current = action
+    bridge.act(action, session)
+  }
   const { portrait, expanded, canDock, docked, multi } = layout
   const focus = !compact && layout.focus
   const mode = compact ? 'strip' : focus ? 'focus' : portrait ? 'portrait' : 'wide'
@@ -111,7 +132,7 @@ function Surface({ s, layout }: View) {
   const { media } = s
   const source = media?.player?.name || (media ? 'Windows' : 'LightMusic')
   const selectSource = (id: number) => {
-    picker.current?.close()
+    closeModal(picker.current)
     bridge.act('source', session, id)
   }
   const pickLabel = cn('选择播放器', 'Choose player')
@@ -162,7 +183,7 @@ function Surface({ s, layout }: View) {
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || picker.current?.open) return
-      if (focus) bridge.act('focus', session)
+      if (focus) act('focus')
       else bridge.act(expanded ? 'collapse' : 'close', session)
     }
     window.addEventListener('keydown', escape)
@@ -207,16 +228,16 @@ function Surface({ s, layout }: View) {
       {button(
         'previous',
         cn('上一首', 'Previous'),
-        <Icon name="previous" />,
+        <Icon name="previousSolid" />,
         !track || media?.previous === false
       )}
       {button(
         'toggle',
         playing ? cn('暂停', 'Pause') : cn('播放', 'Play'),
-        <Icon name={playing ? 'pauseSolid' : 'playSolid'} />,
+        <PlaybackToggleIcon playing={playing} />,
         !s.available
       )}
-      {button('next', cn('下一首', 'Next'), <Icon name="next" />, !track || media?.next === false)}
+      {button('next', cn('下一首', 'Next'), <Icon name="nextSolid" />, !track || media?.next === false)}
     </div>
   )
   const level = Math.round(s.volume * 100) + '%'
@@ -224,7 +245,7 @@ function Surface({ s, layout }: View) {
   return (
     <main
       ref={root}
-      className={'music-island' + (still ? ' reduce' : '')}
+      className={'music-island' + (still ? ' reduce' : '') + (motion.overlays ? ' still-overlays' : '')}
       data-mode={mode}
       aria-label={cn('音乐岛', 'Music Island')}
       style={
@@ -289,7 +310,7 @@ function Surface({ s, layout }: View) {
                 data-tip={pickLabel + ' · ' + source}
                 aria-haspopup="dialog"
                 aria-label={pickLabel + ' · ' + source}
-                onClick={() => picker.current?.showModal()}
+                onClick={() => openModal(picker.current)}
               >
                 <Icon name="playerPicker" />
                 <span>{source}</span>
@@ -331,22 +352,23 @@ function Surface({ s, layout }: View) {
               focus ? <Icon name="leaveIslandFocus" /> : <Icon name="focusIsland" />
             )}
             {!focus && button('collapse', cn('收起音乐卡片', 'Collapse music card'), <ChevronDown />)}
-            {!focus && button('close', cn('关闭音乐岛', 'Close Music Island'), <X />)}
+            {!focus && button('close', cn('关闭音乐岛', 'Close Music Island'), <Icon name="close" />)}
           </div>
           {layout.windows && (
             <dialog
               ref={picker}
               className="island-picker"
+              onCancel={(e) => { e.preventDefault(); closeModal(e.currentTarget) }}
               aria-label={pickLabel}
               onClick={(e) => {
-                if (e.target === picker.current) picker.current.close()
+                if (e.target === picker.current) closeModal(picker.current)
               }}
             >
               <div>
                 <header>
                   {pickLabel}
-                  <button aria-label={cn('关闭', 'Close')} onClick={() => picker.current?.close()}>
-                    <X />
+                  <button aria-label={cn('关闭', 'Close')} onClick={() => closeModal(picker.current)}>
+                    <Icon name="close" />
                   </button>
                 </header>
                 {[
@@ -417,7 +439,7 @@ function Surface({ s, layout }: View) {
                 aria-label={cn('歌词匹配设置', 'Lyric matching')}
                 data-tip={cn('歌词匹配设置', 'Lyric matching')}
                 aria-haspopup="dialog"
-                onClick={() => picker.current?.showModal()}
+                onClick={() => openModal(picker.current)}
               >
                 <Icon name="lyricMatch" />
               </button>
@@ -447,7 +469,8 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
   const time = sample?.time ?? s.time,
     total = sample?.duration || s.duration
   const at = (drag?.session === session ? drag.time : time) + p.offset
-  const index = currentLine(lines, at)
+  const reader = useReadingLine(lines, session, en)
+  const index = reader.reading ? reader.index : currentLine(lines, at)
   const line = !s.error && lines[index]?.text.trim() ? lines[index] : undefined
   const end = line ? lineEnd(lines, index, total, p.offset) : 0
   const subtitle = line && ((p.translation && line.sub) || (p.romaji && line.roman))
@@ -484,13 +507,16 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
               : '暂无同步歌词')
   const title = track?.title || (media ? media.player?.name || 'Windows' : 'LightMusic')
   const center = layout.portrait || layout.focus
+  // Preserve the focused reader during manual navigation. Only timed lines
+  // need a fresh element for their entrance animation.
   const live = (
     <div
       className="island-current"
-      key={session + '-' + index}
-      data-timed={!!line}
+      key={session + '-' + (reader.reading ? 'reader' : index)}
+      data-timed={!!line && !reader.reading}
       data-highlight={p.wordByWord}
       data-tip={compact ? undefined : line?.text || title}
+      {...reader.props}
     >
       <DeskLine
         line={line}
@@ -530,7 +556,14 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
     )
   function neighbor(i: number) {
     const row = lines[i]
-    if (!row?.text || row.time < 0 || !total) return <span />
+    if (!row?.text) return <span />
+    if (reader.reading)
+      return (
+        <button className="island-neighbor" dir="auto" data-tip={row.text} onClick={() => reader.choose(i)}>
+          {row.text}
+        </button>
+      )
+    if (row.time < 0 || !total) return <span />
     const time = Math.min(total, Math.max(0, row.time - p.offset))
     return (
       <button

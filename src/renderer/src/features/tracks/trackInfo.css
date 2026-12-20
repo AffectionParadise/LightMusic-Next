@@ -108,7 +108,7 @@
   margin-left: auto;
   color: var(--accent);
 }
-.track-info button:enabled:hover {
+:where(html:not([data-list-keys])) .track-info button:enabled:hover {
   background: var(--hover);
 }
 .track-info svg {

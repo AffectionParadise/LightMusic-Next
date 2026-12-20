@@ -1,7 +1,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -9,12 +8,26 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Controls'
+import { bindMenuHighlight } from './menuHighlight'
 
 type Point = { x: number; y: number }
 type Anchor = HTMLElement | Point
+// Choose an edge once per message. Opening or dismissing an unrelated
+// dialog must not move an active toast across the entire window.
+export function useToastAnchor(message: unknown) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node || message == null) return
+    node.toggleAttribute('data-above-dialog', !!document.querySelector('.popup-layer:not([inert]) > .backdrop'))
+  }, [message])
+  return ref
+}
+
 const clamp = (value: number, max: number) => Math.max(8, Math.min(max - 8, value))
 
-function place(el: HTMLElement, anchor: Anchor, nested = false) {
+type MenuAlign = 'start' | 'center' | 'end'
+function place(el: HTMLElement, anchor: Anchor, nested = false, align: MenuAlign = 'center') {
   const w = el.offsetWidth,
     h = el.offsetHeight
   const rect = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null
@@ -34,7 +47,8 @@ function place(el: HTMLElement, anchor: Anchor, nested = false) {
   const { x, y } =
     anchor instanceof HTMLElement ? { x: rect!.left + rect!.width / 2, y: rect!.bottom + 6 } : anchor
   const top = y + h + 8 > innerHeight && (rect?.top ?? y) > innerHeight - y
-  el.style.left = clamp(rect ? x - w / 2 : x, innerWidth - w) + 'px'
+  const left = rect ? (align === 'start' ? rect.left : align === 'end' ? rect.right - w : x - w / 2) : x
+  el.style.left = clamp(left, innerWidth - w) + 'px'
   el.style.top = clamp(top ? (rect?.top ?? y) - h - 6 : y, innerHeight - h) + 'px'
   el.style.setProperty('--slide', top ? '6px' : '-6px')
 }
@@ -242,6 +256,7 @@ function fadeMenu(el: HTMLElement) {
   if (!el.isConnected || el.closest('.reduce,.still-overlays')) return
   const copy = el.cloneNode(true) as HTMLElement
   copy.classList.replace('popup-menu', 'menu-exit')
+  copy.querySelector('.menu-highlight')?.remove()
   copy.inert = true
   copy.removeAttribute('role')
   copy.setAttribute('aria-hidden', 'true')
@@ -259,9 +274,39 @@ function fadeMenu(el: HTMLElement) {
   anim.onfinish = anim.oncancel = () => copy.remove()
 }
 
-type Props = { anchor: Anchor; label: string; close: () => void; children: ReactNode; cls?: string }
-export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
+// Siblings share the same open branch and dwell timer. A closing timer
+// from the previous trigger must never dismiss a newly opened child.
+const Branch = createContext<{
+  child: HTMLButtonElement | null
+  choose: (trigger: HTMLButtonElement | null, delay?: number) => void
+} | null>(null)
+
+type Props = {
+  anchor: Anchor
+  label: string
+  close: () => void
+  children: ReactNode
+  cls?: string
+  align?: MenuAlign
+}
+export function PopupMenu({ anchor, label, close, children, cls = '', align }: Props) {
   const ref = useRef<HTMLDivElement>(null)
+  const [child, setChild] = useState<HTMLButtonElement | null>(null)
+  const pending = useRef<{ item: HTMLButtonElement | null; timer: number } | null>(null)
+  function cancel() {
+    if (pending.current) clearTimeout(pending.current.timer)
+    pending.current = null
+  }
+  function choose(item: HTMLButtonElement | null, delay = 0) {
+    if (delay && pending.current?.item === item) return
+    cancel()
+    if (!delay) return setChild(item)
+    const timer = window.setTimeout(() => {
+      pending.current = null
+      setChild(item?.isConnected ? item : null)
+    }, delay)
+    pending.current = { item, timer }
+  }
   const dismiss = useRef(close)
   dismiss.current = close
   useLayoutEffect(() => {
@@ -271,15 +316,19 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
       Array.from(el.querySelectorAll<HTMLButtonElement>('button:enabled')).filter((x) => x.offsetHeight)
     const trigger = anchor instanceof HTMLElement ? anchor : (document.activeElement as HTMLElement)
     const nested = el.classList.contains('child-menu')
-    const position = () => place(el, anchor, nested)
+    const position = () => place(el, anchor, nested, align)
     const unwatch = watchSize(el, position)
     position()
-    const focus = (item?: HTMLElement) => {
-      item?.focus({ preventScroll: true })
-      item?.scrollIntoView({ block: 'nearest' })
+    const highlight = bindMenuHighlight(el)
+    const focus = (item?: HTMLButtonElement, initial = false) => {
+      if (!item) return
+      const top = el.scrollTop
+      item.focus({ preventScroll: true })
+      item.scrollIntoView({ block: 'nearest' })
+      if (!initial || item.matches(':focus-visible')) highlight.keyboard(item, top !== el.scrollTop)
     }
     const all = items()
-    focus(all.find((x) => x.getAttribute('aria-checked') === 'true') ?? all[0])
+    focus(all.find((x) => x.getAttribute('aria-checked') === 'true') ?? all[0], true)
     const exit = () => dismiss.current()
     function outside(e: Event) {
       const node = e.target as Node
@@ -287,7 +336,9 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
       if (!el.contains(node) && (!(anchor instanceof HTMLElement) || !anchor.contains(node))) exit()
     }
     function navigate(e: KeyboardEvent) {
-      if (e.isComposing || (!nested && document.querySelector('.popup-menu.child-menu'))) return
+      if (e.isComposing) return
+      const owner = e.target instanceof Element && e.target.closest('.popup-menu')
+      if (owner ? owner !== el : Array.from(document.querySelectorAll('.popup-menu')).at(-1) !== el) return
       if (e.key === 'Escape' || e.key === 'Tab' || (nested && e.key === 'ArrowLeft')) {
         e.preventDefault()
         e.stopPropagation()
@@ -297,6 +348,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault()
         e.stopPropagation()
+        cancel()
         if (e.key === 'ArrowRight')
           el.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]:focus')?.click()
         return
@@ -304,6 +356,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp'].includes(e.key)) return
       e.preventDefault()
       e.stopPropagation()
+      choose(null)
       const list = items(),
         n = list.length
       const i = list.indexOf(document.activeElement as HTMLButtonElement)
@@ -312,28 +365,24 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
         focus(list[Math.max(0, Math.min(n - 1, i + (e.key === 'PageUp' ? -step : step)))])
         return
       }
-      focus(
-        list[
-          e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n
-        ]
-      )
+      if (!n) return
+      const next = e.key === 'ArrowUp' ? (i <= 0 ? n - 1 : i - 1) : (i + 1) % n
+      focus(list[e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : next])
     }
-    function scroll(e: WheelEvent) {
-      if (e.ctrlKey || e.deltaX || !e.deltaY || el.scrollHeight <= el.clientHeight) return
-      e.preventDefault()
-      el.scrollTop += e.deltaMode || Math.abs(e.deltaY) >= 40 ? Math.sign(e.deltaY) * 64 : e.deltaY
-      const hit = document.elementFromPoint(e.clientX, e.clientY)
-      if (hit && el.contains(hit)) highlight(hit)
+    function collapse() {
+      if (!pending.current?.item?.matches(':hover')) choose(null)
     }
-    el.addEventListener('wheel', scroll, { passive: false })
+    el.addEventListener('scroll', collapse)
     window.addEventListener('resize', position)
     window.addEventListener('blur', exit)
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('wheel', outside, true)
     document.addEventListener('keydown', navigate, true)
     return () => {
+      cancel()
+      highlight.dispose()
       fadeMenu(el)
-      el.removeEventListener('wheel', scroll)
+      el.removeEventListener('scroll', collapse)
       unwatch()
       window.removeEventListener('resize', position)
       window.removeEventListener('blur', exit)
@@ -343,42 +392,13 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
       if (el.contains(document.activeElement) && trigger?.isConnected)
         trigger.focus({ preventScroll: true })
     }
-  }, [anchor])
-  function clearHighlight() {
-    const mark = ref.current?.firstElementChild as HTMLElement | null
-    if (mark) mark.style.opacity = '0'
-  }
-  function highlight(node: EventTarget) {
-    const b = (node as HTMLElement).closest('button')
-    const el = ref.current
-    if (!el || !el.contains(node as Node)) return
-    if (!b || b.disabled) return clearHighlight()
-    const mark = el.firstElementChild as HTMLElement
-    const far =
-      mark.style.opacity !== '1' ||
-      !mark.offsetHeight ||
-      Math.abs(b.offsetTop - mark.offsetTop) > 3 * b.offsetHeight ||
-      Array.from(el.querySelectorAll('hr')).some(
-        (hr) => (hr.offsetTop - b.offsetTop) * (hr.offsetTop - mark.offsetTop) < 0
-      )
-    mark.style.transitionDuration = far ? '0s' : ''
-    mark.style.top = b.offsetTop + 'px'
-    mark.style.height = b.offsetHeight + 'px'
-    mark.style.opacity = '1'
-  }
+  }, [anchor, align])
   return createPortal(
     <div
       ref={ref}
       role="menu"
       aria-label={label}
       className={'context popup-menu ' + cls}
-      onPointerMove={(e) => highlight(e.target)}
-      onFocus={(e) => {
-        // Opening a menu also moves focus for keyboard navigation. A mouse
-        // click must not leave the first enabled command looking selected.
-        if (e.target.matches(':focus-visible')) highlight(e.target)
-      }}
-      onPointerLeave={clearHighlight}
       onWheel={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation()
@@ -386,7 +406,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
       }}
     >
       <i className="menu-highlight" aria-hidden="true" />
-      {children}
+      <Branch.Provider value={{ child, choose }}>{children}</Branch.Provider>
     </div>,
     document.fullscreenElement || document.querySelector('main')!
   )
@@ -404,43 +424,18 @@ export function Submenu({
   children: ReactNode
 }) {
   const trigger = useRef<HTMLButtonElement>(null)
-  const [visible, show] = useState(false)
-  const timer = useRef(0)
-  function schedule(open: boolean, delay: number) {
-    clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => {
-      timer.current = 0
-      show(open)
-    }, delay)
-  }
-  function close() {
-    clearTimeout(timer.current)
-    timer.current = 0
-    show(false)
-  }
-  useEffect(() => {
-    const parent = trigger.current!.closest('.popup-menu')!
-    // A late scroll event may arrive after the pointer has already entered
-    // the trigger. Keep the dwell timer when the trigger is still under it.
-    function onScroll() {
-      if (timer.current && trigger.current?.matches(':hover') &&
-          trigger.current.getAttribute('aria-expanded') === 'false') return
-      close()
-    }
-    parent.addEventListener('scroll', onScroll)
-    return () => {
-      clearTimeout(timer.current)
-      parent.removeEventListener('scroll', onScroll)
-    }
-  }, [])
+  const { child, choose } = useContext(Branch)!
+  const visible = child !== null && child === trigger.current
   return (
     <div
       className="submenu-anchor"
       onPointerEnter={(e) => {
-        if (e.pointerType === 'mouse') schedule(true, 130)
+        // A keyboard scroll can also generate pointerenter under a stationary
+        // mouse. Only actual movement over the trigger starts the dwell timer.
+        if (visible && e.pointerType === 'mouse') choose(trigger.current)
       }}
       onPointerLeave={(e) => {
-        if (e.pointerType === 'mouse') schedule(false, 250)
+        if (e.pointerType === 'mouse') choose(null, 250)
       }}
     >
       <button
@@ -450,20 +445,16 @@ export function Submenu({
         aria-haspopup="menu"
         aria-expanded={visible}
         onPointerMove={(e) => {
-          if (!visible && !timer.current && e.pointerType === 'mouse') schedule(true, 130)
+          if (!visible && e.pointerType === 'mouse') choose(trigger.current, 130)
         }}
-        onClick={() => {
-          clearTimeout(timer.current)
-          timer.current = 0
-          show(true)
-        }}
+        onClick={() => choose(trigger.current)}
       >
         <Icon name={icon} />
         <span>{label}</span>
         <Icon name="submenuMore" />
       </button>
       {visible && trigger.current && (
-        <PopupMenu cls="child-menu" label={label} anchor={trigger.current} close={close}>
+        <PopupMenu cls="child-menu" label={label} anchor={trigger.current} close={() => choose(null)}>
           {children}
         </PopupMenu>
       )}
@@ -477,6 +468,8 @@ export function Choice({
   active,
   click,
   hint,
+  disabled,
+  danger,
   toggle = false
 }: {
   icon: IconName
@@ -484,12 +477,16 @@ export function Choice({
   active?: boolean
   click: () => void
   hint?: string
+  disabled?: boolean
+  danger?: boolean
   toggle?: boolean
 }) {
   return (
     <button
       role={toggle ? 'menuitemcheckbox' : active !== undefined ? 'menuitemradio' : 'menuitem'}
       aria-checked={active}
+      disabled={disabled}
+      className={danger ? 'recycle' : undefined}
       onClick={click}
       data-keep={toggle || undefined}
       data-tip={hint}
@@ -508,14 +505,18 @@ export function Choice({
 
 export function MenuButton({
   title,
+  hint,
   children,
   content,
   disabled,
   menuClass,
+  align,
   cls = ''
 }: {
   menuClass?: string
+  align?: MenuAlign
   title: string
+  hint?: string
   children: ReactNode
   content: ReactNode
   disabled?: boolean
@@ -530,7 +531,8 @@ export function MenuButton({
         aria-label={title}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
-        data-tip={title}
+        aria-description={hint}
+        data-tip={hint ?? title}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
@@ -543,7 +545,7 @@ export function MenuButton({
         {children}
       </button>
       {anchor && (
-        <PopupMenu cls={menuClass} label={title} anchor={anchor} close={() => show(null)}>
+        <PopupMenu cls={menuClass} label={title} anchor={anchor} align={align} close={() => show(null)}>
           {content}
         </PopupMenu>
       )}

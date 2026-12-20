@@ -40,7 +40,9 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
     const next = { ...draft.current, ...patch }
     draft.current = next
     show(next)
-    port.postMessage({ profile: next })
+    // Opacity only changes the browser's compositing of the preview iframe.
+    if ('opacity' in patch) port.postMessage({ opacity: next.opacity })
+    else port.postMessage({ profile: next })
   }
   useEffect(() => {
     const off = useFoliumParamStore.subscribe((state) => {
@@ -94,6 +96,12 @@ function Controls({ mode, profile, port, theme, isDaylight, section, language, k
           '--fg': theme.primaryColor,
           '--text-primary': theme.primaryColor,
           '--text-secondary': theme.secondaryColor,
+          '--st-card': isDaylight
+            ? '#fff'
+            : 'color-mix(in srgb, var(--text-primary) 7%, ' + theme.backgroundColor + ')',
+          '--st-t2': 'color-mix(in srgb, var(--text-primary) 74%, transparent)',
+          '--st-line': 'color-mix(in srgb, var(--text-primary) 10%, transparent)',
+          '--st-track': 'color-mix(in srgb, var(--text-primary) 19%, transparent)',
           colorScheme: isDaylight ? 'light' : 'dark'
         }}
       >

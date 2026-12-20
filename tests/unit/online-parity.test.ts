@@ -16,6 +16,10 @@ import { remoteTrack } from '../../src/services/media/remote'
 import { stream, lyrics, qualityLabel } from '../../src/services/online'
 import { NotAvailable, resolveMedia } from '../../src/services/media/mediaSources'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
+// This suite writes the literal ID3-Synthetic-Fixture-Only bytes. Model the
+// writer's invalid-media result instead of launching an unbuilt metadata.js.
+// Real worker round trips and module startup retries have separate coverage.
+vi.mock('../../src/main/worker', () => ({ metadataTask: vi.fn(async () => []) }))
 const signal = new AbortController().signal
 const audio = Buffer.from('ID3-Synthetic-Fixture-Only')
 const video = Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from('ftypisom0000isom')])
@@ -181,7 +185,8 @@ it('uses only matching public chart entries when the Bilibili menu is missing', 
   expect(result.songs).toHaveLength(1)
   expect(result.songs[0].remote).toMatchObject({ id: '440', catalogueMatch: true })
   expect(result.more).toBe(false)
-  expect(requests).toHaveLength(5)
+  expect(requests).toHaveLength(6)
+  expect(requests[1]).toBe('/audio/music-service-c/h5/menus/77')
   expect((await lyrics(result.songs[0], signal))?.lyric).toContain('词')
   await expect(stream(result.songs[0], null, signal, 128000, 'download')).rejects.toBeInstanceOf(
     NotAvailable
@@ -321,6 +326,7 @@ it.each(Object.entries(hosts))('publishes a complete synthetic download via %s',
     d.add(t.id)
     await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 4000, interval: 25 })
     const content = movie ? video : audio
+    if (!movie) expect(lib.s.jobs[0].tagWarning).toBe(true)
     expect(lib.s.jobs[0]).toMatchObject({ actualSource: site, bytes: content.length, state: '已完成' })
     expect(readFileSync(lib.published[t.id])).toEqual(content)
   } finally {

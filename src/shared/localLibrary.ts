@@ -1,6 +1,6 @@
 export const matchFields = ['fillTitle', 'fillArtist', 'fillAlbum', 'fillCover'] as const
 export type LocalMatch = Partial<Record<'title' | 'artist' | 'album' | 'cover', string>>
-export type FolderOptions = { watch: boolean; rules: string; ignored: string[] }
+export type FolderOptions = { scan?:Pick<ImportOptions,'recursive'|'minimum'|'audioOnly'>; watch: boolean; rules: string; ignored: string[] }
 export const emptyFolder = (): FolderOptions => ({ watch: false, rules: '', ignored: [] })
 export const ruleLimit = 8192
 export type ScanStats = {
@@ -28,8 +28,17 @@ export type LocalReport = {
   filled: number
   eligible: number
 }
+export type ImportOptions = {recursive:boolean; minimum:number; audioOnly:boolean; register:boolean; watch:boolean}
+export type ImportState = { state:'idle'|'picking'|'running'|'paused'|'done'|'cancelled'|'error'; scanned:number; added:number; skipped:number; failed:number; current?:string; issues?:string[] }
+export type MusicCareCommand =
+  | { type:'musicCare'; action:'compare'|'cancel'|'ignored' }
+  | { type:'musicCare'; action:'ignore'|'unignore'; items:string[] }
+  | { type:'musicCare'; action:'fill'|'restore'; items:string[]; fields:(keyof LocalMatch)[] }
 export type LocalCommand =
+  | {type:'musicImport'; action:'start'; options:ImportOptions}
+  | {type:'musicImport'; action:'pause'|'resume'|'cancel'|'status'|'dismiss'}
   | { type: 'librarySettings'; action: 'status' | 'fill' | 'stop' | 'restore' | 'retry' }
   | { type: 'catalogWatch'; id?: string; enabled: boolean }
+  | { type:'catalogDefaults'; id:string }
   | { type: 'catalogRules'; id: string; rules: string }
   | { type: 'catalogIgnore'; id: string; restore?: string }

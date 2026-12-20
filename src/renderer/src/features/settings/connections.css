@@ -31,7 +31,6 @@
 .cx-url,
 .cx-songs > div,
 .cx-find,
-.cx-choices,
 .cx-monitor > div {
   display: flex;
   align-items: center;
@@ -148,8 +147,7 @@
   font-weight: 530;
   font-size: 13px;
 }
-.cx .pill,
-.cx-choices button {
+.cx .pill {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -171,31 +169,11 @@
   font-size: 12.5px;
   overflow-wrap: anywhere;
 }
-.cx-choices {
-  background: var(--hover);
-  gap: 3px;
-  border-radius: 11px;
-  padding: 3px;
-}
-.cx-choices button {
-  border-radius: 8px;
-  color: var(--muted);
-  font-weight: 550;
-  min-height: 28px;
-  padding: 0 10px;
-}
-.cx-choices button:hover {
-  color: var(--fg);
-  background: var(--hover);
-}
-.cx-choices button[aria-pressed='true'] {
-  color: var(--on-accent);
-  background: var(--accent);
-  box-shadow: 0 2px 5px #0001;
-}
-.cx .cx-choices button:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 1px;
+.cx .cx-choices button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .cx input:not([type='checkbox'], [type='color'], [type='number']) {
   box-sizing: border-box;
@@ -231,6 +209,8 @@
 }
 .cx-songs > div {
   padding: 6px 4px;
+}
+.cx-songs > div + div {
   border-top: 1px solid var(--line);
 }
 .cx-songs > div > div {
@@ -283,9 +263,6 @@
   }
   .cx .cx-choices {
     width: 100%;
-  }
-  .cx-choices button {
-    flex: auto;
   }
   .cx form label input:not([type='checkbox']) {
     width: 100%;

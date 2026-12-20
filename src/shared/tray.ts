@@ -1,6 +1,8 @@
 import type { Track } from './model'
 
 export type TrayView = {
+  downloadActive?:number
+  downloadPaused?:number
   upcoming?: string
   track?: Pick<Track, 'id' | 'title' | 'artist' | 'cover'>
   volume: number
@@ -24,6 +26,8 @@ export type TrayView = {
 export const trayActions = [
   'ready',
   'dismiss',
+  'pauseDownloads',
+  'resumeDownloads',
   'main',
   'mute',
   'volume',

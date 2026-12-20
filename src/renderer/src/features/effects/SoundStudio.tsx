@@ -1,14 +1,15 @@
-import { useMotion } from '../../lib/useMotion'
+import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { Check as ActionCheck } from 'lucide-react'
 import { Acoustics } from './Acoustics'
 import { SoundScenes, StageStatus } from './SoundScenes'
 import './listening.css'
 import { useRef, useState, type RefObject } from 'react'
-import { RotateCcw, Save } from 'lucide-react'
 import { sound } from '../../../../shared/effects'
 import { ddcDefaults } from '../../../../shared/ddc'
 import type { Shared } from '../../App'
 import { Icon, type IconName } from '../../ui/Controls'
+import { moveTabFocus } from '../../ui/PageTabs'
+import { SlidingMark } from '../../ui/SlidingMark'
 import { engine } from '../../audio/dsp'
 import { SettingRow } from '../settings/SettingExplanation'
 import { helpTip } from '../settings/settingHelp'
@@ -28,13 +29,14 @@ export type StudioPage = 'scenes' | 'acoustics' | 'equalizer' | 'space' | 'dynam
 export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
   const { s, en, set } = shared
   const p = s.prefs
-  const { reduce } = useMotion(p)
+  const { reduce, overlays } = useMotion(p)
   const tr = (zh: string, english: string) => (en ? english : zh)
   const [page, select] = useState<StudioPage>('equalizer')
   const [spectrum, display] = useState(true)
   const [tuningSession, resetTuning] = useState(0)
   const [taps, write] = useState(p.taps.join(', '))
   const area = useRef<HTMLDivElement>(null)
+  usePaneMotion(area, page, overlays)
   const tabs: [StudioPage, IconName, string][] = [
     ['scenes', 'soundScenes', tr('推荐音效', 'Scenes')],
     ['acoustics', 'acousticFit', tr('声学适配', 'Acoustics')],
@@ -98,7 +100,8 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
             <Icon name="close" />
           </button>
         </div>
-        <nav className="studio-tabs section-tabs" aria-label={tr('音效分组', 'Effects sections')}>
+        <nav className="studio-tabs page-tabs" aria-label={tr('音效分组', 'Effects sections')} onKeyDown={moveTabFocus}>
+          <SlidingMark />
           {tabs.map(([id, icon, label]) => (
             <button key={id} data-page={id} aria-pressed={page === id} onClick={() => go(id)}>
               <Icon name={icon} />
@@ -142,7 +145,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
               write(sound.taps.join(', '))
             }}
           >
-            <RotateCcw size={15} />
+            <Icon name="resetEffects" size={15} />
             {tr('全部重置', 'Reset all')}
           </button>
           <span className="studio-status" role="status">
@@ -156,7 +159,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
           </span>
           {page !== 'saved' && (
             <button className="studio-save" onClick={() => go('saved')}>
-              <Save size={16} />
+              <Icon name="presetSave" size={16} />
               {tr('存为预设', 'Save preset')}
             </button>
           )}

@@ -1,5 +1,15 @@
+import { openModal, closeModal } from '../../ui/modalMotion'
+import { Icon } from '../../ui/Controls'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import { ArrowRight, CalendarClock, X, Check, ChevronDown, ChevronLeft, ChevronRight, PencilLine } from 'lucide-react'
+import {
+  ArrowRight,
+  CalendarClock,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  PencilLine
+} from 'lucide-react'
 import {
   bounds,
   calendarDays,
@@ -81,7 +91,7 @@ function usePlacement(trigger: Props['trigger']) {
     }
     // Start on the selected date without first selecting the text in the start field.
     node.querySelector<HTMLButtonElement>('[data-cell][tabindex="0"]')?.setAttribute('autofocus', '')
-    node.showModal()
+    openModal(node)
     place()
     const observer = new ResizeObserver(place)
     observer.observe(node)
@@ -90,7 +100,7 @@ function usePlacement(trigger: Props['trigger']) {
     return () => {
       window.removeEventListener('resize', place)
       observer.disconnect()
-      node.close()
+      closeModal(node)
       anchor.focus({ preventScroll: true })
     }
   }, [trigger])
@@ -457,7 +467,7 @@ export function DatePicker({ query: q, years, en, trigger, apply, close }: Props
                       : t('结束日期早于开始日期', 'End precedes start')}
               </span>
               <button type="button" onClick={close}>
-                <X size={15} aria-hidden="true" />
+                <Icon name="cancelEdit" size={15} />
                 {t('取消', 'Cancel')}
               </button>
               <button type="submit" className="date-apply" disabled={!valid}>

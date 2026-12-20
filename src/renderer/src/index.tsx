@@ -19,6 +19,7 @@ import './features/mini/mini.css'
 import './fonts.css'
 import './features/settings/settings.css'
 import './ui/buttonMotion.css'
+import './ui/surfaceMotion.css'
 const surfaces: Record<string, typeof App> = {
   '#wallpaper': Wallpaper,
   '#island': MusicIsland,

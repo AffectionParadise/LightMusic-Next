@@ -1,8 +1,9 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useMotion } from '../../lib/useMotion'
 import { watchFrameRegions } from './frameHintRegions'
-import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, RotateCcw, Pause, Play, Save, Check } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Info, RotateCcw, Save, Check } from 'lucide-react'
+import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { effectProfile, tunePatch, type EffectProfile } from '../../../../shared/effectProfiles'
 import { parseLyric } from '../../../../core/lyrics'
 import { active, defaults, type State } from '../../../../shared/model'
@@ -35,60 +36,64 @@ function Preview({
   keywords
 }: Props & { profile: EffectProfile; keywords: string }) {
   const [running, play] = useState(true)
-  const [position, seek] = useState(0)
   const song = active(s)
-  const real = !!(song && s.lines.some((l) => l.time >= 0) && s.duration > 0)
+  const timed = useMemo(() => s.lines.some((l) => l.time >= 0), [s.lines])
+  const real = !!(song && timed && s.duration > 0)
   const duration = real ? s.duration : 20
   const [start] = useState(real ? time : 0)
-  useEffect(() => {
-    if (!running) return
-    let then = performance.now()
-    const handle = setInterval(() => {
-      const now = performance.now()
-      const delta = (now - then) / 1000
-      then = now
-      seek((t) => t + delta)
-    }, 125)
-    return () => clearInterval(handle)
-  }, [running])
-  const state = {
-    ...s,
-    playing: running,
-    lines: real ? s.lines : sample,
-    prefs: {
-      ...s.prefs,
-      style: mode,
-      offset: 0,
-      speed: 1,
-      foliaProfiles: { [mode]: profile },
-      ...(mode === 'tune' ? { ...tunePatch(profile), tuneKeywords: keywords } : {})
-    }
-  }
-  const at = (start + position) % duration
+  const state = useMemo(
+    () => ({
+      ...s,
+      playing: running,
+      lines: real ? s.lines : sample,
+      prefs: {
+        ...s.prefs,
+        style: mode,
+        offset: 0,
+        speed: 1,
+        foliaProfiles: { [mode]: profile },
+        ...(mode === 'tune' ? { ...tunePatch(profile), tuneKeywords: keywords } : {})
+      }
+    }),
+    [s, running, real, mode, profile, keywords]
+  )
+  const spectrum = running ? bins : undefined
+  const clock = useMemo(
+    () => ({ session: s.session, time: start, duration, peak: 0, bins: spectrum ?? [] }),
+    [s.session, start, duration, spectrum]
+  )
+  const action = running ? (en ? 'Pause preview' : '暂停预览') : en ? 'Play preview' : '继续预览'
+  const title = real ? song.title : en ? 'Sample lyrics' : '示例歌词'
   return (
     <div className="fx-audition">
       {/* The preview can mount nested frames while the user edits a value. */}
-      <div className="fx-screen" inert>
+      <div
+        className="fx-screen"
+        style={s.prefs.foliaColor === 'original' ? { backgroundColor: '#14141c' } : undefined}
+        inert
+      >
         <Folia
           s={state}
           theme={theme}
           coverColor=""
-          time={at}
+          time={start}
           duration={duration}
           preview={false}
-          clock={{ session: s.session, time: at, duration, peak: 0, bins }}
+          studio
+          clock={clock}
         />
       </div>
-      <div className="fx-sample">
+      <div className="fx-sample" data-running={running}>
         <button
-          className="btn"
-          aria-label={running ? (en ? 'Pause preview' : '暂停预览') : en ? 'Play preview' : '继续预览'}
-          onClick={() => play(!running)}
+          className="fx-play"
+          aria-label={action}
+          data-tip={action}
+          onClick={() => play((value) => !value)}
         >
-          {running ? <Pause size={16} /> : <Play size={16} />}
+          <PlaybackToggleIcon playing={running} size={17} />
         </button>
-        <span>{real ? song?.title : en ? 'Sample lyrics' : '示例歌词'}</span>
-        <small>{en ? 'Preview' : '实时预览'}</small>
+        <span data-tip={title}>{title}</span>
+        <small>{running ? (en ? 'Live preview' : '实时预览') : en ? 'Paused' : '已暂停'}</small>
       </div>
     </div>
   )
@@ -98,6 +103,7 @@ export function EffectStudio(props: Props) {
   const { s, en, theme, mode, back, close } = props
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const style = catalog.styles.find((item) => item.id === mode)
+  const name = en ? style?.en : style?.zh
   const p = s.prefs
   const motion = useMotion(p)
   const [keywords, setKeywords] = useState(p.tuneKeywords)
@@ -132,6 +138,8 @@ export function EffectStudio(props: Props) {
       if (data?.ready) setReady(true)
       if (data?.failed) fail(true)
       if (data?.close) backRef.current()
+      if (typeof data?.opacity === 'number' && data.opacity >= 0.1 && data.opacity <= 1)
+        update((previous) => ({ ...previous, opacity: data.opacity }))
       if (data?.profile) {
         try {
           const safe = effectProfile(mode, JSON.parse(JSON.stringify(data.profile)))
@@ -181,12 +189,18 @@ export function EffectStudio(props: Props) {
   }
   return (
     <div className="fx-workspace">
-      <header>
-        <button className="btn" autoFocus onClick={back} aria-label={cn('返回歌词样式', 'Back to styles')}>
-          <ChevronLeft />
+      <div className="fx-toolbar">
+        <button
+          className="fx-back"
+          autoFocus
+          onClick={back}
+          aria-label={cn('返回歌词样式', 'Back to styles')}
+        >
+          <Icon name="back" size={18} />
+          <span>{cn('歌词样式', 'Lyric styles')}</span>
         </button>
-        <b>{en ? style?.en : style?.zh}</b>
-        <small>{mode.startsWith('mod:') ? 'Folium' : 'Folia'}</small>
+        <h2 data-tip={name}>{name}</h2>
+        <span className="fx-family">{mode.startsWith('mod:') ? 'Folium' : 'Folia'}</span>
         <button
           className="fx-reset"
           onClick={() => {
@@ -202,10 +216,18 @@ export function EffectStudio(props: Props) {
             fail(false)
           }}
         >
-          <RotateCcw size={14} />
+          <RotateCcw size={15} aria-hidden />
           {cn('恢复默认', 'Reset')}
         </button>
-      </header>
+        <button
+          className="fx-close"
+          data-tip={cn('关闭', 'Close')}
+          aria-label={cn('关闭', 'Close')}
+          onClick={close}
+        >
+          <Icon name="close" size={17} />
+        </button>
+      </div>
       <div className="fx-columns">
         <Preview {...props} profile={profile} keywords={keywords} key={s.session} />
         <div className="fx-parameters">
@@ -219,14 +241,17 @@ export function EffectStudio(props: Props) {
           {!ready && !error && <small><BusyIcon />{cn('正在载入参数…', 'Loading controls…')}</small>}
         </div>
       </div>
-      <footer>
+      <div className="fx-actions">
         <small role="status">
-          {error
-            ? cn('无法读取或保存参数，请重试。', 'Could not load or save settings.')
-            : cn(
-                '只调整此效果，预览不影响播放。',
-                'Changes apply only to this effect. Playback is unaffected.'
-              )}
+          <Info size={15} aria-hidden />
+          <span>
+            {error
+              ? cn('无法读取或保存参数，请重试。', 'Could not load or save settings.')
+              : cn(
+                  '预览不影响当前播放，保存后仅应用于此效果。',
+                  'Preview leaves playback unchanged. Settings apply only to this effect.'
+                )}
+          </span>
         </small>
         {p.style !== mode && (
           <button className="pill" disabled={!ready || error} onClick={() => void save(false)}>
@@ -235,10 +260,10 @@ export function EffectStudio(props: Props) {
           </button>
         )}
         <button className="pill primary" disabled={!ready || error} onClick={() => void save(true)}>
-          <Check size={15} />
+          <Check size={16} aria-hidden />
           {p.style === mode ? cn('保存', 'Save') : cn('保存并使用', 'Save and use')}
         </button>
-      </footer>
+      </div>
     </div>
   )
 }

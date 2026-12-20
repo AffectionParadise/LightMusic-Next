@@ -36,11 +36,12 @@ type Props = {
   time: number
   duration: number
   preview: boolean
+  studio?: boolean
 }
 
 // The sandbox owns the WebGL contexts. Only its private port receives the
 // selected song, lyric timeline and audio samples, never the player API.
-export function Folia({ s, coverColor, theme, clock, time, duration, preview }: Props) {
+export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const stageFrame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
@@ -50,6 +51,15 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
   const { lyrics: still, fps } = useMotion(p)
   const song = active(s)
   const paused = !s.playing || preview
+  const previewDuration = studio ? duration : undefined
+  const profile = p.foliaProfiles?.[p.style]
+  const { scale, tuning, params, section } = profile ?? {}
+  // Keep opacity-only drags out of the renderer and Folium's parameter store.
+  const previewProfile = useMemo(
+    () => ({ scale, tuning, params, section }),
+    [scale, tuning, params, section]
+  )
+  const stageProfile = studio ? previewProfile : profile
   const roman = p.romaji && !p.translation && !(p.furigana && s.lines.some((line) => line.furigana?.length))
   const lines = useMemo(
     () => timeline(s.lines, duration, p.translation, roman).lines,
@@ -73,7 +83,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
         antialias: p.lyricAntialias,
         quantize:
           p.glowQuantize === 'on' || (p.glowQuantize === 'auto' && /linux/i.test(navigator.userAgent)),
-        profile: p.foliaProfiles?.[p.style],
+        profile: stageProfile,
         visualizerTunings: {
           tune: { character: p.tuneCharacter, scene: p.tuneScene, keywordColors: p.tuneKeywordColors }
         },
@@ -120,7 +130,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
     p.uiFont,
     p.lyricFont,
     p.foliaColor,
-    p.foliaProfiles?.[p.style],
+    stageProfile,
     p.tuneCharacter,
     p.tuneScene,
     p.tuneKeywordColors,
@@ -137,15 +147,23 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview }: 
     if (!port) return
     const bins = !still && clock.session === s.session ? Uint8Array.from(clock.bins) : new Uint8Array(0)
     port.postMessage(
-      { time: time + p.offset, speed: p.speed, paused, sent: Date.now(), bins, bands: levels(bins) },
+      {
+        time: time + p.offset,
+        speed: p.speed,
+        paused,
+        sent: Date.now(),
+        bins,
+        bands: levels(bins),
+        ...(previewDuration ? { previewDuration } : {})
+      },
       [bins.buffer]
     )
-  }, [port, clock, s.session, time, p.offset, p.speed, paused, still])
+  }, [port, clock, s.session, time, p.offset, p.speed, paused, still, previewDuration])
   return (
     <iframe
       ref={stageFrame}
       className="folia"
-      style={{ opacity: p.foliaProfiles?.[p.style]?.opacity ?? 1 }}
+      style={{ opacity: profile?.opacity ?? 1 }}
       src="light://folia/index.html"
       aria-label="Folia"
       tabIndex={-1}

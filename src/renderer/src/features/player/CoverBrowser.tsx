@@ -1,6 +1,6 @@
 import { FieldClear } from '../../ui/Inputs'
 import { imageAction } from '../../ui/ResourceTools'
-import { largeCover } from '../../../../shared/picture'
+import { largeCover, tileCover } from '../../../../shared/picture'
 import { rubyText } from '../lyrics/RubyText'
 import {
   memo,
@@ -16,7 +16,7 @@ import {
   type RefObject
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronDown, Disc3, Play, ListMusic, Search } from 'lucide-react'
+import { ChevronDown, Disc3, ListMusic, Search } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
 import { active, trackByline, type Track } from '../../../../shared/model'
 import { currentLine } from '../../../../core/lyrics'
@@ -62,7 +62,7 @@ function CoverMenu({
           {lists.map((l) => (
             <Choice
               key={l.id}
-              icon="playlistFolder"
+              icon="playlistAdd"
               click={() => send({ type: 'addTo', ids: [id], list: l.id })}
             >
               {l.title}
@@ -98,7 +98,7 @@ function CoverMenu({
       {entry && (
         <>
           <hr />
-          <Choice icon="listRemove" click={() => send({ type: 'unqueue', ids: [entry] })}>
+          <Choice icon="queueRemove" click={() => send({ type: 'unqueue', ids: [entry] })}>
             {cn('移出队列', 'Remove from queue')}
           </Choice>
         </>
@@ -114,7 +114,7 @@ type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & {
 }
 function AlbumArt({ track, large }: { track: Track; large?: boolean }) {
   const [broken, failed] = useState('')
-  const image = large ? largeCover(track.cover) : track.cover
+  const image = large ? largeCover(track.cover) : tileCover(track.cover)
   if (image && image !== broken)
     return <img draggable={false} src={image} decoding="async" alt="" onError={() => failed(image)} />
   // A recognizable tile even for files without artwork.
@@ -356,7 +356,7 @@ const Wall = memo(function Wall({
                       </span>
                     ) : (
                       <span className="wall-play" aria-hidden>
-                        <Play size={19} fill="currentColor" />
+                        <Icon name="playSolid" size={20} />
                       </span>
                     )}
                   </button>

@@ -1,14 +1,7 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { Icon } from '../../ui/Controls'
 import { useEffect, useState } from 'react'
-import {
-  Activity,
-  CircleAlert,
-  CircleCheck,
-  Copy,
-  MonitorCog,
-  RefreshCw,
-  SquareTerminal
-} from 'lucide-react'
+import { CircleAlert, CircleCheck, MonitorCog, SquareTerminal } from 'lucide-react'
 import type { DeveloperInfo } from '../../../../shared/model'
 import { api } from '../../audio/audio'
 import './developer.css'
@@ -108,11 +101,11 @@ export function RuntimeReport({ en }: { en: boolean }) {
       )}
       <div className="row wrap">
         <button className="pill primary" disabled={!info || busy} onClick={() => void copy()}>
-          <Copy size={15} aria-hidden />
+          <Icon name="diagnosticsCopy" size={15} />
           {cn('复制诊断摘要', 'Copy diagnostics')}
         </button>
         <button className="pill" disabled={busy} onClick={() => retry((n) => n + 1)}>
-          {busy ? <BusyIcon inline={false} /> : <RefreshCw size={15} aria-hidden />}
+          {busy ? <BusyIcon inline={false} /> : <Icon name="runChecks" size={15} />}
           {busy ? cn('检查中…', 'Checking…') : cn('重新检查', 'Check again')}
         </button>
       </div>
@@ -153,7 +146,7 @@ export function DeveloperTools({ en, engine }: { en: boolean; engine: () => void
           {en ? 'Open DevTools' : '打开开发者工具'}
         </button>
         <button className="pill" onClick={engine}>
-          <Activity size={16} aria-hidden />
+          <Icon name="engineSettings" size={16} />
           {en ? 'Engine diagnostics' : '播放引擎诊断'}
         </button>
       </div>

@@ -241,8 +241,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Saving the current order updates the playlist. Removing duplicates and clearing the list leave music files on disk.'
   ],
   autoCheckUpdates: [
-    '启动后从 GitHub 检查适用于当前系统和处理器的签名更新清单。有新版才提示，关闭后仍可在「关于」手动检查。',
-    'Check the signed GitHub feed for your system and processor at startup. You can always check manually in About.'
+    '启动后从 GitHub 检查适用于当前系统和处理器的签名更新清单。有新版才提示，关闭后仍可从主菜单或「关于」手动检查。',
+    'Check the signed GitHub feed for your system and processor at startup. You can still check manually from the main menu or About.'
   ],
   autoDownloadUpdates: [
     '启动检查发现新版后，自动下载并核对签名、长度和 SHA-256。只在确认后重启安装。需要安装目录的上级目录可写。',
@@ -272,7 +272,7 @@ export const explanations: Record<SettingKey, [string, string]> = {
   staticLyrics: ["歌词仍随歌曲逐行切换。简化逐字上浮、弹簧滚动及 Folia 场景，播放速度不变。","Keep lyrics in sync while simplifying word motion, scrolling and Folia scenes."],
   stillHome: ["曲库、搜索和推荐保留背景图，停止流动、视差和音乐律动。播放页仍可使用动态背景。","Freeze library, search and discovery backgrounds independently of Now Playing."],
   reduceBackground: ["停止各场景的背景运动和换图淡入。保留已选图片、颜色和纹理。","Freeze motion and artwork fades across scenes. Images, colors and textures are kept."],
-  reduceOverlays: ["立即打开和收起播放页、菜单和对话框，取消缩放与进出场过渡。","Skip entrance, resizing and exit animations for Now Playing, menus and dialogs."],
+  reduceOverlays: ["侧栏切页时立即显示内容，跳过播放页、菜单和对话框的缩放与进出场过渡。","Switch sidebar pages instantly and skip entrance, resizing and exit animations for Now Playing, menus and dialogs."],
   reduceCollections: ["关闭详情封面的移动过渡及封面浏览器跟随动画，跳转目标不变。减少列表动画也会关闭这些过渡。","Skip artwork transitions and cover browser movement. Reduce list motion also disables them."],
   reduceFeedback: ["按钮、选项卡和底栏直接切换状态。仍会显示悬停、选中和键盘焦点。","Switch buttons, tabs and the player bar immediately. Hover, selection and focus remain visible."],
   reduceSettingsScroll: ["切换设置分区或搜索定位时直接跳到目标，不平滑滚动或闪烁提示。","Jump to a setting immediately without smooth scrolling or a highlight pulse."],
@@ -283,8 +283,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
   backgroundThrottling: ['主窗口隐藏或最小化时允许系统降低计时和绘制频率。迷你模式播放时保留音频时钟，暂停隐藏主窗口的进度和歌词动画。', 'Allow system throttling when hidden or minimized. Mini playback keeps audio timing active and suspends progress and lyric animation in the hidden main window.'],
   gpuPreference: ["选择下次启动时向 Windows 请求的图形处理器。请从托盘退出后重开。系统指定的显卡和启动参数可能优先。","Request a GPU on the next Windows launch. Quit from the tray and reopen. System graphics settings or launch flags can take priority."],
   reduceListMotion: [
-    '跳过列表行和详情封面的过渡，保留歌词、背景及其他界面的动画。全局「减少动画」仍优先。',
-    'Skip row and detail cover transitions without changing lyrics or backgrounds. Global Reduce motion takes priority.'
+    '跳过曲库换页、队列与下载分类、列表行和详情封面的过渡。歌词和背景仍按各自设置显示。',
+    'Skip library, queue and download view transitions, row motion and detail cover animations. Lyrics and backgrounds keep their own settings.'
   ],
   reduce: [
     '减少界面过渡和动态背景的运动。需要更安静的画面时可以开启。',
@@ -1016,12 +1016,12 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Request this audio quality first. Some providers also offer lower tiers. Check Downloads for the saved format and estimated bitrate.'
   ],
   mvQuality: [
-    '播放 MV 时在可用画质中优先选择不超过此分辨率的版本。网络较慢时可调低。',
-    'Prefer available videos at or below this resolution. Lower the limit on slower connections.'
+    '优先播放不超过此上限的可用版本。B 站同组 DASH 档位可连续切换。实际尺寸可在「播放统计与循环」查看。',
+    'Prefer available videos at or below this limit. Bilibili DASH tiers can switch during playback. Check the decoded size in playback stats.'
   ],
   mvDownloadQuality: [
-    '限制下载 MV 时优先选择的分辨率，单独设置，不影响在线播放。',
-    'Choose a resolution ceiling for downloaded music videos independently of streaming.'
+    '仅影响下载画质。B 站允许下载的 DASH 视频会在本地合并音视频轨道，请预留临时文件空间。',
+    'Set a separate download limit. Allow extra disk space for merging permitted Bilibili DASH tracks locally.'
   ],
   mute: [
     '暂时关闭声音，解除静音后继续使用原有音量。',
@@ -1115,7 +1115,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   nativeMacTrafficLights: ['使用系统的红黄绿窗口按钮，位置由 macOS 决定。','Use the standard macOS traffic lights, positioned by the system.'],
   nativeMacFullscreen: ['轻音的全屏命令使用独立空间。关闭后在当前空间铺满屏幕，系统绿灯仍遵循 macOS 行为。','Use a separate Space for the app fullscreen command. Turn off to fill the current Space. The system green button keeps its macOS behavior.'],
   wallpaperMode: ['在桌面图标下显示当前歌曲，主窗口仍可独立使用。停止壁纸后恢复原桌面，不改写系统壁纸文件。','Show the current song behind desktop icons while keeping the player usable. Turning this off reveals your original wallpaper.'],
-  wallpaperStyle: ['跟随播放页时沿用已选的 Folia 效果和参数。纯歌词显示当前行和译文或下一行，没有时间轴时显示歌曲信息。','Follow uses the selected Folia effect and its settings. Lyrics shows the current line with translation or the next line, falling back to track details without timed lyrics.'],
+  wallpaperStyle: [
+    '跟随播放页时沿用已选的 Folia 效果和参数。纯歌词显示当前行和译文或下一行。歌词没有时间轴时显示首行，没有歌词时显示歌曲信息。',
+    'Follow uses the selected Folia effect and its settings. Lyrics shows the current line with a translation or the next line. Untimed lyrics start at the first line. Track details appear when lyrics are unavailable.'
+  ],
   wallpaperShade: ['调高后压暗整个壁纸画面，使桌面文件名更易辨认。','Darken the wallpaper to improve the contrast of desktop icon labels.'],
   wallpaperIdle: ['暂停时保留画面、淡化内容，或隐藏整个壁纸窗口。继续播放后自动恢复。','Keep the frame, dim the content or hide the entire wallpaper while paused. Playback restores it automatically.'],
   wallpaperDisplay: ['自动模式在 Windows 跟随主窗口，其他系统使用主屏幕。指定屏幕断开后暂用自动模式，接回时恢复。','Auto follows the window on Windows and uses the primary display elsewhere. Disconnected choices revert to Auto until they return.'],
@@ -1254,12 +1257,18 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Show sheet music under More actions when the current source supports it.'
   ],
   miniLyric: [
-    '在迷你窗口中显示当前演唱的歌词，随播放进度更新。',
-    'Follow the current lyric line in the mini player as the track plays.'
+    '在迷你窗口中显示当前演唱的歌词，随播放进度更新。歌词没有时间轴时显示首行。',
+    'Follow the current lyric line in the mini player. Untimed lyrics show the first line.'
   ],
+  historyEnabled: ['关闭后暂停记录新播放和报告时长。已有记录保留，恢复后从下次播放开始。','Pause new records and report time. Saved history stays available. Recording resumes with the next play.'],
+  historyReports: ['关闭后仍保留新播放明细，不再累计报告时长。视频不参与报告。','Keep recording plays without adding new listening time to reports. Videos are excluded.'],
+  historyPrivate: ['重启后仍生效。暂停历史、报告和长音频进度记录。队列、收藏与主动添加的书签会保留。','Persists after restart. Pauses history, reports and progress saving. Queue, favorites and manual bookmarks are kept.'],
+  historyDays: ['到期自动移除明细，保留听歌报告与无日期的旧记录。按本地日期计算，含今天。','Expire details by local day including today. Reports and undated legacy records are kept.'],
+  historySkip: ['主动切换或停止前，实际播放不足此秒数会标为跳过。设为 0 关闭识别。','Manually changed or stopped before this much listening time counts as skipped. Zero disables detection.'],
+  historyShowSkips: ['隐藏快速跳过的项目只影响默认列表，仍可用状态筛选查看。','Hide quick skips in the default view. The status filter can still show them.'],
   historyLimit: [
-    '上限控制最近播放列表的长度。听歌报告独立保留在本机。设为 0 会清空并停用播放历史和所有听歌报告。',
-    'This limits the recent list. Listening totals stay on this device. Zero clears and disables both history and all listening reports.'
+    '控制去重后的最近播放数量。设为 0 暂停记录，保留现有历史与报告。',
+    'Limit distinct recent tracks. Zero pauses recording and keeps existing history and reports.'
   ],
   close: [
     '选择点击主窗口关闭按钮后的行为。托盘和迷你模式会保留播放，退出会关闭应用。',
@@ -1375,6 +1384,11 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '根据「保留逐字时间轴」的设置另存同名歌词，跳过已有文件。关闭此项仍会尝试写入歌名、歌手、专辑和封面。',
     'Save lyrics beside the song using the word timing preference. Existing files are skipped. Title, artist, album and cover tagging works independently.'
   ],
+  downloadCompact:['缩小下载列表的封面与行间距。','Use smaller artwork and shorter rows.'],
+  downloadPreview:['添加任务前核对音质、大小估算、保存位置和同名策略。','Review quality, estimated size, destination and conflicts before queueing.'],
+  downloadLimit:['所有下载共用限速。设为 0 不限速。','Shared across transfers. Zero disables throttling.'],
+  downloadReserve:['开始传输前检查磁盘剩余空间。','Check free space before each transfer.'],
+  downloadAfter:['队列结束后可发送桌面通知或打开音频下载目录。','Notify or open the music download folder when the queue finishes.'],
   concurrency: [
     '限制同时进行的下载任务数。网络拥堵或下载频繁失败时可降低。',
     'Limit simultaneous downloads. Reduce this if your connection is busy or downloads often fail.'
@@ -1454,6 +1468,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   commandKeys: [
     '为命令面板和各项操作设置快捷键。全局按键在应用失去焦点后仍可使用，退格键解除绑定。',
     'Assign keys to the palette and its commands. Global bindings work while the app is in the background. Backspace clears a key.'
+  ],
+  queueKeepOpen: [
+    '在命令面板的队列中切歌后保留当前筛选和焦点。按 Esc 返回命令列表。',
+    'Keep the filtered queue and keyboard focus after picking a track in the palette. Press Esc to return to commands.'
   ],
   shortcutsOn: [
     '同时控制应用内和已勾选的全局快捷键。关闭后保留绑定，仍可从主菜单打开命令面板。',

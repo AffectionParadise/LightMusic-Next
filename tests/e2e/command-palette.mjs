@@ -1,4 +1,6 @@
 import '../helpers/test-output.mjs'
+import { checkSlide } from '../helpers/slide-mark.mjs'
+import { execFileSync } from 'node:child_process'
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -101,6 +103,118 @@ const run = async (value) => {
 const capture = async (file) => {
   if (shots) await dialog.screenshot({ path: join(shots, file + '.png') })
 }
+async function checkCategories(en) {
+  const row = dialog.locator('.command-groups')
+  const buttons = row.getByRole('button')
+  const arrows = dialog.locator('.command-page')
+  const first = buttons.first()
+  const last = buttons.last()
+  const visible = async () => {
+    const result = await row.evaluate(async (el) => {
+      await document.fonts.ready
+      await new Promise(requestAnimationFrame)
+      const r = el.getBoundingClientRect()
+      const entries = [...el.querySelectorAll('button')].map((item) => {
+        const box = item.getBoundingClientRect()
+        const content = item.querySelector('.command-choice').getBoundingClientRect()
+        return {
+          text: item.innerText,
+          visible: box.right > r.left + 1 && box.left < r.right - 1,
+          fits: box.left >= r.left - 1 && box.right <= r.right + 1 && content.width <= box.width + 1
+        }
+      })
+      return entries.filter((item) => item.visible)
+    })
+    assert.ok(result.length >= 2 && result.every((item) => item.fits), JSON.stringify(result))
+    return result.map((item) => item.text)
+  }
+  const names = await buttons.allInnerTexts()
+  const pages = [await visible()]
+  assert.ok(await arrows.first().isDisabled())
+  for (let i = 0; i < names.length && !(await arrows.last().isDisabled()); i++) {
+    await arrows.last().click()
+    pages.push(await visible())
+  }
+  assert.deepEqual([...new Set(pages.flat())], names)
+  assert.ok(await arrows.last().isDisabled())
+  assert.equal(await first.getAttribute('aria-pressed'), 'true')
+  assert.ok(await box.evaluate((el) => el === document.activeElement))
+  for (const page of pages.slice(0, -1).reverse()) {
+    await arrows.first().click()
+    assert.deepEqual(await visible(), page)
+  }
+  assert.ok(await arrows.first().isDisabled())
+  await first.press('End')
+  assert.ok(await last.evaluate((el) => el === document.activeElement))
+  assert.ok((await visible()).includes(names.at(-1)))
+  await press('ArrowLeft')
+  await press('ArrowRight')
+  await press('Enter')
+  assert.equal(await last.getAttribute('aria-pressed'), 'true')
+  assert.ok(await box.evaluate((el) => el === document.activeElement))
+  const heading = dialog.locator('.command-heading [role=status]')
+  const count = await dialog.getByRole('option').count()
+  assert.equal(await heading.innerText(), (en ? 'Settings pages' : '设置页面') + ' · ' + count)
+  assert.ok(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  assert.ok(
+    await row.evaluate((el) => {
+      const mark = el.querySelector('.slide-mark').getBoundingClientRect()
+      const selected = el.querySelector('[aria-pressed=true]').getBoundingClientRect()
+      return Math.abs(mark.left - selected.left) < 1 && Math.abs(mark.width - selected.width) < 1
+    })
+  )
+  await capture(en ? 'category-narrow' : 'category')
+  const initialWidth = await dialog.evaluate((el) => el.style.width)
+  for (const width of ['420px', '580px', '350px', initialWidth]) {
+    await dialog.evaluate(async (el, value) => {
+      el.style.width = value
+      await new Promise(requestAnimationFrame)
+    }, width)
+    assert.ok((await visible()).includes(names.at(-1)))
+    assert.ok(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  }
+  await box.fill('missing-command')
+  assert.equal(await dialog.getByRole('option').count(), 0)
+  assert.ok((await heading.innerText()).endsWith(' · 0'))
+  assert.equal(await last.getAttribute('aria-pressed'), 'true')
+  await press('Escape')
+  assert.equal(await box.inputValue(), '')
+  assert.equal(await first.getAttribute('aria-pressed'), 'true')
+  assert.ok((await visible()).includes(names[0]))
+  await row.hover()
+  await w.mouse.wheel(0, 120)
+  await w.waitForFunction(() => document.querySelector('.command-groups').scrollLeft > 0)
+  assert.ok(!(await visible()).includes(names[0]))
+  assert.equal(await first.getAttribute('aria-pressed'), 'true')
+  await w.mouse.wheel(0, -120)
+  await w.waitForFunction(() => document.querySelector('.command-groups').scrollLeft < 1)
+  if (!en) {
+    await w.emulateMedia({ reducedMotion: 'no-preference' })
+    await set({ reduce: false })
+    await w.locator('main:not(.reduce):not(.still-feedback)').waitFor()
+    await checkSlide(row, 'button:nth-of-type(2)', { stable: true })
+    await checkSlide(row, 'button:first-of-type', { stable: true })
+    // Burst clicks must reach the same end as individual page turns.
+    for (const [arrow, page] of [
+      [arrows.last(), pages.at(-1)],
+      [arrows.first(), pages[0]]
+    ]) {
+      await arrow.evaluate((el, n) => {
+        for (let i = 0; i < n; i++) el.click()
+      }, pages.length - 1)
+      await w.waitForFunction((el) => el.disabled, await arrow.elementHandle())
+      assert.deepEqual(await visible(), page)
+    }
+    await set({ reduce: true })
+    await w.locator('main.reduce').waitFor()
+    await checkSlide(row, 'button:nth-of-type(2)', { animated: false, stable: true })
+    await press('Escape')
+  }
+  console.log('PASS whole categories, paging, wheel, keyboard, count and focus', {
+    en,
+    count: names.length
+  })
+}
 try {
   await w.waitForSelector('main')
   await app.evaluate(({ ipcMain }) => {
@@ -123,7 +237,9 @@ try {
   await w.getByRole('menuitem', { name: '命令面板', exact: true }).click()
   await box.waitFor()
   await capture('palette')
+  if (shots) await dialog.locator('.command-rail').screenshot({ path: join(shots, 'navigation.png') })
   assert(await box.evaluate((node) => document.activeElement === node))
+  await checkCategories(false)
   await press('ArrowDown')
   assert.equal(await option('next').getAttribute('aria-selected'), 'true')
   await press('Escape')
@@ -141,6 +257,8 @@ try {
   assert.equal(await box.inputValue(), 'yl')
   await press('Enter')
   assert.equal(await box.inputValue(), '音量 ')
+  await dialog.locator('.parameter-control [data-icon="decrease"]').waitFor()
+  await dialog.locator('.parameter-control [data-icon="increase"]').waitFor()
   await box.fill('音量 101')
   await press('Enter')
   assert.equal(await option('volume').getAttribute('aria-disabled'), 'true')
@@ -232,6 +350,7 @@ try {
     el.style.width = '350px'
   })
   await capture('palette-narrow')
+  await checkCategories(true)
   assert.equal(await box.getAttribute('aria-label'), 'Command palette')
   assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
   assert(
@@ -256,6 +375,103 @@ try {
   await dialog.locator('.parameter-control input').fill('44')
   await press('Enter')
   await until((s) => s.prefs.volume === 0.44, 'single key volume slider')
+  await run('volume up')
+  await until((s) => s.prefs.volume === 0.49, 'multiword volume up')
+  await run('set volume 44')
+  await until((s) => s.prefs.volume === 0.44, 'set volume')
+  await run('sound bass')
+  await until((s) => s.prefs.soundScene === 'deep', 'Folia sound alias')
+  await run('eq-rock')
+  await until((s) => s.prefs.eq.join() === '1,2,3,1,-2,-1,1,4,3,0', 'EQ preset')
+  await run('replaygain album')
+  await until((s) => s.prefs.replay && s.prefs.albumGain && !s.prefs.smartGain, 'album gain')
+  await run('replaygain auto')
+  await until((s) => s.prefs.replay && s.prefs.smartGain, 'smart balance')
+  await run('replaygain off')
+  await until((s) => !s.prefs.replay, 'gain off')
+  await run('gapless')
+  await until((s) => s.prefs.transition === 'gapless', 'gapless')
+  await run('normal-transition')
+  await until((s) => s.prefs.transition === 'normal', 'normal transition')
+  await run('sleep --tracks 3')
+  await until((s) => s.tools?.remainingTracks === 3, 'track count timer')
+  await run('sleep --at 23:19')
+  await until((s) => s.tools?.timer && !s.tools?.remainingTracks, 'wall clock timer')
+  await run('sleep --finish 10')
+  await until((s) => s.tools?.finishTrack, 'finish current track')
+  await run('sleep --off')
+  await run('queue keep open')
+  await until((s) => s.prefs.queueKeepOpen, 'keep queue palette open')
+  await show()
+  await box.fill('q #1')
+  await press('Enter')
+  await until((s) => s.current === 'entry', 'pick first occurrence')
+  assert(await box.isVisible())
+  assert.equal(await box.inputValue(), 'q #1')
+  await box.fill('queue #2')
+  await press('Enter')
+  await until((s) => s.current === 'repeat', 'pick second occurrence')
+  await press('Escape')
+  await press('Escape')
+  await run('queue-keep-open')
+  await until((s) => !s.prefs.queueKeepOpen, 'restore automatic close')
+  await run('pause')
+  await until((s) => !s.playing, 'pause before marking')
+  await run('bookmark Intro')
+  await until((s) => s.tools?.notes.marks.some((m) => m.label === 'Intro'), 'named bookmark')
+  await show()
+  await box.fill('bookmarks Intro')
+  assert.equal(await dialog.getByRole('option').count(), 1)
+  await press('Enter')
+  await dialog.waitFor({ state: 'detached' })
+  console.log(
+    'PASS English commands, ReplayGain, scenes, EQ, sleep modes, queue keep-open and bookmark picker'
+  )
+  const original = await state()
+  await run('save for later')
+  const savedTracks = (s) => s.lists.find((l) => l.id === 'scratchpad')?.ids
+  await until((s) => savedTracks(s)?.length === 1, 'added to scratchpad')
+  await send({ type: 'jot', ids: [id, id] })
+  assert.deepEqual(savedTracks(await state()), [id])
+  assert.deepEqual((await state()).queue, original.queue)
+  await show()
+  await box.fill('play playlist next ' + (await state()).lists.find((l) => l.id === 'scratchpad').title)
+  assert.equal(await dialog.getByRole('option').count(), 1)
+  await press('Escape')
+  await press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await run('spectrum twin wave')
+  await until((s) => s.prefs.spectrumType === 'mirrorWave', 'spectrum by name')
+  await run('spectrum-ground')
+  await until((s) => s.prefs.spectrumType === 'ground', 'restore spectrum')
+  await run('visualizer sonnet')
+  await until((s) => s.prefs.style === 'sonnet', 'choose visualizer')
+  await run('visualizer-previous')
+  await until((s) => s.prefs.style === 'tune', 'previous visualizer')
+  await run('visualizer-normal')
+  await until((s) => s.prefs.style === 'normal', 'visualizer by name')
+  await run('theme night')
+  await until((s) => s.prefs.theme === 'night', 'pick theme')
+  await run('theme-default')
+  await until((s) => s.prefs.theme === 'default', 'restore theme')
+  await run('seek 0:03')
+  await until((s) => Math.abs(s.time - 3) < 0.2, 'move away from bookmark')
+  await run('add note First verse')
+  await until((s) => s.tools?.notes.marks.some((m) => m.label === 'First verse'), 'timestamped song note')
+  const existing = await state()
+  await send({
+    type: 'playbackTools',
+    session: existing.session,
+    action: 'note',
+    value: 3,
+    label: 'Replacement'
+  })
+  assert.deepEqual((await state()).tools.notes.marks, existing.tools.notes.marks)
+  await run('notes First verse')
+  await run('unjot')
+  await until((s) => savedTracks(s)?.length === 0, 'remove from scratchpad only')
+  assert.deepEqual((await state()).queue, original.queue)
+  console.log('PASS scratchpad, playlist selector, song notes, visualizers and themes')
   await run('变调 -2')
   await until((s) => s.prefs.pitch === -2, 'pitch')
   await run('offset 0.3')
@@ -284,6 +500,9 @@ try {
     .evaluateAll((rows) => rows.map((row) => row.dataset.binding))
   assert.deepEqual(bindings.sort(), [...ids, 'palette'].sort())
   if (shots) await w.screenshot({ path: join(shots, 'palette-shortcuts.png') })
+  await field('mute').press('Control+i')
+  await editor.getByRole('alert').waitFor()
+  assert.equal((await state()).prefs.keyMute, 'Ctrl+M')
   await field('palette').press('Control+Shift+p')
   await until((s) => s.prefs.commandKeys.palette?.key === 'Ctrl+Shift+P', 'palette key')
   await field('pitch').press('Control+Shift+p')
@@ -304,7 +523,48 @@ try {
   await press('Escape')
   await editor.waitFor({ state: 'hidden' })
   const mainButton = w.getByRole('button', { name: 'Main menu', exact: true })
+  // During a fade the overlay remains mounted, but only the live copy should intercept keys.
   await mainButton.focus()
+  await w.evaluate(() => {
+    const shell = document.createElement('div')
+    shell.id = 'shortcut-overlay'
+    shell.innerHTML = '<div class="backdrop"></div>'
+    document.body.append(shell)
+  })
+  await press('Control+Shift+p')
+  assert.equal(await dialog.count(), 0)
+  await w.evaluate(() => {
+    document.getElementById('shortcut-overlay').inert = true
+  })
+  await press('Control+Shift+p')
+  await box.waitFor()
+  await press('Escape')
+  await w.evaluate(() => document.getElementById('shortcut-overlay').remove())
+  const oldMute = (await state()).prefs.mute
+  const beforeEdit = (await state()).prefs.translation
+  await w.evaluate(() => {
+    const fixture = document.createElement('div')
+    fixture.id = 'editor-guards'
+    fixture.innerHTML =
+      '<textarea></textarea><input type="range"><div contenteditable="plaintext-only"><span>text</span></div><div role="textbox" tabindex="0"></div>'
+    document.body.append(fixture)
+  })
+  for (const selector of ['textarea', '[contenteditable]', '[role=textbox]', 'input']) {
+    const target = w.locator('#editor-guards ' + selector)
+    await target.focus()
+    await press('Control+m')
+    await press('Control+Shift+p')
+    await press('Alt+Shift+t')
+    assert(!(await dialog.isVisible()), 'mistaken palette activation on ' + selector)
+    assert.equal((await state()).prefs.mute, oldMute)
+    assert.equal((await state()).prefs.translation, beforeEdit)
+  }
+  await w.evaluate(() => document.getElementById('editor-guards').remove())
+  await mainButton.focus()
+  await mainButton.dispatchEvent('keydown', { key: 'm', ctrlKey: true, bubbles: true, repeat: true })
+  await mainButton.dispatchEvent('keydown', { key: 'm', ctrlKey: true, bubbles: true, isComposing: true })
+  assert.equal((await state()).prefs.mute, oldMute)
+  console.log('PASS editors, IME, key repeat and legacy shortcut reservations')
   await press('Control+Shift+p')
   await box.waitFor()
   await press('Control+Shift+p')
@@ -337,7 +597,16 @@ try {
   assert.equal(await app.evaluate(() => globalThis.lastLookup.source), 'NC')
   await run('local')
   await w.locator('.track.item').first().waitFor()
+  await run('sort by file name')
+  await until((s) => s.prefs.sort === 'filename', 'sort by file name')
+  await run('sort descending')
+  await until((s) => s.prefs.desc, 'sort descending')
+  await run('sort ascending')
+  await run('sort-default')
+  await until((s) => !s.prefs.desc && !s.prefs.sort, 'reset sort')
   await run('listAll')
+  await run('jot selection')
+  await until((s) => savedTracks(s)?.length === 1, 'save selected tracks for later')
   await w.locator('.toolbar .primary').filter({ hasText: 'Play' }).first().waitFor()
   await run('listClear')
   await run('filter nonexistent-song')
@@ -360,6 +629,27 @@ try {
   await press(shortcut)
   await until((s) => s.prefs.mute, 'custom binding takes priority')
   assert.equal(await dialog.count(), 0)
+  if (process.platform === 'win32' && process.env.LIGHTMUSIC_NATIVE_KEYS === '1') {
+    const p = (await state()).prefs
+    await set({
+      keyMute: 'Ctrl+F8',
+      commandKeys: { ...p.commandKeys, mute: { key: 'Ctrl+F8', global: true } }
+    })
+    await until((s) => s.prefs.keyMute === 'Ctrl+F8', 'native binding')
+    assert(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+F8')))
+    execFileSync(
+      process.env.LIGHTMUSIC_PWSH || 'pwsh.exe',
+      ['-NoProfile', '-NonInteractive', '-File', 'tests/helpers/press-shortcut.ps1'],
+      { windowsHide: true }
+    )
+    await until((s) => s.prefs.mute !== p.mute, 'native shortcut reached player through IPC')
+    assert.deepEqual((await state()).shortcutReceived, ['mute'])
+    await set({ keyMute: 'Ctrl+M', commandKeys: p.commandKeys })
+    await until((s) => s.prefs.keyMute === 'Ctrl+M', 'remove native binding')
+    assert(!(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+F8'))))
+    assert.deepEqual((await state()).shortcutReceived, [])
+    console.log('PASS Windows native hotkey through the background player, IPC, mute state and cleanup')
+  }
   await set({ shortcutsOn: false, keyMute: 'Ctrl+M' })
   await w.waitForTimeout(100)
   await press(shortcut)

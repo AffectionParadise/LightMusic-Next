@@ -1,7 +1,10 @@
 import { Icon as ControlIcon } from '../../ui/Controls'
 import { FieldClear } from '../../ui/Inputs'
+import { Reveal } from '../../ui/Disclosure'
+import { moveTabFocus } from '../../ui/PageTabs'
+import { SlidingMark } from '../../ui/SlidingMark'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertCircle, LoaderCircle, Search, X, type LucideIcon } from 'lucide-react'
+import { CircleAlert, LoaderCircle, Search, type LucideIcon } from 'lucide-react'
 import type { PodcastCommand } from '../../../../shared/podcast'
 import type { HomeCommand } from '../../../../shared/home'
 import { Btn } from '../../App'
@@ -61,7 +64,7 @@ export function useMediaTask(en: boolean, busy = false) {
 type MediaProps = {
   en: boolean
   title: string
-  icon: LucideIcon
+  icon: LucideIcon | 'podcast'
   choices: [LucideIcon, string][]
   active: number
   choose: (index: number) => void
@@ -104,10 +107,11 @@ export function MediaDialog({
       >
         <div className="hub-header">
           <h2>
-            <Icon aria-hidden="true" />
+            {typeof Icon === 'string' ? <ControlIcon name={Icon} /> : <Icon aria-hidden="true" />}
             {title}
           </h2>
-          <div className="hub-nav" role="group" aria-label={title}>
+          <div className="page-tabs hub-nav" role="group" aria-label={title} onKeyDown={moveTabFocus}>
+            <SlidingMark />
             {choices.map(([Symbol, name], index) => (
               <button
                 key={name}
@@ -125,34 +129,39 @@ export function MediaDialog({
             ))}
           </div>
           <Btn title={en ? 'Close' : '关闭'} click={close}>
-            <X />
+            <ControlIcon name="close" />
           </Btn>
         </div>
-        {task.waiting && (
-          <div role="status" className="hub-notice">
-            <LoaderCircle className="hub-spinner" size={16} aria-hidden="true" />
-            {task.pending || (en ? 'Working…' : '处理中…')}
-            {cancel && (
-              <button
-                onClick={() => {
-                  task.cancel()
-                  cancel()
-                }}
-              >
-                {en ? 'Cancel' : '取消'}
+        <Reveal className="hub-feedback">
+          {task.waiting && (
+            <div role="status" className="hub-notice">
+              <LoaderCircle className="hub-spinner" size={16} aria-hidden="true" />
+              {task.pending || (en ? 'Working…' : '处理中…')}
+              {cancel && (
+                <button
+                  onClick={() => {
+                    task.cancel()
+                    cancel()
+                  }}
+                >
+                  <ControlIcon name="processingStop" size={15} />
+                  {en ? 'Cancel' : '取消'}
+                </button>
+              )}
+            </div>
+          )}
+        </Reveal>
+        <Reveal className="hub-feedback">
+          {task.error && (
+            <div role="alert" className="hub-notice">
+              <CircleAlert size={16} aria-hidden="true" />
+              {task.error}
+              <button aria-label={en ? 'Dismiss error' : '关闭提示'} onClick={task.clear}>
+                <ControlIcon name="close" />
               </button>
-            )}
-          </div>
-        )}
-        {task.error && (
-          <div role="alert" className="hub-notice">
-            <AlertCircle size={16} aria-hidden="true" />
-            {task.error}
-            <button aria-label={en ? 'Dismiss error' : '关闭提示'} onClick={task.clear}>
-              <X />
-            </button>
-          </div>
-        )}
+            </div>
+          )}
+        </Reveal>
         {children}
       </section>
     </div>

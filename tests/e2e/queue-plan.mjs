@@ -247,6 +247,15 @@ async function run() {
     assert.equal(await panel.locator('.queue-entry').count(), 0)
     await panel.locator('.qb-note').click()
     await button(panel, '接下来').click()
+    const list = panel.locator('.queue-list')
+    const headings = list.locator('.qb-group')
+    await headings.nth(1).waitFor()
+    assert.equal(await list.evaluate((el) => getComputedStyle(el).borderTopWidth), '0px')
+    assert.deepEqual(
+      await headings.evaluateAll((els) => els.map((el) => getComputedStyle(el, '::after').content !== 'none')),
+      [false, true],
+      'Only draw a divider between requests and the remaining queue'
+    )
     for (const zoom of [1.25, 1.5]) {
       await app.evaluate(
         ({ BrowserWindow }, zoom) =>
@@ -360,6 +369,13 @@ async function run() {
     await grid.press('Space')
     assert.deepEqual(await keys(panel), [B])
     await grid.press('Shift+F10')
+    for (const [name, icon] of [
+      ['下一首播放', 'queueMoveNext'],
+      ['加到点播末尾', 'requestEnd'],
+      ['移至队尾', 'queueMoveEnd']
+    ]) {
+      await w.getByRole('menuitem', { name, exact: true }).locator('[data-icon="' + icon + '"]').waitFor()
+    }
     await w.getByRole('menuitem', { name: '下一首播放', exact: true }).click()
     await wait((s) => s.queueView.pins[0] === B, 'keyboard priority')
     await send({ type: 'append', ids: [ids[1]] })

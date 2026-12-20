@@ -28,7 +28,7 @@ export const miniPosition = (s: State) => latest(s)?.time ?? s.time
 export function MiniByline({ s, children }: { s: State; children: ReactNode }) {
   const { miniLyric, miniLyricSize, offset } = s.prefs
   const line = useSyncExternalStore(subscribe, () =>
-    miniLyric ? s.lines[currentLine(s.lines, miniPosition(s) + offset)] : undefined
+    miniLyric ? s.lines[s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, miniPosition(s) + offset)] : undefined
   )
   return line?.text ? (
     <span className="mini-lyric" style={{ fontSize: miniLyricSize }}>

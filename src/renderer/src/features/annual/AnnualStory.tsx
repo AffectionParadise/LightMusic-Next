@@ -1,10 +1,11 @@
 import { openModal, closeModal } from '../../ui/modalMotion'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Icon } from '../../ui/Controls'
-import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { AudioLines, ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
 import { api } from '../../audio/audio'
+import { usePaneMotion } from '../../lib/useMotion'
 import {
   amount,
   highlights,
@@ -60,9 +61,16 @@ const Turntable = memo(function Turntable({ report }: Pick<Data, 'report'>) {
   )
 })
 
-export const Calendar = memo(function Calendar({ report: r, en }: Data) {
+export const Calendar = memo(function Calendar({
+  report: r,
+  en,
+  onOpen,
+  initialCell
+}: Data & { onOpen?: (index: number, aggregate: boolean) => void; initialCell?: string }) {
   const values = visualSeries(r)
   const peak = Math.max(...values)
+  const [cursor, highlight] = useState(() => Number(initialCell?.replace(/^date-/, '')))
+  const current = values[cursor] ? cursor : values.indexOf(peak)
   const compact = values.length <= 31
   const aggregate = values !== r.daily
   const grid = compact && !aggregate && values.length >= 7
@@ -86,7 +94,7 @@ export const Calendar = memo(function Calendar({ report: r, en }: Data) {
     <svg
       className="year-calendar"
       viewBox={'0 0 ' + width + ' ' + (compact ? rows * size + heading : 89)}
-      role="img"
+      role={onOpen ? 'group' : 'img'}
       aria-label={aggregate ? trendTitle(r.step, en) : en ? 'Daily listening time' : '每天的听歌时长'}
     >
       {grid &&
@@ -102,8 +110,48 @@ export const Calendar = memo(function Calendar({ report: r, en }: Data) {
         const x = (compact ? idx % cols : Math.floor(idx / 7)) * size
         const y = (compact ? Math.floor(idx / cols) : idx % 7) * size + heading
         const title = aggregate ? axisLabel(r, d, en, true) : dates.format(dayDate(r.range.start + d))
+        const label = title + ' · ' + timeLabel(ms, en)
         return (
-          <g key={d} data-tip={title + ' · ' + timeLabel(ms, en)} aria-label={title + ' · ' + timeLabel(ms, en)}>
+          <g
+            key={d}
+            data-tip={label}
+            aria-label={ms && onOpen ? label + (en ? ' · View plays' : ' · 查看明细') : label}
+            {...(ms && onOpen
+              ? {
+                  role: 'button',
+                  'data-visit': 'date-' + d,
+                  tabIndex: current === d ? 0 : -1,
+                  onFocus: () => highlight(d),
+                  onClick: () => onOpen(d, aggregate),
+                  onKeyDown: (e: React.KeyboardEvent<SVGGElement>) => {
+                    const { key } = e
+                    if (key === 'Enter' || key === ' ') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      onOpen(d, aggregate)
+                      return
+                    }
+                    const steps: Record<string, number> = {
+                      ArrowRight: compact ? 1 : 7,
+                      ArrowLeft: compact ? -1 : -7,
+                      ArrowDown: compact ? cols : 1,
+                      ArrowUp: compact ? -cols : -1,
+                      Home: 1,
+                      End: -1
+                    }
+                    if (!Object.hasOwn(steps, key)) return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const step = steps[key]
+                    let i = key === 'Home' ? 0 : key === 'End' ? values.length - 1 : d + step
+                    while (i >= 0 && i < values.length && !values[i]) i += step
+                    e.currentTarget.ownerSVGElement
+                      ?.querySelector<SVGGElement>('[data-visit="date-' + i + '"]')
+                      ?.focus()
+                  }
+                }
+              : {})}
+          >
             <rect
               x={x}
               y={y}
@@ -249,7 +297,7 @@ function Chapter({ report: r, en, index }: { index: number } & Data) {
         </div>
         <div className="story-graphic story-ranks">
           {r.periods.map((ms, i) => (
-            <div key={i} style={{ '--i': i } as CSSProperties}>
+            <div key={i}>
               <i>{label(i)}</i>
               <span>
                 <b>{axisLabel(r, i, en, true)}</b>
@@ -357,7 +405,7 @@ function Chapter({ report: r, en, index }: { index: number } & Data) {
       <div className="story-graphic story-ranks">
         <div className="story-kicker">{t('常听曲目', 'On repeat')}</div>
         {r.tracks.slice(0, 5).map((song, i) => (
-          <div key={song.id} style={{ '--i': i } as CSSProperties}>
+          <div key={song.id}>
             <i>{label(i)}</i>
             <span>
               <b>{song.title}</b>
@@ -466,8 +514,8 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const [options, update] = useState<Print>({ style: 'orbit', hide: false })
   const [page, setPage] = useState(studio ? last : 0)
-  const [leaving, setLeaving] = useState<number>()
-  const [back, setBack] = useState(false)
+  const viewport = useRef<HTMLDivElement>(null)
+  const [back, setBack] = useState<boolean>()
   const [paused, pause] = useState(studio)
   const [hidden, hide] = useState(document.hidden)
   const t = (zh: string, eng: string) => (en ? eng : zh)
@@ -475,11 +523,10 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
     ? ['Intro', report.daily.length === 1 ? 'Day' : 'Calendar', 'Rhythm', 'Patterns', 'Tracks', 'Poster']
     : ['序章', report.daily.length === 1 ? '节奏' : '日历', '时段', '足迹', '单曲', '海报']
   const still = reduce
+  usePaneMotion(viewport, page, still)
   const running = !paused && !hidden && !still && page < last
   function select(target: number) {
     if (page === target || target < 0 || target > last) return
-    // Keep at most one outgoing chapter. Never retain an inactive poster editor.
-    setLeaving(still || page === last ? undefined : page)
     setBack(target < page)
     setPage(target)
   }
@@ -500,7 +547,6 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
     }
   }, [])
   useLayoutEffect(() => {
-    if (still) setLeaving(undefined)
     const modal = ref.current!
     if (!modal.contains(document.activeElement)) {
       modal.querySelector<HTMLButtonElement>('[aria-current="step"]')?.focus({ preventScroll: true })
@@ -571,27 +617,20 @@ export function AnnualStory({ report, en, studio, reduce, close }: StoryProps) {
           <Icon name="close" />
         </button>
       </div>
-      {[still ? undefined : leaving, page].map((index) =>
-        index === undefined ? null : (
-          <div
-            key={index}
-            className="story-viewport"
-            inert={index !== page}
-            tabIndex={-1}
-            aria-live="polite"
-            aria-atomic="true"
-            onAnimationEnd={(e) => {
-              if (e.target === e.currentTarget && e.animationName === 'story-exit') setLeaving(undefined)
-            }}
-          >
-            {index === last ? (
-              <Studio report={report} en={en} options={options} update={update} />
-            ) : (
-              <Chapter index={index} report={report} en={en} />
-            )}
-          </div>
-        )
-      )}
+      <div
+        ref={viewport}
+        key={page}
+        className="story-viewport"
+        tabIndex={-1}
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {page === last ? (
+          <Studio report={report} en={en} options={options} update={update} />
+        ) : (
+          <Chapter index={page} report={report} en={en} />
+        )}
+      </div>
       <div className="story-nav">
         <div className="story-controls">
           {!still && page !== last && (

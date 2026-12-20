@@ -8,7 +8,7 @@
   font-size: 13px;
   font-weight: 600;
 }
-.entity-detail .btn.entity-play:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .entity-detail .btn.entity-play:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 84%, var(--fg));
 }
 @media (max-width: 900px) {
@@ -189,7 +189,8 @@
   font-size: 13px;
   color: var(--entity-subtle);
 }
-.playlist-actions button:is(:hover, :focus-visible) {
+:where(html:not([data-list-keys])) .playlist-actions button:hover,
+.playlist-actions button:focus-visible {
   color: var(--fg);
   background: var(--hover);
 }

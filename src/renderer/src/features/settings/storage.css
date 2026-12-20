@@ -142,7 +142,7 @@
   background: color-mix(in srgb, var(--accent) 11%, transparent);
   padding-inline: 14px;
 }
-.storage-bulk.pill:enabled:hover {
+:where(html:not([data-list-keys])) .storage-bulk.pill:enabled:hover {
   background: color-mix(in srgb, var(--accent) 19%, transparent);
 }
 .storage-extra h5,

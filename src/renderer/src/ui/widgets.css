@@ -103,6 +103,55 @@ main.light {
     margin-block: 3px;
   }
 }
+.toolbar .btn.list-more {
+  width: auto;
+  padding: 0 13px;
+  gap: 7px;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--fg);
+  font-size: 13px;
+  white-space: nowrap;
+}
+:where(html:not([data-list-keys])) .toolbar .btn.list-more:enabled:hover,
+.toolbar .btn.list-more[aria-expanded='true'] {
+  color: var(--control-focus);
+  background: var(--selected);
+}
+.toolbar .btn.list-more[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+@media (max-width: 750px) {
+  .toolbar .btn.list-more {
+    width: 34px;
+    padding: 0;
+  }
+  .toolbar .btn.list-more > span {
+    display: none;
+  }
+}
+:is(.popup-menu, .menu-exit).library-actions {
+  width: max-content;
+  min-width: min(202px, calc(100vw - 16px));
+  max-height: 82vh;
+}
+@media (max-height: 680px) {
+  :is(.popup-menu, .menu-exit).library-actions button {
+    height: 32px;
+  }
+}
+:is(.popup-menu, .menu-exit).library-actions button:disabled {
+  color: color-mix(in srgb, var(--fg) 58%, transparent);
+  background: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+:is(.popup-menu, .menu-exit) > button > svg.lucide:first-child {
+  stroke-width: 1.8;
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
 :is(.popup-menu, .menu-exit).track-menu {
   min-width: 246px;
   width: max-content;
@@ -113,7 +162,6 @@ main.light {
 }
 .submenu-anchor button[aria-expanded='true'] {
   color: var(--accent);
-  background: var(--selected);
 }
 .context.menu-exit {
   animation: none;
@@ -121,17 +169,24 @@ main.light {
 }
 .menu-highlight {
   position: absolute;
-  inset-inline: 6px;
+  inset: 0 auto auto 0;
   background: var(--hover);
   opacity: 0;
   border-radius: 8px;
-  transition:
-    top 115ms var(--ease-out),
-    opacity 115ms ease;
+  transition: transform 115ms var(--ease-out);
   pointer-events: none;
+}
+.menu-highlight[data-static] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-highlight {
+    transition: none;
+  }
 }
 :is(.popup-menu, .menu-exit) button {
   position: relative;
+  transition-property: color;
   font-size: 13.5px;
   gap: 11px;
   height: 36px;
@@ -141,12 +196,18 @@ main.light {
   background: none;
   color: var(--fg);
 }
+.popup-menu button:disabled:hover {
+  background: none;
+}
 :is(.popup-menu, .menu-exit) button:active:not(:disabled) {
   background: var(--selected);
 }
 :is(.popup-menu, .menu-exit) button:focus-visible {
   outline-offset: -1px;
   outline-width: 1px;
+}
+.popup-menu[data-pointing] button:focus-visible {
+  outline: none;
 }
 :is(.popup-menu, .menu-exit) button span {
   flex: 1;
@@ -224,7 +285,9 @@ main.light {
   height: 36px;
 }
 .btn,
-.pill,
+.pill {
+  transition: color 100ms ease-out;
+}
 .filter,
 .nav {
   transition:
@@ -234,7 +297,7 @@ main.light {
     scale 0.13s var(--ease-out);
 }
 .pill:active:enabled {
-  scale: 0.97;
+  filter: brightness(.92);
 }
 .filter .btn,
 .dl-search button,
@@ -245,39 +308,22 @@ main.light {
   height: 28px;
   border-radius: 50%;
   padding: 0;
-  transition: background-color 150ms, color 150ms;
+  transition: color 100ms ease-out;
 }
 .filter .btn .control-icon,
 .filter > .control-icon {
   width: 15px;
   height: 15px;
 }
-.filter .btn:hover,
-.dl-search button:hover,
-.hist-search button:hover,
-.queue-board .filter button:hover {
+:where(html:not([data-list-keys])) .filter .btn:hover,
+:where(html:not([data-list-keys])) .dl-search button:hover,
+:where(html:not([data-list-keys])) .hist-search button:hover,
+:where(html:not([data-list-keys])) .queue-board .filter button:hover {
   background: var(--line);
   color: var(--fg);
 }
 .nav {
   position: relative;
-}
-.nav.selected::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 6px;
-  background: var(--accent);
-  animation: nav-marker 235ms var(--ease-out);
-}
-@keyframes nav-marker {
-  from {
-    opacity: 0;
-    scale: 1 0.1;
-  }
 }
 .nav .control-icon {
   transition: translate 170ms var(--ease-out);
@@ -288,6 +334,10 @@ main.light {
 .toolbar .pill .control-icon {
   width: 16px;
   height: 16px;
+}
+:is(.toolbar, main > header) .btn:enabled:is([aria-expanded='true'], [aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--selected);
 }
 .heart-button.on .control-icon,
 .favorite[aria-pressed='true'] .control-icon {
@@ -423,9 +473,6 @@ main.light {
 .item .number .control-icon {
   width: 19px;
   height: 19px;
-}
-.item.current:not(.selected, :hover) {
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 .trackTitle div {
   overflow: clip;
@@ -601,9 +648,12 @@ main:has(.popup-menu) .playback-bar:not(.sidecontrols) .right .volume,
   padding: 17px 12px 10px;
   animation: popup-in 180ms var(--ease-out);
 }
-main:has(.popup-layer .backdrop) .toast {
+.toast[data-above-dialog] {
   bottom: auto;
   top: 12px;
+}
+main:has(.popup-layer .backdrop) .toast:not([data-above-dialog]) {
+  z-index: 5;
 }
 .queue-heading,
 .queue-bar {
@@ -646,7 +696,7 @@ main:has(.popup-layer .backdrop) .toast {
 .queue-list {
   flex: 1;
   min-height: 0;
-  border-block: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   overscroll-behavior: contain;
 }
 .queue-list:focus-visible {
@@ -667,9 +717,6 @@ main:has(.popup-layer .backdrop) .toast {
 .queue-entry {
   position:absolute;
   inset:0 0 auto;
-}
-.queue-list:focus-visible .queue-entry.selected {
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .queue-entry.drop-here {
   box-shadow: inset 0 -2px var(--accent);
@@ -693,16 +740,32 @@ main:has(.popup-layer .backdrop) .toast {
   height: 30px;
   color: var(--fg);
 }
-.segments {
+.segments,
+.segment-track {
+  --segment-motion: 220ms cubic-bezier(0.333, 0, 0.667, 1);
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
   background: var(--hover);
-  border-radius: 12px;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--line);
   padding: 3px;
   max-width: 100%;
+}
+.segments {
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
   width: max-content;
+}
+.segments::before,
+.segment-track > .slide-mark {
+  border-radius: 8px;
+  background: var(--accent);
+  box-shadow: 0 2px 5px #0001;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .segment-track > .slide-mark:not([data-static]) {
+    transition: transform var(--segment-motion), width var(--segment-motion), height var(--segment-motion);
+  }
 }
 .segments::before {
   content: '';
@@ -710,31 +773,50 @@ main:has(.popup-layer .backdrop) .toast {
   z-index: -1;
   inset: 3px auto 3px 3px;
   width: calc((100% - 6px) / var(--count));
-  border-radius: 9px;
-  background: var(--accent);
   translate: calc(100% * var(--index)) 0;
-  transition: translate 220ms cubic-bezier(0.333, 0, 0.667, 1);
+  transition: translate var(--segment-motion);
 }
-.segments button {
+.segments[data-unselected]::before {
+  display: none;
+}
+.segments button,
+.segment-track > button {
   position: relative;
   white-space: nowrap;
   background: none;
-  padding: 0 12px;
-  height: 30px;
+  padding: 5px 11px;
+  min-height: 29px;
   min-width: max-content;
-  font-size: 13px;
-  border-radius: 9px;
+  font-size: 12.5px;
+  line-height: 1.25;
+  border-radius: 8px;
+  transition: color 160ms, background-color 160ms;
 }
-.segments button[aria-pressed='true'],
-.segments button[aria-pressed='true']:hover {
+.segment-label {
+  display: grid;
+  min-width: 0;
+}
+/* Reserve the selected weight even before the longest label is selected. */
+.segment-label::after {
+  content: attr(data-label);
+  font-weight: 600;
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+}
+:is(.segments, .segment-track) > button:is([aria-pressed='false'], [aria-selected='false']):enabled:hover {
+  background: var(--hover);
+}
+:is(.segments, .segment-track) > button:is([aria-pressed='true'], [aria-selected='true']) {
+  background: transparent;
   color: var(--on-accent);
   font-weight: 600;
 }
-.segments button:focus-visible {
+:is(.segments, .segment-track) > button:focus-visible {
   outline-color: currentColor;
   outline-width: 1px;
 }
-.segments:has(button:focus-visible) {
+:is(.segments, .segment-track):has(> button:focus-visible) {
   box-shadow: 0 0 0 1px var(--accent);
 }
 .dialog .segments {

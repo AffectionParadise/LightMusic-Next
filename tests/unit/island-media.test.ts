@@ -63,6 +63,16 @@ it('uses the provider clock, respects playback speed, pauses, seeks and the last
   expect(position(seek, 90000)).toBe(60)
 })
 
+it('never inherits the local FM status when displaying an external player', () => {
+  const { channel, publish } = fixture()
+  const local = { ...base, liveFm: true }
+  expect(channel.snapshot(local).liveFm).toBe(false)
+  publish({ players, track: song })
+  expect(channel.snapshot(local)).toMatchObject({ liveFm: false, duration: 60, media: { seek: true } })
+  expect(local.liveFm).toBe(true)
+  channel.close()
+})
+
 it('pins a player, guards transport capabilities and clears state on disconnect', () => {
   const { channel, publish, view, request, close, tick } = fixture()
   expect(provider('NetEase.CloudMusic_123!App')).toBe('NC')

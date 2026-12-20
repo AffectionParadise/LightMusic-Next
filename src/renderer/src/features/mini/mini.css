@@ -106,12 +106,19 @@
 .mini-transport .btn.play {
   width: 38px;
   height: 38px;
-  color: var(--accent);
+  color: var(--base);
+  background: var(--fg);
   box-shadow: 0 3px 14px color-mix(in srgb, var(--accent) 16%, transparent);
 }
-.mini-transport .btn.play:hover {
-  background: transparent;
-  filter: brightness(1.12);
+.mini-transport .btn.play .control-icon {
+  width: 54%;
+  height: 54%;
+}
+.mini-transport .btn.play:hover:not(:disabled) {
+  background: var(--fg);
+}
+.mini-transport .btn.play:active:not(:disabled) {
+  filter: brightness(.92);
 }
 .mini .progress {
   position: absolute;
@@ -199,18 +206,17 @@
   padding: 0 12px;
   gap: 5px;
 }
-.mini-tabs [role='tab'] {
+.mini-tabs .segments {
   flex: 1;
-  height: 27px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 550;
-  gap: 5px;
-  color: var(--muted);
+  min-width: 0;
 }
-.mini-tabs small {
-  font-size: 10px;
-  opacity: 0.8;
+.mini-tabs [role='tab'] {
+  min-width: 0;
+  min-height: 27px;
+  white-space: normal;
+  padding: 1px;
+  font-size: 12px;
+  line-height: 1.05;
 }
 .mini-tabs .btn {
   margin-left: auto;
@@ -222,9 +228,7 @@
   width: 15px;
   height: 15px;
 }
-.mini-tabs [aria-selected='true'],
-.mini-actions [aria-pressed='true'],
-.mini-segments [aria-pressed='true'] {
+.mini-actions [aria-pressed='true'] {
   background: var(--selected);
   color: var(--accent);
 }
@@ -232,12 +236,6 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  animation: mini-page 0.14s ease-out;
-}
-@keyframes mini-page {
-  from {
-    opacity: 0.3;
-  }
 }
 .mini-empty {
   height: 100%;
@@ -257,6 +255,7 @@
   padding: 0 10px 8px;
 }
 .mini-list button {
+  transition-property: color;
   height: 44px;
   width: 100%;
   padding: 0 9px 0 6px;
@@ -333,19 +332,14 @@
   color: var(--accent);
   font-weight: 550;
 }
-.mini-segments {
-  display: flex;
-  padding: 2px;
-  gap: 2px;
-  background: color-mix(in srgb, var(--base) 66%, transparent);
-  border: 1px solid var(--hover);
-  border-radius: 9px;
+.mini-options .mini-segments {
+  width: 100%;
   margin-bottom: 3px;
 }
-.mini-segments button {
-  flex: 1;
-  height: 26px;
-  border-radius: 6px;
+.mini-options .mini-segments button {
+  min-width: 0;
+  min-height: 26px;
+  padding: 3px 0;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -356,6 +350,7 @@
 .mini-flag,
 .mini-style-link,
 .mini-actions button {
+  transition-property: color;
   justify-content: flex-start;
   height: 26px;
   border-radius: 7px;
@@ -431,10 +426,10 @@
 .mini-actions {
   position: relative;
 }
-.mini-actions .mini-quit:hover {
+:where(html:not([data-list-keys])) .mini-actions .mini-quit:hover {
   color: #ef7878;
 }
-.mini-drawer button:hover:not(:disabled, [aria-selected='true'], [aria-pressed='true'], [aria-current]) {
+:where(html:not([data-list-keys])) .mini-drawer button:hover:not(:disabled, [aria-selected='true'], [aria-pressed='true'], [aria-current]) {
   background: var(--hover);
 }
 .mini.reduce *,

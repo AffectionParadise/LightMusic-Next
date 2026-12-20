@@ -31,7 +31,7 @@ const samples = [
   'div.item span.track-credits.artists span.credit-label',
   'div.trending-terms span',
   'div.entity-detail strong',
-  'div.photo-view header span',
+  'div.photo-view header.photo-header span',
   'div.recommendation-choices button.choice-item span',
   'div.lookup-tips button span',
   'div.lookup-state span.lookup-term',

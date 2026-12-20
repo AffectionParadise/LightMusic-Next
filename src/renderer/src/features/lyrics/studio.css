@@ -7,58 +7,107 @@
 }
 .style-adjust .dialog {
   width: min(1080px, 94vw);
-  height: min(740px, 92vh);
+  height: min(720px, 92vh);
   max-height: 92vh;
-  display: flex;
-  flex-direction: column;
+  padding: 0;
+  background: var(--base);
+  backdrop-filter: none;
 }
-.style-adjust .dialog > .body {
+.style-adjust .dialog > .body,
+.fx-workspace {
   display: flex;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   padding: 0;
 }
 .fx-workspace {
-  display: flex;
+  --gutter: 22px;
   flex-direction: column;
-  gap: 14px;
-  flex: 1;
-  min-width: 0;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
 }
-.fx-workspace header,
-.fx-workspace footer,
+.fx-toolbar,
+.fx-actions,
+.fx-actions small,
 .fx-sample,
-.fx-reset,
-.fx-workspace .pill,
 .style-tune-current {
   display: flex;
-  gap: 8px;
   align-items: center;
+  gap: 10px;
 }
-.fx-workspace header {
+.fx-toolbar {
+  padding: 14px var(--gutter);
   border-bottom: 1px solid var(--line);
-  padding: 2px 0 10px;
 }
-.fx-workspace header b {
-  font-size: 18px;
-  line-height: 1.4;
+.fx-workspace small,
+.fx-workspace .fx-back {
+  color: color-mix(in srgb, var(--fg) 74%, transparent);
+  font-size: 13px;
 }
-.fx-workspace small {
-  color: var(--muted);
-  font-size: 12px;
+.fx-workspace button {
+  flex: none;
+  border-radius: 10px;
+  white-space: nowrap;
+  height: 36px;
+  font-weight: 500;
+  gap: 7px;
 }
-.fx-workspace footer {
+.fx-toolbar .fx-back {
+  margin-left: -8px;
+  padding: 0 10px 0 6px;
+  gap: 4px;
+}
+.fx-toolbar .fx-close {
+  width: 36px;
+  margin-right: -6px;
+}
+.fx-toolbar :is(.fx-close, .fx-back):hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.fx-toolbar h2 {
+  margin: 0;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fx-family {
+  color: color-mix(in srgb, var(--accent) 75%, var(--fg));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font:
+    600 12px/22px 'Segoe UI',
+    sans-serif;
+  padding: 0 8px;
+  border-radius: 7px;
+}
+.fx-actions {
   border-top: 1px solid var(--line);
-  padding: 12px 0 2px;
+  padding: 14px var(--gutter);
 }
-.fx-workspace footer small {
+.fx-actions small {
   flex: 1;
+  font-size: 12px;
+  line-height: 1.5;
+  gap: 7px;
+}
+.fx-actions small svg {
+  flex: none;
+}
+.fx-actions .pill {
+  padding-inline: 16px;
+}
+.fx-toolbar .fx-reset svg {
+  width: 16px;
+  height: 16px;
 }
 .fx-reset,
 .style-tune-current {
-  /* Interpolating the inverted colors makes the text vanish mid-transition. */
-  transition-property: filter, box-shadow;
   margin-left: auto;
   background: var(--hover);
   border: 0;
@@ -67,37 +116,56 @@
   font-size: 13px;
   padding: 8px 12px;
 }
+.fx-workspace :is(.fx-play, .fx-reset, .pill),
+.style-tune-current {
+  /* Keep the text legible when foreground and background swap. */
+  transition-property: filter, box-shadow;
+}
 .fx-workspace .primary,
-.style-tune-current:enabled:hover,
-.fx-reset:enabled:hover {
+.fx-workspace .fx-play,
+:where(html:not([data-list-keys])) .style-tune-current:enabled:hover {
   background: var(--accent);
   color: var(--on-accent);
+}
+:where(html:not([data-list-keys])) .fx-workspace :is(.fx-reset, .pill:not(.primary)):enabled:hover {
+  background: color-mix(in srgb, var(--accent) 19%, var(--base));
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+:where(html:not([data-list-keys])) .fx-workspace :is(.primary, .fx-play):enabled:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.fx-workspace button:focus-visible {
+  outline-offset: 2px;
 }
 .fx-columns {
   display: grid;
   flex: 1;
   min-height: 0;
   grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr);
-  gap: 18px;
+  gap: var(--gutter);
+  padding: 20px 7px 20px var(--gutter);
 }
 .fx-audition {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
   min-height: 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--base);
+  border: 1px solid var(--line);
 }
 .fx-screen {
   position: relative;
   isolation: isolate;
-  border-radius: 18px;
-  overflow: hidden;
-  aspect-ratio: 4/3;
-  max-height: calc(100% - 46px);
+  min-height: 0;
+  flex: 1;
   background:
-    radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%),
-    var(--base);
-  border: 1px solid var(--line);
+    radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 75%),
+    radial-gradient(ellipse at 0% 100%, #8972da2e, transparent 70%), var(--base);
 }
 .fx-screen .folia {
   position: absolute;
@@ -107,8 +175,15 @@
   pointer-events: none;
 }
 .fx-sample {
-  padding: 8px 4px 0;
+  border-top: 1px solid var(--line);
+  padding: 11px 16px;
+  gap: 12px;
   font-size: 13px;
+}
+.fx-sample .fx-play {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
 }
 .fx-sample > span {
   flex: 1;
@@ -118,9 +193,26 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.fx-sample small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.fx-sample small::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.fx-sample[data-running='true'] small::before {
+  background: var(--accent);
+}
 .fx-parameters {
   position: relative;
   min-height: 0;
+  min-width: 0;
 }
 .fx-parameters iframe {
   display: block;
@@ -131,8 +223,10 @@
 }
 .fx-parameters > small {
   position: absolute;
-  top: 35%;
-  left: 30%;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
 .style .style-item button.style-edit,
 .style .style-item .style-star {
@@ -159,47 +253,50 @@
   .style .styles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .fx-workspace {
+    --gutter: 14px;
+  }
   .fx-columns {
     grid-template-columns: minmax(0, 1fr) minmax(312px, 1fr);
-    gap: 12px;
+    padding-block: 12px;
   }
-  .fx-workspace {
-    gap: 8px;
-  }
-  .style-adjust .dialog {
-    padding: 16px 18px;
-  }
-  .fx-workspace .pill {
-    flex: none;
+  .fx-toolbar,
+  .fx-actions,
+  .fx-sample {
+    padding-block: 10px;
   }
 }
 @media (max-width: 670px) {
   .fx-columns {
-    grid-template-columns: 1fr;
-    grid-template-rows: 32% minmax(0, 1fr);
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 37% minmax(0, 1fr);
+    gap: 10px;
   }
   .fx-audition {
     position: relative;
-  }
-  .fx-screen {
-    aspect-ratio: auto;
-    max-height: none;
-    flex: 1;
+    margin-right: 8px;
   }
   .fx-sample {
     position: absolute;
-    bottom: 4px;
-    left: 6px;
-    z-index: 1;
+    bottom: 8px;
+    left: 8px;
+    padding: 0;
+    border: none;
   }
-  .fx-sample > :not(button) {
+  .fx-sample > :not(button),
+  .fx-back span,
+  .fx-family {
     display: none;
   }
-  .fx-workspace footer small {
-    font-size: 11px;
+  .fx-toolbar h2 {
+    padding-left: 0;
+    border: none;
   }
-  .fx-workspace .pill {
-    flex: none;
+  .fx-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .fx-actions small {
+    min-width: min(155px, 100%);
   }
 }

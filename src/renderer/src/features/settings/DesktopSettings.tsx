@@ -6,9 +6,6 @@ import {
   Check,
   Monitor,
   MonitorSmartphone,
-  Minus,
-  Plus,
-  RotateCcw,
   Wallpaper,
   Music2,
   ScanLine
@@ -16,6 +13,7 @@ import {
 import { displayKey, requestedZoom, zoomSteps } from '../../../../shared/desktop'
 import { active, type Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
+import { Icon } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import type { SettingSection } from './SettingsPanel'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
@@ -60,7 +58,7 @@ function Zoom({ s, set, send, en }: SharedProps) {
           <strong aria-live="polite">{actual}%</strong>
           <div>
             {([-1, 1, 0] as const).map((v, i) => {
-              const Icon = [Minus, Plus, RotateCcw][i]
+              const icon = (['zoomOut', 'zoomIn', 'zoomReset'] as const)[i]
               const hint = labels[i] + ' · ' + modifier + ' ' + ['−', '+', '0'][i]
               return (
                 <button
@@ -71,7 +69,7 @@ function Zoom({ s, set, send, en }: SharedProps) {
                   disabled={v === 0 ? zoom === 100 : v < 0 ? zoom === 50 : zoom === 150}
                   onClick={() => send({ type: 'uiZoom', direction: v })}
                 >
-                  <Icon size={16} />
+                  <Icon name={icon} size={16} />
                 </button>
               )
             })}

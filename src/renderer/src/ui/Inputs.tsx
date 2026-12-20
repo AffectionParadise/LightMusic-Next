@@ -289,7 +289,7 @@ export function SpinnerField({
 }: SpinnerProps &
   Pick<
     InputHTMLAttributes<HTMLInputElement>,
-    'name' | 'required' | 'placeholder' | 'onBlur' | 'onKeyDown' | 'aria-invalid'
+    'id' | 'name' | 'required' | 'placeholder' | 'onBlur' | 'onKeyDown' | 'aria-invalid' | 'aria-describedby'
   > & {
     value: string
     change: (v: string) => void

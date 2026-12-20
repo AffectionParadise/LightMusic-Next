@@ -49,7 +49,9 @@ const group = (name: SourceManifest['group']) =>
 export const songChannels = group('song')
 export const programOnly = group('program')
 export const otherChannels = group('other')
+// The Java preferences store an index in this original five-entry table.
 export const videoHeights = [240, 480, 720, 1080, 1440]
+export const videoLimits = [240, 360, 480, 720, 1080, 1440, 2160]
 export const firstParty: string[] = installedSources.filter((id) => sourceManifest(id)?.playable)
 // Availability is determined by the media request for the selected recording.
 export function canAttemptPlayback(track?: Pick<import('./model').Track, 'source' | 'album'>) {

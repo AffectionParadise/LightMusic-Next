@@ -460,8 +460,10 @@
   margin-inline: clamp(4px, 1.1cqw, 7px);
 }
 .desk-bar .btn {
-  height: 34px;
-  width: clamp(23px, calc((100cqw - 62px) / 10), 32px);
+  --desk-target: clamp(24px, calc((100cqw - 62px) / 10), 32px);
+  height: var(--desk-target);
+  width: var(--desk-target);
+  flex: none;
   padding: 0;
   border-radius: 17px;
   background: none;
@@ -485,22 +487,22 @@
   height: 31px;
 }
 .desk-bar .btn.play .control-icon {
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
 }
 .desk-bar .btn:is([aria-pressed='true'], [aria-expanded='true']) {
   background: #c4d5ff17;
   color: var(--accent);
 }
-.desk-bar .btn:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .desk-bar .btn:hover:not(:disabled) {
   background: #e5edff24;
   color: white;
 }
-.desk-bar .btn.play:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .desk-bar .btn.play:hover:not(:disabled) {
   background: #eff4ff;
   color: #121a29;
 }
-.desk-bar .desk-actions .btn:last-child:hover {
+:where(html:not([data-list-keys])) .desk-bar .desk-actions .btn:last-child:hover {
   background: #d34159;
 }
 .desk-choices {
@@ -545,19 +547,19 @@
     padding-inline: 4px;
   }
   .desk-bar .btn {
-    height: 30px;
+    --desk-target: clamp(24px, calc((100cqw - 54px) / 10), 30px);
   }
   .desk-bar .desk-playback .btn.play {
     height: 27px;
     width: 27px;
   }
-  .desk-bar .btn .control-icon {
-    width: 16px;
-    height: 16px;
-  }
   .desk-bar .btn.play .control-icon {
-    width: 22px;
-    height: 22px;
+    width: 15px;
+    height: 15px;
+  }
+  .desk-bar .btn .control-icon {
+    width: min(15px, var(--desk-target) - 10px);
+    height: min(15px, var(--desk-target) - 10px);
   }
 }
 .desk-lock-hint {

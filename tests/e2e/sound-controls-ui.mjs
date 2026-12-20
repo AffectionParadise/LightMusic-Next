@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { checkHoverContrast } from './hover-contrast.mjs'
+import { checkSlide } from '../helpers/slide-mark.mjs'
 const dir = mkdtempSync(join(tmpdir(), 'next-sound-'))
 const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/sound-next')
 mkdirSync(shots, { recursive: true })
@@ -108,32 +109,7 @@ try {
   await w.locator('.tone-card').waitFor()
   await shot('tone-controls')
   async function checkTabMotion(id, animated) {
-    const result = await w.locator('.studio-tabs').evaluate(async (nav, id) => {
-      const from = nav.querySelector('[aria-pressed=true]')
-      const to = nav.querySelector('[data-page=' + id + ']')
-      const layout = () => [...nav.children].map((b) => [b.offsetLeft, b.offsetTop, b.offsetWidth])
-      const read = () => [from, to].map((b) => {
-        const line = getComputedStyle(b, '::after')
-        return [Number(line.opacity), new DOMMatrix(line.transform === 'none' ? undefined : line.transform).a]
-      })
-      const before = layout()
-      to.click()
-      await new Promise(requestAnimationFrame)
-      // Seek the real transitions to the same frame, including both pseudo-elements.
-      const transitions = nav.getAnimations({ subtree: true })
-      for (const t of transitions) t.currentTime = t.effect.getTiming().duration / 3
-      const during = read()
-      for (const t of transitions) t.finish()
-      return { before, during, end: read(), after: layout() }
-    }, id)
-    assert.deepEqual(result.after, result.before, 'Selecting a tab moved its neighbors')
-    assert.deepEqual(result.end.map(([opacity]) => opacity), [0, 1])
-    if (animated) {
-      for (const [opacity, scale] of result.during) {
-        assert.ok(opacity > 0 && opacity < 1, 'Both indicators should fade')
-        assert.ok(scale > 0.45 && scale < 1, 'Both indicators should scale')
-      }
-    } else assert.deepEqual(result.during, result.end)
+    await checkSlide(w.locator('.studio-tabs'), '[data-page=' + id + ']', { animated, stable: true })
   }
   const bounds = () =>
     w
@@ -175,6 +151,11 @@ try {
   await firstBand.dblclick()
   await expectPrefs({ eq: Array(10).fill(0) })
   console.log('PASS spectrum toggle and graph editing, cancellation and reset')
+  assert.deepEqual(
+    await w.locator('.tone-steps [data-icon]').evaluateAll((icons) => icons.map((icon) => icon.dataset.icon)),
+    ['pitchDown', 'pitchReset', 'pitchUp']
+  )
+  await w.locator('.tone-reset [data-icon="toneReset"]').waitFor()
   await click('升高一个半音')
   await expectPrefs({ pitch: 1, speed: 1 })
   const pitch = w.getByRole('slider', { name: '变调 · 半音' })

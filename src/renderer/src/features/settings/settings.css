@@ -106,11 +106,11 @@
 .pref-results svg {
   flex: none;
 }
-.pref-side nav button svg {
+.pref-side nav button :is(svg, .control-icon) {
   opacity: 0.76;
   stroke-width: 1.8;
 }
-.pref-side nav button.chosen svg {
+.pref-side nav button.chosen :is(svg, .control-icon) {
   opacity: 1;
 }
 .pref-content {
@@ -126,27 +126,15 @@
   color: var(--fg);
   letter-spacing: 0.02em;
 }
-.pref-anchors {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
+.settings .pref-anchors {
   overflow-x: auto;
   scrollbar-width: none;
-  border-bottom: 1px solid var(--line);
   margin: 0 7px 12px 0;
 }
-.pref-anchors button {
-  --tab-inset: 9px;
-  flex: none;
-  padding: 6px 12px 12px;
+.settings .pref-anchors button {
+  height: 32px;
+  padding-inline: 10px;
   font-size: 13px;
-}
-.pref-anchors button:first-child {
-  padding-left: 3px;
-}
-.pref-anchors button:first-child::after {
-  left: 0;
 }
 .settings .pref-page,
 .pref-results {
@@ -257,7 +245,6 @@
   line-height: 1.3;
   border: 1px solid var(--line);
   border-radius: 13px;
-  transition: background-color .18s, border-color .18s;
 }
 .bar-choices input[type='radio'] {
   position: absolute;
@@ -269,7 +256,8 @@
   opacity: 0;
   cursor: pointer;
 }
-.bar-choices label:is(:hover, :has(:checked)) {
+:where(html:not([data-list-keys])) .bar-choices label:hover,
+.bar-choices label:has(:checked) {
   background: color-mix(in srgb, var(--accent) 11%, transparent);
   border-color: var(--accent);
 }
@@ -334,32 +322,15 @@
   order: 1;
   margin-left: auto;
   min-width: min(210px, 100%);
-  border-radius: 11px;
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .segment-setting .segments button {
   min-width: 0;
-  min-height: 29px;
-  height: auto;
   white-space: normal;
-  line-height: 1.25;
-  padding: 5px 11px;
-  font-size: 12.5px;
-  transition:
-    color 0.16s,
-    background 0.16s;
 }
 .segment-setting .segments:has(button:nth-child(4)) button {
   padding-inline: 6px;
   overflow-wrap: anywhere;
   text-wrap: balance;
-}
-.segment-setting .segments button[aria-pressed='false']:hover {
-  background: var(--hover);
-}
-.segment-setting .segments::before {
-  border-radius: 8px;
-  box-shadow: 0 2px 5px #0001;
 }
 .cache-summary .setting-line > button.pill {
   flex: none;
@@ -425,6 +396,7 @@
   height: var(--end-space, 0);
 }
 .pref-results button {
+  transition: none;
   width: 100%;
   display: flex;
   text-align: left;
@@ -465,19 +437,20 @@
   background: var(--hover);
   border: 1px solid var(--line);
   border-radius: 13px;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s;
+  transition-property: color;
 }
-.font-choices button:is(:hover, [aria-pressed='true']) {
+:where(html:not([data-list-keys])) .font-choices button:hover,
+.font-choices button[aria-pressed='true'] {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 .font-choices button svg {
   color: var(--accent);
   position: absolute;
-  right: 5px;
-  top: 4px;
+  width: 16px;
+  height: 16px;
+  right: 6px;
+  top: 6px;
 }
 .font-choices strong {
   font-size: 22px;
@@ -537,11 +510,11 @@
     font-size: 17px;
     margin-bottom: 8px;
   }
-  .pref-anchors {
+  .settings .pref-anchors {
     margin-bottom: 7px;
   }
-  .pref-anchors button {
-    padding: 4px 9px 9px;
+  .settings .pref-anchors button {
+    padding-inline: 8px;
     font-size: 12px;
   }
   .pref-card {
@@ -563,7 +536,8 @@
 }
 .library > aside.icons-only {
   flex: 0 0 61px;
-  padding: 6px 7px 12px 0;
+  padding-top: 6px;
+  padding-inline: 0 7px;
 }
 .icons-only .caption:not(.row) {
   font-size: 0;

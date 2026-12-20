@@ -310,7 +310,12 @@ try {
   const file = (await target.getAttribute('data-track')) === '晚霞' ? join(watched, '晚霞.wav') : a
   renameSync(file, file + '.moved')
   await target.press('Enter')
-  await btn('重试播放', hint).waitFor()
+  await btn('重试播放', hint).waitFor().catch(async error=>{
+    await snap('retry-failed')
+    const state=await read()
+    console.log('Retry state',state.session,state.playing,!!state.error,await hint.allInnerTexts(),await tip.allInnerTexts(),await target.allTextContents())
+    throw error
+  })
   await snap('retry')
   renameSync(file + '.moved', file)
   await btn('重试播放', hint).click()
@@ -410,10 +415,24 @@ try {
   await btn('在我的收藏中查看', tip).waitFor()
   assert.equal(await w.locator('footer .heart-button').getAttribute('aria-pressed'), 'true')
   await btn('完成', tip).click()
+  await btn('我的收藏').click()
+  const tabs = w.locator('.favorite-tabs')
+  if (await btn('专辑', tabs).isVisible()) await btn('专辑', tabs).click()
+  else {
+    await btn('更多分类', tabs).click()
+    await w.getByRole('menuitem',{name:/^专辑 · /}).click()
+  }
+  await btn('本地音乐').click()
   await open()
   await btn('带我看底栏', w.locator('.guide')).click()
   await btn('在我的收藏中查看', tip).click()
   await w.locator('[data-import-list="liked"] [data-track="晨光"]').waitFor()
+  await w.waitForFunction(()=>document.activeElement.closest('[data-track]')?.dataset.track==='晨光')
+  await btn('本地音乐').click()
+  await btn('我的收藏').click()
+  await tabs.locator('[aria-label="专辑"][aria-current]').waitFor()
+  await btn('歌曲', tabs).click()
+  console.log('PASS F08 guide target receives focus without overwriting the previously selected category')
   // Verify that an unsuccessful video probe keeps the previous recording.
   await btn('本地音乐').click()
   await open()

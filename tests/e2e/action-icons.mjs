@@ -1,15 +1,14 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
-import { mkdirSync, mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
-
-import { projectArtwork, verifySheet, verifyLabels } from '../helpers/icon-inventory.mjs'
+import { iconInventory, verifySheet, verifyLabels } from '../helpers/icon-inventory.mjs'
 
 const out = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/icons')
 mkdirSync(out, { recursive: true })
-const { icons, labels } = projectArtwork()
+const { icons, library, labels } = iconInventory()
 const app = await electron.launch({
   args: [resolve('.'), '--mute-audio'],
   env: {
@@ -28,6 +27,14 @@ try {
     await glyph.waitFor()
     assert.notEqual(await glyph.evaluate((el) => getComputedStyle(el).maskImage), 'none', name)
   }
+  const primary = w.locator('.playback-bar .play')
+  await primary.locator('[data-icon="playSolid"]').waitFor()
+  assert.equal(await primary.getAttribute('aria-label'), '播放')
+  await primary.screenshot({ path: join(out, 'primary-play.png'), animations: 'disabled' })
+  const transport = w.locator('.playback-bar [data-group="transport"]')
+  await verifyIcon('button', '上一首', 'previousSolid')
+  await verifyIcon('button', '下一首', 'nextSolid')
+  await transport.screenshot({ path: join(out, 'transport.png'), animations: 'disabled' })
   await w.getByRole('button', { name: '主菜单', exact: true }).click()
   for (const [label, glyph] of [
     ['命令面板', 'commandPalette'],
@@ -64,7 +71,9 @@ try {
   await verifyIcon('button', '音效', 'effects')
   await w.locator('footer .queue-trigger').click()
   await w.getByRole('button', { name: '整理队列', exact: true }).click()
+  await verifyIcon('menuitem', '定位当前曲目', 'locatePlaying')
   await verifyIcon('menuitem', '反选队列', 'invertSelection')
+  await verifyIcon('menuitem', '队列倒序', 'reverse')
   await verifyIcon('menuitem', '队列另存为歌单', 'saveQueue')
   await w.keyboard.press('Escape')
   await w.getByRole('button', { name: '关闭队列', exact: true }).click()
@@ -75,13 +84,107 @@ try {
     buttons.map((button) => [button.dataset.page, button.querySelector('[data-icon]')?.dataset.icon])
   )
   assert.deepEqual(Object.fromEntries(actual), {
-    scenes: 'soundScenes', acoustics: 'acousticFit', equalizer: 'eqGraphic', space: 'spatial',
-    dynamics: 'dynamics', viper: 'viperFx', saved: 'fxPreset'
+    scenes: 'soundScenes',
+    acoustics: 'acousticFit',
+    equalizer: 'eqGraphic',
+    space: 'spatial',
+    dynamics: 'dynamics',
+    viper: 'viperFx',
+    saved: 'fxPreset'
   })
   await w.locator('.studio-tabs button[data-page="scenes"]').click()
-  for (const [key, icon] of [['deep', 'bassScene'], ['silk', 'chinaScene'], ['cinema', 'cinemaScene']])
+  for (const [key, icon] of [
+    ['deep', 'bassScene'],
+    ['silk', 'chinaScene'],
+    ['cinema', 'cinemaScene']
+  ])
     await w.locator('[data-scene="' + key + '"] [data-icon="' + icon + '"]').waitFor()
   await w.locator('.studio-close').click()
+  await w.getByRole('button', { name: '主菜单', exact: true }).click()
+  await w.getByRole('menuitem', { name: '命令面板', exact: true }).click()
+  const commands = w.locator('dialog.command-palette [data-command]')
+  await commands.first().waitFor()
+  const rows = await commands.evaluateAll((items) =>
+    items.map((el) => {
+      const icon = el.querySelector('[data-icon]')
+      return {
+        command: el.dataset.command,
+        label: el.querySelector('.command-label').textContent,
+        icon: icon && getComputedStyle(icon).maskImage !== 'none' ? icon.dataset.icon : null
+      }
+    })
+  )
+  for (const row of rows) assert.ok(row.icon, 'Missing command glyph: ' + row.command)
+  const byId = Object.fromEntries(rows.map((row) => [row.command, row.icon]))
+  assert.deepEqual([byId.previous, byId.toggle, byId.next], ['previous', 'play', 'next'])
+  for (const group of [
+    ['playPlaylist', 'playLater', 'playSelected', 'playVisible'],
+    ['onlineLyrics', 'onlineLyricsFirst', 'localLyricsFirst'],
+    ['miniTop', 'deskTop'],
+    ['lyricLarger', 'deskLarger', 'zoomIn'],
+    ['sortAscending', 'sortDescending', 'sortDirection', 'sort-name'],
+    ['like', 'likeSelected', 'liked'],
+    ['jot', 'jotSelected', 'scratchpad', 'unjot'],
+    ['style', 'visualizer', 'theme', 'colorTheme'],
+    ['appendSelected', 'enqueueVisible', 'enqueuePlaylist', 'queueEnd'],
+    ['insertSelected', 'insertVisible', 'insertPlaylist', 'queueNext'],
+    ['clearQueue', 'clearUpcoming', 'queueRemove', 'removeSelected'],
+    ['settings', 'reduce', 'compact', 'powerSave', 'settingsFind'],
+    ['quality', 'preferLossless', 'autoUpgrade', 'autoSwitch', 'sourceChoice'],
+    ['linkedMv', 'downloadMv', 'videoFit', 'videoFocus', 'videoOnly'],
+    ['loopStart', 'loopEnd', 'clearLoop', 'repeatLine'],
+    ['gapless', 'crossfade', 'normalTransition'],
+    ['loadCaption', 'loadSecondary', 'embeddedCaptions', 'captionsOff'],
+    ['captionEarlier', 'captionLater', 'captionReset'],
+    ['queueNext', 'queueEnd', 'undo', 'redoQueue'],
+    ['importTheme', 'exportTheme', 'theme', 'appearance'],
+    ['charts', 'playlists', 'albums', 'artists', 'radios', 'mvTop', 'annual']
+  ]) {
+    const keys = group.map((id) => byId[id])
+    assert.ok(keys.every(Boolean), 'Missing command: ' + group.filter((id) => !byId[id]))
+    assert.equal(new Set(keys).size, group.length, 'Ambiguous icons: ' + group)
+  }
+  // Different values for a single setting share one visual operation. Keep the
+  // complete ID list in the report so a new ambiguous reuse can be reviewed.
+  const owners = new Map()
+  for (const { command, icon } of rows) {
+    const operation =
+      command === 'toggle'
+        ? icon
+        : /^(visualizer|theme|eq|sort|quality)-/.test(command) && command !== 'sort-default'
+          ? command.split('-')[0] + '-value'
+          : /^export(Lrc|Srt|Vtt|Ass)$/.test(command)
+            ? 'exportTranscript'
+            : command.startsWith('replaygain')
+              ? 'replaygain'
+              : command
+    if (owners.has(icon)) assert.equal(owners.get(icon), operation, 'Shared command icon: ' + icon)
+    owners.set(icon, operation)
+  }
+  writeFileSync(join(out, 'command-icons.json'), JSON.stringify(rows, null, 2))
+  const mark = commands.locator('[data-icon="pinned"]')
+  await verifyIcon('button', '置顶命令', 'pin')
+  await w.getByRole('button', { name: '置顶命令', exact: true }).click()
+  await mark.waitFor()
+  assert.equal(await mark.getAttribute('aria-label'), '已置顶')
+  await verifyIcon('button', '取消置顶', 'unpin')
+  await w.getByRole('button', { name: '取消置顶', exact: true }).click()
+  await mark.waitFor({ state: 'detached' })
+  console.log('PASS transport, outline commands and pinned status')
+  await w.keyboard.press('Escape')
+  await w.locator('dialog.command-palette').waitFor({ state: 'hidden' })
+  await w.locator('header [data-icon="settings"]').first().click()
+  const pages = w.locator('.pref-side nav button[data-page]')
+  await pages.first().waitFor()
+  const nav = await pages.evaluateAll((items) =>
+    items.map((el) => [el.dataset.page, el.querySelector('[data-icon]')?.dataset.icon])
+  )
+  assert.ok(nav.length && nav.every(([, key]) => key))
+  assert.equal(new Set(nav.map(([, key]) => key)).size, nav.length)
+  for (const [page, key] of nav) assert.equal(byId['settings-' + page], key, page)
+  console.log('PASS', rows.length, 'command entries and', nav.length, 'settings pages')
+  await w.keyboard.press('Escape')
+  await pages.first().waitFor({ state: 'hidden' })
   const windowEvent = (event) =>
     app.evaluate(({ BrowserWindow }, name) => {
       BrowserWindow.getAllWindows()
@@ -98,10 +201,11 @@ try {
       .setContentSize(1200, 800)
   })
   await verifyLabels(w, labels)
-  // The alpha mask is independent of the theme. Compare all pages in one browser-side map.
+  // The alpha mask is independent of the theme. Compare both libraries in one browser-side map.
   const signatures = await w.evaluateHandle(() => new Map())
   for (const [prefix, group] of [
-    ['action-icons', icons]
+    ['action-icons', icons],
+    ['lucide', library]
   ]) {
     for (const [suffix, bg, fg] of [
       ['', '#f8fafc', '#182134'],
@@ -117,7 +221,8 @@ try {
     'PASS',
     icons.length,
     'project icons,',
-    'at 16/24/32 px on 3 surfaces,',
+    library.length,
+    'Lucide icons at 16/24/32 px on 3 surfaces,',
     labels.length,
     'identity assets decoded'
   )

@@ -1,0 +1,118 @@
+/* Reused panes are handled by usePaneMotion. These smaller surfaces mount
+   on demand. Never animate virtual rows, play clocks or live region text. */
+@media (prefers-reduced-motion: no-preference) {
+  /* A native dialog owns its own backdrop. Fade the tint independently
+     so the rest of the window doesn't darken in a single frame. */
+  main:not(.reduce, .still-overlays)
+    :is(.command-palette, .date-picker, .decision, .color-picker, .island-picker)[open]::backdrop {
+    animation: shade-in 145ms ease-out;
+  }
+  main:not(.reduce, .still-overlays) :is(.color-picker, .island-picker)[open] {
+    animation: shade-in 150ms ease-out;
+  }
+}
+main.still-overlays :is(.date-picker, .decision)[open] {
+  animation: none;
+}
+
+main:not(.reduce, .still-overlays) :is(
+    .pref-results,
+    .playback-tools .tool-body,
+    #tag-panel,
+    .studio-grid[data-section],
+    .media-hub > :is(.hub-intro, .podcast-split, .hub-page)
+  ) {
+  transition:
+    opacity 150ms ease-out,
+    translate 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0.55;
+    translate: 0 4px;
+  }
+}
+
+/* A replacement toolbar already owns its final space. Collapsing the old
+   toolbar here would briefly display both bars and push down every row.
+   Only search has a transient selection bar. ActionSwitch still handles
+   changes of selection inside a persistent toolbar. */
+.content:not(.search-page) > .track-toolbar {
+  transition: none;
+}
+
+/* On first mount, fade the result surface without shifting the tabs.
+   Further switches on a reused grid are handled by usePaneMotion. */
+main:not(.reduce, .still-collections) :is(
+    .local-music > .music-grid,
+    .favorites-page > :is(.fav-results, .catalogue-scroll)
+  ) {
+  transition: opacity 160ms ease-out;
+  @starting-style {
+    opacity: 0.58;
+  }
+}
+
+/* Keep the heading, search field and existing results still when the last
+   match disappears. A second keystroke in the same state does not replay it. */
+main:not(.reduce, .still-lists) :is(
+    .library .empty,
+    .dl-empty,
+    .queue-empty
+  ),
+main:not(.reduce, .still-overlays) :is(
+    .command-empty,
+    .hub-empty,
+    .source-empty,
+    .fx-empty,
+    .pref-results > p
+  ),
+main:not(.reduce, .still-collections) .wall-empty {
+  transition:
+    opacity 140ms ease-out,
+    translate 160ms var(--ease-out);
+  @starting-style {
+    opacity: 0.35;
+    translate: 0 4px;
+  }
+}
+
+/* Buttons used as rows inherit the global button transition. A highlight
+   must leave with its row, including when a virtual slot changes identity. */
+:is(
+    .island-picker, .ddc-models, .fx-saved, .viper-profiles,
+    .viper-curves, .device-bindings, .ir-item, .graphics-presets, .trending-terms
+  ) button,
+button:is(.music-card, .tool-row, .annual-row, .lx-choose, .dev-line, .viper-model) {
+  transition-property: color;
+}
+
+/* Only the newly selected command eases in. A trailing highlight is
+   ambiguous when holding an arrow key or moving across several options. */
+main:not(.reduce, .still-feedback) .command-list:not([data-pointing]) [aria-selected='true'] {
+  transition:
+    background-color 110ms ease-out,
+    color 110ms ease-out;
+}
+main:not(.reduce, .still-feedback) :is(.filter, .hub-input, .shortcut-filters label) {
+  transition:
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+main:not(.reduce, .still-feedback) .hub-input > svg {
+  transition: color 140ms ease-out;
+}
+main:not(.reduce, .still-feedback, .still-collections) .wall-collection {
+  transition:
+    opacity 140ms ease-out,
+    background-color 140ms ease-out;
+}
+
+.still-overlays .hub-feedback {
+  --disclosure-time: 0s;
+  --disclosure-fade: 0s;
+}
+:is(.still-lists, .still-overlays) .library-wrap:not([hidden]),
+.still-overlays .playpage :is(.words, .no-lyrics),
+.still-overlays .playpage .album > :not(.cover) {
+  animation: none;
+}

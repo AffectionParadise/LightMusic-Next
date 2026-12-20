@@ -1,7 +1,6 @@
-import { Play, SkipBack, SkipForward } from 'lucide-react'
 import type { Theme } from '../../../../core/theme'
 import { brightness } from '../../../../core/palette'
-import { SegmentSetting } from '../../ui/Controls'
+import { Icon, SegmentSetting } from '../../ui/Controls'
 import { ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
 import './themeEditor.css'
 
@@ -28,11 +27,11 @@ function ThemeSample({ draft, en }: { draft: Theme; en: boolean }) {
         ))}
       </div>
       <div className="center">
-        <SkipBack size={16} />
+        <Icon name="previousSolid" size={16} />
         <span style={{ background: accent, color: draft.background }}>
-          <Play size={15} fill="currentColor" />
+          <Icon name="playSolid" size={16} />
         </span>
-        <SkipForward size={16} />
+        <Icon name="nextSolid" size={16} />
       </div>
     </div>
   )

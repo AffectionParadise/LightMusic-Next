@@ -46,9 +46,9 @@ try {
               }
             }
           })
-        if (u.hostname === 'api.bilibili.com' && u.pathname === '/x/v2/reply' && u.searchParams.get('oid') === '314') {
+        if (u.hostname === 'api.bilibili.com' && u.pathname === '/x/v2/reply/wbi/main' && u.searchParams.get('oid') === '314') {
           globalThis.partRequests.push('reply-314')
-          return Response.json({ code: 0, data: { page: { count: 17 }, replies: [] } })
+          return Response.json({ code: 0, data: { cursor: { all_count: 17, is_end: true }, replies: [] } })
         }
         if (u.hostname === 'api.bilibili.com' && u.pathname.endsWith('/view')) {
           globalThis.partRequests.push('view-' + u.searchParams.get('bvid'))
@@ -56,17 +56,20 @@ try {
             code: 0,
             data: {
               aid: 314,
+              bvid: 'BV11223344',
               cid: 543,
               pages: [
-                { page: 1, cid: 543 },
-                { page: 2, cid: 544 }
+                { page: 1, cid: 543, part: '开头', duration: 10 },
+                { page: 2, cid: 544, part: '结尾', duration: 6 }
               ],
               rights: { download: 1 }
             }
           })
         }
         if (u.hostname === 'api.bilibili.com' && u.pathname.endsWith('/playurl')) {
-          globalThis.partRequests.push('play-' + u.searchParams.get('cid'))
+          const format = u.searchParams.get('fnval')
+          globalThis.partRequests.push('play-' + u.searchParams.get('cid') + '-' + format)
+          if (format === '16') return Response.json({ code: 0, data: { timelength: 6000 } })
           return Response.json({
             code: 0,
             data: {
@@ -341,6 +344,14 @@ try {
   const dialog = w.getByRole('dialog', { name: '查看图片' })
   // The fixture returns two photos per page. The next page may already be in view.
   await dialog.getByText(/^1 \/ [24]$/).waitFor()
+  const prevPhoto = dialog.getByRole('button', { name: '上一张' })
+  const nextPhoto = dialog.getByRole('button', { name: '下一张' })
+  assert.ok(await prevPhoto.isDisabled())
+  await nextPhoto.click()
+  await dialog.getByText(/^2 \/ [24]$/).waitFor()
+  await prevPhoto.click()
+  await dialog.getByText(/^1 \/ [24]$/).waitFor()
+  assert.ok(await prevPhoto.evaluate((el) => document.activeElement === el))
   await w.keyboard.press('ArrowRight')
   await dialog.getByText(/^2 \/ [24]$/).waitFor()
   await dialog.getByRole('button', { name: '放大图片' }).click()
@@ -352,6 +363,7 @@ try {
   assert.equal(await dialog.locator('img').evaluate(el=>el.style.rotate),'0deg')
   await w.keyboard.press('End')
   await dialog.getByText(/^(2 \/ 2|4 \/ 4)$/).waitFor()
+  assert.ok(await nextPhoto.isDisabled())
   assert.equal(await dialog.locator('input[type="number"]').count(), 0)
   await w.keyboard.press('Home')
   await dialog.getByText(/^1 \/ [24]$/).waitFor()
@@ -408,8 +420,11 @@ try {
   assert.deepEqual(await app.evaluate(() => globalThis.partRequests), [
     'view-BV11223344',
     'reply-314',
+    'view-BV11223344', // Resolve the part list with the matching video identity.
+    'view-BV11223344', // Revalidate the requested CID for DASH and for MP4 fallback.
+    'play-544-16',
     'view-BV11223344',
-    'play-544',
+    'play-544-1',
     'primary',
     'backup'
   ])

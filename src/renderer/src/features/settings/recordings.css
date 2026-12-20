@@ -58,8 +58,8 @@
   gap: 6px;
   background: var(--hover);
 }
-.dev-bar button:hover,
-.dev-overlay header button:hover {
+:where(html:not([data-list-keys])) .dev-bar button:hover,
+:where(html:not([data-list-keys])) .dev-overlay header button:hover {
   background: var(--selected);
 }
 .dev-bar button[aria-pressed='true'] {

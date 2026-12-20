@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { basename, dirname, extname } from 'node:path'
 import { shell } from 'electron'
+import { companionBit, isCompanionAnswer } from '../../shared/decision'
 import type { DecisionAnswer } from '../../shared/decision'
 import { isLyricFormat, lyricExtensions } from '../../shared/lyricFiles'
 import { active, type Job } from '../../shared/model'
@@ -40,6 +41,7 @@ export async function planLyricRemoval(lib: Source, parents: Job[]) {
       path: string
       inferred: boolean
       receipt?: Receipt
+      suffix: string
     }
   >()
   // Do not consume a standalone lyric job or a different recording sharing the
@@ -78,14 +80,17 @@ export async function planLyricRemoval(lib: Source, parents: Job[]) {
       continue
     const base = stem(path)
     async function add(suffix: string, inferred: boolean, receipt?: Receipt) {
-      if (!validSuffix(suffix)) return
+      if (!validSuffix(suffix) && !(suffix === 'cover.png' && receipt && receipt === owner.coverFile))
+        return
       const file = base + '.' + suffix
       if (blocked(path, file)) return
       const snapshot = await inspectLyric(file, receipt).catch(() => undefined)
       if (!snapshot || blocked(path, snapshot.file)) return
       const key = pathKey(snapshot.file)
-      if (!targets.has(key) || !inferred) targets.set(key, { ...snapshot, owner, path, inferred, receipt })
+      if (!targets.has(key) || !inferred)
+        targets.set(key, { ...snapshot, owner, path, inferred, receipt, suffix })
     }
+    if (owner.coverFile?.suffix === 'cover.png') await add('cover.png', false, owner.coverFile)
     if (Array.isArray(owner.lyricFiles)) {
       for (const receipt of owner.lyricFiles.slice(0, 4)) {
         if (receipt) await add(receipt.suffix, false, receipt)
@@ -108,17 +113,28 @@ export async function planLyricRemoval(lib: Source, parents: Job[]) {
           await add(suffix, true)
     }
   }
-  const lyrics = Array.from(targets.values(), ({ file, bytes, inferred }) => ({
+  const lyrics = Array.from(targets.values(), ({ file, bytes, inferred, suffix }) => ({
     path: file,
+    ...(!inferred && companionBit(file) !== companionBit('.' + suffix)
+      ? { bit: companionBit('.' + suffix) }
+      : {}),
     bytes,
     inferred
   }))
   async function trash(answer: DecisionAnswer, removed: Set<string>) {
-    if (answer !== 'trashLyrics' && answer !== 'trashAllLyrics') return ''
+    const mask =
+      answer === 'trashAllLyrics'
+        ? 23
+        : answer === 'trashLyrics'
+          ? 7
+          : isCompanionAnswer(answer)
+            ? Number(answer.slice(11))
+            : 0
+    if (!mask) return ''
     let moved = 0,
       kept = 0
     for (const target of targets.values()) {
-      if (target.inferred && answer !== 'trashAllLyrics') continue
+      if (!(mask & (target.inferred ? 16 : companionBit('.' + target.suffix)))) continue
       kept++
       const { owner, path, file } = target
       if (!removed.has(pathKey(path))) continue
@@ -139,6 +155,10 @@ export async function planLyricRemoval(lib: Source, parents: Job[]) {
         // Never permanently delete a companion when the OS trash is unavailable.
       }
     }
+    if (mask & 8)
+      return lib.s.prefs.language === 'en'
+        ? '. Companion files moved: ' + moved + ', kept: ' + kept
+        : '，移走 ' + moved + ' 个附属文件，保留 ' + kept + ' 个'
     return lib.s.prefs.language === 'en'
       ? '. Moved ' + moved + ' lyric files to trash' + (kept ? ', kept ' + kept : '')
       : '，另移走 ' + moved + ' 份歌词' + (kept ? '，保留 ' + kept + ' 份歌词' : '')

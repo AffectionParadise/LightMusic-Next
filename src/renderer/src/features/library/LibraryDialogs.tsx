@@ -1,16 +1,13 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { tileCover } from '../../../../shared/picture'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
   Check,
   ChevronRight,
-  FileMusic,
-  FolderPlus,
   FolderInput,
-  Heart,
   Keyboard,
   Library,
-  Play,
   Search
 } from 'lucide-react'
 import { active, duration, type Track } from '../../../../shared/model'
@@ -154,11 +151,11 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
         actions: (
           <>
             <button className="pill primary" disabled={pending} onClick={() => void add('files')}>
-              <FileMusic />
+              <Icon name="file" />
               {cn('选择文件', 'Choose files')}
             </button>
             <button className="pill" disabled={pending} onClick={() => void add('folder')}>
-              <FolderPlus />
+              <Icon name="addFolder" />
               {cn('添加文件夹', 'Add folder')}
             </button>
           </>
@@ -192,7 +189,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
         actions: (
           <>
             <button className="pill primary" onClick={() => play(track)}>
-              {next ? <ChevronRight /> : <Play />}
+              {next ? <ChevronRight /> : <Icon name={failed ? 'retryPlay' : 'playSolid'} size={16} />}
               {next
                 ? cn('下一步', 'Next')
                 : failed
@@ -240,7 +237,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
             aria-pressed={!!liked}
             onClick={() => send({ type: 'like', ids: [current.id] })}
           >
-            <Heart fill={liked ? 'currentColor' : 'none'} />
+            <Icon name={liked ? 'favorited' : 'favorite'} />
             {liked ? cn('已收藏', 'Saved') : cn('收藏这首歌', 'Add to favorites')}
           </button>
         </>
@@ -277,7 +274,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
             {cover && (
               <img
                 key={cover}
-                src={cover}
+                src={tileCover(cover)}
                 alt=""
                 onError={(e) => {
                   e.currentTarget.hidden = true

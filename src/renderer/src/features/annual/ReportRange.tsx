@@ -1,6 +1,9 @@
+import { Icon } from '../../ui/Controls'
 import { useRef, useState } from 'react'
 import { Reveal } from '../../ui/Disclosure'
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react'
+import { moveTabFocus } from '../../ui/PageTabs'
+import { SlidingMark } from '../../ui/SlidingMark'
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { adjacent, bounds, kinds, localDay, type Query } from '../../../../core/listeningRange'
 import { kindTitle, spanLabel } from './reportLabels'
 import { DatePicker, periodCaption } from './DatePicker'
@@ -26,7 +29,13 @@ export function ReportRange({ query: q, choose, en, years }: Props) {
   const reset = t('回到当前', 'Current period')
   return (
     <div className="report-range">
-      <div role="group" aria-label={t('时间维度', 'Time range')} className="report-tabs">
+      <div
+        role="group"
+        aria-label={t('时间维度', 'Time range')}
+        className="page-tabs report-tabs"
+        onKeyDown={moveTabFocus}
+      >
+        <SlidingMark />
         {kinds.map((kind) => (
           <button
             key={kind}
@@ -84,7 +93,7 @@ export function ReportRange({ query: q, choose, en, years }: Props) {
                 data-tip={reset}
                 onClick={() => choose({ kind: q.kind, day: localDay() })}
               >
-                <RotateCcw />
+                <Icon name="resetPeriod" />
               </button>
             )}
           </div>

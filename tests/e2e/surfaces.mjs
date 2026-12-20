@@ -285,7 +285,8 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
           }))
         },
         '/api/discovery/new/songs': { data: songs },
-        '/api/v6/playlist/detail': { playlist: { tracks: songs } },
+        '/api/v6/playlist/detail': { playlist: { id: u.searchParams.get('id'), tracks: songs } },
+        '/api/v3/song/detail': { songs },
         '/api/search/chart/detail': { data: { itemList: names.map((searchWord) => ({ searchWord })) } },
         '/eapi/cloudsearch/pc': { result: { songs, artists: [{ name: '试音乐队', id: 42 }] } },
         '/api/v1/artist/songs': {
@@ -313,8 +314,10 @@ export async function testSurfaces({ app, w, send, read, snap, click }) {
         },
         '/api/playlist/catalogue': { sub: [{ name: '民谣' }] }
       }
-      return fixtures[u.pathname]
-        ? Response.json({ code: 200, ...fixtures[u.pathname] })
+      // The charts entry requests the detailed list before the legacy fallback.
+      const fixture = u.pathname === '/api/toplist/detail' ? fixtures['/api/toplist'] : fixtures[u.pathname]
+      return fixture
+        ? Response.json({ code: 200, ...fixture })
         : new Response(null, { status: 404 })
     }
   }, images)

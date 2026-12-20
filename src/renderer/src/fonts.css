@@ -17,7 +17,6 @@ body {
   padding-top: 14px;
 }
 .type-toolbar,
-.type-toolbar > div[role='group'],
 .type-toolbar .pill,
 .type-item {
   display: flex;
@@ -31,23 +30,25 @@ body {
 .type-toolbar .clear-field {
   flex: 1 1 120px;
 }
-.type-toolbar > div[role='group'] {
-  background: var(--hover);
-  border-radius: 13px;
-  padding: 3px;
-  gap: 1px;
+.type-toolbar .segments {
+  width: min(100%, 325px);
 }
-.type-toolbar > div[role='group'] button,
+.type-toolbar .segments button {
+  min-width: 0;
+  padding-inline: 5px;
+  gap: 5px;
+  white-space: normal;
+}
 .type-item button {
   font-size: 12px;
   padding: 7px 10px;
   border-radius: 10px;
 }
-.type-item button:hover,
-.type-toolbar button:hover {
+:where(html:not([data-list-keys])) .type-item button:hover,
+:where(html:not([data-list-keys])) .type-toolbar .pill:hover {
   background: var(--hover);
 }
-.type-library [aria-pressed='true'] {
+.type-item [aria-pressed='true'] {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }

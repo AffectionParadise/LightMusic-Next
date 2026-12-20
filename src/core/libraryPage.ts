@@ -21,6 +21,13 @@ export const recommendations = [
 export type LibraryPage = { page: string; favorite: (typeof favoritePages)[number]; section?: string }
 type StartupTabs = { key: string; items: [string, string, string][] }
 const startupTabs = new Map<string, StartupTabs>([
+  ['local', { key: 'local.view', items: [
+    ['songs', '单曲', 'Songs'], ['albums', '专辑', 'Albums'], ['artists', '歌手', 'Artists'],
+    ['folders', '文件夹', 'Folders'], ['genres', '流派', 'Genres'], ['recent', '最近添加', 'Recently added']
+  ] }],
+  ['history', { key: 'history.view', items: [
+    ['recent', '最近播放', 'Recent'], ['timeline', '时间轴', 'Timeline'], ['resume', '继续收听', 'Continue']
+  ] }],
   ['downloads', { key: 'downloads.group', items: [
     ['all', '全部', 'All'], ['active', '下载队列', 'Queue'], ['retry', '待处理', 'Attention'],
     ['done', '已完成', 'Complete'], ['skipped', '其他记录', 'Other']

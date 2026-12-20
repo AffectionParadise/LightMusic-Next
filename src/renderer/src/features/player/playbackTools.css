@@ -27,27 +27,17 @@
   font-size: 13px;
 }
 .playback-tools nav {
-  display: flex;
-  gap: 4px;
   flex: none;
-  padding: 4px;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.playback-tools nav .segments {
+  width: 100%;
 }
 .playback-tools nav button {
-  flex: 1;
-  height: 36px;
-  padding: 0 4px;
-  font-weight: 550;
-  color: var(--muted);
-  border-radius: 10px;
-}
-.playback-tools nav button:hover {
-  background: var(--hover);
-}
-.playback-tools nav button[aria-pressed='true'] {
-  background: var(--selected);
-  color: var(--accent);
+  min-width: 0;
+  min-height: 34px;
+  white-space: normal;
+  padding-inline: 4px;
+  text-wrap: balance;
 }
 .playback-tools .tool-body {
   display: flex;
@@ -184,16 +174,21 @@
   width: 17px;
   height: 17px;
 }
+.playback-tools .lm-spinner .control-icon {
+  width: 13px;
+  height: 13px;
+  mask-size: contain;
+}
 .playback-tools
   :is(.setting-line, .media-actions, .media-mark, .tool-points)
-  > button:enabled:not(.setting-info):is(:hover, :focus-visible, [aria-pressed='true'], .tool-primary) {
+  > button:enabled:not(.setting-info):is(:where(html:not([data-list-keys]) *):hover, :focus-visible, [aria-pressed='true'], .tool-primary) {
   color: var(--accent);
   background: var(--selected);
 }
 .playback-tools .tool-body button.tool-primary {
   transition-property: filter, box-shadow;
 }
-.playback-tools .tool-body button.tool-primary:enabled:hover {
+:where(html:not([data-list-keys])) .playback-tools .tool-body button.tool-primary:enabled:hover {
   background: var(--accent);
   color: var(--on-accent);
 }

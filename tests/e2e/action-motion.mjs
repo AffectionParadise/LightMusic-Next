@@ -169,7 +169,7 @@ try {
   await settled('.queue-panel')
   const queue = await motion('.queue-entry strong', '.queue-foot[inert]', 'opacity', true)
   changed(queue)
-  await w.locator('.queue-foot:not([inert]) button').first().click()
+  await w.locator('.queue-foot:not([inert])').getByRole('button', { name: '取消选择', exact: true }).click()
   await settled('.queue-panel')
   assert.ok(await w.locator('.queue-list').evaluate((el) => el === document.activeElement))
   await w.keyboard.press('Escape')

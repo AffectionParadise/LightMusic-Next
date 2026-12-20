@@ -17,6 +17,7 @@ import catalog from '../../src/shared/catalog.json'
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 
 const alternate: Partial<Prefs> = {
+  downloadAfter:'notify',
   soundScene: 'cinema',
   barStyle: 'liquid',
   ddcId: 'stock:12345',

@@ -4,21 +4,15 @@ import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { iconHint } from '../../ui/Tooltip'
 import { Reveal } from '../../ui/Disclosure'
-import {
-  Music2 as ActionMusic2,
-  Clapperboard as ActionClapperboard,
-  Check as ActionCheck,
-  X as ActionX
-} from 'lucide-react'
+import { Check as ActionCheck } from 'lucide-react'
 import { EffectStudio } from '../lyrics/EffectStudio'
-import { SlidersHorizontal } from 'lucide-react'
 import { ResourceButton } from '../../ui/ResourceTools'
 import { localSections, useLocalSettings } from './LocalLibrarySettings'
 import { askUser } from '../../ui/DecisionDialog'
 import { sorts } from '../../../../core/lists'
 import { sourceIcon } from '../tracks/TrackBadges'
 import { audioLevels, audioNames, qualityMarks } from '../../../../shared/quality'
-import { videoHeights } from '../../../../shared/sources'
+import { videoLimits } from '../../../../shared/sources'
 import { supportsSheets } from '../../../../shared/sheets'
 import type { Theme } from '../../../../core/theme'
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
@@ -36,22 +30,7 @@ import { helpTip } from './settingHelp'
 import { QuickStart, type GuidePage } from '../library/LibraryDialogs'
 import { StartCard } from '../library/QuickStart'
 import { guidedStart, type Guide } from '../library/useQuickStart'
-import {
-  Star,
-  Check,
-  ChevronRight,
-  Trash2,
-  Save,
-  Info,
-  FolderOutput,
-  RotateCcw,
-  Archive,
-  ArchiveRestore,
-  FileOutput,
-  FileInput,
-  FolderInput,
-  Link2
-} from 'lucide-react'
+import { Check, ChevronRight, Archive, ArchiveRestore, Link2 } from 'lucide-react'
 import { active, spectrumDefaults, type Prefs } from '../../../../shared/model'
 import { TrackInfo } from '../tracks/TrackInfo'
 import { SourcePicker } from '../tracks/SourcePicker'
@@ -259,7 +238,7 @@ export function Options({
         <SegmentSetting
           title={label}
           value={String(p[k])}
-          options={videoHeights.map((n) => [String(n), n === 1440 ? '2K' : n + 'p'])}
+          options={videoLimits.map((n) => [String(n), n === 2160 ? '4K' : n === 1440 ? '2K' : n + 'p'])}
           change={(value) => set({ [k]: Number(value) })}
         />
       )
@@ -355,19 +334,23 @@ export function Options({
         aria-modal="true"
         aria-label={title[kind]}
       >
-        {!s.materialActive && kind !== 'guide' && !draft && <Ambient s={s} scene="dialog" theme={theme} />}
-        <div className="row">
-          <h2>{title[kind]}</h2>
-          <div className="grow" />
-          <Btn
-            title={
-              ['guide', 'info', 'sourceChoice', 'theme'].includes(kind) ? cn('关闭', 'Close') : 'Close'
-            }
-            click={close}
-          >
-            <Icon name="close" />
-          </Btn>
-        </div>
+        {!editing && !s.materialActive && kind !== 'guide' && !draft && (
+          <Ambient s={s} scene="dialog" theme={theme} />
+        )}
+        {!editing && (
+          <div className="row">
+            <h2>{title[kind]}</h2>
+            <div className="grow" />
+            <Btn
+              title={
+                ['guide', 'info', 'sourceChoice', 'theme'].includes(kind) ? cn('关闭', 'Close') : 'Close'
+              }
+              click={close}
+            >
+              <Icon name="close" />
+            </Btn>
+          </div>
+        )}
         <div className="body" key={draft ? 'editor' : 'body'}>
           {kind === 'lyricFile' && !lyricSource && s.loadingLyrics ? (
             <p role="status"><BusyIcon />{cn('正在加载歌词…', 'Loading lyrics…')}</p>
@@ -410,8 +393,8 @@ export function Options({
             >
               {kind === 'saveQueue' && (
                 <div className="qb-save-options">
-                 <button type="button" aria-pressed={!pending} onClick={()=>savePending(false)}>{cn('全部 · 保留原顺序和重复项','All · keep order and repeats')} · {s.queue.length}</button>
-                 <button type="button" disabled={!s.queueView?.upcoming.length} aria-pressed={pending} onClick={()=>savePending(true)}>{cn('已确定待播 · 不含当前','Up next · excluding current')} · {s.queueView?.upcoming.length??0}</button>
+                 <button type="button" aria-pressed={!pending} onClick={()=>savePending(false)}><Icon name="saveQueue" size={15} />{cn('全部 · 保留原顺序和重复项','All · keep order and repeats')} · {s.queue.length}</button>
+                 <button type="button" disabled={!s.queueView?.upcoming.length} aria-pressed={pending} onClick={()=>savePending(true)}><Icon name="saveUpcoming" size={15} />{cn('已确定待播 · 不含当前','Up next · excluding current')} · {s.queueView?.upcoming.length??0}</button>
                 </div>
               )}
               <input
@@ -446,13 +429,13 @@ export function Options({
                       }
                     }}
                   >
-                    <Trash2 size={16} aria-hidden />
+                    <Icon name="deletePlaylist" size={16} />
                     {cn('删除', 'Delete')}
                   </button>
                 )}
                 <div className="grow" />
                 <button className="pill primary" type="submit" disabled={!name.trim()}>
-                  <Save size={16} aria-hidden />
+                  <Icon name={list ? 'edit' : kind === 'saveQueue' ? 'saveQueue' : 'newPlaylist'} size={16} />
                   {cn('保存', 'Save')}
                 </button>
               </div>
@@ -483,12 +466,8 @@ export function Options({
                 <div className="grow" />
                 {scope !== 3 && (
                   <>
-                    <button onClick={() => send({ type: 'starTheme', id: chosen })}>
-                      <Star
-                        aria-hidden
-                        size={16}
-                        fill={s.themeStars.includes(chosen) ? 'currentColor' : 'none'}
-                      />
+                    <button aria-pressed={s.themeStars.includes(chosen)} onClick={() => send({ type: 'starTheme', id: chosen })}>
+                      <Icon size={16} name={s.themeStars.includes(chosen) ? 'starredTheme' : 'starTheme'} />
                       {s.themeStars.includes(chosen) ? cn('已收藏', 'Saved') : cn('收藏主题', 'Favorite')}
                     </button>
                     <button
@@ -551,7 +530,7 @@ export function Options({
               <div className="row style-tools">
                 {p.style !== 'normal' && (
                   <button className="style-tune-current" onClick={() => tuneStyle(p.style, true)}>
-                    <SlidersHorizontal size={15} />
+                    <Icon name="styleControls" size={15} />
                     {cn('调整当前效果', 'Tune current')}
                   </button>
                 )}
@@ -591,7 +570,7 @@ export function Options({
                         aria-label={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
                         onClick={() => tuneStyle(l.id)}
                       >
-                        <SlidersHorizontal size={15} />
+                        <Icon name="styleControls" size={15} />
                       </button>
                     )}
                     <button
@@ -602,7 +581,7 @@ export function Options({
                           : cn('收藏样式', 'Save style'))}
                       onClick={() => send({ type: 'starStyle', id: l.id })}
                     >
-                      <Star size={15} fill={s.styleStars.includes(l.id) ? 'currentColor' : 'none'} />
+                      <Icon size={15} name={s.styleStars.includes(l.id) ? 'starredStyle' : 'starStyle'} />
                     </button>
                   </div>
                 ))}
@@ -620,6 +599,7 @@ export function Options({
               initialQuery={panel.startsWith('settings:query:') ? panel.slice('settings:query:'.length) : undefined}
               en={en}
               reduce={motion.settings}
+              reduceOverlays={motion.overlays}
               pages={{
                 graphics: graphicsSections(sharedParts),
                 desktop: desktopSections({
@@ -803,7 +783,7 @@ export function Options({
                           title={cn('歌词动效参数', 'Lyric effect settings')}
                           action={
                             <button className="style-tune-current" onClick={() => open('style')}>
-                              <SlidersHorizontal size={16} />
+                              <Icon name="style" size={16} />
                               {cn('样式与参数', 'Styles and controls')}
                             </button>
                           }
@@ -1197,9 +1177,17 @@ export function Options({
                     )
                   },
                   {
-                    title: cn('历史', 'History'),
-                    keywords: '播放历史 历史 History',
-                    body: <>{range('historyLimit', cn('播放历史上限', 'History limit'), 0, 10000)}</>
+                    title: cn('播放历史与隐私', 'Playback history and privacy'),
+                    keywords: '播放历史 隐私 听歌报告 跳过 保留 History privacy reports retention',
+                    body: <>
+                      {check('historyEnabled',cn('记录播放历史','Record plays'))}
+                      {check('historyReports',cn('计入听歌报告','Include in listening reports'))}
+                      {check('historyPrivate',cn('始终隐私播放','Always play privately'))}
+                      {check('historyShowSkips',cn('显示快速跳过的记录','Show quick skips'))}
+                      {range('historySkip',cn('快速跳过阈值（秒）','Quick skip threshold (seconds)'),0,60)}
+                      {range('historyLimit', cn('最近播放上限', 'Recent tracks limit'), 0, 10000)}
+                      {explain('historyDays',cn('明细保留时间','Keep play details'),<SegmentSetting title={cn('明细保留时间','Keep play details')} value={String(p.historyDays)} options={[0,30,90,180,365].map(n=>[String(n),n?n+cn(' 天',' days'):cn('永久','Forever')])} change={n=>set({historyDays:Number(n)})}/>)}
+                    </>
                   }
                 ],
                 downloads: [
@@ -1216,14 +1204,14 @@ export function Options({
                           >
                             <div className="row">
                               <button className="pill" onClick={() => send({ type: 'chooseFolder' })}>
-                                <Icon name="collectionFolder" />
+                                <Icon name="chooseSongsFolder" />
                                 {cn('选择下载位置', 'Choose download folder')}
                               </button>
                               <button
                                 className="folder-path"
                                 onClick={() => send({ type: 'downloadFolder' })}
                               >
-                                <ActionMusic2 size={15} aria-hidden="true" className="action-symbol" />
+                                <Icon name="downloadFolder" size={15} cls="action-symbol" />
                                 {cn('音频和歌词', 'Audio and lyrics')} · {s.downloadDestination || '…'}
                               </button>
                             </div>
@@ -1235,15 +1223,11 @@ export function Options({
                           >
                             <div className="row">
                               <button className="pill" onClick={() => send({ type: 'chooseVideoFolder' })}>
-                                <Icon name="videoFolder" />
+                                <Icon name="chooseMvFolder" />
                                 {cn('选择 MV 下载位置', 'Choose MV folder')}
                               </button>
                               <button className="folder-path" onClick={() => send({ type: 'videoFolder' })}>
-                                <ActionClapperboard
-                                  size={15}
-                                  aria-hidden="true"
-                                  className="action-symbol"
-                                />
+                                <Icon name="videoFolder" size={15} cls="action-symbol" />
                                 MV · {s.videoDestination || cn('跟随音频目录', 'Same as audio')}
                               </button>
                               {s.videoDestination && (
@@ -1267,6 +1251,11 @@ export function Options({
                     body: (
                       <>
                         {range('concurrency', cn('最大并发数', 'Concurrent downloads'), 1, 6)}
+                        {range('downloadLimit',cn('总限速（KiB/s，0 不限）','Total limit (KiB/s, 0 unlimited)'),0,16384,64)}
+                        {range('downloadReserve',cn('预留空间（MiB）','Free space reserve (MiB)'),0,5000,50)}
+                        {check('downloadPreview',cn('下载前预览','Review before downloading'))}
+                        {check('downloadCompact',cn('紧凑下载列表','Compact downloads'))}
+                        {segmented('downloadAfter',cn('队列结束后','When finished'),[['none',cn('无','None')],['notify',cn('通知','Notify')],['folder',cn('打开目录','Open folder')]])}
                         {segmented('duplicate', cn('同名文件', 'Conflicts'), [
                           ['rename', cn('自动改名', 'Rename')],
                           ['skip', cn('跳过', 'Skip')],
@@ -1426,7 +1415,7 @@ export function Options({
                           )
                         )}
                         <button className="pill" onClick={() => changeTab('about')}>
-                          <Info size={16} aria-hidden />
+                          <Icon name="aboutApp" size={16} />
                           {cn('关于与更新', 'About and updates')}
                         </button>
                       </>
@@ -1510,7 +1499,10 @@ export function Options({
                   {
                     title: cn('启用方式', 'Activation'),
                     keywords: '快捷键 开关 启用方式 Activation',
-                    body: <>{check('shortcutsOn', cn('启用快捷键', 'Enable shortcuts'))}</>
+                    body: <>
+                      {check('shortcutsOn', cn('启用快捷键', 'Enable shortcuts'))}
+                      {check('queueKeepOpen', cn('选歌后保留命令面板', 'Keep palette open after picking a track'))}
+                    </>
                   },
                   {
                     title: cn('按键绑定', 'Key bindings'),
@@ -1571,7 +1563,7 @@ export function Options({
               {...helpTip('resetSpectrum', en)}
               onClick={() => set(spectrumDefaults)}
             >
-              <RotateCcw size={16} aria-hidden />
+              <Icon name="resetBars" size={16} />
               {cn('恢复默认', 'Reset')}
             </button>
             <button className="pill primary" onClick={close}>
@@ -1592,7 +1584,7 @@ export function Options({
         {kind === 'theme' && draft && (
           <div className="end">
             <button className="pill" onClick={() => preview('')}>
-              <ActionX size={15} aria-hidden="true" className="action-symbol" />
+              <Icon name="cancelEdit" size={15} cls="action-symbol" />
               {cn('取消', 'Cancel')}
             </button>
             <button
@@ -1615,7 +1607,7 @@ export function Options({
                 close()
               }}
             >
-              <Save size={16} aria-hidden />
+              <Icon name="applyThemeEdit" size={16} />
               {cn('保存并应用', 'Save and apply')}
             </button>
           </div>
@@ -1630,7 +1622,7 @@ export function Options({
                 close()
               }}
             >
-              <FileInput size={16} aria-hidden />
+              <Icon name="importTheme" size={16} />
               {cn('导入 LMT', 'Import LMT')}
             </button>
             <button
@@ -1641,7 +1633,7 @@ export function Options({
                 close()
               }}
             >
-              <FolderInput size={16} aria-hidden />
+              <Icon name="themeFolder" size={16} />
               {cn('导入目录', 'Import folder')}
             </button>
             <button
@@ -1649,7 +1641,7 @@ export function Options({
               {...helpTip('exportFolder', en)}
               onClick={() => send({ type: 'exportFolder' })}
             >
-              <FolderOutput size={16} aria-hidden />
+              <Icon name="themeFolderExport" size={16} />
               {cn('导出目录', 'Export folder')}
             </button>
             <button
@@ -1657,7 +1649,7 @@ export function Options({
               {...helpTip('exportTheme', en)}
               onClick={() => send({ type: 'exportTheme' })}
             >
-              <FileOutput size={16} aria-hidden />
+              <Icon name="exportTheme" size={16} />
               {cn('导出当前主题', 'Export active')}
             </button>
             {theme.image && (

@@ -1,4 +1,5 @@
 import type { Track } from '../shared/model'
+import type { HistoryEvent } from '../shared/playHistory'
 
 import {
   adjacent,
@@ -48,26 +49,28 @@ function segmentKind(q: Query, { start, end }: Span): Breakdown['by'] {
   }
 }
 
+export const labelForDay = ({ start, end }: Span, kind: Exclude<Breakdown['by'], 'hour'>, day: number) => {
+  if (kind === 'half') return Number(day > Math.floor((start + end) / 2))
+  const d = dayDate(day)
+  switch (kind) {
+    case 'weekend':
+      return Number(d.getUTCDay() === 0 || d.getUTCDay() === 6)
+    case 'third':
+      return Math.min(2, Math.floor((d.getUTCDate() - 1) / 10))
+    case 'month':
+      return d.getUTCMonth()
+    case 'quarter':
+      return Math.floor(d.getUTCMonth() / 3)
+    case 'year':
+      return d.getUTCFullYear()
+  }
+}
+
 function breakdown(q: Query, range: Span) {
   const { start, end } = range
   const by = segmentKind(q, range)
   const groups = new Map<number, ListeningSegment>()
-  const labelForDay = (kind: Exclude<Breakdown['by'], 'hour'>, day: number) => {
-    if (kind === 'half') return Number(day > Math.floor((start + end) / 2))
-    const d = dayDate(day)
-    switch (kind) {
-      case 'weekend':
-        return Number(d.getUTCDay() === 0 || d.getUTCDay() === 6)
-      case 'third':
-        return Math.min(2, Math.floor((d.getUTCDate() - 1) / 10))
-      case 'month':
-        return d.getUTCMonth()
-      case 'quarter':
-        return Math.floor(d.getUTCMonth() / 3)
-      case 'year':
-        return d.getUTCFullYear()
-    }
-  }
+
   const ensure = (label: number) => {
     let part = groups.get(label)
     if (!part) {
@@ -80,7 +83,7 @@ function breakdown(q: Query, range: Span) {
   const axis =
     by === 'hour'
       ? [0, 1, 2, 3].map(ensure)
-      : Array.from({ length: end - start + 1 }, (_, i) => ensure(labelForDay(by, start + i)))
+      : Array.from({ length: end - start + 1 }, (_, i) => ensure(labelForDay(range, by, start + i)))
   const data: Breakdown = {
     by,
     segments: [...groups.values()],
@@ -92,6 +95,8 @@ function breakdown(q: Query, range: Span) {
   return { data, at: (d: number, period: number) => axis[by === 'hour' ? period : d - start] }
 }
 export type ListeningReport = {
+  scoped?: boolean
+  scopedPlays?: number
   breakdown: Breakdown
   year: number
   years: number[]
@@ -121,11 +126,59 @@ function slot(at: number) {
   return (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / dayMs) * 4 + Math.floor(d.getHours() / 6)
 }
 
+// A repeat adds listening time, but cannot complete the rest of the track.
+// The currently traversed interval grows in place. Only seeks and overlaps
+// need to locate or merge another interval. No seek history is persisted.
+class Coverage {
+  private spans: { start: number; end: number }[] = []
+  private index = 0
+  seconds = 0
+  add(start: number, end: number) {
+    const spans = this.spans
+    const current = spans[this.index]
+    if (
+      current &&
+      start >= current.start &&
+      start <= current.end &&
+      end < (spans[this.index + 1]?.start ?? Infinity)
+    ) {
+      if (end > current.end) {
+        this.seconds += end - current.end
+        current.end = end
+      }
+      return this.seconds
+    }
+    let i = 0,
+      hi = spans.length
+    while (i < hi) {
+      const mid = (i + hi) >>> 1
+      if (spans[mid].end < start) i = mid + 1
+      else hi = mid
+    }
+    let next = i
+    while (next < spans.length && spans[next].start <= end) {
+      const span = spans[next++]
+      this.seconds -= span.end - span.start
+      start = Math.min(span.start, start)
+      end = Math.max(span.end, end)
+    }
+    this.index = i
+    spans.splice(i, next - i, { start, end })
+    this.seconds += end - start
+    return this.seconds
+  }
+}
+
 export class ListeningLog {
+  private coverage?: Coverage
   private songs = new Map<string, Recordings>()
-  private current?: { song: Song; session: number }
+  private current?: { song: Song; session: number; report: boolean; event?: HistoryEvent }
   private cursor?: { at: number; position: number; credit: number }
   private pending = 0
+  credit(id: string) {
+    return this.songs.get(id)?.artist
+  }
+
   get hasData() {
     return this.songs.size > 0
   }
@@ -163,6 +216,17 @@ export class ListeningLog {
     }
   }
 
+  // A missing record is not evidence that a track has gone unplayed.
+  olderThan(ids:string[],days:number,now=Date.now()){
+    const cutoff=Math.floor(slot(now)/4)-days
+    return ids.filter(id=>{
+      const row=this.songs.get(id)
+      if(!row)return false
+      const slots=Object.keys(row.slots)
+      return slots.length>0 && slots.every(k=>Math.floor(Number(k)/4)<=cutoff)
+    })
+  }
+
   toJSON() {
     return [...this.songs.values()]
   }
@@ -185,10 +249,44 @@ export class ListeningLog {
     this.clear(new Set([from]))
   }
 
-  start(session: number, track: Track, enabled: boolean) {
+  // An event carries only the exact deltas it contributed to the aggregate.
+  // Earlier reports may contain hours with no corresponding detailed entries.
+  adjust(rows: Recordings[], sign: 1 | -1) {
+    // A single track can have years of slots. Check for an empty aggregate once per
+    // affected track, not once for each play removed from that track.
+    const touched = new Set<string>()
+    for (const { id, title, artist, slots } of rows) {
+      let row = this.songs.get(id)
+      if (!row && sign < 0) continue
+      for (const [key, value] of Object.entries(slots)) {
+        if (!row) {
+          row = { id, title, artist, slots: {} }
+          this.songs.set(id, row)
+        }
+        const next = (row.slots[+key] || 0) + sign * value
+        if (next > 0) row.slots[+key] = next
+        else {
+          delete row.slots[+key]
+          touched.add(id)
+        }
+      }
+    }
+    for (const id of touched)
+      if (!Object.keys(this.songs.get(id)!.slots).length) this.songs.delete(id)
+  }
+
+  start(session: number, track: Track, enabled: boolean, event?: HistoryEvent) {
+    if (this.current?.event !== event) this.coverage = event ? new Coverage() : undefined
     this.resetClock()
     const { id, title, artist } = track
-    this.current = enabled && !track.video ? { song: { id, title, artist }, session } : undefined
+    const report = enabled && !track.video
+    this.current = report || event ? { song: { id, title, artist }, session, report, event } : undefined
+  }
+
+  stop() {
+    this.coverage = undefined
+    this.current = undefined
+    this.resetClock()
   }
 
   resetClock() {
@@ -212,7 +310,17 @@ export class ListeningLog {
     const ms = Math.min(available, Math.round(advance))
     this.cursor.credit = Math.min(100, available - ms)
     if (!ms) return false
-    const { song } = current
+    const { song, event } = current
+    if (event) {
+      event.updated = at
+      event.position = position
+      event.ms += ms
+      if (this.coverage) event.covered = this.coverage.add(previous.position, position)
+    }
+    this.pending += ms
+    const flush = this.pending >= 60000
+    if (flush) this.pending = 0
+    if (!current.report) return flush
     let entry = this.songs.get(song.id)
     if (!entry) {
       entry = { ...song, slots: {} }
@@ -224,18 +332,19 @@ export class ListeningLog {
     const start = at - ms
     const first = slot(start),
       last = slot(at - 1)
+    const add = (key: number, delta: number) => {
+      entry.slots[key] = (entry.slots[key] || 0) + delta
+      if (event) event.slots[key] = (event.slots[key] || 0) + delta
+    }
     let tail = 0
     if (first !== last) {
       const boundary = new Date(at)
       boundary.setHours(Math.floor(boundary.getHours() / 6) * 6, 0, 0, 0)
       tail = Math.min(ms, Math.max(0, at - boundary.getTime()))
-      if (tail) entry.slots[last] = (entry.slots[last] || 0) + tail
+      if (tail) add(last, tail)
     }
-    if (ms > tail) entry.slots[first] = (entry.slots[first] || 0) + ms - tail
-    this.pending += ms
-    if (this.pending < 60000) return false
-    this.pending = 0
-    return true
+    if (ms > tail) add(first, ms - tail)
+    return flush
   }
 
   report(input: number | Query, today = new Date()): ListeningReport {

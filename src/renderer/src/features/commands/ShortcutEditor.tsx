@@ -14,13 +14,26 @@ import {
   type CommandGroup
 } from '../../../../shared/commandKeys'
 import type { Shared } from '../../App'
-import { Icon } from '../../ui/Controls'
+import { Icon, Segments, type IconName } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
 import { ClearField } from '../../ui/Inputs'
 import { helpTip } from '../settings/settingHelp'
 import { loadPhonetics, matchCommands } from './commandQuery'
 import { playerCommands, type Action } from './playerCommands'
 import './shortcuts.css'
+
+export const groupIcons = {
+  panel: 'commandPanel',
+  playback: 'commandPlayback',
+  queue: 'commandQueue',
+  track: 'commandTrack',
+  library: 'commandLibrary',
+  lyrics: 'commandCaptions',
+  sound: 'commandSound',
+  window: 'commandWindow',
+  tools: 'commandTools',
+  settings: 'commandSettings'
+} as const satisfies Record<CommandGroup, IconName>
 
 export const groupNames: Record<CommandGroup, [string, string]> = {
   panel: ['命令面板', 'Command palette'],
@@ -35,6 +48,7 @@ export const groupNames: Record<CommandGroup, [string, string]> = {
   settings: ['设置页面', 'Settings pages']
 }
 
+const scopes = ['all', 'assigned', 'global']
 const noop = () => {}
 export const Shortcuts = memo(
   function Shortcuts({ s, en, set, send }: Omit<Shared, 'open'>) {
@@ -130,7 +144,7 @@ export const Shortcuts = memo(
         })
         return
       }
-      if (key && !validCommandKey(key)) {
+      if (key && (!validCommandKey(key) || (id === 'palette' && key === (mac ? 'Meta+D' : 'Ctrl+D')))) {
         notify({ id, text: tr('系统或应用保留的按键，请换一个组合', 'Unavailable or reserved shortcut') })
         return
       }
@@ -149,6 +163,14 @@ export const Shortcuts = memo(
             'Focus a field and press a combination. Backspace clears it. Global keys also work when LightMusic is in the background.'
           )}
         </p>
+        {s.windowing?.platform === 'linux' && (
+          <p>
+            {tr(
+              'Wayland 需要桌面支持全局快捷键。请在系统提示时允许绑定，切到其他应用后试按。若没有响应，请检查系统快捷键设置与门户版本，或使用 X11 会话。',
+              'Wayland needs desktop support for global shortcuts. Approve any system prompt, then test in another app. If nothing happens, check system shortcuts and the desktop portal version or use an X11 session.'
+            )}
+          </p>
+        )}
         <div className="shortcut-filters">
           <ClearField
             searchIcon="commandFind"
@@ -158,24 +180,20 @@ export const Shortcuts = memo(
             placeholder={tr('搜索命令或按键', 'Find command or key')}
             aria-label={tr('搜索命令或按键', 'Find command or key')}
           />
-          <div className="shortcut-scopes" role="group" aria-label={tr('显示范围', 'Show')}>
-            {(
-              [
-                ['all', '全部', 'All'],
-                ['assigned', '已绑定', 'Assigned'],
-                ['global', '全局', 'Global']
-              ] as const
-            ).map(([key, zh, english]) => (
-              <button type="button" key={key} aria-pressed={scope === key} onClick={() => switchScope(key)}>
-                {tr(zh, english)}
-              </button>
-            ))}
-          </div>
+          <Segments
+            className="shortcut-scopes"
+            label={tr('显示范围', 'Show')}
+            keys={scopes}
+            items={[tr('全部', 'All'), tr('已绑定', 'Assigned'), tr('全局', 'Global')]}
+            value={scopes.indexOf(scope)}
+            change={(i) => switchScope(scopes[i])}
+          />
         </div>
         {!byGroup.length && <p role="status">{tr('没有符合条件的命令', 'No matching commands')}</p>}
         {byGroup.map(({ group, items }) => (
           <section key={group}>
             <h4>
+              <Icon name={groupIcons[group]} size={16} />
               {tr(...groupNames[group])} <small>{items.length}</small>
             </h4>
             {items.map((item) => {
@@ -210,6 +228,9 @@ export const Shortcuts = memo(
                         if (
                           e.repeat ||
                           e.nativeEvent.isComposing ||
+                          e.keyCode === 229 ||
+                          e.key === 'Dead' ||
+                          e.getModifierState('AltGraph') ||
                           ['Shift', 'Meta', 'Alt', 'Control'].includes(e.key)
                         )
                           return
@@ -235,8 +256,8 @@ export const Shortcuts = memo(
                   <label
                     className="shortcut-global"
                     data-tip={tr(
-                      '全局按键需要 Ctrl、Alt 或系统修饰键',
-                      'Global keys require Ctrl, Alt or Meta'
+                      '使用 Ctrl、Alt 或系统修饰键，避开复制、粘贴、撤销等常用编辑按键',
+                      'Use Ctrl, Alt or Meta. Common editing shortcuts are reserved.'
                     )}
                   >
                     <input
@@ -253,13 +274,23 @@ export const Shortcuts = memo(
                     type="button"
                     className="btn"
                     disabled={key === base && !global}
-                    aria-label={tr('恢复默认 · ', 'Reset · ') + title}
+                    aria-label={(base ? tr('恢复默认 · ', 'Reset · ') : tr('解除绑定 · ', 'Clear · ')) + title}
                     data-tip={base ? displayChord(base) : tr('解除绑定', 'Clear')}
                     onClick={() => bind(id, base, false, true)}
                   >
                     {base ? <Icon name="resetKey" size={15} /> : <Icon name="unbindKey" size={15} />}
                   </button>
                   {error && <div role="alert">{error}</div>}
+                  {global && !error && p.shortcutsOn && (
+                    <small className="shortcut-receipt">
+                      {s.shortcutReceived?.includes(id)
+                        ? tr('本次启动已收到系统按键', 'System hotkey received this session')
+                        : tr(
+                            '等待首次按键 · 请切换到其他应用后试按',
+                            'Waiting for first key · Try from another app'
+                          )}
+                    </small>
+                  )}
                 </div>
               )
             })}

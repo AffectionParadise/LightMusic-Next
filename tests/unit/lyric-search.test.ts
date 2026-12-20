@@ -49,7 +49,12 @@ it('joins excerpts to valid song IDs across four engines without writing them in
   const request = vi.fn(async (input: string) => {
     switch (new URL(input).pathname) {
       case '/api/v3/song/detail':
-        return Response.json({ songs: [{ id: 100, h: { br: 320000 } }, { id: 99, sq: { br: 900000 } }] })
+        return Response.json({
+          songs: [
+            { id: 100, h: { br: 320000 } },
+            { id: 99, sq: { br: 900000 } }
+          ]
+        })
       case '/eapi/cloudsearch/pc':
         return Response.json({
           code: 200,
@@ -72,9 +77,19 @@ it('joins excerpts to valid song IDs across four engines without writing them in
           data: { lists: [{ MixSongID: 100, SongName: '酷狗', Lyric: '<em>晚风</em>轻轻吹  月光落下来' }] }
         })
       case '/cgi-bin/musicu.fcg':
+        // Return an unrelated track first and omit one requested track. Excerpts
+        // must stay with the search hits even when the batch is sparse.
         return Response.json({
           code: 0,
-          req: { code: 0, data: { tracks: [{ id: 102, mid: 'mid2', title: 'QQ2', interval: 182 }] } }
+          req: {
+            code: 0,
+            data: {
+              tracks: [
+                { id: 900, mid: 'other', title: '无关', interval: 60 },
+                { id: 102, mid: 'mid2', title: 'QQ2', interval: 182 }
+              ]
+            }
+          }
         })
       case '/cgi-bin/musics.fcg':
         return Response.json({
@@ -120,6 +135,14 @@ it('joins excerpts to valid song IDs across four engines without writing them in
   )
   expect(failed).toEqual([])
   expect(request).toHaveBeenCalledTimes(6)
+  const lookups = request.mock.calls
+    .map(([url]) => new URL(url))
+    .filter((url) => url.pathname === '/cgi-bin/musicu.fcg')
+  expect(lookups).toHaveLength(1)
+  expect(JSON.parse(lookups[0].searchParams.get('data')!).req).toMatchObject({
+    method: 'CgiGetTrackInfo',
+    param: { mids: ['mid1', 'mid2'] }
+  })
   expect(songs.find((song) => song.title === 'QQ2')?.duration).toBe(182)
   expect(songs.find((song) => song.title === 'QQ')?.duration).toBe(0)
   expect(songs.find((t) => t.title === '网易云')?.remote?.qualityType).toBe(1)

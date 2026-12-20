@@ -36,12 +36,13 @@ main.tray-window {
   transition: none;
 }
 .tray-menu button {
+  transition-property: color;
   height: 36px;
   border-radius: 9px;
   font-size: 13.5px;
   font-weight: 500;
 }
-.tray-menu button:enabled:hover {
+:where(html:not([data-list-keys])) .tray-menu button:enabled:hover {
   background: var(--hover);
   color: var(--fg);
 }
@@ -89,7 +90,7 @@ main.tray-window {
   color: var(--base);
   background: var(--fg);
 }
-.tray-controls .tray-play:enabled:hover {
+:where(html:not([data-list-keys])) .tray-controls .tray-play:enabled:hover {
   background: var(--accent);
 }
 .tray-controls .control-icon {
@@ -126,7 +127,7 @@ main.tray-window {
   color: var(--muted);
   padding-inline: 12px;
 }
-.tray-bottom .tray-quit:enabled:hover {
+:where(html:not([data-list-keys])) .tray-bottom .tray-quit:enabled:hover {
   background: #e14b581a;
   color: var(--danger, #e14b58);
 }

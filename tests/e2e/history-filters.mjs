@@ -1,0 +1,281 @@
+// Run after building the desktop client. No login, real library or audio output.
+import { _electron as electron } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-history-motion-'))
+const scale = process.env.LIGHTMUSIC_TEST_SCALE || '1'
+const env = { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden', LIGHTMUSIC_PROFILE: profile.path }
+delete env.ELECTRON_RUN_AS_NODE
+const tracks = Array.from({ length: 168 }, (_, i) => ({
+  id: 'h' + i,
+  title: 'Track ' + i,
+  artist: 'Test',
+  album: '',
+  duration: 240,
+  format: 'WAV',
+  path: join(profile.path, i + '.wav')
+}))
+const ids = tracks.map((t) => t.id)
+const end = Date.now() - 600000
+const historyLog = Array.from({ length: 200 }, (_, i) => {
+  const { id, title, artist, duration } = tracks[i % tracks.length]
+  const started = end - (200 - i) * 300000
+  return {
+    id,
+    title,
+    artist,
+    duration,
+    started,
+    updated: started + 90000,
+    ms: 90000,
+    position: 90,
+    covered: 90,
+    key: 'e' + (i + 1),
+    album: '',
+    source: '',
+    quality: 'WAV',
+    origin: 'Local',
+    end: 'changed',
+    slots: {}
+  }
+})
+writeFileSync(
+  join(profile.path, 'library.json'),
+  JSON.stringify({
+    version: 1,
+    history: ids,
+    historyLog,
+    historyLegacy: [],
+    data: Object.fromEntries(tracks.map((t) => [t.id, t])),
+    lists: [
+      { id: 'local', kind: 'local', title: '本地音乐', ids },
+      { id: 'liked', kind: 'collection', title: '我的收藏', ids: [] }
+    ],
+    prefs: { language: 'zh', reduce: false }
+  })
+)
+const app = await electron.launch({
+  env,
+  args: [resolve('.'), '--mute-audio', '--disable-audio-output', '--force-device-scale-factor=' + scale]
+})
+try {
+  const w = await app.firstWindow()
+  const win = await app.browserWindow(w)
+  const errors = []
+  w.on('pageerror', (e) => errors.push(e.message))
+  w.setDefaultTimeout(8000)
+  await w.getByRole('button', { name: '播放历史', exact: true }).first().click()
+  await w.locator('.hist-body:not([inert]) .hist-row').first().waitFor()
+  const toggle = w.locator('.hist-filter-button')
+  const send = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
+  const resize = async (width, height) => {
+    await win.evaluate((b, [x, y]) => b.setContentSize(x, y), [width, height])
+    await w.waitForTimeout(350)
+  }
+  const capture = () =>
+    w.evaluate(async () => {
+      const el = (s) => document.querySelector('.hist-' + s)
+      const rect = (s) => el(s).getBoundingClientRect()
+      const header = el('header'),
+        scroll = el('scroll'),
+        button = el('filter-button')
+      header.scrollTop = 0
+      scroll.scrollTop = 800
+      button.focus({ preventScroll: true })
+      const read = () => ({
+        width: header.clientWidth,
+        x: rect('search').x,
+        y: rect('filter-button').top,
+        top: rect('scroll').top,
+        h: rect('overview').height,
+        panel: el('options')?.parentElement.getBoundingClientRect().height || 0,
+        alpha: Number(getComputedStyle(el('report-alt')).opacity),
+        offset: scroll.scrollTop,
+        overflow: header.scrollHeight - header.clientHeight,
+        extra: header.scrollWidth - header.clientWidth,
+        head: header.scrollTop
+      })
+      const frames = [read()]
+      button.click()
+      const start = performance.now()
+      do {
+        await new Promise(requestAnimationFrame)
+        frames.push(read())
+      } while (performance.now() - start < 350)
+      return frames
+    })
+  const range = (a) => Math.max(...a) - Math.min(...a)
+  const sample = async (label) => {
+    const open = await capture(),
+      close = await capture()
+    const frames = [...open, ...close]
+    const brief = [
+      label,
+      'scale',
+      scale,
+      'search drift',
+      range(frames.map((f) => f.x)),
+      'width drift',
+      range(frames.map((f) => f.width)),
+      'max overflow',
+      Math.max(...frames.map((f) => f.overflow))
+    ]
+    console.log(...brief)
+    assert.ok(range(frames.map((f) => f.x)) <= 1, 'horizontal shift')
+    assert.equal(range(frames.map((f) => f.width)), 0, 'gutter changed')
+    assert.ok(
+      frames.every((f) => f.extra <= 1 && f.head <= 1),
+      'header overflow or anchoring'
+    )
+    assert.ok(range(frames.map((f) => f.offset)) <= 1, 'list lost its place')
+    for (const points of [open, close]) {
+      const first = points[0],
+        last = points.at(-1)
+      for (const key of ['y', 'top', 'overflow', 'panel', 'h']) {
+        const lo = Math.min(first[key], last[key]),
+          hi = Math.max(first[key], last[key])
+        assert.ok(
+          points.every((f) => f[key] >= lo - 1 && f[key] <= hi + 1),
+          label + ' overshoot ' + key
+        )
+      }
+      assert.ok(
+        points.some((f) => f.panel > 1 && f.panel < Math.max(first.panel, last.panel) - 1),
+        'no panel transition'
+      )
+      if (Math.abs(last.h - first.h) > 10) {
+        assert.ok(
+          points.some((f) => f.h > 1 && f.h < Math.max(first.h, last.h) - 1),
+          'no overview transition'
+        )
+        assert.ok(
+          points.some((f) => f.alpha > 0 && f.alpha < 1),
+          'no report transition'
+        )
+      }
+    }
+    assert.ok(Math.abs(close.at(-1).top - open[0].top) <= 1)
+    assert.equal(await w.locator('.hist-options').count(), 0)
+  }
+  const periodTest = async () => {
+    await toggle.click()
+    await w.waitForTimeout(300)
+    for (const date of ['month', 'all']) {
+      const frames = await w.locator('.hist-options').evaluate(async (n, date) => {
+        const read = () => {
+          const pane = n.querySelector('.report-step')
+          const group = n.querySelector('.report-range')
+          const tabs = n.querySelector('.report-tabs')
+          return [
+            pane?.getBoundingClientRect().width ?? 0,
+            pane?.getBoundingClientRect().height ?? 0,
+            tabs.clientHeight,
+            group.scrollWidth - group.clientWidth,
+            group.clientHeight
+          ]
+        }
+        const out = [read()]
+        n.querySelector('[data-range="' + date + '"]').click()
+        const t = performance.now()
+        do {
+          await new Promise(requestAnimationFrame)
+          out.push(read())
+        } while (performance.now() - t < 340)
+        return out
+      }, date)
+      console.log(date, frames[0], frames.at(-1))
+      const index = frames[0][4] === frames.at(-1)[4] ? 0 : 1
+      const max = Math.max(frames[0][index], frames.at(-1)[index])
+      assert.ok(
+        frames.some((f) => f[index] > 1 && f[index] < max - 1),
+        'no date transition'
+      )
+      assert.ok(
+        frames.every((f) => f[3] <= 1),
+        'date overflow'
+      )
+      assert.ok(range(frames.map((f) => f[2])) <= 1, 'tabs wrapped')
+    }
+    await toggle.click()
+    await w.locator('.hist-options').waitFor({ state: 'detached' })
+  }
+  await resize(1320, 850)
+  await sample('recent')
+  await periodTest()
+  await w.locator('.hist-selection button:has([data-icon="selectAll"])').click()
+  await w.locator('.hist-batch').waitFor()
+  await w.waitForTimeout(380)
+  await sample('selection')
+  await w.keyboard.press('Escape')
+  await w.locator('.hist-tabs button').nth(1).click()
+  await w.locator('.hist-day').first().waitFor()
+  await resize(1000, 710)
+  await sample('timeline')
+  await send({ language: 'en' })
+  await resize(850, 610)
+  await sample('English')
+  await periodTest()
+  await resize(760, 550)
+  await sample('compact')
+  await toggle.click()
+  const last = w.locator('.hist-fields select').last()
+  await last.focus()
+  await w.waitForTimeout(310)
+  await last.scrollIntoViewIfNeeded()
+  assert.ok(
+    await last.evaluate(
+      (n) =>
+        n.getBoundingClientRect().bottom <= n.closest('.hist-header').getBoundingClientRect().bottom + 1
+    )
+  )
+  await w.keyboard.press('Escape')
+  await w.locator('.hist-options').waitFor({ state: 'detached' })
+  assert.ok(await toggle.evaluate((b) => document.activeElement === b))
+  await resize(1130, 770)
+  await toggle.evaluate(async (b) => {
+    for (let i = 0; i < 8; i++) {
+      b.click()
+      await new Promise((r) => setTimeout(r, 38))
+    }
+  })
+  await w.waitForTimeout(320)
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  assert.equal(await w.locator('.hist-options').count(), 0)
+  assert.equal(await w.locator('.hist-overview[inert]').count(), 0)
+  await toggle.click()
+  const quick = w.locator('.hist-quick button').nth(1)
+  await quick.click()
+  await w.locator('.hist-chips').waitFor()
+  await quick.click()
+  await w.locator('.hist-chips').waitFor({ state: 'detached' })
+  await toggle.click()
+  await w.locator('.hist-options').waitFor({ state: 'detached' })
+  await send({ historyReports: false })
+  await w.locator('.hist-notice').waitFor()
+  await w.waitForTimeout(300)
+  await sample('notice')
+  await send({ historyReports: true })
+  await w.emulateMedia({ reducedMotion: 'reduce' })
+  await w.locator('.hist-page[data-reduce=true]').waitFor()
+  for (const open of [true, false]) {
+    await toggle.press('Enter')
+    assert.equal(await toggle.getAttribute('aria-expanded'), String(open))
+    assert.equal(await w.locator('.hist-options').count(), Number(open))
+    assert.equal(
+      await w
+        .locator('.hist-header')
+        .evaluate(
+          (h) => h.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition).length
+        ),
+      0
+    )
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS history filter geometry, selection, rapid reversal, focus and reduced motion', scale)
+} finally {
+  await app.close()
+  profile.remove()
+}

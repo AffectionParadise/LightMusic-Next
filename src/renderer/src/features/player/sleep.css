@@ -6,7 +6,6 @@
   margin: 10px 0;
 }
 .sleep-heading,
-.sleep-modes,
 .sleep-quick,
 .sleep-running {
   display: flex;
@@ -34,11 +33,15 @@
   font-size: 22px;
 }
 .sleep-card .sleep-modes {
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--hover);
+  width: 100%;
 }
-.sleep-card :is(.sleep-modes, .sleep-quick, .sleep-running) button {
+.sleep-card .sleep-modes button {
+  padding-inline: 3px;
+  gap: 5px;
+  min-width: 0;
+  white-space: normal;
+}
+.sleep-card :is(.sleep-quick, .sleep-running) button {
   display: flex;
   gap: 5px;
   align-items: center;
@@ -66,12 +69,12 @@
   padding: 4px 11px;
   margin-left: auto;
 }
-.sleep-card :is(.sleep-modes, .sleep-quick) [aria-pressed='true'] {
+.sleep-card .sleep-quick [aria-pressed='true'] {
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: 0 2px 12px color-mix(in srgb, var(--accent) 24%, transparent);
 }
-.sleep-card button:enabled:hover {
+:where(html:not([data-list-keys])) .sleep-card button:enabled:hover:not(.segments button) {
   box-shadow: 0 0 0 2px var(--selected);
 }
 .sleep-card label.sleep-finish {

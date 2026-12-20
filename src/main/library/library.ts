@@ -1,5 +1,7 @@
 import { trackChanged } from '../../core/queueTransfer'
 import { libraryPage } from '../../core/libraryPage'
+import { PlayHistory } from '../../core/playHistory'
+import { privateMode } from '../../shared/playHistory'
 import { ListeningLog } from '../../core/listening'
 import { mergeJavaDesigns } from '../../core/javaDesigns'
 import { catalogs, setCatalogs } from './catalogs'
@@ -14,11 +16,13 @@ import { audit } from '../audit'
 import { entityKey } from '../../shared/model'
 import fs from 'node:fs'
 import { libraryChunks, SnapshotWriter } from './snapshotWriter'
-import { join, basename, isAbsolute } from 'node:path'
+import { localTrackId } from '../../core/fileInfo'
+import { join, basename, dirname, isAbsolute } from 'node:path'
 import { stat, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { dialog } from 'electron'
 import { type Local, type Track, empty } from '../../shared/model'
 import { backup, decode, resourceFavorites } from '../../core/legacy'
+import { favoriteKeys, readMeta, readViews } from '../../core/favorites'
 import { restorePreferences, update } from '../preferences/preferences'
 import { DeviceEffects } from '../preferences/deviceEffects'
 import { sections, styleIds } from '../../core/behavior'
@@ -47,6 +51,33 @@ function cleanSongSections(t: Local) {
   }
 }
 
+// A BI series row may omit the author, artwork and duration available on the
+// original video. Never join an AU, parent BV or another CID by title or position.
+function retainBiliMetadata(t: Local, old: Local | undefined) {
+  if (
+    !old || old.source !== 'BI' || old.path || t.path || !t.remote || !old.remote ||
+    !!old.video !== !!t.video || !t.remote.id || String(old.remote.id) !== String(t.remote.id)
+  ) return
+  const prior = old.remote
+  const edited = (value: string, original: unknown) =>
+    value && typeof original === 'string' && original && value !== original
+  if (edited(old.title, prior.name)) t.title = old.title
+  if (edited(old.artist, prior.artist) || !t.artist) t.artist = old.artist
+  if (edited(old.album, prior.albumName) || !t.album) t.album = old.album
+  if (!t.duration && old.duration > 0) t.duration = old.duration
+  t.remote.artist ||= prior.artist || t.artist
+  t.remote.albumName ||= prior.albumName || t.album
+  t.remote.duration ||= t.duration
+  if (!t.remote.albumThumbUrl && !t.remote.coverImgUrl) {
+    t.remote.albumThumbUrl = prior.albumThumbUrl || prior.coverImgUrl
+    t.cover ||= old.cover
+  }
+  if (!t.remote.credits && t.artist === old.artist) t.remote.credits = prior.credits
+  t.remote.pubTime ??= prior.pubTime
+  t.lyric ||= old.lyric
+  t.translation ||= old.translation
+}
+
 export function publicInfo(t: Local): Track {
   const { id, duration, format, missing, video, source } = t
   const matched = t.path && !video ? t.localMatch : undefined
@@ -55,10 +86,22 @@ export function publicInfo(t: Local): Track {
   const album = t.album || matched?.album || ''
   const cover = t.cover || (matched?.cover ? 'light://art/local-' + id : undefined)
   const restricted = playbackRestricted(t)
-  return {
+  const info: Track = {
     id,
     title,
     filename: t.filename,
+    ...(t.path ? {
+      albumArtist:t.albumArtist,artists:t.artists,trackNo:t.trackNo,trackTotal:t.trackTotal,
+      discNo:t.discNo,discTotal:t.discTotal,composer:t.composer,rating:t.rating,addedAt:t.addedAt,
+      folder:t.folder||basename(dirname(t.path)),folderId:t.folderId||localTrackId(dirname(t.path)),folderRoot:t.folderRoot,
+      coverSource:t.cover?t.coverSource:matched?.cover?'online' as const:undefined
+    }:{}),
+    year: t.year,
+    version: t.version,
+    lyricKind: t.lyricKind,
+    chapterCount:t.chapters?.length,
+    matchedFields: matched ? Object.keys(matched) as Track['matchedFields'] : undefined,
+    unavailable: t.missing ? t.unavailable : undefined,
     tagTitle: t.tagTitle,
     bytes: t.bytes,
     created: t.created,
@@ -125,14 +168,25 @@ export function publicInfo(t: Local): Track {
     bitDepth: t.bitDepth,
     channels: t.channels
   }
+  // A full state crosses Electron IPC on library changes. Most local files
+  // lack most optional provider fields. Keep false, zero and empty strings.
+  if (!t.path) return info
+  const compact = {} as Record<string, unknown>
+  for (const key in info) {
+    const value = info[key as keyof Track]
+    if (value !== undefined) compact[key] = value
+  }
+  return compact as Track
 }
 export class Library {
   readonly listening = new ListeningLog()
   readonly deviceEffects = new DeviceEffects()
   catalogs = new Map<string,string>()
+  excludedMusic = new Map<string,string>()
   folderSettings: Record<string, FolderOptions> = {}
   scans: Record<string, ScanStats> = {}
   s = empty()
+  readonly historyBook = new PlayHistory(this.s,this.listening)
   readings = new Map<string, SongReadings>()
   data: Record<string, Local> = {}
   extra: Record<string, unknown> = {}
@@ -160,6 +214,10 @@ export class Library {
         const save = JSON.parse(fs.readFileSync(file, 'utf8'))
         if (save.version !== 1 || !save.data || !Array.isArray(save.lists)) throw Error()
         setCatalogs(this,save.catalogs)
+        if (Array.isArray(save.excludedMusic)) for (const pair of save.excludedMusic) {
+          if (Array.isArray(pair) && typeof pair[0]==='string' && pair[0].length<=512 && typeof pair[1]==='string')
+            this.excludedMusic.set(pair[0],basename(pair[1]).slice(0,512))
+        }
         this.folderSettings = Object.fromEntries(
           [...this.catalogs.keys()].map(id => [id, folderOptions(save.folderSettings?.[id])])
         )
@@ -242,12 +300,29 @@ export class Library {
         }
         for (const j of s.jobs) {
           delete j.speed
-          if (['下载中', '等待中'].includes(j.state)) j.state = '中断'
+          delete j.busy
+          delete j.phase
+          if(j.state==='下载中' && j.fileName && this.published[j.id])j.state='已完成'
+          if (j.state==='下载中'||(j.state==='等待中'&&!j.startAt)) j.state = '中断'
         }
         s.wallpaperEnabled = save.wallpaperEnabled === true
         s.desktop = save.desktop === true
         s.mini = save.mini === true
+        const liked=s.lists.find(l=>l.id==='liked')
+        if(liked)liked.ids=[...new Set(liked.ids.filter(id=>Object.hasOwn(this.data,id)))]
+        const known=new Set<string>()
+        s.favorites=s.favorites.filter(item=>{
+          const key=entityKey(item)
+          if(known.has(key))return false
+          known.add(key)
+          return true
+        })
+        s.favoriteMeta = readMeta(save.favoriteMeta, favoriteKeys(s))
+        s.favoriteViews = readViews(save.favoriteViews)
         this.listening.load(save.listening)
+        this.historyBook.load(save.historyLog,save.historyLegacy,Array.isArray(save.historyLog)
+          ? save.historyProgress
+          : Object.keys(this.data).filter(id=>this.data[id].playbackNotes?.position))
         this.limitHistory()
         if (this.bounds.mini && save.prefs?.miniWidth === undefined)
           update(s.prefs, { miniWidth: this.bounds.mini.width })
@@ -261,8 +336,7 @@ export class Library {
   }
   limitHistory() {
     const s = this.s
-    s.history = s.history.slice(0, s.prefs.historyLimit)
-    if (!s.prefs.historyLimit) this.listening.clear()
+    if (s.prefs.historyLimit > 0) s.history = s.history.slice(0, s.prefs.historyLimit)
     s.searches = s.searches.slice(0, s.prefs.searchLimit)
     for (const key of sections)
       if (s.catalogSearches[key])
@@ -274,6 +348,16 @@ export class Library {
     for (const t of tracks) {
       cleanSongSections(t)
       const old = this.data[t.id]
+      if (t.path) {
+        if(old?.path===t.path){
+          t.addedAt=old.addedAt
+          if(old.folderId===t.folderId && old.folder && !t.folder?.includes('/')){
+            t.folder=old.folder
+            t.folderRoot=old.folderRoot
+          }
+        } else if (!('addedAt' in t)) t.addedAt=Date.now()
+      }
+      if (t.source === 'BI') retainBiliMetadata(t, old)
       t.playbackNotes ??= old?.playbackNotes
       if (t.path && old?.localMatch && old.path === t.path && t.modified === old.modified &&
           t.bytes === old.bytes && t.title === old.title && t.artist === old.artist && t.album === old.album)
@@ -314,7 +398,10 @@ export class Library {
           t.album ||= old.album
           t.remote.albumName ||= t.album
           t.remote.releaseId ||= old.remote.releaseId
-          t.remote.albumThumbUrl ||= old.remote.albumThumbUrl
+          if (!t.remote.albumThumbUrl && old.remote.albumThumbUrl) {
+            t.remote.albumThumbUrl = old.remote.albumThumbUrl
+            t.cover ||= old.cover
+          }
           if (
             old.remote.songSections &&
             t.remote.hash === old.remote.hash &&
@@ -341,6 +428,7 @@ export class Library {
     const { lists, history, current, queue, prefs, time, jobs, searches } = this.s
     const retained = new Set([
       ...history,
+      ...this.historyBook.trackIds(),
       ...jobs.map((j) => j.trackId || j.id)
     ])
     for (const list of lists) for (const id of list.ids) retained.add(id)
@@ -351,6 +439,7 @@ export class Library {
       version: 1,
       catalogs: [...this.catalogs.values()],
       folderSettings: this.folderSettings,
+      excludedMusic: [...this.excludedMusic],
       navigation:this.s.prefs.rememberLibraryPage?this.s.navigation:undefined,
       readings: Object.fromEntries(this.readings),
       readingDictionary: this.s.readingDictionary,
@@ -359,6 +448,8 @@ export class Library {
         jobs.filter((j) => j.fileName).map((j) => [j.id, this.published[j.id]])
       ),
       favorites: this.s.favorites,
+      favoriteMeta: readMeta(this.s.favoriteMeta, favoriteKeys(this.s)),
+      favoriteViews: this.s.favoriteViews,
       multiSourceFavorites: true,
       wallpaperEnabled: this.s.wallpaperEnabled,
       desktop: this.s.desktop,
@@ -378,6 +469,9 @@ export class Library {
       themeArchive: this.s.themeArchive,
       lists,
       history,
+      historyLog: this.historyBook,
+      historyLegacy: this.historyBook.legacy,
+      historyProgress: this.historyBook.legacyPositions,
       listening: this.listening,
       current,
       queue,
@@ -386,7 +480,7 @@ export class Library {
         slots:Object.fromEntries(Object.entries(this.queueSave.slots).map(([name,v])=>[name,{...v,time:prefs.savePosition?v.time:0}]))
       },
       prefs,
-      time: prefs.savePosition ? time : 0,
+      time: prefs.savePosition && !this.s.privateTrack && !privateMode(this.s) ? time : 0,
       jobs,
       searches,
       folder: this.folder,
@@ -431,7 +525,8 @@ export class Library {
     if (save.canceled || !save.filePath) return false
     await writeFile(
       save.filePath,
-      backup(this.s.lists, this.data, this.extra, this.s.favorites, this.s.prefs)
+      backup(this.s.lists, this.data, this.extra, this.s.favorites, this.s.prefs,
+        readMeta(this.s.favoriteMeta, favoriteKeys(this.s)))
     )
     return true
   }
@@ -502,8 +597,8 @@ export class Library {
       ),
       packed
         ? tr(
-            `完整导入替换队列（${this.s.queue.length} → ${value.queue.length}）和历史（${this.s.history.length} → ${value.history.length}），并应用设置。\n仅合并列表与收藏会保留当前播放和设置。`,
-            `Full import replaces the current queue (${this.s.queue.length} → ${value.queue.length}) and playback history (${this.s.history.length} → ${value.history.length}) and applies compatible settings. Choose lists only to keep playback and settings.`
+            `完整导入替换队列（${this.s.queue.length} → ${value.queue.length}）和最近播放（${this.s.history.length} → ${value.history.length}），保留已有时间轴与报告，并应用设置。\n仅合并列表与收藏会保留当前播放和设置。`,
+            `Full import replaces the current queue (${this.s.queue.length} → ${value.queue.length}) and recent tracks (${this.s.history.length} → ${value.history.length}). The timeline and reports are kept. Compatible settings are applied. Choose lists only to keep playback and settings.`
           )
         : tr(
             '将合并歌单和收藏，保留当前队列、历史和设置。',
@@ -601,6 +696,7 @@ export class Library {
       this.add(incoming.filter((t) => !this.data[t.id]))
       for (const list of value.lists) {
         const existing = this.s.lists.find((l) => l.id === list.id)
+        if (list.id === 'liked') list.ids = [...new Set(list.ids)]
         if (!existing) this.s.lists.push(list)
         else {
           const counts = new Map<string, number>()
@@ -626,6 +722,12 @@ export class Library {
           favorites.add(key)
         }
       }
+      const incomingKeys=favoriteKeys({lists:value.lists,tracks:this.s.tracks,favorites:value.favorites})
+      const merged=readMeta(value.favoriteMeta, incomingKeys)
+      for (const [key,local] of Object.entries(this.s.favoriteMeta??{})) {
+        merged[key]={...merged[key],...local}
+      }
+      this.s.favoriteMeta = readMeta(merged, favoriteKeys(this.s))
       if (packed) {
         setCatalogs(this, [...this.catalogs.values(), ...value.catalogs])
         Object.assign(this.bounds, value.bounds)
@@ -653,6 +755,7 @@ export class Library {
         for (const j of value.jobs) if (!this.s.jobs.some((x) => x.id === j.id)) this.s.jobs.push(j)
         const { history, queue, current, time } = value
         Object.assign(this.s, { history, queue, current, time, playing: false, lines: [] })
+        this.historyBook.importRecent(history)
         this.limitHistory()
       }
       this.save()

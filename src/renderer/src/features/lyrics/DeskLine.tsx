@@ -34,7 +34,7 @@ export function DeskLine({
       rtl = false,
       edges: number[] = []
     const move = (at: number) => {
-      const ratio = (t: number) => (line ? linePosition(line, end, t, edges) : 0)
+      const ratio = (t: number) => (line && line.time >= 0 ? linePosition(line, end, t, edges) : 0)
       const pos = ratio(at)
       left = lyricOffset(left, width, visible, pos, ratio(at + 0.12), at - last, reduce)
       last = at

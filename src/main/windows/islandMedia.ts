@@ -103,7 +103,7 @@ export function islandMedia(
         .then((data) => {
           if (!signal.aborted && data?.lyric) {
             const parsed = parseLyric(data.lyric, data.translation, data.roman, data.voices, data.kana)
-            if (parsed.some((l) => l.time >= 0)) lines = parsed
+            if (parsed.length) lines = parsed
           }
         })
         .catch(() => {})
@@ -194,6 +194,8 @@ export function islandMedia(
     snapshot(base: IslandState): IslandState {
       return {
         ...base,
+        // The local source may still be tuned to a station in the background.
+        liveFm: false,
         songSections: undefined,
         session,
         playing: !!track?.playing,

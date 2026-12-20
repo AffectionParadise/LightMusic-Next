@@ -60,6 +60,8 @@ export async function testListeningControls({ w, click, read, send, snap }) {
     const art = w.locator('.track-info [aria-label^="查看封面"]')
     await art.click()
     await w.locator('.photo-view').waitFor()
+    await w.locator('.photo-view .lucide-zoom-in').waitFor()
+    await w.locator('.photo-view .lucide-zoom-out').waitFor()
     await click('放大图片')
     await click('向右旋转')
     await click('适应窗口')

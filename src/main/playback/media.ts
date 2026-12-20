@@ -1,3 +1,4 @@
+import { fitsCover } from '../coverSize'
 import { requireSource } from '../../services/sources/registry'
 import { isXmLive, replayId } from '../../shared/ximalaya'
 import { sourceManifest } from '../../shared/sources'
@@ -13,6 +14,7 @@ import { belowPreference } from '../../core/playbackChoice'
 import { join, extname, basename } from 'node:path'
 import { meHls } from '../../services/media/meAudio'
 import { qiVideo } from '../../services/media/qiVideo'
+import {biliStream} from './biliStream'
 import { manifest, segment } from '../../services/media/hls'
 import { Worker } from 'node:worker_threads'
 import { mediaRuntime } from './mediaRuntime'
@@ -24,9 +26,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { net, protocol, session } from 'electron'
 import { displayPartition } from '../windows/displaySession'
 import type { Local, Prefs, LxPlayback } from '../../shared/model'
-import { deliveredSource, qualityLabel, stream, preferLosslessStream } from '../../services/online'
+import { biliDelivery, deliveredSource, qualityLabel, stream, preferLosslessStream } from '../../services/online'
 import catalog from '../../shared/catalog.json'
 type ScanOptions = {
+  pause?: SharedArrayBuffer
+  audioOnly?: boolean
+  progress?: (data: Pick<import('../../shared/localLibrary').ImportState,'scanned'|'current'|'failed'|'issues'>) => void
   folders?: Record<string, import('../../shared/localLibrary').FolderOptions>
   known?: Record<string, [number, number]>
   report?: (stats: Record<string, import('../../shared/localLibrary').ScanStats>) => void
@@ -37,14 +42,19 @@ export function scan(roots: string[], prefs: Prefs, dir: string, options: ScanOp
     const { folders, known, report, signal } = options
     signal?.throwIfAborted()
     const w = new Worker(new URL('./scan.js', import.meta.url), {
-      workerData: { roots, recursive: prefs.recursive, minimum: prefs.minimum, dir, folders, known, detailed: true }
+      workerData: { roots, recursive: prefs.recursive, minimum: prefs.minimum, dir, folders, known, detailed: true,
+        pause: options.pause, audioOnly: options.audioOnly, progress: !!options.progress }
     })
     const abort = () => {
       void w.terminate()
       reject(signal?.reason)
     }
     signal?.addEventListener('abort', abort, { once: true })
-    w.once('message', ({ result, reports }) => {
+    w.on('message', ({ result, reports, progress }) => {
+      if (progress) {
+        if (!signal?.aborted) options.progress?.(progress)
+        return
+      }
       if (!signal?.aborted) report?.(reports)
       resolve(result)
     })
@@ -101,7 +111,8 @@ export function setupProtocol(
     label: string,
     via?: string,
     lx?: LxPlayback,
-    session?: string | null
+    session?: string | null,
+    delivery?: import('../../shared/bili').BiliDelivery
   ) => void,
   watch?: (id: string, track: Local) => (e?: unknown, timeout?: boolean) => void,
   audioCache?: AudioCache,
@@ -172,11 +183,13 @@ export function setupProtocol(
         const original = typeof resource === 'string' ? undefined : resource.original
         const avatar = id.startsWith('avatar-') || /^tile-(?:[A-Z]{2}-)?user-/.test(id)
         const large = u.searchParams.has('large')
-        const candidates = avatar ? avatarCandidates(url, original, large) : artworkCandidates(url, large)
+        const candidates = avatar
+          ? avatarCandidates(url, original, large)
+          : artworkCandidates(url, large || (u.searchParams.has('tile') ? 'tile' : false))
         for (const candidate of candidates) {
           req.signal.throwIfAborted()
           const r = await fetch(candidate, {
-            headers: avatar ? avatarHeaders(candidate) : undefined,
+            headers: avatarHeaders(candidate),
             redirect: 'error',
             signal: AbortSignal.any([req.signal, AbortSignal.timeout(candidate === url ? 6000 : 3000)])
           }).catch(() => undefined)
@@ -185,14 +198,17 @@ export function setupProtocol(
             .split(';')[0]
             .toLowerCase()
             .replace('image/jpg', 'image/jpeg')
+          const upgraded = candidate !== url && !avatar
           if (
             r.ok &&
-            (mime === 'application/force-download' ||
+            ((upgraded && /^image\/(jpeg|png|webp)$/.test(mime)) ||
+              mime === 'application/force-download' ||
               mime === 'application/octet-stream' ||
               mime === 'binary/octet-stream')
           ) {
             const bytes = await responseBytes(r).catch(() => undefined)
-            if (!bytes) continue
+            // A few CDNs return a tiny placeholder or an invalid body with status 200.
+            if (!bytes || (upgraded && !fitsCover(bytes, 64))) continue
             mime = rasterMime(bytes) || ''
             if (!mime) continue
             return new Response(new Uint8Array(bytes), {
@@ -230,6 +246,13 @@ export function setupProtocol(
         if (!live) throw Error('source')
         const signal = AbortSignal.any([req.signal, AbortSignal.timeout(prefs(id).mediaTimeout * 1000)])
         return await live(t, u.pathname.split('/')[2], u.searchParams.get('session') || '', signal)
+      }
+      if(u.host==='hls'&&t?.source==='BI'&&t.video&&!t.path&&req.method==='GET'){
+        const settings=prefs(id)
+        const signal=AbortSignal.any([req.signal,AbortSignal.timeout(settings.mediaTimeout*1000)])
+        const sessionId=u.searchParams.get('session')||''
+        return await biliStream(t,u.pathname.split('/')[2],sessionId,settings.mvQuality,signal,
+          delivery=>quality(id,t,'DASH',undefined,undefined,sessionId,delivery))
       }
       if (u.host === 'hls' && t?.source === 'ME' && !t.path && !t.video && req.method === 'GET') {
         const token = u.pathname.split('/')[2]
@@ -304,7 +327,7 @@ export function setupProtocol(
           report?.()
           const source = deliveredSource(t, r)
           const label = qualityLabel(t, r)
-          quality(id, t, label, source === t.source ? undefined : source, lx, u.searchParams.get('session'))
+          quality(id, t, label, source === t.source ? undefined : source, lx, u.searchParams.get('session'), biliDelivery(r))
           const h = new Headers({
             'Access-Control-Allow-Origin': '*',
             'Content-Type': r.headers.get('content-type') || (t.video ? 'video/mp4' : 'audio/mpeg')

@@ -205,7 +205,21 @@ export async function testComponents({ app, w, send, read, snap, click }) {
       (el) => el.clientHeight <= innerHeight * 0.7 + 1 && el.scrollHeight > el.clientHeight
     )
   )
-  await sub.hover()
+  const entry = sub.getByRole('menuitem', { name: '新建歌单 3', exact: true })
+  await entry.hover()
+  const offsets = await entry.evaluate((item) => {
+    const menu = item.closest('.popup-menu')
+    const mark = menu.querySelector('.menu-highlight')
+    for (const anim of mark.getAnimations()) anim.finish()
+    const r = item.getBoundingClientRect()
+    const point = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }
+    return [120, -120].map((deltaY) => {
+      menu.dispatchEvent(new WheelEvent('wheel', { ...point, deltaY, bubbles: true, cancelable: true }))
+      const hit = document.elementFromPoint(point.clientX, point.clientY).closest('button')
+      return { scroll: menu.scrollTop, drift: mark.getBoundingClientRect().top - hit.getBoundingClientRect().top }
+    })
+  })
+  assert.deepEqual(offsets, [{ scroll: 64, drift: 0 }, { scroll: 0, drift: 0 }])
   await w.mouse.wheel(0, 120)
   await wait(() => document.querySelector('.popup-menu.child-menu').scrollTop === 64)
   await press('End')

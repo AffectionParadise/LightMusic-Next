@@ -92,14 +92,23 @@ function Stage({ port }) {
   useEffect(() => {
     let clock,
       frame,
+      staticTimer,
+      anchor = 0,
+      position = 0,
       still = false,
       lastIndex = -1,
       lines = []
+    // The settings preview owns its loop. Spectrum packets can arrive at any
+    // point between frames and must never seek the preview back to the last sample.
+    const previewTime = () =>
+      (position + (clock.paused ? 0 : (performance.now() - anchor) / 1000)) % clock.previewDuration
     function tick() {
       if (!clock) return
       const elapsed =
-        still || clock.paused ? 0 : Math.max(0, Math.min(0.35, (Date.now() - clock.sent) / 1000))
-      const time = clock.time + elapsed * clock.speed
+        clock.previewDuration || still || clock.paused
+          ? 0
+          : Math.max(0, Math.min(0.35, (Date.now() - clock.sent) / 1000))
+      const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
       currentTime.set(time)
       const next = findLatestActiveLineIndex(lines, time)
       if (next !== lastIndex) {
@@ -107,6 +116,7 @@ function Stage({ port }) {
         setIndex(next)
       }
       if (!still && elapsed < 0.35 && !clock.paused) frame = requestAnimationFrame(tick)
+      if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
     port.onmessage = ({ data }) => {
       if (data.config) {
@@ -144,18 +154,25 @@ function Stage({ port }) {
         lines = props.lines
         configure(props)
       } else {
-        clock = data
         if (data.bins) {
           audioBands.spectrum.set(data.bins)
           for (const key in data.bands) audioBands[key].set(data.bands[key])
           audioPower.set((data.bands.bass + data.bands.lowMid) / 2)
         }
+        if (data.previewDuration) {
+          if (clock?.previewDuration === data.previewDuration && clock.paused === data.paused) return
+          position = clock?.previewDuration ? previewTime() : data.time
+          anchor = performance.now()
+        }
+        clock = data
       }
       cancelAnimationFrame(frame)
+      clearTimeout(staticTimer)
       tick()
     }
     return () => {
       cancelAnimationFrame(frame)
+      clearTimeout(staticTimer)
       setGlobalVisualizerFrameRate('off')
       port.close()
     }
@@ -219,11 +236,11 @@ function connect(event) {
         i18n.addResource(
           language,
           'translation',
-          'options.modVisualizerSettingsDesc',
-          language === 'en'
-            ? 'Preview your changes here. Save to keep them.'
-            : '调整后可实时预览，保存后生效。'
+          'options.modVisualizerSettingsReset',
+          language === 'en' ? 'Reset this group' : '重置本组参数'
         )
+        // The fixed footer already explains preview and save for every group.
+        i18n.addResource(language, 'translation', 'options.modVisualizerSettingsDesc', '')
         hydrate(mode, profile)
         if (modules.has(mode)) await register(mode, ...modules.get(mode))
         const { Inspector } = await import('./Inspector.jsx')

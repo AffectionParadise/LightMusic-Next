@@ -87,11 +87,9 @@
   gap: 6px;
   font-size: 12px;
   color: var(--muted);
-  transition:
-    background-color 140ms,
-    color 140ms;
+  transition: color 140ms;
 }
-.spectrum-modes label:hover {
+:where(html:not([data-list-keys])) .spectrum-modes label:hover {
   color: var(--fg);
   border-color: var(--line);
 }
@@ -112,9 +110,9 @@
   margin: 0;
   opacity: 0;
 }
-.spectrum-modes svg {
-  width: 40px;
-  height: 21px;
+.spectrum-modes .control-icon {
+  width: 24px;
+  height: 24px;
   pointer-events: none;
 }
 .spectrum-modes .spectrum-check {
@@ -123,7 +121,7 @@
   right: 5px;
   width: 13px;
   height: 13px;
-  stroke-width: 3;
+  stroke-width: 1.8;
 }
 .spectrum-tuning {
   display: grid;

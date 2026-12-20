@@ -1,19 +1,21 @@
 import { Hints } from '../../ui/Tooltip'
 import { Wallpaper } from 'lucide-react'
 import { rangeStyle } from '../../ui/Inputs'
+import { useInputModality } from '../../lib/Interactions'
 import { VolumeValue } from '../../ui/ExactValue'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import { fontFamily } from '../../../../shared/fonts'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { Volume2, VolumeX, Check, Crosshair, Lock, LockOpen, Power } from 'lucide-react'
+import { Check, Power } from 'lucide-react'
 import type { TrayView } from '../../../../shared/tray'
-import { Icon } from '../../ui/Controls'
+import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './tray.css'
 
 const send = window.light.tray
 
 export function TrayMenu() {
+  useInputModality()
   const [view, update] = useState<TrayView>()
   const [closing, close] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -108,7 +110,7 @@ export function TrayMenu() {
         </div>
         <div className="tray-controls">
           <button disabled={!track} aria-label={cn('上一首', 'Previous')} onClick={() => send('previous')}>
-            <Icon name="previous" />
+            <Icon name="previousSolid" />
           </button>
           <button
             className="tray-play"
@@ -116,10 +118,10 @@ export function TrayMenu() {
             aria-label={playing ? cn('暂停', 'Pause') : cn('播放', 'Play')}
             onClick={() => send('toggle')}
           >
-            <Icon name={playing ? 'pauseSolid' : 'playSolid'} />
+            <PlaybackToggleIcon playing={playing} />
           </button>
           <button disabled={!track} aria-label={cn('下一首', 'Next')} data-tip={view.upcoming} onClick={() => send('next')}>
-            <Icon name="next" />
+            <Icon name="nextSolid" />
           </button>
         </div>
         <div className="tray-volume">
@@ -128,7 +130,7 @@ export function TrayMenu() {
             aria-pressed={view.mute}
             onClick={() => send('mute')}
           >
-            {view.mute ? <VolumeX /> : <Volume2 />}
+            <Icon name={view.mute ? 'mute' : 'volume'} />
           </button>
           <input
             type="range"
@@ -164,10 +166,12 @@ export function TrayMenu() {
               {cn('迷你模式', 'Mini player')}
               {view.mini && <Check className="tray-check" />}
             </button>
+            {!!view.downloadActive && <button className="tray-tool" data-tip={cn('暂停全部下载','Pause all downloads')} aria-label={cn('暂停全部下载','Pause all downloads')} onClick={()=>send('pauseDownloads')}><Icon name="pauseDownloads"/></button>}
+            {!!view.downloadPaused && <button className="tray-tool" data-tip={cn('继续全部下载','Resume all downloads')} aria-label={cn('继续全部下载','Resume all downloads')} onClick={()=>send('resumeDownloads')}><Icon name="resumeDownloads"/></button>}
             <button className="tray-tool" data-tip={cn('音乐岛', 'Music Island')}
               aria-label={cn('音乐岛', 'Music Island')} aria-pressed={view.island}
               onClick={() => send('island')}>
-              {view.island ? <Check /> : <Icon name="musicIsland" />}
+              <Icon name="musicIsland" />
             </button>
           </div>
           <div className="tray-lyrics">
@@ -185,7 +189,7 @@ export function TrayMenu() {
                   aria-pressed={locked}
                   onClick={() => send('lock')}
                 >
-                  {locked ? <LockOpen /> : <Lock />}
+                  <Icon name={locked ? 'unlock' : 'lock'} />
                 </button>
                 <button
                   className="tray-tool"
@@ -193,7 +197,7 @@ export function TrayMenu() {
                   data-tip={reset}
                   onClick={() => send('recenter')}
                 >
-                  <Crosshair />
+                  <Icon name="recenter" />
                 </button>
               </>
             )}

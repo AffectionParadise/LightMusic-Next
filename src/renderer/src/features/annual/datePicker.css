@@ -39,7 +39,7 @@
   min-height: 30px;
   font-variant-numeric: tabular-nums;
 }
-.date-picker button:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .date-picker button:hover:not(:disabled) {
   background: var(--date-fill);
   color: var(--fg);
 }
@@ -171,13 +171,13 @@
   height: 100%;
   border-radius: 11px;
 }
-.date-cells button:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .date-cells button:hover:not(:disabled) {
   background-color: transparent;
 }
-.date-cells button[data-band]:not([data-marker]):hover:not(:disabled) {
+:where(html:not([data-list-keys])) .date-cells button[data-band]:not([data-marker]):hover:not(:disabled) {
   background-color: var(--date-band);
 }
-.date-cells button:hover:not(:disabled) > span {
+:where(html:not([data-list-keys])) .date-cells button:hover:not(:disabled) > span {
   background: var(--date-band);
 }
 .date-cells button[data-marker] > span,

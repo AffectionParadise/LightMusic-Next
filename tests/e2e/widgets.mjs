@@ -50,6 +50,17 @@ export async function testWidgets({ w, app, send, read, snap, click }) {
   const modeToast = $('.toast[data-kind="mode"]')
   await modeToast.locator('.control-icon').waitFor()
   assert.equal(await modeToast.innerText(), '随机播放')
+  await modeToast.evaluate((toast) => {
+    const layer = toast.closest('.popup-layer')
+    const observer = new MutationObserver(() => {
+      window.modeToastExit = {
+        inert: layer.inert && layer.getAttribute('aria-hidden') === 'true',
+        fade: toast.getAnimations().some((a) => a.effect.getKeyframes().at(-1).opacity === '0')
+      }
+      observer.disconnect()
+    })
+    observer.observe(layer, { attributes: true, attributeFilter: ['inert'] })
+  })
   await click('播放速度')
   await menu.getByText('1.25×').click()
   await wait(async () => (await window.light.initial()).prefs.speed === 1.25)
@@ -83,6 +94,7 @@ export async function testWidgets({ w, app, send, read, snap, click }) {
   assert.equal(await $('body').getAttribute('data-dialog-exit'), 'yes')
   await $('.popup-layer[inert]').waitFor({ state: 'detached' })
   await w.locator('.toast').waitFor({ state: 'hidden' })
+  assert.deepEqual(await w.evaluate(() => window.modeToastExit), { inert: true, fade: true })
   await click('歌词选项')
   await menu.getByText('歌词样式').click()
   const tabs = $('.segments button')

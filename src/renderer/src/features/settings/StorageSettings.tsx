@@ -1,4 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -6,18 +7,14 @@ import {
   ArrowUpFromLine,
   Boxes,
   Cloud,
-  Copy,
   Database,
   FolderInput,
-  FolderOpen,
   Globe,
   HardDrive,
   History,
   Image,
   ListMusic,
-  RefreshCw,
   RotateCcw,
-  Trash2,
   Waves
 } from 'lucide-react'
 import { describeBytes } from '../../../../shared/download'
@@ -200,7 +197,7 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
         aria-label={bulk ? name : cn('清理' + label(scope), 'Clear ' + label(scope))}
         onClick={() => void clean(scope)}
       >
-        {busy === scope ? <BusyIcon size={14} inline={false} /> : bulk && <Trash2 size={14} aria-hidden />}
+        {busy === scope ? <BusyIcon size={14} inline={false} /> : bulk && <Icon name="clearCache" size={14} />}
         {busy === scope ? cn('清理中…', 'Clearing…') : name}
       </button>
     )
@@ -214,7 +211,7 @@ function CacheDetails({ en, store }: { en: boolean; store: Storage }) {
           title={cn('媒体缓存', 'Media cache')}
           action={
             <button type="button" className="pill" disabled={loading || !!busy} onClick={refresh}>
-              {loading ? <BusyIcon size={14} inline={false} /> : <RefreshCw size={14} aria-hidden />}
+              {loading ? <BusyIcon size={14} inline={false} /> : <Icon name="scanCache" size={14} />}
               {loading ? cn('统计中…', 'Scanning…') : cn('刷新统计', 'Refresh')}
             </button>
           }
@@ -409,7 +406,7 @@ function CacheFolder({ en }: { en: boolean }) {
               disabled={busy}
               onClick={() => void request('chooseCacheFolder')}
             >
-              <FolderOpen size={15} aria-hidden />
+              <Icon name="chooseCache" size={15} />
               {cn('选择目录', 'Choose')}
             </button>
             {(location?.custom || location?.unavailable) && (
@@ -419,7 +416,7 @@ function CacheFolder({ en }: { en: boolean }) {
                 disabled={busy}
                 onClick={() => void request('defaultCacheFolder')}
               >
-                <RotateCcw size={15} aria-hidden />
+                <Icon name="resetPath" size={15} />
                 {cn('恢复默认', 'Reset')}
               </button>
             )}
@@ -435,7 +432,7 @@ function CacheFolder({ en }: { en: boolean }) {
           </div>
           <div className="storage-buttons">
             <button type="button" className="pill" disabled={busy} onClick={() => void request('copy')}>
-              <Copy size={14} aria-hidden />
+              <Icon name="copyPath" size={14} />
               {cn('复制', 'Copy')}
             </button>
             <button
@@ -444,7 +441,7 @@ function CacheFolder({ en }: { en: boolean }) {
               disabled={busy}
               onClick={() => void request('openCacheFolder')}
             >
-              <FolderOpen size={14} aria-hidden />
+              <Icon name="cacheFolder" size={14} />
               {cn('打开', 'Open')}
             </button>
           </div>

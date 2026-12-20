@@ -14,8 +14,8 @@ import {
   Speaker
 } from 'lucide-react'
 import { sound, validCurve } from '../../../../shared/effects'
-import { sceneDefaults, sceneFor } from '../../../../shared/listening'
-import { viperDefaults } from '../../../../shared/viper'
+import { sceneFor } from '../../../../shared/listening'
+import { presetSettings } from './presetSettings'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { Icon, type IconName } from '../../ui/Controls'
@@ -316,13 +316,8 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
           <div key={x.name} className="fx-saved">
             <button
               onClick={() => {
-                if(x.eqOnly){
-                  const {parametric,eq,peaks,widths,centers}=x.values
-                  set({parametric,eq,peaks,widths,centers})
-                }else{
-                  set(Object.assign({}, sceneDefaults, viperDefaults, x.values))
-                  write(x.values.taps.join(', '))
-                }
+                set(presetSettings(x))
+                if (!x.eqOnly) write(x.values.taps.join(', '))
                 loaded()
               }}
             >

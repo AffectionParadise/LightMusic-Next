@@ -1,4 +1,5 @@
 import { iconHint } from '../../ui/Tooltip'
+import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { AvatarViewer, type Avatar } from './Gallery'
 import type { CommentAuthor } from '../../../../shared/comments'
@@ -122,7 +123,7 @@ export function CommentProfile({ author, en }: { author: CommentAuthor; en: bool
   return (
     <section className="playlist-summary artist-summary" aria-label={en ? 'User details' : '用户资料'}>
       <div className="playlist-data">
-        <ProfileAvatar src={avatar} name={name} en={en} />
+        <ProfileAvatar artKey={entityKey({ source, kind: 'user', id: author.id })} src={avatar} name={name} en={en} />
         <div className="playlist-caption">
           <span className="playlist-kind">{en ? 'User' : '用户'}</span>
           <span className="playlist-origin" style={sourceIcon(source)}>
@@ -283,7 +284,7 @@ export function CollectionHeader({
             data-entity-key={key}
             className="playlist-cover"
             alt=""
-            src={item?.image && !missing ? 'light://art/tile-' + key : fallback}
+            src={item?.image && !missing ? tileCover('light://art/tile-' + key) : fallback}
             onError={() => markMissing(true)}
           />
         )}
@@ -344,7 +345,7 @@ export function CollectionHeader({
           {stats?.works != null && (
             <span>
               {formatted(stats.works)}
-              {cn(' 作品', ' works')}
+              {source === 'BI' ? cn(' 视频投稿', ' videos') : cn(' 作品', ' works')}
             </span>
           )}
           {user && info?.playlists != null && (

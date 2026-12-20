@@ -111,8 +111,7 @@ main.visual-page .folia {
 .context.quick-quality .track-mark img {
   max-width: 34px;
 }
-.playback-bar .quality-trigger[aria-expanded='true'],
-.playback-bar .cover-trigger[aria-pressed='true'] {
+.playback-bar .btn:not(.favorite, .heart-button):is([aria-expanded='true'], [aria-pressed='true']) {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
@@ -439,17 +438,16 @@ main:has(.bar-glass[data-starting]) .library :is(aside, .scroll, .sliding) {
       box-shadow: 0 3px 10px #06102126;
       mask: radial-gradient(closest-side, black 62%, #000a 88%, transparent) center / 220% 220%;
       mask-clip: no-clip;
-      transition: opacity .18s, mask-size .2s, scale .32s cubic-bezier(.22, 1.55, .36, 1);
+      transition: opacity 90ms ease-out, mask-size 100ms ease-out, scale 100ms ease-out;
     }
-    &:hover::before {
+    :where(html:not([data-list-keys])) &:hover::before {
       opacity: .76;
       mask-size: 100% 100%;
-      scale: 1.12;
+      scale: 1.06;
     }
     &:active::before {
-      opacity: .59;
-      scale: 1.29 1.18;
-      transition-duration: .1s;
+      opacity: .68;
+      scale: .96;
     }
   }
 }
@@ -601,11 +599,8 @@ main:not(.reduce) .track-download[data-indeterminate]::after {
   color: var(--base);
   box-shadow: 0 3px 10px #06102126;
 }
-.playback-bar .play:hover:not(:disabled) {
-  scale: 1.05;
-}
 .playback-bar .play:active:not(:disabled) {
-  scale: 0.95;
+  filter: brightness(.92);
 }
 .playback-bar .play .control-icon {
   width: 22px;
@@ -949,14 +944,14 @@ main[data-immersive] .sidecontrols .center {
   padding-inline: 0;
 }
 main[data-immersive] .collapse {
-  left: 16px;
-  top: 12px;
-  transform: translate(0, 0);
+  --collapse-surface: #080c14;
+  --collapse-disc: #080c1480;
+  --collapse-rim: #ffffff21;
+  /* Animate the center independently of the changing hit area. */
+  left: calc(var(--collapse-inset, 16px) + var(--collapse-size) / 2);
+  top: calc(12px + var(--collapse-size) / 2);
   padding: 7px;
   color: white;
-}
-main[data-immersive] .collapse::before {
-  background-color: #0004;
 }
 .art-switch {
   gap: 5px;
@@ -973,7 +968,6 @@ main[data-immersive] .art-switch {
   margin: 16px 0 0 34px;
   background: #0004;
 }
-main[data-immersive] .collapse:hover::before,
 main[data-immersive] .art-switch:hover {
   background-color: #0008;
 }

@@ -1,7 +1,9 @@
-import { X as ActionX, Check as ActionCheck } from 'lucide-react'
+import { openModal, closeModal } from './modalMotion'
+import { Icon, Segments } from './Controls'
+import { Check as ActionCheck } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronRight, Palette, Pipette, RotateCcw, X } from 'lucide-react'
+import { Check, ChevronRight, Pipette } from 'lucide-react'
 import { hsvToRgb, parseHex, rgbHex, rgbToHsv, type Channels } from '../../../core/color'
 import { brightness } from '../../../core/palette'
 import { SpinnerField } from './Inputs'
@@ -80,8 +82,8 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
   const invalid = input?.invalid
   useLayoutEffect(() => {
     const element = dialog.current!
-    element.showModal()
-    return () => element.close()
+    openModal(element)
+    return () => closeModal(element)
   }, [])
 
   function update(next: Channels) {
@@ -155,7 +157,7 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
         }}
       >
         <div className="row color-heading">
-          <Palette size={19} aria-hidden />
+          <Icon name="palette" size={19} />
           <h2 id={heading}>{title}</h2>
           <div className="grow" />
           {EyeDropper && (
@@ -170,7 +172,7 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
             aria-label={cn('关闭取色器', 'Close color picker')}
             onClick={close}
           >
-            <X aria-hidden />
+            <Icon name="close" />
           </button>
         </div>
         <div className="color-grid">
@@ -258,21 +260,16 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
                 }}
               />
             </label>
-            <div className="color-model">
-              {['RGB', 'HSV'].map((model, i) => (
-                <button
-                  type="button"
-                  key={model}
-                  aria-pressed={useHSV === !!i}
-                  onClick={() => {
-                    switchModel(!!i)
-                    setInput(undefined)
-                  }}
-                >
-                  {model}
-                </button>
-              ))}
-            </div>
+            <Segments
+              className="color-model"
+              label={cn('颜色模型', 'Color model')}
+              items={['RGB', 'HSV']}
+              value={Number(useHSV)}
+              change={(i) => {
+                switchModel(!!i)
+                setInput(undefined)
+              }}
+            />
             {channels.map((channel, i) => {
               const max = useHSV ? (i ? 100 : 360) : 255
               return (
@@ -300,7 +297,7 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
             className="color-reset"
             onClick={() => update(rgbToHsv(parseHex(original)!))}
           >
-            <RotateCcw aria-hidden />
+            <Icon name="resetColor" />
             {cn('还原', 'Reset')}
           </button>
           <span role="status" className="grow">
@@ -310,7 +307,7 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
                 ? cn('请输入 3 或 6 位十六进制色值', 'Use 3 or 6 hex digits')
                 : cn('超出范围或格式有误', 'Invalid channel value'))}
           </span>
-          <button type="button" onClick={close}><ActionX size={15} aria-hidden="true" className="action-symbol" />
+          <button type="button" onClick={close}><Icon name="cancelEdit" size={15} cls="action-symbol" />
             {cn('取消', 'Cancel')}
           </button>
           <button type="button" className="color-confirm" disabled={invalid} onClick={confirm}><ActionCheck size={15} aria-hidden="true" className="action-symbol" />

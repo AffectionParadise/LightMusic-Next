@@ -1,14 +1,12 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
-import { X as ActionX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { isRowContent } from '../../ui/rowActions'
 import {
   Check,
   CircleAlert,
   LoaderCircle,
-  RotateCcw,
   SearchX
 } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
@@ -357,7 +355,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
                 {pending === item.id ? (
                   <LoaderCircle className="source-spinner" size={16} />
                 ) : (
-                  selected === item.id && <Check size={13} strokeWidth={3} />
+                  selected === item.id && <Check size={13} />
                 )}
               </span>
             </div>
@@ -382,7 +380,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
               disabled={!!pending}
               onClick={() => void apply(original.id)}
             >
-              <RotateCcw size={15} />
+              <Icon name="resetSource" size={15} />
               {cn('恢复原音源', 'Use original')}
               <span className="source-quality">{qualityOf(original)}</span>
             </button>
@@ -391,7 +389,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
         ) : (
           <span className="source-preference">{cn('仅对本次播放生效', 'For this track only')}</span>
         )}
-        <button className="pill" onClick={() => open('info')}><ActionX size={15} aria-hidden="true" className="action-symbol" />
+        <button className="pill" onClick={() => open('info')}><Icon name="cancelEdit" size={15} cls="action-symbol" />
           {cn('取消', 'Cancel')}
         </button>
         <button

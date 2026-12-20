@@ -1,18 +1,13 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
-  Check,
   ChevronDown,
   Folder,
   FolderMinus,
-  FolderPlus,
   FolderSync,
   FolderX,
   Library,
   ListFilter,
-  RefreshCw,
-  RotateCcw,
-  Sparkles,
   Square
 } from 'lucide-react'
 import type { Command, Prefs, State } from '../../../../shared/model'
@@ -23,7 +18,7 @@ import {
   type LocalReport,
   type FolderView
 } from '../../../../shared/localLibrary'
-import { SegmentSetting } from '../../ui/Controls'
+import { Icon, SegmentSetting } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
@@ -180,6 +175,10 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
           />
         </label>
       </div>
+      {view.scan && <p className="library-last">
+        {view.scan.recursive?tr('包含子目录','Recursive'):tr('仅本层','Top folder only')} · {view.scan.minimum}s
+        {view.scan.audioOnly&&tr(' · 仅音频',' · Audio only')} <button className="link" disabled={!!busy} onClick={()=>void run(id,{type:'catalogDefaults',id})}><Icon name="globalScan" size={15} />{tr('改用全局扫描条件','Use global scan settings')}</button>
+      </p>}
       <p className="library-last">
         {last
           ? new Date(last.checked).toLocaleString(en ? 'en-US' : 'zh-CN', {
@@ -253,6 +252,7 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
                   disabled={!dirty || !!busy}
                   onClick={() => setText(view.rules)}
                 >
+                  <Icon name="rulesUndo" size={15} />
                   {tr('撤销编辑', 'Discard edits')}
                 </button>
                 <button
@@ -261,7 +261,7 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
                   disabled={!dirty || !!busy}
                   onClick={() => void run(id, { type: 'catalogRules', id, rules: text })}
                 >
-                  <Check size={14} aria-hidden />
+                  <Icon name="rulesSave" size={14} />
                   {tr('保存规则', 'Save rules')}
                 </button>
               </div>
@@ -303,7 +303,7 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
                     disabled={!!busy}
                     onClick={() => void run(id, { type: 'catalogIgnore', id, restore: folder })}
                   >
-                    <RotateCcw size={14} aria-hidden />
+                    <Icon name="restoreFolder" size={14} />
                     {tr('恢复', 'Restore')}
                   </button>
                 </div>
@@ -344,7 +344,7 @@ function Folders({ store, en, check, range }: Parts & Pick<Controls, 'check' | '
           disabled={!!busy}
           onClick={() => void run('roots', { type: 'catalogRoots', action: 'add' })}
         >
-          <FolderPlus size={15} aria-hidden />
+          <Icon name="watchFolder" size={15} />
           {tr('登记目录', 'Add folder')}
         </button>
       </div>
@@ -352,6 +352,7 @@ function Folders({ store, en, check, range }: Parts & Pick<Controls, 'check' | '
         <div className="library-buttons" role="alert">
           {tr('无法读取目录状态', 'Could not read folder status')}
           <button type="button" className="pill" onClick={refresh}>
+            <Icon name="refresh" size={15} />
             {tr('重试', 'Retry')}
           </button>
         </div>
@@ -388,7 +389,7 @@ function Folders({ store, en, check, range }: Parts & Pick<Controls, 'check' | '
                 disabled={!!busy}
                 onClick={() => void run('roots', { type: 'librarySettings', action: 'retry' })}
               >
-                <RefreshCw size={15} aria-hidden />
+                <Icon name="reconnectFolder" size={15} />
                 {tr('重新连接', 'Reconnect')}
               </button>
             )}
@@ -461,7 +462,7 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
                 void run('fill', { type: 'librarySettings', action: running ? 'stop' : 'fill' })
               }
             >
-              {running ? <Square size={13} aria-hidden /> : <Sparkles size={15} aria-hidden />}
+              {running ? <Square size={13} aria-hidden /> : <Icon name="fieldLookup" size={15} />}
               {running ? tr('停止', 'Stop') : tr('开始补全', 'Start')}
             </button>
           }
@@ -520,7 +521,7 @@ function Matching({ store, en, set }: Parts & Pick<Controls, 'set'>) {
               disabled={!!busy || running || !report?.filled}
               onClick={() => void run('fill', { type: 'librarySettings', action: 'restore' })}
             >
-              <RotateCcw size={14} aria-hidden />
+              <Icon name="fieldRestore" size={14} />
               {tr('还原', 'Restore')} · {report?.filled ?? 0}
             </button>
           }

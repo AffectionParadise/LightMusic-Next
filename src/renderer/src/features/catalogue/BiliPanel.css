@@ -1,0 +1,120 @@
+.bili-info {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0 22px;
+  padding: 18px 20px;
+  background: var(--panel);
+  border-radius: 18px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.bili-info:empty {
+  display: none;
+}
+.bili-info :is(h3, p, dl, dd, ol) {
+  margin: 0;
+}
+.bili-info p {
+  white-space: pre-line;
+}
+.bili-info :is(small, dt, p, .bili-metrics) {
+  color: var(--muted);
+}
+.bili-info dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 8px 20px;
+}
+.bili-info dt {
+  font-size: 12px;
+}
+.bili-info summary {
+  cursor: pointer;
+}
+.bili-info details[open] summary {
+  margin-bottom: 10px;
+}
+.bili-metrics,
+.bili-tags,
+.bili-actions,
+.bili-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.bili-metrics {
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.bili-tags span {
+  padding: 2px 9px;
+  background: var(--hover);
+  font-size: 12px;
+  border-radius: 9px;
+}
+.bili-chart {
+  list-style: none;
+  padding: 0;
+}
+.bili-chart li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto minmax(145px, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+}
+.bili-chart li + li {
+  border-top: 1px solid var(--hover);
+}
+.bili-chart strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.bili-chart li:nth-child(-n + 3) strong {
+  color: var(--accent);
+}
+.bili-chart small {
+  display: block;
+}
+.bili-chart .bili-actions {
+  justify-content: flex-end;
+}
+.bili-actions .pill {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+}
+.bili-preview {
+  gap: 18px;
+}
+.bili-preview > div {
+  width: min(200px, 100%);
+  border-radius: 10px;
+  background-color: var(--hover);
+}
+.bili-preview label {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: min(156px, 100%);
+  font-variant-numeric: tabular-nums;
+}
+.bili-preview input {
+  width: 100%;
+}
+@container (max-width:540px) {
+  .bili-chart li {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .bili-chart .bili-actions {
+    grid-column: 2/-1;
+    justify-content: flex-start;
+  }
+}

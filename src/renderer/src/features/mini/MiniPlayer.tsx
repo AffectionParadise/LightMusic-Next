@@ -1,24 +1,18 @@
 import { Hints, iconHint } from '../../ui/Tooltip'
-import { useMotion } from '../../lib/useMotion'
-import { Library as ActionLibrary, ListStart, Undo2 } from 'lucide-react'
+import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { VolumeValue } from '../../ui/ExactValue'
 import { type SettingKey, settingHelp } from '../settings/settingHelp'
 import { QualityBadge } from '../tracks/TrackBadges'
 import { Layer } from '../../ui/Popups'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import {
-  AudioLines,
-  ChevronRight,
-  Music2,
-  Power
-} from 'lucide-react'
+import { AudioLines, ChevronRight, Music2, Power } from 'lucide-react'
 import { miniEdges, miniPanels, miniWheelVolume, miniWidths, type MiniLayout, type MiniPanel } from '../../../../core/mini'
 import { type Theme } from '../../../../core/theme'
 import { active, duration } from '../../../../shared/model'
 import { miniActions } from '../../../../shared/miniActions'
 import { CommentCount } from '../comments/CommentMenuItem'
 import type { Shared } from '../../App'
-import { Icon } from '../../ui/Controls'
+import { Icon, Segments } from '../../ui/Controls'
 import { api } from '../../audio/audio'
 import { Ambient } from '../../ui/Ambient'
 import { rangeStyle } from '../../ui/Inputs'
@@ -61,7 +55,7 @@ function MiniQueue({ s, send, en }: Shared) {
       <div className="mini-empty">
         <Music2 />
         {en ? 'Queue is empty' : '队列还是空的'}
-        <button onClick={() => send({ type: 'main' })}><ActionLibrary size={15} aria-hidden="true" className="action-symbol" />{en ? 'Browse music' : '去主窗口选歌'}</button>
+        <button onClick={() => send({ type: 'main' })}><Icon name="mainWindow" size={15} cls="action-symbol" />{en ? 'Browse music' : '去主窗口选歌'}</button>
       </div>
     )
   return (
@@ -125,7 +119,7 @@ function MiniQueue({ s, send, en }: Shared) {
             {!current&&<button className="mini-pin" aria-pressed={pinned}
               {...iconHint(pinned?(en?'Release priority':'取消优先'):(en?'Play next':'下一首播放'))}
               onClick={()=>send({type:'queueEdit',action:pinned?'release':'next',keys:[entry.key],version:s.queueView?.version})}>
-              {pinned?<Undo2 size={15}/>:<ListStart size={15}/>}
+              {pinned?<Icon name="releasePriority" size={15} />:<Icon name="queueMoveNext" size={15} />}
             </button>}
             </div>
           )
@@ -161,42 +155,36 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
       ? ['Stop after track', 'Repeat one', 'Sequential', 'Repeat all', 'Shuffle']
       : ['播完暂停', '单曲循环', '顺序播放', '列表循环', '随机播放']
     const speed = t?.video ? 'videoSpeed' : 'speed'
+    const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+    const orderIcons = ['endAfterTrack', 'repeatOne', 'sequence', 'repeat', 'shuffle'] as const
     return (
       <div className="mini-options">
         <div className="mini-label">
           {cn('播放模式', 'Playback order')}
           <strong>{modes[p.mode - 100]}</strong>
         </div>
-        <div className="mini-segments">
-          {(['endAfterTrack', 'repeatOne', 'sequence', 'repeat', 'shuffle'] as const).map((name, i) => (
-            <button
-              data-tip={modes[i]}
-              aria-label={modes[i]}
-              key={name}
-              aria-pressed={p.mode === 100 + i}
-              onClick={() => set({ mode: 100 + i })}
-            >
-              <Icon name={name} />
-            </button>
-          ))}
-        </div>
+        <Segments
+          className="mini-segments"
+          label={cn('播放模式', 'Playback order')}
+          items={modes}
+          iconOnly
+          icons={orderIcons.map((name) => <Icon name={name} />)}
+          value={p.mode - 100}
+          change={(i) => set({ mode: 100 + i })}
+        />
         <div className="mini-label">
           {t?.video ? cn('视频速度', 'Video speed') : cn('播放速度', 'Playback speed')}
           <strong>{p[speed]}×</strong>
         </div>
-        <div className="mini-segments">
-          {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
-            <button
-              key={value}
-              data-tip={settingHelp(speed, en)}
-              aria-pressed={p[speed] === value}
-              onClick={() => set({ [speed]: value })}
-            >
-              {value}×
-            </button>
-          ))}
-        </div>
-        {flag('mute', cn('静音', 'Mute'), p.mute, () => set({ mute: !p.mute }), <Icon name="mute" />)}
+        <Segments
+          className="mini-segments"
+          label={t?.video ? cn('视频速度', 'Video speed') : cn('播放速度', 'Playback speed')}
+          title={settingHelp(speed, en)}
+          items={speeds.map((value) => value + '×')}
+          value={speeds.indexOf(p[speed])}
+          change={(i) => set({ [speed]: speeds[i] })}
+        />
+        {flag('mute', cn('静音', 'Mute'), p.mute, () => set({ mute: !p.mute }), <Icon name={p.mute ? 'unmute' : 'mute'} />)}
       </div>
     )
   }
@@ -205,40 +193,32 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
     return (
       <div className="mini-options">
         <div className="mini-label">{cn('停靠位置', 'Dock position')}</div>
-        <div className="mini-segments">
-          {miniEdges.map((edge, i) => (
-            <button
-              key={edge}
-              data-tip={settingHelp('miniEdge', en)}
-              aria-pressed={p.miniEdge === edge}
-              onClick={() => set({ miniEdge: edge, miniPosition: p.miniEdge === 'free' ? 500 : p.miniPosition })}
-            >
-              {edges[i]}
-            </button>
-          ))}
-        </div>
+        <Segments
+          className="mini-segments"
+          label={cn('停靠位置', 'Dock position')}
+          title={settingHelp('miniEdge', en)}
+          items={edges}
+          value={miniEdges.findIndex((edge) => edge === p.miniEdge)}
+          change={(i) => set({ miniEdge: miniEdges[i], miniPosition: p.miniEdge === 'free' ? 500 : p.miniPosition })}
+        />
         <div className="mini-label">
           {cn('窗口宽度', 'Window width')}
           <strong>{p.miniWidth} px</strong>
         </div>
-        <div className="mini-segments">
-          {miniWidths.map((width) => (
-            <button
-              key={width}
-              data-tip={settingHelp('miniWidth', en)}
-              aria-pressed={width === p.miniWidth}
-              onClick={() => set({ miniWidth: width })}
-            >
-              {width}
-            </button>
-          ))}
-        </div>
+        <Segments
+          className="mini-segments"
+          label={cn('窗口宽度', 'Window width')}
+          title={settingHelp('miniWidth', en)}
+          items={miniWidths.map(String)}
+          value={miniWidths.indexOf(p.miniWidth)}
+          change={(i) => set({ miniWidth: miniWidths[i] })}
+        />
         {flag(
           'miniTop',
           cn('窗口置顶', 'Always on top'),
           p.miniTop,
           () => set({ miniTop: !p.miniTop }),
-          <Icon name="pin" />
+          <Icon name={p.miniTop ? 'miniUnpin' : 'miniPin'} />
         )}
         {flag(
           'miniHide',
@@ -301,6 +281,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
     <div className="mini-actions">
       <button
         className={liked ? 'on' : ''}
+        aria-pressed={!!liked}
         disabled={!t}
         onClick={() => send({ type: 'like', ids: [t.id] })}
       >
@@ -343,6 +324,8 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
   })
   const change = (next: MiniPanel | null) => send({ type: 'miniMenu', panel: next })
   const tabs = useRef<HTMLDivElement>(null)
+  const page = useRef<HTMLDivElement>(null)
+  usePaneMotion(page, panel ?? '', motion.overlays || !panel)
   const launcher = useRef<HTMLButtonElement | null>(null)
   const titles = en
     ? ['Queue', 'Play', 'Window', 'Lyrics', 'More']
@@ -473,44 +456,24 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
       <Layer fadeOnly>
         {panel && (
           <div className="mini-drawer" style={{ height: panelHeight }}>
-            <div
-              className="mini-tabs"
-              ref={tabs}
-              role="tablist"
-              onKeyDown={(e) => {
-                const i = miniPanels.indexOf(panel)
-                const n = miniPanels.length
-                const next = (
-                  { ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 } as Record<
-                    string,
-                    number
-                  >
-                )[e.key]
-                if (next !== undefined) {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  change(miniPanels[next])
-                }
-              }}
-            >
-              {miniPanels.map((id, i) => (
-                <button
-                  key={id}
-                  role="tab"
-                  aria-selected={panel === id}
-                  tabIndex={panel === id ? 0 : -1}
-                  onClick={() => change(id)}
-                >
-                  {titles[i]}
-                  {!i && <small>{s.queue.length > 999 ? '999+' : s.queue.length}</small>}
-                </button>
-              ))}
+            <div className="mini-tabs" ref={tabs}>
+              <Segments
+                role="tablist"
+                label={cn('迷你播放器', 'Mini player')}
+                items={titles.map((title, i) =>
+                  i ? title : title + ' ' + (s.queue.length > 999 ? '999+' : s.queue.length)
+                )}
+                keys={[...miniPanels]}
+                value={miniPanels.indexOf(panel)}
+                change={(i) => change(miniPanels[i])}
+              />
               <button className="btn" {...iconHint(cn('收起', 'Collapse'))} onClick={() => change(null)}>
                 <Icon name="collapseMini" />
               </button>
             </div>
             <div
               key={panel}
+              ref={page}
               className="mini-page"
               role="tabpanel"
               aria-label={titles[miniPanels.indexOf(panel)]}

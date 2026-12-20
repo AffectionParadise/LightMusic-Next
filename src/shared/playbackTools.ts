@@ -70,6 +70,7 @@ export type SubtitleRow = {
 }
 export const mediaActions = [
   'mark',
+  'note',
   'unmark',
   'a',
   'b',

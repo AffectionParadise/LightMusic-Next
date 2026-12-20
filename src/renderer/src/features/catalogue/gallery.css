@@ -17,94 +17,131 @@
   display: block;
   object-fit: cover;
 }
-.photo-grid button:focus-visible,
-.photo-view button:focus-visible {
+.photo-grid button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.photo-view[role='dialog'] {
-  position: relative;
-  cursor: default;
-  outline: none;
-  margin: auto;
-  width: 94vw;
-  height: 92vh;
-  background: #141519;
-  color: #f9fafb;
-  border: 1px solid #ffffff20;
-  border-radius: 14px;
-  overflow: hidden;
-  padding: 0;
-
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}
 .backdrop.photo-backdrop {
   z-index: 12;
-  cursor: zoom-out;
-  backdrop-filter: blur(10px);
-  background: #090a0cbd;
-}
-.photo-view header,
-.photo-view footer {
+  background: #090d15df;
+  backdrop-filter: blur(18px);
   -webkit-app-region: no-drag;
-  height: auto;
-  min-height: 50px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
-  justify-content: center;
 }
-.photo-view header span {
-  margin-right: auto;
-  text-overflow: ellipsis;
+.photo-view[role='dialog'] {
+  --edge: clamp(24px, 4vw, 72px);
+  --tool: 38px;
+  --rim: 1px solid #ffffff24;
+  width: 100%;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--edge) minmax(0, 1fr) var(--edge);
+  grid-template-rows: clamp(56px, 10vh, 78px) minmax(0, 1fr) clamp(74px, 12vh, 98px);
+  overflow: hidden;
+  color: #f7f9ff;
+  outline: none;
+  cursor: zoom-out;
+  color-scheme: dark;
+}
+.photo-view[data-album] {
+  --edge: clamp(52px, 6vw, 84px);
+}
+.photo-view > .photo-header {
+  grid-area: 1 / 1 / 2 / -1;
+  height: auto;
+  -webkit-app-region: no-drag;
+  padding: 0 clamp(14px, 2.3vw, 40px);
+  gap: 14px;
+  font-size: 15px;
+}
+.photo-header > span {
   overflow: clip;
   overflow-clip-margin: var(--text-clip-margin);
   white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-weight: 600;
+}
+.photo-header :is(small, b),
+.photo-hint {
+  flex: none;
+  font-size: 12px;
+  color: #c1c8d4;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+.photo-header b {
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #ffffff16;
+  color: inherit;
+}
+.photo-hint {
+  margin-left: auto;
+  pointer-events: none;
 }
 .photo-view button {
-  display: grid;
-  place-items: center;
+  flex: none;
   color: inherit;
-  min-width: 34px;
-  height: 34px;
-  border-radius: 7px;
-  padding: 0 6px;
-}
-.photo-view button:has(> .lucide-scan) {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-variant-numeric: tabular-nums;
-}
-.photo-view button:not(:disabled):hover {
-  background: #ffffff20;
-}
-.photo-view button:disabled {
-  opacity: 0.35;
+  width: var(--tool);
+  height: var(--tool);
+  border-radius: 50%;
 }
 .photo-view button svg {
   width: 18px;
   height: 18px;
+  transition: scale 120ms ease-out;
+}
+.photo-view :is(.photo-close, .photo-prev, .photo-next) {
+  width: 40px;
+  height: 40px;
+  border: var(--rim);
+  background: #ffffff0f;
+}
+.photo-view :is(.photo-prev, .photo-next) {
+  grid-row: 2;
+  place-self: center;
+}
+.photo-prev {
+  grid-column: 1;
+}
+.photo-next {
+  grid-column: 3;
+}
+.photo-view button:is(:disabled, [aria-disabled='true']) {
+  cursor: default;
+  opacity: 0.38;
+}
+:where(html:not([data-list-keys])) .photo-view button:enabled:not([aria-disabled='true']):hover {
+  background: #ffffff22;
+  color: white;
+}
+main:not(.reduce, .still-feedback) .photo-view button:enabled:not([aria-disabled='true']):active
+  :is(svg, .control-icon) {
+  scale: 0.89;
+}
+.photo-view button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 .photo-stage {
+  grid-area: 2 / 2;
   position: relative;
-  container-type: size;
   display: flex;
+  container-type: size;
   overflow: auto;
-  background: #090a0c;
+  overscroll-behavior: contain;
 }
 .photo-frame {
   flex: none;
   margin: auto;
   overflow: hidden;
   position: relative;
+  cursor: zoom-in;
 }
-.photo-stage img[hidden] {
-  display: none;
+main:not(.reduce, .still-overlays) .photo-frame {
+  animation: shade-in 140ms ease-out;
 }
 .photo-stage[aria-busy='true']::after {
   content: '';
@@ -123,27 +160,101 @@
   top: 50%;
   left: 50%;
   translate: -50% -50%;
-  cursor: zoom-in;
   display: block;
   object-fit: contain;
   max-width: none;
   max-height: none;
-  margin: auto;
+  touch-action: none;
 }
-.photo-stage p {
+.photo-stage img[data-pan] {
+  cursor: grab;
+}
+.photo-stage img[data-pan]:active {
+  cursor: grabbing;
+}
+.photo-error {
   margin: auto;
-  padding: 20px;
   text-align: center;
+  cursor: default;
+}
+.photo-error p {
+  margin: 0 0 12px;
+}
+.photo-error button {
+  width: auto;
+  border-radius: 24px;
+  background: #ffffff16;
+  padding: 0 18px;
+}
+.photo-tools {
+  grid-area: 3 / 1 / 4 / -1;
+  place-self: center;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 32px;
+  border: var(--rim);
+  background: #ffffff10;
+  box-shadow: 0 6px 20px #0002;
+  cursor: default;
+}
+.photo-tools i {
+  height: 18px;
+  width: 1px;
+  margin: 0 5px;
+  background: #ffffff30;
+}
+.photo-tools .photo-fit {
+  width: 82px;
+  border-radius: 20px;
+  background: #ffffff0e;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  gap: 6px;
+}
+.photo-fit svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 780px) {
+  .photo-hint small {
+    display: none;
+  }
+}
+@media (max-width: 560px), (max-height: 440px) {
+  .photo-view[role='dialog'] {
+    --tool: 34px;
+    grid-template-rows: 50px minmax(0, 1fr) 62px;
+  }
+  .photo-view > .photo-header {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .photo-header small {
+    display: none;
+  }
+  .photo-tools {
+    gap: 1px;
+    padding: 3px;
+  }
+}
+@media (max-width: 380px) {
+  .photo-hint {
+    font-size: 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .backdrop.photo-backdrop {
+    background: #0d111a;
+    backdrop-filter: none;
+  }
 }
 .discoveryTitle .recommendation-category {
   field-sizing: content;
   min-width: 96px;
   max-width: clamp(145px, 26vw, 340px);
   text-overflow: ellipsis;
-}
-
-.photo-view footer {
-  flex-wrap: wrap;
 }
 
 [data-artwork] { cursor: zoom-in; }

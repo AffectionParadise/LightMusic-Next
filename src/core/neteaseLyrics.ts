@@ -29,7 +29,7 @@ export function netEaseLyric(raw?: string) {
           if (!Array.isArray(row.c)) return ''
           const parts: string[] = []
           for (const c of row.c) if (typeof c?.tx === 'string') parts.push(c.tx)
-          return (Number.isSafeInteger(row.t) ? stamp(row.t) : '') + parts.join('')
+          return (Number.isSafeInteger(row.t) && row.t >= 0 ? stamp(row.t) : '') + parts.join('')
         } catch {
           return ''
         }

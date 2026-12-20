@@ -1,13 +1,18 @@
+import { dashTier } from '../shared/bili'
 import { Connections } from './integrations/connections'
 import { effectProfile, tunePatch } from '../shared/effectProfiles'
 import { rasterMime, avatarPicture } from '../shared/picture'
 import { responseBytes as boundedBytes } from '../services/media/remote'
 import { browsePaused } from '../core/browseMemory'
 import { libraryPage } from '../core/libraryPage'
+import { historyAction } from './library/historyActions'
+import { privateMode, validHistoryScope } from '../shared/playHistory'
 import { isoDay,validQuery } from '../core/listeningRange'
 import { manageCatalogs, scanOptions } from './library/catalogs'
 import { neteaseDetails } from '../services/catalogue/neteaseDetails'
 import { LocalLibrary } from './library/localLibrary'
+import { MusicCare } from './library/musicCare'
+import { MusicImport } from './library/musicImport'
 import { matchFields } from '../shared/localLibrary'
 import { ask, answerDecision, connectDecisions, disconnectDecisions } from './decision'
 import { fontList, importFonts, removeFont, installedFamilies } from './preferences/fontLibrary'
@@ -35,12 +40,14 @@ import {
   type IpcMainInvokeEvent
 } from 'electron'
 import { acceptsJob } from '../shared/download'
+import { canManage,jobProgress } from '../shared/downloadCenter'
+import { Notification } from 'electron'
 import { isLyricFormat, readableLyrics } from '../shared/lyricFiles'
 import { join, dirname, extname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import fs from 'node:fs'
 import { z } from 'zod'
-import { acknowledge, checkUpdate } from './updater'
+import { acknowledge, checkUpdate, type UpdateProgress } from './updater'
 import { DeveloperRecorder } from './diagnostics/recordings'
 import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
@@ -80,6 +87,7 @@ import { backgroundTest, present, testWindowOptions } from './windows/testWindow
 import { attachHintRegions } from './windows/hintRegions'
 import { playerSwitch } from './playback/playerSwitch'
 import { trayPanel } from './windows/trayPanel'
+import { taskbarPlayback } from './windows/taskbarPlayback'
 import type { TrayAction, TrayView } from '../shared/tray'
 let switching: ReturnType<typeof playerSwitch> | undefined
 let trayMenu: ReturnType<typeof trayPanel> | undefined
@@ -96,6 +104,8 @@ import { entries, chooseQueue } from '../core/queue'
 import { QueueSender, trackChanged, publishTrack } from '../core/queueTransfer'
 import { QueueEdits, type QueueSnapshot } from '../core/queueEdits'
 import { Library, publicInfo } from './library/library'
+import { Favorites } from './library/favorites'
+import { songIds, trackKey } from '../core/favorites'
 import { update } from './preferences/preferences'
 import { configureLx, restoreLx } from './integrations/lx'
 import { NotAvailable } from '../services/media/mediaPolicy'
@@ -121,6 +131,7 @@ import { canComment, commentSource, commentTerm, type CommentEntry } from '../sh
 import { createHash } from 'node:crypto'
 import { entityKey, type Entity } from '../shared/model'
 import { installedSources, sourceManifest } from '../shared/sources'
+import { sourceAdapter } from '../services/sources/registry'
 import { entityPage } from '../services/catalogue/otherCatalogue'
 import { detailPlays } from '../shared/playCount'
 import { validPlaylistId, type PlaylistInfo } from '../shared/playlist'
@@ -139,6 +150,7 @@ import { playlistInfo } from '../services/catalogue/playlistInfo'
 import { analyzeChorus } from './playback/chorusAnalysis'
 import { SectionTimeline } from './playback/sectionTimeline'
 import { sourcePage } from '../services/providers'
+import { previewPage } from '../services/catalogue/songFields'
 const summaryCache = new Map<string, { time: number; value: PlaylistInfo }>()
 let summaryTask: { key: string; control: AbortController } | undefined
 const browseCache = new Map<string, { time: number; value: Awaited<ReturnType<typeof discover>> }>()
@@ -149,7 +161,8 @@ async function browse(
   signal: AbortSignal,
   source = 'NC',
   force = false,
-  category = ''
+  category = '',
+  preview?: (songs: Local[]) => void
 ) {
   signal.throwIfAborted()
   const key = JSON.stringify([source, kind, term, page, category])
@@ -157,9 +170,15 @@ async function browse(
   const hit = browseCache.get(key)
   const ttl = source === 'XM' && (kind === 'xmFm' || term.startsWith('fm_')) ? 30000 : 120000
   if (hit && Date.now() - hit.time < ttl) return hit.value
-  const value = await discover(kind, term, page, signal, source, force, category).catch((e) => {
+  const read = () => discover(kind, term, page, signal, source, force, category)
+  const value = await (preview ? previewPage(signal, read, preview) : read()).catch((e) => {
     throw Error('catalog-' + serviceError(e, signal.aborted))
   })
+  if (!signal.aborted && source === 'KW' && kind === 'artistId' && page === 1) {
+    // A new ranking supersedes cached pages of the previous visit.
+    const prefix = JSON.stringify([source, kind, term]).slice(0, -1) + ','
+    for (const stored of browseCache.keys()) if (stored.startsWith(prefix)) browseCache.delete(stored)
+  }
   if (
     !signal.aborted &&
     // RSS owns one snapshot for both orders and all pages. Per-page TTLs
@@ -205,6 +224,8 @@ import catalog from '../shared/catalog.json'
 const root = app.isPackaged ? join(process.resourcesPath, 'assets') : join(app.getAppPath(), 'resources')
 const appTitle = 'LightMusic'
 app.setName(appTitle)
+// Use the same identity as install-desktop.sh for desktop portal permissions.
+if (process.platform === 'linux') app.setDesktopName('org.lightmusic.desktop.electron.desktop')
 if (app.isPackaged) {
   process.title = appTitle
   if (process.platform === 'win32') app.setAppUserModelId('org.lightmusic.desktop.electron')
@@ -255,6 +276,7 @@ function clearQueries() {
   summaryTask?.control.abort()
   summaryCache.clear()
   browseCache.clear()
+  for (const id of installedSources) sourceAdapter(id)?.clearCatalogue?.()
   return counts.browse + counts.details + counts.tags
 }
 app.setPath('userData', profile)
@@ -268,6 +290,7 @@ const dev = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
 const base = dev ? new URL(dev).href : pathToFileURL(join(dir, '../renderer/index.html')).href
 type Role = 'main' | 'mini' | 'desktop'
 const windows = new Map<Role, BrowserWindow>()
+const taskbarSync = new Set<() => void>()
 let island: ReturnType<typeof musicIsland> | undefined
 const fmRecorder = new FmRecorder(status => {
   if (!exiting) {
@@ -279,6 +302,7 @@ const recorder = new DeveloperRecorder(profile, app, () => windows.get('main')?.
 let exiting = false,
   tray: Tray | undefined,
   lib: Library,
+  favorites: Favorites,
   localLibrary: LocalLibrary,
   s: State = empty(),
   downloads: Downloads
@@ -571,16 +595,25 @@ const backgroundKeys = backgroundCommands(id=>{
   if(exiting||!s.prefs.shortcutsOn||!s.prefs.commandKeys[id]?.global)return
   const main=windows.get('main')
   if(!main||main.isDestroyed())return
-  if(!['toggle','play','pause','stop','previous','next','rewind','forward','mute','volumeUp','volumeDown','like','desktop','mini','island','mark','repeatLine','clearLoop','loop','repeat','sequence','repeatOne','shuffle'].includes(id))bring()
+  if(!['toggle','play','pause','stop','previous','next','rewind','forward','mute','volumeUp','volumeDown','like','jot','desktop','mini','island','mark','repeatLine','clearLoop','loop','repeat','sequence','repeatOne','shuffle'].includes(id))bring()
+  syncBackgroundKeys()
   main.webContents.send('command-shortcut',id)
 })
 function syncBackgroundKeys(){
   if(exiting||!app.isReady())return
   const failed=backgroundKeys.sync(s.prefs)
-  if((s.shortcutFailures||[]).join()!==failed.join()){
+  const received=backgroundKeys.received
+  if((s.shortcutFailures||[]).join()!==failed.join()||(s.shortcutReceived||[]).join()!==received.join()){
     s.shortcutFailures=failed
+    s.shortcutReceived=received
     broadcast('state',s)
   }
+}
+const reportUpdate: UpdateProgress = (message, kind, manual) => {
+  s.updateMessage = message
+  s.updateFeedback = { id: (s.updateFeedback?.id ?? 0) + 1, kind, manual }
+  // Download progress is transient. It must not schedule library writes or resync audio.
+  if (!exiting) broadcast('state', s)
 }
 function refresh() {
   syncBackgroundKeys()
@@ -609,6 +642,7 @@ function refresh() {
     else if (!desk.isVisible()) present(desk, 'inactive')
   }
   trayMenu?.refresh()
+  if (!exiting) for (const sync of taskbarSync) sync()
   const next = s.tools?.remainingTracks === 1 ? undefined : order.peek(s.queue, s.current, s.prefs.mode, 1, true)
   s.nextKey = next
   s.next = s.queue.find((x) => x.key === next)?.id
@@ -718,6 +752,17 @@ function show(role: Role) {
   })
   windows.set(role, w)
   attachHintRegions(w)
+  if (process.platform === 'win32' && !desk && !backgroundTest) {
+    const sync = taskbarPlayback(
+      w,
+      root,
+      () => s,
+      () => exiting || (main && !!tray && s.prefs.hideTaskbarIcon),
+      (type) => void command({ type })
+    )
+    taskbarSync.add(sync)
+    w.once('closed', () => taskbarSync.delete(sync))
+  }
   w.webContents.on('did-start-loading',()=>queueSenders.delete(w))
   if (role === 'main') recorder.attach(w.webContents)
   if (main) {
@@ -799,7 +844,16 @@ function show(role: Role) {
   w.once('ready-to-show', () => {
     if (desk && process.platform === 'darwin')
       w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    if (main) acknowledge(w)
+    if (main)
+      acknowledge(w, (updated) => {
+        // A check started immediately after launch takes precedence over the restart notice.
+        if (s.updateFeedback) return
+        const en = s.prefs.language === 'en'
+        const message = updated
+          ? en ? 'Started the new version of LightMusic' : '已启动新版 LightMusic'
+          : en ? 'Update failed. Still using LightMusic' : '更新未完成，继续使用 LightMusic'
+        reportUpdate(message + ' ' + app.getVersion(), updated ? 'success' : 'error', true)
+      })
     if (role === 'mini' && miniDock) {
       const player = windows.get('main')!
       switching = playerSwitch(player, w, miniDock.shift)
@@ -836,6 +890,7 @@ function bring() {
   }
 }
 function traySnapshot(): TrayView {
+  const stats=jobProgress(s.jobs)
   const { prefs: p } = s
   const t = active(s)
   const selected =
@@ -845,6 +900,7 @@ function traySnapshot(): TrayView {
   const theme = resolvePalette(selected, p, s.dark)
   return {
     track: t && { id: t.id, title: t.title, artist: t.artist, cover: t.cover },
+    downloadActive:stats.active+stats.waiting,downloadPaused:stats.paused,
     upcoming: s.tracks[s.queue.find(e=>e.key===s.queueView?.next)?.id??'']?.title,
     playing: s.playing,
     volume: t?.video && p.separateVideoVolume ? p.videoVolume : p.volume,
@@ -865,6 +921,10 @@ function traySnapshot(): TrayView {
   }
 }
 function trayCommand(action: TrayAction, value?: number) {
+  if(action==='pauseDownloads'||action==='resumeDownloads'){
+    void command({type:'downloadCenter',operation:action==='pauseDownloads'?'pause':'resume'})
+    return
+  }
   if(action==='queue'){
     bring()
     windows.get('main')?.webContents.send('track-tool','queue')
@@ -916,6 +976,10 @@ function nativeTrayMenu() {
     { label: en ? 'Unlock lyrics' : '解锁桌面歌词', click: () => void command({ type: 'unlock' }) },
     { label: en ? 'Recenter lyrics' : '移回桌面歌词', click: () => void command({ type: 'recenter' }) },
     { type: 'separator' },
+    { label: en ? 'Downloads' : '下载管理', submenu: [
+      { label: en ? 'Pause all downloads' : '暂停全部下载', click: () => trayCommand('pauseDownloads') },
+      { label: en ? 'Resume all downloads' : '继续全部下载', click: () => trayCommand('resumeDownloads') }
+    ] },
     { label: en ? 'Settings' : '设置', click: () => trayCommand('settings') },
     { label: en ? 'Quit' : '退出', click: () => app.quit() }
   ])
@@ -1349,6 +1413,7 @@ function rememberMusic(playing = s.playing) {
 function playbackFailure(reason: string) {
   if (failureTimer) return
   queueEdits.failure(s.current,true)
+  lib.historyBook.finish('failed')
   const session = s.session
   s.playing = false
   const t = active(s)
@@ -1376,8 +1441,7 @@ function playbackStarted() {
   failures.reset()
   const t = active(s)
   if (!t) return
-  s.history = [t.id, ...s.history.filter((id) => t.id !== id)].slice(0, s.prefs.historyLimit)
-  lib.listening.start(s.session, t, s.prefs.historyLimit > 0)
+  lib.historyBook.begin(t, !!lib.data[t.id]?.episodeReceipt)
   s.error = ''
   refresh()
 }
@@ -1446,7 +1510,8 @@ function startMePlayback() {
 let nextQuality: { id: string; session: number; label: string; via?: string; lx?: LxPlayback } | undefined
 let lyricRequest: AbortController | undefined
 let manualLyricSession = -1
-function select(key: string, play = true, time = 0, afterFailure = false, prepared = false) {
+function select(key: string, play = true, time = 0, afterFailure = false, prepared = false, explicit = false) {
+  if (key !== s.current) lib.historyBook.finish('changed')
   order.loading(key)
   if (mePlayer) closeMePlayer()
   s.stopping = false
@@ -1476,6 +1541,7 @@ function select(key: string, play = true, time = 0, afterFailure = false, prepar
   s.embeddedSource = undefined
   s.lxPlayback = undefined
   s.actualQuality = undefined
+  s.biliDelivery = undefined
   const t = lib.data[s.queue.find((e) => e.key === key)?.id ?? '']
   if (!s.prefs.keepEffects && t && !t.video && key !== s.current && s.current) {
     resetTrackEffects(s.prefs)
@@ -1483,7 +1549,8 @@ function select(key: string, play = true, time = 0, afterFailure = false, prepar
   }
   s.songReadings = t ? lib.readings.get(t.id) : undefined
   s.transitionFrom = undefined
-  time = tools.start(t, key, time)
+  const adjusted = tools.start(t, key, time)
+  time = explicit ? Math.min(time, t?.duration || time) : adjusted
   const session = ++s.session
   s.deferred = !!t?.remote && !play
   const same = key === s.current && (s.lines.length > 0 || !!s.lyricGraphic) && play
@@ -1562,6 +1629,7 @@ async function advanceVideo(key: string, auto: boolean) {
   fail(s.prefs.language === 'en' ? 'No playable video found' : '没有可继续播放的视频')
 }
 function completedEpisode(){
+  if (s.privateTrack || privateMode(s)) return
   const id=active(s)?.id
   const receipt=id&&lib.data[id]?.episodeReceipt
   if(receipt&&s.duration>0&&s.time>=s.duration-Math.min(8,s.duration*.1)){
@@ -1570,6 +1638,7 @@ function completedEpisode(){
   }
 }
 function move(step = 1, auto = false, prepared = false) {
+  if (auto) lib.historyBook.finish('ended')
   cancelSkip()
   abortProbe()
   if (auto && tools.onTrackEnd()) {
@@ -1655,6 +1724,8 @@ function toggle() {
   if (s.playing) checkPlaybackQuality()
   refresh()
 }
+const musicCare = new MusicCare()
+const musicImport = new MusicImport()
 async function pickMusic(kind: 'files' | 'folder') {
   const r = await dialog.showOpenDialog(windows.get('main')!, {
     properties: [kind === 'files' ? 'openFile' : 'openDirectory', 'multiSelections'],
@@ -1689,7 +1760,8 @@ async function addFiles(paths: string[], listId = 'local'): Promise<ImportOutcom
   if (!paths.length) return { kind: 'cancelled' }
   const list = s.lists.find((l) => l.id === listId)
   if (!list) return { kind: 'listMissing' }
-  const tracks = await scan(paths, s.prefs, cache, scanOptions(lib))
+  const tracks = (await scan(paths, s.prefs, cache, scanOptions(lib)))
+    .filter(t=>listId!=='local'||!lib.excludedMusic.has(t.id))
   if (!s.lists.includes(list)) return { kind: 'listMissing' }
   if (!tracks.length && paths.length === 1) {
     try {
@@ -1701,7 +1773,11 @@ async function addFiles(paths: string[], listId = 'local'): Promise<ImportOutcom
   }
   const result = importOutcome(tracks, list.ids)
   lib.add(tracks)
-  list.ids = appendUnique(list.ids, tracks.map((t) => t.id))
+  if (list.id === 'liked') {
+    const before=s.favoriteNotice?.id
+    await favorites.setTracks(tracks.map(t=>t.id), true)
+    if (s.favoriteNotice?.id!==before && s.favoriteNotice?.error) return {kind:'failed'}
+  } else list.ids = appendUnique(list.ids, tracks.map((t) => t.id))
   refresh()
   return result
 }
@@ -1729,8 +1805,8 @@ async function confirmClear(label: string, count: number, listening = false) {
     danger: true,
     title: en ? 'Clear ' + label + '?' : '清空' + label + '？',
     description: listening
-      ? (en ? 'All play history and listening reports for every year will be deleted. Your files are kept.'
-        : '将清空播放历史和所有年份的听歌报告，无法撤销。磁盘上的文件会保留。')
+      ? (en ? 'All playback history and reports for every year will be deleted. Files, bookmarks and separate long media positions are kept.'
+        : '将清空播放历史和所有年份的听歌报告，无法撤销。文件、书签及独立保存的长音频进度会保留。')
       : en ? 'This will permanently remove ' + count + ' history entries. Your files are kept.'
       : '将移除 ' + count + ' 条记录，无法撤销。磁盘上的文件会保留。',
     confirm: en ? 'Clear history' : '清空记录'
@@ -1777,7 +1853,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       toggle()
       return ''
     }
-    const result=queueEdits.edit(s,c,select)
+    const result=queueEdits.edit(s,c,(key,play,time)=>select(key,play,time,false,false,!play))
     refresh()
     return result
   }
@@ -1846,6 +1922,44 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       if (pendingMv === controller) pendingMv = undefined
     }
   }
+  if(c.type==='queueDownloads'){
+    try{return await downloads.enqueue(c)}finally{refresh()}
+  }
+  if(c.type==='downloadCenter'){
+    try{
+      const op=c.operation
+      if(op==='offline'||op==='append'||op==='addTo'){
+        const session=s.session
+        const request=op==='offline'?++downloadRequest:downloadRequest
+        const keys=c.jobIds?new Set(c.jobIds):null
+        const chosen=s.jobs.filter(j=>(!keys||keys.has(j.id))&&canManage(j,op))
+        const paths=new Map<string,string>()
+        for(const j of chosen){
+          const path=await downloads.completed(j.id)
+          if(path)paths.set(path,j.id)
+        }
+        if(!paths.size)return s.prefs.language==='en'?'No linked media':'没有可播放的关联文件'
+        const rows=await scan([...paths.keys()],{...s.prefs,recursive:false,minimum:0},cache)
+        const valid=rows.filter(t=>t.path&&paths.has(t.path)&&lib.published[paths.get(t.path)!]===t.path)
+        if(!valid.length||op==='offline'&&(session!==s.session||request!==downloadRequest))return ''
+        const audio=valid.filter(t=>!t.video)
+        const media=op==='offline'&&audio.length?audio:valid
+        lib.add(media)
+        const ids=media.map(t=>t.id)
+        if(op==='addTo'){
+          if(!s.lists.some(l=>l.id!=='local'&&l.id===c.target))return ''
+          return command({type:'addTo',ids,list:c.target},true)
+        }
+        if(op==='append')return command({type:'append',ids},true)
+        return command({type:'play',ids,session})
+      }
+      return await downloads.operations(c)
+    }catch(error){
+      return (error as NodeJS.ErrnoException)?.code==='EEXIST'
+        ?s.prefs.language==='en'?'Choose a new file name':'文件已存在，请选择新文件名'
+        :s.prefs.language==='en'?'Check file format and permissions':'操作失败，请检查文件格式和读写权限'
+    }finally{refresh()}
+  }
   if (c.type === 'manageJobs' || c.type === 'clearJobs' || c.type === 'retryJobs') {
     const action = c.type === 'manageJobs' ? c.action : c.type === 'clearJobs' ? 'remove' : 'retry'
     const ids = c.type === 'manageJobs' && c.jobIds ? new Set(c.jobIds) : undefined
@@ -1874,7 +1988,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       })
       if (answer !== 'confirm') return ''
     }
-    downloads.batch(action, selected)
+    if(action==='cancel') downloads.hold(selected,true)
+    else downloads.batch(action, selected)
     refresh()
     return ''
   }
@@ -1898,11 +2013,34 @@ async function command(c: Command, fromDownload = false): Promise<string> {
     refresh()
     return message
   }
+  switch (c.type) {
+    case 'favoriteCopy':
+    case 'favoritePin':
+    case 'favoriteReplay':
+    case 'favoriteUndo':
+    case 'favoriteSort':
+    case 'favoriteRemove':
+    case 'favoriteOrder':
+      return favorites.act(c)
+  }
   if (c.type === 'listEdit') {
     const list = s.lists.find((l) => l.id === c.id)
     if (!list) return ''
     const en = s.prefs.language === 'en'
     const { sort, desc } = s.prefs
+    if(list.id==='liked'){
+      const updated=editList(list.ids,c,s.tracks,'',false)
+      if(!updated)return en?'Favorites changed. Try again.':'收藏已变化，请重新核对'
+      const songs=songIds(list.ids,s.tracks)
+      if(c.action==='clear')return favorites.remove(songs.map(trackKey),true)
+      if(c.action==='remove'){
+        const remaining=new Set(updated)
+        return favorites.remove(songs.filter(id=>!remaining.has(id)).map(trackKey))
+      }
+      if(c.action==='move' && !s.favoriteViews?.song?.match(/^(recent|title|artist)$/))
+        return favorites.act({type:'favoriteOrder',items:songIds(updated,s.tracks),snapshot:c.snapshot})
+      return en?'Use the Favorites toolbar':'请使用收藏工具栏'
+    }
     if (c.action === 'clear' || c.action === 'reverse' || c.action === 'dedupe') {
       const verb = {
         clear: en ? 'Clear' : '清空',
@@ -1915,7 +2053,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         title: en ? verb + ' this playlist?' : verb + '歌单？',
         description: en ? 'Only this playlist will change. Files on disk are kept.' : '仅调整这份歌单，保留磁盘上的文件和其他歌单。',
         items: [{
-          title: list.id === 'liked' ? (en ? 'Favorite songs' : '收藏的歌曲') : list.title,
+          title: list.title,
           badge: ids.length + (en ? ' tracks' : ' 首')
         }],
         danger: c.action === 'clear',
@@ -1949,6 +2087,12 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       ' / ' +
       paths.length
     )
+  }
+  if (c.type === 'history') {
+    if (c.action === 'check') return command({type:'checkFiles',list:'history'})
+    const result = await historyAction(lib, c, main)
+    refresh()
+    return result
   }
   if ('ids' in c) {
     if (!Array.isArray(c.ids) || !c.ids.every((id) => typeof id === 'string')) throw Error()
@@ -1996,7 +2140,9 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       s.queue = selected.queue
       if(replaced || video) order.reset(selected.key)
       else order.choose(selected.key)
-      select(selected.key)
+      lib.historyBook.finish('changed')
+      lib.historyBook.setOrigin(c.origin || list?.title,c.list)
+      select(selected.key,true,c.position ?? 0,false,false,c.position !== undefined)
     } else if (c.type === 'append' || c.type === 'insert') {
       if (!ids.length) return ''
       queueEdits.remember(s,c.type)
@@ -2005,18 +2151,27 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       s.queue=s.queue.slice(0,i).concat(next,s.queue.slice(i))
       order.schedule(next.map(e=>e.key),c.type==='insert'?'next':'tail')
     } else if (c.type === 'like') {
-      const liked = s.lists.find((l) => l.id === 'liked')!
-      liked.ids = ids.every((x) => liked.ids.includes(x))
-        ? liked.ids.filter((x) => !ids.includes(x))
-        : [...new Set([...liked.ids, ...ids])]
+      return favorites.setTracks(ids,c.value)
     } else if (c.type === 'remove') {
+      if (list?.id==='liked') return favorites.setTracks(ids,false)
       if (list) list.ids = list.ids.filter((x) => !ids.includes(x))
       if (c.list === 'history') {
-        s.history = s.history.filter((x) => !ids.includes(x))
-        lib.listening.clear(new Set(ids))
+        lib.historyBook.remove('hide',ids)
       }
-    } else if (c.type === 'addTo' && list) list.ids = appendUnique(list.ids, ids)
-    else if (c.type === 'unqueue') {
+    } else if (c.type === 'jot' && ids.length) {
+      // Find by stable identity so a user's own similarly named playlist stays independent.
+      const saved = s.lists.find((l) => l.id === 'scratchpad')
+      if (saved) saved.ids = appendUnique(saved.ids, ids)
+      else s.lists.push({
+        id: 'scratchpad',
+        title: s.prefs.language === 'en' ? 'Listen later' : '稍后再听',
+        ids: [...new Set(ids)],
+        kind: 'local'
+      })
+    } else if (c.type === 'addTo' && list) {
+      if(list.id==='liked') return favorites.setTracks(ids,true)
+      list.ids = appendUnique(list.ids, ids)
+    } else if (c.type === 'unqueue') {
       queueEdits.edit(s,{type:'queueEdit',action:'remove',keys:c.ids},select)
     } else if (c.type === 'reorder') {
       const byKey = new Map(s.queue.map((e) => [e.key, e]))
@@ -2057,6 +2212,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           await new Promise((resolve) => setTimeout(resolve, s.prefs.stopFadeMs + 20))
           if (token !== s.session || !s.stopping || exiting) return ''
         }
+        lib.historyBook.finish('stopped')
         select('')
         break
       }
@@ -2146,16 +2302,24 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return ''
       }
       case 'settings': {
+        const days = c.patch.historyDays
+        if (days && (!s.prefs.historyDays || days < s.prefs.historyDays) && lib.historyBook.hasData) {
+          const en = s.prefs.language === 'en'
+          const answer = await ask({kind:'remove',danger:true,
+            title: en ? 'Shorten history retention?' : '缩短明细保留时间？',
+            description: en ? 'Details older than '+days+' days will be permanently removed. Reports and undated records are kept.' : '将永久移除最近 '+days+' 天以前的播放明细，保留听歌报告与无日期的旧记录。',
+            confirm: en ? 'Apply' : '确认调整'})
+          if(answer !== 'confirm'){refresh();return restoring?'Revert cancelled':''}
+        }
         if (c.patch.historyLimit === 0 && s.prefs.historyLimit && lib.listening.hasData) {
           const en = s.prefs.language === 'en'
           const answer = await ask({
             kind: 'remove',
-            danger: true,
-            title: en ? 'Turn off listening history?' : '关闭播放历史？',
+            title: en ? 'Pause listening history?' : '暂停记录播放历史？',
             description: en
-              ? 'A limit of zero deletes play history and all listening reports. New plays will no longer be recorded.'
-              : '上限设为 0 将删除播放历史和所有年份的听歌报告，并停止记录新的播放。',
-            confirm: en ? 'Clear and turn off' : '清空并关闭'
+              ? 'A limit of zero pauses recording. Existing history and reports are kept.'
+              : '上限设为 0 将暂停记录。已有历史和听歌报告会保留。',
+            confirm: en ? 'Pause recording' : '暂停记录'
           })
           if (answer !== 'confirm') {
             refresh()
@@ -2219,6 +2383,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (s.prefs.style !== oldStyle)
           s.styleRecent = [s.prefs.style, ...s.styleRecent.filter((x) => x !== s.prefs.style)].slice(0, 4)
         if ('searchLimit' in c.patch || 'historyLimit' in c.patch) lib.limitHistory()
+        if (Object.keys(c.patch).some(k=>k.startsWith('history'))) lib.historyBook.policy()
         if ('shadow' in c.patch) for (const w of windows.values()) w.setHasShadow(s.prefs.shadow)
         if (outputPreference(s.prefs) !== oldPreference) s.deviceMissing = false
         if (!s.prefs.restoreOutput && s.deviceMissing) {
@@ -2245,6 +2410,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           summaryTask?.control.abort()
           summaryCache.clear()
           browseCache.clear()
+          for (const id of installedSources) sourceAdapter(id)?.clearCatalogue?.()
         }
         if (
           'script' in c.patch ||
@@ -2283,7 +2449,9 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           checkedSession = -1
           checkPlaybackQuality()
         }
-        if (quality !== s.prefs.mvQuality && active(s)?.video && active(s)?.source) {
+        const inStream = active(s)?.source === 'BI' && s.biliDelivery?.transport === 'DASH' &&
+          dashTier(s.biliDelivery.available, s.prefs.mvQuality) != null
+        if (quality !== s.prefs.mvQuality && active(s)?.video && active(s)?.source && !inStream) {
           select(s.current, s.playing, s.time)
           // Explicit quality changes must reload the paused video to preserve its frame.
           s.deferred = false
@@ -2308,9 +2476,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'clearHistory': {
         const old = new Set(s.history)
-        if (!(await confirmClear(s.prefs.language === 'en' ? 'play history' : '播放历史', old.size, lib.listening.hasData))) return ''
-        lib.listening.clear()
-        s.history = s.history.filter((id) => !old.has(id))
+        if (!(await confirmClear(s.prefs.language === 'en' ? 'play history' : '播放历史', old.size, lib.listening.hasData || lib.historyBook.hasData))) return ''
+        lib.historyBook.clear()
         break
       }
       case 'forgetSearch':
@@ -2436,7 +2603,45 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           return ''
         }
       }
+      case 'musicChapters': {
+        const file=lib.data[c.id]
+        if(!file?.path||!s.lists.find(l=>l.id==='local')?.ids.includes(c.id))return '[]'
+        return JSON.stringify(file.chapters?.slice(0,5000).map(({label,time})=>({label,time}))??[])
+      }
+      case 'musicSnapshot': {
+        const en=s.prefs.language==='en'
+        const members=new Set(s.lists.find(l=>l.id==='local')?.ids)
+        if(!c.items.every(id=>members.has(id)&&lib.data[id]?.path))
+          return en?'Local library changed. Refresh the results.':'曲库有变动，请重新查看结果'
+        if(c.action==='playlist'){
+          s.lists.push({id:crypto.randomUUID(),title:c.name,ids:c.items,kind:'local'})
+          refresh()
+          return en?'Playlist created':'已创建普通歌单'
+        }
+        const rows=c.items.map(id=>lib.data[id])
+        if(rows.some(t=>/[\r\n]/.test(t.path!)))return en?'Unsupported path':'文件路径包含换行，无法导出'
+        const save=await dialog.showSaveDialog(main,{
+          defaultPath:'LightMusic.m3u8',filters:[{name:'UTF-8 playlist',extensions:['m3u8']}]
+        })
+        if(save.canceled||!save.filePath)return ''
+        if(extname(save.filePath).toLowerCase()!=='.m3u8')return en?'Use .m3u8':'请选择 .m3u8 文件'
+        const content=rows.map(t=>'#EXTINF:'+Math.round(t.duration)+','+[t.artist,t.title].filter(Boolean).join(' - ').replace(/[\r\n]/g,' ')+'\n'+t.path).join('\n')
+        try{
+          await fs.promises.writeFile(save.filePath,'#EXTM3U\n'+content+'\n',{flag:'wx',mode:0o600})
+          return en?'Playlist exported':'已导出歌单'
+        }catch{return en?'Choose a new writable file':'请使用未占用的新文件名，并检查写入权限'}
+      }
+      case 'musicCare':
+        return musicCare.command(c,lib,localLibrary,refresh)
+      case 'musicImport': {
+        const before = lib.catalogs
+        return musicImport.command(c,main,lib,cache,()=>{
+          if(before!==lib.catalogs)localLibrary.sync()
+          refresh()
+        })
+      }
       case 'librarySettings':
+      case 'catalogDefaults':
       case 'catalogRules':
       case 'catalogIgnore':
       case 'catalogWatch':
@@ -2461,6 +2666,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           list: imported?.id,
           target: imported && firstCandidate(imported.ids.map((id) => s.tracks[id]))?.id
         }
+        favorites.reset()
         localLibrary.fill.stop()
         localLibrary.sync()
         restoreCovers()
@@ -2738,10 +2944,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         }
       }
       case 'updates':
-        await checkUpdate(main, root, profile, s.prefs.language === 'en', (message) => {
-          s.updateMessage = message
-          refresh()
-        })
+        await checkUpdate(main, root, profile, s.prefs.language === 'en', reportUpdate)
         return ''
       case 'picture': {
         if (c.name) {
@@ -2776,7 +2979,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'checkFiles': {
         const en = s.prefs.language === 'en'
-        const list = s.lists.find((l) => l.id === (c.list || 'local'))
+        const list = c.list==='history'?{ids:[...s.history,...lib.historyBook.trackIds()]}:s.lists.find((l) => l.id === (c.list || 'local'))
         if (!list) return en ? 'Playlist unavailable' : '歌单不可用'
         const items = [...new Set(list.ids)].map((id) => lib.data[id]).filter((t) => t?.path)
         if (!items.length) return en ? 'No local files to check' : '歌单中没有可检查的本地文件'
@@ -2796,29 +2999,38 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const {filePaths}=await dialog.showOpenDialog(main,{properties:['openDirectory']})
         if(!filePaths[0])return ''
         const scanned=await scan(filePaths,{...s.prefs,recursive:true,minimum:0},cache)
-        const pairs=relocationCandidates(items,scanned).filter(({to})=>!lib.data[to.id]).slice(0,20)
-        if(!pairs.length)return en?'No unambiguous matches':'没有唯一匹配的文件'
+        const candidates=relocationCandidates(items,scanned).filter(({to})=>!lib.data[to.id]&&!lib.excludedMusic.has(to.id))
+        if(!candidates.length)return en?'No unambiguous matches':'没有唯一匹配的文件'
+        let changed=0
+        for(let offset=0;offset<candidates.length;offset+=20){
+        const pairs=candidates.slice(offset,offset+20)
         const decision = await ask({
           kind: 'link',
-          title: en ? 'Relink matching files?' : '重新关联匹配的文件？',
+          title: (en ? 'Relink matching files?' : '重新关联匹配的文件？')+' '+(offset+1)+'–'+(offset+pairs.length)+' / '+candidates.length,
           description: en ? 'Review each sampled match. Only library paths will change.' : '请核对抽样匹配的原路径和新路径。仅更新曲库记录。',
           items: pairs.map(({ from, to }) => ({ title: from.path!, detail: '→ ' + to.path })),
           confirm: en ? 'Relink' : '确认关联'
         })
-        if (decision !== 'confirm') return ''
-        let changed=0
+        if (decision !== 'confirm') break
         for(const {from,to} of pairs){
           const check=await fingerprint(to.path!).catch(()=>undefined)
           if(!check||check.sample!==from.fingerprint?.sample||fs.existsSync(from.path!)||lib.data[from.id]!==from||lib.data[to.id]||!from.missing)continue
           const replace=(id:string)=>id===from.id?to.id:id
+          to.addedAt=from.addedAt
+          to.localMatch=from.localMatch
           to.playbackNotes=from.playbackNotes
           to.chapters=from.chapters??to.chapters
           const rules=lib.readings.get(from.id)
           if(rules){lib.readings.set(to.id,rules);lib.readings.delete(from.id)}
           lib.add([to])
           for(const entry of s.lists)entry.ids=entry.ids.map(replace)
+          if (s.favoriteMeta?.[trackKey(from.id)]) {
+            s.favoriteMeta[trackKey(to.id)] = s.favoriteMeta[trackKey(from.id)]
+            delete s.favoriteMeta[trackKey(from.id)]
+          }
           s.history=s.history.map(replace)
           lib.listening.relink(from.id, to.id)
+          lib.historyBook.relink(from.id, to.id)
           s.queue=s.queue.map(entry=>({...entry,id:replace(entry.id)}))
           queueEdits.replaceId(replace)
           delete lib.data[from.id]
@@ -2828,6 +3040,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           changed++
         }
         refresh()
+        }
         return en?'Relinked '+changed+' files':'已重新关联 '+changed+' 个文件'
       }
       case 'restore': {
@@ -2880,7 +3093,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return ''
       }
       case 'downloadLyric':
-        downloads.add(c.id, 'lyrics')
+        await downloads.enqueue({type:'queueDownloads',ids:[c.id],lyrics:true})
         break
       case 'playDownload': {
         const request = downloadRequest,
@@ -2911,22 +3124,18 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         downloads.add(c.id, 'music', true)
         break
       case 'download':
-        downloads.add(c.id)
+        await downloads.enqueue({type:'queueDownloads',ids:[c.id]})
         break
       case 'retry':
         downloads.retry(c.id)
         break
       case 'cancel':
-        downloads.stop(c.id)
+        downloads.hold(s.jobs.filter(j=>j.id===c.id),true)
         break
       case 'favorite': {
-        const item = entities.get(c.key)
-        if (item) {
-          const index = s.favorites.findIndex((x) => entityKey(x) === entityKey(item))
-          if (index >= 0) s.favorites.splice(index, 1)
-          else s.favorites.unshift(item)
-        }
-        break
+        const item = entities.get(c.key) ?? s.favorites.find(e=>entityKey(e)===c.key)
+        if (!item) return s.prefs.language==='en'?'Item unavailable':'资源不可用'
+        return favorites.setEntity(item,c.value)
       }
       case 'themeFolder': {
         const result = await loadThemeFolders(join(profile, 'themes'))
@@ -3131,7 +3340,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
 }
 function recordListening(position: number, running = true) {
   if (!running || !s.playing || s.stopping || s.error || !s.prefs.historyLimit) lib.listening.resetClock()
-  else if (lib.listening.tick(s.session, position, s.prefs.speed)) lib.later()
+  else if (lib.historyBook.tick(position)) lib.later()
 }
 function trusted(event: IpcMainEvent | IpcMainInvokeEvent, main = false) {
   const frame = event.senderFrame
@@ -3312,8 +3521,19 @@ function connect() {
     if (e.sender.isDevToolsOpened()) e.sender.devToolsWebContents?.focus()
     else e.sender.openDevTools({ mode: 'detach' })
   })
-  ipcMain.handle('listening-report', (e, query) => {
+  ipcMain.handle('history-page', (e, offset) => {
+    if (!trusted(e, true) || !Number.isSafeInteger(offset) || offset < 0)
+      throw Error('Invalid history request')
+    // One page per message. Moving a string avoids cloning every nested slot object
+    // through both IPC and contextBridge when advancing a long timeline.
+    return JSON.stringify(lib.historyBook.page(offset, lib.data))
+  })
+  ipcMain.handle('listening-report', (e, query, scope) => {
     if (!trusted(e, true) || !validQuery(query)) throw Error('Invalid report request')
+    if (scope !== undefined) {
+      if (!validHistoryScope(scope)) throw Error('Invalid history selection')
+      return lib.historyBook.report(query, scope)
+    }
     return lib.listening.report(query)
   })
   ipcMain.handle('listening-poster', async (e, range, data) => {
@@ -3557,6 +3777,9 @@ function connect() {
       catalogueQuery?.abort()
       catalogueQuery = task
     }
+    const previewId = source === 'KW' && page === 1 && ['rankId', 'hotSongs', 'new', 'rising'].includes(kind)
+      ? z.number().int().positive().safe().optional().parse(options?.previewId)
+      : undefined
     const data = await browse(
       z.enum(kinds).parse(kind),
       z.string().max(200).parse(term),
@@ -3569,7 +3792,12 @@ function connect() {
           ]),
       source,
       retry === true,
-      category
+      category,
+      previewId ? (songs) => {
+        if (task.signal.aborted || e.sender.isDestroyed() || !trusted(e, true)) return
+        putSongs(songs)
+        e.sender.send('chart-ready', { id: previewId, songs: songs.map(publicInfo) })
+      } : undefined
     )
     if (task.signal.aborted) throw Error('查询已取消')
     if (!tool && !fromPlayer && retry !== true && sections.includes(kind) && term.trim() && page === 1) {
@@ -3586,6 +3814,16 @@ function connect() {
       album = catalogueSummary(data.album, entities.get(entityKey(data.album.item)))
     }
     putSongs(data.songs)
+    const preview = data.bili?.preview
+    const bili = preview
+      ? {
+          ...data.bili,
+          preview: {
+            ...preview,
+            images: galleryPages(preview.images.map((src) => ({ src, title: '' })))!.map((t) => t.src)
+          }
+        }
+      : data.bili
     refresh()
     return {
       items,
@@ -3596,6 +3834,7 @@ function connect() {
         const hit = data.lyricHits?.[song.id]
         return hit ? { ...publicInfo(song), lyricHit: hit } : publicInfo(song)
       }),
+      bili,
       kg: data.kg,
       xm: data.xm?.subjects ? {
         ...data.xm,
@@ -3806,9 +4045,12 @@ else {
   app.on('browser-window-focus', syncBackgroundKeys)
   app.on('browser-window-blur', () => setImmediate(syncBackgroundKeys))
   app.on('before-quit', () => {
+    lib?.historyBook.finish('interrupted')
     backgroundKeys.release()
     fmRecorder.stop()
     recorder.close()
+    musicCare.close()
+    musicImport.stop()
     localLibrary?.close()
     environment.close()
     closeMePlayer()
@@ -3837,7 +4079,7 @@ else {
       const { cachePolicy, cacheLimit } = s.prefs
       if (cachePolicy !== 'manual')
         trimCache(cache, cachePolicy === 'exit' ? 0 : cacheLimit, '', cachePolicy === 'overflow')
-      downloads.batch('cancel')
+      downloads.shutdown()
       try {
         lib.save()
       } catch {
@@ -3855,6 +4097,12 @@ else {
       queueEdits.reset(s,lib.queueSave)
       queueEdits.sync(s)
       lib.queueSave=queueEdits.save
+      favorites = new Favorites(lib, () => {
+        if (exiting) return
+        trayMenu?.refresh()
+        broadcast('state',s)
+      })
+      s.appVersion = app.getVersion()
       localLibrary = new LocalLibrary(lib, cache, refresh, search)
       s.startupGpu = renderGpu.active
       recorder.observe(s)
@@ -3919,9 +4167,16 @@ else {
                 quality: s.actualQuality
               }
             : undefined,
-        () => windows.get('main')?.webContents
+        () => windows.get('main')?.webContents,
+        ()=>{
+          if(exiting)return
+          if(s.prefs.downloadAfter==='folder')void shell.openPath(lib.folder)
+          if(s.prefs.downloadAfter==='notify'&&Notification.isSupported())
+            new Notification({title:'LightMusic',body:s.prefs.language==='en'?'Download queue finished':'下载队列已结束'}).show()
+        }
       )
       restoreCovers()
+      if(s.jobs.some(j=>j.state==='等待中'))setImmediate(()=>downloads.pump())
       localLibrary.sync()
       setupProtocol(
         root,
@@ -3940,7 +4195,7 @@ else {
           if (id && warming?.id === id) return playbackPrefs(warming.level)
           return id && (id === s.handoff || id === active(s)?.id) ? playbackPrefs(playbackLevel) : s.prefs
         },
-        (id, track, label, via, lx, session) => {
+        (id, track, label, via, lx, session, delivery) => {
           // The first response can arrive after the prepared deck takes over.
           if (s.transitionFrom != null && session === 'next-' + s.transitionFrom && id === active(s)?.id)
             session = String(s.session)
@@ -3956,10 +4211,11 @@ else {
           if (id === s.handoff) id = active(s)?.id || ''
           if (
             (session != null && session !== String(s.session)) ||
-            (!label && !via && !lx && !s.lxPlayback) ||
+            (!label && !via && !lx && !s.lxPlayback && !delivery) ||
             active(s)?.id !== id ||
             (replacement || lib.data[id]) !== track ||
             (s.actualQuality === label &&
+              s.biliDelivery === delivery &&
               s.embeddedSource === via &&
               s.lxPlayback?.used === lx?.used &&
               s.lxPlayback?.name === lx?.name &&
@@ -3969,6 +4225,7 @@ else {
           s.lxPlayback = lx
           s.embeddedSource = via
           s.actualQuality = label
+          s.biliDelivery = delivery
           if (belowPreference(label, preferredAudio(s.prefs)) && restoreAfterUpgrade()) return
           checkPlaybackQuality()
           if (
@@ -4049,10 +4306,7 @@ else {
             root,
             profile,
             s.prefs.language === 'en',
-            (message) => {
-              s.updateMessage = message
-              if (!exiting) refresh()
-            },
+            reportUpdate,
             { download: s.prefs.autoDownloadUpdates }
           )
         }, 12000).unref()

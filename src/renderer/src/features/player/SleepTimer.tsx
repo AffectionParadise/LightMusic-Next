@@ -1,4 +1,5 @@
 import { Reveal } from '../../ui/Disclosure'
+import { Segments } from '../../ui/Controls'
 import { useEffect, useState } from 'react'
 import { AlarmClock, ClockPlus, Hourglass, ListMusic, MoonStar, Timer, TimerReset } from 'lucide-react'
 import { timerLabel, wallTime, type SleepPlan } from '../../../../core/sleepClock'
@@ -80,14 +81,14 @@ export function SleepTimer({
       <Reveal>
         {!active && (
           <>
-            <div className="sleep-modes">
-              {[Hourglass, AlarmClock, ListMusic].map((Icon, i) => (
-                <button key={i} aria-pressed={mode === i} onClick={() => pick(i)}>
-                  <Icon size={15} />
-                  {[cn('倒计时', 'Duration'), cn('指定时刻', 'At time'), cn('按曲数', 'Tracks')][i]}
-                </button>
-              ))}
-            </div>
+            <Segments
+              className="sleep-modes"
+              label={title}
+              items={[cn('倒计时', 'Duration'), cn('指定时刻', 'At time'), cn('按曲数', 'Tracks')]}
+              icons={[Hourglass, AlarmClock, ListMusic].map((Icon) => <Icon size={15} aria-hidden />)}
+              value={mode}
+              change={pick}
+            />
             <Reveal>
               {mode !== 1 && (
                 <div className="sleep-quick">

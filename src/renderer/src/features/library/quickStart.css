@@ -54,8 +54,8 @@
 .qs-dismiss {
   color: var(--guide-text);
 }
-.qs-caption button:hover,
-.qs-actions button:hover,
+:where(html:not([data-list-keys])) .qs-caption button:hover,
+:where(html:not([data-list-keys])) .qs-actions button:hover,
 .qs-dismiss:hover {
   background: var(--hover);
 }
@@ -79,7 +79,7 @@
   color: var(--guide-text);
   border-radius: 6px;
 }
-.qs-steps button:hover,
+:where(html:not([data-list-keys])) .qs-steps button:hover,
 .qs-steps [aria-current] button {
   color: var(--guide-key);
 }
@@ -262,6 +262,15 @@
   padding-bottom: 6px;
 }
 @media (max-height: 610px) {
+  .library .content:has(> .qs-player) .music-nav {
+    display: none;
+  }
+  .library .content:has(> .qs-player) .track-toolbar .toolbar {
+    column-gap: 4px;
+  }
+  .library .content:has(> .qs-player) .toolbar select {
+    max-width: 78px;
+  }
   .library .content:has(> .qs-player) {
     padding-top: 7px;
   }

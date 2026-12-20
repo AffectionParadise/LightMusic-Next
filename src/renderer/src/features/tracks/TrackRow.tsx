@@ -1,4 +1,4 @@
-import { Ellipsis, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { duration, type Prefs, type Track } from '../../../../shared/model'
 import type { Shared } from '../../App'
@@ -17,8 +17,9 @@ export function visiblePlays(t: Track, prefs: Prefs) {
   return t.plays ?? t.videoPlays
 }
 
-type HeadingProps = { en: boolean; showPlays: boolean; extra?: boolean }
-export function TrackHeading({ en, showPlays, extra }: HeadingProps) {
+type Columns = {first:string;second:string}
+type HeadingProps = {columns?:Columns; en: boolean; showPlays: boolean; extra?: boolean }
+export function TrackHeading({ en, showPlays, extra,columns }: HeadingProps) {
   return (
     <div
       className="track track-line titles"
@@ -27,8 +28,8 @@ export function TrackHeading({ en, showPlays, extra }: HeadingProps) {
     >
       <span>#</span>
       <span>{en ? 'Track' : '歌曲'}</span>
-      <span>{en ? 'Artist' : '歌手'}</span>
-      <span>{en ? 'Album' : '专辑'}</span>
+      <span>{columns?.first??(en ? 'Artist' : '歌手')}</span>
+      <span>{columns?.second??(en ? 'Album' : '专辑')}</span>
       <span />
       <div className="track-numbers">
         {showPlays && <span>{en ? 'Plays' : '播放量'}</span>}
@@ -38,6 +39,7 @@ export function TrackHeading({ en, showPlays, extra }: HeadingProps) {
   )
 }
 
+import { favoritePlayable,type FavoriteRow } from '../../../../core/favorites'
 type LinkProps = ComponentProps<typeof TrackLinks>
 type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   track: Track
@@ -46,6 +48,7 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   current: boolean
   selected: boolean
   liked: boolean
+  savedRow?: FavoriteRow
   guided?: boolean
   play: () => void
   external?: boolean
@@ -53,6 +56,7 @@ type Props = Pick<Shared, 'en' | 'send' | 's'> & {
   navigate?: LinkProps['navigate']
   more?: (x: number, y: number) => void
   remove?: () => void
+  columns?: Columns
   queueTitle?: ReactNode
   queueStatus?: ReactNode
   queueAction?: ReactNode
@@ -71,6 +75,7 @@ export function TrackCells({
   selected,
   deferCover,
   liked,
+  savedRow,
   play,
   guided,
   external,
@@ -79,10 +84,11 @@ export function TrackCells({
   more,
   queueTitle,queueStatus,queueAction,
   remove,
+  columns,
   children
 }: Props) {
   const favorite = liked ? (en ? 'Unlike' : '取消收藏') : en ? 'Favorite' : '收藏'
-  const launch = external ? (en ? 'Open source page' : '在来源网站打开') : en ? 'Play' : '播放'
+  const launch = savedRow&&t.missing?(en?'Check local files':'检查本地文件'):external ? (en ? 'Open source page' : '在来源网站打开') : en ? 'Play' : '播放'
   const guideLabel = t.video ? (en ? 'Play video' : '播放视频') : (en ? 'Play this track' : '播放这首歌')
   const plays = visiblePlays(t, s.prefs)
   return (
@@ -102,7 +108,7 @@ export function TrackCells({
         ) : (
           <span>{selected ? <Icon name="apply" /> : index + 1}</span>
         )}
-        {external ? <ExternalLink size={16} className="hoverPlay" /> : <Icon name="play" cls="hoverPlay" />}
+        {external ? <ExternalLink size={16} className="hoverPlay" /> : <Icon name={savedRow && t.missing ? 'checkFiles' : 'playSolid'} cls="hoverPlay" />}
       </button>
       <div className="trackTitle">
         <img
@@ -117,7 +123,10 @@ export function TrackCells({
         />
         <div>
           <span className="track-name">
+            {savedRow?.pinned && <Icon name="pinned" size={13} label={en ? 'Pinned' : '已置顶'} cls="fav-mark" />}
             <strong data-tip={t.title}>{queueTitle??t.title}</strong>{queueStatus}
+            {savedRow&&!favoritePlayable(t)&&<small className="fav-blocked">{t.missing?(en?'Missing':'文件缺失'):t.restrictionHint==='login'?(en?'Sign in':'需登录'):(en?'Unavailable':'暂不可用')}</small>}
+            {savedRow&&s.favoriteViews?.song==='recent'&&<small className="fav-stamp">{savedRow.at?new Date(savedRow.at).toLocaleDateString(en?'en-US':'zh-CN'):(en?'Earlier · unknown':'更早收藏 · 时间未知')}</small>}
             {t.mvId && !t.video && <LinkedMv key={t.id} track={t} en={en} send={send} />}
           </span>
           <TrackBadges track={t} en={en} quality={current ? s.actualQuality : undefined} />
@@ -127,11 +136,11 @@ export function TrackCells({
         <TrackLinks page={page} track={t} en={en} columns navigate={navigate} />
       ) : (
         <>
-          <span className="track-by" data-tip={t.artist}>
-            {t.artist || '—'}
+          <span className="track-by" data-tip={columns?.first??t.artist}>
+            {columns?.first??(t.artist || '—')}
           </span>
-          <span className="track-record" data-tip={t.album}>
-            {t.album || '—'}
+          <span className="track-record" data-tip={columns?.second??t.album}>
+            {columns?.second??(t.album || '—')}
           </span>
         </>
       )}
@@ -160,7 +169,7 @@ export function TrackCells({
               more(rect.right, rect.bottom)
             }}
           >
-            <Ellipsis size={17} />
+            <Icon name="more" size={17} />
           </button>
         )}
         {remove && (
@@ -170,7 +179,7 @@ export function TrackCells({
             data-tip={en ? 'Remove from queue' : '移出队列'}
             onClick={remove}
           >
-            <Icon name="listRemove" />
+            <Icon name="queueRemove" />
           </button>
         )}
       </div>

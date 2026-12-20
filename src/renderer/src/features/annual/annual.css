@@ -37,10 +37,15 @@
   margin-bottom: 18px;
   flex-wrap: wrap;
 }
-.annual-head > button:first-of-type {
-  width: 26px;
+.annual-head > .btn {
+  width: 32px;
   height: 32px;
   color: var(--muted);
+}
+:where(html:not([data-list-keys])) .annual-head > .btn:hover,
+.annual-head > .btn:is(:focus-visible, [aria-expanded='true']) {
+  color: var(--control-focus);
+  background: var(--hover);
 }
 .annual-head svg {
   height: 16px;
@@ -60,7 +65,7 @@
   font-size: 14px;
   font-weight: 650;
 }
-.annual-head .annual-save:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .annual-head .annual-save:hover:not(:disabled) {
   color: #0a3632;
   background: linear-gradient(115deg, #e2fff2, #bef6e6);
   box-shadow:
@@ -120,11 +125,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   main:not(.reduce) .poster-mark i,
-  main:not(.reduce) .poster-mark::before,
-  main:not(.reduce) .annual-save {
-    transition:
-      transform 250ms cubic-bezier(0.22, 0.82, 0.24, 1),
-      box-shadow 0.2s;
+  main:not(.reduce) .poster-mark::before {
+    transition: transform 250ms cubic-bezier(0.22, 0.82, 0.24, 1);
   }
   main:not(.reduce) .annual-save:hover:enabled .poster-mark i {
     transform: translate(1px, -2px) rotate(15deg);
@@ -133,7 +135,7 @@
     transform: translateX(-2px) rotate(-20deg);
   }
   main:not(.reduce) .annual-save:active:enabled {
-    transform: scale(0.97);
+    filter: brightness(.92);
   }
 }
 .annual-info {
@@ -146,9 +148,17 @@
   border-radius: 10px;
 }
 .annual-info button {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 7px;
+  border-radius: 8px;
   color: var(--ink);
   font-weight: 600;
+}
+:where(html:not([data-list-keys])) .annual-info button:hover {
+  background: var(--hover);
 }
 .annual-hero {
   overflow: hidden;
@@ -205,7 +215,7 @@
   width: 16px;
   height: 16px;
 }
-.annual-begin:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .annual-begin:hover:not(:disabled) {
   color: #152e2b;
   background: #fff3cf;
 }
@@ -302,7 +312,7 @@
   background: #beefde;
   color: #08292e;
 }
-.annual-blank button:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .annual-blank button:hover:not(:disabled) {
   color: #08292e;
 }
 .annual-blank canvas {
@@ -479,15 +489,19 @@
 }
 .annual-bucket button {
   width: 100%;
+  padding-inline: 6px;
+  border-radius: 6px;
   justify-content: flex-start;
   font-size: 13px;
   color: var(--muted);
-  min-height: 24px;
+  min-height: 28px;
+}
+:where(html:not([data-list-keys])) .annual-bucket button:enabled:hover {
+  background: var(--hover);
 }
 .annual-bucket button svg {
   height: 12px;
   width: 12px;
-  fill: currentColor;
 }
 .annual-bucket button:disabled {
   opacity: 0.8;
@@ -544,10 +558,9 @@
   background: var(--selected);
   padding-inline: 11px;
 }
-.annual-play svg {
-  fill: currentColor;
-  width: 12px;
-  height: 12px;
+.annual-play :is(svg, .control-icon) {
+  width: 16px;
+  height: 16px;
 }
 .annual-top ol {
   list-style: none;
@@ -563,7 +576,7 @@
   border-radius: 9px;
   text-align: left;
 }
-.annual-row:not(:disabled):hover {
+:where(html:not([data-list-keys])) .annual-row:not(:disabled):hover {
   background: var(--hover);
 }
 .annual-row:disabled {
@@ -687,8 +700,8 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  main:not(.reduce) .annual-edition {
-    animation: annual-reveal 0.36s ease-out;
+  main:not(.reduce, .still-overlays, .still-lists) .annual-edition {
+    animation: annual-reveal 180ms ease-out;
   }
   main:not(.reduce) .annual-chart i {
     transition:
@@ -699,12 +712,122 @@
 }
 @keyframes annual-reveal {
   from {
-    opacity: 0;
-    transform: translateY(6px);
+    opacity: 0.74;
   }
 }
 @keyframes annual-rise {
   from {
     transform: scaleY(0);
   }
+}
+.annual-history-rank {
+  display: flex;
+  align-items: center;
+}
+.annual-history-rank .annual-row {
+  min-width: 0;
+  flex: 1;
+}
+.annual-history {
+  gap: 6px;
+  padding: 7px;
+  color: var(--muted);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.annual-history:hover,
+.annual-history:focus-visible {
+  background: var(--hover);
+  color: var(--fg);
+}
+.annual-history.bucket-detail {
+  margin-top: 4px;
+  color: var(--ink);
+}
+.report-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: var(--selected);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.report-restore {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.report-restore button {
+  padding: 6px 10px;
+  border-radius: 10px;
+  gap: 6px;
+  color: var(--ink);
+  background: var(--selected);
+}
+:where(html:not([data-list-keys])) .report-restore button:hover {
+  background: var(--hover);
+}
+.report-scope strong {
+  max-width: min(42cqw, 320px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.report-scope span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.report-scope button {
+  margin-left: auto;
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.annual-parts .annual-period-link {
+  display: block;
+  flex: 1;
+  font-size: 12px;
+  color: inherit;
+  padding: 6px 1px;
+  border-radius: 9px;
+  transition-property: color;
+}
+:where(html:not([data-list-keys])) .annual-period-link:hover:not(:disabled),
+:where(html[data-list-keys]) .annual-period-link:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+}
+.year-calendar g[role='button'] {
+  cursor: pointer;
+}
+.year-calendar g[role='button']:is(:hover, :focus-visible) rect {
+  stroke: var(--fg);
+  stroke-width: 1.5;
+  opacity: 1;
+  vector-effect: non-scaling-stroke;
+}
+.annual .insight-detail .annual-history {
+  margin-left: auto;
+  color: var(--ink);
+  padding: 4px 7px;
+}
+.annual .report-compare .annual-history {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 6px;
+}
+.annual .annual-head > button[aria-expanded] {
+  width: 28px;
+  height: 32px;
+  color: var(--muted);
 }

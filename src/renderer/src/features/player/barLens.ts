@@ -157,7 +157,7 @@ export function followLight(
   }
   function locate(event: PointerEvent) {
     const box = bar.getBoundingClientRect()
-    if (!rail || contact === undefined) buttons.point(event.target, box)
+    if (!rail || contact === undefined) buttons.point(event.target, box, event.type === 'pointerdown')
     x = clamp(event.clientX - box.left, 0, box.width) + bleed
     y = clamp(event.clientY - box.top, 0, box.height) + bleed
     if (!light.hasAttribute('data-lit')) {
@@ -209,6 +209,7 @@ export function followLight(
   }
   function move(event: PointerEvent) {
     if (!event.isPrimary || (contact !== undefined && event.pointerId !== contact)) return
+    if (event.type === 'pointerover' && document.documentElement.hasAttribute('data-list-keys')) return
     pointer = event
     schedule()
   }
@@ -261,6 +262,7 @@ export function followLight(
   const controller = new AbortController()
   const options = { signal: controller.signal, capture: true, passive: true }
   bar.addEventListener('pointermove', move, options)
+  bar.addEventListener('pointerover', move, options)
   bar.addEventListener('pointerdown', press, options)
   bar.addEventListener('pointerleave', leave, { signal: controller.signal })
   window.addEventListener('pointerup', release, options)
@@ -269,7 +271,10 @@ export function followLight(
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape' && contact !== undefined) release()
+      if (event.key === 'Escape') reset()
+      else if (!rail && /^(Tab|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End|PageUp|PageDown|Enter| )$/.test(event.key)) {
+        reset()
+      }
     },
     options
   )

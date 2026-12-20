@@ -1,5 +1,5 @@
 import { responseBytes } from '../../services/media/remote'
-import { parseLyric, type Line } from '../../core/lyrics'
+import { arrangeVoices, parseLyric, type Line } from '../../core/lyrics'
 import { textFormat } from '../../services/lyrics/sourceLyrics'
 import { decodeLyrics } from '../../services/lyrics/localLyrics'
 import type { ConnectionOptions, ServiceState } from '../../shared/connections'
@@ -42,25 +42,26 @@ function capLines(data: Data, basis: ConnectionOptions['basis']): Line[] {
       const item = record(v)
       details.set(Number(item.lyric_index), item)
     }
-  return data.lyrics
-    .slice(0, 5000)
-    .map((v, i) => {
-      const l = record(v)
-      const words = details.get(Number(l.index ?? i))?.words ?? record(l.text_detailed).words
-      return {
-        time: seconds(l[basis] ?? l.timestamp),
-        text: text(l.text, 4096),
-        sub: text(l.sub_text, 4096),
-        words: Array.isArray(words)
-          ? words.slice(0, 512).map((v) => {
-              const w = record(v),
-                startTime = seconds(w[basis] ?? w.timestamp)
-              return { text: text(w.text), startTime, endTime: startTime + seconds(w.duration) }
-            })
-          : []
-      }
-    })
-    .sort((a, b) => a.time - b.time)
+  const parsed = data.lyrics.slice(0, 5000).map((v, i) => {
+    const l = record(v)
+    const words = details.get(Number(l.index ?? i))?.words ?? record(l.text_detailed).words
+    return {
+      time: timestamp(l[basis] ?? l.timestamp),
+      text: text(l.text, 4096),
+      sub: text(l.sub_text, 4096),
+      words: Array.isArray(words)
+        ? words.slice(0, 512).map((v) => {
+            const w = record(v),
+              startTime = seconds(w[basis] ?? w.timestamp)
+            return { text: text(w.text), startTime, endTime: startTime + seconds(w.duration) }
+          })
+        : []
+    }
+  })
+  return arrangeVoices(parsed)
+}
+function timestamp(t: unknown) {
+  return typeof t === 'number' && Number.isFinite(t) && t >= 0 && t <= 604800 ? t : -1
 }
 
 // Stage input is a separate display clock. It never seeks, replaces or pauses the audio queue.

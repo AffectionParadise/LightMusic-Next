@@ -1,43 +1,20 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useState, type SetStateAction } from 'react'
 import { advanceScroll, scrollByStep, type ScrollState } from '../../../core/componentMotion'
 import { createPickerHighlight } from '../ui/pickerHighlight'
 
-// A single marker stays in the scrolling coordinate system of the menu.
-// CSS can retarget a running transition if the user selects another item.
-export function useSlidingSelection(key: string | number) {
-  const ref = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    const menu = ref.current
-    const selected = menu?.querySelector<HTMLElement>('.nav.selected, button.chosen')
-    const marker = menu?.querySelector<HTMLElement>('.slide-mark')
-    if (!menu || !selected || !marker) {
-      if (menu) delete menu.dataset.placed
-      return
-    }
-    const align = () => {
-      if (!selected.offsetHeight) return
-      const s = marker.style
-      s.transform = 'translate(' + selected.offsetLeft + 'px,' + selected.offsetTop + 'px)'
-      s.width = selected.offsetWidth + 'px'
-      s.height = selected.offsetHeight + 'px'
-      menu.dataset.placed = 'true'
-      if (menu.matches('aside')) selected.scrollIntoView({ block: 'nearest' })
-    }
-    align()
-    const observer = new ResizeObserver(align)
-    observer.observe(menu)
-    observer.observe(selected)
-    return () => observer.disconnect()
-  }, [key])
-  return ref
-}
-
-// A stationary pointer can still match :hover after keyboard navigation.
+// Chromium leaves :hover on the stationary pointer during keyboard scrolling.
+// Switch transient row and button fills once per input change. Keep actual selections,
+// focus outlines and the playing track independent of the input method.
 export function useInputModality() {
   useEffect(() => {
     let picker: HTMLSelectElement | null = null
     const highlight = createPickerHighlight()
+    let keys = false
     function pointer(e?: PointerEvent | WheelEvent) {
+      if (keys) {
+        keys = false
+        document.documentElement.removeAttribute('data-list-keys')
+      }
       picker?.removeAttribute('data-picker-keys')
       picker = null
       if (e?.type === 'pointermove' && e instanceof PointerEvent && e.pointerType !== 'touch')
@@ -45,6 +22,10 @@ export function useInputModality() {
       else highlight.clear()
     }
     function key(e: KeyboardEvent) {
+      if (!keys && !e.isComposing && /^(Arrow(Down|Up|Left|Right)|Home|End|Page(Up|Down)|Tab|Enter|Escape| )$/.test(e.key)) {
+        keys = true
+        document.documentElement.setAttribute('data-list-keys', '')
+      }
       const select = e.target instanceof Element ? e.target.closest('select') : null
       // Modifiers alone don't move a picker. Leave the pointer preview in
       // place until navigation or type-ahead actually takes over.
@@ -71,6 +52,34 @@ export function useInputModality() {
       window.removeEventListener('wheel', pointer, true)
     }
   }, [])
+}
+
+// A partly clipped result is already under the pointer. Scrolling it into
+// view on hover moves the list underneath the cursor, especially on reversal.
+export function useResultSelection(initial = 0) {
+  const [selection, setSelection] = useState(initial)
+  const [hovered, setHovered] = useState(false)
+  function select(next: SetStateAction<number>) {
+    setHovered(false)
+    setSelection(next)
+  }
+  function hover(index: number) {
+    setHovered(true)
+    setSelection(index)
+  }
+  function pointerProps(index: number) {
+    return {
+      onPointerMove: (e: React.PointerEvent) => {
+        if (e.pointerType !== 'touch') hover(index)
+      },
+      // Scrolling can move another result under a stationary pointer.
+      // A keyboard reveal must never select that result.
+      onPointerEnter: () => {
+        if (hovered) hover(index)
+      }
+    }
+  }
+  return { selection, select, pointerProps, hovered }
 }
 
 // Use high resolution deltas directly. A wheel notch advances the configured

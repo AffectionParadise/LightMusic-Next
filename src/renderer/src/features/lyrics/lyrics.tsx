@@ -333,6 +333,8 @@ function copyLine(line: Line, translation: boolean) {
 }
 
 function voiceAt(row: HTMLElement, line: Line, target: EventTarget | null) {
+  const plain = target instanceof Element ? target.closest<HTMLElement>('[data-unplaced]') : null
+  if (plain && row.contains(plain)) return { time: -1, text: plain.textContent || '', words: [] }
   const child = target instanceof Element ? target.closest<HTMLElement>('[data-backing]') : null
   return child && row.contains(child) ? (line.backing?.[Number(child.dataset.backing)] ?? line) : line
 }
@@ -430,6 +432,19 @@ const LyricRows = memo(function LyricRows({
     )
   }
   const focus = frame.groups.size ? frame.groups : new Set(frame.anchor >= 0 ? [frame.anchor] : [])
+  const unplaced = (rows?: string[]) =>
+    rows?.map((text, i) => (
+      <div
+        key={i}
+        className="line-body"
+        data-unplaced=""
+        tabIndex={0}
+        dir="auto"
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        {text}
+      </div>
+    ))
   return s.lines.map((l, i) => {
     const active = frame.groups.has(i)
     let distance = 4
@@ -459,8 +474,10 @@ const LyricRows = memo(function LyricRows({
             {timestamp(Math.max(0, l.time - p.offset))}
           </button>
         )}
+        {unplaced(l.before)}
         {voice(l, i)}
         {l.backing?.map((part, j) => voice(part, i, j))}
+        {unplaced(l.after)}
       </div>
     )
   })
@@ -787,7 +804,7 @@ export function Lyrics({
           label={cn('歌词菜单', 'Lyric menu')}
           close={() => showMenu(null)}
         >
-          {synced && (
+          {selected.time >= 0 && (
             <Choice
               icon="seekLine"
               click={() => {
@@ -818,7 +835,7 @@ export function Lyrics({
           >
             {cn('逐字高亮', 'Word-by-word highlighting')}
           </Choice>
-          {synced && (
+          {selected.time >= 0 && (
             <>
               <div className="offset-label">
                 {cn('歌词偏移', 'Lyric offset')}　{s.prefs.offset > 0 ? '+' : ''}

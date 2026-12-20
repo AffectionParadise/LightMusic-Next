@@ -1,4 +1,7 @@
 import { Icon, type IconName } from '../../ui/Controls'
+import { moveTabFocus } from '../../ui/PageTabs'
+import { SlidingMark } from '../../ui/SlidingMark'
+import { useResultSelection } from '../../lib/Interactions'
 import { Reveal } from '../../ui/Disclosure'
 import { FieldClear } from '../../ui/Inputs'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
@@ -10,7 +13,6 @@ import {
   ArrowUpLeft,
   Search,
   Link2,
-  X,
   History,
   TrendingUp
 } from 'lucide-react'
@@ -19,12 +21,12 @@ import { userInput } from '../../../../shared/user'
 import { programInput, radioInput } from '../../../../shared/radio'
 import { artistInput } from '../../../../shared/artist'
 import { albumInput } from '../../../../shared/album'
+import { biliInput } from '../../../../shared/bili'
 import { playlistInput } from '../../../../shared/playlist'
 import { sourcesFor, supports } from '../../../../shared/catalogue'
 import type { Shared } from '../../App'
 import { api } from '../../audio/audio'
 import { sourceIcon } from '../tracks/TrackBadges'
-import { useSlidingSelection } from '../../lib/Interactions'
 import { Layer } from '../../ui/Popups'
 import './search.css'
 import { installedSources } from '../../../../shared/sources'
@@ -37,6 +39,8 @@ const openers: Record<string, typeof albumInput> = {
   programSearch: programInput
 }
 function identifyLink(raw: string) {
+  const bili = biliInput(raw)
+  if (bili && supports('BI', 'biliInfoId')) return { kind: 'biliInfoId', ...bili }
   for (const [kind, parse] of Object.entries(openers)) {
     const match = parse(raw, 'ALL')
     if (match && supports(match.source, kind)) return { kind, ...match }
@@ -69,6 +73,7 @@ function CategoryIcon({ kind, source }: { kind: string; source: string }) {
 }
 
 export type CatalogueRequest = {
+  coverOrigin?: import('../../lib/entityMotion').CoverPosition
   author?: import('../../../../shared/comments').CommentAuthor
   kind: string
   term: string
@@ -171,7 +176,7 @@ function SearchTypes({
   const visible = candidates.slice(0, slots)
   if (!visible.includes(kind)) visible[visible.length - 1] = kind
   const measureKey = candidates.map((k) => labels[k]).join('|')
-  const bar = useSlidingSelection(kind + ':' + slots + ':' + measureKey)
+  const bar = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const node = bar.current
     if (!node) return
@@ -183,6 +188,8 @@ function SearchTypes({
       const gap = parseFloat(style.columnGap) || 0
       const room =
         node.getBoundingClientRect().width -
+        parseFloat(style.borderLeftWidth) -
+        parseFloat(style.borderRightWidth) -
         parseFloat(style.paddingLeft) -
         parseFloat(style.paddingRight) -
         (back ? back.getBoundingClientRect().width + gap : 0)
@@ -226,12 +233,13 @@ function SearchTypes({
   )
   return (
     <section
-      className="lookup-tabs sliding"
+      className="lookup-tabs page-tabs"
+      onKeyDown={moveTabFocus}
       ref={bar}
       role="group"
       aria-label={en ? 'Source search modes' : '音源搜索方式'}
     >
-      <span className="slide-mark" aria-hidden="true" />
+      <SlidingMark />
       {byId && (
         <button className="lookup-return" onClick={restore}>
           <ArrowLeft size={16} />
@@ -339,14 +347,21 @@ export function SearchPanel({
   }, [input, problem])
   const historyButton = useRef<HTMLButtonElement>(null)
   const [tips, setTips] = useState<string[]>([])
-  const [active, setActive] = useState(-1)
+  const { selection: active, select: setActive, pointerProps, hovered } = useResultSelection(-1)
   const [editing, setEditing] = useState(false)
   const [composing, compose] = useState(false)
   const music = kind === 'music',
     byId = kind.endsWith('Id')
   const inputTerm = q.trim()
   const link = /^https?:\/\//i.test(inputTerm)
-  const deep = link ? identifyLink(inputTerm) : undefined
+  const biliId =
+    (source === 'BI' || source === 'ALL') && /^(?:BV[a-zA-Z0-9]{10}|a[uvm]\d+|ml\d+)$/.test(inputTerm)
+  const deep = link || biliId ? identifyLink(inputTerm) : undefined
+  // Bilibili detail links open the catalogue directly. Only searchable modes
+  // belong in the labels used to build the keyword and ID tabs.
+  const directLabel = deep?.kind === 'biliInfoId'
+    ? cn('音视频详情', 'Media details')
+    : deep && kinds[deep.kind].replace(/ ID$/, '')
   const direct = kind === 'programSearch' && /^id:/i.test(inputTerm)
   const history = music ? s.searches : s.catalogSearches[kind] || []
   const clearTitle = music
@@ -483,14 +498,18 @@ export function SearchPanel({
                 send({ type: 'forgetSearch', kind, term })
               }}
             >
-              <X aria-hidden="true" />
+              <Icon name="removeSearch" />
             </button>
           </span>
         ))}
       </div>
     </section>
   )
-  const textHint = byId
+  const textHint = source==='BI' && kind==='mv'
+    ? cn('搜索视频，或输入 BV、av、au 编号和链接','Search videos or enter a BV, av or au ID or link')
+    : source==='BI' && kind==='playlistId'
+    ? cn('输入 am 歌单、ml 收藏夹编号或链接','Enter an am playlist or ml folder ID or link')
+    : byId
     ? cn('输入' + kinds[kind] + ' 或粘贴完整链接', kinds[kind] + ' or full URL')
     : kind === 'lyricSearch'
       ? cn('输入记得的一句歌词', 'Enter a line of lyrics')
@@ -566,7 +585,7 @@ export function SearchPanel({
               pick(tips[active])
               return
             }
-            if (link && !byId) {
+            if ((link || deep) && !byId) {
               if (deep) {
                 openLink()
                 return
@@ -672,6 +691,9 @@ export function SearchPanel({
                 role="listbox"
                 aria-label={cn('搜索建议', 'Suggestions')}
                 className="lookup-tips"
+                onPointerLeave={() => {
+                  if (hovered) setActive(-1)
+                }}
               >
                 {tips.map((item, i) => (
                   <button
@@ -681,6 +703,7 @@ export function SearchPanel({
                     role="option"
                     aria-selected={i === active}
                     tabIndex={-1}
+                    {...pointerProps(i)}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(item)}
                   >
@@ -712,7 +735,7 @@ export function SearchPanel({
             <button className="lookup-direct" onClick={openLink}>
               <Link2 size={16} />
               {cn('打开', 'Open ')}
-              {channels[deep.source as keyof typeof channels]} · {kinds[deep.kind].replace(/ ID$/, '')}
+              {channels[deep.source as keyof typeof channels]} · {directLabel}
               <ArrowRight size={15} />
             </button>
           )}

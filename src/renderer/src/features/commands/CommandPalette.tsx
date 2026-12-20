@@ -2,6 +2,7 @@ import { openModal, closeModal } from '../../ui/modalMotion'
 import { recall, useRecord } from '../../ui/browseMemory'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../../ui/Controls'
+import { useResultSelection } from '../../lib/Interactions'
 import {
   commandIds,
   commandGroups,
@@ -13,14 +14,24 @@ import {
 } from '../../../../shared/commandKeys'
 import { chord } from '../../../../shared/keys'
 import { askUser } from '../../ui/DecisionDialog'
-import { groupNames } from './ShortcutEditor'
+import { groupIcons, groupNames } from './ShortcutEditor'
 import { PaletteTools } from './PaletteTools'
+import { CommandRail } from './CommandRail'
 import { parseQueue, queueMatcher } from './commandSyntax'
-import { loadPhonetics, parseQuery } from './commandQuery'
+import { englishCommand, loadPhonetics, parseQuery } from './commandQuery'
 import { playerCommands, type Action, type PaletteContext } from './playerCommands'
 import './commands.css'
 
 const storageKey = 'lightmusic.commands.v1'
+// The results heading and accessible names retain the full category names.
+const shortNames: Partial<Record<CommandGroup, string>> = {
+  panel: 'Palette',
+  library: 'Library',
+  lyrics: 'Lyrics',
+  sound: 'Sound',
+  tools: 'Tools',
+  settings: 'Settings'
+}
 type Usage = { pinned: string[]; recent: string[]; frequency: Record<string, number> }
 function loadUsage(): Usage {
   const ids = (value: unknown) =>
@@ -58,7 +69,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     }
   }, [])
   const [usage, update] = useState(loadUsage)
-  const [selection, select] = useState(0)
+  const { selection, select, pointerProps, hovered } = useResultSelection()
   const [limit, extend] = useState(60)
   const parsed = parseQuery(input)
   const { id, text } = parsed
@@ -128,7 +139,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     const title = action + ' · ' + affected.length + (affected.length<tracks.length?tr('（保留当前）',' (keep current)'):'')
     return {
       id: 'batch',
-      icon: flag === 'next' ? 'playNext' : flag === 'end' ? 'append' : 'listRemove',
+      icon: flag === 'next' ? 'queueMoveNext' : flag === 'end' ? 'queueMoveEnd' : 'queueRemove',
       zh: title,
       en: title,
       detail: ['--'+flag,...affected.slice(0,3).map(({track,index})=>'#'+(index+1)+' '+track.title)].join(' · '),
@@ -195,11 +206,13 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     ? tr('单键执行', 'Execute mode')
     : queue
       ? tr('播放队列', 'Play queue')
-      : home
-        ? tr('全部命令', 'All commands')
-        : id
-          ? tr('命令预览', 'Command preview')
-          : tr('匹配命令', 'Matching commands')
+      : id
+        ? tr('命令预览', 'Command preview')
+        : category
+          ? tr(...groupNames[category])
+          : home
+            ? tr('全部命令', 'All commands')
+            : tr('匹配命令', 'Matching commands')
   const hint = queue
     ? tr('歌名、歌手、专辑或 #序号', 'Title, artist, album or #number')
     : tr('输入命令，如「音量 35」', 'Try “volume 35” or “queue”')
@@ -208,8 +221,8 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     if (restoreTop.current != null && results.current) {
       results.current.scrollTop = restoreTop.current
       restoreTop.current = undefined
-    } else results.current?.children[index]?.scrollIntoView({ block: 'nearest' })
-  }, [index, input])
+    } else if (!hovered) results.current?.children[index]?.scrollIntoView({ block: 'nearest' })
+  }, [index, input, hovered])
 
   function pin() {
     if (!pinnable) return
@@ -230,15 +243,16 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
               ? 'queueEnd'
               : 'queueRemove'
           : 'find'
-        : id === 'addToPlaylist'
-          ? 'addToPlaylist'
+        : id && id !== 'execute'
+          ? id
           : item.id
       save({
         ...usage,
         frequency: { ...usage.frequency, [used]: (usage.frequency[used] || 0) + 1 },
         recent: [used, ...usage.recent.filter((x) => x !== used)].slice(0, 5)
       })
-      close()
+      if (queue && !batch && s.prefs.queueKeepOpen) field.current?.focus()
+      else close()
     }
     item.run()
   }
@@ -263,6 +277,8 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     if (e.key === 'Escape') back()
     else if (
       (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) &&
+      s.prefs.shortcutsOn &&
+      !e.repeat &&
       chord(e) &&
       chord(e) === commandKey(s.prefs, 'palette', primary === '⌘')
     )
@@ -270,14 +286,15 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     else if (
       single &&
       e.target === field.current &&
-      !modifier &&
+      !e.ctrlKey &&
+      !e.metaKey &&
       !e.altKey &&
       e.key.length === 1 &&
       !text
     ) {
       const action = items.find((item) => item.id === executeCodes[e.key.toLowerCase()])
       if (action && !e.repeat) execute(action)
-    } else if (modifier && e.key.toLowerCase() === 'd') {
+    } else if (modifier && !e.shiftKey && !e.altKey && pinnable && e.key.toLowerCase() === 'd') {
       if (!e.repeat) pin()
     } else if (e.target !== field.current) return
     else if (e.key === 'Tab' && text && !id && current?.editing && !e.shiftKey) {
@@ -345,29 +362,22 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
           </button>
         </div>
         {!id && (
-          <div
-            className="command-groups"
-            role="group"
-            aria-label={tr('命令类别', 'Command categories')}
-            onWheel={(e) => {
-              if (e.deltaY) e.currentTarget.scrollLeft += e.deltaY
-            }}
-          >
-            {([undefined, ...groups] as const).map((g) => (
-              <button
-                type="button"
-                key={g ?? 'all'}
-                aria-pressed={category === g}
-                onClick={(e) => {
-                  showGroup(g)
-                  edit(input)
-                  e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                }}
-              >
-                {g ? tr(...groupNames[g]) : tr('全部', 'All')}
-              </button>
-            ))}
-          </div>
+          <CommandRail
+            en={en}
+            categories
+            label={tr('命令类别', 'Command categories')}
+            items={([undefined, ...groups] as const).map((g) => ({
+              key: g ?? 'all',
+              label: g ? tr(...groupNames[g]) : tr('全部', 'All'),
+              shortLabel: en && g ? shortNames[g] : undefined,
+              icon: <Icon name={g ? groupIcons[g] : 'commandAll'} size={16} />,
+              pressed: category === g,
+              run: () => {
+                showGroup(g)
+                edit(input)
+              }
+            }))}
+          />
         )}
         {id && <PaletteTools ctx={ctx} id={id} text={text} edit={edit} />}
         <div className="command-heading">
@@ -379,22 +389,30 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
             <button
               type="button"
               aria-label={tr('自定义快捷键', 'Customize shortcuts')}
+              data-tip={tr('自定义快捷键', 'Customize shortcuts')}
               onClick={() => ctx.open('settings:shortcuts')}
             >
-              <Icon name="settings" size={14} />
-              {tr('快捷键', 'Shortcuts')}
+              <Icon name="shortcutsSettings" size={14} />
+              <span>{tr('快捷键', 'Shortcuts')}</span>
             </button>
           )}
           {pinnable && (
-            <button type="button" onClick={pin} aria-pressed={pinned} aria-label={pinTitle}>
+            <button
+              type="button"
+              onClick={pin}
+              aria-pressed={pinned}
+              aria-label={pinTitle}
+              data-tip={pinTitle + ' · ' + primary + 'D'}
+            >
               <Icon name={pinned ? 'unpin' : 'pin'} size={14} />
-              {pinTitle}
+              <span>{pinTitle}</span>
               <kbd>{primary}D</kbd>
             </button>
           )}
         </div>
         <div
           className="command-list scroll"
+          data-pointing={hovered || undefined}
           id="command-results"
           role="listbox"
           aria-label={group}
@@ -419,14 +437,17 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
                 aria-setsize={count}
                 aria-posinset={i + 1}
                 onMouseDown={(e) => e.preventDefault()}
-                onMouseMove={() => {
-                  if (!batch) select(i)
-                }}
+                {...(!batch && pointerProps(i))}
                 onClick={() => execute(item)}
               >
                 <Icon name={item.icon} size={19} />
                 <span className="command-label">{en ? item.en : item.zh}</span>
-                {top && <Icon name="pin" size={14} />}
+                {!id && (
+                  <code className="command-name" dir="ltr">
+                    {englishCommand(item.id)}
+                  </code>
+                )}
+                {top && <Icon name="pinned" size={14} label={tr('已置顶', 'Pinned')} />}
                 {recent && <small>{tr('最近', 'Recent')}</small>}
                 {(item.disabled || item.detail) && (
                   <span className="command-detail">{item.disabled || item.detail}</span>
@@ -458,6 +479,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
         <div className="command-keys">
           {!id && (
             <button type="button" className="command-fast" onClick={() => { rememberList(index); edit(':') }}>
+              <Icon name="commandExecute" size={15} />
               <kbd>:</kbd>
               {tr('单键执行', 'Execute mode')}
             </button>

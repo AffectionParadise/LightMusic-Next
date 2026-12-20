@@ -122,6 +122,7 @@ try {
   const mv = w.getByRole('button', { name: '播放歌曲 MV · 晚风', exact: true })
   const menu = w.getByRole('menu', { name: 'MV · 晚风', exact: true })
   assert.equal(await row.locator('.track-name .bound-mv').count(), 1)
+  await row.locator('.bound-mv [data-icon=mvLink]').waitFor()
   const hit = await mv.boundingBox()
   assert.ok(hit.width >= 40 && hit.height >= 23.9)
   for (const key of ['ArrowDown', 'Shift+F10']) {
@@ -143,6 +144,7 @@ try {
   await q.fill('https://music.163.com/#/playlist?id=123')
   await q.press('Enter')
   await see('晚风')
+  await w.locator('.profile-tabs [data-icon=playlistListeners]').first().waitFor()
   await tab('收藏者')
   await see('收听者小云')
   await w.getByRole('button', { name: '相似歌单', exact: true }).click()
@@ -197,7 +199,8 @@ try {
   assert(await w.evaluate(() => window.light.send({ type: 'playMv', id: 'unlisted-video' })))
   assert.equal((await read()).session, session)
   const quality = w.getByRole('group', { name: 'MV quality' })
-  assert.equal(await quality.getByRole('button').count(), 5)
+  assert.deepEqual(await quality.getByRole('button').allTextContents(),
+    ['240p', '360p', '480p', '720p', '1080p', '2K', '4K'])
   assert.equal(await quality.locator('[aria-pressed=true]').count(), 1)
   await w.evaluate(() => {
     window.collapsedVideo = document.querySelector('video')

@@ -1,5 +1,8 @@
 import { SegmentNav } from '../../ui/SegmentNav'
+import { Icon } from '../../ui/Controls'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import type { ReportBookmark } from './AnnualReport'
+import type { HistoryDrill } from '../../../../core/historyView'
 import { ChartNoAxesCombined } from 'lucide-react'
 import type { ListeningReport } from '../../../../core/listening'
 import { amount, timeLabel } from './annualArt'
@@ -9,11 +12,20 @@ import './insights.css'
 type Props = { report: ListeningReport; en: boolean }
 type Metric = 'time' | 'average' | 'count'
 const percent = (n: number, total: number) => Math.round((n * 100) / total) + '%'
-export function ListeningInsights({ report: r, en }: Props) {
-  const [chosen, select] = useState<number>()
+export function ListeningInsights({
+  report: r,
+  en,
+  visitHistory,
+  bookmark
+}: Props & { visitHistory?: (input: HistoryDrill) => void; bookmark: ReportBookmark }) {
+  const [chosen, pick] = useState<number | undefined>(bookmark.segment)
+  const select = (i?: number) => {
+    bookmark.segment = i
+    pick(i)
+  }
   const t = (zh: string, eng: string) => (en ? eng : zh)
   const { segments, by, firstTracks, repeatedTracks, returningTracks } = r.breakdown
-  const [view, setView] = useState<Metric>('time')
+  const [view, setView] = useState<Metric>(bookmark.metric || 'time')
   const selected = useRef<HTMLButtonElement>(null)
   const day = by === 'hour'
   const metric = day && view === 'average' ? 'time' : view
@@ -67,6 +79,7 @@ export function ListeningInsights({ report: r, en }: Props) {
             options={metrics.filter(([key]) => !day || key !== 'average')}
             value={metric}
             onChange={(key) => {
+              bookmark.metric = key
               setView(key)
               select(undefined)
             }}
@@ -108,6 +121,24 @@ export function ListeningInsights({ report: r, en }: Props) {
             {t('首次记录 ', 'First recorded ')}
             {part.fresh}
           </span>
+          {visitHistory && (
+            <button
+              data-visit="segment"
+              className="annual-history"
+              onClick={() =>
+                visitHistory({
+                  range: r.query,
+                  total: part.ms,
+                  ...(day
+                    ? { period: String(part.label) }
+                    : { segment: { by, label: part.label, span: r.range } })
+                })
+              }
+            >
+              <Icon name="rangeHistory" size={14} />
+              {t('查看分段明细', 'View segment')}
+            </button>
+          )}
         </div>
       </div>
       <div className="insight-summary">

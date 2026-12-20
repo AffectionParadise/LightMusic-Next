@@ -1,6 +1,5 @@
 import { configureMemory } from './ui/browseMemory'
 import { recordingLive, isXmLive } from '../../shared/ximalaya'
-import { Maximize as EnterScreen, Minimize as ExitScreen } from 'lucide-react'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
 import {Countdown} from './features/player/SleepTimer'
 import { VolumeValue } from './ui/ExactValue'
@@ -23,16 +22,16 @@ import {
   FolderInput,
   Headphones,
   Info,
-  LayoutGrid,
   LoaderCircle
 } from 'lucide-react'
 import { fontFamily, lyricFamily } from '../../shared/fonts'
 import { useInsertionEffect, useEffect, useMemo, useState, useRef, type ReactNode, type CSSProperties } from 'react'
-import { Icon } from './ui/Controls'
+import { Icon, PlaybackToggleIcon } from './ui/Controls'
+import { privateMode } from '../../shared/playHistory'
 import { useMotion } from './lib/useMotion'
 import { useInputModality, useScrollMotion } from './lib/Interactions'
 import { speedControl } from './features/settings/ToneControls'
-import { Choice, MenuButton, Hints, Layer, Submenu } from './ui/Popups'
+import { Choice, MenuButton, Hints, Layer, Submenu, useToastAnchor } from './ui/Popups'
 import { Queue } from './features/player/Queue'
 import { MiniPlayer } from './features/mini/MiniPlayer'
 import { PlaybackBar } from './features/player/PlaybackBar'
@@ -44,6 +43,7 @@ import { QuickQuality } from './features/tracks/QuickQuality'
 import { Cover, usePlaybackPage } from './ui/Cover'
 import {
   active,
+  entityKey,
   empty,
   trackByline,
   type Prefs,
@@ -51,8 +51,8 @@ import {
   type State,
   type Clock
 } from '../../shared/model'
-import { chord, bindings } from '../../shared/keys'
-import { commandForKey, commandKey, displayChord, legacyBinding } from '../../shared/commandKeys'
+import { chord, bindings, editingShortcut, blockedShortcut, shortcutOverlayOpen } from '../../shared/keys'
+import { commandForKey, commandKey, displayChord, legacyBinding, defaultPaletteKey } from '../../shared/commandKeys'
 import catalog from '../../shared/catalog.json'
 import { api, attachAudio, media, role } from './audio/audio'
 import type { Theme } from '../../core/theme'
@@ -60,10 +60,11 @@ import { Spectrum } from './features/spectrum/Spectrum'
 import { DesktopLyrics } from './features/lyrics/DesktopLyrics'
 import { Lyrics } from './features/lyrics/lyrics'
 
-import { Video } from './features/video/Video'
+import { Video, type VideoControls } from './features/video/Video'
 import { useCover, useAutoLight } from './features/settings/Appearance'
 import { resolvePalette } from '../../core/palette'
 import { Ambient } from './ui/Ambient'
+import { FavoriteToast } from './features/library/Favorites'
 import { Library, type LibraryRequest, type ListControls } from './features/library/Library'
 import { useQuickStart, guidedStart } from './features/library/useQuickStart'
 import { PlayerHint } from './features/library/QuickStart'
@@ -125,7 +126,7 @@ const toastIcons = {
   source: ArrowLeftRight
 }
 type Toast =
-  | { message: string; kind: keyof typeof toastIcons; sourceId?: string }
+  | { message: string; kind: keyof typeof toastIcons; sourceId?: string; update?: boolean }
   | { message: string; kind: 'mode'; icon: (typeof modes)[number] }
 function commandToast(type: Command['type'], message: string): Toast {
   switch (type) {
@@ -155,6 +156,15 @@ function ToastIcon({ toast }: { toast: Toast }) {
   const Symbol = toastIcons[toast.kind]
   return <Symbol size={18} />
 }
+// Crossing a stationary pointer during a cover switch isn't a hover request.
+function trackReturnMotion(event: React.TransitionEvent<HTMLButtonElement>) {
+  // React only copies propertyName on transitionend, not run or cancel.
+  const { propertyName, type } = event.nativeEvent
+  if (propertyName === 'left') {
+    event.currentTarget.toggleAttribute('data-moving', type === 'transitionrun')
+  }
+}
+
 const silent: Clock = { bins: [], time: 0, duration: 0, peak: 0, session: -1 }
 export function App() {
   const [closeTray, promptClose] = useState<boolean>()
@@ -166,6 +176,7 @@ export function App() {
     [toast, note] = useState<Toast>(),
     [preview, previewTheme] = useState<string | Theme>(''),
     [narrow, stack] = useState(innerWidth < 844)
+  const toastRef = useToastAnchor(toast)
   const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
   const [ready, setReady] = useState(false)
   const [mainVisible, setMainVisible] = useState(true)
@@ -216,12 +227,16 @@ export function App() {
     <PlayerHint key={s.session} s={s} en={en} guide={guide} lyrics={readLyrics} inline={narrow} />
   )
   const picking = full && browse && !t?.video
+  const needsReadingView = useMemo(
+    () => s.lines[0]?.time < 0 || s.lines.some((line) => line.before?.length || line.after?.length),
+    [s.lines]
+  )
   const animated =
     !s.lyricGraphic &&
     full &&
     !picking &&
     p.style !== 'normal' &&
-    (s.lines.some((l) => l.time >= 0) || p.style.includes('52hz')) &&
+    (s.lines.length ? !needsReadingView : p.style.includes('52hz')) &&
     !t?.video
   const musicPage = full && !animated && !t?.video && !picking
   const immersiveLayout = musicPage && p.immersiveCover
@@ -271,6 +286,15 @@ export function App() {
     if (t?.video && s.playing) expand(true)
   }, [s.session, t?.video])
   const send: Send = (c) => {
+    // Send the intended state, even if two clicks arrive before the next render.
+    if(c.type==='like'&&c.value===undefined){
+      const saved=new Set(s.lists.find(l=>l.id==='liked')?.ids)
+      c={...c,value:!c.ids.every(id=>saved.has(id))}
+    }
+    if(c.type==='favorite'&&c.value===undefined){
+      const key=c.key
+      c={...c,value:!s.favorites.some(e=>entityKey(e)===key)}
+    }
     if (c.type === 'closeVideo') expand(false)
     const target =
       c.type === 'play'
@@ -365,11 +389,26 @@ export function App() {
     if (s.error) note({ message: s.error, kind: 'playback', sourceId: s.playbackErrorId })
     else note((current) => (current?.kind === 'playback' ? undefined : current))
   }, [s.error, s.session])
+  // One notice per updater event, even if two checks return identical text.
+  // About and the confirmation dialog already present their own feedback.
+  useEffect(() => {
+    const feedback = s.updateFeedback
+    if (role !== 'main' || !feedback?.manual) return
+    if (feedback.kind === 'prompt' || document.querySelector('.about-music:not([inert] *)')) {
+      note((current) => (current && 'update' in current && current.update ? undefined : current))
+      return
+    }
+    note({ message: s.updateMessage, kind: feedback.kind, update: true })
+  }, [s.updateFeedback?.id])
+  useEffect(()=>{
+    if(s.favoriteNotice)note(current=>current&&'update' in current&&current.update?current:undefined)
+  },[s.favoriteNotice?.id])
   useEffect(() => {
     if (!toast) return
+    if (toast.kind === 'loading' && toast.update) return
     const handle = setTimeout(
       () => note((current) => (current === toast ? undefined : current)),
-      'sourceId' in toast && toast.sourceId ? 8000 : 3500
+      ('sourceId' in toast && toast.sourceId) || (toast.kind === 'error' && toast.update) ? 8000 : 3500
     )
     return () => clearTimeout(handle)
   }, [toast])
@@ -380,11 +419,15 @@ export function App() {
     seedPalette(input)
     open('commands')
   }
+  const videoControls = useRef<VideoControls>(null)
+  const qualityTrigger = useRef<HTMLButtonElement>(null)
   const position = useRef(time)
   useEffect(() => { position.current = time }, [time])
   const commandContext: PaletteContext = {
     position: () => position.current,
     s, en, send, set, open, time, total, liked: guide.liked,
+    openQuality: () => requestAnimationFrame(() => qualityTrigger.current?.click()),
+    videoControls: () => full ? videoControls.current : null,
     selection: () => full ? undefined : listControls.current,
     visit(page, query, kind, source) {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
@@ -399,8 +442,7 @@ export function App() {
     }
   }
   function runShortcut(id: string) {
-    if (!p.shortcutsOn || panel || closeTray !== undefined ||
-      document.querySelector('dialog[open], .popup-menu, .backdrop:not([inert]), .comment-panel, select:open')) return
+    if (!p.shortcutsOn || panel || closeTray !== undefined || shortcutOverlayOpen()) return
     if (id === 'palette') return launchPalette()
     const row = playerCommands(commandContext, { id: undefined, text: '' }, launchPalette).find(a => a.id === id)
     if (!row) return
@@ -417,12 +459,17 @@ export function App() {
   }, [])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing || closeTray !== undefined || panel === 'commands') return
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || closeTray !== undefined || panel === 'commands') return
+      if (e.key === 'Escape' && document.querySelector('dialog:modal')) return
+      if (e.key !== 'Escape' && (panel || blockedShortcut(e))) return
       const value = chord(e)
-      const editing = (e.target as HTMLElement).closest('input:not([type=range]),select,textarea,[contenteditable=true]')
+      const editing = editingShortcut(e)
       const id = role === 'main' && p.shortcutsOn && !panel && commandForKey(p, value, mac)
-      if (id && !legacyBinding(id) && (!editing || (id === 'palette' && (e.ctrlKey || e.metaKey || e.altKey)))) {
-        if (document.querySelector('dialog[open], .popup-menu, .backdrop:not([inert]), .comment-panel, select:open')) return
+      // The search bar intentionally exposes the default palette shortcut. Custom
+      // bindings never override native text editing, focus navigation or IME.
+      const fromSearch = id === 'palette' && value === defaultPaletteKey(mac) &&
+        e.target instanceof HTMLInputElement && e.target.closest('.lookup-field')
+      if (id && !legacyBinding(id) && (!editing || fromSearch)) {
         e.preventDefault()
         if (!e.repeat) runShortcut(id)
         return
@@ -445,6 +492,9 @@ export function App() {
           ((guide.active && guide.onPage) || document.querySelector('.qs-inline')) &&
           !document.querySelector('.popup-menu, dialog[open]')
         ) guide.close()
+        // A page may still need Escape for a selection or a transient toolbar.
+        // Listener order varies as the playback clock and page state update.
+        else return
       } else {
         if (
           role === 'main' && (s.windowing?.platform === 'darwin' ? e.metaKey : e.ctrlKey) &&
@@ -457,6 +507,10 @@ export function App() {
         }
         if (!p.shortcutsOn) return
         const action = value && bindings.find((k) => p[k] === value)
+        if (action && e.repeat && !['keyUp', 'keyDown', 'keyForward', 'keyRewind'].includes(action)) {
+          e.preventDefault()
+          return
+        }
         if (action === 'keyFull') {
           if (role === 'main' && !document.fullscreenElement && !document.querySelector('.video')) {
             e.preventDefault()
@@ -483,7 +537,7 @@ export function App() {
         else if (action === 'keyHome') send({ type: 'main' })
         else if (
           action === 'keyToggle' ||
-          (e.key === ' ' && !(e.target as HTMLElement).matches('button'))
+          (e.key === ' ' && !(e.target as HTMLElement).closest('button, [role="button"], [role="checkbox"], a[href]'))
         ) {
           if (!e.repeat) send({ type: 'toggle' })
         } else return
@@ -524,14 +578,13 @@ export function App() {
   } as CSSProperties
   const shared = { s, en, send, set, open }
   const watching = full && !!t?.video
-  const solid = role === 'main' && !watching
   const toggle = (
     <Btn
       title={s.playing ? cn('暂停', 'Pause') : cn('播放', 'Play')}
       cls="play"
       click={() => send({ type: 'toggle' })}
     >
-      <Icon name={s.playing ? (solid ? 'pauseSolid' : 'pause') : solid ? 'playSolid' : 'play'} />
+      <PlaybackToggleIcon playing={s.playing} />
     </Btn>
   )
   const seekButton = (forward: boolean) => (
@@ -558,13 +611,13 @@ export function App() {
   const skip = (
     <>
       <Btn title={cn('上一首', 'Previous')} click={() => send({ type: 'previous' })}>
-        <Icon name="previous" />
+        <Icon name="previousSolid" />
       </Btn>
       {seekButtons && seekButton(false)}
       {toggle}
       {seekButtons && seekButton(true)}
       <Btn title={cn('下一首', 'Next')} click={() => send({ type: 'next' })}>
-        <Icon name="next" />
+        <Icon name="nextSolid" />
       </Btn>
     </>
   )
@@ -595,7 +648,7 @@ export function App() {
         })
       }}
     >
-      <Btn title={p.mute ? cn('取消静音', 'Unmute') : cn('静音', 'Mute')} click={() => set({ mute: !p.mute })}>
+      <Btn pressed={p.mute} title={p.mute ? cn('取消静音', 'Unmute') : cn('静音', 'Mute')} click={() => set({ mute: !p.mute })}>
         <Icon name={p.mute || !p[volumeKey] ? 'mute' : 'volume'} />
       </Btn>
       <input
@@ -776,7 +829,7 @@ export function App() {
   const cover = (
     <Cover
       action={sidebar && role === 'main' ? imageAction(t?.cover, t?.title || '', en) : undefined}
-      src={largeCover(t?.cover)}
+      src={full ? largeCover(t?.cover) : t?.cover}
       paused={!!(!immersive && p.coverBounce && t && !s.playing)}
       tilt={p.coverTilt && full}
       reduce={immersive || motion.feedback || p.powerSave}
@@ -987,7 +1040,14 @@ export function App() {
           </button>
         )}
         {full ? (
-          <button className="collapse" onClick={() => expand(false)} aria-label={onGuideTrack ? cn('返回曲库', 'Back') : 'Back'}>
+          <button
+            className="collapse"
+            onClick={() => expand(false)}
+            aria-label={onGuideTrack ? cn('返回曲库', 'Back') : 'Back'}
+            onTransitionRun={trackReturnMotion}
+            onTransitionCancel={trackReturnMotion}
+            onTransitionEnd={trackReturnMotion}
+          >
             <Icon name="hideDetails" />
           </button>
         ) : (
@@ -1058,7 +1118,7 @@ export function App() {
               <Choice icon="updateApp" click={() => send({ type: 'updates' })}>
                 {cn('检查更新', 'Check for updates')}
               </Choice>
-              <Choice icon="help" click={() => open('guide')}>
+              <Choice icon="settingsGuide" click={() => open('guide')}>
                 {cn('首次使用指南', 'Quick start')}
               </Choice>
             </>
@@ -1073,7 +1133,7 @@ export function App() {
         {(!p.hideFullscreenButton || s.windowing?.fullscreen) && (
           <Btn title={s.windowing?.fullscreen ? cn('退出全屏', 'Exit fullscreen') : cn('全屏', 'Fullscreen')}
             click={() => send({ type: 'fullscreen' })}>
-            {s.windowing?.fullscreen ? <ExitScreen /> : <EnterScreen />}
+            {s.windowing?.fullscreen ? <Icon name="toggleFullscreen" /> : <Icon name="fullscreen" />}
           </Btn>
         )}
         {!controlsLeft && controls}
@@ -1134,6 +1194,7 @@ export function App() {
           )}
           {t?.video ? (
             <Video
+              controls={videoControls}
               {...shared}
               credits={credits}
               time={time}
@@ -1177,6 +1238,7 @@ export function App() {
                 {cover}
               </button>
               {info()}
+              {privateMode(s)&&<button className="history-private-badge" aria-pressed="true" aria-label={cn('退出隐私播放','Exit private playback')} data-tip={cn('隐私播放中，点击退出','Private playback · click to exit')} onClick={()=>{if(s.prefs.historyPrivate)set({historyPrivate:false});if(s.privateSession)send({type:'history',action:'privacy',enabled:false})}}><Icon name="privateOn"/></button>}
             </div>
             {!sidebar && !picking && trackActions}
           </div>
@@ -1189,7 +1251,7 @@ export function App() {
             {progress}
           </div>
           <div className="right">
-            <QuickQuality s={s} en={en} />
+            <QuickQuality s={s} en={en} trigger={qualityTrigger} />
             {!animated && speeds}
             {volume}
             <div className="bar-tools" data-group="lyrics">
@@ -1207,7 +1269,7 @@ export function App() {
                   setBrowse(!picking)
                 }}
               >
-                {picking ? <Icon name="mainWindow" size={18} /> : <LayoutGrid size={18} />}
+                {picking ? <Icon name="backToPlayer" size={18} /> : <Icon name="browseCovers" size={18} />}
               </button>
             )}
             {queue}
@@ -1235,9 +1297,9 @@ export function App() {
             scoreInstrument={scoreInstrument}
             pageSize={s.prefs.commentPageSize}
             track={toolTrack}
-            onAuthor={(a) => {
+            onAuthor={(a, coverOrigin) => {
               if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-              requestCredit({ kind: 'userId', term: a.id, name: a.name, source: a.source, author: a })
+              requestCredit({ kind: 'userId', term: a.id, name: a.name, source: a.source, author: a, coverOrigin })
               setBrowse(false)
               expand(false)
               open('')
@@ -1284,30 +1346,57 @@ export function App() {
       {closeTray !== undefined && (
         <ClosePrompt en={en} tray={closeTray} send={send} cancel={() => promptClose(undefined)} />
       )}
-      <Layer fullscreen>
-        {toast && (
-          <div className="toast" data-kind={toast.kind} role="status" aria-atomic="true">
-            <span className="toast-icon" aria-hidden="true">
-              <ToastIcon toast={toast} />
-            </span>
-            <span>{toast.message}</span>
-            {'sourceId' in toast && toast.sourceId && (
-              <button
-                type="button"
-                className="toast-source"
-                onClick={() => {
-                  if (toast.sourceId) send({ type: 'sourcePage', id: toast.sourceId })
-                  note(undefined)
-                }}
-              ><ActionExternalLink size={15} aria-hidden="true" className="action-symbol" />
-                {toast.kind === 'playback'
-                  ? cn('到原站收听', 'Listen on site')
-                  : cn('打开官网', 'Open website')}
-              </button>
-            )}
-          </div>
-        )}
-      </Layer>
+      {role === 'main' && !toast && (
+        <Layer fullscreen>
+          <FavoriteToast
+            s={s}
+            en={en}
+            send={send}
+            visit={(favoriteKey) => {
+              open('')
+              setBrowse(false)
+              expand(false)
+              requestPage({ page: 'liked', favoriteKey })
+            }}
+          />
+        </Layer>
+      )}
+      {/* Layer needs a single conditional child for expiry. A new favorite
+          notice takes over the slot immediately, without two stacked toasts. */}
+      {(toast || !s.favoriteNotice) && (
+        <Layer fullscreen>
+          {toast && (
+            <div
+              ref={toastRef}
+              className="toast"
+              data-kind={toast.kind}
+              data-update={'update' in toast ? toast.update : undefined}
+              role="status"
+              aria-atomic="true"
+            >
+              <span className="toast-icon" aria-hidden="true">
+                <ToastIcon toast={toast} />
+              </span>
+              <span>{toast.message}</span>
+              {'sourceId' in toast && toast.sourceId && (
+                <button
+                  type="button"
+                  className="toast-source"
+                  onClick={() => {
+                    if (toast.sourceId) send({ type: 'sourcePage', id: toast.sourceId })
+                    note(undefined)
+                  }}
+                >
+                  <ActionExternalLink size={15} aria-hidden="true" className="action-symbol" />
+                  {toast.kind === 'playback'
+                    ? cn('到原站收听', 'Listen on site')
+                    : cn('打开官网', 'Open website')}
+                </button>
+              )}
+            </div>
+          )}
+        </Layer>
+      )}
       <DeveloperOverlay {...shared} />
       <span
         hidden

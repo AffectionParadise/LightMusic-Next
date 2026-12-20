@@ -43,8 +43,8 @@ function Stage({ s, clock }: { s: State; clock: Clock }) {
     p.wallpaperStyle === 'follow' &&
     !s.lyricGraphic &&
     p.style !== 'normal' &&
-    (s.lines[0]?.time >= 0 || p.style.includes('52hz'))
-  const i = showLyrics ? currentLine(s.lines, time + p.offset) : -1
+    (s.lines[0]?.time >= 0 || (!s.lines.length && p.style.includes('52hz')))
+  const i = showLyrics ? (s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, time + p.offset)) : -1
   const line = s.lines[i]
   const caption = line?.text?.trim()
   const subtitle =

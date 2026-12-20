@@ -1,3 +1,4 @@
+import { wallTime } from '../../../../core/sleepClock'
 import { active, timestamp } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import type { IconName } from '../../ui/Controls'
@@ -23,6 +24,8 @@ export type PaletteContext = Shared & {
   total: number
   liked: boolean
   playPage: (lyrics: boolean) => void
+  videoControls?: () => import('../video/Video').VideoControls | null
+  openQuality?: () => void
   selection?: () => import('../library/Library').ListControls | undefined
   visit: (page: string, query?: string, kind?: string, source?: string) => void
 }
@@ -104,7 +107,7 @@ export function playerCommands(
   )
   add(
     'find',
-    'findTrack',
+    'queueSearch',
     '在队列中选歌',
     'Find in queue',
     '队列 dl queue 切歌 qg',
@@ -237,19 +240,49 @@ export function playerCommands(
     () => seek((ctx.position?.() ?? time) - step),
     p.keyRewind
   )
-  numberCommand('pitch', 'speedPitch', '变调', 'Pitch', '音调 半音', '2', (v) => set({ pitch: v }))
+  numberCommand('pitch', 'trackPitch', '变调', 'Pitch', '音调 半音', '2', (v) => set({ pitch: v }))
   numberCommand('offset', 'lyricTiming', '歌词偏移', 'Lyric offset', '延迟 校准', '0.5', (v) =>
     set({ offset: v })
   )
   const sleep = (value: number) =>
     send({ type: 'playbackTools', session: s.session, action: 'sleep', value })
+  if (parsed.id === 'sleep') {
+    const schedule = /^--(tracks|at|at-end|finish)\s+(\S+)$/i.exec(query)
+    if (schedule) {
+      const mode = schedule[1].toLowerCase(),
+        raw = schedule[2]
+      const at = mode.startsWith('at')
+      const value = at
+        ? wallTime(raw)
+        : /^\d+$/.test(raw) && +raw <= (mode === 'tracks' ? 99 : 1440)
+          ? +raw
+          : undefined
+      const title = raw + (mode === 'tracks' ? tr(' 首', ' tracks') : at ? '' : tr(' 分钟', ' minutes'))
+      add(
+        'sleep',
+        'sleep',
+        '定时停止 · ' + title,
+        'Sleep timer · ' + title,
+        '',
+        () => {
+          if (value)
+            send({ type: 'playbackTools', session: s.session, action: 'sleep', value, label: mode })
+        },
+        {
+          disabled: noTools || (!value ? tr('检查数量或时间', 'Check count or time') : undefined),
+          detail: mode === 'finish' || mode === 'at-end' ? tr('播完本曲', 'Finish track') : undefined
+        }
+      )
+      return list.filter((item) => item.id === 'sleep')
+    }
+  }
   numberCommand('sleep', 'sleep', '定时停止', 'Sleep timer', '定时关闭 ds', '30', sleep, noTools)
   if (parsed.id) {
     const found = list.filter((item) => item.id === parsed.id)
     return found.length ? found : extendedCommands(ctx, parsed, edit)
   }
   const unavailable = tr('当前不可用', 'Unavailable')
-  add('cancelTimer', 'sleep', '取消定时', 'Cancel sleep timer', '关闭定时', () => sleep(0), {
+  add('cancelTimer', 'cancelTimer', '取消定时', 'Cancel sleep timer', '关闭定时', () => sleep(0), {
     disabled: s.tools?.timer || s.tools?.remainingTracks ? undefined : unavailable
   })
   add('stop', 'stopPlayback', '停止播放', 'Stop playback', 'tz', () => send({ type: 'stop' }), {
@@ -320,7 +353,7 @@ export function playerCommands(
   add('theme', 'palette', '主题与配色', 'Themes', '外观 ztps color', () => open('theme'))
   add('settings', 'settings', '设置', 'Settings', '偏好设置 sz preferences', () => open('settings'))
   add('local', 'local', '本地音乐', 'Local music', '曲库 library bd', () => visit('local'))
-  add('liked', 'favorite', '我的收藏', 'Favorites', '喜欢的歌 wdsc', () => visit('liked'))
+  add('liked', 'likedLibrary', '我的收藏', 'Favorites', '喜欢的歌 wdsc', () => visit('liked'))
   add('history', 'history', '播放历史', 'History', '最近播放 ls', () => visit('history'))
   add('downloads', 'downloads', '下载管理', 'Downloads', 'xz', () => visit('downloads'))
   add('discover', 'hall', '推荐', 'Discover', '推荐歌曲 tj', () => visit('discover'), {

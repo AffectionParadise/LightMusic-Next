@@ -286,16 +286,24 @@ try {
   assert.equal(await panel.getByText(/32:10.*MP3/).count(), 5)
   await panel.getByLabel('搜索订阅').fill('录音')
   assert.equal(await panel.locator('.podcast-feed').count(), 1)
+  await w.emulateMedia({ reducedMotion: 'no-preference' })
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: false } }))
   await button('一间录音室').click()
   await panel.getByRole('heading', { name: '一间录音室' }).waitFor()
+  await w.waitForFunction(() =>
+    document.getAnimations().some((a) => a.id === 'entity-cover' && a.effect.target.matches('.hub-cover'))
+  )
+  await w.evaluate(() => window.light.send({ type: 'settings', patch: { reduce: true } }))
+  await w.waitForFunction(() => !document.querySelector('[data-cover-flight]'))
+  assert.equal(await panel.locator('.hub-browser .hub-cover').evaluate((el) => el.style.opacity), '')
+  console.log('PASS podcast artwork across panes and mid-flight reduced motion')
   await clickGlyph(w, panel.getByRole('button', { name: '清空搜索', exact: true }))
   assert.equal(await panel.getByLabel('搜索订阅').inputValue(), '')
   const episodeId = (await state()).podcasts.episodes[0].localId
   const metadata = panel.locator('.hub-entry p').first()
   assert.match(await metadata.textContent(), /00:18 · WAV/)
-  const episode = panel.locator('.hub-entry').first()
   const title = (await state()).podcasts.episodes[0].title
-  await episode.getByRole('button', { name: '下载到本地音乐 · ' + title, exact: true }).click()
+  await button('下载到本地音乐 · ' + title).click()
   const retryDownload = button('重试 · ' + title)
   for (let failure = 0; failure < 2; failure++) {
     await retryDownload.waitFor()

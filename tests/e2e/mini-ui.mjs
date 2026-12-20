@@ -80,6 +80,7 @@ async function checkMiniPlayback(w, mini, send, read) {
   await set({ miniLyric: true, backgroundThrottling: true, powerSave: false, followSystemMotion: false })
   await send({ type: 'seek', session, time: 4.1 })
   await send({ type: 'toggle' })
+  await mini.locator('.mini-transport .play [data-icon="pauseSolid"]').waitFor()
   await mini.waitForFunction(
     () => Number(document.querySelector('.mini-strip .seek-rail input')?.value) > 4.3
   )
@@ -231,6 +232,9 @@ export async function testMini({ app, w, send, read, snap, click }) {
     assert.ok(await mini.locator('.mini-strip').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   }
   await mini.locator('.mini-strip').waitFor()
+  await mini.locator('.mini-transport .play [data-icon="playSolid"]').waitFor()
+  await mini.locator('.mini-transport [data-icon="previousSolid"]').waitFor()
+  await mini.locator('.mini-transport [data-icon="nextSolid"]').waitFor()
   await shot('strip')
   await checkPlayerSwitch(app, w, mini, send, read)
   await checkMiniPlayback(w, mini, send, read)
@@ -331,9 +335,25 @@ export async function testMini({ app, w, send, read, snap, click }) {
   })
   assert.ok(settled, 'interrupted motion must preserve width and reopen the menu')
   assert.equal(await mini.evaluate(() => innerHeight), sizes.at(-1))
+  await mini.evaluate(() => {
+    window.panelOpacities = []
+    const sample = () => {
+      if (!window.panelOpacities) return
+      const page = document.querySelector('.mini-page')
+      window.panelOpacities.push(page ? Number(getComputedStyle(page).opacity) : 0)
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
   await select('歌词')
   await mini.getByRole('button', { name: '歌词样式' }).waitFor()
   await shot('lyrics')
+  const opacities = await mini.evaluate(() => {
+    const readings = window.panelOpacities
+    window.panelOpacities = null
+    return readings
+  })
+  assert.ok(opacities.length && Math.min(...opacities) >= 0.74 && opacities.at(-1) === 1)
   assert.ok(await mini.locator('.mini-page').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
   await select('播放')
   await shot('speed')

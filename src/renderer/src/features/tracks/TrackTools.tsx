@@ -2,7 +2,7 @@ import { BusyIcon } from '../../ui/BusyIcon'
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import { useState, useRef, useEffect } from 'react'
-import { Play, X, RefreshCw } from 'lucide-react'
+import { Icon } from '../../ui/Controls'
 import { api } from '../../audio/audio'
 import { Btn, type Send } from '../../App'
 import type { Track } from '../../../../shared/model'
@@ -116,7 +116,7 @@ function Browser({ track, en, tool, close, send }: Props) {
           <h2>{cn('查找 MV', 'Find music videos')}</h2>
           <div className="grow" />
           <Btn title={cn('关闭', 'Close')} click={close}>
-            <X />
+            <Icon name="close" />
           </Btn>
         </div>
         <div className="row tool-filter">
@@ -144,7 +144,7 @@ function Browser({ track, en, tool, close, send }: Props) {
             <div role="alert">
               <p>{cn('暂时无法取得数据，请稍后重试。', 'Unable to load results.')}</p>
               <button className="pill" onClick={() => retry(revision + 1)}>
-                <RefreshCw size={16} aria-hidden />
+                <Icon name="refresh" size={16} />
                 {cn('重试', 'Retry')}
               </button>
             </div>
@@ -170,7 +170,11 @@ function Browser({ track, en, tool, close, send }: Props) {
                   <strong>{t.title}</strong>
                   <small>{[t.artist, t.source].filter(Boolean).join(' · ')}</small>
                 </span>
-                {firstParty.includes(t.source || '') ? <Play /> : cn('原站', 'Website')}
+                {firstParty.includes(t.source || '') ? (
+                  <Icon name="playSolid" size={18} />
+                ) : (
+                  cn('原站', 'Website')
+                )}
               </button>
             ))
           ) : (

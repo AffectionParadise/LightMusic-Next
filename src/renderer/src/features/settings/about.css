@@ -48,7 +48,18 @@
   font-size: 13px;
 }
 .about-music [role='status'] {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 60%, var(--fg));
+  overflow-wrap: anywhere;
+}
+.about-music [data-kind='error'] {
+  color: color-mix(in srgb, #f47858 55%, var(--fg));
+}
+.about-heading .pill[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+main:has(.about-music:not([inert] *)) .toast[data-update] {
+  display: none;
 }
 .about-links {
   display: grid;
@@ -63,9 +74,8 @@
   background: var(--hover);
   padding: 14px;
   border-radius: 12px;
-  transition: background-color 0.18s ease;
 }
-.about-links button:hover,
+:where(html:not([data-list-keys])) .about-links button:enabled:hover,
 .about-links button:focus-visible {
   background: color-mix(in srgb, var(--accent) 17%, var(--hover));
 }

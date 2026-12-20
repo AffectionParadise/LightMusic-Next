@@ -184,13 +184,6 @@ dialog.year-story {
   overflow: auto;
   scrollbar-width: thin;
 }
-.story-viewport[inert] {
-  animation: story-exit 0.44s cubic-bezier(0.45, 0, 0.48, 1) both;
-  overflow: clip;
-}
-.year-story[data-back='true'] .story-viewport {
-  --exit-x: 3vw;
-}
 .story-viewport:focus {
   outline: none;
 }
@@ -596,23 +589,28 @@ dialog.year-story {
 .year-story[data-paused='true'] .story-steps button[aria-current] i {
   animation-play-state: paused !important;
 }
-.year-story[data-still='false'] .story-copy > * {
-  animation: story-text 0.78s var(--ease) 0.21s both;
+/* Reserve the staged entrance for opening the story. Later turns have a
+   single, already readable chapter, with direction carried by its artwork. */
+.year-story[data-still='false']:not([data-back]) .story-copy > * {
+  animation: story-text 0.48s var(--ease) both;
 }
 .year-story[data-still='false'] .story-copy > :nth-child(2) {
-  animation-delay: 0.28s;
+  animation-delay: 0.06s;
 }
 .year-story[data-still='false'] .story-copy > :nth-child(3) {
-  animation-delay: 0.36s;
+  animation-delay: 0.12s;
 }
 .year-story[data-still='false'] .story-copy > :nth-child(n + 4) {
-  animation-delay: 0.44s;
+  animation-delay: 0.18s;
 }
-.year-story[data-still='false'] .story-graphic {
-  animation: story-expand 1.05s var(--ease) 0.21s both;
+.year-story[data-still='false']:not([data-back]) .story-graphic {
+  animation: story-expand 0.8s var(--ease) both;
 }
-.year-story[data-still='false'] .story-ranks > div {
-  animation: story-text 0.65s var(--ease) calc(var(--i, 0) * 85ms) both;
+.year-story[data-still='false'][data-back] .story-graphic {
+  animation: story-turn 280ms ease-out;
+}
+.year-story[data-back='true'] .story-graphic {
+  --turn-x: -10px;
 }
 .year-story[data-still='false'] .story-print canvas {
   animation: story-print 0.47s var(--ease);
@@ -623,8 +621,8 @@ dialog.year-story {
 .year-story[data-still='false'] .story-grid svg {
   animation: story-sweep 1.2s var(--ease);
 }
-.year-story[data-still='false'] .orbit-days {
-  animation: story-expand 1.3s var(--ease) 0.26s both;
+.year-story[data-still='false']:not([data-back]) .orbit-days {
+  animation: story-expand 1s var(--ease) both;
 }
 .year-story[data-still='true'] *,
 .year-story[data-still='true'] *::before,
@@ -676,27 +674,14 @@ dialog.year-story {
 .year-story[data-paused='true'] .story-current path {
   animation-play-state: paused;
 }
-.year-story[data-still='false'] .story-viewport:not([inert]) {
-  animation: story-enter 0.84s var(--ease) 0.12s both;
-}
-.year-story[data-back='true'] .story-viewport:not([inert]) {
-  animation-name: story-return;
-}
 @keyframes story-flow {
   to {
     stroke-dashoffset: -1070;
   }
 }
-@keyframes story-enter {
+@keyframes story-turn {
   from {
-    transform: translateX(3.5vw);
-    opacity: 0.15;
-  }
-}
-@keyframes story-return {
-  from {
-    transform: translateX(-3.5vw);
-    opacity: 0.15;
+    transform: translateX(var(--turn-x, 10px));
   }
 }
 .story-halo {
@@ -753,7 +738,7 @@ dialog.year-story {
   transform: translateY(-50%) rotate(505deg) scale(1.28);
   opacity: 0.56;
 }
-.year-story[data-still='false'] .story-figure {
+.year-story[data-still='false']:not([data-back]) .story-figure {
   animation-name: story-number;
 }
 @keyframes story-number {
@@ -765,12 +750,6 @@ dialog.year-story {
   to {
     clip-path: inset(-12%);
     opacity: 1;
-  }
-}
-@keyframes story-exit {
-  to {
-    opacity: 0;
-    transform: translateX(var(--exit-x, -3vw)) scale(0.935);
   }
 }
 @keyframes story-progress {
@@ -813,9 +792,8 @@ dialog.year-story {
 }
 @keyframes story-text {
   from {
-    opacity: 0;
-    transform: translateY(24px);
-    filter: blur(5px);
+    opacity: 0.58;
+    transform: translateY(8px);
   }
 }
 @keyframes story-print {

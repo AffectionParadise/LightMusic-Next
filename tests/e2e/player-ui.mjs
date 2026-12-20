@@ -93,6 +93,7 @@ export async function testGuide({ app, w, click, snap, read, send, dir }) {
   assert.ok(await target.evaluate(el => {
     const rect = el.getBoundingClientRect()
     return rect.bottom <= document.querySelector('footer').getBoundingClientRect().top &&
+      el.querySelector('.hoverPlay')?.dataset.icon === 'playSolid' &&
       getComputedStyle(el.querySelector('.hoverPlay')).opacity === '1'
   }))
   await w.locator('.guide.backdrop').waitFor({ state: 'detached' })
@@ -155,6 +156,7 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   assert.equal(await $('footer').getByRole('button', { name: '歌词', exact: true }).count(), 0)
   assert.equal(await $('footer .queue-trigger').getAttribute('aria-label'), '播放队列')
   assert.match(await $('footer .queue-trigger').getAttribute('data-tip'), /^播放队列 · .+/)
+  await $('footer .queue-trigger [data-icon="queue"]').waitFor()
   const shortcuts = $('.now-actions')
   assert.equal(await shortcuts.count(), 1)
   assert.equal(await shortcuts.locator('button').count(), 2)
@@ -311,13 +313,16 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   await w.getByRole('menuitem', { name: '歌词样式', exact: true }).waitFor()
   await w.keyboard.press('Escape')
   assert.equal(await $('footer [data-tip="Style"]').count(), 0)
-  const writing = send({ type: 'tags', ids: [playing.id], patch: { title: '山谷里的风与海面上的云'.repeat(6) } })
+  const longTitle = '山谷里的风与海面上的云'.repeat(6)
+  const writing = send({ type: 'tags', ids: [playing.id], patch: { title: longTitle } })
   await answerPrompt(w, 'edit')
   await writing
+  await $('footer .song strong').filter({ hasText: longTitle }).waitFor({ state: 'attached' })
   await $('footer .track-more').click()
   await w.getByRole('menuitem', { name: '歌曲信息', exact: true }).click()
   await info.locator('h3').waitFor()
   await frame('track-info-small')
+  assert.equal(await info.locator('h3').textContent(), longTitle)
   assert.ok(await info.locator('h3').evaluate((el) => el.scrollWidth > el.clientWidth))
   assert.ok(await info.locator('.body').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   await info.locator('summary').click()

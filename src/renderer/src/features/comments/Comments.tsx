@@ -1,10 +1,12 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { Icon } from '../../ui/Controls'
+import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, Heart, MapPin, MessageSquareText, RefreshCw, X } from 'lucide-react'
+import { ChevronDown, Heart, MapPin, MessageSquareText } from 'lucide-react'
 import {
   commentAuthor,
   type CommentAuthor,
@@ -19,6 +21,7 @@ import {
   type CommentTarget
 } from '../../../../shared/comments'
 import { entityKey } from '../../../../shared/model'
+import { coverPosition, type CoverPosition } from '../../lib/entityMotion'
 import { sourceName } from '../../../../shared/catalogue'
 import { api } from '../../audio/audio'
 import { Btn } from '../../App'
@@ -99,7 +102,7 @@ function CommentTime({ timestamp, dates }: { timestamp: number; dates: Dates }) 
   )
 }
 
-export type OpenAuthor = (author: CommentAuthor) => void
+export type OpenAuthor = (author: CommentAuthor, origin?: CoverPosition) => void
 type ViewAvatar = (avatar: Avatar) => void
 
 function CommentAvatar({
@@ -229,7 +232,11 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
               data-tip={(en ? 'View user · ' : '查看用户 · ') + name}
               onMouseDown={selectLinkText}
               onClick={(e) => {
-                if (!selectedTextIn(e)) onAuthor(author)
+                if (selectedTextIn(e)) return
+                const avatar = e.currentTarget.closest('.comment-row')
+                  ?.querySelector<HTMLElement>(':scope > button.comment-avatar:enabled')
+                const key = entityKey({ source: author.source, kind: 'user', id: author.id })
+                onAuthor(author, avatar ? coverPosition(avatar, key) : undefined)
               }}
             >
               {name}
@@ -432,7 +439,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
           <img
             alt=""
             {...imageAction(cover,title,en)}
-            src={cover || fallback}
+            src={tileCover(cover) || fallback}
             onError={(e) => {
               if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
             }}
@@ -446,7 +453,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
             </p>
           </div>
           <Btn title={cn('关闭', 'Close')} click={close}>
-            <X />
+            <Icon name="close" />
           </Btn>
         </div>
         <div className="comment-toolbar">
@@ -479,7 +486,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
             <div className="comment-state">
               {cn('评论暂时无法加载', 'Comments unavailable')}
               <button className="pill" onClick={() => refresh((i) => i + 1)}>
-                <RefreshCw size={15} />
+                <Icon name="refresh" size={15} />
                 {cn('重试', 'Retry')}
               </button>
             </div>
@@ -505,7 +512,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
           ) : (
             <div className="comment-state">
               <MessageSquareText size={30} />
-              {cn('暂无评论', 'No comments yet')}
+              {source === 'BI' && data.total ? cn('暂未取得评论列表', 'Comments temporarily unavailable') : cn('暂无评论', 'No comments yet')}
             </div>
           )}
           {(batch.pending || (data?.more && page < 500)) && (

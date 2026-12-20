@@ -9,6 +9,7 @@ export default defineConfig({
         external: ['koffi', 'kuromoji', 'node-taglib-sharp', 'undici', 'cheerio'],
         input: {
           metadata: 'src/services/metadata.ts',
+          json5Worker: 'src/services/json5Worker.ts',
           chorusWorker: 'src/services/chorusWorker.ts',
           language: 'src/services/language.ts',
           index: 'src/main/index.ts',

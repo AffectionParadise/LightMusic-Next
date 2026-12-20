@@ -1,5 +1,3 @@
-import { advanceLift } from './barLens'
-
 interface Drop {
   x: number
   y: number
@@ -50,7 +48,6 @@ interface Contact {
   y: number
   radius: number
   value: number
-  velocity: number
 }
 
 // The two lens textures and the outline sit behind the buttons. The
@@ -62,14 +59,15 @@ export function buttonGlass(layer: HTMLElement) {
   let active: Contact | undefined
   let tail: Contact | undefined
   let hovering = false
-  let grace = 0
+  let pressed: HTMLButtonElement | undefined
 
-  function point(target: EventTarget | null, bar: DOMRect) {
-    const button = target instanceof Element && target.closest<HTMLButtonElement>('button.btn:enabled')
+  function point(target: EventTarget | null, bar: DOMRect, down = false) {
+    const button =
+      target instanceof Element ? target.closest<HTMLButtonElement>('button.btn:enabled') : null
     hovering = !!button
+    if (down) pressed = button ?? undefined
+    else if (pressed !== button) pressed = undefined
     if (!button) return
-    // Keep the outgoing drop intact while passing through the flex gap.
-    grace = 0.085
     const box = button.getBoundingClientRect()
     const x = box.x + box.width / 2 - bar.x
     const y = box.y + box.height / 2 - bar.y
@@ -92,22 +90,21 @@ export function buttonGlass(layer: HTMLElement) {
       x,
       y,
       radius,
-      value: returning?.value ?? 0,
-      velocity: Math.max(0, returning?.velocity ?? 12)
+      value: returning?.value ?? 0
     }
   }
 
   function reset() {
     active = tail = undefined
     hovering = false
-    grace = 0
+    pressed = undefined
     layer.hidden = true
   }
 
   function advance(item: Contact, grow: boolean, dt: number) {
-    // Release more slowly than entry so even a fast sweep has a shared rim.
-    const next = advanceLift(item.value, item.velocity, grow, dt * (grow ? 0.64 : 0.37))
-    Object.assign(item, next)
+    // Keep each radius continuous on reversal. A departing key must start
+    // shrinking on this frame even when its entry had barely begun.
+    item.value = Math.min(1, Math.max(0, item.value + dt * (grow ? 15 : -10)))
     return item.value > 0
   }
 
@@ -118,31 +115,33 @@ export function buttonGlass(layer: HTMLElement) {
 
   function paint(dt: number, force: number, px: number, py: number) {
     if (!active) return false
-    if (!hovering) grace -= dt
-    if (
-      !active.button.isConnected ||
-      active.button.disabled ||
-      !advance(active, hovering || grace > 0, dt)
-    ) {
+    // Keep the joined outline visible even when one frame takes most of the
+    // handoff. A plain pointer exit still releases at wall-clock speed.
+    if (tail && hovering) dt = Math.min(dt, 1 / 40)
+    if (!active.button.isConnected || active.button.disabled || !advance(active, hovering, dt)) {
       reset()
       return false
     }
-    if (tail && !advance(tail, false, dt)) tail = undefined
+    if (tail && (!tail.button.isConnected || tail.button.disabled || !advance(tail, false, dt))) {
+      tail = undefined
+    }
+    if (force <= 0) pressed = undefined
+    force = pressed === active.button ? Math.min(1, force) : 0
     const { x, y, value, radius } = active
     const u = clamp((px - x) / radius)
     const v = clamp((py - y) / radius)
-    const size = radius * (tail ? value : 0.72 + 0.28 * value)
-    const pull = tail ? (tail.x - x) * (1 - value) * 0.35 : 0
+    // Interpolate the area of each drop, keeping centers fixed on reversal.
+    const size = radius * Math.sqrt(value)
     const head = {
-      x: x + pull + u * (1.4 + 1.6 * force),
+      x: x + u * (1.4 + 1.6 * force),
       y: y + v * (1 + force),
       rx: size * (1 + 0.19 * force),
       ry: size * (1 + 0.07 * force)
     }
     let previous: Drop | undefined
     if (tail) {
-      const r = tail.radius * tail.value
-      previous = { x: tail.x + (x - tail.x) * (1 - tail.value) * 0.22, y: tail.y, rx: r, ry: r }
+      const r = tail.radius * Math.sqrt(tail.value)
+      previous = { x: tail.x, y: tail.y, rx: r, ry: r }
       refract(back, previous, tail.value)
     }
     back.hidden = !previous
@@ -153,7 +152,7 @@ export function buttonGlass(layer: HTMLElement) {
     shine.setAttribute('cy', String(head.y + (v * 0.6 - 0.88) * head.ry))
     layer.style.setProperty('--bloom', String(Math.min(1, value + (tail?.value ?? 0))))
     layer.style.setProperty('--force', String(force))
-    return !!tail || !!active.velocity || value !== 1 || !hovering
+    return !!tail || value !== 1 || !hovering
   }
 
   return {
@@ -162,7 +161,7 @@ export function buttonGlass(layer: HTMLElement) {
     reset,
     leave: () => {
       hovering = false
-      grace = 0
+      pressed = undefined
     }
   }
 }

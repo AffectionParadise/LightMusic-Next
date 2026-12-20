@@ -135,7 +135,7 @@
   width: 14px;
   height: 14px;
 }
-.wall-search button:hover {
+:where(html:not([data-list-keys])) .wall-search button:hover {
   background: var(--hover);
 }
 .wall-collection {
@@ -254,21 +254,16 @@
   border-radius: clamp(8px, 0.92vw, 17px);
   box-shadow: 0 5px 12px #0002;
   background: var(--panel);
-  transition:
-    box-shadow 0.25s,
-    transform 0.25s cubic-bezier(0.2, 0.72, 0.22, 1);
 }
 .wall-tile[aria-selected='true'] {
-  transform: scale(1.025);
   box-shadow:
     0 0 0 2px white,
     0 0 14px color-mix(in srgb, var(--accent) 75%, transparent),
     0 6px 18px #0003;
 }
-.wall-tile:hover,
-.cover-wall:focus-visible .wall-tile[data-cursor='true'] {
+:where(html:not([data-list-keys])) .wall-tile:hover,
+:where(html[data-list-keys]) .cover-wall:focus-visible .wall-tile[data-cursor='true'] {
   z-index: 1;
-  transform: translateY(-2px) scale(1.05);
   box-shadow:
     0 0 0 2px var(--accent),
     0 10px 24px #0004;
@@ -290,8 +285,8 @@
   opacity: 0;
   transition: opacity 0.18s;
 }
-.wall-tile:hover .wall-play,
-.cover-wall:focus-visible .wall-tile[data-cursor='true'] .wall-play {
+:where(html:not([data-list-keys])) .wall-tile:hover .wall-play,
+:where(html[data-list-keys]) .cover-wall:focus-visible .wall-tile[data-cursor='true'] .wall-play {
   opacity: 1;
 }
 .wall-current {
@@ -348,8 +343,8 @@
 .reduce :is(.cover-browser, .browse-art, .browse-lyric, .wall-current i) {
   animation: none;
 }
-.still-lists .wall-tile,
-.reduce .wall-tile {
+.still-lists .wall-play,
+.reduce .wall-play {
   transition: none;
 }
 @media (max-width: 810px) {

@@ -115,8 +115,7 @@ function Station({ recording, record, data, term, en, songs, current, playing, p
           <Icon name={running?'fmRecordStop':'fmRecord'} size={16}/>
           {running?cn('停止录制','Stop recording'):cn('录制直播','Record live')}
         </button>
-        <button
-          type="button"
+        <button type="button"
           className="pill"
           aria-label={cn('刷新节目单', 'Refresh schedule')}
           disabled={busy || pending}

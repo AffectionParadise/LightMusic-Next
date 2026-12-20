@@ -1,4 +1,5 @@
 import { Hints, iconHint } from '../../ui/Tooltip'
+import { useReadingLine } from './useReadingLine'
 import { settingHelp } from '../settings/settingHelp'
 import { SettingExplanation } from '../settings/SettingExplanation'
 import { useLyricFont } from './useLyricFont'
@@ -19,7 +20,7 @@ import { introCountdown, lineEnd, type Line } from '../../../../core/lyrics'
 import { deskHeight } from '../../../../core/desktop'
 import { api } from '../../audio/audio'
 import './desktop.css'
-import { Icon, Segments } from '../../ui/Controls'
+import { Icon, PlaybackToggleIcon, Segments } from '../../ui/Controls'
 import { DeskLine } from './DeskLine'
 
 export function DesktopChoices({
@@ -116,7 +117,7 @@ function DesktopToolbar({
             disabled={p.deskSize <= 16}
             onClick={() => set({ deskSize: Math.max(16, p.deskSize - 2) })}
           >
-            <Icon name="fontSmaller" />
+            <Icon name="deskSmaller" />
           </button>
           <button
             className="btn desk-reset-size"
@@ -132,7 +133,7 @@ function DesktopToolbar({
             disabled={p.deskSize >= 70}
             onClick={() => set({ deskSize: Math.min(70, p.deskSize + 2) })}
           >
-            <Icon name="fontLarger" />
+            <Icon name="deskLarger" />
           </button>
         </div>
         <div className="desk-playback">{children}</div>
@@ -144,7 +145,7 @@ function DesktopToolbar({
             aria-pressed={p.deskTop}
             onClick={() => set({ deskTop: !p.deskTop })}
           >
-            <Icon name={p.deskTop ? 'unpin' : 'pin'} />
+            <Icon name={p.deskTop ? 'unpinWindow' : 'pinWindow'} />
           </button>
           <button
             className="btn"
@@ -206,14 +207,14 @@ function useDeskClock(time: number, session: number, speed: number, running: boo
 }
 
 type LiveProps = Pick<Shared, 's'> & { time: number; total: number }
-function LiveLyrics({ s, time, total }: LiveProps) {
+function LiveLyrics({ s, time, total, readingIndex }: LiveProps & { readingIndex: number }) {
   const p = s.prefs
   const song = active(s)
   const reduce = useMotion(p).lyrics
   const clock = useDeskClock(time, s.session, p.speed, s.playing && s.desktop && !reduce)
   const now = clock + p.offset
   const vocals = useVocalFrame(s.lines, now)
-  const index = vocals.anchor
+  const index = readingIndex >= 0 ? readingIndex : vocals.anchor
   const group = s.lines[index]
   const line = group && vocals.active.has(group) ? group : (vocals.active.values().next().value ?? group)
   const partner = s.lines[vocals.leads[1]] ?? [...vocals.active].find((v) => v !== line && !v.kind)
@@ -225,7 +226,7 @@ function LiveLyrics({ s, time, total }: LiveProps) {
         (l, i) =>
           l.backing?.length ||
           l.side ||
-          (l.endTime ?? 0) > s.lines[i + 1]?.time ||
+          (l.time >= 0 && (l.endTime ?? 0) > s.lines[i + 1]?.time) ||
           l.roman ||
           (p.translation && l.sub)
       ),
@@ -277,6 +278,7 @@ export function DesktopLyrics({
   const [dragging, drag] = useState(false)
   const hover = useRef(0)
   const root = useRef<HTMLDivElement>(null)
+  const reader = useReadingLine(s.lines, s.session, en, p.lock)
   const editing = shown && !p.lock && s.desktop
   const options = editing && expanded
   function dismiss() {
@@ -372,6 +374,7 @@ export function DesktopLyrics({
       )}
       <div
         className="desk-reading"
+        {...reader.props}
         onPointerDown={(e) => {
           if (e.button !== 0 || p.lock || !e.isPrimary) return
           e.preventDefault()
@@ -396,7 +399,7 @@ export function DesktopLyrics({
           if (!root.current?.matches(':hover')) hover.current = window.setTimeout(dismiss, 340)
         }}
       >
-        <LiveLyrics s={s} time={time} total={total} />
+        <LiveLyrics s={s} time={time} total={total} readingIndex={reader.index} />
         {!p.lock && (
           <>
             <i className="desk-grip" data-edge="left" />
@@ -798,7 +801,7 @@ export function DesktopLyricPreview({ p, en, image }: { p: Prefs; en: boolean; i
             aria-label={paused ? (en ? 'Play preview' : '播放预览') : en ? 'Pause preview' : '暂停预览'}
             onClick={() => pause(!paused)}
           >
-            <Icon name={paused ? 'play' : 'pause'} />
+            <PlaybackToggleIcon playing={!paused} />
           </button>
         )}
         <div className="grow" />

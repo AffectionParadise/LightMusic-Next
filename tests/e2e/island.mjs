@@ -157,10 +157,21 @@ export async function testEmptyIsland({ app, w, click, read }) {
   await card.getByRole('button', { name: '去主窗口选歌' }).waitFor()
   if (process.platform === 'win32') {
     const source = action(card, 'source')
+    await card.emulateMedia({ reducedMotion: 'no-preference' })
     await source.click()
     await card.getByRole('dialog', { name: '选择播放器' }).getByText('Windows · 自动跟随').waitFor()
+    const animation = () => card.locator('.island-picker[open]').evaluate((el) => getComputedStyle(el).animationName)
+    assert.equal(await animation(), 'shade-in')
+    const overlays = (reduceOverlays) => w.evaluate(
+      (reduceOverlays) => window.light.send({ type: 'settings', patch: { reduceOverlays } }),
+      reduceOverlays
+    )
+    await overlays(true)
+    await card.locator('.music-island.still-overlays').waitFor()
+    assert.equal(await animation(), 'none')
     await card.keyboard.press('Escape')
     await card.locator('[data-action="source"]:focus').waitFor()
+    await overlays(false)
   }
   await card.waitForFunction(() => document.querySelector('.island-cover img').naturalWidth > 0)
   assert.equal(await action(card, 'like').isDisabled(), true)
@@ -181,6 +192,7 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   strip.on('pageerror', (e) => errors.push(e.message))
   const { session, time } = await read()
   await w.waitForFunction(async (start) => (await window.light.initial()).time > start + 0.1, time)
+  await action(strip, 'toggle').locator('[data-icon="pauseSolid"]').waitFor()
   await action(strip, 'toggle').click()
   await w.waitForFunction(async () => !(await window.light.initial()).playing)
   assert.equal((await read()).session, session)
@@ -189,6 +201,9 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   const card = await openWindow(app, () => action(strip, 'expand').click(), 'wide')
   card.on('pageerror', (e) => errors.push(e.message))
   await card.getByText('Here we meet').waitFor()
+  await action(card, 'toggle').locator('[data-icon="playSolid"]').waitFor()
+  await action(card, 'previous').locator('[data-icon="previousSolid"]').waitFor()
+  await action(card, 'next').locator('[data-icon="nextSolid"]').waitFor()
   await card.waitForFunction(() => document.querySelector('main').style.getPropertyValue('--art-a'))
   await strip.mouse.move(0, 0)
   await snap('island-strip', strip)
@@ -284,14 +299,26 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   await strip.waitForFunction(() => parseFloat(document.querySelector('.desk-text').style.translate) < 0)
   await send({ type: 'seek', session, time: 9.4 })
   await card.locator('.island-current .word').first().waitFor()
+  // Sample the first paint at each new size. Waiting only for the final
+  // locator misses the old cover stretched to full screen for one frame.
+  await card.evaluate(() => {
+    window.resizeModes = []
+    window.watchMode = () => requestAnimationFrame(() => {
+      const mode = document.querySelector('.music-island').dataset.mode
+      if (window.resizeModes.at(-1) !== mode) window.resizeModes.push(mode)
+    })
+    window.addEventListener('resize', window.watchMode)
+  })
   await action(card, 'portrait').click()
   await card.waitForFunction(() => innerWidth < innerHeight)
   await card.mouse.move(0, 0)
   await check('portrait')
   await snap('island-portrait', card)
   const before = await card.evaluate(() => [innerWidth, innerHeight])
+  await action(card, 'focus').locator('[data-icon=focusIsland]').waitFor()
   await action(card, 'focus').click()
   await card.locator('[data-mode="focus"]').waitFor()
+  await action(card, 'focus').locator('[data-icon=leaveIslandFocus]').waitFor()
   // At fractional scale Windows rounds the outer edges to whole device pixels.
   // Check the exact native rectangle and the client size that covers those pixels.
   const full = await app.evaluate(({ BrowserWindow, screen }) => {
@@ -320,6 +347,12 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   await card.locator('[data-mode="portrait"]').waitFor()
   await card.waitForFunction(([x, y]) => innerWidth === x && innerHeight === y, before)
   await card.locator('[data-mode="portrait"] [data-action="focus"]:focus').waitFor()
+  const modes = await card.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(done))
+    window.removeEventListener('resize', window.watchMode)
+    return window.resizeModes
+  })
+  assert.deepEqual(modes, ['portrait', 'focus', 'portrait'])
   await set({ language: 'en', reduce: false, theme: 'day' })
   if (process.platform === 'win32') {
     await card.getByRole('button', { name: 'Choose player · LightMusic' }).click()
@@ -331,9 +364,19 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   await card.waitForFunction(() => innerWidth > innerHeight)
   await check('wide')
   await action(strip, 'next').click()
-  await card.getByText(/No synced lyrics/).waitFor()
+  await card.locator('.island-cover strong').filter({ hasText: /^秋日回声$/ }).waitFor()
   assert.notEqual((await read()).session, session)
-  assert.equal(await card.locator('.island-current').innerText(), '秋日回声')
+  // Untimed local lyrics are readable. A line change must keep keyboard
+  // focus on the reader and leave the transport clock alone.
+  const reader = card.locator('.island-current[aria-label^="Unsynced lyrics"]')
+  await reader.waitFor()
+  assert.equal(await reader.innerText(), '没有同步时间的歌词')
+  await reader.focus()
+  await card.keyboard.press('ArrowDown')
+  assert.equal(await reader.innerText(), '手动阅读下一句')
+  assert.ok(await reader.evaluate((el) => el.matches(':focus-visible')))
+  await card.keyboard.press('ArrowUp')
+  assert.equal(await reader.innerText(), '没有同步时间的歌词')
   await card.evaluate((token) => window.light.act('seek', token, 45), session)
   await card.evaluate((token) => window.light.act('seek', token, -1), (await read()).session)
   await action(card, 'toggle').click()
@@ -341,6 +384,11 @@ export async function testIsland({ app, w, click, send, read, snap, errors }) {
   assert.ok((await read()).time < 20)
   await action(card, 'next').click()
   await card.locator('.island-cover strong').filter({ hasText: '长标题测试' }).waitFor()
+  await card.getByText(/No synced lyrics/).waitFor()
+  assert.equal(
+    await card.locator('.island-current').innerText(),
+    await card.locator('.island-cover strong').innerText()
+  )
   await card.waitForFunction(() => document.querySelector('.island-cover img').naturalWidth > 0)
   await check('wide')
   // The keydown destroys its own window. Release on the window receiving focus.

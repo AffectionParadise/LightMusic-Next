@@ -2,6 +2,8 @@ import { recall, remember } from '../../ui/browseMemory'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Import as ActionImport, Type as ActionType, PanelsTopLeft as ActionPanelsTopLeft, Captions as ActionCaptions } from 'lucide-react'
 import { askUser } from '../../ui/DecisionDialog'
+import { moveTabFocus } from '../../ui/PageTabs'
+import { SlidingMark } from '../../ui/SlidingMark'
 import { Disclosure, Reveal } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import {
@@ -13,59 +15,39 @@ import {
   useState,
   type ReactNode
 } from 'react'
-import {
-  Headphones,
-  Gauge,
-  Check,
-  ChevronRight,
-  CloudDownload,
-  FolderOpen,
-  Globe,
-  HardDrive,
-  Info,
-  Keyboard,
-  Monitor,
-  MonitorCog,
-  Palette,
-  PictureInPicture2,
-  PlayCircle,
-  Search,
-  Settings2,
-  Cpu,
-  CodeXml,
-  Cable,
-  RadioTower,
-  TextQuote
-} from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
+import { advanceScroll } from '../../../../core/componentMotion'
 import { fonts, fontFamily, type FontItem } from '../../../../shared/fonts'
 import { bindFont, unregisterFont, cssFont } from '../../../../shared/registerFont'
 import { ClearField, FieldClear } from '../../ui/Inputs'
-import { FilePlus2, RefreshCw, Trash2 } from 'lucide-react'
-import { useSlidingSelection } from '../../lib/Interactions'
+import { Icon as ControlIcon, Segments } from '../../ui/Controls'
+import { FilePlus2 } from 'lucide-react'
+import { usePaneMotion } from '../../lib/useMotion'
+import { useResultSelection } from '../../lib/Interactions'
 import type { Shared } from '../../App'
 
 // A page keeps its identity when the navigation order or language changes.
 export const settingsPages = {
-  appearance: [Monitor, '外观', 'Appearance'],
-  lyrics: [TextQuote, '歌词', 'Lyrics'],
-  themes: [Palette, '主题与配色', 'Themes'],
-  mini: [PictureInPicture2, '迷你模式', 'Mini player'],
-  desktop: [MonitorCog, '桌面', 'Desktop'],
-  graphics: [Gauge, '动画与性能', 'Motion & performance'],
-  playback: [PlayCircle, '播放控制', 'Playback'],
-  output: [Headphones, '音频输出', 'Audio output'],
-  local: [FolderOpen, '本地曲库', 'Local library'],
-  sources: [RadioTower, '音源', 'Sources'],
-  search: [Search, '搜索与推荐', 'Search'],
-  downloads: [CloudDownload, '下载', 'Downloads'],
-  general: [Settings2, '常规', 'General'],
-  shortcuts: [Keyboard, '快捷键', 'Shortcuts'],
-  network: [Globe, '网络连接', 'Network'],
-  connections: [Cable, '连接与集成', 'Connections'],
-  storage: [HardDrive, '存储与备份', 'Storage & backup'],
-  about: [Info, '关于', 'About'],
-  engine: [Cpu, '播放引擎', 'Engine'],
-  developer: [CodeXml, '开发者', 'Developer']
+  appearance: ['appearanceSettings', '外观', 'Appearance'],
+  lyrics: ['lyricSettings', '歌词', 'Lyrics'],
+  themes: ['themeSettings', '主题与配色', 'Themes'],
+  mini: ['miniSettings', '迷你模式', 'Mini player'],
+  desktop: ['desktopSettings', '桌面', 'Desktop'],
+  graphics: ['motionSettings', '动画与性能', 'Motion & performance'],
+  playback: ['playbackSettings', '播放控制', 'Playback'],
+  output: ['outputSettings', '音频输出', 'Audio output'],
+  local: ['librarySettings', '本地曲库', 'Local library'],
+  sources: ['sourceSettings', '音源', 'Sources'],
+  search: ['searchSettings', '搜索与推荐', 'Search'],
+  downloads: ['downloadSettings', '下载', 'Downloads'],
+  general: ['generalSettings', '常规', 'General'],
+  shortcuts: ['shortcutsSettings', '快捷键', 'Shortcuts'],
+  network: ['networkSettings', '网络连接', 'Network'],
+  connections: ['connectionsSettings', '连接与集成', 'Connections'],
+  storage: ['storageSettings', '存储与备份', 'Storage & backup'],
+  about: ['aboutApp', '关于', 'About'],
+  engine: ['engineSettings', '播放引擎', 'Engine'],
+  developer: ['developerSettings', '开发者', 'Developer']
 } as const
 export type SettingsTab = keyof typeof settingsPages
 const tabs = Object.keys(settingsPages) as SettingsTab[]
@@ -89,6 +71,7 @@ type Props = {
   tab: SettingsTab
   changeTab: (value: SettingsTab) => void
   reduce: boolean
+  reduceOverlays: boolean
   en: boolean
 }
 
@@ -152,21 +135,43 @@ function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => str
   return destinations.length ? [...destinations, ...partial] : [...partial, ...related]
 }
 
-export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionRequest, initialQuery = '' }: Props) {
+export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlays, sectionRequest, initialQuery = '' }: Props) {
   const heading = (id: SettingsTab) => settingsPages[id][en ? 2 : 1]
   const [query, search] = useState(initialQuery)
-  const [selection, highlight] = useState(0)
+  const { selection, select: highlight, pointerProps, hovered } = useResultSelection()
   const [current, mark] = useState(0)
-  const nav = useSlidingSelection('settings' + tab + en)
   const page = useRef<HTMLDivElement>(null)
+  // During an anchor jump, intermediate sections are not new selections.
+  const jumpFrame = useRef<number | undefined>(undefined)
   const field = useRef<HTMLInputElement>(null)
   const anchors = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const pending = useRef<{ index: number; word?: string } | undefined>(undefined)
   const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean)
   const searching = terms.length > 0
+  usePaneMotion(page, searching ? '' : tab, reduceOverlays)
   const hits = searching ? searchSettings(pages, heading, terms) : []
   const cn = (zh: string, english: string) => (en ? english : zh)
+  function followScroll() {
+    const el = page.current
+    if (!el || jumpFrame.current !== undefined) return
+    const top = el.getBoundingClientRect().top + 18
+    let n = 0
+    for (const section of el.children) {
+      if (section.getBoundingClientRect().top > top) break
+      n++
+    }
+    mark(Math.max(0, n - 1))
+  }
+  function stopJump() {
+    if (jumpFrame.current !== undefined) cancelAnimationFrame(jumpFrame.current)
+    jumpFrame.current = undefined
+  }
+  function interruptJump() {
+    if (jumpFrame.current === undefined) return
+    stopJump()
+    followScroll()
+  }
   function jump(index: number, word?: string, smooth = true) {
     const scroller = page.current
     const section = scroller?.children[index] as HTMLElement | undefined
@@ -200,7 +205,23 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
         ? preview.offsetHeight + 8
         : 0
     const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
-    scroller.scrollTo({ top: top - inset - 5, behavior: reduce || !smooth ? 'instant' : 'smooth' })
+    stopJump()
+    const max = scroller.scrollHeight - scroller.clientHeight
+    const destination = Math.max(0, Math.min(top - inset - 5, max))
+    const position = scroller.scrollTop
+    if (reduce || !smooth || Math.abs(destination - position) <= 1) scroller.scrollTop = destination
+    else {
+      // Use the wheel's damping curve. Native smooth scrolling can still deliver
+      // compositor frames after the user interrupts or selects another section.
+      const initial = { position, destination, velocity: 0 }
+      const start = performance.now()
+      const tick = (now: number) => {
+        const next = advanceScroll(initial, Math.max(0, now - start) / 1000, max)
+        scroller.scrollTop = next.position
+        jumpFrame.current = next.position === destination ? undefined : requestAnimationFrame(tick)
+      }
+      jumpFrame.current = requestAnimationFrame(tick)
+    }
     mark(index)
     if (word && !reduce)
       row.animate([{ backgroundColor: 'var(--selected)' }, { backgroundColor: 'transparent' }], {
@@ -244,17 +265,18 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
     const y = Number(recall('settings', 'settings.' + tab))
     if (scroller && linked < 0 && !target?.word && !target?.index && y > 0 && Number.isFinite(y)) {
       scroller.scrollTop = y
-      const top = scroller.getBoundingClientRect().top + 18
-      mark(Math.max(0, Array.from(scroller.children).filter((child) => child.getBoundingClientRect().top <= top).length - 1))
+      followScroll()
     } else jump(target?.index ?? Math.max(0, linked), target?.word, false)
-    nav.current?.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' })
-    return () => observer.disconnect()
+    return () => {
+      stopJump()
+      observer.disconnect()
+    }
   }, [tab, searching])
   useLayoutEffect(() => {
     if (!searching)
       anchors.current?.children[current]?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
-    else list.current?.children[selection]?.scrollIntoView({ block: 'nearest' })
-  }, [current, selection, searching, tab])
+    else if (!hovered) list.current?.children[selection]?.scrollIntoView({ block: 'nearest' })
+  }, [current, selection, searching, tab, hovered, query])
   useEffect(() => {
     const focus = (e: KeyboardEvent) => {
       if (field.current?.closest('[inert]')) return
@@ -271,7 +293,7 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
     <div className="pref-grid">
       <aside className="pref-side">
         <div className="pref-search">
-          <Search size={16} />
+          <ControlIcon name="settingsFind" size={16} />
           <input
             ref={field}
             autoFocus={!!initialQuery}
@@ -314,11 +336,10 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
           />
           <kbd aria-hidden={!!query}>Ctrl F</kbd>
         </div>
-        <nav ref={nav} aria-label={cn('设置分类', 'Settings categories')} className="sliding">
-          <i className="slide-mark" aria-hidden="true" />
+        <nav aria-label={cn('设置分类', 'Settings categories')} className="sliding">
+          <SlidingMark />
           {tabs.flatMap((i) => {
-            const Icon = settingsPages[i][0],
-              group = groups[i]
+            const group = groups[i]
             return [
               group && (
                 <div key={'group' + i} className="pref-category">
@@ -329,10 +350,10 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
                 key={i}
                 data-page={i}
                 aria-current={!searching && tab === i ? 'page' : undefined}
-                className={tab === i ? 'chosen' : ''}
+                className={!searching && tab === i ? 'chosen' : ''}
                 onClick={() => go(i)}
               >
-                <Icon size={17} aria-hidden />
+                <ControlIcon name={settingsPages[i][0]} size={17} />
                 {heading(i)}
               </button>
             ]
@@ -347,15 +368,18 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
             </h3>
             <div className="pref-results" ref={list}>
               {hits.map((hit, i) => {
-                const Icon = settingsPages[hit.tab][0]
+                const icon = settingsPages[hit.tab][0]
                 return (
                   <button
                     key={hit.tab + '-' + hit.index + '-' + hit.word}
                     className={selection === i ? 'picked' : ''}
-                    onMouseMove={() => highlight(i)}
+                    {...pointerProps(i)}
+                    onFocus={(e) => {
+                      if (e.currentTarget.matches(':focus-visible')) highlight(i)
+                    }}
                     onClick={() => go(hit.tab, hit.index, hit.word)}
                   >
-                    <Icon size={18} />
+                    <ControlIcon name={icon} size={18} />
                     <span>
                       <strong>{hit.word || hit.title}</strong>
                       <small>
@@ -379,7 +403,9 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
             <h3>{heading(tab)}</h3>
             {pages[tab].length > 1 && (
               <div
-                className="pref-anchors section-tabs"
+                className="pref-anchors page-tabs"
+                key={'anchors-' + tab}
+                onKeyDown={moveTabFocus}
                 ref={anchors}
                 role="group"
                 aria-label={cn('页内导航', 'Jump to section')}
@@ -397,6 +423,7 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
                     {title}
                   </button>
                 ))}
+                <SlidingMark />
               </div>
             )}
             <div
@@ -404,13 +431,12 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
               data-page={tab}
               key={tab}
               ref={page}
+              onWheelCapture={interruptJump}
+              onPointerDownCapture={interruptJump}
+              onKeyDownCapture={interruptJump}
               onScroll={(e) => {
-                remember('settings', 'settings.' + tab, String(e.currentTarget.scrollTop))
-                const el = e.currentTarget
-                const top = el.getBoundingClientRect().top + 18
-                let n = 0
-                for (const section of el.children) if (section.getBoundingClientRect().top <= top) n++
-                mark(Math.max(0, n - 1))
+                if (!searching) remember('settings', 'settings.' + tab, String(e.currentTarget.scrollTop))
+                followScroll()
               }}
             >
               {pages[tab].map(({ title, body }, i) => (
@@ -574,15 +600,18 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
       </p>
       <section className="type-library">
         <div className="type-toolbar">
-          <div role="group" aria-label={cn('字体来源', 'Font source')}>
-            <button disabled={busy} aria-pressed={!system} onClick={() => tab(false)}><ActionImport size={15} aria-hidden="true" className="action-symbol" />
-              {cn('已导入', 'Imported')} · {files.length}
-            </button>
-            <button disabled={busy} aria-pressed={system} onClick={() => tab(true)}><ActionType size={15} aria-hidden="true" className="action-symbol" />
-              {cn('系统字体', 'System fonts')}
-              {families.length ? ' · ' + families.length : ''}
-            </button>
-          </div>
+          <Segments
+            label={cn('字体来源', 'Font source')}
+            keys={['imported', 'system']}
+            items={[
+              cn('已导入', 'Imported') + ' · ' + files.length,
+              cn('系统字体', 'System fonts') + (families.length ? ' · ' + families.length : '')
+            ]}
+            icons={[<ActionImport size={15} aria-hidden />, <ActionType size={15} aria-hidden />]}
+            disabled={[busy, busy]}
+            value={Number(system)}
+            change={(i) => tab(i === 1)}
+          />
           <button className="pill" disabled={busy} onClick={() => void changeFile()}>
             <FilePlus2 size={15} />
             {cn('导入字体', 'Import fonts')}
@@ -605,7 +634,7 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
                 disabled={busy}
                 onClick={() => void scan()}
               >
-                <RefreshCw size={15} />
+                <ControlIcon name="fontRefresh" size={15} />
               </button>
             )}
           </div>
@@ -655,7 +684,7 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
                       if (answer === 'confirm') void changeFile(f.key)
                     }}
                   >
-                    <Trash2 size={14} />
+                    <ControlIcon name="fontRemove" size={14} />
                   </button>
                 )}
                 <Disclosure>{preview === f.key && <FontPreview font={f.key} />}</Disclosure>

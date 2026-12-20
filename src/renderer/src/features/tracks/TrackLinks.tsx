@@ -1,5 +1,6 @@
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { Fragment } from 'react'
+import { MicVocal, UserRound } from 'lucide-react'
 import { currentEntity, type DetailPage } from '../../../../shared/profiles'
 import { supports } from '../../../../shared/catalogue'
 import type { Track } from '../../../../shared/model'
@@ -51,6 +52,7 @@ export function TrackLinks({
           })
         }}
       >
+        {menu && (type === 'user' ? <UserRound aria-hidden /> : <MicVocal aria-hidden />)}
         {menu ? <span>{name}</span> : name}
       </button>
     )

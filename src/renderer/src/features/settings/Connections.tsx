@@ -1,4 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { Icon as ControlIcon, Segments, type IconName } from '../../ui/Controls'
 import { ColorButton } from '../../ui/ColorPicker'
 import { SpinnerField } from '../../ui/Inputs'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
@@ -7,10 +8,7 @@ import {
   Cable,
   Cast,
   Check,
-  ChevronRight,
   Cloud,
-  Copy,
-  Download,
   Eraser,
   XCircle,
   HardDrive,
@@ -19,13 +17,10 @@ import {
   Plug,
   Radio,
   RefreshCw,
-  RotateCcw,
   Search,
   SlidersHorizontal,
-  Upload,
   MonitorPlay,
   Unplug,
-  KeyRound,
   type LucideIcon
 } from 'lucide-react'
 import {
@@ -148,7 +143,7 @@ function Button({
   disabled,
   primary
 }: {
-  icon: LucideIcon
+  icon: LucideIcon | IconName
   children: ReactNode
   click: () => void
   disabled?: boolean
@@ -161,7 +156,7 @@ function Button({
       disabled={disabled}
       onClick={click}
     >
-      <Icon aria-hidden size={15} />
+      {typeof Icon === 'string' ? <ControlIcon name={Icon} size={15} /> : <Icon aria-hidden size={15} />}
       {children}
     </button>
   )
@@ -239,13 +234,14 @@ function Choices({
   select: (k: string) => void
 }) {
   return (
-    <div className="cx-choices" role="group" aria-label={label}>
-      {items.map(([k, text]) => (
-        <button type="button" aria-pressed={value === k} key={k} onClick={() => select(k)}>
-          {text}
-        </button>
-      ))}
-    </div>
+    <Segments
+      className="cx-choices"
+      label={label}
+      items={items.map(([, text]) => text)}
+      keys={items.map(([key]) => key)}
+      value={items.findIndex(([key]) => key === value)}
+      change={(i) => select(items[i][0])}
+    />
   )
 }
 function Card({
@@ -428,10 +424,10 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
           {sync ? (
             <>
               <div className="cx-actions">
-                <Button icon={Download} disabled={working} click={() => run({ type: 'pull' })}>
+                <Button icon="pullTheme" disabled={working} click={() => run({ type: 'pull' })}>
                   {tr('从服务器应用', 'Apply from server')}
                 </Button>
-                <Button icon={Upload} disabled={working || m.normal} click={() => run({ type: 'push' })}>
+                <Button icon="pushTheme" disabled={working || m.normal} click={() => run({ type: 'push' })}>
                   {tr('上传当前效果', 'Upload current style')}
                 </Button>
               </div>
@@ -476,7 +472,7 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
                         <small>{[song.artist, song.album].filter(Boolean).join(' · ')}</small>
                       </div>
                       <Button
-                        icon={Download}
+                        icon="remoteImport"
                         disabled={working}
                         click={() => run({ type: 'import', value: song.id })}
                       >
@@ -551,7 +547,7 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
               </button>
               {a?.saved && (
                 <Button
-                  icon={RefreshCw}
+                  icon="reconnectSaved"
                   disabled={working}
                   click={() => run({ type: 'reconnect', target: id })}
                 >
@@ -564,7 +560,7 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
       )}
       {a?.saved && (
         <Button
-          icon={KeyRound}
+          icon="forgetCredentials"
           disabled={working}
           click={async () => {
             if (
@@ -650,16 +646,16 @@ function Address({ id, m }: { id: Endpoint; m: Model }) {
       <div className="cx-url">
         <code>{url}</code>
         {id === 'stage' && (
-          <Button icon={Copy} disabled={!active} click={() => m.send(id, { type: 'copyStageAddress' })}>
+          <Button icon="copyUrl" disabled={!active} click={() => m.send(id, { type: 'copyStageAddress' })}>
             {tr('复制地址', 'Copy URL')}
           </Button>
         )}
-        <Button icon={Copy} disabled={!active} click={() => m.send(id, { type: 'copy', target: id })}>
+        <Button icon={id === 'stage' ? 'copyToken' : 'copyUrl'} disabled={!active} click={() => m.send(id, { type: 'copy', target: id })}>
           {id === 'stage' ? tr('复制令牌', 'Copy token') : tr('复制地址', 'Copy URL')}
         </Button>
         {id !== 'lyrics' && (
           <Button
-            icon={RotateCcw}
+            icon="rotateToken"
             disabled={!active}
             click={async () => {
               if (
@@ -1102,7 +1098,7 @@ export function connectionSections(
                     )}
                 </small>
               </div>
-              <Button icon={ChevronRight} click={() => open('homeLibrary')}>
+              <Button icon="homeLibrary" click={() => open('homeLibrary')}>
                 {tr('管理', 'Manage')}
               </Button>
             </div>

@@ -1,0 +1,425 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { join, resolve } from 'node:path'
+
+// Check the actual PNGs used by the Windows shell. Tile colors here are
+// representative samples of the normal and hovered Explorer backgrounds.
+async function verifyPalette(app) {
+  const luminance = (rgb) =>
+    rgb.reduce((sum, value, index) => {
+      const v = value / 255
+      return (
+        sum + [0.2126, 0.7152, 0.0722][index] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      )
+    }, 0)
+  const palettes = {}
+  for (const [theme, tiles] of Object.entries({
+    dark: [
+      [59, 81, 97],
+      [96, 119, 134]
+    ],
+    light: [
+      [237, 241, 247],
+      [202, 214, 228]
+    ]
+  })) {
+    const images = await app.evaluate(
+      ({ nativeImage }, paths) =>
+        paths.map((path) => {
+          const icon = nativeImage.createFromPath(path)
+          if (icon.isEmpty()) return null
+          // The resize filter sharpens the outermost opaque pixels. Compare
+          // the original paints, then measure the resized glyph separately.
+          const opaque = (pixels) => {
+            const colors = []
+            for (let i = 0; i < pixels.length; i += 4) {
+              if (pixels[i + 3] === 255) colors.push([pixels[i + 2], pixels[i + 1], pixels[i]])
+            }
+            return colors
+          }
+          const data = icon.resize({ width: 16, height: 16, quality: 'best' }).toBitmap()
+          return {
+            url: icon.toDataURL(),
+            rgb: opaque(icon.toBitmap())[0],
+            small: opaque(data),
+            corner: data[3]
+          }
+        }),
+      ['previous', 'play', 'pause', 'next'].map((name) =>
+        join(resolve('resources/taskbar'), name + '-' + theme + '.png')
+      )
+    )
+    assert.ok(images.every((image) => image?.rgb && image.small.length > 0 && image.corner === 0))
+    assert.deepEqual(images[0].rgb, images[3].rgb)
+    assert.deepEqual(images[1].rgb, images[2].rgb)
+    assert.notDeepEqual(images[0].rgb, images[1].rgb)
+    for (const rgb of images.flatMap((image) => [image.rgb, ...image.small]))
+      for (const tile of tiles) {
+        const a = luminance(rgb),
+          b = luminance(tile)
+        assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 3, theme + ' glyph contrast ' + rgb)
+      }
+    palettes[theme] = images.map((i) => i.url)
+    console.log('PASS 16px taskbar contrast', theme, images[0].rgb, images[1].rgb)
+  }
+  return palettes
+}
+
+export async function checkTaskbar({ app, w, win, send, settings, manual, focusOnly }) {
+  assert.equal(process.platform, 'win32')
+  const palettes = await verifyPalette(app)
+  // Check the actual shell preference independently of the app's native
+  // binding. AppsUseLightTheme can have the opposite value on Windows.
+  const preference = spawnSync(
+    join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe'),
+    [
+      'query',
+      'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize',
+      '/v',
+      'SystemUsesLightTheme'
+    ],
+    { windowsHide: true, encoding: 'utf8', timeout: 2500 }
+  ).stdout?.match(/SystemUsesLightTheme\s+REG_DWORD\s+0x([01])\b/i)
+  const highContrast = await app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseHighContrastColors)
+  const expectedTheme = preference && !highContrast ? (preference[1] === '0' ? 'dark' : 'light') : undefined
+  // Forward every call to Electron. Retain the registered callbacks so that
+  // tests exercise the same commands without sending input to Explorer.
+  async function watch(window) {
+    await window.evaluate((win, trace) => {
+      const set = win.setThumbarButtons.bind(win)
+      win.toolbarCalls = 0
+      win.events = []
+      win.record = (event) => {
+        if (trace) win.events.push([Date.now(), event, win.isMinimized(), win.isFocused()])
+      }
+      win.setThumbarButtons = (buttons) => {
+        if (trace)
+          for (const button of buttons) {
+            const click = button.click
+            button.click = () => {
+              win.record('click ' + button.tooltip)
+              click()
+            }
+          }
+        const ok = set(buttons)
+        win.toolbarCalls++
+        if (ok) win.registered = buttons
+        win.record(ok ? 'registered ' + buttons[1].tooltip : 'registration failed')
+        win.toolbarResult = ok
+        return ok
+      }
+    }, manual)
+  }
+  async function verify(window, expected, enabled = [true, true, true]) {
+    const state = await window.evaluate(async (win) => {
+      for (let i = 0; i < 40 && !win.toolbarResult; i++) await new Promise((done) => setTimeout(done, 50))
+      return {
+        ok: win.toolbarResult,
+        labels: win.registered?.map((b) => b.tooltip),
+        enabled: win.registered?.map((b) => !b.flags.includes('disabled')),
+        icons: win.registered?.map((b) => (b.icon.isEmpty() ? '' : b.icon.toDataURL()))
+      }
+    })
+    assert.equal(state.ok, true, 'Windows thumbnail registration')
+    assert.deepEqual(state.labels, expected)
+    assert.deepEqual(state.enabled, enabled)
+    assert.equal(new Set(state.icons).size, 3)
+    assert.ok(state.icons.every(Boolean))
+    const center = ['Play', '播放'].includes(expected[1]) ? 1 : 2
+    const theme = Object.keys(palettes).find((key) => {
+      const set = palettes[key]
+      return state.icons[0] === set[0] && state.icons[1] === set[center] && state.icons[2] === set[3]
+    })
+    assert.ok(theme, 'registered artwork must match current action and palette')
+    if (expectedTheme)
+      assert.equal(theme, expectedTheme, 'use the taskbar theme, not the application theme')
+    return state.icons[1]
+  }
+  const call = (win, index) => win.evaluate((win, i) => win.registered[i].click(), index)
+  const visible = (window, expected) =>
+    window
+      .evaluate(async (win, expected) => {
+        for (let i = 0; i < 80 && win.isVisible() !== expected; i++)
+          await new Promise((done) => setTimeout(done, 15))
+        return win.isVisible()
+      }, expected)
+      .then((value) => assert.equal(value, expected, 'player visibility'))
+  const playback = () =>
+    w.evaluate(async () => {
+      const { current, playing, session } = await window.light.initial()
+      return { current, playing, session }
+    })
+  const events = (...names) =>
+    app.evaluate(({ powerMonitor }, names) => {
+      for (const name of names) powerMonitor.emit(name)
+    }, names)
+  const wait = (current, playing) =>
+    w.waitForFunction(
+      async ([current, playing]) => {
+        const s = await window.light.initial()
+        return s.current === current && s.playing === playing && (!playing || s.time > 0.02)
+      },
+      [current, playing]
+    )
+  await watch(win)
+  await settings({ language: 'en' })
+  const en = ['Previous', 'Play', 'Next']
+  const zh = ['上一首', '播放', '下一首']
+  const initial = await verify(win, en)
+  await settings({ language: 'zh' })
+  assert.equal(await verify(win, zh), initial)
+  // Windows can keep the last window focused even when minimized. Give
+  // focus a separate, observable destination in our own isolated process.
+  const witness = await app.evaluateHandle(async ({ BrowserWindow }) => {
+    const probe = new BrowserWindow({
+      title: '轻音 · 焦点记录',
+      show: false,
+      skipTaskbar: true,
+      width: 254,
+      height: 100,
+      resizable: false,
+      autoHideMenuBar: true,
+      backgroundColor: '#202938',
+      webPreferences: { sandbox: true, contextIsolation: true }
+    })
+    await probe.loadURL(
+      'data:text/html;charset=utf-8,' +
+        encodeURIComponent(
+          '<body style="color:#e9f3ff;text-align:center;font:14px system-ui">正在记录任务栏焦点变化</body>'
+        )
+    )
+    return probe
+  })
+  await win.evaluate(async (win, probe) => {
+    win.setTitle('轻音 · 任务栏实测')
+    win.minimize()
+    probe.show()
+    probe.focus()
+    for (let i = 0; i < 60 && (!win.isMinimized() || win.isFocused()); i++)
+      await new Promise((done) => setTimeout(done, 25))
+  }, witness)
+  assert.deepEqual(
+    await win.evaluate((win) => [win.isMinimized(), win.isFocused()]),
+    [true, false],
+    'minimized before playback'
+  )
+  await win.evaluate((win) => {
+    win.unexpectedActivations = 0
+    win.on('focus', () => win.unexpectedActivations++)
+    win.on('restore', () => win.unexpectedActivations++)
+  })
+  if (manual) {
+    await app.evaluate(({ BrowserWindow, powerMonitor }) => {
+      const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#main'))
+      for (const name of ['lock-screen', 'unlock-screen', 'suspend', 'resume']) {
+        powerMonitor.on(name, () => main.record(name))
+      }
+      for (const name of ['show', 'hide', 'minimize', 'restore', 'focus', 'blur'])
+        main.on(name, () => main.record(name))
+      main.hookWindowMessage(0x0112, (param) => {
+        const command = param.readUInt32LE() & 0xfff0
+        if (command === 0xf120) main.record('SC_RESTORE')
+        if (command === 0xf020) main.record('SC_MINIMIZE')
+      })
+    })
+    console.log('Ready for manual taskbar check', await win.evaluate((win) => win.getTitle()))
+    const start = Date.now()
+    let prev = ''
+    let unlocked = false
+    let clicks = 0
+    let lastClick = 0
+    while (Date.now() - start < (focusOnly ? 110000 : 180000)) {
+      const events = await win.evaluate((win) => win.events.splice(0))
+      for (const [time, name, minimized, focused] of events) {
+        console.log(time - start, name, { minimized, focused })
+        if (name === 'unlock-screen') unlocked = true
+        if ((focusOnly || unlocked) && name.startsWith('click ')) {
+          clicks++
+          lastClick = time
+        }
+      }
+      const status = await w.evaluate(async () => {
+        const s = await window.light.initial()
+        return [s.current, s.playing, s.time > 0.05]
+      })
+      const value = JSON.stringify(status)
+      if (value !== prev) {
+        console.log(
+          value,
+          await win.evaluate((win) => [win.isMinimized(), win.isFocused(), win.registered?.[1].tooltip])
+        )
+      }
+      prev = value
+      if (clicks >= 4 && !status[1] && Date.now() - lastClick > 5000) break
+      await new Promise((done) => setTimeout(done, 125))
+    }
+    console.log('Manual check', {
+      unlocked,
+      clicks,
+      activations: await win.evaluate((win) => win.unexpectedActivations)
+    })
+    await witness.evaluate((probe) => probe.destroy())
+    return
+  }
+  await call(win, 1)
+  await wait('B', true)
+  const pause = await verify(win, ['上一首', '暂停', '下一首'])
+  assert.notEqual(initial, pause)
+  const count = await win.evaluate((win) => win.toolbarCalls)
+  await call(win, 2)
+  await wait('C', true)
+  await call(win, 0)
+  await wait('B', true)
+  const startSession = (await playback()).session
+  for (let i = 0; i < 24; i++) {
+    const direction = [2, 0, 0, 2][i % 4]
+    await call(win, direction)
+    const snapshot = await playback()
+    assert.equal(snapshot.current, ['C', 'B', 'A', 'B'][i % 4], 'rapid skip ' + i)
+    assert.equal(snapshot.playing, true)
+    assert.equal(snapshot.session, startSession + i + 1)
+  }
+  await wait('B', true)
+  assert.equal(
+    await win.evaluate((win) => win.toolbarCalls),
+    count,
+    'no rewrites on unchanged playback status'
+  )
+  const toggles = await win.evaluate(async (win) => {
+    const results = []
+    for (let i = 0; i < 24; i++) {
+      win.registered[1].click()
+      results.push([win.toolbarResult, win.registered[1].tooltip, win.registered[1].icon.toDataURL()])
+      if (i % 4 === 3) await new Promise((done) => setTimeout(done, 30))
+    }
+    return results
+  })
+  for (const [i, [ok, label, icon]] of toggles.entries()) {
+    assert.ok(ok)
+    assert.equal(label, i % 2 ? '暂停' : '播放')
+    assert.ok(icon === (i % 2 ? pause : initial), 'rapid toggle icon ' + i)
+  }
+  await wait('B', true)
+  console.log('PASS 24 rapid bidirectional skips and 24 play/pause clicks, every session, glyph and label')
+  // These are injected lifecycle notifications, independent of the real
+  // Windows lock/unlock and Explorer clicks in --manual.
+  for (const sequence of [
+    ['lock-screen', 'unlock-screen'],
+    ['suspend', 'resume'],
+    ['lock-screen', 'suspend', 'resume', 'unlock-screen'],
+    ['suspend', 'lock-screen', 'unlock-screen', 'resume']
+  ]) {
+    const count = await win.evaluate((win) => win.toolbarCalls)
+    const before = await playback()
+    await events(...sequence.slice(0, -1).flatMap((event) => [event, event]))
+    await call(win, 2)
+    assert.deepEqual(await playback(), before, 'ignored while suspended or locked')
+    assert.equal(await win.evaluate((win) => win.toolbarCalls), count)
+    await events(sequence.at(-1), sequence.at(-1))
+    assert.equal(await win.evaluate((win) => win.toolbarCalls), count + 1, 'one registration per wake')
+    assert.equal(await verify(win, ['上一首', '暂停', '下一首']), pause)
+    await call(win, 2)
+    await wait('C', true)
+    await call(win, 0)
+    await wait('B', true)
+  }
+  console.log('PASS four simulated power event sequences followed by native registration and transport')
+  await call(win, 1)
+  await wait('B', false)
+  assert.equal(await verify(win, zh), initial)
+  const paused = await w.evaluate(async () => (await window.light.initial()).time)
+  await w.waitForTimeout(250)
+  const still = await w.evaluate(async () => (await window.light.initial()).time)
+  assert.ok(Math.abs(still - paused) < 0.05, 'clock moved while paused')
+  assert.deepEqual(await win.evaluate((win) => [win.isMinimized(), win.isFocused()]), [true, false])
+  assert.equal(await win.evaluate((win) => win.unexpectedActivations), 0)
+  console.log(
+    'PASS native registration, icons, locale, previous, play/pause, next, clock and minimized focus'
+  )
+  await win.evaluate((win) => win.restore())
+  await witness.evaluate((probe) => probe.destroy())
+  await settings({ minimizeToTray: true })
+  for (let i = 0; i < 3; i++) {
+    const before = await playback()
+    const start = await win.evaluate((win) => win.toolbarCalls)
+    await send({ type: 'min' })
+    await visible(win, false)
+    const stale = await win.evaluateHandle((win) => win.registered[2].click)
+    await stale.evaluate((click) => click())
+    assert.deepEqual(await playback(), before, 'closed preview changed song')
+    await send({ type: 'main' })
+    await visible(win, true)
+    await stale.evaluate((click) => click())
+    await stale.dispose()
+    assert.deepEqual(await playback(), before, 'replaced preview changed song')
+    assert.ok((await win.evaluate((win) => win.toolbarCalls)) > start)
+    assert.equal(await verify(win, zh), initial)
+    await call(win, 1)
+    await wait('B', true)
+    await call(win, 1)
+    await wait('B', false)
+  }
+  console.log('PASS three minimize-to-tray and return cycles, stale callbacks rejected')
+  await settings({ minimizeToTray: false })
+  await settings({ hideTaskbarIcon: true })
+  await settings({ hideTaskbarIcon: false })
+  await verify(win, zh)
+  assert.ok((await win.evaluate((win) => win.toolbarCalls)) > count + 1)
+  const created = app.waitForEvent('window', { timeout: 8000 })
+  await send({ type: 'mini' })
+  const mini = await created
+  await mini.locator('.mini-transport').waitFor()
+  const miniWin = await app.browserWindow(mini)
+  await watch(miniWin)
+  await visible(win, false)
+  const hiddenBefore = await playback()
+  await call(win, 2)
+  assert.deepEqual(await playback(), hiddenBefore)
+  await settings({ language: 'en' })
+  await verify(miniWin, en)
+  await call(miniWin, 1)
+  await wait('B', true)
+  await verify(miniWin, ['Previous', 'Pause', 'Next'])
+  await send({ type: 'main' })
+  await w.waitForFunction(() => window.light.initial().then((s) => !s.mini))
+  await visible(miniWin, false)
+  assert.equal(await verify(win, ['Previous', 'Pause', 'Next']), pause)
+  await call(win, 1)
+  await wait('B', false)
+  for (let i = 0; i < 3; i++) {
+    await send({ type: 'mini' })
+    await visible(win, false)
+    await visible(miniWin, true)
+    assert.equal(await verify(miniWin, en), initial)
+    await call(miniWin, 1)
+    await wait('B', true)
+    await send({ type: 'main' })
+    await visible(miniWin, false)
+    await visible(win, true)
+    assert.equal(await verify(win, ['Previous', 'Pause', 'Next']), pause)
+    await call(win, 1)
+    await wait('B', false)
+  }
+  // Reverse the transition before the 230 ms crossfade can finish.
+  for (let i = 0; i < 3; i++) {
+    await send({ type: 'mini' })
+    await send({ type: 'main' })
+  }
+  await visible(miniWin, false)
+  await visible(win, true)
+  assert.equal(await verify(win, en), initial)
+  await call(win, 1)
+  await wait('B', true)
+  await call(win, 1)
+  await wait('B', false)
+  console.log('PASS 4 main/mini cycles and 3 mid-transition reversals')
+  await send({ type: 'queueEdit', action: 'clear' })
+  await verify(win, en, [false, true, false])
+  await call(win, 1)
+  await w.waitForFunction(async () => {
+    const s = await window.light.initial()
+    return s.queue.length === 3 && s.playing && s.time > 0.02
+  })
+  await verify(win, ['Previous', 'Pause', 'Next'])
+  console.log('PASS hiding and restoring taskbar entry, mini player, returning to main, empty queue')
+}

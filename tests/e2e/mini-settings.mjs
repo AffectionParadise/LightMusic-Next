@@ -5,6 +5,8 @@ export async function testEmptyMiniSettings({ w, click }) {
   await w.locator('.pref-grid nav [data-page="mini"]').click()
   const sample = w.locator('.mini-sample')
   await sample.getByText('选择一首歌曲').waitFor()
+  await sample.locator('.mini-transport .play [data-icon="playSolid"]').waitFor()
+  assert.equal(await sample.locator('.heart-button [data-icon]').getAttribute('data-icon'), 'favorite')
   assert.equal(await sample.locator('.song strong').textContent(), 'LightMusic')
   await w.waitForFunction(() => document.querySelector('.mini-sample img')?.naturalWidth > 0)
   const search = w.locator('.pref-search input')
@@ -55,6 +57,18 @@ export async function testMiniSettings({ app, w, send, read, snap, click }) {
   await page.locator('.mini-sample canvas[data-art]').waitFor()
   await snap('mini-settings')
   const player = page.locator('.mini-sample')
+  const state = await read()
+  const id = state.queue.find((entry) => entry.key === state.current).id
+  const liked = state.lists.find((list) => list.id === 'liked').ids.includes(id)
+  for (const selected of [!liked, liked]) {
+    await send({ type: 'like', ids: [id] })
+    const icon = selected ? 'favorited' : 'favorite'
+    await player.locator('.heart-button [data-icon="' + icon + '"]').waitFor({ state: 'attached' })
+  }
+  assert.deepEqual(
+    await player.locator('.mini-transport [data-icon]').evaluateAll((nodes) => nodes.map((n) => n.dataset.icon)),
+    ['previousSolid', 'playSolid', 'nextSolid']
+  )
   for (const width of [340, 400, 460, 540, 640]) {
     await page
       .locator('.mini-presets button')

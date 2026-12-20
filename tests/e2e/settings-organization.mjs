@@ -110,6 +110,12 @@ try {
         if (owners.has(key)) assert.equal(owners.get(key), id, key)
         owners.set(key, id)
       }
+      if (id === 'desktop') {
+        assert.deepEqual(
+          await panel.locator('.desk-zoom [data-icon]').evaluateAll((icons) => icons.map((el) => el.dataset.icon)),
+          ['zoomOut', 'zoomIn', 'zoomReset']
+        )
+      }
       if (id === 'storage') {
         const row = panel.locator('[data-pref="streamCacheLimit"]')
         await row.locator('input[type="number"]').waitFor()
@@ -117,6 +123,17 @@ try {
         assert(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
       }
     }
+    await find.fill(language === 'zh' ? '显示' : 'Desktop')
+    const reset = w.locator('.pref-search button:visible')
+    await reset.locator('[data-icon=clearInput]').waitFor()
+    await reset.hover()
+    const inset = await reset.evaluate((button) => {
+      const icon = button.querySelector('[data-icon]')
+      return Math.min(button.clientWidth - icon.offsetWidth, button.clientHeight - icon.offsetHeight) / 2
+    })
+    assert.ok(inset >= 5, 'Search clear hover inset: ' + inset)
+    await reset.click()
+    assert.equal(await find.inputValue(), '')
     if (language === 'zh') {
       await find.fill('显示')
       const labels = await w.locator('.pref-results strong').allTextContents()

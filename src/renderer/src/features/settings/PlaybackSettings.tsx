@@ -1,5 +1,6 @@
+import { Icon } from '../../ui/Controls'
 import type { ReactNode } from 'react'
-import { Activity, AudioLines, ChevronRight, Headphones, RadioTower } from 'lucide-react'
+import { AudioLines, ChevronRight, Headphones, RadioTower } from 'lucide-react'
 import { active, type State, type Prefs } from '../../../../shared/model'
 import { mixPlan, playbackGain } from '../../../../core/playbackControl'
 import { transitionGains } from '../../../../core/transition'
@@ -44,7 +45,7 @@ function OutputSummary({ s, en, go }: Pick<Controls, 's' | 'en' | 'go'>) {
         <ChevronRight size={14} aria-hidden />
       </button>
       <button className="pill" onClick={() => go('engine')}>
-        <Activity size={15} aria-hidden />
+        <Icon name="engineSettings" size={15} />
         {cn('引擎诊断', 'Diagnostics')}
       </button>
     </div>

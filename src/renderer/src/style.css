@@ -55,9 +55,9 @@ input[type='checkbox'] {
 }
 button {
   padding: 0;
-  transition:
-    background 0.15s,
-    color 0.15s;
+  /* Keep transient fills on the actual hit target. A background fade on
+     every button leaves several targets lit during a quick pointer sweep. */
+  transition: color 100ms ease-out;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -68,7 +68,7 @@ button:disabled {
   cursor: default;
 }
 /* Keep the default hover below component state and filled-button colors. */
-button:enabled:where(:hover) {
+:where(html:not([data-list-keys])) button:enabled:where(:hover) {
   color: var(--accent);
 }
 :focus-visible {
@@ -164,10 +164,10 @@ footer,
   width: 34px;
   height: 34px;
 }
-.btn:hover:not(:disabled),
+:where(html:not([data-list-keys])) .btn:hover:not(:disabled),
 .nav:hover,
 .context button:hover,
-.link:hover {
+:where(html:not([data-list-keys])) .link:enabled:hover {
   background: var(--hover);
 }
 .control-icon {
@@ -179,11 +179,11 @@ footer,
   mask: center / contain no-repeat;
   transition: scale 140ms ease-out;
 }
-.btn:hover:not(:disabled) .control-icon {
-  scale: 1.08;
+:where(html:not([data-list-keys])) .btn:hover:not(:disabled) .control-icon {
+  scale: 1.06;
 }
 .btn:active:not(:disabled) .control-icon {
-  scale: 0.89;
+  scale: 0.93;
 }
 .btn.play {
   width: 42px;
@@ -216,7 +216,7 @@ footer,
   white-space: nowrap;
   flex: none;
 }
-.pill:hover {
+:where(html:not([data-list-keys])) .pill:enabled:hover {
   background: var(--line);
 }
 .dialog .pill .control-icon,
@@ -235,7 +235,7 @@ footer,
   color: var(--on-accent);
   font-weight: 600;
 }
-.primary:enabled:hover {
+:where(html:not([data-list-keys])) .primary:enabled:hover {
   box-shadow: 0 0 0 3px var(--selected);
 }
 [hidden] {
@@ -278,7 +278,7 @@ header {
   position: relative;
   z-index: 3;
 }
-header .close:hover:not(:disabled) {
+:where(html:not([data-list-keys])) header .close:hover:not(:disabled) {
   background: #c64448;
   color: white;
 }
@@ -294,8 +294,23 @@ header .brand {
   font-size: 17px;
   letter-spacing: -0.4px;
 }
+/* Run the disc and rim on the button's position timeline, including reversals.
+   The pseudo-element only paints the inherited colors. */
+@property --collapse-disc {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --collapse-rim {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
 .collapse {
   --collapse-motion: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --collapse-size: 35px;
+  --collapse-surface: var(--base);
+  --collapse-paint: var(--collapse-motion);
   position: absolute;
   left: 50%;
   top: 50%;
@@ -305,26 +320,79 @@ header .brand {
   transition:
     left var(--collapse-motion),
     top var(--collapse-motion),
-    transform var(--collapse-motion),
     padding var(--collapse-motion),
-    color 160ms;
+    --collapse-disc var(--collapse-paint),
+    --collapse-rim var(--collapse-paint),
+    color var(--collapse-paint);
 }
 /* Keep the circular backdrop independent of the wider standard-mode hit area. */
 .collapse::before {
   content: '';
   position: absolute;
   z-index: -1;
+  box-sizing: border-box;
   inset: 0;
   margin: auto;
-  width: 35px;
-  height: 35px;
+  width: var(--collapse-size);
+  height: var(--collapse-size);
   border-radius: 50%;
+  background-color: var(--collapse-disc);
+  border: 1px solid var(--collapse-rim);
   pointer-events: none;
-  transition: background-color 180ms var(--ease-out);
+  transition: scale 140ms var(--ease-out);
 }
-.collapse svg {
-  width: 25px;
-  height: 25px;
+.collapse .control-icon {
+  width: 21px;
+  height: 21px;
+  transition: translate 140ms var(--ease-out), scale 140ms var(--ease-out);
+}
+.collapse[data-moving] {
+  color: inherit;
+}
+.collapse:enabled:is(:hover:not([data-moving]), :focus-visible, :active) {
+  --collapse-paint: 150ms var(--ease-out);
+  --collapse-disc: color-mix(in srgb, var(--collapse-surface) var(--collapse-fill, 78%), transparent);
+  --collapse-rim: color-mix(in srgb, currentColor var(--collapse-edge, 32%), transparent);
+}
+.collapse:focus-visible {
+  outline: none;
+}
+.collapse:focus-visible::before {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.collapse:enabled:active {
+  --collapse-fill: 92%;
+  --collapse-edge: 100%;
+}
+main:not(.reduce, .still-feedback) .collapse:enabled:active::before {
+  scale: 0.92;
+}
+main:not(.reduce, .still-feedback) .collapse:enabled:active .control-icon {
+  translate: 0 1px;
+  scale: 0.94;
+}
+@media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
+  main[data-immersive] .collapse::before,
+  .collapse:enabled:is(:hover:not([data-moving]), :focus-visible, :active)::before {
+    background-color: var(--collapse-surface);
+  }
+}
+@media (forced-colors: active) {
+  /* Keep the mask and its glyph on the same system color pair. */
+  .collapse::before,
+  .collapse .control-icon {
+    forced-color-adjust: none;
+    color: var(--collapse-ink, ButtonText);
+  }
+  .collapse::before {
+    background-color: var(--collapse-paper, ButtonFace);
+    border-color: currentColor;
+  }
+  .collapse:enabled:hover:not([data-moving]) {
+    --collapse-paper: Highlight;
+    --collapse-ink: HighlightText;
+  }
 }
 .library-wrap,
 .library,
@@ -520,7 +588,6 @@ aside {
 }
 .titles {
   position: static;
-  border-bottom: 1px solid var(--hover);
   height: 38px;
   font-size: 12px;
 }
@@ -528,16 +595,14 @@ aside {
   text-align: center;
 }
 .item {
-  transition:
-    background-color 180ms ease-out,
-    color 180ms ease-out;
   border-radius: 9px;
 }
-.item.selected {
-  transition-duration: 235ms;
+/* Only the row owns the fill. Queue cells share the track layout, and their
+   parent can be rebound to a different entry on the very next scroll event. */
+:is(.item[data-row], .resource-song, .queue-entry).current {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
-.item:hover {
-  transition-duration: 140ms;
+:where(html:not([data-list-keys])) :is(.item[data-row], .resource-song, .queue-entry):hover {
   background: var(--hover);
 }
 .trackTitle {
@@ -630,10 +695,6 @@ footer {
 .full header .btn {
   width: 32px;
   height: 32px;
-}
-.collapse .control-icon {
-  width: 21px;
-  height: 21px;
 }
 .full .divider {
   background: currentColor;
@@ -809,6 +870,18 @@ footer {
     opacity 380ms ease,
     transform 540ms cubic-bezier(0.22, 1.15, 0.32, 1);
 }
+.lyric-scroll .line .line-body[data-unplaced] {
+  margin-block: 0.52em;
+  font-size: 0.92em;
+  font-weight: 500;
+  opacity: 0.8;
+  transform: none;
+  filter: none;
+  cursor: text;
+}
+.line:has([data-unplaced]:is(:hover, :focus)) .stamp {
+  visibility: hidden;
+}
 .lyric-unsynced {
   position: absolute;
   top: 0;
@@ -843,12 +916,6 @@ footer {
   font-variant-numeric: tabular-nums;
   padding: 0;
   flex: 1;
-}
-.popup-menu.lyric-menu:has(.offset-steps button:is(:hover, :focus-visible)) .menu-highlight {
-  opacity: 0 !important;
-}
-.popup-menu.lyric-menu .offset-steps button:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--hover);
 }
 .lyric-menu .offset-label {
   padding: 6px 10px;
@@ -1174,7 +1241,7 @@ footer {
   border-radius: 10px;
   padding: 5px 9px;
 }
-.toast-source:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .toast-source:hover:not(:disabled) {
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -1366,12 +1433,17 @@ footer {
 .toast {
   animation: enter-panel 180ms cubic-bezier(0.22, 0.7, 0.34, 1);
 }
+/* Keep both pages legible and aligned with the cover during its flight. */
 .playpage .words,
 .playpage .no-lyrics,
 .playpage .album > :not(.cover),
-.pref-page,
 .library-wrap:not([hidden]) {
-  animation: enter-view 260ms ease-out;
+  animation: playback-page 180ms ease-out;
+}
+@keyframes playback-page {
+  from {
+    opacity: 0.68;
+  }
 }
 .nav.selected {
   transition-duration: 235ms;
@@ -1648,7 +1720,7 @@ main.system-material {
   padding-inline: 8px;
   border-radius: 8px;
 }
-.material-note button:enabled:hover {
+:where(html:not([data-list-keys])) .material-note button:enabled:hover {
   background: var(--hover);
 }
 .material-note small {
@@ -1693,7 +1765,7 @@ main.system-material {
   box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent);
 }
-.style-item button:hover {
+:where(html:not([data-list-keys])) .style-item button:hover {
   background: var(--hover);
 }
 .style-star {
@@ -1740,10 +1812,10 @@ header[data-controls="native"] {
   padding-left: 94px;
 }
 main[data-immersive] header[data-controls="left"] .collapse {
-  left: 141px;
+  --collapse-inset: 141px;
 }
 main[data-immersive] header[data-controls="native"] .collapse {
-  left: 88px;
+  --collapse-inset: 88px;
 }
 @media (max-width: 740px) {
   main.full:not([data-immersive]) header .collapse {

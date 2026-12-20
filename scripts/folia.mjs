@@ -130,6 +130,14 @@ async function compile(work, outDir) {
                     "const Row = param.type === 'number' || param.type === 'select'"
                   )
                   .replace('type="range"', 'type="range" aria-label={label}')
+                  .replace(
+                    'style={token.rangeStyle}',
+                    "style={{ ...token.rangeStyle, '--st-p': ((numericValue - (param.min ?? 0)) / ((param.max ?? 100) - (param.min ?? 0)) * 100) + '%' } as React.CSSProperties}"
+                  )
+                  .replace(
+                    'onClick={() => onChange(param, !value)}',
+                    'aria-label={label} aria-pressed={!!value} $&'
+                  )
             if (!panel.includes(field)) throw Error('Missing Folia number slot ' + id)
             const numeric = join(entry, 'Numeric.jsx').replaceAll('\\', '/')
             return 'import {Numeric} from ' + JSON.stringify(numeric) + '\n' + panel

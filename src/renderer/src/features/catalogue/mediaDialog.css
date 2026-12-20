@@ -47,28 +47,11 @@
 .hub-transfer svg {
   color: var(--accent);
 }
-.hub-nav {
-  align-self: stretch;
-  display: flex;
-  gap: 14px;
+.media-hub .hub-nav {
+  flex: 0 1 auto;
 }
 .media-hub .hub-nav button {
-  padding: 0 6px;
-  position: relative;
-  color: var(--muted);
-  font-weight: 500;
-  gap: 7px;
-}
-.media-hub .hub-nav button:is([aria-pressed='true'], :enabled:hover) {
-  color: var(--accent);
-}
-.hub-nav button[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto 6px 0;
-  background: currentColor;
-  border-radius: 4px;
-  height: 3px;
+  padding-inline: 9px;
 }
 .media-hub :is(button, .hub-input) :is(svg, .control-icon) {
   flex: none;
@@ -101,7 +84,7 @@
   padding-inline: 7px;
   border-radius: 7px;
 }
-.hub-notice button:enabled:hover {
+:where(html:not([data-list-keys])) .hub-notice button:enabled:hover {
   background: var(--hover);
   color: var(--fg);
 }
@@ -132,7 +115,8 @@
   background: none;
   color: var(--muted);
 }
-.media-hub .hub-action:not(.strong):is(:enabled:hover, [aria-pressed='true']) {
+:where(html:not([data-list-keys])) .media-hub .hub-action:not(.strong):enabled:hover,
+.media-hub .hub-action:not(.strong)[aria-pressed='true'] {
   color: var(--accent);
   background: var(--selected);
 }
@@ -140,9 +124,8 @@
   color: var(--on-accent);
   background: var(--accent);
   font-weight: 600;
-  transition: box-shadow 150ms;
 }
-.media-hub .hub-action.strong:enabled:hover {
+:where(html:not([data-list-keys])) .media-hub .hub-action.strong:enabled:hover {
   box-shadow: 0 0 0 3px var(--selected);
 }
 .media-hub .hub-action.strong:focus-visible {
@@ -272,7 +255,8 @@
   border-radius: 50%;
   margin-right: -6px;
 }
-.hub-input button:is(:hover, :focus-visible) {
+:where(html:not([data-list-keys])) .hub-input button:hover,
+.hub-input button:focus-visible {
   background: var(--hover);
   color: var(--fg);
 }
@@ -408,7 +392,6 @@
   flex: 1 0 98px;
   margin-inline: -10px;
   padding: 0 10px 14px;
-  border-top: 1px solid var(--hub-rule);
 }
 .hub-entry {
   min-height: 64px;
@@ -499,7 +482,7 @@
   justify-content: start;
   gap: 10px;
 }
-.podcast-feed:hover {
+:where(html:not([data-list-keys])) .podcast-feed:hover {
   background: var(--hover);
 }
 .podcast-feed:has([aria-pressed='true']) {
@@ -593,7 +576,7 @@
   text-align: left;
   justify-content: flex-start;
 }
-.hub-transfer button:enabled:hover {
+:where(html:not([data-list-keys])) .hub-transfer button:enabled:hover {
   background: var(--selected);
 }
 .media-hub .hub-transfer svg {
@@ -614,12 +597,12 @@
     gap: 0;
     padding-top: 8px;
   }
-  .hub-nav {
+  .media-hub .hub-nav {
     order: 1;
     width: 100%;
-    min-height: 44px;
-    justify-content: space-around;
-    gap: 0;
+    margin-block: 6px 8px;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
   .hub-intro {
     gap: 4cqi;
@@ -652,6 +635,11 @@
   }
   .media-hub .hub-action {
     padding-inline: 10px;
+  }
+}
+@media (max-height: 610px) {
+  .hub-intro {
+    padding-block: 14px;
   }
 }
 @container (max-width: 600px) {
@@ -700,12 +688,13 @@
   .hub-poster strong {
     font-size: 14px;
   }
-  .hub-nav button svg,
   .hub-entry .hub-badge {
     display: none;
   }
-  .hub-nav button {
+  .media-hub .hub-nav button {
+    padding-inline: 6px;
     font-size: 13px;
+    gap: 4px;
   }
   .hub-bar .hub-cover {
     display: none;

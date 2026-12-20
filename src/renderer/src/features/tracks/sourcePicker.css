@@ -167,7 +167,7 @@
   background: color-mix(in srgb, var(--accent) 11%, transparent);
   min-width: 82px;
 }
-.probe-tools button:enabled:hover {
+:where(html:not([data-list-keys])) .probe-tools button:enabled:hover {
   background: var(--hover);
   color: var(--accent);
 }
@@ -188,7 +188,7 @@
   min-width: 0;
 }
 
-.source-list-title > button:enabled:hover,
+:where(html:not([data-list-keys])) .source-list-title > button:enabled:hover,
 .source-return .source-restore:enabled:hover {
   background: var(--hover);
 }
@@ -214,11 +214,8 @@
   cursor: pointer;
   border: 1px solid transparent;
   background: color-mix(in srgb, var(--hover) 55%, transparent);
-  transition:
-    background-color 0.18s,
-    border-color 0.18s;
 }
-.recording-picker .source-version:hover {
+:where(html:not([data-list-keys])) .recording-picker .source-version:hover {
   background-color: var(--hover);
 }
 .recording-picker .source-version[data-selected='true'] {
@@ -267,7 +264,6 @@
   width: 18px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--line);
-  transition: background 0.16s;
 }
 [data-selected='true'] > .source-check {
   background: var(--accent);

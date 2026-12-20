@@ -1,9 +1,11 @@
+import { dashTier } from '../../../../shared/bili'
 import type { Track, Prefs } from '../../../../shared/model'
 import { bufferGoal } from '../../../../core/hlsBuffer'
 import type Hls from 'hls.js'
 // A crossfade can have two MediaSource pipelines, with independent lifetimes.
 type Stream = {
   loader?: Hls
+  dashLevel?: number
   live?: boolean
   stats?: { kbps: number; ms: number; buffered: number; target: number; slow: boolean }
 }
@@ -13,6 +15,22 @@ export function streamStatus(el: HTMLVideoElement) {
 }
 export function streamInfo(el: HTMLVideoElement) {
   return streams.get(el)?.loader
+}
+export function switchDash(el: HTMLVideoElement, limit: number) {
+  const stream = streams.get(el)
+  const loader = stream?.loader
+  if (!loader || !stream.dashLevel) return
+  const qn = dashTier(
+    loader.levels.map((v) => Number(v.name)),
+    limit
+  )
+  if (!qn || stream.dashLevel === qn) return
+  const level = loader.levels.findIndex((v) => v.name === String(qn))
+  if (level < 0) return
+  stream.dashLevel = qn
+  // Keep the current fragment and the independent AAC buffer playing.
+  if (el.paused) loader.currentLevel = level
+  else loader.nextLevel = level
 }
 export function liveStream(el: HTMLVideoElement) {
   return !!streams.get(el)?.live
@@ -35,16 +53,38 @@ export async function attachStream(
   streams.set(el, slot)
   const current = () => streams.get(el) === slot
   const suffix = '?session=' + encodeURIComponent(session)
+  const dash = id.startsWith('BI-MV-')
+  function progressive() {
+    endStream(el)
+    el.src = 'light://media/' + id + suffix
+    el.load()
+    if (shouldPlay())
+      void el.play().catch((e) => {
+        if (shouldPlay() && e.name !== 'AbortError') failed()
+      })
+  }
   try {
     const { default: Hls } = await import('hls.js')
     if (!current()) return
-    if (!Hls.isSupported()) throw Error()
+    if (!Hls.isSupported()) {
+      if (dash) return progressive()
+      throw Error()
+    }
     const loader = (slot.loader = new Hls({
+      autoStartLoad: !dash,
       enableWorker: false,
       maxBufferSize: settings.bufferMiB * 1048576,
       maxBufferLength: settings.bufferSeconds || 40,
       maxMaxBufferLength: settings.bufferSeconds || 600
     }))
+    if (dash)
+      loader.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (!current()) return
+        const first = loader.firstLevel
+        slot.dashLevel = Number(loader.levels[first]?.name)
+        loader.loadLevel = first
+        loader.startLoad(-1)
+      })
     loader.on(Hls.Events.LEVEL_LOADED, (_, data) => {
       slot.live = data.details.live
     })
@@ -75,15 +115,10 @@ export async function attachStream(
     })
     loader.on(Hls.Events.ERROR, (_, err) => {
       if (!err.fatal || !current()) return
+      if ((dash || id.startsWith('QI-MV-') || id.startsWith('ME-')) && err.response?.code === 415)
+        return progressive()
       endStream(el)
-      if ((id.startsWith('QI-MV-') || id.startsWith('ME-')) && err.response?.code === 415) {
-        el.src = 'light://media/' + id + suffix
-        el.load()
-        if (shouldPlay())
-          void el.play().catch((e) => {
-            if (shouldPlay() && e.name !== 'AbortError') failed()
-          })
-      } else failed()
+      failed()
     })
     loader.on(Hls.Events.MEDIA_ATTACHED, () => {
       if (current()) loader.loadSource('light://hls/' + id + '/index.m3u8' + suffix)

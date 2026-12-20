@@ -25,7 +25,8 @@ main.music-island {
   font-family: var(--ui-type), 'Microsoft YaHei UI', sans-serif;
   -webkit-app-region: no-drag;
 }
-.music-island button:focus-visible {
+.music-island button:focus-visible,
+.music-island .island-current:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: -2px;
 }
@@ -35,22 +36,20 @@ main.music-island {
   flex: none;
   border-radius: 50%;
   color: #ffffffdc;
-  transition:
-    background-color 130ms,
-    color 130ms,
-    scale 130ms;
+  transition: color 100ms ease-out;
 }
-.island-action:is(:enabled:hover, [aria-pressed='true']) {
+:where(html:not([data-list-keys])) .island-action:enabled:hover,
+.music-island .island-action[aria-pressed='true'] {
   background-color: #ffffff1c;
   color: var(--accent);
 }
 .island-action:enabled:active {
-  scale: 0.91;
+  filter: brightness(.85);
 }
 .island-action[data-action='like'][aria-pressed='true'] {
   color: #ff98ac;
 }
-.island-action[data-action='close']:hover {
+:where(html:not([data-list-keys])) .island-action[data-action='close']:hover {
   background: #ac3147;
   color: white;
 }
@@ -87,8 +86,8 @@ button.island-source {
   gap: 4px;
   max-width: 45%;
 }
-button.island-source:hover,
-.island-picker button:hover {
+:where(html:not([data-list-keys])) button.island-source:hover,
+:where(html:not([data-list-keys])) .island-picker button:hover {
   background: #ffffff18;
 }
 .island-source span,
@@ -277,7 +276,8 @@ button.island-source:hover,
   border-radius: 8px;
   color: var(--accent);
 }
-.island-browse:is(:hover, :focus-visible) {
+:where(html:not([data-list-keys])) .island-browse:hover,
+.island-browse:focus-visible {
   background: rgb(255 255 255 / 12%);
 }
 .island-browse svg {
@@ -310,7 +310,7 @@ button.island-source:hover,
   width: 40px;
   height: 40px;
 }
-.island-transport [data-action='toggle']:enabled:hover {
+:where(html:not([data-list-keys])) .island-transport [data-action='toggle']:enabled:hover {
   background: var(--accent);
   color: var(--base);
 }

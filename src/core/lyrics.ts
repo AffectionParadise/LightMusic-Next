@@ -1,4 +1,5 @@
 import { attachQrcKana } from './qrcKana'
+import { lyricRow } from './lyricText'
 import { align } from './alignment'
 export type Word = { text: string; startTime: number; endTime: number }
 export type Furigana = { start: number; end: number; reading: string }
@@ -17,6 +18,9 @@ export type Line = {
   agent?: string
   side?: 'start' | 'end'
   backing?: Line[]
+  // Reading-only text adjacent to a timed line. Never included in the seek index.
+  before?: string[]
+  after?: string[]
   kind?: 'instrumental'
 }
 const wordSegments = new Intl.Segmenter(undefined, { granularity: 'word' })
@@ -68,6 +72,24 @@ export function timedPart(start: number, end: number, content: string): Line {
   }
 }
 
+// Preserve original placement before sorting valid clocks. Keep the binary
+// search timeline free of untimed entries, even when the song starts with prose.
+export function arrangeVoices(lines: Line[]) {
+  const timed: Line[] = [],
+    plain: Line[] = []
+  for (const line of lines) {
+    if (Number.isFinite(line.time) && line.time >= 0) {
+      if (!timed.length && plain.length) line.before = plain.map((l) => l.text)
+      timed.push(line)
+    } else {
+      const loose = { ...line, time: -1, words: [], endTime: undefined }
+      if (timed.length) (timed[timed.length - 1].after ??= []).push(line.text)
+      else plain.push(loose)
+    }
+  }
+  return timed.length ? timed.sort((a, b) => a.time - b.time) : plain
+}
+
 function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = false) {
   const timed: Line[] = [],
     plain: Line[] = []
@@ -80,18 +102,19 @@ function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = fals
   for (const source of rows) {
     const row = source.replace(/\t/g, '').trim()
     if (timed.length >= 50000 || plain.length >= 50000 || expanded > 4000000) break
-    const times = [...row.matchAll(/\[(\d+):(\d+)(?:[.:](\d+))?]/g)]
-    const last = times.at(-1)
-    const content = row.slice(last ? last.index + last[0].length : 0).trim()
+    const { times, text, content, annotation } = lyricRow(row)
     if (!times.length) {
-      if (row || secondary) plain.push({ time: -1, text: row.replace(timing, ''), words: [] })
+      if (text || (secondary && !annotation)) {
+        plain.push({ time: -1, text, words: [] })
+        const last = timed.at(-1)
+        if (!secondary && last && text) (last.after ??= []).push(text)
+      }
       continue
     }
-    const text = content.replace(timing, '')
     const relative = timedWords(content, text)
-    for (const [, min, sec, frac] of times) {
+    for (const start of times) {
       if (timed.length >= 50000 || (expanded += content.length) > 4000000) break
-      const time = Number(min) * 60 + Number(sec) + Number('0.' + (frac || '0')) - offset
+      const time = start - offset
       if (!Number.isFinite(time)) continue
       if (!text.trim() && !keepEmpty) {
         const last = timed.at(-1)
@@ -103,16 +126,19 @@ function parseTrack(raw: string, secondary = false, offset = 0, keepEmpty = fals
         startTime: time + w.startTime,
         endTime: time + w.endTime
       }))
-      timed.push({ time, text, words })
+      const line: Line = { time, text, words }
+      if (!secondary && !timed.length && plain.length) line.before = plain.map((l) => l.text)
+      timed.push(line)
     }
   }
   const timedTrack = timed.some((l) => l.text)
   return { offset, timed: timedTrack, lines: timedTrack ? timed.sort((a, b) => a.time - b.time) : plain }
 }
 export function parseLyric(raw: string, translation = '', roman = '', voices?: Line[], kana = ''): Line[] {
-  const original = voices?.length
-    ? { timed: true, offset: 0, lines: voices.map((l) => ({ ...l })) }
-    : parseTrack(raw)
+  const rows = voices?.length
+    ? arrangeVoices(voices.map((l) => ({ ...l, ...(l.after && { after: [...l.after] }) })))
+    : undefined
+  const original = rows ? { timed: rows[0]?.time >= 0, offset: 0, lines: rows } : parseTrack(raw)
   const { lines } = original
   function attach(raw: string, key: 'sub' | 'roman' | 'kana') {
     if (!raw) return

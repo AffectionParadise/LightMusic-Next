@@ -1,26 +1,20 @@
 import { sourceSections } from '../../../../shared/sourceSections'
-import { Icon as ControlIcon } from '../../ui/Controls'
+import { Icon as ControlIcon, moveSegment, type IconName } from '../../ui/Controls'
+import { moveTabFocus } from '../../ui/PageTabs'
+import { SlidingMark } from '../../ui/SlidingMark'
 import {
   ChevronDown,
-  ChartNoAxesColumn,
   Flame,
   Music2,
-  ListMusic,
-  Disc3,
-  Mic2,
   Sparkles,
   LibraryBig,
   ListStart,
   Film,
   ListFilter,
   TrendingUp,
-  Radio,
   RadioTower,
-  Podcast,
-  Clapperboard,
   LayoutGrid,
   Heart,
-  Tag,
   type LucideIcon
 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -50,14 +44,7 @@ export function RecommendationChoices({
   disabled
 }: Props) {
   const sections = !!sectionSource
-  const sectionIcon = sectionSource && sourceSections(sectionSource).find((item) => item.kind === value)?.icon
-  const Icon = sections
-    ? sectionSource === 'DB' && value === 'hotRadio'
-      ? Film
-      : (sectionIcons[value] ?? LayoutGrid)
-    : value
-      ? Tag
-      : ListFilter
+  const Icon = choiceIcon(sectionSource, value)
   const root = useRef<HTMLDivElement>(null)
   const meter = useRef<HTMLDivElement>(null)
   const [layout, arrange] = useState({ count: 0, pin: false })
@@ -75,7 +62,7 @@ export function RecommendationChoices({
       const extra = cells.pop()!
       const activeWidth = cells.pop()!
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0
-      const budget = row.clientWidth - 1
+      const budget = row.clientWidth - parseFloat(getComputedStyle(row).paddingInlineStart) * 2 - 1
       const total = cells.reduce((w, size) => w + size + gap, 0) - gap
       let count = 0,
         pin = false
@@ -111,11 +98,15 @@ export function RecommendationChoices({
     <div
       ref={root}
       role={sections ? 'navigation' : 'group'}
+      onKeyDown={sections ? moveTabFocus : moveSegment}
       aria-label={label}
       className={
-        sections ? 'browse-nav recommendation-choices' : 'recommendation-filters recommendation-choices'
+        sections
+          ? 'page-tabs browse-nav recommendation-choices'
+          : 'segment-track recommendation-filters recommendation-choices'
       }
     >
+      <SlidingMark />
       <div aria-hidden="true" className="choice-measure">
         <div ref={meter}>
           {sample.map(([key, name]) => (
@@ -125,17 +116,20 @@ export function RecommendationChoices({
           <i className="measure-more" data-label={more} />
         </div>
       </div>
-      {visible.map(([key, name]) => (
+      {visible.map(([key, name], i) => (
         <button
           key={key}
           className="choice-item"
           disabled={disabled}
           data-tip={name}
+          tabIndex={sections ? undefined : key === value || (selected < 0 && i === 0) ? 0 : -1}
           aria-current={sections && key === value ? 'page' : undefined}
           aria-pressed={sections ? undefined : key === value}
           onClick={() => onChange(key)}
         >
-          {key === value && (sectionIcon ? <ControlIcon name={sectionIcon} cls="choice-icon" /> : <Icon className="choice-icon" aria-hidden="true" />)}
+          {key === value && (typeof Icon === 'string'
+            ? <ControlIcon name={Icon} cls="choice-icon" />
+            : <Icon className="choice-icon" aria-hidden="true" />)}
           <span>{name}</span>
         </button>
       ))}
@@ -144,7 +138,15 @@ export function RecommendationChoices({
           title={moreTitle}
           disabled={disabled}
           cls="browse-more"
-          content={<OverflowItems sectionSource={sectionSource} items={items} from={layout.count} value={value} onChange={onChange} />}
+          content={
+            <OverflowItems
+              sectionSource={sectionSource}
+              items={items}
+              from={layout.count}
+              value={value}
+              onChange={onChange}
+            />
+          }
         >
           {more}
           <ChevronDown size={14} />
@@ -154,23 +156,29 @@ export function RecommendationChoices({
   )
 }
 
-const sectionIcons: Record<string, LucideIcon> = {
-  rank: ChartNoAxesColumn,
+const sectionIcons: Record<string, LucideIcon | IconName> = {
+  rank: 'charts',
   hotSongs: Flame,
   new: Music2,
-  hot: ListMusic,
-  newAlbum: Disc3,
-  singers: Mic2,
+  hot: 'playlists',
+  newAlbum: 'albums',
+  singers: 'artists',
   recommended: Sparkles,
   allPlaylists: LibraryBig,
   latestPlaylists: ListStart,
   rising: TrendingUp,
-  hotRadio: Radio,
+  hotRadio: 'radios',
   newRadio: RadioTower,
-  program: Podcast,
-  mvTop: Clapperboard,
+  program: 'episode',
+  mvTop: 'mvTop',
   tags: LayoutGrid,
   saved: Heart
+}
+
+function choiceIcon(source: Props['sectionSource'], key: string) {
+  if (!source) return key ? 'tagFilter' : ListFilter
+  if (source === 'DB' && key === 'hotRadio') return Film
+  return sourceSections(source).find((entry) => entry.kind === key)?.icon ?? sectionIcons[key] ?? LayoutGrid
 }
 
 function OverflowItems({
@@ -184,10 +192,10 @@ function OverflowItems({
     <>
       {items.slice(from).map(([key, name]) => {
         if (key === value) return null
-        const glyph = sectionSource && sourceSections(sectionSource).find((item) => item.kind === key)?.icon
+        const Glyph = choiceIcon(sectionSource, key)
         return (
           <button role="menuitemradio" key={key} aria-checked={false} onClick={() => onChange(key)}>
-            {glyph && <ControlIcon name={glyph} size={17} />}
+            {typeof Glyph === 'string' ? <ControlIcon name={Glyph} size={17} /> : <Glyph aria-hidden size={17} />}
             <span>{name}</span>
           </button>
         )

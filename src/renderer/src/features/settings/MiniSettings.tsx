@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Ellipsis, Pin, Scan } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Scan } from 'lucide-react'
 import { miniEdges, miniLimits, miniWidths } from '../../../../core/mini'
 import type { Theme } from '../../../../core/theme'
 import type { Send } from '../../App'
@@ -15,7 +15,7 @@ import {
   type State
 } from '../../../../shared/model'
 import { rubyText } from '../lyrics/RubyText'
-import { Icon, Segments } from '../../ui/Controls'
+import { Icon, PlaybackToggleIcon, Segments } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import { SettingExplanation } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
@@ -35,7 +35,12 @@ type Controls = {
 function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' | 'theme'>) {
   const p = s.prefs
   const track = active(s)
-  const line = track && p.miniLyric && s.lines[currentLine(s.lines, time + p.offset)]
+  const id = track?.id
+  const liked = useMemo(
+    () => !!id && !!s.lists.find((list) => list.id === 'liked')?.ids.includes(id),
+    [s.lists, id]
+  )
+  const line = track && p.miniLyric && s.lines[s.lines[0]?.time < 0 ? 0 : currentLine(s.lines, time + p.offset)]
   const remaining = track?.video ? p.videoRemaining : p.remaining
   const total = s.duration || track?.duration || 0
   const volume = track?.video && p.separateVideoVolume ? p.videoVolume : p.volume
@@ -55,7 +60,7 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
         <span>{p.miniWidth} × 88 px</span>
         {p.miniTop && (
           <span>
-            <Pin size={13} aria-hidden />
+            <Icon name="miniPin" size={15} />
             {en ? 'Always on top' : '已置顶'}
           </span>
         )}
@@ -87,18 +92,18 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
                 <span>{track ? trackByline(track) : en ? 'Select a track' : '选择一首歌曲'}</span>
               )}
             </div>
-            <span className="btn heart-button">
-              <Icon name="favorite" />
+            <span className={liked ? 'btn on heart-button' : 'btn heart-button'}>
+              <Icon name={liked ? 'favorited' : 'favorite'} />
             </span>
             <div className="mini-transport">
               <span className="btn">
-                <Icon name="previous" />
+                <Icon name="previousSolid" />
               </span>
               <span className="btn play">
-                <Icon name={s.playing ? 'pause' : 'play'} />
+                <PlaybackToggleIcon playing={s.playing} />
               </span>
               <span className="btn">
-                <Icon name="next" />
+                <Icon name="nextSolid" />
               </span>
             </div>
             <span className="btn">
@@ -108,7 +113,7 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
               <Icon name="queue" />
             </span>
             <span className="btn">
-              <Ellipsis />
+              <Icon name="miniTools" />
             </span>
             <span className="btn mini-expand">
               <Icon name="mainWindow" />

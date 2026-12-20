@@ -115,12 +115,6 @@
   padding: 9px 5px;
   border-radius: 10px;
 }
-.resource-song.selected {
-  background: color-mix(in srgb, var(--accent) 19%, transparent);
-}
-.resource-song:hover:not(.selected) {
-  background: var(--hover);
-}
 .heading .station {
   font-weight: 600;
   max-width: 180px;

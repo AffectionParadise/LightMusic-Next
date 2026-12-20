@@ -11,7 +11,7 @@ import { decode } from '../../src/core/legacy'
 import { connectDecisions, disconnectDecisions, answerDecision } from '../../src/main/decision'
 import type { DecisionAnswer } from '../../src/shared/decision'
 
-vi.mock('electron', () => ({ dialog: { showOpenDialog: vi.fn() } }))
+vi.mock('electron', () => ({ dialog: { showOpenDialog: vi.fn(), showSaveDialog: vi.fn() } }))
 const a = { source: 0, id: '331', name: 'A' },
   b = { ...a, id: '332', name: 'B' }
 const pack = (data: object) => deflateSync(JSON.stringify(data))
@@ -45,6 +45,39 @@ it.each([
   expect(v.queue.findIndex((t) => t.key === v.current)).toBe(index)
   expect(v.time).toBe(index < 0 ? 0 : 12)
   expect(v.skipped).toBe(1)
+})
+it('F12 preserves distinct favorites and verified save dates across repeated JSON merges and restart', async () => {
+  const collectionPlaylists = [{ collectionPlaylistIsDefault: true, collectionPlaylistMusicList: [a,a,b] }]
+  const playlistCollection = [a, { ...a, source: 1 }]
+  await load({ collectionPlaylists, playlistCollection })
+  const liked = (store: Library) => store.s.lists.find(l=>l.id==='liked')!.ids
+  const saved = [...liked(lib)]
+  expect(saved).toHaveLength(2)
+  expect(lib.s.favorites).toHaveLength(2)
+  expect(lib.s.favoriteMeta).toEqual({})
+  const key = 't:' + saved[0]
+  lib.s.favoriteMeta = {[key]: {at: 1234, pinned: true}}
+  const file = join(dir,'favorites.json')
+  vi.mocked(dialog.showSaveDialog).mockResolvedValueOnce({ canceled: false, filePath:file })
+  await lib.export()
+  const payload=JSON.parse(fs.readFileSync(file,'utf8'))
+  expect(payload.lightMusicFavoriteMeta).toEqual(lib.s.favoriteMeta)
+  expect(payload.favoriteViews).toBeUndefined()
+  const root = join(dir,'restored')
+  fs.mkdirSync(root)
+  const restored = new Library(root)
+  async function merge(){
+    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled:false,filePaths:[file] })
+    await restored.import()
+  }
+  await merge()
+  expect(restored.s.favoriteMeta).toEqual(lib.s.favoriteMeta)
+  restored.s.favoriteMeta![key].at=9876
+  await merge()
+  const restarted=new Library(root)
+  expect(liked(restarted)).toEqual(saved)
+  expect(restarted.s.favorites.map(e=>e.source)).toEqual(lib.s.favorites.map(e=>e.source))
+  expect(restarted.s.favoriteMeta).toEqual({[key]:{at:9876,pinned:true}})
 })
 it.each([null, false, '', '  ', -1, 1.2])('rejects malformed current index %j', (currSong) => {
   expect(decode(pack({ playQueue: [a, b], currSong, playbackPosition: 10 }), true)).toMatchObject({

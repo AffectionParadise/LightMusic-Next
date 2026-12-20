@@ -267,6 +267,8 @@ try {
   await chapter(3)
   await w.keyboard.press('ArrowLeft')
   await chapter(2)
+  assert.equal(await story.locator('.story-viewport').count(), 1, 'No outgoing chapter on rapid reversal')
+  assert.ok(await story.locator('.story-viewport').evaluate((el) => Number(getComputedStyle(el).opacity) >= 0.74))
   await w.emulateMedia({ reducedMotion: 'reduce' })
   await w.locator('.year-story[data-still="true"]').waitFor()
   await send({ type: 'settings', patch: { followSystemMotion: false } })

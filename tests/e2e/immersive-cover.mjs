@@ -7,18 +7,105 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   const bars = page.locator('footer.sidecontrols')
   const option = w.getByRole('menuitemcheckbox', { name: '沉浸式封面' })
   const configure = (patch) => send({ type: 'settings', patch })
-  // Sample the actual CSS transitions at a fixed fraction so a busy renderer
-  // cannot skip the intermediate frame. Keep the wide hit area out of the paint.
+  async function checkArrowMask(reduced = false) {
+    const arrow = w.locator('header .collapse')
+    const sample = () => arrow.evaluate(async (el) => {
+      await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished))
+      const mask = getComputedStyle(el, '::before')
+      const icon = getComputedStyle(el.querySelector('[data-icon="hideDetails"]'))
+      return {
+        bounds: el.getBoundingClientRect().toJSON(),
+        immersive: !!el.closest('[data-immersive]'),
+        background: getComputedStyle(el).backgroundColor,
+        fill: mask.backgroundColor,
+        edge: mask.borderColor,
+        feedback: matchMedia('(prefers-reduced-transparency: reduce)').matches
+          ? mask.borderColor
+          : mask.backgroundColor,
+        ring: mask.outlineWidth,
+        scale: mask.scale,
+        offset: icon.translate
+      }
+    })
+    await w.mouse.move(1, 1)
+    await arrow.evaluate((el) => el.blur())
+    const idle = await sample()
+    const clear = 'rgba(0, 0, 0, 0)'
+    assert.equal(idle.fill !== clear, idle.immersive)
+    assert.equal(idle.edge !== clear, idle.immersive)
+    await arrow.hover()
+    const hover = await sample()
+    assert.notEqual(hover.fill, clear)
+    assert.notEqual(hover.edge, clear)
+    assert.deepEqual(hover.bounds, idle.bounds)
+    assert.notEqual(hover.feedback, idle.feedback)
+    await w.mouse.down()
+    try {
+      const down = await sample()
+      assert.notEqual(down.feedback, hover.feedback)
+      assert.equal(down.background, 'rgba(0, 0, 0, 0)')
+      assert.deepEqual(down.bounds, idle.bounds)
+      assert.equal(down.scale === idle.scale, reduced)
+      assert.equal(down.offset === idle.offset, reduced)
+    } finally {
+      await w.mouse.move(1, 1)
+      await w.mouse.up()
+    }
+    await arrow.focus()
+    await w.keyboard.press('Tab')
+    await w.keyboard.press('Shift+Tab')
+    assert.ok(await arrow.evaluate((el) => el.matches(':focus-visible')))
+    const focus = await sample()
+    assert.equal(focus.ring, '2px')
+    assert.notEqual(focus.fill, clear)
+    await arrow.evaluate((el) => el.blur())
+    assert.deepEqual(await sample(), idle)
+  }
+  async function checkInterruptedReturn() {
+    const arrow = w.locator('header .collapse')
+    const origin = await arrow.boundingBox()
+    // Hold the real transition partway through a return to the center so even
+    // a slow runner can put its pointer on the moving button before reversing.
+    await arrow.evaluate((el) => {
+      el.addEventListener('transitionrun', function hold(event) {
+        if (event.propertyName !== 'left') return
+        el.removeEventListener('transitionrun', hold)
+        for (const t of el.getAnimations({ subtree: true })) {
+          t.pause()
+          t.currentTime = t.effect.getTiming().duration / 3
+        }
+      })
+    })
+    await configure({ immersiveCover: false })
+    await w.locator('header .collapse[data-moving]').waitFor()
+    const fill = () => arrow.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
+    const moving = await fill()
+    await arrow.hover()
+    assert.ok(await arrow.evaluate((el) => el.matches(':hover')))
+    assert.equal(await fill(), moving)
+    assert.ok(await arrow.evaluate((el) => el.getAnimations().every((t) => t.playState === 'paused')))
+    await configure({ immersiveCover: true })
+    await page.locator('header .collapse:not([data-moving])').waitFor()
+    assert.deepEqual(await arrow.boundingBox(), origin)
+    await w.mouse.move(1, 1)
+  }
+  // Read all properties at the same elapsed time. Sampling a fraction of each
+  // duration independently would miss a mask that finishes ahead of the arrow.
   async function checkArrow(enabled, animated = true) {
     const frames = await w.evaluate(async (enabled) => {
       const root = document.querySelector('main')
       const button = root.querySelector('header .collapse')
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
       const sample = () => {
         const rect = button.getBoundingClientRect()
         const disc = getComputedStyle(button, '::before')
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = disc.backgroundColor
+        ctx.fillRect(0, 0, 1, 1)
         return {
           x: rect.left + rect.width / 2,
           y: rect.top + rect.height / 2,
+          alpha: ctx.getImageData(0, 0, 1, 1).data[3],
           background: getComputedStyle(button).backgroundColor,
           disc: [disc.width, disc.height, disc.borderRadius, disc.backgroundColor]
         }
@@ -31,23 +118,34 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
         await new Promise(requestAnimationFrame)
       }
       const transitions = button.getAnimations({ subtree: true })
-      for (const t of transitions) t.currentTime = t.effect.getTiming().duration / 3
-      const middle = sample()
+      const duration = transitions.find((t) => t.transitionProperty === 'left')?.effect.getTiming().duration
+      const samples = [0.25, 0.5, 0.75].map((fraction) => {
+        for (const t of transitions) t.currentTime = (duration || 0) * fraction
+        return sample()
+      })
       for (const t of transitions) t.finish()
-      return { start, middle, end: sample() }
+      return { start, samples, end: sample() }
     }, enabled)
-    const { start, middle, end } = frames
+    const { start, samples, end } = frames
     assert.ok(Math.abs(start.x - end.x) > 100, JSON.stringify(frames))
-    if (animated) {
-      for (const axis of ['x', 'y']) {
-        const progress = (middle[axis] - start[axis]) / (end[axis] - start[axis])
-        assert.ok(progress > 0 && progress < 1, JSON.stringify(frames))
+    assert.equal(enabled ? start.alpha : end.alpha, 0)
+    assert.ok((enabled ? end.alpha : start.alpha) > 0)
+    let last = 0
+    for (const middle of samples) {
+      assert.equal(middle.background, 'rgba(0, 0, 0, 0)')
+      assert.deepEqual(middle.disc.slice(0, 3), ['35px', '35px', '50%'])
+      if (!animated) {
+        assert.deepEqual(middle, end)
+        continue
       }
+      const progress = (axis) => (middle[axis] - start[axis]) / (end[axis] - start[axis])
+      assert.ok(progress('x') > last && progress('x') < 1, JSON.stringify(frames))
+      assert.ok(Math.abs(progress('x') - progress('y')) < 0.01, JSON.stringify(frames))
+      assert.ok(Math.abs(progress('x') - progress('alpha')) < 0.01, JSON.stringify(frames))
+      last = progress('x')
       assert.notEqual(middle.disc[3], start.disc[3])
       assert.notEqual(middle.disc[3], end.disc[3])
-    } else assert.deepEqual(middle, end)
-    assert.equal(middle.background, 'rgba(0, 0, 0, 0)')
-    assert.deepEqual(middle.disc.slice(0, 3), ['35px', '35px', '50%'])
+    }
   }
   const layout = async (width, height, shot, zoom = 1) => {
     await app.evaluate(
@@ -157,6 +255,7 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   assert.equal((await read()).prefs.immersiveCover, false)
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   await click('Now playing')
+  await checkArrowMask()
   await w.locator('.album-meta .track-more').click()
   assert.equal(await option.getAttribute('aria-checked'), 'false')
   await option.click()
@@ -167,9 +266,13 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   await w.locator('.toast').waitFor({ state: 'detached' })
   await w.locator('footer .time').click()
   await layout(1280, 800, 'immersive-wide')
+  await checkArrowMask()
+  await checkInterruptedReturn()
   await checkArrow(false)
   await checkArrow(true)
   await configure({ reduceFeedback: true })
+  await w.locator('main.still-feedback').waitFor()
+  await checkArrowMask(true)
   await checkArrow(false, false)
   await checkArrow(true, false)
   await configure({ reduceFeedback: false })
@@ -205,8 +308,10 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   await w.locator('.photo-view').waitFor()
   await w.keyboard.press('Escape')
   await w.locator('.photo-view').waitFor({ state: 'detached' })
+  await checkPhotoViewer(w, cover)
   await page.locator('.art-switch').press('Enter')
   await w.locator('.playpage.stack .words').waitFor()
+  await checkArrowMask(true)
   await w.locator('.art-switch').click()
   await layout(690, 490, 'immersive-small')
   assert.equal((await read()).session, state.session)
@@ -248,11 +353,71 @@ export async function testImmersiveCover({ app, w, click, send, read, snap, shot
   await click('设置')
   const pref = w.locator('[data-pref="immersiveCover"] input')
   assert.ok(await pref.isChecked())
-  await pref.uncheck()
+  // This controlled checkbox reflects the settings IPC response, which can
+  // arrive after Playwright's synchronous post-click check.
+  await pref.click()
   await page.waitFor({ state: 'detached' })
+  assert.equal(await pref.isChecked(), false)
   await w.keyboard.press('Escape')
   await w.locator('.album-meta').waitFor()
   assert.equal((await read()).prefs.immersiveCover, false)
   assert.equal((await read()).session, changed.session)
   console.log('PASS immersive artwork, arrow motion and reduced feedback, edge fades, settings, compact lyrics, viewer and transport geometry')
+}
+
+async function checkPhotoViewer(w, cover) {
+  const viewer = w.locator('.photo-view')
+  const image = viewer.locator('img')
+  const stage = viewer.locator('.photo-stage')
+  const open = async () => {
+    await cover.press('Enter')
+    await image.waitFor()
+  }
+  const closed = async () => {
+    await viewer.waitFor({ state: 'detached' })
+    assert.ok(await cover.evaluate((el) => document.activeElement === el))
+  }
+  await open()
+  assert.equal(await viewer.getByLabel('下一张').count(), 0)
+  await w.keyboard.press('-')
+  await w.keyboard.press('-')
+  await viewer.getByText('50%').waitFor()
+  const box = await stage.boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const blank = box.x + box.width / 8
+  assert.ok(blank < (await image.boundingBox()).x)
+  await w.mouse.click(x, y)
+  await w.mouse.click(blank, y, { button: 'right' })
+  // Press and release can share the stage as their nearest common ancestor.
+  for (const [from, to] of [[x, blank], [blank, x], [blank, blank + 30]]) {
+    await w.mouse.move(from, y)
+    await w.mouse.down()
+    await w.mouse.move(to, y, { steps: 4 })
+    await w.mouse.up()
+    assert.ok(await viewer.isVisible())
+  }
+  await w.mouse.click(blank, y)
+  await closed()
+
+  await open()
+  await image.dblclick()
+  await viewer.getByText('200%').waitFor()
+  await viewer.locator('img[data-pan]').waitFor()
+  const scroll = () => stage.evaluate((el) => el.scrollTop + el.scrollLeft)
+  const centered = await scroll()
+  assert.ok(centered > 0)
+  await w.mouse.move(x, y)
+  await w.mouse.down()
+  await w.mouse.move(6, 6, { steps: 6 })
+  await w.mouse.up()
+  assert.ok((await scroll()) > centered)
+  await w.keyboard.press('0')
+  await viewer.getByText('100%').waitFor()
+  const tools = await viewer.getByRole('group', { name: '图片工具' }).boundingBox()
+  await w.mouse.click(tools.x + 3, tools.y + tools.height / 2)
+  assert.ok(await viewer.isVisible())
+  await w.mouse.click(tools.x / 2, tools.y + tools.height / 2)
+  await closed()
+  console.log('PASS viewer blank clicks, outside drags, protected controls, pan, fit and focus return')
 }

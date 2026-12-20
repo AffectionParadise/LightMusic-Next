@@ -1,18 +1,19 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
 import { resolve, join } from 'node:path'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempDisposableSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { checkHoverContrast } from './hover-contrast.mjs'
-const profile = mkdtempSync(join(tmpdir(), 'lm-studio-'))
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-studio-'))
+process.once('exit', () => profile.remove())
 const shots = resolve('.scratch/runs/controls')
 mkdirSync(shots, { recursive: true })
 writeFileSync(
-  join(profile, 'library.json'),
+  join(profile.path, 'library.json'),
   JSON.stringify({ version: 1, lists: [], data: {}, prefs: { autoCheckUpdates: false } })
 )
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile }
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env, timeout: 45000 })
 const w = await app.firstWindow()
@@ -20,6 +21,23 @@ w.setDefaultTimeout(12000)
 const click = (name) => w.getByRole('button', { name, exact: true }).first().click()
 const state = () => w.evaluate(() => window.light.initial())
 const snap = (name) => w.screenshot({ path: join(shots, name + '.png') })
+async function checkLayout(id, controls) {
+  const dialog = w.locator('.style-adjust .dialog')
+  assert.equal(await dialog.locator('h2').count(), 1, id)
+  assert.ok(await dialog.locator('.fx-toolbar h2').innerText(), id)
+  assert.ok(
+    await dialog.evaluate((el) =>
+      [...el.querySelectorAll('.fx-toolbar, .fx-actions, .fx-workspace')].every(
+        (row) => row.scrollWidth <= row.clientWidth + 1 && row.scrollHeight <= row.clientHeight + 1
+      )
+    ),
+    id + ' actions must fit'
+  )
+  assert.ok(
+    await controls.locator('.lm-inspector').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    id + ' controls must fit without horizontal scrolling'
+  )
+}
 w.on('console', (m) => {
   if (m.type() === 'error') console.log('console', m.text().slice(0, 210))
 })
@@ -82,6 +100,7 @@ try {
       })
     } else await w.waitForTimeout(430)
     const readouts = frame.locator('.exact-readout')
+    await checkLayout(id, frame)
     const value = frame.locator('.exact-editor input')
     assert.equal(await value.count(), 0)
     const sliders = frame.locator('input[type=range]')
@@ -97,7 +116,11 @@ try {
       }
     }
     assert.ok(await w.locator('.fx-screen').evaluate((el) => el.inert))
-    if (id === 'sonnet') await checkHoverContrast(w.locator('.fx-reset'))
+    if (id === 'sonnet') {
+      await checkHoverContrast(w.locator('.fx-reset'))
+      await checkHoverContrast(w.locator('.fx-actions .primary'))
+      await checkHoverContrast(w.locator('.fx-actions .pill:not(.primary)'))
+    }
     if (id === 'sonnet' || id === 'mod:lizi-001-particles:stage') await snap(id.split(':')[0])
     const particles = id === 'mod:lizi-001-particles:stage'
     const dedicated = id === 'sonnet' || particles || id === 'mod:huajian:stage'
@@ -198,19 +221,34 @@ try {
   const sheet = w.frameLocator('.fx-parameters iframe')
   await sheet.getByText('Presentation', { exact: true }).waitFor()
   assert.equal(await sheet.locator('.exact-readout').first().textContent(), '73%')
+  await checkHoverContrast(w.locator('.fx-reset'))
   await sheet.locator('.exact-readout').first().click()
   const opacity = sheet.getByRole('spinbutton', { name: 'Opacity' })
   assert.equal(await opacity.inputValue(), '73')
   await opacity.press('Escape')
   await w.waitForTimeout(420)
   await snap('studio-en')
-  assert.ok(
-    await w
-      .locator('.fx-workspace')
-      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)
-  )
+  await checkLayout('sonnet-en', sheet)
   await click('Pause preview')
+  assert.equal(await w.locator('.fx-sample small').innerText(), 'Paused')
+  assert.equal(await w.locator('.fx-play').getAttribute('data-tip'), 'Play preview')
+  // The sample has timed lyrics even when the player is idle. Opacity must
+  // composite the same canvas without restarting the stage or its timeline.
+  const stage = w.frameLocator('.fx-screen iframe')
+  const canvas = await stage.locator('canvas').first().elementHandle()
+  const slider = sheet.getByRole('slider', { name: 'Opacity' })
+  await slider.press('ArrowUp')
+  await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '0.74')
+  await slider.press('ArrowDown')
+  await w.waitForFunction(() => document.querySelector('.fx-screen iframe')?.style.opacity === '0.73')
+  assert.ok(await canvas.evaluate((el) => el.isConnected))
+  const subtitles = stage.locator('#stage')
+  const paused = await subtitles.innerText()
+  assert.ok(paused.trim())
   await click('Play preview')
+  assert.equal(await w.locator('.fx-sample small').innerText(), 'Live preview')
+  const previewFrame = await canvas.ownerFrame()
+  await previewFrame.waitForFunction((text) => document.querySelector('#stage')?.innerText !== text, paused)
   await w.keyboard.press('Escape')
   await w.waitForFunction(() => document.activeElement?.getAttribute('data-edit') === 'sonnet')
   await w.locator('[data-edit=sonnet]').click()

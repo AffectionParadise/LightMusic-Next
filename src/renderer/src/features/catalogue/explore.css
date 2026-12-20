@@ -234,11 +234,11 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 .trending-terms button:is(:hover, :focus-visible) svg {
   opacity: 1;
 }
-.trending-terms button:hover,
-.search-caption button:hover {
+:where(html:not([data-list-keys])) .trending-terms button:hover,
+:where(html:not([data-list-keys])) .search-caption button:hover {
   background: var(--hover);
 }
-.quick-types button:hover {
+:where(html:not([data-list-keys])) .quick-types button:hover {
   background: var(--line);
 }
 .quick-types {
@@ -274,52 +274,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   color: var(--muted);
 }
 .browse-nav {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: clamp(12px, 2.9cqw, 38px);
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 16px;
-}
-.browse-nav button {
-  height: 39px;
-  padding-bottom: 11px;
-  font-size: 14px;
-  white-space: nowrap;
-  position: relative;
-  color: var(--muted);
-  font-weight: 500;
-}
-.browse-nav button:is(:hover, [aria-current], .active) {
-  color: var(--fg);
-  background: none;
-}
-.browse-nav button:is([aria-current], .active) {
-  font-weight: 700;
-}
-.browse-nav button:is([aria-current], .active)::after {
-  content: '';
-  height: 3px;
-  border-radius: 5px;
-  background: var(--accent);
-  position: absolute;
-  inset: auto 0 -1px;
-  animation: tab-open 210ms ease-out;
-}
-@keyframes tab-open {
-  from {
-    scale: 0.4 1;
-    opacity: 0;
-  }
-}
-.browse-nav .browse-more {
-  width: auto;
-  gap: 5px;
-  border-radius: 0;
-}
-.browse-nav .browse-more:hover:not(:disabled) {
-  background: transparent;
-  color: var(--fg);
+  margin-bottom: 12px;
 }
 .page-filter {
   display: flex;
@@ -417,17 +372,10 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     rotate: 360deg;
   }
 }
-.profile-tabs {
-  flex-wrap: nowrap;
-  overflow: auto;
-  flex: none;
-  gap: 7px;
+.page-tabs.profile-tabs {
+  overflow-x: auto;
+  scrollbar-width: thin;
   margin-bottom: 10px;
-}
-.profile-tabs button {
-  white-space: nowrap;
-  flex: none;
-  font-size: 13px;
 }
 .catalogue-scroll {
   /* Fetching the next segment temporarily removes the rows below the track. */
@@ -480,16 +428,13 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   position: relative;
   margin-bottom: 5px;
   border-radius: 14px;
-  transition:
-    transform 280ms ease,
-    box-shadow 250ms ease;
 }
 .tile-art img {
   display: block;
   border-radius: inherit;
 }
-.tile:is(:hover, :focus-within) .tile-art {
-  transform: translateY(-3px);
+:where(html:not([data-list-keys])) .tile:hover .tile-art,
+:where(html[data-list-keys]) .tile:has(:focus-visible) .tile-art {
   box-shadow: 0 9px 17px #0003;
 }
 .tile strong {
@@ -501,15 +446,13 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 }
 .tile .btn {
   opacity: 0;
-  transition:
-    opacity 0.15s ease,
-    background 0.15s;
+  transition: opacity 0.15s ease;
 }
 .tile:is(:hover, :focus-within) .btn,
-.tile .btn:has(svg[fill='currentColor']) {
+.tile .btn[aria-pressed='true'] {
   opacity: 1;
 }
-.tile .btn:hover:not(:disabled) {
+:where(html:not([data-list-keys])) .tile .btn:hover:not(:disabled) {
   background: #141725be;
 }
 .tile .btn.resource-more {
@@ -651,9 +594,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px 13px;
   }
-  .browse-nav {
-    gap: 14px;
-  }
   .explore-heading {
     gap: 6px;
   }
@@ -677,13 +617,15 @@ main .search-type select:not(:hover, :open, :focus-visible) {
     display: none;
   }
   .discoveryTitle .btn {
-    width: 29px;
+    width: 30px;
+    height: 30px;
   }
   .resource-song {
     gap: 7px;
   }
   .resource-song .btn {
-    width: 29px;
+    width: 30px;
+    height: 30px;
   }
 }
 @media (max-height: 610px) {
@@ -705,10 +647,6 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   }
   .browse-nav {
     margin-bottom: 9px;
-  }
-  .browse-nav button {
-    height: 30px;
-    padding-bottom: 7px;
   }
   .discoveryTitle {
     margin-bottom: 5px;

@@ -1,6 +1,6 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
-import { basename } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { dialog, type BrowserWindow } from 'electron'
 import { appendUnique } from '../../core/lists'
 import { compileRules, subfolder } from '../../services/library/folderRules'
@@ -16,7 +16,7 @@ import { catalogs, managingFolders, scanOptions } from './catalogs'
 import { MetadataFill } from './metadataFill'
 import type { Library } from './library'
 
-type Monitor = { state: WatchState; watcher?: FSWatcher; timer?: NodeJS.Timeout }
+type Monitor = { dirty?:Set<string>; state: WatchState; watcher?: FSWatcher; timer?: NodeJS.Timeout }
 export class LocalLibrary {
   readonly fill: MetadataFill
   private monitors = new Map<string, Monitor>()
@@ -77,14 +77,16 @@ export class LocalLibrary {
     try {
       const watcher = watch(
         path,
-        { recursive: this.lib.s.prefs.recursive, persistent: false },
+        { recursive: this.lib.folderSettings[id]?.scan?.recursive ?? this.lib.s.prefs.recursive, persistent: false },
         (_event, file) => {
           if (
             file &&
             /\.[a-z\d]{1,12}$/i.test(file) &&
-            !/\.(aiff?|m4[av]|mp[34]|wav|flac|ogg|opus|aac|webm|mkv|mov|flv|m3u8|foliaignore)$/i.test(file)
+            !/\.(aiff?|m4[av]|mp[34]|wav|flac|ogg|opus|aac|webm|mkv|mov|flv|m3u8|foliaignore|cue|jpe?g|webp|png|lrc|srt|vtt|ttml|ass)$/i.test(file)
           )
             return
+          if(file&&/\.(cue|jpe?g|webp|png|lrc|srt|vtt|ttml|ass)$/i.test(file))
+            (monitor.dirty??=new Set()).add(dirname(join(path,file)).toLowerCase())
           this.schedule(id, monitor)
         }
       )
@@ -136,17 +138,19 @@ export class LocalLibrary {
       if (!current()) return
       const list = lib.s.lists.find((l) => l.id === 'local')
       if (!list) return
+      const dirty=monitor.dirty
+      monitor.dirty=undefined
       const known: Record<string, [number, number]> = {}
       for (const key of list.ids) {
         const t = lib.data[key]
-        if (t?.path && !t.missing && t.bytes != null && t.modified != null && subfolder(dir, t.path))
+        if (t?.path && !t.missing && t.bytes != null && t.modified != null && !dirty?.has(dirname(t.path).toLowerCase()) && subfolder(dir, t.path))
           known[key] = [t.bytes, t.modified]
       }
-      const tracks = await scan([dir], lib.s.prefs, this.cache, {
+      const tracks = (await scan([dir], lib.s.prefs, this.cache, {
         ...scanOptions(lib),
         known,
         signal: task.signal
-      })
+      })).filter(t=>!lib.excludedMusic.has(t.id))
       if (!current() || !lib.s.lists.includes(list)) return
       if (managingFolders(lib)) {
         this.schedule(id, monitor)
@@ -179,7 +183,7 @@ export class LocalLibrary {
       }
     return { ...this.fill.overview(), folders }
   }
-  async command(c: LocalCommand, main: BrowserWindow) {
+  async command(c: Exclude<LocalCommand, {type:'musicImport'}>, main: BrowserWindow) {
     const { lib } = this
     const en = lib.s.prefs.language === 'en'
     const tr = (a: string, b: string) => (en ? b : a)
@@ -221,7 +225,8 @@ export class LocalLibrary {
         const dir = roots.get(c.id)
         if (!dir) return ''
         const options = lib.folderSettings[c.id] ?? emptyFolder()
-        if (c.type === 'catalogRules') {
+        if (c.type === 'catalogDefaults') delete options.scan
+        else if (c.type === 'catalogRules') {
           try {
             compileRules(c.rules)
           } catch {
@@ -251,6 +256,7 @@ export class LocalLibrary {
       }
       this.sync()
       this.refresh()
+      if(c.type==='catalogDefaults')return tr('已恢复全局扫描条件','Using global scan settings')
       return c.type === 'catalogWatch'
         ? ''
         : tr('忽略规则已保存，已收录曲目不变。', 'Rules saved. Existing tracks are kept.')

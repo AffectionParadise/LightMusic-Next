@@ -1,0 +1,245 @@
+.music-dialog .dialog.music-smart-dialog {
+  width: min(822px, 95vw);
+  height: min(655px, 92vh);
+  max-height: 92vh;
+}
+.music-smart-dialog form {
+  flex: 1;
+}
+.music-smart {
+  display: grid;
+  grid-template-columns: minmax(205px, 29%) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.music-smart h3,
+.music-smart .smart-heading {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1.5;
+}
+.music-smart h3 {
+  font-size: 14px;
+  color: var(--fg);
+  font-weight: 650;
+}
+.smart-library.music-body {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--base) 96%, var(--fg));
+}
+.smart-library h3 {
+  padding-inline: 9px;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.smart-library h3 span {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.smart-library button,
+.smart-heading button {
+  gap: 9px;
+  min-width: 0;
+  min-height: 32px;
+  height: auto;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 7px 9px;
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  line-height: 1.48;
+  color: var(--fg);
+}
+.smart-library button svg,
+.smart-heading button svg {
+  flex: none;
+  color: var(--control-focus);
+}
+.smart-library small {
+  display: block;
+  padding: 4px 9px 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.smart-saved,
+.smart-snapshot {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.smart-saved {
+  flex: 1;
+}
+.smart-saved-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1px;
+}
+.smart-saved-row[data-editing] {
+  background: var(--selected);
+  border-radius: 9px;
+}
+.smart-saved-row[data-editing] .smart-name {
+  font-weight: 650;
+}
+.smart-saved-row .smart-name {
+  overflow-wrap: anywhere;
+  display: block;
+}
+.smart-saved-row button:not(.smart-name) {
+  justify-content: center;
+  padding: 5px 7px;
+}
+.smart-remove {
+  display: flex;
+  grid-column: 1/-1;
+  gap: 4px;
+  margin: 3px 0;
+}
+.smart-saved-row:has(.smart-remove) .smart-name {
+  grid-column: 1/-1;
+}
+.smart-heading button {
+  width: auto;
+  min-height: 26px;
+  padding: 2px 6px;
+  color: var(--control-focus);
+}
+.smart-edit.music-body {
+  padding: 18px 24px;
+}
+.smart-heading h3 {
+  font-size: 16px;
+}
+.smart-edit .music-fields {
+  margin-top: 15px;
+}
+.smart-title {
+  grid-column: 1/-1;
+}
+.smart-title .required-mark {
+  margin-inline-start: 4px;
+  color: var(--music-danger);
+  font-weight: 600;
+}
+.smart-note {
+  display: block;
+  margin-top: 10px;
+}
+.smart-edit details {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.smart-edit summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  min-height: 37px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--fg);
+  font-weight: 600;
+  padding: 0 7px;
+  border-radius: 8px;
+}
+.smart-edit summary span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.smart-edit summary svg:first-child {
+  color: var(--control-focus);
+}
+.smart-edit details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.smart-edit summary:hover {
+  background: var(--hover);
+}
+@media (max-width: 720px) {
+  .music-smart {
+    grid-template-columns: minmax(0, 1fr);
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .music-smart .music-body {
+    overflow: visible;
+    padding: 14px 18px;
+    border-right: none;
+  }
+  .smart-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .smart-presets button {
+    width: auto;
+    background: var(--hover);
+  }
+  .smart-saved,
+  .smart-snapshot {
+    padding-top: 9px;
+    margin-top: 9px;
+  }
+  .smart-snapshot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .smart-snapshot h3 {
+    margin: 0;
+  }
+  .smart-snapshot button {
+    width: auto;
+  }
+  .smart-snapshot small {
+    width: 100%;
+  }
+}
+@media (max-height: 620px) {
+  .smart-library.music-body {
+    padding: 12px;
+  }
+  .smart-library button {
+    padding-block: 4px;
+    min-height: 29px;
+  }
+  .smart-library small {
+    padding-top: 0;
+  }
+  .smart-library h3 {
+    margin-bottom: 3px;
+  }
+  .smart-edit .music-fields {
+    row-gap: 10px;
+  }
+  .smart-edit details {
+    margin-top: 10px;
+    padding-top: 6px;
+  }
+  .smart-saved,
+  .smart-snapshot {
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .smart-edit.music-body {
+    padding: 14px 18px;
+  }
+  .smart-edit .music-fields {
+    margin-top: 12px;
+  }
+}

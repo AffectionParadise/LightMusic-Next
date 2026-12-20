@@ -77,8 +77,7 @@
 .comment-toolbar {
   gap: 9px;
   flex: none;
-  padding: 2px 24px 13px 26px;
-  border-bottom: 1px solid var(--hover);
+  padding: 2px 24px 6px 26px;
 }
 .comment-toolbar strong {
   font-size: 17px;
@@ -328,8 +327,5 @@ details.comment-thread::details-content {
   .comment-title img {
     width: 46px;
     height: 46px;
-  }
-  .comment-toolbar {
-    padding-bottom: 8px;
   }
 }

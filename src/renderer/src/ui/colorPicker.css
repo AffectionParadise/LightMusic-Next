@@ -158,7 +158,6 @@ dialog.color-picker {
 }
 .color-presets,
 .color-compare,
-.color-model,
 .color-channel,
 .color-hex {
   display: flex;
@@ -174,7 +173,8 @@ dialog.color-picker {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px #80808038;
 }
-.color-presets button:is(:hover, :focus-visible, [aria-pressed='true']) {
+:where(html:not([data-list-keys])) .color-presets button:hover,
+.color-presets button:is(:focus-visible, [aria-pressed='true']) {
   outline: 1.5px solid var(--fg);
   outline-offset: 1px;
 }
@@ -235,24 +235,9 @@ dialog.color-picker {
   outline: 1.5px solid var(--danger);
   outline-offset: -1.5px;
 }
-.color-model {
-  background: var(--hover);
-  padding: 3px;
-  border-radius: 9px;
+.color-values .color-model {
+  width: 100%;
   margin: 3px 0;
-}
-.color-model button {
-  flex: 1;
-  height: 25px;
-  border-radius: 7px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-.color-model button[aria-pressed='true'] {
-  color: var(--accent);
-  box-shadow: 0 1px 4px #0001;
-  background: var(--base);
 }
 .color-actions {
   margin-top: 20px;

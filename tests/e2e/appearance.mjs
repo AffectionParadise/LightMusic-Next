@@ -119,7 +119,7 @@ const lyricTest = process.argv.includes('--lyrics')
 if (lyricTest) writeFileSync(second + '.lrc', '这首歌没有时间轴\n可以手动阅读')
 if (island) {
   writeFileSync(track + '.trans.lrc', '[00:04]Cloud shadows fall across the water\n[00:18]Here we meet')
-  writeFileSync(second + '.lrc', '没有同步时间的歌词')
+  writeFileSync(second + '.lrc', '没有同步时间的歌词\n手动阅读下一句')
   if (smtc) {
     const next = join(dir, '云上车站')
     withCover(next, 'autumn')
@@ -229,7 +229,7 @@ try {
     document.querySelector('main > .ambient').dataset.art.includes('light://cover')
   )
   await w.waitForTimeout(1100)
-  if (sectionTest || detectTest || lyricTest || process.argv.includes('--surfaces')) {
+  if (sectionTest || detectTest || lyricTest || immersive || process.argv.includes('--surfaces') || process.argv.includes('--spectrum')) {
     const hint = w.locator('.qs-player')
     if (await hint.isVisible()) {
       await hint.getByRole('button', { name: '完成', exact: true }).click()
@@ -591,6 +591,54 @@ try {
     })
     await snap('amll-lyrics')
     await testVocalParts({ w, app, send, read, snap })
+
+    // Keep a real clock for the timed row only, including when a Folia style is selected.
+    const readingFile = join(dir, 'reading.ttml')
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false })
+    }, readingFile)
+    await send({
+      type: 'settings',
+      patch: { style: 'mod:visualizer52hz:rings', deskMode: 'single', lock: false }
+    })
+    writeFileSync(readingFile, '<tt><body><p>题记</p><p begin="1s">定时句</p><p>独白</p></body></tt>')
+    await send({ type: 'openLyrics' })
+    const note = w.getByText('独白', { exact: true })
+    await note.waitFor()
+    assert.equal(await w.locator('.lyric-scroll .stamp').count(), 1)
+    await note.click({ button: 'right' })
+    await w.locator('.lyric-menu').waitFor()
+    assert.equal(await w.locator('.lyric-menu').getByText('定位到此句').count(), 0)
+    await w.keyboard.press('Escape')
+    const before = await read()
+    writeFileSync(readingFile, '<tt><body><p>静读第一行</p><p begin="bad">静读第二行</p></body></tt>')
+    await send({ type: 'openLyrics' })
+    await w.locator('.lyric-unsynced').waitFor()
+    assert.deepEqual(await w.locator('.lyric-scroll .line-body').allTextContents(), [
+      '静读第一行',
+      '静读第二行'
+    ])
+    assert.equal(await w.locator('.lyric-scroll .stamp,.lyric-scroll .line.now').count(), 0)
+    const desktop = app.windows().find((x) => x.url().endsWith('#desktop')) || app.waitForEvent('window')
+    await send({ type: 'desktop' })
+    const window = await desktop
+    await window.waitForURL(/#desktop$/)
+    const surface = window.locator('.desk-reading')
+    await surface.getByText('静读第一行', { exact: true }).waitFor()
+    await surface.dispatchEvent('wheel', { deltaY: 100 })
+    await surface.getByText('静读第二行', { exact: true }).waitFor()
+    await surface.press('Home')
+    await surface.getByText('静读第一行', { exact: true }).waitFor()
+    assert.equal((await read()).session, before.session)
+    assert.equal((await read()).time, before.time)
+    await send({ type: 'desktop' })
+    await send({ type: 'settings', patch: { miniLyric: true, miniHide: false } })
+    const created = app.waitForEvent('window')
+    await send({ type: 'mini' })
+    const mini = await created
+    await mini.locator('.mini-lyric').filter({ hasText: '静读第一行' }).waitFor()
+    await send({ type: 'mini' })
+    console.log('PASS mixed and untimed TTML, no false seeks, desktop reading and mini player text')
   } else if (process.argv.includes('--mini')) {
     await testMini({ app, w, send, read, snap, click })
   } else if (process.argv.includes('--forms')) {

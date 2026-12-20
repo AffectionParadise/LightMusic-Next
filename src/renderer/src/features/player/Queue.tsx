@@ -15,41 +15,7 @@ import {
 } from 'react'
 import { rowsFor } from './queueRows'
 import { useQueueWindow } from './queueWindow'
-import {
-  Check,
-  ChevronDown,
-  Clock3,
-  Ellipsis,
-  ListEnd,
-  ListPlus,
-  ListRestart,
-  ListStart,
-  Play,
-  Redo2,
-  Repeat,
-  Repeat1,
-  Save,
-  Shuffle,
-  SkipForward,
-  Trash2,
-  Undo2,
-  X,
-  Filter,
-  LocateFixed,
-  RotateCcw,
-  Music2,
-  Disc3,
-  AlertCircle,
-  Heart,
-  MessageSquare,
-  Download,
-  User,
-  Search,
-  CopyMinus,
-  ArrowUpDown,
-  SquareCheck,
-  History
-} from 'lucide-react'
+import { Check, ChevronDown, Filter, Disc3, MicVocal } from 'lucide-react'
 import { active, duration, type Track } from '../../../../shared/model'
 import { sourceName } from '../../../../shared/catalogue'
 import type { QueueCommand } from '../../../../core/queueEdits'
@@ -57,8 +23,10 @@ import { selectRows } from '../../../../core/queueView'
 import { queueMatcher, parseQueue } from '../commands/commandSyntax'
 import { Btn, type Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
+import { PageTabs } from '../../ui/PageTabs'
 import { ActionSwitch } from '../../ui/Disclosure'
 import { FieldClear } from '../../ui/Inputs'
+import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
 import { askUser } from '../../ui/DecisionDialog'
 import { TrackCells, trackHeight } from '../tracks/TrackRow'
@@ -169,7 +137,7 @@ const toKeys = (values: string[]) => Array.from(new Set(values))
 const groupHeight = 24
 const modes = ['单曲播放', '单曲循环', '顺序播放', '列表循环', '随机播放']
 const english = ['Play once', 'Repeat one', 'In order', 'Repeat all', 'Shuffle']
-const modeIcon = [Music2, Repeat1, ListEnd, Repeat, Shuffle]
+const modeIcon = ['endAfterTrack', 'repeatOne', 'sequence', 'repeat', 'shuffle'] as const
 
 function highlight(text: string, value: string) {
   const part = value
@@ -207,7 +175,7 @@ export function QueueBoard({
     video = !!active(s)?.video,
     single = mode === 100 || mode === 101
   const now = active(s),
-    ModeIcon = modeIcon[mode - 100] ?? Music2
+    modeGlyph = modeIcon[mode - 100] ?? 'endAfterTrack'
   const size = trackHeight(prefs.compact)
   const list = useRef<HTMLDivElement>(null),
     search = useRef<HTMLInputElement>(null),
@@ -217,6 +185,7 @@ export function QueueBoard({
   const [tab, changeTab] = useState<Tab>(() => initial?.tab ??
     choice<Tab>('tab', memoryKey, ['all', 'plan', 'played'], full ? 'all' : 'plan'))
   useRecord('tab', memoryKey, tab, !review)
+  usePaneMotion(list, tab, useMotion(prefs).lists)
   const setTab = (id: Tab, kind?: QueueContext['review']) => {
     inspect(kind)
     changeTab(id)
@@ -289,6 +258,8 @@ export function QueueBoard({
     return { labels, keys: Array.from(labels.keys()) }
   }, [review, queue, tracks, en, bad])
   const base = reviewRows?.keys ?? (tab === 'played' ? played : tab === 'all' ? all : upcoming)
+  // Keep the committed query while the IME is composing a candidate.
+  const [draft, compose] = useState<string>()
   const needle = query.trim(),
     parsed = useMemo(() => parseQueue(query), [query])
   const matches = useMemo(() => {
@@ -375,7 +346,9 @@ export function QueueBoard({
     point(key)
     v.scrollToIndex(i, { align: center ? 'center' : 'auto' })
   }
+  const pendingMatch = useRef<number | undefined>(undefined)
   const go = (step: number) => {
+    window.clearTimeout(pendingMatch.current)
     if (!matches.length) return
     reveal(matches[hit < 0 ? 0 : (hit + matches.length + step) % matches.length])
   }
@@ -409,7 +382,9 @@ export function QueueBoard({
     point(group[0])
     select(group)
   }
+  const beforeSearch = useRef<{ tab: Tab; top: number; version?: number } | undefined>(undefined)
   const locateCurrent = () => {
+    beforeSearch.current = undefined
     find('')
     only(false)
     setTab('all')
@@ -419,6 +394,8 @@ export function QueueBoard({
     list.current?.focus({ preventScroll: true })
   }
   const input = (val: string) => {
+    if (!needle && val.trim() && !review && list.current)
+      beforeSearch.current = { tab, top: list.current.scrollTop, version: view?.version }
     find(val)
     if (!val) only(false)
   }
@@ -446,14 +423,29 @@ export function QueueBoard({
   }, [keys, cursor, tab, current, index, needle])
   useBrowsePosition(list, !review && !needle && !locate && keys.length ? memoryKey + '.' + tab : '',
     listRows(keys.length, (i) => keys[i], size))
+  useLayoutEffect(() => {
+    // Restore zero as well as non-zero offsets. A changed queue or tab owns
+    // its own bookmark and must not inherit a stale pixel offset.
+    const saved = beforeSearch.current
+    if (!saved) return
+    if (review || saved.tab !== tab || saved.version !== view?.version) beforeSearch.current = undefined
+    else if (!needle && list.current) {
+      list.current.scrollTop = saved.top
+      beforeSearch.current = undefined
+    }
+  }, [needle, tab, review, view?.version])
   const firstQuery = useRef(true)
   useLayoutEffect(() => {
     if (firstQuery.current) {
       firstQuery.current = false
       if (initial) return
     }
-    if (needle && matches.length) reveal(matches[0])
-  }, [needle, tab, filter])
+    if (!needle || !matches.length) return
+    // Coalesce typing without delaying explicit next/previous or moving focus.
+    const first = matches[0]
+    pendingMatch.current = window.setTimeout(() => reveal(first, false), 85)
+    return () => window.clearTimeout(pendingMatch.current)
+  }, [needle, tab, filter, matches[0]])
   useLayoutEffect(() => {
     if (locate) locateCurrent()
   }, [locate])
@@ -514,6 +506,7 @@ export function QueueBoard({
   const ids = useMemo(() => menu?.type === 'row'
     ? group.map((k) => byKey.get(k)?.track?.id).filter((id): id is string => !!id)
     : [], [menu?.type, group, byKey])
+  const allLiked = menu?.type === 'row' && ids.length > 0 && ids.every((id) => liked.has(id))
   async function confirmClear() {
     const result = await askUser({
       kind: 'remove',
@@ -532,6 +525,9 @@ export function QueueBoard({
       k = e.key.toLowerCase()
     if (k === 'escape') {
       if (naming) namePanel(false)
+      // The drawer can restore a previous query. Escape belongs to the area
+      // the user is operating, not to a filter left in the other control.
+      else if (picked.size && list.current?.contains(e.target as Node)) clear()
       else if (query) input('')
       else if (picked.size) clear()
       else if (review) setTab('all')
@@ -579,6 +575,7 @@ export function QueueBoard({
     e.preventDefault()
     e.stopPropagation()
   }
+  const tabIcons = { plan: 'queuePlan', all: 'queueEntries', played: 'queuePlayed' } as const
   const tabs: [Tab, string][] = [
     ['plan', cn('接下来', 'Up next')],
     ['all', cn('全部', 'All')],
@@ -637,7 +634,7 @@ export function QueueBoard({
             onClick={(e) => show(e, 'mode')}
             data-tip={cn('切换播放模式', 'Playback mode')}
           >
-            <ModeIcon />
+            <Icon name={modeGlyph} />
             <span>{(en ? english : modes)[mode - 100]}</span>
             <ChevronDown />
           </button>
@@ -649,7 +646,7 @@ export function QueueBoard({
           aria-haspopup="menu"
           onClick={(e) => show(e, 'edit')}
         >
-          <Ellipsis />
+          <Icon name="manageQueue" />
         </button>
         {expand && (
           <>
@@ -674,9 +671,7 @@ export function QueueBoard({
           />
           <div className="grow">
             <small>
-              <span className="qb-wave" aria-hidden="true">
-                ▥
-              </span>{' '}
+              <Icon name={s.error ? 'queueFailed' : s.playing ? 'queueFlow' : 'queuePaused'} size={14} cls="qb-wave" />{' '}
               {s.error ? cn('播放失败', 'Playback failed') : !s.playing ? cn('已暂停', 'Paused') : strategy}
             </small>
             <strong data-tip={now.title}>{now.title}</strong>
@@ -688,12 +683,13 @@ export function QueueBoard({
           </div>
           {single && !stop && !loop && !video && (
             <button className="pill qb-once" onClick={() => edit('once')} aria-pressed={!!view?.once}>
+              <Icon name={view?.once ? 'cancelOnce' : 'queueOnce'} size={15} />
               {view?.once ? cn('取消接播', 'Cancel') : cn('接播一次', 'Once')}
             </button>
           )}
           {s.error ? (
             <button className="pill" onClick={() => send({ type: 'toggle' })}>
-              <RotateCcw />
+              <Icon name="retryPlay" />
               {cn('重试', 'Retry')}
             </button>
           ) : (
@@ -703,7 +699,7 @@ export function QueueBoard({
               aria-label={cn('下一首', 'Next track')}
               onClick={() => send({ type: 'next' })}
             >
-              <SkipForward />
+              <Icon name="next" />
               <span>{cn('下一首', 'Next')}</span>
             </button>
           )}
@@ -712,7 +708,7 @@ export function QueueBoard({
             {...iconHint(cn('定位当前曲目', 'Locate current track'))}
             onClick={locateCurrent}
           >
-            <LocateFixed />
+            <Icon name="locatePlaying" />
           </button>
         </div>
       )}
@@ -737,6 +733,7 @@ export function QueueBoard({
             aria-label={cn('快照名称', 'Snapshot name')}
           />
           <button className="pill" type="submit" disabled={!name.trim()}>
+            <Icon name="saveSnapshot" size={15} />
             {cn('保存', 'Save')}
           </button>
           <button
@@ -745,31 +742,36 @@ export function QueueBoard({
             onClick={() => namePanel(false)}
             aria-label={cn('取消', 'Cancel')}
           >
-            <X />
+            <Icon name="cancelEdit" />
           </button>
         </form>
       ) : (
         <div className="row queue-bar">
-          <div className="qb-tabs">
-            {tabs.map(([id, label]) => (
-              <button
-                key={id}
-                aria-pressed={tab === id}
-                onClick={() => {
-                  setTab(id)
-                  list.current?.scrollTo(0, 0)
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <PageTabs
+            className="qb-tabs"
+            en={en}
+            label={cn('队列视图', 'Queue views')}
+            items={tabs.map(([id, label]) => ({ id, label, icon: tabIcons[id] }))}
+            current={tab}
+            onChange={(id) => {
+              setTab(id)
+              list.current?.scrollTo(0, 0)
+            }}
+          />
           <div className="filter">
-            <Search />
+            <Icon name="queueSearch" />
             <input
               ref={search}
-              value={query}
-              onChange={(e) => input(e.currentTarget.value)}
+              value={draft ?? query}
+              onCompositionStart={() => compose(query)}
+              onCompositionEnd={(e) => {
+                compose(undefined)
+                input(e.currentTarget.value)
+              }}
+              onChange={(e) => {
+                if (draft !== undefined || (e.nativeEvent as InputEvent).isComposing) compose(e.currentTarget.value)
+                else input(e.currentTarget.value)
+              }}
               placeholder={cn('查找队列', 'Find in queue')}
               aria-label={cn('查找队列', 'Find in queue')}
               onKeyDown={(e) => {
@@ -779,18 +781,26 @@ export function QueueBoard({
                 }
               }}
             />
-            {isSearching && (
-              <>
-                <small aria-live="polite">
-                  {matches.length ? Math.max(1, hit + 1) + '/' + matches.length : cn('无匹配', 'No match')}
-                </small>
-                {matches.length > 1 && (
-                  <button {...iconHint(cn('下一个匹配项', 'Next match'))} onClick={() => go(1)}>
-                    <ChevronDown />
-                  </button>
-                )}
-              </>
-            )}
+            <div className="qb-find-actions" data-active={isSearching} inert={!isSearching}>
+              {isSearching && matches.length === 0 && tab !== 'all' ? (
+                <button className="qb-note" {...iconHint(cn('在全部队列中查找', 'Find in all tracks'))}
+                  onClick={() => { setTab('all'); focusSearch() }}>
+                  <Icon name="queueSearch" size={15} />
+                  {cn('查找全部', 'Find in all')}
+                </button>
+              ) : isSearching && (
+                <>
+                  <small aria-live="polite">
+                    {matches.length ? Math.max(1, hit + 1) + '/' + matches.length : cn('无匹配', 'No match')}
+                  </small>
+                  {matches.length > 1 && (
+                    <button {...iconHint(cn('下一个匹配项', 'Next match'))} onClick={() => go(1)}>
+                      <Icon name="nextMatch" size={15} />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
             <FieldClear visible={!!query} label={cn('清除查找', 'Clear search')} onClear={() => input('')} />
           </div>
           <button
@@ -812,12 +822,7 @@ export function QueueBoard({
               ? cn('按音源分组', 'By source')
               : cn('失效与缺失', 'Failed or missing')}
           {' · ' + base.length + '　'}
-          {cn('退出预览', 'Exit preview')} ×
-        </button>
-      )}
-      {isSearching && !matches.length && tab !== 'all' && (
-        <button className="qb-note" onClick={() => setTab('all')}>
-          {cn('在全部队列中查找', 'Find in all tracks')}
+          {cn('退出预览', 'Exit preview')} <Icon name="close" size={14} />
         </button>
       )}
       <div
@@ -852,11 +857,13 @@ export function QueueBoard({
                   setTab('all')
                 }}
               >
+                <Icon name="showQueue" size={15} />
                 {cn('查看全部', 'Show all')}
               </button>
             )}
             {!full && !all.length && (
               <button className="pill" onClick={() => open('')}>
+                <Icon name="returnLibrary" size={15} />
                 {cn('返回选歌', 'Browse music')}
               </button>
             )}
@@ -961,7 +968,7 @@ export function QueueBoard({
                   )}
                   <div
                     role="gridcell"
-                    className={'track track-line item' + (on ? ' current' : '') + (p ? ' selected' : '')}
+                    className={'track track-line item' + (on ? ' current' : '')}
                     data-extra
                     data-plays={hasPlays || undefined}
                   >
@@ -995,7 +1002,7 @@ export function QueueBoard({
                             {...iconHint(pin ? cn('取消优先', 'Release priority') : cn('下一首播放', 'Play next'))}
                             onClick={() => edit(pin ? 'release' : 'next', [key])}
                           >
-                            {pin ? <Undo2 /> : <ListStart />}
+                            {pin ? <Icon name="releasePriority" /> : <Icon name="queueMoveNext" />}
                           </button>
                         )
                       }
@@ -1024,14 +1031,14 @@ export function QueueBoard({
                 rowMenu(selected[0], box.left, box.top)
               }}
             >
-              <Ellipsis />
+              <Icon name="selectionMenu" />
             </button>
             <button className="pill" onClick={clear} data-tip={cn('取消选择', 'Deselect')}>
-              <X />
+              <Icon name="clearSelection" />
               {cn('取消选择', 'Deselect')}
             </button>
             <button className="pill" disabled={!selected.length} onClick={() => run('next')}>
-              <ListStart />
+              <Icon name="queueMoveNext" />
               {cn('下一首', 'Next')}
             </button>
             <button
@@ -1039,7 +1046,7 @@ export function QueueBoard({
               disabled={!selected.some((k) => k !== current)}
               onClick={() => run('remove')}
             >
-              <Icon name="listRemove" />
+              <Icon name={selected.includes(current) ? 'queueKeepOnly' : 'queueRemove'} />
               {selected.includes(current)
                 ? cn('移出其余 ' + (selected.length - 1) + ' 项', 'Remove others')
                 : cn('移出队列', 'Remove')}
@@ -1061,14 +1068,14 @@ export function QueueBoard({
               disabled={!s.canUndo}
               click={() => edit('undo')}
             >
-              <Undo2 />
+              <Icon name="undoOrder" />
             </Btn>
             <Btn
               title={cn('重做队列修改', 'Redo queue change')}
               disabled={!view?.canRedo}
               click={() => edit('redo')}
             >
-              <Redo2 />
+              <Icon name="redoOrder" />
             </Btn>
           </>
         )}
@@ -1078,14 +1085,14 @@ export function QueueBoard({
           {menu.type === 'mode' ? (
             <>
               {modes.map((m, i) => {
-                const Symbol = modeIcon[i]
+                const modeName = modeIcon[i]
                 return (
                   <button
                     key={m}
                     role="menuitem"
                     onClick={() => send({ type: 'settings', patch: { mode: i + 100 } })}
                   >
-                    <Symbol />
+                    <Icon name={modeName} />
                     {en ? english[i] : m}
                     {mode === i + 100 && <Check />}
                   </button>
@@ -1093,7 +1100,7 @@ export function QueueBoard({
               })}
               {mode === 104 && (
                 <button role="menuitem" onClick={() => edit('shuffle')}>
-                  <Shuffle />
+                  <Icon name="queueShuffle" />
                   {cn('重新随机待播', 'Reshuffle upcoming')}
                 </button>
               )}
@@ -1102,27 +1109,27 @@ export function QueueBoard({
             <>
               {group.length === 1 && menuTrack && (
                 <button role="menuitem" onClick={() => send({ type: 'select', id: group[0] })}>
-                  <Play />
+                  <Icon name="play" />
                   {cn('播放', 'Play')}
                 </button>
               )}
               {group.some((k) => k !== current) && (
                 <>
                   <button role="menuitem" onClick={() => run('next', group)}>
-                    <ListStart />
+                    <Icon name="queueMoveNext" />
                     {cn('下一首播放', 'Play next')}
                   </button>
                   <button role="menuitem" onClick={() => run('pinLast', group)}>
-                    <ListPlus />
+                    <Icon name="requestEnd" />
                     {cn('加到点播末尾', 'End of requests')}
                   </button>
                   <button role="menuitem" onClick={() => run('tail', group)}>
-                    <ListEnd />
+                    <Icon name="queueMoveEnd" />
                     {cn('移至队尾', 'Move to end')}
                   </button>
                   {group.some((k) => pins.has(k) || tails.has(k)) && (
                     <button role="menuitem" onClick={() => run('release', group)}>
-                      <Undo2 />
+                      <Icon name="releasePriority" />
                       {cn('取消优先或延后', 'Release priority or delay')}
                     </button>
                   )}
@@ -1131,13 +1138,13 @@ export function QueueBoard({
               {group.length === 1 && group[0] === current && !video && (
                 <>
                   <button role="menuitem" onClick={() => edit('done')}>
-                    <Clock3 />
+                    <Icon name={view?.retire ? 'keepAfter' : 'removeAfter'} />
                     {view?.retire
                       ? cn('取消播完移出', 'Keep after playing')
                       : cn('播完移出', 'Remove after playing')}
                   </button>
                   <button role="menuitem" onClick={() => edit('skip')}>
-                    <SkipForward />
+                    <Icon name="removeSkip" />
                     {cn('立即移出并切歌', 'Remove and skip')}
                   </button>
                 </>
@@ -1156,7 +1163,7 @@ export function QueueBoard({
                     send(job ? { type: 'relinkDownload', id: job.id } : { type: 'relinkFolder' })
                   }}
                 >
-                  <Icon name="addFolder" />
+                  <Icon name="linkFile" />
                   {cn('重新定位文件', 'Relink file')}
                 </button>
               )}
@@ -1170,13 +1177,13 @@ export function QueueBoard({
                     )
                   }
                 >
-                  <RotateCcw />
+                  <Icon name="queueRetry" />
                   {cn('重试失败项', 'Retry failed tracks')}
                 </button>
               )}
               <button role="menuitem" onClick={() => send({ type: 'like', ids })}>
-                <Heart />
-                {ids.every((id) => liked.has(id)) ? cn('取消收藏', 'Unlike') : cn('收藏', 'Favorite')}
+                <Icon name={allLiked ? 'favorited' : 'favorite'} />
+                {allLiked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Favorite')}
               </button>
               <Submenu label={cn('加入歌单', 'Add to playlist')} icon="addToPlaylist">
                 {s.lists
@@ -1187,7 +1194,8 @@ export function QueueBoard({
                       role="menuitem"
                       onClick={() => send({ type: 'addTo', list: l.id, ids })}
                     >
-                      {l.title}
+                      <Icon name="playlistAdd" />
+                      <span>{l.title}</span>
                     </button>
                   ))}
               </Submenu>
@@ -1195,7 +1203,7 @@ export function QueueBoard({
                 <>
                   {details && menuTrack.artist && (
                     <button role="menuitem" onClick={() => details(menuTrack, 'artist')}>
-                      <User />
+                      <MicVocal aria-hidden />
                       {cn('查看歌手', 'Artist')}
                     </button>
                   )}
@@ -1207,13 +1215,13 @@ export function QueueBoard({
                   )}
                   {comments && menuTrack.source && (
                     <button role="menuitem" onClick={() => comments(menuTrack)}>
-                      <MessageSquare />
+                      <Icon name="comment" />
                       {cn('评论', 'Comments')}
                     </button>
                   )}
                   {menuTrack.source && !menuTrack.video && (
                     <button role="menuitem" onClick={() => send({ type: 'download', id: menuTrack.id })}>
-                      <Download />
+                      <Icon name="download" />
                       {cn('下载', 'Download')}
                     </button>
                   )}
@@ -1221,7 +1229,7 @@ export function QueueBoard({
               )}
               {group.some((k) => k !== current) && (
                 <button role="menuitem" className="qb-danger" onClick={() => run('remove', group)}>
-                  <Trash2 />
+                  <Icon name={group.includes(current) ? 'queueKeepOnly' : 'queueRemove'} />
                   {group.includes(current)
                     ? cn('移出其余项，保留当前', 'Remove others, keep current')
                     : cn('移出队列', 'Remove from queue')}
@@ -1231,7 +1239,7 @@ export function QueueBoard({
           ) : (
             <>
               <button role="menuitem" disabled={!current} onClick={locateCurrent}>
-                <LocateFixed />
+                <Icon name="locatePlaying" />
                 {cn('定位当前曲目', 'Locate current track')}
               </button>
               <button role="menuitem" disabled={!keys.length} onClick={invert}>
@@ -1246,11 +1254,11 @@ export function QueueBoard({
                     input('')
                   }}
                 >
-                  <SquareCheck />
+                  <Icon name="revealSelection" />
                   {cn('显示全部选中项', 'Reveal entire selection')}
                 </button>
               )}
-              <Submenu label={cn('分组与检查', 'Group and inspect')} icon="queue">
+              <Submenu label={cn('分组与检查', 'Group and inspect')} icon="queueInspect">
                 {(['source', 'versions', 'issues'] as const).map((k) => (
                   <button
                     key={k}
@@ -1261,7 +1269,7 @@ export function QueueBoard({
                       list.current?.scrollTo(0, 0)
                     }}
                   >
-                    {k === 'versions' ? <CopyMinus /> : k === 'issues' ? <AlertCircle /> : <ListPlus />}
+                    {k === 'versions' ? <Icon name="compareTracks" /> : k === 'issues' ? <Icon name="queueFaults" /> : <Icon name="queueSource" />}
                     {k === 'versions'
                       ? cn('预览疑似重复', 'Preview similar versions')
                       : k === 'issues'
@@ -1272,7 +1280,7 @@ export function QueueBoard({
               </Submenu>
               {!!bad.size && (
                 <button role="menuitem" onClick={() => edit('retry', [...bad])}>
-                  <AlertCircle />
+                  <Icon name="queueRetry" />
                   {cn('重试失败项', 'Retry failed entries')} · {bad.size}
                 </button>
               )}
@@ -1285,13 +1293,13 @@ export function QueueBoard({
                 disabled={!all.length || (view?.saved?.length ?? 0) >= 5}
                 onClick={() => namePanel(true)}
               >
-                <Save />
+                <Icon name="saveSnapshot" />
                 {cn('保存本地快照', 'Save local snapshot')}
               </button>
               {view?.saved?.map((item) => (
-                <Submenu key={item} label={item} icon="queue">
+                <Submenu key={item} label={item} icon="queueSnapshot">
                   <button role="menuitem" onClick={() => edit('restore', [], { name: item })}>
-                    <History />
+                    <Icon name="restoreQueue" />
                     {cn('恢复并暂停', 'Restore paused')}
                   </button>
                   <button
@@ -1306,25 +1314,25 @@ export function QueueBoard({
                       if (ok === 'confirm') edit('forget', [], { name: item })
                     }}
                   >
-                    <Trash2 />
+                    <Icon name="deleteSnapshot" />
                     {cn('删除快照', 'Delete snapshot')}
                   </button>
                 </Submenu>
               ))}
               <button role="menuitem" disabled={!dup} onClick={() => edit('dedupe')}>
-                <CopyMinus />
+                <Icon name="deduplicate" />
                 {cn('队列去重', 'Deduplicate queue')} · {stats ? dup : '…'}
               </button>
               <button role="menuitem" disabled={all.length < 2} onClick={() => edit('reverse')}>
-                <ArrowUpDown />
+                <Icon name="reverse" />
                 {cn('队列倒序', 'Reverse queue')}
               </button>
               <button role="menuitem" disabled={!upcoming.length} onClick={() => edit('keep')}>
-                <ListRestart />
+                <Icon name="keepCurrent" />
                 {cn('清空待播，保留当前', 'Clear upcoming, keep current')}
               </button>
               <button role="menuitem" className="qb-danger" disabled={!all.length} onClick={confirmClear}>
-                <Trash2 />
+                <Icon name="queueClear" />
                 {cn('停止并清空全部', 'Stop and clear all')}
               </button>
             </>

@@ -1,0 +1,102 @@
+import { EventEmitter } from 'node:events'
+import type { BrowserWindow, ThumbarButton } from 'electron'
+import { afterEach, expect, it, vi } from 'vitest'
+import { empty } from '../../src/shared/model'
+import { taskbarPlayback } from '../../src/main/windows/taskbarPlayback'
+
+vi.mock('electron', async () => {
+  const { EventEmitter } = await import('node:events')
+  return {
+    nativeImage: { createFromPath: (path: string) => ({ path, isEmpty: () => false }) },
+    nativeTheme: Object.assign(new EventEmitter(), { shouldUseHighContrastColors: true }),
+    systemPreferences: { getColor: () => '#111111' },
+    powerMonitor: new EventEmitter()
+  }
+})
+
+afterEach(() => vi.useRealTimers())
+
+function player() {
+  vi.useFakeTimers()
+  const state = empty()
+  state.prefs.language = 'en'
+  state.queue = [{ id: 'A', key: 'A' }]
+  const dispatch = vi.fn()
+  const register = vi.fn((_buttons: ThumbarButton[]) => true)
+  const win = Object.assign(new EventEmitter(), {
+    isVisible: () => true,
+    isDestroyed: () => false,
+    hookWindowMessage: vi.fn(),
+    setThumbarButtons: register
+  })
+  const sync = taskbarPlayback(
+    win as unknown as BrowserWindow,
+    'resources',
+    () => state,
+    () => false,
+    dispatch
+  )
+  return { win, state, register, sync, dispatch }
+}
+
+it('retries a rejected registration but cancels the stale pause glyph on a fast toggle', () => {
+  const { win, state, register, sync } = player()
+  register.mockReturnValueOnce(false)
+  sync()
+  sync()
+  expect(register).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(100)
+  expect(register).toHaveBeenCalledTimes(2)
+  state.playing = true
+  register.mockImplementationOnce(() => {
+    throw new Error('shell restarting')
+  })
+  sync()
+  state.playing = false
+  sync()
+  vi.runAllTimers()
+  expect(register.mock.calls.map(([buttons]) => buttons[1].tooltip)).toEqual([
+    'Play',
+    'Play',
+    'Pause',
+    'Play'
+  ])
+  win.emit('closed')
+})
+
+it('bounds retries and can repair the same signature on the next refresh', () => {
+  const { win, register, sync } = player()
+  register.mockReturnValue(false)
+  sync()
+  vi.runAllTimers()
+  expect(register).toHaveBeenCalledTimes(5)
+  register.mockReturnValue(true)
+  sync()
+  sync()
+  expect(register).toHaveBeenCalledTimes(6)
+  win.emit('closed')
+})
+
+it('discards old callbacks and pending retries on hide, return and close', () => {
+  const { win, state, register, sync, dispatch } = player()
+  sync()
+  const old = register.mock.calls[0][0][2]
+  state.playing = true
+  register.mockReturnValueOnce(false)
+  sync()
+  win.emit('hide')
+  old.click()
+  vi.runAllTimers()
+  expect(register).toHaveBeenCalledTimes(2)
+  win.emit('show')
+  old.click()
+  expect(dispatch).not.toHaveBeenCalled()
+  register.mock.calls[2][0][2].click()
+  expect(dispatch).toHaveBeenCalledWith('next')
+  state.playing = false
+  register.mockReturnValueOnce(false)
+  sync()
+  win.emit('closed')
+  vi.runAllTimers()
+  expect(register).toHaveBeenCalledTimes(4)
+})

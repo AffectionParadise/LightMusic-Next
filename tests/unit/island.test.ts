@@ -58,11 +58,33 @@ it('exposes only current display data, with no stale lyric or favorite when ther
   s.lists = [{ id: 'liked', title: 'Private', ids: ['record'], kind: 'collection' }]
   expect(islandSnapshot(s)).toMatchObject({ liked: false, lines: [] })
   s.current = 'selected'
+  s.prefs.reduceOverlays = true
   const view = islandSnapshot(s)
+  expect(view.prefs.reduceOverlays).toBe(true)
   expect(view).toMatchObject({ track: { title: 'Test' }, liked: true, lines: s.lines })
   expect(JSON.stringify(view)).not.toMatch(/private|record|selected/i)
   s.tracks.record.video = true
   s.prefs.separateVideoVolume = true
   s.prefs.videoVolume = 0.2
   expect(islandSnapshot(s)).toMatchObject({ lines: [], volume: 0.2 })
+})
+
+it('derives FM status from the selected queue entry and keeps provider identifiers private', () => {
+  const s = empty()
+  s.queue = [{ key: 'selected', id: 'station' }, { key: 'next', id: 'episode' }]
+  s.tracks.station = {
+    id: 'station', title: 'Radio', artist: '', album: '', duration: 0, format: '', filename: '',
+    source: 'XM', resourceId: 'fm_1234'
+  }
+  s.tracks.episode = { ...s.tracks.station, id: 'episode', resourceId: '1234' }
+  expect(islandSnapshot(s).liveFm).toBe(false)
+  s.current = 'selected'
+  const live = islandSnapshot(s)
+  expect(live.liveFm).toBe(true)
+  expect(JSON.stringify(live)).not.toMatch(/fm_1234|resourceId|selected|station/)
+  s.current = 'next'
+  expect(islandSnapshot(s).liveFm).toBe(false)
+  s.current = 'selected'
+  s.tracks.station.source = 'NC'
+  expect(islandSnapshot(s).liveFm).toBe(false)
 })

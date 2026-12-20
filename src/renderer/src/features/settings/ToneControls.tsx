@@ -1,4 +1,3 @@
-import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { active, type Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
@@ -53,7 +52,7 @@ export function ToneControls({ s, en, set, send }: Context & Pick<Shared, 'en'>)
           data-tip={cn('原速原调', 'Original speed and pitch')}
           onClick={() => speed.resetWith({ pitch: 0, tape: false })}
         >
-          <RotateCcw size={14} aria-hidden />
+          <Icon name="toneReset" size={16} />
           {cn('原速原调', 'Reset')}
         </button>
       </div>
@@ -88,21 +87,21 @@ export function ToneControls({ s, en, set, send }: Context & Pick<Shared, 'en'>)
                 disabled={p.tape || p.pitch <= -12}
                 onClick={() => shift(-1)}
               >
-                <Minus size={15} />
+                <Icon name="pitchDown" size={16} />
               </button>
               <button
                 aria-label={cn('恢复原调', 'Reset pitch')}
                 disabled={p.tape || !p.pitch}
                 onClick={() => set({ pitch: 0 })}
               >
-                <RotateCcw size={14} />
+                <Icon name="pitchReset" size={16} />
               </button>
               <button
                 aria-label={cn('升高一个半音', 'Up one semitone')}
                 disabled={p.tape || p.pitch >= 12}
                 onClick={() => shift(1)}
               >
-                <Plus size={15} />
+                <Icon name="pitchUp" size={16} />
               </button>
             </div>
           }

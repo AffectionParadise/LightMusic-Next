@@ -1,5 +1,13 @@
 import { Reveal } from '../../ui/Disclosure'
-import { MapPin as ActionMapPin, Crosshair as ActionCrosshair, RotateCcw as ActionRotateCcw, Repeat1 as ActionRepeat1, CircleOff as ActionCircleOff, FileInput as ActionFileInput, StepBack as ActionStepBack, Repeat as ActionRepeat, Cpu as ActionCpu, Trash2 as ActionTrash2, Download as ActionDownload, X as ActionX, AudioLines as ActionAudioLines, Split as ActionSplit, ScanText as ActionScanText } from 'lucide-react'
+import {
+  MapPin as ActionMapPin,
+  Crosshair as ActionCrosshair,
+  StepBack as ActionStepBack,
+  Cpu as ActionCpu,
+  AudioLines as ActionAudioLines,
+  Split as ActionSplit,
+  ScanText as ActionScanText
+} from 'lucide-react'
 import { SleepTimer } from './SleepTimer'
 import { AssCanvas } from '../lyrics/AssCanvas'
 import { streamStatus } from '../video/movie'
@@ -9,15 +17,8 @@ import { discovery } from '../../../../core/discovery'
 import { PracticeCountIn } from './PracticeCountIn'
 import { AudioAnalysis } from '../effects/AudioAnalysis'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  Captions,
-  BookmarkPlus,
-  Trash2,
-  X,
-  SlidersHorizontal,
-  FilePenLine
-} from 'lucide-react'
-import { Icon } from '../../ui/Controls'
+import { Captions, FilePenLine } from 'lucide-react'
+import { Icon, Segments } from '../../ui/Controls'
 import { active, type State } from '../../../../shared/model'
 import { indexCaptions, type SubtitleRow, type ToolCommand } from '../../../../shared/playbackTools'
 import { SpinnerField } from '../../ui/Inputs'
@@ -222,7 +223,7 @@ export function PlaybackToolsPanel({
             send={(value, mode) => cmd('sleep', value, mode)}
             dismiss={
               <Btn title={cn('关闭', 'Close')} click={close}>
-                <X />
+                <Icon name="close" />
               </Btn>
             }
           />
@@ -244,13 +245,13 @@ export function PlaybackToolsPanel({
         <ToolHeading pref={t.video ? 'timedExport' : 'lyricsExport'} title={label} en={en}>
           {t.video && script && (
             <button onClick={() => cmd('saveTranscript', second ? 1 : 0, script)}>
-              <ActionDownload size={15} aria-hidden="true" />
+              <Icon name="subtitleOriginal" size={15} />
               {script.toUpperCase()} · {cn('保留样式与原时基', 'Keep styles and timebase')}
             </button>
           )}
           {['srt', 'vtt', 'lrc'].map((ext) => (
             <button key={ext} onClick={() => cmd('saveTranscript', second ? 1 : 0, ext)}>
-              <ActionDownload size={15} aria-hidden="true" />
+              <Icon name="exportLyrics" size={15} />
               {ext.toUpperCase()}
             </button>
           ))}
@@ -268,7 +269,7 @@ export function PlaybackToolsPanel({
     ...(!t.video
       ? [{ id: 'discovery', text: cn('相似曲目', 'Similar'), icon: <Icon name="similarTracks" /> }]
       : []),
-    { id: 'timer', text: cn('播放偏好', 'Playback'), icon: <SlidersHorizontal /> }
+    { id: 'timer', text: cn('播放偏好', 'Playback'), icon: <Icon name="sectionTools" /> }
   ]
   const marks = tab === 'study' ? n.marks : tools.chapters
   const query = filter.trim().toLowerCase()
@@ -299,25 +300,23 @@ export function PlaybackToolsPanel({
             {t.title}
           </span>
           <Btn title={cn('关闭', 'Close')} click={close}>
-            <X />
+            <Icon name="close" />
           </Btn>
         </div>
         <nav aria-label={title}>
-          {tabs.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              aria-pressed={tab === v.id}
-              onClick={() => {
-                switchTab(v.id)
-                search('')
-                if (v.id === 'discovery') show(discovery(t, Object.values(s.tracks), s.history, en))
-              }}
-            >
-              {v.icon}
-              {v.text}
-            </button>
-          ))}
+          <Segments
+            label={title}
+            items={tabs.map((v) => v.text)}
+            keys={tabs.map((v) => v.id)}
+            icons={tabs.map((v) => v.icon)}
+            value={tabs.findIndex((v) => v.id === tab)}
+            change={(i) => {
+              const { id } = tabs[i]
+              switchTab(id)
+              search('')
+              if (id === 'discovery') show(discovery(t, Object.values(s.tracks), s.history, en))
+            }}
+          />
         </nav>
         <div className="body tool-body scroll" key={tab}>
           {tab === 'edit' && <CaptionEditor s={s} send={send} en={en} />}
@@ -385,7 +384,7 @@ export function PlaybackToolsPanel({
                       setAnchor(undefined)
                       adjust('')
                     }}
-                  ><ActionRotateCcw size={15} aria-hidden="true" className="action-symbol" />
+                  ><Icon name="resetAlignment" size={15} cls="action-symbol" />
                     {cn('复位', 'Reset')}
                   </button>
                 </div>
@@ -407,7 +406,7 @@ export function PlaybackToolsPanel({
               <section className="tool-section">
                 <ToolHeading pref="practiceLoop" title={cn('片段循环', 'A–B loop')} en={en}>
                   {!t.video && (
-                    <button {...helpTip('practiceLine', en)} onClick={() => cmd('repeatLine')}><ActionRepeat1 size={15} aria-hidden="true" className="action-symbol" />
+                    <button {...helpTip('practiceLine', en)} onClick={() => cmd('repeatLine')}><Icon name="repeatLine" size={15} cls="action-symbol" />
                       {cn('循环当前歌词', 'Repeat line')}
                     </button>
                   )}
@@ -415,7 +414,7 @@ export function PlaybackToolsPanel({
                     {...helpTip('loopClear', en)}
                     disabled={tools.a == null}
                     onClick={() => cmd('clearLoop')}
-                  ><ActionCircleOff size={15} aria-hidden="true" className="action-symbol" />
+                  ><Icon name="cancelLoop" size={15} cls="action-symbol" />
                     {cn('清除循环', 'Clear loop')}
                   </button>
                 </ToolHeading>
@@ -466,7 +465,7 @@ export function PlaybackToolsPanel({
                       onChange={(e) => rename(e.target.value)}
                     />
                     <button type="submit">
-                      <BookmarkPlus />
+                      <Icon name="bookmarkAdd" />
                       {cn('添加书签', 'Bookmark')} · {fmt(time)}
                     </button>
                   </form>
@@ -474,7 +473,7 @@ export function PlaybackToolsPanel({
               ) : (
                 <>
                   <ToolHeading pref="playbackChapters" title={cn('章节列表', 'Chapter list')} en={en}>
-                    <button onClick={() => cmd('importChapters')}><ActionFileInput size={15} aria-hidden="true" className="action-symbol" />
+                    <button onClick={() => cmd('importChapters')}><Icon name="importChapters" size={15} cls="action-symbol" />
                       {cn('导入章节', 'Import chapters')}
                     </button>
                   </ToolHeading>
@@ -526,7 +525,7 @@ export function PlaybackToolsPanel({
                           ? cmd('clearLoop')
                           : cmd('chapterLoop', x.time)
                       }
-                    ><ActionRepeat size={15} aria-hidden="true" className="action-symbol" />
+                    ><Icon name="chapterLoop" size={15} cls="action-symbol" />
                       {cn('循环本章', 'Loop chapter')}
                     </button>
                   )}
@@ -535,7 +534,7 @@ export function PlaybackToolsPanel({
                       aria-label={cn('删除书签', 'Remove bookmark')}
                       onClick={() => cmd('unmark', x.time)}
                     >
-                      <Trash2 />
+                      <Icon name="bookmarkDelete" />
                     </button>
                   )}
                 </div>
@@ -598,7 +597,7 @@ export function PlaybackToolsPanel({
                         en={en}
                       />
                       <div className="media-actions">
-                        <button aria-pressed={!n.speechModel} onClick={() => cmd('speechModel', 0, '')}><ActionCpu size={15} aria-hidden="true" className="action-symbol" />
+                        <button aria-pressed={!n.speechModel} onClick={() => cmd('speechModel', 0, '')}><Icon name="modelDefaults" size={15} cls="action-symbol" />
                           {cn('环境变量模型', 'Configured model')}
                         </button>
                         {tools.offline?.models?.map((m) =>
@@ -611,12 +610,12 @@ export function PlaybackToolsPanel({
                                 <ActionCpu size={15} aria-hidden="true" />
                                 {m.name}
                               </button>
-                              <button onClick={() => cmd('removeModel', 0, m.name)}><ActionTrash2 size={15} aria-hidden="true" className="action-symbol" />
+                              <button onClick={() => cmd('removeModel', 0, m.name)}><Icon name="modelRemove" size={15} cls="action-symbol" />
                                 {cn('移除', 'Remove')} {m.name}
                               </button>
                             </div>
                           ) : (
-                            <button key={m.name} onClick={() => cmd('installModel', 0, m.name)}><ActionDownload size={15} aria-hidden="true" className="action-symbol" />
+                            <button key={m.name} onClick={() => cmd('installModel', 0, m.name)}><Icon name="modelInstall" size={15} cls="action-symbol" />
                               {cn('下载', 'Download')} {m.name} · {m.mb} MB
                             </button>
                           )
@@ -644,7 +643,7 @@ export function PlaybackToolsPanel({
                   {tools.processing ? (
                     <div className="media-actions">
                       <span role="status">{tools.processing}</span>
-                      <button onClick={() => cmd('cancelProcessing')}><ActionX size={15} aria-hidden="true" className="action-symbol" />{cn('取消处理', 'Cancel')}</button>
+                      <button onClick={() => cmd('cancelProcessing')}><Icon name="processingStop" size={15} cls="action-symbol" />{cn('取消处理', 'Cancel')}</button>
                     </div>
                   ) : (
                     <>

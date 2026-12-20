@@ -15,7 +15,7 @@
   white-space: nowrap;
   font-size: 13px;
 }
-.ddc-actions button:hover {
+:where(html:not([data-list-keys])) .ddc-actions button:hover {
   color: var(--signal);
 }
 .ddc-actions .ddc-get,
@@ -43,8 +43,14 @@
   color: var(--signal);
 }
 .ddc-status[data-active='true']::before {
-  content: '✓';
-  padding-right: 5px;
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  margin-right: 5px;
+  background: currentColor;
+  mask: url('../../../../../resources/icon/action/apply.svg') center / contain no-repeat;
 }
 .ddc-note,
 .ddc-start p {
@@ -121,7 +127,7 @@
 .ddc-models button b {
   font-weight: 550;
 }
-.ddc-models button:hover {
+:where(html:not([data-list-keys])) .ddc-models button:hover {
   background: var(--hover);
 }
 .ddc-models button[aria-pressed='true'] {

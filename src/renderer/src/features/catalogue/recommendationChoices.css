@@ -51,15 +51,27 @@
   color: var(--accent);
   stroke-width: 2;
 }
-.browse-nav .choice-item {
-  overflow: visible;
-}
-.browse-nav .choice-measure i {
+.browse-nav .choice-item,
+.browse-nav .choice-measure i,
+.browse-nav .browse-more {
+  gap: 6px;
+  padding-inline: 10px;
   font-size: 14px;
   font-weight: 500;
 }
-.browse-nav .choice-measure i[data-active='true'] {
-  font-weight: 700;
+.browse-nav .choice-item {
+  overflow: visible;
+}
+.browse-nav .browse-more {
+  gap: 5px;
+}
+@container (max-width: 660px) {
+  .browse-nav .choice-item,
+  .browse-nav .choice-measure i,
+  .browse-nav .browse-more {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
 }
 .recommendation-choices .choice-measure .measure-more {
   gap: 5px;
@@ -108,41 +120,33 @@
   --choice-icon-size: 15px;
   flex: 1 1 0;
   min-width: min(170px, 100%);
-  gap: 6px;
+  gap: 0;
 }
 .recommendation-filters .choice-item,
 .recommendation-filters .choice-measure i,
 .discoveryTitle .recommendation-filters .browse-more {
-  font-size: 13px;
-  line-height: 30px;
-  height: 30px;
-  padding: 0 12px;
+  font-size: 12.5px;
+  line-height: 1.25;
+  height: 29px;
+  padding: 0 11px;
   max-width: 166px;
-  color: var(--muted);
-  border-radius: 10px;
+  color: var(--fg);
+  border-radius: 8px;
   width: auto;
-  transition:
-    background 0.16s,
-    color 0.16s;
 }
-.recommendation-filters .choice-measure i {
+.recommendation-filters .choice-measure i[data-active='true'] {
   font-weight: 600;
+}
+.recommendation-filters .choice-item {
+  flex-grow: 1;
+}
+.recommendation-filters .choice-icon {
+  color: inherit;
 }
 .discoveryTitle .recommendation-filters .browse-more {
   gap: 5px;
 }
-.recommendation-filters .choice-item:enabled:hover,
 .discoveryTitle .recommendation-filters .browse-more:is(:hover, .on) {
   background: var(--hover);
   color: var(--fg);
-}
-.recommendation-filters .choice-item[aria-pressed='true'],
-.recommendation-filters .choice-item[aria-pressed='true']:enabled:hover {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
-  font-weight: 600;
-}
-.recommendation-filters .choice-item:focus-visible {
-  outline-offset: -2px;
 }

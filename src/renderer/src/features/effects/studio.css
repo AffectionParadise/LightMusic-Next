@@ -100,26 +100,17 @@
   margin-left: 6px;
   color: var(--muted);
 }
-.studio-tabs {
-  --tab-color: var(--signal);
-  padding: 0 24px;
-  gap: 24px;
-  border-bottom: 1px solid var(--edge);
-  background: var(--surface);
+.studio-tabs.page-tabs {
+  margin: 0 16px 6px;
 }
-.studio-tabs button {
-  height: 45px;
-  gap: 7px;
-  font-weight: 550;
+.studio-tabs.page-tabs button {
+  height: 34px;
+  /* Fixed text metrics keep long English groups on the same line when selected. */
+  font-weight: 600;
 }
 .studio-tabs .control-icon {
   width: 17px;
   height: 17px;
-}
-.studio-tabs small {
-  border-radius: 6px;
-  padding: 1px 5px;
-  background: var(--hover);
 }
 .effects .studio-body {
   scrollbar-gutter: stable;
@@ -256,7 +247,7 @@
 }
 .studio
   :is(.preset-picker, .tone-steps, .tone-rates)
-  button:is(:hover:enabled, [aria-pressed='true'], .on) {
+  button:is(:where(html:not([data-list-keys]) *):hover:enabled, [aria-pressed='true'], .on) {
   color: var(--signal);
   background: var(--selected);
 }
@@ -290,7 +281,7 @@
   padding-inline: 7px;
   border-radius: 7px;
 }
-.eq-caption button:hover {
+:where(html:not([data-list-keys])) .eq-caption button:hover {
   background: var(--hover);
 }
 .eq-caption button[aria-pressed='true'] {
@@ -439,7 +430,7 @@
   padding-inline: 8px;
 }
 .studio .tone-reset:hover,
-.fx-heading button:hover {
+:where(html:not([data-list-keys])) .fx-heading button:hover {
   color: var(--signal);
   background: var(--hover);
 }
@@ -609,10 +600,10 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
-.fx-saved button:hover {
+:where(html:not([data-list-keys])) .fx-saved button:hover {
   background: var(--hover);
 }
-.fx-saved button:last-child:hover {
+:where(html:not([data-list-keys])) .fx-saved button:last-child:hover {
   color: var(--danger);
 }
 .fx-saved small {
@@ -660,7 +651,7 @@
   min-width: 80px;
   font-weight: 600;
 }
-.studio .studio-done:hover:enabled {
+:where(html:not([data-list-keys])) .studio .studio-done:hover:enabled {
   filter: brightness(1.07);
 }
 .studio-status {
@@ -694,12 +685,6 @@
     align-items: start;
     grid-template-rows: auto;
   }
-  .studio-tabs {
-    gap: 17px;
-  }
-  .studio-tabs button {
-    font-size: 13px;
-  }
   .studio-presets form {
     align-items: stretch;
     flex-direction: column;
@@ -715,8 +700,8 @@
   .studio-head {
     padding-block: 8px 2px;
   }
-  .studio-tabs button {
-    height: 37px;
+  .studio-tabs.page-tabs button {
+    height: 30px;
   }
   .studio-footer {
     padding-block: 8px;
@@ -733,9 +718,8 @@
   .studio-status {
     font-size: 11px;
   }
-  .studio-tabs {
-    gap: 13px;
-    padding-inline: 16px;
+  .studio-tabs.page-tabs {
+    margin-inline: 10px;
   }
   .studio-sample {
     display: none;

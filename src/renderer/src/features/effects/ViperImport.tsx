@@ -1,6 +1,6 @@
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
-import { Check, FileInput, RotateCcw, X } from 'lucide-react'
+import { Check, FileInput } from 'lucide-react'
 import { viperDefaults, type ViperSettings } from '../../../../shared/viper'
 import type { Shared } from '../../App'
 import { profileLimit, readV4aProfile } from '../../audio/v4aProfile'
@@ -95,7 +95,7 @@ export function ViperImport({ en, set, s: { prefs } }: Props) {
           }}
           aria-label={tr('重置 ViPER 风格', 'Reset ViPER style')}
         >
-          <RotateCcw size={15} />
+          <Icon name="resetSimulation" size={15} />
           {tr('重置本页', 'Reset stage')}
         </button>
       </div>
@@ -167,7 +167,7 @@ export function ViperImport({ en, set, s: { prefs } }: Props) {
             </button>
           )}
           <button className="viper-reset" ref={close} onClick={dismiss}>
-            <X size={14} />
+            <Icon name={result ? 'cancelEdit' : 'close'} size={14} />
             {result ? tr('取消', 'Cancel') : tr('关闭提示', 'Dismiss')}
           </button>
         </div>
