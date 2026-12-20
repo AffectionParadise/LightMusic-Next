@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { empty, type Track, type Bridge } from '../../src/shared/model'
 import { QueueSender, QueueReceiver, publishTrack, trackChanged } from '../../src/core/queueTransfer'
-import { commandSchema } from '../../src/main/commands'
+import { commandSchema, queueEditSchema } from '../../src/main/commands'
 import { isQueueSuffix } from '../../src/core/queue'
 import { QueueEdits } from '../../src/core/queueEdits'
 import { playbackBridge } from '../../src/renderer/src/audio/playbackBridge'
@@ -193,7 +193,11 @@ it('validates long selections in both directions including gaps, duplicates and 
 
 it('keeps occurrence key limits and rejects malformed batch payloads before editing', () => {
   const valid = (keys: unknown) =>
-    commandSchema.safeParse({ type: 'queueEdit', action: 'remove', keys }).success
+    queueEditSchema.safeParse({ type: 'queueEdit', action: 'remove', keys }).success
+  const example = { type: 'queueEdit', action: 'remove', keys: ['q1'], version: 1 }
+  expect(queueEditSchema.parse(example)).toEqual(commandSchema.parse(example))
+  expect(queueEditSchema.safeParse({ ...example, extra: 'ignored' }).success).toBe(false)
+  expect(queueEditSchema.safeParse({ ...example, type: 'history' }).success).toBe(false)
   expect(valid(['x'.repeat(512), ''])).toBe(true)
   expect(valid(Array(200000).fill('ok'))).toBe(true)
   for (const keys of [null, 'a', [false], new Array(2), ['ok', undefined], ['x'.repeat(513)], Array(200001).fill('x')])

@@ -40,7 +40,7 @@ import fs from 'node:fs'
 import { z } from 'zod'
 import { acknowledge, checkUpdate } from './updater'
 import { DeveloperRecorder } from './diagnostics/recordings'
-import { commandSchema, guideImportSchema } from './commands'
+import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
 import { PlaybackTools } from './playback/playbackTools'
@@ -3298,7 +3298,7 @@ function connect() {
       ].includes(c.type)
     )
       return '不可用'
-    const parsed = commandSchema.safeParse(c)
+    const parsed = (c.type === 'queueEdit' ? queueEditSchema : commandSchema).safeParse(c)
     if (!parsed.success) return '参数不正确'
     try {
       return await command(parsed.data as Command)

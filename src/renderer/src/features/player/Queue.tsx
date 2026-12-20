@@ -328,15 +328,21 @@ export function QueueBoard({
   }, [keys, pins, tails, tab, mode, en, prefs.shuffleRoundNoRepeat, video, reviewRows])
   const v = useQueueWindow(list, keys.length, size, groupAt, groupHeight)
   const exists = byKey
-  const picked = useMemo(() => new Set(chosen.filter((k) => exists.has(k))), [chosen, exists])
-  const selected = useMemo(() => picked.size ? keys.filter((k) => picked.has(k)) : [], [keys, picked])
-  const selectedIds = useMemo(() => selected.map((k) => byKey.get(k)!.track.id), [selected, byKey])
+  // Select-all already owns the immutable visible order. Keep that exact
+  // snapshot so a later filter or insertion cannot silently select new rows.
+  const allPicked = chosen === keys
+  const picked = useMemo(() => allPicked
+    ? { size: chosen.length, has: (key: string) => chosen.includes(key) }
+    : new Set(chosen.filter((k) => exists.has(k))), [allPicked, chosen, exists])
+  const selected = useMemo(() => allPicked ? keys :
+    picked.size ? keys.filter((k) => picked.has(k)) : [], [allPicked, keys, picked])
+  const selectedIds = () => selected.map((k) => byKey.get(k)!.track.id)
   const index = useMemo(() => keys.indexOf(cursor), [keys, cursor])
   const indexBefore = useRef(0)
   const hit = matches.indexOf(cursor)
   const isSearching = !!needle
   const [known, unknown] = useMemo(
-    () => stats || selected.length ? totals(selected.length ? selected : base) : [0, 0],
+    () => stats || (selected.length && selected.length < 4096) ? totals(selected.length ? selected : base) : [0, 0],
     [base, totals, selected, stats]
   )
   const randomOpen = mode === 104 && !prefs.shuffleRoundNoRepeat && !video
@@ -363,7 +369,7 @@ export function QueueBoard({
     if (!matches.length) return
     reveal(matches[hit < 0 ? 0 : (hit + matches.length + step) % matches.length])
   }
-  const invert = () => select(keys.filter((k) => !picked.has(k)))
+  const invert = () => select(allPicked ? [] : keys.filter((k) => !picked.has(k)))
   const clear = () => {
     select([])
     anchor.current = ''
@@ -373,8 +379,11 @@ export function QueueBoard({
     if (!group.length) return
     edit(action, group)
     if (action === 'remove') {
-      const removed = new Set(group)
-      select(chosen.filter((k) => !removed.has(k)))
+      if (group === selected && group.length === chosen.length) select([])
+      else {
+        const removed = new Set(group)
+        select(chosen.filter((k) => !removed.has(k)))
+      }
     }
   }
   const move = (group: string[], key: string, after: boolean) => {
@@ -453,9 +462,9 @@ export function QueueBoard({
       },
       append: () => run('tail'),
       insert: () => run('next'),
-      like: () => send({ type: 'like', ids: selectedIds }),
+      like: () => send({ type: 'like', ids: selectedIds() }),
       remove: () => run('remove'),
-      jot: () => onJot?.(selectedIds),
+      jot: () => onJot?.(selectedIds()),
       saveSort: () => {},
       filtered: !!needle || !!review,
       visible: (action) => {
@@ -490,7 +499,9 @@ export function QueueBoard({
   }
   const menuTrack = menu?.key ? byKey.get(menu.key)?.track : undefined
   const group = menu?.key && picked.has(menu.key) ? selected : menu?.key ? [menu.key] : selected
-  const ids = group.map((k) => byKey.get(k)?.track?.id).filter((id): id is string => !!id)
+  const ids = useMemo(() => menu?.type === 'row'
+    ? group.map((k) => byKey.get(k)?.track?.id).filter((id): id is string => !!id)
+    : [], [menu?.type, group, byKey])
   async function confirmClear() {
     const result = await askUser({
       kind: 'remove',
@@ -593,7 +604,7 @@ export function QueueBoard({
                     : cn('正在播放', 'Now playing')
   const nextKey = video ? upcoming[0] : view?.next
   const next = nextKey && byKey.get(nextKey)?.track
-  const time = !stats && !selected.length ? '…' :
+  const time = !stats && (!selected.length || selected.length >= 4096) ? '…' :
     (unknown ? cn('至少 ', '≥ ') : '') +
     (known ? duration(known) : '0:00') +
     (unknown ? ' · ' + unknown + cn(' 首待定', ' unknown') : '')
@@ -850,7 +861,7 @@ export function QueueBoard({
                 track = row?.track
               if (!track) return null
               const on = key === current,
-                p = picked.has(key),
+                p = allPicked || picked.has(key),
                 pin = pins.has(key)
               const status =
                 (s.error && on) || track.missing || bad.has(key)

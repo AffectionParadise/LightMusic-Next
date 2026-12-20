@@ -180,6 +180,40 @@ async function benchmark(app) {
     assert.deepEqual(errors, [])
     return
   }
+  if (process.argv.includes('--keyboard')) {
+    await report('keyboard', async ({ size, n }) => {
+      const { query, wait, frame } = window.qLab
+      const times = [], select = [], undo = []
+      const press = (key) => {
+        const el = query('.queue-panel .queue-list') ?? query('.queue-board')
+        el.focus({ preventScroll: true })
+        el.dispatchEvent(new KeyboardEvent('keydown', {
+          bubbles: true, cancelable: true, key, ctrlKey: key !== 'Delete'
+        }))
+      }
+      for (let i = 0; i < n; i++) {
+        const start = performance.now()
+        press('a')
+        await wait(() => query('.queue-entry[aria-selected="true"]') &&
+          query('.queue-foot')?.textContent.includes(String(size - 1)))
+        await frame()
+        select.push(Math.round(performance.now() - start))
+        const at = performance.now()
+        press('Delete')
+        await wait(() => Number(query('.queue-heading .muted').textContent) === 1)
+        await frame()
+        if (!query('.qb-now strong')?.textContent.includes('000001')) throw Error('lost current')
+        times.push(performance.now() - at)
+        const restore = performance.now()
+        press('z')
+        await wait(() => Number(query('.queue-heading .muted').textContent) === size &&
+          query('.queue-entry[data-key="q000002"]'))
+        await frame()
+        undo.push(Math.round(performance.now() - restore))
+      }
+      return { times, extra: { select, undo, remove: times.map(Math.round) } }
+    })
+  }
   await report('reopen', async ({ n }) => {
     const { query, frame, wait } = window.qLab
     const times = []

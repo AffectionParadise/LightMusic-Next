@@ -81,6 +81,17 @@ const unit = z.enum([
   'updates'
 ])
 const catalogId = z.string().regex(/^[0-9a-f]{64}$/)
+// A queue occurrence is not a history or favorite key. Dispatch these
+// batches directly so unrelated union branches cannot validate every key
+// and build thousands of errors before reaching the right discriminant.
+export const queueEditSchema = z.object({
+  type: z.literal('queueEdit'),
+  action: z.enum(queueActions),
+  keys: queueKeys.optional(),
+  anchor: id.optional(),
+  version: z.number().int().nonnegative().optional(),
+  name: z.string().trim().max(48).optional()
+}).strict()
 export const commandSchema = z.union([
   z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry'])}).strict(),
   z.object({type:z.literal('catalogWatch'),id:catalogId.optional(),enabled:z.boolean()}).strict(),
@@ -267,11 +278,7 @@ export const commandSchema = z.union([
   }),
   z.object({ type: z.literal('favorite'), key: id }),
   z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional(), pending:z.boolean().optional() }),
-  z.object({
-    type:z.literal('queueEdit'), action:z.enum(queueActions),
-    keys:queueKeys.optional(), anchor:id.optional(),
-    version:z.number().int().nonnegative().optional(), name:z.string().trim().max(48).optional()
-  }).strict(),
+  queueEditSchema,
   z.object({
     type: z.enum([
       'delete',
