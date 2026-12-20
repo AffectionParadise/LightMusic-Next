@@ -1,3 +1,41 @@
+.kg-score-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.kg-score-tabs .pill[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--fg);
+  opacity: 1;
+  font-weight: 650;
+}
+.kg-score-groups {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 12px;
+}
+.kg-score-groups article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  background: var(--hover);
+  border-radius: 14px;
+}
+.kg-score-groups ol {
+  color: var(--muted);
+  margin: 0 0 auto;
+  padding-left: 20px;
+}
+.kg-score-groups strong {
+  font-size: 15px;
+}
+
 .track-name .kg-open-score {
   display: inline-flex;
   flex: none;

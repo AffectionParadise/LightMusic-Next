@@ -1,7 +1,13 @@
 export interface KugouDetails {
   unavailable?: number
   unavailablePositions?: number[]
-  special?: 'salesDay' | 'salesAll' | 'ai' | 'uni' | 'merchandise' | 'ringtones'
+  special?: 'salesDay' | 'salesAll' | 'ai' | 'uni' | 'wave' | 'merchandise' | 'ringtones' | 'ringSongs'
+  chartSize?: number
+  chartIssue?: string
+  physical?: 'week' | 'month' | 'year'
+  collections?: { id: string; title: string; info: string; sample: string[] }[]
+  partial?: boolean
+  chartIssues?: { id: string; name: string }[]
   excerpt?: { rank: number; name: string; by: string }[]
   intro?: string
   issue?: string

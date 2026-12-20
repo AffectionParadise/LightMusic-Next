@@ -52,9 +52,13 @@ export async function kgCatalogue(
   const trends = path === '/api/v3/search/hot_tab'
   // These public H5 catalogue requests use the Web parameter format from
   // MakcRe/KuGouMusicApi, util/helper.js (signatureWebParams).
-  const web = ['/count/v1/audio/exponent', '/ocean/v6/song/rank_data', '/kmrservicep2/v2/author'].includes(
-    path
-  )
+  const web = [
+    '/count/v1/audio/exponent',
+    '/ocean/v6/song/rank_data',
+    '/kmrservicep2/v2/author',
+    '/miniyueku/v1/opern_square/get_home_module_config',
+    '/aisinger/v1/proxy/kmr_rank/opus_list'
+  ].includes(path)
   const direct =
     path === '/v3/album_audio/related'
       ? 'https://listkmrp3cdnretry.kugou.com'

@@ -104,7 +104,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
     }
   }
   if (kind === 'rank') return charts(signal)
-  if ((kind === 'rankId' && numeric(term)) || (kind === 'kgChartsId' && term === 'salesAll')) {
+  if ((kind === 'rankId' && numeric(term)) || (kind === 'kgChartsId' && !numeric(term))) {
     const result = specialChart(term, page, signal)
     if (result) return result
   }

@@ -155,6 +155,7 @@ export function pageable(source: string, kind: string): boolean {
         KG: [
           'kgBooksId',
           'kgPeriodId',
+          'kgChartsId',
           'kgAlbumsId',
           'kgSheetsId',
           'kgRecentId',

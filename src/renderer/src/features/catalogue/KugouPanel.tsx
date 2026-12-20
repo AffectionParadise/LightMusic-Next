@@ -42,6 +42,57 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
   return (
     <section className="kg-extras" aria-label={cn('酷狗音乐', 'KuGou Music')}>
       {scores && (
+        <div className="kg-score-tabs">
+          {button('kgSheetsId', 'rank_1_0', cn('按乐器找谱', 'Instruments'), mode !== 'pick')}
+          {[
+            ['2', cn('精选谱单', 'Selections')],
+            ['3', cn('钢琴教材', 'Piano courses')],
+            ['4', cn('古典钢琴', 'Classical piano')]
+          ].map(([id, label]) =>
+            button(
+              'kgSheetsId',
+              'pick_' + id + '_0',
+              label,
+              mode === 'pick' && instrument === id && genre === '0'
+            )
+          )}
+        </div>
+      )}
+      {scores && mode === 'pick' && !!data?.collections?.length && (
+        <>
+          <small>
+            {instrument === '3'
+              ? cn('仅提供教材目录。', 'Course titles only.')
+              : cn(
+                  '查看来源列出的示例曲目。谱面按歌曲单独核验。',
+                  'Sample recordings only. Score access varies by song.'
+                )}
+          </small>
+          <div className="kg-score-groups">
+            {data.collections.map((c) => (
+              <article key={c.id}>
+                <strong>{c.title}</strong>
+                {c.info && <p>{c.info}</p>}
+                {genre === '0' && !!c.sample.length && (
+                  <>
+                    <ol>
+                      {c.sample.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ol>
+                    {button(
+                      'kgSheetsId',
+                      'pick_' + instrument + '_' + c.id,
+                      cn('查看示例曲目', 'View songs')
+                    )}
+                  </>
+                )}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+      {scores && mode !== 'pick' && (
         <>
           {button(
             'kgSheetsId',
@@ -167,13 +218,16 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
         <div role="status">
           {en
             ? data.unavailable + ' unavailable entries in the loaded pages'
-            : (kind === 'rankId' ? '已加载的榜单中有 ' : '已加载的歌单中有 ') +
+            : (kind === 'rankId' || data.special ? '已加载的榜单中有 ' : '已加载的歌单中有 ') +
               data.unavailable +
               ' 个位置暂不可用'}
           {!!data.unavailablePositions?.length && (
             <details>
               <summary>
-                {cn(kind === 'rankId' ? '查看原榜位' : '查看原歌单序号', 'Show original positions')}
+                {cn(
+                  kind === 'rankId' || data.special ? '查看原榜位' : '查看原歌单序号',
+                  'Show original positions'
+                )}
               </summary>
               <p>{data.unavailablePositions.join(en ? ', ' : '、')}</p>
             </details>
@@ -191,20 +245,81 @@ export function KugouPanel({ kind, term, data, en, open }: Props) {
           )}
         </>
       )}
-      {data?.special === 'uni' && (
-        <span>
-          {cn('由你榜公开前 10 名，不含浪潮榜', 'Public top 10 from UNI Chart. Wave Chart is unavailable.')}
-        </span>
+      {(data?.special === 'uni' || data?.special === 'wave') && (
+        <>
+          {button('rankId', '33911', cn('由你榜', 'UNI Chart'), data.special === 'uni')}
+          {button(
+            'kgChartsId',
+            'wave',
+            cn('浪潮榜', 'Wave Chart'),
+            data.special === 'wave' && term === 'wave'
+          )}
+        </>
       )}
-      {data?.special === 'ai' && (
-        <span>{cn('AI 音乐榜公开前 20 名', 'Public top 20 from the AI music chart')}</span>
+      {!!data?.chartIssues?.length && (
+        <select
+          value={data.chartIssue}
+          aria-label={cn('榜单期号', 'Chart issue')}
+          onChange={(e) => open('kgChartsId', e.target.value, e.target.selectedOptions[0].text)}
+        >
+          {data.chartIssues.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {data?.chartSize && (
+        <small>
+          {data.partial ? cn('仅首屏 · ', 'Preview · ') : ''}
+          {data.chartSize + cn(' 个榜位', ' positions')}
+        </small>
+      )}
+      {(data?.special === 'ringtones' || data?.special === 'ringSongs') && (
+        <>
+          {[
+            ['920', cn('热门铃声原曲', 'Popular ringtones')],
+            ['936', cn('来电铃声原曲', 'Call ringtones')],
+            ['932', cn('短信铃声原曲', 'Message tones')]
+          ].map(([id, label]) => button('kgChartsId', 'rings_' + id, label, term === 'rings_' + id))}
+          <small>
+            {cn(
+              '另列酷狗铃声分类中可核实的原曲，按分类顺序排列。',
+              'These separate categories list verified original songs in ringtone catalogue order.'
+            )}
+          </small>
+        </>
+      )}
+      {(data?.special === 'merchandise' || data?.physical) && (
+        <>
+          {button(
+            'kgChartsId',
+            'physical_week',
+            cn('实体专辑周榜', 'Weekly physical albums'),
+            data.physical === 'week'
+          )}
+          {button(
+            'kgChartsId',
+            'physical_month',
+            cn('实体专辑月榜', 'Monthly physical albums'),
+            data.physical === 'month'
+          )}
+          {button(
+            'kgChartsId',
+            'physical_year',
+            cn('实体专辑年榜', 'Annual physical albums'),
+            data.physical === 'year'
+          )}
+        </>
       )}
       {data?.excerpt && (
         <div>
           <strong>
-            {data.special === 'ringtones'
-              ? cn('铃声榜摘要', 'Ringtone highlights')
-              : cn('实体商品榜摘要', 'Merchandise highlights')}
+            {data.physical
+              ? cn('腾讯音乐实体专辑榜', 'Tencent Music physical albums')
+              : data.special === 'ringtones'
+                ? cn('铃声榜摘要', 'Ringtone highlights')
+                : cn('实体商品榜摘要', 'Merchandise highlights')}
           </strong>
           <span>{cn(' · 仅展示来源公开的名称', ' · Public listings only')}</span>
           <ol>

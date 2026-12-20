@@ -446,8 +446,68 @@ it('keeps the AI chart in rank order and rejects conflicting audio hashes and ID
     ['1', 3]
   ])
   expect(d.more).toBe(false)
+  expect(d.kg).toMatchObject({ special: 'ai', partial: true, unavailablePositions: [2, 4] })
   state.homeData.data.rank_id = 1
   await expect(discover('rankId', '82754', 1, sig(), 'KG')).rejects.toThrow('schema id')
+})
+it('requires a published Wave issue and preserves source ranks across conflicting identities', async () => {
+  const fetch = vi.fn(async (raw: string) => {
+    const url = new URL(raw)
+    if (url.pathname.endsWith('/all/charts'))
+      return Response.json({
+        code: 0,
+        data: [
+          { chartId: 5, title: '五月' },
+          { chartId: 6, title: '六月', isCurrent: true }
+        ]
+      })
+    if (url.pathname.endsWith('/range/list'))
+      return Response.json({
+        code: 0,
+        data: {
+          totalCount: 4,
+          content: [
+            { rank: 1, kugouSongId: 3 },
+            { rank: 2, kugouSongId: 3 },
+            { rank: 3, kugouSongId: 7 },
+            { rank: 4, kugouSongId: 2 }
+          ]
+        }
+      })
+    return Response.json({
+      status: 1,
+      data: [2, 3, 7, 7, 19].map((id) => ({
+        ...detail(id),
+        base: { ...detail(id).base, songname: '歌' + id }
+      }))
+    })
+  })
+  vi.stubGlobal('fetch', fetch)
+  const d = await discover('kgChartsId', 'wave', 1, sig(), 'KG')
+  expect(d.songs.map((t) => [t.remote?.kgMixId, d.chart?.[t.id]?.rank])).toEqual([
+    ['3', 1],
+    ['2', 4]
+  ])
+  expect(d.kg).toMatchObject({ chartIssue: 'wave_6', issue: '六月', unavailablePositions: [2, 3] })
+  await expect(discover('kgChartsId', 'wave_9', 1, sig(), 'KG')).rejects.toThrow('schema id')
+  expect(fetch.mock.calls.filter(([url]) => new URL(url).pathname.endsWith('/range/list'))).toHaveLength(1)
+})
+it('rejects a score collection outside the selected shelf before looking up any recordings', async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({
+      status: 1,
+      data: {
+        good_selection: {
+          list: [
+            { collection_id: 23, title: '精选', song_list: [{ song_name: '曲目', album_audio_id: 8 }] }
+          ]
+        }
+      }
+    })
+  )
+  vi.stubGlobal('fetch', fetch)
+  await expect(discover('kgSheetsId', 'pick_2_7', 1, sig(), 'KG')).rejects.toThrow('schema id')
+  expect(fetch).toHaveBeenCalledTimes(1)
 })
 it('accepts only the expected album sales callback and never evaluates it', async () => {
   let body = 'albumRankingCrossDomainOneDay({"status":1,"list":[{"albumid":12,"albumname":"唱片"}]})'

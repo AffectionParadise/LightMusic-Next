@@ -96,15 +96,63 @@ try {
     return { songs: ids.size, missing, total: first.total }
   })
   for (const [id, size, special] of [
-    ['33911', 10, 'uni'],
-    ['82754', 20, 'ai']
+    ['33911', 200, 'uni'],
+    ['82754', 100, 'ai'],
+    ['wave', 30, 'wave']
   ]) {
     await check('public chart ' + id, async () => {
-      const d = await page('rankId', id)
-      assert.equal(d.kg.special, special)
-      assert.equal(d.more, false)
-      assert.equal(new Set(d.songs.map((t) => t.remote.kgMixId)).size, size)
-      return stats(d.songs)
+      const kind = id === 'wave' ? 'kgChartsId' : 'rankId'
+      const ids = new Set()
+      let previous, issue
+      for (let i = 1; i <= Math.ceil(size / 30); i++) {
+        const d = await page(kind, id, i)
+        assert.equal(d.kg.special, special)
+        assert.equal(d.kg.chartSize, size)
+        assert.ok(!d.kg.partial)
+        assert.equal(d.more, i * 30 < size)
+        if (i === 1) {
+          issue = d.kg.issue
+          previous = d.kg.chartIssues?.find((t) => t.id !== d.kg.chartIssue)
+        } else assert.equal(d.kg.issue, issue)
+        stats(d.songs)
+        for (const song of d.songs) {
+          assert.equal(d.chart[song.id].rank, ids.size + 1)
+          ids.add(song.remote.kgMixId)
+        }
+      }
+      assert.equal(ids.size, size)
+      if (special !== 'uni') {
+        const past = await page('kgChartsId', previous.id)
+        assert.equal(past.kg.chartIssue, previous.id)
+        assert.equal(past.kg.issue, previous.name)
+        assert.ok(!past.kg.partial && past.songs.length)
+      }
+      return { recordings: ids.size, history: !!previous }
+    })
+  }
+  for (const type of ['week', 'month', 'year']) {
+    await check('physical albums ' + type, async () => {
+      const d = await page('kgChartsId', 'physical_' + type)
+      assert.equal(d.kg.physical, type)
+      assert.ok(d.kg.chartSize > 3 && !d.songs.length && !d.items.length)
+      assert.ok(d.kg.excerpt.every((t, i) => t.rank === i + 1 && t.name))
+      const prev = d.kg.chartIssues.find((t) => t.id !== d.kg.chartIssue)
+      const older = await page('kgChartsId', prev.id)
+      assert.equal(older.kg.chartIssue, prev.id)
+      return [d.kg.excerpt.length, older.kg.excerpt.length]
+    })
+  }
+  for (const category of ['920', '936', '932']) {
+    await check('ringtone category ' + category, async () => {
+      const counts = []
+      for (const p of [1, 2]) {
+        const d = await page('kgChartsId', 'rings_' + category, p)
+        assert.equal(d.kg.special, 'ringSongs')
+        assert.ok(d.songs.every((t) => d.chart[t.id].rank > (p - 1) * 30 && d.chart[t.id].rank <= p * 30))
+        counts.push(stats(d.songs).rows)
+        if (!d.more) break
+      }
+      return counts
     })
   }
   for (const id of ['67149', 'salesAll']) {
@@ -286,6 +334,25 @@ try {
     }
     return counts
   })
+  for (const position of ['2', '3', '4']) {
+    await check('score selections ' + position, async () => {
+      const key = 'pick_' + position + '_'
+      const groups = (await page('kgSheetsId', key + '0')).kg.collections
+      assert.ok(groups.length && groups.every((t) => t.id && t.title))
+      const samples = []
+      for (const group of groups) {
+        if (position === '3') {
+          assert.equal(group.sample.length, 0)
+          continue
+        }
+        const result = await page('kgSheetsId', key + group.id)
+        assert.equal(result.kg.collections[0].id, group.id)
+        assert.equal(stats(result.songs).rows, group.sample.length)
+        samples.push(result.songs.length)
+      }
+      return { groups: groups.length, samples }
+    })
+  }
   await check('related videos', async () => {
     const d = await page('songVideosId', mix)
     mv = d.songs[0]

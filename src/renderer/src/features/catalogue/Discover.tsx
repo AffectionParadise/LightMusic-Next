@@ -1631,6 +1631,7 @@ function Station({
           !cards.length &&
           !result.author?.local &&
           !result.kg?.excerpt?.length &&
+          !result.kg?.collections?.length &&
           !result.notes?.some(matches) &&
           !result.photos?.length &&
           (result.kind === 'saved' && !filter ? (
@@ -1787,7 +1788,7 @@ function Station({
                       className="kg-open-score"
                       aria-label={cn('查看曲谱 · ', 'Sheet music · ') + t.title}
                       data-tip={cn('查看曲谱', 'Sheet music')}
-                      onClick={() => open('sheets:' + result.term.split('_')[1] + ':' + t.id)}
+                      onClick={() => open('sheets:' + (result.term.startsWith('pick_') ? '' : result.term.split('_')[1] + ':') + t.id)}
                     >
                       <Icon name="sheetMusic" size={16} />
                     </button>

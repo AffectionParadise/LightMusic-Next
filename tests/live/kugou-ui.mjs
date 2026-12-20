@@ -86,21 +86,31 @@ try {
   const select = dialog.getByLabel('曲谱乐器')
   await select.waitFor()
   assert.equal(await select.inputValue(), '1')
+  const filter = dialog.getByLabel('筛选曲谱')
+  await filter.fill('no-such-edition')
+  await dialog.getByText('没有匹配的曲谱').waitFor()
+  await filter.press('Escape')
+  assert.equal(await filter.inputValue(), '')
   await dialog.getByLabel('仅可预览').check()
   const excerpt = dialog.locator('.tool-row').first()
   await excerpt.click()
   const paper = dialog.locator('.kg-score-paper')
   async function rendered() {
     await paper.waitFor({ state: 'visible' })
-    const count = await paper.locator('svg path').count()
+    await paper.locator('.kg-engraving svg').first().waitFor()
+    const count = await paper.locator('.kg-engraving svg path').count()
     assert.ok(count > 40)
     assert.match(await dialog.locator('.kg-score-summary').innerText(), /[1-9]\d* 小节/)
     assert.equal(await paper.locator('script, iframe, image, foreignObject').count(), 0)
     return count
   }
   console.log('PASS guitar SVG paths', await rendered())
+  const zoom = () => paper.evaluate((el) => parseFloat(el.style.zoom))
+  const startZoom = await zoom()
   await dialog.getByRole('button', { name: '放大', exact: true }).click()
-  assert.equal(await paper.evaluate((el) => el.style.zoom), '1.25')
+  assert.ok(Math.abs((await zoom()) / startZoom - 1.25) < 0.001)
+  await dialog.getByRole('button', { name: '重置缩放' }).click()
+  assert.equal(await zoom(), startZoom)
   step = 'change score level'
   const levels = dialog.getByLabel('预览级别')
   assert.ok((await levels.locator('option').count()) > 1)
@@ -113,6 +123,7 @@ try {
   await w.waitForFunction((el) => !el.isConnected, original)
   assert.notEqual(await levels.inputValue(), initial)
   console.log('PASS second level paths', await rendered())
+  step = 'back to guitar editions'
   await w.keyboard.press('Escape')
   await excerpt.waitFor()
   assert.ok(await excerpt.evaluate((e) => document.activeElement === e))
@@ -120,6 +131,31 @@ try {
     step = 'instrument ' + n
     await select.selectOption(n)
     await excerpt.click()
+    if (n === '4') {
+      const bars = paper.locator('.score-bar')
+      await bars.first().waitFor()
+      assert.equal(await bars.count(), 20)
+      assert.ok((await paper.locator('.score-pitch b').count()) > 50)
+      assert.ok((await paper.locator('.score-syllable:not(:empty)').count()) > 10)
+      assert.ok((await paper.locator('.score-chord:not(:empty)').count()) > 5)
+      assert.match(await paper.locator('.score-key').first().innerText(), /1 = [A-G]/)
+      const key = paper.locator('.score-key').first()
+      const originalKey = await key.innerText()
+      const chord = paper.locator('.score-chord:not(:empty)').first()
+      const originalChord = await chord.innerText()
+      const transpose = dialog.getByLabel('谱面移调')
+      await transpose.selectOption('2')
+      assert.notEqual(await key.innerText(), originalKey)
+      assert.notEqual(await chord.innerText(), originalChord)
+      await transpose.selectOption('0')
+      assert.equal(await key.innerText(), originalKey)
+      assert.equal(await chord.innerText(), originalChord)
+      await dialog.getByRole('button', { name: '专注读谱' }).click()
+      await select.waitFor({ state: 'hidden' })
+      await dialog.getByRole('button', { name: '显示版本' }).click()
+      await excerpt.click()
+      await dialog.getByRole('button', { name: '原谱排版' }).click()
+    }
     console.log('PASS instrument', n, 'paths', await rendered())
     await dialog.getByRole('button', { name: '返回曲谱列表' }).click()
     await excerpt.waitFor()
@@ -127,13 +163,43 @@ try {
   await select.selectOption('2')
   await dialog.getByText('没有匹配的曲谱').waitFor()
   await dialog.getByLabel('仅可预览').uncheck()
-  await dialog.getByText('仅曲谱资料，暂无公开预览').first().waitFor()
   await dialog.getByText('查看和弦', { exact: true }).first().click()
   await dialog.getByText('基础版', { exact: true }).first().waitFor()
   await dialog.getByText('进阶版', { exact: true }).first().waitFor()
-  assert.ok((await dialog.locator('.kg-score-chords[open] span').count()) > 0)
+  assert.ok((await dialog.locator('.kg-score-chords .score-shape svg').count()) > 0)
+  assert.ok((await dialog.locator('.score-note').innerText()).includes('未提供时值'))
+  step = 'ukulele arrangement'
+  await dialog.getByRole('button', { name: '按同曲公开片段查看伴奏' }).click()
+  await paper.locator('.score-uke .score-shape svg').first().waitFor()
+  assert.equal(await paper.locator('.score-bar').count(), 20)
+  const resize = ([width, height]) =>
+    app.evaluate(
+      ({ BrowserWindow }, size) => {
+        const main = BrowserWindow.getAllWindows().find((t) =>
+          t.webContents.getURL().includes('index.html')
+        )
+        const previous = main.getSize()
+        main.setSize(...size)
+        return previous
+      },
+      [width, height]
+    )
+  const previousSize = await resize([840, 670])
+  await select.waitFor({ state: 'hidden' })
+  await w.waitForFunction(() =>
+    ['.score-library', '.score-stage', '.score-tools', '.score-view'].every((sel) => {
+      const e = document.querySelector(sel)
+      return e && e.scrollWidth <= e.clientWidth + 1
+    })
+  )
+  await w.keyboard.press('Escape')
+  await excerpt.waitFor()
+  assert.ok(await excerpt.evaluate((e) => document.activeElement === e))
+  await resize(previousSize)
   await w.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
+  await w.waitForFunction(() => document.activeElement?.matches('.kg-open-score'))
+  console.log('PASS numbered notation, ukulele shapes and timed arrangement')
   step = 'score recommendations'
   await panel.getByLabel('乐器').selectOption('3')
   await ready()
@@ -158,6 +224,28 @@ try {
   await rows.first().waitFor()
   await panel.getByLabel('曲谱风格').waitFor()
   console.log('PASS scores', await rows.count())
+  step = 'selections'
+  await button('精选谱单').click()
+  await button('查看示例曲目').first().click()
+  await ready()
+  assert.equal(await rows.count(), 3)
+  await trigger.click()
+  await select.waitFor()
+  assert.equal(await select.inputValue(), '0')
+  await w.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await button('钢琴教材').click()
+  await ready()
+  await panel.locator('.kg-score-groups article').first().waitFor()
+  assert.equal(await rows.count(), 0)
+  assert.equal(await w.getByText('没有匹配的内容').count(), 0)
+  await button('古典钢琴').click()
+  await button('查看示例曲目').first().waitFor()
+  for (let i = 0; i < 4; i++) {
+    await w.locator('.result-back').first().click()
+    await ready()
+  }
+  console.log('PASS collections, courses and classical piano')
   for (let i = 0; i < 3; i++) {
     await w.locator('.result-back').first().click()
     await ready()
@@ -173,8 +261,47 @@ try {
     assert.equal(await panel.locator('li').count(), 3)
     assert.equal(await rows.count(), 0)
     assert.equal(await w.getByText('没有匹配的内容').count(), 0)
+    const ring = name === '铃声榜'
+    await button(ring ? '热门铃声原曲' : '实体专辑周榜').click()
+    await ready()
+    if (ring) await rows.first().waitFor()
+    else {
+      await panel.getByLabel('榜单期号').waitFor()
+      assert.equal(await panel.locator('li').count(), 20)
+    }
     await w.locator('.result-back').first().click()
     await ready()
+    await w.locator('.result-back').first().click()
+    await ready()
+  }
+  for (const [name, size] of [
+    ['腾讯音乐榜', 200],
+    ['AI音乐榜', 100]
+  ]) {
+    step = name
+    await cards.filter({ hasText: name }).first().locator('button').first().click()
+    await panel.getByText(size + ' 个榜位').waitFor()
+    await ready()
+    assert.ok((await rows.count()) >= 30)
+    if (size === 200) {
+      await button('浪潮榜').click()
+      await panel.getByText('30 个榜位').waitFor()
+      await ready()
+    }
+    const issues = panel.getByLabel('榜单期号')
+    const issue = await issues.inputValue()
+    const previous = await issues
+      .locator('option')
+      .evaluateAll((options, current) => options.find((t) => t.value !== current).value, issue)
+    await issues.selectOption(previous)
+    await ready()
+    await rows.first().waitFor()
+    assert.equal(await issues.inputValue(), previous)
+    for (let i = 0; i < (size === 200 ? 3 : 2); i++) {
+      await w.locator('.result-back').first().click()
+      await ready()
+    }
+    console.log('PASS chart and issue', name)
   }
   step = 'album sales'
   await cards.filter({ hasText: '数字专辑畅销榜' }).first().locator('button').first().click()
@@ -214,6 +341,8 @@ try {
   await button('Search audiobooks').waitFor()
   await search.focus()
   await search.press('Tab')
+  assert.ok(await button('Clear search').evaluate((e) => document.activeElement === e))
+  await w.keyboard.press('Tab')
   assert.equal(await button('Search audiobooks').evaluate((e) => document.activeElement === e), true)
   await app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows().find(
