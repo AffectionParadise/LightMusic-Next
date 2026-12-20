@@ -5,7 +5,7 @@ import { Icon } from '../../ui/Controls'
 import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { batchWindow } from '../../../../core/batches'
-import { LazyTail } from '../../ui/LazyTail'
+import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Heart, MapPin, MessageSquareText } from 'lucide-react'
@@ -540,9 +540,11 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
               {source === 'BI' && data.total ? cn('暂未取得评论列表', 'Comments temporarily unavailable') : cn('暂无评论', 'No comments yet')}
             </div>
           )}
-          {(batch.pending || (data?.more && page < 500)) && (
+          {batch.pending || (data?.more && page < 500) ? (
             <LazyTail key={page + ':' + batches} fill={batch.short} en={en} load={moreComments} />
-          )}
+          ) : !failed && !data?.more && (data?.threads?.length || data?.notes?.length) ? (
+            <ListEnd en={en} kind="comments" />
+          ) : null}
         </div>
       </section>
       <AvatarViewer avatar={avatar} en={en} close={() => view(undefined)} />

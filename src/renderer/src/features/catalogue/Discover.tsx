@@ -25,7 +25,7 @@ import { isRecommendation, recommendationTags } from '../../../../shared/recomme
 import { supportsSheets } from '../../../../shared/sheets'
 import { Icon } from '../../ui/Controls'
 import { batchWindow } from '../../../../core/batches'
-import { LazyTail } from '../../ui/LazyTail'
+import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage, missedPages, restoredPage, type MissingPages } from '../../../../core/appendPage'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, ExternalLink, LoaderCircle } from 'lucide-react'
@@ -1187,6 +1187,16 @@ function Station({
         !currentEntity(result, t.source || 'NC', t.kind, t.id) &&
         matches(t.name + ' ' + t.by + ' ' + (t.source || 'NC') + ' ' + sourceName(t.source))
     ) || []
+  const suggestionsOnly = !!result?.items.length && result.items.every((t) => t.suggestion)
+  const moreAvailable =
+    (batched && portions.pending) ||
+    (canPage && result.more !== false && result.page < 500 && !suggestionsOnly)
+  const atEnd =
+    result && result.kind !== 'saved' && !moreAvailable && !result.more && !suggestionsOnly &&
+    !result.failed?.length && !result.incomplete && !result.ncGap && !result.pendingView && !retryStatus &&
+    !result.xm?.missingUpdates && !result.kg?.unavailable &&
+    (canPage || (result.batches ?? 1) > 1) &&
+    (ids.length || cards.length || result.photos?.length || result.xm?.subjects?.length || result.notes?.some(matches))
   const feature = result?.kind === 'rank' && !filter && cards.length >= 6
   const profileKind = artistSection(section)
   const profileTerm = result && profileKind !== section ? result.term.replace(/_\d+$/, '') : result?.term ?? ''
@@ -2213,29 +2223,29 @@ function Station({
             </div>
           ))}
         </div>
-        {result?.kind==='saved'&&saved?.more&&<button className="pill fav-more" onClick={saved.more}>{cn('加载更多收藏','Load more favorites')}</button>}
-        {result &&
-          !loading &&
-          !msg &&
-          ((batched && portions.pending) ||
-            (canPage &&
-              result.more !== false &&
-              result.page < 500 &&
-              !(result.items.length && result.items.every((t) => t.suggestion)))) && (
-            <LazyTail
-              batch={result.ended ? result.page + 1 : undefined}
-              key={JSON.stringify([result.kind, result.source, result.term, result.page, result.batches])}
-              fill={batched && !result.deferFill && portions.short && result.more === true && !result.failed?.length}
-              en={en}
-              auto={
-                !filter &&
-                (result.more === true ||
-                  !result.failed?.length ||
-                  result.items.length + result.songs.length >= 8)
-              }
-              load={() => moreResults(result)}
-            />
-          )}
+        {result?.kind === 'saved' && saved && (saved.more ? (
+          <button className="pill fav-more" onClick={saved.more}>{cn('加载更多收藏', 'Load more favorites')}</button>
+        ) : saved.rows.length && !loading && !msg ? (
+          <ListEnd en={en} kind="favorites" />
+        ) : null)}
+        {result && !loading && !msg && moreAvailable && (
+          <LazyTail
+            batch={result.ended ? result.page + 1 : undefined}
+            key={JSON.stringify([result.kind, result.source, result.term, result.page, result.batches])}
+            fill={batched && !result.deferFill && portions.short && result.more === true && !result.failed?.length}
+            en={en}
+            auto={
+              !filter &&
+              (result.more === true ||
+                !result.failed?.length ||
+                result.items.length + result.songs.length >= 8)
+            }
+            load={() => moreResults(result)}
+          />
+        )}
+        {!loading && !msg && !!atEnd && (
+          <ListEnd en={en} kind={ids.length ? (hasVideo ? 'videos' : 'songs') : 'results'} />
+        )}
       </div>
     </>
   )

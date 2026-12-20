@@ -436,6 +436,7 @@ try {
   await panel.locator('.body').evaluate((el) => (el.scrollTop = el.scrollHeight))
   await panel.getByText('新评2').waitFor()
   await panel.locator('.lazy-tail').waitFor({ state: 'detached' })
+  assert.match(await panel.locator('.list-end').innerText(), /评论/)
   await panel.locator('.body').evaluate((el) => (el.scrollTop = 0))
   await panel.getByText('新评1').waitFor()
   await w.waitForFunction(() => document.querySelector('.comment-avatar img')?.naturalWidth === 1)

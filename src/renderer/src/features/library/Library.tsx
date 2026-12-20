@@ -26,7 +26,7 @@ import { helpTip, settingHelp } from '../settings/settingHelp'
 import { MvActions } from '../tracks/TrackShortcuts'
 import { supportsSheets } from '../../../../shared/sheets'
 import { batchWindow } from '../../../../core/batches'
-import { LazyTail } from '../../ui/LazyTail'
+import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import { ChevronRight, Search, Disc3 } from 'lucide-react'
 import { compareTracks, sorts, type ListEdit } from '../../../../core/lists'
@@ -1859,6 +1859,10 @@ export function Library({
                           auto={!filter && (source !== 'ALL' || !s.partial.length || tracks.length >= 8)}
                         />
                       )}
+                      {online && !retrying && !message && !hasMore && num < 500 &&
+                        (!batch.pending || !!filter) && !s.partial.length && !report?.failed.length && (
+                          <ListEnd en={en} kind="songs" />
+                        )}
                     </div>
                   </>
                 )}

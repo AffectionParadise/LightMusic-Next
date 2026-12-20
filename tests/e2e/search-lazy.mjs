@@ -94,7 +94,9 @@ try {
   assert.deepEqual(await calls(), [['酷我', 0]])
   await end(scroll)
   const retry = scroll.locator('.lazy-tail[data-state="failed"]')
+  const marker = scroll.locator('.list-end')
   await retry.waitFor()
+  assert.equal(await marker.count(), 0)
   await w.getByText('酷我 30', { exact: true }).first().waitFor()
   await retry.click()
   await w.getByText('酷我 31', { exact: true }).first().waitFor()
@@ -102,6 +104,17 @@ try {
   await end(scroll)
   await w.getByText('酷我 60', { exact: true }).first().waitFor()
   await scroll.locator('.lazy-tail').waitFor({ state: 'detached' })
+  await marker.waitFor()
+  assert.equal(await marker.count(), 1)
+  assert.match(await marker.innerText(), /到底/)
+  assert.deepEqual(await w.evaluate(async () => (await window.light.initial()).partial), [])
+  await end(scroll)
+  assert.ok(await marker.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    return el.tabIndex < 0 && el.scrollWidth <= el.clientWidth &&
+      rect.bottom <= el.parentElement.getBoundingClientRect().bottom + 1 &&
+      rect.bottom <= document.querySelector('main > footer').getBoundingClientRect().top + 1
+  }), 'end marker stays above the player without adding a tab stop')
   await scroll.evaluate((el) => (el.scrollTop = 0))
   await w.getByText('酷我 1', { exact: true }).first().waitFor()
   assert.deepEqual(await calls(), [
@@ -114,6 +127,7 @@ try {
   await search('旧搜索')
   await end(scroll)
   await scroll.locator('.lazy-tail[data-state="busy"]').waitFor()
+  assert.equal(await marker.count(), 0)
   await search('新搜索')
   await app.evaluate(() => globalThis.finishSearch())
   assert.deepEqual((await calls()).slice(-2), [
@@ -121,6 +135,7 @@ try {
     ['新搜索', 0]
   ])
   await w.getByText('新搜索 1', { exact: true }).first().waitFor()
+  assert.equal(await marker.count(), 0)
   assert.equal(await w.getByText('旧搜索 31', { exact: true }).count(), 0)
   assert.deepEqual((await w.evaluate(() => window.light.initial())).searches, ['新搜索', '旧搜索', '酷我'])
   await w.getByLabel('搜索类型', { exact: true }).selectOption('programSearch')
@@ -163,6 +178,7 @@ try {
   })
   await end(w.locator('.catalogue-scroll'))
   await w.getByText('恢复的节目 2', { exact: true }).first().waitFor()
+  assert.equal(await w.locator('.catalogue-scroll .list-end').count(), 0)
   await w.getByLabel('单独重试', { exact: true }).selectOption('XM')
   await w.getByText('恢复的节目 1', { exact: true }).first().waitFor()
   assert.equal(await w.locator('.resource-song').count(), 33)
@@ -189,6 +205,7 @@ try {
       ['补齐批次', 1]
     ]
   )
+  assert.equal(await marker.count(), 0)
   console.log('PASS 50-row batch fetches the next 30-item provider page automatically')
   assert.deepEqual(errors, [])
   console.log('PASS stale responses, history, Missevan categories, scroll and reset')

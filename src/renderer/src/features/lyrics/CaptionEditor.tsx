@@ -3,7 +3,7 @@ import { Segments } from '../../ui/Controls'
 import { useEffect, useState, useMemo } from 'react'
 import type { SubtitleRow } from '../../../../shared/playbackTools'
 import type { Shared } from '../../App'
-import { LazyTail } from '../../ui/LazyTail'
+import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { SpinnerField } from '../../ui/Inputs'
 import { ValidatedForm } from '../../ui/ValidatedForm'
 import { ToolHeading } from '../player/ToolHeading'
@@ -177,9 +177,11 @@ export function CaptionEditor({ s, send, en }: Pick<Shared, 's' | 'send' | 'en'>
             </div>
           </ValidatedForm>
         ))}
-      {data?.revision === revision && list.length > limit && (
+      {data?.revision === revision && (list.length > limit ? (
         <LazyTail key={limit} en={en} load={async () => setLimit((count) => count + 10)} />
-      )}
+      ) : list.length > 0 ? (
+        <ListEnd en={en} kind="captions" />
+      ) : null)}
     </>
   )
 }

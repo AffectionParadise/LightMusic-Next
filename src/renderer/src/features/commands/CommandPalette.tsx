@@ -2,6 +2,7 @@ import { openModal, closeModal } from '../../ui/modalMotion'
 import { recall, useRecord } from '../../ui/browseMemory'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../../ui/Controls'
+import { ListEnd } from '../../ui/LazyTail'
 import { useResultSelection } from '../../lib/Interactions'
 import {
   commandIds,
@@ -23,6 +24,7 @@ import { playerCommands, type Action, type PaletteContext } from './playerComman
 import './commands.css'
 
 const storageKey = 'lightmusic.commands.v1'
+const queueBatch = 60
 // The results heading and accessible names retain the full category names.
 const shortNames: Partial<Record<CommandGroup, string>> = {
   panel: 'Palette',
@@ -70,7 +72,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
   }, [])
   const [usage, update] = useState(loadUsage)
   const { selection, select, pointerProps, hovered } = useResultSelection()
-  const [limit, extend] = useState(60)
+  const [limit, extend] = useState(queueBatch)
   const parsed = parseQuery(input)
   const { id, text } = parsed
   const queue = id === 'queue'
@@ -95,7 +97,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     if (parent.current && !parseQuery(value).id) parent.current = undefined
     change(value)
     select(0)
-    extend(60)
+    extend(queueBatch)
     if (results.current) results.current.scrollTop = 0
     field.current?.focus()
   }
@@ -263,7 +265,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
       restoreTop.current = previous?.top
       change(previous?.input || '')
       select(previous?.index || 0)
-      extend(60)
+      extend(queueBatch)
       field.current?.focus()
     } else if (category) {
       showGroup(undefined)
@@ -314,7 +316,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
         : index === count - 1
           ? 0
           : Math.min(count - 1, index + step)
-      if (next >= limit) extend(next + 60)
+      if (next >= limit) extend(next + queueBatch)
       select(next)
     } else return
     e.preventDefault()
@@ -420,7 +422,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
           onScroll={(e) => {
             const el = e.currentTarget
             if (queue && limit < count && el.scrollTop + el.clientHeight >= el.scrollHeight - 80)
-              extend(limit + 60)
+              extend(limit + queueBatch)
           }}
         >
           {items.map((item, i) => {
@@ -458,6 +460,9 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
               </div>
             )
           })}
+          {queue && tracks.length > queueBatch && tracks.length <= limit && (
+            <div aria-hidden="true"><ListEnd en={en} kind="songs" /></div>
+          )}
         </div>
         {!count && (
           <div className="command-empty">

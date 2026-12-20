@@ -2,6 +2,50 @@ import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, RefreshCw } from 'lucide-react'
 import './lazy-tail.css'
 
+const endings = {
+  songs: ['到底啦，好歌可以单曲循环', 'End of the list. Time for an encore!'],
+  results: ['翻到底啦，给手指放个假', 'All caught up. Take five!'],
+  comments: ['评论翻完啦，余音还在', 'Last comment. The music lingers.'],
+  videos: ['放映结束，彩蛋也看完啦', 'That’s a wrap. Roll credits!'],
+  captions: ['最后一句，刚好收尾', 'That’s the final line.'],
+  favorites: ['收藏翻完啦，满满都是偏爱', 'That’s the last of your favorites.'],
+  logs: ['日志翻到底啦', 'End of the log']
+}
+
+// Keep the message readable even when motion is off. Observe only the first
+// appearance, without tying any pending animations to the scroll position.
+export function ListEnd({ en, kind }: { en: boolean; kind: keyof typeof endings }) {
+  const marker = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = marker.current
+    if (
+      !el ||
+      el.closest('.reduce, .still-feedback') ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+    const root = el.closest('.scroll, .body, .tool-body')
+    const inset = root ? parseFloat(getComputedStyle(root).scrollPaddingBottom) || 0 : 0
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.intersectionRatio >= 0.5)) return
+        observer.disconnect()
+        el.dataset.arrived = ''
+      },
+      { root, rootMargin: `0px 0px -${inset}px`, threshold: 0.5 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div ref={marker} className="list-end">
+      <span aria-hidden="true" />
+      {endings[kind][en ? 1 : 0]}
+      <span aria-hidden="true" />
+    </div>
+  )
+}
+
 // Key this component by the committed query and page. A failed page is only
 // retried explicitly, even if the user scrolls away and back.
 export function LazyTail({

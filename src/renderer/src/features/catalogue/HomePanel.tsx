@@ -26,7 +26,7 @@ import type { Shared } from '../../App'
 import { Icon, type IconName } from '../../ui/Controls'
 import { Choice } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
-import { LazyTail } from '../../ui/LazyTail'
+import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
 import { remoteKeys, type HomeCommand } from '../../../../shared/home'
@@ -322,7 +322,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                 </button>
               </div>
             ))}
-            {h.more && (
+            {h.more ? (
               <LazyTail
                 key={JSON.stringify([h.host, h.query, h.page])}
                 en={en}
@@ -338,7 +338,9 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   if (error) throw Error(error)
                 }}
               />
-            )}
+            ) : !task.busy && !task.error && h.items.length > 0 ? (
+              <ListEnd en={en} kind="songs" />
+            ) : null}
           </div>
         </div>
       )}

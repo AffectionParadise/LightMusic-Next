@@ -1,10 +1,12 @@
 import { Icon } from '../../ui/Controls'
+import { ListEnd } from '../../ui/LazyTail'
 import { useRef, useState, useMemo } from 'react'
 import { Segments } from '../../ui/Controls'
 import { FieldClear } from '../../ui/Inputs'
 import { Check, Copy, Search } from 'lucide-react'
 import { formatLine, type LogLine, type Level } from '../../../../shared/developer'
 
+const logBatch = 80
 const levelNames: Record<Level, [string, string]> = {
   info: ['信息', 'Info'],
   warn: ['警告', 'Warning'],
@@ -21,7 +23,7 @@ export function LogViewer({ lines, en, clear }: Props) {
   const [paused, freeze] = useState<LogLine[]>()
   const [selected, pick] = useState<number[]>([])
   const [result, notify] = useState<'copied' | 'failed'>()
-  const [limit, expand] = useState(80)
+  const [limit, expand] = useState(logBatch)
   const last = useRef<number | undefined>(undefined)
   const entries = paused ?? lines
   const scopes = useMemo(() => Array.from(new Set(entries.map((row) => row.scope))).sort(), [entries])
@@ -42,7 +44,7 @@ export function LogViewer({ lines, en, clear }: Props) {
     notify(undefined)
     pick([])
     last.current = undefined
-    expand(80)
+    expand(logBatch)
   }
   function select(id: number, range: boolean, add: boolean) {
     notify(undefined)
@@ -137,7 +139,7 @@ export function LogViewer({ lines, en, clear }: Props) {
         onScroll={(e) => {
           const node = e.currentTarget
           if (node.scrollTop + node.clientHeight >= node.scrollHeight - 60 && limit < visible.length)
-            expand((n) => n + 80)
+            expand((n) => n + logBatch)
         }}
       >
         {visible.length === 0 && (
@@ -163,6 +165,7 @@ export function LogViewer({ lines, en, clear }: Props) {
             </span>
           </button>
         ))}
+        {visible.length > logBatch && visible.length <= limit && <ListEnd kind="logs" en={en} />}
       </div>
       <div className="dev-bar">
         <small role="status">

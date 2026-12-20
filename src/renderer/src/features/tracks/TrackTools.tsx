@@ -1,5 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
-import { LazyTail } from '../../ui/LazyTail'
+import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
 import { useState, useRef, useEffect } from 'react'
 import { Icon } from '../../ui/Controls'
@@ -191,9 +191,11 @@ function Browser({ track, en, tool, close, send }: Props) {
           ) : (
             <p>{cn('没有匹配的视频', 'No videos found')}</p>
           )}
-          {hasMore && !loading && !failed && number < 500 && (
+          {!loading && !failed && (hasMore && number < 500 ? (
             <LazyTail key={number} en={en} load={moreVideos} />
-          )}
+          ) : !hasMore && !missing.length && videos.length > 0 ? (
+            <ListEnd en={en} kind="videos" />
+          ) : null)}
         </div>
         <div className="row tool-footer">
           {!!missing.length && !loading && !failed && (
