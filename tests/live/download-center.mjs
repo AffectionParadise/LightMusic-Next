@@ -17,7 +17,8 @@ import { publicSamples } from '../helpers/media-samples.mjs'
 import recordings from '../helpers/download-recordings.json' with { type: 'json' }
 const fallback = process.env.LIGHTMUSIC_TEST_FALLBACK === '1'
 const forumCheck = process.env.LIGHTMUSIC_TEST_FORUM === '1'
-const fixed = forumCheck || fallback || process.env.LIGHTMUSIC_TEST_RECORDINGS === '1'
+const continuation = process.env.LIGHTMUSIC_TEST_CONTINUATION === '1'
+const fixed = continuation || forumCheck || fallback || process.env.LIGHTMUSIC_TEST_RECORDINGS === '1'
 
 const specs = {
   NC: ['城南花已开', '三亩地'],
@@ -50,7 +51,7 @@ if (fallback) {
     recordings[src] = { ...recordings.NC, duration: 271, remote: { id } }
   }
 }
-const selected = forumCheck ? ['HF', 'GG'] : fallback ? ['QQ', 'KW'] : process.argv.slice(2)
+const selected = continuation ? ['FS', 'QS'] : forumCheck ? ['HF', 'GG'] : fallback ? ['QQ', 'KW'] : process.argv.slice(2)
 const videos = [
   'NC=mvTop',
   'KG=mvTop',
@@ -164,8 +165,14 @@ try {
         if (host === 'mobileapi.5sing.kugou.com') log.push('fs.mobile.' + r.status)
         if (host === 'service.5sing.kugou.com') {
           log.push('fs.service.' + r.status)
-          if (new URL(r.url).pathname === '/song/getsongurl' && Number(r.headers.get('content-length')) < 65536) {
-            const reply = await r.clone().json().catch(() => null)
+          if (
+            new URL(r.url).pathname === '/song/getsongurl' &&
+            Number(r.headers.get('content-length')) < 65536
+          ) {
+            const reply = await r
+              .clone()
+              .json()
+              .catch(() => null)
             const data = reply?.data
             if (data) {
               const levels = ['lq', 'hq', 'sq'].filter((v) => data[v + 'url'] || data[v + 'url_backup'])
@@ -487,7 +494,7 @@ try {
     } finally {
       write()
       console.log('SOURCE', JSON.stringify(row))
-      if (forumCheck || (fixed && selected.length === 1 && route === 'QS')) {
+      if (continuation || forumCheck || (fixed && selected.length === 1 && route === 'QS')) {
         const trial = row.tried?.[0]
         if (!row.pin || trial?.key !== row.pin || (!forumCheck && !trial?.direct?.integrity))
           process.exitCode = 1
@@ -498,7 +505,8 @@ try {
           const origin = job?.integrity && /^[A-Z]{2}$/.test(job.source) ? job.source : 'unavailable'
           return [origin, job?.bytes || 0, p?.checkpoint || 0, p?.restored || 0, trace].join('/')
         })
-        const report = [forumCheck ? 'FORUM ' + src : 'AUDIO', row.pin, ...results].join(' ')
+        const group = continuation ? 'SESSION ' + src : forumCheck ? 'FORUM ' + src : 'AUDIO'
+        const report = [group, row.pin, ...results].join(' ')
         console.log((process.env.GITHUB_ACTIONS ? '::notice::' : '') + report)
       }
       if (fixed && selected.length === 1 && route === 'BI=mvTop') {

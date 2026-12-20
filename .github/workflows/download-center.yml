@@ -88,7 +88,12 @@ jobs:
           chmod +x "./.scratch/player-test"
       - name: Engine, checkpoints, integrity and protection
         if: always() && steps.build.outcome == 'success'
-        run: npm test -- tests/unit/direct-files.test.ts tests/unit/musicdl.test.ts tests/unit/download-reference.test.ts tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts tests/unit/spoken.test.ts --maxWorkers=2
+        run: npm test -- tests/unit/direct-files.test.ts tests/unit/download-continuation.test.ts tests/unit/musicdl.test.ts tests/unit/download-reference.test.ts tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts tests/unit/public-media.test.ts tests/unit/spoken.test.ts --maxWorkers=2
+      - name: Validate original 5sing ranges and Qishui redirects
+        if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[session-check]')
+        env:
+          LIGHTMUSIC_TEST_CONTINUATION: '1'
+        run: '"./.scratch/player-test" tests/live/download-center.mjs'
       - name: Check paused alternates and refreshed 5sing decisions
         if: always() && steps.build.outcome == 'success' && contains(github.event.head_commit.message, '[resume-check]')
         run: |

@@ -212,7 +212,8 @@ async function transfer(
         'download',
         false,
         prefs.javaResolvers,
-        range ? checkpoint?.ifRange : undefined
+        range ? checkpoint?.ifRange : undefined,
+        job
       )
     const saved = await checkpoint?.range()
     // Never send a validator belonging to a different song or provider.

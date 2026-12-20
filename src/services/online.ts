@@ -2,6 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { sameDownloadFile } from './media/downloadAccess'
 import {
   checkCatalogue,
+  checkMediaPath,
   mediaHost,
   NotAvailable,
   EmptyMediaLink,
@@ -14,7 +15,7 @@ import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './m
 import { sourceAdapter } from './sources/registry'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
 import { sourceManifest, songChannels } from '../shared/sources'
-import { downloadMirror, renditionChecksums, validMediaRange } from './media/mediaResponse'
+import { downloadMirror, renditionChecksums, strongTag, validMediaRange } from './media/mediaResponse'
 import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
 import { javaLinks, netEaseFileId, type JavaResolverReport } from './integrations/javaResolvers'
@@ -437,6 +438,12 @@ const recent = new WeakMap<
   Local,
   Map<MediaQuality, { link: Link; until: number; javaResolvers: boolean }>
 >()
+// A short pause should be an HTTP continuation of the authorized download.
+// Never share its address with playback, another job or a different tier.
+const activeFiles = new WeakMap<
+  object,
+  { id: string; quality: MediaQuality; tag: string; until: number; url: string }
+>()
 export async function stream(
   t: Local,
   range: string | null,
@@ -445,7 +452,8 @@ export async function stream(
   purpose: Purpose = 'play',
   reuse = false,
   javaResolvers = false,
-  ifRange?: string
+  ifRange?: string,
+  transfer?: object
 ) {
   signal.throwIfAborted()
   const adapter = sourceAdapter(t.source)
@@ -454,6 +462,27 @@ export async function stream(
   const remember = reuse && purpose === 'play'
   const open = (link: Link, probe = signal) =>
     openMedia(t, range, probe, link, purpose === 'download', ifRange)
+  const session = transfer && purpose === 'download' && t.source === 'FS' && !t.video && !t.path
+    ? transfer
+    : undefined
+  if (session) {
+    const active = activeFiles.get(session)
+    activeFiles.delete(session)
+    if (active && range && active.tag === ifRange && active.id === String(t.remote?.id) &&
+      active.quality === quality && active.until > Date.now()) {
+      try {
+        const part = await open({ url: active.url, format: '' })
+        if (part.status === 206 && part.headers.get('etag') === active.tag)
+          activeFiles.set(session, active)
+        return part
+      } catch (error) {
+        signal.throwIfAborted()
+        // Only an expired / missing location may trigger fresh resolution.
+        // A denial, trial or malformed response must not be retried here.
+        if (!(error instanceof Error && /^HTTP (404|410)$/.test(error.message))) throw error
+      }
+    }
+  }
   const fileId = purpose === 'download' && javaResolvers ? netEaseFileId(t) : undefined
   const cached = recent.get(t)?.get(quality)
   const embedded = t.source === 'HF' || t.source === 'GG'
@@ -529,7 +558,18 @@ export async function stream(
       }
     }
     if (via) link.via = via
-    return { link, response: await open(link, probe) }
+    const response = await open(link, probe)
+    if (session && !range && !via && !direct && response.status === 200) {
+      const tag = response.headers.get('etag')
+      if (tag && strongTag(tag) && !response.headers.has('content-encoding')) {
+        const file = { id: String(t.remote?.id), quality, tag, until: Date.now() + 30000, url: link.url }
+        activeFiles.set(session, file)
+        setTimeout(() => {
+          if (activeFiles.get(session) === file) activeFiles.delete(session)
+        }, 30000).unref()
+      }
+    }
+    return { link, response }
   }
   function accept({ link, response }: { link: Link; response: Response }) {
     if (remember) {
@@ -696,7 +736,19 @@ async function fetchMedia(
     if (res.status >= 300 && res.status < 400 && res.headers.has('location')) {
       await res.body?.cancel()
       if (direct) throw new NotAvailable()
-      url = new URL(res.headers.get('location')!, u).href
+      const next = URL.parse(res.headers.get('location')!, u)
+      if (download && provider === 'QS' && recording) {
+        // Normalize HTTP redirects from the same CDN exactly like initial
+        // mirror addresses. Never fetch outside the authorized HTTPS hosts.
+        if (!next) throw Error('incomplete')
+        if (next.protocol === 'http:') next.protocol = 'https:'
+        checkMediaPath(next)
+        if (/login|passport|denied|forbidden|paywall/i.test(next.hostname + next.pathname))
+          throw new NotAvailable()
+        if (!mediaHost(provider, next) || next.href === u.href || i === 3) throw Error('incomplete')
+      }
+      if (!next) throw new NotAvailable()
+      url = next.href
       continue
     }
     // A confirmed Qishui audio rendition can come from an MP4 video
