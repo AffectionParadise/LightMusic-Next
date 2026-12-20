@@ -1,3 +1,5 @@
+import { trackChanged } from '../../core/queueTransfer'
+import { privateMode } from '../../shared/playHistory'
 import { SleepClock } from '../../core/sleepClock'
 import { ask } from '../decision'
 import { albumMembers } from '../../shared/albumAnalysis'
@@ -82,7 +84,7 @@ export class PlaybackTools {
   private remember() {
     const s = this.state(),
       t = this.current
-    if (!t || !s.tools || !s.prefs.rememberLongMedia || s.duration < 600 || s.deferred) return
+    if (s.privateTrack || privateMode(s) || !t || !s.tools || !s.prefs.rememberLongMedia || s.duration < 600 || s.deferred) return
     const notes = s.tools.notes
     notes.position = resumePosition(s.time, s.duration)
     t.playbackNotes = notes
@@ -98,7 +100,7 @@ export class PlaybackTools {
       this.refresh()
       return true
     }
-    if (Math.abs(s.time - this.savedAt) >= 5 && s.duration >= 600 && s.prefs.rememberLongMedia) {
+    if (!s.privateTrack && !privateMode(s) && Math.abs(s.time - this.savedAt) >= 5 && s.duration >= 600 && s.prefs.rememberLongMedia) {
       this.remember()
       this.savedAt = s.time
       this.persist()
@@ -109,6 +111,7 @@ export class PlaybackTools {
     const s = this.state()
     if (s.tools && s.tools.key === key && t && t.id === this.current?.id) return time
     this.remember()
+    s.privateTrack = privateMode(s)
     this.job?.abort()
     this.current = t
     this.request?.abort()
@@ -137,7 +140,7 @@ export class PlaybackTools {
         })
         .catch(() => {})
     }
-    return !time && s.prefs.rememberLongMedia && t.duration >= 600
+    return !privateMode(s) && !time && s.prefs.rememberLongMedia && t.duration >= 600
       ? resumePosition(notes.position, t.duration)
       : time
   }
@@ -306,6 +309,7 @@ export class PlaybackTools {
     s.tracks[this.current.id].bpm = this.current.bpm ?? bpm
     s.tracks[this.current.id].musicalKey = this.current.musicalKey || musicalKey
     s.tracks[this.current.id].energy = lufs
+    trackChanged(s, this.current.id)
     this.current.playbackNotes = s.tools.notes
     this.refresh()
     return ''
@@ -430,7 +434,13 @@ export class PlaybackTools {
         }
         return ''
       }
+      case 'note':
       case 'mark':
+        if (c.action === 'note') {
+          if (!c.label?.trim()) return cn('请输入笔记内容', 'Enter a note')
+          if (n.marks.some((m) => Math.abs(m.time - point) <= 0.1))
+            return cn('此处已有书签，请选择其他时间', 'Bookmark already exists here')
+        }
         if (n.marks.length >= 500) return cn('书签已满', 'Bookmark limit reached')
         n.marks = [
           ...n.marks.filter((m) => Math.abs(m.time - point) > 0.1),
@@ -493,6 +503,7 @@ export class PlaybackTools {
         delete n.measurement
         delete n.target
         delete s.tracks[t.id].energy
+        trackChanged(s, t.id)
         break
       case 'chapterLoop': {
         const chapter = tools.chapters.find((m) => m.time === v)

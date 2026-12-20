@@ -246,7 +246,18 @@ main:not(.reduce, .still-overlays) .command-palette[open] {
 .command-empty strong {
   color: var(--fg);
 }
+.command-name {
+  font: 0.8em ui-monospace, Consolas, monospace;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 32%;
+}
 @container palette (max-width: 510px) {
+  .command-list .command-name {
+    display: none;
+  }
   .command-list kbd,
   .command-list small,
   .command-heading kbd {

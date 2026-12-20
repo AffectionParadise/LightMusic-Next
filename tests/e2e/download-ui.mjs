@@ -1,7 +1,7 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
 import { completedDownload } from './completed-download.mjs'
-import { mkdtempSync, copyFileSync, readFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { realpathSync, mkdtempSync, copyFileSync, readFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { flacFixture } from '../helpers/flac-fixture.mjs'
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { parseFile } from 'music-metadata'
 import { payloadHash } from '../reference/download-reference.mjs'
 
-const profile = mkdtempSync(join(tmpdir(), '轻音 下载解码 '))
+const profile = realpathSync.native(mkdtempSync(join(tmpdir(), '轻音 下载解码 ')))
 const target = join(profile, '测试下载')
 mkdirSync(target)
 const example = flacFixture(profile)
@@ -212,8 +212,10 @@ try {
   await app.evaluate(({ dialog }, file) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
   }, moved)
-  await w.getByRole('button', { name: '关联下载文件', exact: true }).click()
-  await w.getByText('新名字.flac', { exact: true }).waitFor()
+  await w.locator('.dl-more').first().click()
+  await w.getByRole('menuitem', { name: '关联下载文件…', exact: true }).click()
+  await w.locator('.dl-open').first().click()
+  await w.locator('.dl-detail').getByText('新名字.flac', { exact: true }).waitFor()
   assert.equal((await state()).jobs[0].fileName, '新名字.flac')
   assert.ok(readFileSync(moved).equals(tagged))
   console.log('PASS relink selected file without changing either copy')
@@ -232,6 +234,13 @@ try {
   assert.ok(readFileSync(join(target, job.fileName)).equals(tagged))
   assert.ok(readFileSync(moved).equals(tagged))
   assert.equal(readdirSync(target).length, 2)
+  await w.getByRole('button', { name: '撤销移除记录', exact: true }).click()
+  await w.locator('.job').first().waitFor()
+  assert.equal((await state()).jobs[0].fileName, '新名字.flac')
+  const clear = send({ type: 'clearJobs' })
+  await prompt.locator('[data-answer="confirm"]').click()
+  await clear
+  await w.getByText('暂无下载任务').waitFor()
   console.log('PASS separate destinations, filter, select all, confirm/cancel and keep files')
   await app.evaluate(() => {
     globalThis.fetch = async (url, init) =>
@@ -275,6 +284,71 @@ try {
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [32, 26])
   assert.equal(payloadHash(readFileSync(output)), frames)
   console.log('PASS WebP decoded to embedded PNG, dimensions and unchanged audio verified')
+  const manage = (operation, jobIds = [retry.id], target) =>
+    send({ type: 'downloadCenter', operation, jobIds, target })
+  for (const op of ['repairCover', 'repairTags']) {
+    const task = manage(op)
+    await w
+      .locator('dialog.decision[data-kind="edit"][open] [data-answer="confirm"]')
+      .click({ timeout: 6000 })
+    await task
+    const fixed = await parseFile(join(target, retry.fileName))
+    assert.equal(fixed.common.picture?.[0].format, 'image/png')
+    assert.equal(fixed.common.title, common.title)
+    assert.equal(payloadHash(readFileSync(join(target, retry.fileName))), frames)
+  }
+  await manage('saveCover')
+  assert.ok(readFileSync(join(target, '测试 - 合成音 (1).cover.png')).equals(png))
+  await manage('repairLyrics')
+  assert.equal(readFileSync(join(target, '测试 - 合成音 (1).lrc'), 'utf8'), '[00:01.00]测试音')
+  await manage('verify')
+  assert.equal((await state()).jobs.find((x) => x.id === retry.id).integrity, 'ok')
+  await manage('duplicates', [withWebp.id, retry.id])
+  assert.ok((await state()).jobs.some((x) => x.duplicateOf))
+  await send({ type: 'create', name: '本机测试歌单' })
+  const destination = (await state()).lists.find((l) => l.title === '本机测试歌单')
+  const both = [withWebp.id, retry.id]
+  await manage('addTo', both, destination.id)
+  assert.equal((await state()).lists.find((l) => l.id === destination.id).ids.length, 2)
+  await manage('offline', both)
+  assert.equal((await state()).queue.length, 2)
+  await manage('append', [retry.id])
+  assert.equal((await state()).queue.length, 3)
+  const archive = join(profile, 'records.json')
+  await app.evaluate(({ dialog }, p) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: p })
+  }, archive)
+  await manage('export', both)
+  const raw = readFileSync(archive, 'utf8')
+  assert.equal(JSON.parse(raw).records.length, 2)
+  assert.doesNotMatch(raw, /https?:|coverFile|lyricFiles|测试下载/)
+  const report = join(profile, 'report.json')
+  await app.evaluate(({ dialog }, p) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: p })
+  }, report)
+  await manage('report', both)
+  assert.deepEqual(JSON.parse(readFileSync(report, 'utf8')).failures, [])
+  const forget = send({ type: 'manageJobs', action: 'remove', jobIds: both })
+  await prompt.locator('[data-answer="confirm"]').click()
+  await forget
+  assert.equal((await state()).jobs.length, 0)
+  await app.evaluate(({ dialog }, p) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] })
+  }, archive)
+  const restore = send({ type: 'downloadCenter', operation: 'import' })
+  await w.locator('dialog.decision[data-kind=backup] [data-answer=confirm]').click({ timeout: 6000 })
+  await restore
+  assert.equal((await state()).jobs.length, 2)
+  assert.ok((await state()).jobs.every((j) => !j.fileName && j.previousName))
+  await app.evaluate(({ dialog }, p) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] })
+  }, target)
+  await send({ type: 'relinkFolder' })
+  assert.ok((await state()).jobs.every((j) => j.fileName))
+  console.log('PASS diagnostics and records import with safe folder relinking')
+  console.log(
+    'PASS undo, independent cover, tag and lyric repairs, waveform integrity, duplicate detection, playlist, offline playback, enqueue and JSON export'
+  )
   console.log(
     'PASS synthetic FLAC',
     job.bytes,

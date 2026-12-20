@@ -10,7 +10,6 @@ import {
   ListMusic,
   Pause,
   Play,
-  Podcast,
   RefreshCw,
   Rss,
   SearchX,
@@ -113,7 +112,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
     <MediaDialog
       en={en}
       title={cn('播客订阅', 'Podcasts')}
-      icon={Podcast}
+      icon="podcast"
       close={() => open('')}
       choices={[
         [Library, cn('我的订阅', 'My shows')],

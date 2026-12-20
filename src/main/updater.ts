@@ -3,6 +3,7 @@ import { app, type BrowserWindow } from 'electron'
 import { join, dirname, basename } from 'node:path'
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import type { State } from '../shared/model'
 type Config = { publicKey: string; url: string }
 type Info = { notes: string; version: string }
 type Updater = {
@@ -20,20 +21,68 @@ type Updater = {
 const windows = process.platform === 'win32'
 const dir =
   process.platform === 'darwin' ? dirname(dirname(dirname(process.execPath))) : dirname(process.execPath)
-let busy = false
-export function acknowledge(w: BrowserWindow) {
+type UpdateKind = NonNullable<State['updateFeedback']>['kind']
+export type UpdateProgress = (message: string, kind: UpdateKind, manual: boolean) => void
+type UpdateTask = { manual: boolean; message: string; kind: UpdateKind }
+let running: UpdateTask | undefined
+
+// Never forward URLs, filesystem paths or server-provided text from exceptions.
+function failureReason(error: unknown, en: boolean) {
+  const t = (zh: string, english: string) => (en ? english : zh)
+  if (error instanceof Error) {
+    if (error.name === 'TimeoutError') return t('连接超时，请重试', 'Connection timed out. Try again.')
+    if ('code' in error) {
+      if (error.code === 'ENOSPC') return t('磁盘空间不足', 'Not enough disk space.')
+      if (error.code === 'EACCES' || error.code === 'EPERM')
+        return t('请检查安装目录的写入权限', 'Check write access to the installation folder.')
+    }
+    switch (error.message) {
+      case 'fetch failed':
+      case '更新服务器不可用':
+        return t(
+          '无法连接更新服务，请检查网络后重试',
+          'Cannot reach the update service. Check your connection and retry.'
+        )
+      case '发布签名无效':
+        return t('发布签名无效', 'Invalid release signature.')
+      case '不完整的 Electron 安装':
+      case '无效安装程序':
+        return t('安装文件不完整，请重新获取发行包', 'Invalid installation files. Download the release again.')
+      case '更新平台或类型不匹配':
+        return t('更新平台或类型不匹配', 'The release does not match this platform or package type.')
+      case '旧格式发行包不支持自动安装':
+        return t('旧格式发行包需要手动安装', 'This older package format requires manual installation.')
+      case '更新包校验失败':
+      case '无效文件长度或版本':
+      case '响应超限':
+        return t('更新包校验失败，请重新检查更新', 'Package verification failed. Check for updates again.')
+      case '发布清单无效':
+      case '无效版本':
+        return t('发布清单无效', 'Invalid release manifest.')
+    }
+    if (error instanceof SyntaxError) return t('无法读取更新信息', 'Cannot read update information.')
+  }
+  return t('请稍后重试', 'Please try again later.')
+}
+export function acknowledge(w: BrowserWindow, onRestart: (updated: boolean) => void) {
+  if (!app.isPackaged) return
   const token = process.env.LIGHTMUSIC_CONFIRM
-  if (!app.isPackaged || !token || !/^[a-f0-9]{32}$/.test(token)) return
+  const restored = process.env.LIGHTMUSIC_ROLLBACK === '1'
+  delete process.env.LIGHTMUSIC_ROLLBACK
+  if (restored && !token) return onRestart(false)
+  if (!token || !/^[a-f0-9]{32}$/.test(token)) return
   delete process.env.LIGHTMUSIC_CONFIRM
   setTimeout(async () => {
     try {
       if (
         !w.isDestroyed() &&
         (await w.webContents.executeJavaScript('Boolean(document.querySelector("main"))'))
-      )
+      ) {
         writeFileSync(join(windows ? dir : dirname(dir), '.ready-' + token), app.getVersion(), {
           flag: 'wx'
         })
+        onRestart(true)
+      }
     } catch {
       /* The broker rolls back if startup fails. */
     }
@@ -44,21 +93,34 @@ export async function checkUpdate(
   root: string,
   profile: string,
   en: boolean,
-  progress: (m: string) => void,
+  report: UpdateProgress,
   startup?: { download: boolean }
 ) {
   const t = (zh: string, english: string) => (en ? english : zh)
-  if (busy) return progress(t('更新任务正在进行', 'An update check is already running'))
-  busy = true
+  if (running) {
+    // A manual request can follow an automatic check without starting a second download.
+    if (!startup) {
+      running.manual = true
+      report(running.message, running.kind, true)
+    }
+    return
+  }
+  const task: UpdateTask = { manual: !startup, message: '', kind: 'loading' }
+  running = task
+  function progress(message: string, kind: UpdateKind = 'loading') {
+    task.message = message
+    task.kind = kind
+    report(message, kind, task.manual)
+  }
   try {
     const config: Config = JSON.parse(readFileSync(join(root, 'update.json'), 'utf8'))
     if (!config.url || !config.publicKey)
-      return progress(t('此版本尚未配置签名发布源', 'No signed release source configured'))
+      return progress(t('此版本尚未配置签名发布源', 'No signed release source configured'), 'info')
     const platform = ({ darwin: 'mac', win32: 'win', linux: 'linux' } as Record<string, string>)[
       process.platform
     ]
     if (!platform || !['x64', 'arm64'].includes(process.arch))
-      return progress(t('当前平台暂不支持升级', 'Unsupported update platform'))
+      return progress(t('当前平台暂不支持升级', 'Unsupported update platform'), 'info')
     config.url = config.url.replace(
       /latest-win-x64\.json$/,
       'latest-' + platform + '-' + process.arch + '.json'
@@ -71,15 +133,15 @@ export async function checkUpdate(
           ? existsSync(join(dir, 'portable.flag'))
           : !existsSync(join(dir, 'portable.flag')))
     )
-      return progress(t('仅支持正式分发版本更新', 'Packaged releases only'))
+      return progress(t('仅支持正式分发版本更新', 'Packaged releases only'), 'info')
     const api = createRequire(import.meta.url)(join(root, 'update.cjs')) as Updater
     const current = app.getVersion()
-    progress(t('检查更新中…', 'Checking…'))
+    progress(t('正在检查更新…', 'Checking for updates…'))
     const { m, envelope } = await api.check(config, current)
-    if (!m) return progress(t('已经是最新版本', 'Up to date') + ' · ' + current)
-    const available = t('可用版本 ', 'Available ') + m.version
-    const hidden = () => w.isDestroyed() || (startup && (!w.isVisible() || w.isMinimized()))
-    if (hidden() && !startup?.download) return progress(available)
+    if (!m) return progress(t('已经是最新版本', 'Up to date') + ' · ' + current, 'success')
+    const available = t('发现新版本 ', 'Update available · ') + m.version
+    const hidden = () => w.isDestroyed() || !w.isVisible() || w.isMinimized()
+    if (hidden() && !startup?.download) return progress(available, 'info')
     const record = join(profile, 'pending-update.json')
     let stage = ''
     if (existsSync(record)) {
@@ -88,6 +150,7 @@ export async function checkUpdate(
         if (saved.envelope === envelope && /^\.lightmusic-[a-zA-Z0-9]{6}$/.test(saved.name)) {
           const path = join(dirname(dir), saved.name)
           if (existsSync(path) && !existsSync(join(path, 'fresh')) && !existsSync(join(path, 'broker'))) {
+            progress(t('正在校验已下载的更新 ', 'Verifying downloaded update ') + m.version + '…')
             await api.verifyStage(path, config, current, envelope)
             stage = path
           }
@@ -98,41 +161,63 @@ export async function checkUpdate(
     }
     if (!stage) {
       if (!startup?.download) {
-        if (hidden()) return progress(available)
+        if (hidden()) return progress(available, 'info')
+        progress(available, 'prompt')
         const answer = await ask({
           kind: 'update',
           title: 'LightMusic ' + current + ' → ' + m.version,
-          description: m.notes,
+          description:
+            m.notes.trim() ||
+            t(
+              '下载后会先校验，再询问是否重启安装。',
+              'After verification, you can choose when to restart and install.'
+            ),
           confirm: t('下载更新', 'Download'),
           cancel: t('稍后', 'Later')
         })
-        if (answer !== 'confirm') return progress(available)
+        task.manual = true
+        if (answer !== 'confirm')
+          return progress(available + t('，已暂缓下载', ' · Download postponed'), 'info')
       }
-      progress(t('正在下载并校验…', 'Downloading and verifying…'))
+      const downloading = t('正在下载 ', 'Downloading ') + m.version
+      progress(downloading + '…')
       stage = await api.download(dir, config, current, envelope, (percent) => {
-        progress(t('正在下载 ', 'Downloading ') + m.version + ' · ' + percent + '%')
+        progress(
+          percent < 100
+            ? downloading + ' · ' + percent + '%'
+            : t('正在校验更新 ', 'Verifying update ') + m.version + '…'
+        )
       })
       writeFileSync(record, JSON.stringify({ envelope, name: basename(stage) }))
     }
-    progress(t('已验证，下次检查时可以继续安装 ', 'Verified. Ready on the next check ') + m.version)
-    if (hidden()) return
+    const verified = t('已下载并校验 ', 'Downloaded and verified · ') + m.version
+    const later = () =>
+      progress(verified + t('，再次检查更新可继续安装', '. Check for updates again to install.'), 'success')
+    if (hidden()) return later()
+    progress(verified, 'prompt')
     const install = await ask({
-      kind: 'update',
-      title: t('重启并安装 LightMusic ', 'Restart and install LightMusic ') + m.version + '?',
-      description: m.notes,
+      kind: 'install',
+      title: t('重启并安装 LightMusic ', 'Restart and install LightMusic ') + m.version + t('？', '?'),
+      description: [
+        t('更新包已通过校验。重启会中断播放。', 'Update verified. Restarting will interrupt playback.'),
+        m.notes.trim()
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
       confirm: t('重启并安装', 'Restart and install'),
       cancel: t('稍后安装', 'Later')
     })
-    if (install !== 'confirm') return
+    task.manual = true
+    if (install !== 'confirm') return later()
     progress(t('正在准备安装…', 'Preparing installation…'))
     await api.prepare(dir, stage, config, current, envelope)
     app.quit()
   } catch (e) {
     progress(
-      t('更新失败，当前安装未更改', 'Update failed. Installation unchanged') +
-        (e instanceof Error && /^[\u4e00-\u9fa5 ]+$/.test(e.message) ? ' · ' + e.message : '')
+      t('更新失败，当前安装未更改', 'Update failed. Installation unchanged') + ' · ' + failureReason(e, en),
+      'error'
     )
   } finally {
-    busy = false
+    running = undefined
   }
 }

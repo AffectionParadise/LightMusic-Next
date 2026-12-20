@@ -127,7 +127,7 @@ export async function manageCatalogs(
       valid.set(...entry)
     }
     if (current !== lib.catalogs) return ''
-    const tracks = valid.size ? await scan([...valid.values()], s.prefs, cache, scanOptions(lib)) : []
+    const tracks = valid.size ? (await scan([...valid.values()], s.prefs, cache, scanOptions(lib))).filter(t=>!lib.excludedMusic.has(t.id)) : []
     const local = s.lists.find((row) => row.id === 'local')
     if (!local || current !== lib.catalogs) return ''
     const known = new Set(local.ids),
@@ -158,7 +158,8 @@ export async function manageCatalogs(
       items: added.slice(0, 20).map((t) => ({ title: t.title, detail: t.artist })),
       confirm: tr('更新', 'Update')
     })
-    if (ok !== 'confirm' || current !== lib.catalogs || !s.lists.includes(local)) return ''
+    if (ok !== 'confirm' || current !== lib.catalogs || !s.lists.includes(local) ||
+      tracks.some(t=>lib.excludedMusic.has(t.id))) return ''
     lib.add(tracks)
     local.ids = appendUnique(
       local.ids,

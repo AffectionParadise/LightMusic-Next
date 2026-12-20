@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { Icon } from '../../ui/Controls'
 import { AudioLines, Check, LoaderCircle, ShieldCheck } from 'lucide-react'
 import { active, type State } from '../../../../shared/model'
@@ -7,7 +7,7 @@ import { sourceName } from '../../../../shared/catalogue'
 import { PopupMenu } from '../../ui/Popups'
 import { QualityBadge } from './TrackBadges'
 
-export function QuickQuality({ s, en }: { s: State; en: boolean }) {
+export function QuickQuality({ s, en, trigger }: { s: State; en: boolean; trigger?: Ref<HTMLButtonElement> }) {
   const recording = s.actualRecording || active(s)
   if (!recording?.source || recording.video) return null
   if (s.mePlayback) {
@@ -27,6 +27,7 @@ export function QuickQuality({ s, en }: { s: State; en: boolean }) {
   }
   return (
     <QualityControl
+      trigger={trigger}
       key={s.session + '-' + recording.id}
       id={recording.id}
       session={s.session}
@@ -38,12 +39,14 @@ export function QuickQuality({ s, en }: { s: State; en: boolean }) {
 }
 
 function QualityControl({
+  trigger,
   id,
   session,
   source,
   playing,
   en
 }: {
+  trigger?: Ref<HTMLButtonElement>
   id: string
   session: number
   source: string
@@ -106,6 +109,7 @@ function QualityControl({
   return (
     <>
       <button
+        ref={trigger}
         className="btn quality-trigger"
         aria-label={title}
         data-tip={[title, playing].filter(Boolean).join(' · ')}

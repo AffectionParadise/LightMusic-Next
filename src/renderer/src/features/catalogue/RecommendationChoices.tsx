@@ -1,3 +1,4 @@
+import { Icon as ControlIcon } from '../../ui/Controls'
 import {
   ChevronDown,
   ChartNoAxesColumn,
@@ -5,7 +6,7 @@ import {
   Music2,
   ListMusic,
   Disc3,
-  Mic2,
+  MicVocal,
   Sparkles,
   LibraryBig,
   Film,
@@ -13,11 +14,9 @@ import {
   TrendingUp,
   Radio,
   RadioTower,
-  Podcast,
   Clapperboard,
   LayoutGrid,
   Heart,
-  Tag,
   type LucideIcon
 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -47,13 +46,7 @@ export function RecommendationChoices({
   disabled
 }: Props) {
   const sections = !!sectionSource
-  const Icon = sections
-    ? sectionSource === 'DB' && value === 'hotRadio'
-      ? Film
-      : (sectionIcons[value] ?? LayoutGrid)
-    : value
-      ? Tag
-      : ListFilter
+  const Icon = choiceIcon(sectionSource, value)
   const root = useRef<HTMLDivElement>(null)
   const meter = useRef<HTMLDivElement>(null)
   const [layout, arrange] = useState({ count: 0, pin: false })
@@ -140,7 +133,15 @@ export function RecommendationChoices({
           title={moreTitle}
           disabled={disabled}
           cls="browse-more"
-          content={<OverflowItems items={items} from={layout.count} value={value} onChange={onChange} />}
+          content={
+            <OverflowItems
+              sectionSource={sectionSource}
+              items={items}
+              from={layout.count}
+              value={value}
+              onChange={onChange}
+            />
+          }
         >
           {more}
           <ChevronDown size={14} />
@@ -150,36 +151,51 @@ export function RecommendationChoices({
   )
 }
 
-const sectionIcons: Record<string, LucideIcon> = {
+function Episode({ size, className }: { size?: number; className?: string }) {
+  return <ControlIcon name="episode" size={size} cls={className} />
+}
+function Topic({ size, className }: { size?: number; className?: string }) {
+  return <ControlIcon name="tagFilter" size={size} cls={className} />
+}
+const sectionIcons: Record<string, LucideIcon | typeof Episode> = {
   rank: ChartNoAxesColumn,
   hotSongs: Flame,
   new: Music2,
   hot: ListMusic,
   newAlbum: Disc3,
-  singers: Mic2,
+  singers: MicVocal,
   recommended: Sparkles,
   allPlaylists: LibraryBig,
   rising: TrendingUp,
   hotRadio: Radio,
   newRadio: RadioTower,
-  program: Podcast,
+  program: Episode,
   mvTop: Clapperboard,
   tags: LayoutGrid,
   saved: Heart
 }
 
+function choiceIcon(source: Props['sectionSource'], key: string) {
+  if (!source) return key ? Topic : ListFilter
+  if (source === 'DB' && key === 'hotRadio') return Film
+  return sectionIcons[key] ?? LayoutGrid
+}
+
 function OverflowItems({
+  sectionSource,
   items,
   from,
   value,
   onChange
-}: Pick<Props, 'items' | 'value' | 'onChange'> & { from: number }) {
+}: Pick<Props, 'sectionSource' | 'items' | 'value' | 'onChange'> & { from: number }) {
   return (
     <>
       {items.slice(from).map(([key, name]) => {
         if (key === value) return null
+        const Glyph = choiceIcon(sectionSource, key)
         return (
           <button role="menuitemradio" key={key} aria-checked={false} onClick={() => onChange(key)}>
+            <Glyph aria-hidden size={17} />
             <span>{name}</span>
           </button>
         )

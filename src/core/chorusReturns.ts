@@ -129,6 +129,74 @@ function completeTake(pair: Pair, s: Evidence): Pair {
   return choice
 }
 
+// A repeating instrumental drop can outweigh the sung build that
+// precedes it. Look for the one detached reprise where the voice
+// converges with BOTH earlier arrangements after a longer interlude.
+// Require the same dip followed by a loud instrumental in all three.
+export function detachedBuild(pair: Pair, third: { start: number; end: number }, s: Evidence) {
+  const { frames, level, moving } = s
+  const { start, end, gap } = pair
+  const c = third.start
+  if (
+    end - start < 48 ||
+    start < 64 ||
+    start > frames * 0.25 ||
+    third.end < frames * 0.95 ||
+    c - start - gap < gap + 24 ||
+    third.end - c < 44 ||
+    c + 42 >= frames
+  )
+    return
+  const takes = [start, start + gap, c]
+  const agree = (k: number, len: number) => {
+    let left = 0,
+      right = 0
+    for (let i = k; i < k + len; i++) {
+      const a = moving[start + i],
+        b = moving[start + gap + i],
+        z = moving[c + i]
+      if (!a || !b || !z) return -1
+      for (let j = 0; j < z.length; j++) {
+        left += a[j] * z[j]
+        right += b[j] * z[j]
+      }
+    }
+    return Math.min(left, right) / len
+  }
+  if (agree(0, 12) < 0.46 || agree(-20, 20) < 0.34 || agree(12, 24) < 0.26) return
+  let dip = 0,
+    strength = 2
+  for (let j = 4; j <= 12; j++) {
+    const decay = Math.min(...takes.map((k) => level(k + j - 4, 4) - level(k + j, 4)))
+    if (decay > strength && takes.every((k) => level(k + j + 6, 24) - level(k + j, 4) > 2)) {
+      dip = j
+      strength = decay
+    }
+  }
+  if (!dip) return
+  let best = 0.2,
+    head = 0
+  for (let j = -Math.min(start - 10, 50); j <= -22; j++) {
+    const before = agree(j - 8, 8),
+      after = agree(j, 8)
+    if (
+      before < 0 ||
+      before > 0.25 ||
+      after < 0.38 ||
+      agree(j, -j) < 0.39 ||
+      s.motion(start + j - 8, 8) < 0.34
+    )
+      continue
+    const score = after - before
+    if (score > best) {
+      best = score
+      head = j
+    }
+  }
+  if (!head || agree(head, dip - head) < 0.38) return
+  return { start: (c + head) / 2, end: (c + dip) / 2 }
+}
+
 // A final repeat can follow a short bridge with no silence. Match the
 // *whole* third take against both earlier performances independently.
 // A backing loop, partial echo or hole in either half must not qualify.
@@ -176,6 +244,66 @@ export function laterRefrain(
   for (let j = finish - 5; j <= Math.min(frames - 2, at + length + 4); j++)
     if (exit[j] > 0.35 && exit[j] > (exit[finish] ?? 0) + 0.12) finish = j
   return { start: at, end: finish }
+}
+
+// A short, loud match can align one half of an early chorus with the
+// other half in a later take. Holding the second release fixed, search
+// for an earlier complete pair with an independent entrance and drop.
+function openingPair({ start, end, gap }: Pair, s: Evidence): Pair | undefined {
+  const { entry, exit, level, moving, frames } = s
+  const last = end + gap
+  if (start < frames * 0.22 || end - start > 64 || exit[last] < 0.35 || entry[start] < 0.6) return
+  const rise = (i: number) => level(i, 6) - level(i - 6, 6)
+  const strong = (k: number) => entry[k] > 0.65 && rise(k) > 3
+  let best = 0,
+    chosen: Pair | undefined
+  for (let drop = 84; drop <= start - 10; drop++) {
+    if (exit[drop] < 0.4 || rise(drop) > -4) continue
+    for (let finish = last - 4; finish <= Math.min(last + 4, frames - 9); finish++) {
+      const lag = finish - drop
+      if (exit[finish] < 0.4 || rise(finish) > -4 || lag < gap + 20) continue
+      for (let i = Math.max(14, drop - 120); i <= Math.min(drop - 68, 0.2 * frames); i++) {
+        if (!strong(i) || !strong(i + lag) || rise(i) < 6 || drop + 8 >= i + lag) continue
+        let body = 0,
+          head = 0,
+          tail = 0
+        for (let k = i; k < drop; k++) {
+          const x = moving[k],
+            y = moving[k + lag]
+          if (!x || !y) continue
+          let v = 0
+          for (let d = 0; d < x.length; d++) v += x[d] * y[d]
+          body += v
+          if (k < i + 24) head += v
+          if (k >= drop - 24) tail += v
+        }
+        const match = body / (drop - i)
+        if (match < 0.38 || Math.min(head, tail) < 0.3 * 24) continue
+        const score = match + 0.06 * (rise(i + lag) - rise(finish) - rise(drop)) + 0.02 * rise(i)
+        if (score <= best) continue
+        // Keep the pickup ahead of a hard beat and any shared decay
+        // through the first trough. Do not include the next pickup.
+        const trough = (a: number, b: number, both = true) => {
+          let low = Infinity,
+            at = a
+          for (let p = a; p <= b; p++) {
+            const energy = level(p, 1) + (both ? level(p + lag, 1) : 0)
+            if (energy < low) {
+              low = energy
+              at = p
+            }
+          }
+          return at
+        }
+        const entrance = trough(i - 5, i - 1, false),
+          release = trough(drop, drop + 5) + 1
+        if (entrance < 10 || release - entrance > 132) continue
+        best = score
+        chosen = { start: entrance, end: release, gap: lag }
+      }
+    }
+  }
+  return chosen
 }
 
 // A repeated half-phrase can match one bar out of phase. Before
@@ -280,5 +408,10 @@ function isolatedHook(pair: Pair, s: Evidence) {
 }
 
 export function checkReturns(pair: Pair, evidence: Evidence): Pair {
-  return separatedRefrain(pair, evidence) ?? isolatedHook(pair, evidence) ?? completeTake(pair, evidence)
+  return (
+    openingPair(pair, evidence) ??
+    separatedRefrain(pair, evidence) ??
+    isolatedHook(pair, evidence) ??
+    completeTake(pair, evidence)
+  )
 }

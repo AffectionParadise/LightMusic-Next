@@ -1,7 +1,19 @@
+import {rowKeys,visibleRows} from '../../../../core/localMusic'
+import {useMusic} from './useMusic'
+import {SmartPanel} from './SmartPanel'
+import {MusicCarePanel} from './MusicCarePanel'
+import {Info} from 'lucide-react'
+import {cell,labelOf} from './musicLayout'
+import {MusicNavigation,MusicGrid} from './MusicBrowse'
+import {MusicActions,MusicAdd,MusicChips,MusicPanels,MusicSummary} from './MusicTools'
+import { blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from '../catalogue/LookupSummary'
 import { RefreshCw as ActionRefreshCw, BookOpen as ActionBookOpen } from 'lucide-react'
 import { selectedTextIn } from '../../ui/textSelection'
+import { HistoryPage, type HistoryMemory } from '../history/HistoryPage'
+import { defaultHistory, historyDrillFilter } from '../../../../core/historyView'
+import type { ReportBookmark } from '../annual/AnnualReport'
 import { AnnualReport } from '../annual/AnnualReport'
 import { RefreshCw as ReloadMotto } from 'lucide-react'
 import { ResourceMenu } from '../../ui/ResourceTools'
@@ -11,34 +23,21 @@ import { supportsSheets } from '../../../../shared/sheets'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage } from '../../../../core/appendPage'
-import {
-  Compass,
-  ChevronRight,
-  CalendarRange,
-  Search,
-  ChartNoAxesColumn,
-  ListMusic,
-  Disc3,
-  MicVocal,
-  Music2,
-  Radio,
-  Clapperboard,
-  Users
-} from 'lucide-react'
+import { ChevronRight, Search, Disc3 } from 'lucide-react'
 import { compareTracks, sorts, type ListEdit } from '../../../../core/lists'
-import { moveRows } from '../../../../core/queueView'
 import { useRef, useState, useEffect, useLayoutEffect, useMemo, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { DownloadStatus } from './DownloadTools'
 import { DownloadList, DownloadActions } from './DownloadList'
 import { useSlidingSelection } from '../../lib/Interactions'
-import { Layer, PopupMenu, Submenu } from '../../ui/Popups'
+import { Choice, Layer, MenuButton, PopupMenu, Submenu } from '../../ui/Popups'
 import { TrackCells, TrackHeading, trackHeight, visiblePlays } from '../tracks/TrackRow'
 import { userInput } from '../../../../shared/user'
 import { programInput, programLink, radioInput } from '../../../../shared/radio'
 import { artistInput } from '../../../../shared/artist'
 import { albumInput } from '../../../../shared/album'
 import { playlistInput } from '../../../../shared/playlist'
-import { active, type Entity, type Track } from '../../../../shared/model'
+import { active, type Track } from '../../../../shared/model'
 import { Icon } from '../../ui/Controls'
 import { Tags } from '../catalogue/Tags'
 import { anotherPage, repeatedSites, type SearchPage } from '../../../../shared/lookup'
@@ -53,25 +52,13 @@ import { Discover } from '../catalogue/Discover'
 import '../catalogue/discover.css'
 import { api } from '../../audio/audio'
 import { Btn, type Shared } from '../../App'
+import { QueueBoard,type QueueContext,type QueueControls } from '../player/Queue'
 import { StartCard, TrackHint } from './QuickStart'
 import { guidedStart, type Guide } from './useQuickStart'
 import { candidate } from '../../../../core/quickStart'
-type FavoriteKind = 'song' | 'mv' | Entity['kind']
-const favoriteIcons = {
-  song: Music2, mv: Clapperboard, playlist: ListMusic, album: Disc3,
-  artist: MicVocal, rank: ChartNoAxesColumn, radio: Radio, user: Users
-} satisfies Record<FavoriteKind, typeof Disc3>
-const favoriteTabs: [FavoriteKind, string, string][] = [
-  ['song', '歌曲', 'Songs'],
-  ['mv', 'MV', 'Videos'],
-  ['playlist', '歌单', 'Playlists'],
-  ['album', '专辑', 'Albums'],
-  ['artist', '歌手', 'Artists'],
-  ['rank', '榜单', 'Charts'],
-  ['radio', '电台', 'Radio'],
-  ['user', '用户', 'Users']
-]
-export type LibraryRequest = { page: string; guide?: boolean; query?: string; kind?: string; source?: string }
+import {FavoriteTabs,FavoriteTools,FavoriteResults,FavoriteEmpty,useFavorites} from './Favorites'
+import {favoritePlayable,trackKey} from '../../../../core/favorites'
+export type LibraryRequest = { page: string; queueContext?:QueueContext; favoriteKey?:string; guide?: boolean; query?: string; kind?: string; source?: string }
 export type ListControls = {
   count: number
   selected: number
@@ -83,6 +70,12 @@ export type ListControls = {
   append: () => void
   insert: () => void
   like: () => void
+  jot: () => void
+  playlist?: string
+  filtered: boolean
+  saveSort: () => void
+  remove: () => void
+  visible: (type: 'play' | 'append' | 'insert') => void
 }
 
 export function Library({
@@ -115,8 +108,11 @@ export function Library({
     [creditPage, showCredit] = useState<CatalogueRequest>(),
     [catalogSource, pickCatalog] = useState(initialSource),
     [comments, setComments] = useState<Track>()
+  const memory = useRef<HistoryMemory>({ filter: defaultHistory(), top: 0 })
+  const reportPage = useRef<ReportBookmark>({})
+  const beforeReport = useRef<HistoryMemory | undefined>(undefined)
+  const [reportFromHistory, setReportFromHistory] = useState(false)
   const [page, go] = useState(start?.page==='find-user'?'search':start?.page||'local'),
-    [favoriteTab, setFavoriteTab] = useState<FavoriteKind>(start?.favorite||'song'),
     [filter, find] = useState(''),
     [q, query] = useState(''),
     [source, pick] = useState(sourceMode(initialSource) === 'music' ? initialSource : 'ALL'),
@@ -147,8 +143,10 @@ export function Library({
   useEffect(()=>()=>api.cancelLookup(),[])
   const [results, rows] = useState<Track[]>([]),
     [message, hint] = useState(''),
-    [chosen, choose] = useState<number[]>([]),
+    [pickedKeys, pickKeys] = useState<string[]>([]),
     [menu, context] = useState<{ x: number; y: number; i: number } | null>(null)
+  const fav=useFavorites(s,page==='liked',start?.favorite,filter,find,()=>{pickKeys([]);context(null)})
+  const favoriteTab=fav.tab
   const discovering = page === 'discover' || page.startsWith('discover:')
   const selectedPage = page === 'search' && kind === 'user' && s.prefs.userTabEnabled ? 'find-user' : page
   useEffect(() => {
@@ -172,24 +170,25 @@ export function Library({
   const cn = (a: string, b: string) => (en ? b : a)
   const nav: [string, string, ReactNode][] = [
     ['local', cn('本地音乐', 'Local music'), <Icon name="local" />],
-    ['liked', cn('我的收藏', 'Favorites'), <Icon name="favorite" />],
+    ['liked', cn('我的收藏', 'Favorites'), <Icon name="likedLibrary" />],
     ['history', cn('播放历史', 'History'), <Icon name="history" />],
     ['queue', cn('播放队列', 'Play queue'), <Icon name="queue" />],
     ['downloads', cn('下载管理', 'Downloads'), <Icon name="downloads" />]
   ]
   const tabs = s.prefs
-  if (tabs.annualTabEnabled) nav.push(['annual', cn('听歌报告', 'Listening report'), <CalendarRange />])
-  nav.push(['search', cn('搜索', 'Search'), <Search />])
-  if (tabs.recommendTabEnabled) nav.push(['discover', cn('推荐', 'Discover'), <Compass />])
-  if (tabs.rankTabEnabled) nav.push(['discover:rank', cn('榜单', 'Charts'), <ChartNoAxesColumn />])
-  if (tabs.playlistTabEnabled) nav.push(['discover:hot', cn('歌单', 'Playlists'), <ListMusic />])
-  if (tabs.albumTabEnabled) nav.push(['discover:newAlbum', cn('专辑', 'Albums'), <Disc3 />])
-  if (tabs.artistTabEnabled) nav.push(['discover:singers', cn('歌手', 'Artists'), <MicVocal />])
-  if (tabs.radioTabEnabled) nav.push(['discover:hotRadio', cn('电台', 'Radio'), <Radio />])
-  if (tabs.mvTabEnabled) nav.push(['discover:mvTop', 'MV', <Clapperboard />])
-  if (tabs.userTabEnabled) nav.push(['find-user', cn('用户', 'Users'), <Users />])
+  if (tabs.annualTabEnabled) nav.push(['annual', cn('听歌报告', 'Listening report'), <Icon name="annual" />])
+  nav.push(['search', cn('搜索', 'Search'), <Icon name="search" />])
+  if (tabs.recommendTabEnabled) nav.push(['discover', cn('推荐', 'Discover'), <Icon name="hall" />])
+  if (tabs.rankTabEnabled) nav.push(['discover:rank', cn('榜单', 'Charts'), <Icon name="charts" />])
+  if (tabs.playlistTabEnabled) nav.push(['discover:hot', cn('歌单', 'Playlists'), <Icon name="playlists" />])
+  if (tabs.albumTabEnabled) nav.push(['discover:newAlbum', cn('专辑', 'Albums'), <Icon name="albums" />])
+  if (tabs.artistTabEnabled) nav.push(['discover:singers', cn('歌手', 'Artists'), <Icon name="artists" />])
+  if (tabs.radioTabEnabled) nav.push(['discover:hotRadio', cn('电台', 'Radio'), <Icon name="radios" />])
+  if (tabs.mvTabEnabled) nav.push(['discover:mvTop', 'MV', <Icon name="mvTop" />])
+  if (tabs.userTabEnabled) nav.push(['find-user', cn('用户', 'Users'), <Icon name="users" />])
   const list = s.lists.find((x) => x.id === page),
     title = nav.find((x) => x[0] === page)?.[1] || list?.title
+  const queueApi=useRef<QueueControls>(null)
   const queue = page === 'queue',
     online = page === 'search',
     catalogSearch = online && kind !== 'music',
@@ -197,18 +196,18 @@ export function Library({
     download = page === 'downloads',
     p = s.prefs
   const liked = useMemo(() => new Set(s.lists.find((l) => l.id === 'liked')?.ids), [s.lists])
-  const favoriteCounts = useMemo(() => {
-    const counts = new Map<FavoriteKind, number>()
-    const add = (key: FavoriteKind) => counts.set(key, (counts.get(key) || 0) + 1)
-    for (const id of liked) add(s.tracks[id]?.video ? 'mv' : 'song')
-    for (const t of s.favorites) add(t.kind)
-    return counts
-  }, [liked, s.favorites, s.tracks])
-  const saved = page === 'liked' && favoriteTab !== 'song'
-  function change(id: string) {
+  const saved = fav.on && (fav.mixed || favoriteTab !== 'song')
+  const available=(t:Track)=>fav.on?favoritePlayable(t):canPlay(t)&&(page!=='local'||!t.missing)
+  function change(id: string, linked = false) {
+    if (id !== page) {
+      setReportFromHistory(page === 'history' && id === 'annual' && (!linked || !!beforeReport.current))
+      if (id === 'annual' && !linked) {
+        reportPage.current = {}
+        beforeReport.current = page === 'history' ? memory.current : undefined
+      }
+    }
     showCredit(undefined)
-    if (id === 'liked' && page !== id)
-      setFavoriteTab(favoriteTabs.find(([k]) => favoriteCounts.has(k))?.[0] || 'song')
+    if (id==='liked')fav.entry()
     albumPage('')
     if (page !== id && kind === 'music') {
       returnTo.current = null
@@ -229,12 +228,13 @@ export function Library({
     lastRequest.current = pageRequest
     const destination = pageRequest.page
     if (!pageRequest.guide || destination !== page) change(destination)
-    if (destination === 'liked' && pageRequest.guide) setFavoriteTab('song')
-    if (destination === 'local' && pageRequest.query) find(pageRequest.query)
-    if (destination === 'queue' && pageRequest.kind === 'locate') {
-      const frame=requestAnimationFrame(()=>locate(s.queue.findIndex(entry=>entry.key===s.current)))
-      return ()=>cancelAnimationFrame(frame)
+    if (destination==='liked'&&(pageRequest.guide||pageRequest.favoriteKey)) {
+      find('')
+      const id=pageRequest.guide&&(guide.task.target||active(s)?.id)
+      fav.entry(pageRequest.favoriteKey||(id?trackKey(id):undefined),pageRequest.guide)
+      return
     }
+    if (destination === 'local' && pageRequest.query) find(pageRequest.query)
     if (destination === 'queue' || (pageRequest.guide && guide.task.target && destination !== 'search')) return
     if (destination === 'search') {
       const next=pageRequest.kind || 'music'
@@ -268,8 +268,20 @@ export function Library({
   }, [creditRequest])
   const [batches, setBatches] = useState(1)
   const batch = batchWindow(p.pageSize, batches, results.length)
+  const local = page==='local'
+  const music = useMusic(s,local,filter,liked)
+  const scoped = !!filter || (local && music.narrowed) || (fav.on && fav.narrowed)
+  const manual=useMemo(()=>fav.on?fav.sort==='manual'&&!fav.rows.some(r=>r.pinned):!p.sort,[fav.on,fav.rows,fav.sort,p.sort])
   const tracks = useMemo(() => {
-    const ids = list?.ids || (queue ? s.queue.map((e) => e.id) : page === 'history' ? s.history : [])
+    if(fav.on)return saved?[]:fav.rows.map(row=>({t:row.track!,i:row.position}))
+    if(local){
+      if(music.browsing)return []
+      const result=music.filtered
+      if(!p.sort||music.rule||music.view!=='songs')return result
+      const compare=compareTracks(p.sort,p.desc)
+      return result.slice().sort((a,b)=>compare(a.t,b.t))
+    }
+    const ids = list?.ids || ([])
     const values = online
       ? results
       : ids.map((id) => s.tracks[id]).filter((t) => t && (page !== 'liked' || !t.video))
@@ -277,7 +289,6 @@ export function Library({
       .map((t, i) => ({ t, i }))
       .filter(
         ({ t }) =>
-          queue ||
           [t.title, t.artist, t.album].join(' ').toLocaleLowerCase().includes(filter.toLocaleLowerCase())
       )
     if (list && p.sort) {
@@ -287,11 +298,15 @@ export function Library({
     return online && !filter ? filtered.slice(0, batch.limit) : filtered
   }, [
     batch.limit,
+    fav.on,fav.rows,saved,
+    local,
+    music.filtered,
+    music.browsing,
+    music.view,
+    music.rule,
     page,
     s.tracks,
     list,
-    queue,
-    s.queue,
     s.history,
     results,
     p.sort,
@@ -299,17 +314,34 @@ export function Library({
     filter,
     online
   ])
+  const keys = useMemo(()=>rowKeys(tracks,undefined),[tracks])
+  const chosen = useMemo(()=>visibleRows(keys,pickedKeys),[keys,pickedKeys])
+  const picked = useMemo(()=>new Set(chosen),[chosen])
+  function choose(indices:number[]){
+    pickKeys(indices.flatMap(i=>keys[i]?[keys[i]]:[]))
+  }
+  const beforeRows=useRef(keys)
+  useLayoutEffect(()=>{
+    const old=beforeRows.current
+    if(old===keys)return
+    beforeRows.current=keys
+    if(menu && old[menu.i]!==keys[menu.i])context(null)
+    if(pickedKeys.length && old[anchor.current]!==keys[anchor.current])anchor.current=Math.max(0,keys.indexOf(old[anchor.current]))
+    if(chosen.length!==pickedKeys.length)pickKeys(chosen.map(i=>keys[i]))
+  },[keys,menu,chosen,pickedKeys])
   const showPlays = useMemo(() => tracks.some(({ t }) => visiblePlays(t, p) != null), [tracks, p])
+  const {a,b,density,width}=music.layout
+  const height=local&&density!=='auto'?(density==='roomy'?76:trackHeight(density==='tight')):trackHeight(p.compact)
   const v = useVirtualizer({
     count: tracks.length,
     scrollPaddingEnd: 135,
     getScrollElement: () => scroll.current,
-    estimateSize: () => trackHeight(p.compact),
+    estimateSize: () => height,
     overscan: 8
   })
   useEffect(() => {
     v.measure()
-  }, [p.compact, v])
+  }, [height, v])
   // The virtualizer keeps the previous offset while the result list is unmounted.
   // Reset only after the first batch has mounted, never when appending.
   useLayoutEffect(() => {
@@ -319,7 +351,38 @@ export function Library({
   }, [results, online, catalogue, v])
   const task = guide.task
   const [guideRow, setGuideRow] = useState<HTMLDivElement | null>(null)
-  const guidePage = creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual' ? '' : page
+  // Return to a stable item even after sorting or removing the item opened in detail.
+  const favoriteFocus=useRef<{key:string;index:number}|undefined>(undefined)
+  const wasDetail=useRef(false)
+  useLayoutEffect(()=>{
+    if(!fav.on){favoriteFocus.current=undefined;return}
+    if(creditPage){wasDetail.current=true;return}
+    const last=favoriteFocus.current
+    const lost=last&&!fav.rows.some(r=>r.key===last.key)
+    const returning=wasDetail.current
+    wasDetail.current=false
+    if(!fav.target&&!returning&&(!lost||document.activeElement!==document.body))return
+    const key=fav.target||last?.key
+    let pos=fav.rows.findIndex(r=>r.key===key)
+    if(pos<0)pos=Math.min(last?.index??0,fav.rows.length-1)
+    if(!saved&&pos>=0)v.scrollToIndex(pos,{align:'auto'})
+    if(saved&&pos>=fav.visible.length&&!fav.mixed){fav.more();return}
+    let frame=0
+    const focus=(tries:number)=>{
+      const dest=fav.rows[pos]?.key
+      const node=dest?document.querySelector<HTMLElement>('.favorites-page [data-favorite-key="'+CSS.escape(dest)+'"]'):null
+      if(!node&&tries&&dest){frame=requestAnimationFrame(()=>focus(tries-1));return}
+      const target=node?.matches('[data-row]')?node:node?.querySelector<HTMLElement>('button')
+      const focusable=target||document.querySelector<HTMLElement>('.favorite-tabs [aria-current]')||input.current
+      focusable?.focus({preventScroll:true})
+      focusable?.scrollIntoView({block:'nearest'})
+      if(!node)favoriteFocus.current=undefined
+      fav.point('')
+    }
+    frame=requestAnimationFrame(()=>focus(4))
+    return ()=>cancelAnimationFrame(frame)
+  },[fav.on,fav.rows,fav.target,fav.visible.length,creditPage,saved,v])
+  const guidePage = creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual' || page === 'history' ? '' : page
   useLayoutEffect(() => guide.setLibraryPage(guidePage), [guidePage, guide.setLibraryPage])
   const guiding = guidedStart && guide.visibleTask && task.page === guidePage
   const invite = guidedStart && !guide.dismissed && page === 'local' && !filter && !list?.ids.length &&
@@ -377,7 +440,7 @@ export function Library({
     returnTo.current = null
     const found = tracks.findIndex(({ t }) => t.id === saved.id)
     const index = found < 0 ? saved.index : found
-    const y = saved.y + (index - saved.index) * trackHeight(p.compact)
+    const y = saved.y + (index - saved.index) * height
     scrollMark.current = y
     condense(saved.compact)
     scroll.current.scrollTop = y
@@ -391,22 +454,31 @@ export function Library({
     })
   }, [online, catalogue])
   useEffect(() => {
-    if (!title && !albumId) change('local')
-  }, [title, albumId])
+    // A hidden navigation item can still be opened from playback history.
+    if (!title && !albumId && page !== 'annual') change('local')
+  }, [title, albumId, page])
   useEffect(() => {
     function handler(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return
+      if (e.key !== 'Escape' && (blockedShortcut(e) || editingShortcut(e))) return
+      const primary = (e.ctrlKey !== e.metaKey) && !e.altKey && !e.shiftKey
       if (
+        queue ||
         creditPage ||
-        page === 'annual' ||
+        page === 'annual' || page === 'history' ||
         discovering ||
         document.querySelector('.popup-layer:not([inert]) > .backdrop,.popup-menu') ||
         document.querySelector('.library-wrap[hidden]')
       )
         return
-      if (e.ctrlKey && e.key.toLowerCase() === 'f') {
+      if (primary && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         if (online) condense(false)
         input.current?.focus()
+      }
+      if(fav.on&&e.key==='Escape'&&!menu&&!chosen.length&&!document.querySelector('.favorites-page .entity-detail')){
+        if(fav.term||fav.mode!=='normal'){e.preventDefault();fav.search('');input.current?.focus()}
+        return
       }
       if (saved || showingDetail) return
       if (online && !catalogSearch && (report || message) && e.altKey && e.key === 'ArrowLeft' &&
@@ -422,19 +494,19 @@ export function Library({
         else find('')
       }
       if (e.target instanceof HTMLInputElement) return
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+      if (primary && e.key.toLowerCase() === 'i') {
         e.preventDefault()
         const selected=new Set(chosen)
         choose(tracks.map((_,i)=>i).filter(i=>!selected.has(i)))
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      if (primary && e.key.toLowerCase() === 'a') {
         e.preventDefault()
         choose(tracks.map((_, i) => i))
       }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [tracks, chosen, menu, page, saved, showingDetail, creditPage, online, catalogSearch, report, message])
+  }, [tracks, chosen, menu, page, saved, showingDetail, creditPage, online, catalogSearch, report, message,fav.mode,fav.term])
   useEffect(() => {
     const nextKind = sourceMode(initialSource)
     const typed = nextKind !== 'music'
@@ -447,6 +519,11 @@ export function Library({
   }, [p.defaultSource, p.rememberSources])
   function play(i: number, doubleClick = false) {
     const row = tracks[i]?.t
+    if(fav.on&&row&&!favoritePlayable(row)){
+      if(row.missing)send({type:'checkFiles',list:'liked'})
+      else if(row.source)send({type:'sourcePage',id:row.id})
+      return
+    }
     if (row?.source === 'LZ' && row.album === '专辑') {
       albumPage(row.resourceId || '')
       go('discover')
@@ -463,13 +540,12 @@ export function Library({
         return
       }
     }
-    if (queue) {
-      const item = s.queue[tracks[i]?.i]
-      if (item) send({ type: 'select', id: item.key })
-    } else {
-      const valid = (row: (typeof tracks)[number]) => canPlay(row.t)
+    {
+      const valid = (item: (typeof tracks)[number]) => available(item.t) || (local&&item.t===row&&!!row.missing&&canPlay(row))
       send({
         type: 'play',
+        list: list?.id,
+        origin: (local ? music.rule?.name || music.current?.name || title : title)?.slice(0,180),
         doubleClick,
         ids: tracks.filter(valid).map((x) => x.t.id),
         index: tracks.slice(0, i).filter(valid).length
@@ -690,23 +766,8 @@ export function Library({
     anchor.current = index
     v.scrollToIndex(index, { align: 'center' })
   }
-  function nextMatch(value: string, after = -1) {
-    if (!value.trim()) return
-    const matches = tracks
-      .map(({ t }, i) =>
-        [t.title, t.artist, t.album]
-          .join(' ')
-          .toLocaleLowerCase()
-          .includes(value.trim().toLocaleLowerCase())
-          ? i
-          : -1
-      )
-      .filter((i) => i >= 0)
-    if (matches.length) locate(matches.find((i) => i > after) ?? matches[0])
-    else choose([])
-  }
-  const selected = chosen.filter((i) => tracks[i]),
-    ids = selected.map((i) => tracks[i].t.id),
+  const selected = useMemo(()=>chosen.filter((i) => tracks[i]),[chosen,tracks]),
+    ids = useMemo(()=>selected.map((i) => tracks[i].t.id),[selected,tracks]),
     allLiked = ids.length > 0 && ids.every((id) => liked.has(id))
   const editList = (action: ListEdit['action'], positions?: number[], target?: number) => {
     if (!list) return
@@ -714,7 +775,19 @@ export function Library({
     choose([])
     context(null)
   }
-  const action = (type: 'append' | 'insert' | 'like' | 'remove' | 'unqueue' | 'addTo', target = page) => {
+  const action = (type: 'append' | 'insert' | 'like' | 'remove' | 'addTo', target = page) => {
+    if(fav.on&&(type==='insert'||type==='append')){
+      const ready=ids.filter(id=>favoritePlayable(s.tracks[id]))
+      if(ready.length)send({type,ids:ready})
+      context(null)
+      return
+    }
+    if(fav.on&&(type==='like'||type==='remove'||type==='addTo')){
+      if(type==='addTo')send({type:'favoriteCopy',target,items:ids})
+      else send({type:'like',ids,value:false})
+      context(null)
+      return
+    }
     if (type === 'remove' && list)
       return editList(
         'remove',
@@ -722,22 +795,23 @@ export function Library({
       )
     send({
       type,
-      ids: type === 'unqueue' ? selected.map((i) => s.queue[tracks[i].i].key) : ids,
+      ids,
       list: target
     })
     context(null)
     clearSelection()
   }
   useImperativeHandle(controls, (): ListControls | undefined => {
-    if (creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual') return
+    if(queue&&!creditPage)return queueApi.current??undefined
+    if (music.browsing || creditPage || catalogue || catalogSearch || saved || download || discovering || page === 'annual' || page === 'history') return
     return {
       count: tracks.length,
       selected: ids.length,
       filter(text) {
+        if(fav.on)return fav.search(text)
         choose([])
         find(text)
-        if (queue) nextMatch(text)
-        else scroll.current?.scrollTo(0, 0)
+        scroll.current?.scrollTo(0, 0)
       },
       selectAll: () => choose(tracks.map((_, i) => i)),
       invert: () => {
@@ -746,17 +820,37 @@ export function Library({
       },
       clear: clearSelection,
       play: () => {
-        const playable = ids.filter(id => canPlay(s.tracks[id]))
+        const playable = ids.filter(id => available(s.tracks[id]))
         if (playable.length) send({ type: 'play', ids: playable })
       },
       append: () => action('append'),
       insert: () => action('insert'),
-      like: () => action('like')
+      like: () => action('like'),
+      jot: () => send({ type: 'jot', ids }),
+      playlist: list?.title,
+      filtered: scoped,
+      saveSort: () => fav.on ? (!scoped && send({type:'favoriteOrder',items:tracks.map(r=>r.t.id),snapshot:list!.ids})) : editList('sort'),
+      remove: () => action('remove'),
+      visible: (type) => {
+        const playable = tracks.filter(({ t }) => available(t)).map(({ t }) => t.id)
+        if (playable.length) send({ type, ids: playable })
+      }
     }
   })
   const songList = !!list && !saved
-  const localSelection = songList && selected.some((i) => !tracks[i].t.source)
+  const localSelection = songList && !fav.on && selected.some((i) => !tracks[i].t.source)
   const current = active(s)
+  const favProps={s,en,send,view:fav}
+  const visitFavorite=(destination:string,mode?:string,term?:string)=>{
+    if(destination==='search'&&mode==='rank'&&!term){change('discover:rank');return}
+    change(destination)
+    if(destination!=='search')return
+    const key=mode||'music'
+    changeKind(key)
+    if(term){query(term);void search(term,1,source,key)}
+    requestAnimationFrame(()=>input.current?.focus())
+  }
+  const musicProps = {s,en,open,set,send,music,search:find,query:filter,reset:()=>{choose([]);context(null);scroll.current?.scrollTo(0,0)}}
   const add = (
     <>
       <button className="pill primary" onClick={() => send({ type: 'files', list: page })}>
@@ -795,6 +889,7 @@ export function Library({
             >
               {icon}
               {p.showTabText && name}
+              {id==='downloads'&&<DownloadStatus jobs={s.jobs} en={en} small={!p.showTabText}/>}
               {p.showTabText && id === 'liked' && liked.size + s.favorites.length > 0 && (
                 <small>{liked.size + s.favorites.length}</small>
               )}
@@ -849,10 +944,23 @@ export function Library({
           />
         </section>
       )}
-      <section
+      {queue?<section hidden={!!creditPage} className="content qb-content">
+        <QueueBoard onJot={ids=>send({type:'jot',ids})} api={queueApi} s={s} en={en} send={send} open={open}
+          initial={pageRequest?.page==='queue'?pageRequest.queueContext:undefined}
+          locate={pageRequest?.page==='queue'&&pageRequest.kind==='locate'}
+          comments={setComments}
+          details={(track,kind)=>showCredit({kind,term:kind==='artist'?track.artist:track.album||'',source:track.source||'ALL',id:++creditSequence.current})}/>
+      </section>:<section
         hidden={!!creditPage}
+        data-density={local?(density==='auto'?(p.compact?'tight':'standard'):density):undefined}
+        data-cols={local?(a==='hidden'?'1':'0')+(b==='hidden'?'1':'0'):undefined}
+        style={local?{'--title-fr':width+'fr','--field-fr':(100-width)/(a==='hidden'||b==='hidden'?1:2)+'fr'} as React.CSSProperties:undefined}
         data-condensed={online && condensed || undefined}
         onFocusCapture={(e) => {
+          if(fav.on){
+            const key=(e.target as HTMLElement).closest<HTMLElement>('[data-favorite-key]')?.dataset.favoriteKey
+            if(key||!(e.target as Element).closest('.entity-detail'))favoriteFocus.current=key?{key,index:fav.rows.findIndex(r=>r.key===key)}:undefined
+          }
           if (online && (e.target === input.current || (e.target as Element).closest('.lookup-chrome')))
             condense(false)
         }}
@@ -869,7 +977,7 @@ export function Library({
             condense(true)
         }}
         className={
-          'content' + (page === 'annual' ? ' annual-content' : '') +
+          'content' + (local?' local-music':'') + (page === 'annual' ? ' annual-content' : page==='history'?' history-content':'') +
           (online
             ? ' search-page'
             : discovering
@@ -904,7 +1012,67 @@ export function Library({
           />
         )}
         {page === 'annual' ? (
-          <AnnualReport s={s} en={en} send={send} open={open} library={() => change('local')} />
+          <AnnualReport
+            s={s}
+            en={en}
+            send={send}
+            open={open}
+            library={() => change('local')}
+            bookmark={reportPage.current}
+            back={
+              reportFromHistory || !tabs.annualTabEnabled
+                ? () => {
+                    if (beforeReport.current) memory.current = beforeReport.current
+                    change('history')
+                  }
+                : undefined
+            }
+            visitHistory={(input) => {
+              memory.current = {
+                top: 0,
+                filter: historyDrillFilter(input),
+                revision: s.historyRevision,
+                returnTo: reportPage.current,
+                from: beforeReport.current
+              }
+              change('history')
+            }}
+          />
+        ) : page === 'history' ? (
+          <HistoryPage
+            s={s}
+            en={en}
+            send={send}
+            set={set}
+            open={open}
+            memory={memory.current}
+            playingPage={playingPage}
+            library={change}
+            details={(kind, row) => showCredit({
+              kind,
+              term: kind === 'artist' ? row.artist : row.album,
+              source: row.source || 'ALL',
+              id: ++creditSequence.current
+            })}
+            report={(range, selection) => {
+              beforeReport.current = memory.current
+              reportPage.current = { query: range, selection }
+              change('annual', true)
+            }}
+            returnReport={() => {
+              if (!memory.current.returnTo) return
+              reportPage.current = memory.current.returnTo
+              beforeReport.current = memory.current.from
+              change('annual', true)
+            }}
+            lookup={(term) => {
+              change('search')
+              setKind('music')
+              pick('ALL')
+              query(term)
+              void search(term, 1, 'ALL', 'music')
+            }}
+          />
         ) : discovering ? (
           <Discover
             key={albumId || page}
@@ -935,18 +1103,25 @@ export function Library({
           <>
             {!online && (
               <div className="row heading">
-                <h1>{title}</h1>
-                <span className="count">
+                {local?<div className="music-heading"><h1>{title}</h1><MusicSummary music={music} en={en}/></div>:<h1>{title}</h1>}
+                {!local && <span className="count">
                   {page === 'liked'
-                    ? liked.size + s.favorites.length
+                    ? fav.all.length + cn(' 项',' items')
                     : download
                       ? s.jobs.length
                       : tracks.length}
-                </span>
+                </span>}
                 <div className="grow" />
                 {list && page !== 'local' && page !== 'liked' && (
                   <Btn title={cn('管理歌单', 'Edit playlist')} click={() => open('rename:' + page)}>
                     <Icon name="more" />
+                  </Btn>
+                )}
+                {local && !music.source.rows.length && <Btn title={cn('选择扫描条件','Import options')} click={()=>music.show('import')}><Icon name="addFolder"/></Btn>}
+                {local && <Btn title={cn('曲库维护','Library care')} click={()=>music.show('care')}><Icon name="checkFiles"/></Btn>}
+                {local && (
+                  <Btn title={cn('本地曲库设置', 'Local library settings')} click={() => open('settings:local')}>
+                    <Icon name="librarySettings" />
                   </Btn>
                 )}
                 {download ? (
@@ -957,19 +1132,24 @@ export function Library({
                     <input
                       ref={input}
                       placeholder={
-                        queue
-                          ? cn('查找队列 · 回车下一个', 'Find in queue · Enter for next')
-                          : cn('搜索列表', saved ? 'Filter favorites' : 'Filter tracks')
+                        fav.on?cn('搜索全部收藏','Search all favorites'):cn('搜索列表','Filter tracks')
                       }
                       value={filter}
+                      aria-label={fav.on?cn('搜索全部收藏','Search all favorites'):local?cn('搜索本地音乐','Search local music'):undefined}
                       onChange={(e) => {
+                        if(fav.on)return fav.search(e.target.value)
                         choose([])
                         find(e.target.value)
-                        if (queue) nextMatch(e.target.value)
+                        if(local)scroll.current?.scrollTo(0,0)
                       }}
                       onKeyDown={(e) => {
-                        if (!e.nativeEvent.isComposing && queue && e.key === 'Enter')
-                          nextMatch(filter, chosen[0] ?? -1)
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) return
+                        if (fav.on && e.key === 'Escape' && !menu && !chosen.length && (fav.term || fav.mode !== 'normal')) {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          fav.search('')
+                          return
+                        }
                       }}
                     />
                     <Reveal mode="inline">
@@ -977,7 +1157,8 @@ export function Library({
                         <Btn
                           title={cn('清除输入', 'Clear input')}
                           click={() => {
-                            find('')
+                            if(fav.on)fav.search('')
+                            else find('')
                             choose([])
                             input.current?.focus()
                           }}
@@ -990,31 +1171,14 @@ export function Library({
                 )}
               </div>
             )}
-            {page === 'liked' && (
-              <nav className="browse-nav favorite-tabs" aria-label={cn('收藏分类', 'Favorite categories')}>
-                {favoriteTabs.map(([key, zh, english]) => {
-                  const Glyph = favoriteIcons[key]
-                  return (
-                    <button
-                      key={key}
-                      aria-current={favoriteTab === key ? 'page' : undefined}
-                      aria-label={cn(zh, english)}
-                      onClick={() => {
-                        if (favoriteTab === key) return
-                        choose([])
-                        context(null)
-                        find('')
-                        setFavoriteTab(key)
-                      }}
-                    >
-                      <span><Glyph size={15} aria-hidden="true" />{cn(zh, english)}</span>
-                      <small>{favoriteCounts.get(key) || 0}</small>
-                    </button>
-                  )
-                })}
-              </nav>
-            )}
-            {saved ? (
+            {fav.on&&<>
+              <FavoriteTabs view={fav} en={en}/>
+              <FavoriteTools {...favProps} selected={ids} choose={choose} locate={locate}/>
+            </>}
+            {fav.on&&!fav.rows.length&&!saved?<FavoriteEmpty {...favProps} visit={visitFavorite}/>:fav.on&&fav.mixed?
+              (fav.rows.length?<FavoriteResults {...favProps} playingPage={playingPage}
+                detail={(kind,term,source,name)=>showCredit({kind,term,source,name,id:++creditSequence.current})}/>:<FavoriteEmpty {...favProps} visit={visitFavorite}/>)
+            :saved && favoriteTab!=='song' ? (
               <Discover
                 open={open}
                 key={favoriteTab}
@@ -1022,29 +1186,32 @@ export function Library({
                 send={send}
                 en={en}
                 playingPage={playingPage}
-                saved={{ kind: favoriteTab, filter, find }}
-                back={() => setFavoriteTab('song')}
+                saved={{ kind: favoriteTab, rows:fav.visible, more:fav.visible.length<fav.rows.length?fav.more:undefined,empty:<FavoriteEmpty {...favProps} visit={visitFavorite}/> }}
+                back={() => fav.select('song')}
               />
             ) : download ? (
               <DownloadList s={s} en={en} send={send} />
             ) : (
               <>
+                {local&&<><MusicPanels {...musicProps}/><SmartPanel {...musicProps} rows={tracks}/><MusicCarePanel {...musicProps} ids={ids} edit={edit}/>{!!music.source.rows.length&&<MusicNavigation {...musicProps}/>}<MusicChips {...musicProps}/></>}
                 <Reveal mode="block" className="track-toolbar">
-                  {!!(tracks.length || filter || queue) && (!online || !!ids.length) && (
+                  {!fav.on && !music.browsing && !!(tracks.length || scoped) && (!online || !!ids.length) && (
                     <ActionSwitch selected={!!ids.length} className="row toolbar">
                       {ids.length ? (
                         <>
                           <button
                             className="pill primary"
-                            disabled={!ids.some((id) => canPlay(s.tracks[id]))}
+                            disabled={!ids.some((id) => available(s.tracks[id]))}
                             onClick={() =>
                               send({
                                 type: 'play',
-                                ids: ids.filter((id) => canPlay(s.tracks[id]))
+                                ids: ids.filter((id) => available(s.tracks[id])),
+                                list: local ? 'local' : undefined,
+                                origin: local ? (music.rule?.name || music.current?.name || title)?.slice(0,180) : undefined
                               })
                             }
                           >
-                            <Icon name="play" />
+                            <Icon name="playSelection" />
                             {cn('播放所选', 'Play')} · {ids.length}
                           </button>
                           <Btn
@@ -1053,13 +1220,14 @@ export function Library({
                           >
                             <Icon name={s.prefs.queuePlacement === 'insert' ? 'playNext' : 'append'} />
                           </Btn>
+                          {local&&<Btn title={cn('音乐资料与维护','Details and library care')} click={()=>music.show('details')}><Info aria-hidden="true"/></Btn>}
                           <Btn title={allLiked ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')} click={() => action('like')}>
                             <Icon name={allLiked ? 'favorited' : 'favorite'} />
                           </Btn>
                           {!online && (
                             <Btn
                               title={cn('移除', 'Remove')}
-                              click={() => action(queue ? 'unqueue' : 'remove')}
+                              click={() => action('remove')}
                             >
                               <Icon name="listRemove" />
                             </Btn>
@@ -1077,14 +1245,18 @@ export function Library({
                         </>
                       ) : (
                         <>
-                          <button className="pill primary" disabled={!tracks.length} onClick={() => play(0)}>
+                          <button
+                            className="pill primary"
+                            disabled={local ? !tracks.some(({t}) => available(t)) : !tracks.length}
+                            onClick={() => play(local ? tracks.findIndex(({t}) => available(t)) : 0)}
+                          >
                             <Icon name="playList" />
-                            {filter
+                            {scoped
                               ? cn('播放筛选结果', 'Play results') + ' · ' + tracks.length
                               : cn('播放全部', 'Play all')}
                           </button>
-                          {songList && add}
-                          {songList && (
+                          {local?<><MusicActions {...musicProps} playable={()=>tracks.filter(({t})=>!t.missing&&canPlay(t)).map(({t})=>t.id)}/><MusicAdd {...musicProps}/></>:songList && add}
+                          {songList && !local && (
                             <Btn
                               title={cn('检查本地文件', 'Check local files')}
                               click={() => send({ type: 'checkFiles', list: page })}
@@ -1097,49 +1269,15 @@ export function Library({
                               title={cn('定位当前曲目', 'Locate current track')}
                               click={() =>
                                 locate(
-                                  tracks.findIndex(({ t, i }) =>
-                                    queue ? s.queue[i]?.key === s.current : t.id === current.id
-                                  )
+                                  tracks.findIndex(({t})=>t.id===current.id)
                                 )
                               }
                             >
                               <Icon name="locatePlaying" />
                             </Btn>
                           )}
-                          {queue && (
-                            <>
-                              <button
-                                className="pill"
-                                disabled={!!filter}
-                                onClick={() => send({ type: 'dedupe' })}
-                              >
-                                <Icon name="deduplicate" />
-                                {cn('去重', 'Deduplicate')}
-                              </button>
-                              <button
-                                className="pill"
-                                disabled={!!filter}
-                                onClick={() => send({ type: 'reverse' })}
-                              >
-                                <Icon name="reverse" />
-                                {cn('倒序', 'Reverse')}
-                              </button>
-                              <Btn title={cn('撤销队列修改', 'Undo queue change')} disabled={!s.canUndo} click={() => send({ type: 'undo' })}>
-                                <Icon name="undoOrder" />
-                              </Btn>
-                            </>
-                          )}
                           <div className="grow" />
-                          {(queue || page === 'history') && (
-                            <Btn
-                              title={cn('清空', 'Clear')}
-                              disabled={!!filter}
-                              click={() => send({ type: queue ? 'clear' : 'clearHistory' })}
-                            >
-                              <Icon name="clear" />
-                            </Btn>
-                          )}
-                          {list && (
+                          {list && (!local||(!music.rule&&music.view==='songs')) && (
                             <>
                               <select
                                 aria-label={cn('歌曲排序', 'Sort tracks')}
@@ -1167,47 +1305,48 @@ export function Library({
                               >
                                 <Icon name={p.desc ? 'sortAscending' : 'sort'} />
                               </Btn>
-                              <select
-                                value=""
-                                aria-label={cn('歌单操作', 'Playlist actions')}
-                                {...helpTip('playlistActions', en)}
-                                onChange={(e) => {
-                                  const action = e.target.value
-                                  if (action === 'missing')
-                                    choose(tracks.flatMap(({ t }, i) => (t.missing ? [i] : [])))
-                                  else if (action === 'refresh')
-                                    send({ type: 'refreshTracks', items: tracks.map(({ t }) => t.id) })
-                                  else if (
-                                    action === 'reverse' ||
-                                    action === 'dedupe' ||
-                                    action === 'clear' ||
-                                    action === 'sort'
-                                  )
-                                    editList(action)
-                                }}
+                              <MenuButton
+                                title={cn('歌单操作', 'Playlist actions')}
+                                hint={settingHelp('playlistActions', en)}
+                                cls="list-more"
+                                align="end"
+                                menuClass="library-actions"
+                                content={
+                                  <>
+                                    <Choice icon="saveOrder" disabled={scoped || !p.sort} click={() => editList('sort')}>
+                                      {cn('保存当前排序', 'Save current order')}
+                                    </Choice>
+                                    <Choice icon="reverse" disabled={scoped} click={() => editList('reverse')}>
+                                      {cn('倒序', 'Reverse')}
+                                    </Choice>
+                                    <hr />
+                                    <Choice icon="deduplicate" disabled={scoped} click={() => editList('dedupe')}>
+                                      {cn('移除重复项', 'Remove duplicates')}
+                                    </Choice>
+                                    <Choice
+                                      icon="reloadTags"
+                                      disabled={!tracks.some(({ t }) => !t.source)}
+                                      click={() => send({ type: 'refreshTracks', items: tracks.map(({ t }) => t.id) })}
+                                    >
+                                      {cn('重新读取标签', 'Reload tags')}
+                                    </Choice>
+                                    <Choice
+                                      icon="missingFile"
+                                      disabled={!tracks.some(({ t }) => t.missing)}
+                                      click={() => choose(tracks.flatMap(({ t }, i) => (t.missing ? [i] : [])))}
+                                    >
+                                      {cn('选中失效文件', 'Select missing files')}
+                                    </Choice>
+                                    <hr />
+                                    <Choice icon="clear" danger disabled={scoped} click={() => editList('clear')}>
+                                      {cn('清空歌单', 'Clear playlist')}
+                                    </Choice>
+                                  </>
+                                }
                               >
-                                <option value="" disabled>
-                                  {cn('更多', 'More')}
-                                </option>
-                                <option value="sort" disabled={!!filter || !p.sort}>
-                                  {cn('保存当前排序', 'Save current order')}
-                                </option>
-                                <option value="reverse" disabled={!!filter}>
-                                  {cn('倒序', 'Reverse')}
-                                </option>
-                                <option value="dedupe" disabled={!!filter}>
-                                  {cn('移除重复项', 'Remove duplicates')}
-                                </option>
-                                <option value="refresh" disabled={!tracks.some(({ t }) => !t.source)}>
-                                  {cn('重新读取标签', 'Reload tags')}
-                                </option>
-                                <option value="missing" disabled={!tracks.some(({ t }) => t.missing)}>
-                                  {cn('选中失效文件', 'Select missing files')}
-                                </option>
-                                <option value="clear" disabled={!!filter}>
-                                  {cn('清空歌单', 'Clear playlist')}
-                                </option>
-                              </select>
+                                <Icon name="more" size={17} />
+                                <span>{cn('更多', 'More')}</span>
+                              </MenuButton>
                             </>
                           )}
                         </>
@@ -1260,8 +1399,11 @@ export function Library({
                   locked={online && !!report && Object.values(report.issues).includes('restricted')}
                   replaceQueue={queueWarning} searching={retrying}
                 />}
-                {!tracks.length ? (
-                  online ? null : invite ? (
+                {music.browsing&&music.groups.length?<MusicGrid {...musicProps}/>:!tracks.length ? (
+                  online ? null : local && scoped ? (
+                    <div className="empty"><Search aria-hidden="true"/><h2>{music.searching?cn('正在匹配拼音和简繁体…','Checking spelling and transliterations…'):cn('没有匹配的音乐','No matching tracks')}</h2>
+                    <button className="pill" onClick={()=>{music.activate(undefined);music.setConditions({});music.pick(undefined);music.switchView('songs');find('');musicProps.reset()}}>{cn('清除筛选','Clear filters')}</button></div>
+                  ) : invite ? (
                     <div className="empty qs-empty">
                       <StartCard s={s} en={en} guide={guide} open={() => open('guide')} />
                     </div>
@@ -1306,24 +1448,25 @@ export function Library({
                   )
                 ) : (
                   <>
-                    <TrackHeading en={en} showPlays={showPlays} extra={online} />
+                    <TrackHeading en={en} showPlays={showPlays} extra={online||local||fav.on} columns={local?{first:labelOf(a,en),second:labelOf(b,en)}:undefined}/>
                     <div className="scroll" ref={scroll}>
                       <div style={{ height: v.getTotalSize(), position: 'relative' }}>
                         {v.getVirtualItems().map((item) => {
                           const i = item.index,
-                            { t, i: at } = tracks[i]
-                          const on = queue ? s.queue[at]?.key === s.current : t.id === current?.id
+                            { t } = tracks[i]
+                          const on = t.id === current?.id
                           return (
                             <div
                               key={item.key}
                               className={
                                 'track item track-line ' +
                                 (on ? 'current ' : '') +
-                                (chosen.includes(i) ? 'selected' : '')
+                                (picked.has(i) ? 'selected' : '')
                               }
-                              data-extra={online || undefined}
+                              data-extra={online || local || fav.on || undefined}
                               data-plays={showPlays || undefined}
                               data-track={t.title}
+                              data-favorite-key={fav.on?trackKey(t.id):undefined}
                               data-row={i}
                               data-guide-track={i === highlighted || undefined}
                               ref={i === highlighted ? setGuideRow : undefined}
@@ -1334,14 +1477,14 @@ export function Library({
                               aria-current={on ? 'true' : undefined}
                               style={{ transform: 'translateY(' + item.start + 'px)', height: item.size }}
                               tabIndex={0}
-                              draggable={(queue || (!!list && !p.sort)) && !filter}
+                              draggable={(!!list && manual) && !scoped}
                               onMouseDown={(e) => {
                                 if (e.shiftKey && e.button === 0) e.preventDefault()
                               }}
                               onPointerDown={(e) => {
                                 // Let Chromium start a text selection instead of reordering the row.
                                 e.currentTarget.draggable =
-                                  (queue || (!!list && !p.sort)) && !filter &&
+                                  (!!list && !p.sort) && !scoped &&
                                   !(e.target as Element).closest('.trackTitle strong, .bound-mv, .credit, span[data-tip]')
                               }}
                               onDragStart={(e) =>
@@ -1349,26 +1492,17 @@ export function Library({
                               }
                               onDragOver={(e) => e.preventDefault()}
                               onDrop={(e) => {
-                                if (filter || (!queue && (!list || p.sort))) return
+                                if (scoped || !list || !manual) return
                                 const from = e.dataTransfer.getData('application/x-lightmusic-row')
                                 if (!/^\d+$/.test(from) || +from >= tracks.length) return
                                 e.stopPropagation()
                                 e.preventDefault()
                                 const positions = selected.includes(+from) ? selected : [+from]
-                                if (list) return editList('move', positions, i)
-                                const keys = s.queue.map((x) => x.key)
-                                send({
-                                  type: 'reorder',
-                                  ids: moveRows(
-                                    keys,
-                                    positions.map((j) => keys[j]),
-                                    keys[i]
-                                  )
-                                })
-                                choose([])
+                                editList('move', positions, i)
                               }}
                               onKeyDown={(e) => {
-                                if (e.target !== e.currentTarget) return
+                                if (e.target !== e.currentTarget || e.nativeEvent.isComposing || e.keyCode === 229) return
+                                if (e.ctrlKey || e.metaKey || e.altKey) return
                                 if (e.key === 'Enter') play(i)
                                 if (
                                   e.key === 'ArrowDown' ||
@@ -1443,17 +1577,19 @@ export function Library({
                               }}
                             >
                               <TrackCells
+                                columns={local?{first:cell(t,a,en),second:cell(t,b,en)}:undefined}
                                 s={s} send={send} en={en} track={t} index={i}
-                                current={on} selected={chosen.includes(i)} liked={liked.has(t.id)}
+                                current={on} selected={picked.has(i)} liked={liked.has(t.id)}
+                                savedRow={fav.on?fav.rows[i]:undefined}
                                 guided={i === highlighted}
-                                play={() => play(i)} external={online && !canPlay(t)}
+                                play={() => play(i)} external={(online||fav.on) && !available(t)&&!t.missing}
                                 navigate={online ? (target) => {
                                   rememberRow(i)
                                   setCatalogue({ ...target, id: ++creditSequence.current })
                                   setRetrying(false)
                                   context(null)
                                 } : undefined}
-                                more={online ? (x, y) => {
+                                more={online || local || fav.on ? (x, y) => {
                                   if (!chosen.includes(i)) choose([i])
                                   context({ x, y, i })
                                 } : undefined}
@@ -1479,7 +1615,7 @@ export function Library({
             )}
           </>
         )}
-      </section>
+      </section>}
       <Layer portal>
         {comments && (
           <Comments
@@ -1505,14 +1641,24 @@ export function Library({
           cls="track-menu"
         >
           <button role="menuitem" onClick={() => play(menu.i)}>
-            <Icon name="play" />
-            {cn('播放', 'Play')}
+            {fav.on && !available(tracks[menu.i].t) ? (
+              tracks[menu.i].t.missing ? (
+                <><Icon name="checkFiles" />{cn('检查本地文件', 'Check local files')}</>
+              ) : (
+                <><Icon name="external" />{cn('在来源网站打开', 'Open source page')}</>
+              )
+            ) : (
+              <><Icon name="play" />{cn('播放', 'Play')}</>
+            )}
           </button>
-          <button role="menuitem" onClick={() => action('insert')}>
+          <button role="menuitem" disabled={fav.on&&!ids.some(id=>available(s.tracks[id]))} onClick={() => action('insert')}>
             <Icon name="playNext" />
             {cn('下一首播放', 'Play next')}
           </button>
-          <button role="menuitem" onClick={() => action('append')}>
+          <button role="menuitem" disabled={fav.on&&!ids.some(id=>available(s.tracks[id]))} onClick={()=>{send({type:'queueEdit',action:'addLast',keys:fav.on?ids.filter(id=>available(s.tracks[id])):ids});context(null);clearSelection()}}>
+            <Icon name="append"/>{cn('加到点播末尾','End of requests')}
+          </button>
+          <button role="menuitem" disabled={fav.on&&!ids.some(id=>available(s.tracks[id]))} onClick={() => action('append')}>
             <Icon name="append" />
             {cn('追加到队尾', 'Append')}
           </button>
@@ -1524,12 +1670,21 @@ export function Library({
             <Icon name="selectAll" />
             {cn('全选当前列表', 'Select all visible tracks')}
           </button>
+          {local&&<button role="menuitem" onClick={()=>music.show('details')}><Info aria-hidden="true" size={17}/>{cn('音乐资料与维护','Details and library care')}</button>}
+          {fav.on&&<button role="menuitem" onClick={()=>send({type:'favoritePin',key:fav.rows[menu.i].key,value:!fav.rows[menu.i].pinned})}>
+            <Icon name={fav.rows[menu.i].pinned ? 'unpin' : 'pin'} />
+            {fav.rows[menu.i].pinned ? cn('取消置顶','Unpin') : cn('置顶','Pin')}
+          </button>}
+          {fav.on&&<button role="menuitem" onClick={()=>visitFavorite('search','music',tracks[menu.i].t.title+' '+tracks[menu.i].t.artist)}>
+            <Icon name="findTrack" />
+            {cn('查找其他版本','Find other versions')}
+          </button>}
           <ResourceMenu item={tracks[menu.i].t} en={en}/>
           {s.lists.length > 2 && (
             <Submenu icon="addToPlaylist" label={cn('添加到歌单', 'Add to playlist')}>
               {s.lists.slice(2).map((l) => (
                 <button role="menuitem" key={l.id} title={l.title} onClick={() => action('addTo', l.id)}>
-                  <Icon name="playlistFolder" />
+                  <Icon name="playlistAdd" />
                   <span>{l.title}</span>
                 </button>
               ))}
@@ -1625,9 +1780,7 @@ export function Library({
                 <button
                   role="menuitem"
                   onClick={() =>
-                    ids
-                      .filter((id) => canRequestDownload(s.tracks[id]))
-                      .forEach((id) => send({ type: 'download', id }))
+                    send({type:'queueDownloads',ids:ids.filter(id=>canRequestDownload(s.tracks[id])),name:title?.slice(0,160)})
                   }
                 >
                   <Icon name={tracks[menu.i].t.video ? 'downloadVideo' : 'download'} />
@@ -1640,11 +1793,7 @@ export function Library({
                 <button
                   role="menuitem"
                   onClick={() =>
-                    ids
-                      .filter(
-                        (id) => !s.tracks[id]?.video && lyricSources.includes(s.tracks[id]?.source || '')
-                      )
-                      .forEach((id) => send({ type: 'downloadLyric', id }))
+                    send({type:'queueDownloads',ids:ids.filter(id=>!s.tracks[id]?.video&&lyricSources.includes(s.tracks[id]?.source||'')),lyrics:true,name:title?.slice(0,160)})
                   }
                 >
                   <Icon name="lyricDownload" />
@@ -1658,8 +1807,8 @@ export function Library({
               {cn('打开所在位置', 'Show in folder')}
             </button>
           )}
-          {!online && (
-            <button role="menuitem" onClick={() => action(queue ? 'unqueue' : 'remove')}>
+          {!online && !fav.on && (
+            <button role="menuitem" onClick={() => action('remove')}>
               <Icon name="listRemove" />
               {cn('从列表移除', 'Remove')}
             </button>

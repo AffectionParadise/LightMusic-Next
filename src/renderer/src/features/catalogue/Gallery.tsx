@@ -1,3 +1,4 @@
+import { largeCover, tileCover } from '../../../../shared/picture'
 import { ResourceButton } from '../../ui/ResourceTools'
 import { Layer, useDialogFocus } from '../../ui/Popups'
 import { useEffect, useState } from 'react'
@@ -26,7 +27,7 @@ export function Gallery({
       <div className="photo-grid">
         {visible.map((item, i) => (
           <button type="button" key={item.src} title={item.title || name} onClick={() => select(i)}>
-            <img src={item.src} loading="lazy" alt={item.title || name + ' ' + (i + 1)} />
+            <img src={tileCover(item.src)} loading="lazy" alt={item.title || name + ' ' + (i + 1)} />
           </button>
         ))}
       </div>
@@ -95,13 +96,14 @@ function PhotoViewer({
   const [size, measure] = useState<{ w: number; h: number }>()
   const photo = photos[index]
   const src = photo?.src
-  const large = src?.startsWith('light://art/') && !src.includes('?') ? src + '?large' : src
+  const large = largeCover(src)
   function open(at: number) {
     if (!photos[at] || at === index) return
     select(at)
     rotate(0)
     magnify(100)
     fail(false)
+    fallback(false)
     measure(undefined)
   }
   const adjust = (step: number) => magnify((v) => Math.min(300, Math.max(50, v + step)))
@@ -109,10 +111,10 @@ function PhotoViewer({
   const turned = rotation % 180 !== 0
   const w = size && (turned ? size.h : size.w)
   const h = size && (turned ? size.w : size.h)
-  // Fit both orientations inside the stage. A small portrait opens at its
+  // Fit both orientations inside the stage. A small image opens at its
   // actual resolution. Only explicit zoom may enlarge it beyond that.
   const width =
-    w && h ? `min(${zoom}cqw, ${(zoom * w) / h}cqh${avatar ? ', ' + (w * zoom) / 100 + 'px' : ''})` : '100%'
+    w && h ? `min(${zoom}cqw, ${(zoom * w) / h}cqh, ${(w * zoom) / 100}px)` : '100%'
   return (
     <div
       className="backdrop photo-backdrop"

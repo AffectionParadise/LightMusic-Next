@@ -329,6 +329,7 @@ export function decode(file: Buffer, packed: boolean) {
     bounds,
     searches,
     favorites,
+    favoriteMeta: raw.lightMusicFavoriteMeta,
     lists,
     queue,
     current,
@@ -344,9 +345,11 @@ export function backup(
   tracks: Record<string, Local>,
   extra: RecordData = {},
   favorites?: Entity[],
-  prefs?: Prefs
+  prefs?: Prefs,
+  favoriteMeta?: import('./favorites').FavoriteMeta
 ) {
   const out: RecordData = { ...extra }
+  if (favoriteMeta && Object.keys(favoriteMeta).length) out.lightMusicFavoriteMeta = favoriteMeta
   if (prefs) {
     out.audioPlayQuality = audioLevels.indexOf(prefs.playQuality)
     out.audioDownQuality = audioLevels.indexOf(prefs.downloadQuality)

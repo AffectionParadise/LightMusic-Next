@@ -416,7 +416,7 @@ export function drawPoster(
   const h = highlights(report, en)
   text('L I G H T M U S I C', 74, 87, 29)
   c.textAlign = 'right'
-  text(en ? 'LISTENING REPORT' : '听 歌 报 告', 1126, 87, 27)
+  text(report.scoped ? (en ? 'SELECTED PLAYS' : '所 选 播 放') : en ? 'LISTENING REPORT' : '听 歌 报 告', 1126, 87, 27)
   c.textAlign = 'left'
   rule(119)
   const stamp = recordStamp(report)

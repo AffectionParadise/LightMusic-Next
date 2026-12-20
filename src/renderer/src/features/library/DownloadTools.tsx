@@ -1,0 +1,364 @@
+import { useEffect, useState } from 'react'
+import {
+  ArrowUpToLine,
+  ListChecks,
+  ArrowUp,
+  ArrowDown,
+  CalendarClock,
+  CalendarOff,
+  CircleArrowUp,
+  FileDown,
+  FileUp,
+  FileWarning,
+  CopyCheck,
+  ListMusic,
+  FolderOpen,
+  Image,
+  Captions,
+  Rows2,
+  Rows3,
+  HardDrive,
+  Gauge,
+  Check
+} from 'lucide-react'
+import { canManage, jobProgress, type CenterOp } from '../../../../shared/downloadCenter'
+import { describeBytes } from '../../../../shared/download'
+import type { Job } from '../../../../shared/model'
+import { qualityName, type AudioLevel } from '../../../../shared/quality'
+import { Btn, type Shared } from '../../App'
+import { Icon } from '../../ui/Controls'
+import { MenuButton, Submenu } from '../../ui/Popups'
+
+type Props = Pick<Shared, 'en' | 'send' | 's'>
+const when = (ms?: number) => (ms ? new Date(ms).toLocaleString() : undefined)
+const time = (sec: number) => Math.floor(sec / 60) + ':' + String(Math.round(sec) % 60).padStart(2, '0')
+
+export function DownloadStatus({ jobs, en, small }: { jobs: Job[]; en: boolean; small: boolean }) {
+  const p = jobProgress(jobs)
+  const count = p.active + p.waiting + p.paused
+  if (!count) return null
+  return (
+    <small
+      aria-hidden="true"
+      className={'dl-side' + (small ? ' dl-side-dot' : '')}
+      title={count + (en ? ' in queue' : ' 项排队')}
+    >
+      {small ? '' : p.percent != null ? p.percent + '%' : count}
+    </small>
+  )
+}
+
+export function DownloadFileActions({ en, send, s }: Props) {
+  const tr = (zh: string, eng: string) => (en ? eng : zh)
+  const op = (key: CenterOp, text: string, icon: React.ReactNode) => (
+    <button
+      disabled={key !== 'import' && !s.jobs.some((j) => canManage(j, key))}
+      onClick={() => send({ type: 'downloadCenter', operation: key })}
+    >
+      {icon}
+      {text}
+    </button>
+  )
+  return (
+    <>
+      {op('verify', tr('校验下载文件', 'Verify downloads'), <Icon name="downloadAudit" />)}
+      {op('duplicates', tr('检查重复下载', 'Find duplicates'), <CopyCheck />)}
+      <hr />
+      {op('import', tr('导入下载记录…', 'Import records…'), <FileUp />)}
+      {op('export', tr('导出下载记录…', 'Export records…'), <FileDown />)}
+      {op('report', tr('导出诊断报告…', 'Export diagnostics…'), <FileWarning />)}
+      <hr />
+    </>
+  )
+}
+
+export function DownloadSummary({
+  s,
+  send,
+  en,
+  multi,
+  toggle
+}: Props & { multi: boolean; toggle: () => void }) {
+  const tr = (zh: string, eng: string) => (en ? eng : zh)
+  const { active, paused, waiting, speed, percent } = jobProgress(s.jobs)
+  const compact = s.prefs.downloadCompact
+  const space = s.downloadFree
+  useEffect(() => {
+    send({ type: 'downloadCenter', operation: 'storage' })
+  }, [s.downloadDestination])
+  const action = (operation: CenterOp, title: string, icon: React.ReactNode) =>
+    s.jobs.some((j) => canManage(j, operation)) && (
+      <Btn title={title} click={() => send({ type: 'downloadCenter', operation })}>
+        {icon}
+      </Btn>
+    )
+  return (
+    <div className="dl-summary">
+      <div className="dl-meter" style={{ '--portion': (percent || 0) + '%' } as React.CSSProperties}>
+        <Gauge size={17} />
+      </div>
+      <div className="dl-summary-stat">
+        <b>
+          {active
+            ? describeBytes(speed) + '/s'
+            : paused
+              ? tr('已暂停', 'Paused')
+              : waiting
+                ? tr('等待中', 'Waiting')
+                : tr('队列空闲', 'Idle')}
+        </b>
+        <span>
+          {active} {tr('下载中', 'active')} · {waiting} {tr('等待', 'waiting')} · {paused}{' '}
+          {tr('暂停', 'paused')}
+        </span>
+      </div>
+      {space != null && (
+        <span className="dl-space" data-low={space < s.prefs.downloadReserve * 1048576}>
+          <HardDrive size={15} />
+          {tr('可用 ', 'Free ') + describeBytes(space)}
+        </span>
+      )}
+      <div className="dl-quick">
+        <Btn
+          title={multi ? tr('完成选择', 'Finish selection') : tr('批量选择', 'Select multiple')}
+          pressed={multi}
+          cls={multi ? 'on' : ''}
+          click={toggle}
+        >
+          <ListChecks />
+        </Btn>
+        {action('pause', tr('全部暂停', 'Pause all'), <Icon name="pauseDownloads" />)}
+        {action('resume', tr('全部继续', 'Resume all'), <Icon name="resumeDownloads" />)}
+        {action('offline', tr('播放已下载', 'Play downloads'), <Icon name="playDownloads" />)}
+        <Btn
+          title={compact ? tr('舒适列表', 'Comfortable rows') : tr('紧凑列表', 'Compact rows')}
+          pressed={compact}
+          cls={compact ? 'on' : ''}
+          click={() => send({ type: 'settings', patch: { downloadCompact: !compact } })}
+        >
+          {compact ? <Rows2 /> : <Rows3 />}
+        </Btn>
+      </div>
+    </div>
+  )
+}
+
+type ToolsProps = Props & { jobs: Job[]; schedule: (ids: string[]) => void }
+export function JobTools({ jobs, s, send, en, schedule }: ToolsProps) {
+  const tr = (zh: string, eng: string) => (en ? eng : zh)
+  const many = jobs.length > 1
+  const op = (k: CenterOp, title: string, icon: React.ReactNode) => {
+    const jobIds = jobs.filter((j) => canManage(j, k)).map((j) => j.id)
+    return jobIds.length ? (
+      <button
+        role="menuitem"
+        onClick={() =>
+          k === 'schedule' ? schedule(jobIds) : send({ type: 'downloadCenter', operation: k, jobIds })
+        }
+      >
+        {icon}
+        <span>{title}</span>
+        {many && <small>{jobIds.length}</small>}
+      </button>
+    ) : null
+  }
+  const media = jobs.filter((j) => canManage(j, 'addTo')).map((j) => j.id)
+  const lists = s.lists.filter((l) => l.id !== 'local')
+  return (
+    <>
+      {op('pause', tr('暂停下载', 'Pause download'), <Icon name="pauseDownloads" />)}
+      {op('resume', tr('继续下载', 'Resume download'), <Icon name="resumeDownloads" />)}
+      {op('first', tr('移到队首', 'Move to front'), <ArrowUpToLine />)}
+      {!many && op('up', tr('上移', 'Move up'), <ArrowUp />)}
+      {!many && op('down', tr('下移', 'Move down'), <ArrowDown />)}
+      {op('schedule', tr('定时开始…', 'Schedule…'), <CalendarClock />)}
+      {op('unschedule', tr('立即排队', 'Queue now'), <CalendarOff />)}
+      {many && op('offline', tr('播放所选', 'Play selected'), <Icon name="playSelection" />)}
+      {op('append', tr('加入播放队列', 'Add to queue'), <Icon name="append" />)}
+      {!!media.length && !!lists.length && (
+        <Submenu icon="addToPlaylist" label={tr('添加到歌单', 'Add to playlist')}>
+          {lists.map((l) => (
+            <button
+              key={l.id}
+              role="menuitem"
+              onClick={() =>
+                send({ type: 'downloadCenter', operation: 'addTo', target: l.id, jobIds: media })
+              }
+            >
+              <Icon name="playlistAdd" />
+              {l.title}
+            </button>
+          ))}
+        </Submenu>
+      )}
+      {op('upgrade', tr('升级音质并保留原件', 'Upgrade and keep original'), <CircleArrowUp />)}
+      {op('redownload', tr('重新下载副本', 'Download a copy'), <Icon name="downloadCopy" />)}
+      {jobs.some((j) => canManage(j, 'repairTags')) && (
+        <Submenu label={tr('修复与补全', 'Repair files')} icon="repairFile">
+          {op('repairTags', tr('重写音频标签…', 'Rewrite tags…'), <Icon name="repairTags" />)}
+          {op('repairCover', tr('更新内嵌封面…', 'Update embedded cover…'), <Image />)}
+          {op('saveCover', tr('另存独立封面', 'Save cover file'), <Icon name="saveArt" />)}
+          {op('repairLyrics', tr('补全缺失歌词', 'Fetch missing lyrics'), <Captions />)}
+        </Submenu>
+      )}
+      {op('verify', tr('校验文件', 'Verify file'), <Icon name="downloadAudit" />)}
+      {!many && op('details', tr('查看文件路径', 'View file paths'), <FolderOpen />)}
+    </>
+  )
+}
+
+export function ScheduleBar({
+  ids,
+  en,
+  send,
+  close
+}: Pick<Props, 'en' | 'send'> & { ids: string[]; close: (applied?: boolean) => void }) {
+  const [value, setValue] = useState('')
+  const valid = Date.parse(value) > Date.now()
+  return (
+    <form
+      className="dl-schedule"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (valid) {
+          send({ type: 'downloadCenter', operation: 'schedule', jobIds: ids, at: Date.parse(value) })
+          close(true)
+        }
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          close()
+        }
+      }}
+    >
+      <label>
+        {en ? 'Start at' : '定时开始'} · {ids.length}
+        <input
+          autoFocus
+          aria-label={en ? 'Start time' : '开始时间'}
+          type="datetime-local"
+          required
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      <button type="submit" disabled={!valid}>
+        <Check size={15} />
+        {en ? 'Apply' : '确定'}
+      </button>
+      <button type="button" onClick={() => close()}>
+        {en ? 'Cancel' : '取消'}
+      </button>
+    </form>
+  )
+}
+
+export function DownloadDetails(props: ToolsProps) {
+  const { jobs, en, s } = props,
+    j = jobs[0]
+  const tr = (zh: string, eng: string) => (en ? eng : zh)
+  const t = s.tracks[j.trackId || j.id]
+  const fields = [
+    [tr('文件名称', 'File name'), j.fileName || j.previousName],
+    [
+      tr('歌手 / 专辑', 'Artist / album'),
+      [j.artist || t?.artist, j.album || t?.album].filter(Boolean).join(' · ')
+    ],
+    [
+      tr('下载来源', 'Source'),
+      [
+        ...new Set([j.originalSource || t?.source, ...(j.switched || []), j.actualSource].filter(Boolean))
+      ].join(' → ')
+    ],
+    [
+      tr('请求 / 实际音质', 'Requested / saved'),
+      [
+        j.previousQuality,
+        j.requested &&
+          (j.kind === 'video' ? j.requested + 'p' : qualityName(j.requested as AudioLevel, en)),
+        j.actualQuality
+      ]
+        .filter(Boolean)
+        .join(' → ')
+    ],
+    [
+      tr('媒体信息', 'Media'),
+      [
+        j.format?.toUpperCase(),
+        j.codec,
+        j.sampleRate && j.sampleRate / 1000 + ' kHz',
+        j.bitDepth && j.bitDepth + ' bit',
+        j.channels && j.channels + ' ch',
+        j.bitrate && Math.round(j.bitrate / 1000) + ' kbps',
+        j.duration && time(Math.round(j.duration))
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    ],
+    [
+      tr('附属文件', 'Companions'),
+      [...(j.lyricFiles || []), ...(j.coverFile ? [j.coverFile] : [])]
+        .map((f) => f.suffix + ' (' + describeBytes(f.bytes) + ')')
+        .join(' · ') || j.lyricFormat
+    ],
+    [tr('已验证续传', 'Restored data'), j.resumedBytes ? describeBytes(j.resumedBytes) : undefined],
+    [tr('断点', 'Checkpoint'), j.checkpointBytes ? describeBytes(j.checkpointBytes) :
+      j.state==='已暂停'&&j.bytes?tr('没有可用断点，继续时从头下载','No checkpoint. Resume restarts the file.'):undefined],
+    [tr('加入时间', 'Added'), when(j.addedAt)],
+    [tr('计划开始', 'Scheduled'), when(j.startAt)],
+    [tr('完成时间', 'Finished'), when(j.finishedAt)],
+    [
+      tr('耗时 / 尝试次数', 'Elapsed / attempts'),
+      [j.elapsed && time(Math.round(j.elapsed / 1000)), j.attempts && j.attempts + tr(' 次', ' tries')]
+        .filter(Boolean)
+        .join(' · ')
+    ],
+    [
+      tr('文件校验', 'Verification'),
+      [
+        j.integrity &&
+          (en
+            ? j.integrity
+            : { ok: '通过', missing: '文件缺失', changed: '文件已变化', unchecked: '未校验' }[j.integrity]),
+        when(j.verifiedAt)
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    ],
+    ['SHA-256', j.digest],
+    [
+      tr('可能重复', 'Possible duplicate'),
+      j.duplicateOf && s.jobs.find((v) => v.id === j.duplicateOf)?.title
+    ],
+    [
+      tr('提示', 'Notes'),
+      [
+        j.reason,
+        j.tagWarning && tr('标签未写入', 'Tags pending'),
+        j.lyricWarning && tr('歌词待补全', 'Lyrics pending')
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    ]
+  ]
+  return (
+    <div className="dl-detail">
+      <dl>
+        {fields.map(([label, value]) =>
+          value ? (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ) : null
+        )}
+      </dl>
+      <MenuButton title={tr('管理此任务', 'Manage job')} content={<JobTools {...props} />}>
+        {' '}
+        <ListMusic size={16} />
+        {tr('管理此任务', 'Manage job')}
+      </MenuButton>
+    </div>
+  )
+}

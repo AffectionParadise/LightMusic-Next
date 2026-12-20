@@ -110,11 +110,11 @@
 .pref-results svg {
   flex: none;
 }
-.pref-side nav button svg {
+.pref-side nav button :is(svg, .control-icon) {
   opacity: 0.76;
   stroke-width: 1.8;
 }
-.pref-side nav button.chosen svg {
+.pref-side nav button.chosen :is(svg, .control-icon) {
   opacity: 1;
 }
 .pref-content {

@@ -24,8 +24,11 @@ export function moveRows(keys: string[], selection: string[], target: string) {
     to = keys.indexOf(target)
   if (from < 0 || to < 0 || group.has(target)) return keys
   const retained = keys.filter((k) => !group.has(k))
-  retained.splice(retained.indexOf(target) + Number(to > from), 0, ...keys.filter((k) => group.has(k)))
-  return retained
+  const at = retained.indexOf(target) + Number(to > from)
+  return retained.slice(0, at).concat(
+    keys.filter((k) => group.has(k)),
+    retained.slice(at)
+  )
 }
 
 export function matchIndex(matches: number[], current: number, backwards = false) {

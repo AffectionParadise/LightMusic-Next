@@ -485,8 +485,8 @@
   height: 31px;
 }
 .desk-bar .btn.play .control-icon {
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
 }
 .desk-bar .btn:is([aria-pressed='true'], [aria-expanded='true']) {
   background: #c4d5ff17;
@@ -555,10 +555,6 @@
   .desk-bar .btn .control-icon {
     width: 16px;
     height: 16px;
-  }
-  .desk-bar .btn.play .control-icon {
-    width: 22px;
-    height: 22px;
   }
 }
 .desk-lock-hint {

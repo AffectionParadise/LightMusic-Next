@@ -41,13 +41,57 @@ export function parseQueue(text: string) {
   if ((text.match(/(?<!\\)"/g)?.length ?? 0) % 2) invalid = true
   return { action, invalid, ...filters, query: words.join(' ') }
 }
+// Public track objects are replaced on edits. A weak key lets discarded
+// libraries and old track versions release their normalized search fields.
+const searchable = new WeakMap<Track, string>()
+function searchText(track: Track) {
+  let text = searchable.get(track)
+  if (text === undefined) {
+    text = normalize([track.title, track.artist, track.album].join(' '))
+    searchable.set(track, text)
+  }
+  return text
+}
+
+// Materialize the ordered strings only when someone actually searches.
+// Further keystrokes scan contiguous strings without two map lookups per row.
+export function queueTextSearch(byKey: Map<string, { track: Track }>) {
+  const views = new WeakMap<string[], string[]>()
+  return (keys: string[], query: string) => {
+    let fields = views.get(keys)
+    if (!fields) {
+      fields = keys.map((key) => {
+        const track = byKey.get(key)?.track
+        return track ? searchText(track) : ''
+      })
+      views.set(keys, fields)
+    }
+    const words = normalize(query).split(/\s+/)
+    const hits: string[] = []
+    scan: for (let i = 0; i < fields.length; i++) {
+      for (const word of words) if (!fields[i].includes(word)) continue scan
+      hits.push(keys[i])
+    }
+    return hits
+  }
+}
+
+export function queueMatcher(filter: ReturnType<typeof parseQueue>) {
+  const number = /^#\d+$/.test(filter.query) ? Number(filter.query.slice(1)) : undefined
+  const words = normalize(filter.query).split(/\s+/)
+  return (track: Track, index: number) => {
+    if (filter.invalid || (number != null && number !== index + 1)) return false
+    if (filter.artist && !track.artist.toLowerCase().includes(filter.artist)) return false
+    if (filter.album && !track.album?.toLowerCase().includes(filter.album)) return false
+    if (number != null || !filter.query) return true
+    const text = searchText(track)
+    for (const word of words) if (!text.includes(word)) return false
+    return true
+  }
+}
+
 export function matchesQueue(track: Track, index: number, filter: ReturnType<typeof parseQueue>) {
-  return (
-    !filter.invalid &&
-    (!filter.artist || track.artist.toLowerCase().includes(filter.artist)) &&
-    (!filter.album || track.album?.toLowerCase().includes(filter.album)) &&
-    (!filter.query || queueMatches(track.title, track.artist, track.album, index, filter.query))
-  )
+  return queueMatcher(filter)(track, index)
 }
 
 // Reorder occurrences by queue key, not track ID. The current occurrence

@@ -1,0 +1,108 @@
+import { useLayoutEffect, useMemo, useState, type RefObject } from 'react'
+
+// Queue rows have a fixed height and only section starts carry an extra
+// heading. Keep those offsets, never a measurements array for the entire queue.
+export function queueLayout(count: number, height: number, headers: number[], extra: number) {
+  function offset(index: number) {
+    let lo = 0,
+      hi = headers.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (headers[mid] < index) lo = mid + 1
+      else hi = mid
+    }
+    return index * height + lo * extra
+  }
+  function at(y: number) {
+    let lo = 0,
+      hi = count
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (offset(mid + 1) <= y) lo = mid + 1
+      else hi = mid
+    }
+    return lo
+  }
+  function rows(y: number, viewport: number) {
+    const start = Math.max(0, at(y) - 5)
+    const end = Math.min(count, at(y + viewport) + 6)
+    const items = []
+    for (let i = start; i < end; i++) items.push({ index: i, start: offset(i), end: offset(i + 1) })
+    return items
+  }
+  return { offset, rows, total: offset(count) }
+}
+
+export function useQueueWindow(
+  ref: RefObject<HTMLDivElement | null>,
+  count: number,
+  height: number,
+  headings: Map<number, string>,
+  extra: number
+) {
+  const layout = useMemo(
+    () => queueLayout(count, height, Array.from(headings.keys()), extra),
+    [count, height, headings, extra]
+  )
+  const [box, setBox] = useState({ top: 0, height: 0 })
+  const [fast, setFast] = useState(false)
+  function measure() {
+    const el = ref.current
+    if (!el) return
+    const top = el.scrollTop,
+      height = el.clientHeight
+    setBox((before) => (before.top === top && before.height === height ? before : { top, height }))
+  }
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const resize = new ResizeObserver(measure)
+    resize.observe(el)
+    let previous = el.scrollTop
+    let timer = 0
+    function scroll() {
+      const top = el!.scrollTop
+      // A whole viewport per event only exposes these covers for a frame.
+      // Avoid decoding hundreds of throw-away images while dragging the thumb.
+      if (Math.abs(top - previous) >= el!.clientHeight || timer) {
+        setFast(true)
+        clearTimeout(timer)
+        timer = window.setTimeout(() => {
+          timer = 0
+          setFast(false)
+        }, 75)
+      }
+      previous = top
+      measure()
+    }
+    el.addEventListener('scroll', scroll, { passive: true })
+    return () => {
+      resize.disconnect()
+      clearTimeout(timer)
+      el.removeEventListener('scroll', scroll)
+    }
+  }, [ref])
+  useLayoutEffect(measure, [layout.total])
+  function scrollToOffset(y: number) {
+    if (!ref.current) return
+    ref.current.scrollTop = y
+    measure()
+  }
+  function scrollToIndex(i: number, { align }: { align: 'auto' | 'center' }) {
+    const el = ref.current
+    if (!el || i < 0 || i >= count) return
+    const a = layout.offset(i),
+      b = layout.offset(i + 1)
+    if (align === 'center') scrollToOffset((a + b - el.clientHeight) / 2)
+    else if (a < el.scrollTop) scrollToOffset(a)
+    else if (b > el.scrollTop + el.clientHeight) scrollToOffset(b - el.clientHeight)
+  }
+  return {
+    fast,
+    getTotalSize: () => layout.total,
+    getVirtualItems: () =>
+      layout.rows(Math.min(box.top, Math.max(0, layout.total - box.height)), box.height),
+    scrollToIndex,
+    scrollToOffset
+  }
+}

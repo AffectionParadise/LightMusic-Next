@@ -57,9 +57,16 @@ const Turntable = memo(function Turntable({ report }: Pick<Data, 'report'>) {
   )
 })
 
-export const Calendar = memo(function Calendar({ report: r, en }: Data) {
+export const Calendar = memo(function Calendar({
+  report: r,
+  en,
+  onOpen,
+  initialCell
+}: Data & { onOpen?: (index: number, aggregate: boolean) => void; initialCell?: string }) {
   const values = visualSeries(r)
   const peak = Math.max(...values)
+  const [cursor, highlight] = useState(() => Number(initialCell?.replace(/^date-/, '')))
+  const current = values[cursor] ? cursor : values.indexOf(peak)
   const compact = values.length <= 31
   const aggregate = values !== r.daily
   const grid = compact && !aggregate && values.length >= 7
@@ -83,7 +90,7 @@ export const Calendar = memo(function Calendar({ report: r, en }: Data) {
     <svg
       className="year-calendar"
       viewBox={'0 0 ' + width + ' ' + (compact ? rows * size + heading : 89)}
-      role="img"
+      role={onOpen ? 'group' : 'img'}
       aria-label={aggregate ? trendTitle(r.step, en) : en ? 'Daily listening time' : '每天的听歌时长'}
     >
       {grid &&
@@ -100,7 +107,45 @@ export const Calendar = memo(function Calendar({ report: r, en }: Data) {
         const y = (compact ? Math.floor(idx / cols) : idx % 7) * size + heading
         const title = aggregate ? axisLabel(r, d, en, true) : dates.format(dayDate(r.range.start + d))
         return (
-          <g key={d}>
+          <g
+            key={d}
+            {...(ms && onOpen
+              ? {
+                  role: 'button',
+                  'data-visit': 'date-' + d,
+                  tabIndex: current === d ? 0 : -1,
+                  'aria-label': title + ' · ' + timeLabel(ms, en) + (en ? ' · View plays' : ' · 查看明细'),
+                  onFocus: () => highlight(d),
+                  onClick: () => onOpen(d, aggregate),
+                  onKeyDown: (e: React.KeyboardEvent<SVGGElement>) => {
+                    const { key } = e
+                    if (key === 'Enter' || key === ' ') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      onOpen(d, aggregate)
+                      return
+                    }
+                    const steps: Record<string, number> = {
+                      ArrowRight: compact ? 1 : 7,
+                      ArrowLeft: compact ? -1 : -7,
+                      ArrowDown: compact ? cols : 1,
+                      ArrowUp: compact ? -cols : -1,
+                      Home: 1,
+                      End: -1
+                    }
+                    if (!Object.hasOwn(steps, key)) return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const step = steps[key]
+                    let i = key === 'Home' ? 0 : key === 'End' ? values.length - 1 : d + step
+                    while (i >= 0 && i < values.length && !values[i]) i += step
+                    e.currentTarget.ownerSVGElement
+                      ?.querySelector<SVGGElement>('[data-visit="date-' + i + '"]')
+                      ?.focus()
+                  }
+                }
+              : {})}
+          >
             <title>
               {title} · {timeLabel(ms, en)}
             </title>

@@ -115,7 +115,7 @@ function DesktopToolbar({
             disabled={p.deskSize <= 16}
             onClick={() => set({ deskSize: Math.max(16, p.deskSize - 2) })}
           >
-            <Icon name="fontSmaller" />
+            <Icon name="deskSmaller" />
           </button>
           <button
             className="btn desk-reset-size"
@@ -131,7 +131,7 @@ function DesktopToolbar({
             disabled={p.deskSize >= 70}
             onClick={() => set({ deskSize: Math.min(70, p.deskSize + 2) })}
           >
-            <Icon name="fontLarger" />
+            <Icon name="deskLarger" />
           </button>
         </div>
         <div className="desk-playback">{children}</div>
@@ -143,7 +143,7 @@ function DesktopToolbar({
             aria-pressed={p.deskTop}
             onClick={() => set({ deskTop: !p.deskTop })}
           >
-            <Icon name={p.deskTop ? 'unpin' : 'pin'} />
+            <Icon name={p.deskTop ? 'unpinWindow' : 'pinWindow'} />
           </button>
           <button
             className="btn"

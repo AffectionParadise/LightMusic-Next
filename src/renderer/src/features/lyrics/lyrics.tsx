@@ -454,7 +454,7 @@ const LyricRows = memo(function LyricRows({
               if (e.detail < 2) locate(l)
             }}
           >
-            <Play size={10} fill="currentColor" strokeWidth={1.5} aria-hidden="true" />
+            <Play size={10} strokeWidth={1.5} aria-hidden="true" />
             {timestamp(Math.max(0, l.time - p.offset))}
           </button>
         )}

@@ -6,7 +6,7 @@ import { fontFamily } from '../../../../shared/fonts'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Volume2, VolumeX, Check, Crosshair, Lock, LockOpen, Power } from 'lucide-react'
 import type { TrayView } from '../../../../shared/tray'
-import { Icon } from '../../ui/Controls'
+import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
 import './tray.css'
 
@@ -113,9 +113,9 @@ export function TrayMenu() {
             aria-label={playing ? cn('暂停', 'Pause') : cn('播放', 'Play')}
             onClick={() => send('toggle')}
           >
-            <Icon name={playing ? 'pauseSolid' : 'playSolid'} />
+            <PlaybackToggleIcon playing={playing} />
           </button>
-          <button disabled={!track} aria-label={cn('下一首', 'Next')} onClick={() => send('next')}>
+          <button disabled={!track} aria-label={cn('下一首', 'Next')} title={view.upcoming} onClick={() => send('next')}>
             <Icon name="next" />
           </button>
         </div>
@@ -144,6 +144,9 @@ export function TrayMenu() {
               <Icon name="mainWindow" />
               {cn('打开 LightMusic', 'Open LightMusic')}
             </button>
+            <button className="tray-tool" aria-label={cn('播放队列','Play queue')}
+              title={view.upcoming?cn('下一首 · ','Next · ')+view.upcoming:cn('播放队列','Play queue')}
+              onClick={()=>send('queue')}><Icon name="queue"/></button>
             {view.wallpaperMode !== undefined && (
               <button className="tray-tool" title={cn('动态壁纸', 'Live wallpaper')}
                 aria-label={cn('动态壁纸', 'Live wallpaper')} aria-pressed={view.wallpaperMode}
@@ -158,6 +161,8 @@ export function TrayMenu() {
               {cn('迷你模式', 'Mini player')}
               {view.mini && <Check className="tray-check" />}
             </button>
+            {!!view.downloadActive && <button className="tray-tool" title={cn('暂停全部下载','Pause all downloads')} aria-label={cn('暂停全部下载','Pause all downloads')} onClick={()=>send('pauseDownloads')}><Icon name="pauseDownloads"/></button>}
+            {!!view.downloadPaused && <button className="tray-tool" title={cn('继续全部下载','Resume all downloads')} aria-label={cn('继续全部下载','Resume all downloads')} onClick={()=>send('resumeDownloads')}><Icon name="resumeDownloads"/></button>}
             <button className="tray-tool" title={cn('音乐岛', 'Music Island')}
               aria-label={cn('音乐岛', 'Music Island')} aria-pressed={view.island}
               onClick={() => send('island')}>

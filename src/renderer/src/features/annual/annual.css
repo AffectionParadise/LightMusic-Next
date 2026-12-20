@@ -37,10 +37,14 @@
   margin-bottom: 18px;
   flex-wrap: wrap;
 }
-.annual-head > button:first-of-type {
-  width: 26px;
+.annual-head > .btn {
+  width: 32px;
   height: 32px;
   color: var(--muted);
+}
+.annual-head > .btn:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--control-focus);
+  background: var(--hover);
 }
 .annual-head svg {
   height: 16px;
@@ -488,7 +492,6 @@
 .annual-bucket button svg {
   height: 12px;
   width: 12px;
-  fill: currentColor;
 }
 .annual-bucket button:disabled {
   opacity: 0.8;
@@ -555,7 +558,6 @@
   padding-inline: 11px;
 }
 .annual-play svg {
-  fill: currentColor;
   width: 12px;
   height: 12px;
 }
@@ -723,4 +725,94 @@
   from {
     transform: scaleY(0);
   }
+}
+.annual-history-rank {
+  display: flex;
+  align-items: center;
+}
+.annual-history-rank .annual-row {
+  min-width: 0;
+  flex: 1;
+}
+.annual-history {
+  gap: 6px;
+  padding: 7px;
+  color: var(--muted);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.annual-history:hover,
+.annual-history:focus-visible {
+  background: var(--hover);
+  color: var(--fg);
+}
+.annual-history.bucket-detail {
+  margin-top: 4px;
+  color: var(--ink);
+}
+.report-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: var(--selected);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.report-scope strong {
+  max-width: min(42cqw, 320px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.report-scope span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.report-scope button {
+  margin-left: auto;
+  border-radius: 10px;
+  background: var(--paper);
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.annual-parts .annual-period-link {
+  display: block;
+  flex: 1;
+  font-size: 12px;
+  color: inherit;
+  padding: 6px 1px;
+  border-radius: 9px;
+  transition: background 0.18s;
+}
+.annual-period-link:hover:not(:disabled),
+.annual-period-link:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+}
+.year-calendar g[role='button'] {
+  cursor: pointer;
+}
+.year-calendar g[role='button']:is(:hover, :focus-visible) rect {
+  stroke: var(--fg);
+  stroke-width: 1.5;
+  opacity: 1;
+  vector-effect: non-scaling-stroke;
+}
+.annual .insight-detail .annual-history {
+  margin-left: auto;
+  color: var(--ink);
+  padding: 4px 7px;
+}
+.annual .report-compare .annual-history {
+  min-height: 24px;
+  padding: 4px;
+}
+.annual .annual-head > button[aria-expanded] {
+  width: 28px;
+  height: 32px;
+  color: var(--muted);
 }

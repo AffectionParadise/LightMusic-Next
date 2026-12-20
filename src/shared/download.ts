@@ -52,8 +52,9 @@ export function canRequestDownload(track?: Track) {
 
 export type JobAction = 'cancel' | 'retry' | 'remove'
 export function acceptsJob(job: Job, action: JobAction) {
-  const active = job.state === '等待中' || job.state === '下载中'
-  if (action === 'cancel') return active
+  if (job.busy) return false
+  const active = job.state === '等待中' || job.state === '下载中' || job.state === '已暂停'
+  if (action === 'cancel') return active && !job.fileName && job.phase !== 'publish'
   if (action === 'retry') return job.state === '失败' || job.state === '中断'
   return !active
 }

@@ -137,6 +137,18 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       sodaCover(t)
     ]
   })
+  if (key === 'album') {
+    // Search suggestions can carry only the album ID, name and release date.
+    await supplement(
+      found.items.filter((t) => !t.image && /^[1-9]\d{0,23}$/.test(t.id)),
+      signal,
+      async (item, budget) => {
+        const data = await get('https://api.qishui.com/luna/pc/albums/' + item.id, budget)
+        const album = obj(data.album_info || data.album)
+        if (!budget.aborted && String(album.id) === item.id) item.image = sodaCover(album)
+      }
+    )
+  }
   if (key === 'playlist') {
     await supplement(
       found.items.filter((t) => !t.image),

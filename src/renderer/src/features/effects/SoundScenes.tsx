@@ -1,26 +1,8 @@
 import { useSyncExternalStore } from 'react'
-import {
-  type LucideIcon,
-  AudioLines,
-  Check,
-  Disc3,
-  MicVocal,
-  Landmark,
-  Orbit,
-  MoveHorizontal,
-  Mountain,
-  Wind,
-  Users,
-  Smartphone,
-  Power,
-  LayoutGrid,
-  RotateCcw,
-  Sparkles,
-  SlidersHorizontal,
-  Waves
-} from 'lucide-react'
+import { AudioLines, Check, LayoutGrid, RotateCcw, Sparkles, SlidersHorizontal } from 'lucide-react'
 import type { Shared } from '../../App'
-import { Icon, type IconName } from '../../ui/Controls'
+import { Icon } from '../../ui/Controls'
+import { sceneIcons } from './sceneIcons'
 import { Slider } from '../../ui/Inputs'
 import { stageFailed, subscribeStage } from '../../audio/listeningNode'
 import { featured, sceneDefaults, sceneFor, studioScenes, type scenes } from '../../../../shared/listening'
@@ -28,31 +10,8 @@ import { SettingExplanation } from '../settings/SettingExplanation'
 
 type Props = Pick<Shared, 'en' | 'set' | 's'>
 type SceneId = (typeof scenes)[number]['id']
-const glyphs = {
-  off: Power,
-  auto: Sparkles,
-  club: Disc3,
-  panorama: Waves,
-  cinema: 'cinemaScene',
-  deep: 'bassScene',
-  voice: MicVocal,
-  live: 'liveScene',
-  speaker: 'stereoSpeakers',
-  silk: 'chinaScene',
-  hifi: 'hifiScene',
-  hall: Landmark,
-  air: Orbit,
-  wide: MoveHorizontal,
-  vr: Mountain,
-  pure: Wind,
-  front: Users,
-  warm: 'warmScene',
-  mobile: Smartphone
-} satisfies Record<SceneId, IconName | LucideIcon>
-
 function SceneGlyph({ id, size }: { id: SceneId; size: number }) {
-  const Glyph = glyphs[id]
-  return typeof Glyph === 'string' ? <Icon name={Glyph} size={size} /> : <Glyph size={size} aria-hidden />
+  return <Icon name={sceneIcons[id]} size={size} />
 }
 
 export function StageStatus({ en }: Pick<Props, 'en'>) {

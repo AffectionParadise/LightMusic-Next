@@ -6,12 +6,16 @@ import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
 import { miniPanels } from '../core/mini'
 import { z } from 'zod'
+import { queueActions } from '../core/queueEdits'
 import { motions, scenes, textures } from '../shared/appearance'
 export const guideImportSchema = z.union([
   z.enum(['files', 'folder']),
   z.array(z.string().min(1).max(32768)).min(1).max(20000)
 ])
+import { categories, favoriteSorts } from '../core/favorites'
+import { centerOps } from '../shared/downloadCenter'
 const id = z.string().max(512)
+const favoriteKey=z.string().min(3).max(514).regex(/^[te]:/)
 const color = z.string().regex(/^#[a-f0-9]{6}$/i)
 const unit = z.enum([
   'toggle',
@@ -71,7 +75,17 @@ const unit = z.enum([
 ])
 const catalogId = z.string().regex(/^[0-9a-f]{64}$/)
 export const commandSchema = z.union([
+  z.object({type:z.literal('musicSnapshot'),action:z.enum(['playlist','export']),name:z.string().trim().min(1).max(100),items:z.array(id.min(1)).min(1).max(200000)}).strict(),
+  z.object({type:z.literal('musicChapters'),id}).strict(),
+  z.object({type:z.literal('musicCare'), action:z.enum(['compare','cancel','ignored'])}).strict(),
+  z.object({type:z.literal('musicCare'), action:z.enum(['ignore','unignore']),items:z.array(id).min(1).max(20000)}).strict(),
+  z.object({type:z.literal('musicCare'),action:z.enum(['fill','restore']),items:z.array(id).min(1).max(20000),fields:z.array(z.enum(['title','artist','album','cover'])).min(1).max(4)}).strict(),
+  z.object({type:z.literal('musicImport'),action:z.literal('start'),options:z.object({
+    recursive:z.boolean(),minimum:z.number().int().min(0).max(3600),audioOnly:z.boolean(),register:z.boolean(),watch:z.boolean()
+  }).strict().refine(v=>!v.watch||v.register)}).strict(),
+  z.object({type:z.literal('musicImport'),action:z.enum(['pause','resume','cancel','status','dismiss'])}).strict(),
   z.object({type:z.literal('librarySettings'),action:z.enum(['status','fill','stop','restore','retry'])}).strict(),
+  z.object({type:z.literal('catalogDefaults'),id:catalogId}).strict(),
   z.object({type:z.literal('catalogWatch'),id:catalogId.optional(),enabled:z.boolean()}).strict(),
   z.object({type:z.literal('catalogRules'),id:catalogId,rules:z.string().max(ruleLimit)}).strict(),
   z.object({type:z.literal('catalogIgnore'),id:catalogId,restore:z.string().min(1).max(2048).optional()}).strict(),
@@ -172,6 +186,18 @@ export const commandSchema = z.union([
     positions: z.array(z.number().int().nonnegative()).max(200000).optional(),
     target: z.number().int().nonnegative().optional()
   }),
+  z.object({
+    type:z.literal('downloadCenter'),operation:z.enum(centerOps),
+    jobIds:z.array(id.min(1)).min(1).max(10000).optional(),target:id.min(1).optional(),
+    at:z.number().int().positive().max(8640000000000000).optional()
+  }).strict().refine(c=>
+    (!!c.jobIds||['pause','resume','verify','duplicates','offline','export','import','report','undo','storage'].includes(c.operation))&&
+    (c.operation!=='schedule'||!!c.at)&&(!['move','addTo'].includes(c.operation)||!!c.target)),
+  z.object({
+    type:z.literal('queueDownloads'),ids:z.array(id.min(1)).min(1).max(10000),
+    name:z.string().max(160).optional(), lyrics:z.boolean().optional(), preview:z.boolean().optional(),
+    at:z.number().int().positive().max(8640000000000000).optional()
+  }).strict(),
   z
     .object({
       type: z.literal('manageJobs'),
@@ -254,8 +280,21 @@ export const commandSchema = z.union([
       })).optional()
     }).catchall(z.union([z.number(), z.boolean(), z.string().max(255), z.array(z.number()).min(1).max(257)]))
   }),
-  z.object({ type: z.literal('favorite'), key: id }),
-  z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional() }),
+  z.object({type:z.literal('history'),action:z.enum(['undo','hide','delete','forget','clearRecent','finish','reset','dismiss','csv','json','playlist','privacy','check']),keys:z.array(z.string().min(1).max(520)).max(200000).optional(),title:z.string().trim().min(1).max(100).optional(),enabled:z.boolean().optional()}).strict(),
+  z.object({ type: z.literal('favorite'), key: id, value:z.boolean().optional() }).strict(),
+  z.object({type:z.literal('favoriteUndo'),id:z.number().int().positive(),hold:z.boolean().optional()}).strict(),
+  z.object({type:z.literal('favoritePin'),key:favoriteKey,value:z.boolean()}).strict(),
+  z.object({type:z.literal('favoriteSort'),kind:z.enum(categories),sort:z.enum(favoriteSorts)}).strict(),
+  z.object({type:z.literal('favoriteRemove'),keys:z.array(favoriteKey).min(1).max(200000)}).strict(),
+  z.object({type:z.literal('favoriteOrder'),items:z.array(id).max(200000),snapshot:z.array(id).max(200000)}).strict(),
+  z.object({type:z.literal('favoriteCopy'),items:z.array(id).min(1).max(200000),target:id.optional(),name:z.string().trim().min(1).max(100).optional()}).strict().refine(c=>!!c.target!==!!c.name),
+  z.object({type:z.literal('favoriteReplay')}).strict(),
+  z.object({ type: z.literal('create'), name: z.string().max(200), fromQueue: z.boolean().optional(), pending:z.boolean().optional() }),
+  z.object({
+    type:z.literal('queueEdit'), action:z.enum(queueActions),
+    keys:z.array(id).max(200000).optional(), anchor:id.optional(),
+    version:z.number().int().nonnegative().optional(), name:z.string().trim().max(48).optional()
+  }).strict(),
   z.object({
     type: z.enum([
       'delete',
@@ -288,11 +327,14 @@ export const commandSchema = z.union([
     name: z.string().max(200).optional()
   }),
   z.object({
-    type: z.enum(['play', 'append', 'insert', 'unqueue', 'remove', 'recycle', 'like', 'addTo', 'reorder']),
+    type: z.enum(['play', 'append', 'insert', 'unqueue', 'remove', 'recycle', 'like', 'addTo', 'jot', 'reorder']),
     ids: z.array(id).max(200000),
     list: id.optional(),
     index: z.number().int().min(0).optional(),
     doubleClick: z.boolean().optional(),
+    value: z.boolean().optional(),
+    position:z.number().finite().min(0).max(604800).optional(),
+    origin:z.string().max(180).optional(),
     session: z.number().int().optional()
   }),
   z

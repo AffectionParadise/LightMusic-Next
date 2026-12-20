@@ -1,5 +1,6 @@
+import { Icon as ControlIcon } from '../../ui/Controls'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertCircle, LoaderCircle, Search, X, type LucideIcon } from 'lucide-react'
+import { CircleAlert, LoaderCircle, Search, X, type LucideIcon } from 'lucide-react'
 import type { PodcastCommand } from '../../../../shared/podcast'
 import type { HomeCommand } from '../../../../shared/home'
 import { Btn } from '../../App'
@@ -59,7 +60,7 @@ export function useMediaTask(en: boolean, busy = false) {
 type MediaProps = {
   en: boolean
   title: string
-  icon: LucideIcon
+  icon: LucideIcon | 'podcast'
   choices: [LucideIcon, string][]
   active: number
   choose: (index: number) => void
@@ -102,7 +103,7 @@ export function MediaDialog({
       >
         <div className="hub-header">
           <h2>
-            <Icon aria-hidden="true" />
+            {typeof Icon === 'string' ? <ControlIcon name={Icon} /> : <Icon aria-hidden="true" />}
             {title}
           </h2>
           <div className="hub-nav" role="group" aria-label={title}>
@@ -144,7 +145,7 @@ export function MediaDialog({
         )}
         {task.error && (
           <div role="alert" className="hub-notice">
-            <AlertCircle size={16} aria-hidden="true" />
+            <CircleAlert size={16} aria-hidden="true" />
             {task.error}
             <button aria-label={en ? 'Dismiss error' : '关闭提示'} onClick={task.clear}>
               <X />

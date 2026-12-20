@@ -1,3 +1,4 @@
+import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { batchWindow } from '../../../../core/batches'
 import { LazyTail } from '../../ui/LazyTail'
@@ -343,7 +344,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
           <img
             alt=""
             {...imageAction(cover,title,en)}
-            src={cover || fallback}
+            src={tileCover(cover) || fallback}
             onError={(e) => {
               if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
             }}

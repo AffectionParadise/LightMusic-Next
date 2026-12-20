@@ -1,11 +1,14 @@
+import { recordHistory } from '../../../../shared/playHistory'
+import { History } from 'lucide-react'
 import { useMotion } from '../../lib/useMotion'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { HistoryDrill, ReportSelection } from '../../../../core/historyView'
+import { Icon as Glyph } from '../../ui/Controls'
 import {
   AudioLines,
   MicVocal,
   RotateCw,
   Trash2,
-  CircleHelp,
   Disc3,
   Sparkles,
   Headphones,
@@ -28,7 +31,22 @@ import { axisLabel, periodTitle, recordStamp, spanLabel, trendTitle, tickVisible
 import './annual.css'
 import { ListeningInsights } from './ListeningInsights'
 
-type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & { library: () => void }
+export type ReportBookmark = {
+  query?: Query
+  selection?: ReportSelection
+  metric?: 'time' | 'average' | 'count'
+  segment?: number
+  artists?: boolean
+  bucket?: number
+  scroll?: number
+  anchor?: string
+  info?: boolean
+}
+type Props = Pick<Shared, 's' | 'en' | 'send' | 'open'> & {
+  library: () => void
+  bookmark: ReportBookmark
+  visitHistory?: (input: HistoryDrill) => void
+}
 function Artwork({ year }: { year: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -41,25 +59,40 @@ function Artwork({ year }: { year: string }) {
   return <canvas aria-hidden="true" ref={ref} width={1400} height={1232} />
 }
 
-export function AnnualReport(props: Props) {
+export function AnnualReport(props: Props & { back?: () => void }) {
   const { s, en } = props
   const { reduce } = useMotion(s.prefs)
-  const [query, choose] = useState<Query>(() => ({ kind: 'year', day: localDay() }))
+  const { bookmark } = props
+  const page = useRef<HTMLDivElement>(null)
+  const [selection, limit] = useState(bookmark.selection)
+  const [query, change] = useState<Query>(() => bookmark.query ?? { kind: 'year', day: localDay() })
+  function choose(q: Query) {
+    Object.assign(bookmark, {
+      query: q,
+      segment: undefined,
+      metric: undefined,
+      bucket: undefined,
+      artists: false,
+      anchor: undefined,
+      scroll: 0
+    })
+    change(q)
+  }
   const key = JSON.stringify(query)
   const [report, update] = useState<ListeningReport>()
   const [error, failed] = useState(false)
   const [retry, reload] = useState(0)
-  const [info, show] = useState(false)
+  const [info, show] = useState(!!bookmark.info)
   const [story, present] = useState<{ data: ListeningReport; studio: boolean }>()
-  const enabled = s.prefs.historyLimit > 0
+  const enabled = recordHistory(s) && s.prefs.historyReports
   const t = (zh: string, eng: string) => (en ? eng : zh)
   useEffect(() => {
     let live = true
     const read = async () => {
       try {
-        const data = await api.listeningReport(query)
+        const data = await api.listeningReport(query, selection?.scope)
         if (!live) return
-        update(data)
+        update(selection ? { ...data, scoped: true } : data)
         failed(false)
       } catch {
         if (live) failed(true)
@@ -73,24 +106,82 @@ export function AnnualReport(props: Props) {
       window.clearInterval(timer)
       window.clearTimeout(initial)
     }
-  }, [query, retry, enabled, s.session, s.playing, s.history.length])
+  }, [query, selection, retry, enabled, s.session, s.playing, s.history.length, s.historyRevision])
   function begin(studio: boolean) {
     if (report?.ms) present({ data: report, studio })
   }
-  const ready = report && JSON.stringify(report.query) === key && !error
+  const ready = report && JSON.stringify(report.query) === key && !error && !!report.scoped === !!selection
+  const restored = useRef(false)
+  useLayoutEffect(() => {
+    const el = page.current
+    if (!ready || !el || restored.current) return
+    restored.current = true
+    if (!bookmark.anchor) return
+    const target = [...el.querySelectorAll<HTMLElement>('[data-visit]')].find(
+      (n) => n.dataset.visit === bookmark.anchor
+    )
+    el.scrollTop = bookmark.scroll ?? 0
+    ;(target ?? el.querySelector<HTMLElement>('.annual-head button'))?.focus({ preventScroll: true })
+    if (target) {
+      const box = target.getBoundingClientRect()
+      if (box.top < el.getBoundingClientRect().top || box.bottom > el.getBoundingClientRect().bottom - 100)
+        target.scrollIntoView({ block: 'center' })
+    }
+  }, [ready, bookmark])
+  function remember(e: React.SyntheticEvent) {
+    const node = (e.target as Element).closest('[data-visit]')
+    if (node) bookmark.anchor = node.getAttribute('data-visit') ?? undefined
+  }
+  const visit =
+    props.visitHistory &&
+    ((input: HistoryDrill) => {
+      bookmark.query = query
+      bookmark.info = info
+      bookmark.scroll = page.current?.scrollTop
+      props.visitHistory?.({ ...input, scope: selection?.scope })
+    })
   return (
-    <div className="annual">
+    <div
+      className="annual"
+      ref={page}
+      onClickCapture={remember}
+      onKeyDownCapture={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') remember(e)
+      }}
+    >
       <div className="annual-head">
+        {props.back && (
+          <button
+            className="btn"
+            aria-label={t('返回播放历史', 'Back to playback history')}
+            data-tip={t('返回播放历史', 'Back to playback history')}
+            onClick={props.back}
+          >
+            <Glyph name="back" size={18} />
+          </button>
+        )}
         <h1>{t('听歌报告', 'Listening report')}</h1>
         <button
+          className="btn"
           aria-label={t('统计说明', 'How it works')}
           data-tip={t('统计说明', 'How it works')}
           aria-expanded={info}
           onClick={() => show(!info)}
         >
-          <CircleHelp />
+          <Glyph name="help" size={16} />
         </button>
         <span className="grow" />
+        {visit && (
+          <button
+            className="annual-history"
+            data-visit="all"
+            disabled={!ready}
+            onClick={() => visit({ range: query, total: report?.ms })}
+          >
+            <History />
+            {t('查看明细', 'View plays')}
+          </button>
+        )}
         <button
           className="annual-save"
           aria-haspopup="dialog"
@@ -108,14 +199,37 @@ export function AnnualReport(props: Props) {
           {t('制作海报', 'Create poster')}
         </button>
       </div>
+      {selection && (
+        <div className="report-scope">
+          <Glyph name="historyReport" />
+          <strong>{selection.label}</strong>
+          <span>
+            {selection.scope.keys.length +
+              t(
+                ' 条记录 · 仅统计所选播放计入的时长',
+                selection.scope.keys.length === 1
+                  ? ' play · credited time only'
+                  : ' plays · credited time only'
+              )}
+          </span>
+          <button
+            onClick={() => {
+              bookmark.selection = undefined
+              limit(undefined)
+            }}
+          >
+            {t('切换到完整报告', 'Show full report')}
+          </button>
+        </div>
+      )}
       <ReportRange query={query} choose={choose} years={report?.years ?? []} en={en} />
       {info && (
         <div className="annual-info">
           {t(
-            '按本地日期统计实际收听时长，包含音频节目，排除视频、暂停和跳过的片段。周一为每周起点。听歌日均仅计算有记录的日期。上期取上一完整自然周期，自定义范围则取此前相同天数。曲目按编号去重，歌手按署名归组。首次记录以本机保留的最早日期和时段为准。跨日或跨时段统计同一曲目在至少两天或两个时段出现的情况，时长占比计入这些曲目的全部收听时长。统计保存在本机，清空播放历史或将上限设为 0 会删除全部报告。',
-            'Audio and spoken programmes count by local date. Video, pauses and skipped sections are excluded. Weeks start on Monday. Averages use active days. Comparisons use the previous full period or the same number of preceding days for custom dates. Tracks use library IDs and artists use credited names. First recorded means the earliest entry still on this device. Repeat share includes all time spent on tracks heard on multiple days or, for a single day, in multiple time slots. Clearing history or setting its limit to zero erases all local reports.'
+            '按本地日期统计实际收听时长，包含音频节目，排除视频、暂停和跳过的片段。周一为每周起点。听歌日均仅计算有记录的日期。上期取上一完整自然周期，自定义范围则取此前相同天数。曲目按编号去重，歌手按署名归组。首次记录以本机保留的最早日期和时段为准。跨日或跨时段统计同一曲目在至少两天或两个时段出现的情况，时长占比计入这些曲目的全部收听时长。统计保存在本机，暂停记录会保留历史与报告。旧版统计可能没有逐次播放明细。',
+            'Audio and spoken programmes count by local date. Video, pauses and skipped sections are excluded. Weeks start on Monday. Averages use active days. Comparisons use the previous full period or the same number of preceding days for custom dates. Tracks use library IDs and artists use credited names. First recorded means the earliest entry still on this device. Repeat share includes all time spent on tracks heard on multiple days or, for a single day, in multiple time slots. Pausing preserves records and reports. Older totals may have no individual plays.'
           )}
-          {report?.hasData ? (
+          {!selection && report?.hasData ? (
             <button
               onClick={async () => {
                 await api.send({ type: 'clearHistory' })
@@ -128,7 +242,7 @@ export function AnnualReport(props: Props) {
           ) : null}
         </div>
       )}
-      {story && enabled && !!report?.ms && (
+      {story && !!report?.ms && (
         <AnnualStory
           report={story.data}
           studio={story.studio}
@@ -143,7 +257,7 @@ export function AnnualReport(props: Props) {
           {t('无法读取报告，重试', 'Could not load. Retry')}
         </button>
       ) : ready && report ? (
-        <Edition key={key} {...props} report={report} begin={() => begin(false)} />
+        <Edition key={key} {...props} visitHistory={visit} report={report} begin={() => begin(false)} />
       ) : (
         <p role="status">{t('正在整理记录…', 'Loading…')}</p>
       )}
@@ -157,12 +271,26 @@ function Edition({
   send,
   open,
   library,
+  visitHistory,
+  bookmark,
   report: r,
   begin
 }: Props & { report: ListeningReport; begin: () => void }) {
   const t = (zh: string, eng: string) => (en ? eng : zh)
-  const [artists, tab] = useState(false)
-  const [picked, select] = useState<number>()
+  const [artists, setArtist] = useState(!!bookmark.artists)
+  const tab = (next: boolean) => {
+    bookmark.artists = next
+    setArtist(next)
+  }
+  const [picked, select] = useState<number | undefined>(bookmark.bucket)
+  const viewBucket = (index: number) => {
+    const item = r.buckets[index]
+    visitHistory?.({
+      range: { kind: 'custom', day: item.start, end: item.end },
+      period: r.step === 'period' ? String(index) : undefined,
+      total: item.ms
+    })
+  }
   const max = Math.max(...r.buckets.map((m) => m.ms))
   const peak = r.buckets.findIndex((m) => m.ms === max)
   const bucket = picked != null && r.buckets[picked]?.ms ? picked : peak
@@ -177,8 +305,9 @@ function Edition({
   const playable = (id: string) => canAttemptPlayback(s.tracks[id]) && !s.tracks[id].missing
   const ids = r.tracks.map((row) => row.id).filter(playable)
   const lead = focus.lead
-  const play = (index: number) => send({ type: 'play', ids, index })
-  const disabled = !s.prefs.historyLimit
+  const play = (index: number) =>
+    send({ type: 'play', ids, index, origin: t('听歌报告', 'Listening report') })
+  const disabled = !recordHistory(s) || !s.prefs.historyReports
   const h = r.ms ? highlights(r, en) : null
   return (
     <div className="annual-edition">
@@ -234,8 +363,8 @@ function Edition({
               <p>
                 {disabled
                   ? t(
-                      '将播放历史上限调至 1 或更高，即可记录新播放的曲目。',
-                      'Set the history limit above zero to start recording.'
+                      '请开启记录与报告统计，将最近播放上限设为正数，并退出隐私播放。',
+                      'Enable recording and reports, set a positive recent limit and turn off private playback.'
                     )
                   : r.hasData
                     ? spanLabel(r.range) +
@@ -249,7 +378,7 @@ function Edition({
                         'Play a track to start your report. Older history has no dates or listening times.'
                       )}
               </p>
-              <button onClick={() => (disabled ? open('settings') : library())}>
+              <button onClick={() => (disabled ? open('settings:local') : library())}>
                 {disabled ? <Settings /> : <Headphones />}
                 {disabled ? t('打开设置', 'Open settings') : t('去听歌', 'Open library')}
               </button>
@@ -259,7 +388,7 @@ function Edition({
       </div>
       {r.ms ? (
         <>
-          <ListeningInsights report={r} en={en} />
+          <ListeningInsights report={r} en={en} bookmark={bookmark} visitHistory={visitHistory} />
           <div className="annual-panels">
             <div className="annual-trends">
               <div className="annual-heading">
@@ -279,7 +408,10 @@ function Edition({
                     aria-pressed={bucket === i}
                     title={groupLabel(i) + ' · ' + timeLabel(v.ms, en)}
                     aria-label={groupLabel(i) + ' · ' + timeLabel(v.ms, en)}
-                    onClick={() => select(i)}
+                    onClick={() => {
+                      bookmark.bucket = i
+                      select(i)
+                    }}
                   >
                     <span>
                       <i style={{ height: v.ms ? Math.max(4, (100 * v.ms) / max) + '%' : '2px' }} />
@@ -288,6 +420,16 @@ function Edition({
                   </button>
                 ))}
               </div>
+              {visitHistory && (
+                <button
+                  className="annual-history bucket-detail"
+                  data-visit="trend"
+                  onClick={() => viewBucket(bucket)}
+                >
+                  <History size={15} />
+                  {groupLabel(bucket)} · {t('查看播放', 'View plays')}
+                </button>
+              )}
               <div className="annual-bucket" aria-live="polite">
                 <b>
                   {groupLabel(bucket)} · {timeLabel(focus.ms, en)}
@@ -301,7 +443,9 @@ function Edition({
                         ? t('播放', 'Play') + ' · ' + lead.title
                         : t('曲库中已无可播放版本', 'No playable version in your library')
                     }
-                    onClick={() => send({ type: 'play', ids: [lead.id] })}
+                    onClick={() =>
+                      send({ type: 'play', ids: [lead.id], origin: t('听歌报告', 'Listening report') })
+                    }
                   >
                     <Play />
                     <span>{en ? 'Top track · ' + lead.title : '最常听《' + lead.title + '》'}</span>
@@ -314,6 +458,22 @@ function Edition({
                     {t('上期', 'Previous')} · {spanLabel(r.previous)}
                   </span>
                   <b>{r.previous.ms ? timeLabel(r.previous.ms, en) : t('暂无记录', 'No records')}</b>
+                  {visitHistory && !!r.previous.ms && (
+                    <button
+                      data-visit="previous"
+                      className="annual-history"
+                      aria-label={t('查看上期明细', 'View previous plays')}
+                      data-tip={t('查看上期明细', 'View previous plays')}
+                      onClick={() =>
+                        visitHistory({
+                          range: { kind: 'custom', day: r.previous!.start, end: r.previous!.end },
+                          total: r.previous!.ms
+                        })
+                      }
+                    >
+                      <History size={15} />
+                    </button>
+                  )}
                   {r.previous.ms > 0 && (
                     <strong>
                       {r.ms === r.previous.ms
@@ -342,8 +502,14 @@ function Edition({
                   </div>
                   <div className="annual-parts">
                     {periods.map((name, i) => (
-                      <span
+                      <button
+                        className="annual-period-link"
                         key={i}
+                        data-visit={'period-' + i}
+                        disabled={!r.periods[i] || !visitHistory}
+                        onClick={() =>
+                          visitHistory?.({ range: r.query, period: String(i), total: r.periods[i] })
+                        }
                         data-tip={
                           String(i * 6).padStart(2, '0') +
                           ':00 – ' +
@@ -353,7 +519,7 @@ function Edition({
                       >
                         {name}
                         <b>{timeLabel(r.periods[i], en)}</b>
-                      </span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -372,7 +538,22 @@ function Edition({
                       {r.days} {t('天', r.days === 1 ? 'day' : 'days')}
                     </span>
                   </div>
-                  <Calendar report={r} en={en} />
+                  <Calendar
+                    report={r}
+                    en={en}
+                    initialCell={bookmark.anchor}
+                    onOpen={
+                      visitHistory
+                        ? (i, aggregate) =>
+                            aggregate
+                              ? viewBucket(i)
+                              : visitHistory({
+                                  range: { kind: 'day', day: r.range.start + i },
+                                  total: r.daily[i]
+                                })
+                        : undefined
+                    }
+                  />
                   <dl>
                     {isDay ? (
                       <>
@@ -468,7 +649,7 @@ function Edition({
                     </>
                   )
                   return (
-                    <li key={track ? row.id : row.name}>
+                    <li key={track ? row.id : row.name} className="annual-history-rank">
                       {track ? (
                         <button
                           className="annual-row"
@@ -486,6 +667,24 @@ function Edition({
                         <div className="annual-row" data-tip={title}>
                           {body}
                         </div>
+                      )}
+                      {visitHistory && (
+                        <button
+                          className="annual-history"
+                          aria-label={t('查看播放明细', 'View plays') + ' · ' + title}
+                          data-tip={t('查看播放明细', 'View plays')}
+                          data-visit={(track ? 'track-' : 'artist-') + title + '-' + i}
+                          onClick={() =>
+                            visitHistory({
+                              range: r.query,
+                              track: track ? row.id : undefined,
+                              artist: track ? undefined : row.name,
+                              total: row.ms
+                            })
+                          }
+                        >
+                          <History size={16} />
+                        </button>
                       )}
                     </li>
                   )

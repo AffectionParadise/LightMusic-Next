@@ -18,14 +18,14 @@ import { validCurve, curves, limits as effectLimits, type CurveName } from '../.
 import { viperModes } from '../../shared/viper'
 import { validDdcId } from '../../shared/ddc'
 import { validProxy } from '../../shared/keys'
-import { applyCommandKeys } from '../../shared/commandKeys'
+import { applyCommandKeys, migrateShortcutPrefs } from '../../shared/commandKeys'
 import { sourceManifest } from '../../shared/sources'
 import { defaults, type Prefs } from '../../shared/model'
 import catalog from '../../shared/catalog.json'
 // Only migrate a complete saved library. An ordinary live settings patch
 // (for example the master toggle by itself) must never change the tuning.
 export function restorePreferences(prefs: Prefs, data: unknown) {
-  update(prefs, data)
+  update(prefs, data && typeof data === 'object' ? migrateShortcutPrefs(data) : data)
   if (!data || typeof data !== 'object' || 'viperReference' in data || !('viperEnabled' in data)) return
   // Avoid a 6 dB dry jump or a new tonal balance on an existing active rack.
   if (prefs.viperEnabled || prefs.viperVerb) prefs.viperReference = false
@@ -68,9 +68,13 @@ export function update(prefs: Prefs, data: unknown) {
     subtitleOffset: [-30, 30],
     subtitleSize: [12, 56],
     concurrency: [1, 6],
+    downloadReserve: [0, 102400],
+    downloadLimit: [0, 1048576],
     cacheLimit: [0, 4096],
     streamCacheLimit: [-1, 4096],
     historyLimit: [0, 10000],
+    historyDays: [0, 3650],
+    historySkip: [0, 60],
     searchLimit: [0, 500],
     volume: [0, 1],
     spectrumMax: [4000, 20000],
@@ -127,6 +131,8 @@ export function update(prefs: Prefs, data: unknown) {
         'connectionRetries',
         'searchLimit',
         'historyLimit',
+        'historyDays',
+        'historySkip',
         'cacheLimit',
         'streamCacheLimit',
         'bufferMiB',
@@ -183,6 +189,8 @@ export function update(prefs: Prefs, data: unknown) {
     )
       continue
     if (k === 'rate' && ![44100, 48000, 88200, 96000, 192000].includes(value)) continue
+    if (k==='downloadAfter' && !['none','notify','folder'].includes(value)) continue
+    if ((k==='downloadReserve'||k==='downloadLimit')&&!Number.isInteger(value))continue
     if (k === 'videoMode' && !['stop', 'repeat', 'next'].includes(value)) continue
     if (k === 'playQuality' || k === 'downloadQuality') {
       if (audioLevels.includes(value)) prefs[k] = value

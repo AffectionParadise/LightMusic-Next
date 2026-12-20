@@ -32,7 +32,7 @@ import { fontFamily, lyricFamily } from '../../../../shared/fonts'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import { sample } from '../../lib/artwork'
 import { useMotion } from '../../lib/useMotion'
-import { Icon } from '../../ui/Controls'
+import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Progress } from '../../ui/Progress'
 import { DeskLine } from '../lyrics/DeskLine'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
@@ -212,7 +212,7 @@ function Surface({ s, layout }: View) {
       {button(
         'toggle',
         playing ? cn('暂停', 'Pause') : cn('播放', 'Play'),
-        <Icon name={playing ? 'pauseSolid' : 'playSolid'} />,
+        <PlaybackToggleIcon playing={playing} />,
         !s.available
       )}
       {button('next', cn('下一首', 'Next'), <Icon name="next" />, !track || media?.next === false)}

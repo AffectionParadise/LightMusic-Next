@@ -2,6 +2,13 @@ export const tagFields = [
   ['title', '标题', 'Title', 0],
   ['artist', '歌手', 'Artist', 0],
   ['album', '专辑', 'Album', 0],
+  ['albumArtist', '专辑歌手', 'Album artist', 0],
+  ['track', '音轨编号', 'Track number', 0],
+  ['trackCount', '总音轨数', 'Track count', 0],
+  ['disc', '碟号', 'Disc number', 0],
+  ['discCount', '总碟数', 'Disc count', 0],
+  ['composer', '作曲', 'Composer', 1],
+  ['conductor', '指挥', 'Conductor', 1],
   ['version', '版本', 'Version', 0],
   ['genre', '流派', 'Genre', 0],
   ['year', '年份', 'Year', 0],
@@ -19,7 +26,7 @@ export const tagFields = [
   ['comment', '注释', 'Comment', 2]
 ] as const
 export type TagField = (typeof tagFields)[number][0]
-export const numericTags: Partial<Record<TagField, number>> = { rating: 255, bpm: 65535, year: 9999 }
+export const numericTags: Partial<Record<TagField, number>> = { rating: 255, bpm: 65535, year: 9999, track:65535, trackCount:65535, disc:65535, discCount:65535 }
 export const maxArt = 5 * 1024 * 1024
 export const tagLength = (key: TagField) => (key === 'lyrics' ? 1000000 : key === 'comment' ? 65536 : 512)
 export function validNumber(key: TagField, value: string) {

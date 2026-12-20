@@ -1,3 +1,4 @@
+import { largeCover, tileCover } from '../../../../shared/picture'
 import { Reveal } from '../../ui/Disclosure'
 import { LookupSummary, ResultBack } from './LookupSummary'
 import { RefreshCw as ActionRefreshCw } from 'lucide-react'
@@ -16,18 +17,7 @@ import { batchWindow } from '../../../../core/batches'
 import { LazyTail } from '../../ui/LazyTail'
 import { appendPage, missedPages, restoredPage, type MissingPages } from '../../../../core/appendPage'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Heart,
-  ArrowUpRight,
-  ListFilter,
-  LayoutGrid,
-  RefreshCw,
-  Play,
-  Download,
-  ExternalLink,
-  Ellipsis,
-  LoaderCircle
-} from 'lucide-react'
+import { ArrowUpRight, ListFilter, LayoutGrid, RefreshCw, ExternalLink, Ellipsis, LoaderCircle } from 'lucide-react'
 import type { PlaylistInfo } from '../../../../shared/playlist'
 import type { CatalogueTrack, Entity, LyricHit, Track } from '../../../../shared/model'
 import { sourceIcon } from '../tracks/TrackBadges'
@@ -75,7 +65,7 @@ const focusTargets = 'button:not(:disabled),[tabindex="0"],a[href]'
 type Result = {
   loadingKey?: number
   focusAt?: number
-  focused?: { key: string; part: number; offset: number }
+  focused?: { key: string; part: number; offset: number; index: number }
   issues?: Record<string, string>
   ended?:string[]
   responded?:number
@@ -102,13 +92,15 @@ type Result = {
   total?: number
   y: number
 }
+import { FavoritePin } from '../library/Favorites'
+import { resourceKey,trackKey,favoritePlayable,type FavoriteRow } from '../../../../core/favorites'
 type DiscoverProps = Pick<Shared, 's' | 'send' | 'en' | 'open'> & {
   album?: string
   onSection?: (id:string)=>void
   initialSection?: string
   playingPage: () => void
   request?: CatalogueRequest
-  saved?: { kind: Entity['kind'] | 'mv'; filter: string; find: (value: string) => void }
+  saved?: { kind: Entity['kind'] | 'mv'; rows:FavoriteRow[]; more?:(()=>void); empty: React.ReactNode }
   back: () => void
 }
 export function Discover(props: DiscoverProps) {
@@ -190,8 +182,8 @@ function Station({
   const [filterOpen, toggleFilter] = useState(false)
   const [comments, setComments] = useState<CommentTarget>()
   const [localFilter, setLocalFilter] = useState('')
-  const filter = saved?.filter ?? localFilter
-  const filterBy = saved?.find ?? setLocalFilter
+  const filter = localFilter
+  const filterBy = setLocalFilter
   const [selected, selectRows] = useState<number[]>([])
   const [context, showContext] = useState<{ index: number; id: string; x: number; y: number }>()
   const anchor = useRef(0),
@@ -219,6 +211,7 @@ function Station({
     if (!row || !view.current?.contains(row)) return { ...result, filter, y, focusAt, focused: undefined }
     return { ...result, filter, y, focusAt, focused: {
       key: row.dataset.resultId!,
+      index: Array.from(view.current.querySelectorAll('[data-result-id]')).indexOf(row),
       part: Array.from(row.querySelectorAll(focusTargets)).findIndex(el => el === active),
       offset: row.getBoundingClientRect().top - view.current.getBoundingClientRect().top
     }}
@@ -266,7 +259,7 @@ function Station({
   const liked = s.lists.find((l) => l.id === 'liked')
   const savedVideos =
     result?.kind === 'saved' && (!saved || saved.kind === 'mv')
-      ? (liked?.ids ?? []).map((id) => s.tracks[id]).filter((t) => t?.video)
+      ? saved?saved.rows.flatMap(r=>r.track?[r.track]:[]):(liked?.ids ?? []).map((id) => s.tracks[id]).filter((t) => t?.video)
       : []
   const section = result?.kind ?? tab.current
   const station = result?.source ?? source
@@ -661,6 +654,14 @@ function Station({
           target.focus({ preventScroll: true })
           return
         }
+        if(point&&r.kind==='saved'){
+          const entries=node.querySelectorAll<HTMLElement>('[data-favorite-key]')
+          const neighbor=entries[Math.min(point.index,entries.length-1)]
+          const fallback=neighbor?.querySelector<HTMLElement>(focusTargets)??document.querySelector<HTMLElement>('.favorite-tabs [aria-current]')
+          fallback?.focus({preventScroll:true})
+          fallback?.scrollIntoView({block:'nearest'})
+          return
+        }
         if(r.focusAt!=null&&r.focusAt>=0)view.current.querySelectorAll<HTMLElement>(focusTargets)[r.focusAt]?.focus({preventScroll:true})
       })
     } else back()
@@ -718,18 +719,20 @@ function Station({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  const entityKeys=useMemo(()=>new Set(s.favorites.map(entityKey)),[s.favorites])
   function favorite(t: Entity) {
-    return s.favorites.some((x) => entityKey(x) === entityKey(t))
+    return entityKeys.has(entityKey(t))
   }
   const playable = (id: string) => {
     const t = s.tracks[id]
-    return canAttemptPlayback(t)
+    return result?.kind==='saved'?favoritePlayable(t):canAttemptPlayback(t)
   }
   const readyIds = ids.filter(playable)
   const playableBatch = batch.filter(playable)
   function play(index: number, doubleClick = false) {
     const song = songsVisible?.[index]
-    if (song?.source && !canAttemptPlayback(song)) {
+    if(result?.kind==='saved'&&song?.missing)return send({type:'checkFiles',list:'liked'})
+    if (song?.source && !playable(song.id)) {
       send({ type: 'sourcePage', id: song.id })
       return
     }
@@ -853,7 +856,7 @@ function Station({
   }
   const list =
     result?.kind === 'saved'
-      ? s.favorites.filter((t) => !saved || saved.kind === t.kind)
+      ? saved?saved.rows.flatMap(r=>r.entity?[r.entity]:[]):s.favorites
       : batched
         ? result.items.slice(0, portions.limit)
         : result?.items
@@ -1190,9 +1193,9 @@ function Station({
                       <button
                         role="menuitem"
                         disabled={!downloadable.length}
-                        onClick={() => downloadable.forEach((id) => send({ type: 'download', id }))}
+                        onClick={() => send({type:'queueDownloads',ids:downloadable,name:result?.name?.slice(0,160)})}
                       >
-                        <Download />
+                        <Icon name="download" />
                         <span>{cn('下载选中项', 'Download selection')}</span>
                       </button>
                     </>
@@ -1388,7 +1391,8 @@ function Station({
           ))}
           {cards.map((t, index) => {
             const hero = feature && index < 3
-            const url = t.image ? 'light://art/tile-' + entityKey(t) : fallback
+            const art = t.image ? 'light://art/tile-' + entityKey(t) : undefined
+            const url = (hero && t.kind !== 'user' ? largeCover(art) : tileCover(art)) || fallback
             const number = (n: number) => localizedCount(n, en)
             const external = (t.source === 'DB' && /^(?:book|game)_/.test(t.id)) ||
               !supports(t.source || 'NC', t.kind + 'Id')
@@ -1420,7 +1424,7 @@ function Station({
                     {cn('更多榜单', 'More charts')}
                   </h2>
                 )}
-                <div className={'tile' + (hero ? ' chart-feature' : '')} data-result-id={entityKey(t)}>
+                <div className={'tile' + (hero ? ' chart-feature' : '')} data-result-id={entityKey(t)} data-favorite-key={result?.kind==='saved'?resourceKey(t):undefined} data-favorite-kind={result?.kind==='saved'?t.kind:undefined}>
                   <button
                     onMouseDown={selectLinkText}
                     onClick={(e) => {
@@ -1477,11 +1481,13 @@ function Station({
                   </button>
                   {t.kind==='user'&&t.image&&<button type="button" className="user-portrait" aria-label={cn('查看头像 · ','View avatar · ')+t.name} onClick={()=>viewAvatar({src:url,name:t.name})} />}
                   {resourceMenu(t)}
+                  {result?.kind==='saved'&&saved?.rows[index]&&<FavoritePin row={saved.rows[index]} send={send} en={en}/>}
                   <Btn
-                    title={cn('收藏资源', 'Favorite')}
+                    pressed={favorite(t)}
+                    title={favorite(t)?cn('取消收藏','Remove favorite'):cn('收藏资源', 'Favorite')}
                     click={() => send({ type: 'favorite', key: entityKey(t) })}
                   >
-                    <Heart fill={favorite(t) ? 'currentColor' : 'none'} />
+                    <Icon name={favorite(t) ? 'favorited' : 'favorite'} />
                   </Btn>
                 </div>
               </Fragment>
@@ -1496,18 +1502,7 @@ function Station({
           !result.author?.local &&
           !result.notes?.some(matches) &&
           !result.photos?.length &&
-          (result.kind === 'saved' && !filter ? (
-            <div className="empty saved-empty">
-              <Heart size={34} />
-              <h2>{cn('还没有收藏', 'No favorites yet')}</h2>
-              <p>
-                {cn(
-                  '在推荐页或搜索结果中点击心形图标，即可在这里查看。',
-                  'Use the heart in Discover or Search to save favorites here.'
-                )}
-              </p>
-            </div>
-          ) : (
+          (result.kind === 'saved' && saved ? saved.empty : (
             result.ended && !filter ? (
               <p className="lookup-notice" role="status">
                 {cn('没有找到「' + result.term + '」，试试缩短关键词或切换音源。',
@@ -1550,7 +1545,7 @@ function Station({
                     key={list.id}
                     onClick={() => send({ type: 'addTo', ids: batch, list: list.id })}
                   >
-                    <Icon name="playlistFolder" />
+                    <Icon name="playlistAdd" />
                     <span>{list.title}</span>
                   </button>
                 ))}
@@ -1566,9 +1561,9 @@ function Station({
               <button
                 role="menuitem"
                 disabled={!downloadable.length}
-                onClick={() => downloadable.forEach((id) => send({ type: 'download', id }))}
+                onClick={() => send({type:'queueDownloads',ids:downloadable,name:result?.name?.slice(0,160)})}
               >
-                <Download />
+                <Icon name="download" />
                 {cn('下载选中曲目', 'Download selection')} · {downloadable.length}
               </button>
             )}
@@ -1580,6 +1575,7 @@ function Station({
             <div
               key={t.id + i}
               data-result-id={t.id}
+              data-favorite-key={result?.kind==='saved'?trackKey(t.id):undefined}
               data-plays={!t.video && showPlays || undefined}
               data-extra={!t.video || undefined}
               aria-current={t.id === playingId || undefined}
@@ -1662,7 +1658,7 @@ function Station({
                     loading="lazy"
                     decoding="async"
                     alt=""
-                    src={t.cover || fallback}
+                    src={tileCover(t.cover) || fallback}
                     onError={(e) => {
                       if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback
                     }}
@@ -1674,7 +1670,7 @@ function Station({
                     </span>
                   )}
                   <span className="video-launch">
-                    {playable(t.id) ? <Play fill="currentColor" /> : <ExternalLink />}
+                    {playable(t.id) ? <Icon name="playSolid" size={21} /> : <ExternalLink />}
                   </span>
                   <span className="cover-stats">
                     <PlayCount value={s.tracks[t.id]?.plays ?? t.plays ?? t.videoPlays} en={en} video />
@@ -1695,6 +1691,7 @@ function Station({
                 </span>
               </div>
               <div className="video-actions">
+                {result?.kind==='saved'&&saved?.rows[i]&&<FavoritePin row={saved.rows[i]} send={send} en={en}/>}
                 {result?.ended ? (
                   <button className="search-row-more resource-more"
                     aria-label={cn('更多操作 · ', 'More actions · ') + t.title}
@@ -1708,12 +1705,13 @@ function Station({
                 ) : <>
                 <Btn
                   cls="save-resource"
+                  pressed={favorites.has(t.id)}
                   title={
                     favorites.has(t.id) ? cn('取消收藏', 'Remove favorite') : cn('收藏', 'Favorite')
                   }
                   click={() => send({ type: 'like', ids: [t.id] })}
                 >
-                  <Heart fill={favorites.has(t.id) ? 'currentColor' : 'none'} />
+                  <Icon name={favorites.has(t.id) ? 'favorited' : 'favorite'} />
                 </Btn>
                 {playable(t.id) && (
                   <Btn
@@ -1731,6 +1729,7 @@ function Station({
             </div>
           ))}
         </div>
+        {result?.kind==='saved'&&saved?.more&&<button className="pill fav-more" onClick={saved.more}>{cn('加载更多收藏','Load more favorites')}</button>}
         {result &&
           !loading &&
           !msg &&

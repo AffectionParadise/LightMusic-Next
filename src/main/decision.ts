@@ -1,3 +1,4 @@
+import { fileBit, isCompanionAnswer } from '../shared/decision'
 import { randomUUID } from 'node:crypto'
 import type { Decision, DecisionAnswer, DecisionRequest } from '../shared/decision'
 
@@ -35,6 +36,8 @@ export function disconnectDecisions() {
 export function answerDecision(token: unknown, answer: unknown) {
   const item = queue[0]
   if (!item || item.token !== token) return
+  const available =
+    item.decision.lyrics?.reduce((mask, file) => mask | (file.inferred ? 16 : fileBit(file)), 0) || 0
   if (
     answer !== 'cancel' &&
     !(answer === 'confirm' && item.decision.confirm) &&
@@ -44,7 +47,8 @@ export function answerDecision(token: unknown, answer: unknown) {
     !(
       ((item.decision.kind === 'download' && item.decision.files?.count) ||
         (item.decision.kind === 'trash' && item.decision.confirm)) &&
-      ((answer === 'trashLyrics' && item.decision.lyrics?.some((file) => !file.inferred)) ||
+      ((isCompanionAnswer(answer) && (Number(answer.slice(11)) & ~available) === 0) ||
+        (answer === 'trashLyrics' && available & 7) ||
         (answer === 'trashAllLyrics' && item.decision.lyrics?.some((file) => file.inferred)))
     )
   )

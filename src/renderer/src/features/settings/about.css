@@ -48,7 +48,18 @@
   font-size: 13px;
 }
 .about-music [role='status'] {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 60%, var(--fg));
+  overflow-wrap: anywhere;
+}
+.about-music [data-kind='error'] {
+  color: color-mix(in srgb, #f47858 55%, var(--fg));
+}
+.about-heading .pill[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+main:has(.about-music:not([inert] *)) .toast[data-update] {
+  display: none;
 }
 .about-links {
   display: grid;

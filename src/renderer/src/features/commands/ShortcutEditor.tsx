@@ -129,7 +129,7 @@ export const Shortcuts = memo(
         })
         return
       }
-      if (key && !validCommandKey(key)) {
+      if (key && (!validCommandKey(key) || (id === 'palette' && key === (mac ? 'Meta+D' : 'Ctrl+D')))) {
         notify({ id, text: tr('系统或应用保留的按键，请换一个组合', 'Unavailable or reserved shortcut') })
         return
       }
@@ -148,6 +148,14 @@ export const Shortcuts = memo(
             'Focus a field and press a combination. Backspace clears it. Global keys also work when LightMusic is in the background.'
           )}
         </p>
+        {s.windowing?.platform === 'linux' && (
+          <p>
+            {tr(
+              'Wayland 需要桌面支持全局快捷键。请在系统提示时允许绑定，切到其他应用后试按。若没有响应，请检查系统快捷键设置与门户版本，或使用 X11 会话。',
+              'Wayland needs desktop support for global shortcuts. Approve any system prompt, then test in another app. If nothing happens, check system shortcuts and the desktop portal version or use an X11 session.'
+            )}
+          </p>
+        )}
         <div className="shortcut-filters">
           <label>
             <Search size={16} aria-hidden />
@@ -211,6 +219,9 @@ export const Shortcuts = memo(
                         if (
                           e.repeat ||
                           e.nativeEvent.isComposing ||
+                          e.keyCode === 229 ||
+                          e.key === 'Dead' ||
+                          e.getModifierState('AltGraph') ||
                           ['Shift', 'Meta', 'Alt', 'Control'].includes(e.key)
                         )
                           return
@@ -236,8 +247,8 @@ export const Shortcuts = memo(
                   <label
                     className="shortcut-global"
                     title={tr(
-                      '全局按键需要 Ctrl、Alt 或系统修饰键',
-                      'Global keys require Ctrl, Alt or Meta'
+                      '使用 Ctrl、Alt 或系统修饰键，避开复制、粘贴、撤销等常用编辑按键',
+                      'Use Ctrl, Alt or Meta. Common editing shortcuts are reserved.'
                     )}
                   >
                     <input
@@ -261,6 +272,16 @@ export const Shortcuts = memo(
                     {base ? <RotateCcw size={15} /> : <X size={15} />}
                   </button>
                   {error && <div role="alert">{error}</div>}
+                  {global && !error && p.shortcutsOn && (
+                    <small className="shortcut-receipt">
+                      {s.shortcutReceived?.includes(id)
+                        ? tr('本次启动已收到系统按键', 'System hotkey received this session')
+                        : tr(
+                            '等待首次按键 · 请切换到其他应用后试按',
+                            'Waiting for first key · Try from another app'
+                          )}
+                    </small>
+                  )}
                 </div>
               )
             })}

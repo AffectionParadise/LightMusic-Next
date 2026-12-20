@@ -1,4 +1,4 @@
-import { asRows, get, qqRequest, tiles, type Results } from './catalogue'
+import { asRows, get, qqRequest, qqPlaylistCover, tiles, type Results } from './catalogue'
 import { clean, field, rowsOf, obj, body, json } from '../media/remote'
 type Tag = { id: string; special?: boolean; digest?: string }
 type Tags = Map<string, Tag>
@@ -98,7 +98,7 @@ export async function playlistTags(
     )
     return tiles(source, 'playlist', field(data, 'content', 'v_item'), (r) => {
       const t = obj(r.basic)
-      return [t.tid, t.title, obj(t.creator).nick, t.cover_url_medium || t.cover_url_big || t.cover]
+      return [t.tid, t.title, obj(t.creator).nick, qqPlaylistCover(t)]
     })
   }
   if (source === 'QQ') {
@@ -112,7 +112,7 @@ export async function playlistTags(
       t.tid,
       t.title,
       obj(t.creator_info).nick,
-      t.cover_url_medium || t.cover_url_big
+      qqPlaylistCover(t)
     ])
   }
   if (source === 'ME') {

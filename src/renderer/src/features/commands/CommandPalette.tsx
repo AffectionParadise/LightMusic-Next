@@ -13,8 +13,8 @@ import { chord } from '../../../../shared/keys'
 import { askUser } from '../../ui/DecisionDialog'
 import { groupNames } from './ShortcutEditor'
 import { PaletteTools } from './PaletteTools'
-import { parseQueue, matchesQueue, moveMatches } from './commandSyntax'
-import { loadPhonetics, parseQuery } from './commandQuery'
+import { parseQueue, queueMatcher } from './commandSyntax'
+import { englishCommand, loadPhonetics, parseQuery } from './commandQuery'
 import { playerCommands, type Action, type PaletteContext } from './playerCommands'
 import './commands.css'
 
@@ -91,9 +91,10 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
   const [category, showGroup] = useState<CommandGroup>()
   const tracks = useMemo(() => {
     if (!queue) return []
+    const match = queueMatcher(filter)
     return s.queue.flatMap(({ key, id }, index) => {
       const track = s.tracks[id]
-      if (!track || !matchesQueue(track, index, filter)) return []
+      if (!track || !match(track, index)) return []
       return [{ key, track, index }]
     })
   }, [queue, filter, s.queue, s.tracks])
@@ -107,19 +108,21 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     const flag = filter.action!
     const action =
       flag === 'next'
-        ? tr('移到下一首', 'Play next')
+        ? tr('优先播放', 'Play next')
         : flag === 'end'
           ? tr('移至队尾', 'Move to end')
           : tr('移出队列', 'Remove')
-    const title = action + ' · ' + tracks.length
+    const affected=tracks.filter(row=>flag==='end'||row.key!==s.current)
+    const title = action + ' · ' + affected.length + (affected.length<tracks.length?tr('（保留当前）',' (keep current)'):'')
     return {
       id: 'batch',
-      icon: flag === 'next' ? 'playNext' : flag === 'end' ? 'append' : 'listRemove',
+      icon: flag === 'next' ? 'queueMoveNext' : flag === 'end' ? 'queueMoveEnd' : 'queueRemove',
       zh: title,
       en: title,
-      detail: '--' + flag,
+      detail: ['--'+flag,...affected.slice(0,3).map(({track,index})=>'#'+(index+1)+' '+track.title)].join(' · '),
       run: async () => {
-        const ids = tracks.map((row) => row.key)
+        const ids = affected.map((row) => row.key)
+        if(!ids.length)return
         if (flag === 'remove') {
           const result = await askUser({
             kind: 'remove',
@@ -130,8 +133,8 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
             ),
             confirm: tr('移除', 'Remove')
           })
-          if (result === 'confirm') send({ type: 'unqueue', ids })
-        } else send({ type: 'reorder', ids: moveMatches(s.queue, s.current, ids, flag) })
+          if (result === 'confirm') send({type:'queueEdit',action:'remove',keys:ids,version:s.queueView?.version})
+        } else send({type:'queueEdit',action:flag==='next'?'next':'tail',keys:ids,version:s.queueView?.version})
       }
     }
   }
@@ -211,15 +214,16 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
               ? 'queueEnd'
               : 'queueRemove'
           : 'find'
-        : id === 'addToPlaylist'
-          ? 'addToPlaylist'
+        : id && id !== 'execute'
+          ? id
           : item.id
       save({
         ...usage,
         frequency: { ...usage.frequency, [used]: (usage.frequency[used] || 0) + 1 },
         recent: [used, ...usage.recent.filter((x) => x !== used)].slice(0, 5)
       })
-      close()
+      if (queue && !batch && s.prefs.queueKeepOpen) field.current?.focus()
+      else close()
     }
     item.run()
   }
@@ -237,6 +241,8 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     if (e.key === 'Escape') back()
     else if (
       (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) &&
+      s.prefs.shortcutsOn &&
+      !e.repeat &&
       chord(e) &&
       chord(e) === commandKey(s.prefs, 'palette', primary === '⌘')
     )
@@ -244,14 +250,15 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
     else if (
       single &&
       e.target === field.current &&
-      !modifier &&
+      !e.ctrlKey &&
+      !e.metaKey &&
       !e.altKey &&
       e.key.length === 1 &&
       !text
     ) {
       const action = items.find((item) => item.id === executeCodes[e.key.toLowerCase()])
       if (action && !e.repeat) execute(action)
-    } else if (modifier && e.key.toLowerCase() === 'd') {
+    } else if (modifier && !e.shiftKey && !e.altKey && pinnable && e.key.toLowerCase() === 'd') {
       if (!e.repeat) pin()
     } else if (e.target !== field.current) return
     else if (e.key === 'Tab' && text && !id && current?.editing && !e.shiftKey) {
@@ -355,7 +362,7 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
               aria-label={tr('自定义快捷键', 'Customize shortcuts')}
               onClick={() => ctx.open('settings:shortcuts')}
             >
-              <Icon name="settings" size={14} />
+              <Icon name="shortcutsSettings" size={14} />
               {tr('快捷键', 'Shortcuts')}
             </button>
           )}
@@ -400,6 +407,11 @@ function Palette({ close, initial, ...ctx }: PaletteContext & { close: () => voi
               >
                 <Icon name={item.icon} size={19} />
                 <span className="command-label">{en ? item.en : item.zh}</span>
+                {!id && (
+                  <code className="command-name" dir="ltr">
+                    {englishCommand(item.id)}
+                  </code>
+                )}
                 {top && <Icon name="pin" size={14} />}
                 {recent && <small>{tr('最近', 'Recent')}</small>}
                 {(item.disabled || item.detail) && (

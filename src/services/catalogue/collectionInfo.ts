@@ -1,7 +1,7 @@
 import { playCount } from '../../shared/playCount'
 import { load } from 'cheerio'
 import { clean, obj, names } from '../media/remote'
-import { picture, avatarPicture } from '../../shared/picture'
+import { picture, avatarPicture, coverUrl } from '../../shared/picture'
 import type { PlaylistInfo } from '../../shared/playlist'
 import type { Results } from './catalogue'
 
@@ -60,7 +60,10 @@ export function collectionInfo(
   const ownerId = clean(d.owner)
   const plays = playCount(d.plays)
   return {
-    item: { kind, source, id, name, by: clean(d.by), image: kind === 'user' ? avatarPicture(d.image) : picture(d.image), plays },
+    item: {
+      kind, source, id, name, by: clean(d.by), plays,
+      image: kind === 'user' ? avatarPicture(d.image) : picture(coverUrl(source, d.image))
+    },
     ownerId: /^[\w-]{1,120}$/.test(ownerId) && ownerId !== '0' ? ownerId : undefined,
     tracks: count(d.tracks),
     plays,

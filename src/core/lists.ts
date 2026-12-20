@@ -1,4 +1,5 @@
 import type { Track } from '../shared/model'
+import { songIds } from './favorites'
 import { moveRows } from './queueView'
 export const sorts = [
   ['name', 50, '歌曲名或文件名', 'Display name'],
@@ -59,7 +60,7 @@ export function editList(
     return
   // Favorites share one persisted ID list, but the song tab only edits audio.
   if (edit.id === 'liked') {
-    const songs = ids.filter((id) => !tracks[id].video)
+    const songs = songIds(ids,tracks)
     const changed = editRows(songs, edit, tracks, sort, desc)
     return changed?.concat(ids.filter((id) => tracks[id].video))
   }

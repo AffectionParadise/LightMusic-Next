@@ -22,7 +22,7 @@ import {
   type LocalReport,
   type FolderView
 } from '../../../../shared/localLibrary'
-import { SegmentSetting } from '../../ui/Controls'
+import { Icon, SegmentSetting } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
@@ -179,6 +179,10 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
           />
         </label>
       </div>
+      {view.scan && <p className="library-last">
+        {view.scan.recursive?tr('包含子目录','Recursive'):tr('仅本层','Top folder only')} · {view.scan.minimum}s
+        {view.scan.audioOnly&&tr(' · 仅音频',' · Audio only')} <button className="link" disabled={!!busy} onClick={()=>void run(id,{type:'catalogDefaults',id})}><Icon name="globalScan" size={15} />{tr('改用全局扫描条件','Use global scan settings')}</button>
+      </p>}
       <p className="library-last">
         {last
           ? new Date(last.checked).toLocaleString(en ? 'en-US' : 'zh-CN', {
@@ -252,6 +256,7 @@ function FolderCard({ id, name, view, store, en }: Parts & { id: string; name: s
                   disabled={!dirty || !!busy}
                   onClick={() => setText(view.rules)}
                 >
+                  <Icon name="undoOrder" size={15} />
                   {tr('撤销编辑', 'Discard edits')}
                 </button>
                 <button
@@ -351,6 +356,7 @@ function Folders({ store, en, check, range }: Parts & Pick<Controls, 'check' | '
         <div className="library-buttons" role="alert">
           {tr('无法读取目录状态', 'Could not read folder status')}
           <button type="button" className="pill" onClick={refresh}>
+            <Icon name="refresh" size={15} />
             {tr('重试', 'Retry')}
           </button>
         </div>

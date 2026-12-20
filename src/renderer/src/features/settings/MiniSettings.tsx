@@ -15,7 +15,7 @@ import {
   type State
 } from '../../../../shared/model'
 import { rubyText } from '../lyrics/RubyText'
-import { Icon, Segments } from '../../ui/Controls'
+import { Icon, PlaybackToggleIcon, Segments } from '../../ui/Controls'
 import { Slider } from '../../ui/Inputs'
 import { SettingExplanation } from './SettingExplanation'
 import type { SettingSection } from './SettingsPanel'
@@ -95,7 +95,7 @@ function MiniPreview({ s, en, time, theme }: Pick<Controls, 's' | 'en' | 'time' 
                 <Icon name="previous" />
               </span>
               <span className="btn play">
-                <Icon name={s.playing ? 'pause' : 'play'} />
+                <PlaybackToggleIcon playing={s.playing} />
               </span>
               <span className="btn">
                 <Icon name="next" />

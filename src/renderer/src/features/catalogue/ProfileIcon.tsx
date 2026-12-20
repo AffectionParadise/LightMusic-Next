@@ -1,3 +1,4 @@
+import { Icon, type IconName } from '../../ui/Controls'
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
@@ -13,7 +14,6 @@ import {
   Heart,
   History,
   Image,
-  Images,
   ListMusic,
   ListPlus,
   MicVocal,
@@ -31,7 +31,7 @@ const sections = {
   playlistSubscribersId: Users,
   radioDescId: ArrowDownWideNarrow,
   radioPostersId: Image,
-  radioArtistsId: Users,
+  radioArtistsId: 'contributors',
   radioSubscribersId: UserRoundPlus,
   userWeekId: CalendarDays,
   userAllId: History,
@@ -45,8 +45,8 @@ const sections = {
   userCoversId: MicVocal,
   userBackingId: AudioLines,
   artistFansId: Users,
-  artistPartnersId: Users,
-  artistPhotosId: Images,
+  artistPartnersId: 'artistTeam',
+  artistPhotosId: 'photoStack',
   artistAlbumsId: Disc3,
   artistVideosId: Clapperboard,
   userCreatedId: ListPlus,
@@ -54,12 +54,12 @@ const sections = {
   userAlbumsId: Disc3,
   userRadiosId: Radio,
   userSubscriptionsId: Bell
-} satisfies Record<SubPage, LucideIcon>
+} satisfies Record<SubPage, LucideIcon | IconName>
 
-function glyph(source: string, kind: string): LucideIcon {
+function glyph(source: string, kind: string): LucideIcon | IconName {
   if (kind === 'radioId') {
     if (source === 'XM') return ArrowUpNarrowWide
-    return source === 'DB' ? Images : Headphones
+    return source === 'DB' ? 'photoStack' : Headphones
   }
   if (kind === 'artistId') {
     if (source === 'ME') return Radio
@@ -78,5 +78,6 @@ function glyph(source: string, kind: string): LucideIcon {
 
 export function ProfileIcon({ source, kind }: { source: string; kind: string }) {
   const Glyph = glyph(source, kind)
+  if (typeof Glyph === 'string') return <Icon name={Glyph} cls="action-symbol" size={15} />
   return <Glyph size={15} aria-hidden="true" className="action-symbol" />
 }

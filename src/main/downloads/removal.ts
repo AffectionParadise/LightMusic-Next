@@ -1,3 +1,5 @@
+import { checksum } from './transferPolicy'
+import { trackChanged } from '../../core/queueTransfer'
 import { lstat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import { fileIdentity, pathKey } from '../library/fileIdentity'
@@ -31,7 +33,14 @@ async function inspect(file: string, job: Job) {
   const size = job.total || job.bytes
   if (!size || basename(file) !== job.fileName || !validName(file, job)) return
   const snapshot = await fileIdentity(file)
-  if (snapshot && snapshot.bytes === size) return snapshot
+  if (!snapshot || snapshot.bytes !== size) return
+  if (
+    job.digest &&
+    ((await checksum(snapshot.file)) !== job.digest ||
+      (await fileIdentity(file))?.identity !== snapshot.identity)
+  )
+    return
+  return snapshot
 }
 
 function protectedPaths(lib: Source, selected: Set<Job>) {
@@ -49,7 +58,11 @@ function currentFile(lib: Source) {
   return path && pathKey(path)
 }
 
-export async function removeDownloads(lib: Source, selected: Job[], forget: (records: Job[]) => void) {
+export async function removeDownloads(
+  lib: Source,
+  selected: Job[],
+  forget: (records: Job[], recordsOnly?: boolean) => void
+) {
   const en = lib.s.prefs.language === 'en'
   const tr = (cn: string, english: string) => (en ? english : cn)
   const wanted = new Set(selected)
@@ -143,7 +156,7 @@ export async function removeDownloads(lib: Source, selected: Job[], forget: (rec
   if (answer === 'confirm') {
     const remaining = new Set(lib.s.jobs)
     const done = records.filter((row) => remaining.has(row.job) && unchanged(row)).map((r) => r.job)
-    forget(done)
+    forget(done, true)
     return done.length === count ? '' : tr('部分记录已变化，已保留', 'Changed records were kept')
   }
   const completed = only.filter(unchanged)
@@ -184,6 +197,7 @@ export async function removeDownloads(lib: Source, selected: Job[], forget: (rec
       if (!t.path || !affected.has(pathKey(t.path))) continue
       t.missing = true
       if (lib.s.tracks[t.id]) lib.s.tracks[t.id].missing = true
+      trackChanged(lib.s, t.id)
       missing.add(t.id)
     }
     const local = lib.s.lists.find((l) => l.id === 'local')

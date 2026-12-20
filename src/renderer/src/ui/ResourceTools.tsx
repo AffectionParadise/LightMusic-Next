@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Download, Check, AlertCircle, Image as Picture } from 'lucide-react'
+import { Download, Check, CircleAlert } from 'lucide-react'
+import { Icon } from './Controls'
 import type { Track, Entity } from '../../../shared/model'
 import { entityKey } from '../../../shared/model'
 
@@ -22,7 +23,7 @@ export function ResourceButton({
   const Symbol = message
     ? message === 'Image saved' || message === '图片已保存'
       ? Check
-      : AlertCircle
+      : CircleAlert
     : Download
   async function perform() {
     try {
@@ -78,7 +79,7 @@ export function ResourceMenu({ item, en }: { item: Entity | Track; en: boolean }
   const src = tile ? (item.image ? 'light://art/tile-' + entityKey(item) : '') : item.cover
   return src ? (
     <button type="button" role="menuitem" onClick={() => showArtwork(src, tile ? item.name : item.title)}>
-      <Picture size={15} aria-hidden />
+      <Icon name="coverView" />
       <span>{cn('查看封面', 'View artwork')}</span>
     </button>
   ) : null

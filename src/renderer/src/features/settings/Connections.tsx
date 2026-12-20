@@ -1,3 +1,4 @@
+import { Icon as ControlIcon } from '../../ui/Controls'
 import { ColorButton } from '../../ui/ColorPicker'
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
@@ -23,7 +24,6 @@ import {
   Upload,
   MonitorPlay,
   Unplug,
-  KeyRound,
   type LucideIcon
 } from 'lucide-react'
 import {
@@ -145,7 +145,7 @@ function Button({
   disabled,
   primary
 }: {
-  icon: LucideIcon
+  icon: LucideIcon | 'forgetCredentials'
   children: ReactNode
   click: () => void
   disabled?: boolean
@@ -158,7 +158,7 @@ function Button({
       disabled={disabled}
       onClick={click}
     >
-      <Icon aria-hidden size={15} />
+      {typeof Icon === 'string' ? <ControlIcon name={Icon} size={15} /> : <Icon aria-hidden size={15} />}
       {children}
     </button>
   )
@@ -562,7 +562,7 @@ function AccountCard({ m, id }: { m: Model; id: Account }) {
       )}
       {a?.saved && (
         <Button
-          icon={KeyRound}
+          icon="forgetCredentials"
           disabled={working}
           click={async () => {
             if (

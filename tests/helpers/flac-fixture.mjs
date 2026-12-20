@@ -5,7 +5,10 @@ import assert from 'node:assert/strict'
 export function flacFixture(profile, buffers = 180) {
   const gst = resolve('resources/gstreamer'),
     bin = join(gst, 'bin')
-  execFileSync(
+  if(process.platform!=='win32'){
+    // Same PCM frequency, length, channel count and sample format as the Windows GStreamer fixture.
+    execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:sample_rate=44100','-ac','2','-af','atrim=end_sample='+buffers*1024,'-sample_fmt','s16','-c:a','flac','fixture.flac'],{cwd:profile,timeout:20000})
+  }else execFileSync(
     join(bin, 'gst-launch-1.0.exe'),
     [
       '-q',

@@ -1,3 +1,4 @@
+import { envelope } from './chorusEnvelope'
 import { ChorusAudio, type Frame } from './chorus'
 
 // Mono, signed 16-bit PCM at 8 kHz. Probe four Hann windows per half
@@ -39,7 +40,7 @@ export function scanPcm(pcm: Int16Array) {
     }
     const mean = shape.reduce((sum, x) => sum + x, 0) / shape.length
     for (let k = 0; k < shape.length; k++) shape[k] /= mean || 1
-    frames.push({ shape, energy: 10 * Math.log10(power / 4000) })
+    frames.push({ shape, fine: envelope(pcm, start), energy: 10 * Math.log10(power / 4000) })
   }
   return ChorusAudio.scan(frames)
 }

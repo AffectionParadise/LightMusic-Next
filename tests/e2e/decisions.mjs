@@ -1,5 +1,6 @@
 import '../helpers/test-output.mjs'
 import { _electron as electron } from 'playwright'
+import { checkListBox } from '../helpers/list-checkbox.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
@@ -123,10 +124,36 @@ try {
     .first()
     .press('Space')
   assert.ok(await selectAll.evaluate((el) => el.indeterminate && !el.checked))
+  await checkListBox(selectAll, 'mixed')
+  if (!systemTrash)
+    await w.locator('.jobs').screenshot({ path: join(out, 'jobs-mixed.png'), animations: 'disabled' })
+  await w.emulateMedia({ forcedColors: 'active' })
+  assert(
+    await selectAll.evaluate(
+      (el) =>
+        el.indeterminate &&
+        getComputedStyle(el).appearance === 'auto' &&
+        getComputedStyle(el.nextElementSibling).display === 'none'
+    )
+  )
+  await w.emulateMedia({ forcedColors: 'none' })
   await selectAll.check()
+  await checkListBox(selectAll, 'checked')
   assert.ok(await items.evaluateAll((boxes) => boxes.every((el) => el.checked && !el.indeterminate)))
   await selectAll.uncheck()
   assert.ok(await items.evaluateAll((boxes) => boxes.every((el) => !el.checked && !el.indeterminate)))
+  const filterJobs = w.getByLabel('搜索下载')
+  await filterJobs.fill('no-such-download')
+  await w.locator('.jobs .dl-empty').waitFor()
+  assert(await selectAll.isDisabled())
+  await checkListBox(selectAll, 'empty')
+  assert.equal(
+    await selectAll.evaluate((el) => getComputedStyle(el.nextElementSibling).borderStyle),
+    'dashed'
+  )
+  await filterJobs.clear()
+  await w.locator('.job').first().waitFor()
+  assert(await selectAll.isEnabled())
   const isSwitch = (input) =>
     input.evaluate(
       (el) => el.offsetWidth > el.offsetHeight && getComputedStyle(el, '::after').content !== 'none'
@@ -165,7 +192,8 @@ try {
   assert(await choice.first().isChecked())
   assert(await action('cancel').evaluate((el) => el === document.activeElement))
   assert.match(await prompt.innerText(), /海岸线/)
-  await action('confirm').locator('.lucide-list-minus').waitFor()
+  await prompt.locator('.decision-mark [data-icon="downloadRemove"]').waitFor()
+  await action('confirm').locator('[data-icon="downloadRemove"]').waitFor()
   await capture('download-keep')
   await w.keyboard.press('Enter')
   await prompt.waitFor({ state: 'hidden' })
@@ -173,7 +201,8 @@ try {
   await removeFirst()
   await choice.last().check()
   await action('trash').waitFor()
-  await action('trash').locator('.lucide-trash-2').waitFor()
+  await prompt.locator('.decision-mark [data-icon="remove"]').waitFor()
+  await action('trash').locator('[data-icon="remove"]').waitFor()
   await capture('download-trash')
   await includeLyrics.check()
   const legacy = prompt.getByRole('checkbox', { name: '也移除旧记录旁的同名歌词' })

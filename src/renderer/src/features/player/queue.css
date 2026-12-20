@@ -1,0 +1,406 @@
+.queue-shell.queue-panel {
+  height: clamp(405px, 72vh, 616px);
+  padding: 14px 12px 8px;
+  container: queue-shell / size;
+}
+.library > .content.qb-content:not([hidden]) {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 20px clamp(12px, 2vw, 28px) calc(var(--bar-space) + 5px);
+  overflow: hidden;
+  container: queue-shell / size;
+}
+.queue-board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  min-width: 0;
+  --qb-color: color-mix(in srgb, var(--accent) 15%, transparent);
+  --qb-border: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.queue-board .grow {
+  min-width: 0;
+}
+.queue-board .queue-heading {
+  padding: 0 3px 10px 8px;
+  gap: 7px;
+  min-height: 38px;
+}
+.queue-board h2 {
+  margin: 0;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.queue-board :is(.btn, .qb-mode, .qb-skip, .filter button),
+.qb-menu button,
+.qb-save-options > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.queue-board svg:not(.control-icon),
+.queue-board .qb-mode .control-icon,
+.qb-menu svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.queue-board .qb-mode,
+.queue-board .qb-skip,
+.qb-save-options button {
+  min-height: 32px;
+  padding: 4px 11px;
+  background: var(--hover);
+  border-radius: 18px;
+  white-space: nowrap;
+}
+.queue-board .qb-mode .control-icon:first-child,
+.qb-wave,
+.queue-board .qb-pin[aria-pressed='true'] {
+  color: var(--accent);
+}
+.queue-board .qb-mode svg:last-child {
+  width: 13px;
+}
+.queue-board .qb-skip,
+.qb-save-options button[aria-pressed='true'],
+.queue-board .qb-mode:hover {
+  background: var(--qb-color);
+  color: var(--accent);
+}
+.queue-board .qb-skip:hover {
+  background: var(--accent);
+  color: var(--panel);
+}
+.qb-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  margin: 0 5px 5px;
+  background: linear-gradient(112deg, var(--qb-color), var(--hover));
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.qb-now img {
+  width: 56px;
+  height: 56px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.qb-now .grow {
+  flex: 1;
+  line-height: 1.5;
+}
+.qb-now .grow > * {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qb-now strong {
+  font-weight: 620;
+  font-size: 15px;
+}
+.qb-now .grow > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.qb-now small {
+  color: var(--accent);
+  font-size: 12px;
+}
+.qb-now .qb-once {
+  font-size: 12px;
+}
+.queue-board .queue-bar,
+.queue-board .qb-name {
+  min-height: 45px;
+  gap: 8px;
+  padding: 5px 6px 8px;
+}
+.queue-board .filter {
+  margin: 0;
+  gap: 5px;
+  max-width: 310px;
+}
+.queue-board .filter input {
+  padding-inline: 0;
+}
+.queue-board .filter small {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.queue-board .filter button {
+  padding: 1px;
+  color: var(--muted);
+}
+.queue-board .filter button:hover {
+  color: var(--fg);
+}
+.qb-tabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  margin-right: auto;
+}
+.qb-tabs button {
+  font-size: 13px;
+  height: 32px;
+  line-height: 1.5;
+  padding: 0 2px;
+  border-radius: 0;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.qb-tabs button[aria-pressed='true'] {
+  color: var(--fg);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.qb-tabs button:hover {
+  color: var(--accent);
+}
+.qb-name input {
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  height: 34px;
+  flex: 1;
+  padding: 0 10px;
+}
+.qb-note {
+  align-self: center;
+  font-size: 12px;
+  color: var(--accent);
+  padding: 4px;
+}
+.queue-board .queue-list {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+.queue-board .qb-group {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 10px;
+  width: 100%;
+  pointer-events: none;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 11.5px;
+  line-height: 1;
+}
+.queue-board .qb-group::after {
+  content: '';
+  background: var(--line);
+  height: 1px;
+  flex: 1;
+}
+.queue-board .queue-entry {
+  transition:
+    background 0.16s,
+    box-shadow 0.16s;
+}
+
+.queue-board .queue-entry {
+  border-radius: 10px;
+}
+.queue-board .queue-entry .track-line.track.item {
+  position: relative;
+  display: grid;
+  top: auto;
+  left: auto;
+  width: 100%;
+  height: 100%;
+  --action-width: 101px;
+  cursor: default;
+}
+.queue-board .queue-entry[aria-selected='true'] {
+  background: var(--qb-color);
+}
+.queue-board .queue-entry:hover {
+  background: var(--hover);
+}
+.queue-board .queue-entry[data-hit],
+.queue-board .queue-list:focus-visible .queue-entry[data-focus] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.queue-board .queue-entry[data-placement='before'] {
+  box-shadow: inset 0 2px var(--accent);
+}
+.queue-board .queue-entry[data-placement='after'] {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.queue-board .track-name {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+.qb-label {
+  color: var(--accent);
+  background: var(--qb-color);
+  font-size: 10.5px;
+  line-height: 1.6;
+  padding: 0 6px;
+  border-radius: 6px;
+  flex: none;
+}
+.queue-board mark {
+  color: var(--accent);
+  background: var(--qb-color);
+  border-radius: 3px;
+}
+.queue-board .queue-foot {
+  padding: 7px 5px 0;
+  min-height: 39px;
+  gap: 5px;
+}
+.queue-board .queue-foot .grow {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.queue-board .queue-foot .pill {
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.queue-board .queue-foot svg {
+  width: 15px;
+  height: 15px;
+}
+.qb-menu button[role='menuitem'] {
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+}
+.qb-menu .qb-danger,
+.qb-label.qb-error {
+  color: color-mix(in srgb, #f05360 78%, var(--fg));
+}
+.qb-save-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 8px 0;
+}
+.queue-board.queue-full h2 {
+  font-size: 22px;
+}
+.queue-full .qb-now {
+  padding: 14px 18px;
+  gap: 16px;
+}
+.queue-full .qb-now img {
+  width: 66px;
+  height: 66px;
+}
+.queue-full .queue-bar {
+  padding-block: 10px;
+}
+@container track-list (max-width:540px) {
+  .queue-board .queue-entry .track-line.track.item {
+    --action-width: 66px;
+  }
+  .queue-board .track-actions .favorite {
+    display: none;
+  }
+}
+@container queue-shell (max-width:475px) {
+  .queue-board .qb-clock,
+  .queue-board .qb-skip span {
+    display: none;
+  }
+  .queue-board .queue-heading,
+  .queue-board .queue-bar,
+  .queue-board .qb-tabs {
+    gap: 5px;
+  }
+  .queue-board .queue-foot .pill {
+    padding-inline: 6px;
+  }
+  .queue-board .qb-now {
+    gap: 6px;
+    padding: 7px;
+  }
+  .queue-board .qb-now img {
+    width: 41px;
+    height: 41px;
+  }
+  .queue-board .qb-skip {
+    padding: 6px 8px;
+  }
+}
+@container queue-shell (max-width:395px) {
+  .queue-board .qb-mode span,
+  .queue-board .queue-foot .pill svg,
+  .queue-board .filter > svg {
+    display: none;
+  }
+  .queue-board .qb-mode {
+    padding: 4px 6px;
+  }
+  .queue-board .queue-heading {
+    padding-inline: 2px;
+  }
+  .queue-board .queue-heading h2 {
+    font-size: 16px;
+  }
+  .queue-board .queue-bar {
+    flex-wrap: wrap;
+  }
+  .queue-board .filter {
+    max-width: none;
+    flex-basis: 130px;
+  }
+  .queue-board .queue-foot .pill {
+    font-size: 11px;
+  }
+}
+@container queue-shell (max-height:390px) {
+  .queue-board .qb-now {
+    padding: 4px 8px;
+    gap: 7px;
+    margin-bottom: 0;
+  }
+  .queue-board .qb-now img {
+    width: 36px;
+    height: 36px;
+  }
+  .queue-board .qb-now .grow > span,
+  .queue-board .qb-skip span {
+    display: none;
+  }
+  .queue-board .qb-now strong {
+    font-size: 13px;
+  }
+  .queue-board .queue-heading {
+    padding-bottom: 4px;
+  }
+  .queue-board .queue-bar {
+    padding-block: 4px;
+  }
+}
+@container queue-shell (max-height:275px) {
+  .queue-board .qb-now {
+    display: none;
+  }
+  .queue-board .queue-foot {
+    padding-top: 2px;
+    min-height: 32px;
+  }
+}

@@ -123,6 +123,11 @@
   box-shadow: 0 0 0 1.5px var(--accent);
   background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
+.shortcut-entry .shortcut-receipt {
+  grid-column: 1/-1;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .shortcut-entry [role='alert'] {
   grid-column: 1/-1;
   font-size: 0.9em;

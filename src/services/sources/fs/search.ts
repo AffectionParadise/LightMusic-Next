@@ -16,7 +16,7 @@ export function decode(data: unknown): Local[] {
             t.songName,
             t.singer
           ),
-          undefined,
+          t.pictureUrl || t.cover_url || t.cover,
           {
             credits: [{ id: t.singerId, name: clean(t.singer) }]
           }

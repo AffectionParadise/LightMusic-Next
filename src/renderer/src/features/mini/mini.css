@@ -106,12 +106,20 @@
 .mini-transport .btn.play {
   width: 38px;
   height: 38px;
-  color: var(--accent);
+  color: var(--base);
+  background: var(--fg);
   box-shadow: 0 3px 14px color-mix(in srgb, var(--accent) 16%, transparent);
 }
-.mini-transport .btn.play:hover {
-  background: transparent;
-  filter: brightness(1.12);
+.mini-transport .btn.play .control-icon {
+  width: 54%;
+  height: 54%;
+}
+.mini-transport .btn.play:hover:not(:disabled) {
+  background: var(--fg);
+  scale: 1.05;
+}
+.mini-transport .btn.play:active:not(:disabled) {
+  scale: 0.95;
 }
 .mini .progress {
   position: absolute;
@@ -268,7 +276,11 @@
   flex: 1;
   min-width: 0;
 }
-.mini-list > div > button > small {
+.mini-queue-row{display:flex;align-items:center;min-width:0}
+.mini-queue-row>button:first-child{min-width:0;flex:1}
+.mini-list .mini-pin{width:28px;padding:0;flex:none;justify-content:center}
+.mini-list .mini-pin[aria-pressed=true]{color:var(--accent)}
+.mini-queue-row > button > small {
   width: 24px;
   font-size: 11px;
 }

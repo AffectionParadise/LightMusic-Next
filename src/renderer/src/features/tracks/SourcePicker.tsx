@@ -6,7 +6,6 @@ import {
   Check,
   CircleAlert,
   LoaderCircle,
-  RotateCcw,
   SearchX
 } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
@@ -353,7 +352,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
                 {pending === item.id ? (
                   <LoaderCircle className="source-spinner" size={16} />
                 ) : (
-                  selected === item.id && <Check size={13} strokeWidth={3} />
+                  selected === item.id && <Check size={13} />
                 )}
               </span>
             </div>
@@ -378,7 +377,7 @@ export function SourcePicker({ s, en, open }: Pick<Shared, 's' | 'en' | 'open'>)
               disabled={!!pending}
               onClick={() => void apply(original.id)}
             >
-              <RotateCcw size={15} />
+              <Icon name="resetSource" size={15} />
               {cn('恢复原音源', 'Use original')}
               <span className="source-quality">{qualityOf(original)}</span>
             </button>

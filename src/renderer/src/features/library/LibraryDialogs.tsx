@@ -1,17 +1,6 @@
+import { tileCover } from '../../../../shared/picture'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowUpRight,
-  Check,
-  ChevronRight,
-  FileMusic,
-  FolderPlus,
-  FolderInput,
-  Heart,
-  Keyboard,
-  Library,
-  Play,
-  Search
-} from 'lucide-react'
+import { ArrowUpRight, Check, ChevronRight, FileMusic, FolderPlus, FolderInput, Keyboard, Library, Play, Search } from 'lucide-react'
 import { active, duration, type Track } from '../../../../shared/model'
 import { canAttemptPlayback } from '../../../../shared/sources'
 import { Icon } from '../../ui/Controls'
@@ -239,7 +228,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
             aria-pressed={!!liked}
             onClick={() => send({ type: 'like', ids: [current.id] })}
           >
-            <Heart fill={liked ? 'currentColor' : 'none'} />
+            <Icon name={liked ? 'favorited' : 'favorite'} />
             {liked ? cn('已收藏', 'Saved') : cn('收藏这首歌', 'Add to favorites')}
           </button>
         </>
@@ -276,7 +265,7 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
             {cover && (
               <img
                 key={cover}
-                src={cover}
+                src={tileCover(cover)}
                 alt=""
                 onError={(e) => {
                   e.currentTarget.hidden = true

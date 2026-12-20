@@ -1,25 +1,99 @@
-// Only the large player artwork opts in. Never rewrite a signed URL, an
-// artist portrait, an MV still or a host that was not already registered.
+// The protocol owns the remote URL. Only switch the rendition of registered
+// artwork, leaving local files and unrelated query parameters alone.
 export function largeCover(src?: string) {
-  return src?.startsWith('light://art/KW-') && !src.includes('?') ? src + '?large' : src
+  return src && /^light:\/\/art\/[^?#]+(?:\?tile)?$/.test(src) ? src.split('?')[0] + '?large' : src
 }
-// Some Kuwo catalogue URLs still use an HTTP-only alias. The same image
-// path is served over TLS by the matching numbered Kuwo image host.
+export function tileCover(src?: string) {
+  return src && /^light:\/\/art\/(?!avatar-|tile-(?:[A-Z]{2}-)?user-)[^?#]+$/.test(src)
+    ? src + '?tile'
+    : src
+}
+// Legacy Kuwo and 5sing entries can use HTTP-only aliases. The same
+// paths are served over TLS by their current image hosts.
 function secureArtwork(src: string) {
-  return src.replace(/^(https:\/\/img[1-4])\.kwcdn\.kuwo\.cn(\/star\/)/i, '$1.kuwo.cn$2')
+  return src
+    .replace(/^(https:\/\/img[1-4])\.kwcdn\.kuwo\.cn(\/star\/)/i, '$1.kuwo.cn$2')
+    .replace(/^https:\/\/wsing\.bssdl\.kugou\.com\/([\w.-]+\.jpe?g)$/i, 'https://wsingbssdl.kugou.com/$1')
 }
-export function artworkCandidates(src: string, large: boolean) {
+
+// Row thumbnails keep the provider URL. Grid cards and full-size artwork
+// may request larger renditions, always keeping the supplied URL last.
+export function artworkCandidates(src: string, large: boolean | 'tile') {
   src = secureArtwork(src)
-  const size = /^https:\/\/img\d*\.kuwo\.cn\/star\/albumcover\/(\d+)\/[\w./-]+$/i.exec(src)?.[1]
-  if (!large || !size || Number(size) >= 1000) return [src]
-  return [
-    ...[1000, 500]
-      .filter((n) => n > Number(size))
-      .map((n) => src.replace('/albumcover/' + size + '/', '/albumcover/' + n + '/')),
-    src
-  ]
+  if (!large) return [src]
+  const u = URL.parse(src)
+  if (!u || u.hash || picture(src) !== u.origin + u.pathname) return [src]
+  const { hostname: host, pathname: path } = u
+  const tile = large === 'tile'
+  if (host.endsWith('.music.126.net')) {
+    if (u.search === '?param=320y320')
+      return [
+        ...(tile ? [] : [u.origin + path + '?param=1200y1200']),
+        u.origin + path + '?param=500y500',
+        src
+      ]
+    if (!tile && u.search === '?param=640y360') return [u.origin + path + '?param=1280y720', src]
+  }
+  if (u.search) return [src]
+
+  // Match only the provider's size field. A separator repeats the dimension
+  // (e.g. R300x300). Never replace a matching number in an ID or filename.
+  const sized = (match: RegExpExecArray | null, max = 1200, card = 500) => {
+    if (!match) return [src]
+    const [token, prefix, size, separator = ''] = match
+    const targets = tile || max === card ? [card] : [max, card]
+    const start = u.origin + path.slice(0, match.index) + prefix
+    const end = path.slice(match.index + token.length)
+    return [
+      ...targets
+        .filter((n) => n > Number(size))
+        .map((n) => start + n + (separator ? separator + n : '') + end),
+      src
+    ]
+  }
+  if (/^img\d*\.kuwo\.cn$/.test(host)) {
+    if (path.startsWith('/star/userpl')) return sized(/(_)(\d+)(?=\.jpe?g$)/i.exec(path), 700)
+    return sized(/^(\/star\/albumcover\/)(\d+)(?=\/[\w./-]+$)/.exec(path), 1000)
+  }
+  if (host === 'star.kuwo.cn') return sized(/^(\/star\/starheads\/)(\d+)(?=\/)/.exec(path), 1000)
+  if (host === 'y.gtimg.cn')
+    return sized(/^(\/music\/photo_new\/T00[12]R)(\d+)(x)\2(?=M000[\w-]+\.jpg$)/.exec(path))
+  if (host === 'qpic.y.qq.com' && path.startsWith('/music_cover/'))
+    return sized(/(\/)([1-9]\d*)$/.exec(path), 1000, 600)
+  if (host.endsWith('.kgimg.com') || host.endsWith('.kugou.com'))
+    return sized(
+      /^(\/(?:stdmusic|mcommon|soft\/collection|uploadpic\/softhead)\/)([1-9]\d*)(?=\/)/.exec(path),
+      path.startsWith('/uploadpic/') ? 800 : 1200
+    )
+  if (host.endsWith('.douyinpic.com'))
+    return sized(
+      /(~tplv-[\w-]+-resize:)(\d+)(:)\2(?=\.(?:png|jpe?g|webp|image)$)/i.exec(path) ||
+        /(~tplv-[\w-]+-qishui:0:)(\d+)(?=\.image$)/.exec(path)
+    )
+
+  let original = path
+  if (host.endsWith('.xmcdn.com')) {
+    const resize = /(!op_type=3&columns=)(\d+)(&rows=)\2(?:&magick=(?:png|jpe?g|webp))?$/.exec(path)
+    if (!resize) return [src]
+    original = path.slice(0, resize.index)
+    const cards = sized(resize, 500)
+    if (!tile) return [u.origin + original, ...cards]
+    // Some programme images do not offer the 500px transform.
+    return cards.length > 1 ? [cards[0], u.origin + original, src] : cards
+  } else if (/^vd\d*\.bdstatic\.com$/.test(host)) {
+    const poster = /(\.jpe?g)@s_2,w_454,h_256,q_100$/i
+    if (!poster.test(path)) return [src]
+    const medium = u.origin + path.replace(poster, '$1@s_2,w_960,h_540,q_100')
+    return tile ? [medium, src] : [u.origin + path.replace(poster, '$1'), medium, src]
+  } else if (host.endsWith('.hdslb.com'))
+    original = path.replace(/(\.(?:jpe?g|webp|png))@\d+[wh][\w.-]*$/i, '$1')
+  else if (host === 'static.maoercdn.com' || host.endsWith('.missevan.com'))
+    original = path.replace(/^\/coversmini\//, '/covers/')
+  else if (host.endsWith('.doubanio.com'))
+    original = path.replace(/^(\/view\/(?:subject|photo)\/)(?:s|s_ratio_poster|m)\/public\//, '$1l/public/')
+  return original === path ? [src] : [u.origin + original, src]
 }
-// Some portrait CDNs only serve requests from their own public pages.
+// Some artwork CDNs only serve requests from their own public pages.
 // Use a fixed origin, never a full profile URL or a caller-supplied value.
 export function avatarHeaders(src: string) {
   const host = URL.parse(src)?.hostname
@@ -68,6 +142,14 @@ export function rasterMime(data: Uint8Array) {
   if (matches([255, 216, 255])) return 'image/jpeg'
   if (matches([82, 73, 70, 70]) && matches([87, 69, 66, 80], 8)) return 'image/webp'
 }
+// A few providers also send paths relative to their own image origin.
+export function coverUrl(source: string | undefined, art: unknown) {
+  if (typeof art !== 'string') return
+  if (source === 'ME' && /^\/?(?:coversmini|covers|dramacovers|sound|avatars|album|fm)\//.test(art))
+    return 'https://static.missevan.com/' + art.replace(/^\//, '')
+  if (source === 'MG' && art.startsWith('/data/oss/')) return 'https://d.musicapp.migu.cn' + art
+  return art
+}
 // Imported Java collections and live results use the same provider allowlist.
 export function picture(value: unknown) {
   return providerImage(value, false)
@@ -91,21 +173,29 @@ function providerImage(value: unknown, avatar: boolean) {
       .replace(/^http:/, 'https:')
       .replace('{size}', '400')
   )
+  if (!u || u.protocol !== 'https:' || u.username || u.password || u.port) return
+  const { hostname, pathname } = u
+  const portrait =
+    avatar &&
+    (avatarHosts.has(hostname) ||
+      (['www.hifiti.net', 'www.gggmusic.com'].includes(hostname) && pathname.startsWith('/upload/avatar/')))
+  const namedImage =
+    (hostname === 'cdn.chatcyf.com' && /^\/static\/[\w./-]+\.(?:jpe?g|png|webp)$/i.test(pathname)) ||
+    (hostname === 'pic.hifiti.net' &&
+      /^\/upload\/albumcover\/[\w./-]+\.(?:jpe?g|png|webp)$/i.test(pathname))
   if (
-    !u ||
-    u.protocol !== 'https:' ||
-    u.username ||
-    u.password ||
-    u.port ||
-    (!(
-      avatar &&
-      (avatarHosts.has(u.hostname) ||
-        (['www.hifiti.net', 'www.gggmusic.com'].includes(u.hostname) &&
-          u.pathname.startsWith('/upload/avatar/')))
-    ) &&
-      !/(^|\.)(music\.126\.net|kgimg\.com|kugou\.com|gtimg\.cn|y\.qq\.com|kuwo\.cn|migu\.cn|missevan\.com|static\.maoercdn\.com|hdslb\.com|xmcdn\.com|lizhinb\.com|doubanio\.com|duitang\.com|dtstatic\.com|91q\.com|img\d{2}\.dmhmusic\.com|yinyuetai\.com|bdstatic\.com|douyinpic\.com)$/i.test(
-        u.hostname
-      ))
+    !portrait &&
+    !namedImage &&
+    !/(^|\.)(music\.126\.net|kgimg\.com|kugou\.com|gtimg\.cn|y\.qq\.com|kuwo\.cn|migu\.cn|missevan\.com|static\.maoercdn\.com|hdslb\.com|xmcdn\.com|lizhinb\.com|doubanio\.com|duitang\.com|dtstatic\.com|91q\.com|img\d{2}\.dmhmusic\.com|yinyuetai\.com|bdstatic\.com|douyinpic\.com)$/i.test(
+      hostname
+    )
+  )
+    return
+  // 5sing's stock playlist placeholders are not covers and their HTTP-only
+  // host cannot be used by the player. Let the normal placeholder render.
+  if (
+    u.hostname === 'static.5sing.kugou.com' &&
+    /^\/public\/images\/app\/(?:SC|NEW)cover@2x\.png$/i.test(u.pathname)
   )
     return
   // QQ uses /g as a lookup endpoint. Its parameters identify the picture.

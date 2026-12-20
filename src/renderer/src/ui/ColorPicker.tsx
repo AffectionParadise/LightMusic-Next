@@ -1,7 +1,8 @@
+import { Icon } from './Controls'
 import { X as ActionX, Check as ActionCheck } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronRight, Palette, Pipette, RotateCcw, X } from 'lucide-react'
+import { Check, ChevronRight, Pipette, RotateCcw, X } from 'lucide-react'
 import { hsvToRgb, parseHex, rgbHex, rgbToHsv, type Channels } from '../../../core/color'
 import { brightness } from '../../../core/palette'
 import { SpinnerField } from './Inputs'
@@ -148,7 +149,7 @@ function ColorPicker({ title, value, change, en, close }: ColorProps & { close: 
     >
       <div className="color-content">
         <div className="row color-heading">
-          <Palette size={19} aria-hidden />
+          <Icon name="palette" size={19} />
           <h2 id={heading}>{title}</h2>
           <div className="grow" />
           {EyeDropper && (

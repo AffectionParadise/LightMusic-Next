@@ -117,7 +117,7 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
           t.albumTitle,
           t.duration ?? t.length
         ),
-        t.coverPath || t.cover || t.albumCoverPath || t.coverSmall || t.coverMiddle || t.coverLarge,
+        t.coverLarge || t.coverPath || t.cover || t.coverMiddle || t.coverSmall || t.albumCoverPath,
         {
           credits: host ? [{ id: t.anchorUid || t.anchorId || t.uid, name: host }] : undefined,
           releaseId: t.albumId ?? (album ? term : undefined)
@@ -132,7 +132,7 @@ async function xmPage({ kind, term, page, signal }: Context): Promise<Results> {
     core === 'user' ? t.uid || t.id : t.id || t.albumId,
     core === 'user' ? t.nickname : t.title,
     core === 'user' ? t.intro : t.nickname || t.intro,
-    t.coverPath || t.avatarPath || t.cover_path || t.smallPic
+    t.coverLarge || t.coverPath || t.avatarPath || t.cover_path || t.coverMiddle || t.smallPic
   ])
   return playlistPage(result, page, total, docs.length)
 }

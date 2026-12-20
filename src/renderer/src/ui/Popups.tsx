@@ -14,7 +14,8 @@ type Point = { x: number; y: number }
 type Anchor = HTMLElement | Point
 const clamp = (value: number, max: number) => Math.max(8, Math.min(max - 8, value))
 
-function place(el: HTMLElement, anchor: Anchor, nested = false) {
+type MenuAlign = 'start' | 'center' | 'end'
+function place(el: HTMLElement, anchor: Anchor, nested = false, align: MenuAlign = 'center') {
   const w = el.offsetWidth,
     h = el.offsetHeight
   const rect = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null
@@ -34,7 +35,8 @@ function place(el: HTMLElement, anchor: Anchor, nested = false) {
   const { x, y } =
     anchor instanceof HTMLElement ? { x: rect!.left + rect!.width / 2, y: rect!.bottom + 6 } : anchor
   const top = y + h + 8 > innerHeight && (rect?.top ?? y) > innerHeight - y
-  el.style.left = clamp(rect ? x - w / 2 : x, innerWidth - w) + 'px'
+  const left = rect ? (align === 'start' ? rect.left : align === 'end' ? rect.right - w : x - w / 2) : x
+  el.style.left = clamp(left, innerWidth - w) + 'px'
   el.style.top = clamp(top ? (rect?.top ?? y) - h - 6 : y, innerHeight - h) + 'px'
   el.style.setProperty('--slide', top ? '6px' : '-6px')
 }
@@ -259,8 +261,15 @@ function fadeMenu(el: HTMLElement) {
   anim.onfinish = anim.oncancel = () => copy.remove()
 }
 
-type Props = { anchor: Anchor; label: string; close: () => void; children: ReactNode; cls?: string }
-export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
+type Props = {
+  anchor: Anchor
+  label: string
+  close: () => void
+  children: ReactNode
+  cls?: string
+  align?: MenuAlign
+}
+export function PopupMenu({ anchor, label, close, children, cls = '', align }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const dismiss = useRef(close)
   dismiss.current = close
@@ -271,7 +280,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
       Array.from(el.querySelectorAll<HTMLButtonElement>('button:enabled')).filter((x) => x.offsetHeight)
     const trigger = anchor instanceof HTMLElement ? anchor : (document.activeElement as HTMLElement)
     const nested = el.classList.contains('child-menu')
-    const position = () => place(el, anchor, nested)
+    const position = () => place(el, anchor, nested, align)
     const unwatch = watchSize(el, position)
     position()
     const focus = (item?: HTMLElement) => {
@@ -343,7 +352,7 @@ export function PopupMenu({ anchor, label, close, children, cls = '' }: Props) {
       if (el.contains(document.activeElement) && trigger?.isConnected)
         trigger.focus({ preventScroll: true })
     }
-  }, [anchor])
+  }, [anchor, align])
   function clearHighlight() {
     const mark = ref.current?.firstElementChild as HTMLElement | null
     if (mark) mark.style.opacity = '0'
@@ -462,6 +471,8 @@ export function Choice({
   active,
   click,
   hint,
+  disabled,
+  danger,
   toggle = false
 }: {
   icon: IconName
@@ -469,12 +480,16 @@ export function Choice({
   active?: boolean
   click: () => void
   hint?: string
+  disabled?: boolean
+  danger?: boolean
   toggle?: boolean
 }) {
   return (
     <button
       role={toggle ? 'menuitemcheckbox' : active !== undefined ? 'menuitemradio' : 'menuitem'}
       aria-checked={active}
+      disabled={disabled}
+      className={danger ? 'recycle' : undefined}
       onClick={click}
       data-keep={toggle || undefined}
       data-tip={hint}
@@ -493,14 +508,18 @@ export function Choice({
 
 export function MenuButton({
   title,
+  hint,
   children,
   content,
   disabled,
   menuClass,
+  align,
   cls = ''
 }: {
   menuClass?: string
+  align?: MenuAlign
   title: string
+  hint?: string
   children: ReactNode
   content: ReactNode
   disabled?: boolean
@@ -515,7 +534,8 @@ export function MenuButton({
         aria-label={title}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
-        data-tip={title}
+        aria-description={hint}
+        data-tip={hint ?? title}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
@@ -528,7 +548,7 @@ export function MenuButton({
         {children}
       </button>
       {anchor && (
-        <PopupMenu cls={menuClass} label={title} anchor={anchor} close={() => show(null)}>
+        <PopupMenu cls={menuClass} label={title} anchor={anchor} align={align} close={() => show(null)}>
           {content}
         </PopupMenu>
       )}

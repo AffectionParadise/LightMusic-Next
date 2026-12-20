@@ -1,0 +1,83 @@
+name: Download center checks
+on:
+  push:
+    branches: ['test/download-center-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    name: Download checks on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 38
+    outputs:
+      macos: ${{ steps.outcome.outputs.macos }}
+      linux: ${{ steps.outcome.outputs.linux }}
+    env:
+      LIGHTMUSIC_TEST_WINDOWS: hidden
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - name: Install test tools
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends xvfb xauth dbus-x11 openbox libgtk-3-0 libnss3 libasound2 fonts-noto-cjk ffmpeg
+          elif ! command -v ffmpeg; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg
+          fi
+      - name: Build full player
+        id: build
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/runtime.mjs
+          npm run build
+          if [ "$RUNNER_OS" = Linux ]; then
+            cat > "$RUNNER_TEMP/player-test" <<'SH'
+          #!/bin/bash
+          exec xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash -c 'openbox >/dev/null 2>&1 & sleep 1; exec node "$@"' desktop "$@"
+          SH
+          else
+            printf '%s\n' '#!/bin/bash' 'exec node "$@"' > "$RUNNER_TEMP/player-test"
+          fi
+          chmod +x "$RUNNER_TEMP/player-test"
+      - name: Engine, checkpoints, integrity and protection
+        if: always() && steps.build.outcome == 'success'
+        run: npm test -- tests/unit/download-center.test.ts tests/unit/download-upgrade.test.ts tests/unit/recovery.test.ts tests/unit/removal.test.ts --maxWorkers=2
+      - name: Queue, drag, scheduling and keyboard
+        if: always() && steps.build.outcome == 'success'
+        run: '"$RUNNER_TEMP/player-test" tests/e2e/download-center.mjs'
+      - name: FLAC, lyrics, repairs and offline playback
+        if: always() && steps.build.outcome == 'success'
+        run: '"$RUNNER_TEMP/player-test" tests/e2e/download-ui.mjs'
+      - name: Removal and companion selection
+        if: always() && steps.build.outcome == 'success'
+        run: '"$RUNNER_TEMP/player-test" tests/e2e/decisions.mjs'
+      - name: Public catalogue, downloads, resume, alternate and upgrade
+        if: always() && steps.build.outcome == 'success'
+        run: '"$RUNNER_TEMP/player-test" tests/live/download-center.mjs'
+      - name: Summarize public outcomes
+        id: outcome
+        if: always() && steps.build.outcome == 'success'
+        run: node tests/helpers/download-summary.mjs
+  summary:
+    needs: desktop
+    if: always()
+    name: "${{ matrix.result }}"
+    strategy:
+      matrix:
+        result:
+          - "macOS ${{ needs.desktop.outputs.macos }}"
+          - "Linux ${{ needs.desktop.outputs.linux }}"
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "D download, R resume, S switch, U upgrade, T metadata, L lyrics. Dash unavailable. See individual steps for detail."

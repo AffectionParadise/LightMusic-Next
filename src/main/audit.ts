@@ -22,7 +22,11 @@ export async function audit(items: Local[]) {
           t.fingerprint = await fingerprint(t.path).catch(() => undefined)
         Object.assign(t, fileInfo(t.path, info))
         t.missing = false
-      } catch {
+        delete t.unavailable
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        t.unavailable = code==='ENOENT'?'missing':code==='EPERM'||code==='EACCES'?'denied':
+          code==='ENODEV'||code==='ENETUNREACH'||code==='EIO'?'offline':'other'
         bad.push(t.path)
         t.missing = true
       }

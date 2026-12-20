@@ -10,7 +10,6 @@ import {
   FileText,
   FolderOpen,
   Link2,
-  ListMinus,
   ListMusic,
   PanelTopClose,
   Radio,
@@ -22,15 +21,25 @@ import {
 } from 'lucide-react'
 import type { Decision, DecisionAnswer } from '../../../shared/decision'
 import { describeBytes } from '../../../shared/download'
+import { Icon as ControlIcon } from './Controls'
 import './decision.css'
 
+function RemoveRecords({ size, className }: { size: number; className?: string }) {
+  return <ControlIcon name="listRemove" size={size} cls={className} />
+}
+
 const symbols = {
-  download: ListMinus,
-  trash: Trash2,
+  download: ({ size, className }: { size: number; className?: string }) => (
+    <ControlIcon name="downloadRemove" size={size} cls={className} />
+  ),
+  trash: ({ size, className }: { size: number; className?: string }) => (
+    <ControlIcon name="remove" size={size} cls={className} />
+  ),
   playlist: ListMusic,
   edit: FilePenLine,
   backup: ArchiveRestore,
   update: ArrowDownToLine,
+  install: RotateCw,
   warning: CircleAlert,
   retry: RotateCw,
   cancel: XCircle,
@@ -38,8 +47,9 @@ const symbols = {
   link: Link2,
   audio: Radio,
   settings: Settings2,
-  remove: Trash2
+  remove: RemoveRecords
 }
+import { fileBit } from '../../../shared/decision'
 type Prompt = { token: string; decision: Decision; reply: (answer: DecisionAnswer) => void }
 let enqueue: ((item: Prompt) => void) | undefined
 
@@ -98,31 +108,28 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
   const safe = useRef<HTMLButtonElement>(null)
   const [includeDesigns, setDesigns] = useState(true)
   const [trash, choose] = useState(false)
-  const [withLyrics, setLyrics] = useState(false)
-  const [withInferred, setInferred] = useState(false)
-  const linked = spec.lyrics?.filter((f) => !f.inferred) || []
-  const inferred = spec.lyrics?.filter((f) => f.inferred) || []
-  const offerLyrics = trash || kind === 'trash'
-  const offerInferred = offerLyrics && (!linked.length || withLyrics) && inferred.length > 0
-  const answer: DecisionAnswer =
-    offerInferred && withInferred
-      ? 'trashAllLyrics'
-      : offerLyrics && withLyrics && linked.length
-        ? 'trashLyrics'
-        : trash
-          ? 'trash'
-          : spec.includeDesigns && !includeDesigns
-            ? 'skipDesigns'
-            : 'confirm'
+  const [mask,setMask]=useState(0)
+  const [withInferred,setInferred]=useState(false)
+  const linked=spec.lyrics?.filter(f=>!f.inferred&&fileBit(f)!==8)||[]
+  const covers=spec.lyrics?.filter(f=>!f.inferred&&fileBit(f)===8)||[]
+  const inferred=spec.lyrics?.filter(f=>f.inferred)||[]
+  const available=linked.reduce((all,f)=>all|fileBit(f),0)
+  const withLyrics=!!available&&(mask&7)===available
+  const setLyrics=(on:boolean)=>setMask((mask&8)|(on?available:0))
+  const offerLyrics=trash||kind==='trash'
+  const offerInferred=offerLyrics&&(!linked.length||withLyrics)&&inferred.length>0
+  const selectedMask=offerLyrics?mask|(offerInferred&&withInferred?16:0):0
+  const extras=spec.lyrics?.filter(f=>selectedMask&(f.inferred?16:fileBit(f)))||[]
+  const answer:DecisionAnswer=selectedMask?
+    selectedMask===(available|16)?'trashAllLyrics':selectedMask===available?'trashLyrics':`companions:${selectedMask}`:
+    trash?'trash':spec.includeDesigns&&!includeDesigns?'skipDesigns':'confirm'
   const [limit, show] = useState(50)
   const tr = (zh: string, eng: string) => (en ? eng : zh)
-  const Icon = trash ? Trash2 : symbols[kind]
-  const ConfirmIcon = trash || kind === 'trash' || kind === 'remove'
-    ? Trash2
-    : kind === 'download' || kind === 'cancel' || kind === 'retry' || kind === 'link'
-      ? symbols[kind]
-      : Check
-  const CancelIcon = !confirm ? Check : kind === 'update' ? Clock : kind === 'cancel' ? ArrowDownToLine : X
+  const Icon = trash ? symbols.trash : kind === 'remove' && spec.danger ? Trash2 : symbols[kind]
+  const updating = kind === 'update' || kind === 'install'
+  const ConfirmIcon =
+    updating || ['trash', 'remove', 'download', 'cancel', 'retry', 'link'].includes(kind) ? Icon : Check
+  const CancelIcon = !confirm ? Check : updating ? Clock : kind === 'cancel' ? ArrowDownToLine : X
   const danger = trash || spec.danger
   const cancel = () => finish('cancel')
   useLayoutEffect(() => {
@@ -136,12 +143,12 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
         files.count +
           ' 个文件 · ' +
           describeBytes(files.bytes) +
-          (spec.lyrics?.length ? '，可另选附带歌词' : '，保留其他文件'),
+          (spec.lyrics?.length ? '，可另选附属文件' : '，保留其他文件'),
         files.count +
           (files.count === 1 ? ' file' : ' files') +
           ' · ' +
           describeBytes(files.bytes) +
-          (spec.lyrics?.length ? '. Companion lyrics are optional.' : '. Keep other files.')
+          (spec.lyrics?.length ? '. Companion files are optional.' : '. Keep other files.')
       )
     : tr('没有可安全移除的下载文件', 'No verified files to move')
   const lyricOption = (legacy: boolean) => {
@@ -168,6 +175,10 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           />
           <strong>{label}</strong>
         </label>
+        {!legacy&&[1,2,4].filter(bit=>available&bit).length>1&&<div className="decision-companion-grid">{([1,2,4] as const).map(bit=>available&bit?<label key={bit}>
+         <input type="checkbox" checked={!!(mask&bit)} onChange={()=>{setMask(mask^bit);setInferred(false)}}/>
+         {{1:tr('原文','Original'),2:tr('翻译','Translation'),4:tr('音译','Romanization')}[bit]} · {linked.filter(f=>fileBit(f)===bit).length}
+        </label>:null)}</div>}
         {legacy && (
           <small>
             {tr(
@@ -302,7 +313,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
                   checked={!trash}
                   onChange={() => {
                     choose(false)
-                    setLyrics(false)
+                    setMask(0)
                     setInferred(false)
                   }}
                 />
@@ -334,6 +345,9 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
             </div>
           )}
           {offerLyrics && linked.length > 0 && lyricOption(false)}
+          {offerLyrics&&covers.length>0&&<div className="decision-lyrics"><label><input type="checkbox" checked={!!(mask&8)} onChange={()=>setMask(mask^8)}/><strong>{tr('一并移除独立封面','Also move cover files to trash')} · {covers.length}</strong></label>
+          <details><summary>{tr('查看封面路径','Review cover paths')}</summary><ul>{covers.map(c=><li key={c.path}>{c.path} · {describeBytes(c.bytes)}</li>)}</ul></details></div>}
+          {trash&&files&&<div className="decision-total">{tr('预计移入回收站 ','Move to trash ')}{files.count+extras.length}{tr(' 个文件',' files')} · {describeBytes(extras.reduce((n,f)=>n+f.bytes,files.bytes))}</div>}
           {offerInferred && lyricOption(true)}
         </div>
         <div className="decision-actions">

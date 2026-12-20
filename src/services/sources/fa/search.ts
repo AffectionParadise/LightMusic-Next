@@ -1,3 +1,4 @@
+import { picture } from '../../../shared/picture'
 import { createHash } from 'node:crypto'
 import { type Local } from '../../../shared/model'
 import { body, field, json, remoteTrack, rowsOf } from '../../media/remote'
@@ -18,6 +19,7 @@ export async function search(_q: string, page: number, signal: AbortSignal): Pro
     for (const t of catalog.slice((page - 1) * 30, page * 30)) {
       const item = remoteTrack('FA', t.id, t.title, t.author)[0]
       if (item) {
+        item.remote!.albumThumbUrl = picture(t.pic) || picture(t.cover) || picture(t.image)
         const link = typeof t.url === 'string' ? URL.parse(t.url)?.href : ''
         if (link && /^https:\/\/(?:(?:www|67373)\.)?chatcyf\.com\/[\w%./-]+\.mp3$/i.test(link))
           item.remote!.url = link

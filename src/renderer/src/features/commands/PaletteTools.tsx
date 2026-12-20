@@ -41,13 +41,13 @@ export function PaletteTools({ ctx, id, text, edit }: Props) {
     const facet = (name: string) => edit(prefix + (text ? text + ' ' : '') + '@' + name + ':')
     return (
       <div className="command-options">
-        <button onClick={() => facet('artist')}>@artist</button>
-        <button onClick={() => facet('album')}>@album</button>
+        <button onClick={() => facet('artist')}><Icon name="artistSearch" size={15} />@artist</button>
+        <button onClick={() => facet('album')}><Icon name="albumSearch" size={15} />@album</button>
         {(
           [
-            ['next', 'playNext', '下一首', 'Play next'],
-            ['end', 'append', '队尾', 'End'],
-            ['remove', 'listRemove', '移除', 'Remove']
+            ['next', 'queueMoveNext', '下一首', 'Play next'],
+            ['end', 'queueMoveEnd', '队尾', 'End'],
+            ['remove', 'queueRemove', '移除', 'Remove']
           ] as const
         ).map(([flag, icon, zh, english]) => (
           <button key={flag} aria-pressed={text.includes('--' + flag)} onClick={() => change(flag)}>
@@ -55,7 +55,7 @@ export function PaletteTools({ ctx, id, text, edit }: Props) {
             {tr(zh, english)}
           </button>
         ))}
-        {text && <button onClick={() => edit(prefix)}>{tr('清除', 'Clear')}</button>}
+        {text && <button onClick={() => edit(prefix)}><Icon name="clearFilters" size={15} />{tr('清除', 'Clear')}</button>}
       </div>
     )
   }
@@ -67,8 +67,8 @@ export function PaletteTools({ ctx, id, text, edit }: Props) {
             {n} {tr('分', 'min')}
           </button>
         ))}
-        <button onClick={() => edit(prefix + '--off')}>{tr('取消定时', 'Turn off')}</button>
-        <button onClick={() => ctx.open('sleepTimer')}>{tr('更多设置', 'More options')}</button>
+        <button onClick={() => edit(prefix + '--off')}><Icon name="cancelTimer" size={15} />{tr('取消定时', 'Turn off')}</button>
+        <button onClick={() => ctx.open('sleepTimer')}><Icon name="sleepOptions" size={15} />{tr('更多设置', 'More options')}</button>
       </div>
     )
   if (id !== 'seek' && id !== 'volume' && id !== 'speed' && id !== 'offset' && id !== 'pitch') return null
@@ -94,7 +94,7 @@ export function PaletteTools({ ctx, id, text, edit }: Props) {
   return (
     <div className="command-options parameter-control">
       <button aria-label={tr('减少', 'Decrease')} onClick={() => update(value - step)}>
-        −
+        <Icon name="decrease" size={15} />
       </button>
       <input
         type="range"
@@ -107,7 +107,7 @@ export function PaletteTools({ ctx, id, text, edit }: Props) {
         onChange={(e) => update(e.target.valueAsNumber)}
       />
       <button aria-label={tr('增加', 'Increase')} onClick={() => update(value + step)}>
-        +
+        <Icon name="add" size={15} />
       </button>
       <output>{caption(value)}</output>
     </div>

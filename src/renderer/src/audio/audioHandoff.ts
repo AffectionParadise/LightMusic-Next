@@ -1,3 +1,4 @@
+import type { pcmStartup } from './pcmStartup'
 import { transitionCue } from './transitionCue'
 import { transitionDuration, transitionGains } from '../../../core/transition'
 import { attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
@@ -10,7 +11,8 @@ export function audioHandoff(
   initial: HTMLVideoElement,
   api: Bridge,
   session: () => number,
-  playing: () => boolean
+  playing: () => boolean,
+  decoder: ReturnType<typeof pcmStartup>
 ) {
   const output = ctx.createGain()
   function deck(el: HTMLVideoElement, gain: number) {
@@ -35,6 +37,8 @@ export function audioHandoff(
     clearTimeout(retire)
     retire = 0
     const el = spare.el
+    decoder.reset()
+    el.onerror = null
     el.pause()
     endStream(el)
     if (el.hasAttribute('src')) {
@@ -60,7 +64,7 @@ export function audioHandoff(
     live.volume.gain.setValueAtTime(1, ctx.currentTime)
     release()
   }
-  function prepare(key: string, id: string, hls: boolean, settings: Prefs) {
+  function prepare(key: string, id: string, hls: boolean, settings: Prefs, remote: boolean) {
     if (prepared && (prepared.key !== key || prepared.session !== session() || prepared.id !== id))
       clearPrepared()
     if (!key || !id || pending || prepared || retire) return
@@ -83,6 +87,20 @@ export function audioHandoff(
         token
       )
     } else {
+      const plan = prepared
+      if (!remote && settings.transcodeFallback && /^[a-f0-9]{64}$/.test(id)) {
+        el.onerror = async () => {
+          if (!el.error || prepared !== plan || session() !== plan.session) return
+          const url = await decoder.open(id, plan.session, false)
+          if (!url || prepared !== plan || session() !== plan.session) return
+          if (url === 'conversion-error' || url === 'read-error') {
+            plan.failed = true
+            return
+          }
+          el.src = url
+          el.load()
+        }
+      }
       el.src = 'light://media/' + id + '?session=' + token
       el.load()
     }
@@ -134,6 +152,8 @@ export function audioHandoff(
       prepared.failed ||
       !live.el.ended ||
       spare.el.error ||
+      decoder.busy() ||
+      spare.el.readyState < 3 ||
       liveStream(live.el) ||
       liveStream(spare.el) ||
       pending
@@ -177,6 +197,8 @@ export function audioHandoff(
       into.setValueAtTime(1, at)
       out.setValueAtTime(0, at)
     }
+    decoder.reset()
+    spare.el.onerror = null
     prepared = undefined
     const prior = live
     live = spare
@@ -289,6 +311,7 @@ export function audioHandoff(
     clearPrepared,
     close() {
       off()
+      clearPrepared()
       cancel()
       release()
     }

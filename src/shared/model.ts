@@ -30,6 +30,25 @@ export type Entity = {
 export type LyricHit = { text: string; ranges: [number, number][] }
 export type CatalogueTrack = Track & { lyricHit?: LyricHit }
 export type Track = {
+  folder?: string
+  folderId?: string
+  folderRoot?: string
+  addedAt?: number
+  artists?: string[]
+  trackNo?: number
+  trackTotal?: number
+  discNo?: number
+  discTotal?: number
+  composer?: string
+  rating?: number
+  coverSource?: 'embedded'|'folder'|'file'|'online'
+  albumArtist?: string
+  version?: string
+  year?: number
+  chapterCount?:number
+  matchedFields?: (keyof import('./localLibrary').LocalMatch)[]
+  unavailable?: 'missing'|'denied'|'offline'|'other'
+  lyricKind?: 'sidecar' | 'embedded' | 'both' | 'none'
   filename?: string
   tagTitle?: string
   bytes?: number
@@ -91,7 +110,7 @@ export type Local = Track & {
 }
 // Keep the legacy bucket for Java backup round trips. All playlists have the same capabilities.
 export type List = { id: string; title: string; ids: string[]; kind: 'local' | 'collection' }
-export type Job = {
+export type Job = import('./downloadCenter').DownloadInfo & {
   id: string
   matchOnly?: boolean
   higherPlaybackQuality?: string
@@ -210,6 +229,12 @@ export const defaults = {
   showSheetButton: false,
   deskTop: true,
   historyLimit: 500,
+  historyEnabled: true,
+  historyReports: true,
+  historyPrivate: false,
+  historyDays: 0,
+  historySkip: 10,
+  historyShowSkips: true,
   searchLimit: 30,
   close: 'ask',
   ...sound,
@@ -272,6 +297,11 @@ export const defaults = {
   customTemplate: '{title} [{id}]',
   duplicate: 'rename',
   concurrency: 2,
+  downloadLimit: 0,
+  downloadCompact: false,
+  downloadPreview: false,
+  downloadAfter: 'none',
+  downloadReserve: 100,
   videoVolume: 0.6,
   subtitleOffset: 0,
   subtitleSize: 22,
@@ -305,6 +335,7 @@ export const defaults = {
   defaultSource: 'ALL',
   hotSearch: true,
   shortcutsOn: true,
+  queueKeepOpen: false,
   lyricAlign: 'left',
   deskAlign: 'center',
   deskSimulate: true,
@@ -340,6 +371,7 @@ export type Prefs = typeof defaults
 export type LxPlayback = { name: string; used: boolean; httpStatus?: number }
 export type State = {
   shortcutFailures?: string[]
+  shortcutReceived?: string[]
   home?:import('./home').HomeView
   podcasts?: import('./podcast').PodcastView
   stopping?: boolean
@@ -373,7 +405,13 @@ export type State = {
   maximized?: boolean
   materialActive: boolean
   dark: boolean
+  appVersion?: string
   updateMessage: string
+  updateFeedback?: {
+    id: number
+    kind: 'loading' | 'prompt' | 'info' | 'success' | 'error'
+    manual: boolean
+  }
   wallpaperEnabled: boolean
   windowing?: Windowing
   wallpaper: string
@@ -399,6 +437,10 @@ export type State = {
   partial: string[]
   partialPages?: Record<string, number[]>
   favorites: Entity[]
+  favoriteMeta?: import('../core/favorites').FavoriteMeta
+  favoriteViews?: import('../core/favorites').FavoriteView
+  favoriteNotice?: import('../core/favorites').FavoriteNotice
+  favoriteReplay?: { ids: string[]; revision?: number }
   themeStars: string[]
   themeRecent: string[]
   themeArchive: string[]
@@ -406,6 +448,9 @@ export type State = {
   tracks: Record<string, Track>
   lists: List[]
   history: string[]
+  historyRevision?: number
+  privateSession?: boolean
+  privateTrack?: boolean
   queue: Entry[]
   current: string
   prefs: Prefs
@@ -418,6 +463,7 @@ export type State = {
   duration: number
   error: string
   playbackErrorId?: string
+  queueView?: import('../core/queue').QueueView
   canUndo: boolean
   island?: boolean
   desktop: boolean
@@ -425,6 +471,8 @@ export type State = {
   downloadDestination?: string
   videoDestination?: string
   jobs: Job[]
+  downloadFree?:number
+  downloadsUndo?:number
   styleStars: string[]
   styleRecent: string[]
   catalogSearches: Record<string, string[]>
@@ -482,12 +530,16 @@ export type LxCommand =
   | { type: 'lxImportUrl'; url: string; feedback?: boolean; activate?: boolean }
   | { type: 'lxExport'; feedback?: boolean; id?: string }
 export type Command =
+  | import('../core/queueEdits').QueueCommand
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
   | { type: 'storageReport' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
   | { type:'libraryPage'; navigation: import('../core/libraryPage').LibraryPage }
   | { type:'motto' }
   | { type: 'saveImage'; src: string }
   | import('./localLibrary').LocalCommand
+  | import('./localLibrary').MusicCareCommand
+  | {type:'musicSnapshot';action:'playlist'|'export';name:string;items:string[]}
+  | {type:'musicChapters';id:string}
   | { type: 'catalogRoots'; action: 'add'|'remove'|'scan'; id?: string }
   | import('./home').HomeCommand
   | import('./podcast').PodcastCommand
@@ -515,15 +567,22 @@ export type Command =
       image: boolean
       mode: string
     }
+  | import('./downloadCenter').CenterRequest
+  | import('./downloadCenter').QueueRequest
   | { type: 'manageJobs'; action: import('./download').JobAction; jobIds?: string[] }
+  | import('./playHistory').HistoryAction
   | { type: 'forgetSearch'; kind: string; term: string }
-  | { type: 'favorite'; key: string }
+  | import('../core/favorites').FavoriteCommand
+  | { type: 'favorite'; key: string; value?: boolean }
   | {
-      type: 'play' | 'append' | 'insert' | 'unqueue' | 'remove' | 'recycle' | 'like' | 'addTo' | 'reorder'
+      type: 'play' | 'append' | 'insert' | 'unqueue' | 'remove' | 'recycle' | 'like' | 'addTo' | 'jot' | 'reorder'
       ids: string[]
       list?: string
       index?: number
       doubleClick?: boolean
+      value?: boolean
+      position?: number
+      origin?: string
       session?: number
     }
   | { type: 'miniMenu'; panel: import('../core/mini').MiniPanel | null }
@@ -599,7 +658,7 @@ export type Command =
   | { type: 'exportReadings'; dictionary: string }
   | { type: 'lyricGraphic'; session: number; revision: number }
   | { type: 'lyricText'; session: number }
-  | { type: 'create'; name: string; fromQueue?: boolean }
+  | { type: 'create'; name: string; fromQueue?: boolean; pending?: boolean }
   | {
       type:
         | 'delete'
@@ -673,10 +732,16 @@ export type Bridge = {
   cancelSources: (token: string) => void
   captions: (revision:number) => Promise<import('./playbackTools').SubtitleRow[][]>
   initial: () => Promise<State>
+  requestState: () => void
+  onQueueUpdate: (cb: (state: import('../core/queueTransfer').QueueUpdate) => void) => () => void
   exportV4a: (options: import('./v4aExport').V4aExport) => Promise<boolean>
   deviceEffects: (request: import('./deviceEffects').DeviceEffectsRequest) => Promise<boolean>
   ddcLibrary: (request: DdcRequest) => Promise<DdcReply>
-  listeningReport: (query: number | import('../core/listeningRange').Query) => Promise<import('../core/listening').ListeningReport>
+  historyPage: (offset: number) => Promise<import('./playHistory').HistoryPage>
+  listeningReport: (
+    query: number | import('../core/listeningRange').Query,
+    scope?: import('./playHistory').HistoryScope
+  ) => Promise<import('../core/listening').ListeningReport>
   saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
   endpoints: () => Promise<import('./output').Endpoint[]>

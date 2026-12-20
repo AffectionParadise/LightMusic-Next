@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, FileText, FolderOpen, Maximize2, X } from 'lucide-react'
 import type { Shared } from '../../App'
-import { bindings, chord } from '../../../../shared/keys'
+import { bindings, chord, blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import {
   sampleIntervals,
   type RecordPage,
@@ -296,7 +296,7 @@ export function DeveloperOverlay(props: Props) {
         open(undefined)
         return
       }
-      if (!p.shortcutsOn || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return
+      if (!p.shortcutsOn || blockedShortcut(e) || editingShortcut(e) || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return
       const value = chord(e)
       const target =
         value === chordFor('runtime') ? 'runtime' : value === chordFor('memory') ? 'memory' : null

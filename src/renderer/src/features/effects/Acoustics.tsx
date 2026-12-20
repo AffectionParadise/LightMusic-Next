@@ -1,3 +1,4 @@
+import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -304,7 +305,7 @@ export function Acoustics(props: Props) {
             aria-label={tr('重置设备调音', 'Reset device voicing')}
             onClick={() => set({ deviceVoice: 'flat' })}
           >
-            <RotateCcw size={16} />
+            <Icon name="deviceReset" size={16} />
           </button>
         </div>
         <SettingExplanation

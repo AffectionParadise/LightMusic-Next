@@ -7,6 +7,8 @@ import desktop from '../../../../resources/icon/lyrics/desktop.svg?inline'
 import translate from '../../../../resources/icon/lyrics/translate.svg?inline'
 import style from '../../../../resources/icon/lyrics/style.svg?inline'
 import local from '../../../../resources/icon/nav/local.svg?inline'
+import privateOn from '../../../../resources/icon/action/privateOn.svg?inline'
+import privateOff from '../../../../resources/icon/action/privateOff.svg?inline'
 import history from '../../../../resources/icon/nav/history.svg?inline'
 import downloads from '../../../../resources/icon/nav/downloads.svg?inline'
 import hall from '../../../../resources/icon/nav/hall.svg?inline'
@@ -109,6 +111,10 @@ import newPlaylist from '../../../../resources/icon/action/newPlaylist.svg?inlin
 import addToPlaylist from '../../../../resources/icon/action/addToPlaylist.svg?inline'
 import listRemove from '../../../../resources/icon/action/listRemove.svg?inline'
 import checkFiles from '../../../../resources/icon/action/checkFiles.svg?inline'
+import librarySettings from '../../../../resources/icon/action/librarySettings.svg?inline'
+import missingFile from '../../../../resources/icon/action/missingFile.svg?inline'
+import rediscover from '../../../../resources/icon/action/rediscover.svg?inline'
+import onThisDay from '../../../../resources/icon/action/onThisDay.svg?inline'
 import addFolder from '../../../../resources/icon/action/addFolder.svg?inline'
 import playVideo from '../../../../resources/icon/action/playVideo.svg?inline'
 import downloadVideo from '../../../../resources/icon/action/downloadVideo.svg?inline'
@@ -118,11 +124,20 @@ import expandQueue from '../../../../resources/icon/action/expandQueue.svg?inlin
 import restoreWindow from '../../../../resources/icon/action/restoreWindow.svg?inline'
 import mainWindow from '../../../../resources/icon/action/mainWindow.svg?inline'
 import edgeHide from '../../../../resources/icon/action/edgeHide.svg?inline'
+import scratchpad from '../../../../resources/icon/action/scratchpad.svg?inline'
+import songNote from '../../../../resources/icon/action/songNote.svg?inline'
+import videoFit from '../../../../resources/icon/action/videoFit.svg?inline'
+import enterPip from '../../../../resources/icon/action/enterPip.svg?inline'
+import videoStats from '../../../../resources/icon/action/videoStats.svg?inline'
 import exitPip from '../../../../resources/icon/action/exitPip.svg?inline'
 import updateApp from '../../../../resources/icon/action/updateApp.svg?inline'
 import chapters from '../../../../resources/icon/action/chapters.svg?inline'
 import similarTracks from '../../../../resources/icon/action/similarTracks.svg?inline'
 import playlistFolder from '../../../../resources/icon/action/playlistFolder.svg?inline'
+import pauseDownloads from '../../../../resources/icon/action/pauseDownloads.svg?inline'
+import resumeDownloads from '../../../../resources/icon/action/resumeDownloads.svg?inline'
+import undoRecord from '../../../../resources/icon/action/undoRecord.svg?inline'
+import downloadAudit from '../../../../resources/icon/action/downloadAudit.svg?inline'
 import downloadAgain from '../../../../resources/icon/action/downloadAgain.svg?inline'
 import eqGraphic from '../../../../resources/icon/action/eqGraphic.svg?inline'
 import eqParametric from '../../../../resources/icon/action/eqParametric.svg?inline'
@@ -175,8 +190,590 @@ import volumeUp from '../../../../resources/icon/action/volumeUp.svg?inline'
 import volumeDown from '../../../../resources/icon/action/volumeDown.svg?inline'
 import fullscreen from '../../../../resources/icon/action/fullscreen.svg?inline'
 import backupLibrary from '../../../../resources/icon/action/backupLibrary.svg?inline'
+import unavailableTrack from '../../../../resources/icon/action/unavailableTrack.svg?inline'
+import saveOrder from '../../../../resources/icon/action/saveOrder.svg?inline'
+import albumSearch from '../../../../resources/icon/action/albumSearch.svg?inline'
+import artistHistory from '../../../../resources/icon/action/artistHistory.svg?inline'
+import artistSearch from '../../../../resources/icon/action/artistSearch.svg?inline'
+import bookmarkAdd from '../../../../resources/icon/action/bookmarkAdd.svg?inline'
+import bookmarkJump from '../../../../resources/icon/action/bookmarkJump.svg?inline'
+import cancelLoop from '../../../../resources/icon/action/cancelLoop.svg?inline'
+import cancelTimer from '../../../../resources/icon/action/cancelTimer.svg?inline'
+import chapterEnd from '../../../../resources/icon/action/chapterEnd.svg?inline'
+import chapterLoop from '../../../../resources/icon/action/chapterLoop.svg?inline'
+import clearLikes from '../../../../resources/icon/action/clearLikes.svg?inline'
+import compareTracks from '../../../../resources/icon/action/compareTracks.svg?inline'
+import deletePlaylist from '../../../../resources/icon/action/deletePlaylist.svg?inline'
+import deleteSnapshot from '../../../../resources/icon/action/deleteSnapshot.svg?inline'
+import downloadRemove from '../../../../resources/icon/action/downloadRemove.svg?inline'
+import exportHistory from '../../../../resources/icon/action/exportHistory.svg?inline'
+import exportLyrics from '../../../../resources/icon/action/exportLyrics.svg?inline'
+import flagA from '../../../../resources/icon/action/flagA.svg?inline'
+import flagB from '../../../../resources/icon/action/flagB.svg?inline'
+import folderScan from '../../../../resources/icon/action/folderScan.svg?inline'
+import hideResume from '../../../../resources/icon/action/hideResume.svg?inline'
+import historyClear from '../../../../resources/icon/action/historyClear.svg?inline'
+import historyDelete from '../../../../resources/icon/action/historyDelete.svg?inline'
+import historyReport from '../../../../resources/icon/action/historyReport.svg?inline'
+import historySessions from '../../../../resources/icon/action/historySessions.svg?inline'
+import historyDays from '../../../../resources/icon/action/historyDays.svg?inline'
+import historyDetails from '../../../../resources/icon/action/historyDetails.svg?inline'
+import historyFinish from '../../../../resources/icon/action/historyFinish.svg?inline'
+import historyForget from '../../../../resources/icon/action/historyForget.svg?inline'
+import historyPause from '../../../../resources/icon/action/historyPause.svg?inline'
+import historyReset from '../../../../resources/icon/action/historyReset.svg?inline'
+import historyResume from '../../../../resources/icon/action/historyResume.svg?inline'
+import importChapters from '../../../../resources/icon/action/importChapters.svg?inline'
+import likedLibrary from '../../../../resources/icon/action/likedLibrary.svg?inline'
+import listFilter from '../../../../resources/icon/action/listFilter.svg?inline'
+import mvDownload from '../../../../resources/icon/action/mvDownload.svg?inline'
+import mvLink from '../../../../resources/icon/action/mvLink.svg?inline'
+import pinWindow from '../../../../resources/icon/action/pinWindow.svg?inline'
+import pinnedItems from '../../../../resources/icon/action/pinnedItems.svg?inline'
+import playFromStart from '../../../../resources/icon/action/playFromStart.svg?inline'
+import playSelection from '../../../../resources/icon/action/playSelection.svg?inline'
+import queueClear from '../../../../resources/icon/action/queueClear.svg?inline'
+import queueRemove from '../../../../resources/icon/action/queueRemove.svg?inline'
+import queueRetry from '../../../../resources/icon/action/queueRetry.svg?inline'
+import queueShuffle from '../../../../resources/icon/action/queueShuffle.svg?inline'
+import recentClear from '../../../../resources/icon/action/recentClear.svg?inline'
+import recentLikes from '../../../../resources/icon/action/recentLikes.svg?inline'
+import repairFile from '../../../../resources/icon/action/repairFile.svg?inline'
+import repeatLine from '../../../../resources/icon/action/repeatLine.svg?inline'
+import resetSort from '../../../../resources/icon/action/resetSort.svg?inline'
+import restoreLibrary from '../../../../resources/icon/action/restoreLibrary.svg?inline'
+import restoreQueue from '../../../../resources/icon/action/restoreQueue.svg?inline'
+import saveArt from '../../../../resources/icon/action/saveArt.svg?inline'
+import saveHistory from '../../../../resources/icon/action/saveHistory.svg?inline'
+import savePlaylist from '../../../../resources/icon/action/savePlaylist.svg?inline'
+import searchLibrary from '../../../../resources/icon/action/searchLibrary.svg?inline'
+import sleepOptions from '../../../../resources/icon/action/sleepOptions.svg?inline'
+import starStyle from '../../../../resources/icon/action/starStyle.svg?inline'
+import starTheme from '../../../../resources/icon/action/starTheme.svg?inline'
+import starredStyle from '../../../../resources/icon/action/starredStyle.svg?inline'
+import starredTheme from '../../../../resources/icon/action/starredTheme.svg?inline'
+import trackHistory from '../../../../resources/icon/action/trackHistory.svg?inline'
+import unpinWindow from '../../../../resources/icon/action/unpinWindow.svg?inline'
+import aboutApp from '../../../../resources/icon/action/aboutApp.svg?inline'
+import albums from '../../../../resources/icon/action/albums.svg?inline'
+import annual from '../../../../resources/icon/action/annual.svg?inline'
+import appearance from '../../../../resources/icon/action/appearance.svg?inline'
+import appearanceSettings from '../../../../resources/icon/action/appearanceSettings.svg?inline'
+import artists from '../../../../resources/icon/action/artists.svg?inline'
+import cacheFolder from '../../../../resources/icon/action/cacheFolder.svg?inline'
+import charts from '../../../../resources/icon/action/charts.svg?inline'
+import compact from '../../../../resources/icon/action/compact.svg?inline'
+import connectionsSettings from '../../../../resources/icon/action/connectionsSettings.svg?inline'
+import darkMode from '../../../../resources/icon/action/darkMode.svg?inline'
+import desktopSettings from '../../../../resources/icon/action/desktopSettings.svg?inline'
+import developerSettings from '../../../../resources/icon/action/developerSettings.svg?inline'
+import downloadFolder from '../../../../resources/icon/action/downloadFolder.svg?inline'
+import downloadSettings from '../../../../resources/icon/action/downloadSettings.svg?inline'
+import engineSettings from '../../../../resources/icon/action/engineSettings.svg?inline'
+import exportTheme from '../../../../resources/icon/action/exportTheme.svg?inline'
+import followSystem from '../../../../resources/icon/action/followSystem.svg?inline'
+import generalSettings from '../../../../resources/icon/action/generalSettings.svg?inline'
+import importTheme from '../../../../resources/icon/action/importTheme.svg?inline'
+import keepAwake from '../../../../resources/icon/action/keepAwake.svg?inline'
+import lightMode from '../../../../resources/icon/action/lightMode.svg?inline'
+import lyricSearch from '../../../../resources/icon/action/lyricSearch.svg?inline'
+import lyricSettings from '../../../../resources/icon/action/lyricSettings.svg?inline'
+import miniSettings from '../../../../resources/icon/action/miniSettings.svg?inline'
+import motionSettings from '../../../../resources/icon/action/motionSettings.svg?inline'
+import mvTop from '../../../../resources/icon/action/mvTop.svg?inline'
+import networkSettings from '../../../../resources/icon/action/networkSettings.svg?inline'
+import outputSettings from '../../../../resources/icon/action/outputSettings.svg?inline'
+import playDownloads from '../../../../resources/icon/action/playDownloads.svg?inline'
+import playbackSettings from '../../../../resources/icon/action/playbackSettings.svg?inline'
+import playlistSearch from '../../../../resources/icon/action/playlistSearch.svg?inline'
+import playlists from '../../../../resources/icon/action/playlists.svg?inline'
+import powerSave from '../../../../resources/icon/action/powerSave.svg?inline'
+import radioSearch from '../../../../resources/icon/action/radioSearch.svg?inline'
+import radios from '../../../../resources/icon/action/radios.svg?inline'
+import reduceMotion from '../../../../resources/icon/action/reduceMotion.svg?inline'
+import remaining from '../../../../resources/icon/action/remaining.svg?inline'
+import searchSettings from '../../../../resources/icon/action/searchSettings.svg?inline'
+import settingsFind from '../../../../resources/icon/action/settingsFind.svg?inline'
+import shortcutsSettings from '../../../../resources/icon/action/shortcutsSettings.svg?inline'
+import showSpectrum from '../../../../resources/icon/action/showSpectrum.svg?inline'
+import sourceSettings from '../../../../resources/icon/action/sourceSettings.svg?inline'
+import spectrumAbove from '../../../../resources/icon/action/spectrumAbove.svg?inline'
+import spectrumCurve from '../../../../resources/icon/action/spectrumCurve.svg?inline'
+import spectrumFast from '../../../../resources/icon/action/spectrumFast.svg?inline'
+import spectrumGradient from '../../../../resources/icon/action/spectrumGradient.svg?inline'
+import spectrumGround from '../../../../resources/icon/action/spectrumGround.svg?inline'
+import spectrumHill from '../../../../resources/icon/action/spectrumHill.svg?inline'
+import spectrumLine from '../../../../resources/icon/action/spectrumLine.svg?inline'
+import spectrumMirrorHill from '../../../../resources/icon/action/spectrumMirrorHill.svg?inline'
+import spectrumMirrorWave from '../../../../resources/icon/action/spectrumMirrorWave.svg?inline'
+import spectrumPeak from '../../../../resources/icon/action/spectrumPeak.svg?inline'
+import spectrumResponse from '../../../../resources/icon/action/spectrumResponse.svg?inline'
+import spectrumSmooth from '../../../../resources/icon/action/spectrumSmooth.svg?inline'
+import spectrumWave from '../../../../resources/icon/action/spectrumWave.svg?inline'
+import storageSettings from '../../../../resources/icon/action/storageSettings.svg?inline'
+import styleNext from '../../../../resources/icon/action/styleNext.svg?inline'
+import stylePrevious from '../../../../resources/icon/action/stylePrevious.svg?inline'
+import themeFolder from '../../../../resources/icon/action/themeFolder.svg?inline'
+import themeNext from '../../../../resources/icon/action/themeNext.svg?inline'
+import themePrevious from '../../../../resources/icon/action/themePrevious.svg?inline'
+import themeSettings from '../../../../resources/icon/action/themeSettings.svg?inline'
+import userSearch from '../../../../resources/icon/action/userSearch.svg?inline'
+import users from '../../../../resources/icon/action/users.svg?inline'
+import videoFocus from '../../../../resources/icon/action/videoFocus.svg?inline'
+import videoNext from '../../../../resources/icon/action/videoNext.svg?inline'
+import videoOnly from '../../../../resources/icon/action/videoOnly.svg?inline'
+import videoRepeat from '../../../../resources/icon/action/videoRepeat.svg?inline'
+import videoResume from '../../../../resources/icon/action/videoResume.svg?inline'
+import videoStop from '../../../../resources/icon/action/videoStop.svg?inline'
+import videoVolume from '../../../../resources/icon/action/videoVolume.svg?inline'
+import zoomIn from '../../../../resources/icon/action/zoomIn.svg?inline'
+import zoomOut from '../../../../resources/icon/action/zoomOut.svg?inline'
+import zoomReset from '../../../../resources/icon/action/zoomReset.svg?inline'
+import adaptiveMix from '../../../../resources/icon/action/adaptiveMix.svg?inline'
+import autoSwitch from '../../../../resources/icon/action/autoSwitch.svg?inline'
+import autoUpgrade from '../../../../resources/icon/action/autoUpgrade.svg?inline'
+import blendCover from '../../../../resources/icon/action/blendCover.svg?inline'
+import captionEarlier from '../../../../resources/icon/action/captionEarlier.svg?inline'
+import captionLater from '../../../../resources/icon/action/captionLater.svg?inline'
+import captionReset from '../../../../resources/icon/action/captionReset.svg?inline'
+import captionsOff from '../../../../resources/icon/action/captionsOff.svg?inline'
+import commandExecute from '../../../../resources/icon/action/commandExecute.svg?inline'
+import compress from '../../../../resources/icon/action/compress.svg?inline'
+import coverAccent from '../../../../resources/icon/action/coverAccent.svg?inline'
+import coverBounce from '../../../../resources/icon/action/coverBounce.svg?inline'
+import coverTilt from '../../../../resources/icon/action/coverTilt.svg?inline'
+import crossfade from '../../../../resources/icon/action/crossfade.svg?inline'
+import deleteLater from '../../../../resources/icon/action/deleteLater.svg?inline'
+import deskCountdown from '../../../../resources/icon/action/deskCountdown.svg?inline'
+import deskDual from '../../../../resources/icon/action/deskDual.svg?inline'
+import deskTitle from '../../../../resources/icon/action/deskTitle.svg?inline'
+import deviceReset from '../../../../resources/icon/action/deviceReset.svg?inline'
+import effectsHold from '../../../../resources/icon/action/effectsHold.svg?inline'
+import effectsOn from '../../../../resources/icon/action/effectsOn.svg?inline'
+import embeddedCaptions from '../../../../resources/icon/action/embeddedCaptions.svg?inline'
+import episodeSearch from '../../../../resources/icon/action/episodeSearch.svg?inline'
+import exclusiveToggle from '../../../../resources/icon/action/exclusiveToggle.svg?inline'
+import fadeStop from '../../../../resources/icon/action/fadeStop.svg?inline'
+import gapless from '../../../../resources/icon/action/gapless.svg?inline'
+import highContrastCaptions from '../../../../resources/icon/action/highContrastCaptions.svg?inline'
+import keepPalette from '../../../../resources/icon/action/keepPalette.svg?inline'
+import limiter from '../../../../resources/icon/action/limiter.svg?inline'
+import loadCaption from '../../../../resources/icon/action/loadCaption.svg?inline'
+import loadSecondary from '../../../../resources/icon/action/loadSecondary.svg?inline'
+import localLyrics from '../../../../resources/icon/action/localLyrics.svg?inline'
+import lyricReset from '../../../../resources/icon/action/lyricReset.svg?inline'
+import mixCard from '../../../../resources/icon/action/mixCard.svg?inline'
+import mixRing from '../../../../resources/icon/action/mixRing.svg?inline'
+import modeCycle from '../../../../resources/icon/action/modeCycle.svg?inline'
+import mono from '../../../../resources/icon/action/mono.svg?inline'
+import nextCaption from '../../../../resources/icon/action/nextCaption.svg?inline'
+import nextSecondary from '../../../../resources/icon/action/nextSecondary.svg?inline'
+import onlineLyrics from '../../../../resources/icon/action/onlineLyrics.svg?inline'
+import outputExclusive from '../../../../resources/icon/action/outputExclusive.svg?inline'
+import outputShared from '../../../../resources/icon/action/outputShared.svg?inline'
+import outputSystem from '../../../../resources/icon/action/outputSystem.svg?inline'
+import pauseOnDisconnect from '../../../../resources/icon/action/pauseOnDisconnect.svg?inline'
+import preferLossless from '../../../../resources/icon/action/preferLossless.svg?inline'
+import preload from '../../../../resources/icon/action/preload.svg?inline'
+import qualityPreference from '../../../../resources/icon/action/qualityPreference.svg?inline'
+import qualitySwitch from '../../../../resources/icon/action/qualitySwitch.svg?inline'
+import queueInspect from '../../../../resources/icon/action/queueInspect.svg?inline'
+import queueKeepOnly from '../../../../resources/icon/action/queueKeepOnly.svg?inline'
+import queueMoveEnd from '../../../../resources/icon/action/queueMoveEnd.svg?inline'
+import queueMoveNext from '../../../../resources/icon/action/queueMoveNext.svg?inline'
+import queueSearch from '../../../../resources/icon/action/queueSearch.svg?inline'
+import queueSnapshot from '../../../../resources/icon/action/queueSnapshot.svg?inline'
+import queueSource from '../../../../resources/icon/action/queueSource.svg?inline'
+import replaygain from '../../../../resources/icon/action/replaygain.svg?inline'
+import resetSource from '../../../../resources/icon/action/resetSource.svg?inline'
+import restoreOutput from '../../../../resources/icon/action/restoreOutput.svg?inline'
+import saveLater from '../../../../resources/icon/action/saveLater.svg?inline'
+import seekButtons from '../../../../resources/icon/action/seekButtons.svg?inline'
+import settingsGuide from '../../../../resources/icon/action/settingsGuide.svg?inline'
+import showChorus from '../../../../resources/icon/action/showChorus.svg?inline'
+import showSheetButton from '../../../../resources/icon/action/showSheetButton.svg?inline'
+import shuffleRound from '../../../../resources/icon/action/shuffleRound.svg?inline'
+import signalPath from '../../../../resources/icon/action/signalPath.svg?inline'
+import skipFailed from '../../../../resources/icon/action/skipFailed.svg?inline'
+import smoothPause from '../../../../resources/icon/action/smoothPause.svg?inline'
+import songSections from '../../../../resources/icon/action/songSections.svg?inline'
+import toggleFullscreen from '../../../../resources/icon/action/toggleFullscreen.svg?inline'
+import trackPitch from '../../../../resources/icon/action/trackPitch.svg?inline'
+import transitionNormal from '../../../../resources/icon/action/transitionNormal.svg?inline'
+import voiceInputPause from '../../../../resources/icon/action/voiceInputPause.svg?inline'
+import addMusic from '../../../../resources/icon/action/addMusic.svg?inline'
+import bookmarkNext from '../../../../resources/icon/action/bookmarkNext.svg?inline'
+import bookmarkPrevious from '../../../../resources/icon/action/bookmarkPrevious.svg?inline'
+import cancelOnce from '../../../../resources/icon/action/cancelOnce.svg?inline'
+import chapterNext from '../../../../resources/icon/action/chapterNext.svg?inline'
+import chapterPrevious from '../../../../resources/icon/action/chapterPrevious.svg?inline'
+import chooseAnother from '../../../../resources/icon/action/chooseAnother.svg?inline'
+import clearFilters from '../../../../resources/icon/action/clearFilters.svg?inline'
+import decrease from '../../../../resources/icon/action/decrease.svg?inline'
+import editRules from '../../../../resources/icon/action/editRules.svg?inline'
+import exitGuide from '../../../../resources/icon/action/exitGuide.svg?inline'
+import fieldLookup from '../../../../resources/icon/action/fieldLookup.svg?inline'
+import fieldRestore from '../../../../resources/icon/action/fieldRestore.svg?inline'
+import filterApply from '../../../../resources/icon/action/filterApply.svg?inline'
+import ignoreTrack from '../../../../resources/icon/action/ignoreTrack.svg?inline'
+import importCancel from '../../../../resources/icon/action/importCancel.svg?inline'
+import importPause from '../../../../resources/icon/action/importPause.svg?inline'
+import importResume from '../../../../resources/icon/action/importResume.svg?inline'
+import importRetry from '../../../../resources/icon/action/importRetry.svg?inline'
+import linkFile from '../../../../resources/icon/action/linkFile.svg?inline'
+import queueOnce from '../../../../resources/icon/action/queueOnce.svg?inline'
+import restoreTrack from '../../../../resources/icon/action/restoreTrack.svg?inline'
+import retryPlay from '../../../../resources/icon/action/retryPlay.svg?inline'
+import saveAndOpen from '../../../../resources/icon/action/saveAndOpen.svg?inline'
+import saveSnapshot from '../../../../resources/icon/action/saveSnapshot.svg?inline'
+import sceneAir from '../../../../resources/icon/action/sceneAir.svg?inline'
+import sceneAuto from '../../../../resources/icon/action/sceneAuto.svg?inline'
+import sceneClub from '../../../../resources/icon/action/sceneClub.svg?inline'
+import sceneFront from '../../../../resources/icon/action/sceneFront.svg?inline'
+import sceneHall from '../../../../resources/icon/action/sceneHall.svg?inline'
+import sceneMobile from '../../../../resources/icon/action/sceneMobile.svg?inline'
+import sceneOff from '../../../../resources/icon/action/sceneOff.svg?inline'
+import scenePanorama from '../../../../resources/icon/action/scenePanorama.svg?inline'
+import scenePure from '../../../../resources/icon/action/scenePure.svg?inline'
+import sceneVoice from '../../../../resources/icon/action/sceneVoice.svg?inline'
+import sceneVr from '../../../../resources/icon/action/sceneVr.svg?inline'
+import sceneWide from '../../../../resources/icon/action/sceneWide.svg?inline'
+import showMatches from '../../../../resources/icon/action/showMatches.svg?inline'
+import smartPlaylist from '../../../../resources/icon/action/smartPlaylist.svg?inline'
+import artistTeam from '../../../../resources/icon/action/artistTeam.svg?inline'
+import contributors from '../../../../resources/icon/action/contributors.svg?inline'
+import downloadCopy from '../../../../resources/icon/action/downloadCopy.svg?inline'
+import episode from '../../../../resources/icon/action/episode.svg?inline'
+import forgetCredentials from '../../../../resources/icon/action/forgetCredentials.svg?inline'
+import globalScan from '../../../../resources/icon/action/globalScan.svg?inline'
+import guideRestart from '../../../../resources/icon/action/guideRestart.svg?inline'
+import guideSound from '../../../../resources/icon/action/guideSound.svg?inline'
+import importIssues from '../../../../resources/icon/action/importIssues.svg?inline'
+import keepCurrent from '../../../../resources/icon/action/keepCurrent.svg?inline'
+import photoStack from '../../../../resources/icon/action/photoStack.svg?inline'
+import playlistEnd from '../../../../resources/icon/action/playlistEnd.svg?inline'
+import playlistNext from '../../../../resources/icon/action/playlistNext.svg?inline'
+import redoOrder from '../../../../resources/icon/action/redoOrder.svg?inline'
+import repairTags from '../../../../resources/icon/action/repairTags.svg?inline'
+import resetLayout from '../../../../resources/icon/action/resetLayout.svg?inline'
+import saveSelection from '../../../../resources/icon/action/saveSelection.svg?inline'
+import searchCharts from '../../../../resources/icon/action/searchCharts.svg?inline'
+import sectionTools from '../../../../resources/icon/action/sectionTools.svg?inline'
+import shufflePlay from '../../../../resources/icon/action/shufflePlay.svg?inline'
+import sourceFilm from '../../../../resources/icon/action/sourceFilm.svg?inline'
+import tagFilter from '../../../../resources/icon/action/tagFilter.svg?inline'
+import appendVisible from '../../../../resources/icon/action/appendVisible.svg?inline'
+import applyStyle from '../../../../resources/icon/action/applyStyle.svg?inline'
+import applyTheme from '../../../../resources/icon/action/applyTheme.svg?inline'
+import chooseStyle from '../../../../resources/icon/action/chooseStyle.svg?inline'
+import chooseTheme from '../../../../resources/icon/action/chooseTheme.svg?inline'
+import currentAlbum from '../../../../resources/icon/action/currentAlbum.svg?inline'
+import currentArtist from '../../../../resources/icon/action/currentArtist.svg?inline'
+import deskLarger from '../../../../resources/icon/action/deskLarger.svg?inline'
+import deskSmaller from '../../../../resources/icon/action/deskSmaller.svg?inline'
+import insertVisible from '../../../../resources/icon/action/insertVisible.svg?inline'
+import miniPin from '../../../../resources/icon/action/miniPin.svg?inline'
+import miniUnpin from '../../../../resources/icon/action/miniUnpin.svg?inline'
+import playLater from '../../../../resources/icon/action/playLater.svg?inline'
+import preferredLyrics from '../../../../resources/icon/action/preferredLyrics.svg?inline'
+import selectionLater from '../../../../resources/icon/action/selectionLater.svg?inline'
+import selectionLike from '../../../../resources/icon/action/selectionLike.svg?inline'
+import sortField from '../../../../resources/icon/action/sortField.svg?inline'
+import switchSort from '../../../../resources/icon/action/switchSort.svg?inline'
 
 const art = {
+  appendVisible,
+  applyStyle,
+  applyTheme,
+  chooseStyle,
+  chooseTheme,
+  currentAlbum,
+  currentArtist,
+  deskLarger,
+  deskSmaller,
+  insertVisible,
+  miniPin,
+  miniUnpin,
+  playLater,
+  preferredLyrics,
+  selectionLater,
+  selectionLike,
+  sortField,
+  switchSort,
+  artistTeam,
+  contributors,
+  downloadCopy,
+  episode,
+  forgetCredentials,
+  globalScan,
+  guideRestart,
+  guideSound,
+  importIssues,
+  keepCurrent,
+  photoStack,
+  playlistEnd,
+  playlistNext,
+  redoOrder,
+  repairTags,
+  resetLayout,
+  saveSelection,
+  searchCharts,
+  sectionTools,
+  shufflePlay,
+  sourceFilm,
+  tagFilter,
+  addMusic,
+  bookmarkNext,
+  bookmarkPrevious,
+  cancelOnce,
+  chapterNext,
+  chapterPrevious,
+  chooseAnother,
+  clearFilters,
+  decrease,
+  editRules,
+  exitGuide,
+  fieldLookup,
+  fieldRestore,
+  filterApply,
+  ignoreTrack,
+  importCancel,
+  importPause,
+  importResume,
+  importRetry,
+  linkFile,
+  queueOnce,
+  restoreTrack,
+  retryPlay,
+  saveAndOpen,
+  saveSnapshot,
+  sceneAir,
+  sceneAuto,
+  sceneClub,
+  sceneFront,
+  sceneHall,
+  sceneMobile,
+  sceneOff,
+  scenePanorama,
+  scenePure,
+  sceneVoice,
+  sceneVr,
+  sceneWide,
+  showMatches,
+  smartPlaylist,
+  adaptiveMix,
+  autoSwitch,
+  autoUpgrade,
+  blendCover,
+  captionEarlier,
+  captionLater,
+  captionReset,
+  captionsOff,
+  commandExecute,
+  compress,
+  coverAccent,
+  coverBounce,
+  coverTilt,
+  crossfade,
+  deleteLater,
+  deskCountdown,
+  deskDual,
+  deskTitle,
+  deviceReset,
+  effectsHold,
+  effectsOn,
+  embeddedCaptions,
+  episodeSearch,
+  exclusiveToggle,
+  fadeStop,
+  gapless,
+  highContrastCaptions,
+  keepPalette,
+  limiter,
+  loadCaption,
+  loadSecondary,
+  localLyrics,
+  lyricReset,
+  mixCard,
+  mixRing,
+  modeCycle,
+  mono,
+  nextCaption,
+  nextSecondary,
+  onlineLyrics,
+  outputExclusive,
+  outputShared,
+  outputSystem,
+  pauseOnDisconnect,
+  preferLossless,
+  preload,
+  qualityPreference,
+  qualitySwitch,
+  queueInspect,
+  queueKeepOnly,
+  queueMoveEnd,
+  queueMoveNext,
+  queueSearch,
+  queueSnapshot,
+  queueSource,
+  replaygain,
+  resetSource,
+  restoreOutput,
+  saveLater,
+  seekButtons,
+  settingsGuide,
+  showChorus,
+  showSheetButton,
+  shuffleRound,
+  signalPath,
+  skipFailed,
+  smoothPause,
+  songSections,
+  toggleFullscreen,
+  trackPitch,
+  transitionNormal,
+  voiceInputPause,
+  aboutApp,
+  albums,
+  annual,
+  appearance,
+  appearanceSettings,
+  artists,
+  cacheFolder,
+  charts,
+  compact,
+  connectionsSettings,
+  darkMode,
+  desktopSettings,
+  developerSettings,
+  downloadFolder,
+  downloadSettings,
+  engineSettings,
+  exportTheme,
+  followSystem,
+  generalSettings,
+  importTheme,
+  keepAwake,
+  lightMode,
+  lyricSearch,
+  lyricSettings,
+  miniSettings,
+  motionSettings,
+  mvTop,
+  networkSettings,
+  outputSettings,
+  playDownloads,
+  playbackSettings,
+  playlistSearch,
+  playlists,
+  powerSave,
+  radioSearch,
+  radios,
+  reduceMotion,
+  remaining,
+  searchSettings,
+  settingsFind,
+  shortcutsSettings,
+  showSpectrum,
+  sourceSettings,
+  spectrumAbove,
+  spectrumCurve,
+  spectrumFast,
+  spectrumGradient,
+  spectrumGround,
+  spectrumHill,
+  spectrumLine,
+  spectrumMirrorHill,
+  spectrumMirrorWave,
+  spectrumPeak,
+  spectrumResponse,
+  spectrumSmooth,
+  spectrumWave,
+  storageSettings,
+  styleNext,
+  stylePrevious,
+  themeFolder,
+  themeNext,
+  themePrevious,
+  themeSettings,
+  userSearch,
+  users,
+  videoFocus,
+  videoNext,
+  videoOnly,
+  videoRepeat,
+  videoResume,
+  videoStop,
+  videoVolume,
+  zoomIn,
+  zoomOut,
+  zoomReset,
+  albumSearch,
+  artistHistory,
+  artistSearch,
+  bookmarkAdd,
+  bookmarkJump,
+  cancelLoop,
+  cancelTimer,
+  chapterEnd,
+  chapterLoop,
+  clearLikes,
+  compareTracks,
+  deletePlaylist,
+  deleteSnapshot,
+  downloadRemove,
+  exportHistory,
+  exportLyrics,
+  flagA,
+  flagB,
+  folderScan,
+  hideResume,
+  historyClear,
+  historyDelete,
+  historyReport,
+  historySessions,
+  historyDays,
+  historyDetails,
+  historyFinish,
+  historyForget,
+  historyPause,
+  historyReset,
+  historyResume,
+  importChapters,
+  likedLibrary,
+  listFilter,
+  mvDownload,
+  mvLink,
+  pinWindow,
+  pinnedItems,
+  playFromStart,
+  playSelection,
+  queueClear,
+  queueRemove,
+  queueRetry,
+  queueShuffle,
+  recentClear,
+  recentLikes,
+  repairFile,
+  repeatLine,
+  resetSort,
+  restoreLibrary,
+  restoreQueue,
+  saveArt,
+  saveHistory,
+  savePlaylist,
+  searchLibrary,
+  sleepOptions,
+  starStyle,
+  starTheme,
+  starredStyle,
+  starredTheme,
+  trackHistory,
+  unpinWindow,
+  unavailableTrack,
+  saveOrder,
+  privateOn,
+  privateOff,
   volumeUp,
   volumeDown,
   fullscreen,
@@ -230,6 +827,10 @@ const art = {
   addToPlaylist,
   listRemove,
   checkFiles,
+  librarySettings,
+  missingFile,
+  rediscover,
+  onThisDay,
   addFolder,
   playVideo,
   downloadVideo,
@@ -239,11 +840,20 @@ const art = {
   restoreWindow,
   mainWindow,
   edgeHide,
+  scratchpad,
+  songNote,
+  videoFit,
+  enterPip,
+  videoStats,
   exitPip,
   updateApp,
   chapters,
   similarTracks,
   playlistFolder,
+  pauseDownloads,
+  resumeDownloads,
+  undoRecord,
+  downloadAudit,
   downloadAgain,
   eqGraphic,
   eqParametric,
@@ -348,6 +958,18 @@ const art = {
   playAll
 }
 export type IconName = keyof typeof art
+
+export const spectrumIcons = {
+  ground: 'spectrumGround',
+  above: 'spectrumAbove',
+  line: 'spectrumLine',
+  curve: 'spectrumCurve',
+  hill: 'spectrumHill',
+  wave: 'spectrumWave',
+  mirrorHill: 'spectrumMirrorHill',
+  mirrorWave: 'spectrumMirrorWave'
+} as const satisfies Record<(typeof import('../../../core/spectrum').spectrumTypes)[number], IconName>
+
 export function Icon({ name, cls = '', size }: { name: IconName; cls?: string; size?: number }) {
   return (
     <i
@@ -357,6 +979,11 @@ export function Icon({ name, cls = '', size }: { name: IconName; cls?: string; s
       style={{ maskImage: 'url("' + art[name] + '")', width: size, height: size }}
     />
   )
+}
+
+/** Primary transport controls share a filled glyph. Menus use the outline play/pause pair. */
+export function PlaybackToggleIcon({ playing }: { playing: boolean }) {
+  return <Icon name={playing ? 'pauseSolid' : 'playSolid'} />
 }
 
 export function SegmentSetting({

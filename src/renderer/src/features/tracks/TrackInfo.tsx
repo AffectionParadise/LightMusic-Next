@@ -1,3 +1,4 @@
+import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { PlayCount } from './PlayCount'
 import { settingHelp } from '../settings/settingHelp'
@@ -66,7 +67,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
       <div className="info-record">
         <img
           {...imageAction(t.cover, t.title, en)}
-          src={t.cover || fallback}
+          src={tileCover(t.cover) || fallback}
           alt=""
           onError={(e) => {
             if (e.currentTarget.getAttribute('src') !== fallback) e.currentTarget.src = fallback

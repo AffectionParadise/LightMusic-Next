@@ -1,3 +1,6 @@
+import { sorts } from '../../../../core/lists'
+import { collectionCommands } from './collectionCommands'
+import { mediaCommands } from './mediaCommands'
 import { active, timestamp, type Prefs } from '../../../../shared/model'
 import { canComment } from '../../../../shared/comments'
 import { acceptsJob, canRequestDownload } from '../../../../shared/download'
@@ -11,7 +14,7 @@ import type { IconName } from '../../ui/Controls'
 import type { Action, PaletteContext } from './playerCommands'
 import { searchArgument, searchModes } from './commandSyntax'
 import { sourceName } from '../../../../shared/catalogue'
-import { searchSources } from '../catalogue/SearchPanel'
+import { searchIcons, searchSources } from '../catalogue/SearchPanel'
 import { parameterName, type parseQuery } from './commandQuery'
 
 type ToggleKey = { [K in keyof Prefs]: Prefs[K] extends boolean ? K : never }[keyof Prefs]
@@ -49,6 +52,21 @@ export function extendedCommands(
   const text = parsed.text
   const tool = (action: ToolCommand['action'], value?: number, label?: string) =>
     send({ type: 'playbackTools', session: s.session, action, value, label })
+  if (
+    parsed.id &&
+    [
+      'visualizer',
+      'colorTheme',
+      'note',
+      'openPlaylist',
+      'playPlaylist',
+      'enqueuePlaylist',
+      'insertPlaylist'
+    ].includes(parsed.id)
+  )
+    return collectionCommands(ctx, parsed, edit)
+  if (parsed.id === 'presets' || parsed.id === 'bookmarks' || parsed.id === 'chapters')
+    return mediaCommands(ctx, parsed, edit)
   if (parsed.id === 'addToPlaylist') {
     for (const l of s.lists) {
       if (l.id === 'local' || l.id === 'liked' || !l.title.toLowerCase().includes(text.toLowerCase()))
@@ -68,7 +86,7 @@ export function extendedCommands(
   if (parsed.id === 'mark') {
     add(
       'mark',
-      'pin',
+      'bookmarkAdd',
       '添加书签 ' + text,
       'Bookmark ' + text,
       () => tool('mark', ctx.position?.() ?? time, text),
@@ -78,13 +96,13 @@ export function extendedCommands(
     return list
   }
   if (parsed.id === 'settingsFind') {
-    add('settingsFind', 'settings', '搜索设置 · ' + text, 'Search settings · ' + text, () =>
+    add('settingsFind', 'settingsFind', '搜索设置 · ' + text, 'Search settings · ' + text, () =>
       open('settings:query:' + text)
     )
     return list
   }
   if (parsed.id === 'localSearch') {
-    add('localSearch', 'local', '筛选本地音乐 · ' + text, 'Filter local music · ' + text, () =>
+    add('localSearch', 'searchLibrary', '筛选本地音乐 · ' + text, 'Filter local music · ' + text, () =>
       visit('local', text)
     )
     return list
@@ -95,7 +113,7 @@ export function extendedCommands(
   if (parsed.id === 'filter') {
     add(
       'filter',
-      'findTrack',
+      'listFilter',
       text ? '筛选 · ' + text : '清除筛选',
       text ? 'Filter · ' + text : 'Clear filter',
       () => selection?.filter(text),
@@ -109,7 +127,7 @@ export function extendedCommands(
     const tail = query ? ' · ' + query : ''
     add(
       id,
-      kind === 'mv' ? 'videoSearch' : 'search',
+      searchIcons[kind],
       zh + tail,
       english + tail,
       () => visit('search', query, kind, source),
@@ -123,7 +141,7 @@ export function extendedCommands(
   if (parsed.id) return list.filter((a) => a.id === parsed.id)
   add(
     'settingsFind',
-    'settings',
+    'settingsFind',
     '搜索设置',
     'Search settings',
     () => edit(prefix('settingsFind')),
@@ -134,7 +152,7 @@ export function extendedCommands(
   )
   add(
     'execute',
-    'commandPalette',
+    'commandExecute',
     '单键执行',
     'Execute mode',
     () => edit(':'),
@@ -145,7 +163,7 @@ export function extendedCommands(
   )
   add(
     'help',
-    'help',
+    'settingsGuide',
     '首次使用指南',
     'Getting started',
     () => open('guide'),
@@ -178,12 +196,12 @@ export function extendedCommands(
     set({ [volume]: Math.max(0, Math.min(1, p[volume] + delta)), mute: false })
   add('volumeUp', 'volumeUp', '增大音量', 'Volume up', () => adjust(0.05), undefined, '+5%')
   add('volumeDown', 'volumeDown', '减小音量', 'Volume down', () => adjust(-0.05), undefined, '−5%')
-  add('loop', 'repeat', '切换循环模式', 'Cycle loop mode', () =>
+  add('loop', 'modeCycle', '切换循环模式', 'Cycle loop mode', () =>
     set({ mode: p.mode === 101 ? 103 : p.mode === 103 ? 102 : 101 })
   )
   add(
     'mark',
-    'pin',
+    'bookmarkAdd',
     '添加播放书签',
     'Add bookmark',
     () => tool('mark', ctx.position?.() ?? time, ''),
@@ -193,7 +211,7 @@ export function extendedCommands(
   )
   add(
     'loopStart',
-    'practiceLoop',
+    'flagA',
     '设置 A 点',
     'Set loop start',
     () => tool('a', ctx.position?.() ?? time),
@@ -202,17 +220,17 @@ export function extendedCommands(
   )
   add(
     'loopEnd',
-    'practiceLoop',
+    'flagB',
     '设置 B 点',
     'Set loop end',
     () => tool('b', ctx.position?.() ?? time),
     needTime || (s.tools?.a == null ? tr('先设置 A 点', 'Set A first') : undefined),
     'B'
   )
-  add('clearLoop', 'practiceLoop', '取消区间循环', 'Clear A–B loop', () => tool('clearLoop'), needTools)
+  add('clearLoop', 'cancelLoop', '取消区间循环', 'Clear A–B loop', () => tool('clearLoop'), needTools)
   add(
     'repeatLine',
-    'seekLine',
+    'repeatLine',
     '复读当前歌词',
     'Repeat current line',
     () => tool('repeatLine'),
@@ -220,7 +238,7 @@ export function extendedCommands(
   )
   add(
     'chapterEnd',
-    'chapters',
+    'chapterEnd',
     '章节结束时停止',
     'Stop at chapter end',
     () => tool('chapterEnd'),
@@ -247,7 +265,7 @@ export function extendedCommands(
   const two = s.queue.length < 2 ? tr('队列至少需要两项', 'Needs two tracks') : undefined
   add(
     'shuffleQueue',
-    'shuffle',
+    'queueShuffle',
     '打乱队列顺序',
     'Shuffle queue order',
     () => {
@@ -263,7 +281,7 @@ export function extendedCommands(
     two
   )
   add('reverse', 'reverse', '倒序排列队列', 'Reverse queue', () => send({ type: 'reverse' }), two)
-  add('dedupe', 'deduplicate', '队列去重', 'Remove queue duplicates', () => send({ type: 'dedupe' }), two)
+  add('dedupe', 'deduplicate', '队列去重', 'Remove queue duplicates', () => send({type:'queueEdit',action:'dedupe',version:s.queueView?.version}), new Set(s.queue.map(e=>e.id)).size===s.queue.length?unavailable:undefined)
   add(
     'undo',
     'undoOrder',
@@ -272,26 +290,28 @@ export function extendedCommands(
     () => send({ type: 'undo' }),
     s.canUndo ? undefined : unavailable
   )
+  add('redoQueue','redoOrder','重做队列修改','Redo queue edit',()=>send({type:'queueEdit',action:'redo',version:s.queueView?.version}),s.queueView?.canRedo?undefined:unavailable)
+  add('clearUpcoming','keepCurrent','清空待播，保留当前','Clear upcoming',()=>send({type:'queueEdit',action:'keep',version:s.queueView?.version}),needQueue)
   add(
     'clearQueue',
-    'clear',
+    'queueClear',
     '清空播放队列',
     'Clear queue',
     async () => {
       const ok = await askUser({
         kind: 'remove',
         title: tr('清空播放队列？', 'Clear the queue?'),
-        description: tr('只移除队列中的曲目，保留本地文件。', 'Files on disk are kept.'),
+        description: tr('将停止播放并移出 '+s.queue.length+' 项，保留本地文件。撤销后暂停。','Stop and remove '+s.queue.length+' entries. Files are kept. Undo restores paused playback.'),
         confirm: tr('清空', 'Clear')
       })
-      if (ok === 'confirm') send({ type: 'clear' })
+      if (ok === 'confirm') send({ type:'queueEdit',action:'clear',version:s.queueView?.version })
     },
     needQueue
   )
   for (const [id, icon, zh, english, flag] of [
-    ['queueNext', 'playNext', '队列批量移至下一首', 'Move matches to play next', 'next'],
-    ['queueEnd', 'append', '队列批量移至末尾', 'Move matches to the end', 'end'],
-    ['queueRemove', 'listRemove', '从队列批量移除', 'Remove queue matches', 'remove']
+    ['queueNext', 'queueMoveNext', '队列批量优先播放', 'Play matches next', 'next'],
+    ['queueEnd', 'queueMoveEnd', '队列批量移至末尾', 'Move matches to the end', 'end'],
+    ['queueRemove', 'queueRemove', '从队列批量移除', 'Remove queue matches', 'remove']
   ] as const)
     add(
       id,
@@ -335,7 +355,7 @@ export function extendedCommands(
   const mv = t?.mvId && !t.video ? undefined : unavailable
   add(
     'linkedMv',
-    'playVideo',
+    'mvLink',
     '播放关联 MV',
     'Play linked MV',
     () => send({ type: 'playMv', id: t.id }),
@@ -343,7 +363,7 @@ export function extendedCommands(
   )
   add(
     'downloadMv',
-    'downloadVideo',
+    'mvDownload',
     '下载关联 MV',
     'Download linked MV',
     () => send({ type: 'downloadMv', id: t.id }),
@@ -352,7 +372,7 @@ export function extendedCommands(
   const job = s.jobs.find((j) => j.id === t?.id && !j.matchOnly)
   add(
     'download',
-    t?.video ? 'downloadVideo' : 'download',
+    job && acceptsJob(job, 'retry') ? 'downloadAgain' : t?.video ? 'downloadVideo' : 'download',
     '下载当前曲目',
     'Download current track',
     () => send({ type: job && acceptsJob(job, 'retry') ? 'retry' : 'download', id: t.id }),
@@ -384,7 +404,7 @@ export function extendedCommands(
   )
   add(
     'saveCover',
-    'download',
+    'saveArt',
     '保存当前封面',
     'Save cover art',
     () => send({ type: 'saveImage', src: t.cover! }),
@@ -392,7 +412,7 @@ export function extendedCommands(
   )
   add(
     'localSearch',
-    'findTrack',
+    'searchLibrary',
     '搜索本地音乐',
     'Search local music',
     () => edit(prefix('localSearch')),
@@ -403,7 +423,7 @@ export function extendedCommands(
   )
   add(
     'filter',
-    'findTrack',
+    'listFilter',
     '页内筛选',
     'Filter this page',
     () => edit(prefix('filter')),
@@ -411,6 +431,112 @@ export function extendedCommands(
     undefined,
     '过滤',
     true
+  )
+  const needPlaylist = !selection?.playlist
+    ? tr('先打开本地音乐或歌单', 'Open local music or a playlist first')
+    : undefined
+  const clearFilter =
+    needPlaylist || (selection?.filtered ? tr('请先清除筛选', 'Clear the filter first') : undefined)
+  const sorted = clearFilter || (!p.sort ? tr('先选择排序字段', 'Select a sort field first') : undefined)
+  const needsRows = needList || (!selection?.count ? tr('没有曲目', 'No tracks') : undefined)
+  const visible = String(selection?.count ?? 0)
+  add(
+    'playVisible',
+    'playAll',
+    '播放当前列表中的曲目',
+    'Play visible tracks',
+    () => selection?.visible('play'),
+    needsRows,
+    visible
+  )
+  add(
+    'enqueueVisible',
+    'appendVisible',
+    '追加当前列表到队尾',
+    'Enqueue visible tracks',
+    () => selection?.visible('append'),
+    needsRows,
+    visible
+  )
+  add(
+    'insertVisible',
+    'insertVisible',
+    '下一首播放当前列表',
+    'Play visible tracks next',
+    () => selection?.visible('insert'),
+    needsRows,
+    visible
+  )
+  add(
+    'sort-default',
+    'resetSort',
+    '恢复默认顺序',
+    'Restore default order',
+    () => set({ sort: '' }),
+    clearFilter
+  )
+  for (const [id, , zh, english] of sorts) {
+    add(
+      'sort-' + id,
+      'sortField',
+      '按' + zh + '排序',
+      'Sort by ' + english,
+      () => set({ sort: id }),
+      clearFilter,
+      p.sort === id ? tr('当前', 'Current') : undefined
+    )
+  }
+  add(
+    'sortDirection',
+    'switchSort',
+    '切换排序方向',
+    'Reverse sort direction',
+    () => set({ desc: !p.desc }),
+    sorted
+  )
+  add('sortAscending', 'sortAscending', '升序排列', 'Sort ascending', () => set({ desc: false }), sorted)
+  add('sortDescending', 'sort', '降序排列', 'Sort descending', () => set({ desc: true }), sorted)
+  add(
+    'saveSort',
+    'saveOrder',
+    '保存当前歌单排序',
+    'Save playlist order',
+    async () => {
+      if (
+        (await askUser({
+          kind: 'playlist',
+          title: tr('保存当前顺序？', 'Save this order?'),
+          description: tr(
+            '将用当前排序更新「' + selection?.playlist + '」的原始顺序。',
+            'Replace the original order in “' + selection?.playlist + '” with the current sort.'
+          ),
+          confirm: tr('保存', 'Save')
+        })) === 'confirm'
+      )
+        selection?.saveSort()
+    },
+    sorted
+  )
+  add(
+    'removeSelected',
+    'listRemove',
+    '从歌单移除所选曲目',
+    'Remove selection from playlist',
+    async () => {
+      if (
+        (await askUser({
+          kind: 'remove',
+          title: tr(
+            '从「' + selection?.playlist + '」移除 ' + selection?.selected + ' 首曲目？',
+            'Remove ' + selection?.selected + ' tracks from “' + selection?.playlist + '”?'
+          ),
+          description: tr('本地文件和其他歌单会保留。', 'Files and other playlists are kept.'),
+          confirm: tr('移除', 'Remove')
+        })) === 'confirm'
+      )
+        selection?.remove()
+    },
+    needPlaylist || needSelection
   )
   const selected = String(selection?.selected ?? 0)
   add(
@@ -426,7 +552,7 @@ export function extendedCommands(
   add('listClear', 'clearSelection', '取消选择', 'Clear selection', () => selection?.clear(), needSelection)
   add(
     'playSelected',
-    'playAll',
+    'playSelection',
     '播放所选',
     'Play selection',
     () => selection?.play(),
@@ -453,7 +579,7 @@ export function extendedCommands(
   )
   add(
     'likeSelected',
-    'favorite',
+    'selectionLike',
     '切换所选曲目的收藏状态',
     'Toggle favorites for selection',
     () => selection?.like(),
@@ -469,7 +595,7 @@ export function extendedCommands(
     ['mvTop', 'discover:mvTop', '热门 MV', 'Top videos', p.mvTabEnabled],
     ['annual', 'annual', '听歌报告', 'Listening report', p.annualTabEnabled]
   ] as const)
-    add(id, 'hall', zh, english, () => visit(page), !enabled ? hidden : undefined)
+    add(id, id, zh, english, () => visit(page), !enabled ? hidden : undefined)
   add('create', 'newPlaylist', '新建歌单', 'New playlist', () => open('create'))
   add('checkFiles', 'checkFiles', '检查本地文件', 'Check local files', () =>
     send({ type: 'checkFiles', list: 'local' })
@@ -492,41 +618,66 @@ export function extendedCommands(
     const name = (format || fmt).toUpperCase()
     add(
       'export' + fmt,
-      'lyricDownload',
+      'exportLyrics',
       '导出歌词或字幕 · ' + name,
       'Export lyrics or subtitles · ' + name,
       () => tool('saveTranscript', 0, format),
       needTools || (!timed || !format ? unavailable : undefined)
     )
   }
+  list.push(...collectionCommands(ctx, parsed, edit), ...mediaCommands(ctx, parsed, edit))
   const toggles: [ToggleKey, IconName, string, string][] = [
+    ['queueKeepOpen', 'keepPalette', '选歌后保留命令面板', 'Keep queue palette open'],
+    ['keepEffects', 'effectsHold', '切歌时保留音效', 'Keep effects between tracks'],
+    ['mono', 'mono', '单声道混音', 'Mono downmix'],
+    ['limiter', 'limiter', '限幅器', 'Limiter'],
+    ['compress', 'compress', '动态压缩', 'Dynamic compression'],
+    ['fadeStop', 'fadeStop', '停止时淡出', 'Fade on stop'],
+    ['mixRing', 'mixRing', '混音过渡圆环', 'Mix transition ring'],
+    ['mixCard', 'mixCard', '混音过渡卡片', 'Mix transition card'],
+    ['restoreOutput', 'restoreOutput', '恢复音频输出设备', 'Restore audio output'],
+    ['pauseOnDisconnect', 'pauseOnDisconnect', '设备断开时暂停', 'Pause on disconnect'],
+    ['resumeVideo', 'videoResume', '记住视频进度', 'Resume videos'],
+    ['highContrastCaptions', 'highContrastCaptions', '高对比度字幕', 'High contrast captions'],
+    ['deskCountdown', 'deskCountdown', '桌面歌词倒计时', 'Desktop lyric countdown'],
+    ['deskTitle', 'deskTitle', '桌面歌词显示曲名', 'Desktop lyric title'],
+    ['coverBounce', 'coverBounce', '封面播放缩放', 'Cover scaling'],
+    ['coverTilt', 'coverTilt', '封面指针倾斜', 'Cover tilt'],
+    ['coverAccent', 'coverAccent', '封面取色', 'Cover accent'],
+    ['blendCover', 'blendCover', '封面背景混色', 'Blend cover colors'],
+    ['showSeekButtons', 'seekButtons', '显示快进与快退', 'Show seek buttons'],
+    ['showSongSections', 'songSections', '显示歌曲段落', 'Show song sections'],
+    ['showChorus', 'showChorus', '显示副歌', 'Show chorus'],
+    ['showSheetButton', 'showSheetButton', '显示曲谱入口', 'Show sheet music entry'],
     ['translation', 'translate', '翻译歌词', 'Translation'],
     ['romaji', 'romaji', '罗马音', 'Romaji'],
     ['furigana', 'furigana', '日语注音', 'Furigana'],
     ['traditionalLyric', 'traditional', '繁体歌词', 'Traditional lyrics'],
     ['wordByWord', 'wordHighlight', '逐字高亮', 'Word highlighting'],
     ['simulateLyrics', 'simulatedWords', '模拟逐字', 'Simulate word timing'],
-    ['onlineLyrics', 'lyricMatch', '在线歌词', 'Online lyrics'],
-    ['effectsOn', 'effects', '启用音效', 'Audio effects enabled'],
-    ['spectrum', 'spectrum', '显示频谱', 'Show spectrum'],
-    ['adaptiveMix', 'soundScenes', '按节奏衔接', 'Beat-aware transitions'],
-    ['preload', 'playNext', '预读下一首', 'Preload next track'],
-    ['smoothPause', 'playPause', '平滑暂停', 'Smooth pause'],
-    ['autoSwitch', 'sourceSwitch', '自动换源', 'Automatic source switching'],
-    ['autoUpgrade', 'qualityCheck', '自动升级音质', 'Automatic quality upgrade'],
-    ['preferLossless', 'qualityCheck', '优先无损', 'Prefer lossless'],
-    ['skipFailed', 'next', '跳过播放失败曲目', 'Skip failed tracks'],
-    ['shuffleRoundNoRepeat', 'shuffle', '随机播放整轮不重复', 'Shuffle without repeats'],
-    ['separateVideoVolume', 'volume', '独立视频音量', 'Separate video volume'],
-    ['voiceInputPause', 'voiceTurns', '语音输入时暂停', 'Pause during voice input'],
-    ['preventDisplaySleep', 'desktop', '播放时防止屏幕休眠', 'Keep display awake'],
+    ['onlineLyrics', 'onlineLyrics', '在线歌词', 'Online lyrics'],
+    ['effectsOn', 'effectsOn', '启用音效', 'Audio effects enabled'],
+    ['spectrum', 'showSpectrum', '显示频谱', 'Show spectrum'],
+    ['spectrumPeak', 'spectrumPeak', '显示频谱峰值', 'Spectrum peak markers'],
+    ['spectrumGradient', 'spectrumGradient', '频谱渐变色', 'Spectrum gradient'],
+    ['adaptiveMix', 'adaptiveMix', '按节奏衔接', 'Beat-aware transitions'],
+    ['preload', 'preload', '预读下一首', 'Preload next track'],
+    ['smoothPause', 'smoothPause', '平滑暂停', 'Smooth pause'],
+    ['autoSwitch', 'autoSwitch', '自动换源', 'Automatic source switching'],
+    ['autoUpgrade', 'autoUpgrade', '自动升级音质', 'Automatic quality upgrade'],
+    ['preferLossless', 'preferLossless', '优先无损', 'Prefer lossless'],
+    ['skipFailed', 'skipFailed', '跳过播放失败曲目', 'Skip failed tracks'],
+    ['shuffleRoundNoRepeat', 'shuffleRound', '随机播放整轮不重复', 'Shuffle without repeats'],
+    ['separateVideoVolume', 'videoVolume', '独立视频音量', 'Separate video volume'],
+    ['voiceInputPause', 'voiceInputPause', '语音输入时暂停', 'Pause during voice input'],
+    ['preventDisplaySleep', 'keepAwake', '播放时防止屏幕休眠', 'Keep display awake'],
     ['immersiveCover', 'immersiveArt', '沉浸式封面', 'Immersive cover'],
-    ['reduce', 'settings', '减少动态效果', 'Reduce motion'],
-    ['compact', 'settings', '紧凑列表', 'Compact list'],
-    ['powerSave', 'settings', '省电模式', 'Power saving'],
-    ['remaining', 'cueSeek', '显示剩余时间', 'Remaining time'],
-    ['miniTop', 'pin', '迷你窗口置顶', 'Mini player on top'],
-    ['deskTop', 'pin', '桌面歌词置顶', 'Desktop lyrics on top'],
+    ['reduce', 'reduceMotion', '减少动态效果', 'Reduce motion'],
+    ['compact', 'compact', '紧凑列表', 'Compact list'],
+    ['powerSave', 'powerSave', '省电模式', 'Power saving'],
+    ['remaining', 'remaining', '显示剩余时间', 'Remaining time'],
+    ['miniTop', p.miniTop ? 'miniUnpin' : 'miniPin', '迷你窗口置顶', 'Mini player on top'],
+    ['deskTop', p.deskTop ? 'unpinWindow' : 'pinWindow', '桌面歌词置顶', 'Desktop lyrics on top'],
     ['lock', p.lock ? 'unlock' : 'lock', '锁定桌面歌词', 'Lock desktop lyrics']
   ]
   for (const [pref, icon, zh, english] of toggles) {
@@ -545,7 +696,7 @@ export function extendedCommands(
   }
   add('home', 'hideDetails', '返回曲库', 'Back to library', () => visit('back'))
   add('main', 'mainWindow', '主窗口', 'Main window', () => send({ type: 'main' }))
-  add('fullscreen', 'fullscreen', '窗口或视频全屏', 'Fullscreen', () => {
+  add('fullscreen', typeof document !== 'undefined' && document.fullscreenElement ? 'toggleFullscreen' : 'fullscreen', '窗口或视频全屏', 'Fullscreen', () => {
     if (document.fullscreenElement) void document.exitFullscreen()
     else if (document.querySelector('.video'))
       void document.querySelector<HTMLElement>('.video')?.requestFullscreen()
@@ -559,10 +710,10 @@ export function extendedCommands(
     s.maximized ? 'Restore window' : 'Maximize',
     () => send({ type: 'max' })
   )
-  add('zoomIn', 'fontLarger', '放大界面', 'Zoom in', () => send({ type: 'uiZoom', direction: 1 }))
-  add('zoomOut', 'fontSmaller', '缩小界面', 'Zoom out', () => send({ type: 'uiZoom', direction: -1 }))
-  add('zoomReset', 'recenter', '重置界面缩放', 'Reset zoom', () => send({ type: 'uiZoom', direction: 0 }))
-  add('appearance', 'palette', '切换浅色或深色', 'Toggle light and dark', () =>
+  add('zoomIn', 'zoomIn', '放大界面', 'Zoom in', () => send({ type: 'uiZoom', direction: 1 }))
+  add('zoomOut', 'zoomOut', '缩小界面', 'Zoom out', () => send({ type: 'uiZoom', direction: -1 }))
+  add('zoomReset', 'zoomReset', '重置界面缩放', 'Reset zoom', () => send({ type: 'uiZoom', direction: 0 }))
+  add('appearance', 'appearance', '切换浅色或深色', 'Toggle light and dark', () =>
     set({ appearanceMode: document.querySelector('main.light') ? 'dark' : 'light', followOS: false })
   )
   add(
@@ -574,22 +725,29 @@ export function extendedCommands(
     s.desktop ? undefined : unavailable
   )
   for (const [id, icon, zh, english] of [
-    ['downloadFolder', 'folder', '打开歌曲下载目录', 'Music download folder'],
+    ['downloadFolder', 'downloadFolder', '打开歌曲下载目录', 'Music download folder'],
     ['videoFolder', 'videoFolder', '打开视频下载目录', 'Video download folder'],
-    ['openCacheFolder', 'folder', '打开缓存目录', 'Open cache folder'],
-    ['themeFolder', 'folder', '打开主题目录', 'Open themes folder'],
-    ['importTheme', 'palette', '导入主题', 'Import theme'],
-    ['exportTheme', 'palette', '导出主题', 'Export theme'],
+    ['openCacheFolder', 'cacheFolder', '打开缓存目录', 'Open cache folder'],
+    ['themeFolder', 'themeFolder', '打开主题目录', 'Open themes folder'],
+    ['importTheme', 'importTheme', '导入主题', 'Import theme'],
+    ['exportTheme', 'exportTheme', '导出主题', 'Export theme'],
     ['backup', 'backupLibrary', '备份资料', 'Backup library'],
     ['retryJobs', 'downloadAgain', '重试失败的下载', 'Retry failed downloads'],
     ['updates', 'updateApp', '检查更新', 'Check for updates']
   ] as const)
     add(id, icon, zh, english, () => send({ type: id }))
+  for(const [id,op,icon,zh,english] of [
+    ['pauseDownloads','pause','pauseDownloads','暂停全部下载','Pause all downloads'],
+    ['resumeDownloads','resume','resumeDownloads','继续全部下载','Resume all downloads'],
+    ['playDownloads','offline','playDownloads','播放已下载歌曲','Play downloaded music'],
+    ['verifyDownloads','verify','downloadAudit','校验下载文件','Verify downloaded files'],
+    ['undoDownloadRemoval','undo','undoRecord','撤销移除下载记录','Undo download record removal']
+  ] as const)add(id,icon,zh,english,()=>send({type:'downloadCenter',operation:op}))
   for (const key of settingsDestinations) {
-    const [, zh, english] = settingsPages[key]
+    const [icon, zh, english] = settingsPages[key]
     add(
       'settings-' + key,
-      'settings',
+      icon,
       '设置 · ' + zh,
       'Settings · ' + english,
       () => open('settings:' + key),

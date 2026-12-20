@@ -1,31 +1,7 @@
+import { Icon, type IconName } from '../../ui/Controls'
 import { Reveal } from '../../ui/Disclosure'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import {
-  ArrowRight,
-  ArrowLeft,
-  ChevronDown,
-  Hash,
-  ArrowUpLeft,
-  Search,
-  Link2,
-  Ellipsis,
-  ChartNoAxesColumn,
-  type LucideIcon,
-  X,
-  History,
-  TrendingUp,
-  Trash2,
-  Mic2,
-  Disc3,
-  ListMusic,
-  Music2,
-  Clapperboard,
-  Film,
-  Podcast,
-  Radio,
-  UserRound,
-  Captions
-} from 'lucide-react'
+import { ArrowRight, ArrowLeft, ChevronDown, Hash, ArrowUpLeft, Search, Link2, Ellipsis, X, History, TrendingUp, Trash2 } from 'lucide-react'
 import { channels, songChannels, otherChannels, programOnly } from '../../../../shared/sources'
 import { userInput } from '../../../../shared/user'
 import { programInput, radioInput } from '../../../../shared/radio'
@@ -59,22 +35,25 @@ function validTarget(kind: string, text: string, source: string) {
   return openers[kind]?.(text, source)
 }
 
-const searchIcons: Record<string, LucideIcon> = {
-  music: Music2,
-  programSearch: Podcast,
-  lyricSearch: Captions,
-  artist: Mic2,
-  album: Disc3,
-  playlist: ListMusic,
-  radio: Radio,
-  user: UserRound,
-  mv: Clapperboard,
-  rank: ChartNoAxesColumn
-}
+export const searchIcons = {
+  music: 'search',
+  programSearch: 'episodeSearch',
+  lyricSearch: 'lyricSearch',
+  artist: 'artistSearch',
+  album: 'albumSearch',
+  playlist: 'playlistSearch',
+  radio: 'radioSearch',
+  user: 'userSearch',
+  mv: 'videoSearch',
+  rank: 'searchCharts'
+} as const satisfies Record<string, IconName>
+
 function CategoryIcon({ kind, source }: { kind: string; source: string }) {
   const category = kind.replace(/Id$/, '')
-  const Glyph = category === 'radio' && source === 'DB' ? Film : searchIcons[category] ?? Search
-  return <Glyph aria-hidden="true" className="category-icon" size={17} />
+  const icon = category === 'radio' && source === 'DB'
+    ? 'sourceFilm'
+    : Object.hasOwn(searchIcons, category) ? searchIcons[category as keyof typeof searchIcons] : 'search'
+  return <Icon name={icon} cls="category-icon" />
 }
 
 export type CatalogueRequest = {

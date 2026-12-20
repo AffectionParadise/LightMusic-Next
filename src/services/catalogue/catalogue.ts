@@ -7,7 +7,7 @@ import type { Entity, Local, LyricHit } from '../../shared/model'
 import { lyricHit } from '../lyrics/lyricSearch'
 import type { BrowseKind } from '../../shared/catalogue'
 import { validUserId } from '../../shared/user'
-import { picture, avatarPicture } from '../../shared/picture'
+import { picture, avatarPicture, coverUrl } from '../../shared/picture'
 export { picture }
 
 export type Results = import('../../shared/comments').CommentPage & {
@@ -52,10 +52,7 @@ export function tiles(source: string, kind: Entity['kind'], data: unknown, map: 
     const valid = kind === 'user' && source === 'QQ' ? validUserId(source, id) : /^[\w-]{1,120}$/.test(id)
     if (!valid || !name || unique.has(id)) continue
     unique.add(id)
-    const image =
-      source === 'ME' && typeof art === 'string' && /^\/?(?:covers|sound|avatars|album|fm)\//.test(art)
-        ? new URL(art, 'https://static.missevan.com/').href
-        : art
+    const image = coverUrl(source, art)
     const plays = entityPlays(source, kind, t)
     items.push({
       source,
@@ -108,7 +105,7 @@ export function playlistPage(
   return { ...result, more: received === 30 }
 }
 export function metadata(rows: Local[], cover: unknown, attrs: Row = {}) {
-  for (const t of rows) Object.assign(t.remote!, attrs, { albumThumbUrl: picture(cover) })
+  for (const t of rows) Object.assign(t.remote!, attrs, { albumThumbUrl: picture(coverUrl(t.source, cover)) })
   return rows
 }
 export function seconds(d: unknown) {
@@ -123,6 +120,9 @@ export async function qqRequest(module: string, method: string, param: Row, sign
   )
   if (r.code !== 0 || obj(r.req).code !== 0) throw Error('schema ' + String(obj(r.req).code))
   return obj(obj(r.req).data)
+}
+export function qqPlaylistCover(t: Row) {
+  return picture(t.cover_url_big) || picture(t.cover_url_medium) || picture(t.cover)
 }
 export function qqCover(id: unknown, singer = false) {
   if (id && /^[a-z0-9]+$/i.test(String(id)))

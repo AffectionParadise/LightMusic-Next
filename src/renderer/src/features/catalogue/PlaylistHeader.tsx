@@ -1,10 +1,11 @@
+import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { AvatarViewer, type Avatar } from './Gallery'
 import type { CommentAuthor } from '../../../../shared/comments'
 import { selectedTextIn, selectLinkText } from '../../ui/textSelection'
 import { PlayCount } from '../tracks/PlayCount'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { Heart, ExternalLink, RotateCw, ChevronDown, LoaderCircle } from 'lucide-react'
+import { ExternalLink, RotateCw, ChevronDown, LoaderCircle } from 'lucide-react'
 import { DisclosureLabel } from '../../ui/Disclosure'
 import { entityKey, type Entity } from '../../../../shared/model'
 import { userLink } from '../../../../shared/user'
@@ -269,7 +270,7 @@ export function CollectionHeader({
             data-entity-key={key}
             className="playlist-cover"
             alt=""
-            src={item?.image && !missing ? 'light://art/tile-' + key : fallback}
+            src={item?.image && !missing ? tileCover('light://art/tile-' + key) : fallback}
             onError={() => markMissing(true)}
           />
         )}
@@ -391,10 +392,11 @@ export function CollectionHeader({
                 <button
                   className="playlist-save"
                   aria-pressed={saved}
+                  aria-label={saved?cn('取消收藏'+noun,'Unsave '+noun):cn('收藏'+noun,'Save '+noun)}
                   onClick={() => send({ type: 'favorite', key })}
                 >
-                  <Heart size={15} fill={saved ? 'currentColor' : 'none'} />
-                  {saved ? cn('已收藏', 'Saved') : cn('收藏' + noun, 'Save ' + noun)}
+                  <Icon size={15} name={saved ? 'favorited' : 'favorite'} />
+                  {saved ? cn('取消收藏'+noun, 'Unsave '+noun) : cn('收藏' + noun, 'Save ' + noun)}
                 </button>
               )}
               {related && (

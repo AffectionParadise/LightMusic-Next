@@ -1,4 +1,5 @@
-import { checkReturns, laterRefrain } from './chorusReturns'
+import { earlierTake } from './chorusEarlier'
+import { checkReturns, detachedBuild, laterRefrain } from './chorusReturns'
 import { refineAudioEdges, type Evidence } from './chorusEdges'
 import type { Frame } from './chorus'
 import type { Range } from './chorusLyrics'
@@ -228,8 +229,21 @@ export function recurringAudio(
       evidence,
       (k) => !blocked(k) && holes[k] === holes[k + take.end - take.start]
     )
-    if (third && holes[third.start] === holes[third.end])
+    if (third && holes[third.start] === holes[third.end]) {
+      const build = take.gap === gap && detachedBuild(take, third, evidence)
+      if (build && holes[build.start * 2] === holes[build.end * 2]) return [build]
       ranges.push({ start: third.start / 2, end: third.end / 2 })
+    }
+    const earlier = earlierTake(
+      take.start,
+      take.end,
+      take.gap,
+      moving,
+      entry,
+      exit,
+      (k) => !blocked(k) && holes[k] === holes[k + take.end - take.start]
+    )
+    if (earlier) ranges.unshift(earlier)
     return ranges
   }
   return [0, gap].map((g) => ({ start: (start + g) / 2, end: (end + g) / 2 }))

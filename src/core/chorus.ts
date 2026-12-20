@@ -12,7 +12,7 @@ function marked(ranges: Range[], estimate: SongSection['estimate']): SongSection
 // Average the spectrum already emitted by the playback clock into two frames
 // per media second. No PCM, lyrics or recording fingerprints are persisted.
 const edges = [1, 3, 5, 7, 9, 12, 16, 21, 27, 35, 46, 60, 80, 105, 138, 181, 238]
-export type Frame = { shape: Float32Array; energy: number }
+export type Frame = { shape: Float32Array; energy: number; fine?: Float32Array }
 function distance(a: Frame, b: Frame) {
   let diff = 0
   for (let i = 0; i < a.shape.length; i++) diff += (a.shape[i] - b.shape[i]) ** 2
@@ -166,6 +166,51 @@ export class ChorusAudio {
     if (!this.scanned) return
     const [a, b] = leader.ranges
     const [x, y] = this.scanned
+    // With a rewritten opener the last two takes can be the only
+    // literal text match. Verify equal spacing, line rhythm and an
+    // independent timed release before accepting the first take.
+    const z = this.scanned[2]
+    if (
+      x?.end &&
+      y?.end &&
+      z?.end &&
+      this.scanned.length === 3 &&
+      leader.ranges.length === 2 &&
+      Math.abs(y.start - a.start) < 2 &&
+      Math.abs(z.start - b.start) < 2 &&
+      Math.abs(y.start - x.start - z.start + y.start) < 1 &&
+      x.end - x.start >= 20
+    ) {
+      const head = (t: number) => rows.filter((l) => l.timed && l.start >= t - 2 && l.start < t + 10)
+      const first = head(x.start),
+        second = head(y.start)
+      const tail = rows.find((l) => l.timed && Math.abs(l.sungUntil - x.end!) < 1)
+      if (
+        tail &&
+        first.length >= 4 &&
+        first.length === second.length &&
+        first.every((l, i) => Math.abs(l.start - second[i].start + y.start - x.start) < 0.65) &&
+        Math.abs(first[0].start - x.start) < 2 &&
+        tail.sungUntil < a.start - 5
+      )
+        return [{ start: first[0].start, end: tail.sungUntil }, ...leader.ranges]
+    }
+    // A short repeated tag can sit at the end of a longer build.
+    // Confirm that the isolated take actually contains a sung lead
+    // and ends at a timed phrase, before the instrumental break.
+    if (x?.end && !y && leader.ranges.length === 3 && x.start > duration * 0.55) {
+      const last = leader.ranges[2]
+      const lead = rows.filter((l) => l.timed && l.start >= x.start - 1 && l.start < last.start)
+      const tail = rows.find((l) => l.timed && Math.abs(l.sungUntil - x.end!) < 1)
+      if (
+        lead.length >= 4 &&
+        Math.abs(lead[0].start - x.start) < 1 &&
+        tail &&
+        tail.start >= last.start &&
+        Math.abs(last.end - x.end) < 4
+      )
+        return [{ start: lead[0].start, end: tail.sungUntil }]
+    }
     // Trust an entire pair with matching entrances and releases before
     // searching inside it for weaker local transitions.
     if (x && y && leader.ranges.length === 2 && a.end - a.start > 44 && x.start > a.start + 12) {
@@ -346,7 +391,9 @@ export class ChorusAudio {
     return last && last.energy > base / 6 + 3
   }
   timeVocals(parts: SongSection[], rows: LyricPlan['rows']) {
-    return this.timed && rows.length ? refineTimes(this.frames, parts, rows, this.scanned) : parts
+    return this.timed && rows.length
+      ? refineTimes(this.frames, parts, rows, this.scanned, this.timed)
+      : parts
   }
   structuralParts() {
     return this.scanned

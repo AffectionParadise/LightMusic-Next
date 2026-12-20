@@ -1,5 +1,5 @@
 import { Reveal } from '../../ui/Disclosure'
-import { MapPin as ActionMapPin, Crosshair as ActionCrosshair, RotateCcw as ActionRotateCcw, Repeat1 as ActionRepeat1, CircleOff as ActionCircleOff, FileInput as ActionFileInput, StepBack as ActionStepBack, Repeat as ActionRepeat, Cpu as ActionCpu, Trash2 as ActionTrash2, Download as ActionDownload, X as ActionX, AudioLines as ActionAudioLines, Split as ActionSplit, ScanText as ActionScanText } from 'lucide-react'
+import { MapPin as ActionMapPin, Crosshair as ActionCrosshair, RotateCcw as ActionRotateCcw, StepBack as ActionStepBack, Cpu as ActionCpu, Trash2 as ActionTrash2, Download as ActionDownload, X as ActionX, AudioLines as ActionAudioLines, Split as ActionSplit, ScanText as ActionScanText } from 'lucide-react'
 import { SleepTimer } from './SleepTimer'
 import { AssCanvas } from '../lyrics/AssCanvas'
 import { streamStatus } from '../video/movie'
@@ -9,14 +9,7 @@ import { discovery } from '../../../../core/discovery'
 import { PracticeCountIn } from './PracticeCountIn'
 import { AudioAnalysis } from '../effects/AudioAnalysis'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  Captions,
-  BookmarkPlus,
-  Trash2,
-  X,
-  SlidersHorizontal,
-  FilePenLine
-} from 'lucide-react'
+import { Captions, BookmarkPlus, Trash2, X, FilePenLine } from 'lucide-react'
 import { Icon } from '../../ui/Controls'
 import { active, type State } from '../../../../shared/model'
 import { indexCaptions, type SubtitleRow, type ToolCommand } from '../../../../shared/playbackTools'
@@ -268,7 +261,7 @@ export function PlaybackToolsPanel({
     ...(!t.video
       ? [{ id: 'discovery', text: cn('相似曲目', 'Similar'), icon: <Icon name="similarTracks" /> }]
       : []),
-    { id: 'timer', text: cn('播放偏好', 'Playback'), icon: <SlidersHorizontal /> }
+    { id: 'timer', text: cn('播放偏好', 'Playback'), icon: <Icon name="sectionTools" /> }
   ]
   const marks = tab === 'study' ? n.marks : tools.chapters
   const query = filter.trim().toLowerCase()
@@ -407,7 +400,7 @@ export function PlaybackToolsPanel({
               <section className="tool-section">
                 <ToolHeading pref="practiceLoop" title={cn('片段循环', 'A–B loop')} en={en}>
                   {!t.video && (
-                    <button {...helpTip('practiceLine', en)} onClick={() => cmd('repeatLine')}><ActionRepeat1 size={15} aria-hidden="true" className="action-symbol" />
+                    <button {...helpTip('practiceLine', en)} onClick={() => cmd('repeatLine')}><Icon name="repeatLine" size={15} cls="action-symbol" />
                       {cn('循环当前歌词', 'Repeat line')}
                     </button>
                   )}
@@ -415,7 +408,7 @@ export function PlaybackToolsPanel({
                     {...helpTip('loopClear', en)}
                     disabled={tools.a == null}
                     onClick={() => cmd('clearLoop')}
-                  ><ActionCircleOff size={15} aria-hidden="true" className="action-symbol" />
+                  ><Icon name="cancelLoop" size={15} cls="action-symbol" />
                     {cn('清除循环', 'Clear loop')}
                   </button>
                 </ToolHeading>
@@ -474,7 +467,7 @@ export function PlaybackToolsPanel({
               ) : (
                 <>
                   <ToolHeading pref="playbackChapters" title={cn('章节列表', 'Chapter list')} en={en}>
-                    <button onClick={() => cmd('importChapters')}><ActionFileInput size={15} aria-hidden="true" className="action-symbol" />
+                    <button onClick={() => cmd('importChapters')}><Icon name="importChapters" size={15} cls="action-symbol" />
                       {cn('导入章节', 'Import chapters')}
                     </button>
                   </ToolHeading>
@@ -526,7 +519,7 @@ export function PlaybackToolsPanel({
                           ? cmd('clearLoop')
                           : cmd('chapterLoop', x.time)
                       }
-                    ><ActionRepeat size={15} aria-hidden="true" className="action-symbol" />
+                    ><Icon name="chapterLoop" size={15} cls="action-symbol" />
                       {cn('循环本章', 'Loop chapter')}
                     </button>
                   )}

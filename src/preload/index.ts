@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { Bridge } from '../shared/model'
+import type { Bridge, State } from '../shared/model'
+import { QueueReceiver, type QueueUpdate } from '../core/queueTransfer'
 import { maxArt } from '../shared/tags'
 
 // This listener stays in the isolated preload. No codec or file capability
@@ -52,6 +53,14 @@ function listen<T>(name: string, fn: (v: T) => void) {
     ipcRenderer.removeListener(name, handler)
   }
 }
+const queueReceiver = new QueueReceiver()
+const observers = new Set<(s:State)=>void>()
+listen<QueueUpdate>('state',update=>{
+  if (!observers.size) return
+  const value=queueReceiver.receive(update)
+  if(!value){ipcRenderer.send('queue-resync');return}
+  for(const observer of observers)observer(value)
+})
 let mainVisible = true
 listen<boolean>('main-visible', (visible) => {
   mainVisible = visible
@@ -101,6 +110,8 @@ const bridge: Bridge = {
   cancelSources: (token) => ipcRenderer.send('cancel-sources', token),
   captions: (revision) => ipcRenderer.invoke('captions',revision),
   initial: () => ipcRenderer.invoke('initial'),
+  requestState: () => ipcRenderer.send('queue-resync'),
+  onQueueUpdate: (cb) => listen<QueueUpdate>('state', cb),
   exportV4a: (options) => ipcRenderer.invoke('export-v4a', options),
   deviceEffects: (request) => ipcRenderer.invoke('device-effects', request),
   ddcLibrary: (request) => ipcRenderer.invoke('ddc-library', request),
@@ -108,13 +119,18 @@ const bridge: Bridge = {
   recording: (kind, action, after) => ipcRenderer.invoke('developer-recording', kind, action, after),
   developerInfo: () => ipcRenderer.invoke('developer-info'),
   openDeveloperTools: () => ipcRenderer.invoke('open-developer-tools'),
-  listeningReport: (query) => ipcRenderer.invoke('listening-report', query),
+  historyPage: (offset) => ipcRenderer.invoke('history-page',offset),
+  listeningReport: (query, scope) => ipcRenderer.invoke('listening-report', query, scope),
   saveListeningPoster: ({start, end}, data) => ipcRenderer.invoke('listening-poster', {kind:'custom', day:start,end}, data),
   outputEvent: (event, preference) => ipcRenderer.send('outputEvent', event, preference),
   endpoints: () => ipcRenderer.invoke('endpoints'),
   send: (cmd) => ipcRenderer.invoke('command', cmd),
   pcm: (token, rate, bytes) => ipcRenderer.send('pcm', token, rate, bytes),
-  onState: (cb) => listen('state', cb),
+  onState: (cb) => {
+    if (!observers.size) ipcRenderer.send('queue-resync')
+    observers.add(cb)
+    return ()=>{observers.delete(cb)}
+  },
   onMainVisible: (cb) => {
     cb(mainVisible)
     return listen('main-visible', cb)

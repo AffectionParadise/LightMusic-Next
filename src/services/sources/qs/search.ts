@@ -58,6 +58,7 @@ export async function enrich(songs: Local[], signal: AbortSignal) {
     for (const t of tracks) {
       const parts = sectionFields('QS', track, t.duration)
       if (t.remote && parts.length) t.remote.songSections = parts
+      if (t.remote && !t.remote.albumThumbUrl) t.remote.albumThumbUrl = sodaCover(track) || sodaCover(track.album)
     }
     const artists = credits(track.artists)
     if (artists.some((artist) => /^[1-9]\d{0,23}$/.test(artist.id)))

@@ -262,6 +262,15 @@
   padding-bottom: 6px;
 }
 @media (max-height: 610px) {
+  .library .content:has(> .qs-player) .music-nav {
+    display: none;
+  }
+  .library .content:has(> .qs-player) .track-toolbar .toolbar {
+    column-gap: 4px;
+  }
+  .library .content:has(> .qs-player) .toolbar select {
+    max-width: 78px;
+  }
   .library .content:has(> .qs-player) {
     padding-top: 7px;
   }

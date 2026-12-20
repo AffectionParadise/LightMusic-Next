@@ -1,3 +1,4 @@
+import { trackChanged } from '../../core/queueTransfer'
 import { setTimeout as delay } from 'node:timers/promises'
 import { rankSources, knownArtist } from '../../core/match'
 import { picture } from '../../shared/picture'
@@ -117,13 +118,23 @@ export class MetadataFill {
     delete this.progress.resumeAt
     if (this.progress.state === 'running') this.progress.state = 'stopped'
   }
-  async request(restore: boolean) {
+  async request(restore: boolean, selected?: Set<string>, fields?: (keyof LocalMatch)[]) {
     if (this.task || this.confirming) return ''
     const s = this.lib.s,
       en = s.prefs.language === 'en'
-    const rows = this.tracks().filter((t) => (restore ? !!t.localMatch : this.eligible(t)))
-    if (!rows.length) return en ? 'No matching tracks.' : '没有符合条件的曲目。'
     const prefs = { ...s.prefs }
+    if (fields) {
+      prefs.fillTitle = fields.includes('title')
+      prefs.fillArtist = fields.includes('artist')
+      prefs.fillAlbum = fields.includes('album')
+      prefs.fillCover = fields.includes('cover')
+    }
+    const rows = this.tracks().filter((t) => {
+      if (selected && !selected.has(t.id)) return false
+      if (restore) return t.localMatch && (!fields || fields.some((k) => t.localMatch?.[k]))
+      return wantsMatch(t, prefs) && !!matchReference(t)
+    })
+    if (!rows.length) return en ? 'No matching tracks.' : '没有符合条件的曲目。'
     this.confirming = true
     try {
       const ok = await ask({
@@ -152,13 +163,16 @@ export class MetadataFill {
         items: rows.slice(0, 8).map((t) => ({ title: t.title, detail: t.artist })),
         confirm: restore ? (en ? 'Restore' : '还原') : en ? 'Start' : '开始补全'
       })
-      if (ok !== 'confirm' || matchFields.some((k) => prefs[k] !== s.prefs[k])) return ''
+      if (ok !== 'confirm' || (!fields && matchFields.some((k) => prefs[k] !== s.prefs[k]))) return ''
       if (restore) {
+        const current = new Set(s.lists.find((list) => list.id === 'local')?.ids)
         let n = 0
         for (const t of rows)
-          if (this.lib.data[t.id] === t && t.localMatch) {
-            delete t.localMatch
+          if (current.has(t.id) && this.lib.data[t.id] === t && t.localMatch) {
+            if (fields) for (const key of fields) delete t.localMatch[key]
+            if (!fields || !Object.keys(t.localMatch).length) delete t.localMatch
             s.tracks[t.id] = publicInfo(t)
+            trackChanged(s, t.id)
             n++
           }
         this.invalidate()
@@ -211,6 +225,7 @@ export class MetadataFill {
             if (!Object.keys(next).length) continue
             t.localMatch = { ...t.localMatch, ...next }
             this.lib.s.tracks[t.id] = publicInfo(t)
+            trackChanged(this.lib.s, t.id)
             progress.updated++
             break
           }

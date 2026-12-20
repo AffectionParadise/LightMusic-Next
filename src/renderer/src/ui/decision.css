@@ -181,6 +181,8 @@ dialog.decision[data-kind='backup'] {
 .decision-items button {
   color: var(--ink);
 }
+.decision-companion-grid {display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;margin:5px 0 6px 22px;font-size:12px}
+.decision-total{font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .decision-lyrics {
   margin-top: -4px;
   padding: 0 14px;

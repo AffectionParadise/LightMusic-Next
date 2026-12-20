@@ -116,7 +116,8 @@ export async function saveQiMovie(
   control: AbortSignal,
   owned: () => void,
   refresh: () => void,
-  timeout: number
+  timeout: number,
+  throttle?: (bytes: number, signal: AbortSignal) => Promise<void>
 ) {
   job.bytes = job.total = 0
   job.actualSource = 'QI'
@@ -132,6 +133,8 @@ export async function saveQiMovie(
       for (const part of parts) {
         control.throwIfAborted()
         const bytes = await part(bounded())
+        job.phase = 'transfer'
+        await throttle?.(bytes.length, control)
         job.bytes += bytes.length
         const now = Date.now()
         if (now - last >= 400) {
@@ -151,6 +154,7 @@ export async function saveQiMovie(
     const root = app.isPackaged
       ? join(process.resourcesPath, 'assets')
       : join(app.getAppPath(), 'resources')
+    job.phase = 'verify'
     const movie = await remuxVideo(root, dir, control)
     const actual = await movieDuration(movie)
     if (!actual || Math.abs(actual - duration) > Math.max(2, duration * 0.01)) throw Error('incomplete')

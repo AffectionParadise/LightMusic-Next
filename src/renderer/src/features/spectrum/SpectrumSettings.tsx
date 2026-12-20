@@ -1,58 +1,24 @@
 import { useMotion } from '../../lib/useMotion'
 import { SettingExplanation, SettingRow } from '../settings/SettingExplanation'
-import { Segments } from '../../ui/Controls'
-import { memo } from 'react'
+import { Icon, Segments, spectrumIcons } from '../../ui/Controls'
 import { Check } from 'lucide-react'
-import { mel, spectrumRates, spectrumTypes } from '../../../../core/spectrum'
+import {
+  mel,
+  spectrumRates,
+  spectrumTypes,
+  spectrumNames,
+  spectrumEnglish
+} from '../../../../core/spectrum'
 import type { Shared } from '../../App'
 import { Slider } from '../../ui/Inputs'
 import { Spectrum } from './Spectrum'
-
-const names = ['柱状', '悬浮柱', '折线', '曲线', '山峰', '波浪', '对称山峰', '对称波浪']
-const english = ['Bars', 'Floating', 'Line', 'Curve', 'Peaks', 'Wave', 'Twin peaks', 'Twin wave']
-const Glyph = memo(function Glyph({ mode }: { mode: (typeof spectrumTypes)[number] }) {
-  const mirror = mode === 'mirrorHill' || mode === 'mirrorWave'
-  const filled = mode !== 'line' && mode !== 'curve'
-  const curve = mode === 'wave' || mode === 'mirrorWave' || mode === 'curve'
-  const trace = curve
-    ? 'M2 21 C8 21 8 4 15 4 S21 16 27 16 S34 7 39 7 S44 19 50 19'
-    : 'M2 21 L8 13 L12 15 L18 3 L26 17 L32 12 L36 14 L41 7 L50 19'
-  return (
-    <svg viewBox="0 0 52 26" fill="currentColor" aria-hidden="true">
-      {mode === 'ground' || mode === 'above'
-        ? [8, 15, 23, 14, 8, 12, 18, 12, 6].map((h, i) => (
-            <rect
-              key={i}
-              x={i * 5.75 + 1}
-              width="3.4"
-              rx="1.7"
-              y={mode === 'ground' ? 25 - h : 13 - h / 2}
-              height={h}
-            />
-          ))
-        : (mirror ? [0.55, -0.55] : [1]).map((k) => (
-            <g key={k} transform={mirror ? `translate(0 13) scale(1 ${k}) translate(0 -24)` : undefined}>
-              {filled && <path d={trace + ' V24 H2 Z'} opacity="0.38" />}
-              <path
-                d={trace}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            </g>
-          ))}
-    </svg>
-  )
-})
 
 export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'>) {
   const p = s.prefs
   const { reduce } = useMotion(p)
   const cn = (zh: string, english: string) => (en ? english : zh)
   const limit = p.powerSave || reduce
-  const labels = en ? english : names
+  const labels = en ? spectrumEnglish : spectrumNames
   const ticks = [55, 500, 2000, ...(p.spectrumMax >= 10000 ? [5000] : []), p.spectrumMax]
   const hz = (freq: number) => (freq >= 1000 ? freq / 1000 + 'k' : String(freq))
   return (
@@ -87,7 +53,7 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
                 checked={p.spectrumType === mode}
                 onChange={() => set({ spectrumType: mode })}
               />
-              <Glyph mode={mode} />
+              <Icon name={spectrumIcons[mode]} />
               {labels[i]}
               {p.spectrumType === mode && <Check className="spectrum-check" aria-hidden="true" />}
             </label>

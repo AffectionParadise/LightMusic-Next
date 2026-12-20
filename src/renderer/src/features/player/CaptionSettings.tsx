@@ -1,10 +1,5 @@
 import { Reveal } from '../../ui/Disclosure'
-import {
-  FileText as ActionFileText,
-  FilePlus2 as ActionFilePlus2,
-  Captions as ActionCaptions,
-  Eraser as ActionEraser
-} from 'lucide-react'
+import { Icon } from '../../ui/Controls'
 import { active } from '../../../../shared/model'
 import { captionEncodings } from '../../../../shared/lyricFiles'
 import type { ToolCommand } from '../../../../shared/playbackTools'
@@ -80,14 +75,14 @@ export function CaptionSettings({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
         <ToolHeading pref="captionFiles" title={cn('字幕轨道', 'Caption tracks')} en={en} />
         <div className="media-actions">
           <button {...helpTip('loadPrimary', en)} onClick={() => send({ type: 'subtitle', id: t.id })}>
-            <ActionFileText size={15} aria-hidden="true" className="action-symbol" />
+            <Icon name="loadCaption" size={15} cls="action-symbol" />
             {cn('加载主字幕', 'Load primary')}
           </button>
           <button
             {...helpTip('loadSecondary', en)}
             onClick={() => send({ type: 'subtitle', id: t.id, name: 'secondary' })}
           >
-            <ActionFilePlus2 size={15} aria-hidden="true" className="action-symbol" />
+            <Icon name="loadSecondary" size={15} cls="action-symbol" />
             {cn('添加副字幕', 'Add secondary')}
           </button>
           {!t.source && (
@@ -95,12 +90,12 @@ export function CaptionSettings({ s, en, send }: Pick<Shared, 's' | 'en' | 'send
               {...helpTip('loadEmbedded', en)}
               onClick={() => send({ type: 'subtitle', id: t.id, name: 'embedded' })}
             >
-              <ActionCaptions size={15} aria-hidden="true" className="action-symbol" />
+              <Icon name="embeddedCaptions" size={15} cls="action-symbol" />
               {cn('读取内嵌字幕', 'Read embedded tracks')}
             </button>
           )}
           <button {...helpTip('clearCaptions', en)} onClick={() => cmd('clearCaptions')}>
-            <ActionEraser size={15} aria-hidden="true" className="action-symbol" />
+            <Icon name="captionsOff" size={15} cls="action-symbol" />
             {cn('清除', 'Clear')}
           </button>
         </div>

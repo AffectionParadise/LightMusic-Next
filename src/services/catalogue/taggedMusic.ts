@@ -3,6 +3,7 @@ import {
   get,
   metadata,
   qqRequest,
+  qqPlaylistCover,
   tiles,
   tracks,
   seconds,
@@ -221,7 +222,7 @@ export async function qqTag({ page, signal }: Context, key: string, p: string, p
       v.tid,
       v.title,
       obj(v.creator || v.creator_info).nick,
-      v.cover_url_medium || v.cover_url_big || v.cover
+      qqPlaylistCover(v)
     ]
   })
 }

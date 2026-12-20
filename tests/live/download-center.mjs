@@ -1,0 +1,175 @@
+// Opt-in public download checks on a real Electron player. Reports contain no URLs, local paths or media.
+import { _electron as electron } from 'playwright'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync, rmSync, existsSync } from 'node:fs'
+import { join,resolve,extname,basename } from 'node:path'
+import { tmpdir } from 'node:os'
+import { parseFile } from 'music-metadata'
+import { publicSamples } from '../helpers/media-samples.mjs'
+
+const specs = {
+ NC:['城南花已开','三亩地'],KG:['城南花已开','三亩地'],QQ:['Baptism Paul Cardall','Paul Cardall'],
+ KW:['Baptism','Paul Cardall'],QS:['晚风','鹿晗'],MG:['new'],QI:['晚风','默言'],
+ XM:['saved'],ME:['programSearch'],FS:['轻音乐'],HF:['海阔天空'],GG:['海阔天空'],
+ BI:['recommended'],LZ:['newAlbum'],FA:['hotSongs'],HK:['mvTop'],YY:['saved'],DB:['hotRadio'],DT:['newAlbum']
+}
+const selected=process.argv.slice(2)
+const routes=selected.length?selected:Object.keys(specs)
+const home=mkdtempSync(join(tmpdir(),'lm-download-audit-'))
+const media=join(home,'files')
+mkdirSync(media)
+const out=resolve('.scratch/runs/reports')
+mkdirSync(out,{recursive:true})
+const report=join(out,'download-center-'+process.platform+'-'+Date.now()+'.json')
+console.log('REPORT',basename(report))
+const data={}
+for(const src of ['XM','YY']){
+ const video=src==='YY'
+ for(const [i,key] of publicSamples[src].entries()){
+  const id=src+'-'+(video?'MV-':'')+createHash('sha256').update(key).digest('hex')
+  data[id]={id,video,source:src,format:video?'MV':src,title:'Public sample '+(i+1),artist:'',album:'',remote:{id:key},duration:0}
+ }
+}
+writeFileSync(join(home,'library.json'),JSON.stringify({version:1,folder:media,data,lists:[{id:'local',kind:'local',title:'Local',ids:[]},{id:'liked',kind:'collection',title:'Saved',ids:Object.keys(data)}],prefs:{autoResume:false,onlineLyrics:false,hotSearch:false,suggest:false}}))
+const rows=[]
+function write(){writeFileSync(report,JSON.stringify({platform:process.platform,arch:process.arch,time:new Date().toISOString(),rows},null,2)+'\n')}
+const sha=buf=>createHash('sha256').update(buf).digest('hex')
+const fileDigest=p=>sha(readFileSync(p))
+const env={...process.env,LIGHTMUSIC_PROFILE:home,LIGHTMUSIC_TEST_WINDOWS:'hidden'}
+delete env.ELECTRON_RUN_AS_NODE
+let app
+try{
+ app=await electron.launch({args:[resolve('.'),'--mute-audio'],env})
+ const w=await app.firstWindow()
+ await w.waitForSelector('main')
+ const send=c=>w.evaluate(c=>window.light.send(c),c)
+ const state=()=>w.evaluate(async()=> (await window.light.initial()).jobs)
+ const settings=patch=>send({type:'settings',patch})
+ const manage=(operation,id)=>send({type:'downloadCenter',operation,jobIds:[id]})
+ await app.evaluate(({dialog},dir)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[dir]})},media)
+ await send({type:'chooseFolder'})
+ await send({type:'defaultVideoFolder'})
+ await settings({language:'en',downloadSwitch:false,downloadLyrics:true,downloadLyricTracks:true,lyricLrcCopy:true,verbatimTimeline:true,duplicate:'rename',downloadQuality:128000,mvDownloadQuality:480,javaResolvers:true,hotSearch:false,diskCache:false,connectionRetries:0,mediaTimeout:15,concurrency:1,downloadPreview:false})
+ const cfg=await w.evaluate(async()=>{const s=await window.light.initial();return [s.downloadDestination,s.prefs.downloadLyrics,s.prefs.downloadQuality]})
+ if(cfg[0]!==basename(media)||!cfg[1]||cfg[2]!==128000)throw Error('Invalid isolated profile')
+ async function catalogue(src,term){
+  if(term==='saved')return Object.values(data).filter(t=>t.source===src)
+  return w.evaluate(async({src,term})=>{
+   const open=(kind,key='')=>window.light.discover(kind,key,1,src)
+   if(['recommended','newAlbum','hot'].includes(term)){
+    const entries=(await open(term)).items||[]
+    if(src==='DT')return entries
+    if(!entries.length)return []
+    return (await open(term==='newAlbum'?'albumId':'playlistId',entries[0].id)).songs||[]
+   }
+   if(term==='hotRadio')return (await open(term)).items||[]
+   if(['mvTop','new','hotSongs','programSearch','mv'].includes(term))return (await open(term,term==='programSearch'?'音乐':term==='mv'?'夜曲':'')).songs||[]
+   return window.light.search(term,src,1)
+  },{src,term})
+ }
+ async function inspect(t,j){
+  const result={state:j.state,source:j.actualSource,quality:j.actualQuality,issue:j.issue,reason:j.reason?.replace(/(?:https?:|[a-z]:[\\/]|\/)[^\s]+/ig,'…').slice(0,110)}
+  if(j.state!=='已完成')return result
+  if(!j.fileName||basename(j.fileName)!==j.fileName)throw Error('file')
+  const p=join(media,j.fileName),stem=p.slice(0,-extname(p).length)
+  result.bytes=statSync(p).size
+  result.integrity=result.bytes>0&&j.total===result.bytes&&fileDigest(p)===j.digest
+  if(!result.integrity)process.exitCode=1
+  result.ext=j.format
+  const info=await parseFile(p,{duration:true}).catch(()=>null)
+  result.duration=info?.format.duration&&+info.format.duration.toFixed(2)
+  result.expected=t.duration||undefined
+  if(!t.video){
+   result.tags=info?{title:info.common.title===t.title,artist:t.artist?info.common.artist===t.artist:undefined,album:t.album?info.common.album===t.album:undefined,art:!!info.common.picture?.length,warning:!!j.tagWarning}:null
+   result.kbps=info?.format.bitrate&&Math.round(info.format.bitrate/1000)
+   result.lyrics=(j.lyricFiles||[]).map(r=>{
+    const f=stem+'.'+r.suffix
+    const ok=existsSync(f)&&statSync(f).size===r.bytes&&r.bytes>0&&fileDigest(f)===r.sha256
+    if(!ok)process.exitCode=1
+    return ok?r.suffix:'invalid'
+   })
+  }
+  return result
+ }
+ async function transfer(t,mode,base){
+  const before=await state()
+  const prior=before.find(j=>j.id===t.id)
+  const pause=mode==='direct'
+  await settings({downloadLimit:pause?384:0})
+  if(mode==='upgrade')await manage('upgrade',base.id)
+  else await send({type:mode==='switch'?'downloadAlternative':'download',id:t.id})
+  const current=(await state()).find(j=>(j.trackId||j.id)===t.id&&(mode==='direct'||!before.some(v=>v.id===j.id)||mode==='switch'&&j.matchOnly&&!prior?.matchOnly))
+  if(!current)return {result:{state:'not-eligible'}}
+  const get=async()=> (await state()).find(j=>j.id===current.id)
+  let j=current,paused,stop
+  const start=Date.now()
+  while(j&&(j.busy||['下载中','已暂停','等待中'].includes(j.state))){
+   if(!stop&&(Date.now()-start> (mode==='direct'?55000:65000)||j.total>256*1024*1024||j.bytes>256*1024*1024)){
+    stop=j.total>256*1024*1024||j.bytes>256*1024*1024?'size-limit':'timeout'
+    await send({type:'cancel',id:j.id})
+   }
+   if(stop&&Date.now()-start>80000)throw Error('timed out')
+   if(!stop&&pause&&!paused&&j.phase==='transfer'&&j.bytes>0&&(!j.total||j.bytes<j.total)){
+    await manage('pause',j.id)
+   }
+   if(!stop&&j.state==='已暂停'&&!j.busy){
+    paused={received:j.bytes,checkpoint:j.checkpointBytes||0}
+    await settings({downloadLimit:0})
+    await manage('resume',j.id)
+   }
+   await w.waitForTimeout(120)
+   j=await get()
+  }
+  if(!j)throw Error('missing job')
+  const result=await inspect(t,j)
+  if(stop)result.limit=stop
+  if(paused)result.pause={...paused,restored:j.resumedBytes||0}
+  if(mode==='switch'&&j.state==='已完成'&&j.actualSource===t.source){result.wrongSource=true;process.exitCode=1}
+  return {j,result}
+ }
+ for(const route of routes){
+  const [src,custom,artist]=route.split('=')
+  if(!specs[src])throw Error('Unknown source')
+  const [term,preferred]=custom?[custom,artist]:specs[src]
+  const row={src,term}
+  rows.push(row)
+  try{
+   const items=await catalogue(src,term)
+   row.count=items.length
+   if(src==='DB'||src==='DT'){row.scope='catalogue';continue}
+   const video=src==='HK'||src==='YY'||term==='mvTop'||term==='mv'
+   const rank=t=>Number(!!preferred&&t.artist?.toLowerCase().includes(preferred.toLowerCase()))*100+Number(t.title===term)*10+Number(!!t.album)*3+Number(t.duration>10&&t.duration<360)*2+Number(!t.noDownload)
+   const tracks=items.filter(t=>t.source===src&&!!t.video===video&&t.id).sort((a,b)=>rank(b)-rank(a))
+   row.scope=video?'video':'audio'
+   row.tried=[]
+   for(const t of tracks.slice(0,2)){
+    const trial={key:t.id.slice(-12)}
+    row.tried.push(trial)
+    const {j,result}=await transfer(t,'direct')
+    trial.direct=result
+    write()
+    if(!j||j.state!=='已完成')continue
+    if(!video){
+     const file=join(media,j.fileName)
+     trial.upgrade=(await transfer(t,'upgrade',j)).result
+     trial.originalRetained=existsSync(file)&&fileDigest(file)===j.digest
+     if(!trial.originalRetained)process.exitCode=1
+    }
+    break
+   }
+   if(!video&&tracks.length&&src!=='ME'&&src!=='XM'){
+    const track=tracks[row.tried.findIndex(i=>i.direct?.integrity)]||tracks[0]
+    row.switch=(await transfer(track,'switch')).result
+   }
+  }catch(e){
+   row.error=['file','missing job','timed out'].includes(e.message)?e.message:'catalogue or transfer error'
+   if(row.tried?.length)process.exitCode=1
+  }finally{
+   write()
+   console.log('SOURCE',JSON.stringify(row))
+  }
+ }
+}finally{
+ await app?.close()
+ rmSync(home,{recursive:true,force:true,maxRetries:3})
+}

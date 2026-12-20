@@ -4,18 +4,24 @@ import { engine } from '../../audio/dsp'
 import { streamInfo } from './movie'
 import { settingHelp } from '../settings/settingHelp'
 import { videoHeights } from '../../../../shared/sources'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { CaptionOverlay } from '../player/PlaybackTools'
 import { Icon, Segments } from '../../ui/Controls'
 import { Captions, Crop, LoaderCircle, Maximize, Minimize, PictureInPicture2, Scan, X } from 'lucide-react'
 import { sourceName } from '../../../../shared/catalogue'
 import { active, duration, trackByline } from '../../../../shared/model'
-import { chord } from '../../../../shared/keys'
+import { chord, blockedShortcut, editingShortcut } from '../../../../shared/keys'
 import { media } from '../../audio/audio'
 import { Tracks } from '../tracks/Tracks'
 import { Btn, type Shared } from '../../App'
 
+export type VideoControls = {
+  toggleFit: () => void
+  toggleStats: () => void
+  picture: () => Promise<void>
+}
 type Props = Shared & {
+  controls?: Ref<VideoControls>
   time: number
   credits: ReactNode
   actions: ReactNode
@@ -25,6 +31,7 @@ type Props = Shared & {
 }
 
 export function Video({
+  controls,
   s,
   en,
   send,
@@ -138,6 +145,15 @@ export function Video({
       report(cn('暂时无法切换全屏', 'Fullscreen unavailable'))
     }
   }
+  function toggleFit() {
+    wake()
+    fit(value => !value)
+  }
+  function toggleStats() {
+    reveal()
+    showStats(value => !value)
+  }
+  useImperativeHandle(controls, () => ({ toggleFit, toggleStats, picture }))
   async function picture() {
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture()
@@ -149,11 +165,10 @@ export function Video({
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.defaultPrevented ||
-        e.isComposing ||
+        blockedShortcut(e) ||
+        editingShortcut(e) ||
         e.repeat ||
-        box.current?.closest('[inert]') ||
-        (e.target as Element).closest('input:not([type=range]),select,textarea,.popup-menu')
+        box.current?.closest('[inert]')
       )
         return
       if (p.shortcutsOn && p.keyFull && chord(e) === p.keyFull) {
@@ -220,10 +235,7 @@ export function Video({
         <Btn
           title={cn('播放统计与循环', 'Playback statistics and repeat')}
           cls={stats ? 'on' : ''}
-          click={() => {
-            reveal()
-            showStats(!stats)
-          }}
+          click={toggleStats}
         >
           <Activity />
         </Btn>
@@ -290,7 +302,7 @@ export function Video({
             </Btn>
             <Btn
               title={crop ? cn('完整显示', 'Fit video') : cn('裁剪填满', 'Fill frame')}
-              click={() => fit(!crop)}
+              click={toggleFit}
             >
               {crop ? <Scan /> : <Crop />}
             </Btn>

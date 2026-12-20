@@ -1,13 +1,21 @@
+import { tileCover } from '../../../../shared/picture'
 import { Reveal } from '../../ui/Disclosure'
 import { Undo2 as ActionUndo2, Eraser as ActionEraser, X as ActionX } from 'lucide-react'
-import { ImagePlus, ImageMinus, RotateCcw, Save, FolderOpen, Disc3 } from 'lucide-react'
+import { ImagePlus, ImageMinus, RotateCcw, Save, FolderOpen, Disc3, MicVocal, Hash } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { duration, type TagPatch, type Track } from '../../../../shared/model'
 import { tagFields, maxArt, numericTags, tagLength, validNumber, type TagDetails } from '../../../../shared/tags'
 import { api } from '../../audio/audio'
 import type { Send } from '../../App'
-import { useDialogFocus } from '../../ui/Popups'
+import { MenuButton, useDialogFocus } from '../../ui/Popups'
+import { Icon } from '../../ui/Controls'
 import './tags.css'
+
+function revealRangeIssue(message: HTMLElement | null) {
+  const field = message?.closest('.tag-field')
+  if (field?.contains(document.activeElement)) field.scrollIntoView({ block: 'nearest' })
+}
+
 export function Tags({
   tracks,
   send,
@@ -29,7 +37,7 @@ export function Tags({
   const t = tracks[0]
   const one = tracks.length === 1
   const cover = patch.cover ?? (one ? t.cover : '')
-  const invalid = tagFields.some(([key]) => !validNumber(key, patch[key] || ''))
+  const invalid = tagFields.find(([key]) => !validNumber(key, patch[key] || ''))
   useEffect(() => {
     let alive = true
     api
@@ -51,6 +59,20 @@ export function Tags({
       else next[field] = value
       return next
     })
+  }
+  function parseName(mode: 'artist' | 'album' | 'number') {
+    const name = (t.filename || '').replace(/\.[^.]+$/, '')
+    const parts = mode === 'number'
+      ? name.match(/^(\d{1,4})[.、 _-]+(.+)$/)?.slice(1)
+      : name.split(/\s+-\s+/)
+    if (!parts || parts.length !== (mode === 'album' ? 3 : 2) || parts.some((v) => !v.trim())) {
+      return report(cn('文件名不符合所选格式', 'The file name does not match this pattern'))
+    }
+    report('')
+    if (mode === 'number') change('track', String(Number(parts[0])))
+    else change('artist', parts[0].trim())
+    if (mode === 'album') change('album', parts[1].trim())
+    change('title', parts.at(-1)!.trim())
   }
   function image(file?: File) {
     if (!file) return
@@ -79,7 +101,13 @@ export function Tags({
         aria-labelledby="tag-title"
         className="dialog tag-editor"
         onKeyDown={(e) => {
-          if (e.key === 'Escape') close()
+          if (
+            e.key === 'Escape' &&
+            !e.defaultPrevented &&
+            !e.nativeEvent.isComposing &&
+            !e.currentTarget.querySelector('select:open')
+          )
+            close()
         }}
       >
         <div className="row">
@@ -88,7 +116,24 @@ export function Tags({
             {one ? t.title : cn('已选 ', 'Selected ') + tracks.length}
           </span>
         </div>
-        <div className="row tag-tabs" role="tablist">
+        <div
+          className="row tag-tabs"
+          role="tablist"
+          aria-labelledby="tag-title"
+          onKeyDown={(e) => {
+            const tabs = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+            const offset = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+            if (!offset && e.key !== 'Home' && e.key !== 'End') return
+            e.preventDefault()
+            const index = offset
+              ? (tab + offset + tabs.length) % tabs.length
+              : e.key === 'Home'
+                ? 0
+                : tabs.length - 1
+            setTab(index)
+            tabs[index].focus()
+          }}
+        >
           {[
             cn('基本信息', 'Basic'),
             cn('详细信息', 'Details'),
@@ -99,6 +144,9 @@ export function Tags({
               key={name}
               role="tab"
               aria-selected={i === tab}
+              tabIndex={i === tab ? 0 : -1}
+              id={'tag-tab-' + i}
+              aria-controls="tag-panel"
               className={'pill ' + (i === tab ? 'primary' : '')}
               onClick={() => setTab(i)}
             >
@@ -106,7 +154,7 @@ export function Tags({
             </button>
           ))}
         </div>
-        <div className="body" role="tabpanel" key={tab}>
+        <div className="body" role="tabpanel" id="tag-panel" aria-labelledby={'tag-tab-' + tab} key={tab}>
           {tab === 3 ? (
             <div className="tag-files">
               {tracks.slice(0, 100).map((track, i) => (
@@ -148,7 +196,7 @@ export function Tags({
               {tab === 0 && (
                 <div className="row tag-cover">
                   {cover ? (
-                    <img alt={cn('封面', 'Cover')} src={cover} />
+                    <img alt={cn('封面', 'Cover')} src={tileCover(cover)} />
                   ) : (
                     <div>
                       {one || patch.cover === '' ? <Disc3 size={32} aria-hidden /> : cn('多首', 'Batch')}
@@ -185,6 +233,36 @@ export function Tags({
                   )}
                 </div>
               )}
+              {one && tab === 0 && t.filename && (
+                <div className="tag-pattern">
+                  <MenuButton
+                    title={cn('从文件名提取标签', 'Parse file name')}
+                    menuClass="library-actions"
+                    align="start"
+                    content={
+                      <>
+                        <button role="menuitem" onClick={() => parseName('artist')}>
+                          <MicVocal aria-hidden="true" />
+                          <span>{cn('歌手 - 歌名', 'Artist - Title')}</span>
+                        </button>
+                        <button role="menuitem" onClick={() => parseName('album')}>
+                          <Disc3 aria-hidden="true" />
+                          <span>{cn('歌手 - 专辑 - 歌名', 'Artist - Album - Title')}</span>
+                        </button>
+                        <button role="menuitem" onClick={() => parseName('number')}>
+                          <Hash aria-hidden="true" />
+                          <span>{cn('音轨号. 歌名', 'Number. Title')}</span>
+                        </button>
+                      </>
+                    }
+                  >
+                    <Icon name="editTags" size={16} />
+                    {cn('从文件名提取标签', 'Parse file name')}
+                    <Icon name="down" size={14} />
+                  </MenuButton>
+                  <small>{cn('先预览，再确认写入', 'Review before writing')}</small>
+                </div>
+              )}
               <Reveal>{error && <p role="alert">{error}</p>}</Reveal>
               <div className={'tag-grid ' + (tab === 2 ? 'long' : '')}>
                 {tagFields
@@ -194,8 +272,9 @@ export function Tags({
                     const mixed = info.values[key] === undefined
                     const max = numericTags[key]
                     const props = {
-                      'aria-label': key,
+                      id: 'tag-input-' + key,
                       'aria-invalid': !validNumber(key, value),
+                      'aria-describedby': max && !validNumber(key, value) ? 'tag-range-' + key : undefined,
                       value,
                       maxLength: tagLength(key),
                       placeholder:
@@ -210,20 +289,34 @@ export function Tags({
                     return (
                       <div key={key} className="tag-field">
                         <div className="row">
-                          <span>
+                          <label htmlFor={'tag-input-' + key}>
                             {cn(zh, eng)}
-                            {patch[key] !== undefined ? ' •' : ''}
-                          </span>
+                            {patch[key] !== undefined && <span aria-hidden="true"> •</span>}
+                          </label>
                           {patch[key] !== undefined ? (
-                            <button onClick={() => change(key)}><ActionUndo2 size={15} aria-hidden="true" className="action-symbol" />{cn('还原', 'Reset')}</button>
+                            <button onClick={() => change(key)}>
+                              <ActionUndo2 size={15} aria-hidden="true" className="action-symbol" />
+                              {cn('还原', 'Reset')}
+                            </button>
                           ) : (
-                            mixed && <button onClick={() => change(key, '')}><ActionEraser size={15} aria-hidden="true" className="action-symbol" />{cn('清空', 'Clear')}</button>
+                            mixed && (
+                              <button onClick={() => change(key, '')}>
+                                <ActionEraser size={15} aria-hidden="true" className="action-symbol" />
+                                {cn('清空', 'Clear')}
+                              </button>
+                            )
                           )}
                         </div>
                         {tab === 2 ? (
                           <textarea rows={key === 'lyrics' ? 7 : 3} {...props} />
                         ) : (
                           <input {...props} inputMode={max ? 'numeric' : 'text'} />
+                        )}
+                        {max && !validNumber(key, value) && (
+                          <small ref={revealRangeIssue} role="alert" id={'tag-range-' + key}>
+                            {cn('请输入范围内的整数', 'Enter a whole number in range')} ·{' '}
+                            {key === 'rating' ? 0 : 1} – {max}
+                          </small>
                         )}
                       </div>
                     )
@@ -234,21 +327,39 @@ export function Tags({
         </div>
         <div className="end">
           <small>
-            {invalid
-              ? cn('请检查数字范围', 'Check numeric ranges')
-              : info && info.read !== info.total
-                ? cn('可读文件 ', 'Readable files ') + info.read + ' / ' + info.total
-                : cn(
-                    '仅写入有改动的字段，保留原文件备份。',
-                    'Only edited fields are saved. Originals are backed up.'
-                  )}
+            {invalid ? (
+              <button
+                className="tag-issue-link"
+                onClick={() => {
+                  setTab(invalid[3])
+                  requestAnimationFrame(() => {
+                    const field = dialog.current?.querySelector<HTMLInputElement>(
+                      '#tag-input-' + invalid[0]
+                    )
+                    field?.focus({ preventScroll: true })
+                    field?.closest('.tag-field')?.scrollIntoView({ block: 'nearest' })
+                  })
+                }}
+              >
+                {cn('检查', 'Check ')}
+                {cn(invalid[1], invalid[2])}
+              </button>
+            ) : info && info.read !== info.total ? (
+              cn('可读文件 ', 'Readable files ') + info.read + ' / ' + info.total
+            ) : (
+              cn(
+                '仅写入有改动的字段，保留原文件备份。',
+                'Only edited fields are saved. Originals are backed up.'
+              )
+            )}
           </small>
-          <button className="pill" onClick={close}><ActionX size={15} aria-hidden="true" className="action-symbol" />
+          <button className="pill" onClick={close}>
+            <ActionX size={15} aria-hidden="true" className="action-symbol" />
             {cn('取消', 'Cancel')}
           </button>
           <button
             className="pill primary"
-            disabled={!info?.read || invalid || !Object.keys(patch).length}
+            disabled={!info?.read || !!invalid || !Object.keys(patch).length}
             onClick={() => {
               send({ type: 'tags', ids: tracks.map((x) => x.id), patch })
               close()

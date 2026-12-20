@@ -1,3 +1,4 @@
+import { tileCover } from '../../../../shared/picture'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -163,7 +164,7 @@ export function StartCard({ s, guide, en, open }: Props & { open?: () => void })
             {cn('首次使用指南', 'Quick start')}
           </button>
           <button onClick={guide.close}>
-            {cn('先自己探索', 'Explore on my own')} <X size={14} />
+            {cn('先自己探索', 'Explore on my own')} <Icon name="exitGuide" size={15} />
           </button>
         </div>
       )}
@@ -179,7 +180,7 @@ export function StartCard({ s, guide, en, open }: Props & { open?: () => void })
           <b>
             {!blank && track?.cover && (
               <img
-                src={track.cover}
+                src={tileCover(track.cover)}
                 key={track.cover}
                 alt=""
                 onError={(e) => {
@@ -266,6 +267,7 @@ export function StartCard({ s, guide, en, open }: Props & { open?: () => void })
           )}
           {(last || ready) && (
             <button className="pill" onClick={() => select(0)}>
+              <Icon name="guideRestart" size={15} />
               {cn('从头开始', 'Start over')}
             </button>
           )}
@@ -374,7 +376,7 @@ export function TrackHint({
   }, [row, phase])
   let title = cn('选一首歌播放', 'Choose a song')
   let text = cn('点击歌曲行的播放按钮，或选中后按 Enter。', 'Select Play in the row or press Enter.')
-  let action = <button onClick={guide.another}>{cn('换一首', 'Choose another')}</button>
+  let action = <button onClick={guide.another}><Icon name="chooseAnother" size={15} />{cn('换一首', 'Choose another')}</button>
   if (phase === 'migrate') {
     title = migration ? cn('导入完成', 'Import complete') : cn('旧版歌单与收藏', 'Previous library')
     text = migration?.target
@@ -391,10 +393,11 @@ export function TrackHint({
     action =
       migration?.list && migration.target ? (
         <button onClick={() => guide.show(migration.list!, migration.target)}>
+          <Icon name="playlistFolder" size={15} />
           {cn('查看导入的歌单', 'View imported playlist')}
         </button>
       ) : (
-        <button onClick={() => guide.settings('storage')}>{cn('导入与备份', 'Import & backup')}</button>
+        <button onClick={() => guide.settings('storage')}><Icon name="storageSettings" size={15} />{cn('导入与备份', 'Import & backup')}</button>
       )
   } else if (phase === 'choose') {
     title = cn('添加音乐', 'Add music')
@@ -402,9 +405,11 @@ export function TrackHint({
     action = (
       <>
         <button disabled={task.busy} onClick={() => void guide.add('files')}>
+          <Icon name="file" size={15} />
           {cn('选择文件', 'Choose files')}
         </button>
         <button disabled={task.busy} onClick={() => void guide.add('folder')}>
+          <Icon name="addFolder" size={15} />
           {cn('添加文件夹', 'Add folder')}
         </button>
       </>
@@ -417,14 +422,14 @@ export function TrackHint({
   } else if (filtered) {
     title = cn('歌曲被筛选条件隐藏了', 'Track hidden by filter')
     text = cn('清除筛选后可以定位这首歌。', 'Clear the filter to find this song.')
-    action = <button onClick={clear}>{cn('清除筛选', 'Clear filter')}</button>
+    action = <button onClick={clear}><Icon name="clearFilters" size={15} />{cn('清除筛选', 'Clear filter')}</button>
   } else if (error) {
     title = cn('这首歌暂时无法播放', 'This track couldn’t play')
     text = error
     if (track)
       action = (
         <>
-          <button onClick={play}>{cn('重试播放', 'Retry')}</button>
+          <button onClick={play}><Icon name="retryPlay" size={15} />{cn('重试播放', 'Retry')}</button>
           {action}
         </>
       )
@@ -447,7 +452,7 @@ export function TrackHint({
                   'This result opens on the source site. Try another version.'
                 )
               : cn('输入歌名或歌手，按 Enter 搜索。', 'Enter a song or artist and press Enter.')
-    action = <button onClick={guide.choose}>{cn('改用本地文件', 'Use local files')}</button>
+    action = <button onClick={guide.choose}><Icon name="local" size={15} />{cn('改用本地文件', 'Use local files')}</button>
   } else if (task.target && !track) {
     title = cn('这首歌已不在列表', 'Track unavailable')
     text = cn('检查文件位置，或换一首。', 'Check the file location or choose another track.')
@@ -475,17 +480,18 @@ export function TrackHint({
       action = (
         <>
           <button onClick={play}>
+            <Icon name={resume ? 'historyResume' : track.video ? 'playVideo' : 'play'} size={15} />
             {resume
               ? cn('继续播放', 'Resume')
               : track.video
                 ? cn('播放视频', 'Play video')
                 : cn('播放这首歌', 'Play this track')}
           </button>
-          {!visible && <button onClick={locate}>{cn('定位', 'Locate')}</button>}
+          {!visible && <button onClick={locate}><Icon name="locatePlaying" size={15} />{cn('定位', 'Locate')}</button>}
           {action}
         </>
       )
-  } else action = <button onClick={guide.choose}>{cn('添加音乐', 'Add music')}</button>
+  } else action = <button onClick={guide.choose}><Icon name="addMusic" size={15} />{cn('添加音乐', 'Add music')}</button>
   return (
     <section className="qs-hint" aria-label={cn('入门步骤', 'Getting started')}>
       <span className="qs-number" aria-hidden="true">
@@ -679,7 +685,7 @@ export function PlayerHint({
         <strong title={title} aria-hidden="true">
           3/3　{caption} · {title}
         </strong>
-        <button onClick={guide.close}>{cn('完成', 'Done')}</button>
+        <button onClick={guide.close}><Icon name="apply" size={15} />{cn('完成', 'Done')}</button>
       </div>
       <p
         id="qs-instructions"
@@ -710,22 +716,23 @@ export function PlayerHint({
       <div className="qs-actions">
         {help ? (
           <>
-            <button onClick={() => guide.settings('output')}>{cn('输出设备', 'Devices')}</button>
-            <button onClick={() => setHelp(false)}>{cn('返回提示', 'Back')}</button>
+            <button onClick={() => guide.settings('output')}><Icon name="outputSettings" size={15} />{cn('输出设备', 'Devices')}</button>
+            <button onClick={() => setHelp(false)}><Icon name="back" size={15} />{cn('返回提示', 'Back')}</button>
           </>
         ) : (
           <>
             {guide.liked || guide.saveError ? (
-              <button onClick={guide.favorites}>{cn('在我的收藏中查看', 'View in Favorites')}</button>
+              <button onClick={guide.favorites}><Icon name="likedLibrary" size={15} />{cn('在我的收藏中查看', 'View in Favorites')}</button>
             ) : (
               <button disabled={guide.saving} onClick={guide.favorite}>
                 <Heart size={15} />
                 {cn('收藏这首歌', 'Add to favorites')}
               </button>
             )}
-            {!done && <button onClick={() => setHelp(true)}>{cn('听不到声音？', 'No sound?')}</button>}
+            {!done && <button onClick={() => setHelp(true)}><Icon name="guideSound" size={15} />{cn('听不到声音？', 'No sound?')}</button>}
             {(!point || fallback) && !done && (
               <button data-open-player aria-describedby="qs-instructions" onClick={lyrics}>
+                <Icon name="expandCover" size={15} />
                 {cn('打开播放页', 'Now playing')}
               </button>
             )}

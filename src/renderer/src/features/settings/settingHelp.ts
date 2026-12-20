@@ -241,8 +241,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Saving the current order updates the playlist. Removing duplicates and clearing the list leave music files on disk.'
   ],
   autoCheckUpdates: [
-    '启动后从 GitHub 检查适用于当前系统和处理器的签名更新清单。有新版才提示，关闭后仍可在「关于」手动检查。',
-    'Check the signed GitHub feed for your system and processor at startup. You can always check manually in About.'
+    '启动后从 GitHub 检查适用于当前系统和处理器的签名更新清单。有新版才提示，关闭后仍可从主菜单或「关于」手动检查。',
+    'Check the signed GitHub feed for your system and processor at startup. You can still check manually from the main menu or About.'
   ],
   autoDownloadUpdates: [
     '启动检查发现新版后，自动下载并核对签名、长度和 SHA-256。只在确认后重启安装。需要安装目录的上级目录可写。',
@@ -439,8 +439,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Cache complete direct audio streams during this session, up to 128 MiB each, within the configured cache limit. Disable, clear cache or quit to remove them. Excludes video and HLS.'
   ],
   preload: [
-    '普通模式下提前读取下一首本地歌曲的元数据。无缝和交叉淡化模式会自动预备下一首。',
-    'Read the next local track’s metadata in normal mode. Gapless and crossfade prepare the next song automatically.'
+    '普通模式提前缓冲下一首本地歌曲，当前曲目结束后再播放。无缝和交叉淡化模式会自动预备下一首。',
+    'Buffer the next local track in normal mode and play it after the current track ends. Gapless and crossfade always prepare the next song.'
   ],
   autoResume: [
     '启动时自动播放上次的歌曲。开启「记住播放进度」可从上次停下的位置继续，否则从头播放。',
@@ -927,8 +927,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Turn off to reset EQ and effect parameters when changing songs. Gain normalization, output, fades and saved presets are kept.'
   ],
   annualTabEnabled: [
-    '在侧栏的「我的音乐」中显示听歌报告。隐藏入口会保留播放历史和统计数据。',
-    'Show the listening report in the library sidebar. Hiding it preserves listening history and statistics.'
+    '控制侧栏是否显示听歌报告。隐藏后仍可从播放历史查看报告，历史与统计数据会保留。',
+    'Show the report in the sidebar. You can still open it from playback history when hidden. History and statistics are kept.'
   ],
   recommendTabEnabled: [
     '在侧栏显示推荐首页。隐藏入口不会影响搜索和收藏。',
@@ -1245,9 +1245,15 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '在迷你窗口中显示当前演唱的歌词，随播放进度更新。',
     'Follow the current lyric line in the mini player as the track plays.'
   ],
+  historyEnabled: ['关闭后暂停记录新播放和报告时长。已有记录保留，恢复后从下次播放开始。','Pause new records and report time. Saved history stays available. Recording resumes with the next play.'],
+  historyReports: ['关闭后仍保留新播放明细，不再累计报告时长。视频不参与报告。','Keep recording plays without adding new listening time to reports. Videos are excluded.'],
+  historyPrivate: ['重启后仍生效。暂停历史、报告和长音频进度记录。队列、收藏与主动添加的书签会保留。','Persists after restart. Pauses history, reports and progress saving. Queue, favorites and manual bookmarks are kept.'],
+  historyDays: ['到期自动移除明细，保留听歌报告与无日期的旧记录。按本地日期计算，含今天。','Expire details by local day including today. Reports and undated legacy records are kept.'],
+  historySkip: ['主动切换或停止前，实际播放不足此秒数会标为跳过。设为 0 关闭识别。','Manually changed or stopped before this much listening time counts as skipped. Zero disables detection.'],
+  historyShowSkips: ['隐藏快速跳过的项目只影响默认列表，仍可用状态筛选查看。','Hide quick skips in the default view. The status filter can still show them.'],
   historyLimit: [
-    '上限控制最近播放列表的长度。听歌报告独立保留在本机。设为 0 会清空并停用播放历史和所有听歌报告。',
-    'This limits the recent list. Listening totals stay on this device. Zero clears and disables both history and all listening reports.'
+    '控制去重后的最近播放数量。设为 0 暂停记录，保留现有历史与报告。',
+    'Limit distinct recent tracks. Zero pauses recording and keeps existing history and reports.'
   ],
   close: [
     '选择点击主窗口关闭按钮后的行为。托盘和迷你模式会保留播放，退出会关闭应用。',
@@ -1363,6 +1369,11 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '根据「保留逐字时间轴」的设置另存同名歌词，跳过已有文件。关闭此项仍会尝试写入歌名、歌手、专辑和封面。',
     'Save lyrics beside the song using the word timing preference. Existing files are skipped. Title, artist, album and cover tagging works independently.'
   ],
+  downloadCompact:['缩小下载列表的封面与行间距。','Use smaller artwork and shorter rows.'],
+  downloadPreview:['添加任务前核对音质、大小估算、保存位置和同名策略。','Review quality, estimated size, destination and conflicts before queueing.'],
+  downloadLimit:['所有下载共用限速。设为 0 不限速。','Shared across transfers. Zero disables throttling.'],
+  downloadReserve:['开始传输前检查磁盘剩余空间。','Check free space before each transfer.'],
+  downloadAfter:['队列结束后可发送桌面通知或打开音频下载目录。','Notify or open the music download folder when the queue finishes.'],
   concurrency: [
     '限制同时进行的下载任务数。网络拥堵或下载频繁失败时可降低。',
     'Limit simultaneous downloads. Reduce this if your connection is busy or downloads often fail.'
@@ -1442,6 +1453,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
   commandKeys: [
     '为命令面板和各项操作设置快捷键。全局按键在应用失去焦点后仍可使用，退格键解除绑定。',
     'Assign keys to the palette and its commands. Global bindings work while the app is in the background. Backspace clears a key.'
+  ],
+  queueKeepOpen: [
+    '在命令面板的队列中切歌后保留当前筛选和焦点。按 Esc 返回命令列表。',
+    'Keep the filtered queue and keyboard focus after picking a track in the palette. Press Esc to return to commands.'
   ],
   shortcutsOn: [
     '同时控制应用内和已勾选的全局快捷键。关闭后保留绑定，仍可从主菜单打开命令面板。',

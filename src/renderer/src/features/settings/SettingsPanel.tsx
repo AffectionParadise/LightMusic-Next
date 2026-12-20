@@ -11,60 +11,37 @@ import {
   useState,
   type ReactNode
 } from 'react'
-import {
-  Headphones,
-  Gauge,
-  Check,
-  ChevronRight,
-  CloudDownload,
-  FolderOpen,
-  Globe,
-  HardDrive,
-  Info,
-  Keyboard,
-  Monitor,
-  MonitorCog,
-  Palette,
-  PictureInPicture2,
-  PlayCircle,
-  Search,
-  Settings2,
-  Cpu,
-  CodeXml,
-  Cable,
-  RadioTower,
-  TextQuote,
-  X
-} from 'lucide-react'
+import { Check, ChevronRight, Search, X } from 'lucide-react'
 import { fonts, fontFamily, type FontItem } from '../../../../shared/fonts'
 import { bindFont, unregisterFont, cssFont } from '../../../../shared/registerFont'
 import { ClearField } from '../../ui/Inputs'
+import { Icon as ControlIcon } from '../../ui/Controls'
 import { FilePlus2, RefreshCw, Trash2 } from 'lucide-react'
 import { useSlidingSelection } from '../../lib/Interactions'
 import type { Shared } from '../../App'
 
 // A page keeps its identity when the navigation order or language changes.
 export const settingsPages = {
-  appearance: [Monitor, '外观', 'Appearance'],
-  lyrics: [TextQuote, '歌词', 'Lyrics'],
-  themes: [Palette, '主题与配色', 'Themes'],
-  mini: [PictureInPicture2, '迷你模式', 'Mini player'],
-  desktop: [MonitorCog, '桌面', 'Desktop'],
-  graphics: [Gauge, '动画与性能', 'Motion & performance'],
-  playback: [PlayCircle, '播放控制', 'Playback'],
-  output: [Headphones, '音频输出', 'Audio output'],
-  local: [FolderOpen, '本地曲库', 'Local library'],
-  sources: [RadioTower, '音源', 'Sources'],
-  search: [Search, '搜索与推荐', 'Search'],
-  downloads: [CloudDownload, '下载', 'Downloads'],
-  general: [Settings2, '常规', 'General'],
-  shortcuts: [Keyboard, '快捷键', 'Shortcuts'],
-  network: [Globe, '网络连接', 'Network'],
-  connections: [Cable, '连接与集成', 'Connections'],
-  storage: [HardDrive, '存储与备份', 'Storage & backup'],
-  about: [Info, '关于', 'About'],
-  engine: [Cpu, '播放引擎', 'Engine'],
-  developer: [CodeXml, '开发者', 'Developer']
+  appearance: ['appearanceSettings', '外观', 'Appearance'],
+  lyrics: ['lyricSettings', '歌词', 'Lyrics'],
+  themes: ['themeSettings', '主题与配色', 'Themes'],
+  mini: ['miniSettings', '迷你模式', 'Mini player'],
+  desktop: ['desktopSettings', '桌面', 'Desktop'],
+  graphics: ['motionSettings', '动画与性能', 'Motion & performance'],
+  playback: ['playbackSettings', '播放控制', 'Playback'],
+  output: ['outputSettings', '音频输出', 'Audio output'],
+  local: ['librarySettings', '本地曲库', 'Local library'],
+  sources: ['sourceSettings', '音源', 'Sources'],
+  search: ['searchSettings', '搜索与推荐', 'Search'],
+  downloads: ['downloadSettings', '下载', 'Downloads'],
+  general: ['generalSettings', '常规', 'General'],
+  shortcuts: ['shortcutsSettings', '快捷键', 'Shortcuts'],
+  network: ['networkSettings', '网络连接', 'Network'],
+  connections: ['connectionsSettings', '连接与集成', 'Connections'],
+  storage: ['storageSettings', '存储与备份', 'Storage & backup'],
+  about: ['aboutApp', '关于', 'About'],
+  engine: ['engineSettings', '播放引擎', 'Engine'],
+  developer: ['developerSettings', '开发者', 'Developer']
 } as const
 export type SettingsTab = keyof typeof settingsPages
 const tabs = Object.keys(settingsPages) as SettingsTab[]
@@ -318,8 +295,7 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
         <nav ref={nav} aria-label={cn('设置分类', 'Settings categories')} className="sliding">
           <i className="slide-mark" aria-hidden="true" />
           {tabs.flatMap((i) => {
-            const Icon = settingsPages[i][0],
-              group = groups[i]
+            const group = groups[i]
             return [
               group && (
                 <div key={'group' + i} className="pref-category">
@@ -333,7 +309,7 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
                 className={tab === i ? 'chosen' : ''}
                 onClick={() => go(i)}
               >
-                <Icon size={17} aria-hidden />
+                <ControlIcon name={settingsPages[i][0]} size={17} />
                 {heading(i)}
               </button>
             ]
@@ -348,7 +324,7 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
             </h3>
             <div className="pref-results" ref={list}>
               {hits.map((hit, i) => {
-                const Icon = settingsPages[hit.tab][0]
+                const icon = settingsPages[hit.tab][0]
                 return (
                   <button
                     key={hit.tab + '-' + hit.index + '-' + hit.word}
@@ -356,7 +332,7 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, sectionReques
                     onMouseMove={() => highlight(i)}
                     onClick={() => go(hit.tab, hit.index, hit.word)}
                   >
-                    <Icon size={18} />
+                    <ControlIcon name={icon} size={18} />
                     <span>
                       <strong>{hit.word || hit.title}</strong>
                       <small>

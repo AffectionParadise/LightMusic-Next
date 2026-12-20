@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { open, rename, stat, unlink, writeFile, type FileHandle } from 'node:fs/promises'
+import { lstat, open, rename, stat, unlink, writeFile, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const maxPicture = 32 * 1024 * 1024
@@ -92,6 +92,20 @@ async function appleCover(file: FileHandle, dir: string) {
     }
   }
   return boxes(0, (await file.stat()).size, '', 0)
+}
+
+// A sibling image never takes priority over the audio file's own front cover.
+export async function folderArtwork(path:string,dir:string){
+  const before=await lstat(path)
+  if(!before.isFile()||before.nlink!==1)return
+  const handle=await open(path,'r')
+  try{
+    const info=await handle.stat()
+    if(before.dev!==info.dev||before.ino!==info.ino||!info.isFile()||info.nlink!==1||!info.size||info.size>maxPicture)return
+    const bytes=Buffer.alloc(info.size)
+    const {bytesRead}=await handle.read(bytes,0,info.size,0)
+    if(bytesRead===info.size)return await save(bytes,dir)
+  }finally{await handle.close()}
 }
 
 export async function embeddedCover(path: string, dir: string, pictures: Picture[] = []) {

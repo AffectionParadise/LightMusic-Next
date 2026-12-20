@@ -32,10 +32,8 @@ import { QuickStart, type GuidePage } from '../library/LibraryDialogs'
 import { StartCard } from '../library/QuickStart'
 import { guidedStart, type Guide } from '../library/useQuickStart'
 import {
-  Star,
   Check,
   ChevronRight,
-  Trash2,
   Save,
   Info,
   FolderOutput,
@@ -96,6 +94,7 @@ export function Options({
     cn = (a: string, b: string) => (en ? b : a)
   const [kind, id] = panel.split(':'),
     list = s.lists.find((l) => l.id === id)
+  const [pending,savePending]=useState(false)
   const [name, text] = useState(list?.title || ''),
     [nativeDevices, nativeOutputs] = useState<import('../../../../shared/output').Endpoint[]>([]),
     [devices, outputs] = useState<MediaDeviceInfo[]>([])
@@ -330,19 +329,23 @@ export function Options({
         aria-modal="true"
         aria-label={title[kind]}
       >
-        {!s.materialActive && kind !== 'guide' && !draft && <Ambient s={s} scene="dialog" theme={theme} />}
-        <div className="row">
-          <h2>{title[kind]}</h2>
-          <div className="grow" />
-          <Btn
-            title={
-              ['guide', 'info', 'sourceChoice', 'theme'].includes(kind) ? cn('关闭', 'Close') : 'Close'
-            }
-            click={close}
-          >
-            <Icon name="close" />
-          </Btn>
-        </div>
+        {!editing && !s.materialActive && kind !== 'guide' && !draft && (
+          <Ambient s={s} scene="dialog" theme={theme} />
+        )}
+        {!editing && (
+          <div className="row">
+            <h2>{title[kind]}</h2>
+            <div className="grow" />
+            <Btn
+              title={
+                ['guide', 'info', 'sourceChoice', 'theme'].includes(kind) ? cn('关闭', 'Close') : 'Close'
+              }
+              click={close}
+            >
+              <Icon name="close" />
+            </Btn>
+          </div>
+        )}
         <div className="body" key={draft ? 'editor' : 'body'}>
           {kind === 'lyricFile' && (
             <textarea
@@ -380,17 +383,17 @@ export function Options({
                   send(
                     list
                       ? { type: 'rename', id, name }
-                      : { type: 'create', name, fromQueue: kind === 'saveQueue' }
+                      : { type: 'create', name, fromQueue: kind === 'saveQueue',pending:kind==='saveQueue'&&pending }
                   )
                   close()
                 }
               }}
             >
               {kind === 'saveQueue' && (
-                <p>
-                  {s.queue.length}{' '}
-                  {cn('项，保留当前顺序与重复歌曲', 'entries, keeping duplicates in playback order')}
-                </p>
+                <div className="qb-save-options">
+                 <button type="button" aria-pressed={!pending} onClick={()=>savePending(false)}>{cn('全部 · 保留原顺序和重复项','All · keep order and repeats')} · {s.queue.length}</button>
+                 <button type="button" disabled={!s.queueView?.upcoming.length} aria-pressed={pending} onClick={()=>savePending(true)}>{cn('已确定待播 · 不含当前','Up next · excluding current')} · {s.queueView?.upcoming.length??0}</button>
+                </div>
               )}
               <input
                 className="name"
@@ -424,7 +427,7 @@ export function Options({
                       }
                     }}
                   >
-                    <Trash2 size={16} aria-hidden />
+                    <Icon name="deletePlaylist" size={16} />
                     {cn('删除', 'Delete')}
                   </button>
                 )}
@@ -461,12 +464,8 @@ export function Options({
                 <div className="grow" />
                 {scope !== 3 && (
                   <>
-                    <button onClick={() => send({ type: 'starTheme', id: chosen })}>
-                      <Star
-                        aria-hidden
-                        size={16}
-                        fill={s.themeStars.includes(chosen) ? 'currentColor' : 'none'}
-                      />
+                    <button aria-pressed={s.themeStars.includes(chosen)} onClick={() => send({ type: 'starTheme', id: chosen })}>
+                      <Icon size={16} name={s.themeStars.includes(chosen) ? 'starredTheme' : 'starTheme'} />
                       {s.themeStars.includes(chosen) ? cn('已收藏', 'Saved') : cn('收藏主题', 'Favorite')}
                     </button>
                     <button
@@ -582,7 +581,7 @@ export function Options({
                       }
                       onClick={() => send({ type: 'starStyle', id: l.id })}
                     >
-                      <Star size={15} fill={s.styleStars.includes(l.id) ? 'currentColor' : 'none'} />
+                      <Icon size={15} name={s.styleStars.includes(l.id) ? 'starredStyle' : 'starStyle'} />
                     </button>
                   </div>
                 ))}
@@ -1177,9 +1176,17 @@ export function Options({
                     )
                   },
                   {
-                    title: cn('历史', 'History'),
-                    keywords: '播放历史 历史 History',
-                    body: <>{range('historyLimit', cn('播放历史上限', 'History limit'), 0, 10000)}</>
+                    title: cn('播放历史与隐私', 'Playback history and privacy'),
+                    keywords: '播放历史 隐私 听歌报告 跳过 保留 History privacy reports retention',
+                    body: <>
+                      {check('historyEnabled',cn('记录播放历史','Record plays'))}
+                      {check('historyReports',cn('计入听歌报告','Include in listening reports'))}
+                      {check('historyPrivate',cn('始终隐私播放','Always play privately'))}
+                      {check('historyShowSkips',cn('显示快速跳过的记录','Show quick skips'))}
+                      {range('historySkip',cn('快速跳过阈值（秒）','Quick skip threshold (seconds)'),0,60)}
+                      {range('historyLimit', cn('最近播放上限', 'Recent tracks limit'), 0, 10000)}
+                      {explain('historyDays',cn('明细保留时间','Keep play details'),<SegmentSetting title={cn('明细保留时间','Keep play details')} value={String(p.historyDays)} options={[0,30,90,180,365].map(n=>[String(n),n?n+cn(' 天',' days'):cn('永久','Forever')])} change={n=>set({historyDays:Number(n)})}/>)}
+                    </>
                   }
                 ],
                 downloads: [
@@ -1247,6 +1254,11 @@ export function Options({
                     body: (
                       <>
                         {range('concurrency', cn('最大并发数', 'Concurrent downloads'), 1, 6)}
+                        {range('downloadLimit',cn('总限速（KiB/s，0 不限）','Total limit (KiB/s, 0 unlimited)'),0,16384,64)}
+                        {range('downloadReserve',cn('预留空间（MiB）','Free space reserve (MiB)'),0,5000,50)}
+                        {check('downloadPreview',cn('下载前预览','Review before downloading'))}
+                        {check('downloadCompact',cn('紧凑下载列表','Compact downloads'))}
+                        {segmented('downloadAfter',cn('队列结束后','When finished'),[['none',cn('无','None')],['notify',cn('通知','Notify')],['folder',cn('打开目录','Open folder')]])}
                         {segmented('duplicate', cn('同名文件', 'Conflicts'), [
                           ['rename', cn('自动改名', 'Rename')],
                           ['skip', cn('跳过', 'Skip')],
@@ -1465,7 +1477,10 @@ export function Options({
                   {
                     title: cn('启用方式', 'Activation'),
                     keywords: '快捷键 开关 启用方式 Activation',
-                    body: <>{check('shortcutsOn', cn('启用快捷键', 'Enable shortcuts'))}</>
+                    body: <>
+                      {check('shortcutsOn', cn('启用快捷键', 'Enable shortcuts'))}
+                      {check('queueKeepOpen', cn('选歌后保留命令面板', 'Keep palette open after picking a track'))}
+                    </>
                   },
                   {
                     title: cn('按键绑定', 'Key bindings'),

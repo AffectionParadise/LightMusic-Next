@@ -13,6 +13,8 @@ import {
   qqRequest,
   qqSong,
   qqCover,
+  qqPlaylistCover,
+  picture,
   qqSuggestions,
   type Row,
   type Context,
@@ -36,7 +38,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       t.tid,
       t.title,
       obj(t.creator_info).nick,
-      t.cover_url_medium || t.cover_url_big
+      qqPlaylistCover(t)
     ])
   }
   if (kind === 'newRadio') {
@@ -68,7 +70,7 @@ export async function browse({ kind, term, page, signal }: Context): Promise<Res
       'QQ',
       'rank',
       asRows((await req(rank, 'GetAll', {})).group).flatMap((g) => rowsOf(g.toplist)),
-      (t) => [t.topId, t.title, t.updateTime, t.frontPicUrl || t.headPicUrl]
+      (t) => [t.topId, t.title, t.updateTime, picture(t.headPicUrl) || t.frontPicUrl]
     )
   if (kind === 'rankId' || kind === 'rising')
     return tracks(

@@ -98,6 +98,7 @@ export class TransferCheckpoint {
       await writeFile(prepared, data, { flag: 'wx' })
       try {
         await rename(prepared, this.meta)
+        return bytes
       } finally {
         await erase(prepared)
       }
