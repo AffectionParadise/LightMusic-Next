@@ -1,6 +1,6 @@
 # 轻音歌词格式缺口与实测样本
 
-2026-12-20 · Windows · Node.js 26.15.0 · [逐例回读表](data/lyric-formats.md) · [合成样本](../../tests/fixtures/lyric-format-cases.mjs) · [复测脚本](../../scripts/audit-lyric-formats.mjs)
+2026-12-20 · Windows · Node.js 26.15.0 · [修复后复测](#修复后复测) · [排查时逐例回读表](data/lyric-formats.md) · [合成样本](../../tests/fixtures/lyric-format-cases.mjs) · [复测脚本](../../scripts/audit-lyric-formats.mjs)
 
 **优先处理能打开却显示错误的文件。** 同一份酷狗逐字歌词用 `.krc` 保存能读到译文，改成 `.lrc` 后逐字仍在，译文却消失。QQ 三轨 JSON 的 Base64 字符串会进入正文。遇到这两类问题，单看“加载成功”或行数都会漏报。
 
@@ -118,3 +118,46 @@ node tests/live/lyric-formats-live.mjs
 ```
 
 首行可独立运行，输出 Markdown 到标准输出。完整对照需先按[开发说明](../development.md)准备字幕引擎和语料，已有生成物可直接执行第三行。最后一行联网，只输出统计。复测程序用独立临时目录，结束后释放，不写用户曲库。诊断脚本列出偏差，退出成功只代表完成采样。回归断言以现有单元测试为准。
+
+## 修复后复测
+
+2026-12-20，Windows，Node.js 26.15.0。上文与[原表](data/lyric-formats.md)保留排查时的条件。本节和[修复后逐例表](data/lyric-formats-fixed.md)记录后续结果。使用原来的[文件及标签样本](../../tests/fixtures/lyric-format-cases.mjs)，未修改输入或期望。文件三列有重叠，不能将三列相加作为格式种数。
+
+| 入口 | 先前通过 | 修复后通过 | 验证范围 |
+| --- | ---: | ---: | --- |
+| 手动选择 | 99/159 | 159/159 | 含旧 LML 只读导入和应拒绝的反例 |
+| 同名关联 | 109/172 | 172/172 | 按实际候选顺序读取，包含语言和读音副轨 |
+| 无后缀 | 50/79 | 79/79 | 按内容判断平台外层、时标和格式 |
+| 音频标签 | 12/23 | 23/23 | 最小媒体文件经 music-metadata、扫描器和本地播放取词。保留通用字段条目数，缺项从原始标签及有界文件头尾补读 |
+| 歌曲入口导入字幕 | 237/349 | 295/349 | 首次读取核对五句正文及起止时间，容差 55 毫秒 |
+| 指定参数重试 | 未测 | 54/54 | 2 份指定 24 fps，Phoenix PJS 指定 25 fps 并按帧。48 份从开始时间补 2.5 秒，3 份 F4 从结束时间倒推 2.5 秒 |
+| 广播字幕 | 5/5 | 5/5 | 歌曲入口比对两句正文，独立字幕测试另查时间 |
+
+五种错标封装的 `corrupt` 反例仍全部拒收。通用字幕生成器没有产出文件的 31 项仍单列，不能计作已测。固定时长是本语料的已知条件，不能推定其他文件也使用 2.5 秒。打开真实文件的操作和恢复方法见[本地歌词说明](../guides/lyrics-and-sources.md#本地歌曲怎么选歌词)。
+
+### 真实载荷
+
+- [来源原格式回读](../../tests/live/lyric-formats-live.mjs)抽测 12 个来源。KG、NC、QQ、KW、MG、ME、HF、LZ、GG、QS 返回同步数据，QI 返回纯文本，BI 没有歌词。只计取词及回读，不据此推断播放和下载权限。
+- [公开文档复测](../../tests/live/public-lyric-documents.mjs)沿用上文的 8 个 AMLL 编号。437 个正文段均保留行时，426 行带词时，108485 的和声译文仍在。这里只比段数、同步及指定和声特征。
+- LRCLIB 编号 1 到 5 的 Lyricsfile 分别是 60、59、56、56、52 行。后四份有词时。对照 YAML 原字段逐行核对正文、起止毫秒及逐词文字与时间，差异均为零。独立的普通 LRC 轨各有 60、59、68、68、70 行，与各自原文的行首、正文一致。同一编号两份出版稿可能分行不同，不能按行号拼合。
+- 联网回归只记录计数和校验结果，不入库歌词、签名链接或账号数据。在线文件以后可能变化。
+
+### 新增的工程样本及边界
+
+[独立测试](../../tests/unit/vocal-projects.test.ts)使用自行构造的最小输入，覆盖变速音符、并行轨道、前奏、归档、重复段落、导入参数、越界和截断拒绝等。未用所有创作软件逐一导出验证。
+
+- 参照 [UtaFormatix](https://github.com/sdercolin/utaformatix3) 和 [USTX 格式](https://github.com/openutau/OpenUtau/wiki/USTX-file-format)，从 UST、USTX、UFData、VSQ、VSQX 3/4、VPR、CCS、SVP、S5P、PPSF、DeepVocal 5、VoiSona TSSolution、MSCX 和 MSCZ 读取可辨识音符和速度。只读歌声数据，不加载插件。连音、复杂反复、移速曲线、拍号变化下的预备小节、编辑器私有字段和其他版本仍需实际工程核对。
+- 对照 [HPLyrics](https://github.com/smtcrms/HPLyrics)、[KBP 工具](https://pypi.org/project/kbputils/)和 [KaraFun 目录布局](https://www.ulduzsoft.com/2012/10/reverse-engineering-the-karafun-file-format-part-2-the-directory/)。HRC 明文和压缩、LRCWY 普通及动态轨、KBP 文本、含明文 Song.ini 的 KFN 使用合成样本。Karaoke Mugen 清单只认所选目录内的普通歌词文件，忽略外部路径。KDTX 只按已知酷我或明文时标识别。未知二进制、受保护内容、图片识字、跨目录资源、Spotify 实际音节导出、Soda 其他变体和更多设备标签仍缺独立实物。
+- 同刻及斜线分隔的跨文字系统双行、短 SYLT 音节、无声明的旧编码、秒与毫秒共用字段名均需启发式判断。多译轨优先中文，原 TTML 保留其他语言。并非所有语种、重唱与混合编码都能唯一判断。CD+G 只检查指令，未做画面验收。
+
+### 修复后的回归命令
+
+```sh
+npm test -- tests/unit/vocal-projects.test.ts tests/unit/lyric-files.test.ts tests/unit/media-tools.test.ts
+node scripts/audit-lyric-formats.mjs --check
+node scripts/audit-lyric-formats.mjs --check --corpus
+node tests/live/lyric-formats-live.mjs
+node tests/live/public-lyric-documents.mjs
+```
+
+第三行要求本地字幕工具链及语料，最后两行联网。加上 `--check` 后，脚本会对文件、标签、错误载荷、字幕和广播样本的差异返回失败状态。直接通过和指定参数后通过分别列出。YAML 用锁文件已有的 js-yaml 直接声明依赖，采用 JSON schema，限制嵌套并拒绝别名。它随主进程打包，无需另装系统组件。
