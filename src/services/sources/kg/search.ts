@@ -77,6 +77,7 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
     '&page=' +
     page +
     '&pagesize=30&userid=0&clientver=&platform=WebFilter&filter=2&iscorrection=1&privilege_filter=0'
+  let primaryFailed = false
   try {
     const data = obj(await request(url, signal))
     const code = Number(data.code)
@@ -93,6 +94,7 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
   } catch (error) {
     signal.throwIfAborted()
     if (!temporary(error)) throw error
+    primaryFailed = true
   }
   const modern = await kgCatalogue(
     '/v2/search/song',
@@ -111,7 +113,8 @@ export async function search(q: string, page: number, signal: AbortSignal): Prom
     'complexsearch.kugou.com'
   ).catch((error) => {
     signal.throwIfAborted()
-    if (!temporary(error)) throw error
+    // Preserve an empty primary page, but keep a total outage available for retry.
+    if (primaryFailed || !temporary(error)) throw error
     return undefined
   })
   if (Array.isArray(modern?.lists) && modern.lists.length) return decode({ data: modern })

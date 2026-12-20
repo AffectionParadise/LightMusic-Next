@@ -199,7 +199,7 @@ try {
         if (u.pathname.includes('playlist/detail'))
           return Response.json({
             code: 200,
-            playlist: { tracks: [song(1)], trackIds: Array.from({ length: 31 }, (_, i) => ({ id: i + 1 })) }
+            playlist: { id: 3, tracks: [song(1)], trackIds: Array.from({ length: 31 }, (_, i) => ({ id: i + 1 })) }
           })
         if (u.pathname.includes('song/detail'))
           return Response.json({
