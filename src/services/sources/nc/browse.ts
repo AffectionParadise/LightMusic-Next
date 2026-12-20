@@ -282,7 +282,8 @@ async function netEase(
       if (!canRetry(error, signal)) throw error
       entries = (await ncRead('hotsearchlist/get', signal)).data
     }
-    return notes(entries, r => clean(r.searchWord))
+    const words = rowsOf(entries).map(r => clean(r.searchWord)).filter(Boolean)
+    return { items: [], songs: [], notes: [...new Set(words)] }
   }
   if (kind === 'suggest') {
     const simple = async () =>

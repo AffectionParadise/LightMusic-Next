@@ -26,8 +26,8 @@ export default {
     }
   },
   async hints(_kind, _term, signal) {
-    const data = await web('search/hotWord?size=5', signal)
-    return Array.isArray(data.hots) ? data.hots.map(clean).filter(Boolean).slice(0, 5) : []
+    const data = await web('search/hotWord?size=50', signal)
+    return Array.isArray(data.hots) ? data.hots.map(clean).filter(Boolean) : []
   },
   search,
   program,

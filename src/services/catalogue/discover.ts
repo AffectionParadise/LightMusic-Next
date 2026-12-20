@@ -173,8 +173,8 @@ export async function plainPage(
   if (kind === 'tags' || kind === 'byTag') return playlistTags(source, kind, term, page, signal)
   if (kind === 'suggest' || kind === 'trends') {
     if (!adapter.hints) throw Error('source')
-    const notes = await adapter.hints(kind, term, signal)
-    return { items: [], songs: [], notes: [...new Set(notes.filter(Boolean))].slice(0, 12) }
+    const notes = [...new Set((await adapter.hints(kind, term, signal)).filter(Boolean))]
+    return { items: [], songs: [], notes: kind === 'trends' ? notes : notes.slice(0, 12) }
   }
   const request = adapter.browse({ source, kind, term, page, signal, aggregate: combined })
   if (kind !== 'albumId' || page !== 1 || !adapter.albumFields) return request
@@ -211,7 +211,8 @@ async function aggregate(
 ): Promise<Result> {
   // MultiCommonResultCallableExecutor.search shares one deadline across the
   // entire batch. Only caller cancellation should discard completed sites.
-  const budget = sections.includes(kind)
+  // Return completed charts before the search panel's 6.5 s IPC deadline.
+  const budget = kind === 'trends' || sections.includes(kind)
     ? AbortSignal.timeout(6000)
     : isMusicHall(kind)
       ? hallBudget || AbortSignal.timeout(15000)

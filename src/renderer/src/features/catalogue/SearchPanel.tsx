@@ -1,4 +1,5 @@
-import { Icon, Segments, type IconName } from '../../ui/Controls'
+import { Icon, type IconName } from '../../ui/Controls'
+import { TrendingSearches } from './TrendingSearches'
 import { moveTabFocus } from '../../ui/PageTabs'
 import { SlidingMark } from '../../ui/SlidingMark'
 import { useResultSelection } from '../../lib/Interactions'
@@ -13,8 +14,7 @@ import {
   ArrowUpLeft,
   Search,
   Link2,
-  History,
-  TrendingUp
+  History
 } from 'lucide-react'
 import { channels, songChannels, otherChannels, programOnly } from '../../../../shared/sources'
 import { userInput } from '../../../../shared/user'
@@ -370,7 +370,6 @@ export function SearchPanel({
   }, [input, problem])
   const historyButton = useRef<HTMLButtonElement>(null)
   const [tips, setTips] = useState<string[]>([])
-  const columns = s.prefs.hotSearchColumns
   const { selection: active, select: setActive, pointerProps, hovered } = useResultSelection(-1)
   const [editing, setEditing] = useState(false)
   const [composing, compose] = useState(false)
@@ -430,29 +429,22 @@ export function SearchPanel({
       document.removeEventListener('keydown', escape, true)
     }
   }, [showHistory])
-  const offer =
-    !byId &&
-    !direct &&
-    !link &&
-    !composing &&
-    s.prefs.suggest &&
-    !showHistory &&
-    (inputTerm ? editing : !hasResults && s.prefs.hotSearch)
+  const canHint = !byId && !direct && !link && !composing && !showHistory
+  const offer = canHint && !!inputTerm && editing && s.prefs.suggest
+  const trends = canHint && !inputTerm && !hasResults && s.prefs.hotSearch && supports(source, 'trends')
   const text = music
     ? cn('搜索在线歌曲', 'Search songs')
     : cn(byId ? '输入' : '搜索', 'Find ') + kinds[kind]
   useEffect(() => {
     setTips([])
     setActive(-1)
-    if (!offer) return
-    const key = inputTerm ? 'suggest' : 'trends'
-    if (!supports(source, key)) return
+    if (!offer || !supports(source, 'suggest')) return
     let alive = true
     const task = setTimeout(() => {
       void api
-        .discover(key, inputTerm, 1, source)
+        .discover('suggest', inputTerm, 1, source)
         .then((r) => {
-          if (alive) setTips([...new Set(r.notes || [])].filter(Boolean).slice(0, inputTerm ? 7 : 10))
+          if (alive) setTips([...new Set(r.notes || [])].filter(Boolean).slice(0, 7))
         })
         .catch(() => {})
     }, 300)
@@ -778,40 +770,15 @@ export function SearchPanel({
         />
       </div>
       {!hasResults && (
-        <div className="scroll search-start">
+        <div className="scroll search-start" key={source}>
           <Reveal>{historyList}</Reveal>
           <Reveal>
-            {!inputTerm && !!tips.length && (
-              <section>
-                <div className="search-caption">
-                  <TrendingUp />
-                  {cn('热门搜索', 'Trending')}
-                  <Segments
-                    label={cn('热搜列数', 'Trending columns')}
-                    items={[cn('2 列', '2 columns'), cn('3 列', '3 columns')]}
-                    value={columns - 2}
-                    change={(i) => send({ type: 'settings', patch: { hotSearchColumns: i ? 3 : 2 } })}
-                  />
-                </div>
-                <div className="trending-terms" data-columns={columns}>
-                  {tips.map((x, i) => (
-                    <button
-                      key={x}
-                      style={{ gridColumn: 1 + Math.floor((i * columns) / tips.length) }}
-                      data-tip={x}
-                      onClick={() => pick(x)}
-                    >
-                      <b>{String(i + 1).padStart(2, '0')}</b>
-                      <span>{x}</span>
-                      <ArrowRight />
-                    </button>
-                  ))}
-                </div>
-              </section>
+            {trends && (
+              <TrendingSearches source={source} columns={s.prefs.hotSearchColumns} en={en} send={send} pick={pick} />
             )}
           </Reveal>
           <Reveal>
-            {!tips.length && !history.length && !deep && (
+            {!trends && !tips.length && !history.length && !deep && (
               <div className="lookup-guide">
                 <CategoryIcon source={source} kind={kind} />
                 <span>{textHint}</span>

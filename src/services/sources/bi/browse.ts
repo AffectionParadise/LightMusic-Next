@@ -29,12 +29,9 @@ export async function hints(kind: 'suggest' | 'trends', term: string, signal: Ab
       .map((t) => clean(t.value || t.term))
       .filter(Boolean)
   }
-  const [square, defaultWord] = await Promise.all([
-    biliSigned('web-interface/wbi/search/square', { limit: '10', platform: 'web' }, signal),
-    optional(signal, async (s) => obj(checked(await biliSigned('web-interface/wbi/search/default', {}, s))))
-  ])
-  const hot = rowsOf(obj(obj(checked(square)).trending).list).map((t) => clean(t.keyword || t.show_name))
-  return [...hot, clean(defaultWord?.name || defaultWord?.show_name)].filter(Boolean)
+  const square = await biliSigned('web-interface/wbi/search/square', { limit: '50', platform: 'web' }, signal)
+  // The default search-box text is a separate recommendation, without a chart rank.
+  return rowsOf(obj(obj(checked(square)).trending).list).map((t) => clean(t.keyword || t.show_name)).filter(Boolean)
 }
 
 async function menu(ctx: Context): Promise<Results> {

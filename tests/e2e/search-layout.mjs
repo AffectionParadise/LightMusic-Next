@@ -20,7 +20,7 @@ try {
   const settings = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
   await settings({
     reduce: true,
-    hotSearch: true,
+    hotSearch: false,
     suggest: false,
     rememberSources: false,
     followOS: false,

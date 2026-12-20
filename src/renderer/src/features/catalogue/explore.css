@@ -188,6 +188,18 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   height: 18px;
   color: var(--accent);
 }
+.trending-section .search-caption {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.trending-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  color: var(--muted);
+  font-size: 14px;
+}
 .search-caption > .segments {
   margin-left: auto;
 }
@@ -206,7 +218,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
 }
 .trending-terms button {
   min-width: 0;
-  height: clamp(38px, 6.5vh, 55px);
+  height: clamp(36px, 5.5vh, 44px);
   border-radius: 9px;
   justify-content: flex-start;
   gap: 15px;
@@ -218,6 +230,7 @@ main .search-type select:not(:hover, :open, :focus-visible) {
   column-gap: clamp(6px, 2cqw, 32px);
 }
 .trending-terms[data-columns='3'] button {
+  height: clamp(33px, 5vh, 40px);
   gap: clamp(5px, 1.2cqw, 12px);
   padding-inline: clamp(4px, 1cqw, 10px);
 }

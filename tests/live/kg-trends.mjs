@@ -27,7 +27,7 @@ try {
   const expected = await w.evaluate(async () => (await window.light.discover('trends', '', 1, 'KG')).notes)
   const words = await hot.allTextContents()
   assert.ok(words.length > 0)
-  assert.deepEqual(words, expected.slice(0, 10))
+  assert.deepEqual(words, expected)
   assert.equal(new Set(words).size, words.length)
   await settings(false)
   await hot.first().waitFor({ state: 'detached' })

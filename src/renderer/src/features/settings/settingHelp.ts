@@ -1470,12 +1470,12 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Remember the field and direction selected here or in the list menu. Turn off to restore import order and keep later changes for this session only.'
   ],
   hotSearch: [
-    '在搜索面板展示热门搜索词，点击可快速发起搜索。',
-    'Show trending terms in the search panel for quick searches.'
+    '搜索框为空时显示当前音源返回的全部热搜，点击词条即可搜索。选择全部音源时合并去重，各榜单交替排列。',
+    'Show the full list of trending searches from the selected source. All sources interleaves the charts and removes duplicates.'
   ],
   hotSearchColumns: [
-    '热搜默认分两列显示，也可在热门搜索标题旁切换为三列。排名从上到下、从左到右排列。',
-    'Trending searches use two columns by default. Switch to three here or next to Trending. Rankings run down each column from left to right.'
+    '默认两列。三列可在同一屏显示更多热搜。两种布局都保留全部词条，从上到下、从左到右排列。',
+    'Use three columns to fit more terms on screen. Both layouts show the full list, ordered down each column from left to right.'
   ],
   commandKeys: [
     '为命令面板和各项操作设置快捷键。全局按键在应用失去焦点后仍可使用，退格键解除绑定。',
