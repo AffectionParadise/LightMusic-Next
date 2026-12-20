@@ -45,7 +45,7 @@ export function ResourceButton({
     <button
       type="button"
       className="btn resource-action"
-      title={available ? status || label : en ? 'Image unavailable for export' : '当前图片无法导出'}
+      data-tip={available ? status || label : en ? 'Image unavailable for export' : '当前图片无法导出'}
       disabled={!available}
       aria-disabled={saving || !available}
       aria-busy={saving}

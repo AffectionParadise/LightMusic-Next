@@ -457,7 +457,7 @@ try {
   const film = await read()
   assert.ok(film.session > original)
   assert.equal(film.startedSession, film.session)
-  await w.getByTitle('关闭视频').click()
+  await w.locator('[data-tip*="关闭视频"]').click()
   await w.locator('.video').waitFor({ state: 'hidden' })
   await esc()
   await w.locator('.qs-target,.qs-hint,.qs-player').first().waitFor({ state: 'detached' })

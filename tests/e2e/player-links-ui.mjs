@@ -105,7 +105,7 @@ try {
     await menu.waitFor()
     assert.equal(await opacity(), '1')
     await w.keyboard.press('Escape')
-    await $('.album-meta').getByTitle(title).click()
+    await $('.album-meta').locator('[data-tip*='+JSON.stringify(title)+']').click()
     await $('.player-credit-page .resource-song').first().waitFor()
     await $('.player-credit-page').getByRole('button', { name: 'Back', exact: true }).click()
     await input.waitFor()

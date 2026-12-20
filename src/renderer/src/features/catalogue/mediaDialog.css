@@ -426,7 +426,7 @@
 .hub-entry:last-child {
   border-bottom: 0;
 }
-.hub-entry .hub-copy > b[title] {
+.hub-entry .hub-copy > b[data-tip] {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

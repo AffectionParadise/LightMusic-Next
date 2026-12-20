@@ -180,7 +180,7 @@ export function Spectrum({ p, session, playing, suspended, open }: Props) {
       ref={ref}
       className="bars"
       tabIndex={0}
-      title={title}
+      data-tip={title}
       role="button"
       aria-label={title}
       onClick={open}

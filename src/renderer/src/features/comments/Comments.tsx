@@ -52,7 +52,7 @@ function RichText({ text, runs, en }: { text: string; runs?: CommentRun[]; en: b
                     {run.text !== run.link && <span> ({run.link})</span>}
                   </span>
                 ) : run.emoji ? (
-                  <span className="comment-emoji" aria-label={run.text} role="img" title={run.text}>
+                  <span className="comment-emoji" aria-label={run.text} role="img" data-tip={run.text}>
                     {run.emoji}
                   </span>
                 ) : (
@@ -225,7 +225,7 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
             <button
               type="button"
               className="comment-author"
-              title={(en ? 'View user · ' : '查看用户 · ') + name}
+              data-tip={(en ? 'View user · ' : '查看用户 · ') + name}
               onMouseDown={selectLinkText}
               onClick={(e) => {
                 if (!selectedTextIn(e)) onAuthor(author)
@@ -436,7 +436,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
             }}
           />
           <div className="grow">
-            <h2 title={title}>{title}</h2>
+            <h2 data-tip={title}>{title}</h2>
             <p>
               {[by, sourceName(source), data?.commentSource && sourceName(data.commentSource)]
                 .filter(Boolean)

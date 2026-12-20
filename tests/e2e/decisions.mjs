@@ -141,7 +141,7 @@ try {
   await includeLyrics.check()
   await prompt.locator('.decision-lyrics summary').click()
   assert.deepEqual(
-    await prompt.locator('.decision-lyrics li').evaluateAll((rows) => rows.map((row) => row.title)),
+    await prompt.locator('.decision-lyrics li').evaluateAll((rows) => rows.map((row) => row.dataset.tip)),
     owned.slice(1)
   )
   await capture('download-with-lyrics')

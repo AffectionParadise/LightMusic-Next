@@ -235,7 +235,7 @@ export const Shortcuts = memo(
                   </label>
                   <label
                     className="shortcut-global"
-                    title={tr(
+                    data-tip={tr(
                       '全局按键需要 Ctrl、Alt 或系统修饰键',
                       'Global keys require Ctrl, Alt or Meta'
                     )}
@@ -255,7 +255,7 @@ export const Shortcuts = memo(
                     className="btn"
                     disabled={key === base && !global}
                     aria-label={tr('恢复默认 · ', 'Reset · ') + title}
-                    title={base ? displayChord(base) : tr('解除绑定', 'Clear')}
+                    data-tip={base ? displayChord(base) : tr('解除绑定', 'Clear')}
                     onClick={() => bind(id, base, false, true)}
                   >
                     {base ? <Icon name="resetKey" size={15} /> : <Icon name="unbindKey" size={15} />}

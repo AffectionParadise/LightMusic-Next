@@ -829,7 +829,7 @@ export function Lyrics({
                     key={step}
                     data-keep
                     onClick={() => offsetBy(step)}
-                    title={step === 0 ? cn('重置', 'Reset') : undefined}
+                    data-tip={step === 0 ? cn('重置', 'Reset') : undefined}
                     aria-label={step === 0 ? cn('重置', 'Reset') : undefined}
                   >
                     {step === 0 ? <Icon name="lyricReset" size={15} /> : (step > 0 ? '+' : '') + step}

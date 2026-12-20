@@ -473,7 +473,7 @@ try {
     const counts = w.locator('.tile .play-count')
     assert.equal(await counts.first().textContent(), '1.2亿')
     assert.equal(await counts.nth(1).textContent(), '0')
-    assert.equal(await counts.first().getAttribute('title'), '123,456,789 次播放')
+    assert.equal(await counts.first().getAttribute('data-tip'), '123,456,789 次播放')
     await send({ type: 'settings', patch: { language: 'en' } })
     await w.waitForFunction(() => document.querySelector('.tile .play-count')?.textContent === '123.5M')
     console.log('entity grid 15/30, bilingual plays and dictionary round trip')

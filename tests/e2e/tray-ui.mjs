@@ -121,7 +121,7 @@ export async function testTray({ app, w, send, read, snap }) {
   const before=await read()
   const next=before.queue.find(row=>row.key===before.queueView.next)
   assert.ok(next)
-  assert.ok((await button('播放队列').getAttribute('title')).includes(before.tracks[next.id].title))
+  assert.ok((await button('播放队列').getAttribute('data-tip')).includes(before.tracks[next.id].title))
   await button('播放队列').click()
   await w.locator('.queue-panel').waitFor()
   assert.equal((await read()).session,before.session)

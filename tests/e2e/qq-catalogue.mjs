@@ -84,7 +84,7 @@ try {
   await w.locator('aside .nav').filter({ hasText: '搜索' }).click()
   await select('rankId')
   await find('输入榜单 ID', '26')
-  await w.locator('.resource-song[title*="排名 1"]').first().waitFor()
+  await w.locator('.resource-song[data-tip*="排名 1"]').first().waitFor()
   console.log('Chart position OK')
   await w.locator('aside .nav').filter({ hasText: '推荐' }).click()
   await w.getByLabel('推荐音源', { exact: true }).selectOption('QQ')

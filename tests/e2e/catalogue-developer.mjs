@@ -147,7 +147,7 @@ try {
     assert.equal(await header.locator('.playlist-owner').count(), 0)
     await header.getByRole('button', { name: '收藏榜单' }).click()
     await header.locator('.playlist-save[aria-pressed="true"]').waitFor()
-    await header.getByTitle('刷新榜单资料').click()
+    await header.locator('[data-tip*="刷新榜单资料"]').click()
     await header.locator('.playlist-save[aria-pressed="true"]').waitFor()
     await snapshot('chart')
     await button('Back').click()

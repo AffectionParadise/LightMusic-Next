@@ -102,7 +102,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
           className="annual-save"
           aria-haspopup="dialog"
           disabled={!ready || !report?.ms}
-          title={
+          data-tip={
             !ready || !report?.ms
               ? t('当前范围暂无可导出的记录', 'No listening data to export')
               : t('选择封面并预览海报', 'Choose a design and preview the poster')
@@ -284,7 +284,7 @@ function Edition({
                     key={i}
                     disabled={!v.ms}
                     aria-pressed={bucket === i}
-                    title={groupLabel(i) + ' · ' + timeLabel(v.ms, en)}
+                    data-tip={groupLabel(i) + ' · ' + timeLabel(v.ms, en)}
                     aria-label={groupLabel(i) + ' · ' + timeLabel(v.ms, en)}
                     onClick={() => select(i)}
                   >

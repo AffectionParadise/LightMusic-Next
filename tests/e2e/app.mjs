@@ -193,7 +193,7 @@ try {
   assert.ok(mini)
   await mini.waitForSelector('.mini')
   await snap('mini', mini)
-  await mini.getByTitle('展开', { exact: true }).click()
+  await mini.locator('[data-tip="展开"]').click()
   await click('主题与配色')
   await w.locator('.themes').waitFor()
   await w.waitForTimeout(300)

@@ -76,7 +76,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
           </span>
           <h2>{title}</h2>
           {!!rate && (
-            <span className="studio-sample" title={tr('音频处理采样率', 'Processing sample rate')}>
+            <span className="studio-sample" data-tip={tr('音频处理采样率', 'Processing sample rate')}>
               {rate / 1000} kHz
             </span>
           )}

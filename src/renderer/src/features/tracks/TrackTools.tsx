@@ -301,7 +301,7 @@ function Browser({ track, en, tool, close, send }: Props) {
           {video ? (
             <>
               {!!missing.length && !loading && !failed && (
-                <small title={missing.join(' · ')}>
+                <small data-tip={missing.join(' · ')}>
                   {missing.length + cn(' 个来源暂不可用', ' sources unavailable')}
                 </small>
               )}

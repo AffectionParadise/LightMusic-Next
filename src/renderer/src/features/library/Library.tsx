@@ -1480,7 +1480,7 @@ export function Library({
           {s.lists.length > 2 && (
             <Submenu icon="addToPlaylist" label={cn('添加到歌单', 'Add to playlist')}>
               {s.lists.slice(2).map((l) => (
-                <button role="menuitem" key={l.id} title={l.title} onClick={() => action('addTo', l.id)}>
+                <button role="menuitem" key={l.id} data-tip={l.title} onClick={() => action('addTo', l.id)}>
                   <Icon name="playlistFolder" />
                   <span>{l.title}</span>
                 </button>

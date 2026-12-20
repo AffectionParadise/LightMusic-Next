@@ -23,7 +23,7 @@ try {
     await w.locator('.resource-song').first().waitFor()
     let decoded = false
     for (let i = 0; i < 3; i++) {
-      await w.locator('.resource-song').nth(i).getByTitle('Play', { exact: true }).click()
+      await w.locator('.resource-song').nth(i).locator('[data-tip="Play"]').click()
       try {
         await w.waitForFunction(
           () =>
@@ -44,7 +44,7 @@ try {
       } catch {
         console.log(source, 'unavailable', i)
       }
-      const close = w.getByTitle('关闭视频')
+      const close = w.locator('[data-tip*="关闭视频"]')
       if (await close.isVisible()) {
         await w.locator('.video').first().hover()
         await w.locator('.video:not(.sleep) .videoActions').waitFor()

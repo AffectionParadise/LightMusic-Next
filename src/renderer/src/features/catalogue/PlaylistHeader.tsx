@@ -1,3 +1,4 @@
+import { iconHint } from '../../ui/Tooltip'
 import { imageAction } from '../../ui/ResourceTools'
 import { AvatarViewer, type Avatar } from './Gallery'
 import type { CommentAuthor } from '../../../../shared/comments'
@@ -129,7 +130,7 @@ export function CommentProfile({ author, en }: { author: CommentAuthor; en: bool
           <span className="playlist-id">ID {author.id}</span>
         </div>
         <div className="playlist-name">
-          <h2 title={name}>{name}</h2>
+          <h2 data-tip={name}>{name}</h2>
         </div>
         <div className="playlist-meta">
           {local.playlist
@@ -294,7 +295,7 @@ export function CollectionHeader({
           {user && info?.level != null && <span>Lv.{info.level}</span>}
         </div>
         <div className="playlist-name">
-          <h2 title={item?.name || name}>{item?.name || name}</h2>
+          <h2 data-tip={item?.name || name}>{item?.name || name}</h2>
         </div>
         <div className="playlist-meta">
           {author && (
@@ -308,7 +309,7 @@ export function CollectionHeader({
                   : cn('创建者', 'By')}{' '}
               {owner && ownerId && (publicOwner || supports(source, album ? 'artistId' : 'userId')) ? (
                 <button
-                  title={
+                  data-tip={
                     album
                       ? cn('查看歌手', 'View artist')
                       : radio
@@ -438,14 +439,14 @@ export function CollectionHeader({
               )}
               {item && canOpen && (
                 <button
-                  title={cn('打开' + noun + '原页', 'Open original ' + noun)}
+                  {...iconHint(cn('打开' + noun + '原页', 'Open original ' + noun))}
                   onClick={() => send({ type: 'sourcePage', id: key })}
                 >
                   <ExternalLink size={16} />
                 </button>
               )}
               <button
-                title={cn('刷新' + noun + (album ? '' : '资料'), 'Refresh ' + noun + ' details')}
+                {...iconHint(cn('刷新' + noun + (album ? '' : '资料'), 'Refresh ' + noun + ' details'))}
                 onClick={refresh}
               >
                 <Icon name="refresh" size={15} />

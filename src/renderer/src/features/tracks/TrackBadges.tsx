@@ -147,7 +147,7 @@ export function TrackBadges({
       {track.missing && <span className="missing-mark">{en ? 'Missing' : '文件丢失'}</span>}
       {track.catalogueMatch && track.source === 'BI' && (
         <span
-          title={
+          data-tip={
             en
               ? 'Playlist unavailable. Only tracks listed on the chart are shown.'
               : '完整歌单暂不可用，仅展示排行榜列出的曲目'
@@ -158,7 +158,7 @@ export function TrackBadges({
       )}
       {track.catalogueMatch && track.source !== 'BI' && (
         <span
-          title={
+          data-tip={
             en
               ? 'Matched in public listings. Results may be incomplete.'
               : '仅在公开目录中匹配，可能未列出全部曲目'

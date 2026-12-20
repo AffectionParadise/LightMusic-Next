@@ -113,7 +113,7 @@ try {
   await scroll.locator('.lazy-tail').waitFor({ state: 'detached' })
   assert.equal(await scroll.locator('.resource-song').count(), 32)
   assert.equal(await w.getByText('潮汐 1', { exact: true }).count(), 2)
-  await w.getByTitle('查看创建者', { exact: true }).click()
+  await w.locator('[data-tip="查看创建者"]').click()
   await see('作者的另一个歌单')
   await btn('Back').click()
   await see('潮汐 31')

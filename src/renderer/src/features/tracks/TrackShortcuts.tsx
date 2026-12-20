@@ -113,7 +113,7 @@ export function TrackShortcuts({ track, jobs, en, send, open }: Props) {
         data-keep={!done || undefined}
         aria-label={label}
         aria-description={reason}
-        title={reason || label}
+        data-tip={reason || label}
         disabled={!!reason || busy}
         aria-busy={!!busy}
         data-indeterminate={busy && percent === null ? '' : undefined}

@@ -1,3 +1,4 @@
+import { Hints } from '../../ui/Tooltip'
 import { Wallpaper } from 'lucide-react'
 import { rangeStyle } from '../../ui/Inputs'
 import { VolumeValue } from '../../ui/ExactValue'
@@ -72,6 +73,7 @@ export function TrayMenu() {
         if (e.target === e.currentTarget) send('dismiss')
       }}
     >
+      <Hints />
       <div
         className="tray-menu"
         role="dialog"
@@ -87,7 +89,7 @@ export function TrayMenu() {
             }}
           />
           <div className="song">
-            <strong title={track?.title}>{track?.title || 'LightMusic'}</strong>
+            <strong data-tip={track?.title}>{track?.title || 'LightMusic'}</strong>
             <span>
               {track
                 ? track.artist || (playing ? cn('正在播放', 'Playing') : cn('已暂停', 'Paused'))
@@ -115,7 +117,7 @@ export function TrayMenu() {
           >
             <Icon name={playing ? 'pauseSolid' : 'playSolid'} />
           </button>
-          <button disabled={!track} aria-label={cn('下一首', 'Next')} title={view.upcoming} onClick={() => send('next')}>
+          <button disabled={!track} aria-label={cn('下一首', 'Next')} data-tip={view.upcoming} onClick={() => send('next')}>
             <Icon name="next" />
           </button>
         </div>
@@ -145,10 +147,10 @@ export function TrayMenu() {
               {cn('打开 LightMusic', 'Open LightMusic')}
             </button>
             <button className="tray-tool" aria-label={cn('播放队列','Play queue')}
-              title={view.upcoming?cn('下一首 · ','Next · ')+view.upcoming:cn('播放队列','Play queue')}
+              data-tip={view.upcoming?cn('下一首 · ','Next · ')+view.upcoming:cn('播放队列','Play queue')}
               onClick={()=>send('queue')}><Icon name="queue"/></button>
             {view.wallpaperMode !== undefined && (
-              <button className="tray-tool" title={cn('动态壁纸', 'Live wallpaper')}
+              <button className="tray-tool" data-tip={cn('动态壁纸', 'Live wallpaper')}
                 aria-label={cn('动态壁纸', 'Live wallpaper')} aria-pressed={view.wallpaperMode}
                 onClick={() => send('wallpaperMode')}>
                 <Wallpaper />
@@ -161,7 +163,7 @@ export function TrayMenu() {
               {cn('迷你模式', 'Mini player')}
               {view.mini && <Check className="tray-check" />}
             </button>
-            <button className="tray-tool" title={cn('音乐岛', 'Music Island')}
+            <button className="tray-tool" data-tip={cn('音乐岛', 'Music Island')}
               aria-label={cn('音乐岛', 'Music Island')} aria-pressed={view.island}
               onClick={() => send('island')}>
               {view.island ? <Check /> : <Icon name="musicIsland" />}
@@ -178,7 +180,7 @@ export function TrayMenu() {
                 <button
                   className="tray-tool"
                   aria-label={lock}
-                  title={lock}
+                  data-tip={lock}
                   aria-pressed={locked}
                   onClick={() => send('lock')}
                 >
@@ -187,7 +189,7 @@ export function TrayMenu() {
                 <button
                   className="tray-tool"
                   aria-label={reset}
-                  title={reset}
+                  data-tip={reset}
                   onClick={() => send('recenter')}
                 >
                   <Crosshair />

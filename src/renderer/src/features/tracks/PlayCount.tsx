@@ -20,7 +20,7 @@ export function PlayCount({ value, en, video = false, exact = false }: Props) {
     <span
       className={exact ? 'play-count exact' : 'play-count'}
       role="img"
-      title={exact ? undefined : label}
+      data-tip={exact ? undefined : label}
       aria-label={label}
     >
       <Glyph aria-hidden />

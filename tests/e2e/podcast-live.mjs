@@ -329,7 +329,7 @@ try {
       await until((s) => playing(s) && s.time > position + 0.2, 'seek')
       await row.getByRole('button', { name: '暂停', exact: true }).click()
       let checkpoint = (await until((s) => !s.playing, 'checkpoint')).time
-      await panel.getByTitle('关闭', { exact: true }).click()
+      await panel.locator('[data-tip="关闭"]').click()
       await panel.waitFor({ state: 'detached' })
       assert.equal(await request('open', feed.id), '', 'refresh after playback')
       const after = await state()

@@ -320,7 +320,7 @@ try {
     await panel.getByText('循环本章',{exact:true}).first().click()
     await panel.locator('.media-mark').getByText('Outro').click()
     await w.waitForFunction(async()=> (await window.light.initial()).time>=25)
-    await panel.getByTitle('关闭',{exact:true}).click()
+    await panel.locator('[data-tip="关闭"]').click()
     const before=await read()
     const move=join(dir,'relocated')
     mkdirSync(move)

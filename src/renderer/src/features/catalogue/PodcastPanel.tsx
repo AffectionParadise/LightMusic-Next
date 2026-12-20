@@ -1,3 +1,4 @@
+import { iconHint } from '../../ui/Tooltip'
 import { useMemo, useState } from 'react'
 import {
   ArrowDownUp,
@@ -219,7 +220,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   <button
                     disabled={task.busy}
                     aria-pressed={selected?.id === feed.id}
-                    title={feed.title}
+                    data-tip={feed.title}
                     onClick={() => void load(feed.id)}
                   >
                     <Cover id={feed.id} />
@@ -228,7 +229,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   <button
                     className="hub-icon"
                     disabled={task.busy}
-                    title={cn('取消订阅', 'Unsubscribe') + ' · ' + feed.title}
+                    {...iconHint(cn('取消订阅', 'Unsubscribe') + ' · ' + feed.title)}
                     onClick={() => void remove(feed)}
                   >
                     <BellOff />
@@ -242,7 +243,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
               <div className="hub-bar">
                 <Cover id={selected.id} />
                 <div className="hub-copy">
-                  <h3 className="hub-line" title={selected.title}>
+                  <h3 className="hub-line" data-tip={selected.title}>
                     {selected.title}
                   </h3>
                   <p>{cn('共 ' + view.episodes.length + ' 集', view.episodes.length + ' episodes')}</p>
@@ -279,7 +280,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   return (
                     <div className="hub-entry" key={item.id}>
                       <div className="hub-copy">
-                        <b title={item.title}>{item.title}</b>
+                        <b data-tip={item.title}>{item.title}</b>
                         <p>
                           {[
                             item.published,
@@ -294,7 +295,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                       {downloaded ? (
                         <button
                           className="hub-action"
-                          title={play + ' · ' + item.title}
+                          data-tip={play + ' · ' + item.title}
                           onClick={() =>
                             send(
                               current === local.id ? { type: 'toggle' } : { type: 'play', ids: [local.id] }
@@ -308,7 +309,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                         <button
                           className="hub-action"
                           disabled={task.busy}
-                          title={(retry || downloading ? label : download) + ' · ' + item.title}
+                          {...iconHint((retry || downloading ? label : download) + ' · ' + item.title)}
                           onClick={() => {
                             task.clear()
                             send({ type: 'podcast', action: 'get', id: item.id })

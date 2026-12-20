@@ -180,7 +180,7 @@ export function PaletteSettings({ s, set, en }: Part) {
               change={(value) => set({ glassTint: Math.round(value * 10) })}
             />
           </SettingExplanation>
-          <div className="material-sample" title={cn('主题底色叠加示意', 'Theme tint preview')} />
+          <div className="material-sample" data-tip={cn('主题底色叠加示意', 'Theme tint preview')} />
           <div className="material-note">
             <small>
               {cn(

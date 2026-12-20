@@ -85,7 +85,7 @@ export function Tags({
       >
         <div className="row">
           <h2 id="tag-title">{cn('编辑文件标签', 'Edit file tags')}</h2>
-          <span className="tag-subject" title={one ? t.filename : undefined}>
+          <span className="tag-subject" data-tip={one ? t.filename : undefined}>
             {one ? t.title : cn('已选 ', 'Selected ') + tracks.length}
           </span>
         </div>

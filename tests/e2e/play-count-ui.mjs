@@ -244,7 +244,7 @@ try {
     () => document.querySelector('.video-poster .play-count')?.textContent === '123.5M'
   )
   assert.equal(await $('.video-poster .play-count').first().getAttribute('aria-label'), '123,456,789 views')
-  assert.equal(await $('.video-poster').nth(4).locator('.play-count').getAttribute('title'), '1 view')
+  assert.equal(await $('.video-poster').nth(4).locator('.play-count').getAttribute('data-tip'), '1 view')
   await check('videos', '.video-poster')
   await patch({ language: 'zh' })
   await $('aside .nav').filter({ hasText: '搜索' }).click()
@@ -263,7 +263,7 @@ try {
   assert.equal(await reading(), '40,668,792 次播放')
   await card.locator('button').first().click()
   await $('.playlist-summary[aria-busy=false]').waitFor()
-  await w.getByTitle('刷新歌单资料').click()
+  await w.locator('[data-tip*="刷新歌单资料"]').click()
   await $('.playlist-summary .play-count').filter({ hasText: '40,714,001' }).waitFor()
   await click('Back')
   assert.equal(await reading(), '40,714,001 次播放')

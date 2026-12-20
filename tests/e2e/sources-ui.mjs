@@ -40,7 +40,7 @@ try {
   for (const src of ['KG', 'QQ', 'KW']) {
     await choose(src)
     if (src === 'KG') await snap('sources')
-    await w.locator('.tile').first().getByTitle('收藏资源').click()
+    await w.locator('.tile').first().locator('[data-tip*="收藏资源"]').click()
     await w.waitForFunction(
       (source) => window.light.initial().then((s) => s.favorites.some((f) => f.source === source)),
       src
@@ -55,7 +55,7 @@ try {
     let decoded = false
     for (let i = 0; i < 3; i++) {
       const state = await read()
-      await list.nth(i).getByTitle('Play', { exact: true }).click()
+      await list.nth(i).locator('[data-tip="Play"]').click()
       try {
         await w.waitForFunction(
           async (prev) => {

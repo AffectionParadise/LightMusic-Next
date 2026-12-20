@@ -208,7 +208,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
           change={(offset) => set({ offset })}
         />
         <button
-          title={cn('重置偏移', 'Reset offset')}
+          data-tip={cn('重置偏移', 'Reset offset')}
           aria-label={cn('重置偏移', 'Reset offset')}
           disabled={!s.prefs.offset}
           onClick={() => set({ offset: 0 })}

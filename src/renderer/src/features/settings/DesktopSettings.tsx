@@ -66,7 +66,7 @@ function Zoom({ s, set, send, en }: SharedProps) {
                   key={v}
                   type="button"
                   aria-label={labels[i]}
-                  title={hint}
+                  data-tip={hint}
                   disabled={v === 0 ? zoom === 100 : v < 0 ? zoom === 50 : zoom === 150}
                   onClick={() => send({ type: 'uiZoom', direction: v })}
                 >
@@ -127,7 +127,7 @@ function Displays({ s, en, set }: SharedProps) {
             return (
               <button
                 key={key}
-                title={name(i)}
+                data-tip={name(i)}
                 aria-label={(en ? 'Use ' : '使用 ') + name(i)}
                 aria-pressed={key === s.windowing?.selected}
                 onClick={() => select(key)}

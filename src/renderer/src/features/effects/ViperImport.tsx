@@ -76,7 +76,7 @@ export function ViperImport({ en, set, s: { prefs } }: Props) {
         <button
           className="viper-reset"
           ref={trigger}
-          title={tr(
+          data-tip={tr(
             '导入 ViPER4Android 预设文件（XML / PRF）',
             'Import a ViPER4Android profile (XML / PRF)'
           )}

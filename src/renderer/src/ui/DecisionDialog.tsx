@@ -184,7 +184,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
           </summary>
           <ul>
             {entries.map((item) => (
-              <li dir="auto" key={item.path} title={item.path}>
+              <li dir="auto" key={item.path} data-tip={item.path}>
                 {prefix && item.path.startsWith(prefix) ? item.path.slice(prefix.length) : item.path}
               </li>
             ))}

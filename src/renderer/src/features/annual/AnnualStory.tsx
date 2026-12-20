@@ -101,10 +101,7 @@ export const Calendar = memo(function Calendar({ report: r, en }: Data) {
         const y = (compact ? Math.floor(idx / cols) : idx % 7) * size + heading
         const title = aggregate ? axisLabel(r, d, en, true) : dates.format(dayDate(r.range.start + d))
         return (
-          <g key={d}>
-            <title>
-              {title} · {timeLabel(ms, en)}
-            </title>
+          <g key={d} data-tip={title + ' · ' + timeLabel(ms, en)} aria-label={title + ' · ' + timeLabel(ms, en)}>
             <rect
               x={x}
               y={y}
@@ -337,7 +334,7 @@ function Chapter({ report: r, en, index }: { index: number } & Data) {
     <>
       <div className="story-copy">
         <div className="story-kicker">{t('最常听的歌', 'Your top track')}</div>
-        <h2 className="story-song" title={song.title}>
+        <h2 className="story-song" data-tip={song.title}>
           {song.title}
         </h2>
         <div className="story-by">{song.artist}</div>

@@ -37,7 +37,7 @@ export function TrackLinks({
       <button
         className="credit"
         role={menu ? 'menuitem' : undefined}
-        title={title}
+        data-tip={title}
         aria-label={title}
         onMouseDown={menu ? undefined : selectLinkText}
         onClick={(e) => {

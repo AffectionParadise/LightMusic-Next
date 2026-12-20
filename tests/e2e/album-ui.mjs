@@ -117,7 +117,7 @@ try {
   assert.equal(await scroll.locator('.resource-song .credit').filter({ hasText: '山海之间' }).count(), 0)
   assert.equal(await scroll.locator('.resource-song .credit').filter({ hasText: '风行乐队' }).count(), 32)
   assert.equal(await w.getByText('潮汐 1', { exact: true }).count(), 2)
-  await w.getByTitle('查看歌手', { exact: true }).click()
+  await w.locator('[data-tip="查看歌手"]').click()
   await see('海风里的歌')
   await btn('Back').click()
   await see('潮汐 31')

@@ -190,7 +190,7 @@ export function StartCard({ s, guide, en, open }: Props & { open?: () => void })
           </b>
         </div>
         <div className="guide-copy" id={description}>
-          <h3 title={title}>{title}</h3>
+          <h3 data-tip={title}>{title}</h3>
           {ready && (
             <small>
               {[track.artist, track.format, duration(track.duration)].filter(Boolean).join(' · ')}
@@ -504,8 +504,8 @@ export function TrackHint({
         <span className="qs-announcement">
           {cn('第 ' + step + ' 步，共 3 步。', 'Step ' + step + ' of 3. ')}
         </span>
-        <strong title={title}>{title}</strong>
-        <span title={text}>{text}</span>
+        <strong data-tip={title}>{title}</strong>
+        <span data-tip={text}>{text}</span>
       </div>
       <div className="qs-actions">{action}</div>
       <button className="qs-dismiss" aria-label={cn('收起指南', 'Dismiss guide')} onClick={guide.close}>
@@ -676,7 +676,7 @@ export function PlayerHint({
   return (
     <section ref={ref} className="qs-player" aria-label={cn('歌词与收藏', 'Lyrics & favorites')}>
       <div className="qs-caption">
-        <strong title={title} aria-hidden="true">
+        <strong data-tip={title} aria-hidden="true">
           3/3　{caption} · {title}
         </strong>
         <button onClick={guide.close}>{cn('完成', 'Done')}</button>

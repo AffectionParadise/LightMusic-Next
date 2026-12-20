@@ -295,7 +295,7 @@ export function PlaybackToolsPanel({
       >
         <div className="row">
           <h2>{title}</h2>
-          <span className="media-tool-title" title={t.title}>
+          <span className="media-tool-title" data-tip={t.title}>
             {t.title}
           </span>
           <Btn title={cn('关闭', 'Close')} click={close}>
@@ -332,7 +332,7 @@ export function PlaybackToolsPanel({
               {suggestions.map(({ track, reasons }) => (
                 <div className="media-mark" key={track.id}>
                   <button
-                    title={track.filename || track.title}
+                    data-tip={track.filename || track.title}
                     onClick={() => {
                       send({ type: 'insert', ids: [track.id] })
                       close()
@@ -510,7 +510,7 @@ export function PlaybackToolsPanel({
               <Reveal>{filter && !filtered.length && <p>{cn('没有匹配项', 'No matches')}</p>}</Reveal>
               {filtered.map((x) => (
                 <div className="media-mark" key={x.time}>
-                  <button onClick={() => seek(x.time)} title={cn('跳转到 ', 'Seek to ') + fmt(x.time)}>
+                  <button onClick={() => seek(x.time)} data-tip={cn('跳转到 ', 'Seek to ') + fmt(x.time)}>
                     <Icon name="cueSeek" />
                     {fmt(x.time)} <b>{x.label}</b>
                   </button>

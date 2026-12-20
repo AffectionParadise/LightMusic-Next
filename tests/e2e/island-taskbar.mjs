@@ -55,7 +55,7 @@ try {
       active: b.matches(':focus'),
       visible: b.matches(':focus-visible'),
       outline: getComputedStyle(b).outlineStyle,
-      tooltip: !!b.title || !!b.querySelector('[title]')
+      tooltip: b.hasAttribute('data-tip') || !!b.querySelector('[data-tip]')
     }))
     assert.equal(styles.outline, 'none', name + ' should not frame the central text')
     assert.equal(styles.tooltip, false, name + ' should not open a rectangular tooltip')

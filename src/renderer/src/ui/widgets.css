@@ -8,11 +8,8 @@ main {
 main.light {
   --danger: #a92640;
 }
-.control-hint,
 :is(.popup-menu, .menu-exit),
-.queue-panel,
-.tip,
-.volume output {
+.queue-panel {
   background: var(--popup, var(--panel));
   backdrop-filter: blur(32px) saturate(1.2);
   border: 1px solid var(--panel-edge, var(--line));
@@ -21,26 +18,8 @@ main.light {
     0 2px 7px #040a1f16;
   color: var(--fg);
 }
-.control-hint,
-.tip,
-.volume output {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  border-radius: 9px;
-  pointer-events: none;
-  padding: 7px 12px;
-  z-index: 30;
-}
-.tip,
 .desk-choices {
   animation: popup-in 150ms var(--ease-out, ease-out);
-}
-.control-hint {
-  position: fixed;
-  max-width: min(360px, 80vw);
-  overflow-wrap: anywhere;
-  max-height: 40vh;
-  overflow: hidden;
 }
 .popup-layer {
   display: contents;
@@ -57,30 +36,6 @@ main.light {
   }
 }
 
-/* Keep the hint and hover panels painted while display changes to none. */
-.control-hint,
-.volume output {
-  transition:
-    opacity 130ms,
-    translate 130ms,
-    display 130ms allow-discrete;
-}
-/* A menu can open while the previous control hint is still fading. */
-main:has(select:open, .popup-menu) .control-hint {
-  visibility: hidden;
-}
-.control-hint[hidden],
-.volume input:not(:hover, :active, :focus-visible) + output {
-  opacity: 0;
-  translate: 0 var(--slide, 5px);
-}
-@starting-style {
-  .control-hint,
-  .volume output {
-    opacity: 0;
-    translate: 0 var(--slide, 5px);
-  }
-}
 @keyframes popup-in {
   from {
     opacity: 0;
@@ -523,9 +478,6 @@ main:has(select:open, .popup-menu) .control-hint {
   width: max-content;
   white-space: nowrap;
 }
-.tip strong {
-  color: var(--accent);
-}
 .tip span {
   text-overflow: ellipsis;
   min-width: 0;
@@ -620,7 +572,6 @@ main:has(select:open, .popup-menu) .control-hint {
    dismissed, even when the cursor crosses the speaker on the way out. */
 .playback-bar .right .volume > output:has(.exact-value) {
   translate: none;
-  transition: opacity 130ms, display 130ms allow-discrete;
 }
 main:has(.popup-menu) .playback-bar:not(.sidecontrols) .right .volume,
 .playback-bar:not(.sidecontrols) .right .volume[data-dismissed] {

@@ -199,7 +199,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
               <Server />
             </span>
             <div className="hub-copy">
-              <h3 className="hub-line" title={h.host}>
+              <h3 className="hub-line" data-tip={h.host}>
                 {h.host}
               </h3>
               <p>
@@ -271,7 +271,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                   <Music2 />
                 </span>
                 <div className="hub-copy">
-                  <b title={item.title}>{item.title || cn('未命名音频', 'Untitled audio')}</b>
+                  <b data-tip={item.title}>{item.title || cn('未命名音频', 'Untitled audio')}</b>
                   <p className="hub-line">
                     {[
                       !item.download && cn('服务器不允许下载', 'Download unavailable'),
@@ -285,7 +285,7 @@ export function HomePanel({ s, en, open, send }: Shared) {
                 <button
                   className="hub-action"
                   disabled={task.busy || !item.download}
-                  title={
+                  data-tip={
                     item.download
                       ? cn('保存到本地音乐', 'Save to Local Music')
                       : cn('服务器不允许下载', 'Download unavailable')

@@ -296,12 +296,6 @@ button.island-source:hover,
   --thickness: 3px;
   --thumb-glow: none;
 }
-.music-island .progress .tip {
-  padding: 7px 11px;
-  background: #101321f7;
-  border: 1px solid #fff2;
-  border-radius: 10px;
-}
 .island-bottom {
   grid-area: controls;
   justify-content: space-between;

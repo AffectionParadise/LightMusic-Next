@@ -25,7 +25,7 @@ export function Gallery({
     <>
       <div className="photo-grid">
         {visible.map((item, i) => (
-          <button type="button" key={item.src} title={item.title || name} onClick={() => select(i)}>
+          <button type="button" key={item.src} data-tip={item.title || name} onClick={() => select(i)}>
             <img src={item.src} loading="lazy" alt={item.title || name + ' ' + (i + 1)} />
           </button>
         ))}

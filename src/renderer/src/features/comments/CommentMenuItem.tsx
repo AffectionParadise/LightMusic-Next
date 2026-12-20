@@ -54,7 +54,7 @@ export function CommentMenuItem({
       aria-label={label}
       aria-description={unavailable}
       aria-describedby={unavailable ? undefined : countId}
-      title={unavailable || label}
+      data-tip={unavailable || label}
       disabled={!target || !!unavailable}
       onClick={onClick}
     >

@@ -8,7 +8,7 @@ import { sourceIcon } from '../tracks/TrackBadges'
 export function ResultBack({ back, en, label }: { back: () => void; en: boolean; label?: string }) {
   const title = en ? 'Back' : '返回'
   return (
-    <button type="button" className="btn result-back" title={title} aria-label={label ?? title}
+    <button type="button" className="btn result-back" data-tip={title} aria-label={label ?? title}
       aria-keyshortcuts="Alt+ArrowLeft" onClick={back}>
       <ArrowLeft aria-hidden="true" />
     </button>
@@ -78,7 +78,7 @@ export function LookupSummary({
   return (
     <div className="lookup-state">
       {back && <ResultBack back={back} en={en} />}
-      <span className="lookup-term" title={term} dir="auto">
+      <span className="lookup-term" data-tip={term} dir="auto">
         {term}
       </span>
       <span className="lookup-count" ref={countLabel} tabIndex={-1} role="status">
@@ -87,7 +87,7 @@ export function LookupSummary({
       </span>
       <Reveal mode="inline">
         {!!failures.length && (
-          <label className="lookup-retry" title={failures.map(label).join('\n')}>
+          <label className="lookup-retry" data-tip={failures.map(label).join('\n')}>
             <RefreshCw size={14} aria-hidden="true" />
             {tr('重试 ' + failures.length + ' 个来源', 'Retry ' + failures.length)}
             <select
@@ -121,7 +121,7 @@ export function LookupSummary({
             aria-pressed={!!original}
             onClick={sort}
             disabled={loading}
-            title={
+            data-tip={
               original
                 ? tr('切换为相关度排序', 'Sort by relevance')
                 : tr('切换为原始顺序', 'Use original order')

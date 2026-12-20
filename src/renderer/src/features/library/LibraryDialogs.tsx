@@ -286,10 +286,10 @@ export function QuickStart({ s, en, time, send, visit, settings }: GuideProps) {
           </b>
         </div>
         <div className="guide-copy" aria-live="polite">
-          <h3 id="guide-heading" title={title}>
+          <h3 id="guide-heading" data-tip={title}>
             {title}
           </h3>
-          {detail && <small title={detail}>{detail}</small>}
+          {detail && <small data-tip={detail}>{detail}</small>}
           <p>{help}</p>
         </div>
         <div className="row">{actions}</div>

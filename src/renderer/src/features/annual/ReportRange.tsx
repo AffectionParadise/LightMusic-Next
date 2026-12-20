@@ -59,7 +59,7 @@ export function ReportRange({ query: q, choose, en, years }: Props) {
             ref={trigger}
             aria-haspopup="dialog"
             aria-expanded={open === 'date'}
-            title={spanLabel(range)}
+            data-tip={spanLabel(range)}
             aria-label={t('选择日期', 'Choose date') + ' · ' + periodCaption(q, en)}
             onClick={() => show('date')}
           >

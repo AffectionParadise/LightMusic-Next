@@ -1,3 +1,4 @@
+import { iconHint } from '../../ui/Tooltip'
 import {
   useLayoutEffect,
   useSyncExternalStore,
@@ -623,7 +624,7 @@ export function QueueBoard({
             className="qb-mode"
             aria-haspopup="menu"
             onClick={(e) => show(e, 'mode')}
-            title={cn('切换播放模式', 'Playback mode')}
+            data-tip={cn('切换播放模式', 'Playback mode')}
           >
             <ModeIcon />
             <span>{(en ? english : modes)[mode - 100]}</span>
@@ -632,7 +633,7 @@ export function QueueBoard({
         )}
         <button
           className="btn"
-          title={editMenu}
+          data-tip={editMenu}
           aria-label={editMenu}
           aria-haspopup="menu"
           onClick={(e) => show(e, 'edit')}
@@ -687,7 +688,7 @@ export function QueueBoard({
           ) : (
             <button
               className="qb-skip"
-              title={cn('下一首', 'Next') + (next ? ' · ' + next.title : '')}
+              data-tip={cn('下一首', 'Next') + (next ? ' · ' + next.title : '')}
               aria-label={cn('下一首', 'Next track')}
               onClick={() => send({ type: 'next' })}
             >
@@ -697,7 +698,7 @@ export function QueueBoard({
           )}
           <button
             className="btn"
-            title={cn('定位当前曲目', 'Locate current track')}
+            {...iconHint(cn('定位当前曲目', 'Locate current track'))}
             onClick={locateCurrent}
           >
             <LocateFixed />
@@ -773,11 +774,11 @@ export function QueueBoard({
                   {matches.length ? Math.max(1, hit + 1) + '/' + matches.length : cn('无匹配', 'No match')}
                 </small>
                 {matches.length > 1 && (
-                  <button title={cn('下一个匹配项', 'Next match')} onClick={() => go(1)}>
+                  <button {...iconHint(cn('下一个匹配项', 'Next match'))} onClick={() => go(1)}>
                     <ChevronDown />
                   </button>
                 )}
-                <button title={cn('清除查找', 'Clear search')} onClick={() => input('')}>
+                <button {...iconHint(cn('清除查找', 'Clear search'))} onClick={() => input('')}>
                   <X />
                 </button>
               </>
@@ -786,7 +787,7 @@ export function QueueBoard({
           {isSearching && (
             <button
               className="btn"
-              title={cn('仅看匹配', 'Matches only')}
+              {...iconHint(cn('仅看匹配', 'Matches only'))}
               aria-pressed={filter}
               onClick={() => only(!filter)}
             >
@@ -983,7 +984,7 @@ export function QueueBoard({
                           <button
                             className="qb-pin"
                             aria-pressed={pin}
-                            title={pin ? cn('取消优先', 'Release priority') : cn('下一首播放', 'Play next')}
+                            {...iconHint(pin ? cn('取消优先', 'Release priority') : cn('下一首播放', 'Play next'))}
                             onClick={() => edit(pin ? 'release' : 'next', [key])}
                           >
                             {pin ? <Undo2 /> : <ListStart />}
@@ -1001,7 +1002,7 @@ export function QueueBoard({
       <ActionSwitch selected={!!picked.size} className="row queue-foot">
         {picked.size ? (
           <>
-            <span className="grow" title={time}>
+            <span className="grow" data-tip={time}>
               {cn('已选 ', 'Selected ') + selected.length}
               {other > 0 ? ' · ' + other + cn(' 项未显示', ' hidden') : ''}
               <span className="qb-clock"> · {time}</span>
@@ -1009,7 +1010,7 @@ export function QueueBoard({
             <button
               className="btn"
               disabled={!selected.length}
-              title={cn('批量操作', 'Selection actions')}
+              {...iconHint(cn('批量操作', 'Selection actions'))}
               onClick={(e) => {
                 const box = e.currentTarget.getBoundingClientRect()
                 rowMenu(selected[0], box.left, box.top)
@@ -1017,7 +1018,7 @@ export function QueueBoard({
             >
               <Ellipsis />
             </button>
-            <button className="pill" onClick={clear} title={cn('取消选择', 'Deselect')}>
+            <button className="pill" onClick={clear} data-tip={cn('取消选择', 'Deselect')}>
               <X />
               {cn('取消选择', 'Deselect')}
             </button>

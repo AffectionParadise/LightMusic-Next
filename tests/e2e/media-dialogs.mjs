@@ -306,7 +306,7 @@ try {
   assert.match(await panel.locator('.hub-entry').first().innerText(), /清晨/)
   await panel.getByLabel('查找单集').fill('唱片')
   assert.equal(await panel.locator('.hub-entry').count(), 1)
-  await panel.getByTitle('取消订阅 · 一间录音室').click()
+  await panel.locator('[data-tip*="取消订阅 · 一间录音室"]').click()
   await w.locator('dialog[open] [data-answer="confirm"]').click()
   await panel.getByText('选择播客查看单集').waitFor()
   assert.equal((await state()).tracks[episodeId].duration, 12)
@@ -446,7 +446,7 @@ try {
       .first()
       .evaluate(
         (el) =>
-          el.clientHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight) + 1 && el.title.length > 120
+          el.clientHeight <= 2 * parseFloat(getComputedStyle(el).lineHeight) + 1 && el.dataset.tip.length > 120
       )
   )
   assert.ok(

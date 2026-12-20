@@ -1,3 +1,4 @@
+import { Hints } from '../../ui/Tooltip'
 import {
   useEffect,
   useLayoutEffect,
@@ -190,7 +191,7 @@ function Surface({ s, layout }: View) {
         className="island-action"
         data-action={action}
         aria-label={label}
-        title={label}
+        data-tip={label}
         aria-pressed={pressed}
         disabled={disabled}
         onClick={() => act(action)}
@@ -236,9 +237,10 @@ function Surface({ s, layout }: View) {
           act(e.deltaY < 0 ? 'louder' : 'quieter')
       }}
     >
+      <Hints />
       {compact ? (
         <>
-          <div className="island-disc" title={cn('拖动封面移动音乐岛', 'Drag the cover to move')}>
+          <div className="island-disc" data-tip={cn('拖动封面移动音乐岛', 'Drag the cover to move')}>
             {art}
           </div>
           <button
@@ -267,7 +269,7 @@ function Surface({ s, layout }: View) {
           {!focus && (
             <button
               className="island-cover"
-              title={cn('打开主窗口', 'Open main window')}
+              data-tip={cn('打开主窗口', 'Open main window')}
               aria-label={cn('打开主窗口', 'Open main window')}
               onClick={() => act('main')}
             >
@@ -283,7 +285,7 @@ function Surface({ s, layout }: View) {
               <button
                 className="island-source"
                 data-action="source"
-                title={pickLabel + ' · ' + source}
+                data-tip={pickLabel + ' · ' + source}
                 aria-haspopup="dialog"
                 aria-label={pickLabel + ' · ' + source}
                 onClick={() => picker.current?.showModal()}
@@ -412,7 +414,7 @@ function Surface({ s, layout }: View) {
               <button
                 className="island-action"
                 aria-label={cn('歌词匹配设置', 'Lyric matching')}
-                title={cn('歌词匹配设置', 'Lyric matching')}
+                data-tip={cn('歌词匹配设置', 'Lyric matching')}
                 aria-haspopup="dialog"
                 onClick={() => picker.current?.showModal()}
               >
@@ -487,7 +489,7 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
       key={session + '-' + index}
       data-timed={!!line}
       data-highlight={p.wordByWord}
-      title={compact ? undefined : line?.text || title}
+      data-tip={compact ? undefined : line?.text || title}
     >
       <DeskLine
         line={line}
@@ -534,7 +536,7 @@ function Timeline({ s, layout, still }: View & { still: boolean }) {
         className="island-neighbor"
         disabled={media?.seek === false}
         dir="auto"
-        title={row.text}
+        data-tip={row.text}
         onClick={() => bridge.act('seek', session, time)}
       >
         {row.text}

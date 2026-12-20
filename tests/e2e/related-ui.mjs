@@ -118,7 +118,7 @@ try {
   await action('相关视频')
   await see('晚风 · 首演')
   assert.equal(await w.locator('.video-card').count(), 3)
-  await w.getByTitle('查看作者 · 夜航现场', { exact: true }).first().waitFor()
+  await w.locator('[data-tip="查看作者 · 夜航现场"]').first().waitFor()
   await action('相关推荐')
   await see('城市巡演')
   assert.equal(await w.locator('.video-card').count(), 1)

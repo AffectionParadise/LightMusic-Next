@@ -254,7 +254,7 @@ function SearchTypes({
           className={key === kind ? 'chosen' : undefined}
           aria-pressed={key === kind}
           data-kind={key}
-          title={labels[key]}
+          data-tip={labels[key]}
           onClick={() => change(key, !byId)}
         >
           {categoryLabel(key)}
@@ -462,7 +462,7 @@ export function SearchPanel({
           type="button"
           className="btn"
           aria-label={clearTitle + ' · ' + kinds[kind]}
-          title={clearTitle}
+          data-tip={clearTitle}
           onClick={clearHistory}
         >
           <Trash2 size={16} />
@@ -522,7 +522,7 @@ export function SearchPanel({
                 type="button"
                 className="lookup-history"
                 ref={historyButton}
-                title={cn('最近搜索', 'Recent searches')}
+                data-tip={cn('最近搜索', 'Recent searches')}
                 aria-label={cn('最近搜索', 'Recent searches')}
                 aria-expanded={showHistory}
                 aria-controls={showHistory ? 'lookup-history-panel' : undefined}

@@ -101,11 +101,10 @@ export function Btn({
 }) {
   return (
     <button
-      title={hint && !disabled ? undefined : title}
       aria-label={title}
       aria-description={hint}
       aria-pressed={pressed}
-      data-tip={hint ? title + ' · ' + hint : undefined}
+      data-tip={hint ? title + ' · ' + hint : title}
       className={'btn ' + cls}
       disabled={disabled}
       onClick={click}

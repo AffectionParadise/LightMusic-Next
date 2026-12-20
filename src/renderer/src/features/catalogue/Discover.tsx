@@ -59,7 +59,7 @@ function LyricExcerpt({ hit, en }: { hit?: LyricHit; en: boolean }) {
   const { text, ranges } = hit
   const part = (start: number, end?: number) => text.slice(start, end).replaceAll('\n', '　')
   return (
-    <p className="lyric-excerpt" dir="auto" title={text}
+    <p className="lyric-excerpt" dir="auto" data-tip={text}
       data-long-hit={(ranges.at(-1)?.[1] ?? 0) > 32 || undefined}>
       {ranges.map(([start, end], i) => (
         <Fragment key={start}>
@@ -1150,7 +1150,7 @@ function Station({
           result.failed?.includes(result.source) && !result.items.length && !result.songs.length && (
             <button
               className="link search-website"
-              title={sourceName(result.source) + ' · ' + result.term}
+              data-tip={sourceName(result.source) + ' · ' + result.term}
               onClick={() => {
                 if (result.source === 'HK' || result.source === 'YY')
                   send({ type: 'searchWebsite', source: result.source, term: result.term })
@@ -1163,7 +1163,7 @@ function Station({
         {!result?.ended && !msg && !!result?.failed?.length && (
           <select
             className="partial failed-sources"
-            title={
+            data-tip={
               result.failed.length + cn(' 个来源失败 · 单独重试', ' failed sources · Retry individually')
             }
             disabled={loading}
@@ -1512,7 +1512,7 @@ function Station({
                     onClick={(e) => {
                       if (!selectedTextIn(e)) openTile(t, e.currentTarget)
                     }}
-                    title={
+                    data-tip={
                       t.userStats || t.trackCount != null || t.description || t.published
                         ? [
                             t.name,
@@ -1549,7 +1549,7 @@ function Station({
                         }}
                       />
                       {result?.ended && external && <span className="lookup-external"
-                        title={cn('在来源网站打开', 'Open source website')}>
+                        data-tip={cn('在来源网站打开', 'Open source website')}>
                         <ArrowUpRight size={16} aria-label={cn('外部链接', 'External link')} />
                       </span>}
                       {(!result?.ended || !('showSongPlays' in s.prefs) || s.prefs.showSongPlays !== false) && (
@@ -1667,7 +1667,7 @@ function Station({
             <div
               key={t.id + i}
               data-result-id={t.id}
-              title={t.chart && [
+              data-tip={t.chart && [
                 t.chart.period,
                 cn('排名 ', 'Rank ') + t.chart.rank,
                 t.chart.value && t.chart.change === 1 && cn('上升 ', 'Up ') + t.chart.value,
@@ -1741,7 +1741,7 @@ function Station({
                 <>
                 <button
                   className="video-poster"
-                  title={playable(t.id) ? 'Play' : cn('在来源网站打开', 'Open source page')}
+                  data-tip={playable(t.id) ? 'Play' : cn('在来源网站打开', 'Open source page')}
                   aria-label={
                     (playable(t.id) ? cn('播放', 'Play') : cn('在来源网站打开', 'Open source page')) +
                     ' · ' +

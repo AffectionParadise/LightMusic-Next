@@ -187,6 +187,8 @@ function Graph({ p, active, en, bins, mark, adjust }: GraphProps) {
           className="eq-point"
           key={i}
           data-band={i}
+          data-tip={b.freq + ' Hz · ' + db(b.gain) + ' dB · ' + desc}
+          aria-label={b.freq + ' Hz · ' + db(b.gain) + ' dB'}
           onPointerEnter={() => {
             if (!drag.current) mark(i)
           }}
@@ -221,9 +223,6 @@ function Graph({ p, active, en, bins, mark, adjust }: GraphProps) {
           onLostPointerCapture={() => finish(true)}
           onDoubleClick={() => adjust(i, 0)}
         >
-          <title>
-            {b.freq} Hz · {db(b.gain)} dB · {desc}
-          </title>
           <circle
             cx={x(b.freq)}
             cy={y(b.gain)}
@@ -410,7 +409,7 @@ export function Equalizer({
       <div className="eq-display">
         <div
           className="eq-caption"
-          title={cn(
+          data-tip={cn(
             '圆点代表单段增益，曲线显示各段叠加的频率响应。',
             'Points show individual gains. The line shows their combined response.'
           )}

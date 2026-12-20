@@ -50,7 +50,7 @@ export function ToneControls({ s, en, set, send }: Context & Pick<Shared, 'en'>)
           type="button"
           className="tone-reset"
           aria-label={cn('原速原调', 'Original speed and pitch')}
-          title={cn('原速原调', 'Original speed and pitch')}
+          data-tip={cn('原速原调', 'Original speed and pitch')}
           onClick={() => speed.resetWith({ pitch: 0, tape: false })}
         >
           <RotateCcw size={14} aria-hidden />

@@ -94,7 +94,7 @@ export function ListeningInsights({ report: r, en }: Props) {
                 aria-pressed={i === index}
                 onClick={() => select(i)}
                 aria-label={detail}
-                title={detail}
+                data-tip={detail}
               >
                 <i>
                   <b style={{ width: (values[i] / max) * 100 + '%' }} />

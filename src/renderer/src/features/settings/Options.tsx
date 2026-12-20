@@ -1,3 +1,4 @@
+import { iconHint } from '../../ui/Tooltip'
 import { Reveal } from '../../ui/Disclosure'
 import {
   Music2 as ActionMusic2,
@@ -553,7 +554,7 @@ export function Options({
                   <div key={l.id} className={'style-item ' + (p.style === l.id ? 'selected' : '')}>
                     <button
                       data-style={l.id}
-                      title={en ? l.en : l.zh}
+                      data-tip={en ? l.en : l.zh}
                       onClick={() => {
                         set({ style: l.id })
                         close()
@@ -566,7 +567,7 @@ export function Options({
                         className="style-edit"
                         data-edit={l.id}
                         data-custom={!!p.foliaProfiles?.[l.id]}
-                        title={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
+                        data-tip={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
                         aria-label={cn('调整 ', 'Tune ') + (en ? l.en : l.zh)}
                         onClick={() => editStyle(l.id)}
                       >
@@ -576,11 +577,9 @@ export function Options({
                     <button
                       className="style-star"
                       aria-pressed={s.styleStars.includes(l.id)}
-                      title={
-                        s.styleStars.includes(l.id)
+                      {...iconHint(s.styleStars.includes(l.id)
                           ? cn('取消收藏样式', 'Unsave style')
-                          : cn('收藏样式', 'Save style')
-                      }
+                          : cn('收藏样式', 'Save style'))}
                       onClick={() => send({ type: 'starStyle', id: l.id })}
                     >
                       <Star size={15} fill={s.styleStars.includes(l.id) ? 'currentColor' : 'none'} />

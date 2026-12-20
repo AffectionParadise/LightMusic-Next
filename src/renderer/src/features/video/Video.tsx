@@ -200,7 +200,7 @@ export function Video({
               />
             )}
             <div className="video-title">
-              <strong title={t.title}>{t.title}</strong>
+              <strong data-tip={t.title}>{t.title}</strong>
               <div>
                 {by && <span>{credits}</span>}
                 {resolution && <small>{resolution}</small>}
@@ -268,7 +268,7 @@ export function Video({
             {t.source && (
               <div
                 className="movie-quality"
-                title={cn('画质上限', 'Resolution limit') + ' · ' + settingHelp('mvQuality', en)}
+                data-tip={cn('画质上限', 'Resolution limit') + ' · ' + settingHelp('mvQuality', en)}
               >
                 <Segments
                   label="MV quality"

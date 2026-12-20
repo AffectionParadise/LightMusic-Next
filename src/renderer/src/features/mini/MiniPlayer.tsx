@@ -1,3 +1,4 @@
+import { Hints, iconHint } from '../../ui/Tooltip'
 import { useMotion } from '../../lib/useMotion'
 import { Library as ActionLibrary, ListStart, Undo2 } from 'lucide-react'
 import { VolumeValue } from '../../ui/ExactValue'
@@ -122,7 +123,7 @@ function MiniQueue({ s, send, en }: Shared) {
               <time>{duration(track?.duration || 0)}</time>
             </button>
             {!current&&<button className="mini-pin" aria-pressed={pinned}
-              title={pinned?(en?'Release priority':'取消优先'):(en?'Play next':'下一首播放')}
+              {...iconHint(pinned?(en?'Release priority':'取消优先'):(en?'Play next':'下一首播放'))}
               onClick={()=>send({type:'queueEdit',action:pinned?'release':'next',keys:[entry.key],version:s.queueView?.version})}>
               {pinned?<Undo2 size={15}/>:<ListStart size={15}/>}
             </button>}
@@ -142,7 +143,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
   function flag(key: SettingKey, label: string, checked: boolean, click: () => void, icon: ReactNode) {
     return (
       <button
-        title={settingHelp(key, en)}
+        data-tip={settingHelp(key, en)}
         className="mini-flag"
         role="switch"
         aria-checked={checked}
@@ -169,7 +170,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
         <div className="mini-segments">
           {(['endAfterTrack', 'repeatOne', 'sequence', 'repeat', 'shuffle'] as const).map((name, i) => (
             <button
-              title={modes[i]}
+              data-tip={modes[i]}
               aria-label={modes[i]}
               key={name}
               aria-pressed={p.mode === 100 + i}
@@ -187,7 +188,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((value) => (
             <button
               key={value}
-              title={settingHelp(speed, en)}
+              data-tip={settingHelp(speed, en)}
               aria-pressed={p[speed] === value}
               onClick={() => set({ [speed]: value })}
             >
@@ -208,7 +209,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           {miniEdges.map((edge, i) => (
             <button
               key={edge}
-              title={settingHelp('miniEdge', en)}
+              data-tip={settingHelp('miniEdge', en)}
               aria-pressed={p.miniEdge === edge}
               onClick={() => set({ miniEdge: edge, miniPosition: p.miniEdge === 'free' ? 500 : p.miniPosition })}
             >
@@ -224,7 +225,7 @@ function MiniSettings({ panel, ...props }: Shared & { panel: MiniPanel }) {
           {miniWidths.map((width) => (
             <button
               key={width}
-              title={settingHelp('miniWidth', en)}
+              data-tip={settingHelp('miniWidth', en)}
               aria-pressed={width === p.miniWidth}
               onClick={() => set({ miniWidth: width })}
             >
@@ -379,7 +380,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
     return (
       <button
         className="btn mini-launcher"
-        title={label}
+        data-tip={label}
         aria-label={label}
         aria-expanded={open}
         onClick={(e) => {
@@ -407,6 +408,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
         change('tools')
       }}
     >
+      <Hints />
       <div
         className="mini-strip"
         onWheel={(e) => {
@@ -418,7 +420,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
         <button
           className="mini-art"
           aria-label={cn('展开主窗口', 'Open main window')}
-          title={cn('展开主窗口', 'Open main window')}
+          data-tip={cn('展开主窗口', 'Open main window')}
           onClick={expand}
         >
           {cover}
@@ -453,7 +455,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
         {like}
         <div className="mini-transport">{skip}</div>
         <button
-          title={volTitle}
+          data-tip={volTitle}
           className="btn"
           aria-label={volTitle}
           aria-pressed={volume}
@@ -463,7 +465,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
         </button>
         {trigger('queue', cn('播放队列', 'Queue'), <Icon name="queue" />)}
         {trigger('tools', cn('更多操作', 'More actions'), <Icon name="miniTools" />)}
-        <button title={cn('展开', 'Expand')} className="btn mini-expand" onClick={expand}>
+        <button {...iconHint(cn('展开', 'Expand'))} className="btn mini-expand" onClick={expand}>
           <Icon name="mainWindow" />
         </button>
         {progress}
@@ -503,7 +505,7 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
                   {!i && <small>{s.queue.length > 999 ? '999+' : s.queue.length}</small>}
                 </button>
               ))}
-              <button className="btn" title={cn('收起', 'Collapse')} onClick={() => change(null)}>
+              <button className="btn" {...iconHint(cn('收起', 'Collapse'))} onClick={() => change(null)}>
                 <Icon name="collapseMini" />
               </button>
             </div>

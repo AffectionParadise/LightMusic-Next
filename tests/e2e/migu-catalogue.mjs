@@ -73,7 +73,7 @@ try {
   await more('.video-poster')
   await back()
   await w
-    .locator(row + ' button[title^="查看专辑"]')
+    .locator(row + ' button[data-tip^="查看专辑"]')
     .first()
     .click()
   await detail()

@@ -91,7 +91,7 @@ export function TrackCells({
         className="number"
         aria-label={guided ? guideLabel : launch + ' ' + t.title}
         aria-describedby={guided ? 'qs-row' : undefined}
-        title={guided ? undefined : launch}
+        data-tip={guided ? undefined : launch}
         onClick={(e) => {
           e.stopPropagation()
           if (e.detail < 2) play()

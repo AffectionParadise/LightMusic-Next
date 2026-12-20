@@ -1,3 +1,4 @@
+import { Hints, iconHint } from '../../ui/Tooltip'
 import { settingHelp } from '../settings/settingHelp'
 import { SettingExplanation } from '../settings/SettingExplanation'
 import { useLyricFont } from './useLyricFont'
@@ -35,7 +36,7 @@ export function DesktopChoices({
     items: string[]
   ) => {
     const control = (
-      <div className="desk-choice" title={explain ? undefined : settingHelp(key, en)}>
+      <div className="desk-choice" data-tip={explain ? undefined : settingHelp(key, en)}>
         <span>{title}</span>
         <Segments
           label={title}
@@ -111,7 +112,7 @@ function DesktopToolbar({
         <div className="desk-font">
           <button
             className="btn"
-            title={cn('缩小字号', 'Smaller text')}
+            {...iconHint(cn('缩小字号', 'Smaller text'))}
             disabled={p.deskSize <= 16}
             onClick={() => set({ deskSize: Math.max(16, p.deskSize - 2) })}
           >
@@ -120,14 +121,14 @@ function DesktopToolbar({
           <button
             className="btn desk-reset-size"
             aria-label={cn('恢复默认字号', 'Reset text size') + ' · ' + p.deskSize}
-            title={cn('恢复默认字号', 'Reset text size')}
+            data-tip={cn('恢复默认字号', 'Reset text size')}
             onClick={() => set({ deskSize: defaults.deskSize })}
           >
             <span>{p.deskSize}</span>
           </button>
           <button
             className="btn"
-            title={cn('放大字号', 'Larger text')}
+            {...iconHint(cn('放大字号', 'Larger text'))}
             disabled={p.deskSize >= 70}
             onClick={() => set({ deskSize: Math.min(70, p.deskSize + 2) })}
           >
@@ -139,7 +140,7 @@ function DesktopToolbar({
           <button
             className="btn"
             aria-label={p.deskTop ? cn('取消置顶', 'Unpin') : cn('置顶', 'Keep on top')}
-            title={p.deskTop ? cn('取消置顶', 'Unpin') : cn('置顶', 'Keep on top')}
+            data-tip={p.deskTop ? cn('取消置顶', 'Unpin') : cn('置顶', 'Keep on top')}
             aria-pressed={p.deskTop}
             onClick={() => set({ deskTop: !p.deskTop })}
           >
@@ -149,7 +150,7 @@ function DesktopToolbar({
             className="btn"
             ref={more}
             aria-expanded={expanded}
-            title={cn('显示选项', 'Display options')}
+            {...iconHint(cn('显示选项', 'Display options'))}
             onClick={() => expand(!expanded)}
           >
             <Icon name="deskOptions" />
@@ -157,12 +158,12 @@ function DesktopToolbar({
           <button
             className="btn"
             aria-label={cn('锁定', 'Lock')}
-            title={cn('锁定', 'Lock')}
+            data-tip={cn('锁定', 'Lock')}
             onClick={() => set({ lock: true })}
           >
             <Icon name="lock" />
           </button>
-          <button className="btn" title={cn('关闭', 'Close')} onClick={() => send({ type: 'desktop' })}>
+          <button className="btn" {...iconHint(cn('关闭', 'Close'))} onClick={() => send({ type: 'desktop' })}>
             <Icon name="close" />
           </button>
         </div>
@@ -355,6 +356,7 @@ export function DesktopLyrics({
         }
       }}
     >
+      <Hints />
       <Layer>
         {hint && p.lock && (
           <div className="desk-lock-hint" role="status">

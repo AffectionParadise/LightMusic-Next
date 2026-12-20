@@ -1,0 +1,197 @@
+/* The same surface is used for commands, continuous seek previews and the
+   editable volume readout. Keep all three legible over artwork and video. */
+.control-hint,
+.tip,
+.volume output {
+  --tip-ink: var(--fg, #f6f7fc);
+  --tip-fill: color-mix(in srgb, var(--base, #161924) 92%, var(--tip-ink));
+  --tip-edge: color-mix(in srgb, var(--tip-ink) 13%, transparent);
+  --tip-time: 140ms;
+  box-sizing: border-box;
+  width: max-content;
+  border: 1px solid var(--tip-edge);
+  border-radius: 10px;
+  background: var(--tip-fill);
+  color: var(--tip-ink);
+  box-shadow:
+    0 5px 18px #070d201c,
+    0 1px 4px #070d201a;
+  padding: 6px 11px;
+  font-family: var(--ui-type, inherit);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  text-align: start;
+  text-shadow: none;
+  pointer-events: none;
+  user-select: none;
+  z-index: 30;
+}
+.control-hint {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(336px, 100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  text-wrap: pretty;
+  opacity: 0;
+  transform-origin: var(--tip-anchor) 100%;
+  transform: translateY(3px) scale(0.98);
+  transition:
+    opacity var(--tip-time) ease-out,
+    transform var(--tip-time) cubic-bezier(0.2, 0.7, 0.25, 1),
+    display var(--tip-time) allow-discrete,
+    overlay var(--tip-time) allow-discrete;
+}
+.control-hint[data-overflow] {
+  overflow: hidden;
+}
+.control-hint:not([data-overflow]):is([data-side='top'], [data-side='bottom'])::before {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  left: calc(var(--tip-anchor) - 5px);
+  bottom: -5px;
+  transform: rotate(45deg);
+  background: var(--tip-fill);
+  border: 1px solid var(--tip-edge);
+  border-width: 0 1px 1px 0;
+  border-bottom-right-radius: 2px;
+}
+.control-hint[data-side='bottom']:not([data-overflow])::before {
+  top: -5px;
+  bottom: auto;
+  transform: rotate(225deg);
+}
+.control-hint::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.control-hint[data-side='bottom'] {
+  transform-origin: var(--tip-anchor) 0;
+  transform: translateY(-3px) scale(0.98);
+}
+.control-hint:is([data-side='left'], [data-side='right'], [data-side='inside']) {
+  transform: scale(0.98);
+  transform-origin: center;
+}
+.control-hint:popover-open:not([hidden]) {
+  opacity: 1;
+  transform: none;
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.975);
+  }
+}
+.control-hint[data-kind='help'] {
+  padding: 9px 12px 10px;
+  border-radius: 12px;
+}
+.control-hint strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.control-hint span {
+  font-weight: 400;
+  color: color-mix(in srgb, var(--tip-ink) 85%, var(--tip-fill));
+}
+.control-hint[data-kind='count'] {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding-inline-end: 7px;
+}
+.control-hint b {
+  min-width: 19px;
+  text-align: center;
+  background: color-mix(in srgb, var(--accent, var(--tip-ink)) 16%, transparent);
+  border-radius: 99px;
+  font-size: 11px;
+  line-height: 19px;
+  font-weight: 650;
+  padding: 0 6px;
+}
+.control-hint kbd + kbd {
+  margin-inline-start: 4px;
+}
+.control-hint kbd {
+  display: inline-block;
+  margin-inline-start: 10px;
+  padding: 0 5px;
+  border: 1px solid var(--tip-edge);
+  border-radius: 5px;
+  background: var(--hover, #8882);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+.tip {
+  animation: tip-in var(--tip-time) ease-out;
+}
+.tip strong {
+  color: color-mix(in srgb, var(--accent) 60%, var(--tip-ink));
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+.volume output {
+  transition:
+    opacity var(--tip-time),
+    display var(--tip-time) allow-discrete;
+}
+.volume input:not(:hover, :active, :focus-visible) + output {
+  opacity: 0;
+}
+@starting-style {
+  .volume output {
+    opacity: 0;
+  }
+}
+
+/* Native pickers, menu exit animations and live previews take precedence. */
+:where(main, .mini, .desktop):has(select:open, .popup-menu, .seek-rail .tip) .control-hint {
+  visibility: hidden;
+}
+.corners-small :is(.control-hint, .tip, .volume output) {
+  border-radius: 6px;
+}
+@media (max-height: 96px) {
+  .control-hint {
+    padding: 4px 8px;
+    max-width: min(240px, 100vw - 8px);
+    max-height: calc(100vh - 8px);
+    border-radius: 8px;
+  }
+}
+:is(.reduce, .still-overlays, .still-feedback) :is(.control-hint, .tip, .volume output) {
+  --tip-time: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .control-hint,
+  .tip,
+  .volume output {
+    --tip-time: 0ms;
+  }
+}
+@media (forced-colors: active) {
+  .control-hint,
+  .tip,
+  .volume output {
+    --tip-ink: CanvasText;
+    --tip-fill: Canvas;
+    --tip-edge: CanvasText;
+    box-shadow: none;
+  }
+}

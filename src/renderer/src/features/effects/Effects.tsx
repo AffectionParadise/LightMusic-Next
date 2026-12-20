@@ -45,7 +45,7 @@ export function Module({
         {typeof Glyph === 'string' ? <Icon name={Glyph} size={18} /> : <Glyph aria-hidden size={18} />}
         <h3>{title}</h3>
         {reset && (
-          <button aria-label={label} title={label} onClick={reset}>
+          <button aria-label={label} data-tip={label} onClick={reset}>
             <Icon name="resetModule" size={16} />
           </button>
         )}

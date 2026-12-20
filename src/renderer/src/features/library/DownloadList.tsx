@@ -148,7 +148,7 @@ function Mark({
   toggle: (next: boolean, shift: boolean) => void
 }) {
   return (
-    <label className="dl-check" title={title}>
+    <label className="dl-check" data-tip={title}>
       <input
         type="checkbox"
         data-multi=""
@@ -226,11 +226,11 @@ function JobMenu({
           <Graphic size={19} />
         </i>
         <div>
-          <strong title={heading}>{heading}</strong>
+          <strong data-tip={heading}>{heading}</strong>
           <small>{summary.filter(Boolean).join(' · ')}</small>
         </div>
         {!many && progress > 0 && <progress value={progress} max={100} />}
-        {!many && j.reason && <p title={j.reason}>{j.reason}</p>}
+        {!many && j.reason && <p data-tip={j.reason}>{j.reason}</p>}
         {!many && qualityNotice(j, en) && <p>{qualityNotice(j, en)}</p>}
       </div>
       <hr />
@@ -386,13 +386,13 @@ function DownloadRow({
           </span>
         )}
         <div className="job-name">
-          <strong title={name}>{name}</strong>
+          <strong data-tip={name}>{name}</strong>
           <div className="dl-meta">
             {source && <SourceBadge en={en} source={source} />}
             {j.actualQuality && j.kind !== 'lyrics' && j.kind !== 'video' && (
               <QualityBadge download en={en} track={track || { source }} quality={j.actualQuality} />
             )}
-            <span title={notice || j.reason || detail}>
+            <span data-tip={notice || j.reason || detail}>
               {notice && <b>{cn('低于播放音质', 'Below playback quality')} · </b>}
               {j.reason || detail || kind}
             </span>
