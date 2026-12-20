@@ -480,11 +480,15 @@ try {
   await shot('downloads-details-narrow')
   await lastTitle.press('Space')
   await card.waitFor({ state: 'detached' })
-  await lastTitle.press('Enter')
-  await card.waitFor()
-  await w.waitForFunction(visibleAbovePlayer, '.dl-open[aria-expanded="true"]:focus')
-  await lastTitle.press('Space')
-  await card.waitFor({ state: 'detached' })
+  for (const key of ['Enter', 'Space', 'Enter']) {
+    await lastTitle.press(key)
+    await card.waitFor()
+    // Wait for the virtual list to measure the new card before checking focus.
+    await w.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await w.waitForFunction(visibleAbovePlayer, '.dl-open[aria-expanded="true"]:focus')
+    await lastTitle.press('Space')
+    await card.waitFor({ state: 'detached' })
+  }
   await w.emulateMedia({ reducedMotion: 'no-preference' })
   console.log('PASS reduced motion and last download details above the player at 720x530')
   assert.deepEqual(errors, [])

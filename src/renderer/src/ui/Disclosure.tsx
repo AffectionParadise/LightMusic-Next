@@ -21,6 +21,7 @@ type RevealProps = {
   children: ReactNode
   mode?: 'block' | 'inline' | 'face' | 'overlay' | 'details'
   className?: string
+  keepTriggerVisible?: boolean
 }
 
 export function Disclosure({ children }: Pick<RevealProps, 'children'>) {
@@ -29,7 +30,12 @@ export function Disclosure({ children }: Pick<RevealProps, 'children'>) {
 
 // Keep the previous content just for its exit. Inert removes it from keyboard,
 // pointer and accessibility navigation as soon as the new state is committed.
-export function Reveal({ children, mode = 'block', className = '' }: RevealProps) {
+export function Reveal({
+  children,
+  mode = 'block',
+  className = '',
+  keepTriggerVisible = false
+}: RevealProps) {
   const open = !!children
   const last = useRef<ReactNode>(null)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -52,7 +58,12 @@ export function Reveal({ children, mode = 'block', className = '' }: RevealProps
         el.parentElement?.contains(document.activeElement) &&
         !el.parentElement.matches('details')
       ) {
+        const trigger = document.activeElement
         el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        // On a short virtual list the card and the focused button may not
+        // both fit. Keep keyboard focus between the sticky header and player.
+        if (keepTriggerVisible && trigger instanceof HTMLElement && !el.contains(trigger))
+          trigger.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
       }
     }
     // Never wait for a child spinner. Cancelling/reversing a transition also settles it.
@@ -67,7 +78,7 @@ export function Reveal({ children, mode = 'block', className = '' }: RevealProps
     return () => {
       current = false
     }
-  }, [open, mode])
+  }, [open, mode, keepTriggerVisible])
   if (!open && !mounted) return null
   const Tag = mode === 'inline' ? 'span' : 'div'
   const base = mode === 'details' ? 'disclosure' : 'reveal-' + mode

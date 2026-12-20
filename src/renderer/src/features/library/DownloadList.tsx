@@ -331,7 +331,7 @@ function DownloadRow({
   disabled
 }: Props & {
   expanded: boolean
-  expand: () => void
+  expand: (keyboard: boolean) => void
   menuOpen: boolean
   openMenu: (at: JobAnchor['at']) => void
   j: Job
@@ -480,7 +480,7 @@ function DownloadRow({
             aria-expanded={expanded}
             aria-controls={expanded ? 'dl-detail-' + j.id : undefined}
             title={name}
-            onClick={expand}
+            onClick={(e) => expand(e.detail === 0)}
           >
             <strong>{j.title}</strong>
             <ChevronDown size={14} />
@@ -627,7 +627,8 @@ export function DownloadList({ s, en, send }: Props) {
   const [selection, select] = useState(new Set<string>())
   const [order, sort] = useState<{ key: Order; desc: boolean }>()
   const [multi, setMulti] = useState(false)
-  const [opened, expand] = useState('')
+  const [details, expand] = useState<{ id: string; keyboard: boolean }>()
+  const opened = details?.id
   const [folded, fold] = useState(new Set<string>())
   const [scheduled, schedule] = useState<string[]>([])
   // Keep grip reordering inside the list. A native drag session can be
@@ -1114,7 +1115,7 @@ export function DownloadList({ s, en, send }: Props) {
                   {!collapsed && (
                     <DownloadRow
                       expanded={opened === j.id}
-                      expand={() => expand(opened === j.id ? '' : j.id)}
+                      expand={(keyboard) => expand(opened === j.id ? undefined : { id: j.id, keyboard })}
                       s={s}
                       en={en}
                       send={send}
@@ -1132,7 +1133,11 @@ export function DownloadList({ s, en, send }: Props) {
                       toggle={(next, shift) => toggle(jobs.indexOf(j), next, shift)}
                     />
                   )}
-                  <Reveal mode="details" className="dl-detail-reveal">
+                  <Reveal
+                    mode="details"
+                    className="dl-detail-reveal"
+                    keepTriggerVisible={opened === j.id && details?.keyboard}
+                  >
                     {!collapsed && opened === j.id && (
                       <DownloadDetails jobs={[j]} en={en} s={s} send={send} schedule={schedule} />
                     )}
