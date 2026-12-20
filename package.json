@@ -168,6 +168,16 @@
       "icon": "resources/logo.ico",
       "extraResources": [
         {
+          "from": "node_modules/onnxruntime-node",
+          "to": "mix-runtime/node_modules/onnxruntime-node",
+          "filter": ["package.json", "dist/*.js", "bin/napi-v6/win32/${arch}/*"]
+        },
+        {
+          "from": "node_modules/onnxruntime-common",
+          "to": "mix-runtime/node_modules/onnxruntime-common",
+          "filter": ["package.json", "dist/cjs/package.json", "dist/cjs/**/*.js"]
+        },
+        {
           "from": "resources/gstreamer",
           "to": "assets/gstreamer"
         }
@@ -210,6 +220,7 @@
     "lucide-react": "^0.562.0",
     "marked": "18.4.2",
     "music-metadata": "^11",
+    "onnxruntime-node": "1.24.3",
     "opencc-js": "^1.4.2",
     "opensheetmusicdisplay": "3.0.0",
     "pinyin-pro": "3.29.5",

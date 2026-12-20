@@ -590,15 +590,27 @@ function closeMePlayer() {
 }
 const mixInstaller = new MixInstaller(profile, (status) => {
   s.mixInstall = status
+  if (status?.state !== 'downloading') void refreshMixFiles()
   if (status?.state === 'done') {
-    autoMix.stop()
+    autoMix.invalidate()
     syncAutoMix()
   }
   if (!exiting) broadcast('state', s)
 })
-const autoMix = new AutoMix(root, cache, () => mixInstaller.dir, audioCache, () => broadcast('state', s))
+const autoMix = new AutoMix(
+  root, cache, () => mixInstaller.dir, audioCache, () => broadcast('state', s),
+  async (track, signal) => (await lyrics(track, signal))?.lyric
+)
+async function refreshMixFiles() {
+  const dir = mixInstaller.dir
+  const sizes = await mixInstaller.inventory()
+  if (!exiting && dir === mixInstaller.dir) {
+    s.mixFiles = sizes
+    broadcast('state', s)
+  }
+}
 function syncAutoMix() {
-  if (!exiting && (s.prefs.transition === 'automix' || s.autoMix))
+  if (!exiting && (s.prefs.transition === 'automix' || s.autoMix || s.mixDevices))
     autoMix.sync(
       s,
       replacement ?? lib.data[active(s)?.id ?? ''],
@@ -2816,21 +2828,49 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         } else if (c.type === 'defaultCacheFolder') location.choose('')
         return JSON.stringify(location.info())
       }
+      case 'mixFile': {
+        if (c.action === 'get') {
+          void mixInstaller.install(s.prefs, s.prefs.mixMirror, c.model)
+          return ''
+        }
+        const dir = mixInstaller.dir
+        const en = s.prefs.language === 'en'
+        const name = ['Beat This! + mel-filterbank.bin', 'S-KEY', 'MDX-Net'][c.model]
+        const result = await dialog.showMessageBox(main, {
+          type: 'warning',
+          message: en ? 'Move ' + name + ' to the recycle bin?' : '将 ' + name + ' 移至回收站？',
+          detail: dir, defaultId: 0, cancelId: 0,
+          buttons: en ? ['Cancel', 'Move to recycle bin'] : ['取消', '移至回收站']
+        })
+        if (result.response !== 1) return ''
+        if (!(await mixInstaller.remove(c.model, dir, path => shell.trashItem(path)))) return 'error'
+        autoMix.invalidate()
+        syncAutoMix()
+        return ''
+      }
       case 'mixModels':
-        if (c.action === 'choose' || c.action === 'default') {
+        if (c.action === 'choose' || c.action === 'default' || c.action === 'copy') {
           const folder =
             c.action === 'default'
               ? ''
               : (await dialog.showOpenDialog(main, { properties: ['openDirectory', 'createDirectory'] }))
                   .filePaths[0]
           if (folder === undefined) return ''
+          const originals = c.action === 'copy' ? await mixInstaller.present() : []
           if (!(await mixInstaller.choose(folder).catch(() => false))) return 'error'
           s.mixFolder = mixInstaller.name
-          autoMix.stop()
+          if (originals.length) void mixInstaller.importFiles(originals)
+          autoMix.invalidate()
           syncAutoMix()
           broadcast('state', s)
         } else if (c.action === 'cancel') mixInstaller.cancel()
-        else void mixInstaller.install(s.prefs, c.action === 'mirror')
+        else if (c.action === 'import') {
+          const picked = await dialog.showOpenDialog(main, {
+            properties: ['openFile', 'multiSelections'],
+            filters: [{ name: 'AutoMix', extensions: ['onnx', 'bin'] }]
+          })
+          if (!picked.canceled) void mixInstaller.importFiles(picked.filePaths)
+        } else void mixInstaller.install(s.prefs, c.action === 'download' ? s.prefs.mixMirror : c.action === 'mirror')
         return ''
       case 'openMixModels': {
         const dir = mixInstaller.dir
@@ -4224,6 +4264,7 @@ else {
       lib = new Library(profile)
       s = lib.s
       s.mixFolder = mixInstaller.name
+      s.mixFiles = await mixInstaller.inventory()
       queueEdits.reset(s,lib.queueSave)
       queueEdits.sync(s)
       lib.queueSave=queueEdits.save

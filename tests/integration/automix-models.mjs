@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { fork } from 'node:child_process'
 import { Worker } from 'node:worker_threads'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -12,25 +14,34 @@ for (let i = 0; i < pcm.length / 2; i++) {
     4500 * Math.sin(2 * Math.PI * 440 * t) +
     16000 * Math.exp(-(t % 0.5) * 33) * Math.cos(2 * Math.PI * 110 * t)
 }
-const worker = new Worker(resolve('out/main/mixWorker.js'), {
-  workerData: {
-    pcm,
-    rate,
-    channels: 2,
-    threads: 2,
-    models: [true, true, true],
-    dir: resolve(process.argv[2])
-  }
-})
+const native = process.argv[3] != null
+const workerData = {
+  pcm,
+  rate,
+  channels: 2,
+  threads: 2,
+  models: [true, true, true],
+  dir: resolve(process.argv[2])
+}
+const file = resolve('out/main/mixWorker.js')
+const worker = native
+  ? fork(file, [], { serialization: 'advanced', timeout: 160000 })
+  : new Worker(file, { workerData })
 const start = Date.now()
 const stages = []
 try {
   const result = await new Promise((resolve, reject) => {
     worker.on('message', (x) => {
-      if (!x.progress) return resolve(x)
+      if (!x.progress) return resolve(native ? x.result : x)
       stages.push(x.progress.models.length)
       console.log('progress', Date.now() - start, x.progress.models)
     })
+    if (native)
+      worker.send({
+        ...workerData,
+        device: Number(process.argv[3]),
+        runtime: process.argv[5] || createRequire(import.meta.url).resolve('onnxruntime-node')
+      })
     worker.once('error', reject)
     worker.once('exit', () => reject(Error('Early exit')))
   })
@@ -39,7 +50,18 @@ try {
   assert.ok(Math.abs(result.intro.bpm - 120) < 1)
   assert.ok(result.key >= 0 && result.key < 24)
   assert.ok(result.vocals.every((x) => Number.isFinite(x) && x >= 0 && x <= 1))
-  console.log('PASS AutoMix models', result.intro.bpm, result.key, Math.max(...result.vocals))
+  assert.equal(
+    result.beatProvider,
+    native ? (process.argv[4] === 'cpu' ? 'CPU' : 'DirectML #' + process.argv[3]) : 'WASM'
+  )
+  console.log(
+    'PASS AutoMix models',
+    result.beatProvider,
+    result.intro.bpm,
+    result.key,
+    Math.max(...result.vocals)
+  )
 } finally {
-  await worker.terminate()
+  if (native) worker.kill()
+  else await worker.terminate()
 }

@@ -9,11 +9,11 @@
 - 默认保留下一首前奏。开启「允许跳过部分前奏」后，允许从靠前的小节进入。希望完整听完现场专辑时，可以开启「同专辑连续播放」。同专辑两曲边界静音合计小于 0.4 秒时会优先无缝接续。
 - 「保持音调对拍」允许在限定幅度内调速。开启「平滑过渡到下一曲速度」后，足够长的衔接会同时改变两路速度。短过渡会在下一曲中逐渐恢复速度。
 - 人声避让参考当前歌词、下一曲已有歌词与可选的人声分析。副歌保护使用已有的副歌和高潮标记，标记缺失时无法保证唱段完整。声音过于拥挤时可关闭「延迟与混响尾音」或减少重叠时长。
-- 交接中点更新曲目和进度。拖动进度、暂停、切换模式或换歌会退出当前混音。移除或替换尚未接管播放的队列项会取消旧计划。
+- 可听重叠的中点更新曲目和进度。拖动进度、暂停、切换模式或换歌会退出当前混音。移除或替换尚未接管播放的队列项会取消旧计划。
 
 ## 可选本地模型
 
-内置算法无需额外下载。开启需要的模型后，选择 Hugging Face 或 HF-Mirror 获取文件，下载中可取消。也可点击「模型目录」，将文件放在打开的 AutoMix 目录下，再重新开启对应选项。只读取固定名称、大小和 SHA-256 均符合[目录清单](../../src/services/mixCatalog.ts)的文件。已有异常文件不会被覆盖。
+内置算法无需额外下载。开启需要的模型后，选择 Hugging Face、HF-Mirror 或兼容的 HTTPS 镜像，再点击「校验并下载」，下载中可取消。也可点击「模型目录」，将文件放在打开的 AutoMix 目录下，再重新开启对应选项。只读取固定名称、大小和 SHA-256 均符合[目录清单](../../src/services/mixCatalog.ts)的文件。已有异常文件不会被覆盖。
 
 | 选项 | 文件及来源 | 用途 |
 | --- | --- | --- |
@@ -21,13 +21,31 @@
 | S-KEY | [skey.onnx](https://huggingface.co/aaatmy/skey-onnx/tree/main) | 调性匹配 |
 | MDX-Net | [UVR-MDX-NET-Voc_FT.onnx](https://huggingface.co/Blane187/all_public_uvr_models/tree/main) | 估算交接附近的人声活动，CPU、内存消耗最高 |
 
-模型在本地工作线程通过 ONNX Runtime Web 的 WASM 后端执行。每曲默认使用 1 个线程，可设置 1 至 8 个，受可用 CPU 限制。「暂停模型推理」会保留已经选择的模型。可切换本地模型目录，原文件保留在原处。模型文件独立获取，未打入安装包。下载时只请求模型，不上传音频。内置结果先发布，已启用且及时完成的模型可以更新方案。临近混出点会锁定计划。MDX-Net 只分析所需一端的约 21 秒，超过 8 分钟的曲目跳过这一步。缺少文件、校验失败或计算超时可继续使用内置分析。低功耗设备建议先用内置算法。
+模型在本机运行。下载时只请求模型，不上传音频。内置分析先给出方案，推理完成后可更新计划。临近混出点时锁定，避免迟到结果挪动交接点。MDX-Net 只分析所需一端的约 21 秒，超过 8 分钟会跳过。
+
+### GPU 加速和适配器
+
+开启「Beat This! · 节拍」并安装模型，保留「GPU 加速」开启，在「GPU 适配器」中选择自动或具体显卡。自动模式优先专用显存较大的兼容设备。手选设备暂时消失时，保留选择并改用 CPU。重新进入智能混音会刷新适配器列表。显存数值表示专用显存，集成显卡还可使用共享内存。
+
+- Windows x64 和 ARM64 构建包含 [ONNX Runtime Node](https://onnxruntime.ai/docs/get-started/with-javascript/node.html) 的本机运行库，适配器编号来自 [DirectML 的 DXGI 顺序](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html)。过滤软件设备和重复项后编号可能不连续。缓存按模型目录、模型选择、设备与音频身份隔离。
+- 与 HyPlayer 一样，只有 Beat This! 使用 DirectML。调性和人声模型仍在 CPU 上运行。每曲默认 3 个 CPU 线程，保留已有设置，范围 1 至 8。原生节拍和调性推理最多各用 2 个线程。两曲可以同时分析。
+- 播放两首连续歌曲时，状态卡会分别标出本曲和下一曲节拍结果来自 DirectML、CPU、WASM 还是内置分析。仅列出显卡不能确认加速生效。DirectML 失败会重试 CPU，原生进程不可用时可退回 WASM。其他平台使用 WASM。
+- 可暂停全部推理或按模型单独启用。启用开关与本地文件分开管理。清单显示已找到的文件大小，点击「校验」或发起推理时检查摘要。Beat This! 需要同时具备模型和滤波器。单项获取或全选校验均只下载缺失文件，下载中可查看速率或取消。
+- 「导入文件」可多选本地 ONNX 与配套 BIN，支持识别已重命名的相同内容。「选择目录」使用已有文件。「复制并切换目录」将可识别的模型复制到新目录，原件保留。目标目录的已有文件不会被覆盖。移除前会列出目录并二次确认，校验通过才交给系统回收站。清单外模型、摘要不匹配的版本和不可信的自定义推理图均不加载。
+
+### 交接时序
+
+节拍模型输出的拍点会在实际重叠区重新配对，检查共同覆盖、半速或倍速节拍以及局部漂移。对拍证据不足时使用自然收尾等其他方案。仅用内置算法时，通过宽频起音区分快拍中的强弱拍，降低偏重低音反拍的影响。
+
+人声避让会跳过署名和间奏占位符，限制异常行尾，兼顾最后一句的持续高能量尾音。开启在线歌词且下一曲没有现成歌词时，可预取该音源的直接歌词。不会为分析搜索其他歌曲版本。两首都有强人声时可缩短实际重叠。下一曲有静音片头时，旧曲保持响度直至新曲开始有声，曲目信息在可听重叠的中点切换。
+
+接管时沿用下一路的媒体时钟。已在正常推进的解码器即使晚起播也只做小幅速度修正。拖动、暂停、失效的队列项和实际解码停滞仍会取消相应的过渡。
 
 ## 可用范围与回退
 
 | 条件 | 处理方式 |
 | --- | --- |
-| 本地音频或完整磁盘缓存 | 读取已验证的普通文件，最多 128 MiB。分析 12 至 900 秒的录音，忽略时长明显不匹配的样本 |
+| 本地音频或完整磁盘缓存 | 读取已验证的普通文件，最多 128 MiB。分析 12 至 900 秒的录音。下一曲缺少时长时可在完整文件解码后测量，忽略时长明显不匹配的样本 |
 | 在线普通文件 | 复用本次播放或预读的完整响应。未写入缓存时只接收长度已知、完整且不超过 32 MiB 的响应。不会为了分析额外请求整首歌 |
 | 未取得完整音频、分段流、非常速播放或分析晚到 | 按两路解码及缓冲情况尝试常规交叉淡化。缓冲不足时可缩短或在自然结束后切歌 |
 | 视频、直播、练习循环、定点停止或缺少下一曲 | 遵循原播放规则，跳过智能重叠 |
@@ -35,12 +53,12 @@
 
 ## 实现与验证
 
-参考 [HyPlayer Nightday 的规划器](https://github.com/HyPlayer/HyPlayer/tree/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback/AutoMix) 和[过渡控制器](https://github.com/HyPlayer/HyPlayer/blob/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback/Transitions/AutoMixTransition.cs)，按 Electron 的双播放器架构实现。平台差异包括 Chromium 保调变速、媒体时钟校准、Web Audio 滤波与尾音、进程内分析缓存和 CPU 推理。未引入 WinUI、Windows 专用 GPU 执行器、Signalsmith 或独立 PCM 副本的波形对齐。不同设备、录音和负载下的输出不会逐样本相同。
+参考 [HyPlayer Nightday 的规划器](https://github.com/HyPlayer/HyPlayer/tree/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback/AutoMix) 和[过渡控制器](https://github.com/HyPlayer/HyPlayer/blob/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback/Transitions/AutoMixTransition.cs)，按 Electron 的双播放器架构实现。平台差异包括 Chromium 保调变速、媒体时钟校准、Web Audio 滤波与尾音、进程内分析缓存和隔离的原生推理进程。未引入 WinUI、Signalsmith 或独立 PCM 副本的波形对齐。不同设备、录音和负载下的输出不会逐样本相同。
 
 1. [音频分析](../../src/core/mixAnalysis.ts)计算首尾起音、四拍网格、调性、分段能量和变化点。[本地推理](../../src/services/mixModels.ts)分阶段更新特征。
 2. [方案选择](../../src/core/autoMix.ts)对专辑无缝、节拍同步、整小节滤波、短拍滤波、自然收尾、混响收尾和交叉淡化打分。考虑半速与倍速关系、速度稳定性、调性、人声、截断、段落变化和上一方案。
 3. [队列协调](../../src/main/playback/autoMix.ts)按会话和下一队列项隔离任务。[实际播放](../../src/renderer/src/audio/smartBlend.ts)使用同一对解码器，经过低频交接、响度补偿、软限幅和既有音效链送至系统共享或 WASAPI。接管时复用正在发声的播放器，避免重新解码。
-4. 运行 `npm run build` 后执行下表命令。样本为脚本生成的节拍和正弦波，网络用例使用隔离的模拟响应。它们能验证衔接时序和输出，无法代替不同音乐类型的主观试听。
+4. 运行 `npm run build` 后执行下表命令。基础样本为脚本生成的节拍和正弦波，模拟网络使用隔离响应。真实音源测试需要显式运行。它们能验证衔接时序和输出，无法代替不同音乐类型的主观试听。
 
 | 命令 | 验证点 |
 | --- | --- |
@@ -50,3 +68,10 @@
 | `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` | Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音 |
 | `node tests/e2e/playback-controls.mjs` | 中英文设置、选项联动、窄窗口与旧模式 |
 | `node tests/integration/automix-models.mjs <模型目录>` | 使用预先准备的四个文件验证实际模型推理与分阶段结果 |
+| `node tests/integration/automix-models.mjs <模型目录> 1` | 指定 DXGI 编号。用 `99 cpu` 替换编号可检查无效设备回退 |
+| `node tests/e2e/output-transitions.mjs browser mix --network-fixture --unknown-duration --late-deck` | 缺少时长的下一曲，额外延迟 210 毫秒启动 |
+| `node tests/live/automix.mjs NC KW KG QQ --matrix --replay` | 显式联网获取临时样本，计算组合并在 Electron 中按来源抽样回放。省略音源代码会尝试已接入的歌曲和节目源 |
+
+[实测脚本](../../tests/live/automix.mjs)可通过 `LIGHTMUSIC_TEST_MIX_DIR` 指向已准备好的模型目录。未指定时只测内置分析。使用 `LIGHTMUSIC_TEST_BINARY` 指定 Windows 解包版可执行文件，`LIGHTMUSIC_TEST_PROVIDER` 可要求两侧均为指定后端，例如 `DirectML #0`。脚本会在退出时清理测试资料和缓存。线上曲库及可播放性会变化。
+
+见[真实歌曲、DirectML 与打包回归](../reports/automix.md)。

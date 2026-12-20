@@ -5,7 +5,8 @@ import { active, type State, type Prefs } from '../../../../shared/model'
 import { mixPlan, playbackGain } from '../../../../core/playbackControl'
 import { transitionGains } from '../../../../core/transition'
 import { SegmentSetting } from '../../ui/Controls'
-import { SettingExplanation } from './SettingExplanation'
+import { selectedMixDevice, validMixMirror } from '../../../../core/autoMix'
+import { SettingExplanation, SettingRow } from './SettingExplanation'
 import type { SectionRequest, SettingSection, SettingsTab } from './SettingsPanel'
 import './playback.css'
 
@@ -107,8 +108,9 @@ function AutoMixPanel({
   en,
   segmented,
   range,
+  set,
   check
-}: Pick<Controls, 's' | 'en' | 'segmented' | 'range' | 'check'>) {
+}: Pick<Controls, 's' | 'en' | 'segmented' | 'range' | 'check' | 'set'>) {
   const cn = (zh: string, english: string) => (en ? english : zh)
   const p = s.prefs,
     view = s.autoMix,
@@ -134,13 +136,21 @@ function AutoMixPanel({
             ? cn('当前曲目或播放模式不支持分析', 'Analysis unavailable for this track or mode')
             : cn('音频不足，尝试普通交叉淡化', 'Insufficient audio for analysis, trying crossfade')
   const [folderError, setFolderError] = useState(false)
-  const choose = async (action: 'choose' | 'default') => {
+  const choose = async (action: 'choose' | 'default' | 'copy') => {
     const result = await window.light.send({ type: 'mixModels', action })
     setFolderError(result === 'error')
   }
   const install = s.mixInstall
-  const download = (action: 'official' | 'mirror' | 'cancel') =>
+  const [fileError, setFileError] = useState(false)
+  const modelAction = async (action: 'get' | 'trash', model: 0 | 1 | 2) => {
+    setFileError((await window.light.send({ type: 'mixFile', action, model })) === 'error')
+  }
+  const [address, setAddress] = useState('')
+  const download = (action: 'download' | 'import' | 'cancel') =>
     void window.light.send({ type: 'mixModels', action })
+  const adapters = s.mixDevices ?? [],
+    best = selectedMixDevice(adapters, ''),
+    saved = selectedMixDevice(adapters, p.mixAdapter)
   const selected = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel].filter(Boolean).length
   return (
     <>
@@ -164,6 +174,8 @@ function AutoMixPanel({
             <small>
               {cn('两曲均使用的模型', 'Models used on both tracks')} ·{' '}
               {view.models.join(' / ') || cn('内置算法', 'Built-in analysis')}
+              {view.providers?.some(Boolean) &&
+                ' · ' + view.providers.map((v) => v || cn('内置', 'DSP')).join(' → ')}
             </small>
           )}
         </div>
@@ -195,6 +207,13 @@ function AutoMixPanel({
             )}
           </small>
         </div>
+        <button
+          className="pill"
+          disabled={install?.state === 'downloading'}
+          onClick={() => download('import')}
+        >
+          {cn('导入文件', 'Import files')}
+        </button>
         <button className="pill" onClick={() => void window.light.send({ type: 'openMixModels' })}>
           <Icon name="mixModels" size={16} />
           {cn('模型目录', 'Model folder')}
@@ -219,6 +238,15 @@ function AutoMixPanel({
         >
           {cn('选择目录', 'Choose folder')}
         </button>
+        {s.mixFiles?.some((n) => n > 0) && (
+          <button
+            className="pill"
+            disabled={install?.state === 'downloading'}
+            onClick={() => void choose('copy')}
+          >
+            {cn('复制并切换目录', 'Copy and switch folder')}
+          </button>
+        )}
         {s.mixFolder && (
           <button
             className="pill"
@@ -234,19 +262,131 @@ function AutoMixPanel({
         selected > 0 &&
         range('mixThreads', cn('每曲推理线程数', 'Threads per track'), 1, 8)}
       {check('mixBeatModel', cn('Beat This! · 节拍', 'Beat This! · Beats'))}
+      {check('mixGpu', cn('GPU 加速 · Beat This!', 'GPU acceleration · Beat This!'))}
+      {p.mixGpu && (
+        <SettingRow pref="mixAdapter" title={cn('GPU 适配器', 'GPU adapter')} en={en}>
+          <select
+            value={p.mixAdapter}
+            onChange={(e) => set({ mixAdapter: e.currentTarget.value })}
+            disabled={!adapters.length && !p.mixAdapter}
+          >
+            <option value="">
+              {cn('自动选择', 'Automatic')} ·{' '}
+              {best?.name || cn('无可用设备，使用 CPU', 'No adapter, using CPU')}
+            </option>
+            {p.mixAdapter && !saved && (
+              <option value={p.mixAdapter}>
+                {cn('设备不可用，使用 CPU', 'Adapter missing, using CPU')}
+              </option>
+            )}
+            {adapters.map((d) => (
+              <option key={d.id} value={d.id}>
+                {'#' + d.index + ' · ' + d.name + (d.mib ? ' · ' + d.mib + ' MiB' : '')}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+      )}
       {check('mixKeyModel', cn('S-KEY · 调性', 'S-KEY · Key'))}
       {check('mixVocalModel', cn('MDX-Net · 人声', 'MDX-Net · Vocals'))}
-      {(selected > 0 || install?.state === 'downloading') && (
+      {s.mixFiles && (
+        <div className="mix-inventory">
+          {([0, 1, 2] as const).map((i) => {
+            const name = ['Beat This!', 'S-KEY', 'MDX-Net'][i]
+            const size = s.mixFiles![i],
+              bank = i === 0 ? s.mixFiles![3] : 1
+            return (
+              <div key={name} className="playback-route">
+                <small>
+                  {name +
+                    ' · ' +
+                    (size < 0 || bank < 0
+                      ? cn('大小异常', 'Size mismatch')
+                      : !size || !bank
+                        ? cn('缺文件', 'Incomplete')
+                        : ((size + (i === 0 ? bank : 0)) / 1e6).toFixed(2) + ' MB')}
+                </small>
+                <button
+                  className="pill"
+                  disabled={install?.state === 'downloading'}
+                  aria-label={cn('校验或获取 ', 'Verify or get ') + name}
+                  onClick={() => void modelAction('get', i)}
+                >
+                  {size > 0 && bank > 0 ? cn('校验', 'Verify') : cn('获取', 'Get')}
+                </button>
+                {(size > 0 || (i === 0 && bank > 0)) && (
+                  <button
+                    className="pill"
+                    disabled={install?.state === 'downloading'}
+                    aria-label={cn('移除 ', 'Remove ') + name}
+                    onClick={() => void modelAction('trash', i)}
+                  >
+                    {cn('移除', 'Remove')}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+          {fileError && (
+            <small role="alert">
+              {cn('操作失败，请检查文件校验和目录权限。', 'Check file integrity and folder permissions.')}
+            </small>
+          )}
+        </div>
+      )}
+      {selected > 0 && (
+        <SettingRow pref="mixMirror" title={cn('模型下载站点', 'Model host')} en={en}>
+          <select value={p.mixMirror} onChange={(e) => set({ mixMirror: e.currentTarget.value })}>
+            <option value="https://hf-mirror.com">HF-Mirror</option>
+            <option value="https://huggingface.co">Hugging Face</option>
+            {!['https://hf-mirror.com', 'https://huggingface.co'].includes(p.mixMirror) && (
+              <option value={p.mixMirror}>{p.mixMirror}</option>
+            )}
+          </select>
+        </SettingRow>
+      )}
+      {selected > 0 && (
+        <details className="mix-custom">
+          <summary>{cn('自定义镜像', 'Custom mirror')}</summary>
+          <input
+            type="url"
+            aria-label={cn('镜像地址', 'Mirror URL')}
+            placeholder="https://hf-mirror.com"
+            maxLength={255}
+            value={address}
+            onChange={(e) => setAddress(e.currentTarget.value.trim().replace(/\/+$/, ''))}
+          />
+          <button
+            className="pill"
+            disabled={!validMixMirror(address)}
+            onClick={() => {
+              set({ mixMirror: address })
+              setAddress('')
+            }}
+          >
+            {cn('应用', 'Apply')}
+          </button>
+        </details>
+      )}
+      {(selected > 0 ||
+        install?.state === 'done' ||
+        install?.state === 'invalid' ||
+        install?.state === 'downloading' ||
+        install?.state === 'error') && (
         <div className="playback-route mix-download">
           <div aria-live="polite">
-            <strong>{cn('获取已启用的模型', 'Get enabled models')}</strong>
+            <strong>{cn('模型校验与下载', 'Model verification and downloads')}</strong>
             <small>
               {install?.state === 'downloading'
-                ? install.file + ' · ' + Math.round((100 * install.received) / install.total) + '%'
+                ? install.file +
+                  ' · ' +
+                  Math.round((100 * install.received) / install.total) +
+                  '%' +
+                  (install.speed ? ' · ' + (install.speed / 1e6).toFixed(1) + ' MB/s' : '')
                 : install?.state === 'invalid'
                   ? cn(
-                      '已有文件未通过校验，已保留。请检查模型目录。',
-                      'Existing file failed verification and was kept. Check the model folder.'
+                      '文件未通过校验，已有文件保留。请检查文件版本和模型目录。',
+                      'Verification failed. Existing files were kept. Check the file version and folder.'
                     )
                   : install?.state === 'error'
                     ? cn(
@@ -269,14 +409,11 @@ function AutoMixPanel({
               {cn('取消下载', 'Cancel download')}
             </button>
           ) : (
-            <>
-              <button className="pill" onClick={() => download('official')}>
-                Hugging Face
+            selected > 0 && (
+              <button className="pill" onClick={() => download('download')}>
+                {cn('校验并下载', 'Verify and download')}
               </button>
-              <button className="pill" onClick={() => download('mirror')}>
-                HF-Mirror
-              </button>
-            </>
+            )
           )}
         </div>
       )}
@@ -341,7 +478,7 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
               )}
             </p>
           )}
-          {p.transition === 'automix' && <AutoMixPanel {...{ s, en, segmented, check, range }} />}
+          {p.transition === 'automix' && <AutoMixPanel {...{ s, en, segmented, check, range, set }} />}
           {['crossfade', 'automix'].includes(p.transition) && (
             <>
               {p.transition === 'crossfade' && (

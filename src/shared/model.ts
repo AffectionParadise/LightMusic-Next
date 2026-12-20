@@ -396,8 +396,11 @@ export const defaults = {
   mixTail: true,
   mixSkipIntro: false,
   mixAlbum: true,
+  mixGpu: true,
+  mixAdapter: '',
   mixSuspend: false,
-  mixThreads: 1,
+  mixMirror: 'https://hf-mirror.com',
+  mixThreads: 3,
   mixBeatModel: false,
   mixKeyModel: false,
   mixVocalModel: false,
@@ -416,8 +419,11 @@ export type State = {
   stopping?: boolean
   loadingLyrics?: boolean
   nextKey?: string
+  mixDevices?: import('../core/autoMix').MixDevice[]
   mixFolder?: string
+  mixFiles?: number[]
   mixInstall?: {
+    speed?: number
     state: 'downloading' | 'error' | 'done' | 'invalid'
     file: string
     received: number
@@ -586,7 +592,8 @@ export type LxCommand =
 export type Command =
   | import('../core/queueEdits').QueueCommand
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
-  | { type: 'mixModels'; action: 'official' | 'mirror' | 'cancel' | 'choose' | 'default' }
+  | { type:'mixFile'; action:'get'|'trash'; model:0|1|2 }
+  | { type: 'mixModels'; action: 'official' | 'mirror' | 'cancel' | 'choose' | 'default' | 'import' | 'download' | 'copy' }
   | { type: 'storageReport' | 'openMixModels' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
   | { type: 'clearBrowsing'; scope: 'all' | 'navigation' | 'sources' | 'favorites' }
   | { type:'libraryPage'; navigation: import('../core/libraryPage').LibraryPage }

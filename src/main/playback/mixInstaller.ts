@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, lstat, open, link, unlink, writeFile, rename } from 'node:fs/promises'
+import { readFile, mkdir, lstat, open, link, unlink, writeFile, rename } from 'node:fs/promises'
 import { basename, isAbsolute, join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import type { State, Prefs } from '../../shared/model'
+import { validMixMirror } from '../../core/autoMix'
 import { files, verified } from '../../services/mixCatalog'
 
 const sources = [
@@ -63,14 +64,100 @@ export class MixInstaller {
     this.report(undefined)
     return true
   }
+  async inventory() {
+    const dir = this.dir
+    return Promise.all(
+      files.map(async ([name, size]) => {
+        const stat = await lstat(join(dir, name)).catch(() => undefined)
+        return !stat ? 0 : stat.isFile() && stat.size === size ? size : -1
+      })
+    )
+  }
+  async present() {
+    const sizes = await this.inventory()
+    return files.flatMap(([name], index) => (sizes[index] > 0 ? [join(this.dir, name)] : []))
+  }
+  async remove(index: 0 | 1 | 2, dir: string, trash: (path: string) => Promise<void>) {
+    if (this.job || dir !== this.dir) return false
+    const job = (this.job = new AbortController())
+    try {
+      if (!(await lstat(dir)).isDirectory()) return false
+      const sizes = await this.inventory()
+      const indexes = (index === 0 ? [0, 3] : [index]).filter((i) => sizes[i])
+      // Refuse to trash unrelated or edited files, even after confirmation.
+      for (const i of indexes) await verified(dir, i)
+      for (const i of indexes) {
+        job.signal.throwIfAborted()
+        await trash(join(dir, files[i][0]))
+      }
+      this.report(undefined)
+      return true
+    } catch {
+      return false
+    } finally {
+      this.job = undefined
+    }
+  }
+  async importFiles(paths: string[]) {
+    if (this.job || !paths.length) return
+    const job = (this.job = new AbortController())
+    const dir = this.dir
+    const status: NonNullable<State['mixInstall']> = {
+      state: 'downloading',
+      file: '',
+      received: 0,
+      total: 1
+    }
+    try {
+      await mkdir(dir, { recursive: true })
+      for (const path of paths) {
+        job.signal.throwIfAborted()
+        // Match by size and digest so the user's filename is never a destination.
+        const info = await lstat(path)
+        const entry = files.find(([, size]) => size === info.size)
+        if (!info.isFile() || !entry) throw Error('Unknown model')
+        const [name, size, sha] = entry
+        status.file = name
+        status.total = size
+        this.report({ ...status })
+        const data = await readFile(path, { signal: job.signal })
+        if (data.length !== size || createHash('sha256').update(data).digest('hex') !== sha)
+          throw Error('Bad model')
+        const target = join(dir, name)
+        if (await lstat(target).catch(() => undefined)) {
+          await verified(dir, files.indexOf(entry))
+          continue
+        }
+        const tmp = join(dir, randomUUID() + '.part')
+        try {
+          await writeFile(tmp, data, { flag: 'wx', signal: job.signal })
+          job.signal.throwIfAborted()
+          await link(tmp, target)
+        } finally {
+          await unlink(tmp).catch(() => {})
+        }
+      }
+      this.report({ ...status, received: status.total, state: 'done' })
+    } catch {
+      this.report(job.signal.aborted ? undefined : { ...status, state: 'invalid' })
+    } finally {
+      this.job = undefined
+    }
+  }
   cancel() {
     this.job?.abort()
   }
-  async install(p: Prefs, mirror: boolean) {
+  async install(p: Prefs, mirror: boolean | string, model?: 0 | 1 | 2) {
     if (this.job) return
-    const indexes = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel, p.mixBeatModel].flatMap(
-      (enabled, i) => (enabled ? [i] : [])
-    )
+    if (typeof mirror === 'string' && !validMixMirror(mirror)) return
+    const indexes =
+      model != null
+        ? model === 0
+          ? [0, 3]
+          : [model]
+        : [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel, p.mixBeatModel].flatMap((enabled, i) =>
+            enabled ? [i] : []
+          )
     if (!indexes.length) return
     this.report(undefined)
     const job = (this.job = new AbortController())
@@ -97,8 +184,11 @@ export class MixInstaller {
         const tmp = join(dir, randomUUID() + '.part')
         const signal = AbortSignal.any([job.signal, AbortSignal.timeout(600000)])
         const response = await this.request(
-          'https://' +
-            (mirror ? 'hf-mirror.com' : 'huggingface.co') +
+          (typeof mirror === 'string'
+            ? mirror
+            : mirror
+              ? 'https://hf-mirror.com'
+              : 'https://huggingface.co') +
             '/' +
             sources[i] +
             '/resolve/main/' +
@@ -114,7 +204,8 @@ export class MixInstaller {
         const file = await open(tmp, 'wx')
         try {
           const hash = createHash('sha256')
-          let last = 0
+          const start = Date.now()
+          let last = start
           try {
             const reader = response.body.getReader()
             for (;;) {
@@ -127,7 +218,7 @@ export class MixInstaller {
               await file.writeFile(value)
               if (Date.now() - last > 500) {
                 last = Date.now()
-                this.report({ ...status })
+                this.report({ ...status, speed: (status.received * 1000) / (last - start) })
               }
             }
           } finally {

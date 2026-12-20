@@ -126,3 +126,33 @@
     transparent
   );
 }
+
+.mix-inventory,
+.mix-custom {
+  display: flex;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 0;
+}
+.mix-custom summary {
+  cursor: pointer;
+}
+.mix-custom input {
+  width: min(66%, 340px);
+  margin: 10px 8px 0 0;
+}
+.mix-inventory {
+  opacity: 0.8;
+}
+
+.mix-inventory .playback-route {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.mix-inventory .playback-route small {
+  flex: 1 1 135px;
+}
+.mix-inventory .pill {
+  font-size: 12px;
+}

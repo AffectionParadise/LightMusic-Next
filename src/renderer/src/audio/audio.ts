@@ -560,7 +560,9 @@ export function attachAudio(notify: (c: Clock) => void) {
       if (!next) endStream(media)
       clockFloor = 0
       if (next) {
-        clockFloor = promoted ? 0 : Math.max(media.currentTime, s.time)
+        // The handover publishes the incoming media time before latency compensation.
+        // Do not report an earlier timestamp while the effect pipeline catches up.
+        clockFloor = promoted ? s.time : Math.max(media.currentTime, s.time)
         media.onprogress =
           media.onwaiting =
           media.onplaying =

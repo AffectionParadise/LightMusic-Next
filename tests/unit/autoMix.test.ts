@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
-import { addLyrics, planAutoMix, mixFrame, sameAlbum } from '../../src/core/autoMix'
-import { analyzeMix, wheel, type MixFeatures } from '../../src/core/mixAnalysis'
+import { addLyrics, selectedMixDevice, planAutoMix, mixFrame, sameAlbum } from '../../src/core/autoMix'
+import { analyzeMix, tempo, wheel, type MixFeatures } from '../../src/core/mixAnalysis'
 import { defaults, type Track } from '../../src/shared/model'
 import { update } from '../../src/main/preferences/preferences'
 import { vocalSpectrum } from '../../src/services/mixModels'
@@ -31,6 +31,10 @@ it('accepts only bounded options and the fixed models folder command', () => {
   expect(pref.mixStyle).toBe('dj')
   expect(pref.mixMax).toBeGreaterThanOrEqual(8)
   expect(pref.mixDeviation).toBeLessThanOrEqual(12)
+  expect(commandSchema.safeParse({ type: 'mixFile', action: 'trash', model: 3 }).success).toBe(false)
+  expect(commandSchema.safeParse({ type: 'mixFile', action: 'trash', model: 1, path: 'x' }).success).toBe(
+    false
+  )
   expect(commandSchema.safeParse({ type: 'openMixModels' }).success).toBe(true)
   expect(commandSchema.safeParse({ type: 'openMixModels', path: 'x' }).success).toBe(false)
 })
@@ -114,4 +118,102 @@ it('uses filter, echo and ending candidates only where they fit the recording', 
   // A lyric cue beyond the low-energy tail prevents an early cut.
   a.vocals.fill(1, 580)
   expect(planAutoMix(a, different, prefs)?.kind).toBe('crossfade')
+})
+
+it('uses DXGI indices as reported and remembers a missing adapter without guessing', () => {
+  const first = { id: '00112233445566778899aabb', index: 1, mib: 128, name: 'Integrated' }
+  const second = { ...first, index: 3, mib: 8192, id: '112233445566778899aabbcc' }
+  const cards = [first, second]
+  expect(selectedMixDevice(cards, '')?.index).toBe(3)
+  expect(selectedMixDevice(cards, first.id)?.index).toBe(1)
+  expect(selectedMixDevice([second], first.id)).toBeUndefined()
+  const prefs = { ...defaults }
+  update(prefs, { mixAdapter: first.id, mixGpu: false, mixMirror: 'https://example.org/models' })
+  update(prefs, { mixAdapter: '0', mixMirror: 'http://host.invalid', mixGpu: 'yes' })
+  expect(prefs).toMatchObject({
+    mixAdapter: first.id,
+    mixGpu: false,
+    mixMirror: 'https://example.org/models'
+  })
+  update(prefs, { mixAdapter: '' })
+  expect(prefs.mixAdapter).toBe('')
+  expect(commandSchema.safeParse({ type: 'mixModels', action: 'import', path: 'model.onnx' }).success).toBe(
+    false
+  )
+})
+it('keeps the outgoing track at full level through a silent pickup', () => {
+  const a = features(),
+    b = features(94)
+  b.head = 4.1
+  b.levels.fill(-90, 0, 41)
+  a.vocals.fill(1, 560)
+  b.vocals.fill(1, 41, 80)
+  const plan = planAutoMix(a, b, p)!
+  expect(plan.entry).toBe(0)
+  expect(plan.seconds).toBeGreaterThan(b.head)
+  expect(plan.clash).toBeLessThan(0.31)
+  expect(mixFrame(plan, 4 / plan.seconds)).toMatchObject({ out: 1, into: 0 })
+  expect(mixFrame(plan, 1).out).toBeCloseTo(0)
+})
+it('filters credits and malformed lyric duration without erasing separated vocal evidence', () => {
+  const a = features()
+  a.models = ['MDX-Net']
+  a.vocals[25] = 0.9
+  const timed = addLyrics(a, [
+    { time: 0, text: 'Song - Artist', words: [] },
+    { time: 2, text: '作词：歌手', words: [] },
+    { time: 6, text: 'Line', endTime: 360, words: [] }
+  ])
+  expect(timed.vocals[0]).toBe(0)
+  expect(timed.vocals[25]).toBe(0.9)
+  expect(timed.vocals[31]).toBe(0)
+  expect(timed.vocals[61]).toBe(1)
+  expect(timed.vocals[120]).toBe(0)
+  expect(a.vocals[61]).toBe(0)
+})
+it('checks actual beat locations and corrects bounded local tempo drift', () => {
+  const a = features(),
+    b = features()
+  a.beatTimes = Array.from({ length: 120 }, (_, i) => i * 0.5)
+  b.beatTimes = Array.from({ length: 120 }, (_, i) => i * 0.502 + 0.02)
+  const unshifted = planAutoMix(a, b, p)!
+  expect(unshifted.kind).toEqual('beat')
+  expect(unshifted.rate).toBeCloseTo(1.004, 3)
+  expect(planAutoMix(a, b, { ...p, mixStretch: false })?.rate).toBe(1)
+  b.beatTimes = Array.from({ length: 120 }, (_, i) => i * 0.5 + 0.21)
+  expect(planAutoMix(a, b, p)?.kind).toEqual('playOut')
+})
+
+it('keeps a sustained last line when conversion only timed its first word', () => {
+  const f = features()
+  const old = addLyrics(f, [
+    { time: 54, text: '持续到尾声的唱句', words: [{ text: '持', startTime: 54, endTime: 54.45 }] }
+  ])
+  expect(old.vocals[590]).toBe(1)
+  const separated = addLyrics({ ...f, models: ['MDX-Net'] }, [
+    {
+      time: 55,
+      text: 'End',
+      words: [
+        { text: 'd', startTime: 56, endTime: 57 },
+        { text: 'E', startTime: 55, endTime: 55.2 }
+      ]
+    }
+  ])
+  expect(separated.vocals[565]).toBe(1)
+  expect(separated.vocals[581]).toBe(0)
+})
+it('keeps strong broadband downbeats when bass emphasizes the off beat', () => {
+  const flux = Array(3200).fill(0),
+    bass = flux.slice()
+  for (let i = 0; i < 80; i++) {
+    // A 3:1 contrast is already classified as half-time by autocorrelation.
+    // Keep the fast pulse clear and place the bass accents on odd beats.
+    flux[40 * i + 6] = i % 2 ? 8 : 12
+    bass[40 * i + 6] = i % 2 ? 10 : 1
+  }
+  const result = tempo(flux, bass, 0, 32)
+  expect(result.stable).toBe(true)
+  expect(result.bpm).toBeCloseTo(150)
+  expect(Math.round((result.bars[0] - 0.06) / 0.4) % 2).toBe(0)
 })

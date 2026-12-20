@@ -17,7 +17,11 @@ export async function decodeChorus(
   channels = 1
 ) {
   signal.throwIfAborted()
-  if (!Number.isFinite(duration) || duration < (rate === 8000 ? 25 : 12) || duration > 900) return
+  // Some catalogues have no duration. Only AutoMix may measure a complete
+  // file during decoding, with the same hard limit as a known duration.
+  const measure = rate === 22050 && channels === 1 && duration === 0
+  if (!measure && (!Number.isFinite(duration) || duration < (rate === 8000 ? 25 : 12) || duration > 900))
+    return
   const bytes = 'bytes' in input ? input.bytes : undefined
   if (bytes && (bytes.length < 128 || bytes.length > 32 * 1024 * 1024)) return
   const stat = 'path' in input ? await lstat(input.path) : undefined
@@ -82,7 +86,7 @@ export async function decodeChorus(
           'pipe:1'
         ]
     const bytesPerSecond = rate * channels * 2
-    const pcm = new Uint8Array(Math.ceil(duration + 3) * bytesPerSecond)
+    const pcm = new Uint8Array((measure ? 900 : Math.ceil(duration + 3)) * bytesPerSecond)
     let size = 0
     const ok = await new Promise<boolean>((resolve, reject) => {
       const child = spawn(gstCommand || ffmpeg!, args, {
@@ -115,10 +119,10 @@ export async function decodeChorus(
       signal.aborted ||
       size > pcm.length ||
       size % 2 ||
-      Math.abs(size / bytesPerSecond - duration) > 2
+      (measure ? size < bytesPerSecond * 12 : Math.abs(size / bytesPerSecond - duration) > 2)
     )
       return
-    return new Int16Array(pcm.buffer, 0, size / 2)
+    return new Int16Array(measure ? pcm.buffer.slice(0, size) : pcm.buffer, 0, size / 2)
   } finally {
     await file?.close()
   }

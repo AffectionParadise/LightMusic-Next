@@ -370,6 +370,18 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '停止时先淡出，再卸载歌曲。淡出期间切换到新歌会取消原来的停止操作。',
     'Fade before unloading the track. Switching tracks cancels a pending stop.'
   ],
+  mixMirror:[
+    '选择 Hugging Face、HF-Mirror 或填写兼容的 HTTPS 镜像地址。仅在点击获取模型时连接，文件须通过大小和 SHA-256 校验。',
+    'Select Hugging Face, HF-Mirror or a compatible HTTPS base URL. Downloads start on request and must pass size and SHA-256 checks.'
+  ],
+  mixGpu: [
+    '在 Windows 上使用 DirectML 加速已启用的 Beat This! 节拍分析。驱动异常时自动改用 CPU，调性和人声模型始终使用 CPU。',
+    'Accelerate Beat This! with DirectML on Windows when the model is enabled. If the driver fails, analysis falls back to CPU. Key and vocal analysis always use CPU.'
+  ],
+  mixAdapter: [
+    '自动选择专用显存最大的兼容显卡，也可指定集成或独立显卡。设备断开时保留选择并使用 CPU。更换设备后重新进入智能混音可刷新列表。',
+    'Auto selects the compatible GPU with the most dedicated memory. A missing selection is remembered while CPU takes over. Switch back to AutoMix to refresh the list.'
+  ],
   mixSuspend: [
     '保留已选模型和安装文件，暂时只用内置算法分析。',
     'Keep model files and selections while using built-in analysis only.',

@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { availableParallelism } from 'node:os'
 import { verified } from './mixCatalog'
 import type { InferenceSession } from 'onnxruntime-web'
@@ -75,6 +77,7 @@ async function beats(run: Run, dir: string, mono: Float32Array, f: MixFeatures) 
   const a = grid(times, bars, f.head, f.head + 48),
     b = grid(times, bars, f.tail - 48, f.tail)
   if (!a && !b) throw Error('No beats')
+  f.beatTimes = times
   if (a) f.intro = a
   if (b) f.outro = b
 }
@@ -174,40 +177,77 @@ export async function enhanceMix(
   enabled: boolean[],
   progress: () => void,
   side?: 'a' | 'b',
-  threads = 1
+  threads = 1,
+  runtime?: string,
+  device?: number
 ) {
+  let native: typeof import('onnxruntime-web') | undefined
+  if (runtime) {
+    try {
+      native = createRequire(import.meta.url)(runtime)
+    } catch {
+      /* Missing native dependencies use WASM. */
+    }
+  }
+  const count = Math.max(1, Math.min(8, availableParallelism(), threads))
   for (const i of [1, 0, 2]) {
     if (!enabled[i] || (i === 2 && channels !== 2)) continue
-    let session: InferenceSession | undefined
-    try {
-      const data = await verified(dir, i)
-      const ort = await import('onnxruntime-web')
-      ort.env.wasm.numThreads = Math.max(1, Math.min(8, availableParallelism(), threads))
-      ort.env.logLevel = 'error'
-      session = await ort.InferenceSession.create(data, {
-        executionProviders: ['wasm'],
-        logSeverityLevel: 3,
-        graphOptimizationLevel: i === 0 ? 'disabled' : 'all'
-      })
-      const run: Run = (name, values, dims) =>
-        session!.run({ [name]: new ort.Tensor('float32', values, dims) })
-      if (i === 0) await beats(run, dir, mono, f)
-      if (i === 1) {
-        const n = Math.min(mono.length, 22050 * 240),
-          start = Math.floor((mono.length - n) / 2)
-        const scores = (await run('audio', mono.subarray(start, start + n), [1, n])).scores
-          .data as Float32Array
-        if (scores.length !== 24 || !scores.every(Number.isFinite)) continue
-        const label = scores.indexOf(Math.max(...scores))
-        f.key = wheel((label + (label < 12 ? 9 : 11)) % 12, label >= 12)
+    const data = await verified(dir, i).catch(() => undefined)
+    if (!data) continue
+    // As in Nightday only Beat This! uses DirectML. Each model retries
+    // independently, leaving prior valid results in place.
+    const backends = native ? [...(i === 0 && device != null ? ['dml'] : []), 'cpu', 'wasm'] : ['wasm']
+    for (const backend of backends) {
+      let session: InferenceSession | undefined
+      try {
+        const gpu = backend === 'dml'
+        const ort = backend === 'wasm' ? await import('onnxruntime-web') : native!
+        if (backend === 'wasm') ort.env.wasm.numThreads = count
+        ort.env.logLevel = 'error'
+        session = await ort.InferenceSession.create(data, {
+          executionProviders: gpu ? [{ name: 'dml', deviceId: device }] : [backend],
+          logSeverityLevel: 3,
+          graphOptimizationLevel: i === 0 ? 'disabled' : 'all',
+          ...(backend === 'wasm'
+            ? {}
+            : {
+                enableCpuMemArena: false,
+                enableMemPattern: false,
+                executionMode: 'sequential' as const,
+                intraOpNumThreads: i === 2 ? count : Math.min(2, count),
+                interOpNumThreads: 1,
+                extra: { session: { 'intra_op.allow_spinning': '0', 'inter_op.allow_spinning': '0' } },
+                ...(gpu ? { freeDimensionOverrides: { windows: 1, frames: 1500 } } : {})
+              })
+        })
+        let first = true
+        const run: Run = async (name, values, dims) => {
+          if (gpu && !first) await sleep(120)
+          first = false
+          return session!.run({ [name]: new ort.Tensor('float32', values, dims) })
+        }
+        if (i === 0) {
+          await beats(run, dir, mono, f)
+          f.beatProvider = gpu ? 'DirectML #' + device : backend === 'cpu' ? 'CPU' : 'WASM'
+        }
+        if (i === 1) {
+          const n = Math.min(mono.length, 22050 * 240),
+            start = Math.floor((mono.length - n) / 2)
+          const scores = (await run('audio', mono.subarray(start, start + n), [1, n])).scores
+            .data as Float32Array
+          if (scores.length !== 24 || !scores.every(Number.isFinite)) continue
+          const label = scores.indexOf(Math.max(...scores))
+          f.key = wheel((label + (label < 12 ? 9 : 11)) % 12, label >= 12)
+        }
+        if (i === 2) await vocals(run, pcm, f, side)
+        f.models.push(['Beat This!', 'S-KEY', 'MDX-Net'][i])
+        progress()
+        break
+      } catch {
+        // A failed device or unsupported operator must not interrupt playback.
+      } finally {
+        await session?.release().catch(() => {})
       }
-      if (i === 2) await vocals(run, pcm, f, side)
-      f.models.push(['Beat This!', 'S-KEY', 'MDX-Net'][i])
-      progress()
-    } catch {
-      // Each optional model fails independently of the built-in analysis.
-    } finally {
-      await session?.release().catch(() => {})
     }
   }
 }

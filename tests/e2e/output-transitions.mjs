@@ -191,6 +191,7 @@ const tracks = ids.map((id, i) =>
 const remoteMix=smart && process.argv.includes('--network-fixture')
 if(remoteMix){
   fixtures.wav=readFileSync(tracks[1].path).toString('base64')
+  if(process.argv.includes('--unknown-duration'))tracks[1].duration=0
   ids[1]='KW-721'
   tracks[1]={...tracks[1],path:undefined,id:ids[1],source:'KW',format:'KW',remote:{id:'721'}}
 }
@@ -473,6 +474,15 @@ try {
     assert.ok(plan.rate > 1.015 && plan.rate < 1.04)
     const metrics = async () => JSON.parse(await send({ type: 'streamMetrics' }))
     const before = await metrics()
+    if(process.argv.includes('--late-deck')){
+      await w.evaluate(()=>{
+        const play=HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play=function(){
+          HTMLMediaElement.prototype.play=play
+          return new Promise(resolve=>setTimeout(resolve,210)).then(()=>play.call(this))
+        }
+      })
+    }
     await send({ type: 'seek', session: first.session, time: plan.exit - 1 })
     const mid = await wait((s) => s.session !== first.session)
     console.log('handover', mid.time, mid.transitionFrom)

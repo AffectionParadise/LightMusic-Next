@@ -12,6 +12,8 @@ export type MixFeatures = {
   intro: Tempo
   outro: Tempo
   models: string[]
+  beatProvider?: string
+  beatTimes?: number[]
 }
 
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
@@ -121,17 +123,25 @@ export function tempo(flux: number[], bass: number[], from: number, to: number, 
   let hits = 0,
     beats = 0
   const accents = [0, 0, 0, 0]
+  const alternate = [0, 0]
   for (let j = phase; j < env.length; j += step, beats++) {
     let peak = 0
     for (let q = Math.round(j) - 2; q <= Math.round(j) + 2; q++) {
       peak = Math.max(peak, env[q] || 0)
       accents[beats % 4] += bass[first + q] || 0
     }
+    alternate[beats % 2] += peak
     if (peak > 0) hits++
   }
   const bars: number[] = []
-  for (let j = phase + accents.indexOf(Math.max(...accents)) * step; j < env.length; j += 4 * step)
-    bars.push((first + j) / hz)
+  // At double time the strongest bass accent can be a backbeat.
+  // Use consistent broadband attacks to choose the odd/even pulse first.
+  let downbeat = accents.indexOf(Math.max(...accents))
+  if (step <= hz * 0.5 && Math.min(...alternate) < Math.max(...alternate) * 0.9) {
+    const parity = alternate[1] > alternate[0] ? 1 : 0
+    downbeat = accents[parity] > accents[parity + 2] ? parity : parity + 2
+  }
+  for (let j = phase + downbeat * step; j < env.length; j += 4 * step) bars.push((first + j) / hz)
   const confidence = clamp(best * 0.42 + (0.58 * hits) / beats, 0, 1)
   return { bpm: (60 * hz) / step, bars, confidence, stable: hits / beats >= 0.8 && confidence >= 0.55 }
 }

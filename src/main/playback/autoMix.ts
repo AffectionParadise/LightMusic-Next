@@ -1,11 +1,19 @@
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseLyric } from '../../core/lyrics'
-import { addLyrics, planAutoMix, sameAlbum, type MixKind, type MixView } from '../../core/autoMix'
+import {
+  selectedMixDevice,
+  addLyrics,
+  planAutoMix,
+  sameAlbum,
+  type MixKind,
+  type MixView
+} from '../../core/autoMix'
 import type { MixFeatures } from '../../core/mixAnalysis'
 import type { Local, Prefs, State } from '../../shared/model'
 import { isXmLive } from '../../shared/ximalaya'
-import { task } from '../worker'
+import { runMixTask } from './mixTask'
+import { mixDevices } from './mixDevices'
 import { files } from '../../services/mixCatalog'
 import { decodeChorus } from './chorusAnalysis'
 import { fullLength, type AudioCache, type Writer } from './mediaBuffer'
@@ -16,9 +24,11 @@ export class AutoMix {
   private job?: AbortController
   private token = ''
   private pair?: Pair
+  private nextLines?: State['lines']
   private lines?: State['lines']
   private sections?: State['songSections']
   private previous?: MixKind
+  private device?: number
   // A promoted remote deck will not fetch its beginning again. Retain only
   // features for the exact media session, never the compressed response.
   private streamed = new Map<Local, { session: number; key: string; models: string; scan: MixFeatures }>()
@@ -30,12 +40,19 @@ export class AutoMix {
     private cache: string,
     private modelDir: () => string,
     private audioCache: AudioCache,
-    private publish: () => void
+    private publish: () => void,
+    private previewLyrics?: (track: Local, signal: AbortSignal) => Promise<string | undefined>
   ) {}
+  invalidate() {
+    this.stop()
+    this.streamed.clear()
+    this.scans.clear()
+  }
   stop() {
     this.job?.abort()
     this.job = undefined
     this.pair = undefined
+    this.nextLines = undefined
     this.lines = undefined
     this.sections = undefined
     this.token = ''
@@ -111,6 +128,7 @@ export class AutoMix {
   ) {
     const input = await this.input(t, key, signal)
     if (!input || signal.aborted) return
+    const device = this.device
     const dir = this.modelDir()
     const models = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel].map((on) => on && !p.mixSuspend)
     let identity = ''
@@ -124,25 +142,32 @@ export class AutoMix {
         info.mtimeMs,
         Math.round(duration),
         ...models,
+        device,
         p.mixVocalModel ? side : ''
       ])
       const hit = this.scans.get(identity)
       if (hit) return hit
     }
     const bounded = AbortSignal.any([signal, AbortSignal.timeout(models.some(Boolean) ? 180000 : 40000)])
+    const measured =
+      duration === 0 ? await decodeChorus(this.root, this.cache, input, 0, bounded, 22050) : undefined
+    if (duration === 0) {
+      if (!measured) return
+      duration = measured.length / 22050
+    }
     const stereo =
       models[2] &&
       duration <= 480 &&
       !!(await lstat(join(dir, files[2][0])).catch(() => undefined))?.isFile()
     const rate = stereo ? 44100 : 22050,
       channels = stereo ? 2 : 1
-    const pcm = await decodeChorus(this.root, this.cache, input, duration, bounded, rate, channels)
+    const pcm =
+      (!stereo && measured) ||
+      (await decodeChorus(this.root, this.cache, input, duration, bounded, rate, channels))
     if (!pcm || signal.aborted) return
-    const features = await task<MixFeatures>(
-      new URL('./mixWorker.js', import.meta.url),
-      { pcm, rate, channels, models, side, dir, threads: p.mixThreads },
+    const features = await runMixTask(
+      { pcm, rate, channels, models, side, dir, device, threads: p.mixThreads },
       bounded,
-      [pcm.buffer],
       progress
     )
     if (identity && !signal.aborted && features.models.length === models.filter(Boolean).length) {
@@ -153,6 +178,12 @@ export class AutoMix {
   }
   sync(s: State, a: Local | undefined, b: Local | undefined, currentPrefs: Prefs) {
     if (s.prefs.transition !== 'automix' || s.stopping) this.streamed.clear()
+    // Inventory is refreshed when returning to AutoMix, never on the audio clock.
+    if (s.prefs.transition === 'automix' && !s.mixDevices) s.mixDevices = mixDevices()
+    if (s.prefs.transition !== 'automix') s.mixDevices = undefined
+    this.device = s.prefs.mixGpu
+      ? selectedMixDevice(s.mixDevices ?? [], s.prefs.mixAdapter)?.index
+      : undefined
     const p = s.prefs,
       key = s.nextKey,
       session = s.session
@@ -188,7 +219,8 @@ export class AutoMix {
       isXmLive(b) ||
       a.format === 'M3U8' ||
       b.format === 'M3U8' ||
-      ![duration, b.duration].every((n) => n >= 12 && n <= 900)
+      !(duration >= 12 && duration <= 900) ||
+      !(b.duration === 0 || (b.duration >= 12 && b.duration <= 900))
     ) {
       if (this.job) this.stop()
       s.autoMix = { session, key, status: 'unsupported' }
@@ -206,12 +238,21 @@ export class AutoMix {
       bk,
       Math.round(duration),
       p.crossfadeSeconds,
+      p.onlineLyrics,
+      this.device,
       ...Object.entries(p)
-        .filter(([k]) => k.startsWith('mix'))
+        .filter(([k]) => k.startsWith('mix') && k !== 'mixCard' && k !== 'mixRing' && k !== 'mixMirror')
         .map(([, v]) => v)
     ])
+    if (
+      s.autoMix?.session === session &&
+      s.autoMix.key === key &&
+      s.autoMix.plan &&
+      s.time >= s.autoMix.plan.exit - 0.5 &&
+      this.job
+    )
+      return
     if (token === this.token) {
-      if (s.autoMix?.plan && s.time >= s.autoMix.plan.exit - 0.5) return
       if (this.pair && (this.lines !== s.lines || this.sections !== s.songSections)) this.decide(s, a, b)
       return
     }
@@ -233,6 +274,7 @@ export class AutoMix {
     // Freeze the chosen plan before preroll so a late model can never move the handoff.
     const modelKey = JSON.stringify([
       this.modelDir(),
+      this.device,
       p.mixSuspend,
       p.mixBeatModel,
       p.mixKeyModel,
@@ -264,7 +306,7 @@ export class AutoMix {
         prior &&
         !s.handoff &&
         prior.models === modelKey &&
-        Math.abs(prior.scan.duration - length) < 0.5 &&
+        (!length || Math.abs(prior.scan.duration - length) < 0.5) &&
         (prior.session === session || (side === 'a' && prior.session === s.transitionFrom)) &&
         prior.key === (side === 'a' ? s.current : key)
       ) {
@@ -273,6 +315,20 @@ export class AutoMix {
       }
       const result = await this.analyze(t, cacheKey, length, p, signal, side, (x) => accept(side, x))
       if (!available[side]) accept(side, result)
+    }
+    // Prefetch only lyrics for the queued song. Never search for a different
+    // recording or let a late reply modify a new playback session.
+    if (p.mixVocals && !b.lyric && b.source && !b.restricted && p.onlineLyrics && this.previewLyrics) {
+      void this.previewLyrics(b, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
+        .then((text) => {
+          if (!text || text.length > 250000 || this.job !== job || signal.aborted || s.autoMix !== view)
+            return
+          this.nextLines = parseLyric(text)
+          if (!this.pair || (view.plan && s.time >= view.plan.exit - 0.5)) return
+          this.decide(s, a, b)
+          this.publish()
+        })
+        .catch(() => {})
     }
     void Promise.allSettled([run('a', a, ak, duration), run('b', b, bk, b.duration)]).then(() => {
       if (this.job !== job || s.autoMix !== view || this.pair) return
@@ -285,16 +341,17 @@ export class AutoMix {
     const view = s.autoMix!
     this.lines = s.lines
     this.sections = s.songSections
-    const lines = b.lyric && b.lyric.length < 250000 ? parseLyric(b.lyric) : []
+    const lines = this.nextLines ?? (b.lyric && b.lyric.length < 250000 ? parseLyric(b.lyric) : [])
     const plan = planAutoMix(
-      addLyrics(x, s.lines),
-      addLyrics(y, lines),
+      addLyrics(x, s.lines, a.title),
+      addLyrics(y, lines, b.title),
       s.prefs,
       sameAlbum(a, b),
       s.songSections,
       this.previous
     )
     view.bpm = [x.outro.bpm, y.intro.bpm]
+    view.providers = [x.beatProvider || '', y.beatProvider || '']
     view.models = x.models.filter((m) => y.models.includes(m))
     view.status = !plan ? 'unavailable' : s.time > plan.exit + 0.12 ? 'late' : 'ready'
     view.plan = view.status === 'ready' ? plan : undefined

@@ -80,7 +80,8 @@ export function smartBlend(
     promoted = false,
     restoring = -1,
     requestTime = 0
-  let driftSince = -1
+  let stalledSince = -1,
+    previousTime = -1
   const before = old.el,
     after = next.el
   const set = (v: AudioParam, target: number) => v.setTargetAtTime(target, ctx.currentTime, 0.015)
@@ -116,10 +117,13 @@ export function smartBlend(
     if (closed) return
     if (after.error || after.ended || after.paused || after.readyState < 2 || after.seeking)
       return finish(true)
-    if (!promoted && (before.paused || before.seeking || before.readyState < 2)) return finish(true)
+    if (!promoted && !before.ended && (before.paused || before.seeking || before.readyState < 2))
+      return finish(true)
     const elapsed = before.currentTime - plan.exit
     const t = before.ended || restoring >= 0 ? 1 : clamp(elapsed / plan.seconds, 0, 1)
-    if (t >= 0.5 && !requested) {
+    // Do not switch title and progress while B's pickup is still silent.
+    const handover = 0.5 * (plan.seconds + (plan.lead ?? 0))
+    if ((before.ended || elapsed >= handover) && !requested) {
       requested = true
       requestTime = ctx.currentTime
       advance()
@@ -151,10 +155,13 @@ export function smartBlend(
     }
     const f = mixFrame(plan, t)
     const drift = after.currentTime - plan.entry - elapsed * plan.rate
-    if (tempo && Math.abs(drift) > 0.15) {
-      if (driftSince < 0) driftSince = ctx.currentTime
-      if (ctx.currentTime - driftSince > 0.35 && !promoted) return finish(true)
-    } else driftSince = -1
+    // A delayed play() can leave a constant phase offset even when both
+    // streams are healthy. Never rewind an audible deck just to chase phase.
+    if (after.currentTime === previousTime && !promoted) {
+      if (stalledSince < 0) stalledSince = ctx.currentTime
+      if (ctx.currentTime - stalledSince > 0.35) return finish(true)
+    } else stalledSince = -1
+    previousTime = after.currentTime
     speed(before, f.a)
     const correction =
       tempo && p.mixStretch && Math.abs(drift) > 0.012 ? clamp(-drift * 0.65, -0.018, 0.018) : 0
@@ -162,10 +169,12 @@ export function smartBlend(
     set(old.volume.gain, f.out)
     set(next.volume.gain, f.into)
     if (p.mixBass && tempo) {
-      const swap = clamp(((t - plan.pivot) * plan.seconds) / 0.26 + 0.5, 0, 1)
+      const lead = plan.lead ?? 0
+      const swap = clamp((elapsed - lead - plan.pivot * (plan.seconds - lead)) / 0.26 + 0.5, 0, 1)
       if (filtered) {
-        set(a.frequency, 15 * 60 ** t)
-        set(b.frequency, 15 * 30 ** (1 - t))
+        const fade = clamp((elapsed - lead) / (plan.seconds - lead), 0, 1)
+        set(a.frequency, 15 * 60 ** fade)
+        set(b.frequency, 15 * 30 ** (1 - fade))
       } else {
         set(a.gain, -24 * swap)
         set(b.gain, -24 * (1 - swap))

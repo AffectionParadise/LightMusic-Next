@@ -1,3 +1,4 @@
+import { validMixMirror } from '../../core/autoMix'
 import { barStyles } from '../../shared/appearance'
 import { validDesktop } from '../../shared/desktop'
 import {validGraphics} from '../../shared/graphics'
@@ -118,6 +119,8 @@ export function update(prefs: Prefs, data: unknown) {
     }
     if (k === 'crossfadeCurve' && value !== 'power' && value !== 'linear') continue
     if (k === 'queuePlacement' && !['append', 'insert'].includes(value)) continue
+    if (k === 'mixMirror' && !validMixMirror(value)) continue
+    if (k === 'mixAdapter' && (typeof value !== 'string' || (value !== '' && !/^[a-f0-9]{24}$/.test(value)))) continue
     if (k === 'mixStyle' && !['natural', 'balanced', 'dj'].includes(value)) continue
     if (k === 'transition' && !['normal', 'gapless', 'crossfade', 'automix'].includes(value)) continue
     if (k === 'barStyle' && !barStyles.includes(value)) continue

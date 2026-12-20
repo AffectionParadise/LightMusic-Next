@@ -120,8 +120,13 @@ export const commandSchema = z.union([
   }).strict(),
   z.object({ type: z.literal('clearStorage'), scope: z.enum(cacheScopes) }).strict(),
   z.object({
+    type: z.literal('mixFile'),
+    action: z.enum(['get', 'trash']),
+    model: z.union([z.literal(0), z.literal(1), z.literal(2)])
+  }).strict(),
+  z.object({
     type: z.literal('mixModels'),
-    action: z.enum(['official', 'mirror', 'cancel', 'choose', 'default'])
+    action: z.enum(['official', 'mirror', 'cancel', 'choose', 'default', 'import', 'download', 'copy'])
   }).strict(),
   z.object({ type: z.enum(['storageReport', 'openMixModels', 'openCacheFolder', 'exportDisplay', 'importDisplay']) }).strict(),
   z.object({type:z.literal('forgetSearch'),kind:z.string().max(32),term:z.string().min(1).max(200)}).strict(),

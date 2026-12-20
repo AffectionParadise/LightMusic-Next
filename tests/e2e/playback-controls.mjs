@@ -111,6 +111,24 @@ try {
   await snap('playback-control')
   await page.getByText('智能混音', { exact: true }).first().click()
   await page.locator('[data-pref="mixMax"]').waitFor()
+  const gpu = page.locator('[data-pref=mixGpu] input'),
+    device = page.locator('[data-pref=mixAdapter] select')
+  const adapters = (await state()).mixDevices || []
+  await gpu.click()
+  await device.waitFor({ state: 'detached' })
+  await gpu.click()
+  await device.waitFor({ state: 'attached' })
+  const choice = adapters.at(-1)?.id || ''
+  if (choice) {
+    await device.selectOption(choice)
+    assert.equal((await state()).prefs.mixAdapter, choice)
+    await device.selectOption('')
+    await device.selectOption(choice)
+  }
+  console.log(
+    'Adapter choices',
+    adapters.map((d) => d.index)
+  )
   await page.getByText('DJ', { exact: true }).click()
   assert.equal((await state()).prefs.mixStyle, 'dj')
   await page.locator('[data-pref="mixStretch"] input').first().click()
@@ -158,13 +176,24 @@ try {
   await page.locator('[data-pref="mixThreads"]').waitFor({ state: 'hidden' })
   await page.locator('[data-pref="mixSuspend"] input').click()
   await page.locator('[data-pref="mixThreads"]').waitFor()
-  await page.getByText('HF-Mirror', { exact: true }).waitFor()
+  const host = page.locator('[data-pref=mixMirror] select')
+  await host.selectOption('https://huggingface.co')
+  assert.equal((await state()).prefs.mixMirror, 'https://huggingface.co')
+  await page.getByText('Custom mirror', { exact: true }).click()
+  await page.getByLabel('Mirror URL').fill('http://localhost')
+  const apply = page.locator('.mix-custom button')
+  assert.equal(await apply.isDisabled(), true)
+  await page.getByLabel('Mirror URL').fill('https://example.org/models/')
+  await apply.click()
+  assert.equal((await state()).prefs.mixMirror, 'https://example.org/models')
+  await host.selectOption('https://hf-mirror.com')
+  await page.getByText('Custom mirror', { exact: true }).click()
   await page.locator('.mix-download').scrollIntoViewIfNeeded()
   if (process.env.LIGHTMUSIC_TEST_MIX_MODEL) {
     const file = join(dir, 'AutoMix', 'skey.onnx')
     mkdirSync(join(dir, 'AutoMix'), { recursive: true })
     writeFileSync(file, 'invalid')
-    await page.getByText('Hugging Face', { exact: true }).click()
+    await page.getByText('Verify and download', { exact: true }).click()
     const until = async (...expected) => {
       const end = Date.now() + 65000
       while (Date.now() < end) {
@@ -178,11 +207,40 @@ try {
     const { readFileSync, unlinkSync } = await import('node:fs')
     assert.equal(readFileSync(file, 'utf8'), 'invalid')
     unlinkSync(file)
-    await page.getByText('HF-Mirror', { exact: true }).click()
+    await app.evaluate(({ dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
+    }, process.env.LIGHTMUSIC_TEST_MIX_MODEL)
+    await page.getByText('Import files', { exact: true }).click()
     const status = await until('error', 'done')
     console.log('Installer', status)
     assert.equal(status.state, 'done')
     assert.deepEqual(readFileSync(file), readFileSync(process.env.LIGHTMUSIC_TEST_MIX_MODEL))
+    await app.evaluate(({ dialog }, location) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [location] })
+    }, location)
+    await page.getByText('Copy and switch folder', { exact: true }).click()
+    await page.getByText('models-test', { exact: true }).waitFor()
+    await until('done')
+    assert.deepEqual(readFileSync(join(location, 'skey.onnx')), readFileSync(file))
+    await page.getByRole('button', { name: 'Verify or get S-KEY' }).click()
+    await until('done')
+    await app.evaluate(({ dialog, shell }) => {
+      dialog.showMessageBox = async () => ({ response: 0 })
+      shell.trashItem = async (path) => {
+        globalThis.mixTrashTest = path
+      }
+    })
+    await page.getByRole('button', { name: 'Remove S-KEY' }).click()
+    assert.equal(await app.evaluate(() => globalThis.mixTrashTest), undefined)
+    await app.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async () => ({ response: 1 })
+    })
+    await page.getByRole('button', { name: 'Remove S-KEY' }).click()
+    for (let i = 0; i < 25 && !(await app.evaluate(() => globalThis.mixTrashTest)); i++)
+      await w.waitForTimeout(100)
+    assert.equal(await app.evaluate(() => globalThis.mixTrashTest), join(location, 'skey.onnx'))
+    await page.getByText('Use default', { exact: true }).click()
+    await page.getByText('Default model folder', { exact: true }).waitFor()
     await set({ mixThreads: 2 })
     await send({ type: 'play', ids, index: 0 })
     const deadline = Date.now() + 13000
@@ -231,6 +289,8 @@ try {
   const restarted = await app.firstWindow()
   await restarted.waitForSelector('main')
   const p = await restarted.evaluate(async () => (await window.light.initial()).prefs)
+  assert.equal(p.mixAdapter, choice)
+  assert.equal(p.mixGpu, true)
   assert.deepEqual([p.transition, p.mixStyle, p.mixDeviation], ['automix', 'dj', 7])
   assert.deepEqual(
     [p.smartTarget, p.adaptiveMix, p.stopFadeMs, p.queuePlacement, p.transcodeFallback],
