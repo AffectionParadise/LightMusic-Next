@@ -47,6 +47,7 @@
 | --- | --- |
 | 酷狗 | [接口排查](reports/kugou-api-audit.md) · [第一轮资料修复](reports/kugou-api-verification.md) · [往期榜单、听书、曲谱、完整播放和下载](reports/kugou-full-verification.md) |
 | 网易云 | [接口排查与数据修复建议](reports/netease-api-audit.md) · [接入实测与限制](reports/netease-api-verification.md) · [歌单缺曲与分页](reports/netease-api-audit.md#歌单缺曲与分页) · [节目详情与时间文本](reports/netease-api-audit.md#节目详情与时间文本) |
+| 千千音乐 | [接口排查与数据修复建议](reports/qi-api-audit.md) · [链接与旧编号](reports/qi-api-audit.md#链接与旧编号) · [歌词与批量补全](reports/qi-api-audit.md#歌词与批量补全) · [推荐与分页](reports/qi-api-audit.md#推荐与分页) |
 | QQ 音乐 | [接入与逐项实测](reports/qq-api-audit.md#接入后逐项复测) · [接口排查](reports/qq-api-audit.md) · [批量补全与身份校验](reports/qq-api-audit.md#批量补全与身份校验) · [搜索与节目](reports/qq-api-audit.md#搜索与节目) |
 | 咪咕音乐 | [接口修复及播放下载复测](reports/migu-api-verification.md) · [接口排查与数据修复建议](reports/migu-api-audit.md) · [曲目补全与封面](reports/migu-api-audit.md#曲目补全与封面) · [MV 搜索与详情](reports/migu-api-audit.md#mv-搜索与详情) |
 | 与 Java 版的关系 | [文档主题逐篇对照](parity/java-docs.md) · [迁移进度与逐项实测](parity/java-next-implementation.md) · [喜马拉雅与猫耳播放实测](parity/java-next-spoken.md) · [功能与界面迁移报告](parity/java-next-comparison.md) · [功能复核](parity/java-audit.md) · [设置明细](parity/settings-parity.md) · [早期迁移记录](parity/parity.md) |
