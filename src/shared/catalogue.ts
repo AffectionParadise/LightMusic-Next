@@ -73,7 +73,7 @@ export const directory: Partial<Record<keyof typeof channels, readonly BrowseKin
 const searchOrder: Partial<Record<BrowseKind, string[]>> = {
   artist: ['NC', 'KG', 'QQ', 'KW', 'MG', 'QI', 'ME', 'DB', 'QS'],
   album: ['NC', 'KG', 'QQ', 'KW', 'MG', 'QI', 'DB', 'DT', 'QS', 'LZ'],
-  mv: ['NC', 'KG', 'QQ', 'KW', 'HK', 'BI', 'YY'],
+  mv: ['NC', 'KG', 'QQ', 'KW', 'MG', 'HK', 'BI', 'YY'],
   user: ['NC', 'QQ', 'XM', 'ME', 'FS', 'HK', 'DB', 'DT', 'BI'],
   programSearch: ['NC', 'XM', 'ME', 'QQ'],
   radio: ['NC', 'XM', 'ME', 'DB']

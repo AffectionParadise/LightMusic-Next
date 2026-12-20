@@ -1,3 +1,4 @@
+import { sourceAdapter } from '../sources/registry'
 import { kugouVideoPlays, playCount } from '../../shared/playCount'
 import { deniesDownload } from '../../shared/access'
 import type { Local } from '../../shared/model'
@@ -70,6 +71,8 @@ export async function linkedVideo(song: Local, purpose: Purpose, signal: AbortSi
   signal.throwIfAborted()
   const video = videoFromSong(song)
   if (!video?.remote) throw new NotAvailable()
+  const detail = sourceAdapter(video.source)?.linkedVideo
+  if (detail) return detail(video, purpose, signal)
   const id = String(video.remote.id)
   let data: Row,
     title: unknown,

@@ -67,7 +67,7 @@ export function publicInfo(t: Local): Track {
     artist,
     album,
     duration,
-    format: source === 'QI' && video && !t.path ? 'M3U8' : format,
+    format: (source === 'QI' || source === 'MG') && video && !t.path ? 'M3U8' : format,
     cover,
     missing,
     video,

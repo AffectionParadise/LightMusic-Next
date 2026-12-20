@@ -28,4 +28,11 @@ export async function lyrics(t: Local, signal: AbortSignal) {
   if (!mediaHost('MG', u)) return
   const lyric = await body(u.href, signal)
   if (/\[\d+:\d+/.test(lyric)) return sourceLyrics(lyric)
+  // Some lrcUrl files are provider-labelled text with no clock at all.
+  // Preserve their lines without inventing word or line timings.
+  const stamp = /^\s*@migu music@\s*/i
+  if (stamp.test(lyric)) {
+    const text = lyric.replace(stamp, '').trim()
+    if (text && !text.includes('\0') && text.includes('\n')) return sourceLyrics(text, 'txt')
+  }
 }

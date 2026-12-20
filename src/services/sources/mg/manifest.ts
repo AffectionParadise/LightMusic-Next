@@ -3,7 +3,7 @@ export default {
   group: 'song',
   playable: true,
   lyrics: true,
-  video: false,
+  video: true,
   order: 4,
   browse: [
     'trends',
@@ -14,6 +14,7 @@ export default {
     'newRadio',
     'hotRadio',
     'radioId',
+    'mv',
     'artist',
     'album',
     'playlist',

@@ -135,7 +135,7 @@ async function transfer(
   control.throwIfAborted()
   if (
     recording.video &&
-    recording.source === 'QI' &&
+    (recording.source === 'QI' || recording.source === 'MG') &&
     (await saveQiMovie(
       recording,
       prefs.mvDownloadQuality,

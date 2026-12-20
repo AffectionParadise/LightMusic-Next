@@ -250,7 +250,7 @@ export function setupProtocol(
           return new Response(null, { status: 422, headers: { 'Access-Control-Allow-Origin': '*' } })
         }
       }
-      if (u.host === 'hls' && t?.source === 'QI' && t.video && !t.path && req.method === 'GET') {
+      if (u.host === 'hls' && (t?.source === 'QI' || t?.source === 'MG') && t.video && !t.path && req.method === 'GET') {
         const token = u.pathname.split('/')[2]
         const signal = AbortSignal.any([req.signal, AbortSignal.timeout(prefs().mediaTimeout * 1000)])
         return await qiVideo(t, token, prefs().mvQuality, signal, headers.get('range'))

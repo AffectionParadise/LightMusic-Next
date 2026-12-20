@@ -21,6 +21,34 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('repairs absent song and playlist images by exact ID with a bounded request count', async () => {
+  const urls: URL[] = []
+  vi.stubGlobal('fetch', async (input: string) => {
+    const u = new URL(input)
+    urls.push(u)
+    if (u.hostname === 'jadeite.migu.cn')
+      return Response.json({
+        songResultData: {
+          resultList: [Array.from({ length: 6 }, (_, i) => ({ ...song, copyrightId: 'A' + i }))]
+        },
+        songListResultData: { result: [{ id: '213040094', name: '精选' }] }
+      })
+    if (u.searchParams.get('resourceType') === '2021')
+      return Response.json({
+        resource: [{ musicListId: '213040094', title: '精选', imgItem: { img: origin + cover } }]
+      })
+    return Response.json({
+      resource: [{ ...song, copyrightId: u.searchParams.get('copyrightId'), albumImgs: [{ img: cover }] }]
+    })
+  })
+  const songs = await mg.search('原版', 1, signal())
+  expect(songs).toHaveLength(6)
+  expect(songs.filter((t) => t.remote?.albumThumbUrl === origin + cover)).toHaveLength(4)
+  expect(urls).toHaveLength(5)
+  const playlists = await discover('playlist', '精选', 1, signal(), 'MG')
+  expect(playlists.items[0].image).toBe(origin + cover)
+  expect(urls).toHaveLength(7)
+})
 it('uses trusted relative images and selects each singer by ID', async () => {
   expect(miguCover(cover)).toBe(origin + cover)
   for (const path of ['//example.org/x', '/data/other/1', cover + '/../x', cover + '%2f', '/data/oss/../x'])

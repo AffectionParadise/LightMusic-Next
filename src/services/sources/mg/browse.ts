@@ -1,3 +1,4 @@
+import { miguVideos } from './video'
 import { artistInfo } from '../../catalogue/artistInfo'
 import { supplement } from '../../catalogue/songFields'
 import { miguCover, miguInfo, miguPortrait } from '../../catalogue/miguInfo'
@@ -288,6 +289,10 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
     const result = tracks(rows, miguTrack)
     return { ...result, more: result.songs.length >= 50 }
   }
+  if (kind === 'mv') {
+    const data = await miguSearch(term, kind, page, signal)
+    return miguVideos(obj(data.mvSongResultData), page)
+  }
   if (kind === 'lyricSearch' || kind === 'artist' || kind === 'album' || kind === 'playlist') {
     const data = await miguSearch(term, kind, page, signal)
     if (kind === 'lyricSearch') {
@@ -317,6 +322,13 @@ async function miguPage({ kind, term, page, signal }: Context): Promise<Results>
             }
           : { published: clean(t.publishDate) || undefined, description: clean(t.desc) || undefined }
     ])
+    if (kind === 'playlist' && results.items.some((t) => !t.image)) {
+      const { playlistInfo } = await import('../../catalogue/playlistInfo')
+      await supplement(results.items.filter((t) => !t.image).slice(0, 4), signal, async (item, budget) => {
+        const detail = await playlistInfo('MG', item.id, budget)
+        if (!budget.aborted && detail.item.id === item.id) item.image = detail.item.image
+      })
+    }
     if (kind === 'artist') {
       await supplement(
         results.items.filter((t) => !t.image),

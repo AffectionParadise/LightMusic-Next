@@ -119,7 +119,7 @@ export async function saveQiMovie(
   timeout: number
 ) {
   job.bytes = job.total = 0
-  job.actualSource = 'QI'
+  job.actualSource = track.source
   const bounded = () => AbortSignal.any([control, AbortSignal.timeout(timeout * 1000)])
   const url = new URL(await resolveMedia(track, bounded(), quality, 'download'))
   if (url.pathname.endsWith('.mp4')) return false

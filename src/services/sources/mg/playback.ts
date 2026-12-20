@@ -1,3 +1,4 @@
+import { miguChannel, miguVideoUrl } from './video'
 import { completeMiguTrack } from './songs'
 import { offFlag } from '../../../shared/access'
 import { allowed, checkAccess, checkLength, validatedUrl, type Purpose } from '../../media/mediaPolicy'
@@ -39,15 +40,7 @@ async function migu(
       {
         signal,
         redirect: 'manual',
-        headers: {
-          channel: '0146832',
-          language: 'Chinese',
-          aversionid: '',
-          token: '',
-          ua: 'Android_migu',
-          mode: 'android',
-          os: 'Android 10'
-        }
+        headers: miguChannel
       }
     )
     return obj(json((await responseBytes(response)).toString('utf8')))
@@ -107,5 +100,6 @@ export async function media({
   enhanced,
   confirmRecording
 }: PlaybackRequest) {
+  if (song.video) return miguVideoUrl(song, quality, purpose, signal)
   return migu(song, id, signal, quality, purpose, enhanced, confirmRecording)
 }

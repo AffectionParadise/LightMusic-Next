@@ -1,3 +1,4 @@
+import { requireSource } from '../sources/registry'
 import { dtProfile } from './dtProfile'
 import { artistAlbums, artistVideos, artistPhotos } from '../catalogue/qqArtist'
 import { qqUser } from './qqUser'
@@ -134,10 +135,14 @@ export async function profile(
   }
   if (source === 'MG') {
     const r = await pull(
-      'https://app.c.nf.migu.cn/pc/bmw/singer/album/v1.0?singerId=' + id + '&pageNo=' + page
+      'https://app.c.nf.migu.cn/pc/bmw/singer/' + (albums ? 'album' : 'mv') + '/v1.0?singerId=' + id + '&pageNo=' + page
     )
     if (r.code != null && r.code !== '000000') throw Error('schema ' + r.code)
-    const result = tiles(source, 'album', field(r, 'data', 'contents'), (t) => [
+    const artistVideo = requireSource(source).artistVideo
+    if (!albums && !artistVideo) throw Error('source')
+    const result = !albums && artistVideo
+      ? tracks(field(r, 'data', 'contents'), t => artistVideo(t, id))
+      : tiles(source, 'album', field(r, 'data', 'contents'), (t) => [
       t.resId || t.albumId,
       t.txt || t.title,
       t.txt2 || t.singer,

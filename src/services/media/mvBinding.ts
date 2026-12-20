@@ -10,6 +10,10 @@ function value(raw: unknown) {
 
 // Use only an explicit music-video reference, never an audio hash, a title match or an image.
 export function mvBinding(source: string | undefined, raw: Row, id?: string): string | undefined {
+  if (source === 'MG') {
+    const mv = value(raw.mvId)
+    return /^[1-9]\d{17}$/.test(mv) ? mv : undefined
+  }
   if (source === 'NC') {
     return [raw.mvId, raw.mv, raw.mvid].map(value).find((mv) => /^[1-9]\d{0,19}$/.test(mv))
   }

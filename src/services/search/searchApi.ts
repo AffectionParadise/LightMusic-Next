@@ -236,7 +236,7 @@ export async function miguSearch(term: string, kind: string, page: number, signa
     album: Number(kind === 'album'),
     singer: Number(kind === 'artist'),
     tagSong: song,
-    mvSong: song,
+    mvSong: Number(kind === 'mv'),
     bestShow: 0,
     songlist: Number(kind === 'playlist'),
     lyricSong: Number(kind === 'lyricSearch')

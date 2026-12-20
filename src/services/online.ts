@@ -9,7 +9,6 @@ import {
 } from './media/mediaPolicy'
 import { miguInfo } from './catalogue/miguInfo'
 import { seconds } from './catalogue/catalogue'
-import { completeMiguTrack } from './sources/mg/songs'
 import type { Link } from './sources/contract'
 import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './media/mediaInspection'
 import { sourceAdapter } from './sources/registry'
@@ -262,7 +261,7 @@ async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMo
           String(c.remote!.id),
           AbortSignal.any([signal, AbortSignal.timeout(1600)])
         ).catch(() => null)
-        if (info?.copyrightId) completeMiguTrack(c, info)
+        if (info?.copyrightId) sourceAdapter(c.source)?.completeTrack?.(c, info)
         else {
           const duration = seconds(info?.length)
           if (Number.isFinite(duration) && duration > 0) c.remote!.duration = c.duration = duration

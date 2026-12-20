@@ -37,7 +37,7 @@ const profiles: Record<string, Record<string, string[]>> = {
     KG: ['artistId', 'artistAlbumsId', 'artistVideosId'],
     KW: ['artistId', 'artistAlbumsId', 'artistVideosId'],
     QQ: ['artistId', 'artistAlbumsId', 'artistVideosId', 'artistPhotosId'],
-    MG: ['artistId', 'artistAlbumsId'],
+    MG: ['artistId', 'artistAlbumsId', 'artistVideosId'],
     QS: ['artistId', 'artistAlbumsId']
   },
   user: {

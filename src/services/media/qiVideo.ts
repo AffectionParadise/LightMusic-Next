@@ -23,7 +23,13 @@ function checkURL(url: URL, host: string, extension: string) {
 }
 // Only public on-demand MPEG-TS playlists. Rebuild allowed tags so keys,
 // nested playlists, adverts and signed remote links never reach hls.js.
-function parseManifest(id: string, raw: string) {
+const miguHost = 'freevod.nf.migu.cn'
+function checkPlaylist(track: Local, url: URL) {
+  checkURL(url, track.source === 'MG' ? miguHost : 'api-m3u8.dmhmusic.com', '.m3u8')
+  return track.source === 'MG' ? url : undefined
+}
+
+function parseManifest(id: string, raw: string, base?: URL, expected?: number) {
   let duration = 0
   if (raw.length > 1048576) throw new NotAvailable()
   const lines = raw
@@ -44,9 +50,12 @@ function parseManifest(id: string, raw: string) {
       awaiting = true
     } else {
       if (!awaiting || pending.size >= 2000) throw new NotAvailable()
-      const u = URL.parse(line)
+      // Migu VOD publishes sibling file names. Never resolve arbitrary
+      // relative paths, hosts, query parameters or key directives.
+      if (base && !/^[\w-][\w.-]{0,150}\.ts$/.test(line)) throw new NotAvailable()
+      const u = URL.parse(line, base)
       if (!u) throw new NotAvailable()
-      checkURL(u, 'video01.dmhmusic.com', '.ts')
+      checkURL(u, base ? miguHost : 'video01.dmhmusic.com', '.ts')
       const key = randomUUID()
       pending.set(key, { id, url: u.href })
       safe.push('light://hls/' + id + '/' + key)
@@ -54,14 +63,19 @@ function parseManifest(id: string, raw: string) {
     }
   }
   if (awaiting || !pending.size) throw new NotAvailable()
+  // Some Migu catalogue durations describe the song edit. The matching
+  // video can include a longer prologue or credits. Reject a shortened VOD
+  // and use the complete playlist clock for the final MP4 integrity check.
+  if (base && (!expected || !duration || expected - duration > Math.max(3, expected * 0.02)))
+    throw new NotAvailable()
   return { safe, pending, duration }
 }
 
 export async function qiParts(t: Local, url: URL, signal: AbortSignal) {
-  checkURL(url, 'api-m3u8.dmhmusic.com', '.m3u8')
+  const base = checkPlaylist(t, url)
   const raw = await responseBytes(await fetch(url, { signal, redirect: 'error' }), 1048576)
-  const { pending, duration } = parseManifest(t.id, raw.toString('utf8'))
-  if (!duration || (t.duration > 0 && Math.abs(t.duration - duration) > Math.max(3, t.duration * 0.02)))
+  const { pending, duration } = parseManifest(t.id, raw.toString('utf8'), base, t.duration)
+  if (!duration || (!base && t.duration > 0 && Math.abs(t.duration - duration) > Math.max(3, t.duration * 0.02)))
     throw new NotAvailable()
   const parts = Array.from(pending.values(), (ref) => async (task: AbortSignal) => {
     const r = await requestPart(ref.url, null, task)
@@ -78,8 +92,8 @@ export async function qiParts(t: Local, url: URL, signal: AbortSignal) {
   })
   return { duration, parts }
 }
-export function qiManifest(id: string, raw: string) {
-  const { safe, pending } = parseManifest(id, raw)
+export function qiManifest(id: string, raw: string, base?: URL, expected?: number) {
+  const { safe, pending } = parseManifest(id, raw, base, expected)
   for (const [key, value] of pending) {
     if (segments.size >= 6000) segments.delete(segments.keys().next().value!)
     segments.set(key, value)
@@ -95,16 +109,18 @@ export async function qiVideo(
   range: string | null = null
 ) {
   signal.throwIfAborted()
-  if (t.source !== 'QI' || !t.video || t.path || !/^QI-MV-[a-f0-9]{64}$/.test(t.id))
+  if ((t.source !== 'QI' && t.source !== 'MG') || !t.video || t.path ||
+    !t.id.startsWith(t.source + '-') || !/^(?:QI|MG)-MV-[a-f0-9]{64}$/.test(t.id))
     throw new NotAvailable()
   if (token === 'index.m3u8') {
     const url = new URL(await resolveMedia(t, signal, quality, 'play'))
     if (url.pathname.endsWith('.mp4')) return new Response(null, { status: 415, headers })
-    checkURL(url, 'api-m3u8.dmhmusic.com', '.m3u8')
+    const base = checkPlaylist(t, url)
     const response = await fetch(url, { signal, redirect: 'error' })
     const raw = (await responseBytes(response)).toString('utf8')
     signal.throwIfAborted()
-    return new Response(qiManifest(t.id, raw), {
+    const manifest = qiManifest(t.id, raw, base, t.duration)
+    return new Response(manifest, {
       headers: { ...headers, 'Content-Type': 'application/vnd.apple.mpegurl' }
     })
   }

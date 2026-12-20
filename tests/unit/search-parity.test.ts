@@ -81,7 +81,7 @@ it('exposes the four Java lyric engines and the three program engines', () => {
   expect(sourcesFor('lyricSearch').sort()).toEqual(['KG', 'MG', 'NC', 'QQ'])
   expect(sourcesFor('programSearch')).toEqual(['NC', 'XM', 'ME', 'QQ'])
   expect(sourcesFor('artist')).toEqual(['NC', 'KG', 'QQ', 'KW', 'MG', 'QI', 'ME', 'DB', 'QS'])
-  expect(sourcesFor('mv')).toEqual(['NC', 'KG', 'QQ', 'KW', 'HK', 'BI', 'YY'])
+  expect(sourcesFor('mv')).toEqual(['NC', 'KG', 'QQ', 'KW', 'MG', 'HK', 'BI', 'YY'])
 })
 it('uses the PC search type and grouping for every QQ category', async () => {
   const queries: number[] = []
