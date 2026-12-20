@@ -1,6 +1,5 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { deflateSync } from 'node:zlib'
-import { once } from 'node:events'
 import { picture } from '../../src/shared/appearance'
 import { readLyrics } from '../../src/services/lyrics/localLyrics'
 import { join } from 'node:path'
@@ -790,31 +789,30 @@ it('waits for a replaced tag worker and keeps the verified result on the first s
 it.runIf(process.platform === 'win32')(
   'survives a brief Windows indexer lock spanning tag publication and cleanup',
   async () => {
-    const { spawn } = await import('node:child_process')
+    // Hold the real Windows file handle, excluding FILE_SHARE_DELETE, without
+    // charging a separate PowerShell process startup to the download deadline.
+    const { default: koffi } = await import('koffi')
+    const kernel = koffi.load('kernel32.dll')
+    const open = kernel.func(
+      'intptr_t __stdcall CreateFileW(str16, uint32, uint32, void *, uint32, uint32, intptr_t)'
+    )
+    const close = kernel.func('int __stdcall CloseHandle(intptr_t)')
     lib.s.prefs.downloadLyrics = false
-    let finished: Promise<unknown> | undefined
+    let released: Promise<number> | undefined
     tagWorker.mockImplementation(async (data) => {
       const { files } = data as { files: string[] }
       writeFileSync(files[0], 'verified')
-      if (!finished) {
-        const proc = spawn(
-          'powershell.exe',
-          [
-            '-NoProfile',
-            '-NonInteractive',
-            '-Command',
-            '$h=[IO.File]::Open($env:TEST_LOCK_FILE,"Open","Read","ReadWrite"); try { Write-Output "ready"; Start-Sleep -Milliseconds 380 } finally { $h.Dispose() }'
-          ],
-          { env: { ...process.env, TEST_LOCK_FILE: files[0] }, windowsHide: true }
-        )
-        finished = once(proc, 'exit')
-        await once(proc.stdout, 'data')
+      if (!released) {
+        // GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING.
+        const handle = open(files[0], 0x80000000, 3, null, 3, 0, 0)
+        if (BigInt(handle) === -1n) throw Error('Unable to lock staged audio')
+        released = new Promise((resolve) => setTimeout(() => resolve(close(handle)), 380))
       }
       return files
     })
     d.add('x')
     await done()
-    await finished
+    expect(await released).toBe(1)
     expect(tagWorker).toHaveBeenCalledTimes(1)
     expect(lib.s.jobs[0].tagWarning).toBeUndefined()
     expect(readFileSync(lib.published.x, 'utf8')).toBe('verified')
