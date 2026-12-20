@@ -40,6 +40,10 @@ export async function link({
   checkAccess(reply, purpose)
   const data = obj(reply.data)
   checkAccess(data, purpose)
+  allowed(
+    [data.songId, data.songid].every((value) => value == null || String(value) === key) &&
+      [data.songType, data.songtype].every((value) => value == null || String(value).toLowerCase() === kind)
+  )
   if (
     Number(data.isvip) ||
     Number(data.ispay) ||

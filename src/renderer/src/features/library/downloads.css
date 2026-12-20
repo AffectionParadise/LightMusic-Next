@@ -973,7 +973,8 @@
     height: 30px;
   }
   .download-center .jobs {
-    scroll-padding-top: 30px;
+    /* Keep the same 4px clearance above keyboard focus at fractional scale. */
+    scroll-padding-top: 34px;
   }
   .dl-detail {
     padding: 8px 12px;

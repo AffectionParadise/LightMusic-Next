@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { sameDownloadFile } from './media/downloadAccess'
 import {
   checkCatalogue,
@@ -490,7 +491,20 @@ export async function stream(
   const native = async (probe: AbortSignal) => {
     const link: Link = direct
       ? { url: direct, format: '' }
-      : await resolveLink(track, probe, quality, purpose).catch((error) => {
+      : await resolveLink(track, probe, quality, purpose).catch(async (error) => {
+          // A resumed 5sing transfer may get a successful but empty reply
+          // shortly after the first URL. Obtain a new decision for exactly
+          // the same song and tier. A denial is final, even on the retry.
+          if (
+            range &&
+            purpose === 'download' &&
+            track.source === 'FS' &&
+            !track.video &&
+            error instanceof EmptyMediaLink
+          ) {
+            await delay(850, undefined, { signal: probe })
+            return resolveLink(track, probe, quality, purpose)
+          }
           // A successful but empty NetEase result can be specific to the
           // requested tier. Never retry a refusal, trial or a different ID.
           if (

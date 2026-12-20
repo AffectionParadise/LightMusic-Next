@@ -190,7 +190,11 @@ try {
   })
   const diagnostics = async () => {
     const http = await app.evaluate(() => globalThis.downloadAudit.splice(0))
-    return [...new Set([...events.splice(0), ...http])].slice(0, 18)
+    const counts = ['fs.service.200', 'fs.page.200', 'fs.mobile.200']
+      .map((key) => [key, http.filter((value) => value === key).length])
+      .filter(([, total]) => total)
+      .map(([key, total]) => key + '.x' + total)
+    return [...new Set([...events.splice(0), ...counts, ...http])].slice(0, 18)
   }
   const w = await app.firstWindow()
   await w.waitForSelector('main')
@@ -366,8 +370,10 @@ try {
     const result = await inspect(t, j)
     result.trace = await diagnostics()
     if (stop) result.limit = stop
-    if (paused)
+    if (paused) {
       result.pause = { ...paused, restored: j.resumedBytes || 0, reason: j.restartReason || paused.reason }
+      if (!result.integrity && paused.checkpoint) result.trace.unshift('saved.' + paused.checkpoint)
+    }
     if (mode === 'switch' && j.state === '已完成' && j.actualSource === t.source) {
       result.wrongSource = true
       process.exitCode = 1

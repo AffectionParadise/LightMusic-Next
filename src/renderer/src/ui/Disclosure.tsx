@@ -59,11 +59,11 @@ export function Reveal({
         !el.parentElement.matches('details')
       ) {
         const trigger = document.activeElement
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-        // On a short virtual list the card and the focused button may not
-        // both fit. Keep keyboard focus between the sticky header and player.
+        // Scroll only once. On a short virtual list, scrolling the entire
+        // card first can displace its focused trigger during remeasurement.
         if (keepTriggerVisible && trigger instanceof HTMLElement && !el.contains(trigger))
-          trigger.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+          trigger.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
+        else el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       }
     }
     // Never wait for a child spinner. Cancelling/reversing a transition also settles it.
