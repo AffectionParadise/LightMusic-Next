@@ -1,3 +1,4 @@
+import type { SleepOptions, SleepPlan, SleepResult } from '../core/sleepClock'
 export type Mark = { time: number; label: string; pregap?: number }
 export type PlaybackNotes = {
   marks: Mark[]
@@ -22,16 +23,16 @@ export type PlaybackNotes = {
   audioLanguage?: string
   captionLanguage?: string
 }
-export type PlaybackTools = {
+export type PlaybackTools = SleepPlan & {
   key: string
   notes: PlaybackNotes
   chapters: Mark[]
   a?: number
   b?: number
   stopAt?: number
-  timer?: number
-  finishTrack?: boolean
-  remainingTracks?: number
+  sleepResult?: SleepResult
+  restoreLoop?: boolean
+  live?: boolean
   captionLabels: string[]
   scriptFormats?: string[]
   primary: number
@@ -130,6 +131,7 @@ export type ToolCommand = {
   type: 'playbackTools'
   session: number
   action: (typeof mediaActions)[number]
+  sleep?: SleepOptions & { id?: number; exitLoop?: boolean }
   value?: number
   label?: string
 }

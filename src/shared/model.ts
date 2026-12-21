@@ -588,7 +588,7 @@ export const empty = (): State => ({
   sourceMemory: {},
   searches: []
 })
-export type Clock = { session: number; time: number; duration: number; bins: number[]; peak: number }
+export type Clock = { session: number; time: number; duration: number; bins: number[]; peak: number; live?: boolean; buffering?: boolean }
 export type TagPatch = Partial<Record<import('./tags').TagField | 'cover', string>>
 export type LxCommand =
   | { type: 'lxSelect' | 'lxDelete' | 'lxVerify'; id: string }
@@ -659,7 +659,7 @@ export type Command =
       session?: number
     }
   | { type: 'miniMenu'; panel: import('../core/mini').MiniPanel | null }
-  | { type: 'miniAction'; action: TrackTool | 'download' | 'quit' }
+  | { type: 'miniAction'; action: TrackTool | 'download' | 'quit' | 'sleepTimer' }
   | {
       type:
         | 'toggle'
@@ -803,7 +803,7 @@ export type Bridge = {
   onDeskSide: (cb: (underneath: boolean) => void) => () => void
   onCloseRequest: (cb: (hasTray: boolean) => void) => () => void
   onCommandShortcut: (cb: (id:string) => void) => () => void
-  onTool: (cb: (tool: TrackTool | 'settings') => void) => () => void
+  onTool: (cb: (tool: TrackTool | 'settings' | 'sleepTimer') => void) => () => void
   sheets: (id: string, sheet?: string) => Promise<import('./sheets').SheetResult>
   readTags: (ids: string[]) => Promise<import('./tags').TagDetails>
   findSources: (session: number, token: string, currentOnly?: boolean) => Promise<Track[]>

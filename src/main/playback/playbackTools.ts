@@ -1,6 +1,7 @@
 import { trackChanged } from '../../core/queueTransfer'
 import { privateMode } from '../../shared/playHistory'
-import { SleepClock } from '../../core/sleepClock'
+import { PlaybackSleep } from './playbackSleep'
+import { isXmLive } from '../../shared/ximalaya'
 import { ask } from '../decision'
 import { albumMembers } from '../../shared/albumAnalysis'
 import { randomUUID } from 'node:crypto'
@@ -35,35 +36,17 @@ export class PlaybackTools {
   private changes: { track: CaptionTrack; before: SubtitleRow; after: SubtitleRow }[] = []
   private tracks: CaptionTrack[] = []
   private savedAt = 0
-  readonly sleep = new SleepClock(
-    (pause) => {
-      const state = this.state()
-      this.syncSleep()
-      if (pause) state.playing = false
-      this.refresh()
-    },
-    () => this.state().playing
-  )
-  private syncSleep() {
-    const tools = this.state().tools
-    if (!tools) return
-    const { timer, finishTrack, remainingTracks } = this.sleep.plan
-    Object.assign(tools, { timer, finishTrack, remainingTracks })
-    if (remainingTracks) tools.a = tools.b = tools.stopAt = undefined
-  }
-  onTrackEnd() {
-    const pause = this.sleep.boundary()
-    this.syncSleep()
-    return pause
-  }
+  readonly sleep: PlaybackSleep
   constructor(
     private state: () => State,
     private refresh: () => void,
     private persist: () => void,
     private display: (data: ReturnType<typeof asLyrics>) => void,
     private library: () => Record<string, Local>,
-    profile: string
+    profile: string,
+    quit: () => void
   ) {
+    this.sleep = new PlaybackSleep(state, refresh, quit)
     this.models = new SpeechModels(profile)
   }
   private offlineState(name?: string) {
@@ -78,7 +61,7 @@ export class PlaybackTools {
   close() {
     this.job?.abort()
     this.request?.abort()
-    this.sleep.cancel()
+    this.sleep.clock.cancel()
     this.remember()
   }
   private remember() {
@@ -95,6 +78,7 @@ export class PlaybackTools {
       tools = s.tools
     if (!tools) return false
     if (s.playing && tools.stopAt != null && s.time >= tools.stopAt - 0.035) {
+      this.sleep.end('chapter')
       tools.stopAt = undefined
       s.playing = false
       this.refresh()
@@ -120,7 +104,7 @@ export class PlaybackTools {
     this.savedAt = 0
     const revision = ++this.serial
     if (!t) {
-      this.sleep.cancel()
+      this.sleep.clock.cancel()
       s.tools = undefined
       return time
     }
@@ -128,7 +112,8 @@ export class PlaybackTools {
     t.playbackNotes = notes
     const tools = (s.tools = freshTools(key, notes, t.chapters))
     tools.offline = this.offlineState(t.playbackNotes?.speechModel)
-    this.syncSleep()
+    tools.live = isXmLive(t)
+    this.sleep.attach()
     tools.revision = revision
     if (t.video && t.path) {
       const task = (this.request = new AbortController())
@@ -384,12 +369,23 @@ export class PlaybackTools {
     const s = this.state(),
       tools = s.tools,
       t = this.current
-    if (c.session !== s.session || !tools || !t || t.id !== active(s)?.id) return ''
     const cn = (a: string, b: string) => (s.prefs.language === 'en' ? b : a)
+    if (c.session !== s.session || !tools || !t || t.id !== active(s)?.id)
+      return c.action === 'sleep' ? cn('播放内容已变化，请重新确认定时', 'Playback changed. Check the timer again.') : ''
     const n = tools.notes
     const v = c.value ?? s.time
     const point = Math.max(0, Math.min(v, s.duration || 604800))
     const clamp = (a: number, b: number) => Math.max(a, Math.min(v, b))
+    if (['a', 'b', 'repeatLine', 'chapterLoop'].includes(c.action) && tools.remainingTracks) {
+      const id = tools.sleepId
+      const answer = await ask({
+        kind: 'warning',
+        title: cn('结束定时并设置循环？', 'Cancel the timer and loop?'),
+        description: cn('区间循环会阻止曲目自然结束。', 'A loop prevents the track from ending.'),
+        confirm: cn('取消定时并继续', 'Cancel timer and continue')
+      })
+      if (answer !== 'confirm' || s.session !== c.session || tools.sleepId !== id) return ''
+    }
     switch (c.action) {
       case 'audioLanguage':
       case 'captionLanguage':
@@ -521,10 +517,11 @@ export class PlaybackTools {
         tools.stopAt = tools.stopAt ? undefined : chapterBoundary(tools.chapters, s.time, s.duration)
         tools.a = tools.b = undefined
         break
-      case 'sleep':
-        this.sleep.schedule(c.value ?? 0, c.label)
-        this.syncSleep()
+      case 'sleep': {
+        const message = this.sleep.command(c)
+        if (message) return message
         break
+      }
       case 'importChapters': {
         const file = (
           await dialog.showOpenDialog(win, {
@@ -696,6 +693,10 @@ export class PlaybackTools {
       case 'contrast':
         s.prefs.highContrastCaptions = !s.prefs.highContrastCaptions
         break
+    }
+    if (['a', 'b', 'clearLoop', 'repeatLine', 'chapterLoop', 'chapterEnd'].includes(c.action)) {
+      if (tools.remainingTracks && !['clearLoop', 'chapterEnd'].includes(c.action)) this.sleep.clock.cancel()
+      this.sleep.changeLoop()
     }
     t.playbackNotes = n
     this.refresh()

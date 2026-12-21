@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Check, Power, Wallpaper } from 'lucide-react'
 import { brightness } from '../../../../core/palette'
+import { canExtend, timerLabel, type SleepPlan } from '../../../../core/sleepClock'
 import { fontFamily } from '../../../../shared/fonts'
 import { bindFont, cssFont } from '../../../../shared/registerFont'
 import type { TrayView } from '../../../../shared/tray'
@@ -65,6 +66,23 @@ function navigate(e: KeyboardEvent<HTMLElement>) {
 }
 
 const cn = (en: boolean) => (zh: string, english: string) => (en ? english : zh)
+
+function TrayTimer({ plan, en }: { plan: SleepPlan; en: boolean }) {
+  const [now, tick] = useState(Date.now)
+  useLayoutEffect(() => {
+    if (!plan.timer && !plan.latest) return
+    const handle = setInterval(() => tick(Date.now()), 5000)
+    return () => clearInterval(handle)
+  }, [plan.timer, plan.latest])
+  const t = cn(en)
+  return <div className="tray-downloads" data-tray-row="">
+    <Icon name="sleep" size={17} />
+    <span>{timerLabel(plan, en, now, true)}{plan.quitAfter && t(' · 退出', ' · Quit')}</span>
+    {(plan.timer || plan.waitingKey) && <button className="tray-tool" disabled={!canExtend(plan, now)}
+      onClick={() => send('sleepExtend', plan.sleepId)}>{t('+5 分钟', '+5 min')}</button>}
+    <button className="tray-tool" onClick={() => send('sleepCancel', plan.sleepId)}>{t('取消定时', 'Cancel timer')}</button>
+  </div>
+}
 
 function Playback({ view }: { view: TrayView }) {
   const { track, playing, liked, en, volume, mute, upcoming } = view
@@ -332,6 +350,7 @@ export function TrayMenu() {
       >
         <div className="tray-body">
           <Playback view={view} />
+          {view.sleep && <TrayTimer plan={view.sleep} en={view.en} />}
           <Shortcuts view={view} />
         </div>
         <div className="tray-bottom" data-tray-row="">

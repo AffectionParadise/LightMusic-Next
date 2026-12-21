@@ -1,4 +1,5 @@
 import { Hints, iconHint } from '../../ui/Tooltip'
+import { TimerBadge } from '../player/SleepTimer'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { VolumeValue } from '../../ui/ExactValue'
 import { type SettingKey, settingHelp } from '../settings/settingHelp'
@@ -436,6 +437,8 @@ export function MiniPlayer({ style, theme, info, cover, like, skip, progress, ..
           )}
         </div>
         {like}
+        {s.tools && (s.tools.sleepId || s.tools.sleepResult) &&
+          <TimerBadge plan={s.tools} en={en} open={() => send({ type: 'miniAction', action: 'sleepTimer' })} />}
         <div className="mini-transport">{skip}</div>
         <button
           data-tip={volTitle}

@@ -148,6 +148,14 @@ export const commandSchema = z.union([
     type: z.literal('playbackTools'),
     session: z.number().int(),
     action: z.enum(mediaActions),
+    sleep: z.object({
+      sleepSource: z.enum(['panel', 'command']).optional(),
+      id: z.number().int().nonnegative().optional(),
+      quitAfter: z.boolean().optional(),
+      exitLoop: z.boolean().optional(),
+      latest: z.number().int().positive().optional(),
+      fadeSeconds: z.union([z.literal(0), z.literal(15), z.literal(30)]).optional()
+    }).strict().optional(),
     value: z.number().finite().optional(),
     label: z.string().max(160).optional()
   }),
@@ -219,7 +227,7 @@ export const commandSchema = z.union([
   z.object({ type: z.literal('miniMenu'), panel: z.enum(miniPanels).nullable() }),
   z.object({
     type: z.literal('miniAction'),
-    action: z.enum(['info', 'comments', 'sheets', 'mv', 'style', 'download', 'quit'])
+    action: z.enum(['info', 'comments', 'sheets', 'mv', 'style', 'download', 'quit', 'sleepTimer'])
   }),
   z.object({ type: z.enum(['files', 'folder', 'checkFiles']), list: id.optional() }),
   z.object({ type: z.literal('refreshTracks'), items: z.array(id).min(1).max(20000) }),

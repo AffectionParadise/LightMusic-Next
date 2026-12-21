@@ -1,5 +1,6 @@
 import { Menu, type MenuItemConstructorOptions } from 'electron'
 import type { TrayAction, TrayView } from '../../shared/tray'
+import { canExtend, timerLabel } from '../../core/sleepClock'
 
 // Keep system menu navigation and accessibility on macOS/Linux and in the
 // Windows fallback. Resolve state when the menu opens, not on playback ticks.
@@ -8,6 +9,7 @@ export function systemTrayMenu(
   run: (action: TrayAction, value?: number) => void
 ) {
   const initial = snapshot()
+  let timerId: number | undefined
   const t = (zh: string, en: string) => (initial.en ? en : zh)
   const item = (action: TrayAction, label: string, checked?: boolean): MenuItemConstructorOptions => ({
     id: action,
@@ -23,6 +25,15 @@ export function systemTrayMenu(
     item('next', t('下一首', 'Next')),
     item('like', t('收藏', 'Like'), initial.liked),
     item('queue', t('播放队列', 'Play queue')),
+    {
+      id: 'sleepTimer',
+      label: t('定时停止', 'Sleep timer'),
+      visible: !!initial.sleep,
+      submenu: [
+        { id: 'sleepExtend', label: t('+5 分钟', '+5 min'), click: () => run('sleepExtend', timerId) },
+        { label: t('取消定时', 'Cancel timer'), click: () => run('sleepCancel', timerId) }
+      ]
+    },
     {
       label: t('音量', 'Volume'),
       submenu: [
@@ -60,6 +71,14 @@ export function systemTrayMenu(
   menu.on('menu-will-show', () => {
     const view = snapshot()
     const action = (id: TrayAction) => menu.getMenuItemById(id)!
+    const timer = menu.getMenuItemById('sleepTimer')!
+    timerId = view.sleep?.sleepId
+    timer.visible = !!timerId
+    if (view.sleep) {
+      timer.label = t('定时停止 · ', 'Sleep timer · ') + timerLabel(view.sleep, view.en, Date.now(), true) +
+        (view.sleep.quitAfter ? t(' · 退出', ' · Quit') : '')
+      action('sleepExtend').enabled = canExtend(view.sleep)
+    }
     action('toggle').enabled = view.available
     for (const id of ['like', 'previous', 'next'] as const) action(id).enabled = !!view.track
     action('like').checked = view.liked

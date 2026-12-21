@@ -1,4 +1,4 @@
-import { wallTime } from '../../../../core/sleepClock'
+import { sleepTime, wallTime } from '../../../../core/sleepClock'
 import { active, timestamp } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import type { IconName } from '../../ui/Controls'
@@ -246,7 +246,7 @@ export function playerCommands(
     set({ offset: v })
   )
   const sleep = (value: number) =>
-    send({ type: 'playbackTools', session: s.session, action: 'sleep', value })
+    send({ type: 'playbackTools', session: s.session, action: 'sleep', value, sleep: { id: s.tools?.sleepId ?? 0 } })
   if (parsed.id === 'sleep') {
     const schedule = /^--(tracks|at|at-end|finish)\s+(\S+)$/i.exec(query)
     if (schedule) {
@@ -258,7 +258,7 @@ export function playerCommands(
         : /^\d+$/.test(raw) && +raw <= (mode === 'tracks' ? 99 : 1440)
           ? +raw
           : undefined
-      const title = raw + (mode === 'tracks' ? tr(' 首', ' tracks') : at ? '' : tr(' 分钟', ' minutes'))
+      const title = at && value ? sleepTime(value, en) : raw + (mode === 'tracks' ? tr(' 首', ' tracks') : at ? '' : tr(' 分钟', ' minutes'))
       add(
         'sleep',
         'sleep',
@@ -267,10 +267,13 @@ export function playerCommands(
         '',
         () => {
           if (value)
-            send({ type: 'playbackTools', session: s.session, action: 'sleep', value, label: mode })
+            send({ type: 'playbackTools', session: s.session, action: 'sleep', value, label: mode,
+              sleep: { id: s.tools?.sleepId ?? 0 } })
         },
         {
-          disabled: noTools || (!value ? tr('检查数量或时间', 'Check count or time') : undefined),
+          disabled: noTools || (s.tools?.live && mode !== 'at'
+            ? tr('直播请按时间暂停', 'Use a time limit for live streams')
+            : !value ? tr('检查数量或时间', 'Check count or time') : undefined),
           detail: mode === 'finish' || mode === 'at-end' ? tr('播完本曲', 'Finish track') : undefined
         }
       )

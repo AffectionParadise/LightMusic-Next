@@ -1,7 +1,7 @@
 import { configureMemory } from './ui/browseMemory'
 import { recordingLive, isXmLive } from '../../shared/ximalaya'
 import { ExternalLink as ActionExternalLink } from 'lucide-react'
-import {Countdown} from './features/player/SleepTimer'
+import { Countdown, TimerBadge } from './features/player/SleepTimer'
 import { VolumeValue } from './ui/ExactValue'
 import { bindFont, cssFont } from '../../shared/registerFont'
 import { largeCover } from '../../shared/picture'
@@ -964,7 +964,7 @@ export function App() {
             )}
             {t && s.tools && (
               <Choice icon="sleep" click={() => open('sleepTimer')}>
-                {cn('定时停止', 'Sleep timer')} <Countdown plan={s.tools} en={en} />
+                {cn('定时停止', 'Sleep timer')} <Countdown compact plan={s.tools} en={en} />
               </Choice>
             )}
             <TrackShortcuts track={t} jobs={s.jobs} en={en} send={send} open={open} />
@@ -1275,6 +1275,8 @@ export function App() {
               {info()}
               {privateMode(s)&&<button className="history-private-badge" aria-pressed="true" aria-label={cn('退出隐私播放','Exit private playback')} data-tip={cn('隐私播放中，点击退出','Private playback · click to exit')} onClick={()=>{if(s.prefs.historyPrivate)set({historyPrivate:false});if(s.privateSession)send({type:'history',action:'privacy',enabled:false})}}><Icon name="privateOn"/></button>}
             </div>
+            {s.tools && (s.tools.sleepId || s.tools.sleepResult) &&
+              <TimerBadge plan={s.tools} en={en} open={() => open('sleepTimer')} />}
             {!sidebar && !picking && trackActions}
           </div>
           <div className="transport">

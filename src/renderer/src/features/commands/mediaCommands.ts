@@ -116,8 +116,9 @@ export function mediaCommands(
     'stopAfter',
     '本曲结束后停止一次',
     'Sleep after this track',
-    () => tool('sleep', 1, 'tracks'),
-    tools ? first : unavailable
+    () => send({ type: 'playbackTools', session: s.session, action: 'sleep', value: 1, label: 'current',
+      sleep: { id: tools?.sleepId ?? 0 } }),
+    tools?.live ? tr('直播没有固定结尾', 'Live streams have no fixed end') : tools ? first : unavailable
   )
   add(
     'importChapters',

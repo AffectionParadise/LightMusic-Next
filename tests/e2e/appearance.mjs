@@ -13,6 +13,7 @@ import { testMini } from './mini-ui.mjs'
 import { testIsland, testEmptyIsland } from './island.mjs'
 import { testEmptyMiniSettings, testMiniSettings } from './mini-settings.mjs'
 import { testListeningControls } from './listening-controls.mjs'
+import { observeTimerOutput, testHiddenTimerExit, testSleepTimer } from './sleep-timer.mjs'
 import { testDialogSurfaces } from './dialog-surfaces.mjs'
 import { testForms } from './forms.mjs'
 import { spectrumTrack, testSpectrum } from './spectrum-ui.mjs'
@@ -77,7 +78,14 @@ function withCover(path, name) {
   file.writeUInt32LE(file.length - 8, 4)
   writeFileSync(path + '.wav', file)
 }
+const timerTest = process.argv.includes('--sleep-timer')
+function timerTone(hz) {
+  for (let i = 0; i < pcm.length / 2; i++)
+    pcm.writeInt16LE(Math.round(6000 * Math.sin(i * 2 * Math.PI * hz / rate)), i * 2)
+}
+if (timerTest) timerTone(440)
 withCover(track, 'abstractLandscape')
+if (timerTest) timerTone(3520)
 withCover(second, 'autumn')
 const covers = process.argv.includes('--cover-picker')
 const paths = [track + '.wav', second + '.wav']
@@ -173,6 +181,7 @@ const app = await electron.launch({
   ],
   env
 })
+const child = app.process()
 try {
   const w = await app.firstWindow()
   w.setDefaultTimeout(7000)
@@ -199,6 +208,11 @@ try {
       return g.getImageData(0, 0, 64, 36).data.reduce((v, x) => (Math.imul(v, 31) + x) | 0, 0)
     })
   await w.waitForSelector('main > .ambient[data-art]')
+  if (timerTest) {
+    await w.addInitScript(observeTimerOutput)
+    await w.reload()
+    await w.waitForSelector('main > .ambient[data-art]')
+  }
   await snap('home')
   if (process.argv.includes('--surfaces')) {
     const start = await hash()
@@ -251,6 +265,10 @@ try {
     await testImmersiveCover({ app, w, click, snap, shots, send, read })
   } else if (island) {
     await testIsland({ app, w, click, read, send, snap, errors })
+  } else if (process.argv.includes('--sleep-timer-hidden')) {
+    await testHiddenTimerExit({ app, w, read, send })
+  } else if (timerTest) {
+    await testSleepTimer({ app, w, snap, read, send })
   } else if (process.argv.includes('--listening-controls')) {
     await testListeningControls({w,click,send,read,snap})
   } else if (process.argv.includes('--media-tools')) {
@@ -864,5 +882,5 @@ try {
   }
   assert.deepEqual(errors, [])
 } finally {
-  await app.close()
+  if (child.exitCode === null && child.signalCode === null) await app.close()
 }

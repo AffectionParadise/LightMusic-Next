@@ -15,6 +15,7 @@ import { MusicCare } from './library/musicCare'
 import { MusicImport } from './library/musicImport'
 import { matchFields } from '../shared/localLibrary'
 import { ask, answerDecision, connectDecisions, disconnectDecisions } from './decision'
+import { isXmLive } from '../shared/ximalaya'
 import { fontList, importFonts, removeFont, installedFamilies } from './preferences/fontLibrary'
 import { setDesktopSearchTransport } from '../services/search/searchApi'
 import { preferredAudio, streamTier, deliveredLevel, type AudioLevel, type SourceProbe } from '../shared/quality'
@@ -375,7 +376,8 @@ const tools = new PlaybackTools(
     displayLyrics(s,refresh,data)
   },
   ()=>lib.data,
-  profile
+  profile,
+  () => { if (!exiting) app.quit() }
 )
 const queueEdits = new QueueEdits()
 const order = queueEdits.order
@@ -704,6 +706,7 @@ function runUpdate(main: BrowserWindow, automatic = false) {
     automatic ? { download: s.prefs.autoDownloadUpdates } : undefined
   )
 }
+let timerBlocksNext = false
 function refresh() {
   syncBackgroundKeys()
   environment.sync()
@@ -735,7 +738,8 @@ function refresh() {
   }
   trayMenu?.refresh()
   if (!exiting) for (const sync of taskbarSync) sync()
-  const next = s.tools?.remainingTracks === 1 ? undefined : order.peek(s.queue, s.current, s.prefs.mode, 1, true)
+  timerBlocksNext = tools.sleep.blocked
+  const next = timerBlocksNext ? undefined : order.peek(s.queue, s.current, s.prefs.mode, 1, true)
   s.nextKey = next
   s.next = s.queue.find((x) => x.key === next)?.id
   syncAutoMix()
@@ -1055,6 +1059,7 @@ function traySnapshot(): TrayView {
   const theme = windowTheme(s)
   return {
     track: t && { id: t.id, title: t.title, artist: t.artist, cover: t.cover },
+    sleep: tools.sleep.plan.sleepId ? tools.sleep.plan : undefined,
     downloadActive:stats.active+stats.waiting,downloadPaused:stats.paused,
     upcoming: s.tracks[s.queue.find(e=>e.key===s.queueView?.next)?.id??'']?.title,
     playing: s.playing,
@@ -1077,6 +1082,12 @@ function traySnapshot(): TrayView {
   }
 }
 function trayCommand(action: TrayAction, value?: number) {
+  if (action === 'sleepExtend' || action === 'sleepCancel') {
+    if (!value || value !== tools.sleep.plan.sleepId || !Number.isSafeInteger(value)) return
+    void command({ type: 'playbackTools', session: s.session, action: 'sleep', value: 0,
+      label: action === 'sleepExtend' ? 'extend' : undefined, sleep: { id: value } })
+    return
+  }
   if(action==='pauseDownloads'||action==='resumeDownloads'){
     void command({type:'downloadCenter',operation:action==='pauseDownloads'?'pause':'resume'})
     return
@@ -1548,19 +1559,24 @@ function playbackFailure(reason: string) {
   const session = s.session
   s.playing = false
   const t = active(s)
+  const skip = !tools.sleep.plan.waitingKey && s.prefs.skipFailed && s.queue.length >= 2 && ![100, 101].includes(s.prefs.mode)
+  if (!skip) tools.sleep.end('failed')
   fail(reason, t?.source && sourceManifest(t.source)?.group === 'program' ? t.id : undefined)
-  if (!s.prefs.skipFailed || s.queue.length < 2 || [100, 101].includes(s.prefs.mode)) return
+  if (!skip) return
   failureTimer = setTimeout(() => {
     failureTimer = undefined
     if (s.session !== session || !s.error || s.playing || !s.prefs.skipFailed || pendingProbe) return
     const next = failures.next(s.queue, s.current, s.prefs.mode, order, s.prefs.skipLimit)
-    if (!next) return
+    if (!next || (tools.sleep.plan.remainingTracks && isXmLive(lib.data[s.queue.find(e => e.key === next)?.id ?? '']))) {
+      if (tools.sleep.end(next ? 'live' : 'failed')) refresh()
+      return
+    }
     const item = s.queue.find((e) => e.key === next)
     if (item && s.tracks[item.id]?.video) {
       void advanceVideo(next, true)
       return
     }
-    select(next, true, 0, true)
+    select(next, true, 0, { afterFailure: true })
     refresh()
   }, 2000)
 }
@@ -1641,7 +1657,11 @@ function startMePlayback() {
 let nextQuality: { id: string; session: number; label: string; via?: string; lx?: LxPlayback } | undefined
 let lyricRequest: AbortController | undefined
 let manualLyricSession = -1
-function select(key: string, play = true, time = 0, afterFailure = false, prepared = false, explicit = false) {
+function select(key: string, play = true, time = 0, options: {
+  afterFailure?: boolean; prepared?: boolean; explicit?: boolean; requested?: boolean
+} = {}) {
+  const { afterFailure, prepared, explicit, requested } = options
+  play = tools.sleep.select(key, play, !!requested)
   if (key !== s.current) lib.historyBook.finish('changed')
   order.loading(key)
   if (mePlayer) closeMePlayer()
@@ -1739,7 +1759,7 @@ function finishVideo() {
   }
   refresh()
 }
-async function advanceVideo(key: string, auto: boolean) {
+async function advanceVideo(key: string, auto: boolean, requested = false) {
   const session = s.session
   const start = s.queue.findIndex((e) => e.key === key)
   if (start < 0) return
@@ -1749,13 +1769,17 @@ async function advanceVideo(key: string, auto: boolean) {
     const ok = await prepareVideo(item.id)
     if (ok === undefined || session !== s.session || !s.queue.some((e) => e.key === item.key)) return
     if (!ok) continue
+    // A failed audio item may already be paused when it requests a video
+    // fallback. Only discard it if playback stopped during the probe.
+    if (auto && !s.playing && (!s.error || s.tools?.sleepResult)) return
     rememberMusic(!auto && s.playing)
-    select(item.key)
+    select(item.key, true, 0, { requested })
     order.reset(item.key)
     refresh()
     return
   }
   if (!auto) return unavailableVideo()
+  tools.sleep.end('failed')
   s.playing = false
   fail(s.prefs.language === 'en' ? 'No playable video found' : '没有可继续播放的视频')
 }
@@ -1768,11 +1792,30 @@ function completedEpisode(){
     lib.later()
   }
 }
-function move(step = 1, auto = false, prepared = false, position = 0) {
+async function allowLive(id: string) {
+  const plan = tools.sleep.plan
+  if (!plan.remainingTracks || plan.waitingKey || !isXmLive(lib.data[id])) return true
+  const { session } = s
+  const en = s.prefs.language === 'en'
+  bring()
+  const answer = await ask({
+    kind: 'warning',
+    title: en ? 'Live streams do not count as tracks' : '直播不计曲数',
+    description: en ? 'Use a 30-minute timer or cancel the timer to play this stream.' : '可改为 30 分钟倒计时，或取消定时再播放直播。',
+    confirm: en ? 'Use 30 minutes' : '改用 30 分钟',
+    alternate: en ? 'Cancel timer and play' : '取消定时并播放'
+  })
+  if (session !== s.session || plan !== tools.sleep.plan || !['confirm', 'alternate'].includes(answer)) return false
+  tools.sleep.command({ type: 'playbackTools', session, action: 'sleep', value: answer === 'confirm' ? 30 : 0,
+    sleep: { id: plan.sleepId, quitAfter: plan.quitAfter, fadeSeconds: plan.fadeSeconds } })
+  refresh()
+  return true
+}
+async function move(step = 1, auto = false, prepared = false, position = 0) {
   if (auto) lib.historyBook.finish('ended')
   cancelSkip()
   abortProbe()
-  if (auto && tools.onTrackEnd()) {
+  if (auto && tools.sleep.boundary()) {
     s.playing = false
     refresh()
     return
@@ -1792,12 +1835,14 @@ function move(step = 1, auto = false, prepared = false, position = 0) {
         return
       }
     }
+    tools.sleep.end('empty')
     s.playing = false
     refresh()
     return
   }
   const key = order.peek(s.queue, s.current, s.prefs.mode, step, auto)
   if (!key) {
+    if (auto || tools.sleep.plan.waitingKey) tools.sleep.end(auto ? 'empty' : 'skipped')
     if (auto && s.current && order.plan.retire === s.current) {
       s.queue=s.queue.filter(e=>e.key!==s.current)
       select('',false)
@@ -1807,6 +1852,14 @@ function move(step = 1, auto = false, prepared = false, position = 0) {
     return
   }
   const target = s.queue.find((e) => e.key === key)
+  if (target && tools.sleep.plan.remainingTracks && isXmLive(lib.data[target.id])) {
+    if (auto) {
+      tools.sleep.end('live')
+      refresh()
+      return
+    }
+    if (!(await allowLive(target.id)) || !s.queue.includes(target)) return
+  }
   if (target && s.tracks[target.id]?.video && key !== s.current) {
     return advanceVideo(key, auto)
   }
@@ -1822,7 +1875,7 @@ function move(step = 1, auto = false, prepared = false, position = 0) {
     }
   }
   const previousSession = s.session
-  select(key, true, position, false, prepared, position > 0)
+  select(key, true, position, { prepared, explicit: position > 0 })
   if (prepared) {
     s.transitionFrom = previousSession
     if (nextQuality && nextQuality.id === target?.id && nextQuality.session === previousSession) {
@@ -1834,6 +1887,7 @@ function move(step = 1, auto = false, prepared = false, position = 0) {
   refresh()
 }
 function toggle() {
+  tools.sleep.dismiss()
   s.stopping = false
   abortProbe()
   cancelSkip()
@@ -1971,6 +2025,7 @@ function seekInSession(main: BrowserWindow, session: number, time: number) {
   lib.listening.resetClock()
   s.time = Math.min(s.duration, Math.max(0, time))
   if (!mePlayer) main.webContents.send('seek', { time: s.time, session })
+  if (tools.sleep.plan.timer) refresh()
 }
 
 let downloadRequest = 0
@@ -1990,7 +2045,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       toggle()
       return ''
     }
-    const result=queueEdits.edit(s,c,(key,play,time)=>select(key,play,time,false,false,!play))
+    const result=queueEdits.edit(s,c,(key,play,time)=>select(key,play,time,{ explicit: !play }))
     refresh()
     return result
   }
@@ -2249,6 +2304,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       const pos = c.index || 0,
         target = ids[pos] || ids[0],
         video = lib.data[target]?.video
+      if (tools.sleep.plan.remainingTracks && isXmLive(lib.data[target]) && !(await allowLive(target))) return ''
       if (video) {
         const ready = await prepareVideo(target)
         if (!ready) return ready === false ? unavailableVideo() : ''
@@ -2286,7 +2342,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       else order.choose(selected.key)
       lib.historyBook.finish('changed')
       lib.historyBook.setOrigin(c.origin || list?.title,c.list)
-      select(selected.key,true,c.position ?? 0,false,false,c.position !== undefined)
+      select(selected.key, true, c.position ?? 0, { explicit: c.position !== undefined, requested: true })
     } else if (c.type === 'append' || c.type === 'insert') {
       if (!ids.length) return ''
       queueEdits.remember(s,c.type)
@@ -2365,12 +2421,15 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         return ''
       case 'select':
         if (s.queue.some((e) => e.key === c.id)) {
+          const item = s.queue.find(e => e.key === c.id)!
+          if (tools.sleep.plan.remainingTracks && isXmLive(lib.data[item.id]) &&
+            (!(await allowLive(item.id)) || !s.queue.includes(item))) return ''
           if (s.tracks[s.queue.find((e) => e.key === c.id)!.id]?.video) {
-            return (await advanceVideo(c.id, false)) || ''
+            return (await advanceVideo(c.id, false, true)) || ''
           }
           interrupted = undefined
           order.choose(c.id)
-          select(c.id)
+          select(c.id, true, 0, { requested: true })
         }
         break
       case 'importReadings': {
@@ -3467,7 +3526,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         if (!s.mini) return '不可用'
         if (c.action === 'quit') return command({ type: 'quit' })
         const t = active(s)
-        if (!miniActions(t)[c.action]) return '不可用'
+        if (c.action === 'sleepTimer' ? !s.tools : !miniActions(t)[c.action]) return '不可用'
         if (c.action === 'download')
           return command({ type: 'download', id: t.id })
         bring()
@@ -4190,11 +4249,14 @@ function connect() {
       broadcast('state', s)
     }
     if (tools.tick()) return
+    if (tools.sleep.sample(c.live === true, c.buffering === true)) return
+    if (tools.sleep.plan.timer && timerBlocksNext !== tools.sleep.blocked) refresh()
     broadcast('clock', c, true)
   })
   ipcMain.on('report', (e, key, event, msg, position) => {
     if (!trusted(e, true) || key !== s.session || s.stopping || mePlayer) return
     if (event === 'advance') {
+      if (tools.sleep.blocked) return
       // Never advance a stale shuffle entry after a seek, manual choice or reorder.
       const current = active(s)
       const smart =
@@ -4230,6 +4292,7 @@ function connect() {
         move(1, true, true, incoming)
       }
     } else if (event === 'ended') {
+      if (!s.playing || s.deferred) return
       completedEpisode()
       const prepared =
         typeof msg === 'string' &&
@@ -4240,6 +4303,11 @@ function connect() {
         order.peek(s.queue, s.current, s.prefs.mode, 1, true) === msg
       move(1, true, prepared)
     } else if (event === 'failed') {
+      if (tools.sleep.plan.waitingKey) {
+        tools.sleep.end('failed')
+        fail(s.prefs.language === 'en' ? 'Track unavailable' : '当前曲目播放失败')
+        return
+      }
       if (active(s)?.video) {
         if (s.playing && s.prefs.skipFailed && s.prefs.videoMode === 'next') {
           const next = failures.next(
@@ -4254,6 +4322,7 @@ function connect() {
             return
           }
         }
+        tools.sleep.end('failed')
         s.playing = false
         fail('视频当前无法播放，请检查格式或可用画质')
         return
@@ -4356,7 +4425,8 @@ else {
         await expireEpisodes(profile,s,lib.data,file=>shell.trashItem(file),()=>podcasts.cleanup)
         lib.later()
       }
-      powerMonitor.on('resume', () => tools.sleep.check())
+      powerMonitor.on('suspend', () => tools.sleep.clock.suspend())
+      powerMonitor.on('resume', () => tools.sleep.clock.resume())
       s.nativeOutput = process.platform === 'win32'
       if (!s.nativeOutput) s.prefs.output = 'browser'
       if (process.platform === 'darwin') {

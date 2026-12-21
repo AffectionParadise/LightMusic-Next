@@ -1,4 +1,5 @@
 import { isXmLive } from '../../../shared/ximalaya'
+import { blocksTransition, secondsToEnd, sleepFade } from '../../../core/sleepClock'
 import { playbackBridge } from './playbackBridge'
 import { systemMedia } from './systemMedia'
 import { watchRenderClock } from './renderRecovery'
@@ -118,7 +119,17 @@ export function attachAudio(notify: (c: Clock) => void) {
   pan.connect(comp)
   analysis.connect(amp)
   const pauseGain = ctx.createGain()
-  amp.connect(pauseGain)
+  const sleepGain = ctx.createGain()
+  amp.connect(sleepGain).connect(pauseGain)
+  let timerGain = 1
+  function updateTimerGain() {
+    const gain = playing && practice?.fadeSeconds && !isVideo && !(practice.finishTrack && practice.b != null)
+      ? sleepFade(practice, secondsToEnd(media.duration, media.currentTime, media.playbackRate))
+      : 1
+    if (gain === timerGain) return
+    sleepGain.gain.setTargetAtTime(gain, ctx.currentTime, gain > timerGain ? 0.08 : 0.025)
+    timerGain = gain
+  }
   pauseGain.connect(fade)
   let pauseTimer = 0
   function finishPause() {
@@ -286,6 +297,11 @@ export function attachAudio(notify: (c: Clock) => void) {
     const plan = advance
     if (!plan || !playing || waitingOutput || media.paused || !Number.isFinite(media.duration)) return
     const left = (media.duration - media.currentTime) / media.playbackRate
+    if (practice?.sleepId && blocksTransition(practice, left)) {
+      handoff.stopOverlap()
+      handoff.clearPrepared()
+      return
+    }
     const lead =
       plan.mode === 'automix'
         ? Math.max(plan.seconds, plan.smart ? media.duration - plan.smart.exit : 0)
@@ -328,6 +344,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (!id || media.readyState < 1) return
     if(wrapLoop())return
     system.clock()
+    updateTimerGain()
     engine.buffered = 0
     for (let i = 0; i < media.buffered.length; i++) {
       if (media.buffered.start(i) <= media.currentTime && media.buffered.end(i) > media.currentTime) {
@@ -353,6 +370,8 @@ export function attachAudio(notify: (c: Clock) => void) {
       session,
       time: Math.max(0, clockFloor, media.currentTime - (media.paused ? 0 : (firLag + engine.lookahead) * media.playbackRate)),
       duration: !live && Number.isFinite(media.duration) ? media.duration : 0,
+      live: live || liveStream(media),
+      buffering: engine.waiting || media.readyState < 2,
       bins,
       peak: Math.round((bins.indexOf(Math.max(...bins)) * ctx.sampleRate) / 1024)
     }
@@ -567,6 +586,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     // Release the superseded decoder immediately, even while seeking.
     if (handoff.blending() && (p.transition !== 'automix' || p.speed !== 1 || fx.tape || !mixing || s.stopping))
       handoff.stopOverlap()
+    if (s.tools?.sleepId && !s.nextKey) handoff.stopOverlap()
     if (!advance) handoff.clearPrepared()
     else handoff.retain(advance.key, advance.id)
     if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
@@ -662,6 +682,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     // Keep pause ramps independent of track fades and gapless source swaps.
     const smooth =
       p.smoothPause &&
+      !s.tools?.sleepResult &&
       !s.deviceMissing &&
       !s.outputFallback &&
       !track?.video &&
@@ -697,6 +718,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     }
     media.defaultPlaybackRate = practice?.notes.speed || (track?.video ? p.videoSpeed : p.speed)
     if (!handoff.blending()) media.playbackRate = media.defaultPlaybackRate
+    updateTimerGain()
     firLag = fx.fir ? fx.firLatency / ctx.sampleRate : 0
     if (!handoff.blending()) media.preservesPitch = !fx.tape
     amp.gain.setTargetAtTime(

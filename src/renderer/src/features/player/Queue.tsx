@@ -1,4 +1,5 @@
 import { useBrowsePosition, listRows } from '../../ui/useBrowsePosition'
+import { timerLabel } from '../../../../core/sleepClock'
 import { isRowContent } from '../../ui/rowActions'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { iconHint } from '../../ui/Tooltip'
@@ -591,8 +592,8 @@ export function QueueBoard({
   }, [view?.played])
   const strategy = loop
     ? cn('A–B 循环中', 'A–B loop')
-    : stop
-      ? cn('本曲结束后停止', 'Stop after this track')
+    : s.tools?.sleepId
+      ? timerLabel(s.tools, en, Date.now(), true) + (s.tools.quitAfter ? cn(' · 退出轻音', ' · Quit') : '')
       : video
         ? ({
             next: cn('连续观看', 'Play next video'),

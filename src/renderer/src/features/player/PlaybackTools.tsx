@@ -220,7 +220,7 @@ export function PlaybackToolsPanel({
           <SleepTimer
             plan={tools}
             en={en}
-            send={(value, mode) => cmd('sleep', value, mode)}
+            s={s} time={time} send={send}
             dismiss={
               <Btn title={cn('关闭', 'Close')} click={close}>
                 <Icon name="close" />
@@ -544,7 +544,7 @@ export function PlaybackToolsPanel({
           {tab === 'study' && !t.video && s.lines.some((line) => line.time >= 0) && exportRow()}
           {tab === 'timer' && (
             <>
-              <SleepTimer plan={tools} en={en} send={(value, mode) => cmd('sleep', value, mode)} />
+              <SleepTimer plan={tools} en={en} s={s} time={time} send={send} />
               <StreamStatus en={en} />
               <section className="tool-section">
                 <h3>{cn('播放速度', 'Playback speed')}</h3>
