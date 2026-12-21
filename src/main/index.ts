@@ -11,6 +11,7 @@ import { isoDay,validQuery } from '../core/listeningRange'
 import { manageCatalogs, scanOptions } from './library/catalogs'
 import { neteaseDetails } from '../services/catalogue/neteaseDetails'
 import { LocalLibrary } from './library/localLibrary'
+import { needsContainerCheck, restoreContainer } from './library/audioRepair'
 import { MusicCare } from './library/musicCare'
 import { MusicImport } from './library/musicImport'
 import { matchFields } from '../shared/localLibrary'
@@ -486,7 +487,8 @@ async function restoreAudioMetadata() {
       !t.remote &&
       !t.video &&
       !t.missing &&
-      (missingCover(t) ||
+      (needsContainerCheck(t) ||
+        missingCover(t) ||
         (!t.qualityChecked && (!t.bitrate || (/\.m4a$/i.test(t.path) && t.lossless === undefined))))
   )
   const pathKey = (path: string) => (process.platform === 'win32' ? path.toLowerCase() : path)
@@ -516,6 +518,7 @@ async function restoreAudioMetadata() {
       const found = scanned.get(pathKey(t.path))
       if (!found || lib.data[t.id] !== t) continue
       if (found.qualityChecked) {
+        restoreContainer(t, found)
         t.qualityChecked = true
         t.bitrate = found.bitrate
         t.lossless = found.lossless

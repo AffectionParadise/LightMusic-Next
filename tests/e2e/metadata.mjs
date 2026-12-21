@@ -214,14 +214,31 @@ assert.ok(covr > 0 && data > covr)
 bytes.writeUInt32BE(0, data + 4)
 const alternate = join(profile, '未指定图片类型.M4A')
 writeFileSync(alternate, bytes)
-const scanned = await new Promise((ok, bad) => {
-  const worker = new Worker(resolve('out/main/scan.js'), {
-    workerData: { roots: [m4a, alternate], dir, recursive: false, minimum: 0 }
+function scan(roots, minimum = 0) {
+  return new Promise((ok, bad) => {
+    const worker = new Worker(resolve('out/main/scan.js'), {
+      workerData: { roots, dir, recursive: false, minimum }
+    })
+    worker.once('message', ok)
+    worker.once('error', bad)
+    worker.once('exit', () => bad(Error('Missing scan result')))
   })
-  worker.once('message', ok)
-  worker.once('error', bad)
-  worker.once('exit', () => bad(Error('Missing scan result')))
-})
+}
+const ogg = files.find((path) => path.endsWith('.ogg'))
+const disguised = join(profile, '误标.MP3')
+writeFileSync(disguised, readFileSync(ogg))
+const [reference, detected] = await scan([ogg, disguised], 1)
+assert.equal(detected.format, 'OGG')
+assert.ok(detected.duration > 1)
+for (const key of ['title', 'artist', 'album', 'duration', 'sampleRate', 'channels', 'cover'])
+  assert.equal(detected[key], reference[key], key)
+assert.equal((await task([disguised])).values.artist, fields.artist)
+assert.deepEqual(await task([disguised], { mood: '舒缓' }), [disguised])
+assert.equal((await task([disguised])).values.mood, '舒缓')
+assert.equal((await scan([disguised]))[0].duration, reference.duration)
+assert.equal(readFileSync(disguised).toString('ascii', 0, 4), 'OggS')
+console.log('PASS Ogg with MP3 suffix, duration filtering and native tag editing')
+const scanned = await scan([m4a, alternate])
 assert.equal(scanned.length, 2)
 assert.match(scanned[0].cover, /^light:\/\/cover\/[a-f0-9]{64}\.png$/)
 assert.equal(scanned[1].cover, scanned[0].cover)
@@ -234,20 +251,24 @@ if (process.argv.includes('--repair')) {
   const { _electron: electron } = await import('playwright')
   const upgrade = mkdtempSync(join(tmpdir(), 'LightMusic 升级 '))
   const old = { ...scanned[1], cover: undefined, coverChecked: undefined, title: '保留手动标题' }
+  const misread = {
+    ...detected, format: 'MP3', duration: 0.093, title: '误标', tagTitle: '', artist: '', album: '',
+    sampleRate: 22050, bitrate: 24000, qualityChecked: true
+  }
   const db = join(upgrade, 'library.json')
   const stale = { ...scanned[0], cover: 'light://cover/' + '0'.repeat(64) + '.png' }
   writeFileSync(
     db,
     JSON.stringify({
       version: 1,
-      data: { [old.id]: old, [stale.id]: stale },
+      data: { [old.id]: old, [stale.id]: stale, [misread.id]: misread },
       lists: [
-        { id: 'local', kind: 'local', title: '本地音乐', ids: [old.id, stale.id] },
+        { id: 'local', kind: 'local', title: '本地音乐', ids: [old.id, stale.id, misread.id] },
         { id: 'liked', kind: 'collection', title: '我的收藏', ids: [] }
       ]
     })
   )
-  const env = { ...process.env, LIGHTMUSIC_PROFILE: upgrade }
+  const env = { ...process.env, LIGHTMUSIC_PROFILE: upgrade, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
   delete env.ELECTRON_RUN_AS_NODE
   const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
   try {
@@ -266,11 +287,22 @@ if (process.argv.includes('--repair')) {
       return { cover: track.cover, title: track.title }
     }, old.id)
     assert.deepEqual(repaired, { cover: scanned[0].cover, title: old.title })
+    const audio = await w.evaluate(async (id) => {
+      const { title, artist, duration, format } = (await window.light.initial()).tracks[id]
+      const r = await fetch('light://media/' + id, { headers: { Range: 'bytes=0-3' } })
+      return { title, artist, duration, format, mime: r.headers.get('content-type'), magic: await r.text() }
+    }, misread.id)
+    assert.deepEqual(audio, {
+      title: fields.title, artist: fields.artist, duration: reference.duration, format: 'OGG',
+      mime: 'audio/ogg', magic: 'OggS'
+    })
   } finally {
     await app.close()
   }
   const saved = JSON.parse(readFileSync(db, 'utf8'))
   assert.equal(saved.data[old.id].coverChecked, true)
+  assert.equal(saved.data[misread.id].duration, reference.duration)
+  assert.equal(saved.data[misread.id].format, 'OGG')
   assert.equal(saved.data[stale.id].cover, scanned[0].cover)
   assert.deepEqual(readFileSync(alternate), bytes)
   console.log(

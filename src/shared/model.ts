@@ -110,6 +110,7 @@ export type Local = Track & {
   chapters?: import('./playbackTools').Mark[]
   coverChecked?: boolean
   qualityChecked?: boolean
+  containerChecked?: boolean // Avoid repeatedly probing genuine sub-second clips from old libraries.
   path?: string
   remote?: Record<string, unknown>
   lyric?: string

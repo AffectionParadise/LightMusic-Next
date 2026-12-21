@@ -5,11 +5,12 @@ import { constants } from 'node:fs'
 import { stat, copyFile, rename, unlink, lstat } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { File } from 'node-taglib-sharp'
-import { parseFile } from 'music-metadata'
+import { localMetadata, tagFormat } from './media/localAudio'
 import type { TagPatch } from '../shared/model'
 let stage = 'open'
 async function saveAndVerify(path: string, patch: TagPatch, download = false) {
-  const file = File.createFromPath(path)
+  const { detected, tagPath, mime } = await tagFormat(path)
+  const file = File.createFromPath(path, mime)
   // TagLib reads sample entries that music-metadata can miss on some M4A files.
   let rate = 0,
     channels = 0
@@ -20,26 +21,26 @@ async function saveAndVerify(path: string, patch: TagPatch, download = false) {
       if (!(rate > 0 && channels > 0)) throw Error('Missing audio stream')
     }
     stage = 'fields'
-    writeFields(file, path, patch)
+    writeFields(file, tagPath, patch)
     stage = 'save'
     file.save()
   } finally {
     file.dispose()
   }
   stage = 'readback'
-  const check = File.createFromPath(path)
+  const check = File.createFromPath(path, mime)
   try {
     if (
       download &&
       (check.properties.audioSampleRate !== rate || check.properties.audioChannels !== channels)
     )
       throw Error('Audio parameters changed')
-    verifyFields(check, path, patch)
+    verifyFields(check, tagPath, patch)
   } finally {
     check.dispose()
   }
   stage = 'parse'
-  const { common } = await parseFile(path)
+  const { common } = await localMetadata(path, detected)
   for (const k of ['title', 'album', 'artist'] as const)
     if (patch[k] !== undefined && (common[k] || '') !== patch[k]) throw Error('Mismatch: ' + k)
 }
@@ -58,9 +59,10 @@ for (const path of files) {
     const before = await lstat(path)
     if (!before.isFile()) throw Error()
     if (!patch) {
-      const file = File.createFromPath(path)
+      const { tagPath, mime } = await tagFormat(path)
+      const file = File.createFromPath(path, mime)
       try {
-        const values = readFields(file, path)
+        const values = readFields(file, tagPath)
         if (!details.read) details.values = values
         else for (const [k] of tagFields) if (details.values[k] !== values[k]) delete details.values[k]
         details.read++

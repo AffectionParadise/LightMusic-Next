@@ -6,7 +6,7 @@ import { emptyFolder, type FolderOptions, type ScanStats } from '../shared/local
 import { parentPort, workerData } from 'node:worker_threads'
 import {fingerprint} from './library/fileMatch'
 import { embeddedChapters } from './media/chapters'
-import { parseFile } from 'music-metadata'
+import { audioHeaderBytes, audioOverride, localMetadata } from './media/localAudio'
 import { songExtensions, legacyLyric } from '../shared/lyricFiles'
 import { embeddedCover,folderArtwork } from './media/embeddedCover'
 import { readdir, stat, realpath } from 'node:fs/promises'
@@ -103,10 +103,13 @@ async function visit(path: string, name = '', inherited: ReturnType<typeof compi
       if (t.duration >= cutoff) result.push(t)
       return
     }
-    t.fingerprint=await fingerprint(path).catch(()=>undefined)
+    const header = Buffer.alloc(audioHeaderBytes)
+    t.fingerprint = await fingerprint(path, header).catch(() => undefined)
     let pictures: Parameters<typeof embeddedCover>[2]
     try {
-      const metadata = await parseFile(path, { duration: true, includeChapters:true })
+      const detected = audioOverride(path, header.subarray(0, info.size))
+      const metadata = await localMetadata(path, detected, { duration: true, includeChapters: true })
+      if (detected) t.format = detected.ext.toUpperCase()
       const { format, common } = metadata
       const chapters=await embeddedChapters(path,format).catch(()=>[])
       if(chapters.length)t.chapters=chapters
@@ -138,6 +141,7 @@ async function visit(path: string, name = '', inherited: ReturnType<typeof compi
       t.artist = common.artist || common.albumartist || ''
       t.album = common.album || ''
       t.duration = Number.isFinite(format.duration) ? format.duration! : 0
+      if (t.duration < 1) t.containerChecked = true
       if (t.duration < cutoff) return
       t.lyric = await fileLyrics(path,metadata)
       pictures = common.picture

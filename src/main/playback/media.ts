@@ -364,6 +364,8 @@ export function setupProtocol(
             return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + size } })
           const mime: Record<string, string> = {
             wav: 'audio/wav',
+            aiff: 'audio/aiff',
+            aif: 'audio/aiff',
             mp3: 'audio/mpeg',
             flac: 'audio/flac',
             ogg: 'audio/ogg',
@@ -379,10 +381,12 @@ export function setupProtocol(
             mov: 'video/quicktime',
             mkv: 'video/x-matroska'
           }
+          const scanned = u.host === 'media' && t?.path === file && !t.video ? t.format?.toLowerCase() : ''
+          const type = scanned && Object.hasOwn(mime, scanned) ? scanned : extname(file).slice(1).toLowerCase()
           const h = new Headers({
             'Accept-Ranges': 'bytes',
             'Content-Length': String(end - start + 1),
-            'Content-Type': mime[extname(file).slice(1).toLowerCase()] || 'application/octet-stream',
+            'Content-Type': mime[type] || 'application/octet-stream',
             'Access-Control-Allow-Origin': '*'
           })
           if (m) h.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size)

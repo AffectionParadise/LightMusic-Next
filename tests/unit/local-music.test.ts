@@ -1,6 +1,8 @@
 import { mkdtempDisposableSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { needsContainerCheck, restoreContainer } from '../../src/main/library/audioRepair'
+import { audioOverride } from '../../src/services/media/localAudio'
 import { fingerprint } from '../../src/services/library/fileMatch'
 import { identicalFiles } from '../../src/services/library/identicalFiles'
 import { defaultRule, readRules, smartRows } from '../../src/core/musicRules'
@@ -30,6 +32,35 @@ const song: Track = {
   sampleRate: 96000
 }
 describe('local music', () => {
+  it('recognizes a misnamed Ogg audio stream without trusting ambiguous signatures', () => {
+    const head = Buffer.alloc(36)
+    head.write('OggS')
+    head[5] = 2
+    head[26] = 1
+    head.write('\x01vorbis', 28)
+    expect(audioOverride('track.MP3', head)).toEqual({ ext: 'ogg', mime: 'audio/ogg' })
+    expect(audioOverride('track.ogg', head)).toBeUndefined()
+    expect(audioOverride('movie.mp4', head)).toBeUndefined()
+    expect(audioOverride('track.mp3', head.subarray(0, 28))).toBeUndefined()
+    head.write('OpusHead', 28)
+    expect(audioOverride('track.mp3', head)?.ext).toBe('opus')
+    head.write('\x80theora', 28, 'latin1')
+    expect(audioOverride('track.mp3', head)).toBeUndefined()
+    expect(audioOverride('track.aac', Buffer.from('ID3'))).toBeUndefined()
+    expect(audioOverride('track.mp3', Buffer.from('fLaC'))?.ext).toBe('flac')
+    expect(audioOverride('track.mp3', Buffer.from('RIFF....WAVE'))?.ext).toBe('wav')
+  })
+  it('repairs false sub-second MPEG results without replacing custom labels or rescanning short clips', () => {
+    const old = { ...song, path: 'track.mp3', duration: 0.093, format: 'MP3', qualityChecked: true }
+    const found = { ...old, title: '标签名', tagTitle: '标签名', artist: '标签歌手', duration: 240, format: 'OGG' }
+    expect(needsContainerCheck(old)).toBe(true)
+    const clip = { ...old }
+    restoreContainer(clip, old)
+    expect(needsContainerCheck(clip)).toBe(false)
+    restoreContainer(old, found)
+    expect(old).toMatchObject({ title: song.title, artist: song.artist, duration: 240, format: 'OGG' })
+    expect(needsContainerCheck(old)).toBe(false)
+  })
   it('remaps selected occurrences after a background reorder', () => {
     const rows = (ids: string[]) => ids.map((id, i) => ({ i, t: { ...song, id } }))
     const original = rowKeys(rows(['b', 'c', 'c']))
