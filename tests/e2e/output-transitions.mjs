@@ -458,7 +458,12 @@ try {
     const beams = process.argv.includes('--beams')
     await w.evaluate(() => {
       const Original = window.AudioWorkletNode
-      window.stemStats = { created: 0, failed: 0, scheduled: 0 }
+      window.stemStats = { created: 0, failed: 0, scheduled: 0, guard: [] }
+      const post = MessagePort.prototype.postMessage
+      MessagePort.prototype.postMessage = function (message, ...args) {
+        if (message?.type === 'mixGuard') window.stemStats.guard.push(message.active)
+        return post.call(this, message, ...args)
+      }
       window.AudioWorkletNode = class extends Original {
         constructor(ctx, name, options) {
           super(ctx, name, options)
@@ -539,6 +544,7 @@ try {
     const stats = await w.evaluate(() => window.stemStats)
     console.log('stem processors', stats)
     assert.equal(stats.failed, 0)
+    assert.equal(stats.guard[0], true, 'missing mix peak protection')
     assert.equal(stats.created, stems ? 2 : 0)
     if (stems) assert.ok(stats.scheduled > 0)
     const both = frames.filter((f) => f[1] > 0.009 && f[2] > 0.009)
@@ -567,6 +573,7 @@ try {
     await w.waitForTimeout(700)
     const recovered = await state()
     assert.equal(recovered.session, last.session)
+    assert.equal(await w.evaluate(() => window.stemStats.guard.at(-1)), false, 'guard left on after seek')
     assert.ok(recovered.time > 1 && recovered.time < 3)
     await send({ type: 'settings', patch: { speed: 1.1, crossfadeSeconds: 2 } })
     await wait((s) => s.autoMix?.status === 'unsupported')

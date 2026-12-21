@@ -63,7 +63,7 @@ export function setupSound(
     engine.lookahead = (128 + padding) / ctx.sampleRate
     engine.latency = ctx.baseLatency + engine.lookahead
   }
-  let linked = false
+  let linked = false, protectingMix = false
   function bypass(state: 'failed' | 'unavailable') {
     if (ctx.state === 'closed') return
     const failed = signal
@@ -104,6 +104,7 @@ export function setupSound(
         if (signal === next) bypass('failed')
       })
       next.port.postMessage(config)
+      if (protectingMix) next.port.postMessage({ type: 'mixGuard', active: true })
       ddc.attach(post)
       if (signal !== next) return
       // Keep the direct path until both ends of the worklet are connected.
@@ -162,6 +163,11 @@ export function setupSound(
   }
   return {
     ready, filters, configure,
+    protectMix(active: boolean) {
+      if (active === protectingMix) return
+      protectingMix = active
+      post({ type: 'mixGuard', active })
+    },
     close: () => {
       ddc.close()
       space.close()

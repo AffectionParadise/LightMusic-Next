@@ -78,7 +78,8 @@ export function attachAudio(notify: (c: Clock) => void) {
       api,
       () => session,
       () => playing && !waitingOutput,
-      pcmStartup(convert, jobs)
+      pcmStartup(convert, jobs),
+      (active) => dsp.protectMix(active)
     ),
     eq = frequencies.map((freq) => {
       const b = ctx.createBiquadFilter()

@@ -33,7 +33,8 @@ export function smartBlend(
   plan: MixDecision,
   p: Prefs,
   advance: () => void,
-  done: (failed: boolean) => void
+  done: (failed: boolean) => void,
+  protect: (active: boolean) => void
 ) {
   const bus = ctx.createGain(),
     limit = ctx.createWaveShaper()
@@ -168,6 +169,7 @@ export function smartBlend(
     if (closed) return
     closed = true
     clearInterval(timer)
+    protect(false)
     automation.hold(ctx.currentTime)
     for (const node of stems) {
       node.onprocessorerror = null
@@ -269,6 +271,7 @@ export function smartBlend(
       )
       const begin = () => {
         if (closed) return
+        protect(true)
         timer = window.setInterval(update, 16)
         update()
       }

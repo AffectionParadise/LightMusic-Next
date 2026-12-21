@@ -15,7 +15,8 @@ export function audioHandoff(
   api: Bridge,
   session: () => number,
   playing: () => boolean,
-  decoder: ReturnType<typeof pcmStartup>
+  decoder: ReturnType<typeof pcmStartup>,
+  protectMix: (active: boolean) => void
 ) {
   const output = ctx.createGain()
   let blend: ReturnType<typeof smartBlend> | undefined
@@ -245,7 +246,8 @@ export function audioHandoff(
               endCue = undefined
               if (!next.error) next.currentTime = 0
             } else release()
-          }
+          },
+          protectMix
         )
         return
       }

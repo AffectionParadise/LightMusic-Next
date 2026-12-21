@@ -1199,6 +1199,12 @@ class Processor extends AudioWorkletProcessor {
     this.phones = new Headphones()
     this.room = new RoomStage()
     this.port.onmessage = ({ data }) => {
+      // Keep the same lookahead buffer through deck promotion and FX
+      // changes. A transition must not reset the rack or its histories.
+      if (data.type === 'mixGuard') {
+        this.mixing = !!data.active
+        return
+      }
       if (data.type === 'ddc') return this.ddc.configure(data.plan)
       if (data.reset) this.ddc.reset()
       this.voicing.configure(data.viper?.bank)
@@ -1331,7 +1337,7 @@ class Processor extends AudioWorkletProcessor {
     if (this.room.left || this.room.current?.plan) this.room.process(out[0], out[1])
     if (this.viper.enabled || this.viper.mix) this.viper.process(out[0], out[1])
     this.alignment.process(out[0], out[1])
-    const active = this.viper.enabled || this.viper.mix || this.ddc.current || this.ddc.left ||
+    const active = this.mixing || this.viper.enabled || this.viper.mix || this.ddc.current || this.ddc.left ||
       this.options.protect || this.options.taps || this.options.pitch || this.options.stereo || this.options.karaoke ||
       this.options.ratio > 1
     const ceiling = this.viper.enabled ? this.viper.params.ceiling : 1

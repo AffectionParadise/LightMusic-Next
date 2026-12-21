@@ -25,6 +25,30 @@ function processor(sampleRate = 48000) {
   }
 }
 
+it('enables the AutoMix guard without resetting FX or inserting another delay block', () => {
+  const fx = processor()
+  const low = new Float32Array(block).fill(0.18)
+  fx.configure({ reset: true, taps: [0.5] })
+  fx.run(low)
+  fx.configure({ type: 'mixGuard', active: true })
+  expect(fx.run(low)[0][0]).toBeCloseTo(0.09, 6)
+  expect(fx.run(low)[0][0]).toBeCloseTo(0.09, 6)
+  // An FX edit during a handover must leave inter-sample protection active.
+  fx.configure({ reset: true })
+  const signal = Float32Array.from({ length: block }, (_, j) => (j % 4 < 2 ? 0.9 : -0.9))
+  const probe: number[] = []
+  fx.run(signal)
+  for (let n = 0; n < 45; n++) probe.push(...fx.run(signal)[0])
+  const measured = measurePeaks([Float32Array.from(probe)])
+  expect(measured.sinc16).toBeLessThan(1)
+  expect(measured.sinc16).toBeGreaterThan(0.8)
+  fx.configure({ type: 'mixGuard', active: false })
+  for (let n = 0; n < 100; n++) fx.run(low)
+  expect(fx.run(low)[0]).toEqual(low)
+  fx.run(signal)
+  expect(fx.run(signal)[0]).toEqual(signal)
+})
+
 for (const limiter of [false, true]) {
   it('limits an overloaded FIR without flattening the waveform, limiter=' + limiter, () => {
     const fx = processor()
