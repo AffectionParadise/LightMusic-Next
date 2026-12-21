@@ -51,6 +51,79 @@ function history(t) {
   return { ...fixtureFiles, changes, git, commit, head, base }
 }
 
+test('逐项核对提交类型、历史标题、分类顺序和提交链接，正文不进入发布说明', (t) => {
+  const { cwd, commit, head, base } = history(t)
+  const cases = [
+    ['ci', '检查发布工作流', '发布与维护'],
+    ['feat(queue)', '支持队列多选', '新增功能'],
+    ['fix', '修复启动空白', '问题修复'],
+    ['perf(search)', '减少搜索请求', '性能优化'],
+    ['refactor', '统一菜单布局', '体验改进'],
+    ['docs', '补充文档', '文档与验证'],
+    ['test(queue)', '验证队列顺序', '文档与验证'],
+    ['build', '更新构建依赖', '发布与维护'],
+    ['release', '准备发行清单', '发布与维护'],
+    ['chore', '整理维护脚本', '发布与维护'],
+    ['merge', '合入播放改动', '合并记录'],
+    ['', '旧版中文标题', '其他改动'],
+    ['style', '历史样式改动', '其他改动']
+  ]
+  let tip = base
+  const expected = new Map()
+  const repo = 'https://github.com/AffectionParadise/LightMusic-Next'
+  for (const [prefix, title, section] of cases) {
+    const subject = prefix ? prefix + ': ' + title : title
+    tip = commit(subject + '\n\n内部验证细节。', tip)
+    if (!expected.has(section)) expected.set(section, [])
+    const link = '[`' + tip.slice(0, 10) + '`](' + repo + '/commit/' + tip + ')'
+    expected.get(section).push('- ' + title + ' ' + link)
+  }
+  head(tip)
+  const { markdown, count } = releaseNotes(cwd)
+  assert.equal(count, cases.length)
+  const sections = [
+    '新增功能',
+    '体验改进',
+    '问题修复',
+    '性能优化',
+    '其他改动',
+    '文档与验证',
+    '发布与维护',
+    '合并记录'
+  ]
+  const groups = markdown.trimEnd().split('\n\n### ').slice(1)
+  assert.equal(groups.length, sections.length)
+  for (const [index, section] of sections.entries()) {
+    const items = expected.get(section)
+    assert.equal(groups[index], section + '（' + items.length + '）\n\n' + items.join('\n'))
+  }
+  assert.doesNotMatch(markdown, /内部验证细节/)
+  assert.equal(releaseNotes(cwd, true).markdown, markdown)
+})
+
+test('正式版发布后切换基准，待发布预览仅列出新周期提交和补充说明', (t) => {
+  const { cwd, commit, git, head, base, changes } = history(t)
+  const previous = commit('release: 发布上一版', base)
+  git('tag', '-a', 'v1.1.0', '-m', '新基准', previous)
+  const legacy = commit('历史记录', previous)
+  const tip = commit('fix(queue): 修复队列定位\n\n复测通过。', legacy)
+  head(tip)
+  assert.throws(() => releaseNotes(cwd), /更新的正式标签 v1\.1\.0/)
+  const current = { [legacy]: ['体验改进', '保留队列选中项。'] }
+  changes({ ...current, [previous]: ['发布与维护', '上一版已发布。'] }, 'v1.1.0', previous)
+  assert.throws(() => releaseNotes(cwd), /范围外/)
+  changes(current, 'v1.1.0', previous)
+  const { markdown, count, draft } = releaseNotes(cwd)
+  assert.equal(draft, true)
+  assert.equal(count, 2)
+  assert.match(markdown, /^# LightMusic-Next · 待发布\n\n## 逐条变更/)
+  assert.ok(markdown.includes('/compare/v1.1.0...' + tip + ') · 共 2 次提交'))
+  assert.match(markdown, /### 体验改进（1）\n\n- 保留队列选中项。/)
+  assert.match(markdown, /### 问题修复（1）\n\n- 修复队列定位/)
+  assert.doesNotMatch(markdown, /上一版|升级前请备份|历史记录|复测通过|fix\(queue\)/)
+  assert.throws(() => releaseNotes(cwd, true), /高于/)
+})
+
 test('保留分支、同名提交和合并，逐个链接到完整提交号', (t) => {
   const { cwd, commit, git, base, head } = history(t)
   const first = commit('feat(queue): 调整队列顺序', base)
