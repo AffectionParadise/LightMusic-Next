@@ -51,6 +51,18 @@ export function productionText(raw: string, ext: string, fps: number, reading = 
   }
   const rate = /^#INPOINT\s+OUTPOINT\s+PATH\s*$/im.test(raw) ? 30 : fps
   const clock = (v?: string) => readClock(v || '', rate)
+  // DOST puts the sequence number before the two frame clocks. Empty position
+  // columns must not shift the caption into the generic transcript fields.
+  if (ext === 'dost' && /^\$FORMAT\b/im.test(raw) && /^NO\tINTIME\b/im.test(raw)) {
+    const project = Number(raw.match(/^\$DROP=(\d+)/im)?.[1]) / 1000
+    const hz = project >= 1 && project <= 240 ? project : fps
+    for (const line of raw.split(/\r?\n/)) {
+      if (!/^\d{4}\t/.test(line)) continue
+      const [, from, to, , , text] = line.split('\t', 6)
+      if (from && to) add(readClock(from, hz), readClock(to, hz), text)
+    }
+    return rows
+  }
   if (ext === 'txt' || ext === 'utx') {
     const spoken = ext === 'txt' ? transcript(raw, clock) : []
     if (spoken.length) return spoken

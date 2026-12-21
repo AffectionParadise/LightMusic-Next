@@ -35,6 +35,12 @@ it.each([
   ['pjs', '15,35,"Hello"', 1.5, 'Hello'],
   ['mpsub', 'FORMAT=24\n36 48\nTest\n', 1.5, 'Test'],
   ['mpsub', 'FORMAT=TIME\n1.5 2\nTest\n', 1.5, 'Test'],
+  [
+    'dost',
+    '$FORMAT=PAL\n$DROP=24000\nNO\tINTIME\tOUTTIME\tX\tY\tTEXT\tW\tH\n0001\t00:00:01:12\t00:00:02:00\t\t\tTest Sky\t200\t50',
+    1.5,
+    'Test Sky'
+  ],
   ['json3', '{"events":[{"tStartMs":1500,"dDurationMs":1000,"segs":[{"utf8":"hi"}]}]}', 1.5, 'hi'],
   ['json', '{"segments":[{"start":1.5,"end":2,"text":"Hello"}]}', 1.5, 'Hello'],
   ['jsonl', '{"start":1.5,"end":2,"word":"Word"}', 1.5, 'Word'],
