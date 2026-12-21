@@ -11,6 +11,12 @@
 - 人声避让参考当前歌词、下一曲已有歌词与可选的人声分析。副歌保护使用已有的副歌和高潮标记，标记缺失时无法保证唱段完整。声音过于拥挤时可关闭「延迟与混响尾音」或减少重叠时长。
 - 可听重叠的中点更新曲目和进度。拖动进度、暂停、切换模式或换歌会退出当前混音。移除或替换尚未接管播放的队列项会取消旧计划。
 
+### 分轨混音和诊断
+
+- 在智能混音选项里开启「分轨混音 · 人声、鼓点、低频与伴奏」。默认关闭，开启后无需下载模型就能使用。人声避让控制人声冲突处理，低频交接控制低频让位。想保留完整人声时可先关闭人声避让。
+- 安装并开启 MDX-Net 后，交接区域可使用更细的人声频带估计。实时分离可能把吉他或居中的乐器误认为人声。遇到人声变薄或鼓点力度不足时，可关闭分轨，保留智能选点、对拍和响度补偿。
+- 设置页列出本次候选数量、主要淘汰原因和最多三种不同方案的分数。分数仅在同一对歌曲间比较。最近一次实际交接另行显示，便于分辨是否使用了模型掩码，或因缓冲不足、启动延迟和解码中断回退。
+
 ## 可选本地模型
 
 内置算法无需额外下载。开启需要的模型后，选择 Hugging Face、HF-Mirror 或兼容的 HTTPS 镜像，再点击「校验并下载」，下载中可取消。也可点击「模型目录」，将文件放在打开的 AutoMix 目录下，再重新开启对应选项。只读取固定名称、大小和 SHA-256 均符合[目录清单](../../src/services/mixCatalog.ts)的文件。已有异常文件不会被覆盖。
@@ -65,6 +71,7 @@
 | 命令 | 验证点 |
 | --- | --- |
 | `npm test -- tests/unit/autoMix.test.ts` | 速度、调性、保护规则、模型频谱与偏好 |
+| `node tests/e2e/output-transitions.mjs browser mix --stems` | 检查双路分轨、提前排程与峰值保护。追加 `--pcm-mix` 可强制两路转码，首参数也可选 `shared` 或 `exclusive` |
 | `node tests/e2e/output-transitions.mjs browser mix` | 双频 PCM、进度、拖动、专辑无缝、变速回退 |
 | `node tests/e2e/output-transitions.mjs browser mix --network-fixture` | 关闭磁盘缓存后的在线响应复用 |
 | `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` | Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音 |
