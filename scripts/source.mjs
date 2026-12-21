@@ -177,6 +177,7 @@ const files = [
   'docs/reports/lyric-format-audit.md',
   'docs/reports/lyric-format-landscape.md',
   'docs/reports/lyric-import-verification.md',
+  'docs/reports/lyric-projects.md',
   'docs/reports/data/lyric-formats.md',
   'docs/reports/data/lyric-formats-fixed.md',
   'docs/guides/subtitle-format-index.md',

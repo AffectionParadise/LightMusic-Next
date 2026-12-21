@@ -120,6 +120,44 @@ function rocksmith(raw: string) {
   return words([...rows, row])
 }
 
+// SSP writes absolute milliseconds since the last clear, CROW writes
+// incremental waits. Neither the mouth animation nor any script is executed.
+function sakuraCard(raw: string) {
+  const rows: Line[] = []
+  for (const source of raw.split('\n')) {
+    const head = source.match(/^\[(?:\d+\|)?(\d+):(\d\d)[:.](\d\d)\]/)
+    if (!head) continue
+    let time = Number(head[1]) * 60000 + Number(head[2]) * 1000 + Number(head[3]) * 10,
+      origin = time
+    const words: Piece[] = []
+    const re = /\\(__?w)\[(clear|\d+)\]|\\(?:[a-zA-Z_!]+\[[^\]\n]*\]|[sw]\d|[01nehqu]|_q|[!-])|([^\\]+)/g
+    let cursor = head[0].length
+    re.lastIndex = cursor
+    for (const m of source.matchAll(re)) {
+      if (m.index !== cursor) throw Error('Unsupported Sakura command')
+      cursor += m[0].length
+      if (m[1]) {
+        if (m[2] === 'clear') {
+          origin = time
+          continue
+        }
+        const next = (m[1] === '__w' ? origin : time) + Number(m[2])
+        if (!Number.isSafeInteger(next) || next < time || next > 604800000)
+          throw Error('Invalid Sakura wait')
+        time = next
+      } else if (m[3]) {
+        const prev = words.at(-1)
+        if (prev?.start === time) prev.text += m[3]
+        else words.push({ start: time, text: m[3] })
+      }
+    }
+    if (cursor !== source.length) throw Error('Truncated Sakura command')
+    if (words.length)
+      rows.push(phrase(words, words[0].start, time > words.at(-1)!.start ? time : undefined))
+  }
+  return timeline(rows)
+}
+
 function japanese(raw: string) {
   const tag = (s: string) => clock(s.replace(/^(\d+:\d{2}):(\d{2})$/, '$1.$2'))
   const rubies = [
@@ -137,7 +175,9 @@ function japanese(raw: string) {
     if (source.startsWith('@')) continue
     // Kasuga times the base and reading independently. The first time in
     // the reading supplies a missing first base time. Never run card commands.
-    const sourceText = source.replace(/\\(?:[!_a-zA-Z]+(?:\[[^\]\n]*\]|\d*)|[01])/g, '')
+    const sourceText = source
+      .replace(/\\(?:[!_a-zA-Z]+(?:\[[^\]\n]*\]|\d*)|[01])/g, '')
+      .replace(/\[\d+\|(\d+:\d\d:\d\d)\]/g, '[$1]')
     const readings: { start: number; end: number; reading: string }[] = []
     const strip = (s: string) => s.replace(/\[[\d:.]+\]/g, '')
     let row = '',
@@ -261,6 +301,11 @@ export function karaokeImport(raw: string, ext: string, stepMania = false) {
   if (ext === 'txt' && /^(?:[^;\n]+;\d+[,.]\d+;){1,}[^;\n]+;\d+[,.]\d+;?$/m.test(raw))
     return delimited(raw, 'kok')
   if (ext === 'xml' && /<vocals\b/i.test(raw)) return rocksmith(raw)
+  if (
+    ['txt', 'lrc', 'kra'].includes(ext) &&
+    /^\[(?:\d+\|)?\d+:\d\d[:.]\d\d\][^\n]*\\__?w\[(?:clear|\d+)\]/m.test(raw)
+  )
+    return sakuraCard(raw)
   if (ext === 'xml' && /<lyrics>\s*<show>/i.test(raw)) {
     const $ = load(raw, { xml: true })
     return timeline(
@@ -276,6 +321,7 @@ export function karaokeImport(raw: string, ext: string, stepMania = false) {
     ext === 'kra' ||
     (['lrc', 'txt'].includes(ext) &&
       (/^@Ruby\d+=/im.test(raw) ||
+        /^\[\d+\|\d+:\d\d:\d\d\]/m.test(raw) ||
         /\{[^{}|\n]+\|\[\d+:\d\d[:.]\d{2,3}\]/.test(raw) ||
         /\[\d+:\d\d:\d\d\][^\n]+\[\d+:\d\d:\d\d\]/.test(raw)))
   ) {

@@ -16,8 +16,10 @@
 | 视频页「播放工具 → 字幕」 | SRT、VTT、ASS、SSA、TTML、SAMI、SBV、逐字歌词、表格、时间线、转录标注和其他文本方言 | 双轨叠加、单句校对、偏移与漂移修正、另存 SRT / WebVTT / LRC。ASS 等按文本级呈现 |
 | 扩展引擎 | 检索表中的 101 个后缀均可选择，另有 SUP、IDX + SUB、MKV、MP4 等 | 自动判断内容，位图转为定时 PNG。后缀可选不保证每种内容可读，详见[逐格式实测表](../parity/caption-compatibility.md) |
 | 音频内嵌歌词 | 由标签读取器返回的歌词 | 比较内嵌与同名歌词的时间精度，同一档优先同名文件。都不可用时可选择联网匹配 |
-| 其他同名歌词 | `.lrcn .sxf .jams .kra .kok .jb .chart .vl .emk .kleproj` | 可读音节、标注或节奏事件。Kengwang ALRC 与 LRC A2 共用 `.alrc`，按内容识别 |
-| 手动选择的工程与歌本 | [工程、乐谱、投影文件和歌库清单](../reports/lyric-import-verification.md) | 通过播放页歌词菜单的「打开歌词文件」加载。没有时间的歌本仅显示文字。多曲歌库需与当前曲名唯一匹配 |
+| 其他同名歌词 | `.lrcn .lrc2 .sxf .jams .kra .kok .jb .chart .vl .emk .kleproj` | 可读音节、标注或节奏事件。Kengwang ALRC 与 LRC A2 共用 `.alrc`，按内容识别 |
+| 手动选择的工程与歌本 | [PK2 与 RLF](../reports/lyric-projects.md)、[其他工程、乐谱、投影文件和歌库](../reports/lyric-import-verification.md) | 通过播放页歌词菜单的「打开歌词文件」加载。没有时间的歌本仅显示文字。多曲歌库需与当前曲名唯一匹配 |
+
+把 `曲名.lrc2` 放在歌曲旁可自动匹配。RhythmicaLyrics 的带检查标记时间标签、SSP 和 CROW 歌词卡可按 TXT 打开。工程文件请手动选择，已测范围为 PowerKaraoke 的 PK2 第 11 版字符表和 RhythmicaLyrics 6.4 的 RLF 存储布局。仅读歌词和标注，不执行脚本。若工程版本不兼容，可改选原软件导出的定时文本。
 
 NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同名的 TXT。Jamendo 逐词表选择 `曲名.csv`，把每行一个词的 `曲名.words.txt` 放在旁边。缺少配套文件、词数不符或歌库重名时，请改选该曲单独导出的歌词。StepMania 可用同名 `.sm`、`.ssc` 或颜色标签标明竖线代表换行。普通 LRC 保留竖线。
 

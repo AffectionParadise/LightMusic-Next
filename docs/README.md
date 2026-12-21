@@ -64,7 +64,7 @@
 | 歌曲和 MV | [副歌识别与提前分析](reports/chorus.md) · [原音源下载与本机回放](reports/direct-audio.md) · [歌曲下载与换源复测](reports/download-recovery.md) · [下载中心逐源与跨平台实测](reports/download-center-live.md) · [无损偏好下逐源比较播放与下载](reports/download-parity.md) · [Java 取链、在线实播、完整下载与本机回放](reports/resolver-parity.md) · [关联 MV 实测](reports/mv-association-check.md) · [音质核验](reports/quality-verification.md) · [历史取流对照](reports/java-search-media-check.md) · [早期播放抽样](reports/media-playback-check.md) |
 | 公开播客 | [RSS 与 Atom 订阅、单集下载和重启续播实测](reports/podcast-downloads.md) |
 | 外部解析 | [LX 脚本](reports/lx-source-audit.md) · [musicdl 下载及故障恢复](reports/musicdl-download-check.md) |
-| 歌词与回放 | [歌词对照](parity/lyrics-parity.md) · [歌词格式缺口与复现样本](reports/lyric-format-audit.md) · [歌词格式调查](reports/lyric-format-landscape.md) · [歌词导入实测](reports/lyric-import-verification.md) · [字幕语料](parity/caption-compatibility.md) |
+| 歌词与回放 | [歌词对照](parity/lyrics-parity.md) · [歌词格式缺口与复现样本](reports/lyric-format-audit.md) · [歌词格式调查](reports/lyric-format-landscape.md) · [歌词导入实测](reports/lyric-import-verification.md) · [PK2、RLF 与 LRCv2 样本验证](reports/lyric-projects.md) · [字幕语料](parity/caption-compatibility.md) |
 | 听歌报告 | [统计边界与桌面验证](reports/annual.md) · [使用与隐私](guides/annual.md) |
 | 原始材料 | [各版验收记录](reports/verification.md) · [抽样数据](reports/data/) · [历史数据](reports/history/) · [界面截图](screenshots/) |
 

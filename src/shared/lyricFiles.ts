@@ -53,7 +53,7 @@ export const songExtensions = [
   ...sidecarExtensions,
   'mid', 'midi', 'kar', 'rmi', 'vsq', 'kara.json', 'abc', 'ly', 'mxl', 'cdg', 'zip', 'kbp', 'kfn',
   'hrc', 'crd', 'chord', 'pro', 'lyricsfile.yaml', 'lyricsfile.yml', 'lrcwy', 'kdtx',
-  'lrcn', 'sxf', 'jams', 'kra', 'kok', 'jb', 'chart', 'vl', 'emk', 'kleproj',
+  'lrcn', 'lrc2', 'sxf', 'jams', 'kra', 'kok', 'jb', 'chart', 'vl', 'emk', 'kleproj',
   ...vocalExtensions
 ]
 export const singingExtensions = [
@@ -63,6 +63,7 @@ export const singingExtensions = [
 export const binarySingingExtensions = ['mtp', 'vshp', 'svip', 'svip3', 'vxf', 'tsmsln', 'tssprj']
 // Companion entries need a matching local MIDI. Never scan arbitrary cursor files or databases.
 export const manualLyrics = [
+  'rlf', 'pk2',
   'cur', 'lyr', 'ccst', ...singingExtensions, ...binarySingingExtensions,
   'toml', 'edn', 'gp', 'gp4', 'gp5', 'gpx', 'krn', 'hum', 'nwctxt', 'onsong', 'tex', 'songpro',
   'usr', 'bin', 'sng', 'foil', 'ppl', 'song', 'pro4', 'pro5', 'pro6', 'ptf', 'sbsong', 'wsg',

@@ -1,0 +1,63 @@
+; Generate the HSPDA test file in the working directory. No music file is required.
+; Two lines using Shift-JIS, a Unicode escape, an untimed letter and a reading.
+#include "hsp3cl.as"
+#include "hspda.as"
+#cmpopt varname 1
+sdim mojitan,64,2,4
+dim mojisu,2
+dim t_jikan,5,3
+dim t_kazu,5,3
+dim mojitan_width,2,4
+sdim sakura_timetag,60,5,3
+sdim sakura_yomi,32,5,3
+sdim sakura_surface,64,5,3
+sdim sakura_script,64,5,3
+mojitan(0,0)="xx"
+poke mojitan(0,0),0,$8a
+poke mojitan(0,0),1,$43
+mojitan(0,1)=" $98A8"
+poke mojitan(0,1),0,17
+mojitan(0,2)="\n"
+mojitan(1,0)="B"
+mojitan(1,1)="C"
+mojitan(1,2)="\n"
+mojisu(0)=2
+mojisu(1)=2
+t_jikan(0,0)=1
+t_jikan(1,0)=125
+t_jikan(2,0)=210
+t_jikan(0,1)=300
+t_jikan(2,1)=475
+sakura_yomi(0,0)="umi"
+sakura_script(0,0)="Ignored"
+st_max=2
+kaz_retu=2
+vsave_start
+vsave_put mojitan
+vsave_put mojisu
+vsave_put t_jikan
+vsave_put t_kazu
+vsave_put mojitan_width
+vsave_put sakura_timetag
+vsave_put sakura_yomi
+vsave_put sakura_surface
+vsave_put sakura_script
+vsave_put st_max
+vsave_put rentag
+vsave_put kaz_retu
+vsave_put noin
+vsave_put at_ti2
+vsave_put at_ar2
+vsave_put at_al2
+vsave_put at_tb2
+vsave_put at_ss2
+vsave_put at_ti_inp2
+vsave_put at_ar_inp2
+vsave_put at_al_inp2
+vsave_put at_tb_inp2
+vsave_put at_ss_inp2
+vsave_put at_sonota_inp2
+vsave_put SaveMojiCode
+vsave_put YomiMojiCode
+vsave_end "native.rlf"
+end

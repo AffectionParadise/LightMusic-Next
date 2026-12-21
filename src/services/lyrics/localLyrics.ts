@@ -18,8 +18,10 @@ import { guitarPro, humdrum, noteworthy, cdgProject, karaokeEdn } from './scoreI
 import { bookText, bookBinary } from './songBooks'
 import { singingImport, openSvip } from './singingImports'
 import { karaokeImport, vividLyrics, editorProject } from './karaokeImports'
+import { powerKaraoke, rhythmica } from './legacyKaraoke'
 import { emk, jamendo, sibling } from './karaokeTracks'
 import { jsonImport, lyricsNext } from './richImports'
+import { lrc2 } from './lrc2'
 import { decodeSongText as decode } from './lyricEncoding'
 import {
   songbook,
@@ -63,6 +65,7 @@ export { lyricExtensions }
 export const songFileExtensions = [...songExtensions, ...manualLyrics, 'yaml', 'yml', legacyLyric]
 
 const limit = 4000000
+const documentLimit = (ext: string) => (ext === 'rlf' ? 32000000 : limit)
 
 function ms(raw?: string) {
   if (!raw) return NaN
@@ -574,7 +577,9 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
     return { lyric: '', graphic }
   }
   if (ext === 'kfn' && buf.length <= 32000000) return karaFun(buf)
-  if (!buf.length || buf.length > limit) throw Error('Invalid lyric size')
+  if (!buf.length || buf.length > documentLimit(ext)) throw Error('Invalid lyric size')
+  if (ext === 'rlf') return rhythmica(buf)
+  if (ext === 'pk2') return powerKaraoke(buf)
   if (ext === 'emk') {
     const entry = emk(buf)
     return midiLyrics(entry.midi, entry)
@@ -598,6 +603,13 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   if (['mid', 'midi', 'kar', 'rmi', 'vsq'].includes(ext)) return midiLyrics(buf)
   if (ext === 'hrc' && buf[0] === 0x78) buf = inflateSync(buf, { maxOutputLength: limit })
   let raw = decode(buf).replace(/\r\n?/g, '\n').trim()
+  if (
+    ext === 'lrc2' ||
+    ((ext === 'lrc' || ext === 'txt') &&
+      /^\[lrc(?: version)?:\s*2(?:\.0)?\]/im.test(raw) &&
+      /<\d+:\d\d/.test(raw))
+  )
+    return lrc2(raw)
   if (ext === 'edn') return karaokeEdn(raw)
   if (ext === 'toml') return cdgProject(raw)
   if (ext === 'krn' || ext === 'hum') return humdrum(raw)
@@ -793,7 +805,8 @@ export async function readLyrics(
 ): Promise<LyricsData> {
   const info = await stat(file)
   const format = extname(file).slice(1).toLowerCase()
-  const maxBytes = format === 'zip' || format === 'kfn' ? 32000000 : format === 'cdg' ? 12000000 : limit
+  const maxBytes =
+    format === 'zip' || format === 'kfn' ? 32000000 : format === 'cdg' ? 12000000 : documentLimit(format)
   if (!info.isFile() || info.size > maxBytes) throw Error('Invalid lyrics file')
   const buffer = await readFile(file, { signal })
   if (['db', 'sqlite', 'ewsx', 'mdb'].includes(format)) {
