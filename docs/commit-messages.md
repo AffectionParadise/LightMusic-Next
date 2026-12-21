@@ -71,3 +71,9 @@ git log -1 --format=%B
 ```
 
 需要核对发布效果时，在完整的 Git 工作副本中运行 `npm run release:notes`，查看 `dist/release-notes.md` 中的分类、标题和提交链接。预览的提交清单只包含已提交的变更，不会推送或发布。推送按[仓库协作规则](../AGENTS.md#git-提交与自动推送)执行，发布需用户明确要求。
+
+### 预览提示“发现更新的正式标签”
+
+这个报错来自发布范围检查。运行 `git tag --merged HEAD --sort=-version:refname`，将已合入的正式标签与 [release-changes.json](release-changes.json) 中的 `baseTag` 和 `baseCommit` 对照。
+
+如果上一版已经发布，登记的基准还停留在更早的版本，由发布维护者按[中文发布说明](updating.md#中文发布说明)核对并切换发布周期。日常提交保留现有标签和发布配置。
