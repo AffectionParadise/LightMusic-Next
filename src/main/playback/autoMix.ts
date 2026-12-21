@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { parseLyric } from '../../core/lyrics'
 import {
   selectedMixDevice,
+  mixTrace,
   addLyrics,
   planAutoMix,
   sameAlbum,
@@ -266,7 +267,13 @@ export class AutoMix {
       AbortSignal.timeout(
         Math.min(
           920000,
-          Math.max(15000, Math.ceil((duration - (Number.isFinite(s.time) ? s.time : 0)) * 1000))
+          // A backward seek extends the real playback window. Keep a pending
+          // CPU vocal pass alive on short tracks. Replacing either deck still
+          // aborts the job immediately, and results cannot move a frozen plan.
+          Math.max(
+            p.mixVocalModel && !p.mixSuspend ? 90000 : 15000,
+            Math.ceil((duration - (Number.isFinite(s.time) ? s.time : 0)) * 1000)
+          )
         )
       )
     ])
@@ -342,14 +349,17 @@ export class AutoMix {
     this.lines = s.lines
     this.sections = s.songSections
     const lines = this.nextLines ?? (b.lyric && b.lyric.length < 250000 ? parseLyric(b.lyric) : [])
+    const trace = mixTrace()
     const plan = planAutoMix(
       addLyrics(x, s.lines, a.title),
       addLyrics(y, lines, b.title),
       s.prefs,
       sameAlbum(a, b),
       s.songSections,
-      this.previous
+      this.previous,
+      trace
     )
+    view.trace = trace
     view.bpm = [x.outro.bpm, y.intro.bpm]
     view.providers = [x.beatProvider || '', y.beatProvider || '']
     view.models = x.models.filter((m) => y.models.includes(m))

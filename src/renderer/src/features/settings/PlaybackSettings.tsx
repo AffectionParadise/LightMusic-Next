@@ -1,5 +1,6 @@
 import { Icon } from '../../ui/Controls'
-import { useState, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { mixEvents } from '../../audio/mixEvents'
 import { AudioLines, ChevronRight, Headphones, RadioTower } from 'lucide-react'
 import { active, type State, type Prefs } from '../../../../shared/model'
 import { mixPlan, playbackGain } from '../../../../core/playbackControl'
@@ -115,6 +116,7 @@ function AutoMixPanel({
   const p = s.prefs,
     view = s.autoMix,
     plan = view?.plan
+  const recent = useSyncExternalStore(mixEvents.subscribe, mixEvents.get)
   const strategy = {
     gapless: cn('专辑无缝', 'Album gapless'),
     beat: cn('节拍同步', 'Beat match'),
@@ -170,6 +172,66 @@ function AutoMixPanel({
               {plan && plan.rate !== 1 ? ' · ' + (plan.rate * 100).toFixed(1) + '%' : ''}
             </small>
           )}
+          {recent && (
+            <small>
+              {cn('最近执行', 'Last run')} ·{' '}
+              {
+                {
+                  plain: cn('双路原曲', 'Full mix'),
+                  stems: cn('实时分轨', 'Live stems'),
+                  mdx: cn('分轨 · MDX-Net', 'Stems · MDX-Net'),
+                  worklet: cn('分轨不可用，已保留原曲', 'Stems unavailable, full mix retained'),
+                  buffer: cn('缓冲不足，已回退', 'Insufficient buffer, fallback'),
+                  late: cn('错过混出点', 'Missed start'),
+                  start: cn('下一曲起播超时', 'Start timeout'),
+                  stalled: cn('下一曲停滞', 'Incoming track stalled'),
+                  unconfirmed: cn('接管未确认', 'Handover not confirmed'),
+                  cancelled: cn('已取消', 'Cancelled'),
+                  decode: cn('解码中断', 'Decoder interrupted')
+                }[recent]
+              }
+            </small>
+          )}
+          {view?.trace && (
+            <small>
+              {cn('候选', 'Candidates')} {view.trace.tried}
+              {view.trace.sync &&
+                ' · ' +
+                  {
+                    tempo: cn('节拍证据不足', 'Uncertain tempo'),
+                    deviation: cn('超出变速限制', 'Tempo outside limit'),
+                    grid: cn('无合适的对拍窗口', 'No suitable beat window')
+                  }[view.trace.sync]}
+              {view.trace.top
+                .map((item) => ' · ' + strategy[item.kind] + ' ' + item.score.toFixed(1))
+                .join('')}
+            </small>
+          )}
+          {view?.trace && Object.keys(view.trace.rejected).length > 0 && (
+            <small>
+              {cn('淘汰原因', 'Rejected')}
+              {Object.entries(view.trace.rejected)
+                .sort((a, b) => b[1] - a[1])
+                .map(
+                  ([key, count]) =>
+                    ' · ' +
+                    (
+                      {
+                        signal: cn('有效音频不足', 'Insufficient audio'),
+                        window: cn('时间窗口', 'Window'),
+                        silence: cn('静音', 'Silence'),
+                        grid: cn('拍点偏差', 'Beat drift'),
+                        protection: cn('保护尾段', 'Ending protection'),
+                        voices: cn('人声截断或冲突', 'Vocal cut or overlap'),
+                        collision: cn('可避免的重唱', 'Avoidable overlap')
+                      } as Record<string, string>
+                    )[key] +
+                    ' ' +
+                    count
+                )
+                .join('')}
+            </small>
+          )}
           {view?.models && !p.mixSuspend && selected > 0 && (
             <small>
               {cn('两曲均使用的模型', 'Models used on both tracks')} ·{' '}
@@ -190,6 +252,10 @@ function AutoMixPanel({
       {check('mixStretch', cn('保持音调对拍', 'Match tempo, preserve pitch'))}
       {p.mixStretch && range('mixDeviation', cn('最大变速幅度（%）', 'Tempo tolerance (%)'), 1, 12)}
       {p.mixStretch && check('mixGlide', cn('平滑过渡到下一曲速度', 'Glide to the next tempo'))}
+      {check(
+        'mixStems',
+        cn('分轨混音 · 人声、鼓点、低频与伴奏', 'Stem mixing · vocals, drums, bass and backing')
+      )}
       {check('mixVocals', cn('避开人声重叠', 'Avoid overlapping vocals'))}
       {check('mixProtect', cn('保护末段副歌', 'Protect the last chorus'))}
       {check('mixAlbum', cn('同专辑连续播放', 'Preserve album transitions'))}

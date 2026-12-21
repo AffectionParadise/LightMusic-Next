@@ -1,7 +1,19 @@
+import processorURL from './stemProcessor.js?url&no-inline'
+import { deckClock, mixAutomation, phaseCorrection } from './mixAutomation'
+import { mixEvents, type MixPlayback } from './mixEvents'
 import { mixFrame, type MixDecision } from '../../../core/autoMix'
 import { clamp } from '../../../core/mixAnalysis'
 import type { Prefs } from '../../../shared/model'
 
+const installed = new WeakMap<AudioContext, boolean>()
+export function prepareStems(ctx: AudioContext) {
+  if (!ctx.audioWorklet || installed.has(ctx)) return
+  installed.set(ctx, false)
+  void ctx.audioWorklet.addModule(processorURL).then(
+    () => installed.set(ctx, true),
+    () => installed.delete(ctx)
+  )
+}
 export function makeDeck(ctx: AudioContext, el: HTMLVideoElement, output: AudioNode, gain: number) {
   const input = ctx.createMediaElementSource(el),
     volume = ctx.createGain()
@@ -36,7 +48,40 @@ export function smartBlend(
   bus.connect(limit).connect(output)
   const filtered = plan.kind === 'bars' || plan.kind === 'beats'
   const tempo = filtered || plan.kind === 'beat'
-  function route(deck: Deck) {
+  const stems: AudioWorkletNode[] = []
+  let separation = !!(plan.stems && p.mixStems && installed.get(ctx))
+  if (separation) {
+    try {
+      for (const side of [0, 1])
+        stems.push(
+          new AudioWorkletNode(ctx, 'light-stems', {
+            outputChannelCount: [2],
+            processorOptions: {
+              side,
+              stems: plan.stems,
+              seconds: plan.seconds,
+              lead: plan.lead || 0,
+              pivot: plan.pivot,
+              bass: p.mixBass && !tempo
+            }
+          })
+        )
+    } catch {
+      separation = false
+    }
+  }
+  const fallback = () => {
+    if (!separation || closed) return
+    separation = false
+    for (const [i, node] of stems.entries()) {
+      node.disconnect()
+      const deck = i ? next : old
+      deck.input.disconnect()
+      deck.input.connect(i ? b : a)
+    }
+    mixEvents.set('worklet')
+  }
+  function route(deck: Deck, index: number) {
     const eq = ctx.createBiquadFilter()
     eq.type = filtered ? 'highpass' : 'lowshelf'
     eq.frequency.value = filtered ? 15 : 180
@@ -44,11 +89,16 @@ export function smartBlend(
     eq.gain.value = 0
     deck.input.disconnect()
     deck.volume.disconnect()
-    deck.input.connect(eq).connect(deck.volume).connect(bus)
+    if (separation) {
+      const node = stems[index]
+      node.onprocessorerror = fallback
+      deck.input.connect(node).connect(eq)
+    } else deck.input.connect(eq)
+    eq.connect(deck.volume).connect(bus)
     return eq
   }
-  const a = route(old),
-    b = route(next)
+  const a = route(old, 0),
+    b = route(next, 1)
   const wet = ctx.createGain()
   wet.gain.value = 0
   if (p.mixTail && (filtered || plan.kind === 'reverb')) {
@@ -74,6 +124,22 @@ export function smartBlend(
       wet.connect(convolver).connect(bus)
     }
   }
+  const automation = mixAutomation(
+    plan,
+    [
+      old.volume.gain,
+      next.volume.gain,
+      wet.gain,
+      p.mixBass && tempo ? (filtered ? a.frequency : a.gain) : undefined,
+      p.mixBass && tempo ? (filtered ? b.frequency : b.gain) : undefined,
+      ...stems.map((n) => n.parameters.get('progress'))
+    ],
+    filtered,
+    p.mixBass && tempo,
+    p.mixTail
+  )
+  const clockA = deckClock(),
+    clockB = deckClock()
   let timer = 0,
     closed = false,
     requested = false,
@@ -81,7 +147,9 @@ export function smartBlend(
     restoring = -1,
     requestTime = 0
   let stalledSince = -1,
-    previousTime = -1
+    previousTime = -1,
+    correction = 0,
+    priorTime = -1
   const before = old.el,
     after = next.el
   const set = (v: AudioParam, target: number) => v.setTargetAtTime(target, ctx.currentTime, 0.015)
@@ -92,14 +160,21 @@ export function smartBlend(
     deck.input.disconnect()
     deck.volume.disconnect()
     deck.input.connect(deck.volume).connect(output)
-    deck.volume.gain.cancelScheduledValues(ctx.currentTime)
-    deck.volume.gain.setValueAtTime(gain, ctx.currentTime)
+    if (gain === 0) deck.volume.gain.setValueAtTime(0, ctx.currentTime)
+    else deck.volume.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.012)
     deck.el.playbackRate = deck.el.defaultPlaybackRate
   }
   function stop() {
     if (closed) return
     closed = true
     clearInterval(timer)
+    automation.hold(ctx.currentTime)
+    for (const node of stems) {
+      node.onprocessorerror = null
+      node.disconnect()
+      node.port.postMessage('stop')
+      node.port.close()
+    }
     bus.disconnect()
     limit.disconnect()
     wet.disconnect()
@@ -107,19 +182,22 @@ export function smartBlend(
     reset(next, promoted ? 1 : 0)
     if (!promoted) after.pause()
   }
-  function finish(failed = false) {
+  function finish(reason?: MixPlayback) {
     if (closed) return
+    if (reason) mixEvents.set(reason)
     stop()
-    done(failed)
+    done(!!reason)
   }
   const restoreSeconds = plan.glide ? 0 : Math.min(20, Math.abs(plan.rate - 1) * 150)
   function update() {
     if (closed) return
     if (after.error || after.ended || after.paused || after.readyState < 2 || after.seeking)
-      return finish(true)
+      return finish('decode')
     if (!promoted && !before.ended && (before.paused || before.seeking || before.readyState < 2))
-      return finish(true)
-    const elapsed = before.currentTime - plan.exit
+      return finish('cancelled')
+    const now = ctx.currentTime
+    const elapsed = clockA(now, before.currentTime, before.playbackRate) - plan.exit
+    const incoming = clockB(now, after.currentTime, after.playbackRate)
     const t = before.ended || restoring >= 0 ? 1 : clamp(elapsed / plan.seconds, 0, 1)
     // Do not switch title and progress while B's pickup is still silent.
     const handover = 0.5 * (plan.seconds + (plan.lead ?? 0))
@@ -128,10 +206,12 @@ export function smartBlend(
       requestTime = ctx.currentTime
       advance()
     }
-    if (requested && !promoted && ctx.currentTime - requestTime > 0.8) return finish(true)
+    if (requested && !promoted && ctx.currentTime - requestTime > 0.8) return finish('unconfirmed')
     if (t >= 1 && promoted) {
       if (restoring < 0) {
         restoring = ctx.currentTime
+        automation.hold(restoring)
+        for (const node of stems) node.parameters.get('progress')?.setValueAtTime(1, restoring)
         before.pause()
         set(old.volume.gain, 0)
         set(wet.gain, 0)
@@ -141,7 +221,8 @@ export function smartBlend(
       const dt = ctx.currentTime - restoring
       const x = clamp(dt / Math.max(0.01, restoreSeconds), 0, 1)
       speed(after, 1 + (plan.glide ? 0 : plan.rate - 1) * (1 - x * x * (3 - 2 * x)))
-      set(next.volume.gain, 1 + (plan.gain - 1) * Math.max(0, 1 - dt / plan.release))
+      const release = clamp(dt / plan.release, 0, 1)
+      set(next.volume.gain, 1 + (plan.gain - 1) * (1 - release * release * (3 - 2 * release)))
       if (
         dt >=
         Math.max(
@@ -154,52 +235,72 @@ export function smartBlend(
       return
     }
     const f = mixFrame(plan, t)
-    const drift = after.currentTime - plan.entry - elapsed * plan.rate
+    const drift = incoming - plan.entry - elapsed * plan.rate
     // A delayed play() can leave a constant phase offset even when both
     // streams are healthy. Never rewind an audible deck just to chase phase.
     if (after.currentTime === previousTime && !promoted) {
       if (stalledSince < 0) stalledSince = ctx.currentTime
-      if (ctx.currentTime - stalledSince > 0.35) return finish(true)
+      if (ctx.currentTime - stalledSince > 0.35) return finish('stalled')
     } else stalledSince = -1
     previousTime = after.currentTime
     speed(before, f.a)
-    const correction =
-      tempo && p.mixStretch && Math.abs(drift) > 0.012 ? clamp(-drift * 0.65, -0.018, 0.018) : 0
+    const target = tempo && p.mixStretch ? phaseCorrection(drift, plan.seconds - elapsed) : 0
+    const step = clamp(priorTime < 0 ? 0.016 : now - priorTime, 0, 0.05) * 0.16
+    priorTime = now
+    correction += clamp(target - correction, -step, step)
     speed(after, clamp(f.b + correction, 1 - p.mixDeviation / 100, 1 + p.mixDeviation / 100))
-    set(old.volume.gain, f.out)
-    set(next.volume.gain, f.into)
-    if (p.mixBass && tempo) {
-      const lead = plan.lead ?? 0
-      const swap = clamp((elapsed - lead - plan.pivot * (plan.seconds - lead)) / 0.26 + 0.5, 0, 1)
-      if (filtered) {
-        const fade = clamp((elapsed - lead) / (plan.seconds - lead), 0, 1)
-        set(a.frequency, 15 * 60 ** fade)
-        set(b.frequency, 15 * 30 ** (1 - fade))
-      } else {
-        set(a.gain, -24 * swap)
-        set(b.gain, -24 * (1 - swap))
-      }
-    }
-    if (p.mixTail)
-      set(wet.gain, (filtered ? 0.24 : 0.36) * Math.sin(Math.PI * clamp((t - 0.42) / 0.58, 0, 1)))
+    automation.schedule(now, elapsed, f.a)
   }
   before.preservesPitch = after.preservesPitch = true
   after.playbackRate = plan.rate
-  const deadline = window.setTimeout(() => finish(true), 650)
+  const deadline = window.setTimeout(() => finish('start'), 650)
   void after.play().then(
     () => {
       clearTimeout(deadline)
       if (closed) return
-      timer = window.setInterval(update, 16)
-      update()
+      mixEvents.set(
+        separation
+          ? plan.stems?.every((s) => /[0-9a-f]{9}/.test(s))
+            ? 'mdx'
+            : 'stems'
+          : plan.stems
+            ? 'worklet'
+            : 'plain'
+      )
+      const begin = () => {
+        if (closed) return
+        timer = window.setInterval(update, 16)
+        update()
+      }
+      const target = plan.entry + (before.currentTime - plan.exit) * plan.rate
+      // A slow play() may start a fraction of a beat late. Reposition once,
+      // only under mute and with explicit intro trimming or verified silence.
+      if (
+        tempo &&
+        target - after.currentTime > 0.065 &&
+        target < plan.entry + plan.seconds * plan.rate * 0.25 &&
+        (p.mixSkipIntro || target <= plan.entry + (plan.lead ?? 0) * plan.rate)
+      ) {
+        const until = ctx.currentTime + 0.18
+        after.currentTime = target
+        timer = window.setInterval(() => {
+          if (after.seeking || after.readyState < 2) {
+            if (ctx.currentTime >= until) finish('start')
+            return
+          }
+          clearInterval(timer)
+          begin()
+        }, 5)
+      } else begin()
     },
     () => {
       clearTimeout(deadline)
-      finish(true)
+      finish('decode')
     }
   )
   return {
     stop: () => {
+      if (!closed && !promoted) mixEvents.set('cancelled')
       clearTimeout(deadline)
       stop()
     },

@@ -14,6 +14,8 @@ export type MixFeatures = {
   models: string[]
   beatProvider?: string
   beatTimes?: number[]
+  // One packed row per 100 ms in the analyzed boundary only.
+  vocalMask?: { start: number; rows: string[] }
 }
 
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))

@@ -118,6 +118,12 @@ export function vocalSpectrum() {
 async function vocals(run: Run, pcm: Int16Array, f: MixFeatures, side?: 'a' | 'b') {
   const transform = vocalSpectrum()
   const frames = Math.ceil(pcm.length / 2048)
+  // Retain a compact MDX time/frequency mask. Bin width = 44100/7680.
+  // Do not send model tensors or decoded music through the playback store.
+  const edges = [0, 24, 49, 98, 195, 390, 780, 1560, 3072]
+  const bandMix = new Float64Array(8),
+    bandVoice = new Float64Array(8)
+  const rows: string[] = []
   const out = new Float32Array(frames),
     mix = new Float32Array(frames)
   let peak = 1
@@ -127,6 +133,7 @@ async function vocals(run: Run, pcm: Int16Array, f: MixFeatures, side?: 'a' | 'b
   // MDX is the expensive pass. Spend at most four overlapping windows
   // on the boundary that will actually be heard (about 21 seconds).
   const first = side === 'a' ? Math.max(0, frames - 928) : 0
+  const maskStart = Math.floor((first * 1024) / 4410)
   const end = side === 'b' ? Math.min(frames, 928) : frames
   for (let start = first; start < end; start += 224) {
     if (!side && start > 928 && start + 256 < frames - 928) continue
@@ -146,15 +153,38 @@ async function vocals(run: Run, pcm: Int16Array, f: MixFeatures, side?: 'a' | 'b
     for (let i = start ? 16 : 0; i < (last ? frames - start : 240); i++) {
       let v = 0,
         m = 0
-      for (let k = i; k < block.length; k += 256) {
-        v += output[k] ** 2
-        m += block[k] ** 2
+      const row = Math.floor(((start + i) * 1024) / 4410) - maskStart
+      for (let band = 0; band < 8; band++) {
+        let voice = 0,
+          total = 0
+        for (let plane = 0; plane < 4; plane++) {
+          const base = plane * 3072 * 256 + i
+          for (let k = base + edges[band] * 256; k < base + edges[band + 1] * 256; k += 256) {
+            voice += output[k] ** 2
+            total += block[k] ** 2
+          }
+        }
+        v += voice
+        m += total
+        bandMix[band] += total
+        bandVoice[band] += voice
+      }
+      if (Math.floor(((start + i + 1) * 1024) / 4410) - maskStart !== row) {
+        let packed = ''
+        for (let band = 0; band < 8; band++) {
+          const power = bandVoice[band] / Math.max(1e-8, bandMix[band])
+          packed += Math.round(15 * Math.min(1, Number.isFinite(power) ? power : 0)).toString(16)
+        }
+        rows[row] = packed
+        bandMix.fill(0)
+        bandVoice.fill(0)
       }
       out[start + i] = v
       mix[start + i] = m
     }
     if (last) break
   }
+  f.vocalMask = { start: maskStart, rows }
   const floor = mix.reduce((x, y) => Math.max(x, y), 0) * 0.01
   for (let i = 0; i < f.vocals.length; i++) {
     const frame = Math.floor((i * 4410) / 1024)

@@ -16,6 +16,7 @@ export type MixDecision = {
   release: number
   score: number
   clash: number
+  stems?: [string, string]
   lead?: number
   beat: number
 }
@@ -25,7 +26,18 @@ export function selectedMixDevice(devices: MixDevice[], key: string) {
     ? devices.find((d) => d.id === key)
     : devices.slice().sort((a, b) => b.mib - a.mib || a.index - b.index)[0]
 }
+export type MixRejection = 'signal' | 'window' | 'silence' | 'grid' | 'protection' | 'voices' | 'collision'
+export type MixTrace = {
+  tried: number
+  rejected: Partial<Record<MixRejection, number>>
+  top: Pick<MixDecision, 'kind' | 'score' | 'seconds' | 'clash' | 'exit' | 'entry' | 'rate'>[]
+  sync?: 'tempo' | 'deviation' | 'grid'
+}
+export function mixTrace(): MixTrace {
+  return { tried: 0, rejected: {}, top: [] }
+}
 export type MixView = {
+  trace?: MixTrace
   providers?: string[]
   session: number
   key: string
@@ -177,6 +189,21 @@ function align(
   const ratio = clamp(rate / (1 + slope), 1 - p.mixDeviation / 100, 1 + p.mixDeviation / 100)
   const shift = clamp(md - (rate / ratio - 1) * mx, -0.06, Math.min(0.06, a.duration - exit - seconds))
   if (pairs.some(({ x, d }) => Math.abs(d - shift - x * (rate / ratio - 1)) > 0.055)) return
+  // A local run of double detections can pass a one-way nearest-beat
+  // fit while leaving every other beat unmatched on the opposite deck.
+  // Require coverage both ways at 1:1. Half/double-time pairs intentionally
+  // have extra subdivisions on the faster side.
+  const pulseRatio = a.outro.bpm / (b.intro.bpm * ratio)
+  if (pulseRatio > 0.8 && pulseRatio < 1.25) {
+    let j = 0
+    for (const t of large) {
+      if (t < start - 0.055 || t > end + 0.055) continue
+      while (j + 1 < small.length && Math.abs(small[j + 1] - t) < Math.abs(small[j] - t)) j++
+      const x = slower ? t : small[j],
+        y = slower ? small[j] : t
+      if (Math.abs(y - shift - (x * rate) / ratio) > 0.055) return
+    }
+  }
   return { exit: exit + shift, rate: ratio }
 }
 
@@ -186,9 +213,17 @@ export function planAutoMix(
   p: Prefs,
   album = false,
   sections: SongSection[] = [],
-  previous?: MixKind
+  previous?: MixKind,
+  trace?: MixTrace
 ): MixDecision | undefined {
-  if (Math.min(a.tail - a.head, b.tail - b.head) < 8 || Math.min(a.level, b.level) < -65) return
+  function reject(reason: MixRejection, n = 1) {
+    if (trace && n) trace.rejected[reason] = (trace.rejected[reason] ?? 0) + n
+  }
+  if (Math.min(a.tail - a.head, b.tail - b.head) < 8 || Math.min(a.level, b.level) < -65) {
+    if (trace) trace.tried++
+    reject('signal')
+    return
+  }
   const base = {
     rate: 1,
     glide: false,
@@ -202,7 +237,14 @@ export function planAutoMix(
     beat: 0,
     seconds: 0
   }
-  if (p.mixAlbum && album && a.duration - a.tail + b.head < 0.4) return { ...base, kind: 'gapless' }
+  if (p.mixAlbum && album && a.duration - a.tail + b.head < 0.4) {
+    const plan: MixDecision = { ...base, kind: 'gapless' }
+    if (trace) {
+      trace.tried = 1
+      trace.top = [plan]
+    }
+    return plan
+  }
   const choices: MixDecision[] = []
   const dj = p.mixStyle === 'dj',
     natural = p.mixStyle === 'natural'
@@ -221,6 +263,7 @@ export function planAutoMix(
   const start = p.mixSkipIntro ? b.head : 0
   const clashWeight = p.mixVocals ? 1 : 0
   function offer(kind: MixKind, exit: number, entry: number, seconds: number, rate = 1) {
+    if (trace) trace.tried++
     if (
       seconds > limit + 0.01 ||
       seconds < (kind === 'playOut' || kind === 'reverb' ? 0.18 : 0.65) ||
@@ -230,20 +273,21 @@ export function planAutoMix(
       entry + seconds * rate > b.duration * 0.65 ||
       entry > (p.mixSkipIntro ? b.duration * 0.4 : 0.08)
     )
-      return
+      return reject('window')
     const synchronized = kind === 'beat' || kind === 'bars' || kind === 'beats'
     const lead = Math.max(0, b.head - entry) / rate
     // Keep deck A audible while B is still playing leading silence.
-    if (seconds - lead - Math.max(0, exit + seconds - a.tail) < 0.11) return
-    if (synchronized && lead > 0.6 * seconds) return
+    if (seconds - lead - Math.max(0, exit + seconds - a.tail) < 0.11) return reject('silence')
+    if (synchronized && lead > 0.6 * seconds) return reject('silence')
     if (synchronized) {
       const fit = align(a, b, exit, entry, seconds, rate, p)
-      if (!fit) return
+      if (!fit) return reject('grid')
       exit = fit.exit
       rate = fit.rate
     }
     const trim = Math.max(0, a.tail - exit - seconds)
-    if (trim > (dj ? 16 : 6) || (p.mixProtect && exit + seconds < protection - 0.05)) return
+    if (trim > (dj ? 16 : 6) || (p.mixProtect && exit + seconds < protection - 0.05))
+      return reject('protection')
     let quiet = 0
     let clash = 0,
       last = 0,
@@ -255,7 +299,7 @@ export function planAutoMix(
       const va = a.vocals[x] || 0,
         vb = b.vocals[y] || 0
       quiet = a.levels[x] < -65 && b.levels[y] < -65 ? quiet + 1 : 0
-      if (quiet >= 3) return
+      if (quiet >= 3) return reject('silence')
       if (va > 0.6) last = i / 10
       // Spectral activity alone cannot prove two singers overlap.
       const evidence = Math.min(va, vb)
@@ -264,7 +308,7 @@ export function planAutoMix(
     }
     for (let i = Math.ceil((exit + seconds) * 10); i < a.vocals.length; i++) if (a.vocals[i] > 0.6) lost++
     for (let i = 0; i < entry * 10; i++) if (b.vocals[i] > 0.6) lost++
-    if (p.mixVocals && (lost > 2 || clash > 1.001)) return
+    if (p.mixVocals && (lost > 2 || clash > 1.001)) return reject('voices')
     const localA = db(a, Math.max(0, exit + seconds - 10), 10),
       localB = db(b, entry, 8)
     const diff = localA - localB
@@ -312,6 +356,7 @@ export function planAutoMix(
       beat: fullBeat
     })
   }
+  if (trace) trace.sync = 'tempo'
   if (
     A.stable &&
     B.stable &&
@@ -321,10 +366,12 @@ export function planAutoMix(
     fullBeat &&
     B.bpm > 0
   ) {
+    if (trace) trace.sync = 'deviation'
     const rate = [0.5, 1, 2]
       .map((m) => A.bpm / (B.bpm * m))
       .sort((x, y) => Math.abs(x - 1) - Math.abs(y - 1))[0]
     if (Math.abs(rate - 1) <= (p.mixStretch ? p.mixDeviation / 100 : 0.008) + 1e-6) {
+      if (trace) trace.sync = 'grid'
       const ratio = p.mixStretch ? rate : 1
       const entries = B.bars.filter(
         (t) => t <= (p.mixSkipIntro ? Math.min(b.duration * 0.4, b.head + 12) : 0.08)
@@ -373,7 +420,34 @@ export function planAutoMix(
   const ranked = choices
     .filter((c) => c.clash <= least + 0.095)
     .sort((x, y) => y.score - x.score || y.seconds - x.seconds)
-  return ranked[0]
+  if (trace) {
+    reject('collision', choices.length - ranked.length)
+    if (choices.some((c) => ['beat', 'bars', 'beats'].includes(c.kind))) trace.sync = undefined
+    const seen = new Set<MixKind>()
+    for (const { kind, score, seconds, clash, exit, entry, rate } of ranked) {
+      if (seen.has(kind)) continue
+      seen.add(kind)
+      trace.top.push({ kind, score, seconds, clash, exit, entry, rate })
+      if (seen.size === 3) break
+    }
+  }
+  const best = ranked[0]
+  if (best && p.mixStems) {
+    // Encode only the audible plan, never an entire recording or the candidate set.
+    const envelope = (f: MixFeatures, start: number, rate: number) => {
+      let data = ''
+      for (let i = 0; i <= Math.ceil(best.seconds * 10); i++) {
+        const frame = Math.floor(start * 10 + i * rate)
+        const level = p.mixVocals ? clamp(f.vocals[frame] ?? 0, 0, 1) : 0
+        const mask = f.vocalMask
+        const bands = p.mixVocals && mask && mask.rows[frame - mask.start]
+        data += Math.round(level * 15).toString(16) + (bands || '--------')
+      }
+      return data
+    }
+    best.stems = [envelope(a, best.exit, 1), envelope(b, best.entry, best.rate)]
+  }
+  return best
 }
 
 export function mixFrame(plan: MixDecision, progress: number) {

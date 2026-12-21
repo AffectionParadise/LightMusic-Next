@@ -57,7 +57,8 @@ import { execFileSync } from 'node:child_process'
 const output = process.argv[2] || 'browser'
 assert.ok(['browser', 'shared', 'exclusive'].includes(output))
 const kind = process.argv[3]
-const converted = kind === 'pcm'
+const converted = kind === 'pcm' || (smart && process.argv.includes('--pcm-mix'))
+const stems = smart && process.argv.includes('--stems')
 const segmented = !smart && kind !== 'wav' && !converted
 function aiff(id, frequency) {
   const track = tone(id, frequency)
@@ -454,11 +455,30 @@ try {
     await send({ type: 'settings', patch: { mode: 102, shuffleRoundNoRepeat: true } })
   }
   if (smart) {
+    await w.evaluate(() => {
+      const Original = window.AudioWorkletNode
+      window.stemStats = { created: 0, failed: 0, scheduled: 0 }
+      window.AudioWorkletNode = class extends Original {
+        constructor(ctx, name, options) {
+          super(ctx, name, options)
+          if (name !== 'light-stems') return
+          window.stemStats.created++
+          this.addEventListener('processorerror', () => window.stemStats.failed++)
+          const progress = this.parameters.get('progress')
+          const ramp = progress.linearRampToValueAtTime.bind(progress)
+          progress.linearRampToValueAtTime = (value, time) => {
+            if (time > ctx.currentTime + 0.08) window.stemStats.scheduled++
+            return ramp(value, time)
+          }
+        }
+      }
+    })
     await send({
       type: 'settings',
       patch: {
         transition: 'automix',
         mixAlbum: false,
+        mixStems: stems,
         mixMax: 8,
         mixStyle: 'dj',
         mode: 102,
@@ -468,7 +488,8 @@ try {
     })
     await send({ type: 'play', ids, index: 0 })
     const first = await wait((s) => s.time > 0.3 && s.autoMix && s.autoMix.status !== 'analyzing')
-    console.log(output, first.autoMix)
+    console.log(output, first.autoMix.status, first.autoMix.plan?.kind, first.autoMix.trace)
+    assert.ok(first.autoMix.trace?.top.length)
     const plan = first.autoMix.plan
     assert.ok(plan && ['beat', 'bars', 'beats'].includes(plan.kind))
     assert.ok(plan.rate > 1.015 && plan.rate < 1.04)
@@ -497,6 +518,11 @@ try {
       output === 'browser'
         ? await w.evaluate(() => window.framesAudio)
         : await app.evaluate(() => globalThis.blocks)
+    const stats = await w.evaluate(() => window.stemStats)
+    console.log('stem processors', stats)
+    assert.equal(stats.failed, 0)
+    assert.equal(stats.created, stems ? 2 : 0)
+    if (stems) assert.ok(stats.scheduled > 0)
     const both = frames.filter((f) => f[1] > 0.009 && f[2] > 0.009)
     console.log('PCM overlap', both.length, 'frames', 'duration', both.at(-1)?.[0] - both[0]?.[0])
     assert.ok(both.length > 25)

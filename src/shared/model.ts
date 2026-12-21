@@ -391,6 +391,7 @@ export const defaults = {
   mixGlide: true,
   mixDeviation: 6,
   mixVocals: true,
+  mixStems: false,
   mixProtect: true,
   mixBass: true,
   mixLevel: true,

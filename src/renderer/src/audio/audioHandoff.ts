@@ -1,5 +1,6 @@
 import type { MixDecision } from '../../../core/autoMix'
-import { makeDeck, smartBlend } from './smartBlend'
+import { mixEvents } from './mixEvents'
+import { makeDeck, smartBlend, prepareStems } from './smartBlend'
 import type { pcmStartup } from './pcmStartup'
 import { transitionCue, type MixCovers } from './transitionCue'
 import { transitionDuration, transitionGains } from '../../../core/transition'
@@ -72,14 +73,19 @@ export function audioHandoff(
   function stopOverlap() {
     if (!retire && !blend) return
     if (blend?.active()) prepared = undefined
-    live.volume.gain.cancelScheduledValues(ctx.currentTime)
-    live.volume.gain.setValueAtTime(1, ctx.currentTime)
+    // smartBlend owns the scheduled parameters and ramps the surviving
+    // deck back to unity. Do not force a discontinuity on cancellation.
+    if (!blend) {
+      live.volume.gain.cancelScheduledValues(ctx.currentTime)
+      live.volume.gain.setValueAtTime(1, ctx.currentTime)
+    }
     release()
   }
   function prepare(key: string, id: string, hls: boolean, settings: Prefs, remote: boolean) {
     if (prepared && (prepared.key !== key || prepared.session !== session() || prepared.id !== id))
       clearPrepared()
     if (!key || !id || pending || prepared || retire || blend) return
+    if (settings.transition === 'automix' && settings.mixStems) prepareStems(ctx)
     prepared = { key, id, session: session(), requested: false }
     const { el, volume } = spare
     volume.gain.cancelScheduledValues(ctx.currentTime)
@@ -191,6 +197,10 @@ export function audioHandoff(
         : undefined
     prepared.gapless = smart?.kind === 'gapless'
     const intent = smart && !prepared.gapless && now.currentTime <= smart.exit + 0.16 ? smart : undefined
+    if (smart && !prepared.gapless && !intent) {
+      prepared.fallback = true
+      mixEvents.set('late')
+    }
     const target = intent?.entry ?? 0
     if ((intent || prepared.primed) && Math.abs(next.currentTime - target) > 0.035) {
       prepared.primed = target > 0
@@ -237,6 +247,7 @@ export function audioHandoff(
         return
       }
       prepared.fallback = true
+      mixEvents.set('buffer')
       if (target > 0) {
         next.currentTime = 0
         return

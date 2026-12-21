@@ -414,6 +414,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '根据歌词时间轴和声音分析减少两段演唱同时出现的时间。',
     'Use timed lyrics and audio activity to reduce competing vocals.',
   ],
+  mixStems: [
+    '在交接时分别调节人声、鼓点、低频和其余伴奏。实时估算可能串音，启用 MDX-Net 可细化人声判断。分轨不可用时保留原曲混合。',
+    'Blend estimated vocals, percussion, bass and backing separately. Some bleed is possible. MDX-Net refines the vocal estimate. The full mix remains available as a fallback.',
+  ],
   mixProtect: [
     '优先保留已标记或识别出的副歌与高潮，避免过早淡出。',
     'Preserve known or detected chorus and climax sections before fading out.',
