@@ -144,18 +144,10 @@
   height: 32px;
   gap: 6px;
   font-size: 12px;
-  font-weight: 550;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  transition: color 150ms, background-color 150ms;
 }
-.pref-page-reset[aria-disabled='true'] {
+.pref-page-reset[aria-busy='true'] {
+  cursor: progress;
   color: var(--muted);
-  background: transparent;
-  cursor: default;
-}
-.pref-page-reset[aria-disabled='false']:hover {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .pref-reset-count {
   padding-inline: 5px;

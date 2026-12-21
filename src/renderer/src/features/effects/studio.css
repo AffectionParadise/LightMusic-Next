@@ -191,7 +191,6 @@
 .eq-head .pill {
   height: 31px;
   font-size: 12px;
-  border-radius: 8px;
   padding-inline: 11px;
 }
 .studio .segments {
@@ -418,8 +417,7 @@
 .studio .tone-reset {
   padding-inline: 8px;
 }
-.studio .tone-reset:hover,
-:where(html:not([data-list-keys])) .fx-heading button:hover {
+:where(html:not([data-list-keys])) .fx-heading button:enabled:hover {
   color: var(--signal);
   background: var(--hover);
 }
@@ -615,7 +613,7 @@
 }
 .studio-footer button,
 .studio .studio-done {
-  border-radius: 9px;
+  border-radius: var(--field-radius);
   font-size: 13px;
   height: 35px;
   padding: 0 14px;
@@ -628,10 +626,6 @@
 }
 .studio-footer .studio-reset {
   padding: 0 8px;
-  color: var(--muted);
-}
-.studio .studio-save {
-  background: var(--hover);
 }
 .studio .studio-done {
   color: var(--contrast);

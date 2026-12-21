@@ -51,13 +51,14 @@
 .music-health button:enabled strong {
   color: var(--control-focus);
 }
-.music-dialog .music-caution:enabled,
-.music-dialog .music-caution:enabled svg {
-  color: var(--music-danger);
+.music-dialog .music-caution:enabled {
+  color: color-mix(in srgb, var(--music-danger) 74%, var(--fg));
+  background: color-mix(in srgb, var(--music-danger) 7%, var(--card-well));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--music-danger) 32%, transparent);
 }
 :where(html:not([data-list-keys])) .music-dialog .music-caution:enabled:hover {
-  background: color-mix(in srgb, var(--music-danger) 13%, transparent);
-  color: var(--music-danger);
+  background: color-mix(in srgb, var(--music-danger) 13%, var(--card-well));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--music-danger) 60%, transparent);
 }
 .music-file > .list-check,
 .music-checks .list-check {
@@ -172,14 +173,8 @@
   gap: 6px;
   padding: 0 11px;
   height: 36px;
-  background: var(--hover);
-  border-radius: 10px;
   flex: none;
   font-size: 13px;
-}
-:where(html:not([data-list-keys])) .smart-entry:enabled:hover {
-  background: var(--selected);
-  color: var(--control-focus);
 }
 :where(html:not([data-list-keys])) .music-marks button:enabled:hover {
   background: var(--hover);

@@ -97,25 +97,9 @@
 .catalogue-filters .pill {
   min-height: var(--tool-height);
   padding: 6px 14px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 11%, var(--hover));
-  border: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--fg);
-  font-size: 13px;
-  font-weight: 500;
   line-height: 1.4;
   white-space: normal;
   overflow-wrap: anywhere;
-  transition:
-    background-color 140ms,
-    border-color 140ms;
-}
-.catalogue-filters .pill:enabled:hover {
-  background: color-mix(in srgb, var(--accent) 20%, var(--hover));
-  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-}
-.catalogue-filters .pill:disabled {
-  opacity: 0.55;
 }
 .catalogue-query .clear-field.filter {
   min-width: 0;

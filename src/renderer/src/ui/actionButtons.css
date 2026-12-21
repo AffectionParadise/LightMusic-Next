@@ -1,0 +1,282 @@
+/* Text actions share the song-info treatment. Keep geometry in the layout
+   that owns it (compact toolbars, multiline descriptions, dialog footers). */
+:is(
+  button.pill:where(
+      :not(
+        .primary,
+        .viper-apply,
+        .music-caution,
+        .delete-list,
+        .follow,
+        .fav-scope,
+        .xm-record[data-running],
+        .cx-monitor *,
+        .guide-intro *,
+        [aria-disabled='true']
+      )
+    ),
+  .track-info :is(.nc-details, .info-origin) > button,
+  .playback-tools
+    :is(.setting-line, .media-actions, .media-mark, .tool-points)
+    > button:where(:not(.setting-info, .tool-primary)),
+  .theme-tools > button:where(:not(.on)),
+  .picture-recipes button,
+  .smart-entry,
+  .smart-snapshot > button,
+  .folder-path,
+  .hub-action:where(:not(.strong, .quiet, .hub-entry *)),
+  .local-music .music-add:where(:not(.on)),
+  .about-links button,
+  .decision-actions > button:where(:not(:last-child)),
+  .color-actions > button:where(:not(.color-confirm)),
+  .photo-error button,
+  .report-restore button,
+  .report-scope button,
+  .dl-batch > button:where(:not(:last-child)),
+  .ddc-actions button:where(:not(.ddc-get)),
+  :is(.device-actions, .device-bindings) button:where(:not(.device-main)),
+  .studio-footer :is(.studio-save, .studio-reset),
+  .probe-tools button,
+  .source-list-title > button,
+  .source-return .source-restore,
+  .studio .viper-reset,
+  .studio .tone-reset,
+  .fx-workspace .fx-reset,
+  .style-tune-current,
+  .dev-bar button,
+  .dev-overlay header button
+) {
+  --action-bed: var(--card-fill, var(--hover));
+  --action-tint: color-mix(in srgb, var(--accent) 14%, var(--action-bed));
+  --action-stroke: color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: var(--field-radius, 11px);
+  background-color: var(--action-tint);
+  box-shadow: inset 0 0 0 1px var(--action-stroke);
+  color: var(--fg);
+  font-weight: 550;
+
+  & :is(.control-icon, svg):first-child {
+    color: var(--action-ink, color-mix(in srgb, var(--accent) 65%, var(--fg)));
+  }
+  :where(html:not([data-list-keys])) &:enabled:hover:not([aria-disabled='true']) {
+    --action-tint: color-mix(in srgb, var(--accent) 22%, var(--action-bed));
+    --action-stroke: color-mix(in srgb, var(--accent) 52%, transparent);
+    color: var(--fg);
+  }
+  &[aria-pressed='true'] {
+    --action-stroke: var(--accent);
+    --action-tint: color-mix(in srgb, var(--accent) 24%, var(--action-bed));
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+    font-weight: 600;
+  }
+  &:enabled:active:not([aria-disabled='true']) {
+    background-color: color-mix(in srgb, var(--base) 26%, var(--action-tint));
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :where(main:not(.reduce, .still-feedback)) & {
+      transition:
+        background-color 140ms ease,
+        box-shadow 140ms ease,
+        scale 110ms ease;
+    }
+    :where(main:not(.reduce, .still-feedback)) &:enabled:active:not([aria-disabled='true']) {
+      scale: 0.98;
+    }
+  }
+  @media (forced-colors: active) {
+    border: 1px solid ButtonText;
+    &:disabled {
+      border-color: GrayText;
+    }
+    &[aria-pressed='true'] {
+      border-color: Highlight;
+    }
+  }
+}
+
+/* A disabled action stays legible on art. Muting the text and icon once
+   avoids compounding opacity on nested labels or a solid primary fill. */
+button:is(
+    .pill,
+    .tool-primary,
+    .color-confirm,
+    .studio-save,
+    .studio-reset,
+    .studio-done,
+    .hub-action,
+    .dev-bar button,
+    .ddc-actions button,
+    .device-actions button,
+    .smart-snapshot button,
+    .probe-source
+  ):is(:disabled, [aria-disabled='true']):not([aria-busy='true'], .about-heading [aria-disabled='true']) {
+  background: var(--field-bed);
+  color: color-mix(in srgb, var(--fg) 58%, var(--base));
+  box-shadow: var(--field-stroke);
+  opacity: 1;
+  cursor: default;
+  & :is(svg, .control-icon):first-child {
+    color: inherit;
+  }
+  @media (forced-colors: active) {
+    color: GrayText;
+  }
+}
+
+/* Leave destructive actions, solid primary buttons and playback toggles
+   on their own palettes. Do not change the opacity of their labels. */
+button:is(
+    .primary,
+    .studio-done,
+    .tool-primary,
+    .viper-apply,
+    .music-caution,
+    .delete-list,
+    .fav-scope,
+    .xm-record[data-running],
+    .hub-action.strong,
+    .guide-intro .pill,
+    .cx-monitor .pill,
+    .follow
+  ):enabled:active:not([aria-disabled='true']) {
+  filter: brightness(0.91);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+/* On selected swatches and solid playback actions the text is paired with
+   the underlying color. An inner stroke keeps that pair intact on press. */
+:is(
+    .sleep-quick,
+    .tone-rates,
+    .tone-steps,
+    .color-presets,
+    .viper-profiles,
+    .preset-picker,
+    .voice-group,
+    .listen-grid,
+    .listen-list,
+    .date-tiles,
+    .annual-bucket,
+    .report-pager,
+    .date-header,
+    .date-footer,
+    .photo-tools,
+    .tray-record,
+    .tray-volume,
+    .tray-bottom,
+    .tray-controls,
+    .tray-lyrics,
+    .mini-actions,
+    .mini-queue-row,
+    .qs-actions,
+    .qs-caption,
+    .qs-steps > li,
+    .guide-keys,
+    .guide-links,
+    .command-heading,
+    .command-search,
+    .hist-quick
+  )
+  > button,
+button:is(
+  .mini-style-link,
+  .annual-save,
+  .annual-begin,
+  .annual-play,
+  .annual-history,
+  .annual-period-link,
+  .mini-flag,
+  .tray-tool,
+  .favorite,
+  .search-row-more,
+  .fx-play,
+  .color-confirm,
+  .device-main,
+  .ddc-get,
+  .search-submit
+),
+.decision-actions > button:last-child {
+  &:enabled:active:not([aria-disabled='true']) {
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+}
+
+/* A pressed navigation or icon target stays anchored to its hit area. */
+:is(
+    .lookup-tips,
+    .page-filter,
+    .sliding,
+    .page-tabs,
+    .desk-steps,
+    .desk-zoom,
+    .desk-screens,
+    .pref-side nav,
+    .mini-presets,
+    .graphics-presets,
+    .font-choices,
+    .smart-presets,
+    .themes,
+    .style-item,
+    .pref-results,
+    .fx-heading,
+    .desk-zoom > div
+  )
+  > button,
+button:is(
+    .btn,
+    .setting-info,
+    .link,
+    .nav,
+    .tool-row,
+    .dev-line,
+    .fx-close,
+    .fx-back,
+    .decision-close,
+    .wall-locate,
+    .annual-row,
+    .playback-jump,
+    .command-page,
+    .command-fast,
+    .hub-action.quiet,
+    .color-pipette,
+    .qb-mode,
+    .qb-skip,
+    .qb-pin,
+    .photo-close,
+    .photo-fit
+  ):where(:not(.play, .entity-play, .music-add)) {
+  &:enabled:active:not([aria-disabled='true']) {
+    background-color: color-mix(in srgb, var(--accent) 22%, var(--hover));
+  }
+}
+
+:where(html:not([data-list-keys]))
+  :is(
+    .graphics-presets,
+    .mini-presets,
+    .font-choices,
+    .smart-presets,
+    .themes,
+    .desk-steps,
+    .desk-screens,
+    .desk-zoom
+  )
+  > button:enabled:hover:not([aria-disabled='true']) {
+  border-color: var(--field-hot-edge);
+  color: var(--fg);
+}
+:is(.graphics-presets, .mini-presets, .font-choices, .smart-presets, .themes, .desk-steps, .desk-screens)
+  > button:is([aria-pressed='true'], .chosen):enabled {
+  border-color: var(--accent);
+}
+
+/* Artwork, running time and track numbers sit on transparent hit targets.
+   Preserve their shape, including the outline of the playing cover. */
+button:is(.open-cover, .wall-tile):enabled:active:not([aria-disabled='true']) {
+  filter: brightness(0.85);
+}
+button:is(.time, .number):enabled:active:not([aria-disabled='true']) {
+  color: var(--fg);
+  background-color: var(--selected);
+}

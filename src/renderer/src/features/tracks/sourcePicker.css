@@ -103,10 +103,8 @@
 }
 .source-list-title > button,
 .source-return .source-restore {
-  color: var(--accent);
   font-size: 13px;
   padding: 6px 8px;
-  border-radius: 8px;
 }
 .probe-tools {
   margin-left: auto;
@@ -117,9 +115,7 @@
 .probe-tools button {
   font-size: 12px;
   gap: 4px;
-  color: var(--muted);
   padding: 6px 8px;
-  border-radius: 8px;
 }
 .probe-tools > span {
   font-size: 12px;
@@ -142,7 +138,6 @@
   max-width: 100%;
   width: 108px;
   gap: 6px;
-  border-radius: 9px;
   font-size: 12px;
   flex: none;
   padding-inline: 9px;
@@ -163,13 +158,7 @@
   font-size: 12px;
 }
 .probe-tools .probe-source {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
   min-width: 82px;
-}
-:where(html:not([data-list-keys])) .probe-tools button:enabled:hover {
-  background: var(--hover);
-  color: var(--accent);
 }
 
 .source-quality small {
@@ -188,10 +177,6 @@
   min-width: 0;
 }
 
-:where(html:not([data-list-keys])) .source-list-title > button:enabled:hover,
-.source-return .source-restore:enabled:hover {
-  background: var(--hover);
-}
 .source-versions {
   display: flex;
   flex-direction: column;

@@ -75,6 +75,9 @@
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
+.smart-snapshot button + button {
+  margin-top: 6px;
+}
 .smart-saved {
   flex: 1;
 }

@@ -68,7 +68,7 @@ button:disabled {
   cursor: default;
 }
 /* Keep the default hover below component state and filled-button colors. */
-:where(html:not([data-list-keys])) button:enabled:where(:hover) {
+:where(html:not([data-list-keys])) button:enabled:where(:hover:not([aria-disabled='true'])) {
   color: var(--accent);
 }
 :focus-visible {
@@ -164,9 +164,9 @@ footer,
   width: 34px;
   height: 34px;
 }
-:where(html:not([data-list-keys])) .btn:hover:not(:disabled),
-.nav:hover,
-.context button:hover,
+:where(html:not([data-list-keys])) .btn:hover:not(:disabled, [aria-disabled='true']),
+.nav:enabled:hover,
+.context button:enabled:hover,
 :where(html:not([data-list-keys])) .link:enabled:hover {
   background: var(--hover);
 }
@@ -179,10 +179,10 @@ footer,
   mask: center / contain no-repeat;
   transition: scale 140ms ease-out;
 }
-:where(html:not([data-list-keys])) .btn:hover:not(:disabled) .control-icon {
+:where(html:not([data-list-keys])) .btn:hover:not(:disabled, [aria-disabled='true']) .control-icon {
   scale: 1.06;
 }
-.btn:active:not(:disabled) .control-icon {
+.btn:active:not(:disabled, [aria-disabled='true']) .control-icon {
   scale: 0.93;
 }
 .btn.play {
@@ -209,15 +209,13 @@ footer,
 }
 .pill {
   background: var(--hover);
-  border-radius: 20px;
+  border-radius: var(--field-radius, 11px);
   font-size: 13px;
-  padding: 0 15px;
-  height: 35px;
+  font-weight: 550;
+  padding: 0 13px;
+  height: 36px;
   white-space: nowrap;
   flex: none;
-}
-:where(html:not([data-list-keys])) .pill:enabled:hover {
-  background: var(--line);
 }
 .dialog .pill .control-icon,
 .theme-tools .control-icon,
@@ -230,12 +228,12 @@ footer,
   height: 16px;
 }
 .primary,
-.primary:hover:not(:disabled) {
+.primary:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
 }
-:where(html:not([data-list-keys])) .primary:enabled:hover {
+:where(html:not([data-list-keys])) .primary:enabled:hover:not([aria-disabled='true']) {
   box-shadow: 0 0 0 3px var(--selected);
 }
 [hidden] {
@@ -1329,13 +1327,12 @@ footer {
   gap: 8px;
   flex-wrap: wrap;
 }
-.theme-tools button {
+.theme-tools > button {
   gap: 6px;
-  border-radius: 20px;
   padding: 7px 12px;
-  background: var(--hover);
+  border-radius: var(--field-radius);
 }
-.theme-tools button.on {
+.theme-tools > button.on {
   color: var(--on-accent);
   background: var(--accent);
 }
@@ -1600,7 +1597,7 @@ footer {
   margin-bottom: 2px;
 }
 .pref-grid nav button.chosen,
-.pref-grid nav button:hover {
+:where(html:not([data-list-keys])) .pref-grid nav button:enabled:hover {
   color: var(--accent);
   background: var(--hover);
 }
@@ -1646,9 +1643,7 @@ footer {
   margin-bottom: 12px;
 }
 .picture-recipes button {
-  background: var(--hover);
   min-height: 36px;
-  border-radius: 9px;
   font-size: 13px;
 }
 .picture-recipes button::before {
@@ -1679,10 +1674,6 @@ footer {
 }
 .preset-6 {
   --swatch: radial-gradient(at 30% 35%, #dfbaff, #9057bb, #242f75);
-}
-.picture-recipes button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-  background: var(--selected);
 }
 .picture-settings {
   margin: 12px 0;
@@ -1760,7 +1751,7 @@ main.system-material {
   box-shadow: inset 0 0 0 1px var(--accent);
   color: var(--accent);
 }
-:where(html:not([data-list-keys])) .style-item button:hover {
+:where(html:not([data-list-keys])) .style-item button:enabled:hover {
   background: var(--hover);
 }
 .style-star {

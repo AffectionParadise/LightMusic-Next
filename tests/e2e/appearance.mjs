@@ -164,9 +164,10 @@ const app = await electron.launch({
   args: [
     ...(process.env.PACKAGED_EXE ? [] : [resolve('.')]),
     '--mute-audio',
-    // The guide and live chorus tests need a continuous Web Audio clock
-    // even if the workstation's default output disconnects.
-    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest ? ['--disable-audio-output'] : []),
+    // Keep the Web Audio clock running when the test machine has no output device.
+    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest || process.argv.includes('--silent-clock')
+      ? ['--disable-audio-output']
+      : []),
     '--force-device-scale-factor=' + scale
   ],
   env

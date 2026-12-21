@@ -89,13 +89,7 @@ main:has(.about-music:not([inert] *)) .toast[data-update] {
   gap: 9px;
   align-items: center;
   text-align: left;
-  background: var(--hover);
   padding: 14px;
-  border-radius: 12px;
-}
-:where(html:not([data-list-keys])) .about-links button:enabled:hover,
-.about-links button:focus-visible {
-  background: color-mix(in srgb, var(--accent) 17%, var(--hover));
 }
 .about-links svg:first-child {
   color: var(--accent);

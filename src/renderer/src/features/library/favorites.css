@@ -31,7 +31,6 @@
 .fav-tools .pill,
 .fav-tools select,
 .fav-copy .pill {
-  border-radius: 11px;
   min-height: 33px;
   padding: 5px 12px;
   font-size: 13px;
@@ -41,8 +40,6 @@
 .fav-tools select {
   max-width: 148px;
   min-width: 0;
-  background: var(--hover);
-  color: var(--fg);
 }
 .fav-tools .fav-scope {
   color: var(--accent);
@@ -192,10 +189,7 @@
   margin-top: 16px;
 }
 .fav-copy :is(input, select) {
-  border-radius: 9px;
-  background: var(--hover);
-  padding: 10px;
-  color: var(--fg);
+  padding-inline-start: 11px;
   width: 100%;
 }
 .fav-copy .row {

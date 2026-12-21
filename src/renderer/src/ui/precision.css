@@ -40,6 +40,10 @@
   transform: scale(0.96, 0.9);
   opacity: 1;
 }
+.exact-value:has(.exact-readout:enabled:active)::before {
+  background: var(--selected);
+  box-shadow: var(--field-hot-stroke);
+}
 .exact-value[data-editing]::before {
   transform: scale(1);
   opacity: 1;

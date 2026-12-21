@@ -53,24 +53,16 @@
 .dev-overlay header button {
   padding: 6px 9px;
   min-height: 32px;
-  border-radius: 9px;
   font-size: 12px;
   gap: 6px;
-  background: var(--hover);
-}
-:where(html:not([data-list-keys])) .dev-bar button:hover,
-:where(html:not([data-list-keys])) .dev-overlay header button:hover {
-  background: var(--selected);
-}
-.dev-bar button[aria-pressed='true'] {
-  color: var(--accent);
 }
 .dev-toolbar kbd {
   font:
     11px/1.5 ui-monospace,
     Consolas,
     monospace;
-  color: var(--muted);
+  color: var(--fg);
+  background-color: var(--card-well);
   border: 1px solid var(--line);
   padding: 0 4px;
   border-radius: 4px;
@@ -104,12 +96,6 @@
   min-width: 0;
   font-size: 13px;
   height: 36px;
-}
-.dev-recorder .dev-query select,
-.dev-monitor select {
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background-color: var(--hover);
 }
 .dev-recorder .dev-query select {
   width: 100%;

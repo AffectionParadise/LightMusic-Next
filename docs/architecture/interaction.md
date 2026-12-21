@@ -100,6 +100,12 @@
 
 同级内容卡片使用设置页的 `--card-fill`、`--card-radius`、`--card-shadow` 和 `--line`。内嵌区域可用 `--card-well`，弹窗外遮罩使用 `--dialog-scrim`。图片、乐谱纸张、主题预览、危险操作和已选状态保留各自的含义。普通文本框的内容和占位文字均左对齐，数值微调框保留数字对齐。歌曲信息中的资料匹配、重试、其他版本、文件定位和换源使用同一组按钮，图标表达不同操作。
 
+### 控件状态
+
+普通文字操作复用 [actionButtons.css](../../src/renderer/src/ui/actionButtons.css) 中的 `.pill`，主操作配合 `.primary`。业务样式负责宽度、换行和紧凑布局。禁用时同时检查原生 `disabled` 和保留焦点的 `aria-disabled`，后者仍需在事件处理器中阻止操作。普通输入框、下拉框和数字步进框共用 [textFields.css](../../src/renderer/src/ui/textFields.css) 的底色、圆角和焦点色。带清空按钮或图标的搜索框只让外框绘制焦点环。
+
+参见[控件状态实测与复测命令](../reports/control-states.md)。在四种背景下组合 `--overlay-matrix --overlay-controls` 做指针、键盘和像素检查，组合 `--overlay-pages --control-states` 检查侧栏、播放页和封面墙。下面前三组命令也可附加 `--control-states` 检查已渲染控件。
+
 ### 弹层实测
 
 参见[四种背景的实测记录](../reports/overlay-surfaces.md)。构建后依次运行 `node tests/e2e/appearance.mjs`，每次带一个下列参数。测试使用隔离曲库，截图和采样结果写到 `LIGHTMUSIC_SHOTS` 指定的目录，默认使用 `.scratch/runs/appearance/`。

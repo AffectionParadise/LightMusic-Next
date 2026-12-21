@@ -134,11 +134,6 @@
 .sleep-dialog .sleep-card .setting-line {
   padding-bottom: 0;
 }
-.playback-tools.sleep-dialog .sleep-card .setting-line .tool-primary:enabled {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
 .sleep-dialog .sleep-card .sleep-running {
   flex-wrap: wrap;
 }

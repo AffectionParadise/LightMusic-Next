@@ -129,8 +129,14 @@ async function sample(page, selector) {
 
 export async function testOverlayMatrix({ app, w, send, read, snap, shots, click }) {
   const results = {}
+  const probing = process.argv.includes('--control-states')
+  const pointer = process.argv.includes('--overlay-controls')
   const content = process.argv.includes('--overlay-content')
   const windows = process.argv.includes('--overlay-windows')
+  const pages = process.argv.includes('--overlay-pages')
+  const filename = content ? 'content' : windows ? 'windows' : pointer ? 'controls' : pages ? 'pages' : 'matrix'
+  const output = join(shots, filename + '-states.jsonl')
+  if (probing) writeFileSync(output, '')
   const open = (name) =>
     app.evaluate(
       ({ BrowserWindow }, name) =>
@@ -155,6 +161,12 @@ export async function testOverlayMatrix({ app, w, send, read, snap, shots, click
   }
   const audit = async (name, selector, page = w) => {
     await page.locator(selector).first().waitFor()
+    if (probing) {
+      const { inspectControls } = await import('./control-states.mjs')
+      const count = await inspectControls(name, selector, page, output)
+      results[name] = { count, low: [] }
+      return
+    }
     await page.waitForTimeout(200)
     await snap('matrix-' + name, page)
     const marks = await sample(page, selector)
@@ -162,7 +174,7 @@ export async function testOverlayMatrix({ app, w, send, read, snap, shots, click
     const low = marks.filter((m) => m.ratio < (m.kind === 'text' ? 4.5 : 3))
     results[name] = { count: marks.length, low }
     writeFileSync(
-      join(shots, content ? 'content.json' : windows ? 'windows.json' : 'matrix.json'),
+      join(shots, filename + '.json'),
       JSON.stringify(results, null, 2)
     )
     if (low.length) console.log(name, low.length, low.map((m) => m.label + ' ' + m.ratio).slice(0, 4))
@@ -194,10 +206,18 @@ export async function testOverlayMatrix({ app, w, send, read, snap, shots, click
         assert.equal((await read()).scenes.home.source, 'custom')
       }
       await w.waitForTimeout(420)
+      if (probing && page === w && !results[mode + '-library']) await audit(mode + '-library', 'main')
       yield mode
     }
   }
-  if (content) {
+  if (pages) {
+    assert.ok(probing, 'Use --overlay-pages with --control-states')
+    const { testControlPages } = await import('./control-states.mjs')
+    await testControlPages({ app, w, click, set, modes, audit })
+  } else if (pointer) {
+    const { testControlPointer } = await import('./control-states.mjs')
+    await testControlPointer({ w, modes, open, audit })
+  } else if (content) {
     const { testOverlayContent } = await import('./overlay-content.mjs')
     await testOverlayContent({ app, w, read, click, modes, audit, open })
   } else if (windows) {

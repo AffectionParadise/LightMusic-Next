@@ -1,8 +1,8 @@
+@import './actionButtons.css';
+
 /* Keep the component's endpoints. Skip the low-contrast part of the fill ramp
    at the same instant the label switches between its two original colors. */
 button:enabled:is(
-    .style-tune-current,
-    .fx-reset,
     .toast-source,
     .lookup-field .search-submit,
     .playback-tools .tool-primary,

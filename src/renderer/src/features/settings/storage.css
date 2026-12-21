@@ -138,12 +138,7 @@
 }
 .storage-bulk.pill {
   flex: none;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
   padding-inline: 14px;
-}
-:where(html:not([data-list-keys])) .storage-bulk.pill:enabled:hover {
-  background: color-mix(in srgb, var(--accent) 19%, transparent);
 }
 .storage-extra h5,
 .storage-subheading {

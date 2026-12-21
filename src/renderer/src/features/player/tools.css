@@ -21,9 +21,7 @@
   justify-content: space-between;
 }
 .tool-filter input {
-  border-radius: 18px;
-  padding: 8px 14px;
-  background: var(--hover);
+  padding-block: 8px;
   width: min(44%, 220px);
 }
 .song-tools .tool-row {

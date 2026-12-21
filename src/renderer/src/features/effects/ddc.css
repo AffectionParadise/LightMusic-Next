@@ -8,15 +8,10 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  border-radius: 10px;
-  background: var(--well);
-  border: 1px solid var(--edge);
+  border-radius: var(--field-radius);
   padding: 7px 11px;
   white-space: nowrap;
   font-size: 13px;
-}
-:where(html:not([data-list-keys])) .ddc-actions button:hover {
-  color: var(--signal);
 }
 .ddc-actions .ddc-get,
 .ddc-actions .ddc-get:hover {

@@ -281,7 +281,6 @@ main.light {
   outline: none;
 }
 .dialog .end .pill {
-  border-radius: 10px;
   min-width: 76px;
   height: 36px;
 }
@@ -296,9 +295,6 @@ main.light {
     color 0.16s,
     box-shadow 0.16s,
     scale 0.13s var(--ease-out);
-}
-.pill:active:enabled {
-  filter: brightness(.92);
 }
 .filter .btn,
 .dl-search button,
@@ -316,10 +312,10 @@ main.light {
   width: 15px;
   height: 15px;
 }
-:where(html:not([data-list-keys])) .filter .btn:hover,
-:where(html:not([data-list-keys])) .dl-search button:hover,
-:where(html:not([data-list-keys])) .hist-search button:hover,
-:where(html:not([data-list-keys])) .queue-board .filter button:hover {
+:where(html:not([data-list-keys])) .filter .btn:enabled:hover,
+:where(html:not([data-list-keys])) .dl-search button:enabled:hover,
+:where(html:not([data-list-keys])) .hist-search button:enabled:hover,
+:where(html:not([data-list-keys])) .queue-board .filter button:enabled:hover {
   background: var(--line);
   color: var(--fg);
 }
@@ -805,13 +801,17 @@ main:has(.popup-layer .backdrop) .toast:not([data-above-dialog]) {
   height: 0;
   overflow: hidden;
 }
-:is(.segments, .segment-track) > button:is([aria-pressed='false'], [aria-selected='false']):enabled:hover {
+:is(.segments, .segment-track) > button:is([aria-pressed='false'], [aria-selected='false']):enabled:hover:not([aria-disabled='true']) {
   background: var(--hover);
+  color: var(--fg);
 }
 :is(.segments, .segment-track) > button:is([aria-pressed='true'], [aria-selected='true']) {
   background: transparent;
   color: var(--on-accent);
   font-weight: 600;
+}
+:is(.segments, .segment-track) > button:enabled:active:not([aria-disabled='true']) {
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 :is(.segments, .segment-track) > button:focus-visible {
   outline-color: currentColor;

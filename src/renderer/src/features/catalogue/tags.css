@@ -27,15 +27,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tag-editor .pill {
-  border-radius: 10px;
-}
-.tag-editor .end .pill:disabled {
-  background: var(--hover);
-  color: color-mix(in srgb, var(--fg) 60%, var(--base));
-  opacity: 1;
-  cursor: not-allowed;
-}
 :where(html:not([data-list-keys])) .tag-editor .pill.primary:enabled:hover {
   color: var(--on-accent);
   background: var(--accent);

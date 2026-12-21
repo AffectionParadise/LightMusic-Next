@@ -97,19 +97,13 @@
 }
 .folder-path {
   min-width: 0;
-  min-height: 35px;
+  min-height: 36px;
   padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--hover);
-  color: var(--muted);
   line-height: 1.55;
   font-size: 13px;
   text-align: left;
   justify-content: flex-start;
   overflow-wrap: anywhere;
-}
-.folder-path:hover {
-  background: var(--line);
 }
 
 /* DesktopLyricView and its independent preview share a fixed reading area. */
@@ -307,8 +301,12 @@
   align-items: stretch;
   justify-content: space-between;
   color: var(--fg);
-  border-radius: 9px;
-  background: var(--hover);
+  border-radius: var(--field-radius, 11px);
+  background: var(--field-bed);
+  box-shadow: var(--field-stroke);
+  transition:
+    box-shadow var(--field-out) ease-out,
+    background-color var(--field-out) ease-out;
   height: 34px;
   overflow: hidden;
 }
@@ -356,10 +354,15 @@
 .lm-spinner:has(input:disabled) {
   opacity: 0.48;
 }
-.lm-spinner button:disabled {
+.lm-spinner:has(input:disabled) button:disabled {
   opacity: 1;
 }
-.lm-spinner:has(input:user-invalid) {
+.lm-spinner:where(:not(:has(input:disabled), :focus-within)):hover {
+  background-color: var(--field-hot);
+  box-shadow: var(--field-hot-stroke);
+  transition-duration: var(--field-in);
+}
+.lm-spinner:has(input:invalid, input[aria-invalid='true']) {
   box-shadow: inset 0 0 0 1.5px var(--danger);
 }
 .pref-card .setting-line > .lm-spinner {
@@ -403,18 +406,13 @@
   width: 14px;
   height: 14px;
 }
-.dialog .lm-spinner {
-  transition:
-    box-shadow 160ms ease-out,
-    background-color 160ms ease-out;
-}
 .lm-spinner input:focus {
   outline: none;
 }
 .lm-spinner:focus-within {
-  box-shadow:
-    inset 0 0 0 1.5px var(--accent),
-    0 0 0 2px var(--selected);
+  background-color: var(--selected);
+  box-shadow: var(--field-ring);
+  transition-duration: var(--field-in);
 }
 .dialog :is(.pattern, .name)::placeholder {
   color: var(--muted);

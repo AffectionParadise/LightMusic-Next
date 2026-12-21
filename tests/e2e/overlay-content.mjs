@@ -70,6 +70,17 @@ export async function testOverlayContent({ app, w, read, click, modes, audit, op
     await menu('音乐资料与维护')
     await $('.music-care dl').waitFor()
     await shot('music-care', dialog)
+    const caution = $('.music-care .music-caution:enabled')
+    await caution.hover()
+    await shot('care-hover', dialog)
+    await w.mouse.down()
+    try {
+      await shot('care-pressed', dialog)
+    } finally {
+      await w.mouse.move(4, 4)
+      await w.mouse.up()
+    }
+    await caution.waitFor()
     await close(dialog)
     await menu('编辑文件标签')
     await shot('tags', '.tag-editor')

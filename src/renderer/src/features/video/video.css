@@ -169,7 +169,7 @@
   color: #fff;
   background-color: #ffffff19;
   border: 1px solid #ffffff1c;
-  border-radius: 8px;
+  border-radius: var(--field-radius, 11px);
   padding-block: 0;
 }
 .movie-quality .segments {

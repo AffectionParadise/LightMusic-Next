@@ -261,26 +261,18 @@ dialog.decision[data-kind='backup'] {
   gap: 10px;
 }
 .decision-actions button {
-  min-height: 37px;
+  min-height: 36px;
   min-width: 84px;
   padding: 7px 18px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  border-radius: var(--field-radius, 11px);
   font-weight: 550;
-}
-:where(html:not([data-list-keys])) .decision-actions button:hover:not(:disabled) {
-  color: var(--fg);
-  background: var(--border);
 }
 .decision .decision-actions button:last-child {
   background: var(--action);
   color: white;
 }
-:where(html:not([data-list-keys])) .decision .decision-actions button:last-child:hover {
+:where(html:not([data-list-keys])) .decision .decision-actions button:last-child:enabled:hover {
   filter: brightness(1.08);
-}
-.decision-actions button:active {
-  opacity: 0.8;
 }
 @media (max-height: 540px) {
   .decision-top {

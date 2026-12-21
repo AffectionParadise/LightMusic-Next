@@ -95,7 +95,7 @@
 }
 .local-music .toolbar .pill,
 .local-music .music-add.btn {
-  border-radius: 10px;
+  border-radius: var(--field-radius);
   height: 34px;
   padding: 0 13px;
   white-space: nowrap;
@@ -221,12 +221,6 @@
   font-weight: 400;
   font-size: 13px;
 }
-.music-dialog .music-fields label > select,
-.music-dialog .music-field .lm-spinner {
-  background-color: var(--music-well);
-  border: 1px solid var(--control-edge);
-  border-radius: 9px;
-}
 .music-dialog .music-fields input[type='text'] {
   --field-error: var(--music-danger);
   padding: 0 12px;
@@ -251,20 +245,8 @@
 .music-dialog .lm-spinner button + button {
   border-top: 1px solid var(--line);
 }
-.music-dialog .music-fields label > select:enabled:hover,
-.music-dialog .music-field .lm-spinner:hover {
-  background-color: color-mix(in srgb, var(--accent) 6%, var(--music-well));
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--control-edge));
-}
-.music-dialog .music-fields label > select:is(:focus-visible, :open),
-.music-dialog .music-field .lm-spinner:focus-within {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--selected);
-}
 .music-dialog .music-field .lm-spinner:has([aria-invalid='true']) {
-  border-color: var(--music-danger);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--music-danger) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--music-danger);
 }
 .music-dialog .music-error {
   display: flex;
@@ -299,7 +281,6 @@
   margin-right: auto;
 }
 .music-dialog .pill {
-  border-radius: 10px;
   min-height: 35px;
   height: auto;
   line-height: 1.5;
@@ -307,7 +288,6 @@
   max-width: 100%;
   white-space: normal;
 }
-.music-dialog .pill:disabled,
 .music-dialog .smart-library button:disabled {
   opacity: 1;
   color: color-mix(in srgb, var(--fg) 60%, var(--base));

@@ -46,7 +46,7 @@
 }
 .fx-workspace button {
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--field-radius);
   white-space: nowrap;
   height: 36px;
   font-weight: 500;
@@ -108,28 +108,20 @@
 .fx-reset,
 .style-tune-current {
   margin-left: auto;
-  background: var(--hover);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--field-radius);
   color: var(--fg);
   font-size: 13px;
   padding: 8px 12px;
 }
-.fx-workspace :is(.fx-play, .fx-reset, .pill),
-.style-tune-current {
+.fx-workspace :is(.fx-play, .primary) {
   /* Keep the text legible when foreground and background swap. */
   transition-property: filter, box-shadow;
 }
 .fx-workspace .primary,
-.fx-workspace .fx-play,
-:where(html:not([data-list-keys])) .style-tune-current:enabled:hover {
+.fx-workspace .fx-play {
   background: var(--accent);
   color: var(--on-accent);
-}
-:where(html:not([data-list-keys])) .fx-workspace :is(.fx-reset, .pill:not(.primary)):enabled:hover {
-  background: color-mix(in srgb, var(--accent) 19%, var(--base));
-  color: var(--fg);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent);
 }
 :where(html:not([data-list-keys])) .fx-workspace :is(.primary, .fx-play):enabled:hover {
   background: var(--accent);

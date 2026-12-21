@@ -233,7 +233,9 @@ export function Library({
       changeKind('user')
       requestAnimationFrame(() => input.current?.focus())
     } else {
-      if (id === 'search' && selectedPage === 'find-user') changeKind('music')
+      // The user search category survives visits to other pages. Keep the two
+      // sidebar destinations distinct even after navigating away and back.
+      if (id === 'search' && kind === 'user' && s.prefs.userTabEnabled) changeKind('music')
       change(id)
     }
   }

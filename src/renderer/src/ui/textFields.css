@@ -1,6 +1,8 @@
 /* Zero by default so forced colors and either motion preference take effect
    immediately. Focus enters faster than it fades when tabbing between fields. */
 main,
+.mini,
+.cinema .video,
 .lm-inspector {
   --field-radius: 11px;
   --field-in: 0s;
@@ -11,6 +13,16 @@ main,
     --field-in: 140ms;
     --field-out: 190ms;
   }
+}
+/* Resolve the tint again on nested surfaces that provide their own accent. */
+:where(main, .mini, .cinema .video, .lm-inspector, .dialog, dialog, .queue-panel, .popup-menu, .movie-settings) {
+  --field-bed: color-mix(in srgb, var(--base) 32%, var(--hover));
+  --field-edge: color-mix(in srgb, var(--fg) 16%, transparent);
+  --field-hot: color-mix(in srgb, var(--accent) 9%, var(--field-bed));
+  --field-hot-edge: color-mix(in srgb, var(--accent) 42%, var(--field-edge));
+  --field-stroke: inset 0 0 0 1px var(--field-edge);
+  --field-hot-stroke: inset 0 0 0 1px var(--field-hot-edge);
+  --field-ring: inset 0 0 0 1.5px var(--accent);
 }
 .corners-small {
   --field-radius: 4px;
@@ -45,7 +57,8 @@ textarea {
   padding: 7px 11px;
   border: 0;
   border-radius: var(--field-radius, 11px);
-  background: var(--hover);
+  background: var(--field-bed, var(--hover));
+  box-shadow: var(--field-stroke, none);
   color: var(--fg);
   font: inherit;
   -webkit-app-region: no-drag;
@@ -58,14 +71,20 @@ textarea {
     color: var(--muted);
     opacity: 1;
   }
+  &:where(:enabled:hover:not(:focus)) {
+    background-color: var(--field-hot);
+    box-shadow: var(--field-hot-stroke);
+    transition-duration: var(--field-in);
+  }
   &:disabled {
     opacity: 0.48;
     cursor: default;
   }
-  &:focus {
+  &:focus,
+  &:enabled:where(:active) {
     outline: none;
     background-color: var(--selected);
-    box-shadow: inset 0 0 0 1.5px var(--accent);
+    box-shadow: var(--field-ring, inset 0 0 0 1.5px var(--accent));
     transition-duration: var(--field-in, 0s);
   }
   @media (forced-colors: active) {

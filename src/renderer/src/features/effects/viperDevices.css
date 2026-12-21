@@ -93,24 +93,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--well);
   gap: 6px;
   flex: none;
   font-size: 13px;
-  border-radius: 10px;
+  border-radius: var(--field-radius);
   padding: 7px 11px;
   min-height: 32px;
-}
-:where(html:not([data-list-keys])) .device-bindings button:hover,
-:where(html:not([data-list-keys])) .device-actions button:hover {
-  background: var(--hover);
 }
 .viper-devices .device-main,
 .device-actions .device-main:hover {
   background: var(--signal);
   color: var(--contrast);
 }
-.viper-devices .device-main:hover {
+.viper-devices .device-main:enabled:hover {
   filter: brightness(1.08);
 }
 .device-bindings {
