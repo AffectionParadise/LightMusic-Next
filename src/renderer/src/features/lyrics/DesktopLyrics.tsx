@@ -207,14 +207,14 @@ function useDeskClock(time: number, session: number, speed: number, running: boo
 }
 
 type LiveProps = Pick<Shared, 's'> & { time: number; total: number }
-function LiveLyrics({ s, time, total, readingIndex }: LiveProps & { readingIndex: number }) {
+function LiveLyrics({ s, time, total, reader }: LiveProps & { reader: ReturnType<typeof useReadingLine> }) {
   const p = s.prefs
   const song = active(s)
   const reduce = useMotion(p).lyrics
   const clock = useDeskClock(time, s.session, p.speed, s.playing && s.desktop && !reduce)
   const now = clock + p.offset
   const vocals = useVocalFrame(s.lines, now)
-  const index = readingIndex >= 0 ? readingIndex : vocals.anchor
+  const index = reader.reading ? reader.index : vocals.anchor
   const group = s.lines[index]
   const line = group && vocals.active.has(group) ? group : (vocals.active.values().next().value ?? group)
   const partner = s.lines[vocals.leads[1]] ?? [...vocals.active].find((v) => v !== line && !v.kind)
@@ -235,6 +235,7 @@ function LiveLyrics({ s, time, total, readingIndex }: LiveProps & { readingIndex
   return (
     <DesktopLyricView
       p={reduce === p.reduce ? p : { ...p, reduce }}
+      page={reader.reading ? reader.page : undefined}
       session={s.session}
       partner={partner}
       time={now}
@@ -399,7 +400,7 @@ export function DesktopLyrics({
           if (!root.current?.matches(':hover')) hover.current = window.setTimeout(dismiss, 340)
         }}
       >
-        <LiveLyrics s={s} time={time} total={total} readingIndex={reader.index} />
+        <LiveLyrics s={s} time={time} total={total} reader={reader} />
         {!p.lock && (
           <>
             <i className="desk-grip" data-edge="left" />
@@ -412,6 +413,7 @@ export function DesktopLyrics({
 }
 
 type Frame = {
+  page?: ReturnType<typeof useReadingLine>['page']
   partner?: Line
   line?: Line
   next?: Line
@@ -534,6 +536,7 @@ function Lines({ frame, p }: { frame: Frame; p: Prefs }) {
         <DeskLine
           align={line?.side === 'end' ? 'right' : line?.side === 'start' ? 'left' : p.deskAlign}
           simulate={p.deskSimulate}
+          page={frame.page}
           line={line}
           time={time}
           title={title}
@@ -635,31 +638,46 @@ export function DesktopLyricView({
     previous.current = frame
   })
 
-  // Only the backing changes width for short lines. The measured viewport,
-  // text alignment, resize handles and drag surface stay fixed.
+  // Different voices, annotations and the title may each have a different
+  // alignment. Use their combined bounds for both the backing and native clip.
   useLayoutEffect(() => {
     const view = surface.current!
     const lines = view.querySelector<HTMLElement>(':scope > .desk-lines')!
-    const texts = [...lines.querySelectorAll<HTMLElement>('.desk-text,.desk-title,.desk-dots,.idle-artist')]
+    const selector = '.desk-text,.desk-title,.desk-dots,.idle-artist'
     const measure = () => {
-      const width = Math.max(0, ...texts.map((el) => el.offsetWidth))
-      view.style.setProperty('--ink-width', Math.ceil(width) + 'px')
-      if (all) {
-        const size = parseFloat(getComputedStyle(view).fontSize)
+      const box = view.getBoundingClientRect()
+      // A translation can split after layout, adding a second text row.
+      const bounds = Array.from(lines.querySelectorAll(selector), (el) =>
+        el.getBoundingClientRect()
+      ).filter((r) => r.width > 0)
+      if (!box.width || !bounds.length) return
+      const left = Math.min(...bounds.map((r) => r.left)) - box.left
+      const right = Math.max(...bounds.map((r) => r.right)) - box.left
+      const size = parseFloat(getComputedStyle(view).fontSize)
+      const width = Math.min(
+        box.width,
+        Math.max(150, Math.ceil(right - left + Math.max(36, size * 1.1) + 6))
+      )
+      const x = Math.max(0, Math.min(box.width - width, (left + right - width) / 2))
+      view.style.setProperty('--ink-x', x + 'px')
+      view.style.setProperty('--ink-width', width + 'px')
+      if (session !== -1) {
         api.desk({
           type: 'ink',
-          width: Math.min(100000, Math.ceil(Math.max(150, width + Math.max(36, size * 1.1) + 6) + 24))
+          x: Math.max(0, Math.floor(box.left + x) - 12),
+          width: Math.ceil(width) + 24
         })
       }
     }
     const observer = new ResizeObserver(measure)
-    for (const text of texts) observer.observe(text)
+    for (const text of lines.querySelectorAll(selector)) observer.observe(text)
     observer.observe(lines)
     measure()
     return () => observer.disconnect()
   }, [
     session,
     line?.text,
+    line?.side,
     line?.time,
     line?.sub,
     line?.roman,

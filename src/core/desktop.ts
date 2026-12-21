@@ -2,7 +2,7 @@ import type { Prefs } from '../shared/model'
 import type { Rect } from './layout'
 
 export type DeskAction =
-  | { type: 'ink'; width: number }
+  | { type: 'ink'; x: number; width: number }
   | { type: 'idle' | 'tools' | 'options' | 'end' }
   | { type: 'move' | 'left' | 'right' | 'drag'; x: number; y: number; horizontal?: boolean }
 

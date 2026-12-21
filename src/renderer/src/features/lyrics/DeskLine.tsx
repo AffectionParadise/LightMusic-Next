@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Line } from '../../../../core/lyrics'
 import { lyricOffset, linePosition } from '../../../../core/componentMotion'
 import { rubyText } from './RubyText'
@@ -11,6 +11,7 @@ export function DeskLine({
   title,
   reduce,
   align,
+  page,
   simulate
 }: {
   line?: Line
@@ -19,6 +20,7 @@ export function DeskLine({
   title: string
   reduce: boolean
   align: string
+  page?: RefObject<((step: number) => boolean) | null>
   simulate: boolean
 }) {
   const box = useRef<HTMLDivElement>(null),
@@ -36,7 +38,9 @@ export function DeskLine({
     const move = (at: number) => {
       const ratio = (t: number) => (line && line.time >= 0 ? linePosition(line, end, t, edges) : 0)
       const pos = ratio(at)
-      left = lyricOffset(left, width, visible, pos, ratio(at + 0.12), at - last, reduce)
+      left = page
+        ? Math.min(left, Math.max(0, width - visible))
+        : lyricOffset(left, width, visible, pos, ratio(at + 0.12), at - last, reduce)
       last = at
       const x = rtl ? Math.max(0, width - visible) - left : left
       text.style.translate = -x + 'px 0'
@@ -45,6 +49,18 @@ export function DeskLine({
       el.style.setProperty('--fade-right', Math.min(18, Math.max(0, width - visible - x)) + 'px')
     }
     update.current = move
+    // An untimed line has no advancing clock. Page through it with the same
+    // overlap as reduced-motion lyrics before moving to the next line.
+    if (page) {
+      page.current = (step) => {
+        if (!visible || width <= visible) return false
+        const next = Math.max(0, Math.min(width - visible, left + step * visible * 0.8))
+        if (next === left) return false
+        left = next
+        move(last)
+        return true
+      }
+    }
     function measure() {
       visible = el.clientWidth
       width = text.offsetWidth
@@ -73,8 +89,11 @@ export function DeskLine({
     observer.observe(el)
     observer.observe(text)
     measure()
-    return () => observer.disconnect()
-  }, [line?.text, line?.furigana, line?.time, line?.words, end, align, reduce, simulate, title])
+    return () => {
+      observer.disconnect()
+      if (page) page.current = null
+    }
+  }, [line?.text, line?.furigana, line?.time, line?.words, end, align, reduce, simulate, title, page])
   useLayoutEffect(() => update.current(time), [time])
   return (
     <div ref={box} className="desktop-line">

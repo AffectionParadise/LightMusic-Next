@@ -88,7 +88,6 @@
   --desk-ink: #f7f9ff;
   --desk-accent: oklch(from var(--lyric, var(--accent)) 0.8 min(0.17, max(0.12, c)) h);
   --desk-edge: #080d2080;
-  --desk-x: 50%;
   --desk-margin: max(0.55em, 18px);
   position: relative;
   isolation: isolate;
@@ -109,22 +108,16 @@
 .desk-view:has(.desk-title) {
   --meta-space: 22px;
 }
-.desk-view[data-align='left'] {
-  --desk-x: 0%;
-}
-.desk-view[data-align='right'] {
-  --desk-x: 100%;
-}
 .desk-view::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset-block: 0;
-  left: var(--desk-x);
-  translate: calc(-1 * var(--desk-x)) 0;
-  width: min(100%, max(150px, calc(var(--ink-width, 100%) + 2 * var(--desk-margin) + 6px)));
+  left: var(--ink-x, 0px);
+  width: var(--ink-width, 100%);
   border-radius: clamp(14px, 0.58em, 24px);
   transition:
+    left 260ms cubic-bezier(0.2, 0.72, 0.24, 1),
     width 260ms cubic-bezier(0.2, 0.72, 0.24, 1),
     background-color 200ms,
     opacity 180ms;

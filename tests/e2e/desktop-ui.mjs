@@ -1,5 +1,6 @@
 import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
+import { testDesktopLyrics } from './desktop-lyrics.mjs'
 
 export async function testDesktop({ app, w, send, read, snap, click }) {
   const set = (patch) => send({ type: 'settings', patch })
@@ -149,6 +150,8 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   await desk.waitForFunction(() => document.querySelector('.desk-view.playing'))
   await wait(700)
   assert.notDeepEqual(await progress(), p)
+  await send({ type: 'toggle' })
+  await testDesktopLyrics({ app, desk, read, send })
   await send({ type: 'desktop' })
   assert.deepEqual(errors, [])
   console.log(

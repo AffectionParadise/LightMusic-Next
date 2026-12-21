@@ -14,7 +14,11 @@ import {
 
 const point = z.number().finite().min(-100000).max(100000).transform(Math.round)
 const action = z.union([
-  z.object({ type: z.literal('ink'), width: z.number().int().positive().max(100000) }),
+  z.object({
+    type: z.literal('ink'),
+    x: z.number().int().nonnegative().max(100000),
+    width: z.number().int().positive().max(100000)
+  }),
   z.object({ type: z.enum(['idle', 'tools', 'options', 'end']) }),
   z.object({
     type: z.enum(['move', 'left', 'right', 'drag']),
@@ -39,7 +43,7 @@ export function desktopWindow(
   let gesture:
     | { kind: 'left' | 'right' | 'move'; x: number; y: number; start: typeof reading; moving: boolean }
     | undefined
-  let ink = Infinity
+  let ink: { x: number; width: number } | undefined
   let shrink: ReturnType<typeof setTimeout> | undefined
   let side: boolean | undefined
   let applying = false
@@ -65,7 +69,10 @@ export function desktopWindow(
     const { underneath } = deskFrame(display.workArea, reading, mode === 'options')
     const extra = Math.max(0, frame.height - reading.height)
     const current = win.getBounds()
-    if (current.width !== frame.width) ink = Infinity
+    if (current.width !== frame.width) {
+      clearTimeout(shrink)
+      ink = undefined
+    }
     if (
       current.x !== frame.x ||
       current.y !== frame.y ||
@@ -86,10 +93,9 @@ export function desktopWindow(
     // Transparent margins of a frameless window otherwise intercept clicks
     // intended for the application below. Keep a bridge across the hover gap.
     if (process.platform === 'win32' || process.platform === 'linux') {
-      const width = mode === 'idle' ? Math.min(frame.width, ink) : frame.width
-      const space = frame.width - width
-      const x =
-        prefs().deskAlign === 'left' ? 0 : prefs().deskAlign === 'right' ? space : Math.floor(space / 2)
+      const region = mode === 'idle' ? ink : undefined
+      const width = Math.min(frame.width, region?.width ?? frame.width)
+      const x = Math.min(frame.width - width, region?.x ?? 0)
       const hit = [{ x, y: underneath ? 0 : extra, width, height: reading.height }]
       if ((mode !== 'idle' || prefs().lock) && extra > 0) {
         const width = Math.min(430, frame.width)
@@ -159,13 +165,18 @@ export function desktopWindow(
     const a = parsed.data
     if (a.type === 'ink') {
       clearTimeout(shrink)
-      // Keep the previous line intact until its backing and crossfade finish.
       const clip = () => {
-        ink = a.width
+        ink = a
         if (mode === 'idle' && !win.isDestroyed()) apply()
       }
-      if (a.width < ink && Number.isFinite(ink) && !prefs().reduce) shrink = setTimeout(clip, 280)
-      else clip()
+      // A duet can change sides without changing width. Reveal the incoming
+      // line immediately and keep the outgoing one until the backing settles.
+      if (ink && !prefs().reduce && (a.x > ink.x || a.x + a.width < ink.x + ink.width)) {
+        const x = Math.min(ink.x, a.x)
+        ink = { x, width: Math.max(ink.x + ink.width, a.x + a.width) - x }
+        if (mode === 'idle') apply()
+        shrink = setTimeout(clip, 280)
+      } else clip()
       return
     }
     if (a.type === 'idle') side = undefined
