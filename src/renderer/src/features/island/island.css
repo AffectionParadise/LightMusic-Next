@@ -106,13 +106,10 @@ button.island-source {
   padding: 0;
   border: 1px solid #ffffff36;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--tint) 17%, #10121b);
+  background: var(--flyout-background);
   color: var(--fg);
   font-size: 13px;
   box-shadow: 0 16px 40px #0006;
-}
-.island-picker::backdrop {
-  background: #050716a8;
 }
 .island-picker > div {
   padding: 7px;

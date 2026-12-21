@@ -1,3 +1,4 @@
+import { useDialogSurface } from '../../ui/useDialogSurface'
 import { Hints } from '../../ui/Tooltip'
 import { Wallpaper } from 'lucide-react'
 import { rangeStyle } from '../../ui/Inputs'
@@ -34,6 +35,7 @@ export function TrayMenu() {
     send('ready')
     return off
   }, [])
+  useDialogSurface(view?.dialog)
   const visible = !!view && !closing
   useLayoutEffect(() => {
     if (visible) root.current?.querySelector<HTMLButtonElement>('.tray-play:enabled, .tray-open')?.focus()

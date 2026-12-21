@@ -1,3 +1,4 @@
+import type { SceneSource } from './sceneSource'
 import { isXmLive } from './ximalaya'
 import { active, type State } from './model'
 
@@ -115,7 +116,7 @@ export type IslandMedia = {
   previous: boolean
   seek: boolean
 }
-export type IslandState = ReturnType<typeof islandSnapshot> & { media?: IslandMedia }
+export type IslandState = ReturnType<typeof islandSnapshot> & { media?: IslandMedia; dialog?: SceneSource }
 export type IslandBridge = {
   watch: (
     update: (s: IslandState) => void,

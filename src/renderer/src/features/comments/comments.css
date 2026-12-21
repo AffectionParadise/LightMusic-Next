@@ -9,7 +9,6 @@
 }
 .comment-backdrop {
   animation: comment-fade 125ms ease-out;
-  background: #070e1970;
 }
 @keyframes comment-fade {
   from {
@@ -35,7 +34,6 @@
   height: min(730px, 88vh);
   max-height: 90vh;
   padding: 0;
-  background: var(--panel);
   border-radius: 21px;
 }
 .comment-title,
@@ -289,7 +287,7 @@ details.comment-thread::details-content {
   transition: content-visibility var(--disclosure-time) allow-discrete;
 }
 .comment-replies {
-  background: color-mix(in srgb, var(--base) 56%, var(--panel));
+  background: color-mix(in srgb, var(--base) 34%, transparent);
   padding-inline: 14px;
   margin-top: 9px;
   border-radius: 12px;

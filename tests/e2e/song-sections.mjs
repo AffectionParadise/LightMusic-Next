@@ -58,6 +58,19 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
     await tip.waitFor()
     await tip.evaluate((el) => Promise.allSettled(el.getAnimations().map((a) => a.finished)))
     assert.match(await tip.innerText(), /00:14–00:26/)
+    if (name.startsWith('sections-immersive')) {
+      assert.ok(await tip.evaluate((el) => {
+        const ctx = document.createElement('canvas').getContext('2d')
+        const luma = (color) => {
+          ctx.fillStyle = color
+          ctx.fillRect(0, 0, 1, 1)
+          const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const style = getComputedStyle(el)
+        return luma(style.color) - luma(style.backgroundColor) > 100
+      }), 'white immersive labels need a dark surface even in the light theme')
+    }
     assert.ok(
       await tip.evaluate((el) => {
         const b = el.getBoundingClientRect()
@@ -133,7 +146,10 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
   await set({ immersiveCover: true })
   await w.locator('main[data-immersive] footer.sidecontrols:not([data-moving])').waitFor()
   await inspect(w, 'sections-immersive')
-  await set({ immersiveCover: false })
+  await set({ appearanceMode: 'light' })
+  await w.locator('main.light[data-immersive]').waitFor()
+  await inspect(w, 'sections-immersive-light')
+  await set({ immersiveCover: false, appearanceMode: 'dark' })
   await w.locator('main:not([data-immersive]) footer.sidecontrols').waitFor()
   await click('返回')
   const open = app.waitForEvent('window')
@@ -141,6 +157,16 @@ export async function testSongSections({ app, w, click, snap, send, read }) {
   const mini = await open
   mini.setDefaultTimeout(5000)
   await mini.locator('.mini-strip').waitFor()
+  // The mini DOM is mounted before the window handoff starts. Screenshot
+  // only after the main window has yielded and the strip has fully faded in.
+  const host = await app.browserWindow(w)
+  const deadline = Date.now() + 5000
+  while (await host.evaluate((win) => win.isVisible())) {
+    assert.ok(Date.now() < deadline, 'main window did not yield to the mini player')
+    await mini.waitForTimeout(16)
+  }
+  await host.dispose()
+  await mini.waitForFunction(() => getComputedStyle(document.documentElement).opacity === '1')
   await inspect(mini, 'sections-mini')
   await send({ type: 'main' })
   await w.locator('[data-track="秋日回声"]').dblclick()

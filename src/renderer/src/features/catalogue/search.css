@@ -237,7 +237,7 @@ main .lookup-more.search-type select:not([multiple]) {
   border-radius: 15px;
   box-shadow: 0 10px 34px #0003;
   border: 1px solid var(--line);
-  background: var(--base);
+  background: var(--flyout-background);
   max-height: min(42vh, 345px);
   overflow-y: auto;
   padding: 6px;
@@ -803,7 +803,7 @@ main .lookup-state .lookup-retry select:not([multiple]) {
   width: min(365px, calc(100cqw - 6px));
   padding: 12px;
   border: 1px solid var(--line);
-  background: var(--base);
+  background: var(--flyout-background);
   border-radius: 14px;
   box-shadow: 0 12px 36px #0003;
   animation: lookup-in 150ms ease-out;

@@ -96,6 +96,8 @@
 
 ## 选择、菜单与弹层
 
+弹窗使用[共享背景样式](../../src/renderer/src/ui/dialogSurface.css)。原生 `dialog` 与 `.backdrop > [role="dialog"]` 自动套用设置页的背景，紧凑菜单用 `--flyout-background`，短提示和下拉列表用 `--control-background`。需要独立窗口时，传递解析后的[场景参数](../../src/shared/sceneSource.ts)，由[窗口内的静态背景](../../src/renderer/src/ui/useDialogSurface.ts)统一绘制。构建后运行 `node tests/e2e/appearance.mjs --dialog-surfaces`，复查主背景继承、单独指定对话框背景、清除覆盖、浅色窄窗和强制颜色。
+
 - **列表行高亮**。快速划过再反向移动，原行的悬停底色应立即消失。停住鼠标，按方向键、Home、End 和 Shift 连选，再滚动并移回鼠标。核对焦点、已选项和当前播放标记，特别检查队列复用行时是否叠色。构建后运行 `node tests/e2e/list-feedback.mjs`，可分别加 `--125`、`--150` 复测缩放。
 - **互斥选项**。少量、常比较的值可用分段按钮。候选数量多、文字较长或需要图标时采用下拉列表。保留完整选项文字，核对长名称、缩放和英文布局。分段切换检查方向键及 Home、End。
 - **立即执行的命令**。歌曲菜单从行按钮、右键或 Shift+F10 进入。菜单使用方向键移动，Enter 执行，Esc 收起。级联菜单靠边翻转，跨越间隙时检查子菜单能否稳定保持。图标按钮需有名称和提示。

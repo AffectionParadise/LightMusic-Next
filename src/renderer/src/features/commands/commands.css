@@ -1,7 +1,6 @@
 dialog.command-palette {
   container: palette / inline-size;
   --mark: oklch(from var(--accent) 0.49 min(c, 0.18) h);
-  --sheet: color-mix(in srgb, var(--base) 20%, white);
   margin: clamp(14px, 12vh, 130px) auto auto;
   padding: 0;
   border: 1px solid var(--line);
@@ -9,7 +8,6 @@ dialog.command-palette {
   max-width: none;
   max-height: none;
   overflow: hidden;
-  background: var(--sheet);
   color: var(--fg);
   border-radius: 20px;
   box-shadow:
@@ -20,12 +18,7 @@ dialog.command-palette {
   -webkit-app-region: no-drag;
 }
 .dark dialog.command-palette {
-  --sheet: color-mix(in srgb, var(--base) 48%, #282a32);
   --mark: oklch(from var(--accent) 0.81 min(c, 0.15) h);
-}
-.command-palette::backdrop {
-  background: #10121d47;
-  backdrop-filter: blur(5px);
 }
 main:not(.reduce, .still-overlays) .command-palette[open] {
   animation: command-enter 150ms ease-out;

@@ -1,3 +1,4 @@
+import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
 
 export async function testDesktop({ app, w, send, read, snap, click }) {
@@ -51,6 +52,8 @@ export async function testDesktop({ app, w, send, read, snap, click }) {
   assert.equal(await $('.desk-reset-size').innerText(), '42')
   await desk.locator('[data-tip*="显示选项"]').click()
   await $('.desk-choices').waitFor()
+  await checkSurface(desk, '.desk-bar')
+  await checkSurface(desk, '.desk-choices')
   await wait()
   assert.ok(Math.abs(originalY - (await actualY())) <= 2, 'opening toolbar must preserve screen baseline')
   const panel = await $('.desk-choices').boundingBox()

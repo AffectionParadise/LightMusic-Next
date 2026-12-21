@@ -1,3 +1,4 @@
+import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
 import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
 import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
@@ -270,6 +271,7 @@ try {
   const input = w.locator('.search-field input')
   await input.fill('晨光')
   const tips = w.locator('.lookup-tips')
+  await checkSurface(w, '.lookup-tips')
   const tip = tips.locator('[role=option]')
   await tip.nth(0).hover()
   await tip.nth(2).hover()

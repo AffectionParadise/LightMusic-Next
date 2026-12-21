@@ -1,3 +1,4 @@
+import type { SceneSource } from '../../../shared/sceneSource'
 import { fluid, nebula, palette, linear, type RGB } from '../../../core/artwork'
 import type { scenePicture } from '../../../shared/appearance'
 export type Settings = ReturnType<typeof scenePicture>
@@ -31,6 +32,20 @@ async function decode(src: string): Promise<Artwork> {
   const g = surface(64, 64)
   g.drawImage(image, 0, 0, 64, 64)
   return { image, ...palette(g.getImageData(0, 0, 64, 64).data) }
+}
+
+export async function loadArtwork({ settings, url, fallback, base, accent, fg }: SceneSource): Promise<Artwork> {
+  if (settings.source === 'solid') return { colors: [rgb(settings.color)] }
+  if (settings.source === 'gradient') return { colors: [rgb(base), rgb(accent), rgb(base)] }
+  for (const src of new Set([url, fallback])) {
+    if (!src) continue
+    try {
+      return await sample(src)
+    } catch {
+      // A missing cover can still use the theme image, then its palette.
+    }
+  }
+  return { colors: [rgb(base), rgb(accent), rgb(fg)] }
 }
 
 type Pen = CanvasRenderingContext2D

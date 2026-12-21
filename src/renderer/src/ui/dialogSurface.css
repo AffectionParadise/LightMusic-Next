@@ -1,0 +1,62 @@
+/* Keep the settings canvas and CSS-backed dialogs at the same 60% opacity.
+   An opaque final layer prevents the list or another dialog bleeding through. */
+main,
+.mini,
+.desktop,
+.cinema .video,
+.theme .dialog.editing-theme,
+main:has(.editing-theme) .color-picker {
+  --dialog-strength: 60%;
+  --dialog-veil: color-mix(in srgb, transparent var(--dialog-strength), var(--panel));
+  --flyout-veil: color-mix(in srgb, transparent 28%, var(--panel));
+  --dialog-background:
+    linear-gradient(var(--dialog-veil) 0 100%),
+    var(--dialog-art, none) center / cover no-repeat var(--panel);
+  --flyout-background:
+    linear-gradient(var(--flyout-veil) 0 100%),
+    var(--dialog-art, none) center / cover no-repeat var(--panel);
+  --dialog-scrim: color-mix(in srgb, color-mix(in srgb, var(--base) 22%, #050a13) 36%, transparent);
+}
+
+/* Immersive playback can have dark controls inside a light theme. Resolve
+   this tint where the label gets its text color, not at the window root. */
+:where(select, .control-hint, .tip, .volume) {
+  --control-background: color-mix(in srgb, var(--dialog-tone, var(--panel)) 28%, var(--panel));
+}
+
+/* Cover both the app's portal layers and Chromium's native top layer.
+   Keep this default overridable by compact surfaces and full-screen media. */
+:where(.dialog, .backdrop > [role='dialog'], dialog) {
+  background: var(--dialog-background);
+}
+:where(.backdrop),
+dialog::backdrop {
+  background: var(--dialog-scrim);
+}
+
+/* The draft itself can have identical foreground and background colors. */
+.theme .dialog.editing-theme,
+main:has(.editing-theme) .color-picker {
+  --dialog-strength: 24%;
+}
+
+/* The live preview and settings already own a full resolution canvas. */
+.dialog:has(> .ambient) {
+  background: var(--panel);
+}
+.dialog > .ambient {
+  opacity: var(--dialog-strength);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  main, .mini, .desktop, .cinema .video,
+  .theme .dialog.editing-theme,
+  main:has(.editing-theme) .color-picker {
+    --dialog-strength: 0%;
+    --dialog-background: var(--panel);
+    --flyout-background: var(--panel);
+  }
+  :where(select, .control-hint, .tip, .volume) {
+    --control-background: var(--panel);
+  }
+}

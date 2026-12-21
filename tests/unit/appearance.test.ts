@@ -1,4 +1,8 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { empty } from '../../src/shared/model'
+import { sceneSource } from '../../src/shared/sceneSource'
+import { windowTheme } from '../../src/main/windows/windowTheme'
+import { loadArtwork, rgb } from '../../src/renderer/src/lib/artwork'
 import { palette, fluid, nebula } from '../../src/core/artwork'
 import { wordMotion, coverSpring, rowSpring } from '../../src/core/motion'
 import { lyricWords, parseLyric } from '../../src/core/lyrics'
@@ -32,6 +36,47 @@ it('keeps the source in each Java preset and reads previous Electron pictures', 
     expect(commandSchema.safeParse({ ...command, value: { ...picture, ...invalid } }).success).toBe(false)
   }
 })
+it('follows the home source until dialogs have their own picture, without changing either preset', () => {
+  const s = empty()
+  s.scenes = { home: { ...light, adaptive: true } }
+  const theme = { ...windowTheme(s), image: 'theme.png' }
+  const dialog = () => sceneSource(s, theme, 'dialog', 'light://cover/current')
+  expect(dialog().url).toBe('light://cover/current')
+  expect(sceneSource(s, theme, 'dialog').url).toBe('light://theme/theme.png')
+  s.prefs.readable = false
+  s.scenes.dialog = { ...picture, source: 'custom', image: 'wall.png', adaptive: true, zoom: 125 }
+  expect(dialog()).toMatchObject({
+    url: 'light://theme/wall.png', fallback: 'light://theme/theme.png',
+    settings: { adaptive: false, zoom: 125 }
+  })
+  expect(s.scenes.dialog.adaptive).toBe(true)
+  delete s.scenes.dialog
+  expect(dialog().url).toBe('light://cover/current')
+  expect(s.scenes.home?.adaptive).toBe(true)
+})
+
+it('falls back from a broken cover to the theme image, then to the window palette', async () => {
+  const s = empty()
+  s.scenes = { home: light }
+  const theme = { ...windowTheme(s), image: 'missing.png' }
+  const source = sceneSource(s, theme, 'dialog', 'light://cover/broken')
+  const attempts: string[] = []
+  vi.stubGlobal('Image', class {
+    src = ''
+    async decode() {
+      attempts.push(this.src)
+      throw Error('unavailable')
+    }
+  })
+  try {
+    const result = await loadArtwork(source)
+    expect(attempts).toEqual(['light://cover/broken', 'light://theme/missing.png'])
+    expect(result.colors).toEqual([rgb(source.base), rgb(source.accent), rgb(source.fg)])
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('derives stable colors and time-dependent fields from opaque artwork', () => {
   const data = new Uint8ClampedArray([
     240, 20, 30, 255, 240, 20, 30, 255, 20, 55, 190, 255, 255, 255, 255, 0

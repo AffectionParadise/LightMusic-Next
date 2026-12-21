@@ -1,3 +1,4 @@
+import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
 
 export async function testTray({ app, w, send, read, snap }) {
@@ -61,6 +62,7 @@ export async function testTray({ app, w, send, read, snap }) {
     return parseFloat(css.getPropertyValue('--knob'))>=12 && Number(css.getPropertyValue('--value'))===0.57
   }))
   await snap('tray', menu)
+  await checkSurface(menu, '.tray-menu')
   assert.ok(await menu.locator('.tray-menu').evaluate((el) => el.scrollHeight <= el.clientHeight))
   assert.equal(await menu.evaluate(() => window.light.initial()), undefined)
   assert.equal(await menu.evaluate(() => window.light.send({ type: 'quit' })), '无效操作')

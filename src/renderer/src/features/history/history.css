@@ -660,7 +660,7 @@ button.hist-report {
   z-index: 4;
   margin: 0;
   padding: 10px 16px;
-  background: var(--paper);
+  background: var(--flyout-background);
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: 0 6px 20px #0001;
@@ -1131,7 +1131,7 @@ button.hist-report {
   width: var(--drawer);
   padding-inline: 18px;
   border-left: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--dialog-background);
   border-radius: 16px 0 0;
   outline: none;
 }
@@ -1231,7 +1231,7 @@ button.hist-report {
   left: 50%;
   translate: -50% 0;
   z-index: 4;
-  background: var(--base);
+  background: var(--flyout-background);
   padding: 6px 8px 6px 17px;
   border-radius: 15px;
   overflow: hidden;
@@ -1445,7 +1445,6 @@ button.hist-report {
     inset-block: 0;
     z-index: 3;
     border-radius: 16px 0 0;
-    background: var(--base);
     box-shadow: -14px 0 30px #0001;
   }
 }

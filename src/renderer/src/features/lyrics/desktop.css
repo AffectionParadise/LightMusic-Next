@@ -401,11 +401,6 @@
 
 /* Editing controls have a separate native hit area from the lyric canvas. */
 .desk-tools {
-  --base: #121724;
-  --accent: var(--tool-color);
-  --hover: #dce6ff19;
-  --fg: #f4f7ff;
-  --muted: #c6cfe3;
   color: var(--fg);
   position: absolute;
   z-index: 3;
@@ -433,8 +428,8 @@
 }
 .desk-bar,
 .desk-choices {
-  background: linear-gradient(145deg, #202938fa, #121522f7);
-  border: 1px solid #ffffff2e;
+  background: var(--flyout-background);
+  border: 1px solid var(--line);
   box-shadow:
     0 2px 7px #0004,
     inset 0 1px #ffffff0d;
@@ -454,7 +449,7 @@
 }
 .desk-bar > div + div::before {
   content: '';
-  background: #d6e3ff33;
+  background: var(--line);
   width: 1px;
   height: 17px;
   margin-inline: clamp(4px, 1.1cqw, 7px);
@@ -467,7 +462,7 @@
   padding: 0;
   border-radius: 17px;
   background: none;
-  color: #f3f6ff;
+  color: var(--fg);
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -482,7 +477,7 @@
 }
 .desk-bar .desk-playback .btn.play {
   width: 31px;
-  color: #0c1727;
+  color: var(--on-accent);
   background: var(--accent);
   height: 31px;
 }
@@ -491,19 +486,20 @@
   height: 18px;
 }
 .desk-bar .btn:is([aria-pressed='true'], [aria-expanded='true']) {
-  background: #c4d5ff17;
+  background: var(--selected);
   color: var(--accent);
 }
 :where(html:not([data-list-keys])) .desk-bar .btn:hover:not(:disabled) {
-  background: #e5edff24;
-  color: white;
+  background: var(--hover);
+  color: var(--fg);
 }
 :where(html:not([data-list-keys])) .desk-bar .btn.play:hover:not(:disabled) {
-  background: #eff4ff;
-  color: #121a29;
+  background: var(--fg);
+  color: var(--base);
 }
 :where(html:not([data-list-keys])) .desk-bar .desk-actions .btn:last-child:hover {
   background: #d34159;
+  color: white;
 }
 .desk-choices {
   position: absolute;
@@ -574,16 +570,16 @@
   padding: 10px 16px;
   border-radius: 22px;
   transform: translateX(-50%);
-  color: #f6f7ff;
-  background: #171c2aef;
-  border: 1px solid #ffffff35;
+  color: var(--fg);
+  background: var(--flyout-background);
+  border: 1px solid var(--line);
   font-size: 13px;
   animation: popup-in 180ms ease-out;
 }
 .desk-lock-hint .control-icon {
   width: 16px;
   height: 16px;
-  color: var(--tool-color);
+  color: var(--accent);
 }
 .under .desk-lock-hint {
   top: calc(var(--reading-height) + 7px);

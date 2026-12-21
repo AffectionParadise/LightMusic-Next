@@ -25,15 +25,10 @@
     display: none;
   }
 }
-.guide.backdrop {
-  background: #050c1973;
-  backdrop-filter: blur(8px);
-}
 .guide .dialog {
   width: min(718px, 94vw);
   max-height: 94vh;
   padding: 18px 0 0;
-  background: var(--panel);
   --guide-text: color-mix(in srgb, var(--fg) 76%, var(--panel));
   --guide-key: color-mix(in srgb, var(--accent) 72%, var(--fg));
 }

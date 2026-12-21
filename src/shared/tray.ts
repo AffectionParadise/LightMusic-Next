@@ -1,6 +1,8 @@
+import type { SceneSource } from './sceneSource'
 import type { Track } from './model'
 
 export type TrayView = {
+  dialog?: SceneSource
   downloadActive?:number
   downloadPaused?:number
   upcoming?: string

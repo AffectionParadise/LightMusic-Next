@@ -1,3 +1,4 @@
+import { useDialogSurface } from '../../ui/useDialogSurface'
 import { openModal, closeModal } from '../../ui/modalMotion'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { Hints } from '../../ui/Tooltip'
@@ -138,6 +139,7 @@ function Surface({ s, layout, resize }: View & { resize: (layout: IslandLayout) 
   const pickLabel = cn('选择播放器', 'Choose player')
   const volume = useRef(s.mute ? -1 : s.volume)
   const [adjusting, showVolume] = useState(false)
+  useDialogSurface(compact ? undefined : s.dialog)
   const tint = useTint(track?.cover)
   const title = track?.title || source
   const byline =

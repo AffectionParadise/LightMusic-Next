@@ -31,7 +31,7 @@
   flex-direction: column;
   padding: 18px 14px;
   border-right: 1px solid var(--line);
-  background: color-mix(in srgb, var(--base) 96%, var(--fg));
+  background: color-mix(in srgb, var(--base) 35%, transparent);
 }
 .smart-library h3 {
   padding-inline: 9px;

@@ -4,7 +4,7 @@
 .tip,
 .volume output {
   --tip-ink: var(--fg, #f6f7fc);
-  --tip-fill: color-mix(in srgb, var(--base, #161924) 92%, var(--tip-ink));
+  --tip-fill: var(--control-background, color-mix(in srgb, var(--base, #161924) 92%, var(--tip-ink)));
   --tip-edge: color-mix(in srgb, var(--tip-ink) 13%, transparent);
   --tip-time: 140ms;
   box-sizing: border-box;

@@ -1,3 +1,4 @@
+import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
 import { clickGlyph } from '../helpers/icon-target.mjs'
 
@@ -344,6 +345,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
     return stable && document.querySelector('.mini-drawer')?.closest('[inert]') === null
   })
   assert.ok(settled, 'interrupted motion must preserve width and reopen the menu')
+  await checkSurface(mini, '.mini-drawer')
   assert.equal(await mini.evaluate(() => innerHeight), sizes.at(-1))
   await mini.evaluate(() => {
     window.panelOpacities = []

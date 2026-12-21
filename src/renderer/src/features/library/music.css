@@ -141,7 +141,6 @@
   width: min(530px, 94vw);
   max-height: 91vh;
   padding: 0;
-  background: var(--base);
   color: var(--fg);
   border: 1px solid var(--control-edge);
   border-radius: 18px;

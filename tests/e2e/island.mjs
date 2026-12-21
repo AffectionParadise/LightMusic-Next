@@ -1,3 +1,4 @@
+import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -162,6 +163,7 @@ export async function testEmptyIsland({ app, w, click, read }) {
     await card.getByRole('dialog', { name: '选择播放器' }).getByText('Windows · 自动跟随').waitFor()
     const animation = () => card.locator('.island-picker[open]').evaluate((el) => getComputedStyle(el).animationName)
     assert.equal(await animation(), 'shade-in')
+    await checkSurface(card, '.island-picker[open]')
     const overlays = (reduceOverlays) => w.evaluate(
       (reduceOverlays) => window.light.send({ type: 'settings', patch: { reduceOverlays } }),
       reduceOverlays

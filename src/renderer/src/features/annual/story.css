@@ -13,7 +13,6 @@ dialog.year-story {
   border: 0;
   margin: 0;
   color: #fff9ed;
-  background: #091625;
   overflow: hidden;
   isolation: isolate;
   -webkit-app-region: no-drag;
@@ -22,9 +21,6 @@ dialog.year-story {
 .year-story[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-}
-.year-story::backdrop {
-  background: #081520;
 }
 .year-story[data-page='1'] {
   --tone: #ffd3c3;
@@ -47,7 +43,7 @@ dialog.year-story {
   inset: 0;
   z-index: -2;
   overflow: hidden;
-  background: linear-gradient(148deg, #0d1924, #0c1c2c 54%, #071423);
+  background: linear-gradient(148deg, #0d1924cf, #0c1c2cc4 54%, #071423dc);
 }
 .story-wash::before,
 .story-wash::after {

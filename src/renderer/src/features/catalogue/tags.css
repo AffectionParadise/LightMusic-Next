@@ -2,7 +2,6 @@
   width: min(650px, 92vw);
   height: min(638px, 88vh);
   max-height: 91vh;
-  background: var(--base);
   --tag-danger: color-mix(in srgb, #ff6b68 75%, var(--fg));
   padding: 20px 24px;
 }

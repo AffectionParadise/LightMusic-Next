@@ -11,9 +11,7 @@ main.tray-window {
   flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 19px;
-  background:
-    radial-gradient(ellipse at 18% 0, color-mix(in srgb, var(--accent) 19%, transparent), transparent 68%),
-    var(--panel);
+  background: var(--flyout-background);
   box-shadow:
     0 3px 10px #0003,
     inset 0 1px #ffffff0e;

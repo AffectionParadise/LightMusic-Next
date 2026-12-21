@@ -66,6 +66,8 @@ import { Video, type VideoControls } from './features/video/Video'
 import { useCover, useAutoLight } from './features/settings/Appearance'
 import { resolvePalette } from '../../core/palette'
 import { Ambient } from './ui/Ambient'
+import { useDialogSurface } from './ui/useDialogSurface'
+import { sceneSource } from '../../shared/sceneSource'
 import { FavoriteToast } from './features/library/Favorites'
 import { Library, type LibraryRequest, type ListControls } from './features/library/Library'
 import { useQuickStart, guidedStart } from './features/library/useQuickStart'
@@ -284,6 +286,11 @@ export function App() {
       automatic
     ]
   )
+  const dialogScene = useMemo(
+    () => s.materialActive || suspended ? undefined : sceneSource(s, theme, 'dialog', t?.cover),
+    [s, theme, suspended, t?.cover]
+  )
+  useDialogSurface(dialogScene)
   useEffect(() => {
     if (t?.video && s.playing) expand(true)
   }, [s.session, t?.video])

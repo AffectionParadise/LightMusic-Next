@@ -9,7 +9,6 @@
   padding: 0;
   font-size: 14px;
   text-align: left;
-  background: color-mix(in srgb, var(--base) 60%, var(--panel));
   --hub-rule: color-mix(in srgb, var(--fg) 10%, transparent);
   --hub-pad: clamp(16px, 3.3cqi, 28px);
 }

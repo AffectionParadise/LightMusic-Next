@@ -13,6 +13,7 @@ import { testMini } from './mini-ui.mjs'
 import { testIsland, testEmptyIsland } from './island.mjs'
 import { testEmptyMiniSettings, testMiniSettings } from './mini-settings.mjs'
 import { testListeningControls } from './listening-controls.mjs'
+import { testDialogSurfaces } from './dialog-surfaces.mjs'
 import { testForms } from './forms.mjs'
 import { spectrumTrack, testSpectrum } from './spectrum-ui.mjs'
 import { testVocalParts } from './lyric-vocals-ui.mjs'
@@ -641,6 +642,8 @@ try {
     console.log('PASS mixed and untimed TTML, no false seeks, desktop reading and mini player text')
   } else if (process.argv.includes('--mini')) {
     await testMini({ app, w, send, read, snap, click })
+  } else if (process.argv.includes('--dialog-surfaces')) {
+    await testDialogSurfaces({ w, click, send, read, snap })
   } else if (process.argv.includes('--forms')) {
     await testForms({ app, w, send, read, snap, click, scale })
   } else if (process.argv.includes('--spectrum')) {

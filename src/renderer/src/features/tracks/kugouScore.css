@@ -4,7 +4,6 @@
   max-height: 94vh;
   padding: 0;
   gap: 0;
-  background: color-mix(in srgb, var(--base) 96%, var(--fg));
   font-variant-numeric: tabular-nums;
 }
 .score-header,

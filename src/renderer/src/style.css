@@ -250,6 +250,10 @@ main,
   background: var(--base);
   position: relative;
   overflow: hidden;
+}
+main,
+.mini,
+.desktop {
   --hover: color-mix(in srgb, var(--fg) 8%, transparent);
   --muted: color-mix(in srgb, var(--fg) 64%, transparent);
   --line: color-mix(in srgb, var(--fg) 18%, transparent);
@@ -1179,7 +1183,7 @@ footer {
   position: absolute;
   bottom: 7%;
   right: 5%;
-  background: var(--panel);
+  background: var(--flyout-background);
 }
 .folia {
   flex: 1;
@@ -1195,9 +1199,12 @@ footer {
   width: 100%;
 }
 .context,
+.toast {
+  background: var(--flyout-background);
+}
+.context,
 .dialog,
 .toast {
-  background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 14px 55px #0004;
   border-radius: 16px;
@@ -1268,7 +1275,6 @@ footer {
   position: absolute;
   inset: 0;
   z-index: 6;
-  background: #070e1955;
   display: grid;
   place-items: center;
 }
@@ -1345,9 +1351,6 @@ footer {
 .theme .dialog {
   height: min(680px, 90vh);
   max-height: 90vh;
-}
-.theme .dialog > .ambient {
-  opacity: 0.15;
 }
 .theme .body {
   flex: 1;
@@ -1619,9 +1622,6 @@ footer {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-}
-.dialog > .ambient {
-  opacity: 0.6;
 }
 .picture-preview {
   isolation: isolate;

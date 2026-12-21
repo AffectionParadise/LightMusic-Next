@@ -68,7 +68,8 @@ import { Output } from '../services/media/wasapi'
 import { parseReadings } from '../core/japanese'
 import { localHlsInfo } from '../services/media/localHlsInfo'
 import { releaseStreams } from '../services/media/hls'
-import { resolvePalette } from '../core/palette'
+import { windowTheme } from './windows/windowTheme'
+import { sceneSource } from '../shared/sceneSource'
 import { cacheLocation } from './preferences/cacheLocation'
 import { ddcService } from './preferences/ddcLibrary'
 import { analysisRecords, coverFiles, inspectMedia, libraryCopies } from './preferences/storage'
@@ -1002,11 +1003,7 @@ function traySnapshot(): TrayView {
   const stats=jobProgress(s.jobs)
   const { prefs: p } = s
   const t = active(s)
-  const selected =
-    catalog.themes.find((x) => x.id === p.theme) ||
-    s.themes.find((x) => x.id === p.theme) ||
-    catalog.themes[0]
-  const theme = resolvePalette(selected, p, s.dark)
+  const theme = windowTheme(s)
   return {
     track: t && { id: t.id, title: t.title, artist: t.artist, cover: t.cover },
     downloadActive:stats.active+stats.waiting,downloadPaused:stats.paused,
@@ -1024,6 +1021,7 @@ function traySnapshot(): TrayView {
     mini: s.mini,
     en: p.language === 'en',
     reduce: p.reduce,
+    dialog: s.materialActive ? undefined : sceneSource(s, theme, 'dialog', t?.cover),
     background: theme.background,
     foreground: theme.colors.textPrimary,
     accent: theme.colors.accent

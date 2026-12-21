@@ -5,12 +5,10 @@ dialog.decision {
   --action: oklch(from var(--accent) 0.51 min(c, 0.19) h);
   --faint: color-mix(in srgb, var(--fg) 67%, transparent);
   --border: color-mix(in srgb, var(--fg) 12%, transparent);
-  --surface: color-mix(in srgb, var(--base) 14%, #fff);
   --tone: var(--ink);
   color: var(--fg);
   font: inherit;
   font-size: clamp(14px, var(--size), 17px);
-  background: var(--surface);
   width: min(462px, calc(100vw - 32px));
   max-width: none;
   max-height: none;
@@ -49,19 +47,11 @@ dialog.decision[data-kind='backup'] {
   cursor: pointer;
 }
 .dark .decision {
-  --surface: color-mix(in srgb, var(--base) 50%, #272931);
   --ink: oklch(from var(--accent) 0.82 min(c, 0.15) h);
 }
 .decision[data-danger='true'] {
   --tone: var(--danger);
   --action: #bd3549;
-}
-.decision::backdrop {
-  background: #080e1c52;
-  backdrop-filter: blur(5px);
-}
-.dark .decision::backdrop {
-  background: #05081280;
 }
 .decision-card {
   display: flex;

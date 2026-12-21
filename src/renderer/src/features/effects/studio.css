@@ -1,18 +1,12 @@
 /* Studio panels share the player palette and native slider geometry. */
-.effects.backdrop {
-  background: #070d1c5c;
-  backdrop-filter: blur(7px);
-}
 .effects .studio {
   --edge: color-mix(in srgb, var(--fg) 11%, transparent);
-  --surface: color-mix(in srgb, var(--base) 12%, #fff);
-  --well: color-mix(in srgb, var(--base) 22%, #f0f3fa);
-  --paper: color-mix(in srgb, var(--base) 28%, #f4f6fc);
   --signal: oklch(from var(--accent) 0.5 min(c, 0.18) h);
   --fill: oklch(from var(--accent) 0.52 min(c, 0.19) h);
   --contrast: white;
   color: var(--fg);
-  background: var(--paper);
+  --surface: color-mix(in srgb, var(--panel) 42%, transparent);
+  --well: color-mix(in srgb, var(--base) 62%, transparent);
   border: 1px solid var(--edge);
   box-shadow: 0 28px 90px #0004;
   border-radius: 21px;
@@ -24,9 +18,6 @@
   font-variant-numeric: tabular-nums;
 }
 .dark .effects .studio {
-  --surface: color-mix(in srgb, var(--base) 35%, #232936);
-  --well: color-mix(in srgb, var(--base) 36%, #0f1520);
-  --paper: color-mix(in srgb, var(--base) 38%, #171e2a);
   --signal: oklch(from var(--accent) 0.8 min(c, 0.15) h);
   --fill: var(--signal);
   --contrast: #101b29;

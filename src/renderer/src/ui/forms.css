@@ -307,7 +307,7 @@ main option {
     padding: 5px;
     border: 1px solid var(--control-edge);
     border-radius: 14px;
-    background: var(--panel);
+    background: var(--control-background);
     color: var(--fg);
     font-size: 13px;
     overscroll-behavior: contain;

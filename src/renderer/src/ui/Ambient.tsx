@@ -1,10 +1,11 @@
 import { useMotion } from '../lib/useMotion'
 import { useEffect, useRef } from 'react'
-import { type Scene, scenePicture } from '../../../shared/appearance'
+import type { Scene } from '../../../shared/appearance'
+import { sceneSource } from '../../../shared/sceneSource'
 import { active, type State } from '../../../shared/model'
 import type { Theme } from '../../../core/theme'
 import { engine } from '../audio/dsp'
-import { sample, surface, render, filters, flowing, rgb, type Artwork, type Settings } from '../lib/artwork'
+import { loadArtwork, surface, render, filters, flowing, rgb, type Artwork, type Settings } from '../lib/artwork'
 
 const amplitude = { home: 0.55, player: 1, visual: 0.22, dialog: 0, mini: 0 }
 const still = { bass: 0, low: 0, mid: 0, high: 0, level: 0 }
@@ -30,21 +31,15 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
   const wake = useRef<() => void>(() => {})
   const phase = useRef({ time: 0, texture: 0 })
   const cached = useRef<{ key: string; art: Artwork } | null>(null)
-  const p = scenePicture(s, scene)
-  const base = theme.background,
-    fg = theme.colors.textPrimary
   const track = active(s)
-  const cover = p.source === 'cover' ? track?.cover : ''
-  const fallback = theme.image ? 'light://theme/' + theme.image : ''
-  const custom = p.source === 'custom' && (p.image || s.wallpaper)
-  const url = custom ? 'light://theme/' + custom : cover || fallback
+  const { settings: p, base, fg, accent, url, fallback } = sceneSource(s, theme, scene, track?.cover)
   const reduce = useMotion(s.prefs).backdrop || (scene === 'home' && s.prefs.stillHome),
     save = s.prefs.powerSave
   // Give the empty library a slow current without keeping paused tracks moving.
   const idle =
     !track && scene === 'home' && !preview && !save && p.texture === 'fluid' && p.motion === 'flow'
   const playing = s.playing || preview
-  const key = JSON.stringify(s.prefs.readable ? p : { ...p, adaptive: false })
+  const key = JSON.stringify(p)
   useEffect(() => {
     asleep.current = suspended
     current.current.playing = playing
@@ -75,7 +70,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       settings.source === 'solid'
         ? settings.color
         : settings.source === 'gradient'
-          ? theme.colors.accent + base
+          ? accent + base
           : url
     const { time, texture: tex } = phase.current
     let elapsed = time,
@@ -98,7 +93,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       out: CanvasRenderingContext2D,
       mask: CanvasRenderingContext2D
     let previous: HTMLCanvasElement | undefined
-    const identity = JSON.stringify([source, texture, base, fg])
+    const identity = JSON.stringify([source, texture, base, fg, fallback, accent])
     const fade = reduce || preview || el.dataset.art === identity ? 0 : settings.fade
     function queue() {
       if (!disposed && !asleep.current && visible && !document.hidden && art && !id) id = requestAnimationFrame(draw)
@@ -239,20 +234,12 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       else last = 0
     }
     async function prepare() {
-      const fallbackArt: Artwork = { colors: [baseRGB, rgb(theme.colors.accent), textRGB] }
-      if (cached.current?.key === source) art = cached.current.art
-      else if (settings.source === 'solid') art = { colors: [rgb(settings.color)] }
-      else if (settings.source === 'gradient')
-        art = { colors: [baseRGB, rgb(theme.colors.accent), baseRGB] }
-      else if (url) {
-        try {
-          art = await sample(url)
-        } catch {
-          art = fallback && url !== fallback ? await sample(fallback).catch(() => fallbackArt) : fallbackArt
-        }
-      } else art = fallbackArt
+      const artKey = JSON.stringify([source, fallback, base, fg, accent])
+      art = cached.current?.key === artKey
+        ? cached.current.art
+        : await loadArtwork({ settings, url, fallback, base, fg, accent })
       if (disposed) return
-      cached.current = { key: source, art }
+      cached.current = { key: artKey, art }
       resize()
     }
     wake.current = queue
@@ -278,7 +265,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       window.removeEventListener('pointermove', point)
       document.documentElement.removeEventListener('pointerleave', reset)
     }
-  }, [key, url, fallback, base, fg, theme.colors.accent, reduce, save, idle, scene, preview])
+  }, [key, url, fallback, base, fg, accent, reduce, save, idle, scene, preview])
   return (
     <canvas
       className="ambient"

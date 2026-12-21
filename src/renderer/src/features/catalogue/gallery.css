@@ -23,14 +23,12 @@
 }
 .backdrop.photo-backdrop {
   z-index: 12;
-  background: #090d15df;
-  backdrop-filter: blur(18px);
   -webkit-app-region: no-drag;
 }
 .photo-view[role='dialog'] {
   --edge: clamp(24px, 4vw, 72px);
   --tool: 38px;
-  --rim: 1px solid #ffffff24;
+  --rim: 1px solid var(--line);
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -39,10 +37,9 @@
   grid-template-columns: var(--edge) minmax(0, 1fr) var(--edge);
   grid-template-rows: clamp(56px, 10vh, 78px) minmax(0, 1fr) clamp(74px, 12vh, 98px);
   overflow: hidden;
-  color: #f7f9ff;
+  color: var(--fg);
   outline: none;
   cursor: zoom-out;
-  color-scheme: dark;
 }
 .photo-view[data-album] {
   --edge: clamp(52px, 6vw, 84px);
@@ -67,14 +64,14 @@
 .photo-hint {
   flex: none;
   font-size: 12px;
-  color: #c1c8d4;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   cursor: default;
 }
 .photo-header b {
   padding: 4px 10px;
   border-radius: 20px;
-  background: #ffffff16;
+  background: var(--hover);
   color: inherit;
 }
 .photo-hint {
@@ -97,7 +94,7 @@
   width: 40px;
   height: 40px;
   border: var(--rim);
-  background: #ffffff0f;
+  background: var(--hover);
 }
 .photo-view :is(.photo-prev, .photo-next) {
   grid-row: 2;
@@ -114,15 +111,15 @@
   opacity: 0.38;
 }
 :where(html:not([data-list-keys])) .photo-view button:enabled:not([aria-disabled='true']):hover {
-  background: #ffffff22;
-  color: white;
+  background: var(--selected);
+  color: var(--fg);
 }
 main:not(.reduce, .still-feedback) .photo-view button:enabled:not([aria-disabled='true']):active
   :is(svg, .control-icon) {
   scale: 0.89;
 }
 .photo-view button:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .photo-stage {
@@ -150,8 +147,8 @@ main:not(.reduce, .still-overlays) .photo-frame {
   top: calc(50% - 12px);
   width: 24px;
   height: 24px;
-  border: 2px solid #ffffff30;
-  border-top-color: #fff;
+  border: 2px solid var(--line);
+  border-top-color: var(--fg);
   border-radius: 50%;
   animation: spin-loader 0.9s linear infinite;
 }
@@ -183,7 +180,7 @@ main:not(.reduce, .still-overlays) .photo-frame {
 .photo-error button {
   width: auto;
   border-radius: 24px;
-  background: #ffffff16;
+  background: var(--hover);
   padding: 0 18px;
 }
 .photo-tools {
@@ -195,7 +192,7 @@ main:not(.reduce, .still-overlays) .photo-frame {
   padding: 5px;
   border-radius: 32px;
   border: var(--rim);
-  background: #ffffff10;
+  background: var(--hover);
   box-shadow: 0 6px 20px #0002;
   cursor: default;
 }
@@ -203,12 +200,12 @@ main:not(.reduce, .still-overlays) .photo-frame {
   height: 18px;
   width: 1px;
   margin: 0 5px;
-  background: #ffffff30;
+  background: var(--line);
 }
 .photo-tools .photo-fit {
   width: 82px;
   border-radius: 20px;
-  background: #ffffff0e;
+  background: var(--hover);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   gap: 6px;
@@ -242,12 +239,6 @@ main:not(.reduce, .still-overlays) .photo-frame {
 @media (max-width: 380px) {
   .photo-hint {
     font-size: 0;
-  }
-}
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .backdrop.photo-backdrop {
-    background: #0d111a;
-    backdrop-filter: none;
   }
 }
 .discoveryTitle .recommendation-category {

@@ -1,3 +1,5 @@
+import { windowTheme } from './windowTheme'
+import { sceneSource } from '../../shared/sceneSource'
 import { BrowserWindow, powerMonitor, screen, type Display, type Rectangle } from 'electron'
 import { islandMedia, type LyricsLookup } from './islandMedia'
 import {
@@ -65,13 +67,20 @@ export function musicIsland(source: Source, display: Display) {
     const d = monitor()
     return taskbarRoom(d) >= islandSize.height || reserved(d) > 0
   }
+  function dialogScene(s: State) {
+    // An external session must not expose the main player's cover.
+    return s.materialActive
+      ? undefined
+      : sceneSource(s, windowTheme(s), 'dialog', external ? undefined : active(s)?.cover)
+  }
   function snapshot() {
-    const base = islandSnapshot(source.state())
-    return external?.snapshot(base) || base
+    const s = source.state()
+    const base = islandSnapshot(s)
+    return { ...(external?.snapshot(base) || base), dialog: dialogScene(s) }
   }
   function update() {
     const view = snapshot()
-    externalPrefs = external ? JSON.stringify(view.prefs) : ''
+    externalPrefs = external ? JSON.stringify([view.prefs, view.dialog]) : ''
     for (const w of ready) w.webContents.send('island-state', view)
   }
   function recover() {
@@ -527,7 +536,7 @@ export function musicIsland(source: Source, display: Display) {
       if (channel === 'state') {
         // Main-player state changes must not resend a Windows thumbnail and
         // lyric document, or interrupt a drag in the external session.
-        if (external && externalPrefs === JSON.stringify(islandSnapshot(s).prefs)) return
+        if (external && externalPrefs === JSON.stringify([islandSnapshot(s).prefs, dialogScene(s)])) return
         update()
       } else if (!external && channel === 'clock' && s.playing) {
         const { session, time, duration, bins } = value as Clock

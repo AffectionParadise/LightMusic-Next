@@ -27,7 +27,8 @@
 }
 
 /* Keep controls legible even when the draft's text and background match. */
-:is(.color-picker, .theme .dialog) {
+.theme .dialog.editing-theme,
+main:has(.editing-theme) .color-picker {
   --base: #1b202b;
   --fg: #f1f4fa;
   --accent: #9dc5ff;
@@ -38,9 +39,10 @@
   --control-focus: var(--accent);
   --panel-edge: var(--line);
   color: var(--fg);
-  background: var(--base);
+  --panel: color-mix(in srgb, var(--base) 92%, var(--fg));
 }
-.light :is(.color-picker, .theme .dialog) {
+.light .theme .dialog.editing-theme,
+main.light:has(.editing-theme) .color-picker {
   --base: #fcfdff;
   --fg: #1d2737;
   --accent: #225dbc;
@@ -50,6 +52,7 @@
   --selected: #225dbc1c;
 }
 dialog.color-picker {
+  color: var(--fg);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -60,9 +63,6 @@ dialog.color-picker {
   max-height: 95vh;
   overflow: auto;
   -webkit-app-region: no-drag;
-}
-.color-picker::backdrop {
-  background: #04081969;
 }
 .color-content {
   padding: 17px 24px 20px;
