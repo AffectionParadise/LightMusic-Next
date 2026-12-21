@@ -89,6 +89,7 @@ import { desktopDefaults, zoomPatch } from '../shared/desktop'
 import { DesktopSettings } from './windows/desktopSettings'
 import { musicIsland } from './windows/island'
 import { backgroundTest, present, testWindowOptions } from './windows/testWindow'
+import { videoPip } from './windows/videoPip'
 import { attachHintRegions } from './windows/hintRegions'
 import { playerSwitch } from './playback/playerSwitch'
 import { trayPanel } from './windows/trayPanel'
@@ -297,6 +298,7 @@ const dev = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
 const base = dev ? new URL(dev).href : pathToFileURL(join(dir, '../renderer/index.html')).href
 type Role = 'main' | 'mini' | 'desktop'
 const windows = new Map<Role, BrowserWindow>()
+let floatingVideo: ReturnType<typeof videoPip> | undefined
 const taskbarSync = new Set<() => void>()
 let island: ReturnType<typeof musicIsland> | undefined
 const fmRecorder = new FmRecorder(status => {
@@ -353,7 +355,7 @@ const connections = new Connections(
 )
 function syncThrottling() {
   const main = windows.get('main')?.webContents
-  const throttle = s.prefs.backgroundThrottling && !connections.keepMotion && !((s.mini || island) && s.playing)
+  const throttle = s.prefs.backgroundThrottling && !floatingVideo?.active() && !connections.keepMotion && !((s.mini || island) && s.playing)
   if (!exiting && main && !main.isDestroyed() && main.getBackgroundThrottling() !== throttle)
     main.setBackgroundThrottling(throttle)
 }
@@ -925,7 +927,8 @@ function show(role: Role) {
       }
     )
   }
-  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  if (main) floatingVideo = videoPip(w, () => active(s)?.video ? s.session : undefined, syncThrottling)
+  else w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   w.webContents.on('will-navigate', (e) => e.preventDefault())
   w.webContents.on('will-attach-webview', (e) => e.preventDefault())
   if (main) {
@@ -1988,6 +1991,12 @@ function seekInSession(main: BrowserWindow, session: number, time: number) {
 let downloadRequest = 0
 let openedSettings: ReturnType<typeof settingsSnapshot> | undefined
 async function command(c: Command, fromDownload = false): Promise<string> {
+  if (c.type === 'videoPip') {
+    const ok = c.action === 'prepare'
+      ? floatingVideo?.prepare(c.id, c.session, c.aspect)
+      : floatingVideo?.show(c.session)
+    return ok ? '' : 'Video window unavailable'
+  }
   if (c.type==='queueEdit') {
     if (c.version!==undefined && c.version!==s.queueView?.version)
       return s.prefs.language==='en'?'Queue changed. Try again.':'队列已更新，请重新选择'

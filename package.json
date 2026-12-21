@@ -78,6 +78,7 @@
     "test:native": "node tests/integration/native.mjs",
     "test:stations": "npm run build && node tests/e2e/sources-ui.mjs && node tests/e2e/video-sources.mjs",
     "test:linked-video": "npm run build && node tests/e2e/linked-video-ui.mjs",
+    "test:video-pip": "npm run build && node tests/e2e/video-pip.mjs",
     "test:me-audio": "npm run build && node tests/e2e/me-audio-ui.mjs",
     "test:related-ui": "npm run build && node tests/e2e/related-ui.mjs",
     "test:play-count-ui": "npm run build && node tests/e2e/play-count-ui.mjs",

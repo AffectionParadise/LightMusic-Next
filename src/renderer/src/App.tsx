@@ -63,6 +63,7 @@ import { DesktopLyrics } from './features/lyrics/DesktopLyrics'
 import { Lyrics } from './features/lyrics/lyrics'
 
 import { Video, type VideoControls } from './features/video/Video'
+import { PictureWindow, useVideoPip } from './features/video/PictureWindow'
 import { useCover, useAutoLight } from './features/settings/Appearance'
 import { resolvePalette } from '../../core/palette'
 import { Ambient } from './ui/Ambient'
@@ -208,6 +209,10 @@ export function App() {
   }, [p.uiFont, p.lyricFont, en])
   const motion = useMotion(p)
   const [full, expand] = usePlaybackPage(t?.id, motion.overlays || p.powerSave)
+  const videoPip = useVideoPip(role === 'main' && t?.video ? s.session : undefined, () => {
+    expand(true)
+    send({ type: 'main' })
+  })
   const [browse, setBrowse] = useState(false)
   const [showLyrics, setShowLyrics] = useState(false)
   const guide = useQuickStart(s, t, clock, role === 'main' && mainVisible && !s.mini, panel, full, !!drag, open, (page) => {
@@ -292,7 +297,7 @@ export function App() {
   )
   useDialogSurface(dialogScene)
   useEffect(() => {
-    if (t?.video && s.playing) expand(true)
+    if (t?.video && s.playing && !videoPip.host) expand(true)
   }, [s.session, t?.video])
   const send: Send = (c) => {
     // Send the intended state, even if two clicks arrive before the next render.
@@ -444,6 +449,7 @@ export function App() {
     s, en, send, set, open, time, total, liked: guide.liked,
     openQuality: () => requestAnimationFrame(() => qualityTrigger.current?.click()),
     videoControls: () => full ? videoControls.current : null,
+    restorePip: videoPip.host ? videoPip.restore : undefined,
     selection: () => full ? undefined : listControls.current,
     visit(page, query, kind, source) {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
@@ -1042,6 +1048,9 @@ export function App() {
       }}
     >
       <DecisionHost en={en} paused={closeTray !== undefined} />
+      {videoPip.host && t?.video && (
+        <PictureWindow {...shared} pip={videoPip} time={time} total={total} style={style} reduce={motion.reduce} />
+      )}
       {!s.materialActive && (
         <Ambient
           s={s}
@@ -1215,6 +1224,8 @@ export function App() {
           {t?.video ? (
             <Video
               controls={videoControls}
+              floating={videoPip}
+              collapse={() => expand(false)}
               {...shared}
               credits={credits}
               time={time}
@@ -1281,6 +1292,11 @@ export function App() {
             <div className="bar-tools" data-group="lyrics">
               {lyricOptions}
             </div>
+            {videoPip.host && (
+              <Btn title={cn('退出画中画', 'Exit picture in picture')} cls="on" pressed click={videoPip.restore}>
+                <Icon name="exitPip" />
+              </Btn>
+            )}
             {!t?.video && (
               <button
                 type="button"

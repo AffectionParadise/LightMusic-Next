@@ -139,6 +139,8 @@ function SeekProgress({
     dragTo(null)
   }
   useEffect(() => {
+    const document = input.current!.ownerDocument
+    const window = document.defaultView!
     function escape(e: KeyboardEvent) {
       if (e.key !== 'Escape' || owner.current === null) return
       e.preventDefault()

@@ -14,6 +14,7 @@ import { chord, blockedShortcut, editingShortcut } from '../../../../shared/keys
 import { media } from '../../audio/audio'
 import { Tracks } from '../tracks/Tracks'
 import { Btn, type Shared } from '../../App'
+import type { VideoPip } from './PictureWindow'
 
 export type VideoControls = {
   toggleFit: () => void
@@ -21,6 +22,8 @@ export type VideoControls = {
   picture: () => Promise<void>
 }
 type Props = Shared & {
+  floating: VideoPip
+  collapse: () => void
   controls?: Ref<VideoControls>
   time: number
   credits: ReactNode
@@ -31,6 +34,8 @@ type Props = Shared & {
 }
 
 export function Video({
+  floating,
+  collapse,
   controls,
   s,
   en,
@@ -47,11 +52,12 @@ export function Video({
   const box = useRef<HTMLDivElement>(null)
   const timer = useRef(0),
     clickTimer = useRef(0)
-  const [crop, fit] = useState(false)
+  const { crop, toggleCrop } = floating
   const [asleep, sleep] = useState(false)
   const [waiting, wait] = useState(false)
   const [fullscreen, wide] = useState(false)
-  const [pip, mini] = useState(false)
+  const [nativePip, mini] = useState(false)
+  const pip = nativePip || !!floating.host
   const [dimensions, size] = useState<[number,number]>([0,0])
   const [error, report] = useState('')
   const [stats, showStats] = useState(false)
@@ -142,6 +148,8 @@ export function Video({
   }, [error])
   async function toggleFullscreen() {
     try {
+      if (floating.host) floating.close()
+      if (document.pictureInPictureElement) await document.exitPictureInPicture()
       if (document.fullscreenElement) await document.exitFullscreen()
       else await box.current?.requestFullscreen()
       wake()
@@ -151,7 +159,7 @@ export function Video({
   }
   function toggleFit() {
     wake()
-    fit(value => !value)
+    toggleCrop()
   }
   useEffect(() => {
     if (stats) box.current?.querySelector<HTMLButtonElement>('.video-stats button')?.focus({ preventScroll: true })
@@ -168,8 +176,9 @@ export function Video({
   useImperativeHandle(controls, () => ({ toggleFit, toggleStats, picture }))
   async function picture() {
     try {
-      if (document.pictureInPictureElement) await document.exitPictureInPicture()
-      else await media.requestPictureInPicture()
+      showStats(false)
+      clearTimeout(clickTimer.current)
+      await floating.toggle()
     } catch {
       report(cn('暂时无法使用画中画', 'Picture in picture unavailable'))
     }
@@ -190,12 +199,12 @@ export function Video({
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [p.keyFull, p.shortcutsOn, p.videoHideMs, s.playing])
+  }, [p.keyFull, p.shortcutsOn, p.videoHideMs, s.playing, floating.host])
   const by = trackByline(t)
   return (
     <div
       ref={box}
-      className={'video' + (crop ? ' crop' : '') + (asleep ? ' sleep' : '')}
+      className={'video' + (crop ? ' crop' : '') + (asleep && !pip ? ' sleep' : '') + (pip ? ' pip-away' : '')}
       role="region"
       aria-label={cn('视频播放器', 'Video player')}
       onPointerMove={wake}
@@ -262,17 +271,29 @@ export function Video({
         </Btn>
       </div>
       <Reveal mode="overlay" className="video-notice">
-        {waiting && (
+        {waiting && !pip && (
           <LoaderCircle className="video-wait" role="status" aria-label={cn('缓冲中', 'Buffering')} />
         )}
       </Reveal>
       <Reveal mode="overlay" className="video-notice">
-        {(error || pip) && (
-          <div className="video-status" role="status">
-            {error || cn('正在使用画中画播放', 'Playing in picture in picture')}
-          </div>
-        )}
+        {error && <div className="video-status" role="status">{error}</div>}
       </Reveal>
+      {pip && !stats && (
+        <div className="pip-away-panel">
+          <Icon name="enterPip" size={36} />
+          <strong role="status">{cn('画中画已开启', 'Picture in picture is on')}</strong>
+          <div>
+            <button className="pill primary" onClick={() => void picture()}>
+              <Icon name="exitPip" size={16} />{cn('返回播放器', 'Back to player')}
+            </button>
+            {floating.host && (
+              <button className="pill" onClick={collapse}>
+                <Icon name="hideDetails" size={16} />{cn('收起播放页', 'Collapse player')}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <Reveal mode="overlay" className="video-inspector">
         {stats && (
           <VideoStats
@@ -283,7 +304,7 @@ export function Video({
           />
         )}
       </Reveal>
-      <CaptionOverlay s={s} time={time} />
+      {!pip && <CaptionOverlay s={s} time={time} />}
       <div className="videoActions video-chrome">
         {progress}
         <div className="movie-controls">
@@ -320,16 +341,14 @@ export function Video({
             >
               {crop ? <Icon name="fitFrame" /> : <Icon name="videoFit" />}
             </Btn>
-            {document.pictureInPictureEnabled && (
-              <Btn
-                title={
-                  pip ? cn('退出画中画', 'Exit picture in picture') : cn('画中画', 'Picture in picture')
-                }
-                click={() => void picture()}
-              >
-                {pip ? <Icon name="exitPip" /> : <Icon name="enterPip" />}
-              </Btn>
-            )}
+            <Btn
+              title={pip ? cn('退出画中画', 'Exit picture in picture') : cn('画中画', 'Picture in picture')}
+              cls={'video-pip-trigger' + (pip ? ' on' : '')}
+              pressed={pip}
+              click={() => void picture()}
+            >
+              {pip ? <Icon name="exitPip" /> : <Icon name="enterPip" />}
+            </Btn>
             <Btn
               title={fullscreen ? cn('退出全屏', 'Exit fullscreen') : cn('全屏', 'Fullscreen')}
               click={() => void toggleFullscreen()}

@@ -14,7 +14,8 @@ const bounded = (x: number, min: number, max: number) => Math.max(min, Math.min(
 
 // A DOMRect and the visual viewport share layout CSS coordinates. Screen
 // coordinates are only used to invalidate a hover, never to place a popover.
-function viewport() {
+function viewport(window: Window) {
+  const { innerWidth, innerHeight } = window
   const v = window.visualViewport
   const left = v?.offsetLeft ?? 0
   const top = v?.offsetTop ?? 0
@@ -40,6 +41,7 @@ function inView(rect: DOMRect, view: Viewport) {
 }
 
 function position(tip: HTMLElement, rect: DOMRect, view: Viewport, regions: Region[] | null) {
+  const { innerWidth, innerHeight } = tip.ownerDocument.defaultView!
   if (!inView(rect, view)) return false
   if (regions) {
     const slice = hintRegion(view, rect, regions, innerWidth, innerHeight)
@@ -116,7 +118,7 @@ const triggers = '[data-tip],:is(' + actions + '):is([aria-label],[aria-labelled
 function accessibleName(target: Trigger) {
   const ids = target.getAttribute('aria-labelledby')?.trim().split(/\s+/)
   const external = ids
-    ?.map((id) => document.getElementById(id)?.textContent?.trim())
+    ?.map((id) => target.ownerDocument.getElementById(id)?.textContent?.trim())
     .filter(Boolean)
     .join(' ')
   return external || target.getAttribute('aria-label')?.trim()
@@ -127,7 +129,7 @@ function hintText(target: Trigger) {
   if (!target.matches(actions)) return
   // A badge, a glyph or a caption hidden at this breakpoint is not a
   // visible label. Read layout only once the dwell timer has fired.
-  const caption = target instanceof HTMLElement ? target.innerText.trim() : target.textContent?.trim()
+  const caption = 'innerText' in target ? target.innerText.trim() : target.textContent?.trim()
   if (caption && !/^(?:\d+\+?|[×+−…⋯←→↑↓])$/.test(caption)) return
   return accessibleName(target)
 }
@@ -192,6 +194,10 @@ const openMenu = 'select:open, .popup-menu:not([inert])'
 // One delegated listener set per window. Observe only the active control,
 // never the whole tree of virtualized rows or the playback clock.
 function connect(tip: HTMLDivElement) {
+  // A portal in a video window has its own viewport, focus and DOM constructors.
+  const document = tip.ownerDocument
+  const window = document.defaultView!
+  const { Element, HTMLElement, HTMLInputElement, HTMLTextAreaElement, PointerEvent, InputEvent, EventTarget } = window
   let owner: Trigger | null = null
   let timer = 0,
     warmUntil = 0
@@ -215,14 +221,14 @@ function connect(tip: HTMLDivElement) {
       pointer &&
       (originX !== window.screenX ||
         originY !== window.screenY ||
-        Math.abs(density - devicePixelRatio) > 0.0001)
+        Math.abs(density - window.devicePixelRatio) > 0.0001)
     )
   }
 
   function place() {
     if (!owner || tip.hidden) return
     lastRect = owner.getBoundingClientRect()
-    lastView = viewport()
+    lastView = viewport(window)
     if (stalePoint() || !position(tip, lastRect, lastView, regions)) reset()
   }
   const resize = new ResizeObserver(place)
@@ -250,7 +256,7 @@ function connect(tip: HTMLDivElement) {
     if (!valid(owner) || !tip.matches(':popover-open')) return reset()
     if (tip.dataset.kind === 'validation' && !owner.matches(':invalid')) return reset()
     const rect = owner.getBoundingClientRect()
-    const view = viewport()
+    const view = viewport(window)
     if (!inView(rect, view)) return reset()
     if (
       !lastRect ||
@@ -266,7 +272,7 @@ function connect(tip: HTMLDivElement) {
       view.density !== lastView.density
     )
       place()
-    if (owner) frame = requestAnimationFrame(follow)
+    if (owner) frame = window.requestAnimationFrame(follow)
   }
 
   function unlink() {
@@ -279,8 +285,8 @@ function connect(tip: HTMLDivElement) {
     described = null
   }
   function hide(exit: 'normal' | 'fast' | 'now' = 'normal') {
-    clearTimeout(timer)
-    cancelAnimationFrame(frame)
+    window.clearTimeout(timer)
+    window.cancelAnimationFrame(frame)
     if (exit === 'now' && tip.dataset.exit !== 'now') tip.dataset.exit = 'now'
     if (!owner) return
     owner = null
@@ -300,7 +306,7 @@ function connect(tip: HTMLDivElement) {
     if (owner && tip.hidden && stalePoint()) {
       const rect = owner.getBoundingClientRect()
       if (
-        Math.abs(density - devicePixelRatio) > 0.0001 ||
+        Math.abs(density - window.devicePixelRatio) > 0.0001 ||
         Math.abs(originX - window.screenX) >= rect.width ||
         Math.abs(originY - window.screenY) >= rect.height ||
         !owner.matches(':hover') ||
@@ -335,7 +341,7 @@ function connect(tip: HTMLDivElement) {
       tip.showPopover()
       resize.observe(owner)
       resize.observe(tip)
-      frame = requestAnimationFrame(follow)
+      frame = window.requestAnimationFrame(follow)
     }
     changes.disconnect()
     changes.observe(owner, {
@@ -422,7 +428,7 @@ function connect(tip: HTMLDivElement) {
     if (pointer) {
       originX = window.screenX
       originY = window.screenY
-      density = devicePixelRatio
+      density = window.devicePixelRatio
     }
     timer = window.setTimeout(update, !pointer ? 110 : performance.now() < warmUntil ? 85 : 420)
   }

@@ -263,11 +263,11 @@ export function mediaCommands(
   )
   add(
     'pip',
-    typeof document !== 'undefined' && document.pictureInPictureElement ? 'exitPip' : 'enterPip',
-    '切换画中画',
-    'Picture in picture',
-    () => void controls?.picture(),
-    showing || (!document.pictureInPictureEnabled ? unavailable : undefined)
+    ctx.restorePip || (typeof document !== 'undefined' && document.pictureInPictureElement) ? 'exitPip' : 'enterPip',
+    ctx.restorePip ? '退出画中画' : '切换画中画',
+    ctx.restorePip ? 'Exit picture in picture' : 'Picture in picture',
+    ctx.restorePip || (() => void controls?.picture()),
+    ctx.restorePip ? undefined : showing
   )
   add(
     'videoFocus',
