@@ -1,6 +1,7 @@
 import { neuralPrep } from './htdemucs/prepare'
 import type { MixDecision } from '../../../core/autoMix'
 import { mixEvents } from './mixEvents'
+import { mixPreroll } from './mixAutomation'
 import { makeDeck, smartBlend, prepareStems } from './smartBlend'
 import type { pcmStartup } from './pcmStartup'
 import { transitionCue, type MixCovers } from './transitionCue'
@@ -212,9 +213,9 @@ export function audioHandoff(
     }
     if (intent) {
       // Compensate the observed decoder start latency while B is muted.
-      // Non-rhythmic handovers and very short fades keep their exact boundary.
+      // Scale down very short pickups without a hard two-second discontinuity.
       const rhythmic = ['beat', 'beats', 'bars'].includes(intent.kind)
-      const startup = rhythmic && intent.seconds >= 2 ? Math.min(0.026, ctx.baseLatency + 0.014) : 0
+      const startup = rhythmic ? mixPreroll(intent.rate, ctx.baseLatency, intent.seconds) : 0
       if (now.currentTime < intent.exit - startup) return
       let ready = false
       for (let i = 0; i < next.buffered.length; i++) {

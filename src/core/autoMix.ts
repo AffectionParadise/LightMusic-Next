@@ -192,7 +192,11 @@ function align(
     xd += (x - mx) * (d - md)
   }
   const slope = p.mixStretch && pairs.length >= 6 ? clamp(xd / Math.max(0.01, xx), -0.008, 0.008) : 0
-  const ratio = clamp(rate / (1 + slope), 1 - p.mixDeviation / 100, 1 + p.mixDeviation / 100)
+  const fitted = clamp(rate / (1 + slope), 1 - p.mixDeviation / 100, 1 + p.mixDeviation / 100)
+  // Refit the intercept at native speed when the *entire* overlap would
+  // drift by at most 12 ms. Centering the residual splits it between ends
+  // and keeps very short joins out of the pitch stretcher's startup path.
+  const ratio = Math.abs(fitted - 1) * seconds <= 0.012 ? 1 : fitted
   const shift = clamp(md - (rate / ratio - 1) * mx, -0.06, Math.min(0.06, a.duration - exit - seconds))
   if (pairs.some(({ x, d }) => Math.abs(d - shift - x * (rate / ratio - 1)) > 0.055)) return
   // A local run of double detections can pass a one-way nearest-beat
@@ -327,7 +331,10 @@ export function planAutoMix(
     const glide =
       p.mixGlide &&
       p.mixStretch &&
-      Math.abs(rate - 1) > 0.001 &&
+      // Near unity, moving the live deck off 1x switches Chromium's pitch
+      // preserver mid-overlap. Hold the matched ratio on B instead and
+      // let smartBlend glide it to unity once A has faded completely.
+      Math.abs(rate - 1) > 0.015 &&
       (1.5 * Math.abs(Math.log(rate))) / seconds <= 0.01 &&
       Math.abs(1 / rate - 1) * 100 <= p.mixDeviation
     const boundary = a.sections.some((t) => Math.abs(exit - t) < 0.65) ? 1.5 : 0

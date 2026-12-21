@@ -40,9 +40,24 @@ export function deckClock() {
 
 // Compensate sustained phase error without chasing the quantisation of
 // currentTime. Ease back into the planned speed before handing the deck off.
-export function phaseCorrection(drift: number, remaining: number) {
-  const magnitude = Math.max(0, Math.abs(drift) - 0.006)
+export function phaseCorrection(drift: number, remaining: number, native = false) {
+  // At 1x a small correction can introduce more phase error than it
+  // removes by switching from passthrough to pitch-preserving playback.
+  const magnitude = Math.max(0, Math.abs(drift) - (native ? 0.018 : 0.006))
   return -Math.sign(drift) * Math.min(0.034, magnitude * 1.25) * clamp(remaining / 0.5, 0, 1)
+}
+
+// Chromium needs an additional buffer to preserve pitch when playbackRate
+// differs from unity. Avoid pre-rolling a native-speed deck by that amount.
+export function mixPreroll(rate: number, latency: number, seconds: number) {
+  const pickup = rate === 1 ? Math.min(0.013, latency / 2 + 0.006) : Math.min(0.026, latency + 0.014)
+  return Math.min(pickup, seconds * 0.03)
+}
+
+// Match the planner's dB-domain recovery, with zero slope at both ends.
+export function releaseGain(gain: number, progress: number) {
+  const t = clamp(progress, 0, 1)
+  return gain ** (1 - t * t * (3 - 2 * t))
 }
 
 export function gainTargets(

@@ -1,8 +1,31 @@
 import { expect, it } from 'vitest'
-import { deckClock, mixAutomation, phaseCorrection } from '../../src/renderer/src/audio/mixAutomation'
+import {
+  deckClock,
+  mixAutomation,
+  phaseCorrection,
+  mixPreroll,
+  releaseGain
+} from '../../src/renderer/src/audio/mixAutomation'
 import { mixFrame, mixTrace, planAutoMix, type MixDecision } from '../../src/core/autoMix'
 import { defaults } from '../../src/shared/model'
 import type { MixFeatures } from '../../src/core/mixAnalysis'
+
+it('limits native-speed pre-roll and releases equal dB offsets symmetrically', () => {
+  expect(mixPreroll(1, 0.01, 3)).toBeCloseTo(0.011)
+  expect(mixPreroll(1, 0.12, 3)).toBe(0.013)
+  expect(mixPreroll(1.02, 0.12, 1.87)).toBe(0.026)
+  expect(mixPreroll(1.02, 0.12, 0.25)).toBeCloseTo(0.0075)
+  const gain = 10 ** (6 / 20)
+  expect(releaseGain(gain, 0)).toBe(gain)
+  expect(releaseGain(gain, 1)).toBe(1)
+  expect(20 * Math.log10(releaseGain(gain, 0.5))).toBeCloseTo(3)
+  for (let j = 0; j < 100; j++) {
+    const a = releaseGain(gain, j / 100),
+      b = releaseGain(gain, (j + 1) / 100)
+    expect(a * releaseGain(1 / gain, j / 100)).toBeCloseTo(1)
+    expect(20 * Math.log10(a / b)).toBeLessThanOrEqual(9.5 / 100)
+  }
+})
 
 function sample(): MixFeatures {
   const grid = { bpm: 120, confidence: 1, bars: Array.from({ length: 24 }, (_, i) => i * 2), stable: true }
@@ -103,6 +126,8 @@ it('rejects one-sided fits when an otherwise regular grid starts doubling its de
 
 it('ignores sub-frame jitter, limits corrections and returns to the planned tempo', () => {
   expect(Math.abs(phaseCorrection(0.005, 1))).toBe(0)
+  expect(Math.abs(phaseCorrection(0.012, 1, true))).toBe(0)
+  expect(phaseCorrection(-0.05, 1, true)).toBeCloseTo(0.034)
   expect(phaseCorrection(-0.21, 2)).toBeCloseTo(0.034)
   expect(phaseCorrection(0.03, 2)).toBeCloseTo(-0.03)
   expect(phaseCorrection(0.03, 0.25)).toBeCloseTo(-0.015)

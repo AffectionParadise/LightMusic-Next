@@ -1,6 +1,6 @@
 import type { NeuralPair } from './htdemucs/filters'
 import processorURL from './stemProcessor.js?url&no-inline'
-import { deckClock, mixAutomation, phaseCorrection } from './mixAutomation'
+import { deckClock, mixAutomation, phaseCorrection, releaseGain } from './mixAutomation'
 import { mixEvents, type MixPlayback } from './mixEvents'
 import { mixFrame, type MixDecision } from '../../../core/autoMix'
 import { clamp } from '../../../core/mixAnalysis'
@@ -228,8 +228,7 @@ export function smartBlend(
       const dt = ctx.currentTime - restoring
       const x = clamp(dt / Math.max(0.01, restoreSeconds), 0, 1)
       speed(after, 1 + (plan.glide ? 0 : plan.rate - 1) * (1 - x * x * (3 - 2 * x)))
-      const release = clamp(dt / plan.release, 0, 1)
-      set(next.volume.gain, 1 + (plan.gain - 1) * (1 - release * release * (3 - 2 * release)))
+      set(next.volume.gain, releaseGain(plan.gain, dt / plan.release))
       if (
         dt >=
         Math.max(
@@ -251,7 +250,10 @@ export function smartBlend(
     } else stalledSince = -1
     previousTime = after.currentTime
     speed(before, f.a)
-    const target = elapsed > 0 && tempo && p.mixStretch ? phaseCorrection(drift, plan.seconds - elapsed) : 0
+    const target =
+      elapsed > 0 && tempo && p.mixStretch
+        ? phaseCorrection(drift, plan.seconds - elapsed, plan.rate === 1)
+        : 0
     const step = clamp(priorTime < 0 ? 0.016 : now - priorTime, 0, 0.05) * 0.16
     priorTime = now
     correction += clamp(target - correction, -step, step)

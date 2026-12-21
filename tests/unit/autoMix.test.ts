@@ -179,7 +179,15 @@ it('checks actual beat locations and corrects bounded local tempo drift', () => 
   const unshifted = planAutoMix(a, b, p)!
   expect(unshifted.kind).toEqual('beat')
   expect(unshifted.rate).toBeCloseTo(1.004, 3)
+  expect(unshifted.glide).toBe(false)
+  expect(mixFrame(unshifted, 0.5).a).toBe(1)
+  expect(mixFrame(unshifted, 0.5).b).toBeCloseTo(unshifted.rate)
   expect(planAutoMix(a, b, { ...p, mixStretch: false })?.rate).toBe(1)
+  b.beatTimes = Array.from({ length: 120 }, (_, i) => i * 0.5003 + 0.02)
+  const locked = planAutoMix(a, b, p)!
+  expect(locked.kind).toBe('beat')
+  expect(locked.rate).toBe(1)
+  expect(locked.glide).toBe(false)
   b.beatTimes = Array.from({ length: 120 }, (_, i) => i * 0.5 + 0.21)
   expect(planAutoMix(a, b, p)?.kind).toEqual('playOut')
 })
