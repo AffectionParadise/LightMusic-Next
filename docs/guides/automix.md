@@ -14,12 +14,14 @@
 ### 分轨混音和诊断
 
 - 在智能混音选项里开启「分轨混音 · 人声、鼓点、低频与伴奏」。默认关闭，开启后无需下载模型就能使用。人声避让控制人声冲突处理，低频交接控制低频让位。想保留完整人声时可先关闭人声避让。
+- 如需神经网络分轨，打开分轨开关后保留「HTDemucs · 神经网络分轨（WebGPU）」勾选。在下方的模型清单里点击 HTDemucs 旁的「导入」，选择兼容的 `htdemucs-wgsl.bin`。例如已安装 Folia 且随附此文件时，可从其 `resources/models` 目录选取。LightMusic 校验并复制权重，不依赖 Folia 进程。该文件不随应用分发，也不在下方的自动下载范围内。
+- 播放时在最近一次衔接中查看「分轨 · HTDemucs」。它表示本次实际使用了神经网络滤波器。文件大小只表示目录清单，完整性在导入及读取时核验。WebGPU 不可用、暂停推理、音频不完整或来不及计算时，播放器沿用已有的分轨估算或原曲混合。无需等候推理才能切歌。
 - 安装并开启 MDX-Net 后，交接区域可使用更细的人声频带估计。实时分离可能把吉他或居中的乐器误认为人声。遇到人声变薄或鼓点力度不足时，可关闭分轨，保留智能选点、对拍和响度补偿。
 - 设置页列出本次候选数量、主要淘汰原因和最多三种不同方案的分数。分数仅在同一对歌曲间比较。最近一次实际交接另行显示，便于分辨是否使用了模型掩码，或因缓冲不足、启动延迟和解码中断回退。
 
 ## 可选本地模型
 
-内置算法无需额外下载。开启需要的模型后，选择 Hugging Face、HF-Mirror 或兼容的 HTTPS 镜像，再点击「校验并下载」，下载中可取消。也可点击「模型目录」，将文件放在打开的 AutoMix 目录下，再重新开启对应选项。只读取固定名称、大小和 SHA-256 均符合[目录清单](../../src/services/mixCatalog.ts)的文件。已有异常文件不会被覆盖。
+内置算法无需额外下载。对于下表中的 ONNX 模型，开启需要的模型后，选择 Hugging Face、HF-Mirror 或兼容的 HTTPS 镜像，再点击「校验并下载」，下载中可取消。也可点击「模型目录」，将文件放在打开的 AutoMix 目录下，再重新开启对应选项。只读取固定名称、大小和 SHA-256 均符合[目录清单](../../src/services/mixCatalog.ts)的文件。已有异常文件不会被覆盖。
 
 | 选项 | 文件及来源 | 用途 |
 | --- | --- | --- |
@@ -28,6 +30,8 @@
 | MDX-Net | [UVR-MDX-NET-Voc_FT.onnx](https://huggingface.co/Blane187/all_public_uvr_models/tree/main) | 估算交接附近的人声活动，CPU、内存消耗最高 |
 
 模型在本机运行。下载时只请求模型，不上传音频。内置分析先给出方案，推理完成后可更新计划。临近混出点时锁定，避免迟到结果挪动交接点。MDX-Net 只分析所需一端的约 21 秒，超过 8 分钟会跳过。
+
+HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配器设置相互独立。单首最长 8 分钟，分析仅使用能从两侧边界取得的交接片段，计划重叠不超过 25 秒。分离结果只用于交接，不能导出人声或伴奏文件。
 
 ### GPU 加速和适配器
 
@@ -76,6 +80,8 @@
 | `node tests/e2e/output-transitions.mjs browser mix --network-fixture` | 关闭磁盘缓存后的在线响应复用 |
 | `node tests/e2e/output-transitions.mjs shared mix` 和 `node tests/e2e/output-transitions.mjs exclusive mix` | Windows 两种 WASAPI 模式的混合 PCM 与输出连续性。测试在送入设备前静音 |
 | `node tests/e2e/playback-controls.mjs` | 中英文设置、选项联动、窄窗口与旧模式 |
+| `node tests/e2e/automix-neural.mjs` | 检查分轨选项、窄窗、中英文及无效文件。指定 `LIGHTMUSIC_TEST_MIX_DIR` 后还检查权重导入、取消与模拟移除 |
+| `node tests/integration/automix-neural.mjs A.wav B.wav C.wav --matrix` | 先构建并将 `LIGHTMUSIC_TEST_MIX_DIR` 指向含 Beat This!、配套滤波器和 HTDemucs 的目录。选三段适合重叠的实曲，逐对验证两路滤波器。缺少分轨或不适用时测试会失败。省略 `--matrix` 仅跑系统共享直解，完整矩阵会短时独占声卡 |
 | `node tests/integration/automix-models.mjs <模型目录>` | 使用预先准备的四个文件验证实际模型推理与分阶段结果 |
 | `node tests/integration/automix-models.mjs <模型目录> 1` | 指定 DXGI 编号。用 `99 cpu` 替换编号可检查无效设备回退 |
 | `node tests/e2e/output-transitions.mjs browser mix --network-fixture --unknown-duration --late-deck` | 缺少时长的下一曲，额外延迟 210 毫秒启动 |
