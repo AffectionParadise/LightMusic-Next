@@ -477,8 +477,16 @@ export function App() {
     function key(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || closeTray !== undefined || panel === 'commands') return
       if (e.key === 'Escape' && document.querySelector('dialog:modal')) return
-      if (e.key !== 'Escape' && (panel || blockedShortcut(e))) return
       const value = chord(e)
+      const zoom =
+        role === 'main' && (s.windowing?.platform === 'darwin' ? e.metaKey : e.ctrlKey) &&
+        !e.altKey && ['+', '=', '-', '0'].includes(e.key) &&
+        !(value && p.shortcutsOn && bindings.some((k) => p[k] === value))
+      // The desktop settings page owns its displayed zoom shortcuts. Keep
+      // other shortcuts blocked, including when a nested picker is open.
+      const zoomSettings = zoom && (panel === 'settings' || panel.startsWith('settings:'))
+      if (e.key !== 'Escape' && ((panel && !zoomSettings) || blockedShortcut(e, zoomSettings ? 'zoom' : undefined)))
+        return
       const editing = editingShortcut(e)
       const id = role === 'main' && p.shortcutsOn && !panel && commandForKey(p, value, mac)
       // The search bar intentionally exposes the default palette shortcut. Custom
@@ -512,11 +520,7 @@ export function App() {
         // Listener order varies as the playback clock and page state update.
         else return
       } else {
-        if (
-          role === 'main' && (s.windowing?.platform === 'darwin' ? e.metaKey : e.ctrlKey) &&
-          !e.altKey && ['+', '=', '-', '0'].includes(e.key) &&
-          !(value && p.shortcutsOn && bindings.some((k) => p[k] === value))
-        ) {
+        if (zoom) {
           e.preventDefault()
           send({ type: 'uiZoom', direction: e.key === '0' ? 0 : e.key === '-' ? -1 : 1 })
           return

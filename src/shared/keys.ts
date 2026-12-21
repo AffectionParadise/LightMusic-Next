@@ -46,8 +46,12 @@ export function editingShortcut(e: KeyboardEvent) {
 
 // Exiting overlays remain mounted for the fade. Their inert ancestor has
 // already returned focus, so only an interactive layer can own the keyboard.
-export function shortcutOverlayOpen(owner?: 'recordings') {
+type ShortcutOwner = 'recordings' | 'zoom'
+export function shortcutOverlayOpen(owner?: ShortcutOwner) {
   const overlay = ':is(dialog[open], .popup-menu, .backdrop, .comment-panel, select:open):not([inert], [inert] *)'
+  if (owner === 'zoom') {
+    return !!document.querySelector(overlay + ':not(.settings:has(.pref-page[data-page="desktop"]))')
+  }
   // The recorder shortcuts also switch/close the monitor and open it from
   // its settings page. Other dialogs and native pickers still own their keys.
   return !!document.querySelector(
@@ -57,7 +61,7 @@ export function shortcutOverlayOpen(owner?: 'recordings') {
   )
 }
 
-export function blockedShortcut(e: KeyboardEvent, owner?: 'recordings') {
+export function blockedShortcut(e: KeyboardEvent, owner?: ShortcutOwner) {
   return (
     e.defaultPrevented ||
     e.isComposing ||
