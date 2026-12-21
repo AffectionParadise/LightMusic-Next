@@ -13,6 +13,7 @@ export type MixDecision = {
   glide: boolean
   pivot: number
   gain: number
+  recoverDb?: number
   release: number
   score: number
   clash: number
@@ -36,7 +37,12 @@ export type MixTrace = {
 export function mixTrace(): MixTrace {
   return { tried: 0, rejected: {}, top: [] }
 }
+export type NeuralWindow = { pcm: [Int16Array, Int16Array]; weights: Uint8Array }
+export function windowStamp(plan: MixDecision) {
+  return [plan.kind, plan.exit, plan.entry, plan.seconds, plan.rate, plan.pivot, plan.lead ?? 0].join('/')
+}
 export type MixView = {
+  neural?: boolean
   trace?: MixTrace
   providers?: string[]
   session: number
@@ -313,6 +319,10 @@ export function planAutoMix(
       localB = db(b, entry, 8)
     const diff = localA - localB
     const correction = p.mixLevel ? clamp(diff, -6, 6) : 0
+    // A naturally fading outro is a good reference at entry, but too quiet
+    // once the next track takes over. Recover in dB, never above unity.
+    // Smoothstep has a maximum derivative of 1.5, hence at most 1 dB/s.
+    const recoverDb = Math.max(0, Math.min(-correction, a.level - localA - 1, (seconds - lead) / 1.5))
     const pivot = p.mixVocals ? clamp((last - lead) / (seconds - lead) + 0.06, 0.5, 0.9) : 0.5
     const glide =
       p.mixGlide &&
@@ -348,8 +358,9 @@ export function planAutoMix(
       rate,
       glide,
       pivot,
-      gain: 10 ** (correction / 20),
-      release: clamp(2 + Math.abs(correction) * 1.25, 2, 9.5),
+      gain: 10 ** ((correction + recoverDb) / 20),
+      ...(recoverDb > 0 ? { recoverDb } : {}),
+      release: clamp(2 + Math.abs(correction + recoverDb) * 1.25, 2, 9.5),
       score,
       clash,
       lead: Math.max(0, b.head - entry) / rate,
@@ -462,5 +473,7 @@ export function mixFrame(plan: MixDecision, progress: number) {
   const into = Math.sin(Math.PI * 0.5 * (beat ? Math.min(1, fade / plan.pivot) : fade))
   // Preserve headroom around a two-deck handover.
   const norm = Math.max(1, Math.hypot(out, into))
-  return { a, b, out: out / norm, into: (into * plan.gain) / norm }
+  const remaining = 1 - fade * fade * (3 - 2 * fade)
+  const gain = plan.recoverDb ? plan.gain * 10 ** ((-remaining * plan.recoverDb) / 20) : plan.gain
+  return { a, b, out: out / norm, into: (into * gain) / norm }
 }

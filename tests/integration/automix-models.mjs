@@ -1,5 +1,4 @@
 import { createRequire } from 'node:module'
-import { fork } from 'node:child_process'
 import { Worker } from 'node:worker_threads'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -24,24 +23,27 @@ const workerData = {
   dir: resolve(process.argv[2])
 }
 const file = resolve('out/main/mixWorker.js')
-const worker = native
-  ? fork(file, [], { serialization: 'advanced', timeout: 160000 })
-  : new Worker(file, { workerData })
+// Exercise the shared worker entry point in this single-run Node test.
+// The Electron utility process and its IPC are covered by the replay tests.
+const worker = new Worker(file, {
+  workerData: native
+    ? {
+        ...workerData,
+        device: Number(process.argv[3]),
+        runtime: process.argv[5] || createRequire(import.meta.url).resolve('onnxruntime-node')
+      }
+    : workerData
+})
+const deadline = native ? setTimeout(() => void worker.terminate(), 160000) : undefined
 const start = Date.now()
 const stages = []
 try {
   const result = await new Promise((resolve, reject) => {
     worker.on('message', (x) => {
-      if (!x.progress) return resolve(native ? x.result : x)
+      if (!x.progress) return resolve(x)
       stages.push(x.progress.models.length)
       console.log('progress', Date.now() - start, x.progress.models)
     })
-    if (native)
-      worker.send({
-        ...workerData,
-        device: Number(process.argv[3]),
-        runtime: process.argv[5] || createRequire(import.meta.url).resolve('onnxruntime-node')
-      })
     worker.once('error', reject)
     worker.once('exit', () => reject(Error('Early exit')))
   })
@@ -62,6 +64,6 @@ try {
     Math.max(...result.vocals)
   )
 } finally {
-  if (native) worker.kill()
-  else await worker.terminate()
+  clearTimeout(deadline)
+  await worker.terminate()
 }

@@ -77,7 +77,7 @@ export class MixInstaller {
     const sizes = await this.inventory()
     return files.flatMap(([name], index) => (sizes[index] > 0 ? [join(this.dir, name)] : []))
   }
-  async remove(index: 0 | 1 | 2, dir: string, trash: (path: string) => Promise<void>) {
+  async remove(index: 0 | 1 | 2 | 4, dir: string, trash: (path: string) => Promise<void>) {
     if (this.job || dir !== this.dir) return false
     const job = (this.job = new AbortController())
     try {

@@ -1,3 +1,4 @@
+import type { NeuralPair } from './htdemucs/filters'
 import processorURL from './stemProcessor.js?url&no-inline'
 import { deckClock, mixAutomation, phaseCorrection } from './mixAutomation'
 import { mixEvents, type MixPlayback } from './mixEvents'
@@ -34,7 +35,8 @@ export function smartBlend(
   p: Prefs,
   advance: () => void,
   done: (failed: boolean) => void,
-  protect: (active: boolean) => void
+  protect: (active: boolean) => void,
+  filters?: NeuralPair
 ) {
   const bus = ctx.createGain(),
     limit = ctx.createWaveShaper()
@@ -60,6 +62,7 @@ export function smartBlend(
             processorOptions: {
               side,
               stems: plan.stems,
+              neural: filters?.[side],
               seconds: plan.seconds,
               lead: plan.lead || 0,
               pivot: plan.pivot,
@@ -68,6 +71,7 @@ export function smartBlend(
           })
         )
     } catch {
+      for (const node of stems.splice(0)) node.port.close()
       separation = false
     }
   }
@@ -155,7 +159,8 @@ export function smartBlend(
     after = next.el
   const set = (v: AudioParam, target: number) => v.setTargetAtTime(target, ctx.currentTime, 0.015)
   const speed = (el: HTMLMediaElement, v: number) => {
-    if (Math.abs(el.playbackRate - v) > 0.0005) el.playbackRate = v
+    // Repeated tiny writes reset portions of Chromium's time stretcher.
+    if (Math.abs(el.playbackRate - v) > (v === 1 ? 0.0001 : 0.002)) el.playbackRate = v
   }
   function reset(deck: Deck, gain: number) {
     deck.input.disconnect()
@@ -246,7 +251,7 @@ export function smartBlend(
     } else stalledSince = -1
     previousTime = after.currentTime
     speed(before, f.a)
-    const target = tempo && p.mixStretch ? phaseCorrection(drift, plan.seconds - elapsed) : 0
+    const target = elapsed > 0 && tempo && p.mixStretch ? phaseCorrection(drift, plan.seconds - elapsed) : 0
     const step = clamp(priorTime < 0 ? 0.016 : now - priorTime, 0, 0.05) * 0.16
     priorTime = now
     correction += clamp(target - correction, -step, step)
@@ -262,9 +267,11 @@ export function smartBlend(
       if (closed) return
       mixEvents.set(
         separation
-          ? plan.stems?.every((s) => /[0-9a-f]{9}/.test(s))
-            ? 'mdx'
-            : 'stems'
+          ? filters
+            ? 'neural'
+            : plan.stems?.every((s) => /[0-9a-f]{9}/.test(s))
+              ? 'mdx'
+              : 'stems'
           : plan.stems
             ? 'worklet'
             : 'plain'

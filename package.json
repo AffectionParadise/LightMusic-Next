@@ -204,6 +204,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^5",
+    "@webgpu/types": "0.1.74",
     "@xmldom/xmldom": "0.9.12",
     "blueimp-md5": "2.19.0",
     "budoux": "0.9.3",

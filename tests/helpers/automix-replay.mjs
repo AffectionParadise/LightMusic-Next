@@ -10,13 +10,14 @@ import { parseFile } from 'music-metadata'
 export async function replay(rows, pairs, models = '', gpu = '', max = 10, options = {}) {
   const {
     stems = false,
+    neural = false,
     pcm = false,
     outputs = [options.output ?? 'browser'],
-    mdx = stems && !!models
+    mdx = stems && !!models && !neural
   } = options
   for (const mode of outputs) assert.ok(['browser', 'shared', 'exclusive'].includes(mode))
   let output = outputs[0]
-  assert.ok(output && (!mdx || models))
+  assert.ok(output && (!mdx || models) && (!neural || (models && stems)))
   const dir = mkdtempSync(join(tmpdir(), 'lightmusic-mix-test-'))
   let app, release
   try {
@@ -26,6 +27,7 @@ export async function replay(rows, pairs, models = '', gpu = '', max = 10, optio
       for (const file of [
         'beat_this.onnx',
         'mel-filterbank.bin',
+        ...(neural ? ['htdemucs-wgsl.bin'] : []),
         ...(mdx ? ['UVR-MDX-NET-Voc_FT.onnx'] : [])
       ])
         copyFileSync(join(models, file), join(dir, 'AutoMix', file))
@@ -74,6 +76,7 @@ export async function replay(rows, pairs, models = '', gpu = '', max = 10, optio
         prefs: {
           output,
           mixStems: stems,
+          mixNeural: neural,
           mixVocalModel: mdx,
           mode: 102,
           volume: 0.35,
@@ -128,13 +131,33 @@ export async function replay(rows, pairs, models = '', gpu = '', max = 10, optio
     await w.addInitScript(() => {
       const original = AudioNode.prototype.connect,
         create = AudioContext.prototype.createMediaElementSource
-      window.trace = { frames: [], decks: [], waiting: 0, stems: 0, failures: 0, peak: 0 }
+      window.trace = { frames: [], decks: [], waiting: 0, stems: 0, neural: 0, failures: 0, peak: 0 }
+      window.trace.stamp = (plan) =>
+        plan &&
+        [plan.kind, plan.exit, plan.entry, plan.seconds, plan.rate, plan.pivot, plan.lead ?? 0].join('/')
+      const WorkerCtor = window.Worker
+      window.Worker = class extends WorkerCtor {
+        postMessage(data, ...args) {
+          if (data?.plan && data?.weights && data?.pcm) {
+            const key = window.trace.stamp(data.plan)
+            this.addEventListener(
+              'message',
+              ({ data }) => {
+                if (data?.length === 2) window.trace.ready = key
+              },
+              { once: true }
+            )
+          }
+          return super.postMessage(data, ...args)
+        }
+      }
       const Processor = window.AudioWorkletNode
       window.AudioWorkletNode = class extends Processor {
         constructor(ctx, name, options) {
           super(ctx, name, options)
           if (name === 'light-stems') {
             window.trace.stems++
+            if (options.processorOptions.neural) window.trace.neural++
             this.addEventListener('processorerror', () => window.trace.failures++)
           }
         }
@@ -240,14 +263,23 @@ export async function replay(rows, pairs, models = '', gpu = '', max = 10, optio
           )
         }
         await w.evaluate(() => {
-          window.trace.stems = window.trace.failures = 0
+          window.trace.stems = window.trace.neural = window.trace.failures = 0
+          window.trace.ready = ''
         })
         await send({ type: 'play', ids: [ids[i], ids[j]], index: 0 })
         const first = await wait(
           async (s) => {
             // During preflight only, keep very short clips alive while CPU
             // inference finishes. Clear all probe history before the measured run.
-            if (mdx && !s.view?.models?.includes('MDX-Net')) {
+            if (
+              (mdx && !s.view?.models?.includes('MDX-Net')) ||
+              (neural &&
+                (!s.view?.providers?.every(Boolean) ||
+                  !(await w.evaluate(
+                    (plan) => window.trace.ready === window.trace.stamp(plan),
+                    s.view?.plan
+                  ))))
+            ) {
               if (s.t > 8) await send({ type: 'seek', session: s.id, time: 0.4 })
               return false
             }
@@ -364,7 +396,10 @@ export async function replay(rows, pairs, models = '', gpu = '', max = 10, optio
         }
         assert.ok(Number.isFinite(level) && level > 0 && level <= 1, 'invalid PCM peak')
         if (stems && plan.stems) assert.ok(processors === 2 && !failures, 'missing stem processing')
+        const banks = await w.evaluate(() => window.trace.neural)
+        if (neural) assert.equal(banks, 2, 'both decks must use the neural filters')
         const metric = {
+          banks,
           output,
           pcm,
           processors,

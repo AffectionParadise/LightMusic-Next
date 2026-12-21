@@ -608,7 +608,9 @@ async function refreshMixFiles() {
   const dir = mixInstaller.dir
   const sizes = await mixInstaller.inventory()
   if (!exiting && dir === mixInstaller.dir) {
+    const changed = s.mixFiles?.[4] !== sizes[4]
     s.mixFiles = sizes
+    if (changed) syncAutoMix()
     broadcast('state', s)
   }
 }
@@ -2895,12 +2897,13 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'mixFile': {
         if (c.action === 'get') {
+          if (c.model === 4) return 'error'
           void mixInstaller.install(s.prefs, s.prefs.mixMirror, c.model)
           return ''
         }
         const dir = mixInstaller.dir
         const en = s.prefs.language === 'en'
-        const name = ['Beat This! + mel-filterbank.bin', 'S-KEY', 'MDX-Net'][c.model]
+        const name = ['Beat This! + mel-filterbank.bin', 'S-KEY', 'MDX-Net', '', 'HTDemucs'][c.model]
         const result = await dialog.showMessageBox(main, {
           type: 'warning',
           message: en ? 'Move ' + name + ' to the recycle bin?' : '将 ' + name + ' 移至回收站？',
@@ -3680,6 +3683,9 @@ function connect() {
     }
     refresh()
   })
+  ipcMain.handle('mix-window', (e, session, key, stamp) =>
+    trusted(e, true) ? autoMix.neuralWindow(s, session, key, stamp) : undefined
+  )
   ipcMain.handle('endpoints', (e) => (trusted(e, true) ? endpoints() : []))
   ipcMain.handle('captions', (e, revision) =>
     trusted(e, true) && Number.isSafeInteger(revision) ? tools.get(revision) : []

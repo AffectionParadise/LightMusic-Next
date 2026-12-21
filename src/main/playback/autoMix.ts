@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { parseLyric } from '../../core/lyrics'
 import {
   selectedMixDevice,
+  windowStamp,
+  type NeuralWindow,
   mixTrace,
   addLyrics,
   planAutoMix,
@@ -15,7 +17,7 @@ import type { Local, Prefs, State } from '../../shared/model'
 import { isXmLive } from '../../shared/ximalaya'
 import { runMixTask } from './mixTask'
 import { mixDevices } from './mixDevices'
-import { files } from '../../services/mixCatalog'
+import { files, verified } from '../../services/mixCatalog'
 import { decodeChorus } from './chorusAnalysis'
 import { fullLength, type AudioCache, type Writer } from './mediaBuffer'
 
@@ -33,6 +35,65 @@ export class AutoMix {
   // A promoted remote deck will not fetch its beginning again. Retain only
   // features for the exact media session, never the compressed response.
   private streamed = new Map<Local, { session: number; key: string; models: string; scan: MixFeatures }>()
+  private boundaries: Partial<Record<keyof Pair, { start: number; pcm: Int16Array }>> = {}
+  private requests = new Set<string>()
+  // Only the main renderer can request the currently planned pair. Never
+  // accept filenames, arbitrary time ranges or media IDs from IPC.
+  async neuralWindow(
+    s: State,
+    session: number,
+    key: string,
+    stamp: string
+  ): Promise<NeuralWindow | undefined> {
+    const view = s.autoMix,
+      plan = view?.plan,
+      job = this.job
+    if (
+      !job ||
+      !view?.neural ||
+      !plan ||
+      !plan.stems ||
+      s.session !== session ||
+      s.nextKey !== key ||
+      !s.prefs.mixNeural ||
+      !s.prefs.mixStems ||
+      s.prefs.mixSuspend ||
+      s.time >= plan.exit ||
+      windowStamp(plan) !== stamp ||
+      this.requests.has(stamp) ||
+      this.requests.size >= 5
+    )
+      return
+    const { a, b } = this.boundaries
+    if (!a || !b) return
+    const cut = (boundary: typeof a, start: number, seconds: number) => {
+      const i = Math.round((start - boundary.start) * 44100),
+        n = Math.ceil(seconds * 44100)
+      if (i < 0 || i + n > boundary.pcm.length / 2 + 1024) return
+      return boundary.pcm.slice(i * 2, (i + n) * 2)
+    }
+    const x = cut(a, plan.exit, plan.seconds),
+      y = cut(b, plan.entry, plan.seconds * plan.rate)
+    if (!x?.length || !y?.length) return
+    this.requests.add(stamp)
+    const weights = await verified(this.modelDir(), 4).catch(() => undefined)
+    if (
+      !weights ||
+      this.job !== job ||
+      job.signal.aborted ||
+      s.autoMix !== view ||
+      s.nextKey !== key ||
+      s.session !== session ||
+      !s.prefs.mixNeural ||
+      !s.prefs.mixStems ||
+      s.prefs.mixSuspend ||
+      !s.autoMix?.plan ||
+      windowStamp(s.autoMix.plan) !== stamp ||
+      s.time >= plan.exit
+    )
+      return
+    return { pcm: [x, y], weights: new Uint8Array(weights.buffer, weights.byteOffset, weights.length) }
+  }
   private scans = new Map<string, MixFeatures>()
   private listeners = new Map<Local, (input: Input) => void>()
   private pending = new Set<Local>()
@@ -53,6 +114,8 @@ export class AutoMix {
     this.job?.abort()
     this.job = undefined
     this.pair = undefined
+    this.boundaries = {}
+    this.requests.clear()
     this.nextLines = undefined
     this.lines = undefined
     this.sections = undefined
@@ -125,6 +188,7 @@ export class AutoMix {
     p: Prefs,
     signal: AbortSignal,
     side: keyof Pair,
+    neural: boolean,
     progress: (value: MixFeatures) => void
   ) {
     const input = await this.input(t, key, signal)
@@ -133,6 +197,7 @@ export class AutoMix {
     const dir = this.modelDir()
     const models = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel].map((on) => on && !p.mixSuspend)
     let identity = ''
+    let cached: MixFeatures | undefined
     if ('path' in input) {
       const info = await lstat(input.path)
       if (!info.isFile()) return
@@ -143,11 +208,12 @@ export class AutoMix {
         info.mtimeMs,
         Math.round(duration),
         ...models,
+        neural,
         device,
         p.mixVocalModel ? side : ''
       ])
-      const hit = this.scans.get(identity)
-      if (hit) return hit
+      cached = this.scans.get(identity)
+      if (cached && !neural) return cached
     }
     const bounded = AbortSignal.any([signal, AbortSignal.timeout(models.some(Boolean) ? 180000 : 40000)])
     const measured =
@@ -157,15 +223,22 @@ export class AutoMix {
       duration = measured.length / 22050
     }
     const stereo =
-      models[2] &&
       duration <= 480 &&
-      !!(await lstat(join(dir, files[2][0])).catch(() => undefined))?.isFile()
+      (neural || (models[2] && !!(await lstat(join(dir, files[2][0])).catch(() => undefined))?.isFile()))
     const rate = stereo ? 44100 : 22050,
       channels = stereo ? 2 : 1
     const pcm =
       (!stereo && measured) ||
       (await decodeChorus(this.root, this.cache, input, duration, bounded, rate, channels))
     if (!pcm || signal.aborted) return
+    if (neural && stereo) {
+      // No complete recording in the renderer or persistent cache.
+      const start = side === 'a' ? Math.max(0, pcm.length / 2 - 44100 * 30) : 0
+      this.boundaries[side] = { start: start / 44100, pcm: pcm.slice(2 * start, 2 * (start + 44100 * 30)) }
+    }
+    // Reuse validated features across output switches and promoted decks.
+    // Only the active pair holds PCM, never the 40-entry analysis cache.
+    if (cached) return cached
     const features = await runMixTask(
       { pcm, rate, channels, models, side, dir, device, threads: p.mixThreads },
       bounded,
@@ -239,6 +312,7 @@ export class AutoMix {
       bk,
       Math.round(duration),
       p.crossfadeSeconds,
+      p.mixStems && p.mixNeural && s.mixFiles?.[4],
       p.onlineLyrics,
       this.device,
       ...Object.entries(p)
@@ -287,6 +361,16 @@ export class AutoMix {
       p.mixKeyModel,
       p.mixVocalModel
     ])
+    const neural = !!(
+      p.mixStems &&
+      p.mixNeural &&
+      !p.mixSuspend &&
+      s.mixFiles?.[4] === files[4][1] &&
+      !a.restricted &&
+      !b.restricted &&
+      !a.noDownload &&
+      !b.noDownload
+    )
     const available: Partial<Pair> = {}
     const accept = (side: keyof Pair, value?: MixFeatures) => {
       if (this.job !== job || s.autoMix !== view || !value || signal.aborted) return
@@ -320,7 +404,9 @@ export class AutoMix {
         accept(side, prior.scan)
         return
       }
-      const result = await this.analyze(t, cacheKey, length, p, signal, side, (x) => accept(side, x))
+      const result = await this.analyze(t, cacheKey, length, p, signal, side, neural, (x) =>
+        accept(side, x)
+      )
       if (!available[side]) accept(side, result)
     }
     // Prefetch only lyrics for the queued song. Never search for a different
@@ -359,6 +445,7 @@ export class AutoMix {
       this.previous,
       trace
     )
+    view.neural = !!(plan?.stems && plan.seconds <= 25 && this.boundaries.a && this.boundaries.b)
     view.trace = trace
     view.bpm = [x.outro.bpm, y.intro.bpm]
     view.providers = [x.beatProvider || '', y.beatProvider || '']

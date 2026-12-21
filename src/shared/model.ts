@@ -392,6 +392,7 @@ export const defaults = {
   mixDeviation: 6,
   mixVocals: true,
   mixStems: false,
+  mixNeural: true,
   mixProtect: true,
   mixBass: true,
   mixLevel: true,
@@ -594,7 +595,7 @@ export type LxCommand =
 export type Command =
   | import('../core/queueEdits').QueueCommand
   | { type: 'clearStorage'; scope: import('./storage').CacheScope }
-  | { type:'mixFile'; action:'get'|'trash'; model:0|1|2 }
+  | { type:'mixFile'; action:'get'|'trash'; model:0|1|2|4 }
   | { type: 'mixModels'; action: 'official' | 'mirror' | 'cancel' | 'choose' | 'default' | 'import' | 'download' | 'copy' }
   | { type: 'storageReport' | 'openMixModels' | 'openCacheFolder' | 'exportDisplay' | 'importDisplay' }
   | { type: 'clearBrowsing'; scope: 'all' | 'navigation' | 'sources' | 'favorites' }
@@ -818,6 +819,7 @@ export type Bridge = {
   ) => Promise<import('../core/listening').ListeningReport>
   saveListeningPoster: (range: import('../core/listeningRange').Span, data: Uint8Array) => Promise<boolean>
   outputEvent: (event: 'missing' | 'restored' | 'default' | 'failed' | 'retry', preference: string) => void
+  mixWindow: (session: number, key: string, stamp: string) => Promise<import('../core/autoMix').NeuralWindow | undefined>
   endpoints: () => Promise<import('./output').Endpoint[]>
   send: (c: Command) => Promise<string>
   onState: (cb: (state: State) => void) => () => void

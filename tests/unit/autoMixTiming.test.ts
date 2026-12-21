@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { deckClock, mixAutomation, phaseCorrection } from '../../src/renderer/src/audio/mixAutomation'
-import { mixTrace, planAutoMix, type MixDecision } from '../../src/core/autoMix'
+import { mixFrame, mixTrace, planAutoMix, type MixDecision } from '../../src/core/autoMix'
 import { defaults } from '../../src/shared/model'
 import type { MixFeatures } from '../../src/core/mixAnalysis'
 
@@ -20,6 +20,29 @@ function sample(): MixFeatures {
     models: []
   }
 }
+
+it('recovers level gradually when a quiet outro meets a louder recording', () => {
+  const a = sample(),
+    b = sample()
+  a.levels.fill(-27, 180)
+  const prefs = { ...defaults, mixMax: 8, mixStyle: 'dj', mixLevel: true }
+  const plan = planAutoMix(a, b, prefs)!
+  expect(plan.recoverDb).toBeGreaterThan(0)
+  expect(plan.gain).toBeLessThanOrEqual(1)
+  expect(mixFrame(plan, 1).into).toBeCloseTo(plan.gain, 6)
+  const base = { ...plan, gain: 1, recoverDb: 0 }
+  let prior = -6
+  for (let j = 1; j <= 100; j++) {
+    const gain = 20 * Math.log10(mixFrame(plan, j / 100).into / mixFrame(base, j / 100).into)
+    expect(gain).toBeGreaterThanOrEqual(prior - 1e-6)
+    expect(gain - prior).toBeLessThanOrEqual(plan.seconds / 100 + 1e-6)
+    prior = gain
+  }
+  const bypass = planAutoMix(a, b, { ...prefs, mixLevel: false })!
+  expect(bypass.gain).toBe(1)
+  expect(bypass.recoverDb).toBeUndefined()
+  expect(planAutoMix(sample(), sample(), prefs)!.recoverDb).toBeUndefined()
+})
 
 it('bounds trace and mask data, bypasses processing when disabled and accounts for each candidate', () => {
   const trace = mixTrace()

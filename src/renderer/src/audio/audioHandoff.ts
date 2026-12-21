@@ -1,3 +1,4 @@
+import { neuralPrep } from './htdemucs/prepare'
 import type { MixDecision } from '../../../core/autoMix'
 import { mixEvents } from './mixEvents'
 import { makeDeck, smartBlend, prepareStems } from './smartBlend'
@@ -19,6 +20,7 @@ export function audioHandoff(
   protectMix: (active: boolean) => void
 ) {
   const output = ctx.createGain()
+  const neural = neuralPrep(api, ctx.sampleRate)
   let blend: ReturnType<typeof smartBlend> | undefined
   let outcome = ''
   const deck = (el: HTMLVideoElement, gain: number) => makeDeck(ctx, el, output, gain)
@@ -85,8 +87,8 @@ export function audioHandoff(
   function prepare(key: string, id: string, hls: boolean, settings: Prefs, remote: boolean) {
     if (prepared && (prepared.key !== key || prepared.session !== session() || prepared.id !== id))
       clearPrepared()
-    if (!key || !id || pending || prepared || retire || blend) return
     if (settings.transition === 'automix' && settings.mixStems) prepareStems(ctx)
+    if (!key || !id || pending || prepared || retire || blend) return
     prepared = { key, id, session: session(), requested: false }
     const { el, volume } = spare
     volume.gain.cancelScheduledValues(ctx.currentTime)
@@ -209,7 +211,11 @@ export function audioHandoff(
       return
     }
     if (intent) {
-      if (now.currentTime < intent.exit) return
+      // Compensate the observed decoder start latency while B is muted.
+      // Non-rhythmic handovers and very short fades keep their exact boundary.
+      const rhythmic = ['beat', 'beats', 'bars'].includes(intent.kind)
+      const startup = rhythmic && intent.seconds >= 2 ? Math.min(0.026, ctx.baseLatency + 0.014) : 0
+      if (now.currentTime < intent.exit - startup) return
       let ready = false
       for (let i = 0; i < next.buffered.length; i++) {
         if (
@@ -222,7 +228,7 @@ export function audioHandoff(
         const token = prepared
         next.onerror = null
         if (intent.seconds >= 5) {
-          const elapsed = () => now.ended ? intent.seconds : now.currentTime - intent.exit
+          const elapsed = () => (now.ended ? intent.seconds : now.currentTime - intent.exit)
           endCue = transitionCue(output, elapsed, intent.seconds, p, covers)
         }
         blend = smartBlend(
@@ -247,7 +253,8 @@ export function audioHandoff(
               if (!next.error) next.currentTime = 0
             } else release()
           },
-          protectMix
+          protectMix,
+          neural.take(token.session, token.key, intent, p)
         )
         return
       }
@@ -454,6 +461,10 @@ export function audioHandoff(
   }
   return {
     output,
+    neural(view: Parameters<typeof neural.prepare>[0], settings: Prefs) {
+      if (settings.transition === 'automix' && settings.mixStems && view) prepareStems(ctx)
+      neural.prepare(view, settings)
+    },
     blending: () => !!blend,
     outcome: () => outcome,
     commit,
@@ -473,6 +484,7 @@ export function audioHandoff(
     stopOverlap,
     clearPrepared,
     close() {
+      neural.clear()
       off()
       clearPrepared()
       cancel()

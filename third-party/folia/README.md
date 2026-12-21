@@ -1,4 +1,10 @@
-# Folia 歌词渲染器
+# Folia 歌词渲染器与音频分轨
+
+## 音频分轨
+
+[WebGPU 推理实现](../../src/renderer/src/audio/htdemucs/)另取自 Folia 贡献者的 [20381e2 版 HTDemucs](https://github.com/chthollyphile/folia-major/tree/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/analysis/htdemucsWgsl) 与同版本的 [gpuSlices.ts](https://github.com/chthollyphile/folia-major/blob/20381e2ad5faa65f5effd6419c918ab10c8d1761/src/services/analysis/gpuSlices.ts)，沿用 AGPL-3.0。保留 `runtime.ts`、`kernels.ts` 和 `gpuSlices.ts` 的推理与调度，调整相对导入，添加来源和许可证标头并清理行尾空格。LightMusic 独立完成窗口准备、推理任务、滤波器生成与播放接入。仓库不分发权重，运行时无需启动上游应用。
+
+## 歌词渲染器
 
 本目录附带 [Folia v0.8.4 完整源码快照](folia-v0.8.4.tar.gz)，对应提交 `72aba91dc2cb727eead2769a7adc7b8bb4021517`。
 Folia 源码归上游贡献者所有，依其 AGPL-3.0 许可证分发。许可证位于源码包和应用资源目录中。

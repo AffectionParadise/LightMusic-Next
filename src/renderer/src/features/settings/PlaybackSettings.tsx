@@ -144,7 +144,7 @@ function AutoMixPanel({
   }
   const install = s.mixInstall
   const [fileError, setFileError] = useState(false)
-  const modelAction = async (action: 'get' | 'trash', model: 0 | 1 | 2) => {
+  const modelAction = async (action: 'get' | 'trash', model: 0 | 1 | 2 | 4) => {
     setFileError((await window.light.send({ type: 'mixFile', action, model })) === 'error')
   }
   const [address, setAddress] = useState('')
@@ -179,6 +179,7 @@ function AutoMixPanel({
                 {
                   plain: cn('双路原曲', 'Full mix'),
                   stems: cn('实时分轨', 'Live stems'),
+                  neural: cn('分轨 · HTDemucs', 'Stems · HTDemucs'),
                   mdx: cn('分轨 · MDX-Net', 'Stems · MDX-Net'),
                   worklet: cn('分轨不可用，已保留原曲', 'Stems unavailable, full mix retained'),
                   buffer: cn('缓冲不足，已回退', 'Insufficient buffer, fallback'),
@@ -256,6 +257,8 @@ function AutoMixPanel({
         'mixStems',
         cn('分轨混音 · 人声、鼓点、低频与伴奏', 'Stem mixing · vocals, drums, bass and backing')
       )}
+      {p.mixStems &&
+        check('mixNeural', cn('HTDemucs · 神经网络分轨（WebGPU）', 'HTDemucs · Neural stems (WebGPU)'))}
       {check('mixVocals', cn('避开人声重叠', 'Avoid overlapping vocals'))}
       {check('mixProtect', cn('保护末段副歌', 'Protect the last chorus'))}
       {check('mixAlbum', cn('同专辑连续播放', 'Preserve album transitions'))}
@@ -357,6 +360,37 @@ function AutoMixPanel({
       {check('mixVocalModel', cn('MDX-Net · 人声', 'MDX-Net · Vocals'))}
       {s.mixFiles && (
         <div className="mix-inventory">
+          {p.mixStems && (
+            <div className="playback-route">
+              <small>
+                HTDemucs ·{' '}
+                {s.mixFiles[4] > 0
+                  ? '91.84 MB'
+                  : s.mixFiles[4] === -1
+                    ? cn('大小异常', 'Size mismatch')
+                    : 'htdemucs-wgsl.bin'}
+              </small>
+              {s.mixFiles[4] > 0 ? (
+                <button
+                  className="pill"
+                  disabled={install?.state === 'downloading'}
+                  aria-label={cn('移除 HTDemucs', 'Remove HTDemucs')}
+                  onClick={() => void modelAction('trash', 4)}
+                >
+                  {cn('移除', 'Remove')}
+                </button>
+              ) : (
+                <button
+                  className="pill"
+                  disabled={install?.state === 'downloading'}
+                  aria-label={cn('导入 HTDemucs', 'Import HTDemucs')}
+                  onClick={() => download('import')}
+                >
+                  {cn('导入', 'Import')}
+                </button>
+              )}
+            </div>
+          )}
           {([0, 1, 2] as const).map((i) => {
             const name = ['Beat This!', 'S-KEY', 'MDX-Net'][i]
             const size = s.mixFiles![i],

@@ -124,7 +124,7 @@ export const commandSchema = z.union([
   z.object({
     type: z.literal('mixFile'),
     action: z.enum(['get', 'trash']),
-    model: z.union([z.literal(0), z.literal(1), z.literal(2)])
+    model: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(4)])
   }).strict(),
   z.object({
     type: z.literal('mixModels'),

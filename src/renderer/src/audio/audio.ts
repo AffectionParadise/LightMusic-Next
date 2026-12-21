@@ -537,6 +537,7 @@ export function attachAudio(notify: (c: Clock) => void) {
             settings: p
           }
         : undefined
+    handoff.neural(advance?.smart && s.time < advance.smart.exit ? s.autoMix : undefined, p)
     // An edit can replace the candidate before the new remote preload window.
     // Release the superseded decoder immediately, even while seeking.
     if (handoff.blending() && (p.transition !== 'automix' || p.speed !== 1 || fx.tape || !mixing || s.stopping))

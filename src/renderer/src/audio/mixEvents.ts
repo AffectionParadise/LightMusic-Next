@@ -1,6 +1,7 @@
 export type MixPlayback =
   | 'plain'
   | 'stems'
+  | 'neural'
   | 'mdx'
   | 'worklet'
   | 'buffer'

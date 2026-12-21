@@ -8,6 +8,12 @@ class StemMixer extends AudioWorkletProcessor {
   constructor(options) {
     super()
     const { stems, side, seconds, lead, pivot, bass } = options.processorOptions
+    this.neural = options.processorOptions.neural
+    if (this.neural) {
+      this.previousRow = 0
+      this.hist = [new Float32Array(128), new Float32Array(128)]
+      this.index = 0
+    }
     this.incoming = side === 1
     this.seconds = seconds
     this.lead = lead
@@ -41,6 +47,35 @@ class StemMixer extends AudioWorkletProcessor {
     const left = input[0],
       right = input[1] || left
     const time = params.progress[0] * this.seconds
+    if (this.neural) {
+      const bank = this.neural
+      const end = bank.length / 128 - 1
+      const target = time >= this.seconds ? end : Math.min(time * 50, end)
+      // Reconstruct smooth sample-by-sample gains from the k-rate clock.
+      const start = this.previousRow
+      this.previousRow = target
+      const l = this.hist[0],
+        r = this.hist[1]
+      for (let j = 0; j < left.length; j++) {
+        const row = start + (target - start) * ((j + 1) / left.length)
+        const lo = Math.floor(row) * 128,
+          hi = Math.min(lo + 128, bank.length - 128)
+        const fraction = row - Math.floor(row)
+        const index = (this.index = (this.index + 1) & 127)
+        l[index] = left[j]
+        r[index] = right[j]
+        let a = 0,
+          b = 0
+        for (let k = 0; k < 128; k++) {
+          const h = bank[lo + k] + fraction * (bank[hi + k] - bank[lo + k])
+          a += h * l[(index - k) & 127]
+          b += h * r[(index - k) & 127]
+        }
+        dst[0][j] = a
+        dst[1][j] = b
+      }
+      return true
+    }
     const t = Math.max(0, Math.min(1, (time - this.lead) / Math.max(0.01, this.seconds - this.lead)))
     const a = this.levels[0],
       b = this.levels[1]

@@ -144,6 +144,7 @@ const bridge: Bridge = {
   listeningReport: (query, scope) => ipcRenderer.invoke('listening-report', query, scope),
   saveListeningPoster: ({start, end}, data) => ipcRenderer.invoke('listening-poster', {kind:'custom', day:start,end}, data),
   outputEvent: (event, preference) => ipcRenderer.send('outputEvent', event, preference),
+  mixWindow: (session, key, stamp) => ipcRenderer.invoke('mix-window', session, key, stamp),
   endpoints: () => ipcRenderer.invoke('endpoints'),
   send: (cmd) => ipcRenderer.invoke('command', cmd),
   pcm: (token, rate, bytes) => ipcRenderer.send('pcm', token, rate, bytes),
