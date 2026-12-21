@@ -186,6 +186,9 @@
   flex: 1;
   padding: 0 12px;
 }
+.queue-board > .reveal-block:has(.qb-note) {
+  text-align: center;
+}
 .qb-note {
   align-self: center;
   font-size: 12px;

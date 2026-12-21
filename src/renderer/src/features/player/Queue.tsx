@@ -25,7 +25,7 @@ import { queueMatcher, parseQueue } from '../commands/commandSyntax'
 import { Btn, type Shared } from '../../App'
 import { Icon } from '../../ui/Controls'
 import { PageTabs } from '../../ui/PageTabs'
-import { ActionSwitch } from '../../ui/Disclosure'
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { FieldClear } from '../../ui/Inputs'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { type MenuAnchor, PopupMenu, Submenu, useDialogFocus } from '../../ui/Popups'
@@ -195,7 +195,7 @@ export function QueueBoard({
     [filter, only] = useState(initial?.filter ?? (!!query && recall('filter', memoryKey) === '1'))
   useRecord('text', memoryKey, query)
   useRecord('filter', memoryKey, filter ? '1' : '')
-  const [cursor, point] = useState(initial?.cursor ?? (tab === 'plan' && !video ? view?.upcoming[0] ?? current : current)),
+  const [cursor, setCursor] = useState(initial?.cursor ?? (tab === 'plan' && !video ? view?.upcoming[0] ?? current : current)),
     [chosen, select] = useState<string[]>(initial?.selected ?? [])
   const [menu, popup] = useState<{
     anchor: MenuAnchor
@@ -331,6 +331,13 @@ export function QueueBoard({
   const edit = (action: Action, keys?: string[], extra?: Partial<QueueCommand>) => {
     send({ type: 'queueEdit', action, version: view?.version, keys, ...extra })
   }
+  const pendingMatch = useRef<number | undefined>(undefined)
+  // A delayed match (including after undoing a reorder) must never override
+  // newer keyboard or pointer navigation and scroll the list back.
+  const point = (key: string) => {
+    window.clearTimeout(pendingMatch.current)
+    setCursor(key)
+  }
   const pick = (key: string, shift = false, toggle = false) => {
     if (!key) return
     point(key)
@@ -347,7 +354,6 @@ export function QueueBoard({
     point(key)
     v.scrollToIndex(i, { align: center ? 'center' : 'auto' })
   }
-  const pendingMatch = useRef<number | undefined>(undefined)
   const go = (step: number) => {
     window.clearTimeout(pendingMatch.current)
     if (!matches.length) return
@@ -521,12 +527,16 @@ export function QueueBoard({
     })
     if (result === 'confirm') edit('clear')
   }
+  function closeNaming() {
+    namePanel(false)
+    root.current?.querySelector<HTMLButtonElement>('.qb-manage')?.focus({ preventScroll: true })
+  }
   function keyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.nativeEvent.isComposing || e.keyCode === 229 || menu) return
     const mod = e.ctrlKey || e.metaKey,
       k = e.key.toLowerCase()
     if (k === 'escape') {
-      if (naming) namePanel(false)
+      if (naming) closeNaming()
       // The drawer can restore a previous query. Escape belongs to the area
       // the user is operating, not to a filter left in the other control.
       else if (picked.size && list.current?.contains(e.target as Node)) clear()
@@ -714,119 +724,123 @@ export function QueueBoard({
           </button>
         </div>
       )}
-      {naming ? (
-        <form
-          className="qb-name row"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (name.trim()) {
-              edit('save', [], { name: name.trim() })
-              namePanel(false)
-              text('')
-            }
-          }}
-        >
-          <input
-            autoFocus
-            value={name}
-            onChange={(e) => text(e.target.value)}
-            maxLength={48}
-            placeholder={cn('本地队列快照名称', 'Snapshot name')}
-            aria-label={cn('快照名称', 'Snapshot name')}
-          />
-          <button className="pill" type="submit" disabled={!name.trim()}>
-            <Icon name="saveSnapshot" size={15} />
-            {cn('保存', 'Save')}
-          </button>
-          <button
-            className="btn"
-            type="button"
-            onClick={() => namePanel(false)}
-            aria-label={cn('取消', 'Cancel')}
-          >
-            <Icon name="cancelEdit" />
-          </button>
-        </form>
-      ) : (
-        <div className="row queue-bar">
-          <PageTabs
-            className="qb-tabs"
-            en={en}
-            label={cn('队列视图', 'Queue views')}
-            items={tabs.map(([id, label]) => ({ id, label, icon: tabIcons[id] }))}
-            current={tab}
-            onChange={(id) => {
-              setTab(id)
-              list.current?.scrollTo(0, 0)
+      <ActionSwitch selected={naming} className="queue-top">
+        {naming ? (
+          <form
+            className="qb-name row"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (name.trim()) {
+                edit('save', [], { name: name.trim() })
+                closeNaming()
+                text('')
+              }
             }}
-          />
-          <div className="filter">
-            <Icon name="queueSearch" />
+          >
             <input
-              ref={search}
-              value={draft ?? query}
-              onCompositionStart={() => compose(query)}
-              onCompositionEnd={(e) => {
-                compose(undefined)
-                input(e.currentTarget.value)
-              }}
-              onChange={(e) => {
-                if (draft !== undefined || (e.nativeEvent as InputEvent).isComposing) compose(e.currentTarget.value)
-                else input(e.currentTarget.value)
-              }}
-              placeholder={cn('查找队列', 'Find in queue')}
-              aria-label={cn('查找队列', 'Find in queue')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                  e.preventDefault()
-                  go(e.shiftKey ? -1 : 1)
-                }
+              autoFocus
+              value={name}
+              onChange={(e) => text(e.target.value)}
+              maxLength={48}
+              placeholder={cn('本地队列快照名称', 'Snapshot name')}
+              aria-label={cn('快照名称', 'Snapshot name')}
+            />
+            <button className="pill" type="submit" disabled={!name.trim()}>
+              <Icon name="saveSnapshot" size={15} />
+              {cn('保存', 'Save')}
+            </button>
+            <button
+              className="btn"
+              type="button"
+              onClick={closeNaming}
+              aria-label={cn('取消', 'Cancel')}
+            >
+              <Icon name="cancelEdit" />
+            </button>
+          </form>
+        ) : (
+          <div className="row queue-bar">
+            <PageTabs
+              className="qb-tabs"
+              en={en}
+              label={cn('队列视图', 'Queue views')}
+              items={tabs.map(([id, label]) => ({ id, label, icon: tabIcons[id] }))}
+              current={tab}
+              onChange={(id) => {
+                setTab(id)
+                list.current?.scrollTo(0, 0)
               }}
             />
-            <div className="qb-find-actions" data-active={isSearching} inert={!isSearching}>
-              {isSearching && matches.length === 0 && tab !== 'all' ? (
-                <button className="qb-note" {...iconHint(cn('在全部队列中查找', 'Find in all tracks'))}
-                  onClick={() => { setTab('all'); focusSearch() }}>
-                  <Icon name="queueSearch" size={15} />
-                  {cn('查找全部', 'Find in all')}
-                </button>
-              ) : isSearching && (
-                <>
-                  <small aria-live="polite">
-                    {matches.length ? Math.max(1, hit + 1) + '/' + matches.length : cn('无匹配', 'No match')}
-                  </small>
-                  {matches.length > 1 && (
-                    <button {...iconHint(cn('下一个匹配项', 'Next match'))} onClick={() => go(1)}>
-                      <Icon name="nextMatch" size={15} />
-                    </button>
-                  )}
-                </>
-              )}
+            <div className="filter">
+              <Icon name="queueSearch" />
+              <input
+                ref={search}
+                value={draft ?? query}
+                onCompositionStart={() => compose(query)}
+                onCompositionEnd={(e) => {
+                  compose(undefined)
+                  input(e.currentTarget.value)
+                }}
+                onChange={(e) => {
+                  if (draft !== undefined || (e.nativeEvent as InputEvent).isComposing) compose(e.currentTarget.value)
+                  else input(e.currentTarget.value)
+                }}
+                placeholder={cn('查找队列', 'Find in queue')}
+                aria-label={cn('查找队列', 'Find in queue')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault()
+                    go(e.shiftKey ? -1 : 1)
+                  }
+                }}
+              />
+              <div className="qb-find-actions" data-active={isSearching} inert={!isSearching}>
+                {isSearching && matches.length === 0 && tab !== 'all' ? (
+                  <button className="qb-note" {...iconHint(cn('在全部队列中查找', 'Find in all tracks'))}
+                    onClick={() => { setTab('all'); focusSearch() }}>
+                    <Icon name="queueSearch" size={15} />
+                    {cn('查找全部', 'Find in all')}
+                  </button>
+                ) : isSearching && (
+                  <>
+                    <small aria-live="polite">
+                      {matches.length ? Math.max(1, hit + 1) + '/' + matches.length : cn('无匹配', 'No match')}
+                    </small>
+                    {matches.length > 1 && (
+                      <button {...iconHint(cn('下一个匹配项', 'Next match'))} onClick={() => go(1)}>
+                        <Icon name="nextMatch" size={15} />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+              <FieldClear visible={!!query} label={cn('清除查找', 'Clear search')} onClear={() => input('')} />
             </div>
-            <FieldClear visible={!!query} label={cn('清除查找', 'Clear search')} onClear={() => input('')} />
+            <button
+              className="btn qb-matches"
+              {...iconHint(cn('仅看匹配', 'Matches only'))}
+              disabled={!isSearching}
+              aria-pressed={isSearching && filter}
+              onClick={() => only(!filter)}
+            >
+              <Filter />
+            </button>
           </div>
-          <button
-            className="btn qb-matches"
-            {...iconHint(cn('仅看匹配', 'Matches only'))}
-            disabled={!isSearching}
-            aria-pressed={isSearching && filter}
-            onClick={() => only(!filter)}
-          >
-            <Filter />
+        )}
+      </ActionSwitch>
+      <Reveal>
+        {review && (
+          <button className="qb-note" onClick={() => setTab('all')}>
+            {review === 'versions'
+              ? cn('疑似重复 · 仅预览', 'Similar versions · preview')
+              : review === 'source'
+                ? cn('按音源分组', 'By source')
+                : cn('失效与缺失', 'Failed or missing')}
+            {' · ' + base.length + '　'}
+            {cn('退出预览', 'Exit preview')} <Icon name="close" size={14} />
           </button>
-        </div>
-      )}
-      {review && (
-        <button className="qb-note" onClick={() => setTab('all')}>
-          {review === 'versions'
-            ? cn('疑似重复 · 仅预览', 'Similar versions · preview')
-            : review === 'source'
-              ? cn('按音源分组', 'By source')
-              : cn('失效与缺失', 'Failed or missing')}
-          {' · ' + base.length + '　'}
-          {cn('退出预览', 'Exit preview')} <Icon name="close" size={14} />
-        </button>
-      )}
+        )}
+      </Reveal>
       <div
         className="queue-list scroll"
         role="grid"
