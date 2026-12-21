@@ -268,15 +268,49 @@ try {
   const result = await state()
   assert.equal(result.transitionFrom, result.session - 1)
   assert.equal(result.current, 'item-1')
-  const cue = await w.locator('.playback-mix-ring').evaluate((el) => ({
-    duration: el.getAnimations()[0].effect.getComputedTiming().duration,
-    background: getComputedStyle(el).backgroundImage,
-    dock: document.querySelector('.dock-card').getAnimations().length
+  const cues = w.locator('.playback-mix-ring, .dock-card .playback-mix-card')
+  assert.equal(await cues.count(), 2)
+  const inspect = () => cues.evaluateAll((nodes) => nodes.map((el) => {
+    const rim = el.firstElementChild
+    const head = getComputedStyle(rim, '::after')
+    return {
+      duration: el.getAnimations()[0].effect.getComputedTiming().duration,
+      background: head.backgroundImage,
+      distance: head.offsetDistance,
+      trail: getComputedStyle(rim, '::before').offsetDistance,
+      path: head.offsetPath,
+      mask: getComputedStyle(rim).maskComposite,
+      pointer: getComputedStyle(el).pointerEvents
+    }
   }))
-  assert.match(cue.background, /gradient/)
-  assert.ok(cue.duration > 5300 && cue.duration <= 6000 && cue.dock > 0)
+  const before = await inspect()
+  await snap('mix-beams')
+  const after = await inspect()
+  assert.equal(after.length, 2)
+  for (const [i, cue] of after.entries()) {
+    assert.match(cue.background, /gradient/)
+    assert.ok(cue.duration > 5300 && cue.duration <= 6000)
+    assert.match(cue.path, /inset/)
+    assert.match(cue.mask, /exclude/)
+    assert.notEqual(cue.distance, before[i].distance)
+    assert.notEqual(cue.distance, cue.trail)
+    assert.equal(cue.pointer, 'none')
+  }
+  await set({ theme: 'default', language: 'zh' })
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#main')).setSize(1120, 720)
+  })
+  await snap('mix-beams-dark')
+  assert.equal(await cues.count(), 2)
+  assert.ok(await w.locator('.playback-mix-card').evaluate((el) => {
+    const rim = el.getBoundingClientRect()
+    const song = el.parentElement.getBoundingClientRect()
+    const actions = document.querySelector('.dock-card .now-actions').getBoundingClientRect()
+    return rim.left < song.left && rim.right > song.right && rim.right < actions.left
+  }))
   await w.keyboard.press('Shift')
   await w.locator('.playback-mix-ring').waitFor({ state: 'detached' })
+  assert.equal(await cues.count(), 0)
   assert.equal((await state()).playing, true)
   const start = Date.now()
   await send({ type: 'stop' })
@@ -298,7 +332,7 @@ try {
   )
   console.log(
     'PASS adaptive overlap, cue dismissal, display lock, stop ramp, navigation, narrow layout and persistence',
-    cue.duration
+    after[0].duration
   )
 } finally {
   await app.close()

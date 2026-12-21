@@ -504,6 +504,80 @@ main:not(.still-feedback) .bar-surface {
 .openSong .open-cover {
   flex: none;
 }
+/* A fixed-width rim clips two travelling pools of light. The path is measured
+   along the perimeter so long titles and tight corners keep an even speed. */
+.playback-mix-cue {
+  --beam-head: #fffbd8;
+  --beam-gold: #ffcc58;
+  --beam-tail: #ff9083;
+  --beam-glow: #ffad55;
+  position: absolute;
+  inset: -6px -7px;
+  border-radius: var(--beam-radius, 17px);
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px var(--beam-glow)) drop-shadow(0 0 7px color-mix(in srgb, var(--beam-glow) 55%, transparent));
+}
+.light .playback-mix-cue {
+  --beam-head: #fff4bd;
+  --beam-gold: #db7804;
+  --beam-tail: #ce4258;
+  --beam-glow: #da711d99;
+}
+.playback-mix-ring {
+  --beam-radius: 50%;
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  margin: auto;
+  width: 32vmin;
+  height: 32vmin;
+}
+.playback-bar[data-mode='compact'] .playback-mix-card {
+  inset: -4px -3px -4px -6px;
+  --beam-radius: 13px;
+}
+@media (max-width: 980px) {
+  .playback-mix-card {
+    inset: -4px -3px -4px -6px;
+    --beam-radius: 13px;
+  }
+}
+.playback-mix-cue > div {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 23%, transparent);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.playback-mix-cue > div::before,
+.playback-mix-cue > div::after {
+  content: '';
+  position: absolute;
+  width: clamp(104px, 78%, 230px);
+  height: 88px;
+  offset-path: inset(1px round var(--beam-radius, 17px));
+  animation: mix-beam-orbit 3.2s linear infinite;
+  background: radial-gradient(ellipse closest-side, var(--beam-tail), transparent);
+}
+.playback-mix-cue > div::after {
+  animation-delay: -.48s;
+  background: radial-gradient(ellipse closest-side, var(--beam-head), var(--beam-gold) 32%, transparent);
+}
+@keyframes mix-beam-orbit {
+  to { offset-distance: 100%; }
+}
+.still-feedback .playback-mix-cue {
+  display: none;
+}
+@media (forced-colors: active) {
+  .playback-mix-cue {
+    filter: none;
+    outline: 2px solid Highlight;
+  }
+}
 .openSong .open-cover::after {
   position: absolute;
   inset: 0;

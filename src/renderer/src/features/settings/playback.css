@@ -101,31 +101,6 @@
   stroke: var(--fg);
   opacity: 0.72;
 }
-.playback-mix-ring {
-  position: fixed;
-  z-index: 20;
-  inset: 0;
-  margin: auto;
-  width: min(32vh, 32vw);
-  height: min(32vh, 32vw);
-  border-radius: 50%;
-  pointer-events: none;
-  background: conic-gradient(
-    from -30deg,
-    var(--accent),
-    transparent 35%,
-    var(--accent) 65%,
-    transparent 90%,
-    var(--accent)
-  );
-  mask: radial-gradient(
-    closest-side,
-    transparent calc(100% - 4px),
-    black calc(100% - 3px),
-    black calc(100% - 1px),
-    transparent
-  );
-}
 
 .mix-inventory,
 .mix-custom {

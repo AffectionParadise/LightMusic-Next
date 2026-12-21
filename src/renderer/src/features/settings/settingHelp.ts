@@ -455,12 +455,12 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Use both tempos to fit four-beat bars of the outgoing track under the overlap limit. Dissimilar tempos shorten the overlap. Missing BPM uses the fixed duration. Speed stays unchanged.'
   ],
   mixRing: [
-    '交叉淡化实际重叠至少五秒时，在屏幕中央显示圆环。按任意键可提前隐藏，播放不受影响。',
-    'Show a central ring for overlaps of at least five seconds. Any key dismisses it without stopping the blend.'
+    '两曲实际重叠至少五秒时，光束沿屏幕中央的圆环流动。按任意键可提前隐藏，播放不受影响。',
+    'A beam travels around a central ring for overlaps of at least five seconds. Any key dismisses it without stopping the blend.'
   ],
   mixCard: [
-    '长过渡期间高亮底部的歌曲信息卡片。仅在卡片可见且未减少控件反馈动效时显示。',
-    'Highlight the now-playing card during long overlaps when the card is visible and feedback motion is enabled.'
+    '长过渡期间，光束沿播放栏的封面和曲目信息外缘流动。仅在卡片可见且未减少控件反馈动效时显示。',
+    'Trace the artwork and track details with moving light during long overlaps. Requires a visible track card and feedback motion.'
   ],
   smartGain: [
     '配合 ReplayGain 使用。优先使用已测响度，其次读取单曲标签，仅降低过响的歌曲。',
