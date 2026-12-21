@@ -114,12 +114,35 @@ let profile, stage, envelope
 await launch(before.version, {}, async (page, dir) => {
   profile = dir
   writeFileSync(join(profile, 'upgrade-proof'), token, { flag: 'wx' })
+  // The old client reads the opt-in once, 12 seconds after startup. On a slow
+  // runner the renderer can become ready later than that. Check the default
+  // notification first, then persist the opt-in for a separate real launch.
+  const initial = await page.evaluate(() => window.light.initial())
+  assert.equal(initial.prefs.autoCheckUpdates, true)
+  assert.equal(initial.prefs.autoDownloadUpdates, false)
+  for (let attempt = 0; ; attempt++) {
+    const message = await page.evaluate(async () => (await window.light.initial()).updateMessage)
+    if (/发现新版本|Update available/i.test(message)) {
+      assert.ok(message.includes(version))
+      break
+    }
+    if (attempt >= 90 || /失败|failed/i.test(message)) throw Error('No startup notification: ' + message)
+    await delay(500)
+  }
+  assert.equal(existsSync(join(profile, 'pending-update.json')), false)
   const enabled = await page.evaluate(async () => {
     await window.light.send({ type: 'settings', patch: { autoDownloadUpdates: true } })
     const { prefs } = await window.light.initial()
     return prefs.autoCheckUpdates && prefs.autoDownloadUpdates
   })
   assert.equal(enabled, true)
+})
+console.log('Default startup notification and automatic download opt-in passed')
+await launch(before.version, {}, async (page, dir) => {
+  assert.equal(resolve(dir), resolve(profile))
+  const prefs = await page.evaluate(async () => (await window.light.initial()).prefs)
+  assert.equal(prefs.autoCheckUpdates, true)
+  assert.equal(prefs.autoDownloadUpdates, true)
   const record = join(profile, 'pending-update.json')
   for (let i = 0; !existsSync(record); i++) {
     const message = await page.evaluate(async () => (await window.light.initial()).updateMessage)
