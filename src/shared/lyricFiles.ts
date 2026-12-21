@@ -53,7 +53,7 @@ export const songExtensions = [
   ...sidecarExtensions,
   'mid', 'midi', 'kar', 'rmi', 'vsq', 'kara.json', 'abc', 'ly', 'mxl', 'cdg', 'zip', 'kbp', 'kfn',
   'hrc', 'crd', 'chord', 'pro', 'lyricsfile.yaml', 'lyricsfile.yml', 'lrcwy', 'kdtx',
-  'lrcn', 'lrc2', 'sxf', 'jams', 'kra', 'kok', 'jb', 'chart', 'vl', 'emk', 'kleproj',
+  'lrcn', 'lrc2', 'elyr', 'sxf', 'jams', 'kra', 'kok', 'jb', 'chart', 'vl', 'emk', 'kleproj',
   ...vocalExtensions
 ]
 export const singingExtensions = [

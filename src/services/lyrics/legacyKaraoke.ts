@@ -1,6 +1,6 @@
-import type { Furigana, Line } from '../../core/lyrics'
-import { arrangeVoices } from '../../core/lyrics'
+import type { Line } from '../../core/lyrics'
 import { phrase, timeline, type Piece } from './importTimeline'
+import { appendCells, rhythmicaTrack, type RhythmicaCell } from './rhythmica'
 
 // The two Legacy examples bundled with AI Karaoke CD+G Creator use the
 // version 11 character table. Only consume that table. The following region
@@ -120,17 +120,22 @@ function rlfText(bytes: Buffer, count: number) {
     const block = bytes.subarray(i, i + length)
     const stop = block.indexOf(0)
     if (stop < 0) throw Error('Unterminated RLF string')
+    // A timed gap is a single raw SUB byte. Check before decoding as
+    // Shift_JIS can map 0x1A to U+001C depending on the ICU build.
+    i += length
+    if (!stop || (stop === 1 && block[0] === 0x1a)) {
+      out.push('')
+      continue
+    }
     const value = sjis
       .decode(block.subarray(0, stop))
       .replace(
         /\x11\$([a-f0-9]{4})([a-f0-9]{4})?/gi,
         (_, a, c) => String.fromCharCode(parseInt(a, 16)) + (c ? String.fromCharCode(parseInt(c, 16)) : '')
       )
-      .replace(/\x1a/g, '')
     if (/[\x00-\x09\x0b\x0c\x0e-\x1f]/.test(value) || /\p{Surrogate}/u.test(value))
       throw Error('Invalid RLF character')
     out.push(value)
-    i += length
   }
   if (i !== bytes.length) throw Error('Unexpected RLF string data')
   return out
@@ -161,46 +166,18 @@ export function rhythmica(b: Buffer) {
     const length = lens.bytes.readUInt32LE(y * 4)
     if (!length) continue
     if (length > chars.rows || length >= clocks.cols) throw Error('Invalid RLF line width')
-    let body = '',
-      until: number | undefined,
-      reading = '',
-      rubyStart = 0
-    const ruby: Furigana[] = [],
-      parts: Piece[] = []
+    const cells: RhythmicaCell[] = []
     for (let x = 0; x <= length; x++) {
       // The character array has lines on axis 1. Timing and kana use axis 2.
       const raw = clocks.bytes.readInt32LE(4 * (y * clocks.cols + x))
-      if (raw < 0) throw Error('Invalid RLF time')
-      const stamp = raw === 1 ? 0 : raw * 10
-      const word = x < length ? text[x * chars.cols + y] : ''
-      if (!word || /^[\r\n]+$/.test(word)) {
-        if (raw && parts.length) until = stamp
-        continue
-      }
-      if (raw) {
-        if (until != null && parts.length) parts.at(-1)!.end = until
-        until = undefined
-        parts.push({ start: stamp, text: parts.length ? '' : body })
-      }
-      if (parts.length) parts.at(-1)!.text += word
-      const hint = kana && readings && x < kana.cols && y < kana.rows ? readings[y * kana.cols + x] : ''
-      if (!reading) rubyStart = body.length
-      body += word
-      reading += hint.replace(/＋$/, '')
-      if (!hint.endsWith('＋') && reading) {
-        ruby.push({ start: rubyStart, end: body.length, reading })
-        reading = ''
-      }
+      if (raw < 0 || raw > 60480000) throw Error('Invalid RLF time')
+      cells.push({
+        start: raw === 1 ? 0 : raw ? raw * 10 : undefined,
+        text: x < length ? text[x * chars.cols + y] : '',
+        ruby: kana && readings && x < kana.cols && y < kana.rows ? readings[y * kana.cols + x] : ''
+      })
     }
-    if (!body.trim()) continue
-    const line: Line = parts.length
-      ? phrase(parts, parts[0].start, until)
-      : { text: body, time: -1, words: [] }
-    if (ruby.length) line.furigana = ruby
-    rows.push(line)
+    appendCells(rows, cells)
   }
-  if (!rows.length) throw Error('Empty RLF')
-  const voices = arrangeVoices(rows)
-  if (voices[0].time < 0) return { lyric: rows.map((r) => r.text).join('\n'), voices }
-  return timeline(voices)
+  return rhythmicaTrack(rows)
 }

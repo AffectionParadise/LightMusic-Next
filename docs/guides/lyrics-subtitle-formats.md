@@ -16,14 +16,25 @@
 | 视频页「播放工具 → 字幕」 | SRT、VTT、ASS、SSA、TTML、SAMI、SBV、逐字歌词、表格、时间线、转录标注和其他文本方言 | 双轨叠加、单句校对、偏移与漂移修正、另存 SRT / WebVTT / LRC。ASS 等按文本级呈现 |
 | 扩展引擎 | 检索表中的 101 个后缀均可选择，另有 SUP、IDX + SUB、MKV、MP4 等 | 自动判断内容，位图转为定时 PNG。后缀可选不保证每种内容可读，详见[逐格式实测表](../parity/caption-compatibility.md) |
 | 音频内嵌歌词 | 由标签读取器返回的歌词 | 比较内嵌与同名歌词的时间精度，同一档优先同名文件。都不可用时可选择联网匹配 |
-| 其他同名歌词 | `.lrcn .lrc2 .sxf .jams .kra .kok .jb .chart .vl .emk .kleproj` | 可读音节、标注或节奏事件。Kengwang ALRC 与 LRC A2 共用 `.alrc`，按内容识别 |
+| 其他同名歌词 | `.lrcn .lrc2 .elyr .sxf .jams .kra .kok .jb .chart .vl .emk .kleproj` | 可读音节、标注或节奏事件。Kengwang ALRC 与 LRC A2 共用 `.alrc`，按内容识别 |
 | 手动选择的工程与歌本 | [PK2 与 RLF](../reports/lyric-projects.md)、[其他工程、乐谱、投影文件和歌库](../reports/lyric-import-verification.md) | 通过播放页歌词菜单的「打开歌词文件」加载。没有时间的歌本仅显示文字。多曲歌库需与当前曲名唯一匹配 |
 
-把 `曲名.lrc2` 放在歌曲旁可自动匹配。RhythmicaLyrics 的带检查标记时间标签、SSP 和 CROW 歌词卡可按 TXT 打开。工程文件请手动选择，已测范围为 PowerKaraoke 的 PK2 第 11 版字符表和 RhythmicaLyrics 6.4 的 RLF 存储布局。仅读歌词和标注，不执行脚本。若工程版本不兼容，可改选原软件导出的定时文本。
+把 `曲名.lrc2` 或 `曲名.elyr` 放在歌曲旁可自动匹配。RhythmicaLyrics 的带检查标记时间标签、SSP 和 CROW 歌词卡可按 TXT 打开。工程文件请手动选择，已测范围为 PowerKaraoke 的 PK2 第 11 版字符表和 RhythmicaLyrics 6.4 的 RLF 存储布局。仅读歌词和标注，不执行脚本。若工程版本不兼容，可改选原软件导出的定时文本。
 
 NCN 请把同名 `.mid .cur .lyr` 放在一起。Vocal Rhythm 选择和 MIDI 同名的 TXT。Jamendo 逐词表选择 `曲名.csv`，把每行一个词的 `曲名.words.txt` 放在旁边。缺少配套文件、词数不符或歌库重名时，请改选该曲单独导出的歌词。StepMania 可用同名 `.sm`、`.ssc` 或颜色标签标明竖线代表换行。普通 LRC 保留竖线。
 
 导入步骤和降级行为见[媒体功能使用说明](../architecture/media-implementation.md)。具体限制和编码见[歌词、音质与 LX 音源](lyrics-and-sources.md)。实现见[后缀清单](../../src/shared/lyricFiles.ts)、[平台歌词读取](../../src/services/lyrics/lyricFormats.ts)、[歌词时间轴](../../src/core/lyrics.ts)及[视频文件选择](../../src/main/index.ts)。字幕作为歌词导入时主要使用文字和时间，无法保证字体、描边、图形和多层位置得到还原。
+
+### 卡拉 OK 编辑器导入
+
+在播放页歌词菜单选择「打开歌词文件」。原工程与导出文件的可用内容不同，详见[逐项复测](../reports/rhythmica-projects.md)。
+
+| 来源 | 选择文件 | 能看到什么 |
+| --- | --- | --- |
+| EnCore! | 明文 ELYR | 按音节同步，两种斜线均可标记新行。受保护的 Lyric 与 PRO+ 工程不适用 |
+| PowerKaraoke | 选择导出的带时间 TXT 或 LRC | TXT 用空格或制表符分隔时间与歌词，行尾用字面量 `\n`。全整数时间列按毫秒处理，秒数请带小数点。只有起点时不推算最后一个词的终点 |
+| JoyHack Rec | 2.x TXT | 按每秒 60 帧读取词时及全局校正。完全未打时的行只显示文字 |
+| RhythmicaLyrics | RLF、日文 LRC、RLDATA XML、带读音的 JSON 或 HTML | 保留注音和词间停顿。支持带独立括号时间的重叠和声。HTML 仅显示文字和读音 |
 
 ## 收到文件时的快速判断
 

@@ -135,7 +135,7 @@ Windows 构建未做 Authenticode 签名，macOS 使用本地签名且未公证�
 
 #### 添加歌词和注音
 
-把 `雨季.ttml`、`雨季.amll.json`、`雨季.lrcn`、`雨季.lrc2`、`雨季.sxf` 或 `雨季.lrc` 放在 `雨季.flac` 旁。也可在播放页选择「打开歌词文件」，从[歌声工程、乐谱和歌本](docs/reports/lyric-import-verification.md)及 [PK2 和 RLF 工程](docs/reports/lyric-projects.md)读取唱词。支持 [AMLL 和 Lyricify 歌词](docs/guides/lyrics-and-sources.md#amll-与-lyricify)。读取时先比较时间轴精度，同等精度优先同名文件。可用 `雨季.trans.lrc`、`雨季.roma.lrc` 和 `雨季.kana.lrc` 分别补充翻译、罗马音和假名。日语优先使用 QRC 或 TTML 中的注音信息。[完整选词顺序](docs/guides/lyrics-and-sources.md#本地歌曲怎么选歌词) · [歌词与字幕格式](docs/guides/lyrics-subtitle-formats.md)
+把 `雨季.ttml`、`雨季.amll.json`、`雨季.lrcn`、`雨季.lrc2`、[`雨季.elyr`](docs/reports/rhythmica-projects.md)、`雨季.sxf` 或 `雨季.lrc` 放在 `雨季.flac` 旁。也可在播放页选择「打开歌词文件」，从[歌声工程、乐谱和歌本](docs/reports/lyric-import-verification.md)及 [PK2 和 RLF 工程](docs/reports/lyric-projects.md)读取唱词。支持 [AMLL 和 Lyricify 歌词](docs/guides/lyrics-and-sources.md#amll-与-lyricify)。读取时先比较时间轴精度，同等精度优先同名文件。可用 `雨季.trans.lrc`、`雨季.roma.lrc` 和 `雨季.kana.lrc` 分别补充翻译、罗马音和假名。日语优先使用 QRC 或 TTML 中的注音信息。[完整选词顺序](docs/guides/lyrics-and-sources.md#本地歌曲怎么选歌词) · [歌词与字幕格式](docs/guides/lyrics-subtitle-formats.md)
 
 #### 定位与跟唱
 

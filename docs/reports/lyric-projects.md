@@ -1,5 +1,7 @@
 # PK2、RLF、LRCv2 与日文歌词卡实测
 
+> 保留本轮样本和测试条件。后续已取得真实 RLF 工程，并验证了 JoyHack、EnCore! 明文及 PowerKaraoke 导出，见[第三方工程与官方样本复测](rhythmica-projects.md)。
+
 2026-12-21 · Windows · Node.js 26.15.1 · [上轮结果](lyric-import-verification.md) · [格式指南](../guides/lyrics-subtitle-formats.md)
 
 在播放页歌词菜单选「打开歌词文件」可读取 `.pk2`、`.rlf` 和 `.lrc2`。只有 `.lrc2` 新增同名自动匹配。工程文件始终手动选择，不加载工程引用的音频、图片或脚本，不修改原文件，也不增加下载后缀。遇到不兼容的版本，可另选带时间的文本。取消或读取失败时保留当前歌词。

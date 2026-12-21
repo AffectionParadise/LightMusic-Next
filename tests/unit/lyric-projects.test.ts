@@ -142,6 +142,15 @@ describe('RhythmicaLyrics storage', () => {
       { time: 3, endTime: 4.75, text: 'BC' }
     ])
   })
+  it('reads the raw SUB gap before Shift_JIS decoding, preserving the rest', async () => {
+    const data = rlf([1, 125, 210, 0, 300, 0, 475, 0])
+    const pos = data.indexOf('\x11$98A8')
+    data.set([0x1a, 0], pos)
+    const [line] = await rowData('rlf', data)
+    expect(line).toMatchObject({ text: '海', time: 0, endTime: 1.25, words: [{ endTime: 1.25 }] })
+    data[pos] = 0x1b
+    await expect(rowData('rlf', data)).rejects.toThrow()
+  })
   it('keeps unfinished lyrics untimed', async () => {
     expect(await rowData('rlf', rlf(Array(8).fill(0)))).toMatchObject([
       { text: '海風', time: -1 },

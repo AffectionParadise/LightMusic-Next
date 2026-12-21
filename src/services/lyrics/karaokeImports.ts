@@ -2,6 +2,7 @@ import { load } from 'cheerio'
 import type { Line } from '../../core/lyrics'
 import { clock, phrase, sec, timeline, words, type Piece } from './importTimeline'
 import { tickClock } from './vocalProjects'
+import { rhythmicaExport, rhythmicaLine } from './rhythmica'
 
 export function editorProject(buf: Buffer) {
   const count = buf.readUInt32BE(0),
@@ -205,6 +206,10 @@ function japanese(raw: string) {
       if (text) parts.push({ start: tag(m[1]), end: tags[i + 1] ? tag(tags[i + 1][1]) : undefined, text })
     }
     if (!parts.length) continue
+    // Untagged opening punctuation or a small kana can precede the first
+    // timestamp. The native project groups it with the first timed syllable.
+    const prefix = row.slice(0, tags[0].index)
+    if (prefix.trim()) parts[0].text = prefix + parts[0].text
     let chars = 0
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i]
@@ -215,18 +220,49 @@ function japanese(raw: string) {
       }
       chars += p.text.length
     }
-    const line = phrase(parts)
-    if (readings.length) line.furigana = readings
-    if ((budget += rubies.length * line.text.length) > 20000000) throw Error('Too many ruby matches')
-    for (const r of rubies) {
-      if (parts[0].start < r.from || parts[0].start >= r.until) continue
-      for (let i = line.text.indexOf(r.base); i >= 0; i = line.text.indexOf(r.base, i + r.base.length)) {
-        ;(line.furigana ??= []).push({ start: i, end: i + r.base.length, reading: r.reading })
+    if (rubies.length) {
+      const text = parts.map((p) => p.text).join('')
+      if ((budget += rubies.length * text.length) > 20000000) throw Error('Too many ruby matches')
+      // The same kanji can change pronunciation within a single physical
+      // line. Scope each rule to the start of the matching syllable.
+      const starts = new Uint32Array(text.length)
+      let index = 0
+      for (const p of parts) {
+        starts.fill(p.start, index, index + p.text.length)
+        index += p.text.length
       }
+      for (const r of rubies) {
+        for (let i = text.indexOf(r.base); i >= 0; i = text.indexOf(r.base, i + r.base.length)) {
+          if (starts[i] >= r.from && starts[i] < r.until)
+            readings.push({ start: i, end: i + r.base.length, reading: r.reading })
+        }
+      }
+      readings.sort((a, b) => a.start - b.start)
     }
-    lines.push(line)
+    lines.push(rhythmicaLine(parts, readings))
   }
   return timeline(lines)
+}
+
+// EnCore! CreatePRO's plain ELYR uses one absolute millisecond pair per
+// syllable. Both slashes are line markers. Spaces belong to the syllable.
+function encoreText(raw: string) {
+  const groups: Piece[][] = []
+  let row: Piece[] = []
+  for (const line of raw.split('\n')) {
+    if (!line.trim()) continue
+    const m = line.match(/^(\d+):(\d+)=([/\\]?)(.*)$/)
+    if (!m || /[\x00-\x08\x0b-\x1f]/.test(line)) throw Error('Invalid ELYR text')
+    if (m[3] && row.length) {
+      groups.push(row)
+      row = []
+    }
+    const start = Number(m[1]),
+      end = Number(m[2])
+    if (!m[4] || start > end || end > 604800000) throw Error('Invalid ELYR syllable')
+    row.push({ start, end, text: m[4] })
+  }
+  return words([...groups, row])
 }
 
 function delimited(raw: string, ext: string) {
@@ -270,18 +306,26 @@ function delimited(raw: string, ext: string) {
       })
     )
   }
-  // A single space-delimited time pair is ambiguous. Require a PowerKaraoke line or syllable terminator.
-  if (lines.some((l) => /\\n$/.test(l)) && lines.every((l) => /^[\d.:]+ [\d.:]+ \S/.test(l))) {
+  // PowerKaraoke accepts start-only and full timing. A literal line break
+  // marker distinguishes these columns from an ordinary numbered text.
+  if (lines.some((l) => /\\n$/.test(l)) && lines.every((l) => /^[\d.:]+[ \t]+\S/.test(l))) {
+    const full = lines.every((l) => /^[\d.:]+[ \t]+[\d.:]+[ \t]+\S/.test(l))
+    const millis = lines.every((l) => /^\d+[ \t]/.test(l) && (!full || /^\d+[ \t]+\d+[ \t]/.test(l)))
+    const stamp = (s: string) => (millis ? Number(s) : clock(s))
     const groups: Piece[][] = []
     let row: Piece[] = []
-    for (const line of lines) {
-      const [a, b, ...rest] = line.split(' '),
-        body = rest.join(' ')
+    for (const [index, line] of lines.entries()) {
+      const columns = line.split(/[ \t]+/)
+      const start = stamp(columns[0]),
+        end = full ? stamp(columns[1]) : undefined
+      const body = columns.slice(full ? 2 : 1).join(' ')
       const stop = body.endsWith('\\n')
       row.push({
-        start: clock(a),
-        end: clock(b),
-        text: body.replace(/(?:-|\\n)$/, '') + (stop || body.endsWith('-') ? '' : ' ')
+        start,
+        end,
+        text:
+          body.replace(/(?:-|\\n)$/, '') +
+          (stop || body.endsWith('-') || index === lines.length - 1 ? '' : ' ')
       })
       if (stop) {
         groups.push(row)
@@ -293,6 +337,9 @@ function delimited(raw: string, ext: string) {
 }
 
 export function karaokeImport(raw: string, ext: string, stepMania = false) {
+  if (ext === 'elyr' || (ext === 'txt' && /^\d+:\d+=[/\\]/.test(raw))) return encoreText(raw)
+  const exported = rhythmicaExport(raw, ext)
+  if (exported) return exported
   if (
     ext === 'chart' ||
     (ext === 'txt' && /^\[Song\]/.test(raw) && raw.includes('[SyncTrack]') && raw.includes('[Events]'))
