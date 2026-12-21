@@ -236,6 +236,7 @@ import removeFilter from '../../../../resources/icon/action/removeFilter.svg?inl
 import resetAlignment from '../../../../resources/icon/action/resetAlignment.svg?inline'
 import resetColor from '../../../../resources/icon/action/resetColor.svg?inline'
 import resetModule from '../../../../resources/icon/action/resetModule.svg?inline'
+import resetPage from '../../../../resources/icon/action/resetPage.svg?inline'
 import resetPeriod from '../../../../resources/icon/action/resetPeriod.svg?inline'
 import resetSimulation from '../../../../resources/icon/action/resetSimulation.svg?inline'
 import retryCategories from '../../../../resources/icon/action/retryCategories.svg?inline'
@@ -313,7 +314,6 @@ import fontRefresh from '../../../../resources/icon/action/fontRefresh.svg?inlin
 import fontRemove from '../../../../resources/icon/action/fontRemove.svg?inline'
 import gpuCancel from '../../../../resources/icon/action/gpuCancel.svg?inline'
 import gpuCheck from '../../../../resources/icon/action/gpuCheck.svg?inline'
-import gpuReset from '../../../../resources/icon/action/gpuReset.svg?inline'
 import homeDownload from '../../../../resources/icon/action/homeDownload.svg?inline'
 import logsClear from '../../../../resources/icon/action/logsClear.svg?inline'
 import logsPause from '../../../../resources/icon/action/logsPause.svg?inline'
@@ -322,7 +322,6 @@ import lxBackup from '../../../../resources/icon/action/lxBackup.svg?inline'
 import lxExport from '../../../../resources/icon/action/lxExport.svg?inline'
 import lxRemove from '../../../../resources/icon/action/lxRemove.svg?inline'
 import memoryClear from '../../../../resources/icon/action/memoryClear.svg?inline'
-import miniReset from '../../../../resources/icon/action/miniReset.svg?inline'
 import pauseSlides from '../../../../resources/icon/action/pauseSlides.svg?inline'
 import podcastDownload from '../../../../resources/icon/action/podcastDownload.svg?inline'
 import podcastSync from '../../../../resources/icon/action/podcastSync.svg?inline'
@@ -1095,6 +1094,7 @@ const art = {
   resetAlignment,
   resetColor,
   resetModule,
+  resetPage,
   resetPeriod,
   resetSimulation,
   retryCategories,
@@ -1172,7 +1172,6 @@ const art = {
   fontRemove,
   gpuCancel,
   gpuCheck,
-  gpuReset,
   homeDownload,
   logsClear,
   logsPause,
@@ -1181,7 +1180,6 @@ const art = {
   lxExport,
   lxRemove,
   memoryClear,
-  miniReset,
   pauseSlides,
   podcastDownload,
   podcastSync,

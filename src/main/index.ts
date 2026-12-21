@@ -54,6 +54,7 @@ import { DeveloperRecorder } from './diagnostics/recordings'
 import { commandSchema, guideImportSchema, queueEditSchema } from './commands'
 import { candidate as guideCandidate, firstCandidate, importOutcome, type ImportOutcome } from '../core/quickStart'
 import { changedPreferences, settingsSnapshot } from './preferences/settingsSnapshot'
+import { pageReset } from '../shared/settingsDefaults'
 import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
 import type { Local, LxPlayback } from '../shared/model'
@@ -2000,6 +2001,13 @@ async function command(c: Command, fromDownload = false): Promise<string> {
   // Resolve relative shortcuts against the latest step even when React is still painting.
   if (c.type === 'uiZoom') c = { type: 'settings', patch: zoomPatch(s.prefs, c.direction) }
   let restoring: typeof openedSettings
+  const resetScenes = c.type === 'resetSettingsPage' && c.page === 'themes'
+  if (c.type === 'resetSettingsPage') {
+    if (openedSettings?.id !== c.id) return 'Settings session expired'
+    const { patch, items } = pageReset(c.page, s)
+    if (!items.length) return ''
+    c = { type: 'settings', patch }
+  }
   if (c.type === 'settingsSession') {
     if (c.action === 'open') {
       openedSettings = settingsSnapshot(c.id, s)
@@ -2539,6 +2547,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         }
         if ('material' in c.patch) material()
         if ('language' in c.patch) trayActions()
+        if (resetScenes) s.scenes = {}
         if (s.scenes.home && ('blur' in c.patch || 'shade' in c.patch)) {
           if ('blur' in c.patch) s.scenes.home.blur = s.prefs.blur
           if ('shade' in c.patch) s.scenes.home.shade = s.prefs.shade

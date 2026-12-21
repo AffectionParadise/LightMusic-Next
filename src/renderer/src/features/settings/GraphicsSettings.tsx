@@ -1,7 +1,7 @@
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Gauge, Leaf, Sparkles } from 'lucide-react'
-import { graphicsDefaults, pixelScales, renderRates } from '../../../../shared/graphics'
+import { pixelScales, renderRates } from '../../../../shared/graphics'
 import type { Prefs } from '../../../../shared/model'
 import type { Shared } from '../../App'
 import { useMotion } from '../../lib/useMotion'
@@ -345,22 +345,6 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
                   )}
             </p>
           )}
-          <div className="graphics-reset">
-            <button
-              className="pill"
-              onClick={() =>
-                set({
-                  ...graphicsDefaults,
-                  reduce: false,
-                  reduceListMotion: false,
-                  powerSave: false
-                })
-              }
-            >
-              <Icon name="gpuReset" size={15} />
-              {cn('恢复本页默认值', 'Reset this page')}
-            </button>
-          </div>
         </>
       )
     }

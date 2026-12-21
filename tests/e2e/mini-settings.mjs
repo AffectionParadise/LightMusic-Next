@@ -110,7 +110,8 @@ export async function testMiniSettings({ app, w, send, read, snap, click }) {
   await field('miniPeekSize').waitFor({ state: 'detached' })
   await press('miniVolumeStep', 'Home', 0)
   await press('miniQueueRows', 'End', 8)
-  await page.locator('.mini-reset').click()
+  await w.getByRole('button', { name: '恢复本页默认值', exact: true }).click()
+  await w.getByRole('button', { name: '确认恢复', exact: true }).click()
   await wait('miniWidth', 460)
   const p = (await read()).prefs
   assert.equal(p.miniCompatibility, false)

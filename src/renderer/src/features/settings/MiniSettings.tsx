@@ -8,7 +8,6 @@ import { currentLine } from '../../../../core/lyrics'
 import {
   active,
   duration,
-  miniDefaults,
   timestamp,
   trackByline,
   type Prefs,
@@ -272,16 +271,6 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
               'Scroll over the bar to adjust volume. Set the step to 0 to disable it. Click the cover or double-click track details to return to the main window.'
             )}
           </p>
-          <button
-            className="pill mini-reset"
-            disabled={Object.entries(miniDefaults).every(
-              ([key, value]) => p[key as keyof typeof miniDefaults] === value
-            )}
-            onClick={() => set({ ...miniDefaults })}
-          >
-            <Icon name="miniReset" size={15} />
-            {cn('恢复迷你模式默认设置', 'Reset mini player settings')}
-          </button>
         </>
       )
     },

@@ -25,6 +25,7 @@ import { FilePlus2 } from 'lucide-react'
 import { usePaneMotion } from '../../lib/useMotion'
 import { useResultSelection } from '../../lib/Interactions'
 import type { Shared } from '../../App'
+import type { PreferencePage } from '../../../../shared/settingsDefaults'
 
 // A page keeps its identity when the navigation order or language changes.
 export const settingsPages = {
@@ -48,7 +49,7 @@ export const settingsPages = {
   about: ['aboutApp', '关于', 'About'],
   engine: ['engineSettings', '播放引擎', 'Engine'],
   developer: ['developerSettings', '开发者', 'Developer']
-} as const
+} as const satisfies Record<PreferencePage | 'engine' | 'connections', readonly [string, string, string]>
 export type SettingsTab = keyof typeof settingsPages
 const tabs = Object.keys(settingsPages) as SettingsTab[]
 const groups: Partial<Record<SettingsTab, [string, string]>> = {
@@ -66,6 +67,7 @@ export type SettingSection = {
 }
 export type SectionRequest = { index: number; word?: string } | { pref: string; focus?: boolean }
 type Props = {
+  pageAction: ReactNode
   initialQuery?: string
   pages: Record<SettingsTab, SettingSection[]>
   sectionRequest: { current: SectionRequest | undefined }
@@ -136,7 +138,7 @@ function searchSettings(pages: Props['pages'], heading: (id: SettingsTab) => str
   return destinations.length ? [...destinations, ...partial] : [...partial, ...related]
 }
 
-export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlays, sectionRequest, initialQuery = '' }: Props) {
+export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, reduceOverlays, sectionRequest, initialQuery = '' }: Props) {
   const heading = (id: SettingsTab) => settingsPages[id][en ? 2 : 1]
   const [query, search] = useState(initialQuery)
   const { selection, select: highlight, pointerProps, hovered } = useResultSelection()
@@ -205,9 +207,13 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlay
         preview &&
         (preview.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) &&
         getComputedStyle(preview).position === 'sticky'
-          ? preview.offsetHeight + 8
+          ? preview.offsetHeight
           : 0
-      return row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - inset - 5
+      // On short windows share the remaining space between the sticky preview
+      // and the focused row, instead of pushing its lower edge out of view.
+      const room = scroller.clientHeight - inset - row.offsetHeight
+      const top = inset ? inset + Math.min(13, Math.max(0, room / 2)) : 5
+      return row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - top
     }
     stopJump()
     const max = scroller.scrollHeight - scroller.clientHeight
@@ -411,7 +417,10 @@ export function SettingsPanel({ pages, tab, changeTab, en, reduce, reduceOverlay
           </>
         ) : (
           <>
-            <h3>{heading(tab)}</h3>
+            <div className="pref-page-heading">
+              <h3>{heading(tab)}</h3>
+              {pageAction}
+            </div>
             {pages[tab].length > 1 && (
               <div
                 className="pref-anchors page-tabs"

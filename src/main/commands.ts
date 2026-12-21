@@ -3,6 +3,7 @@ import {homeActions,remoteKeys} from '../shared/home'
 import { historyBatchLimit } from '../shared/playHistory'
 import { mediaActions } from '../shared/playbackTools'
 import { cacheScopes } from '../shared/storage'
+import { preferencePages } from '../shared/settingsDefaults'
 import { ruleLimit } from '../shared/localLibrary'
 import { tagFields, maxArt, tagLength, validNumber } from '../shared/tags'
 import { audioLevels } from '../shared/quality'
@@ -118,6 +119,7 @@ export const commandSchema = z.union([
     action: z.enum(['open', 'revert', 'close']),
     id: z.string().uuid()
   }).strict(),
+  z.object({ type: z.literal('resetSettingsPage'), id: z.string().uuid(), page: z.enum(preferencePages) }).strict(),
   z.object({ type: z.literal('clearStorage'), scope: z.enum(cacheScopes) }).strict(),
   z.object({
     type: z.literal('mixFile'),

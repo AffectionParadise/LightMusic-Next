@@ -32,6 +32,7 @@ writeFileSync(
 const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
 try {
   const w = await app.firstWindow()
+  w.setDefaultTimeout(8000)
   const errors = []
   w.on('pageerror', (error) => errors.push(error.message))
   await w.locator('main').waitFor()
@@ -97,6 +98,12 @@ try {
       await w.locator('.pref-grid nav [data-page="' + id + '"]').click()
       const panel = w.locator('.pref-page[data-page="' + id + '"]')
       await panel.waitFor()
+      const resetPage = w.locator('.pref-page-reset')
+      assert.equal(await resetPage.count(), id === 'engine' ? 0 : 1, id)
+      if (id !== 'engine') {
+        assert.equal(await resetPage.getAttribute('aria-label'), language === 'zh' ? '恢复本页默认值' : 'Reset this page')
+        assert(await w.locator('.pref-page-heading').evaluate(el => el.scrollWidth <= el.clientWidth + 1), id)
+      }
       if (language === 'zh' && id === 'themes') await shot('settings-themes')
       const rows = await panel
         .locator('[data-pref]')

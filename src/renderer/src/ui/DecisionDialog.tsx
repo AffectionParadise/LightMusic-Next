@@ -296,7 +296,9 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
             <ul className="decision-items" aria-label={tr('涉及的项目', 'Affected items')} tabIndex={0}>
               {items.slice(0, limit).map(({ title, detail, reason, badge }, i) => (
                 <li key={i}>
-                  {kind === 'playlist' ? (
+                  {kind === 'settings' ? (
+                    <Settings2 size={16} aria-hidden="true" />
+                  ) : kind === 'playlist' ? (
                     <ListMusic size={17} />
                   ) : detail ? (
                     <FolderOpen size={17} />

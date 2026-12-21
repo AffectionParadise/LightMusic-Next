@@ -714,6 +714,7 @@ export type Command =
   | { type: 'effectProfile'; mode: string; payload: string; keywords?: string }
   | { type: 'settings'; patch: Partial<Prefs> }
   | { type: 'settingsSession'; action: 'open' | 'revert' | 'close'; id: string }
+  | { type: 'resetSettingsPage'; id: string; page: import('./settingsDefaults').PreferencePage }
   | { type: 'uiZoom'; direction: -1 | 0 | 1 }
   | { type: 'seek'; time: number; session: number }
   | {

@@ -105,6 +105,7 @@ try {
   await click('设置')
   await graphics.click()
   await click('恢复本页默认值')
+  await click('确认恢复')
   await w.waitForFunction(() => window.light.initial().then((s) => s.prefs.visualizerFps === 0))
   await click('还原设置')
   await closed()

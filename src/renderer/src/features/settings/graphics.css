@@ -53,8 +53,7 @@
   white-space: normal;
 }
 .graphics-state,
-.graphics-actions,
-.graphics-reset {
+.graphics-actions {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -139,11 +138,7 @@
 .graphics-results .graphics-actions p {
   flex: 1 1 190px;
 }
-.graphics-reset {
-  margin: 12px 0 6px;
-  justify-content: flex-end;
-}
-.pref-card:has(.graphics-reset) select,
+.pref-card:has([data-pref='gpuPreference']) select,
 .pref-card:has([data-pref='visualizerFps']) select {
   max-width: min(52%, 230px);
 }

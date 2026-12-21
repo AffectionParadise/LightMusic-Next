@@ -88,6 +88,7 @@ for (const restart of [false, true]) {
         )
       }
       await click('恢复本页默认值')
+      await click('确认恢复')
       await waitPref('visualizerFps', 0)
       const prefs = (await state()).prefs
       for (const [key, value] of Object.entries({
@@ -219,6 +220,7 @@ for (const restart of [false, true]) {
       await waitPref('material', 'acrylic')
       await w.locator('.pref-grid nav [data-page="graphics"]').click()
       await click('恢复本页默认值')
+      await click('确认恢复')
       await waitPref('visualizerFps', 0)
       await waitPref('material', 'acrylic')
       await w.locator('.pref-grid nav [data-page="themes"]').click()

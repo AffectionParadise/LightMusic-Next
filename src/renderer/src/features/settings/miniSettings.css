@@ -158,9 +158,6 @@
 .mini-anchor .segments button {
   padding-inline: 2px;
 }
-.mini-reset {
-  margin: 4px 0 6px;
-}
 @container mini-settings (max-width: 420px) {
   .mini-docking {
     gap: 10px;

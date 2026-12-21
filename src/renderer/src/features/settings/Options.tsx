@@ -43,6 +43,7 @@ import { EngineReport, EngineChecks } from './EngineReport'
 import { SoundStudio } from '../effects/SoundStudio'
 import { Shortcuts, Network, ReadingEditor } from './SettingsParts'
 import { RevertSettings } from './RevertSettings'
+import { PageDefaults } from './PageDefaults'
 import { Background, About, PaletteSettings, backgroundFields, paletteFields } from './Appearance'
 import { Ambient } from '../../ui/Ambient'
 import { windowPresets } from '../../../../core/layout'
@@ -196,6 +197,7 @@ export function Options({
   )
   useRecord('settings', 'settings.tab', tab, kind === 'settings')
   useBrowsePosition(dialog, kind === 'style' && !editing && !styleFilter ? 'styles.' + styleScope : '', undefined, '.body')
+  const settingsSession = useRef<string | undefined>(undefined)
   const connections = useConnections(kind === 'settings' && tab === 'connections')
   const storage = useStorage(kind === 'settings' && tab === 'storage', p)
   const localStore = useLocalSettings(kind === 'settings' && tab === 'local', s, en)
@@ -618,6 +620,10 @@ export function Options({
           {kind === 'settings' && (
             <SettingsPanel
               tab={tab}
+              pageAction={tab !== 'engine' && (
+                <PageDefaults key={tab} page={tab} title={settingsPages[tab][en ? 2 : 1]}
+                  s={s} en={en} active={settingsSession} connections={connections} />
+              )}
               changeTab={changeTab}
               sectionRequest={sectionRequest}
               initialQuery={panel.startsWith('settings:query:') ? panel.slice('settings:query:'.length) : undefined}
@@ -1501,7 +1507,7 @@ export function Options({
                   {
                     title: cn('在线代理', 'Online proxy'),
                     keywords: 'proxy http https 在线代理',
-                    body: <Network {...sharedParts} />
+                    body: <Network key={p.proxy} {...sharedParts} />
                   }
                 ],
                 connections: connectionSections(en, s, open, connections),
@@ -1612,7 +1618,7 @@ export function Options({
         )}
         {kind === 'settings' && (
           <div className="end" data-live={cn('更改即时生效', 'Changes apply immediately')}>
-            <RevertSettings en={en} close={close} revertConnections={connections.revert} />
+            <RevertSettings en={en} close={close} active={settingsSession} revertConnections={connections.revert} />
             <button className="pill primary" onClick={close}>
               <ActionCheck size={15} aria-hidden="true" className="action-symbol" />
               {cn('完成', 'Done')}

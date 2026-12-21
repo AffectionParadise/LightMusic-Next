@@ -1,17 +1,17 @@
 import { Icon } from '../../ui/Controls'
 import { useLayerClosing } from '../../ui/Popups'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useState, type RefObject } from 'react'
 import { helpTip } from './settingHelp'
 
 type Props = {
+  active: RefObject<string | undefined>
   en: boolean
   close: () => void
   revertConnections?: () => boolean | Promise<boolean>
 }
 
-export function RevertSettings({ en, close, revertConnections }: Props) {
+export function RevertSettings({ en, close, revertConnections, active }: Props) {
   const closing = useLayerClosing()
-  const active = useRef<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   useLayoutEffect(() => {
@@ -33,7 +33,7 @@ export function RevertSettings({ en, close, revertConnections }: Props) {
       active.current = undefined
       void window.light.send({ ...session, action: 'close' }).catch(() => {})
     }
-  }, [closing])
+  }, [closing, active])
   async function revert() {
     const id = active.current
     if (busy || !id) return
