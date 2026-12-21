@@ -220,7 +220,10 @@ export function audioHandoff(
       if (ready) {
         const token = prepared
         next.onerror = null
-        if (intent.seconds >= 5) endCue = transitionCue(intent.seconds, p, covers)
+        if (intent.seconds >= 5) {
+          const elapsed = () => now.ended ? intent.seconds : now.currentTime - intent.exit
+          endCue = transitionCue(output, elapsed, intent.seconds, p, covers)
+        }
         blend = smartBlend(
           ctx,
           output,
@@ -355,7 +358,8 @@ export function audioHandoff(
     live = spare
     spare = prior
     // Include a five-second plan even when one scheduling tick elapsed before promotion.
-    if (overlap >= 5 && duration >= 4.9) endCue = transitionCue(duration, prefs, covers)
+    if (overlap >= 5 && duration >= 4.9)
+      endCue = transitionCue(output, () => ctx.currentTime - at, duration, prefs, covers)
     retire = window.setTimeout(release, (duration + preroll) * 1000 + 50)
     return live.el
   }

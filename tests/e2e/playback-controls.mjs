@@ -23,8 +23,11 @@ function tone(id, frequency) {
   data.writeUInt16LE(16, 34)
   data.write('data', 36)
   data.writeUInt32LE(data.length - 44, 40)
-  for (let i = 0; i < rate * duration; i++)
-    data.writeInt16LE(Math.round(10000 * Math.sin((i * 2 * Math.PI * frequency) / rate)), 44 + i * 2)
+  for (let i = 0; i < rate * duration; i++) {
+    const t = i / rate
+    const kick = 15500 * Math.sin(2 * Math.PI * 80 * t) * Math.exp(-28 * (t % 0.5))
+    data.writeInt16LE(Math.round(10000 * Math.sin(t * 2 * Math.PI * frequency) + kick), 44 + i * 2)
+  }
   writeFileSync(path, data)
   return {
     id,
@@ -279,18 +282,20 @@ try {
   assert.equal(await cues.count(), 2)
   const inspect = () => cues.evaluateAll((nodes) => nodes.map((el) => {
     const rim = el.firstElementChild
-    const head = getComputedStyle(rim, '::after')
+    const head = getComputedStyle(rim.lastElementChild)
+    const trail = getComputedStyle(rim.firstElementChild)
     return {
       duration: el.getAnimations()[0].effect.getComputedTiming().duration,
-      background: head.backgroundImage,
-      distance: head.offsetDistance,
-      trail: getComputedStyle(rim, '::before').offsetDistance,
-      path: head.offsetPath,
+      head: head.stroke,
+      distance: head.strokeDashoffset,
+      trail: trail.strokeDashoffset,
+      dash: trail.strokeDasharray.match(/[\d.]+/g)?.map(Number),
+      path: rim.firstElementChild.getTotalLength(),
       from: el.style.getPropertyValue('--mix-from'),
       to: el.style.getPropertyValue('--mix-to'),
       color: getComputedStyle(el).color,
-      halo: getComputedStyle(el, '::before').backgroundImage,
-      mask: getComputedStyle(rim).maskComposite,
+      halo: getComputedStyle(rim).filter,
+      light: getComputedStyle(rim).opacity,
       pointer: getComputedStyle(el).pointerEvents
     }
   }))
@@ -299,14 +304,48 @@ try {
   const after = await inspect()
   assert.equal(after.length, 2)
   for (const [i, cue] of after.entries()) {
-    assert.match(cue.background, /gradient/)
+    assert.notEqual(cue.head, 'none')
     assert.ok(cue.duration > 5300 && cue.duration <= 6000)
-    assert.match(cue.path, /inset/)
-    assert.match(cue.mask, /exclude/)
+    assert.ok(cue.path > 100)
+    assert.ok(cue.dash[0] >= 185 && cue.dash[0] <= 396)
+    assert.ok(Math.abs(cue.dash[0] + cue.dash[1] - 1000) < 0.01)
+    assert.ok(Number(cue.light) > 0.6)
     assert.notEqual(cue.distance, before[i].distance)
     assert.notEqual(cue.distance, cue.trail)
     assert.equal(cue.pointer, 'none')
   }
+  const trace = await w.locator('.playback-mix-card').evaluate((card) => {
+    const svg = card.firstElementChild
+    const head = svg.lastElementChild, tail = svg.firstElementChild
+    const perimeter = head.getTotalLength()
+    const period = Number(getComputedStyle(svg).getPropertyValue('--beam-period'))
+    const points = []
+    for (let i = 0; i < 32; i++) {
+      const phase = i / 32
+      svg.style.setProperty('--beam-travel', String(period * phase))
+      const at = (offset) => head.getPointAtLength(((phase + offset + 1) % 1) * perimeter)
+      points.push([head.isPointInStroke(at(0)), tail.isPointInStroke(at(-0.1)), tail.isPointInStroke(at(0.5))])
+    }
+    svg.style.removeProperty('--beam-travel')
+    return points
+  })
+  assert.ok(trace.every(([head, trail, opposite]) => head && trail && !opposite), JSON.stringify(trace))
+  const beats = await w.evaluate(async () => {
+    const el = document.querySelector('.playback-mix-card')
+    const start = performance.now()
+    const readings = []
+    while (performance.now() - start < 1100) {
+      await new Promise(requestAnimationFrame)
+      const read = (name) => Number(el.style.getPropertyValue('--beam-' + name))
+      readings.push([read('travel'), read('length'), read('light')])
+    }
+    return readings
+  })
+  // The first half of the overlap builds steadily. A falling edge here
+  // distinguishes actual kick responses from a progress-only envelope.
+  assert.ok(beats.every(([x], i) => !i || x >= beats[i - 1][0]))
+  assert.ok(beats.some(([, length, light], i) =>
+    beats.slice(0, i).some(([, l, b]) => l > length + 15 && b > light + 0.025)))
   await set({ theme: 'default', language: 'zh' })
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#main')).setSize(1120, 720)
@@ -324,7 +363,7 @@ try {
   for (const [i, cue] of tinted.entries()) {
     assert.notEqual(cue.color, after[i].color)
     assert.notEqual(cue.halo, after[i].halo)
-    assert.match(cue.halo, /radial-gradient/)
+    assert.match(cue.halo, /drop-shadow/)
   }
   await snap('mix-beams-incoming')
   assert.equal(await cues.count(), 2)

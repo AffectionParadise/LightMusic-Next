@@ -455,6 +455,7 @@ try {
     await send({ type: 'settings', patch: { mode: 102, shuffleRoundNoRepeat: true } })
   }
   if (smart) {
+    const beams = process.argv.includes('--beams')
     await w.evaluate(() => {
       const Original = window.AudioWorkletNode
       window.stemStats = { created: 0, failed: 0, scheduled: 0 }
@@ -477,6 +478,10 @@ try {
       type: 'settings',
       patch: {
         transition: 'automix',
+        mixRing: true,
+        mixCard: true,
+        followSystemMotion: false,
+        reduce: !beams,
         mixAlbum: false,
         mixStems: stems,
         mixMax: 8,
@@ -513,7 +518,20 @@ try {
     assert.equal(mid.pcmSession, first.session)
     const at = await wait((s) => s.time > 0)
     assert.ok(at.time > plan.seconds * 0.4 && at.time < plan.seconds * 0.8)
+    const outlines = w.locator('.playback-mix-cue')
+    if (beams) {
+      assert.ok(plan.seconds >= 5, 'AutoMix beam fixture needs at least five seconds of overlap')
+      const progress = await outlines.evaluateAll((nodes) => nodes.map((el) => {
+        const clock = el.getAnimations()[0]
+        return clock.currentTime / clock.effect.getComputedTiming().duration
+      }))
+      console.log('AutoMix outline progress at handover', progress)
+      assert.equal(progress.length, 2)
+      assert.equal(progress[0], progress[1])
+      assert.ok(progress[0] > 0.4 && progress[0] < 0.8)
+    } else assert.equal(await outlines.count(), 0)
     await wait((s) => s.time > plan.seconds + 1)
+    assert.equal(await outlines.count(), 0)
     const frames =
       output === 'browser'
         ? await w.evaluate(() => window.framesAudio)
