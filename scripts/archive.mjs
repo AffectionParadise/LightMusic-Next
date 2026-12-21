@@ -18,18 +18,44 @@ const base = resolve(
 )
 if (!existsSync(join(base, update.exe)))
   throw Error('Missing native executable: ' + base + '/' + update.exe)
+// Match only the ONNX files copied by win.extraResources. The inference worker
+// needs a real node_modules tree outside app.asar, including DirectML for this CPU.
+function mixRuntimeFiles(arch) {
+  const root = 'resources/mix-runtime/node_modules'
+  const files = new Set([root])
+  function add(path) {
+    let current = root
+    for (const part of path.split('/')) {
+      current += '/' + part
+      files.add(current)
+    }
+  }
+  for (const dir of ['onnxruntime-node/dist', 'onnxruntime-common/dist/cjs']) {
+    add(dir.split('/')[0] + '/package.json')
+    for (const file of readdirSync(new URL('../node_modules/' + dir + '/', import.meta.url))) {
+      if (file.endsWith('.js')) add(dir + '/' + file)
+    }
+  }
+  add('onnxruntime-common/dist/cjs/package.json')
+  for (const file of ['onnxruntime_binding.node', 'onnxruntime.dll', 'DirectML.dll', 'dxcompiler.dll', 'dxil.dll'])
+    add('onnxruntime-node/bin/napi-v6/win32/' + arch + '/' + file)
+  return files
+}
+const mixFiles = win ? mixRuntimeFiles(process.arch) : new Set()
 for (const file of readdirSync(base, { recursive: true })) {
+  const relative = file.replaceAll('\\', '/')
   const native = /(?:^|\/)resources\/app\.asar\.unpacked\/node_modules(?:\/koffi(?:\/.*)?)?$/i.test(
-    file.replaceAll('\\', '/')
+    relative
   )
   if (
-    (!native && /node_modules/i.test(file)) ||
+    (!native && /node_modules/i.test(file) && !mixFiles.delete(relative)) ||
     /\.jar$|\.jre$|^LightMusic Data|config\.lmd|LightMusic-Java|library\.json|lx-source\.json|\.dpapi$|\.env$/i.test(
       file
     )
   )
     throw Error('unexpected file: ' + file)
 }
+if (mixFiles.size) throw Error('Missing AutoMix runtime file: ' + mixFiles.values().next().value)
 const run = (file, args, options = {}) =>
   execFileSync(file, args, { stdio: 'inherit', windowsHide: true, ...options })
 if (mac) {
