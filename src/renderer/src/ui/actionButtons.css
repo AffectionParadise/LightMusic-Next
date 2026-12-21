@@ -271,9 +271,10 @@ button:is(
   border-color: var(--accent);
 }
 
-/* Artwork, running time and track numbers sit on transparent hit targets.
-   Preserve their shape, including the outline of the playing cover. */
-button:is(.open-cover, .wall-tile):enabled:active:not([aria-disabled='true']) {
+/* Filtering the button would rebase its absolute ::after on the cover
+   and drop the title and byline from the hit area during pointer-down. */
+button.open-cover:enabled:active:not([aria-disabled='true']) > .cover,
+button.wall-tile:enabled:active:not([aria-disabled='true']) {
   filter: brightness(0.85);
 }
 button:is(.time, .number):enabled:active:not([aria-disabled='true']) {

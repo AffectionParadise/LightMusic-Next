@@ -148,6 +148,15 @@ export async function testGuide({ app, w, click, snap, read, send, dir }) {
 
 export async function testPlayerUi({ app, w, click, snap, send, read }) {
   const $ = (s) => w.locator(s)
+  // The cover button extends over the text. Exercise the physical hit area,
+  // including pointer release, instead of dispatching a click to the button.
+  const clickSongText = async (part) => {
+    const text = $('footer .openSong .song ' + part)
+    await text.waitFor()
+    const box = await text.boundingBox()
+    assert.ok(box?.width && box.height)
+    await w.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  }
   const frame = async (name) => {
     await w.mouse.move(16, 20)
     await w.waitForTimeout(410)
@@ -167,7 +176,8 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   assert.equal(await menu.getByRole('menuitem', { name: '歌曲评论' }).isDisabled(), true)
   await frame('track-menu')
   await w.keyboard.press('Escape')
-  await click('打开播放页')
+  await menu.waitFor({ state: 'hidden' })
+  await clickSongText('strong')
   await $('.album-meta').waitFor()
   assert.equal(await $('.album-meta .now-actions button').count(), 2)
   assert.equal(await shortcuts.count(), 1)
@@ -331,6 +341,10 @@ export async function testPlayerUi({ app, w, click, snap, send, read }) {
   await w.keyboard.press('Escape')
   await info.waitFor({ state: 'detached' })
   await send({ type: 'settings', patch: { language: 'en', reduce: true } })
+  await clickSongText('span')
+  await $('header .collapse').waitFor({ state: 'detached' })
+  await clickSongText('strong')
+  await $('header .collapse').waitFor()
   await click('Main menu')
   await $('.popup-menu').getByText('Quick start').click()
   const guide = w.getByRole('dialog', { name: 'Quick start' })
