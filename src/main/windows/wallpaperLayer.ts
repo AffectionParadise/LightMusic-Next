@@ -16,7 +16,9 @@ export function windowsApi() {
   const lib = native().load('user32.dll')
   const find = lib.func('intptr_t __stdcall FindWindowExW(intptr_t, intptr_t, str16, str16)')
   const rect = lib.func('int __stdcall GetClientRect(intptr_t, void *)')
-  const convert = lib.func('int __stdcall ScreenToClient(intptr_t, void *)')
+  const origin = lib.func('int __stdcall ClientToScreen(intptr_t, void *)')
+  const monitor = lib.func('intptr_t __stdcall MonitorFromRect(void *,uint32)')
+  const info = lib.func('int __stdcall GetMonitorInfoW(intptr_t,void *)')
   const request = lib.func(
     'intptr_t __stdcall SendMessageTimeoutW(intptr_t,uint32,uintptr_t,intptr_t,uint32,uint32,void *)'
   )
@@ -25,20 +27,38 @@ export function windowsApi() {
   const setParent = lib.func('intptr_t __stdcall SetParent(intptr_t,intptr_t)')
   const getParent = lib.func('intptr_t __stdcall GetParent(intptr_t)')
   const position = lib.func('int __stdcall SetWindowPos(intptr_t,intptr_t,int,int,int,int,uint32)')
+  // DIP bounds can round off a pixel on fractional scales. Use them only to
+  // identify the monitor, then take the full rcMonitor, including the taskbar.
+  function monitorBounds(b: Rectangle) {
+    const area = Buffer.alloc(16)
+    area.writeInt32LE(b.x)
+    area.writeInt32LE(b.y, 4)
+    area.writeInt32LE(b.x + b.width, 8)
+    area.writeInt32LE(b.y + b.height, 12)
+    const data = Buffer.alloc(40)
+    data.writeUInt32LE(data.length)
+    if (!info(monitor(area, 2), data)) return b
+    const x = data.readInt32LE(4),
+      y = data.readInt32LE(8)
+    return { x, y, width: data.readInt32LE(12) - x, height: data.readInt32LE(16) - y }
+  }
+  function client(hwnd: number | bigint) {
+    const box = Buffer.alloc(16)
+    // GetClientRect starts at (0, 0). Convert that point in place, retaining width and height.
+    if (!rect(hwnd, box) || !origin(hwnd, box)) return
+    return {
+      x: box.readInt32LE(),
+      y: box.readInt32LE(4),
+      width: box.readInt32LE(8),
+      height: box.readInt32LE(12)
+    }
+  }
   const locate = (host: number, b: Rectangle) => {
-    const point = Buffer.alloc(8),
-      bounds = Buffer.alloc(16)
-    point.writeInt32LE(b.x)
-    point.writeInt32LE(b.y, 4)
-    if (!convert(host, point) || !rect(host, bounds)) return
-    const x = point.readInt32LE(),
-      y = point.readInt32LE(4)
-    if (
-      x >= -2 &&
-      y >= -2 &&
-      x + b.width <= bounds.readInt32LE(8) + 2 &&
-      y + b.height <= bounds.readInt32LE(12) + 2
-    )
+    const bounds = client(host)
+    if (!bounds) return
+    const x = b.x - bounds.x,
+      y = b.y - bounds.y
+    if (x >= 0 && y >= 0 && x + b.width <= bounds.width && y + b.height <= bounds.height)
       return { host, x, y }
   }
   function discover(prog: number, b: Rectangle) {
@@ -69,9 +89,17 @@ export function windowsApi() {
     setParent(hwnd, host)
     if (getParent(hwnd) !== host || !position(hwnd, 0, x, y, b.width, b.height, 0x30))
       throw Error('Desktop placement failed')
-    return () => !w.isDestroyed() && getParent(hwnd) === host
+    return () => {
+      if (w.isDestroyed() || getParent(hwnd) !== host) return false
+      const box = client(hwnd)
+      if (box?.x === b.x && box.y === b.y && box.width === b.width && box.height === b.height)
+        return true
+      const target = locate(host, b)
+      return !!target && !!position(hwnd, 0, target.x, target.y, b.width, b.height, 0x14)
+    }
   }
   return {
+    monitorBounds,
     locate,
     mount,
     async attach(w: BrowserWindow, b: Rectangle) {
@@ -109,7 +137,7 @@ function placeMac(w: BrowserWindow) {
 export async function placeOnDesktop(w: BrowserWindow, b: Rectangle) {
   if (process.platform === 'win32') {
     windows ??= windowsApi()
-    return windows.attach(w, screen.dipToScreenRect(null, b))
+    return windows.attach(w, windows.monitorBounds(screen.dipToScreenRect(null, b)))
   }
   if (process.platform === 'darwin') placeMac(w)
   // X11 uses the desktop window type at creation.

@@ -100,11 +100,18 @@ it.runIf(process.platform === 'win32')(
     )
     const close = sys.func('int __stdcall DestroyWindow(intptr_t)')
     const read = sys.func('int __stdcall GetWindowRect(intptr_t,void *)')
+    const move = sys.func('int __stdcall SetWindowPos(intptr_t,intptr_t,int,int,int,int,uint32)')
+    const metric = sys.func('int __stdcall GetSystemMetrics(int)')
     const parent = make(0, 'STATIC', '', 0x80000000, 30, 50, 500, 400, 0, 0, 0, null)
     const child = make(0, 'STATIC', '', 0x80000000, 0, 0, 40, 40, 0, 0, 0, null)
     try {
       expect(parent && child).toBeTruthy()
       const api = windowsApi()
+      // Recover the exact primary monitor despite a one-pixel DIP rounding error.
+      const primary = { x: 0, y: 0, width: metric(0), height: metric(1) }
+      expect(
+        api.monitorBounds({ ...primary, width: primary.width - 1, height: primary.height + 1 })
+      ).toEqual(primary)
       const b = { x: 42, y: 60, width: 128, height: 96 }
       expect(api.locate(parent, { ...b, x: -400 })).toBeUndefined()
       const layer = api.locate(parent, b)
@@ -121,6 +128,12 @@ it.runIf(process.platform === 'win32')(
       )
       expect(check()).toBe(true)
       const box = Buffer.alloc(16)
+      expect(read(child, box)).toBeTruthy()
+      expect([0, 4, 8, 12].map((i) => box.readInt32LE(i))).toEqual([42, 60, 170, 156])
+      // Simulate a shell move and a child resize after showing the wallpaper.
+      expect(move(parent, 0, 35, 54, 500, 400, 0x14)).toBeTruthy()
+      expect(move(child, 0, 4, 2, 120, 82, 0x14)).toBeTruthy()
+      expect(check()).toBe(true)
       expect(read(child, box)).toBeTruthy()
       expect([0, 4, 8, 12].map((i) => box.readInt32LE(i))).toEqual([42, 60, 170, 156])
     } finally {

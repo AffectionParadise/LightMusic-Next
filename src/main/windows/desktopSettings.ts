@@ -222,6 +222,8 @@ export class DesktopSettings {
         ...b,
         show: false,
         frame: false,
+        // A frameless HWND otherwise retains resize insets when WorkerW sizes the outer rect.
+        thickFrame: false,
         focusable: false,
         skipTaskbar: true,
         fullscreenable: false,
@@ -268,6 +270,7 @@ export class DesktopSettings {
             clearTimeout(this.watchdog)
             this.status = 'active'
             this.visibility()
+            if (this.stage !== stage) return
             this.publish()
             if (check)
               this.watchdog = setInterval(() => {
@@ -297,6 +300,7 @@ export class DesktopSettings {
     } else if (!hide && !this.stage.isVisible()) {
       this.stage.webContents.setBackgroundThrottling(false)
       present(this.stage, 'inactive')
+      if (this.layerCheck && !this.layerCheck()) return this.fail()
     }
     this.status = hide ? 'hidden' : 'active'
     this.dock(!hide && s.prefs.wallpaperMacDock && this.source.tray())

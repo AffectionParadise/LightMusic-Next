@@ -159,6 +159,17 @@ try {
     await stage.locator('.desktop-now').waitFor({ state: 'attached', timeout: 6000 })
     assert.equal(await stage.evaluate(() => typeof window.light.send), 'undefined')
     assert.equal((await native('wallpaper')).focus, false)
+    if (process.platform === 'win32') {
+      // WorkerW positions the outer rect. Any non-client frame would leave bare desktop.
+      const bounds = await app.evaluate(({ BrowserWindow, screen }) => {
+        const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#wallpaper'))
+        const outer = w.getBounds()
+        return { outer, content: w.getContentBounds(), monitor: screen.getDisplayMatching(outer).bounds }
+      })
+      assert.deepEqual(bounds.content, bounds.outer)
+      for (const key of ['x', 'y', 'width', 'height'])
+        assert.ok(Math.abs(bounds.content[key] - bounds.monitor[key]) <= 1, 'Wallpaper ' + key)
+    }
     await patch({ wallpaperIdle: 'hide' })
     await until(
       async () => (await read()).windowing.wallpaper === 'hidden' && !(await native('wallpaper')).visible
