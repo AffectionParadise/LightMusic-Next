@@ -183,6 +183,12 @@ try {
   assert.equal(new Set(nav.map(([, key]) => key)).size, nav.length)
   for (const [page, key] of nav) assert.equal(byId['settings-' + page], key, page)
   console.log('PASS', rows.length, 'command entries and', nav.length, 'settings pages')
+  await w.locator('.pref-side nav button[data-page="about"]').click()
+  const aboutLogo = await w.locator('.about-heading img').evaluate(async (img) => {
+    await img.decode()
+    return img.currentSrc
+  })
+  assert.equal(aboutLogo, await w.locator('.launch-logo').evaluate((img) => img.src))
   await w.keyboard.press('Escape')
   await pages.first().waitFor({ state: 'hidden' })
   const windowEvent = (event) =>

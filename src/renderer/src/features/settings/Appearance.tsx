@@ -5,7 +5,7 @@ import { Reveal } from '../../ui/Disclosure'
 import { helpTip } from './settingHelp'
 import { ChoiceSetting, ColorSetting, SettingExplanation, SettingRow } from './SettingExplanation'
 import { version, devDependencies } from '../../../../../package.json'
-import mark from '../../../../../resources/icon/brand/mark.svg?inline'
+import appLogo from '../../../../../resources/logo.png'
 import {
   Check,
   ArrowUpRight,
@@ -593,7 +593,7 @@ export function About({ s, send, set, en }: Part) {
   return (
     <section className="about-music">
       <div className="about-heading">
-        <img src={mark} alt="" />
+        <img src={appLogo} alt="" />
         <div>
           <strong>
             LightMusic <span>Next</span>
