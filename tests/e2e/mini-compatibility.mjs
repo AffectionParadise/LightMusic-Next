@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 
-// Use real window coordinates and real compositor pixels. The only injected
-// failure is a separate pass returning an empty image from the mini surface.
+// Real window coordinates and compositor pixels. Simulate shell notifications
+// inside this process only. A separate pass injects empty mini frames.
 async function exercise(scale, software) {
   const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-mini-screen-'))
   const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
@@ -51,6 +51,27 @@ async function exercise(scale, software) {
     const first = await inspect()
     assert.equal(first.scaleFactor, scale)
     console.log('Mini startup', first)
+    await app.evaluate(({ BrowserWindow, powerMonitor }, id) => {
+      const w = BrowserWindow.fromId(id)
+      powerMonitor.emit('lock-screen')
+      powerMonitor.emit('suspend')
+      w.setPosition(-14000, -9000)
+      w.hide()
+      powerMonitor.emit('resume')
+    }, first.id)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    assert.equal(await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).isVisible(), first.id), false)
+    await app.evaluate(({ powerMonitor }) => powerMonitor.emit('unlock-screen'))
+    const awake = await inspect()
+    assert.equal(awake.id, first.id)
+    assert.ok(Math.abs(awake.box.x - first.box.x) <= 2 && Math.abs(awake.box.y - first.box.y) <= 2)
+    // A second native move can arrive after the first successful paint.
+    await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).setPosition(-14000, -9000), first.id)
+    await new Promise((resolve) => setTimeout(resolve, 1250))
+    const settled = await inspect()
+    assert.equal(settled.id, first.id)
+    assert.ok(Math.abs(settled.box.x - first.box.x) <= 2 && Math.abs(settled.box.y - first.box.y) <= 2)
+    console.log('PASS restored after simulated wake and late native move', settled.box)
     const main = app.windows().find((page) => page.url().endsWith('#main'))
     await main.waitForSelector('main', { state: 'attached' })
     const send = (command) => main.evaluate((command) => window.light.send(command), command)
@@ -81,6 +102,25 @@ async function exercise(scale, software) {
       }
       assert.notEqual(restored.id, opaque.id)
       assert.notEqual(restored.background, opaque.background)
+      await app.evaluate(({ BrowserWindow, powerMonitor }, id) => {
+        powerMonitor.emit('suspend')
+        BrowserWindow.fromId(id).webContents.send('mini-opacity', 0)
+        powerMonitor.emit('resume')
+      }, restored.id)
+      const mini = app.windows().find((page) => page.url().endsWith('#mini'))
+      await mini.waitForFunction(() => document.documentElement.style.opacity === '0')
+      await mini.waitForFunction(() => document.documentElement.style.opacity === '')
+      assert.equal((await inspect()).id, restored.id)
+      await send({ type: 'main' })
+      // Simulate a lost first show on an existing mini window. This must
+      // also work with reduced motion, where there is no animated offset.
+      await app.evaluate(({ BrowserWindow }, id) => {
+        const w = BrowserWindow.fromId(id)
+        const show = w.showInactive
+        w.showInactive = () => { w.showInactive = show }
+      }, restored.id)
+      await send({ type: 'mini' })
+      assert.equal((await inspect()).id, restored.id)
       await send({ type: 'main' })
       await app.evaluate(({ BrowserWindow, nativeImage }, id) => {
         globalThis.missingMiniFrames = 0

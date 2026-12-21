@@ -762,12 +762,10 @@ function fit(role: 'main' | 'mini', box = lib.bounds[role]) {
   )
 }
 function rescueWindows() {
+  if (!screen.getAllDisplays().some(({ workArea }) => workArea.width && workArea.height)) return
   for (const [role, w] of windows) {
-    if (w.isDestroyed() || w.isMaximized() || w.isFullScreen()) continue
-    if (role === 'mini') {
-      miniDock?.relocate()
-      continue
-    }
+    // The mini dock coalesces display events and waits for the desktop to unlock.
+    if (role === 'mini' || w.isDestroyed() || w.isMaximized() || w.isFullScreen()) continue
     if (role === 'desktop') {
       desktopDock?.restore()
       continue
@@ -888,6 +886,7 @@ function show(role: Role) {
       {
         transparent,
         fallback: miniWorkArea,
+        active: () => !exiting && s.mini && !!switching,
         failed: () => {
           if (exiting || !s.mini || w.isDestroyed()) return
           if (transparent) retryOpaque = miniSurfaceFailed = true

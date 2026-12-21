@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
-import type { BrowserWindow } from 'electron'
+import { powerMonitor, screen, type BrowserWindow } from 'electron'
 import { dock } from '../../src/main/windows/miniDock'
 import {
   miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
@@ -10,14 +10,20 @@ import { update } from '../../src/main/preferences/preferences'
 
 const display = { id: 1, scaleFactor: 1, workArea: { x: 0, y: 0, width: 1280, height: 800 } }
 const cursor = { x: 640, y: 400 }
-const screens = [{ id: 1, bounds: display.workArea }]
-vi.mock('electron', () => ({
-  screen: {
-    getDisplayMatching: () => display,
-    getCursorScreenPoint: () => cursor,
-    getAllDisplays: () => screens.map((d) => ({ ...d, workArea: d.bounds }))
+const screens: { id: number; bounds: typeof display.workArea; scaleFactor?: number }[] = [{ id: 1, bounds: display.workArea }]
+vi.mock('electron', async () => {
+  const { EventEmitter } = await import('node:events')
+  const all = () => screens.map((d) => ({ scaleFactor: 1, ...d, workArea: d.bounds }))
+  return {
+    powerMonitor: new EventEmitter(),
+    screen: Object.assign(new EventEmitter(), {
+      getDisplayMatching: (r: typeof display.workArea) => all().find(({ bounds: a }) =>
+        r.x >= a.x && r.x < a.x + a.width && r.y >= a.y && r.y < a.y + a.height) ?? display,
+      getCursorScreenPoint: () => cursor,
+      getAllDisplays: all
+    })
   }
-}))
+})
 
 it('paces native mini window updates to avoid redundant work on slower displays', () => {
   expect([0, 60, 90, 120, 165, 300].map(miniFrameInterval)).toEqual([16, 16, 11, 8, 8, 8])
@@ -137,12 +143,108 @@ it('repaints an empty mini frame, ignores stale checks and recovers a stalled co
     await vi.advanceTimersByTimeAsync(2000)
     expect(failed).not.toHaveBeenCalled()
     win.emit('show')
+    await vi.advanceTimersByTimeAsync(150)
+    powerMonitor.emit('suspend')
+    await vi.advanceTimersByTimeAsync(2200)
+    expect(failed).not.toHaveBeenCalled()
+    capturePage.mockResolvedValueOnce(frame(255))
+    powerMonitor.emit('resume')
+    await vi.advanceTimersByTimeAsync(3200)
+    expect(failed).not.toHaveBeenCalled()
+    win.emit('show')
     await vi.advanceTimersByTimeAsync(2000)
     expect(failed).toHaveBeenCalledOnce()
     win.emit('closed')
     expect(vi.getTimerCount()).toBe(0)
   } finally {
     vi.useRealTimers()
+  }
+})
+
+it('survives monitor churn, a locked wake and late native moves without saving temporary bounds', async () => {
+  vi.useFakeTimers()
+  const failed = vi.fn(), remember = vi.fn()
+  const capturePage = vi.fn().mockResolvedValue({ toBitmap: () => Buffer.from([0, 0, 0, 255]) })
+  const initial = { x: -998, y: 188, width: 460, height: 88 }
+  let box = initial, minimized = false
+  screens.push({ id: 2, scaleFactor: 1.25, bounds: { x: -1536, y: -200, width: 1536, height: 864 } })
+  const win = Object.assign(new EventEmitter(), {
+    webContents: Object.assign(new EventEmitter(), { send: vi.fn(), ipc: new EventEmitter(), capturePage, invalidate: vi.fn() }),
+    getBounds: () => box,
+    setBounds: (rect: typeof box) => { box = rect },
+    getMaximumSize: () => [640, 88],
+    isVisible: () => true,
+    isDestroyed: () => false,
+    isMinimized: () => minimized
+  })
+  try {
+    dock(win as unknown as BrowserWindow, () => ({ ...defaults, miniHide: false }), remember,
+      { transparent: true, fallback: () => display.workArea, failed })
+    screens.pop()
+    screen.emit('display-removed')
+    await vi.advanceTimersByTimeAsync(350)
+    expect(box).toEqual({ x: 410, y: 356, width: 460, height: 88 })
+    screens.push({ id: 2, scaleFactor: 1.5, bounds: { x: 1280, y: 80, width: 1280, height: 720 } })
+    screen.emit('display-added')
+    screen.emit('display-metrics-changed')
+    await vi.advanceTimersByTimeAsync(350)
+    const moved = { x: 1690, y: 396, width: 460, height: 88 }
+    expect(box).toEqual(moved)
+    powerMonitor.emit('lock-screen')
+    powerMonitor.emit('suspend')
+    screens.splice(0)
+    box = { ...box, x: -32000 }
+    win.emit('moved')
+    powerMonitor.emit('resume')
+    await vi.advanceTimersByTimeAsync(2500)
+    expect(capturePage).not.toHaveBeenCalled()
+    powerMonitor.emit('unlock-screen')
+    await vi.advanceTimersByTimeAsync(350)
+    expect(failed).not.toHaveBeenCalled()
+    screens.push({ id: 1, bounds: display.workArea },
+      { id: 2, scaleFactor: 1.5, bounds: { x: 1280, y: 80, width: 1280, height: 720 } })
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(box).toEqual(moved)
+    // Windows may asynchronously replace the corrected geometry with physical pixels.
+    box = { ...box, x: 2850, width: 640 }
+    win.emit('resized')
+    await vi.advanceTimersByTimeAsync(2500)
+    expect(box).toEqual(moved)
+    expect(remember).not.toHaveBeenCalled()
+    expect(failed).not.toHaveBeenCalled()
+    expect(capturePage).toHaveBeenCalled()
+    minimized = true
+    screens.pop()
+    powerMonitor.emit('resume')
+    await vi.advanceTimersByTimeAsync(2500)
+    expect(box).toEqual(moved)
+    minimized = false
+    win.emit('restore')
+    expect(box.x).toBe(410)
+    win.emit('will-move')
+    box = { ...box, x: 125 }
+    win.emit('moved')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(remember).toHaveBeenCalledOnce()
+    screens.push({ id: 2, scaleFactor: 1.5, bounds: { x: 1280, y: 0, width: 1920, height: 1080 } })
+    screen.emit('display-added')
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(box.x).toBe(125)
+    // A deliberate crossing can report an intermediate physical width.
+    win.emit('will-move')
+    box = { ...box, x: 1400, width: 640 }
+    win.emit('moved')
+    await vi.advanceTimersByTimeAsync(350)
+    expect(remember).toHaveBeenLastCalledWith(
+      { ...box, x: 1400, width: 460 }, expect.objectContaining({ miniWidth: 460 }))
+  } finally {
+    win.emit('closed')
+    screens.splice(0, screens.length, { id: 1, bounds: display.workArea })
+    powerMonitor.emit('resume')
+    screen.emit('display-removed')
+    const count = vi.getTimerCount()
+    vi.useRealTimers()
+    expect(count).toBe(0)
   }
 })
 

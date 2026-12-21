@@ -54,6 +54,11 @@ export function miniBounds(area: Rect, window: Rect, anchor: MiniAnchor): Rect {
 
 type MiniDisplay = { id: number; workArea: Rect }
 
+export function miniDisplayReady({ workArea: a }: MiniDisplay) {
+  return [a.x, a.y, a.width, a.height].every(Number.isSafeInteger) &&
+    a.width >= miniLimits.miniWidth[0] && a.height >= 88
+}
+
 // Electron reports work areas and window bounds in DIP, including negative
 // origins. Keep a free window's relative position on a monitor that changed DPI.
 export function miniPlacement(
@@ -63,8 +68,9 @@ export function miniPlacement(
   anchor: MiniAnchor,
   previous?: MiniDisplay
 ) {
-  const usable = displays.filter(({ workArea: a }) => a.width >= miniLimits.miniWidth[0] && a.height >= 88)
-  const primary = fallback.width >= 340 && fallback.height >= 88 ? fallback : usable[0]?.workArea ?? fallback
+  const usable = displays.filter(miniDisplayReady)
+  const primary = usable.find(({ workArea: a }) => a.x === fallback.x && a.y === fallback.y)?.workArea ??
+    usable[0]?.workArea ?? fallback
   const center = () => miniBounds(primary, {
     x: primary.x + Math.round((primary.width - anchor.miniWidth) / 2),
     y: primary.y + Math.round((primary.height - 88) / 2),

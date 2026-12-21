@@ -8,15 +8,18 @@ import {
   collapsedBounds,
   miniAnchor,
   miniBounds,
+  miniDisplayReady,
   miniPlacement,
   miniVisible,
   intersects,
   type MiniAnchor
 } from '../../core/mini'
 import { resizeMotion } from './resize'
+import { watchMiniDisplays } from './miniRecovery'
+import { present } from './testWindow'
 import type { Rect } from '../../core/layout'
 
-type MiniSurface = { transparent: boolean; fallback: () => Rect; failed: () => void }
+type MiniSurface = { transparent: boolean; fallback: () => Rect; failed: () => void; active?: () => boolean }
 
 export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a: MiniAnchor) => void, surface?: MiniSurface) {
   let base = w.getBounds(),
@@ -75,7 +78,11 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   // Apply transient switch offsets to the logical bounds only, so the dock
   // position and the saved width never accumulate display rounding.
   function shift(dy?: number) {
-    if (w.isDestroyed() || offset === dy) return
+    if (w.isDestroyed()) return
+    // Even an instant handoff calls shift() at completion. Some shells
+    // accept show() during a display change without actually showing a window.
+    if (dy === undefined && !w.isVisible() && !w.isMinimized() && surface?.active?.()) recovery?.changed()
+    if (offset === dy) return
     offset = dy
     last = Date.now()
     if (progress) reset()
@@ -157,9 +164,44 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     base = miniBounds(monitor.workArea, rect, prefs())
     layout(animate)
   }
+  // Remember the last chosen screen across a temporary disconnect. The
+  // fallback is a safe landing place, not a new user-selected position.
+  let detached: { monitor: typeof monitor; base: Rect } | undefined
+  function hold() {
+    cancelCheck()
+    clearTimeout(settle)
+    settle = undefined
+    stop()
+    resize.stop()
+    cancelPending()
+  }
+  const recovery = surface && watchMiniDisplays(w, hold, (final) => {
+    if (!w.isVisible()) {
+      if (!surface.active?.()) return
+      present(w, 'inactive')
+      if (!w.isVisible()) {
+        if (final && !w.isMinimized()) surface.failed()
+        return
+      }
+    }
+    relocate()
+    if (final && offset === undefined) {
+      if (surface.transparent) w.webContents.send('mini-opacity', 1)
+      w.webContents.invalidate()
+    }
+  })
   function relocate() {
-    if (!surface || w.isDestroyed()) return
-    const rect = miniPlacement(base, screen.getAllDisplays(), surface.fallback(), prefs(), monitor)
+    if (!surface || w.isDestroyed() || recovery?.paused() || w.isMinimized()) return
+    const displays = screen.getAllDisplays().filter(miniDisplayReady)
+    if (!displays.length) return recovery?.changed()
+    if (detached && displays.some((d) => d.id === detached?.monitor.id)) {
+      base = detached.base
+      monitor = detached.monitor
+      detached = undefined
+    } else if (!displays.some((d) => d.id === monitor.id)) {
+      detached ??= { monitor, base }
+    }
+    const rect = miniPlacement(base, displays, surface.fallback(), prefs(), monitor)
     resize.stop()
     clearClip()
     reset(rect, false)
@@ -177,17 +219,19 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   }
   function verify() {
     cancelCheck()
-    if (!surface || !w.isVisible() || w.isMinimized() || offset !== undefined) return
+    if (!surface || recovery?.busy() || !w.isVisible() || w.isMinimized() || offset !== undefined) return
     const token = generation
     const ready = () => token === generation && !w.isDestroyed() && w.isVisible() && !w.isMinimized() &&
-      !menu && !progress && !motion && !settle && offset === undefined
+      !resize.active() && !pending && !progress && !motion && !settle && offset === undefined
     const inspect = async (retry: boolean) => {
       if (token !== generation) return
       check = undefined
       if (!ready()) return
       const bounds = w.getBounds()
       const displays = screen.getAllDisplays()
-      const placed = miniVisible(bounds, displays)
+      if (!displays.some(miniDisplayReady)) return recovery?.changed()
+      const placed = miniVisible(bounds, displays) &&
+        Math.abs(bounds.width - requested.width) <= 2 && Math.abs(bounds.height - requested.height) <= 2
       let ok = placed
       if (ok && surface.transparent) {
         // A graphics driver reset can leave a readback pending indefinitely.
@@ -202,7 +246,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
         }, 1800)
         try {
           const pixels = (await w.webContents.capturePage({
-            x: Math.floor(bounds.width / 2), y: 40, width: 4, height: 4
+            x: Math.floor(bounds.width / 2), y: above ? bounds.height - 48 : 40, width: 4, height: 4
           })).toBitmap()
           ok = pixels.some((value, index) => index % 4 === 3 && value > 0)
         } catch {
@@ -221,7 +265,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     check = setTimeout(() => void inspect(false), 100)
   }
   function changed() {
-    if (applying || w.isDestroyed() || offset !== undefined || !w.isVisible() || w.isMinimized() || equal(known, w.getBounds())) return
+    if (applying || recovery?.busy() || w.isDestroyed() || offset !== undefined || !w.isVisible() || w.isMinimized() || equal(known, w.getBounds())) return
     cancelCheck()
     stop()
     resize.stop()
@@ -231,7 +275,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     clearTimeout(settle)
     settle = setTimeout(() => {
       settle = undefined
-      if (w.isDestroyed() || w.isMinimized()) return
+      if (w.isDestroyed() || !w.isVisible() || w.isMinimized()) return
       const bounds = w.getBounds()
       const rect = {
           ...bounds,
@@ -240,13 +284,18 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
         },
         display = screen.getDisplayMatching(rect)
       const area = display.workArea
+      if (recovery && (!miniDisplayReady(display) || !intersects(area, rect))) return recovery.changed()
+      detached = undefined
       const anchor = miniAnchor(area, rect)
+      // A monitor crossing may deliver the previous physical width before
+      // Windows adjusts the frame to the destination DPI.
+      if (display.scaleFactor !== monitor.scaleFactor || Math.abs(rect.width - known.width) <= 2)
+        anchor.miniWidth = prefs().miniWidth
       monitor = display
-      // Windows can round both edges outwards on fractional display scales.
-      if (Math.abs(rect.width - known.width) <= 2) anchor.miniWidth = prefs().miniWidth
       base = miniBounds(area, rect, anchor)
       layout(false)
       remember(base, anchor)
+      verify()
     }, 120)
   }
   function slide(end: number) {
@@ -267,6 +316,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   const timer = setInterval(() => {
     if (
       w.isDestroyed() ||
+      recovery?.busy() ||
       !w.isVisible() ||
       w.isMinimized() ||
       offset !== undefined ||
@@ -298,6 +348,12 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (screen.getAllDisplays().some((d) => d.id !== current.id && intersects(hidden, d.bounds))) return
     slide(1)
   }, 80)
+  // A deliberate drag takes priority over the delayed OS restore pass.
+  const userMove = () => {
+    if (!applying && !recovery?.paused()) recovery?.cancel()
+  }
+  w.on('will-move', userMove)
+  w.on('will-resize', userMove)
   w.on('moved', changed)
   w.on('resized', changed)
   w.on('focus', () => {
@@ -305,7 +361,10 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     last = Date.now()
   })
   w.on('blur', () => {
-    if (menu && offset === undefined) panel(null)
+    if (menu && offset === undefined) {
+      if (recovery?.busy()) menu = null
+      else panel(null)
+    }
     keyboard = false
     last = Date.now()
   })
@@ -318,6 +377,11 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   w.on('hide', () => {
     cancelCheck()
     offset = undefined
+    if (!w.isMinimized() && surface?.active?.() && !recovery?.busy()) recovery?.changed()
+    if (recovery?.busy()) {
+      menu = null
+      return
+    }
     panel(null)
   })
   const reveal = () => surface ? relocate() : reset()
@@ -333,5 +397,11 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     stop()
   })
   reset()
-  return { reset, panel, shift, relocate, transparent: surface?.transparent }
+  return {
+    reset(rect?: Rect) {
+      detached = undefined
+      reset(rect)
+    },
+    panel, shift, transparent: surface?.transparent
+  }
 }
