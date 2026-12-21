@@ -504,28 +504,50 @@ main:not(.still-feedback) .bar-surface {
 .openSong .open-cover {
   flex: none;
 }
-/* A fixed-width rim clips two travelling pools of light. The path is measured
-   along the perimeter so long titles and tight corners keep an even speed. */
+@property --mix-progress {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+@property --beam-start {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffbd52;
+}
+@property --beam-end {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffbd52;
+}
+/* Only the two sampled colours change on decode. Interpolate their hues
+   across the audible overlap without a grey midpoint or a hard cut. */
 .playback-mix-cue {
-  --beam-head: #fffbd8;
-  --beam-gold: #ffcc58;
-  --beam-tail: #ff9083;
-  --beam-glow: #ffad55;
+  --beam-start: var(--mix-from, var(--mix-to, #ffbd52));
+  --beam-end: var(--mix-to, var(--mix-from, #ffbd52));
+  transition: --beam-start 300ms ease-out, --beam-end 300ms ease-out;
+  color: color-mix(in oklch shorter hue, var(--beam-start), var(--beam-end) var(--mix-progress));
+  --beam-head: oklch(from currentColor .97 .045 h);
+  --beam-body: oklch(from currentColor .81 clamp(.12, c, .18) h);
+  --beam-tail: oklch(from currentColor .72 .16 calc(h - 32));
+  --beam-glow: oklch(from currentColor .75 .18 h / .84);
+  --beam-radius: 17px;
+  --beam-period: 3.2s;
   position: absolute;
   inset: -6px -7px;
-  border-radius: var(--beam-radius, 17px);
+  border-radius: var(--beam-radius);
   pointer-events: none;
   opacity: 0;
-  filter: drop-shadow(0 0 3px var(--beam-glow)) drop-shadow(0 0 7px color-mix(in srgb, var(--beam-glow) 55%, transparent));
+  filter: drop-shadow(0 0 3px var(--beam-glow)) drop-shadow(0 0 7px color-mix(in srgb, var(--beam-glow) 48%, transparent));
 }
 .light .playback-mix-cue {
-  --beam-head: #fff4bd;
-  --beam-gold: #db7804;
-  --beam-tail: #ce4258;
-  --beam-glow: #da711d99;
+  --beam-head: oklch(from currentColor .89 .1 h);
+  --beam-body: oklch(from currentColor .56 .19 h);
+  --beam-tail: oklch(from currentColor .51 .17 calc(h - 32));
+  --beam-glow: oklch(from currentColor .56 .18 h / .6);
 }
 .playback-mix-ring {
   --beam-radius: 50%;
+  --beam-period: 4.4s;
   position: fixed;
   z-index: 20;
   inset: 0;
@@ -548,26 +570,47 @@ main:not(.still-feedback) .bar-surface {
   inset: 0;
   border-radius: inherit;
   padding: 2px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 23%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 20%, transparent);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
+/* Keep the diffuse light outside the mask. The wake and bright core follow
+   the same rounded perimeter at constant speed, including around corners. */
+.playback-mix-cue::before,
 .playback-mix-cue > div::before,
 .playback-mix-cue > div::after {
   content: '';
   position: absolute;
-  width: clamp(104px, 78%, 230px);
+  offset-path: inset(1px round var(--beam-radius));
+  animation: mix-beam-orbit var(--beam-period) linear infinite;
+}
+.playback-mix-cue::before {
+  width: clamp(60px, 44%, 88px);
+  height: 24px;
+  filter: blur(3px);
+  background: radial-gradient(ellipse closest-side, var(--beam-glow), transparent);
+  animation-name: mix-beam-orbit, mix-beam-breathe;
+  animation-duration: var(--beam-period), 2.4s;
+  animation-timing-function: linear, ease-in-out;
+}
+.playback-mix-cue > div::before {
+  width: clamp(146px, 116%, 320px);
   height: 88px;
-  offset-path: inset(1px round var(--beam-radius, 17px));
-  animation: mix-beam-orbit 3.2s linear infinite;
-  background: radial-gradient(ellipse closest-side, var(--beam-tail), transparent);
+  animation-delay: calc(var(--beam-period) * -.85);
+  background: radial-gradient(ellipse closest-side, var(--beam-tail), transparent 100%);
+  opacity: .85;
 }
 .playback-mix-cue > div::after {
-  animation-delay: -.48s;
-  background: radial-gradient(ellipse closest-side, var(--beam-head), var(--beam-gold) 32%, transparent);
+  width: clamp(104px, 84%, 248px);
+  height: 84px;
+  background: radial-gradient(ellipse closest-side, var(--beam-head) 3%, var(--beam-body) 29%, transparent 94%);
 }
 @keyframes mix-beam-orbit {
   to { offset-distance: 100%; }
+}
+@keyframes mix-beam-breathe {
+  0%, 100% { opacity: .24; }
+  50% { opacity: .52; }
 }
 .still-feedback .playback-mix-cue {
   display: none;

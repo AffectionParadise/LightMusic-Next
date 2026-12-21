@@ -1,7 +1,7 @@
 import type { MixDecision } from '../../../core/autoMix'
 import { makeDeck, smartBlend } from './smartBlend'
 import type { pcmStartup } from './pcmStartup'
-import { transitionCue } from './transitionCue'
+import { transitionCue, type MixCovers } from './transitionCue'
 import { transitionDuration, transitionGains } from '../../../core/transition'
 import { attachStream, endStream, liveStream, streamInfo } from '../features/video/movie'
 import type { Bridge, Prefs } from '../../../shared/model'
@@ -158,7 +158,7 @@ export function audioHandoff(
     release()
     return el
   }
-  function consider(mode: string, seconds: number, p: Prefs, plan?: MixDecision) {
+  function consider(mode: string, seconds: number, p: Prefs, plan?: MixDecision, covers?: MixCovers) {
     if (blend) return
     const now = live.el,
       next = spare.el
@@ -210,7 +210,7 @@ export function audioHandoff(
       if (ready) {
         const token = prepared
         next.onerror = null
-        if (intent.seconds >= 5) endCue = transitionCue(intent.seconds, p)
+        if (intent.seconds >= 5) endCue = transitionCue(intent.seconds, p, covers)
         blend = smartBlend(
           ctx,
           output,
@@ -285,7 +285,7 @@ export function audioHandoff(
     prepared.requested = true
     return prepared.key
   }
-  function promote(from: number, key: string, prefs: Prefs, seconds: number) {
+  function promote(from: number, key: string, prefs: Prefs, seconds: number, covers?: MixCovers) {
     const { transition: mode, crossfadeCurve: curve } = prefs
     if (
       !prepared?.requested ||
@@ -344,7 +344,7 @@ export function audioHandoff(
     live = spare
     spare = prior
     // Include a five-second plan even when one scheduling tick elapsed before promotion.
-    if (overlap >= 5 && duration >= 4.9) endCue = transitionCue(duration, prefs)
+    if (overlap >= 5 && duration >= 4.9) endCue = transitionCue(duration, prefs, covers)
     retire = window.setTimeout(release, (duration + preroll) * 1000 + 50)
     return live.el
   }

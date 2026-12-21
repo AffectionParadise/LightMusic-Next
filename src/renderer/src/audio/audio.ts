@@ -266,6 +266,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         id: string
         mode: string
         seconds: number
+        covers: [string | undefined, string | undefined]
         smart?: import('../../../core/autoMix').MixDecision
         remote: boolean
         hls: boolean
@@ -297,7 +298,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     // before competing for bandwidth. Always leave time for the next deck.
     if (plan.remote && network && left > lead + 5.5 && engine.buffered < media.playbackRate * 1.25) return
     handoff.prepare(plan.key, plan.id, plan.hls, plan.settings, plan.remote)
-    if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart)
+    if (plan.mode !== 'normal') handoff.consider(plan.mode, plan.seconds, plan.settings, plan.smart, plan.covers)
   }
   let firLag = 0
   let advanceTimer = 0
@@ -474,7 +475,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         : undefined
     const promoted =
       changed && s.playing && s.transitionFrom === session
-        ? handoff.promote(session, s.current, p, advance?.seconds ?? p.crossfadeSeconds)
+        ? handoff.promote(session, s.current, p, advance?.seconds ?? p.crossfadeSeconds, advance?.covers)
         : local
     if (changed && s.transitionFrom === session)
       engine.lastTransition = !promoted ? 'stale' : media.ended ? 'buffer' : handoff.outcome()
@@ -526,6 +527,7 @@ export function attachAudio(notify: (c: Clock) => void) {
         ? {
             key: s.nextKey,
             id: upcoming.id,
+            covers: [track.cover, upcoming.cover],
             mode: p.transition,
             smart: s.autoMix?.session === token && s.autoMix.key === s.nextKey ? s.autoMix.plan : undefined,
             seconds: mixPlan(p, practice?.notes.measurement?.bpm ?? track.bpm, upcoming.bpm).seconds,

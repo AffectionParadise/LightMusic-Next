@@ -1,5 +1,6 @@
 import { _electron as electron } from 'playwright'
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
@@ -39,7 +40,13 @@ function tone(id, frequency) {
   }
 }
 
-const tracks = ids.map((id, i) => tone(id, 440 * (i + 1)))
+mkdirSync(join(dir, 'media-cache'))
+const tracks = ids.map((id, i) => {
+  const art = readFileSync(resolve('resources/theme/images', i ? 'deepSea.jpg' : 'autumn.jpg'))
+  const name = createHash('sha256').update(art).digest('hex') + '.jpeg'
+  writeFileSync(join(dir, 'media-cache', name), art)
+  return { ...tone(id, 440 * (i + 1)), cover: 'light://cover/' + name, coverChecked: true }
+})
 const shots = resolve(process.env.LIGHTMUSIC_SHOTS || '.scratch/runs/playback-controls')
 mkdirSync(shots, { recursive: true })
 writeFileSync(
@@ -204,7 +211,7 @@ try {
       throw Error('Model install timeout')
     }
     await until('invalid')
-    const { readFileSync, unlinkSync } = await import('node:fs')
+    const { unlinkSync } = await import('node:fs')
     assert.equal(readFileSync(file, 'utf8'), 'invalid')
     unlinkSync(file)
     await app.evaluate(({ dialog }, file) => {
@@ -279,6 +286,10 @@ try {
       distance: head.offsetDistance,
       trail: getComputedStyle(rim, '::before').offsetDistance,
       path: head.offsetPath,
+      from: el.style.getPropertyValue('--mix-from'),
+      to: el.style.getPropertyValue('--mix-to'),
+      color: getComputedStyle(el).color,
+      halo: getComputedStyle(el, '::before').backgroundImage,
       mask: getComputedStyle(rim).maskComposite,
       pointer: getComputedStyle(el).pointerEvents
     }
@@ -301,6 +312,21 @@ try {
     BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#main')).setSize(1120, 720)
   })
   await snap('mix-beams-dark')
+  await w.waitForFunction(() => {
+    const el = document.querySelector('.playback-mix-ring')
+    return el?.style.getPropertyValue('--mix-to') && el.style.getPropertyValue('--mix-from') &&
+      parseFloat(getComputedStyle(el).getPropertyValue('--mix-progress')) > 60
+  })
+  const tinted = await inspect()
+  assert.equal(tinted.length, 2)
+  assert.notEqual(tinted[0].from, tinted[0].to)
+  assert.equal(tinted[0].color, tinted[1].color)
+  for (const [i, cue] of tinted.entries()) {
+    assert.notEqual(cue.color, after[i].color)
+    assert.notEqual(cue.halo, after[i].halo)
+    assert.match(cue.halo, /radial-gradient/)
+  }
+  await snap('mix-beams-incoming')
   assert.equal(await cues.count(), 2)
   assert.ok(await w.locator('.playback-mix-card').evaluate((el) => {
     const rim = el.getBoundingClientRect()
