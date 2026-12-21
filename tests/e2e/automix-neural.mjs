@@ -17,6 +17,16 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   const set = (patch) => page.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
   const state = () => page.evaluate(() => window.light.initial())
+  // Read resolved IPC snapshots. A promise from the isolated preload world
+  // is not itself evidence that an asynchronous install has finished.
+  const waitForState = async (accept) => {
+    const deadline = Date.now() + 9000
+    while (Date.now() < deadline) {
+      if (accept(await state())) return
+      await page.waitForTimeout(65)
+    }
+    assert.fail('Timed out waiting for model state')
+  }
   await set({ language: 'zh', transition: 'automix', mixStems: false, mixNeural: true, reduce: true })
   await page.getByRole('button', { name: '设置', exact: true }).first().click()
   const tab = page.locator('.pref-grid nav [data-page="playback"]')
@@ -34,9 +44,9 @@ try {
   await body.getByRole('button', { name: '校验或获取 HTDemucs' }).waitFor()
   assert.equal(await neural.isChecked(), true)
   await neural.click()
-  await page.waitForFunction(() => window.light.initial().then((s) => !s.prefs.mixNeural))
+  await waitForState((s) => !s.prefs.mixNeural)
   await neural.click()
-  await page.waitForFunction(() => window.light.initial().then((s) => s.prefs.mixNeural))
+  await waitForState((s) => s.prefs.mixNeural)
   await body.getByRole('button', { name: '导入 HTDemucs' }).waitFor()
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
@@ -57,7 +67,7 @@ try {
   const invalid = join(profile, 'bad.bin')
   writeFileSync(invalid, 'invalid model')
   await select(invalid)
-  await page.waitForFunction(() => window.light.initial().then((s) => s.mixInstall?.state === 'invalid'))
+  await waitForState((s) => s.mixInstall?.state === 'invalid')
   assert.equal((await state()).mixFiles[4], 0)
   const dir = process.env.LIGHTMUSIC_TEST_MIX_DIR
   if (dir) {
@@ -69,9 +79,9 @@ try {
     const path = join(profile, 'AutoMix', name)
     assert.equal(statSync(path).size, 91838176)
     await automatic.click()
-    await page.waitForFunction(() => window.light.initial().then((s) => s.prefs.mixNeuralAuto))
+    await waitForState((s) => s.prefs.mixNeuralAuto)
     await body.getByRole('button', { name: 'Verify or get HTDemucs' }).click()
-    await page.waitForFunction(() => window.light.initial().then((s) => s.mixInstall?.state === 'done'))
+    await waitForState((s) => s.mixInstall?.state === 'done')
     assert.equal((await state()).mixFiles[4], 91838176)
     await app.evaluate(({ dialog, shell }) => {
       globalThis.prompts = 0
@@ -90,7 +100,7 @@ try {
       await page.waitForTimeout(100)
     assert.equal(await app.evaluate(() => globalThis.prompts), 2)
     assert.equal(await app.evaluate(() => globalThis.trashed), path)
-    await page.waitForFunction(() => window.light.initial().then((s) => !s.prefs.mixNeuralAuto))
+    await waitForState((s) => !s.prefs.mixNeuralAuto)
   }
   assert.deepEqual(errors, [])
   console.log('Neural settings, narrow window, languages and model validation passed', !!dir)

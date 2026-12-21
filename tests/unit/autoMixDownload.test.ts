@@ -90,7 +90,9 @@ it('uses the official release API if the default download host fails', async () 
   let calls = 0
   const { inst, statuses } = await fixture(async (url, init) => {
     if (!calls++) throw Error('timeout')
-    expect(String(url)).toBe('undefined')
+    const endpoint = new URL(String(url))
+    expect(endpoint.origin).toBe('https://api.github.com')
+    expect(endpoint.pathname).toBe('/repos/chthollyphile/folia-major/releases/assets/650988943')
     expect(new Headers(init?.headers).get('accept')).toBe('application/octet-stream')
     return new Response(bytes)
   })

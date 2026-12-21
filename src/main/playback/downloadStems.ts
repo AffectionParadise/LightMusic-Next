@@ -3,7 +3,7 @@ import { open } from 'node:fs/promises'
 import { files } from '../../services/mixCatalog'
 
 const host = 'https://github.com/chthollyphile/folia-major/releases/download/models-v1/'
-const releaseAsset = 'undefined'
+const releaseAsset = 'https://api.github.com/repos/chthollyphile/folia-major/releases/assets/650988943'
 const block = 2 * 1024 * 1024
 
 // Folia's fixed export is a binary weight bundle, not an ONNX graph. The
