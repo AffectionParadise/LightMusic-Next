@@ -23,7 +23,9 @@ async function analyze(input: Input) {
   const features = analyzeMix(samples, 22050)
   if (input.models.some(Boolean)) {
     const progress = () =>
-      parentPort ? parentPort.postMessage({ progress: features }) : process.send?.({ progress: features })
+      parentPort
+        ? parentPort.postMessage({ progress: features })
+        : process.parentPort?.postMessage({ progress: features })
     progress()
     await enhanceMix(
       features,
@@ -42,11 +44,9 @@ async function analyze(input: Input) {
   return features
 }
 if (parentPort) void analyze(workerData).then((result) => parentPort!.postMessage(result))
-else if (process.send) {
-  process.on('disconnect', () => process.exit(0))
-  process.once('message', (input: Input) => {
-    void analyze(input)
-      .then((result: MixFeatures) => process.send?.({ result }, () => process.exit(0)))
+else
+  process.parentPort?.once('message', ({ data }) => {
+    void analyze(data as Input)
+      .then((result) => process.parentPort.postMessage({ result }))
       .catch(() => process.exit(1))
   })
-}

@@ -1,4 +1,4 @@
-import { fork } from 'node:child_process'
+import { utilityProcess } from 'electron'
 import { fileURLToPath } from 'node:url'
 import type { MixFeatures } from '../../core/mixAnalysis'
 import { task } from '../worker'
@@ -25,27 +25,32 @@ function nativeAnalysis(
 ) {
   return new Promise<MixFeatures>((resolve, reject) => {
     signal.throwIfAborted()
-    const child = fork(fileURLToPath(url), [], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-      execArgv: [],
-      windowsHide: true,
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-      serialization: 'advanced',
-      signal
+    const child = utilityProcess.fork(fileURLToPath(url), [], {
+      serviceName: 'LightMusic audio analysis',
+      stdio: 'ignore'
     })
-    child.on('error', reject)
-    child.once('exit', () => reject(Error('Analysis stopped')))
+    const stop = () => {
+      child.kill()
+    }
+    signal.addEventListener('abort', stop, { once: true })
+    child.once('exit', () => {
+      signal.removeEventListener('abort', stop)
+      reject(Error('Analysis stopped'))
+    })
     child.on('message', (data: { progress?: MixFeatures; result?: MixFeatures }) => {
       if (signal.aborted) return
       if (data.progress) progress(data.progress)
-      if (data.result) resolve(data.result)
-    })
-    child.send({ ...input, runtime }, (err) => {
-      if (err) {
-        child.kill()
-        reject(err)
+      if (data.result) {
+        resolve(data.result)
+        stop()
       }
     })
+    try {
+      child.postMessage({ ...input, runtime })
+    } catch (error) {
+      stop()
+      reject(error)
+    }
   })
 }
 export async function runMixTask(input: Input, signal: AbortSignal, progress: (f: MixFeatures) => void) {
