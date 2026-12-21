@@ -136,6 +136,33 @@ it('loads KRC word timing with translations and phonetics, including gaps', asyn
   expect(result.map((l) => l.roman)).toEqual(['xing guang', 'tian', 'hai'])
 })
 
+it('keeps Kugou header fields out of the reading view without dropping untimed lyrics', async () => {
+  const raw = '[qq:]\r\n[total:242000]\r\n[offset:0]\r\n[manualoffset:0]\r\n[1000,600]<0,250,0>星<250,350,0>光'
+  const data = await kugouLyrics(Buffer.from(raw).toString('base64'))
+  expect(data.sourceText).toBe(raw)
+  const lines = parseLyric(data.lyric)
+  expect(lines).toHaveLength(1)
+  expect(lines[0].before).toBeUndefined()
+  expect(lines[0].words).toEqual([
+    { text: '星', startTime: 1, endTime: 1.25 },
+    { text: '光', startTime: 1.25, endTime: 1.6 }
+  ])
+  const [mixed] = parseLyric('[QQ:123]\n[Verse]\n[00:01]星光\n[manualOffset:-100]\n尾声')
+  expect(mixed).toMatchObject({ time: 1, before: ['[Verse]'], after: ['尾声'] })
+})
+
+it('recognizes the track total used as the final KRC end time', () => {
+  const raw = '[total:242000]\r\n[234773,1675]<0,1000,0>风\r\n[237459,242000]<0,2535,0>光\r\n'
+  const lines = parseLyric(normalizeTimed(raw)).filter((line) => line.kind !== 'instrumental')
+  expect(lines).toMatchObject([
+    { time: 234.773, endTime: 236.448 },
+    { time: 237.459, endTime: 242 }
+  ])
+  expect(lines[1].words[0].endTime).toBeCloseTo(239.994)
+  expect(normalizeTimed('[1000,3000]<0,500,0>风')).toContain('[00:04.000]')
+  expect(normalizeTimed('[total:3000]\n[1000,3000]风(1000,500)', true)).toContain('[00:04.000]')
+})
+
 it('decodes Kuwo timing and shifts interleaved translations back to their original rows', async () => {
   const data = Buffer.concat([
     Buffer.from('tp=content\r\n\r\n'),

@@ -1,7 +1,7 @@
 // Keep row recognition identical for ranking candidates and rendering the chosen one.
 // Section headings such as [Chorus] are readable text, unlike LRC file metadata.
 const metadata =
-  /^\s*(?:\[(?:ti|ar|al|au|by|offset|re|ve|length|language|lang|kana|kuwo|id|hash|sign|total|ver|tool|artist|title|album|author|lyricist|composer|encoder|encoding|key|bpm):[^\]\r\n]*\]\s*)+/i
+  /^\s*(?:\[(?:ti|ar|al|au|by|offset|manualoffset|re|ve|length|language|lang|kana|kuwo|id|hash|sign|qq|total|ver|tool|artist|title|album|author|lyricist|composer|encoder|encoding|key|bpm):[^\]\r\n]*\]\s*)+/i
 const invalidClock = /^\s*\[(?:[-+]?[\d?.-]+|NaN|undefined|null):[^\]\r\n]*\]\s*/i
 export function lyricRow(row: string) {
   const times: number[] = []

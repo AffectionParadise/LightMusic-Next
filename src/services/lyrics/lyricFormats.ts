@@ -53,24 +53,30 @@ function xor(data: Buffer, key: Buffer) {
 // KG and QS put relative word offsets before the text. QRC and MRC put
 // absolute timestamps after each word. Both use millisecond line markers.
 export function normalizeTimed(raw: string, trailing = false) {
-  return raw
-    .replace(/^\uFEFF/, '')
-    .split(/\r\n?|\n/)
-    .map((row) => {
-      const head = row.match(/^\[(\d{1,10}),(\d+)\]/)
+  const rows = raw.replace(/^\uFEFF/, '').split(/\r\n?|\n/)
+  const header = /^\[(\d{1,10}),(\d+)\]/
+  // Some KRC files repeat [total] as the final line's absolute end.
+  const total = trailing ? 0 : Number(raw.match(/^\uFEFF?\[total:(\d{1,10})\][ \t]*$/im)?.[1] ?? 0)
+  const last = total ? rows.findLastIndex((row) => header.test(row)) : -1
+  return rows
+    .map((row, index) => {
+      const head = row.match(header)
       if (!head) return row
       const start = Number(head[1])
+      const duration = Number(head[2])
       const content = row.slice(head[0].length)
       const prefix = stamp(start)
-      const finish = (line: string) => withLineEnd(start, Number(head[2]), line)
-      if (!trailing) return finish(prefix + content.replace(/<(-?\d+),(-?\d+),\d+>/g, '<$1,$2>'))
+      if (!trailing) {
+        const length = index === last && duration === total && total > start ? total - start : duration
+        return withLineEnd(start, length, prefix + content.replace(/<(-?\d+),(-?\d+),\d+>/g, '<$1,$2>'))
+      }
       let at = 0
       const parts = [prefix]
       for (const tag of content.matchAll(/\((-?\d{1,10}),(-?\d{1,10})\)/g)) {
         parts.push('<' + (Number(tag[1]) - start) + ',' + tag[2] + '>', content.slice(at, tag.index))
         at = tag.index + tag[0].length
       }
-      return finish(parts.join('') + content.slice(at))
+      return withLineEnd(start, duration, parts.join('') + content.slice(at))
     })
     .join('\n')
 }
