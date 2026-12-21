@@ -59,7 +59,8 @@ export const pageGroups = {
       'autoResume', 'savePosition', 'preventDisplaySleep', 'voiceInputPause', 'seekStep', 'remaining'),
     group('音质与画质', 'Audio and video quality', 'playQuality', 'preferLossless', 'mvQuality'),
     group('视频与字幕', 'Video and subtitles', 'videoMode', 'separateVideoVolume', 'videoFocus', 'videoOnly',
-      'videoSeek', 'videoHideMs', 'resumeVideo', 'videoRemaining', 'videoSpeed', 'subtitleOffset', 'subtitleSize')
+      'videoSeek', 'videoHideMs', 'resumeVideo', 'videoRemaining', 'videoSpeed', 'subtitleOffset', 'subtitleSize'),
+    group('视频画中画', 'Picture in picture', 'pipLock', 'pipSnap', 'rememberPip')
   ],
   output: [
     group('输出模式与设备', 'Output mode and devices', 'output', 'restoreOutput', 'pauseOnDisconnect', 'nativeDevice', 'device'),

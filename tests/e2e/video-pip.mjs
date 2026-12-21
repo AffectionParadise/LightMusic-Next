@@ -16,18 +16,23 @@ const captions = join(temp.path, 'sample.srt')
 writeFileSync(captions, '1\n00:00:00,000 --> 00:00:06,000\n光在移动，音乐仍在继续\n')
 const env = { ...process.env, LIGHTMUSIC_TEST_WINDOWS: 'hidden', LIGHTMUSIC_PROFILE: temp.path }
 delete env.ELECTRON_RUN_AS_NODE
-const app = await electron.launch({ args: [resolve('.'), '--mute-audio'], env })
-const w = await app.firstWindow()
-w.setDefaultTimeout(8000)
+const scaleArg = process.argv.find(value => /^--force-device-scale-factor=(1|1\.25|1\.5|2)$/.test(value))
+let app, w, pipButton
 const errors = []
-w.on('pageerror', e => errors.push(e.message))
+async function launch() {
+  app = await electron.launch({ args: [resolve('.'), '--mute-audio', ...(scaleArg ? [scaleArg] : [])], env })
+  w = await app.firstWindow()
+  w.setDefaultTimeout(8000)
+  w.on('pageerror', e => errors.push(e.message))
+  pipButton = w.locator('.video-pip-trigger')
+}
+await launch()
 const send = command => w.evaluate(c => window.light.send(c), command)
 const state = () => w.evaluate(() => window.light.initial())
 const choose = path => app.evaluate(({ dialog }, file) => {
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
 }, path)
 const button = (page, name) => page.getByRole('button', { name, exact: true }).first()
-const pipButton = w.locator('.video-pip-trigger')
 let pip
 async function open() {
   const next = app.waitForEvent('window', { timeout: 8000 })
@@ -43,6 +48,43 @@ async function open() {
 const resize = (size) => app.evaluate(({ BrowserWindow }, size) => {
   BrowserWindow.getAllWindows().find(win => win.webContents.getURL() === 'about:blank').setContentSize(...size)
 }, size)
+const geometry = () => app.evaluate(({ BrowserWindow, screen }) => {
+  const win = BrowserWindow.getAllWindows().find(win => win.webContents.getURL() === 'about:blank')
+  const box = win.getBounds()
+  const display = screen.getDisplayMatching(box)
+  return { box, area: display.workArea, scale: display.scaleFactor }
+})
+const move = (x, y) => app.evaluate(({ BrowserWindow }, [x, y]) => {
+  BrowserWindow.getAllWindows().find(win => win.webContents.getURL() === 'about:blank').setPosition(x, y)
+}, [x, y])
+const near = (actual, expected) => assert(Math.abs(actual - expected) <= 2, actual + ' ≠ ' + expected)
+// Chromium screenX includes the invisible Windows sizing border. Compare
+// Electron DIP bounds with Electron's work area on the same display instead.
+async function at(x, y) {
+  const start = Date.now()
+  let box
+  do {
+    box = (await geometry()).box
+    if (Math.abs(box.x - x) <= 1 && Math.abs(box.y - y) <= 1) return box
+    await pip.waitForTimeout(30)
+  } while (Date.now() - start < 2000)
+  assert.fail('Window at ' + box.x + ',' + box.y + ' instead of ' + x + ',' + y)
+}
+async function aspect(ratio) {
+  await pip.waitForFunction(value => Math.abs(innerWidth / value - innerHeight) <= 2, ratio)
+  const density = await pip.evaluate(() => {
+    const canvas = document.querySelector('.pip-player > canvas')
+    return [canvas.width, Math.round(innerWidth * Math.min(2, devicePixelRatio))]
+  })
+  near(...density)
+}
+async function titleSettled() {
+  await pip.waitForFunction(() => {
+    const title = document.querySelector('.pip-heading strong')
+    const label = document.querySelector('.pip-metrics')
+    return !label.classList.contains('visible') && getComputedStyle(title).opacity === '1' && getComputedStyle(label).opacity === '0'
+  })
+}
 async function checkLayout() {
   const clipped = await pip.locator('.pip-chrome :is(button,input):visible').evaluateAll(nodes =>
     nodes.filter(el => {
@@ -82,6 +124,26 @@ try {
     session: start.session + 1, aspect: 1 }))
   assert(await w.evaluate(() => !window.open('about:blank', 'unrequested')))
   await open()
+  await aspect(320 / 192)
+  const { area, scale } = await geometry()
+  console.log('PiP work area', area.width, area.height, 'scale', scale)
+  if (scaleArg) assert.equal(await pip.evaluate(() => devicePixelRatio), Number(scaleArg.split('=')[1]))
+  assert((await state()).prefs.pipSnap && (await state()).prefs.rememberPip)
+  assert.equal(await button(pip, '切换为自由缩放').getAttribute('aria-pressed'), 'true')
+  await resize([540, 295])
+  await pip.waitForFunction(() => innerWidth >= 538)
+  await aspect(320 / 192)
+  await move(area.x + 12, area.y + 13)
+  await at(area.x, area.y)
+  await titleSettled()
+  await send({ type: 'settings', patch: { pipSnap: false } })
+  await move(area.x + 15, area.y + 10)
+  await pip.waitForTimeout(450)
+  const unsnapped = (await geometry()).box
+  near(unsnapped.x, area.x + 15)
+  near(unsnapped.y, area.y + 10)
+  await send({ type: 'settings', patch: { pipSnap: true } })
+  console.log('PASS video aspect, screen edge and corner snap, opt-out and backing resolution')
   await pip.locator('.subtitle').waitFor()
   await button(pip, '隐藏小窗字幕').click()
   await pip.locator('.subtitle').waitFor({ state: 'detached' })
@@ -114,10 +176,20 @@ try {
   const moving = await position()
   await w.waitForFunction(x => window.original.currentTime > x + 0.25, moving)
   await movingPicture()
+  // Reproduce a Chromium pause of the hidden source without toggling the
+  // player's transport. A real pause command below must still stay paused.
+  await w.evaluate(() => window.original.pause())
+  await w.waitForFunction(() => !window.original.paused)
+  await movingPicture()
   await button(pip, '暂停').click()
+  await w.waitForFunction(() => window.original.paused)
+  assert.equal((await state()).playing, false)
   console.log('PASS same decoder, session, time, subtitle, mute, fit, seek and transport')
+  await button(pip, '切换为自由缩放').click()
+  await button(pip, '按视频比例缩放').waitFor()
   await resize([320, 180])
   await pip.waitForFunction(() => innerWidth < 330)
+  await titleSettled()
   await pip.screenshot({ path: join(shots, 'compact.png') })
   await checkLayout()
   assert(await pip.locator('.pip-controls').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
@@ -133,6 +205,7 @@ try {
   await pip.locator('.pip-heading').hover()
   await send({type: 'settings', patch: {videoHideMs: 650}})
   await pip.locator('.pip-player.is-idle').waitFor()
+  await pip.waitForFunction(() => getComputedStyle(document.querySelector('.pip-foot')).opacity === '0')
   await pip.mouse.move(165, 90)
   await pip.locator('.pip-player:not(.is-idle)').waitFor()
   await pip.keyboard.press('m')
@@ -151,14 +224,20 @@ try {
   await w.waitForFunction(() => document.fullscreenElement?.matches('.video'))
   await open()
   assert(await w.evaluate(() => !document.fullscreenElement))
+  assert.equal(await button(pip, 'Match video aspect ratio').getAttribute('aria-pressed'), 'false')
+  assert.equal(await pip.locator('.pip-head').evaluate(el => getComputedStyle(el).transitionDuration), '0s')
   await checkLayout()
   await resize([332, 560])
   await pip.waitForFunction(() => innerHeight >= 550)
+  await titleSettled()
   await checkLayout()
   await pip.screenshot({path: join(shots, 'portrait.png')})
   await button(pip, 'Close picture in picture').click()
   await w.locator('.video:not(.pip-away)').waitFor()
   await open()
+  await pip.waitForFunction(() => innerHeight >= 550)
+  await button(pip, 'Match video aspect ratio').click()
+  await aspect(320 / 192)
   await pip.keyboard.press('Escape')
   await w.locator('.video:not(.pip-away)').waitFor()
   await w.waitForFunction(() => document.activeElement?.matches('.video-pip-trigger'))
@@ -206,7 +285,9 @@ try {
   assert.match(await send({ type: 'files' }), /Added|added|已添加/)
   await send({ type: 'settings', patch: { language: 'zh', videoHideMs: 0 } })
   await open()
-  await resize([512, 288])
+  await resize([512, 307])
+  await pip.waitForFunction(() => innerWidth >= 510)
+  await aspect(320 / 192)
   const next = Object.values((await state()).tracks).find(t => t.title === '星河入梦')
   await send({ type: 'play', ids: [next.id], index: 0 })
   await pip.locator('.pip-heading strong').filter({ hasText: '星河入梦' }).waitFor()
@@ -214,15 +295,57 @@ try {
   await button(pip, '暂停').click()
   await w.waitForFunction(() => window.original.paused)
   assert.notEqual((await state()).session, start.session)
+  await aspect(16 / 9)
+  await titleSettled()
   await checkLayout()
   await pip.screenshot({path: join(shots, 'night.png')})
+  await move(area.x + 64, area.y + 80)
+  const saved = await at(area.x + 64, area.y + 80)
+  console.log('Window before restart', saved, await pip.evaluate(() => [innerWidth, innerHeight]))
   await send({ type: 'closeVideo' })
   await w.waitForFunction(() => !document.querySelector('.video'))
   assert.equal(pip.isClosed(), true)
   assert.deepEqual(errors, [])
   console.log('PASS compact layout, browsing, return, repeat opening, closing and cleanup')
+  await app.close()
+  const onDisk = JSON.parse(readFileSync(join(temp.path, 'library.json'), 'utf8')).bounds.pip
+  for (const key of ['x', 'y', 'width', 'height']) near(onDisk.bounds[key], saved[key])
+  await launch()
+  await w.locator('main').waitFor()
+  await send({ type: 'play', ids: [next.id], index: 0 })
+  await w.waitForFunction(() => document.querySelector('.video video')?.videoWidth === 960)
+  await open()
+  await aspect(16 / 9)
+  const restored = (await geometry()).box
+  for (const key of ['x', 'y', 'width', 'height']) near(restored[key], saved[key])
+  // A display configuration event can be followed by a transient shell move.
+  await app.evaluate(({ screen, BrowserWindow }) => {
+    const child = BrowserWindow.getAllWindows().find(win => win.webContents.getURL() === 'about:blank')
+    screen.emit('display-metrics-changed', {}, screen.getDisplayMatching(child.getBounds()), ['workArea'])
+    child.setPosition(200, 210)
+  })
+  await at(restored.x, restored.y)
+  await pip.waitForTimeout(1000)
+  const stable = (await geometry()).box
+  for (const key of ['x', 'y', 'width', 'height']) near(stable[key], restored[key])
+  await send({ type: 'settings', patch: { rememberPip: false } })
+  await button(pip, '关闭画中画').click()
+  await w.locator('.video:not(.pip-away)').waitFor()
+  await open()
+  const reset = (await geometry()).box
+  near(reset.width, 480)
+  assert(reset.x > saved.x && reset.y > saved.y)
+  assert.deepEqual(errors, [])
+  console.log('PASS restart with saved display, size and position, clearing remembered geometry')
 } catch (e) {
   console.error(errors)
+  if (!w.isClosed()) console.error(await w.evaluate(() => {
+    const source = window.original || document.querySelector('.video video')
+    if (!source) return
+    const { paused, ended, seeking, readyState, currentTime, duration, videoWidth, videoHeight, isConnected } = source
+    return { paused, ended, seeking, readyState, currentTime, duration, videoWidth, videoHeight, isConnected }
+  }))
+  if (pip && !pip.isClosed()) console.error(await geometry(), await pip.evaluate(() => ({ screenX, screenY, innerWidth, innerHeight })))
   await w.screenshot({ path: join(shots, 'failure-main.png') }).catch(() => {})
   if (pip && !pip.isClosed()) await pip.screenshot({ path: join(shots, 'failure-pip.png') }).catch(() => {})
   throw e

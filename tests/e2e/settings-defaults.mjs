@@ -14,7 +14,7 @@ const samples = {
   lyrics: { translation: false, deskCountdown: true },
   mini: { miniWidth: 530 },
   desktop: { close: 'exit' },
-  playback: { smoothPause: false, pauseFadeMs: 240, mixThreads: 5 },
+  playback: { smoothPause: false, pauseFadeMs: 240, mixThreads: 5, pipLock: false, pipSnap: false, rememberPip: false },
   output: { pauseOnDisconnect: true },
   local: { historyPrivate: true },
   sources: { autoUpgrade: false },

@@ -1,21 +1,92 @@
-type Bounds = { x: number; y: number; width: number; height: number }
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+import type { Rect } from './layout'
 
-// Electron's work areas and window bounds are both in display-independent pixels.
-// Keep a draggable title and usable transport even with portrait or panoramic media.
-export function pipBounds(area: Bounds, aspect: number, previous?: Bounds) {
-  const ratio = Number.isFinite(aspect) && aspect > 0 ? clamp(aspect, 9 / 16, 21 / 9) : 16 / 9
-  const pad = Math.min(24, Math.floor(Math.min(area.width, area.height) / 24))
-  const maxWidth = area.width - 2 * pad
-  const maxHeight = area.height - 2 * pad
-  const initialWidth = ratio < 1 ? 328 : 480
-  const width = Math.round(clamp(previous?.width ?? Math.min(initialWidth, maxHeight * ratio), 320, maxWidth))
-  const height = Math.round(clamp(previous?.height ?? width / ratio, 180, maxHeight))
-  const right = area.x + area.width - width
-  const bottom = area.y + area.height - height
+export type PipDisplay = { id: number; workArea: Rect }
+export type PipPlacement = { bounds: Rect; display: PipDisplay }
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+const valid = (r?: Rect) => !!r && [r.x, r.y, r.width, r.height].every(Number.isSafeInteger) &&
+  r.width > 0 && r.height > 0
+const videoRatio = (aspect: number) => Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9
+
+// Both display areas and window bounds use DIPs. Only the canvas needs the
+// pixel density. Keep the controls usable if the movie is exceptionally wide.
+export function pipLimits(area: Rect, aspect: number) {
+  const minWidth = Math.min(320, area.width)
+  const minHeight = Math.min(180, area.height)
+  const requested = videoRatio(aspect)
+  const ratio = requested <= minWidth / area.height || requested >= area.width / minHeight
+    ? clamp(clamp(requested, 9 / 16, 21 / 9), minWidth / area.height, area.width / minHeight)
+    : requested
+  return { minWidth, minHeight, ratio }
+}
+
+function size(area: Rect, aspect: number, box: Pick<Rect, 'width' | 'height'>, locked: boolean, vertical = false) {
+  const { minWidth, minHeight, ratio } = pipLimits(area, aspect)
+  if (!locked) return {
+    width: clamp(box.width, minWidth, area.width),
+    height: clamp(box.height, minHeight, area.height)
+  }
+  const width = clamp(vertical ? box.height * ratio : box.width,
+    Math.max(minWidth, minHeight * ratio), Math.min(area.width, area.height * ratio))
+  return { width: Math.round(width), height: Math.round(width / ratio) }
+}
+
+function position(origin: number, span: number, value: number, snap: boolean) {
+  const offset = clamp(value - origin, 0, span)
+  if (snap && Math.min(offset, span - offset) <= 18) return origin + (offset <= span / 2 ? 0 : span)
+  return origin + offset
+}
+
+// Snap on release, never while crossing a shared display edge. A vertical
+// resize follows the dragged height, including on platforms without native lock.
+export function settlePip(area: Rect, aspect: number, box: Rect, locked: boolean, snap: boolean, before?: Rect) {
+  const vertical = !!before && Math.abs(box.height - before.height) * videoRatio(aspect) >
+    Math.abs(box.width - before.width)
+  const { width, height } = size(area, aspect, box, locked, vertical)
+  const endX = box.x + box.width
+  const endY = box.y + box.height
+  const right = Math.abs(endX - (before ? before.x + before.width : area.x + area.width)) <= 2
+  const bottom = Math.abs(endY - (before ? before.y + before.height : area.y + area.height)) <= 2
   return {
-    x: clamp(previous?.x ?? right - pad, area.x, right),
-    y: clamp(previous?.y ?? bottom - pad, area.y, bottom),
+    x: position(area.x, area.width - width, right ? endX - width : box.x, snap),
+    y: position(area.y, area.height - height, bottom ? endY - height : box.y, snap),
     width, height
   }
+}
+
+export function pipBounds(area: Rect, aspect: number, previous?: Rect) {
+  if (previous && valid(previous)) return settlePip(area, aspect, previous, false, false)
+  const pad = Math.min(24, Math.floor(Math.min(area.width, area.height) / 24))
+  const { ratio } = pipLimits(area, aspect)
+  const initial = Math.min(ratio < 1 ? 328 : 480, (area.height - 2 * pad) * ratio)
+  const { width, height } = size(area, aspect, { width: initial, height: 0 }, true)
+  return {
+    x: area.x + Math.max(0, area.width - width - pad),
+    y: area.y + Math.max(0, area.height - height - pad),
+    width, height
+  }
+}
+
+// Reproject the available travel, not the desktop's global origin. Corners
+// stay attached after rotation, taskbar moves, scale changes or unplugging.
+export function restorePip(displays: PipDisplay[], fallback: PipDisplay, aspect: number, locked: boolean,
+  saved?: PipPlacement): PipPlacement {
+  if (!saved || !valid(saved.bounds) || !valid(saved.display?.workArea) || !Number.isSafeInteger(saved.display.id))
+    return { bounds: pipBounds(fallback.workArea, aspect), display: fallback }
+  const display = displays.find(d => d.id === saved.display.id && valid(d.workArea)) ?? fallback
+  const area = display.workArea
+  const old = saved.display.workArea
+  const b = saved.bounds
+  const { width, height } = size(area, aspect, b, locked)
+  const project = (offset: number, span: number, next: number) => {
+    if (span <= 0) return Math.round(next / 2)
+    if (offset <= 1) return 0
+    if (span - offset <= 1) return next
+    return Math.round(offset / span * next)
+  }
+  return { display, bounds: {
+    x: area.x + project(b.x - old.x, old.width - b.width, area.width - width),
+    y: area.y + project(b.y - old.y, old.height - b.height, area.height - height),
+    width, height
+  } }
 }

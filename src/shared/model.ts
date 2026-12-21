@@ -330,6 +330,9 @@ export const defaults = {
   videoRemaining: false,
   separateVideoVolume: true,
   videoHideMs: 2400,
+  pipLock: true,
+  pipSnap: true,
+  rememberPip: true,
   skipLimit: 3,
   doubleClick: 'source',
   preload: true,
@@ -720,7 +723,8 @@ export type Command =
   | { type: 'uiZoom'; direction: -1 | 0 | 1 }
   | { type: 'seek'; time: number; session: number }
   | { type: 'videoPip'; action: 'prepare'; id: string; session: number; aspect: number }
-  | { type: 'videoPip'; action: 'show'; session: number }
+  | { type: 'videoPip'; action: 'show' | 'dismiss'; session: number }
+  | { type: 'videoPip'; action: 'format'; session: number; aspect: number }
   | {
       type: 'saveReadings'
       track: string

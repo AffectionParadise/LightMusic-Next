@@ -400,6 +400,8 @@ export const commandSchema = z.union([
   z.object({ type: z.literal('uiZoom'), direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]) }),
   z.object({ type: z.literal('videoPip'), action: z.literal('prepare'), id: z.string().uuid(),
     session: z.number().int().nonnegative(), aspect: z.number().positive().finite() }).strict(),
-  z.object({ type: z.literal('videoPip'), action: z.literal('show'), session: z.number().int().nonnegative() }).strict(),
+  z.object({ type: z.literal('videoPip'), action: z.enum(['show', 'dismiss']), session: z.number().int().nonnegative() }).strict(),
+  z.object({ type: z.literal('videoPip'), action: z.literal('format'), session: z.number().int().nonnegative(),
+    aspect: z.number().positive().finite() }).strict(),
   z.object({ type: z.literal('seek'), time: z.number(), session: z.number().int() })
 ])

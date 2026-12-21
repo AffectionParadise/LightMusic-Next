@@ -929,7 +929,15 @@ function show(role: Role) {
       }
     )
   }
-  if (main) floatingVideo = videoPip(w, () => active(s)?.video ? s.session : undefined, syncThrottling)
+  if (main) floatingVideo = videoPip(w, () => active(s)?.video ? s.session : undefined, syncThrottling, {
+    prefs: () => s.prefs,
+    read: () => lib.bounds.pip,
+    write: placement => {
+      if (placement) lib.bounds.pip = placement
+      else delete lib.bounds.pip
+      lib.later()
+    }
+  })
   else w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   w.webContents.on('will-navigate', (e) => e.preventDefault())
   w.webContents.on('will-attach-webview', (e) => e.preventDefault())
@@ -1971,7 +1979,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
   if (c.type === 'videoPip') {
     const ok = c.action === 'prepare'
       ? floatingVideo?.prepare(c.id, c.session, c.aspect)
-      : floatingVideo?.show(c.session)
+      : floatingVideo?.control(c)
     return ok ? '' : 'Video window unavailable'
   }
   if (c.type==='queueEdit') {
@@ -2482,6 +2490,8 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const previousSize = s.prefs.windowSize
         const diskCache = s.prefs.diskCache
         update(s.prefs, c.patch)
+        if ('pipLock' in c.patch || 'rememberPip' in c.patch || 'pipSnap' in c.patch)
+          floatingVideo?.settings()
         mixInstaller.ensureNeural(s.prefs, s.mixFiles)
         if ('updateReminder' in c.patch || 'autoCheckUpdates' in c.patch || 'updateChannel' in c.patch)
           scheduleUpdateReminder()
@@ -4269,6 +4279,7 @@ else {
   app.on('browser-window-focus', syncBackgroundKeys)
   app.on('browser-window-blur', () => setImmediate(syncBackgroundKeys))
   app.on('before-quit', () => {
+    floatingVideo?.flush()
     lib?.historyBook.finish('interrupted')
     backgroundKeys.release()
     fmRecorder.stop()

@@ -1541,6 +1541,18 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '鼠标停止操作后等待多久隐藏视频控件。1000 毫秒为 1 秒，0 表示常显。',
     'Hide video controls after this much inactivity. 1000 ms equals one second. Zero keeps them visible.'
   ],
+  pipLock: [
+    '拖动边缘时保持视频宽高比，切换横竖视频时自动调整。也可以在小窗顶部切换为自由缩放。',
+    'Keep the video proportions when resizing or switching videos. Toggle this in the window header to resize freely.'
+  ],
+  pipSnap: [
+    '拖动小窗到屏幕边缘或角落，松手时自动贴合，避开任务栏。拖离边缘即可解除。',
+    'Release near a screen edge or corner to align with the work area, clear of the taskbar. Drag away to detach.'
+  ],
+  rememberPip: [
+    '再次打开画中画时恢复上次的屏幕、位置和大小。关闭此项会清除记录，下次从主窗口所在屏幕的右下角打开。',
+    'Reopen on the last display at the saved position and size. Turn this off to forget the layout and start at the lower right of the main window’s display.'
+  ],
   skipLimit: [
     '连续播放失败达到此次数后停止自动跳过，避免在不可用的队列中反复切歌。',
     'Stop skipping after this many consecutive failures to avoid cycling through unavailable songs.'

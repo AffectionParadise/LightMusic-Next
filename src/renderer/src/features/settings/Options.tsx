@@ -1002,6 +1002,17 @@ export function Options({
                     )
                   },
                   {
+                    title: cn('视频画中画', 'Picture in picture'),
+                    keywords: '小窗 悬浮 贴边 缩放 显示器 PiP snap resize monitor',
+                    body: (
+                      <>
+                        {check('pipLock', cn('按视频比例缩放', 'Match video aspect ratio'))}
+                        {check('pipSnap', cn('靠近屏幕边缘时吸附', 'Snap to screen edges'))}
+                        {check('rememberPip', cn('记住小窗位置和大小', 'Remember position and size'))}
+                      </>
+                    )
+                  },
+                  {
                     title: cn('曲目工具', 'Track tools'),
                     keywords: 'MV 曲谱 音频信息 曲目工具 Track tools',
                     body: (

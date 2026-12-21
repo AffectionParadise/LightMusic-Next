@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { LoaderCircle } from 'lucide-react'
 import { active, trackByline } from '../../../../shared/model'
 import { Btn, type Shared } from '../../App'
-import { media } from '../../audio/audio'
+import { media, presentVideoFrames } from '../../audio/audio'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { Progress } from '../../ui/Progress'
 import { rangeStyle } from '../../ui/Inputs'
@@ -22,6 +22,7 @@ function copyStyles(target: Document) {
 
 export function useVideoPip(session: number | undefined, returnToVideo: () => void) {
   const [host, setHost] = useState<Window | null>(null)
+  const [closing, setClosing] = useState(false)
   const [crop, fill] = useState(false)
   const current = useRef<Window | null>(null)
   const opening = useRef(false)
@@ -29,7 +30,7 @@ export function useVideoPip(session: number | undefined, returnToVideo: () => vo
   useLayoutEffect(() => {
     latest.current = session
     if (session === undefined) {
-      close()
+      dispose()
       fill(false)
     }
   }, [session])
@@ -38,12 +39,23 @@ export function useVideoPip(session: number | undefined, returnToVideo: () => vo
     current.current?.close()
   }, [])
 
-  function close() {
+  function dispose() {
     const win = current.current
     if (!win) return
     current.current = null
+    setClosing(false)
     setHost(null)
     if (!win.closed) win.close()
+  }
+  function close() {
+    const win = current.current
+    if (!win || closing || session === undefined) return
+    setClosing(true)
+    // Keep painting until the native fade completes. A rejected command
+    // (e.g. a concurrent session change) must never strand a disabled portal.
+    const fallback = () => { if (current.current === win) dispose() }
+    void window.light.send({ type: 'videoPip', action: 'dismiss', session })
+      .then(error => { if (error) fallback() }, fallback)
   }
   function restore() {
     close()
@@ -75,18 +87,19 @@ export function useVideoPip(session: number | undefined, returnToVideo: () => vo
       win.addEventListener('pagehide', () => {
         if (current.current !== win) return
         current.current = null
+        setClosing(false)
         setHost(null)
       }, { once: true })
       copyStyles(win.document)
       setHost(win)
     } catch (error) {
-      close()
+      dispose()
       throw error
     } finally {
       opening.current = false
     }
   }
-  return { host, close, restore, toggle, crop, toggleCrop: () => fill(value => !value) }
+  return { host, closing, close, restore, toggle, crop, toggleCrop: () => fill(value => !value) }
 }
 
 export type VideoPip = ReturnType<typeof useVideoPip>
@@ -105,11 +118,35 @@ export function PictureWindow(props: Props) {
   return createPortal(<PicturePlayer {...props} win={win} />, win.document.body)
 }
 
+// The compositor and layout engine round fractional device pixels separately.
+// Wait for the portal's stylesheet, not an exact equality with innerWidth.
+function surfaceReady(win: Window, view: HTMLCanvasElement | null) {
+  return !!view && !!view.clientWidth && !!view.clientHeight && win.getComputedStyle(view).position === 'absolute'
+}
+
 // Only the source element decodes, handles audio and owns the playhead. Paint
 // presented frames directly into the small surface, with no pixel readback.
 function useSurface(win: Window, session: number, crop: boolean) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [waiting, setWaiting] = useState(false)
+  useLayoutEffect(() => presentVideoFrames(session), [session])
+  useLayoutEffect(() => {
+    let previous = 0
+    const format = () => {
+      if (!media.videoWidth || !media.videoHeight || !media.readyState) return
+      const aspect = media.videoWidth / media.videoHeight
+      if (aspect === previous) return
+      previous = aspect
+      void window.light.send({ type: 'videoPip', action: 'format', session, aspect })
+    }
+    media.addEventListener('loadedmetadata', format)
+    media.addEventListener('resize', format)
+    format()
+    return () => {
+      media.removeEventListener('loadedmetadata', format)
+      media.removeEventListener('resize', format)
+    }
+  }, [win, session])
   useLayoutEffect(() => {
     const source = media
     const view = canvas.current!
@@ -132,10 +169,23 @@ function useSurface(win: Window, session: number, crop: boolean) {
       handle = source.requestVideoFrameCallback(frame)
     }
     const resize = () => {
+      // A newly opened about:blank can paint before its copied stylesheet.
+      // Don't feed an unstyled canvas's intrinsic width back into itself.
+      if (!live || !surfaceReady(win, view)) return
       const density = Math.min(2, win.devicePixelRatio)
-      view.width = Math.round(view.clientWidth * density)
-      view.height = Math.round(view.clientHeight * density)
+      const width = Math.round(view.clientWidth * density)
+      const height = Math.round(view.clientHeight * density)
+      if (width === view.width && height === view.height) return
+      view.width = width
+      view.height = height
       draw()
+    }
+    // Moving to another display may change DPR without a CSS size change.
+    let density: MediaQueryList
+    const watchDensity = () => {
+      density = win.matchMedia('(resolution: ' + win.devicePixelRatio + 'dppx)')
+      density.addEventListener('change', watchDensity, { once: true })
+      resize()
     }
     const refresh = () => {
       setWaiting(!source.error && (source.seeking || (!source.paused && source.readyState < 3)))
@@ -144,14 +194,18 @@ function useSurface(win: Window, session: number, crop: boolean) {
     }
     const events = ['pause', 'loadeddata', 'emptied', 'error', 'seeked', 'seeking', 'playing', 'canplay', 'waiting']
     for (const event of events) source.addEventListener(event, refresh)
+    const observer = new ResizeObserver(resize)
+    observer.observe(view)
     win.addEventListener('resize', resize)
-    resize()
+    watchDensity()
     refresh()
     handle = source.requestVideoFrameCallback(frame)
     return () => {
       live = false
+      observer.disconnect()
       source.cancelVideoFrameCallback(handle)
       win.removeEventListener('resize', resize)
+      density.removeEventListener('change', watchDensity)
       for (const event of events) source.removeEventListener(event, refresh)
     }
   }, [session, crop, win])
@@ -199,6 +253,7 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
   const [drag, dragTo] = useState<{ session: number; time: number } | null>(null)
   const idle = useRef(0)
   const click = useRef(0)
+  const metrics = useRef<HTMLSpanElement>(null)
   const { canvas, waiting } = useSurface(win, s.session, crop)
   const tr = (zh: string, english: string) => en ? english : zh
   const volume = p.separateVideoVolume ? 'videoVolume' : 'volume'
@@ -213,31 +268,59 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
     })
   }
 
-  function wake() {
+  function wake(leaving = false) {
     win.clearTimeout(idle.current)
     sleep(false)
-    if (s.playing && p.videoHideMs && !waiting && !drag) {
-      idle.current = win.setTimeout(() => sleep(true), p.videoHideMs)
+    if (s.playing && p.videoHideMs && !waiting && !drag && !s.error) {
+      const delay = leaving ? Math.min(320, p.videoHideMs) : p.videoHideMs
+      idle.current = win.setTimeout(() => sleep(true), delay)
     }
   }
+  const resized = useEffectEvent(() => {
+    wake()
+    const label = metrics.current
+    if (!label) return
+    label.textContent = win.innerWidth + ' × ' + win.innerHeight
+    label.classList.add('visible')
+  })
+  useEffect(() => {
+    let hide = 0
+    const resize = () => {
+      resized()
+      win.clearTimeout(hide)
+      hide = win.setTimeout(() => metrics.current?.classList.remove('visible'), 850)
+    }
+    win.addEventListener('resize', resize)
+    return () => {
+      win.clearTimeout(hide)
+      win.removeEventListener('resize', resize)
+    }
+  }, [win])
   useEffect(() => {
     win.document.title = track.title + ' · LightMusic'
     win.document.documentElement.lang = en ? 'en' : 'zh-CN'
   }, [win, track.title, en])
   useLayoutEffect(() => {
-    const frame = win.requestAnimationFrame(() => {
+    let frame: number
+    const show = () => {
+      if (win.closed) return
+      if (!surfaceReady(win, canvas.current)) {
+        frame = win.requestAnimationFrame(show)
+        return
+      }
       void window.light.send({ type: 'videoPip', action: 'show', session: s.session }).then(error => {
         if (error && !win.closed) win.close()
       }, () => win.close())
-    })
+    }
+    frame = win.requestAnimationFrame(show)
     return () => win.cancelAnimationFrame(frame)
-  }, [win])
+  }, [win, s.session])
   useEffect(() => {
     wake()
     return () => win.clearTimeout(idle.current)
-  }, [win, s.session, s.playing, p.videoHideMs, waiting, !!drag])
+  }, [win, s.session, s.playing, p.videoHideMs, waiting, !!drag, s.error])
   const key = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
+    if (pip.closing || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
     wake()
     const target = e.target as HTMLElement
     if (target.closest?.('input:not([type=range]),textarea,[contenteditable=true]')) return
@@ -255,14 +338,16 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
     win.addEventListener('keydown', key)
     return () => win.removeEventListener('keydown', key)
   }, [win])
-  useEffect(() => () => win.clearTimeout(click.current), [win, s.session])
+  useEffect(() => () => win.clearTimeout(click.current), [win, s.session, pip.closing])
 
   const by = trackByline(track)
   const muted = p.mute || !p[volume]
   return (
-    <main className={'pip-player dark' + (asleep ? ' is-idle' : '') + (reduce ? ' reduce' : '')}
+    <main className={'pip-player dark' + (asleep ? ' is-idle' : '') + (reduce ? ' reduce' : '') +
+        (pip.closing ? ' is-closing' : '')}
       style={style} aria-label={tr('视频画中画', 'Picture in picture')}
-      onPointerMove={wake} onPointerDown={wake} onFocus={wake}>
+      onPointerMove={() => wake()} onPointerDown={() => wake()} onFocus={() => wake()}
+      onPointerEnter={() => wake()} onPointerLeave={() => { if (!asleep) wake(true) }}>
       <canvas ref={canvas} aria-label={track.title}
         onClick={e => {
           win.clearTimeout(click.current)
@@ -285,7 +370,12 @@ function PicturePlayer({ win, pip, s, en, set, send, time, total, style, reduce 
         <div className="pip-heading">
           <strong dir="auto">{track.title}</strong>
           {by && !p.videoOnly && <span dir="auto">{by}</span>}
+          <span ref={metrics} className="pip-metrics" aria-hidden="true" />
         </div>
+        <Btn title={p.pipLock ? tr('切换为自由缩放', 'Resize freely') : tr('按视频比例缩放', 'Match video aspect ratio')}
+          pressed={p.pipLock} click={() => set({ pipLock: !p.pipLock })}>
+          <Icon name={p.pipLock ? 'pipLocked' : 'pipFree'} />
+        </Btn>
         <Btn title={tr('返回播放器', 'Back to player')} click={pip.restore}><Icon name="exitPip" /></Btn>
         <Btn title={tr('关闭画中画', 'Close picture in picture')} click={pip.close}><Icon name="close" /></Btn>
       </header>

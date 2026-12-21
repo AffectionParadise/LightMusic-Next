@@ -1049,7 +1049,7 @@ export function App() {
     >
       <DecisionHost en={en} paused={closeTray !== undefined} />
       {videoPip.host && t?.video && (
-        <PictureWindow {...shared} pip={videoPip} time={time} total={total} style={style} reduce={motion.reduce} />
+        <PictureWindow {...shared} pip={videoPip} time={time} total={total} style={style} reduce={motion.overlays || p.powerSave} />
       )}
       {!s.materialActive && (
         <Ambient

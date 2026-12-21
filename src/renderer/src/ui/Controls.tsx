@@ -135,6 +135,8 @@ import scratchpad from '../../../../resources/icon/action/scratchpad.svg?inline'
 import songNote from '../../../../resources/icon/action/songNote.svg?inline'
 import videoFit from '../../../../resources/icon/action/videoFit.svg?inline'
 import enterPip from '../../../../resources/icon/action/enterPip.svg?inline'
+import pipLocked from '../../../../resources/icon/action/pipLocked.svg?inline'
+import pipFree from '../../../../resources/icon/action/pipFree.svg?inline'
 import pipShowCaptions from '../../../../resources/icon/action/pipShowCaptions.svg?inline'
 import pipHideCaptions from '../../../../resources/icon/action/pipHideCaptions.svg?inline'
 import videoStats from '../../../../resources/icon/action/videoStats.svg?inline'
@@ -1349,6 +1351,8 @@ const art = {
   songNote,
   videoFit,
   enterPip,
+  pipLocked,
+  pipFree,
   pipShowCaptions,
   pipHideCaptions,
   videoStats,

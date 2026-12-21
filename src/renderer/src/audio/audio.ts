@@ -25,6 +25,14 @@ media.crossOrigin = 'anonymous'
 media.preload = 'auto'
 media.playsInline = true
 
+// A portal can be presenting frames while Chromium considers the source
+// element hidden. Associate it with the current decoder session only.
+let pictureSession: number | undefined
+export function presentVideoFrames(session: number) {
+  pictureSession = session
+  return () => { if (pictureSession === session) pictureSession = undefined }
+}
+
 // Tap the post-effects signal only while a spectrum is visible. Reading the
 // clock's analyser on every refresh would change its smoothing and peak reports.
 let spectrumBus: { source: AnalyserNode; ready: (token: number) => boolean } | undefined
@@ -358,7 +366,7 @@ export function attachAudio(notify: (c: Clock) => void) {
   const play = async () => {
     const token = session
     try {
-      await ctx.resume()
+      if (!isVideo || ctx.state !== 'running') await ctx.resume()
       if (token !== session || pcm.busy() || !playing || waitingOutput) return
       // Paused items may have failed to preload before the first play.
       if (media.error && !network) return void handleMediaError()
@@ -368,11 +376,17 @@ export function attachAudio(notify: (c: Clock) => void) {
         report('failed', '无法播放当前媒体')
     }
   }
-  // Detaching a visible MV can pause Chromium even after playback started.
-  // Respect explicit pauses, output changes and end-of-stream in either view.
+  // Detaching or obscuring an MV can pause Chromium even after playback
+  // started. A connected but hidden PiP source can also stall on canplay.
+  let pictureRetry = -1
+  let pictureCheck = 0
   function resumeDetached() {
-    if (playing && (!started || isVideo) && !waitingOutput && !media.isConnected && media.paused &&
-        media.readyState >= 3 && !media.error && !media.ended && id) void play()
+    if (!playing || waitingOutput || !media.paused || media.readyState < 3 || media.error || media.ended || !id) return
+    if (isVideo && pictureSession === session) {
+      if (pictureRetry === outputEpoch || media.seeking || stopping) return
+      pictureRetry = outputEpoch
+    } else if (media.isConnected || started && !isVideo) return
+    void play()
   }
   function bindPlayback() {
     media.onprogress = () => {
@@ -504,6 +518,17 @@ export function attachAudio(notify: (c: Clock) => void) {
     const hls = track?.format === 'M3U8' || !!dash || (track?.source === 'ME' && !track.video && !s.actualSource)
     if (!changed && dash && s.biliDelivery?.transport === 'DASH') switchDash(media, p.mvQuality)
     isVideo = !!track?.video
+    // An already buffered source can stay paused without firing canplay
+    // again. Check once after the opener has attached the new PiP session.
+    if (changed || start || !playing) {
+      clearTimeout(pictureCheck)
+      if (isVideo && playing) {
+        const epoch = outputEpoch
+        pictureCheck = window.setTimeout(() => {
+          if (pictureSession === token && outputEpoch === epoch) resumeDetached()
+        }, 400)
+      }
+    }
     network = !!track?.source
     cap = p.connectionRetries
     timeout = p.mediaTimeout * 1000
@@ -740,6 +765,7 @@ export function attachAudio(notify: (c: Clock) => void) {
     clearTimeout(reconnect)
     clearTimeout(pauseTimer)
     clearTimeout(advanceTimer)
+    clearTimeout(pictureCheck)
     clearInterval(timer)
     pcm.reset()
     stopRenderWatch()

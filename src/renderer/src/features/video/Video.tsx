@@ -204,7 +204,8 @@ export function Video({
   return (
     <div
       ref={box}
-      className={'video' + (crop ? ' crop' : '') + (asleep && !pip ? ' sleep' : '') + (pip ? ' pip-away' : '')}
+      className={'video' + (crop ? ' crop' : '') + (asleep && !pip ? ' sleep' : '') +
+        (pip ? ' pip-away' : '') + (floating.closing ? ' pip-return' : '')}
       role="region"
       aria-label={cn('视频播放器', 'Video player')}
       onPointerMove={wake}

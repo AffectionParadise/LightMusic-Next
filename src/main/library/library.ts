@@ -199,7 +199,8 @@ export class Library {
     this.s.videoDestination = videoFolder ? basename(videoFolder) || '…' : undefined
   }
   published: Record<string, string> = {}
-  bounds: Partial<Record<'main' | 'mini' | 'desktop', import('../../core/layout').Rect>> = {}
+  bounds: Partial<Record<'main' | 'mini' | 'desktop', import('../../core/layout').Rect>> &
+    { pip?: import('../../core/videoPip').PipPlacement } = {}
   private timer?: NodeJS.Timeout
   private writer = new SnapshotWriter()
   readonly resumeDir:string
