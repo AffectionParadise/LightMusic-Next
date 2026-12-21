@@ -42,6 +42,9 @@ import playAll from '../../../../resources/icon/player/playAll.svg?inline'
 import add from '../../../../resources/icon/action/add.svg?inline'
 import clear from '../../../../resources/icon/action/clear.svg?inline'
 import comment from '../../../../resources/icon/action/comment.svg?inline'
+import showReplies from '../../../../resources/icon/action/showReplies.svg?inline'
+import hideReplies from '../../../../resources/icon/action/hideReplies.svg?inline'
+import moreReplies from '../../../../resources/icon/action/moreReplies.svg?inline'
 import deduplicate from '../../../../resources/icon/action/deduplicate.svg?inline'
 import download from '../../../../resources/icon/action/download.svg?inline'
 import edit from '../../../../resources/icon/action/edit.svg?inline'
@@ -1394,6 +1397,9 @@ const art = {
   add,
   clear,
   comment,
+  showReplies,
+  hideReplies,
+  moreReplies,
   deduplicate,
   download,
   edit,

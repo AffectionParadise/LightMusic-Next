@@ -325,6 +325,15 @@ export async function comments(
     const threads = rowsOf(list.slice(0, 100))
       .map((r) => entry(fn(r), r, source))
       .filter((x): x is CommentEntry => !!x)
+    // Bind the floor to the actual NetEase resource, including embedded
+    // players, without inheriting the outer list's pagination cursor.
+    if (source === 'NC' && !ncFloor) {
+      for (const row of threads) {
+        if (row.replyCount && row.id && /^[1-9]\d{0,23}$/.test(row.id)) {
+          row.floor = { term: [hot ? 'hot' : 'new', kind, id, 'floor', row.id].join('.'), count: row.replyCount }
+        }
+      }
+    }
     return finish(
       threads,
       more ?? (total !== undefined ? page * size < total : list.length >= size),
@@ -355,11 +364,13 @@ export async function comments(
         t.content,
         t.likedCount,
         [
-          ...rowsOf(t.beReplied),
+          ...rowsOf(t.beReplied).filter(
+            (v) => !ncFloor || String(v.beRepliedCommentId) !== ncFloor[1]
+          ),
           ...rowsOf(obj(t.showFloorComment).comments).map((c) => ({
             ...c,
             beReplied: rowsOf(c.beReplied).filter(
-              (v) => !t.commentId || v.beRepliedCommentId !== t.commentId
+              (v) => !t.commentId || String(v.beRepliedCommentId) !== String(t.commentId)
             )
           }))
         ]

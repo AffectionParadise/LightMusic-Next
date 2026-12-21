@@ -150,7 +150,6 @@ function CommentAvatar({
 }
 
 type RowProps = {
-  term?: string
   item: CommentEntry
   en: boolean
   dates: Dates
@@ -158,79 +157,79 @@ type RowProps = {
   source: string
   onAuthor: OpenAuthor
 }
-function Floor({ term, item, ...props }: RowProps & { term: string }) {
-  const [page, request] = useState(1)
-  const [attempt, retry] = useState(0)
-  const [rows, set] = useState<CommentEntry[]>([])
-  const [status, update] = useState<'loading' | 'more' | 'done' | 'failed'>('loading')
-  const cursor = useRef('')
-  useEffect(() => {
-    let live = true
-    const suffix = cursor.current ? '.' + cursor.current : ''
-    api.discover('comments', term + '.floor.' + item.id + suffix, page, 'NC').then(data => {
-      if (!live) return
-      const previous = new Set([...item.replies, ...rows].map(r => r.id))
-      const added = (data.threads || []).filter(r => !previous.has(r.id))
-      set(old => [...old, ...added])
-      update(data.more && data.cursor && cursor.current !== data.cursor && (added.length || page === 1) ? 'more' : 'done')
-      cursor.current = data.cursor || ''
-    }).catch(() => { if (live) update('failed') })
-    return () => { live = false }
-  }, [term, item, page, attempt])
-  return <>
-    {rows.map(r => <CommentRow key={r.id} {...props} item={r} />)}
-    {status === 'loading' && <span role="status"><BusyIcon />{props.en ? 'Loading replies…' : '正在获取回复…'}</span>}
-    {status === 'done' && !rows.length && !item.replies.length && <span>{props.en ? 'No replies available' : '暂无可用回复'}</span>}
-    {(status === 'more' || status === 'failed') && <button type="button" onClick={() => {
-      update('loading')
-      if (status === 'more') request(n => n + 1)
-      else retry(n => n + 1)
-    }}>{status === 'more' ? (props.en ? 'More replies' : '更多回复') : (props.en ? 'Retry' : '重试')}</button>}
-  </>
+function commentKey(row: CommentEntry) {
+  return row.id || JSON.stringify([row.author, row.timestamp, row.text])
 }
 
-const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, term }: RowProps) {
-  const menu = useItemMenu()
-  const ncFloor = source === 'NC' && term && item.id && !!item.replyCount
-  const author = commentAuthor(source, item)
-  const name = item.author || (en ? 'Anonymous' : '匿名')
+type ReplyPage = {
+  rows: CommentEntry[]
+  page: number
+  cursor?: string
+  status: 'idle' | 'loading' | 'more' | 'failed' | 'done'
+}
+
+// Keep the page with its parent, so collapsing the animated subtree never
+// discards a completed page or starts a second request while one is pending.
+function useReplies(item: CommentEntry, source: string) {
   const [opened, toggle] = useState(false)
-  const [floor, updateFloor] = useState({
+  const [floor, update] = useState<ReplyPage>(() => ({
     rows: item.replies,
     page: 0,
-    busy: false,
-    failed: false,
-    more: !!item.floor
-  })
-  async function moreReplies() {
-    if (source !== 'KG' || !item.floor || floor.busy || !floor.more) return
-    updateFloor({ ...floor, busy: true, failed: false })
+    status: item.floor ? 'idle' : 'done'
+  }))
+  const loading = useRef(false)
+  async function load() {
+    if (!item.floor || loading.current || floor.status === 'done') return
+    loading.current = true
+    update({ ...floor, status: 'loading' })
     try {
-      const next = await api.discover('comments', item.floor.term, floor.page + 1, source)
-      const rows = appendPage(
-        floor.rows,
-        next.threads || [],
-        (r) => r.id || JSON.stringify([r.author, r.timestamp, r.text])
-      )
-      updateFloor({
-        rows,
-        page: floor.page + 1,
-        busy: false,
-        failed: false,
-        more: !!next.more && (floor.page === 0 || rows !== floor.rows)
-      })
+      const page = floor.page + 1
+      const term = item.floor.term + (floor.cursor ? '.' + floor.cursor : '')
+      const next = await api.discover('comments', term, page, source)
+      const seen = new Set(floor.rows.map(commentKey))
+      const rows = [...floor.rows]
+      for (const reply of next.threads || []) {
+        const key = commentKey(reply)
+        if (seen.has(key) || (reply.id && reply.id === item.id)) continue
+        seen.add(key)
+        rows.push(reply)
+      }
+      // A preview may cover the whole first page. A repeated continuation
+      // or stationary cursor must not leave a permanent "more" action.
+      const more =
+        next.more &&
+        page < 500 &&
+        (rows.length > floor.rows.length || (page === 1 && rows.length > 0)) &&
+        (source !== 'NC' || (next.cursor && next.cursor !== floor.cursor))
+      update({ rows, page, cursor: next.cursor, status: more ? 'more' : 'done' })
     } catch {
-      updateFloor({ ...floor, busy: false, failed: true })
+      update({ ...floor, status: 'failed' })
+    } finally {
+      loading.current = false
     }
   }
+  function change(open: boolean) {
+    toggle(open)
+    if (open && floor.status === 'idle') void load()
+  }
+  return { opened, change, floor, load }
+}
+
+const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor }: RowProps) {
+  const menu = useItemMenu()
+  const author = commentAuthor(source, item)
+  const name = item.author || (en ? 'Anonymous' : '匿名')
+  const { opened, change, floor, load } = useReplies(item, source)
+  const count =
+    floor.status === 'done' ? floor.rows.length : Math.max(item.floor?.count || 0, floor.rows.length)
   function visit(row: Element) {
     if (!author) return
     const avatar = row.querySelector<HTMLElement>(':scope > button.comment-avatar:enabled')
     const key = entityKey({ source: author.source, kind: 'user', id: author.id })
     onAuthor(author, avatar ? coverPosition(avatar, key) : undefined)
   }
-  const key = item.id || JSON.stringify([item.author, item.timestamp, item.text])
-  const replies = !!item.replies.length || !!item.floor || !!ncFloor
+  const key = commentKey(item)
+  const replies = !!item.replies.length || !!item.floor
   return (
     <article className="comment-row" {...((author || item.avatar || replies) && menu.bind(key))}>
       {menu.render(key, name, (row) => (
@@ -242,7 +241,7 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
               {en ? 'View avatar' : '查看头像'}
             </Choice>
           )}
-          {replies && <Choice icon="comment" click={() => {
+          {replies && <Choice icon={opened ? 'hideReplies' : 'showReplies'} click={() => {
             const thread = row.querySelector<HTMLDetailsElement>(':scope > .comment-content > .comment-thread')
             if (thread) thread.open = !thread.open
           }}>
@@ -293,11 +292,12 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
         </div>
         <RichText text={item.text} runs={item.runs} en={en} />
         {replies && (
-          <details className="comment-thread" onToggle={(e) => toggle(e.currentTarget.open)}>
-            <summary>
-              <MessageSquareText size={14} />
-              {en ? 'Replies and quotes' : '回复与引用'} · {item.floor?.count ?? Math.max(item.replyCount || 0, item.replies.length)}
-              <ChevronDown size={14} />
+          <details className="comment-thread" onToggle={(e) => change(e.currentTarget.open)}>
+            <summary className="reply-toggle">
+              <Icon name="showReplies" size={16} />
+              {en ? 'Replies and quotes' : '回复与引用'}
+              <span className="reply-count">{count.toLocaleString(en ? 'en' : 'zh-CN')}</span>
+              <ChevronDown size={14} aria-hidden />
             </summary>
             <Disclosure>
               {opened && (
@@ -313,31 +313,34 @@ const CommentRow = memo(function Row({ item, en, dates, view, source, onAuthor, 
                       view={view}
                     />
                   ))}
-                  {floor.more && (
-                    <button
-                      className="pill"
-                      type="button"
-                      disabled={floor.busy}
-                      onClick={() => void moreReplies()}
-                    >
-                      {floor.busy && <BusyIcon />}
-                      {floor.busy
-                        ? en
-                          ? 'Loading…'
-                          : '加载中…'
-                        : floor.failed
-                          ? en
-                            ? 'Retry replies'
-                            : '重试加载回复'
-                          : en
-                            ? 'Load replies'
-                            : '加载回复'}
-                    </button>
+                  {floor.status === 'loading' && (
+                    <div className="reply-footer" role="status">
+                      <BusyIcon inline={false} />
+                      {en ? 'Loading replies…' : '正在获取回复…'}
+                    </div>
                   )}
-                  {!floor.more && !floor.rows.length && (
-                    <small>{en ? 'No public replies' : '暂无公开回复'}</small>
+                  {floor.status === 'done' && !floor.rows.length && (
+                    <div className="reply-footer" role="status">
+                      {en ? 'No public replies' : '暂无公开回复'}
+                    </div>
                   )}
-                  {ncFloor && <Floor term={term} item={item} source={source} en={en} dates={dates} view={view} onAuthor={onAuthor} />}
+                  {floor.status === 'failed' && (
+                    <div className="reply-footer">
+                      <span role="status">{en ? 'Couldn’t load replies' : '回复加载失败'}</span>
+                      <button className="pill" type="button" onClick={() => void load()}>
+                        <Icon name="refresh" size={16} />
+                        {en ? 'Retry' : '重试'}
+                      </button>
+                    </div>
+                  )}
+                  {floor.status === 'more' && (
+                    <div className="reply-footer">
+                      <button className="pill" type="button" onClick={() => void load()}>
+                        <Icon name="moreReplies" size={16} />
+                        {en ? 'More replies' : '更多回复'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </Disclosure>
@@ -386,11 +389,7 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
     )
     if (key !== epoch.current) return
     const prev = data.threads || []
-    const threads = appendPage(
-      prev,
-      next.threads || [],
-      (r) => r.id || JSON.stringify([r.author, r.timestamp, r.text])
-    )
+    const threads = appendPage(prev, next.threads || [], commentKey)
     const before = data.notes || [],
       notes = appendPage(before, next.notes || [], (n) => n)
     set({
@@ -523,7 +522,6 @@ function ThreadList({ track, en, close, pageSize, onAuthor }: Props) {
               .map((r, i) => (
                 <CommentRow
                   key={i}
-                  term={term}
                   source={data.commentSource || source}
                   onAuthor={onAuthor}
                   item={r}

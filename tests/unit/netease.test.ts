@@ -202,6 +202,10 @@ it('isolates thread cursors and validates parent IDs even when ownerComment disa
     commentId: id,
     parentCommentId: parent,
     content: 'line',
+    beReplied: [
+      { beRepliedCommentId: parent, content: 'parent' },
+      { beRepliedCommentId: 42, content: 'other quote' }
+    ],
     user: { nickname: 'host' }
   })
   const fetcher = mock(
@@ -210,6 +214,7 @@ it('isolates thread cursors and validates parent IDs even when ownerComment disa
   )
   const r = await comments('NC', 'hot.song.1.floor.51.77', 2, signal())
   expect(r.threads?.map((t) => t.id)).toEqual(['1'])
+  expect(r.threads?.[0].replies.map((t) => t.text)).toEqual(['other quote'])
   expect(r.more).toBe(false)
   await expect(comments('NC', 'hot.song.1.floor.51', 1, signal())).rejects.toThrow('mismatch')
   await expect(comments('NC', 'hot.song.1.floor.51.77', 1, signal())).rejects.toThrow('cursor')

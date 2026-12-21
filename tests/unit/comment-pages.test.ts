@@ -329,11 +329,18 @@ it('uses a HiFiTi embedded resource with the requested sort and cursor, ignoring
       )
     )
     .mockResolvedValueOnce(
-      Response.json({ code: 200, data: { comments: [{ content: 'reply' }], totalCount: 45 } })
+      Response.json({
+        code: 200,
+        data: {
+          comments: [{ commentId: 91, content: 'reply', showFloorComment: { replyCount: 2 } }],
+          totalCount: 45
+        }
+      })
     )
   vi.stubGlobal('fetch', request)
   const data = await comments('HF', 'new.song.93.1670023456789', 2, signal())
   expect(data.commentSource).toBe('NC')
+  expect(data.threads?.[0].floor).toEqual({ term: 'new.song.456.floor.91', count: 2 })
   expect(commentPayload(request.mock.calls[1])).toMatchObject({
     threadId: 'R_SO_4_456',
     cursor: '1670023456789'
