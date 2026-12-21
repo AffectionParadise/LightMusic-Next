@@ -35,7 +35,7 @@ LightMusic-Next is the Electron, React and TypeScript edition of [LightMusic for
 | Play your first track | [Pick a download](#download-and-launch) · [Import local music](#import-local-music) · [Find a playlist](#search-and-save-online-playlists) |
 | Make it yours | [Themes and colors](#themes-and-colors) · [Settings](#settings-reference) · [Shortcuts](#default-keyboard-shortcuts) |
 | Upgrade or get help | [Back up your profile](#data-backups-and-updates) · [Troubleshooting](#troubleshooting) · [Report an issue](#reporting-issues-and-contributing) |
-| Contribute | [Build from source](#building-from-source) · [Project layout](#project-layout) · [AI collaboration guide (中文)](AGENTS.md) |
+| Contribute | [Build from source](#building-from-source) · [Project layout](#project-layout) · [Commit message guide (中文)](docs/commit-messages.md) · [AI collaboration guide (中文)](AGENTS.md) |
 
 ## Download and launch
 

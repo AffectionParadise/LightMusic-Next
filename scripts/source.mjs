@@ -48,6 +48,7 @@ const files = [
   'docs/screenshots/listening-patterns.png',
   'docs/README.md',
   'docs/development.md',
+  'docs/commit-messages.md',
   'docs/credits.md',
   'docs/guides/library.md',
   'docs/reports/favorites.md',
