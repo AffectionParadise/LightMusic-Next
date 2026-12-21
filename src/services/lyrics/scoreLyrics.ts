@@ -47,6 +47,8 @@ export function singingGame(raw: string): LyricsData {
     )
     return { lyric: rows.filter(Boolean).join('\n') }
   }
+  const relative = /^#RELATIVE:\s*yes\s*$/im.test(raw)
+  const offsets = new Map<Line['side'], number>()
   let side: Line['side'],
     buffer = '',
     start = 0,
@@ -66,6 +68,12 @@ export function singingGame(raw: string): LyricsData {
   for (const row of raw.split('\n')) {
     if (/^(?:-|P|E)/.test(row)) flush()
     if (row.startsWith('P')) side = /^P\s*2/.test(row) ? 'end' : 'start'
+    const offset = offsets.get(side) ?? 0
+    if (relative && row.startsWith('-')) {
+      const advance = row.match(/^-\s+-?\d+\s+(\d+)\s*$/)
+      if (!advance) throw Error('Missing relative beat offset')
+      offsets.set(side, offset + Number(advance[1]))
+    }
     const change = row.match(/^B\s+(-?\d+)\s+([\d.,]+)/)
     if (change && Number(change[2].replace(',', '.')) > 0) {
       base = at(Number(change[1]))
@@ -74,8 +82,8 @@ export function singingGame(raw: string): LyricsData {
     }
     const note = row.match(/^[:*FRG]\s+(-?\d+)\s+(\d+)\s+-?\d+\s(.*)$/)
     if (!note) continue
-    const time = at(Number(note[1]))
-    end = at(Number(note[1]) + Number(note[2]))
+    const time = at(offset + Number(note[1]))
+    end = at(offset + Number(note[1]) + Number(note[2]))
     if (!buffer) start = Math.max(0, time)
     buffer += '<' + Math.max(0, time - start) + ',' + Math.max(0, end - time) + '>' + note[3]
   }

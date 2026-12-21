@@ -1,4 +1,6 @@
 import { vsq } from './binaryVocals'
+import { gameVocals, ncn, type Ncn, type GameTrack } from './karaokeTracks'
+import { tickClock } from './vocalProjects'
 import { projectJson } from '../projectJson'
 import { productionText } from './productionText'
 import { load } from 'cheerio'
@@ -39,7 +41,7 @@ function clean(text: string) {
 }
 
 // MIDI lyric/text events are in ticks. Sort tracks before applying the tempo map.
-export function midiLyrics(buf: Buffer): LyricsData {
+export function midiLyrics(buf: Buffer, companion?: Ncn | string): LyricsData {
   if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'RMID') {
     const limit = Math.min(buf.length, 8 + buf.readUInt32LE(4))
     for (let i = 12; i + 8 <= limit;) {
@@ -61,11 +63,16 @@ export function midiLyrics(buf: Buffer): LyricsData {
   type Event = { tick: number; tempo?: number; type?: number; text?: string }
   const sequences: Event[][] = [[]]
   const vocalTracks: string[] = []
+  const games: GameTrack[] = []
+  let noteCount = 0
   let beats = 4
   let events = sequences[0]
   let pos = 8 + buf.readUInt32BE(4)
   for (let tr = 0; tr < buf.readUInt16BE(10); tr++) {
     const chunks: Buffer[] = []
+    const game: GameTrack = { name: '', notes: [], lyrics: [] }
+    const textEvents: GameTrack['lyrics'] = []
+    const held = new Map<number, number>()
     if (tr && buf.readUInt16BE(8) === 2) {
       events = []
       sequences.push(events)
@@ -93,6 +100,7 @@ export function midiLyrics(buf: Buffer): LyricsData {
           length = vlq()
         if (pos + length > end || events.length > 100000) throw Error('Invalid MIDI')
         if (type === 81 && length === 3) events.push({ tick, tempo: buf.readUIntBE(pos, 3) })
+        if (type === 3) game.name = buf.toString('utf8', pos, pos + length).trim()
         if (type === 88 && !tick && length >= 2) beats = (buf[pos] * 4) / Math.pow(2, buf[pos + 1])
         if (type === 1 && /^DM:\d+:/.test(buf.toString('ascii', pos, pos + Math.min(length, 16)))) {
           const data = buf.subarray(pos, pos + length)
@@ -102,13 +110,31 @@ export function midiLyrics(buf: Buffer): LyricsData {
           let text = b.toString()
           if (text.includes('\ufffd')) text = new TextDecoder('gb18030').decode(b)
           if (!text.startsWith('@')) events.push({ tick, type, text })
+          if (type === 5) game.lyrics.push({ tick, text })
+          else if (/^(?:PART VOCALS|HARM[123])$/.test(game.name) && !text.startsWith('@'))
+            textEvents.push({ tick, text })
         }
         pos += length
         status = 0
-      } else if (status >= 128 && status < 240) pos += (status & 224) === 192 ? 1 : 2
-      else throw Error('MIDI status')
+      } else if (status >= 128 && status < 240) {
+        if ((status & 224) === 128 && /^(?:PART |HARM)/.test(game.name)) {
+          const pitch = buf[pos],
+            key = (status & 15) * 128 + pitch
+          if (status & 16 && buf[pos + 1]) {
+            if (++noteCount > 100000) throw Error('Too many game notes')
+            held.set(key, game.notes.push({ start: tick, end: tick, pitch }) - 1)
+          } else {
+            const i = held.get(key)
+            if (i !== undefined) game.notes[i].end = tick
+            held.delete(key)
+          }
+        }
+        pos += (status & 224) === 192 ? 1 : 2
+      } else throw Error('MIDI status')
     }
     if (pos !== end) throw Error('Truncated event')
+    if (!game.lyrics.length) game.lyrics = textEvents
+    if (game.notes.length) games.push(game)
     if (chunks.length) {
       const data = Buffer.concat(chunks)
       vocalTracks.push(
@@ -127,6 +153,15 @@ export function midiLyrics(buf: Buffer): LyricsData {
       beats
     )
     if (data.lyric) return data
+  }
+  if (!smpte && sequences.length === 1 && (companion || games.length)) {
+    const time = tickClock(
+      ppq,
+      sequences[0].filter((e) => e.tempo).map((e) => ({ at: e.tick, bpm: 60000000 / e.tempo! }))
+    )
+    if (typeof companion === 'object') return ncn(companion, time, ppq)
+    const result = gameVocals(games, time, companion)
+    if (result) return result
   }
   const out: Caption[] = []
   for (const events of sequences) {

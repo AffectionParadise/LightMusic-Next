@@ -1,5 +1,6 @@
 // Local, synthetic inputs for docs/reports/lyric-format-landscape.md.
-// Print observations, not assertions that a missing format must stay unsupported.
+// Run with --check to verify the expected lyric, timings and attachments.
+import assert from 'node:assert/strict'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
@@ -171,6 +172,59 @@ const cases = {
   'stepmania.lrc': '[00:01.25]Blue|sky'
 }
 
+function check(name, lines) {
+  const first = lines[0]
+  if (name === 'words.txt') {
+    assert.deepEqual(
+      lines.map((l) => [l.time, l.text]),
+      [
+        [-1, 'Blue'],
+        [-1, 'sky']
+      ]
+    )
+    return
+  }
+  if (name === 'relative.txt') {
+    assert.deepEqual(
+      lines.map((l) => [l.text, l.time, l.endTime]),
+      [
+        ['Blue', 1.25, 1.75],
+        ['sky', 2.25, 2.75]
+      ]
+    )
+    return
+  }
+  assert.equal(lines.length, 1, name)
+  assert.equal(first.time, 1.25, name)
+  if (name.startsWith('tag.')) {
+    assert.equal(first.text, '青空')
+    assert.equal(first.endTime, 2.5)
+    assert.deepEqual(first.furigana, [{ start: 0, end: 2, reading: 'あおぞら' }])
+    return
+  }
+  if (name === 'stepmania.lrc') {
+    assert.equal(first.text, 'Blue\nsky')
+    return
+  }
+  assert.equal(first.text, 'Blue sky', name)
+  if (name === 'control.lrc') return
+  if (name.startsWith('ncn.')) {
+    assert.equal(first.words.length, 8)
+    assert.equal(first.words.at(-1).startTime, 2)
+    return
+  }
+  if (!name.startsWith('spivak.')) assert.equal(first.endTime, 2.5, name)
+  if (['jamendo.csv', 'praise.xml', 'script.txt', 'lyrics.jams', 'lyrics.json'].includes(name)) return
+  assert.deepEqual(
+    first.words.map((w) => w.startTime),
+    [1.25, 1.75],
+    name
+  )
+  assert.equal(first.words[0].endTime, 1.75, name)
+  if (name.startsWith('rich.')) assert.equal(first.sub, '蓝天')
+  if (name.startsWith('next.')) assert.equal(first.agent, 'v1')
+}
+const verify = process.argv.includes('--check')
 const dev = await createServer({
   configFile: false,
   server: { middlewareMode: true, watch: null, ws: false },
@@ -187,8 +241,10 @@ try {
   const dir = mkdtempDisposableSync(join(tmpdir(), 'lightmusic-lyrics-probe-'))
   try {
     for (const [name, content] of Object.entries(cases)) writeFileSync(join(dir.path, name), content)
+    writeFileSync(join(dir.path, 'stepmania.sm'), '#LYRICSPATH:stepmania.lrc;')
     for (const name of Object.keys(cases)) {
       if (!manual.has(extname(name).slice(1))) {
+        if (verify) throw Error('Missing filter for ' + name)
         console.log(name, 'outside picker filter')
         continue
       }
@@ -196,6 +252,11 @@ try {
         const d = await readLyrics(join(dir.path, name))
         const lines = parseLyric(d.lyric, d.translation, d.roman, d.voices, d.kana).filter((l) => !l.kind)
         const timed = lines.filter((l) => l.time >= 0)
+        if (verify) {
+          check(name, lines)
+          console.log(name, 'OK')
+          continue
+        }
         console.log(
           name,
           lines.length,
@@ -207,7 +268,7 @@ try {
           throw Error('Control mismatch')
         }
       } catch (e) {
-        if (name === 'control.lrc') throw e
+        if (verify || name === 'control.lrc') throw e
         console.log(name, 'read failed', e.name)
       }
     }

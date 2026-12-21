@@ -6,7 +6,20 @@ import { builder, karaFun, wyTracks } from './karaokeProject'
 import { inflateSync } from 'node:zlib'
 import { vocalProject } from './vocalProjects'
 import { captionFile } from './captionFile'
-import { captionEncodings, vocalExtensions } from '../../shared/lyricFiles'
+import {
+  captionEncodings,
+  vocalExtensions,
+  manualLyrics,
+  singingExtensions,
+  binarySingingExtensions
+} from '../../shared/lyricFiles'
+import { binarySinging } from './binarySinging'
+import { guitarPro, humdrum, noteworthy, cdgProject, karaokeEdn } from './scoreImports'
+import { bookText, bookBinary } from './songBooks'
+import { singingImport, openSvip } from './singingImports'
+import { karaokeImport, vividLyrics, editorProject } from './karaokeImports'
+import { emk, jamendo, sibling } from './karaokeTracks'
+import { jsonImport, lyricsNext } from './richImports'
 import { decodeSongText as decode } from './lyricEncoding'
 import {
   songbook,
@@ -47,7 +60,7 @@ import {
 } from '../../shared/lyricFiles'
 export { lyricExtensions }
 // Import-only extensions never enter the download suffix allowlist.
-export const songFileExtensions = [...songExtensions, 'yaml', 'yml', legacyLyric]
+export const songFileExtensions = [...songExtensions, ...manualLyrics, 'yaml', 'yml', legacyLyric]
 
 const limit = 4000000
 
@@ -562,6 +575,20 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   }
   if (ext === 'kfn' && buf.length <= 32000000) return karaFun(buf)
   if (!buf.length || buf.length > limit) throw Error('Invalid lyric size')
+  if (ext === 'emk') {
+    const entry = emk(buf)
+    return midiLyrics(entry.midi, entry)
+  }
+  if (ext === 'vl') return vividLyrics(buf)
+  if (['gp', 'gp4', 'gp5', 'gpx'].includes(ext)) return guitarPro(buf, ext)
+  if (['pro', 'song', 'sbsong', 'wsg', 'wow-song', 'ews'].includes(ext)) {
+    const b = bookBinary(buf, ext)
+    if (b) return b
+  }
+  if (binarySingingExtensions.includes(ext)) return binarySinging(buf, ext)
+  if (ext === 'ccst') return vocalProject(buf, ext)
+  if (singingExtensions.includes(ext)) return singingImport(buf, ext)
+  if (ext === 'kleproj') return editorProject(buf)
   if (buf.toString('ascii', 0, 4) === 'krc1') return kugouLyrics(buf.toString('base64'))
   if (buf.toString('ascii', 0, 10).toLowerCase() === 'tp=content') return kuwoLyrics(buf)
   if (ext === 'tssln') return voisona(buf)
@@ -571,6 +598,22 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
   if (['mid', 'midi', 'kar', 'rmi', 'vsq'].includes(ext)) return midiLyrics(buf)
   if (ext === 'hrc' && buf[0] === 0x78) buf = inflateSync(buf, { maxOutputLength: limit })
   let raw = decode(buf).replace(/\r\n?/g, '\n').trim()
+  if (ext === 'edn') return karaokeEdn(raw)
+  if (ext === 'toml') return cdgProject(raw)
+  if (ext === 'krn' || ext === 'hum') return humdrum(raw)
+  if (ext === 'nwctxt') return noteworthy(raw)
+  const songText = bookText(raw, ext)
+  if (songText) return songText
+  if (ext === 'lrcn' || (['txt', 'lrc'].includes(ext) && /^\[Lyrics Next\]$/im.test(raw)))
+    return lyricsNext(raw)
+  if (ext === 'sxf' || ext === 'jams' || (ext === 'alrc' && raw.startsWith('{'))) {
+    const doc = jsonImport(JSON.parse(raw), ext)
+    if (!doc) throw Error('Unrecognized lyric document')
+    return doc
+  }
+  if (ext === 'csv' && /^word_start,word_end,line_end/.test(raw)) throw Error('Missing word list')
+  const imported = karaokeImport(raw, ext)
+  if (imported) return imported
   if (ext === 'txt' && /^\[\d+:\d\d:\d\d\.\d\d\].+\[\d+:\d\d:\d\d\.\d\d\]$/m.test(raw)) {
     const clock = (v: string) => ms(v.slice(0, -3)) + Number(v.slice(-2)) * 40
     const rows = Array.from(
@@ -605,6 +648,11 @@ async function decodeDocument(buf: Buffer, ext: string): Promise<LyricsData> {
       if (rows.length) return asLyrics(rows)
     }
     const data = JSON.parse(raw)
+    if (ext === 'json') {
+      if (Array.isArray(data?.TrackList) && Array.isArray(data?.SongTempoList)) return openSvip(data)
+      const imported = jsonImport(data, ext)
+      if (imported) return imported
+    }
     if (typeof data?.lyricsfile === 'string') {
       try {
         const document = published(lyricsfile(yamlData(data.lyricsfile)))
@@ -740,13 +788,59 @@ type ImportTiming = {
 export async function readLyrics(
   file: string,
   signal?: AbortSignal,
-  options: ImportTiming = {}
+  options: ImportTiming = {},
+  title = ''
 ): Promise<LyricsData> {
   const info = await stat(file)
   const format = extname(file).slice(1).toLowerCase()
   const maxBytes = format === 'zip' || format === 'kfn' ? 32000000 : format === 'cdg' ? 12000000 : limit
   if (!info.isFile() || info.size > maxBytes) throw Error('Invalid lyrics file')
   const buffer = await readFile(file, { signal })
+  if (['db', 'sqlite', 'ewsx', 'mdb'].includes(format)) {
+    const { songDatabase, accessBook } = await import('./bookDatabase')
+    let companion: Buffer | undefined
+    if (format === 'db' && /^Songs\.db$/i.test(basename(file)))
+      companion =
+        buffer.readUInt16LE(2) === 2048
+          ? await sibling(file, 'MB', signal)
+          : await sibling(join(dirname(file), 'SongWords.db'), 'db', signal)
+    const lyrics =
+      format === 'mdb' ? await accessBook(buffer, title) : songDatabase(buffer, format, title, companion)
+    return { ...lyrics, format, sourceText: lyrics.lyric }
+  }
+  if (
+    format === 'csv' &&
+    /^word_start,word_end,line_end/.test(buffer.toString('utf8', 0, 50).replace(/^\uFEFF/, ''))
+  ) {
+    const list = (await sibling(file, 'words.txt', signal)) ?? (await sibling(file, 'txt', signal))
+    const data = jamendo(decode(buffer), list)
+    return { ...data, format, sourceText: data.lyric }
+  }
+  if (['lyr', 'cur', 'mid', 'midi', 'txt'].includes(format)) {
+    const midi = format === 'mid' || format === 'midi'
+    const rhythm = format === 'txt' && /^midi\s*=\s*[GBRD][1-4]\s*$/im.test(buffer.toString('utf8', 0, 128))
+    if (midi || format !== 'txt' || rhythm) {
+      const mid = midi
+        ? buffer
+        : ((await sibling(file, 'mid', signal)) ?? (await sibling(file, 'midi', signal)))
+      if (!mid) throw Error('Missing companion MIDI')
+      const cur = format === 'cur' ? buffer : await sibling(file, 'cur', signal)
+      const lyr = format === 'lyr' ? buffer : cur && (await sibling(file, 'lyr', signal))
+      if (cur && lyr) {
+        try {
+          const data = midiLyrics(mid, { lyrics: lyr, cursor: cur })
+          return { ...data, format, sourceText: data.lyric }
+        } catch (e) {
+          if (!midi) throw e
+        }
+      }
+      if (!midi && !rhythm) throw Error('Incomplete NCN')
+      if (rhythm) {
+        const data = midiLyrics(mid, decode(buffer))
+        return { ...data, format, sourceText: data.lyric }
+      }
+    }
+  }
   if (encodedCaptions(format, buffer)) {
     const [track] = await convert(file, ['mcc', 'scc'].includes(format) ? 30000 / 1001 : 25, signal)
     if (!track) throw Error('No captions')
@@ -787,6 +881,27 @@ export async function readLyrics(
       ? buffer
       : Buffer.from(new TextDecoder(encoding).decode(buffer))
   let original: LyricsData | undefined
+  // A collection must never fall through to a general caption reader or
+  // persist another song's text in the selected track's source.
+  if (['xml', 'txt', 'json', 'csv', 'tex'].includes(format)) {
+    const selected = bookText(decode(content).replace(/\r\n?/g, '\n').trim(), format, title)
+    if (selected) return { ...selected, format, sourceText: selected.lyric }
+  }
+  if (format === 'lrc' && content.includes(124)) {
+    const raw = decode(content).replace(/\r\n?/g, '\n').trim()
+    if (/^\[[\d.:]+\][^\n|]+\|[^\n|]+/m.test(raw)) {
+      for (const ext of ['sm', 'ssc']) {
+        const map = await sibling(file, ext, signal)
+        if (!map) continue
+        const name = decode(map)
+          .match(/^#LYRICSPATH:\s*([^;\n]+);/im)?.[1]
+          .trim()
+        if (name && name.toLowerCase() !== basename(file).toLowerCase()) continue
+        const data = karaokeImport(raw, format, true)
+        if (data) return { ...data, format, sourceText: raw }
+      }
+    }
+  }
   if (captions && (options.holdSeconds || fps !== 25 || options.pjsFrames)) {
     original = await decodeLyrics(content, format).catch(() => undefined)
   }
@@ -846,10 +961,13 @@ export async function readLyrics(
   }
   data.format = format === legacyLyric ? undefined : format
   data.sourceText ??=
-    interchange.includes(format) ||
-    ['mxl', 'mscz', 'ppsf', 'kfn', 'vpr', 'rmi', 'hrc', 'tssln', 'vsq'].includes(format)
+    (format === 'pro' && content.includes(Buffer.from('{\\rtf'))) ||
+    ['vl', 'emk', 'kleproj', ...manualLyrics].includes(format)
       ? data.lyric
-      : decode(content)
+      : interchange.includes(format) ||
+          ['mxl', 'mscz', 'ppsf', 'kfn', 'vpr', 'rmi', 'hrc', 'tssln', 'vsq'].includes(format)
+        ? data.lyric
+        : decode(content)
   return data
 }
 

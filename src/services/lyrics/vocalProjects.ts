@@ -1,18 +1,20 @@
 import { load } from 'cheerio'
 import { unzipSync } from 'fflate'
 import { stamp } from '../../core/neteaseLyrics'
+import { timedPart, type Line } from '../../core/lyrics'
 import { cleanText, objects, yamlData } from './structuredLyrics'
 import { decodeSongText } from './lyricEncoding'
 import type { LyricsData } from './lyricFormats'
 
 type Row = Record<string, unknown>
 const object = (v: unknown): Row => (v && typeof v === 'object' ? (v as Row) : {})
-type Note = { at: number; length: number; text: string }
+export type VocalNote = { at: number; length: number; text: string; reading?: string }
+type Note = VocalNote
 type Tempo = { at: number; bpm: number }
 
 // Convert ticks through a piecewise tempo map. Both ends of a sustained
 // syllable must cross tempo changes, even in overlapping vocal parts.
-export function performance(ppq: number, tempos: Tempo[], tracks: Note[][], lead = 0): LyricsData {
+export function tickClock(ppq: number, tempos: Tempo[], lead = 0) {
   if (!(ppq > 0 && Number.isFinite(ppq)) || !Number.isFinite(lead)) throw Error('Invalid project clock')
   let at = 0,
     ms = 0,
@@ -37,29 +39,42 @@ export function performance(ppq: number, tempos: Tempo[], tracks: Note[][], lead
     return section.ms + (tick - section.at) * section.slope
   }
   const zero = time(lead)
+  return (tick: number) => Math.round(time(tick) - zero)
+}
+
+export function performance(ppq: number, tempos: Tempo[], tracks: Note[][], lead = 0): LyricsData {
+  const time = tickClock(ppq, tempos, lead)
   const lines: string[] = []
+  const voiced = tracks.some((track) => track.some((n) => n.reading))
+  const voices: Line[] = []
   let count = 0
   for (const track of tracks) {
     let origin = 0,
       stop = 0,
-      text = ''
+      text = '',
+      roman = ''
     function flush() {
-      if (text) lines.push(stamp(origin) + text, stamp(stop))
+      if (text) {
+        lines.push(stamp(origin) + text, stamp(stop))
+        if (voiced) voices.push({ ...timedPart(origin, stop, text), roman: roman || undefined })
+      }
       text = ''
+      roman = ''
     }
     for (const note of track.sort((a, b) => a.at - b.at)) {
       if (++count > 100000) throw Error('Too many notes')
-      const start = Math.round(time(note.at) - zero),
-        end = Math.round(time(note.at + note.length) - zero)
+      const start = time(note.at),
+        end = time(note.at + note.length)
       if (!note.text || !(start >= 0 && end > start && end <= 604800000)) continue
       if (text && (start - stop > 700 || start < stop - 20 || start - origin > 12000)) flush()
       if (!text) origin = start
       text += '<' + (start - origin) + ',' + (end - start) + '>' + note.text
+      if (note.reading) roman += (roman ? ' ' : '') + note.reading
       stop = end
     }
     flush()
   }
-  return { lyric: lines.join('\n') }
+  return { lyric: lines.join('\n'), ...(voiced && { voices }) }
 }
 
 function archive(data: Buffer, ext: string) {
@@ -186,10 +201,11 @@ function scoreXml(raw: string, ext: string): LyricsData {
           }))
       )
     }
-  } else if (ext === 'ccs') {
+  } else if (ext === 'ccs' || ext === 'ccst') {
     ppq = 960
     const first = $('Song Beat Time').first()
-    lead = (ppq * 4 * Number(first.attr('Beats') || 4)) / Number(first.attr('BeatType') || 4)
+    if (ext === 'ccs')
+      lead = (ppq * 4 * Number(first.attr('Beats') || 4)) / Number(first.attr('BeatType') || 4)
     for (const t of $('Song Tempo Sound').toArray())
       tempos.push({ at: Number($(t).attr('Clock')), bpm: Number($(t).attr('Tempo')) })
     for (const p of $('Song Score').toArray())
@@ -262,6 +278,6 @@ export function vocalProject(buf: Buffer, ext: string) {
     ? archive(buf, ext)
     : decodeSongText(buf).replace(/\0+$/, '')
   if (ext === 'ust') return ust(raw)
-  if (['vsqx', 'ccs', 'mscx', 'mscz'].includes(ext)) return scoreXml(raw, ext)
+  if (['vsqx', 'ccs', 'ccst', 'mscx', 'mscz'].includes(ext)) return scoreXml(raw, ext)
   return sequence(ext === 'ustx' ? yamlData(raw) : object(JSON.parse(raw)), ext)
 }

@@ -150,27 +150,40 @@ function valueTree(input: Buffer) {
 
 // JUCE ValueTree. Only inspect the song metadata held in memory. Never
 // instantiate the referenced plugin or deserialize executable objects.
-export function voisona(bytes: Buffer) {
+export function voisona(bytes: Buffer, ext = 'tssln') {
   const root = valueTree(bytes)
-  if (root.name !== 'TSSolution') throw Error('Invalid solution')
+  const expected =
+    ext === 'tsmsln' ? 'MobileSongEditor' : ext === 'tssprj' ? 'StateInformation' : 'TSSolution'
+  if (root.name !== expected) throw Error('Invalid solution')
   const tempos: Tempo[] = [],
     tracks: Note[][] = []
+  const states: Tree[] = []
+  if (ext === 'tssprj') states.push(root)
+  for (const singer of root.children.filter((c) => c.name === 'MobileSinger')) {
+    const embedded = singer.props.get('ModileSingerData')
+    if (Buffer.isBuffer(embedded)) states.push(valueTree(embedded))
+    for (const c of singer.children) states.push(...(c.name === 'StateInformation' ? [c] : c.children))
+  }
   for (const track of root.children.find((c) => c.name === 'Tracks')?.children ?? []) {
     const data = track.props.get('PluginData')
     if (!Buffer.isBuffer(data) || track.props.get('Type') !== 0) continue
     const state = valueTree(data.subarray(data.toString('ascii', 0, 3) === 'VST' ? 48 : 0))
-    const song = state.children.find((c) => c.name === 'Song')
-    if (!song || state.name !== 'StateInformation') continue
-    if (!tempos.length)
-      for (const t of song.children.find((c) => c.name === 'Tempo')?.children ?? [])
-        tempos.push({ at: Number(t.props.get('Clock')), bpm: Number(t.props.get('Tempo')) })
-    const notes: Note[] = []
-    for (const n of song.children.find((c) => c.name === 'Score')?.children ?? []) {
-      const text = n.props.get('Lyric')
-      if (n.name === 'Note' && typeof text === 'string')
-        notes.push({ at: Number(n.props.get('Clock')), length: Number(n.props.get('Duration')), text })
+    states.push(state)
+  }
+  for (const state of states) {
+    if (state.name !== 'StateInformation') continue
+    for (const song of state.children.filter((c) => c.name === 'Song')) {
+      if (!tempos.length)
+        for (const t of song.children.find((c) => c.name === 'Tempo')?.children ?? [])
+          tempos.push({ at: Number(t.props.get('Clock')), bpm: Number(t.props.get('Tempo')) })
+      const notes: Note[] = []
+      for (const n of song.children.find((c) => c.name === 'Score')?.children ?? []) {
+        const text = n.props.get('Lyric')
+        if (n.name === 'Note' && typeof text === 'string')
+          notes.push({ at: Number(n.props.get('Clock')), length: Number(n.props.get('Duration')), text })
+      }
+      tracks.push(notes)
     }
-    tracks.push(notes)
   }
   return performance(960, tempos, tracks)
 }

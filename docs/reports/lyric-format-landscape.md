@@ -1,5 +1,7 @@
 # 轻音尚未适配的歌词格式调查
 
+> 下文保留调查时的结果。后续接入范围、逐项回读和仍需原生样本的格式见[歌词导入实测](lyric-import-verification.md)。
+
 2026-12-21 · LightMusic-Next `f7d689d` · Windows，Node.js 26.15.1 · 范围为本地读取、同名文件和内嵌歌词
 
 如果目标是让更多歌曲正确显示逐词高亮，建议先做 **Lyrics Next、Kengwang ALRC、SXF、日本时间标签与注音、KOK、VividLyrics**。前五项有可复现的入口或解析缺口，最后一项有独立读写实现。**同时应修已经能打开却显示错误的文件**，尤其是 UltraStar 相对时间、Frets on Fire、Jamendo 逐词表和嵌套转录 JSON。错误的时间轴还会让点击歌词跳到错误位置。

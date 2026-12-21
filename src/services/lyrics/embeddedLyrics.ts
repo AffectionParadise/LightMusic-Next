@@ -84,11 +84,43 @@ export function embeddedLyrics(
   return best
 }
 
+// Flattened WM/Lyrics_Synchronised blobs, with either packed or DWORD-aligned
+// headers. Accept only a complete sequence of UTF-16LE strings and timestamps.
+function synchronisedWindows(value: Uint8Array): ILyricsTag | undefined {
+  if (value.length < 14 || value.length > 4000000 || value[0] !== 2 || value[1] !== 1) return
+  const b = Buffer.from(value.buffer, value.byteOffset, value.byteLength)
+  for (const pos of [2, 4]) {
+    const length = b.readUInt32LE(pos),
+      start = b.length - length
+    if (start < pos + 6 || start % 2 || b.readUInt16LE(start - 2) !== 0) continue
+    const rows: ILyricsTag['syncText'] = []
+    let p = start
+    while (p + 6 <= b.length && rows.length < 50000) {
+      const from = p
+      while (p + 6 <= b.length && b.readUInt16LE(p)) p += 2
+      if (p + 6 > b.length) break
+      const text = b.toString('utf16le', from, p)
+      const timestamp = b.readUInt32LE(p + 2)
+      if (timestamp > 604800000 || timestamp < (rows.at(-1)?.timestamp ?? 0) || text.includes('\ufffd'))
+        break
+      rows.push({ text, timestamp })
+      p += 6
+    }
+    if (p === b.length && rows.length) return { contentType: 1, timeStampFormat: 2, syncText: rows }
+  }
+}
+
 export async function fileLyrics(file: string, metadata: IAudioMetadata) {
   const { common, format, native } = metadata
   const raw: string[] = []
+  const windows: ILyricsTag[] = []
   for (const tags of Object.values(native))
     for (const { id, value } of tags) {
+      if (/^WM\/Lyrics_Synchronised$/i.test(id) && value instanceof Uint8Array) {
+        const tag = synchronisedWindows(value)
+        if (tag) windows.push(tag)
+        continue
+      }
       if (
         !/^(?:(?:TXXX|----:com\.apple\.iTunes|WM)[:/])?(?:(?:UN)?SYNC(?:ED|HRONI[ZS]ED)?LYRICS|LYRICS|ULT|USLT|©lyr)(?:[-_:][\w-]{2,16})?$/i.test(
           id
@@ -105,6 +137,6 @@ export async function fileLyrics(file: string, metadata: IAudioMetadata) {
     }
   const extra = /\.mp[23]$/i.test(file) ? await legacyTags(file).catch(() => undefined) : undefined
   if (extra?.text) raw.push(extra.text)
-  const tags = [...(common.lyrics ?? []), ...(extra?.sync ?? [])]
+  const tags = [...(common.lyrics ?? []), ...(extra?.sync ?? []), ...windows]
   return embeddedLyrics(tags, format.sampleRate, format.codec, raw)
 }

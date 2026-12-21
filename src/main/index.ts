@@ -3073,7 +3073,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
           filters: [{ name: 'Lyrics', extensions: [...new Set([...songFileExtensions, ...readableLyrics])] }]
         })
         if (!pick.filePaths[0] || session !== s.session) return ''
-        const data = await readLyrics(pick.filePaths[0], undefined, s.tools?.notes).catch(() => null)
+        const data = await readLyrics(pick.filePaths[0], undefined, s.tools?.notes, active(s)?.title).catch(() => null)
         if (session !== s.session) return ''
         if (!data) return s.prefs.language === 'en' ? 'Cannot read this lyrics file' : '无法读取此歌词文件'
         lyricRequest?.abort()
