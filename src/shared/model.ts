@@ -393,6 +393,7 @@ export const defaults = {
   mixVocals: true,
   mixStems: false,
   mixNeural: true,
+  mixNeuralAuto: false,
   mixProtect: true,
   mixBass: true,
   mixLevel: true,

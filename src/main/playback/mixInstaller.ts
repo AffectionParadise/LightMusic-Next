@@ -4,6 +4,7 @@ import { basename, isAbsolute, join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import type { State, Prefs } from '../../shared/model'
 import { validMixMirror } from '../../core/autoMix'
+import { downloadStems } from './downloadStems'
 import { files, verified } from '../../services/mixCatalog'
 
 const sources = [
@@ -16,6 +17,19 @@ const sources = [
 // Only fixed, user-selected assets. Never overwrite a manually installed model.
 export class MixInstaller {
   private job?: AbortController
+  private triedNeural = false
+
+  // One opt-in attempt per enabled session. Cancel, failure and manual
+  // removal must not be undone by the next track or inventory refresh.
+  ensureNeural(p: Prefs, inventory?: number[]) {
+    if (p.transition !== 'automix' || !p.mixStems || !p.mixNeural || !p.mixNeuralAuto) {
+      this.triedNeural = false
+      return
+    }
+    if (this.triedNeural || p.mixSuspend || this.job || !inventory) return
+    this.triedNeural = true
+    if (inventory[4] === 0) void this.install(p, p.mixMirror, 4)
+  }
   private folder = ''
   constructor(
     private profile: string,
@@ -147,7 +161,7 @@ export class MixInstaller {
   cancel() {
     this.job?.abort()
   }
-  async install(p: Prefs, mirror: boolean | string, model?: 0 | 1 | 2) {
+  async install(p: Prefs, mirror: boolean | string, model?: 0 | 1 | 2 | 4) {
     if (this.job) return
     if (typeof mirror === 'string' && !validMixMirror(mirror)) return
     const indexes =
@@ -155,9 +169,13 @@ export class MixInstaller {
         ? model === 0
           ? [0, 3]
           : [model]
-        : [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel, p.mixBeatModel].flatMap((enabled, i) =>
-            enabled ? [i] : []
-          )
+        : [
+            p.mixBeatModel,
+            p.mixKeyModel,
+            p.mixVocalModel,
+            p.mixBeatModel,
+            p.mixStems && p.mixNeural
+          ].flatMap((enabled, i) => (enabled ? [i] : []))
     if (!indexes.length) return
     this.report(undefined)
     const job = (this.job = new AbortController())
@@ -182,7 +200,25 @@ export class MixInstaller {
           continue
         }
         const tmp = join(dir, randomUUID() + '.part')
-        const signal = AbortSignal.any([job.signal, AbortSignal.timeout(600000)])
+        const signal = AbortSignal.any([job.signal, AbortSignal.timeout(i === 4 ? 3600000 : 600000)])
+        if (i === 4) {
+          const start = Date.now()
+          let last = start
+          try {
+            await downloadStems(tmp, mirror, this.request, signal, (received) => {
+              status.received = received
+              if (Date.now() - last > 500) {
+                last = Date.now()
+                this.report({ ...status, speed: (received * 1000) / (last - start) })
+              }
+            })
+            signal.throwIfAborted()
+            await link(tmp, target)
+          } finally {
+            await unlink(tmp).catch(() => {})
+          }
+          continue
+        }
         const response = await this.request(
           (typeof mirror === 'string'
             ? mirror

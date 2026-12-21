@@ -28,6 +28,10 @@ try {
   assert.equal(await neural.count(), 0)
   await stems.click()
   await neural.waitFor()
+  const automatic = body.locator('[data-pref="mixNeuralAuto"] input')
+  await automatic.waitFor()
+  assert.equal(await automatic.isChecked(), false)
+  await body.getByRole('button', { name: '校验或获取 HTDemucs' }).waitFor()
   assert.equal(await neural.isChecked(), true)
   await neural.click()
   await page.waitForFunction(() => window.light.initial().then((s) => !s.prefs.mixNeural))
@@ -64,6 +68,11 @@ try {
     assert.equal((await state()).mixFiles[4], 91838176)
     const path = join(profile, 'AutoMix', name)
     assert.equal(statSync(path).size, 91838176)
+    await automatic.click()
+    await page.waitForFunction(() => window.light.initial().then((s) => s.prefs.mixNeuralAuto))
+    await body.getByRole('button', { name: 'Verify or get HTDemucs' }).click()
+    await page.waitForFunction(() => window.light.initial().then((s) => s.mixInstall?.state === 'done'))
+    assert.equal((await state()).mixFiles[4], 91838176)
     await app.evaluate(({ dialog, shell }) => {
       globalThis.prompts = 0
       dialog.showMessageBox = async () => ({ response: globalThis.prompts++ })
@@ -81,6 +90,7 @@ try {
       await page.waitForTimeout(100)
     assert.equal(await app.evaluate(() => globalThis.prompts), 2)
     assert.equal(await app.evaluate(() => globalThis.trashed), path)
+    await page.waitForFunction(() => window.light.initial().then((s) => !s.prefs.mixNeuralAuto))
   }
   assert.deepEqual(errors, [])
   console.log('Neural settings, narrow window, languages and model validation passed', !!dir)

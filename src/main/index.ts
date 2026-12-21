@@ -617,6 +617,7 @@ async function refreshMixFiles() {
   }
 }
 function syncAutoMix() {
+  if (!exiting) mixInstaller.ensureNeural(s.prefs, s.mixFiles)
   if (!exiting && (s.prefs.transition === 'automix' || s.autoMix || s.mixDevices))
     autoMix.sync(
       s,
@@ -2505,6 +2506,7 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         const previousSize = s.prefs.windowSize
         const diskCache = s.prefs.diskCache
         update(s.prefs, c.patch)
+        mixInstaller.ensureNeural(s.prefs, s.mixFiles)
         if ('updateReminder' in c.patch || 'autoCheckUpdates' in c.patch || 'updateChannel' in c.patch)
           scheduleUpdateReminder()
         if ('rememberSort' in c.patch && !s.prefs.rememberSort) {
@@ -2906,7 +2908,6 @@ async function command(c: Command, fromDownload = false): Promise<string> {
       }
       case 'mixFile': {
         if (c.action === 'get') {
-          if (c.model === 4) return 'error'
           void mixInstaller.install(s.prefs, s.prefs.mixMirror, c.model)
           return ''
         }
@@ -2921,6 +2922,10 @@ async function command(c: Command, fromDownload = false): Promise<string> {
         })
         if (result.response !== 1) return ''
         if (!(await mixInstaller.remove(c.model, dir, path => shell.trashItem(path)))) return 'error'
+        if (c.model === 4 && s.prefs.mixNeuralAuto) {
+          s.prefs.mixNeuralAuto = false
+          lib.later()
+        }
         autoMix.invalidate()
         syncAutoMix()
         return ''

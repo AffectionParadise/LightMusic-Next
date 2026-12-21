@@ -153,7 +153,9 @@ function AutoMixPanel({
   const adapters = s.mixDevices ?? [],
     best = selectedMixDevice(adapters, ''),
     saved = selectedMixDevice(adapters, p.mixAdapter)
-  const selected = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel].filter(Boolean).length
+  const neural = p.mixStems && p.mixNeural
+  const analysisModels = [p.mixBeatModel, p.mixKeyModel, p.mixVocalModel].filter(Boolean).length
+  const selected = analysisModels + Number(neural)
   return (
     <>
       <div className="blend-preview automix-preview" role="status">
@@ -233,7 +235,7 @@ function AutoMixPanel({
                 .join('')}
             </small>
           )}
-          {view?.models && !p.mixSuspend && selected > 0 && (
+          {view?.models && !p.mixSuspend && analysisModels > 0 && (
             <small>
               {cn('两曲均使用的模型', 'Models used on both tracks')} ·{' '}
               {view.models.join(' / ') || cn('内置算法', 'Built-in analysis')}
@@ -259,6 +261,11 @@ function AutoMixPanel({
       )}
       {p.mixStems &&
         check('mixNeural', cn('HTDemucs · 神经网络分轨（WebGPU）', 'HTDemucs · Neural stems (WebGPU)'))}
+      {neural &&
+        check(
+          'mixNeuralAuto',
+          cn('缺少 HTDemucs 时自动下载（91.84 MB）', 'Download missing HTDemucs automatically (91.84 MB)')
+        )}
       {check('mixVocals', cn('避开人声重叠', 'Avoid overlapping vocals'))}
       {check('mixProtect', cn('保护末段副歌', 'Protect the last chorus'))}
       {check('mixAlbum', cn('同专辑连续播放', 'Preserve album transitions'))}
@@ -328,7 +335,7 @@ function AutoMixPanel({
       </div>
       {check('mixSuspend', cn('暂停模型推理', 'Suspend model inference'))}
       {!p.mixSuspend &&
-        selected > 0 &&
+        analysisModels > 0 &&
         range('mixThreads', cn('每曲推理线程数', 'Threads per track'), 1, 8)}
       {check('mixBeatModel', cn('Beat This! · 节拍', 'Beat This! · Beats'))}
       {check('mixGpu', cn('GPU 加速 · Beat This!', 'GPU acceleration · Beat This!'))}
@@ -370,6 +377,14 @@ function AutoMixPanel({
                     ? cn('大小异常', 'Size mismatch')
                     : 'htdemucs-wgsl.bin'}
               </small>
+              <button
+                className="pill"
+                disabled={install?.state === 'downloading'}
+                aria-label={cn('校验或获取 HTDemucs', 'Verify or get HTDemucs')}
+                onClick={() => void modelAction('get', 4)}
+              >
+                {s.mixFiles[4] > 0 ? cn('校验', 'Verify') : cn('下载', 'Download')}
+              </button>
               {s.mixFiles[4] > 0 ? (
                 <button
                   className="pill"
@@ -499,7 +514,8 @@ function AutoMixPanel({
                         Math.ceil(
                           (p.mixBeatModel ? 190.912 : 0) +
                             (p.mixKeyModel ? 0.325 : 0) +
-                            (p.mixVocalModel ? 66.763 : 0)
+                            (p.mixVocalModel ? 66.763 : 0) +
+                            (neural ? 91.839 : 0)
                         ) +
                         ' MB'}
             </small>

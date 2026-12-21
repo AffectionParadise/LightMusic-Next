@@ -414,9 +414,13 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '根据歌词时间轴和声音分析减少两段演唱同时出现的时间。',
     'Use timed lyrics and audio activity to reduce competing vocals.',
   ],
+  mixNeuralAuto: [
+    '开启智能过渡与神经分轨后，每次启动最多自动尝试一次。内置站点使用 Folia 的 GitHub 发布文件，自定义站点使用所填镜像。校验通过后生效，可随时取消。',
+    'When AutoMix and neural stems are on, try once per session. Built-in hosts use the Folia GitHub release. A custom mirror overrides it. Cancel anytime. Only verified files are used.'
+  ],
   mixNeural: [
-    '导入经过校验的 HTDemucs 权重后，在 WebGPU 上分离鼓、贝斯、伴奏与人声。只分析交接附近，准备未完成时自动使用实时估算。',
-    'Import the verified HTDemucs weights to separate drums, bass, backing and vocals on WebGPU. Only the transition is analyzed. Realtime estimation takes over if needed.'
+    '下载或导入经过校验的 HTDemucs 权重后，在 WebGPU 上分离鼓、贝斯、伴奏与人声。只分析交接附近，准备未完成时自动使用实时估算。',
+    'Download or import the verified HTDemucs weights to separate drums, bass, backing and vocals on WebGPU. Only the transition is analyzed. Realtime estimation takes over if needed.'
   ],
   mixStems: [
     '在交接时分别调节人声、鼓点、低频和其余伴奏。实时估算可能串音，启用 MDX-Net 可细化人声判断。分轨不可用时保留原曲混合。',
