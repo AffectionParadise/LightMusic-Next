@@ -70,7 +70,7 @@ flowchart TB
 
 ## 输出、歌词与视频
 
-**声音**。音频图在输出前处理[均衡、音调与空间效果](../../src/renderer/src/audio/dsp.ts)。自动衔接时两路解码在效果前混合。浏览器负责常规输出。Windows 的可选 WASAPI 路径在音量和淡变之后采集双声道 Float32，经会话和长度校验送往 [GStreamer 子进程](../../src/services/media/wasapi.ts)。设备枚举由[端点服务](../../src/services/endpoints.ts)提供。协商超时、子进程失败或管道积压时检查浏览器回退。端点协商结果只能说明软件链路这一段的格式。
+**声音**。音频图在输出前处理[均衡、音调与空间效果](../../src/renderer/src/audio/dsp.ts)。自动衔接时两路解码在效果前混合。[AutoMix 的执行路径](automix.md#lightmusic-的执行路径)说明如何从分析结果选择交接点、预读下一首并在可听中点推进队列。浏览器负责常规输出。Windows 的可选 WASAPI 路径在音量和淡变之后采集双声道 Float32，经会话和长度校验送往 [GStreamer 子进程](../../src/services/media/wasapi.ts)。设备枚举由[端点服务](../../src/services/endpoints.ts)提供。协商超时、子进程失败或管道积压时检查浏览器回退。端点协商结果只能说明软件链路这一段的格式。
 
 **歌词与画面**。主窗口隐藏后仍保留媒体元素。普通歌词、独立桌面歌词和迷你窗围绕同一播放位置排版。频谱按可见性启停分析器。[Folia 组件](../../src/renderer/src/features/lyrics/Folia.tsx)把歌词、时钟与频谱经专用通道交给 `light://folia/index.html`。沙箱使用本地[舞台](../../src/folia/stage.jsx)与模组，独立限制资源来源和动态编译。渲染故障时先检查普通歌词和时钟，再核对舞台包与模组资源。
 

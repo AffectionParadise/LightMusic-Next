@@ -53,6 +53,8 @@
 
 ## 实现与验证
 
+[AutoMix 技术文档](../architecture/automix.md)介绍 Folia 和 HyPlayer 的实现差异、七种衔接方案、可听中点接管及[可复算的例子](../architecture/automix.md#可复算的例子)。
+
 参考 [HyPlayer Nightday 的规划器](https://github.com/HyPlayer/HyPlayer/tree/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback/AutoMix) 和[过渡控制器](https://github.com/HyPlayer/HyPlayer/blob/4705590c460b1074e8409f4f5db64cd087246123/HyPlayer/Features/Playback/Transitions/AutoMixTransition.cs)，按 Electron 的双播放器架构实现。平台差异包括 Chromium 保调变速、媒体时钟校准、Web Audio 滤波与尾音、进程内分析缓存和隔离的原生推理进程。未引入 WinUI、Signalsmith 或独立 PCM 副本的波形对齐。不同设备、录音和负载下的输出不会逐样本相同。
 
 1. [音频分析](../../src/core/mixAnalysis.ts)计算首尾起音、四拍网格、调性、分段能量和变化点。[本地推理](../../src/services/mixModels.ts)分阶段更新特征。

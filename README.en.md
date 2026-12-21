@@ -76,7 +76,7 @@ Images show several builds and themes. The listening report uses simulated data.
 | --- | --- |
 | Organize a library | Folder scans, tag and cover editing, missing-file checks, relinking and playlists with both local and online tracks |
 | Explore music | Category search and recommendations across 19 built-in sources. Available sections include charts, playlists, albums, artists, radio, programs, music videos and profiles |
-| Listen and practice | Queue management, gapless playback, crossfade or [AutoMix](docs/guides/automix.md) with optional [local beat analysis and GPU acceleration](docs/guides/automix.md#gpu-加速和适配器), independent pitch and speed, EQ presets, lyric loops and A–B practice |
+| Listen and practice | Queue management, gapless playback, crossfade or [AutoMix](docs/guides/automix.md) with optional [local beat analysis and GPU acceleration](docs/guides/automix.md#gpu-加速和适配器) ([technical comparison in Chinese](docs/architecture/automix.md)), independent pitch and speed, EQ presets, lyric loops and A–B practice |
 | Read along | Word highlighting, glow and lift, spring scrolling, duet and backing parts, translations, romanization, Japanese readings and dual subtitles |
 | Personalize | Regular lyrics, 57 Folia animations, 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |
 | Listen offline | Separate playback and download quality settings, music videos, lyric sidecars, scheduled batches, pause and resume, quality upgrades, integrity checks, tag and artwork repairs, and offline playback |
