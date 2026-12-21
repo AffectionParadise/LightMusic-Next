@@ -23,10 +23,24 @@
 .fav-tools {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  min-height: 50px;
   gap: 7px;
   padding: 4px 3px 10px;
   flex-shrink: 0;
+}
+.fav-tools .action-switch {
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fav-tools .action-switch:has(> [inert]) {
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
+.fav-tools .favorite-options {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
 }
 .fav-tools .pill,
 .fav-tools select,
@@ -59,6 +73,29 @@
 }
 .fav-tally {
   margin-inline: 5px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Keep the first track under the pointer as the sort control gives way to
+   batch actions. The full names remain available to assistive tech and hints. */
+@container (max-width: 770px) {
+  .favorites-page .favorite-options button.pill {
+    width: 34px;
+    height: 34px;
+    min-height: 0;
+    padding: 0;
+    justify-content: center;
+  }
+  .favorite-options .fav-label {
+    display: none;
+  }
+}
+@container (max-width: 470px) {
+  .fav-tools .primary .fav-label {
+    display: none;
+  }
 }
 .fav-results,
 .fav-empty {
@@ -240,7 +277,8 @@
   flex: none;
 }
 @container (max-width:520px) {
-  .favorites-page .fav-tools {
+  .favorites-page .fav-tools,
+  .favorites-page .favorite-options {
     gap: 4px;
   }
   .favorites-page .fav-tools .pill,
@@ -251,7 +289,7 @@
     max-width: 126px;
   }
   .favorites-page .fav-tools select {
-    max-width: 100px;
+    max-width: 122px;
   }
   .favorites-page .fav-result {
     gap: 3px;

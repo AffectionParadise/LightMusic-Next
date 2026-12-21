@@ -1,4 +1,5 @@
 import { openModal, closeModal } from './modalMotion'
+import { Reveal, useDisclosureViewport } from './Disclosure'
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArchiveRestore,
@@ -150,6 +151,9 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
     safe.current?.focus({ preventScroll: true })
     return () => closeModal(node)
   }, [])
+  const body = useRef<HTMLDivElement>(null)
+  const hasFileOptions = !!files || (kind === 'trash' && !!spec.lyrics?.length)
+  useDisclosureViewport(body, hasFileOptions ? 'files' : undefined)
   const fileLabel = files?.count
     ? tr(
         files.count +
@@ -221,6 +225,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
       ref={dialog}
       className={kind === 'close' ? 'decision close-prompt' : 'decision'}
       data-kind={kind}
+      data-file-options={hasFileOptions || undefined}
       data-release={release ? '' : undefined}
       data-danger={!!danger}
       aria-modal="true"
@@ -276,7 +281,7 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
         {release && (
           <p id="decision-description" className="release-hint">{description}</p>
         )}
-        <div className="decision-body" hidden={!!release && !release.notes}>
+        <div className="decision-body" ref={body} hidden={!!release && !release.notes}>
           {release && release.notes && (
             <article className="release-notes" aria-label={tr('更新说明', 'Release notes')} tabIndex={0}>
               <Suspense fallback={<p>{tr('正在加载更新说明…', 'Loading release notes…')}</p>}>
@@ -383,11 +388,37 @@ export function DecisionDialog({ spec, en, finish, children }: Props) {
               </label>
             </div>
           )}
-          {offerLyrics && linked.length > 0 && lyricOption(false)}
-          {offerLyrics&&covers.length>0&&<div className="decision-lyrics"><label><input type="checkbox" checked={!!(mask&8)} onChange={()=>setMask(mask^8)}/><strong>{tr('一并移除独立封面','Also move cover files to trash')} · {covers.length}</strong></label>
-          <details><summary>{tr('查看封面路径','Review cover paths')}</summary><ul>{covers.map(c=><li key={c.path}>{c.path} · {describeBytes(c.bytes)}</li>)}</ul></details></div>}
-          {trash&&files&&<div className="decision-total">{tr('预计移入回收站 ','Move to trash ')}{files.count+extras.length}{tr(' 个文件',' files')} · {describeBytes(extras.reduce((n,f)=>n+f.bytes,files.bytes))}</div>}
-          {offerInferred && lyricOption(true)}
+          <Reveal>{offerLyrics && linked.length > 0 && lyricOption(false)}</Reveal>
+          <Reveal>
+            {offerLyrics && covers.length > 0 && (
+              <div className="decision-lyrics">
+                <label>
+                  <input type="checkbox" checked={!!(mask & 8)} onChange={() => setMask(mask ^ 8)} />
+                  <strong>
+                    {tr('一并移除独立封面', 'Also move cover files to trash')} · {covers.length}
+                  </strong>
+                </label>
+                <details>
+                  <summary>{tr('查看封面路径', 'Review cover paths')}</summary>
+                  <ul>
+                    {covers.map((c) => (
+                      <li key={c.path}>{c.path} · {describeBytes(c.bytes)}</li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            )}
+          </Reveal>
+          <Reveal>
+            {trash && files && (
+              <div className="decision-total">
+                {tr('预计移入回收站 ', 'Move to trash ')}
+                {files.count + extras.length}
+                {tr(' 个文件', ' files')} · {describeBytes(extras.reduce((n, f) => n + f.bytes, files.bytes))}
+              </div>
+            )}
+          </Reveal>
+          <Reveal>{offerInferred && lyricOption(true)}</Reveal>
         </div>
         <div className="decision-actions">
           {release && (

@@ -1,3 +1,5 @@
+import { ActionSwitch } from '../../ui/Disclosure'
+import { iconHint } from '../../ui/Tooltip'
 import { useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -405,6 +407,13 @@ export function FavoriteTools({
     : v.narrowed
       ? tr('播放匹配歌曲', 'Play matches')
       : tr('播放全部', 'Play all')
+  const playLabel = text + (v.narrowed || selected.length ? ' · ' + playable.length : '')
+  const tally =
+    (selected.length ? tr('已选 ', 'Selected ') : v.term ? tr('匹配 ', 'Found ') : '') +
+    total + (skipped ? tr(' · ' + skipped + ' 首不可用', ' · ' + skipped + ' unavailable') : '')
+  const addLabel = tr('加入歌单', 'Add to playlist')
+  const removeLabel = tr('取消收藏 ', 'Remove ') + n + tr(' 首', '')
+  const cancelLabel = tr('取消选择', 'Deselect')
   return (
     <>
       <div className="fav-tools" role="group" aria-label={tr('收藏操作', 'Favorite actions')}>
@@ -412,18 +421,16 @@ export function FavoriteTools({
           <button
             type="button"
             className="pill primary"
+            {...iconHint(playLabel)}
             disabled={!playable.length}
             onClick={() => send({ type: 'play', ids: playable })}
           >
             <Icon name={selected.length ? 'playSelection' : v.narrowed ? 'playResults' : 'playAll'} />
-            {text}
-            {v.narrowed || selected.length ? ' · ' + playable.length : ''}
+            <span className="fav-label">{playLabel}</span>
           </button>
         )}
-        <span className="fav-tally" role="status">
-          {selected.length ? tr('已选 ', 'Selected ') : v.term ? tr('匹配 ', 'Found ') : ''}
-          {total}
-          {!!skipped && tr(' · ' + skipped + ' 首不可用', ' · ' + skipped + ' unavailable')}
+        <span className="fav-tally" role="status" data-tip={tally}>
+          {tally}
         </span>
         {v.mode !== 'normal' && (
           <button className="pill fav-scope" onClick={() => v.show('normal')}>
@@ -432,39 +439,45 @@ export function FavoriteTools({
           </button>
         )}
         <div className="grow" />
-        {selected.length ? (
-          <>
-            <button className="pill" onClick={() => copyTo(ids)}>
-              <Icon name="addToPlaylist" />
-              {tr('加入歌单', 'Add to playlist')}
-            </button>
-            <button className="pill" onClick={() => send({ type: 'like', ids, value: false })}>
-              <Icon name="favorited" size={15} />
-              {tr('取消收藏 ', 'Remove ') + n + tr(' 首', '')}
-            </button>
-            <button className="pill" onClick={cancel}>
-              <Icon name="clearSelection" size={15} />
-              {tr('取消选择', 'Deselect')}
-            </button>
-          </>
-        ) : (
-          <>
-            {!v.mixed && !v.term && (
-              <select
-                aria-label={song ? tr('歌曲排序', 'Sort tracks') : tr('收藏排序', 'Sort favorites')}
-                value={v.sort}
-                onChange={(e) => v.changeOrder(e.target.value as FavoriteSort, send)}
+        <ActionSwitch selected={!!selected.length} className="favorite-options">
+          {selected.length ? (
+            <>
+              <button className="pill" {...iconHint(addLabel)} onClick={() => copyTo(ids)}>
+                <Icon name="addToPlaylist" />
+                <span className="fav-label">{addLabel}</span>
+              </button>
+              <button
+                className="pill"
+                {...iconHint(removeLabel)}
+                onClick={() => send({ type: 'like', ids, value: false })}
               >
-                <option value="manual">
-                  {song ? tr('手动顺序', 'Manual order') : tr('默认顺序', 'Default order')}
-                </option>
-                <option value="recent">{tr('收藏时间', 'Date saved')}</option>
-                <option value="title">{tr('名称', 'Name')}</option>
-                <option value="artist">{song ? tr('歌手', 'Artist') : tr('作者', 'Creator')}</option>
-              </select>
-            )}
-          </>
-        )}
+                <Icon name="favorited" size={15} />
+                <span className="fav-label">{removeLabel}</span>
+              </button>
+              <button className="pill" {...iconHint(cancelLabel)} onClick={cancel}>
+                <Icon name="clearSelection" size={15} />
+                <span className="fav-label">{cancelLabel}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {!v.mixed && !v.term && (
+                <select
+                  aria-label={song ? tr('歌曲排序', 'Sort tracks') : tr('收藏排序', 'Sort favorites')}
+                  value={v.sort}
+                  onChange={(e) => v.changeOrder(e.target.value as FavoriteSort, send)}
+                >
+                  <option value="manual">
+                    {song ? tr('手动顺序', 'Manual order') : tr('默认顺序', 'Default order')}
+                  </option>
+                  <option value="recent">{tr('收藏时间', 'Date saved')}</option>
+                  <option value="title">{tr('名称', 'Name')}</option>
+                  <option value="artist">{song ? tr('歌手', 'Artist') : tr('作者', 'Creator')}</option>
+                </select>
+              )}
+            </>
+          )}
+        </ActionSwitch>
         {(!v.term || (song && !!n)) && (
           <MenuButton
             cls="fav-menu"

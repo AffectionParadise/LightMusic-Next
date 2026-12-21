@@ -104,51 +104,55 @@ export function MusicNavigation(props: BrowseProps) {
           </div>
         )}
       </Reveal>
-      {m.browsing && (
-        <div className="music-group-tools">
-          <span>
-            {m.groups.length} {(en ? english : names)[browseViews.indexOf(m.view)]}
-          </span>
-          <MusicActions
-            {...props}
-            playable={() => m.filtered.filter(({ t }) => !t.missing).map(({ t }) => t.id)}
-          />
-          <MusicAdd {...props} />
-        </div>
-      )}
-      {g && (
-        <div className="music-release" ref={release}>
-          <Btn
-            title={en ? 'Back to groups' : '返回分组'}
-            click={() => closeGroup(m.view)}
-          >
-            <Icon name="back" />
-          </Btn>
-          <Artwork group={g} round={m.view === 'artists'} detail />
-          <div>
-            <strong data-tip={g.name}>{g.name}</strong>
-            <small>
-              {[
-                g.detail,
-                g.year,
-                g.rows.length + (en ? ' tracks' : ' 首'),
-                duration(g.rows.reduce((n, r) => n + r.t.duration, 0)),
-                musicBytes(g.rows.reduce((n, r) => n + (r.t.bytes || 0), 0))
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </small>
+      <Reveal>
+        {m.browsing && (
+          <div className="music-group-tools">
+            <span>
+              {m.groups.length} {(en ? english : names)[browseViews.indexOf(m.view)]}
+            </span>
+            <MusicActions
+              {...props}
+              playable={() => m.filtered.filter(({ t }) => !t.missing).map(({ t }) => t.id)}
+            />
+            <MusicAdd {...props} />
           </div>
-          <Btn
-            title={en ? 'Append group' : '整组加入队列'}
-            click={() =>
-              send({ type: 'append', ids: m.filtered.filter(({ t }) => !t.missing).map(({ t }) => t.id) })
-            }
-          >
-            <Icon name="appendGroup" />
-          </Btn>
-        </div>
-      )}
+        )}
+      </Reveal>
+      <Reveal>
+        {g && (
+          <div className="music-release" ref={release}>
+            <Btn
+              title={en ? 'Back to groups' : '返回分组'}
+              click={() => closeGroup(m.view)}
+            >
+              <Icon name="back" />
+            </Btn>
+            <Artwork group={g} round={m.view === 'artists'} detail />
+            <div>
+              <strong data-tip={g.name}>{g.name}</strong>
+              <small>
+                {[
+                  g.detail,
+                  g.year,
+                  g.rows.length + (en ? ' tracks' : ' 首'),
+                  duration(g.rows.reduce((n, r) => n + r.t.duration, 0)),
+                  musicBytes(g.rows.reduce((n, r) => n + (r.t.bytes || 0), 0))
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            </div>
+            <Btn
+              title={en ? 'Append group' : '整组加入队列'}
+              click={() =>
+                send({ type: 'append', ids: m.filtered.filter(({ t }) => !t.missing).map(({ t }) => t.id) })
+              }
+            >
+              <Icon name="appendGroup" />
+            </Btn>
+          </div>
+        )}
+      </Reveal>
     </>
   )
 }

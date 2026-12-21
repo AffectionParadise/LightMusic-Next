@@ -22,6 +22,15 @@ dialog.decision {
     0 4px 16px #0001;
   -webkit-app-region: no-drag;
 }
+/* File choices expand below the radio buttons. Keep the title and choices
+   fixed and let only the body scroll when the window is short. */
+dialog.decision[data-file-options] {
+  --decision-inset: max(16px, 50dvh - 290px);
+  margin-block-start: var(--decision-inset);
+}
+.decision[data-file-options] .decision-card {
+  max-height: calc(100dvh - var(--decision-inset) - 18px);
+}
 dialog.decision[data-kind='backup'] {
   width: min(560px, calc(100vw - 32px));
 }
@@ -97,9 +106,10 @@ dialog.decision[data-kind='backup'] {
   color: var(--fg);
 }
 .decision-body {
+  --decision-gap: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--decision-gap);
   padding: 14px 24px 4px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -172,9 +182,19 @@ dialog.decision[data-kind='backup'] {
   color: var(--ink);
 }
 .decision-companion-grid {display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;margin:5px 0 6px 22px;font-size:12px}
-.decision-total{font-size:13px;margin-top:10px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.decision-total {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.decision-body > .reveal-block {
+  /* Include the spacing in the animated height, not in the flex gap. */
+  margin-top: calc(-1 * var(--decision-gap));
+}
+.decision-body > .reveal-block > * {
+  margin-top: 12px;
+}
 .decision-lyrics {
-  margin-top: -4px;
   padding: 0 14px;
 }
 .decision-lyrics label {
@@ -279,7 +299,7 @@ dialog.decision[data-kind='backup'] {
     padding-top: 15px;
   }
   .decision-body {
-    gap: 11px;
+    --decision-gap: 11px;
     padding-top: 10px;
   }
   .decision-choices label {

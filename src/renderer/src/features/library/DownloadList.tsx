@@ -877,20 +877,22 @@ export function DownloadList({ s, en, send }: Props) {
           } else setMulti(true)
         }}
       />
-      {scheduled.length > 0 && (
-        <ScheduleBar
-          ids={scheduled}
-          en={en}
-          send={send}
-          close={(applied) => {
-            schedule([])
-            if (applied) clearSelection()
-            scroll.current
-              ?.querySelector<HTMLInputElement>('.dl-labels input')
-              ?.focus({ preventScroll: true })
-          }}
-        />
-      )}
+      <Reveal>
+        {scheduled.length > 0 && (
+          <ScheduleBar
+            ids={scheduled}
+            en={en}
+            send={send}
+            close={(applied) => {
+              schedule([])
+              if (applied) clearSelection()
+              scroll.current
+                ?.querySelector<HTMLInputElement>('.dl-labels input')
+                ?.focus({ preventScroll: true })
+            }}
+          />
+        )}
+      </Reveal>
       <div className="download-tools">
         <PageTabs
           className="dl-tabs"

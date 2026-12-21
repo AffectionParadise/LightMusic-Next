@@ -481,68 +481,70 @@ export function MusicPanels(props: MusicProps) {
     busy = paused || job?.state === 'running'
   return (
     <>
-      {job && job.state !== 'idle' && job.state !== 'picking' && (
-        <div className="music-progress">
-          <span role="status" data-tip={job.current}>
-            {busy && !paused && <BusyIcon />}
-            {busy
-              ? (paused ? (en ? 'Paused' : '已暂停') : en ? 'Scanning' : '扫描中') +
-                ' · ' +
-                job.scanned +
-                ' ' +
-                (job.current || '')
-              : job.state === 'done'
-                ? (en ? 'Added ' : '新增 ') +
-                  job.added +
-                  (en ? ' · existing / skipped ' : ' · 已有或跳过 ') +
-                  job.skipped +
-                  (en ? ' · read errors ' : ' · 读取失败 ') +
-                  job.failed
-                : job.state === 'cancelled'
-                  ? en
-                    ? 'Import cancelled'
-                    : '导入已取消'
-                  : en
-                    ? 'Import failed'
-                    : '导入失败'}
-          </span>
-          {busy ? (
-            <>
-              <button
-                onClick={() => {
-                  send({ type: 'musicImport', action: paused ? 'resume' : 'pause' })
-                  report({ ...job, state: paused ? 'running' : 'paused' })
-                }}
-              >
-                <Icon name={paused ? 'importResume' : 'importPause'} size={15} />
-                {paused ? (en ? 'Resume' : '继续') : en ? 'Pause' : '暂停'}
-              </button>
-              <button onClick={() => send({ type: 'musicImport', action: 'cancel' })}>
-                <Icon name="importCancel" size={15} />
-                {en ? 'Cancel' : '取消'}
-              </button>
-            </>
-          ) : (
-            <>
-              {!!job.issues?.length && (
-                <button onClick={() => music.show('issues')}><Icon name="importIssues" size={15} />{en ? 'Details' : '查看明细'}</button>
-              )}
-              {(job.failed > 0 || job.state !== 'done') && (
-                <button onClick={() => music.show('import')}><Icon name="importRetry" size={15} />{en ? 'Retry' : '重试'}</button>
-              )}
-              <Btn
-                title={en ? 'Dismiss' : '收起结果'}
-                click={() => {
-                  send({ type: 'musicImport', action: 'dismiss' })
-                  report(undefined)
-                }}
-              >
-                <Icon name="close" />
-              </Btn>
-            </>
-          )}
-        </div>
-      )}
+      <Reveal>
+        {job && job.state !== 'idle' && job.state !== 'picking' && (
+          <div className="music-progress">
+            <span role="status" data-tip={job.current}>
+              {busy && !paused && <BusyIcon />}
+              {busy
+                ? (paused ? (en ? 'Paused' : '已暂停') : en ? 'Scanning' : '扫描中') +
+                  ' · ' +
+                  job.scanned +
+                  ' ' +
+                  (job.current || '')
+                : job.state === 'done'
+                  ? (en ? 'Added ' : '新增 ') +
+                    job.added +
+                    (en ? ' · existing / skipped ' : ' · 已有或跳过 ') +
+                    job.skipped +
+                    (en ? ' · read errors ' : ' · 读取失败 ') +
+                    job.failed
+                  : job.state === 'cancelled'
+                    ? en
+                      ? 'Import cancelled'
+                      : '导入已取消'
+                    : en
+                      ? 'Import failed'
+                      : '导入失败'}
+            </span>
+            {busy ? (
+              <>
+                <button
+                  onClick={() => {
+                    send({ type: 'musicImport', action: paused ? 'resume' : 'pause' })
+                    report({ ...job, state: paused ? 'running' : 'paused' })
+                  }}
+                >
+                  <Icon name={paused ? 'importResume' : 'importPause'} size={15} />
+                  {paused ? (en ? 'Resume' : '继续') : en ? 'Pause' : '暂停'}
+                </button>
+                <button onClick={() => send({ type: 'musicImport', action: 'cancel' })}>
+                  <Icon name="importCancel" size={15} />
+                  {en ? 'Cancel' : '取消'}
+                </button>
+              </>
+            ) : (
+              <>
+                {!!job.issues?.length && (
+                  <button onClick={() => music.show('issues')}><Icon name="importIssues" size={15} />{en ? 'Details' : '查看明细'}</button>
+                )}
+                {(job.failed > 0 || job.state !== 'done') && (
+                  <button onClick={() => music.show('import')}><Icon name="importRetry" size={15} />{en ? 'Retry' : '重试'}</button>
+                )}
+                <Btn
+                  title={en ? 'Dismiss' : '收起结果'}
+                  click={() => {
+                    send({ type: 'musicImport', action: 'dismiss' })
+                    report(undefined)
+                  }}
+                >
+                  <Icon name="close" />
+                </Btn>
+              </>
+            )}
+          </div>
+        )}
+      </Reveal>
       <Layer portal>
         {['layout', 'filter', 'issues', 'import'].includes(music.panel) && (
           <MusicDialog

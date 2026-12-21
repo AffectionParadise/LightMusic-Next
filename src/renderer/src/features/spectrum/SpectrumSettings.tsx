@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { useMotion } from '../../lib/useMotion'
 import { SettingExplanation, SettingRow } from '../settings/SettingExplanation'
 import { Icon, Segments, spectrumIcons } from '../../ui/Controls'
@@ -140,14 +141,16 @@ export function SpectrumSettings({ s, en, set }: Pick<Shared, 's' | 'en' | 'set'
             onChange={() => set({ spectrumPeak: !p.spectrumPeak })}
           />
         </SettingRow>
-        {limit && (
-          <p className="pref-note">
-            {cn(
-              '当前限制为 12 FPS。可在「设置 → 动画与性能」调整节能模式和减少动画。',
-              'Limited to 12 FPS. Adjust power saving and reduced motion in Settings → Motion & performance.'
-            )}
-          </p>
-        )}
+        <Reveal>
+          {limit && (
+            <p className="pref-note">
+              {cn(
+                '当前限制为 12 FPS。可在「设置 → 动画与性能」调整节能模式和减少动画。',
+                'Limited to 12 FPS. Adjust power saving and reduced motion in Settings → Motion & performance.'
+              )}
+            </p>
+          )}
+        </Reveal>
       </div>
     </div>
   )

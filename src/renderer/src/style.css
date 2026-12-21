@@ -239,6 +239,11 @@ footer,
 [hidden] {
   display: none !important;
 }
+/* The slide from the mini player translates main by up to 26px. Keep
+   that visual movement out of document scroll geometry and menu dismissal. */
+#root:has(> main) {
+  overflow: clip;
+}
 main,
 .mini {
   isolation: isolate;
