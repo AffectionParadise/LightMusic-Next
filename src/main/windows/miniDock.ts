@@ -246,6 +246,9 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     panel(null)
   })
   w.on('show', () => reset())
+  // A minimized or edge-hidden window can be restored onto a different work
+  // area without a show event. Reveal the strip before restarting auto-hide.
+  w.on('restore', () => reset())
   w.once('closed', () => {
     cancelPending()
     clearInterval(timer)

@@ -788,6 +788,7 @@ export type Bridge = {
   onTray: (cb: (view: import('./tray').TrayView | null) => void) => () => void
   desk: (event: import('../core/desktop').DeskAction) => void
   onMiniLayout: (cb: (layout: import('../core/mini').MiniLayout) => void) => () => void
+  onMiniFailure: (cb: (message: string) => void) => () => void
   onDeskSide: (cb: (underneath: boolean) => void) => () => void
   onCloseRequest: (cb: (hasTray: boolean) => void) => () => void
   onCommandShortcut: (cb: (id:string) => void) => () => void

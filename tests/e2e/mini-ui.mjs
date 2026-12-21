@@ -4,6 +4,11 @@ import { clickGlyph } from '../helpers/icon-target.mjs'
 async function checkPlayerSwitch(app, w, player, send, read) {
   await player.evaluate(() => {
     window.switchSizes = []
+    window.switchOpacity = []
+    window.watchOpacity = new MutationObserver(() => {
+      window.switchOpacity.push(getComputedStyle(document.documentElement).opacity)
+    })
+    window.watchOpacity.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
     window.recordSize = () => window.switchSizes.push([innerWidth, innerHeight])
     window.recordSize()
     window.addEventListener('resize', window.recordSize)
@@ -54,6 +59,12 @@ async function checkPlayerSwitch(app, w, player, send, read) {
   const reversed = await current()
   assert.deepEqual(reversed.main, before.main)
   assert.deepEqual(reversed.mini, before.mini)
+  const opacity = await player.evaluate(() => {
+    window.watchOpacity.disconnect()
+    return { steps: window.switchOpacity, final: getComputedStyle(document.documentElement).opacity }
+  })
+  if (process.platform === 'win32') assert.ok(opacity.steps.some((value) => value > 0 && value < 1))
+  assert.equal(opacity.final, '1')
   assert.equal((await read()).prefs.miniPosition, 513)
   await send({ type: 'settings', patch: { reduce: true } })
   await w.evaluate(() => window.offsets.splice(0))
@@ -169,9 +180,8 @@ async function checkMiniPlayback(w, mini, send, read) {
     Math.abs(Number(document.getElementById('audio-system').dataset.clock) - expected) < 0.05, target)
   await send({ type: 'mini' })
   await mini.locator('.mini-strip').waitFor()
-  // The strip stays mounted during a switch. Wait for the window to return
-  // to its dock before measuring the drawer's screen coordinates.
-  await mini.waitForFunction((y) => screenY === y, dockY)
+  // Native coordinates round to the final pixel before the content fade ends.
+  await mini.waitForFunction((y) => screenY === y && getComputedStyle(document.documentElement).opacity === '1', dockY)
   await send({ type: 'seek', session, time })
   await set({
     miniLyric: prefs.miniLyric,
@@ -400,5 +410,30 @@ export async function testMini({ app, w, send, read, snap, click }) {
   await w.locator('[role=dialog]').first().waitFor()
   assert.equal((await read()).mini, false)
   assert.deepEqual(errors, [])
+  await w.keyboard.press('Escape')
+  await w.locator('[role=dialog]').first().waitFor({ state: 'hidden' })
+  const session = (await read()).session
+  await send({ type: 'mini' })
+  const visible = () => app.evaluate(({ BrowserWindow }) => {
+    const shown = (role) => BrowserWindow.getAllWindows().some((win) =>
+      win.webContents.getURL().endsWith('#' + role) && win.isVisible() && !win.isMinimized())
+    return [shown('main'), shown('mini')]
+  })
+  assert.deepEqual(await visible(), [false, true])
+  // An unexpected close bypasses the normal toggle command.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#mini')).destroy()
+  })
+  assert.deepEqual(await visible(), [true, false], 'losing the mini window must restore the main player')
+  assert.equal((await read()).mini, false)
+  await w.getByText('Mini player unavailable. Returned to the main window.', { exact: true }).waitFor()
+  const retry = app.waitForEvent('window')
+  await send({ type: 'mini' })
+  const reopened = await retry
+  await reopened.locator('.mini-strip').waitFor()
+  await reopened.waitForFunction(() => !document.hidden && getComputedStyle(document.documentElement).opacity === '1')
+  assert.deepEqual(await visible(), [false, true])
+  assert.equal((await read()).session, session)
+  await send({ type: 'main' })
   console.log('PASS material tint, mini player, docking, menus, motion, keyboard, queue, details')
 }

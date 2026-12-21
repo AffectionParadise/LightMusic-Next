@@ -13,7 +13,11 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     timer = undefined
   }
   const fade = (w: BrowserWindow, alpha: number) => {
-    if (!backgroundTest && process.platform !== 'linux' && !w.isDestroyed()) w.setOpacity(alpha)
+    if (w.isDestroyed()) return
+    // Windows already composites the mini HWND per pixel. Changing its native
+    // layered alpha (especially showing it at zero) can leave the surface blank.
+    if (w === mini && process.platform === 'win32') w.webContents.send('mini-opacity', alpha)
+    else if (!backgroundTest && process.platform !== 'linux') w.setOpacity(alpha)
   }
   function finish(toMini: boolean) {
     stop()

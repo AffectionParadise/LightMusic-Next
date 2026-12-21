@@ -127,6 +127,10 @@ it('uses the configured delay, reveals on hover and avoids adjacent screens or o
     screens.pop()
     vi.advanceTimersByTime(80)
     expect(rect.y).toBe(-66)
+    win.emit('restore')
+    expect(rect.y).toBe(0)
+    vi.advanceTimersByTime(800)
+    expect(rect.y).toBe(-66)
     win.emit('closed')
     expect(vi.getTimerCount()).toBe(0)
   } finally {

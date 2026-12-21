@@ -347,6 +347,7 @@ export function App() {
       else promptClose(tray)
     })
     const tools = api.onTool((tool) => open(tool))
+    const miniFailure = role === 'main' ? api.onMiniFailure((message) => note({ message, kind: 'error' })) : undefined
     const movement =
       role === 'main'
         ? api.onPlayerOffset((pixels) => {
@@ -379,6 +380,7 @@ export function App() {
     return () => {
       stopClose()
       tools()
+      miniFailure?.()
       movement?.()
       visibility?.()
       off()

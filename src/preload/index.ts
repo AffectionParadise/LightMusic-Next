@@ -50,6 +50,9 @@ ipcRenderer.on('diagnostic-heap', (_, id: number) => {
 ipcRenderer.on('mini-frame', (_, id: number) => {
   requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('mini-frame', id)))
 })
+ipcRenderer.on('mini-opacity', (_, alpha: number) => {
+  document.documentElement.style.opacity = alpha === 1 ? '' : String(alpha)
+})
 
 function listen<T>(name: string, fn: (v: T) => void) {
   const handler = (_: unknown, v: T) => fn(v)
@@ -100,7 +103,18 @@ const bridge: Bridge = {
   tray: (action, value) => ipcRenderer.send('tray-action', action, value),
   onTray: (cb) => listen('tray-view', cb),
   desk: (event) => ipcRenderer.send('desk-action', event),
-  onMiniLayout: (cb) => listen('mini-layout', cb),
+  onMiniLayout: (cb) => {
+    const stop = listen('mini-layout', cb)
+    // This subscription is mounted with the actual strip, after initial state.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => ipcRenderer.send('mini-ready'))
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      stop()
+    }
+  },
+  onMiniFailure: (cb) => listen('mini-failure', cb),
   onDeskSide: (cb) => listen('desk-side', cb),
   onCloseRequest: (cb) => listen('close-request', cb),
   onCommandShortcut: (cb) => listen('command-shortcut', cb),

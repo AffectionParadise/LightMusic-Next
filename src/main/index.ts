@@ -915,15 +915,46 @@ function show(role: Role) {
     else toggleWindow(role)
   })
   w.on('closed', () => {
+    windows.delete(role)
     if (main) sink.stop()
     if (role === 'mini') {
       switching?.finish(false)
       switching = undefined
       miniDock = undefined
+      if (s.mini && !exiting) {
+        s.mini = false
+        const player = windows.get('main')
+        if (player && !player.isDestroyed()) {
+          if (player.isMinimized()) player.restore()
+          present(player, 'focus')
+          player.webContents.send('mini-failure', s.prefs.language === 'en'
+            ? 'Mini player unavailable. Returned to the main window.'
+            : '迷你播放器未能显示，已返回主窗口。')
+          refresh()
+        }
+      }
     }
     if (desk) desktopDock = undefined
-    windows.delete(role)
   })
+  if (role === 'mini') {
+    // ready-to-show may be the empty transparent page before React has received
+    // its state. Only hand over once the mini strip has had a frame to paint.
+    const failed = () => {
+      if (!exiting && !w.isDestroyed()) w.destroy()
+    }
+    const deadline = setTimeout(failed, 10000)
+    w.once('closed', () => clearTimeout(deadline))
+    w.webContents.once('render-process-gone', failed)
+    w.webContents.ipc.on('mini-ready', (event, ...args: unknown[]) => {
+      if (args.length || event.senderFrame !== w.webContents.mainFrame || switching || !miniDock || exiting) return
+      clearTimeout(deadline)
+      const player = windows.get('main')!
+      switching = playerSwitch(player, w, miniDock.shift)
+      if (s.mini) switching.switchTo(true, s.prefs.reduce)
+    })
+    void w.loadURL(base + '#mini').catch(failed)
+    return w
+  }
   if (main) w.webContents.on('render-process-gone', () => sink.stop())
   w.once('ready-to-show', () => {
     if (desk && process.platform === 'darwin')
@@ -938,16 +969,10 @@ function show(role: Role) {
           : en ? 'Update failed. Still using LightMusic' : '更新未完成，继续使用 LightMusic'
         reportUpdate(message + ' ' + app.getVersion(), updated ? 'success' : 'error', true)
       })
-    if (role === 'mini' && miniDock) {
-      const player = windows.get('main')!
-      switching = playerSwitch(player, w, miniDock.shift)
-      if (s.mini) switching.switchTo(true, s.prefs.reduce)
-      return
-    }
     if (
       main
         ? !s.mini && !(tray && s.prefs.startup === 'tray')
-        : s[role as 'mini' | 'desktop'] && !(desk && s.prefs.hideDeskVideo && active(s)?.video)
+        : s.desktop && !(s.prefs.hideDeskVideo && active(s)?.video)
     ) {
       present(w, desk ? 'inactive' : 'normal')
     }
