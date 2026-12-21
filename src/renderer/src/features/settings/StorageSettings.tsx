@@ -493,6 +493,15 @@ function Policy({ en, s, set }: Part) {
       change={(value) => set({ [key]: value })}
     />
   )
+  const capacity = (
+    <SettingExplanation
+      en={en}
+      title={convertedTitle}
+      pref="cacheLimit"
+      action={spinner('cacheLimit', convertedTitle)}
+    />
+  )
+  const limitTitle = cn('在线容量上限（MiB）', 'Online limit (MiB)')
   return (
     <>
       <SettingExplanation pref="cachePolicy" title={title} en={en}>
@@ -508,16 +517,7 @@ function Policy({ en, s, set }: Part) {
           change={(cachePolicy) => set({ cachePolicy })}
         />
       </SettingExplanation>
-      <Reveal>
-        {(limited || shared) && (
-          <SettingExplanation
-            en={en}
-            title={convertedTitle}
-            pref="cacheLimit"
-            action={spinner('cacheLimit', convertedTitle)}
-          />
-        )}
-      </Reveal>
+      <Reveal>{limited && capacity}</Reveal>
       <SettingRow pref="diskCache" title={cn('缓存在线音频', 'Cache online audio')} en={en}>
         <input
           type="checkbox"
@@ -532,10 +532,19 @@ function Policy({ en, s, set }: Part) {
               pref="streamCacheLimit"
               title={onlineTitle}
               en={en}
-              action={separate && spinner('streamCacheLimit', cn('在线容量上限（MiB）', 'Online limit (MiB)'))}
+              detail={
+                <Reveal className="storage-online-limit">
+                  {separate && (
+                    <div className="setting-line">
+                      <span>{limitTitle}</span>
+                      {spinner('streamCacheLimit', limitTitle)}
+                    </div>
+                  )}
+                </Reveal>
+              }
             >
               <label>
-                <span>{onlineTitle}{separate && ' (MiB)'}</span>
+                <span>{onlineTitle}</span>
                 <input
                   type="checkbox"
                   checked={separate}
@@ -543,6 +552,7 @@ function Policy({ en, s, set }: Part) {
                 />
               </label>
             </SettingExplanation>
+            <Reveal>{!limited && shared && capacity}</Reveal>
             <p>
               {streamLimit(p) === 0
                 ? cn('上限为 0，在线音频不会缓存。', 'Zero capacity disables online caching.')

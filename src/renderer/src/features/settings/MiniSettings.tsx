@@ -1,3 +1,4 @@
+import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Scan } from 'lucide-react'
 import { miniEdges, miniLimits, miniWidths } from '../../../../core/mini'
@@ -153,16 +154,22 @@ function DockPreview({ p, en }: { p: Prefs; en: boolean }) {
       </div>
       <div>
         <strong>
-          {free ? (en ? 'Free placement' : '自由摆放') : en ? 'Docked to screen' : '沿屏幕边缘停靠'}
+          <DisclosureLabel
+            expanded={!free}
+            more={en ? 'Free placement' : '自由摆放'}
+            less={en ? 'Docked to screen' : '沿屏幕边缘停靠'}
+          />
         </strong>
         <p>
-          {free
-            ? en
+          <DisclosureLabel
+            expanded={!free}
+            more={en
               ? 'Drag the player to an edge or choose one below. Auto-hide only applies when docked.'
-              : '将迷你窗口拖到屏幕边缘，或在下方选择停靠位置。自动收起仅在停靠时生效。'
-            : en
+              : '将迷你窗口拖到屏幕边缘，或在下方选择停靠位置。自动收起仅在停靠时生效。'}
+            less={en
               ? 'Drag away from the edge to undock. The player stays open where two displays meet.'
               : '拖离边缘即可恢复自由摆放。为避免移入相邻屏幕，窗口在两屏交界处会保持展开。'}
+          />
         </p>
       </div>
     </div>
@@ -216,7 +223,7 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
           {check('miniTop', cn('窗口置顶', 'Always on top'))}
           {s.windowing?.platform === 'win32' && check('miniCompatibility', cn('迷你窗口兼容显示', 'Mini window compatibility mode'))}
           {check('miniLyric', cn('显示当前歌词', 'Show current lyrics'))}
-          {p.miniLyric && slider('miniLyricSize', cn('迷你歌词字号', 'Mini lyric size'), ' px')}
+          <Reveal>{p.miniLyric && slider('miniLyricSize', cn('迷你歌词字号', 'Mini lyric size'), ' px')}</Reveal>
         </>
       )
     },
@@ -242,19 +249,23 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
               />
             </div>
           </SettingExplanation>
-          {docked &&
-            slider(
-              'miniPosition',
-              vertical ? cn('垂直位置', 'Vertical position') : cn('水平位置', 'Horizontal position'),
-              '%'
-            )}
+          <Reveal>
+            {docked &&
+              slider(
+                'miniPosition',
+                vertical ? cn('垂直位置', 'Vertical position') : cn('水平位置', 'Horizontal position'),
+                '%'
+              )}
+          </Reveal>
           {check('miniHide', cn('贴边后自动收起', 'Auto-hide when docked'))}
-          {p.miniHide && (
-            <>
-              {slider('miniHideDelay', cn('收起延迟', 'Hide delay'), ' ms', 50)}
-              {slider('miniPeekSize', cn('边缘保留宽度', 'Visible strip'), ' px')}
-            </>
-          )}
+          <Reveal>
+            {p.miniHide && (
+              <>
+                {slider('miniHideDelay', cn('收起延迟', 'Hide delay'), ' ms', 50)}
+                {slider('miniPeekSize', cn('边缘保留宽度', 'Visible strip'), ' px')}
+              </>
+            )}
+          </Reveal>
         </>
       )
     },

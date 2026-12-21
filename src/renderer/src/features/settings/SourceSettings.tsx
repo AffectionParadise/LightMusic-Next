@@ -1,3 +1,4 @@
+import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import type { ReactNode } from 'react'
 import type { Prefs, State } from '../../../../shared/model'
 import { installedSources } from '../../../../shared/sources'
@@ -51,9 +52,11 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
           />
           {check('rememberSources', cn('记住各分类上次音源', 'Remember source per section'))}
           <p className="pref-note">
-            {p.rememberSources
-              ? cn('各分类优先使用上次选择的音源。', 'Each section uses its last selection when available.')
-              : cn('默认来源用于搜索，LX 脚本用于获取播放地址。', 'Search uses this default. LX scripts resolve playback URLs.')}
+            <DisclosureLabel
+              expanded={p.rememberSources}
+              more={cn('默认来源用于搜索，LX 脚本用于获取播放地址。', 'Search uses this default. LX scripts resolve playback URLs.')}
+              less={cn('各分类优先使用上次选择的音源。', 'Each section uses its last selection when available.')}
+            />
           </p>
         </>
       )
@@ -75,7 +78,7 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
             'skipFailed',
             cn('连续播放时跳过失败曲目', 'Skip unplayable tracks during continuous playback')
           )}
-          {p.skipFailed && range('skipLimit', cn('连续跳过上限', 'Maximum skips'), 1, 20)}
+          <Reveal>{p.skipFailed && range('skipLimit', cn('连续跳过上限', 'Maximum skips'), 1, 20)}</Reveal>
           {range('connectionRetries', cn('网络重试', 'Network retries'), 0, 5)}
           <p className="pref-note">
             {cn(

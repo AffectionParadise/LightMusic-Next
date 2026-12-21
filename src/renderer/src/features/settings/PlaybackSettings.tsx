@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { mixEvents } from '../../audio/mixEvents'
@@ -235,14 +236,16 @@ function AutoMixPanel({
                 .join('')}
             </small>
           )}
-          {view?.models && !p.mixSuspend && analysisModels > 0 && (
-            <small>
-              {cn('两曲均使用的模型', 'Models used on both tracks')} ·{' '}
-              {view.models.join(' / ') || cn('内置算法', 'Built-in analysis')}
-              {view.providers?.some(Boolean) &&
-                ' · ' + view.providers.map((v) => v || cn('内置', 'DSP')).join(' → ')}
-            </small>
-          )}
+          <Reveal>
+            {view?.models && !p.mixSuspend && analysisModels > 0 && (
+              <small>
+                {cn('两曲均使用的模型', 'Models used on both tracks')} ·{' '}
+                {view.models.join(' / ') || cn('内置算法', 'Built-in analysis')}
+                {view.providers?.some(Boolean) &&
+                  ' · ' + view.providers.map((v) => v || cn('内置', 'DSP')).join(' → ')}
+              </small>
+            )}
+          </Reveal>
         </div>
       </div>
       {segmented('mixStyle', cn('混音风格', 'Mix style'), [
@@ -253,19 +256,23 @@ function AutoMixPanel({
       {range('mixMax', cn('最长重叠（秒）', 'Maximum overlap (s)'), 8, 60)}
       {range('crossfadeSeconds', cn('回退淡化（秒）', 'Fallback fade (s)'), 1, 12)}
       {check('mixStretch', cn('保持音调对拍', 'Match tempo, preserve pitch'))}
-      {p.mixStretch && range('mixDeviation', cn('最大变速幅度（%）', 'Tempo tolerance (%)'), 1, 12)}
-      {p.mixStretch && check('mixGlide', cn('平滑过渡到下一曲速度', 'Glide to the next tempo'))}
+      <Reveal>{p.mixStretch && range('mixDeviation', cn('最大变速幅度（%）', 'Tempo tolerance (%)'), 1, 12)}</Reveal>
+      <Reveal>{p.mixStretch && check('mixGlide', cn('平滑过渡到下一曲速度', 'Glide to the next tempo'))}</Reveal>
       {check(
         'mixStems',
         cn('分轨混音 · 人声、鼓点、低频与伴奏', 'Stem mixing · vocals, drums, bass and backing')
       )}
-      {p.mixStems &&
-        check('mixNeural', cn('HTDemucs · 神经网络分轨（WebGPU）', 'HTDemucs · Neural stems (WebGPU)'))}
-      {neural &&
-        check(
-          'mixNeuralAuto',
-          cn('缺少 HTDemucs 时自动下载（91.84 MB）', 'Download missing HTDemucs automatically (91.84 MB)')
-        )}
+      <Reveal>
+        {p.mixStems &&
+          check('mixNeural', cn('HTDemucs · 神经网络分轨（WebGPU）', 'HTDemucs · Neural stems (WebGPU)'))}
+      </Reveal>
+      <Reveal>
+        {neural &&
+          check(
+            'mixNeuralAuto',
+            cn('缺少 HTDemucs 时自动下载（91.84 MB）', 'Download missing HTDemucs automatically (91.84 MB)')
+          )}
+      </Reveal>
       {check('mixVocals', cn('避开人声重叠', 'Avoid overlapping vocals'))}
       {check('mixProtect', cn('保护末段副歌', 'Protect the last chorus'))}
       {check('mixAlbum', cn('同专辑连续播放', 'Preserve album transitions'))}
@@ -334,205 +341,221 @@ function AutoMixPanel({
         )}
       </div>
       {check('mixSuspend', cn('暂停模型推理', 'Suspend model inference'))}
-      {!p.mixSuspend &&
-        analysisModels > 0 &&
-        range('mixThreads', cn('每曲推理线程数', 'Threads per track'), 1, 8)}
+      <Reveal>
+        {!p.mixSuspend &&
+          analysisModels > 0 &&
+          range('mixThreads', cn('每曲推理线程数', 'Threads per track'), 1, 8)}
+      </Reveal>
       {check('mixBeatModel', cn('Beat This! · 节拍', 'Beat This! · Beats'))}
       {check('mixGpu', cn('GPU 加速 · Beat This!', 'GPU acceleration · Beat This!'))}
-      {p.mixGpu && (
-        <SettingRow pref="mixAdapter" title={cn('GPU 适配器', 'GPU adapter')} en={en}>
-          <select
-            value={p.mixAdapter}
-            onChange={(e) => set({ mixAdapter: e.currentTarget.value })}
-            disabled={!adapters.length && !p.mixAdapter}
-          >
-            <option value="">
-              {cn('自动选择', 'Automatic')} ·{' '}
-              {best?.name || cn('无可用设备，使用 CPU', 'No adapter, using CPU')}
-            </option>
-            {p.mixAdapter && !saved && (
-              <option value={p.mixAdapter}>
-                {cn('设备不可用，使用 CPU', 'Adapter missing, using CPU')}
+      <Reveal>
+        {p.mixGpu && (
+          <SettingRow pref="mixAdapter" title={cn('GPU 适配器', 'GPU adapter')} en={en}>
+            <select
+              value={p.mixAdapter}
+              onChange={(e) => set({ mixAdapter: e.currentTarget.value })}
+              disabled={!adapters.length && !p.mixAdapter}
+            >
+              <option value="">
+                {cn('自动选择', 'Automatic')} ·{' '}
+                {best?.name || cn('无可用设备，使用 CPU', 'No adapter, using CPU')}
               </option>
-            )}
-            {adapters.map((d) => (
-              <option key={d.id} value={d.id}>
-                {'#' + d.index + ' · ' + d.name + (d.mib ? ' · ' + d.mib + ' MiB' : '')}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-      )}
+              {p.mixAdapter && !saved && (
+                <option value={p.mixAdapter}>
+                  {cn('设备不可用，使用 CPU', 'Adapter missing, using CPU')}
+                </option>
+              )}
+              {adapters.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {'#' + d.index + ' · ' + d.name + (d.mib ? ' · ' + d.mib + ' MiB' : '')}
+                </option>
+              ))}
+            </select>
+          </SettingRow>
+        )}
+      </Reveal>
       {check('mixKeyModel', cn('S-KEY · 调性', 'S-KEY · Key'))}
       {check('mixVocalModel', cn('MDX-Net · 人声', 'MDX-Net · Vocals'))}
-      {s.mixFiles && (
-        <div className="mix-inventory">
-          {p.mixStems && (
-            <div className="playback-route">
-              <small>
-                HTDemucs ·{' '}
-                {s.mixFiles[4] > 0
-                  ? '91.84 MB'
-                  : s.mixFiles[4] === -1
-                    ? cn('大小异常', 'Size mismatch')
-                    : 'htdemucs-wgsl.bin'}
-              </small>
-              <button
-                className="pill"
-                disabled={install?.state === 'downloading'}
-                aria-label={cn('校验或获取 HTDemucs', 'Verify or get HTDemucs')}
-                onClick={() => void modelAction('get', 4)}
-              >
-                {s.mixFiles[4] > 0 ? cn('校验', 'Verify') : cn('下载', 'Download')}
-              </button>
-              {s.mixFiles[4] > 0 ? (
-                <button
-                  className="pill"
-                  disabled={install?.state === 'downloading'}
-                  aria-label={cn('移除 HTDemucs', 'Remove HTDemucs')}
-                  onClick={() => void modelAction('trash', 4)}
-                >
-                  {cn('移除', 'Remove')}
-                </button>
-              ) : (
-                <button
-                  className="pill"
-                  disabled={install?.state === 'downloading'}
-                  aria-label={cn('导入 HTDemucs', 'Import HTDemucs')}
-                  onClick={() => download('import')}
-                >
-                  {cn('导入', 'Import')}
-                </button>
-              )}
-            </div>
-          )}
-          {([0, 1, 2] as const).map((i) => {
-            const name = ['Beat This!', 'S-KEY', 'MDX-Net'][i]
-            const size = s.mixFiles![i],
-              bank = i === 0 ? s.mixFiles![3] : 1
-            return (
-              <div key={name} className="playback-route">
-                <small>
-                  {name +
-                    ' · ' +
-                    (size < 0 || bank < 0
-                      ? cn('大小异常', 'Size mismatch')
-                      : !size || !bank
-                        ? cn('缺文件', 'Incomplete')
-                        : ((size + (i === 0 ? bank : 0)) / 1e6).toFixed(2) + ' MB')}
-                </small>
-                <button
-                  className="pill"
-                  disabled={install?.state === 'downloading'}
-                  aria-label={cn('校验或获取 ', 'Verify or get ') + name}
-                  onClick={() => void modelAction('get', i)}
-                >
-                  {size > 0 && bank > 0 ? cn('校验', 'Verify') : cn('获取', 'Get')}
-                </button>
-                {(size > 0 || (i === 0 && bank > 0)) && (
+      <Reveal>
+        {s.mixFiles && (
+          <div className="mix-inventory">
+            <Reveal>
+              {p.mixStems && (
+                <div className="playback-route">
+                  <small>
+                    HTDemucs ·{' '}
+                    {s.mixFiles[4] > 0
+                      ? '91.84 MB'
+                      : s.mixFiles[4] === -1
+                        ? cn('大小异常', 'Size mismatch')
+                        : 'htdemucs-wgsl.bin'}
+                  </small>
                   <button
                     className="pill"
                     disabled={install?.state === 'downloading'}
-                    aria-label={cn('移除 ', 'Remove ') + name}
-                    onClick={() => void modelAction('trash', i)}
+                    aria-label={cn('校验或获取 HTDemucs', 'Verify or get HTDemucs')}
+                    onClick={() => void modelAction('get', 4)}
                   >
-                    {cn('移除', 'Remove')}
+                    {s.mixFiles[4] > 0 ? cn('校验', 'Verify') : cn('下载', 'Download')}
                   </button>
-                )}
-              </div>
-            )
-          })}
-          {fileError && (
-            <small role="alert">
-              {cn('操作失败，请检查文件校验和目录权限。', 'Check file integrity and folder permissions.')}
-            </small>
-          )}
-        </div>
-      )}
-      {selected > 0 && (
-        <SettingRow pref="mixMirror" title={cn('模型下载站点', 'Model host')} en={en}>
-          <select value={p.mixMirror} onChange={(e) => set({ mixMirror: e.currentTarget.value })}>
-            <option value="https://hf-mirror.com">HF-Mirror</option>
-            <option value="https://huggingface.co">Hugging Face</option>
-            {!['https://hf-mirror.com', 'https://huggingface.co'].includes(p.mixMirror) && (
-              <option value={p.mixMirror}>{p.mixMirror}</option>
-            )}
-          </select>
-        </SettingRow>
-      )}
-      {selected > 0 && (
-        <details className="mix-custom">
-          <summary>{cn('自定义镜像', 'Custom mirror')}</summary>
-          <input
-            type="url"
-            aria-label={cn('镜像地址', 'Mirror URL')}
-            placeholder="https://hf-mirror.com"
-            maxLength={255}
-            value={address}
-            onChange={(e) => setAddress(e.currentTarget.value.trim().replace(/\/+$/, ''))}
-          />
-          <button
-            className="pill"
-            disabled={!validMixMirror(address)}
-            onClick={() => {
-              set({ mixMirror: address })
-              setAddress('')
-            }}
-          >
-            {cn('应用', 'Apply')}
-          </button>
-        </details>
-      )}
-      {(selected > 0 ||
-        install?.state === 'done' ||
-        install?.state === 'invalid' ||
-        install?.state === 'downloading' ||
-        install?.state === 'error') && (
-        <div className="playback-route mix-download">
-          <div aria-live="polite">
-            <strong>{cn('模型校验与下载', 'Model verification and downloads')}</strong>
-            <small>
-              {install?.state === 'downloading'
-                ? install.file +
-                  ' · ' +
-                  Math.round((100 * install.received) / install.total) +
-                  '%' +
-                  (install.speed ? ' · ' + (install.speed / 1e6).toFixed(1) + ' MB/s' : '')
-                : install?.state === 'invalid'
-                  ? cn(
-                      '文件未通过校验，已有文件保留。请检查文件版本和模型目录。',
-                      'Verification failed. Existing files were kept. Check the file version and folder.'
-                    )
-                  : install?.state === 'error'
-                    ? cn(
-                        '下载或校验失败，可切换下载站点或手动安装。',
-                        'Download or verification failed. Try another host or install manually.'
-                      )
-                    : install?.state === 'done'
-                      ? cn('已校验所选文件', 'Selected files verified')
-                      : cn('仅下载缺失文件，最大约 ', 'Missing files only, up to ') +
-                        Math.ceil(
-                          (p.mixBeatModel ? 190.912 : 0) +
-                            (p.mixKeyModel ? 0.325 : 0) +
-                            (p.mixVocalModel ? 66.763 : 0) +
-                            (neural ? 91.839 : 0)
-                        ) +
-                        ' MB'}
-            </small>
+                  {s.mixFiles[4] > 0 ? (
+                    <button
+                      className="pill"
+                      disabled={install?.state === 'downloading'}
+                      aria-label={cn('移除 HTDemucs', 'Remove HTDemucs')}
+                      onClick={() => void modelAction('trash', 4)}
+                    >
+                      {cn('移除', 'Remove')}
+                    </button>
+                  ) : (
+                    <button
+                      className="pill"
+                      disabled={install?.state === 'downloading'}
+                      aria-label={cn('导入 HTDemucs', 'Import HTDemucs')}
+                      onClick={() => download('import')}
+                    >
+                      {cn('导入', 'Import')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </Reveal>
+            {([0, 1, 2] as const).map((i) => {
+              const name = ['Beat This!', 'S-KEY', 'MDX-Net'][i]
+              const size = s.mixFiles![i],
+                bank = i === 0 ? s.mixFiles![3] : 1
+              return (
+                <div key={name} className="playback-route">
+                  <small>
+                    {name +
+                      ' · ' +
+                      (size < 0 || bank < 0
+                        ? cn('大小异常', 'Size mismatch')
+                        : !size || !bank
+                          ? cn('缺文件', 'Incomplete')
+                          : ((size + (i === 0 ? bank : 0)) / 1e6).toFixed(2) + ' MB')}
+                  </small>
+                  <button
+                    className="pill"
+                    disabled={install?.state === 'downloading'}
+                    aria-label={cn('校验或获取 ', 'Verify or get ') + name}
+                    onClick={() => void modelAction('get', i)}
+                  >
+                    {size > 0 && bank > 0 ? cn('校验', 'Verify') : cn('获取', 'Get')}
+                  </button>
+                  {(size > 0 || (i === 0 && bank > 0)) && (
+                    <button
+                      className="pill"
+                      disabled={install?.state === 'downloading'}
+                      aria-label={cn('移除 ', 'Remove ') + name}
+                      onClick={() => void modelAction('trash', i)}
+                    >
+                      {cn('移除', 'Remove')}
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+            <Reveal>
+              {fileError && (
+                <small role="alert">
+                  {cn('操作失败，请检查文件校验和目录权限。', 'Check file integrity and folder permissions.')}
+                </small>
+              )}
+            </Reveal>
           </div>
-          {install?.state === 'downloading' ? (
-            <button className="pill" onClick={() => download('cancel')}>
-              {cn('取消下载', 'Cancel download')}
+        )}
+      </Reveal>
+      <Reveal>
+        {selected > 0 && (
+          <SettingRow pref="mixMirror" title={cn('模型下载站点', 'Model host')} en={en}>
+            <select value={p.mixMirror} onChange={(e) => set({ mixMirror: e.currentTarget.value })}>
+              <option value="https://hf-mirror.com">HF-Mirror</option>
+              <option value="https://huggingface.co">Hugging Face</option>
+              {!['https://hf-mirror.com', 'https://huggingface.co'].includes(p.mixMirror) && (
+                <option value={p.mixMirror}>{p.mixMirror}</option>
+              )}
+            </select>
+          </SettingRow>
+        )}
+      </Reveal>
+      <Reveal>
+        {selected > 0 && (
+          <details className="mix-custom">
+            <summary>{cn('自定义镜像', 'Custom mirror')}</summary>
+            <input
+              type="url"
+              aria-label={cn('镜像地址', 'Mirror URL')}
+              placeholder="https://hf-mirror.com"
+              maxLength={255}
+              value={address}
+              onChange={(e) => setAddress(e.currentTarget.value.trim().replace(/\/+$/, ''))}
+            />
+            <button
+              className="pill"
+              disabled={!validMixMirror(address)}
+              onClick={() => {
+                set({ mixMirror: address })
+                setAddress('')
+              }}
+            >
+              {cn('应用', 'Apply')}
             </button>
-          ) : (
-            selected > 0 && (
-              <button className="pill" onClick={() => download('download')}>
-                {cn('校验并下载', 'Verify and download')}
+          </details>
+        )}
+      </Reveal>
+      <Reveal>
+        {(selected > 0 ||
+          install?.state === 'done' ||
+          install?.state === 'invalid' ||
+          install?.state === 'downloading' ||
+          install?.state === 'error') && (
+          <div className="playback-route mix-download">
+            <div aria-live="polite">
+              <strong>{cn('模型校验与下载', 'Model verification and downloads')}</strong>
+              <small>
+                {install?.state === 'downloading'
+                  ? install.file +
+                    ' · ' +
+                    Math.round((100 * install.received) / install.total) +
+                    '%' +
+                    (install.speed ? ' · ' + (install.speed / 1e6).toFixed(1) + ' MB/s' : '')
+                  : install?.state === 'invalid'
+                    ? cn(
+                        '文件未通过校验，已有文件保留。请检查文件版本和模型目录。',
+                        'Verification failed. Existing files were kept. Check the file version and folder.'
+                      )
+                    : install?.state === 'error'
+                      ? cn(
+                          '下载或校验失败，可切换下载站点或手动安装。',
+                          'Download or verification failed. Try another host or install manually.'
+                        )
+                      : install?.state === 'done'
+                        ? cn('已校验所选文件', 'Selected files verified')
+                        : cn('仅下载缺失文件，最大约 ', 'Missing files only, up to ') +
+                          Math.ceil(
+                            (p.mixBeatModel ? 190.912 : 0) +
+                              (p.mixKeyModel ? 0.325 : 0) +
+                              (p.mixVocalModel ? 66.763 : 0) +
+                              (neural ? 91.839 : 0)
+                          ) +
+                          ' MB'}
+              </small>
+            </div>
+            {install?.state === 'downloading' ? (
+              <button className="pill" onClick={() => download('cancel')}>
+                {cn('取消下载', 'Cancel download')}
               </button>
-            )
-          )}
-        </div>
-      )}
+            ) : (
+              selected > 0 && (
+                <button className="pill" onClick={() => download('download')}>
+                  {cn('校验并下载', 'Verify and download')}
+                </button>
+              )
+            )}
+          </div>
+        )}
+      </Reveal>
     </>
   )
 }
@@ -548,16 +571,19 @@ function GainStatus({ s, en }: Pick<Controls, 's' | 'en'>) {
     missing: ['暂无可用增益数据，保持原音量', 'No gain data, original level'],
     off: ['音效处理已关闭', 'Audio effects bypassed']
   }
-  if (source === 'off' && !s.prefs.replay) return null
   return (
-    <p className="playback-gain">
-      <AudioLines size={15} aria-hidden />
-      {labels[source][en ? 1 : 0]}
-      <b>
-        {db > 0 ? '+' : ''}
-        {db.toFixed(1)} dB
-      </b>
-    </p>
+    <Reveal>
+      {(source !== 'off' || s.prefs.replay) && (
+        <p className="playback-gain">
+          <AudioLines size={15} aria-hidden />
+          {labels[source][en ? 1 : 0]}
+          <b>
+            {db > 0 ? '+' : ''}
+            {db.toFixed(1)} dB
+          </b>
+        </p>
+      )}
+    </Reveal>
   )
 }
 
@@ -579,47 +605,59 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
             ['crossfade', cn('交叉淡化', 'Crossfade')],
             ['automix', cn('智能混音', 'AutoMix')]
           ])}
-          {p.transition === 'normal' && (
-            <>
-              {check('preload', cn('预加载下一首', 'Preload next track'))}
-              {range('fade', cn('曲首曲尾淡化 ms', 'Fade duration ms'), 0, 5000, 100)}
-            </>
-          )}
+          <Reveal>
+            {p.transition === 'normal' && (
+              <>
+                {check('preload', cn('预加载下一首', 'Preload next track'))}
+                {range('fade', cn('曲首曲尾淡化 ms', 'Fade duration ms'), 0, 5000, 100)}
+              </>
+            )}
+          </Reveal>
           {range('preloadSeconds', cn('提前准备下一曲（秒）', 'Prepare next track (s)'), 5, 90)}
-          {p.transition === 'gapless' && (
-            <p>
-              {cn(
-                '自动预读下一首。直播、视频和预读失败时使用普通切歌。',
-                'Prepares the next track. Live streams, video and failed preloads use normal transitions.'
-              )}
-            </p>
-          )}
-          {p.transition === 'automix' && <AutoMixPanel {...{ s, en, segmented, check, range, set }} />}
-          {['crossfade', 'automix'].includes(p.transition) && (
-            <>
-              {p.transition === 'crossfade' && (
-                <>
-                  <BlendPreview s={s} en={en} />
-                  {range('crossfadeSeconds', cn('交叉淡化时长（秒）', 'Crossfade (s)'), 1, 12)}
-                  {segmented('crossfadeCurve', cn('淡化曲线', 'Fade curve'), [
-                    ['power', cn('等功率', 'Equal power')],
-                    ['linear', cn('等增益', 'Equal gain')]
-                  ])}
-                  {check('adaptiveMix', cn('按节奏调整衔接时长', 'Adapt overlap to tempo'))}
-                </>
-              )}
-              {check('mixRing', cn('过渡动画 · 屏幕圆环', 'Transition ring'))}
-              {check('mixCard', cn('过渡动画 · 歌曲卡片描边', 'Highlight track card'))}
-              {(p.mixCard || p.mixRing) && (
-                <p>
-                  {cn(
-                    '实际重叠满 5 秒时显示，按任意键隐藏。减少控件动效时不显示。',
-                    'Shown for overlaps of at least 5 s unless feedback motion is reduced. Press any key to dismiss.'
+          <Reveal>
+            {p.transition === 'gapless' && (
+              <p>
+                {cn(
+                  '自动预读下一首。直播、视频和预读失败时使用普通切歌。',
+                  'Prepares the next track. Live streams, video and failed preloads use normal transitions.'
+                )}
+              </p>
+            )}
+          </Reveal>
+          <Reveal>
+            {p.transition === 'automix' && <AutoMixPanel {...{ s, en, segmented, check, range, set }} />}
+          </Reveal>
+          <Reveal>
+            {p.transition === 'crossfade' && (
+              <>
+                <BlendPreview s={s} en={en} />
+                {range('crossfadeSeconds', cn('交叉淡化时长（秒）', 'Crossfade (s)'), 1, 12)}
+                {segmented('crossfadeCurve', cn('淡化曲线', 'Fade curve'), [
+                  ['power', cn('等功率', 'Equal power')],
+                  ['linear', cn('等增益', 'Equal gain')]
+                ])}
+                {check('adaptiveMix', cn('按节奏调整衔接时长', 'Adapt overlap to tempo'))}
+              </>
+            )}
+          </Reveal>
+          <Reveal>
+            {['crossfade', 'automix'].includes(p.transition) && (
+              <>
+                {check('mixRing', cn('过渡动画 · 屏幕圆环', 'Transition ring'))}
+                {check('mixCard', cn('过渡动画 · 歌曲卡片描边', 'Highlight track card'))}
+                <Reveal>
+                  {(p.mixCard || p.mixRing) && (
+                    <p>
+                      {cn(
+                        '实际重叠满 5 秒时显示，按任意键隐藏。减少控件动效时不显示。',
+                        'Shown for overlaps of at least 5 s unless feedback motion is reduced. Press any key to dismiss.'
+                      )}
+                    </p>
                   )}
-                </p>
-              )}
-            </>
-          )}
+                </Reveal>
+              </>
+            )}
+          </Reveal>
         </>
       )
     },
@@ -649,34 +687,42 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
             />
           </SettingExplanation>
           <GainStatus s={s} en={en} />
-          {p.replay &&
-            p.smartGain &&
-            range('smartTarget', cn('响度上限（LUFS）', 'Loudness ceiling (LUFS)'), -23, -10)}
-          {p.replay && p.smartGain && (
-            <p>
-              {cn(
-                '优先使用「播放工具 → 播放偏好」中的本曲响度分析，其次读取单曲增益标签。只降低过响的曲目。',
-                'Uses analysis from Playback tools, then the track gain tag. Only attenuates loud tracks.'
-              )}
-            </p>
-          )}
+          <Reveal>
+            {p.replay &&
+              p.smartGain &&
+              range('smartTarget', cn('响度上限（LUFS）', 'Loudness ceiling (LUFS)'), -23, -10)}
+          </Reveal>
+          <Reveal>
+            {p.replay && p.smartGain && (
+              <p>
+                {cn(
+                  '优先使用「播放工具 → 播放偏好」中的本曲响度分析，其次读取单曲增益标签。只降低过响的曲目。',
+                  'Uses analysis from Playback tools, then the track gain tag. Only attenuates loud tracks.'
+                )}
+              </p>
+            )}
+          </Reveal>
           {check('smoothPause', cn('平滑播放与暂停', 'Smooth play and pause'))}
-          {p.smoothPause && (
-            <>
-              {range('pauseFadeMs', cn('暂停淡出（毫秒）', 'Pause fade-out (ms)'), 20, 1000, 5)}
-              {range('resumeFadeMs', cn('恢复淡入（毫秒）', 'Resume fade-in (ms)'), 20, 1000, 5)}
-              {p.output !== 'browser' && (
-                <p>
-                  {cn(
-                    '暂停和恢复淡化仅用于系统共享输出。',
-                    'Pause and resume fades require system shared output.'
+          <Reveal>
+            {p.smoothPause && (
+              <>
+                {range('pauseFadeMs', cn('暂停淡出（毫秒）', 'Pause fade-out (ms)'), 20, 1000, 5)}
+                {range('resumeFadeMs', cn('恢复淡入（毫秒）', 'Resume fade-in (ms)'), 20, 1000, 5)}
+                <Reveal>
+                  {p.output !== 'browser' && (
+                    <p>
+                      {cn(
+                        '暂停和恢复淡化仅用于系统共享输出。',
+                        'Pause and resume fades require system shared output.'
+                      )}
+                    </p>
                   )}
-                </p>
-              )}
-            </>
-          )}
+                </Reveal>
+              </>
+            )}
+          </Reveal>
           {check('fadeStop', cn('停止播放时淡出', 'Fade on stop'))}
-          {p.fadeStop && range('stopFadeMs', cn('停止淡出（毫秒）', 'Stop fade-out (ms)'), 50, 2000, 10)}
+          <Reveal>{p.fadeStop && range('stopFadeMs', cn('停止淡出（毫秒）', 'Stop fade-out (ms)'), 50, 2000, 10)}</Reveal>
           {check(
             'transcodeFallback',
             cn('本地音频解码失败时自动转码', 'Transcode on local decode failure')
@@ -725,32 +771,36 @@ export function playbackSections({ s, en, set, check, range, segmented, go }: Co
           {check('autoResume', cn('启动时自动继续播放', 'Resume playback at startup'))}
           {check('savePosition', cn('记住播放进度', 'Remember position'))}
           {check('preventDisplaySleep', cn('播放时保持屏幕常亮', 'Keep display awake during playback'))}
-          {p.preventDisplaySleep && (
-            <p role="status">
-              {s.displayAwake
-                ? cn('已阻止显示器休眠', 'Display sleep inhibited')
-                : s.playing
-                  ? cn('当前未阻止休眠', 'Display sleep not inhibited')
-                  : cn('播放时生效，暂停或停止后释放。', 'Released while paused or stopped.')}
-            </p>
-          )}
+          <Reveal>
+            {p.preventDisplaySleep && (
+              <p role="status">
+                {s.displayAwake
+                  ? cn('已阻止显示器休眠', 'Display sleep inhibited')
+                  : s.playing
+                    ? cn('当前未阻止休眠', 'Display sleep not inhibited')
+                    : cn('播放时生效，暂停或停止后释放。', 'Released while paused or stopped.')}
+              </p>
+            )}
+          </Reveal>
           {s.nativeOutput &&
             check('voiceInputPause', cn('麦克风被占用时暂停播放', 'Pause while microphone is in use'))}
-          {s.nativeOutput && p.voiceInputPause && (
-            <p role="status">
-              {s.voiceStatus === 'unavailable'
-                ? cn(
-                    'Windows 未提供占用状态，请手动控制播放。',
-                    'No microphone status from Windows. Control playback manually.'
-                  )
-                : s.voiceStatus === 'paused'
-                  ? cn('已暂停。麦克风空闲后自动恢复。', 'Paused until the microphone is idle.')
-                  : cn(
-                      '仅读取 Windows 占用状态，不录音。主动恢复播放将忽略本次占用。',
-                      'Checks Windows usage status only. No recording. Resume manually to ignore this use.'
-                    )}
-            </p>
-          )}
+          <Reveal>
+            {s.nativeOutput && p.voiceInputPause && (
+              <p role="status">
+                {s.voiceStatus === 'unavailable'
+                  ? cn(
+                      'Windows 未提供占用状态，请手动控制播放。',
+                      'No microphone status from Windows. Control playback manually.'
+                    )
+                  : s.voiceStatus === 'paused'
+                    ? cn('已暂停。麦克风空闲后自动恢复。', 'Paused until the microphone is idle.')
+                    : cn(
+                        '仅读取 Windows 占用状态，不录音。主动恢复播放将忽略本次占用。',
+                        'Checks Windows usage status only. No recording. Resume manually to ignore this use.'
+                      )}
+              </p>
+            )}
+          </Reveal>
           {range('seekStep', cn('快进步长（秒）', 'Seek step (s)'), 1, 60)}
           {check('remaining', cn('显示歌曲剩余时间', 'Show time left in song'))}
         </>

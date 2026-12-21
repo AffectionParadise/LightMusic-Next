@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Gauge, Leaf, Sparkles } from 'lucide-react'
@@ -332,19 +333,21 @@ export function graphicsSections({ s, en, set }: Props): SettingSection[] {
               ['low-power', cn('节能优先', 'Power saving')],
               ['high-performance', cn('高性能优先', 'High performance')]
             ])}
-          {windows && (s.gpuSaveFailed || p.gpuPreference !== s.startupGpu) && (
-            <p className="graphics-caption" role="status">
-              {s.gpuSaveFailed
-                ? cn(
-                    '显卡偏好未写入启动配置，请检查本机资料目录。',
-                    'Unable to save GPU selection. Check your profile folder.'
-                  )
-                : cn(
-                    '退出应用并重新打开后生效。系统显卡设置可能优先。',
-                    'Quit and reopen to apply. System settings may take priority.'
-                  )}
-            </p>
-          )}
+          <Reveal>
+            {windows && (s.gpuSaveFailed || p.gpuPreference !== s.startupGpu) && (
+              <p className="graphics-caption" role="status">
+                {s.gpuSaveFailed
+                  ? cn(
+                      '显卡偏好未写入启动配置，请检查本机资料目录。',
+                      'Unable to save GPU selection. Check your profile folder.'
+                    )
+                  : cn(
+                      '退出应用并重新打开后生效。系统显卡设置可能优先。',
+                      'Quit and reopen to apply. System settings may take priority.'
+                    )}
+              </p>
+            )}
+          </Reveal>
         </>
       )
     }

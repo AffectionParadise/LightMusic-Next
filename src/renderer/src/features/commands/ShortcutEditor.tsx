@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { memo, useEffect, useMemo, useState } from 'react'
 import { Globe } from 'lucide-react'
 import { chord, shortcuts } from '../../../../shared/keys'
@@ -280,17 +281,19 @@ export const Shortcuts = memo(
                   >
                     {base ? <Icon name="resetKey" size={15} /> : <Icon name="unbindKey" size={15} />}
                   </button>
-                  {error && <div role="alert">{error}</div>}
-                  {global && !error && p.shortcutsOn && (
-                    <small className="shortcut-receipt">
-                      {s.shortcutReceived?.includes(id)
-                        ? tr('本次启动已收到系统按键', 'System hotkey received this session')
-                        : tr(
-                            '等待首次按键 · 请切换到其他应用后试按',
-                            'Waiting for first key · Try from another app'
-                          )}
-                    </small>
-                  )}
+                  <Reveal>{error && <div role="alert">{error}</div>}</Reveal>
+                  <Reveal>
+                    {global && !error && p.shortcutsOn && (
+                      <small className="shortcut-receipt">
+                        {s.shortcutReceived?.includes(id)
+                          ? tr('本次启动已收到系统按键', 'System hotkey received this session')
+                          : tr(
+                              '等待首次按键 · 请切换到其他应用后试按',
+                              'Waiting for first key · Try from another app'
+                            )}
+                      </small>
+                    )}
+                  </Reveal>
                 </div>
               )
             })}

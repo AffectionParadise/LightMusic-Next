@@ -176,6 +176,12 @@ export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, r
     stopJump()
     if (moving) followScroll()
   }
+  // If the user folds the bottom of a long card, keep the switch under the
+  // pointer. Retire the extra scroll range as soon as they scroll back up.
+  function holdPosition() {
+    const el = page.current
+    if (el?.scrollTop) el.style.setProperty('--held-offset', el.scrollTop + 'px')
+  }
   function jump(index: number, word?: string, smooth = true) {
     const scroller = page.current
     const section = scroller?.children[index] as HTMLElement | undefined
@@ -185,7 +191,7 @@ export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, r
       const key = normalize(word)
       const elements = Array.from(
         section.querySelectorAll<HTMLElement>('[data-setting-label],label,button,summary,h3,[aria-label]')
-      )
+      ).filter((element) => !element.closest('.reveal-block[inert]'))
       target =
         elements.find((el) => normalize(el.dataset.settingLabel || '') === key) ??
         elements.find((el) => normalize(el.getAttribute('aria-label') || el.textContent || '') === key) ??
@@ -258,18 +264,14 @@ export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, r
   useLayoutEffect(() => {
     if (searching) return
     const scroller = page.current
-    const last = scroller?.lastElementChild as HTMLElement | null
-    if (!scroller || !last) return
+    if (!scroller) return
     const target = sectionRequest.current
     sectionRequest.current = undefined
-    const measure = () => {
-      scroller.style.setProperty('--end-space', Math.max(0, scroller.clientHeight - last.offsetHeight - 19) + 'px')
-      realign.current?.()
+    const observer = target ? new ResizeObserver(() => realign.current?.()) : undefined
+    if (observer) {
+      observer.observe(scroller)
+      for (const section of scroller.children) observer.observe(section, { box: 'border-box' })
     }
-    const observer = new ResizeObserver(measure)
-    observer.observe(scroller)
-    for (const section of target ? scroller.children : [last]) observer.observe(section, { box: 'border-box' })
-    measure()
     if (target && 'pref' in target) {
       const row = scroller.querySelector<HTMLElement>('[data-pref="' + CSS.escape(target.pref) + '"]')
       const index = Array.from(scroller.children).findIndex((section) => section.contains(row))
@@ -284,9 +286,12 @@ export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, r
       scroller.scrollTop = Number.isFinite(y) ? y : 0
       followScroll()
     }
+    // jump / followScroll already measured the fully expanded initial layout.
+    // Only subsequent changes should animate, including after a search or tab restore.
+    scroller.dataset.ready = ''
     return () => {
       stopJump()
-      observer.disconnect()
+      observer?.disconnect()
     }
   }, [tab, searching])
   useLayoutEffect(() => {
@@ -451,18 +456,27 @@ export function SettingsPanel({ pages, tab, pageAction, changeTab, en, reduce, r
               data-page={tab}
               key={tab}
               ref={page}
+              onClickCapture={holdPosition}
+              onChangeCapture={holdPosition}
               onWheelCapture={interruptJump}
               onPointerDownCapture={interruptJump}
               onKeyDownCapture={interruptJump}
               onScroll={(e) => {
-                if (!searching) remember('settings', 'settings.' + tab, String(e.currentTarget.scrollTop))
+                const { scrollTop, style } = e.currentTarget
+                if (scrollTop < parseFloat(style.getPropertyValue('--held-offset'))) {
+                  if (scrollTop > 0) style.setProperty('--held-offset', scrollTop + 'px')
+                  else style.removeProperty('--held-offset')
+                }
+                if (!searching) remember('settings', 'settings.' + tab, String(scrollTop))
                 followScroll()
               }}
             >
               {pages[tab].map(({ title, body }, i) => (
-                <section className="pref-card" aria-label={title} key={i}>
-                  {pages[tab].length > 1 && <h4>{title}</h4>}
-                  {body}
+                <section key={i} aria-label={title}>
+                  <div className="pref-card">
+                    {pages[tab].length > 1 && <h4>{title}</h4>}
+                    {body}
+                  </div>
                 </section>
               ))}
             </div>
@@ -598,12 +612,14 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
           </button>
         ))}
       </div>
-      {custom(p.uiFont) && (
-        <p className="font-selected">
-          {cn('界面 · ', 'Interface · ')}
-          {label(p.uiFont)}
-        </p>
-      )}
+      <Reveal>
+        {custom(p.uiFont) && (
+          <p className="font-selected">
+            {cn('界面 · ', 'Interface · ')}
+            {label(p.uiFont)}
+          </p>
+        )}
+      </Reveal>
       <SettingRow pref="lyricFont" title={en ? 'Lyrics font' : '歌词字体'} en={en}>
         <select value={p.lyricFont} onChange={(e) => set({ lyricFont: e.target.value })}>
           {custom(p.lyricFont) && <option value={p.lyricFont}>{label(p.lyricFont)}</option>}
@@ -637,81 +653,85 @@ export function FontPicker({ s, set, en }: Pick<Shared, 's' | 'set' | 'en'>) {
             {cn('导入字体', 'Import fonts')}
           </button>
         </div>
-        {system || files.length > 0 ? (
-          <div className="type-toolbar">
-            <ClearField
-              className="pattern"
-              value={query}
-              change={filter}
-              clearLabel={cn('清空', 'Clear')}
-              placeholder={cn('搜索字体名称', 'Search by family')}
-              aria-label={cn('搜索字体', 'Search fonts')}
-            />
-            {system && (
-              <button
-                className="pill"
-                aria-label={cn('刷新字体', 'Rescan fonts')}
-                disabled={busy}
-                onClick={() => void scan()}
-              >
-                <ControlIcon name="fontRefresh" size={15} />
-              </button>
-            )}
-          </div>
-        ) : null}
+        <Reveal>
+          {system || files.length > 0 ? (
+            <div className="type-toolbar">
+              <ClearField
+                className="pattern"
+                value={query}
+                change={filter}
+                clearLabel={cn('清空', 'Clear')}
+                placeholder={cn('搜索字体名称', 'Search by family')}
+                aria-label={cn('搜索字体', 'Search fonts')}
+              />
+              {system && (
+                <button
+                  className="pill"
+                  aria-label={cn('刷新字体', 'Rescan fonts')}
+                  disabled={busy}
+                  onClick={() => void scan()}
+                >
+                  <ControlIcon name="fontRefresh" size={15} />
+                </button>
+              )}
+            </div>
+          ) : null}
+        </Reveal>
         <Reveal>{busy && <p role="status"><BusyIcon />{cn('正在读取和校验字体…', 'Reading and validating fonts…')}</p>}</Reveal>
         <Reveal>{message && <p role="status">{message}</p>}</Reveal>
-        {!!rows.length && (
-          <div className="type-list">
-            {rows.map((f) => (
-              <div key={f.key} className="type-item">
-                <button
-                  className="type-name"
-                  aria-expanded={preview === f.key}
-                  onClick={() => {
-                    choose(preview === f.key ? '' : f.key)
-                  }}
-                >
-                  {f.name}
-                </button>
-                <button
-                  disabled={busy}
-                  aria-pressed={p.uiFont === f.key}
-                  onClick={() => set({ uiFont: f.key })}
-                ><ActionPanelsTopLeft size={15} aria-hidden="true" className="action-symbol" />
-                  {cn('界面', 'UI')}
-                </button>
-                <button
-                  disabled={busy}
-                  aria-pressed={p.lyricFont === f.key}
-                  onClick={() => set({ lyricFont: f.key })}
-                ><ActionCaptions size={15} aria-hidden="true" className="action-symbol" />
-                  {cn('歌词', 'Lyrics')}
-                </button>
-                {!system && (
+        <Reveal>
+          {!!rows.length && (
+            <div className="type-list">
+              {rows.map((f) => (
+                <div key={f.key} className="type-item">
                   <button
-                    disabled={busy}
-                    aria-label={cn('移除 ', 'Remove ') + f.name}
-                    onClick={async () => {
-                      const answer = await askUser({
-                        kind: 'remove',
-                        title: cn('移除字体？', 'Remove font?'),
-                        description: cn('仅移除应用内的副本，系统字体和原文件会保留。', 'Only the app copy will be removed. System fonts and the original file are kept.'),
-                        items: [{ title: f.name }],
-                        danger: true,
-                        confirm: cn('确认移除', 'Remove font')
-                      })
-                      if (answer === 'confirm') void changeFile(f.key)
+                    className="type-name"
+                    aria-expanded={preview === f.key}
+                    onClick={() => {
+                      choose(preview === f.key ? '' : f.key)
                     }}
                   >
-                    <ControlIcon name="fontRemove" size={14} />
+                    {f.name}
                   </button>
-                )}
-                <Disclosure>{preview === f.key && <FontPreview font={f.key} />}</Disclosure>
-              </div>
-            ))}
-          </div>
-        )}
+                  <button
+                    disabled={busy}
+                    aria-pressed={p.uiFont === f.key}
+                    onClick={() => set({ uiFont: f.key })}
+                  ><ActionPanelsTopLeft size={15} aria-hidden="true" className="action-symbol" />
+                    {cn('界面', 'UI')}
+                  </button>
+                  <button
+                    disabled={busy}
+                    aria-pressed={p.lyricFont === f.key}
+                    onClick={() => set({ lyricFont: f.key })}
+                  ><ActionCaptions size={15} aria-hidden="true" className="action-symbol" />
+                    {cn('歌词', 'Lyrics')}
+                  </button>
+                  {!system && (
+                    <button
+                      disabled={busy}
+                      aria-label={cn('移除 ', 'Remove ') + f.name}
+                      onClick={async () => {
+                        const answer = await askUser({
+                          kind: 'remove',
+                          title: cn('移除字体？', 'Remove font?'),
+                          description: cn('仅移除应用内的副本，系统字体和原文件会保留。', 'Only the app copy will be removed. System fonts and the original file are kept.'),
+                          items: [{ title: f.name }],
+                          danger: true,
+                          confirm: cn('确认移除', 'Remove font')
+                        })
+                        if (answer === 'confirm') void changeFile(f.key)
+                      }}
+                    >
+                      <ControlIcon name="fontRemove" size={14} />
+                    </button>
+                  )}
+                  <Disclosure>{preview === f.key && <FontPreview font={f.key} />}</Disclosure>
+                </div>
+              ))}
+            </div>
+          )}
+        </Reveal>
         <Reveal>{!busy && !rows.length && !!options.length && <p>{cn('没有匹配的字体', 'No matching fonts')}</p>}</Reveal>
         <p>
           {cn(

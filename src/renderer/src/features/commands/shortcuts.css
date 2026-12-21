@@ -61,7 +61,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 10px;
+  column-gap: 10px;
   border-bottom: 1px solid var(--line);
   padding: 7px 0;
 }
@@ -106,8 +106,14 @@
   font-size: 0.89em;
   cursor: pointer;
 }
-.shortcut-entry .shortcut-receipt {
+.shortcut-entry > .reveal-block {
   grid-column: 1/-1;
+}
+.shortcut-entry > .reveal-block > * {
+  display: block;
+  margin-top: 10px;
+}
+.shortcut-entry .shortcut-receipt {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -122,7 +128,7 @@
 @container (max-width:400px) {
   .shortcut-entry {
     grid-template-columns: 1fr auto auto;
-    gap: 7px;
+    column-gap: 7px;
   }
   .shortcut-entry .shortcut-field {
     display: grid;

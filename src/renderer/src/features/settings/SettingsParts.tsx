@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { parseReadings, type ReadingMode } from '../../../../core/japanese'
 import { SegmentSetting } from '../../ui/Controls'
@@ -51,70 +52,72 @@ export function ReadingEditor({ s, en, track }: { s: Shared['s']; en: boolean; t
           />
         </SettingExplanation>
       )}
-      {s.prefs.romaji && (
-        <details className="reading-fields">
-          <summary>{cn('编辑读音词典与本曲修正', 'Edit readings and dictionary')}</summary>
-          <p>
-            {cn(
-              '使用 UTF-8 文本，最多 4096 字符。每行一条，格式为「原文 = 罗马音」。保留音源已有读音，修改仅在本机生效。',
-              'Use UTF-8 text up to 4096 characters. Enter one original = reading per line. Existing readings take priority. Changes stay on this device.'
+      <Reveal>
+        {s.prefs.romaji && (
+          <details className="reading-fields">
+            <summary>{cn('编辑读音词典与本曲修正', 'Edit readings and dictionary')}</summary>
+            <p>
+              {cn(
+                '使用 UTF-8 文本，最多 4096 字符。每行一条，格式为「原文 = 罗马音」。保留音源已有读音，修改仅在本机生效。',
+                'Use UTF-8 text up to 4096 characters. Enter one original = reading per line. Existing readings take priority. Changes stay on this device.'
+              )}
+            </p>
+            {track && (
+              <label>
+                {single}
+                <textarea
+                  aria-label={single}
+                  spellCheck={false}
+                  rows={2}
+                  maxLength={4096}
+                  placeholder="明日 = asu"
+                  value={corrections}
+                  onChange={(e) => {
+                    correct(e.target.value)
+                    message('')
+                  }}
+                />
+              </label>
             )}
-          </p>
-          {track && (
+            <div className="reading-save">
+              <button className="pill" type="button" onClick={() => void importDictionary()}>
+                <Icon name="dictionaryRead" size={15} />
+                {cn('导入词典', 'Import dictionary')}
+              </button>
+              <button
+                className="pill"
+                type="button"
+                disabled={!dictionary.trim() || !parseReadings(dictionary)}
+                onClick={async () => message(await window.light.send({ type: 'exportReadings', dictionary }))}
+              >
+                <Icon name="dictionaryWrite" size={15} />
+                {cn('导出词典', 'Export dictionary')}
+              </button>
+            </div>
             <label>
-              {single}
+              {dict}
               <textarea
-                aria-label={single}
+                aria-label={dict}
                 spellCheck={false}
-                rows={2}
+                rows={3}
                 maxLength={4096}
-                placeholder="明日 = asu"
-                value={corrections}
+                placeholder="東京 = toukyou"
+                value={dictionary}
                 onChange={(e) => {
-                  correct(e.target.value)
+                  write(e.target.value)
                   message('')
                 }}
               />
             </label>
-          )}
-          <div className="reading-save">
-            <button className="pill" type="button" onClick={() => void importDictionary()}>
-              <Icon name="dictionaryRead" size={15} />
-              {cn('导入词典', 'Import dictionary')}
-            </button>
-            <button
-              className="pill"
-              type="button"
-              disabled={!dictionary.trim() || !parseReadings(dictionary)}
-              onClick={async () => message(await window.light.send({ type: 'exportReadings', dictionary }))}
-            >
-              <Icon name="dictionaryWrite" size={15} />
-              {cn('导出词典', 'Export dictionary')}
-            </button>
-          </div>
-          <label>
-            {dict}
-            <textarea
-              aria-label={dict}
-              spellCheck={false}
-              rows={3}
-              maxLength={4096}
-              placeholder="東京 = toukyou"
-              value={dictionary}
-              onChange={(e) => {
-                write(e.target.value)
-                message('')
-              }}
-            />
-          </label>
-          <p>
-            {cn(
-              '词典适用于所有歌曲中识别出的日语词或整行。本曲修正只匹配这首歌的完整原文。清空后保存即可重置。',
-              'The dictionary matches Japanese tokens and full lines. Track corrections match entire original lines. Clear and save to reset.'
-            )}
-          </p>
-        </details>
-      )}
+            <p>
+              {cn(
+                '词典适用于所有歌曲中识别出的日语词或整行。本曲修正只匹配这首歌的完整原文。清空后保存即可重置。',
+                'The dictionary matches Japanese tokens and full lines. Track corrections match entire original lines. Clear and save to reset.'
+              )}
+            </p>
+          </details>
+        )}
+      </Reveal>
       <div className="reading-save">
         <span role="status">
           {!valid

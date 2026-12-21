@@ -179,13 +179,15 @@ function Displays({ s, en, set }: SharedProps) {
           )
         })}
       </div>
-      {s.windowing?.fallback && (
-        <p role="status">
-          {en
-            ? 'Selected display is disconnected. Using Auto until it returns.'
-            : '所选显示器已断开，暂时使用自动选择，接回后恢复。'}
-        </p>
-      )}
+      <Reveal>
+        {s.windowing?.fallback && (
+          <p role="status">
+            {en
+              ? 'Selected display is disconnected. Using Auto until it returns.'
+              : '所选显示器已断开，暂时使用自动选择，接回后恢复。'}
+          </p>
+        )}
+      </Reveal>
     </>
   )
 }
@@ -232,20 +234,24 @@ function WallpaperPreview({ s, en }: SharedProps) {
         {state === 'starting' ? <BusyIcon inline={false} /> : <span />}
         {status}
       </div>
-      {state === 'error' && (
-        <p role="alert">
-          {en
-            ? 'Check the desktop shell and display, then try again. The original desktop is intact.'
-            : '未找到可用桌面层，请确认系统桌面和显示器正常后重试。原桌面已保留。'}
-        </p>
-      )}
-      {state === 'unsupported' && (
-        <p>
-          {en
-            ? 'Live wallpaper requires Windows, macOS or an X11 desktop. Floating lyrics are independent.'
-            : '动态壁纸需要 Windows、macOS 或 X11 桌面。悬浮桌面歌词可独立使用。'}
-        </p>
-      )}
+      <Reveal>
+        {state === 'error' && (
+          <p role="alert">
+            {en
+              ? 'Check the desktop shell and display, then try again. The original desktop is intact.'
+              : '未找到可用桌面层，请确认系统桌面和显示器正常后重试。原桌面已保留。'}
+          </p>
+        )}
+      </Reveal>
+      <Reveal>
+        {state === 'unsupported' && (
+          <p>
+            {en
+              ? 'Live wallpaper requires Windows, macOS or an X11 desktop. Floating lyrics are independent.'
+              : '动态壁纸需要 Windows、macOS 或 X11 桌面。悬浮桌面歌词可独立使用。'}
+          </p>
+        )}
+      </Reveal>
     </>
   )
 }
@@ -336,11 +342,13 @@ export function desktopSections(props: Controls): SettingSection[] {
       body: (
         <>
           {mac && check('nativeMacTrafficLights', cn('使用 macOS 窗口按钮', 'Use macOS traffic lights'))}
-          {(!mac || !s.prefs.nativeMacTrafficLights) &&
-            segmented('titlebarSide', cn('窗口按钮位置', 'Window controls'), [
-              ['left', cn('左侧', 'Left')],
-              ['right', cn('右侧', 'Right')]
-            ])}
+          <Reveal>
+            {(!mac || !s.prefs.nativeMacTrafficLights) &&
+              segmented('titlebarSide', cn('窗口按钮位置', 'Window controls'), [
+                ['left', cn('左侧', 'Left')],
+                ['right', cn('右侧', 'Right')]
+              ])}
+          </Reveal>
           {check('hideFullscreenButton', cn('隐藏全屏按钮', 'Hide fullscreen button'))}
           {mac && check('nativeMacFullscreen', cn('使用系统原生全屏', 'Native macOS fullscreen'))}
         </>

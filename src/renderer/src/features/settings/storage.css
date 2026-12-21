@@ -43,6 +43,12 @@
   font-size: 12px;
   line-height: 1.55;
 }
+.pref-page[data-page='storage'] .reveal-block > p:not(:empty) {
+  margin-block: 0;
+}
+.storage-online-limit .setting-line {
+  justify-content: space-between;
+}
 .cache-summary > p,
 .storage-notice p {
   margin: 8px 0 0;

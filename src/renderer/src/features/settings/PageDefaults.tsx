@@ -115,7 +115,9 @@ export function PageDefaults(props: Props) {
       // Use rendered labels for the preview only. Hidden options still come from the shared plan.
       const labels = new Map<string, string>()
       button.closest('.pref-content')?.querySelectorAll<HTMLElement>('.pref-page [data-pref][data-setting-label]')
-        .forEach(({ dataset: { pref, settingLabel } }) => {
+        .forEach((row) => {
+          if (row.closest('.reveal-block[inert]')) return
+          const { pref, settingLabel } = row.dataset
           if (pref && settingLabel) labels.set(pref, settingLabel)
         })
       const answer = await askUser({
@@ -163,7 +165,7 @@ export function PageDefaults(props: Props) {
         {status === 'failed' ? tr('恢复失败，重试', 'Reset failed · Retry')
           : done ? tr('已恢复默认值', 'Defaults restored') : label}
       </span>
-      {!!count && <span className="pref-reset-count" aria-hidden="true">{count}</span>}
+      <span className="pref-reset-count" aria-hidden="true">{count || null}</span>
     </button>
   )
 }

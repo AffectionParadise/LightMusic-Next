@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { useState } from 'react'
 import type { Shared } from '../../App'
 import { SegmentSetting } from '../../ui/Controls'
@@ -73,19 +74,27 @@ export function StartupPage({ s, set, en }: Props) {
         change={(next) => next === 'fixed' ? pick(page.page) :
           set({ rememberLibraryPage: next === 'last', fixedPage: '', fixedSection: '', fixedSource: '' })} />
     </SettingExplanation>
-    {mode === 'fixed' && <>
-      {select('fixedPage', t('打开页面', 'Open page'), pages, page.page, pick)}
-      {page.page === 'discover' && select('fixedSource', t('推荐音源', 'Source'),
-        stations.map((site) => [site, sourceName(site)]), source,
-        (id) => set({ fixedSource: id, fixedSection: sections(id)[0]?.[0] ?? '' }))}
-      {!!options.length &&
-        select('fixedSection', t('起始分类', 'Section'), options, section || options[0][0],
-          (fixedSection) => set({ fixedSection }))}
-    </>}
+    <Reveal>
+      {mode === 'fixed' && <>
+        {select('fixedPage', t('打开页面', 'Open page'), pages, page.page, pick)}
+        <Reveal>
+          {page.page === 'discover' && select('fixedSource', t('推荐音源', 'Source'),
+            stations.map((site) => [site, sourceName(site)]), source,
+            (id) => set({ fixedSource: id, fixedSection: sections(id)[0]?.[0] ?? '' }))}
+        </Reveal>
+        <Reveal>
+          {!!options.length &&
+            select('fixedSection', t('起始分类', 'Section'), options, section || options[0][0],
+              (fixedSection) => set({ fixedSection }))}
+        </Reveal>
+      </>}
+    </Reveal>
     <div className="startup-preview" role="status">
       <span>{t('下次打开主窗口', 'Next main window')}</span>
       <strong>{preview.filter(Boolean).join('  ›  ')}</strong>
-      {mode === 'fixed' && page.page !== p.fixedPage && <small>{t('原页面不可用，已回退到本地音乐。', 'Page unavailable. Using Local music.')}</small>}
+      <Reveal>
+        {mode === 'fixed' && page.page !== p.fixedPage && <small>{t('原页面不可用，已回退到本地音乐。', 'Page unavailable. Using Local music.')}</small>}
+      </Reveal>
     </div>
   </>
 }

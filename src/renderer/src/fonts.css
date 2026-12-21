@@ -9,9 +9,11 @@ body {
 .mini-lyric {
   font-family: var(--lyric-type, 'Segoe UI'), 'Microsoft YaHei UI', 'Segoe UI Emoji', sans-serif;
 }
+.type-library > .reveal-block > * {
+  margin-top: 10px;
+}
 .type-library {
   display: grid;
-  gap: 10px;
   min-width: 0;
   border-top: 1px solid var(--line);
   padding-top: 14px;

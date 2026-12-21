@@ -61,7 +61,7 @@
     "test:sound": "npm run build && node tests/e2e/sound-controls-ui.mjs && node tests/e2e/sound-scenes.mjs && node tests/e2e/viper.mjs",
     "test:components": "npm run build && node tests/e2e/appearance.mjs --components && node tests/e2e/text-edges.mjs && node tests/e2e/row-actions.mjs && node tests/e2e/ui-motion.mjs && node tests/e2e/navigation-motion.mjs && node tests/e2e/vertical-navigation.mjs && node tests/e2e/menu-motion.mjs && node tests/e2e/list-feedback.mjs",
     "test:forms": "npm run build && node tests/e2e/appearance.mjs --forms",
-    "test:settings": "npm run build && node tests/e2e/appearance.mjs --settings-ui && node tests/e2e/preferences-ui.mjs && node tests/e2e/settings-organization.mjs && node tests/e2e/settings-links.mjs && node tests/e2e/storage-ui.mjs && node tests/e2e/settings-defaults.mjs && node tests/e2e/settings-revert.mjs",
+    "test:settings": "npm run build && node tests/e2e/appearance.mjs --settings-ui && node tests/e2e/preferences-ui.mjs && node tests/e2e/settings-organization.mjs && node tests/e2e/settings-links.mjs && node tests/e2e/storage-ui.mjs && node tests/e2e/settings-defaults.mjs && node tests/e2e/settings-revert.mjs && node tests/e2e/settings-motion.mjs",
     "test:spectrum": "npm run build && node tests/e2e/appearance.mjs --spectrum",
     "clean:dist": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/clean-dist.ps1 -Apply",
     "clean:preview": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/clean-dist.ps1",

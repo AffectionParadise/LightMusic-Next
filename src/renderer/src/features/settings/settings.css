@@ -151,12 +151,16 @@
 }
 .pref-reset-count {
   padding-inline: 5px;
-  min-width: 18px;
+  min-width: calc(2ch + 10px);
+  transition: opacity var(--disclosure-fade) ease-out;
   line-height: 18px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+.pref-reset-count:empty {
+  opacity: 0;
 }
 @media (forced-colors: active) {
   .pref-page-reset[aria-disabled='true'] {
@@ -175,6 +179,7 @@
 }
 .settings .pref-page,
 .pref-results {
+  position: relative;
   flex: 1;
   overflow: auto;
   min-height: 0;
@@ -388,20 +393,29 @@
   width: 16px;
   height: 16px;
 }
-.pref-card > :is(label, .segment-setting, .explained-setting, .slider):last-child {
-  border-bottom: none;
+.pref-card > :is(label, .segment-setting, .explained-setting, .slider):last-child,
+.pref-card > .reveal-block:last-child > .explained-setting:last-child {
+  border-bottom-color: transparent;
 }
-.pref-card > p:not(:empty) {
+.pref-card > p:not(:empty),
+.pref-card :where(.reveal-block) > p:not(:empty) {
   margin: 10px 0 8px;
   line-height: 1.6;
   font-size: 12px;
   color: var(--muted);
+}
+.pref-card :is(p, strong) > .disclosure-label {
+  display: grid;
+}
+.pref-card :is(p, strong) > .disclosure-label > span {
+  white-space: normal;
 }
 .pref-card > button.link {
   padding-block: 7px;
   min-height: 44px;
 }
 .pref-card > .row,
+.pref-card > .reveal-block > .row,
 .pref-card > .pill,
 .pref-card > .download-folders {
   margin-block: 9px;
@@ -429,10 +443,28 @@
 .pref-card .setting-info {
   flex-shrink: 0;
 }
-.pref-content .pref-page:has(> .pref-card:nth-child(2))::after {
+/* A position held during a collapse is a minimum extent, never added padding. */
+.pref-page::after {
   content: '';
-  display: block;
-  height: var(--end-space, 0);
+  position: absolute;
+  inset: 100% auto auto 0;
+  width: 1px;
+  height: var(--held-offset, 0px);
+  pointer-events: none;
+}
+/* Resolve the final section's room for the 5px navigation inset in the
+   same layout as its content, before scrollTop clamps. */
+.pref-page > section:last-child:not(:only-child) {
+  display: flow-root;
+  min-block-size: calc(100% - 5px);
+}
+.pref-page > section:last-child:not(:only-child) > .pref-card {
+  margin-top: 0;
+}
+.pref-page:not([data-ready]),
+.still-overlays .pref-page {
+  --disclosure-time: 0s;
+  --disclosure-fade: 0s;
 }
 .pref-results button {
   transition: none;

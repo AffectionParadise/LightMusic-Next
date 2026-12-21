@@ -3,7 +3,7 @@ import { choice, recall, useRecord, useText } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { iconHint } from '../../ui/Tooltip'
-import { Reveal } from '../../ui/Disclosure'
+import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { Check as ActionCheck } from 'lucide-react'
 import { EffectStudio } from '../lyrics/EffectStudio'
 import { ResourceButton } from '../../ui/ResourceTools'
@@ -771,15 +771,19 @@ export function Options({
                         {check('translation', cn('显示翻译', 'Show translation'))}
                         {check('furigana', cn('日语假名注音', 'Japanese furigana'))}
                         {check('romaji', cn('显示罗马音', 'Show romanization'))}
-                        {(p.romaji || (p.furigana && t)) && (
-                          <ReadingEditor key={t?.id ?? ''} s={s} en={en} track={t?.id ?? ''} />
-                        )}
+                        <Reveal>
+                          {(p.romaji || (p.furigana && t)) && (
+                            <ReadingEditor key={t?.id ?? ''} s={s} en={en} track={t?.id ?? ''} />
+                          )}
+                        </Reveal>
                         {check('traditionalLyric', cn('繁体歌词', 'Traditional Chinese lyrics'))}
-                        {!p.traditionalLyric &&
-                          segmented('script', cn('主歌词字形', 'Main lyric script'), [
-                            ['original', cn('原文', 'Original')],
-                            ['cn', cn('简体', 'Simplified')]
-                          ])}
+                        <Reveal>
+                          {!p.traditionalLyric &&
+                            segmented('script', cn('主歌词字形', 'Main lyric script'), [
+                              ['original', cn('原文', 'Original')],
+                              ['cn', cn('简体', 'Simplified')]
+                            ])}
+                        </Reveal>
                         {segmented('lyricAlign', cn('歌词对齐', 'Lyric alignment'), alignment)}
                         {check('wordByWord', cn('逐字高亮', 'Word-by-word highlighting'))}
                         {check('simulateLyrics', cn('普通歌词模拟逐字', 'Simulate timing for line lyrics'))}
@@ -863,38 +867,44 @@ export function Options({
                           </div>
                           {range('deskSize', cn('桌面歌词字号', 'Desktop size'), 16, 70)}
                           {range('opacity', cn('桌面歌词透明度', 'Text opacity'), 15, 100)}
-                          {p.deskBackground !== 'clear' &&
-                            range('deskShade', cn('桌面歌词底衬', 'Backdrop opacity'), 10, 100)}
+                          <Reveal>
+                            {p.deskBackground !== 'clear' &&
+                              range('deskShade', cn('桌面歌词底衬', 'Backdrop opacity'), 10, 100)}
+                          </Reveal>
                           {check(
                             'desktopIndependent',
                             cn('桌面歌词独立配色', 'Custom desktop lyric colors')
                           )}
-                          {p.desktopIndependent && (
-                            <>
-                              <ColorSetting
-                                pref="desktopText"
-                                title={cn('歌词文字', 'Lyric text')}
-                                en={en}
-                                value={p.desktopText}
-                                change={(desktopText) => set({ desktopText })}
-                              />
-                              <ColorSetting
-                                pref="desktopAccent"
-                                title={cn('歌词高亮', 'Lyric highlight')}
-                                en={en}
-                                value={p.desktopAccent}
-                                change={(desktopAccent) => set({ desktopAccent })}
-                              />
-                              {p.deskBackground === 'contrast' && (
-                                <p>
-                                  {cn(
-                                    '高对比度模式会自动提亮文字。',
-                                    'High contrast mode brightens the text.'
+                          <Reveal>
+                            {p.desktopIndependent && (
+                              <>
+                                <ColorSetting
+                                  pref="desktopText"
+                                  title={cn('歌词文字', 'Lyric text')}
+                                  en={en}
+                                  value={p.desktopText}
+                                  change={(desktopText) => set({ desktopText })}
+                                />
+                                <ColorSetting
+                                  pref="desktopAccent"
+                                  title={cn('歌词高亮', 'Lyric highlight')}
+                                  en={en}
+                                  value={p.desktopAccent}
+                                  change={(desktopAccent) => set({ desktopAccent })}
+                                />
+                                <Reveal>
+                                  {p.deskBackground === 'contrast' && (
+                                    <p>
+                                      {cn(
+                                        '高对比度模式会自动提亮文字。',
+                                        'High contrast mode brightens the text.'
+                                      )}
+                                    </p>
                                   )}
-                                </p>
-                              )}
-                            </>
-                          )}
+                                </Reveal>
+                              </>
+                            )}
+                          </Reveal>
                           <div className="desk-toggles">
                             {check('deskSimulate', cn('模拟逐字', 'Simulate timing'))}
                             {check('deskCountdown', cn('首句前倒计时', 'Countdown'))}
@@ -904,15 +914,17 @@ export function Options({
                             {check('lock', cn('锁定并穿透鼠标', 'Lock and click through'))}
                           </div>
                           <p className="desk-help">
-                            {p.lock
-                              ? cn(
-                                  '从播放栏的歌词选项或系统托盘解锁。',
-                                  'Unlock in the lyrics menu or system tray.'
-                                )
-                              : cn(
-                                  '拖动歌词移动位置，按住 Shift 可水平移动。拖动两侧可调宽度。',
-                                  'Drag to move, hold Shift to move horizontally, or drag either edge to resize.'
-                                )}
+                            <DisclosureLabel
+                              expanded={p.lock}
+                              more={cn(
+                                '拖动歌词移动位置，按住 Shift 可水平移动。拖动两侧可调宽度。',
+                                'Drag to move, hold Shift to move horizontally, or drag either edge to resize.'
+                              )}
+                              less={cn(
+                                '从播放栏的歌词选项或系统托盘解锁。',
+                                'Unlock in the lyrics menu or system tray.'
+                              )}
+                            />
                           </p>
                         </div>
                         {check('deskReturnMotion', cn('移回桌面歌词时平滑移动', 'Animate recentering'))}
@@ -1022,27 +1034,31 @@ export function Options({
                           title={cn('工具可用范围', 'Tool availability')}
                           en={en}
                         />
-                        {t && (
-                          <div className="row wrap">
-                            {!t.video && (
-                              <button className="pill" onClick={() => open('mv:' + t.id)}>
-                                <Icon name="videoSearch" />
-                                {cn('查找 MV', 'Find music videos')}
-                              </button>
-                            )}
-                            {supportsSheets(t) && (
-                              <button className="pill" onClick={() => open('sheets:' + t.id)}>
-                                <Icon name="sheetMusic" />
-                                {cn('查看曲谱', 'Sheet music')}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                        {!t && (
-                          <p className="pref-note">
-                            {cn('播放歌曲时可查看曲目工具。', 'Play a song to see its tools.')}
-                          </p>
-                        )}
+                        <Reveal>
+                          {t && (
+                            <div className="row wrap">
+                              {!t.video && (
+                                <button className="pill" onClick={() => open('mv:' + t.id)}>
+                                  <Icon name="videoSearch" />
+                                  {cn('查找 MV', 'Find music videos')}
+                                </button>
+                              )}
+                              {supportsSheets(t) && (
+                                <button className="pill" onClick={() => open('sheets:' + t.id)}>
+                                  <Icon name="sheetMusic" />
+                                  {cn('查看曲谱', 'Sheet music')}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </Reveal>
+                        <Reveal>
+                          {!t && (
+                            <p className="pref-note">
+                              {cn('播放歌曲时可查看曲目工具。', 'Play a song to see its tools.')}
+                            </p>
+                          )}
+                        </Reveal>
                       </>
                     )
                   }
@@ -1073,56 +1089,62 @@ export function Options({
                           ])}
                         {check('restoreOutput', cn('重连后恢复所选设备', 'Restore reconnected output'))}
                         {check('pauseOnDisconnect', cn('所选设备断开时暂停', 'Pause on output loss'))}
-                        {(s.deviceMissing || s.outputFallback) && (
-                          <p role="status">
-                            {s.outputFallback
-                              ? cn(
-                                  'WASAPI 暂不可用，临时使用系统共享输出。',
-                                  'WASAPI unavailable. Using shared playback temporarily.'
-                                )
-                              : cn(
-                                  '所选设备已断开，临时使用系统默认设备。',
-                                  'Selected device disconnected. Using the system default temporarily.'
-                                )}
-                          </p>
-                        )}
-                        {p.output !== 'browser' ? (
-                          <>
-                            {selectOne('nativeDevice', cn('输出设备', 'Output'), [
-                              ['', cn('系统默认', 'System default')],
-                              ...nativeDevices.map((d) => [d.id, d.label]),
-                              ...(p.nativeDevice && !nativeDevices.some((d) => d.id === p.nativeDevice)
-                                ? [
-                                    [
-                                      p.nativeDevice,
-                                      cn('已选设备暂不可用', 'Selected endpoint unavailable')
+                        <Reveal>
+                          {(s.deviceMissing || s.outputFallback) && (
+                            <p role="status">
+                              {s.outputFallback
+                                ? cn(
+                                    'WASAPI 暂不可用，临时使用系统共享输出。',
+                                    'WASAPI unavailable. Using shared playback temporarily.'
+                                  )
+                                : cn(
+                                    '所选设备已断开，临时使用系统默认设备。',
+                                    'Selected device disconnected. Using the system default temporarily.'
+                                  )}
+                            </p>
+                          )}
+                        </Reveal>
+                        <Reveal>
+                          {p.output !== 'browser' && (
+                            <>
+                              {selectOne('nativeDevice', cn('输出设备', 'Output'), [
+                                ['', cn('系统默认', 'System default')],
+                                ...nativeDevices.map((d) => [d.id, d.label]),
+                                ...(p.nativeDevice && !nativeDevices.some((d) => d.id === p.nativeDevice)
+                                  ? [
+                                      [
+                                        p.nativeDevice,
+                                        cn('已选设备暂不可用', 'Selected endpoint unavailable')
+                                      ]
                                     ]
-                                  ]
+                                  : [])
+                              ])}
+                              {range('resampleQuality', cn('重采样质量', 'Resampling quality'), 0, 10)}
+                              {check('lowLatency', cn('低延迟', 'Low latency'))}
+                              {selectOne('depth', cn('请求格式', 'Requested format'), [
+                                ['auto', cn('自动协商', 'Negotiate')],
+                                ...['S16LE', 'S24LE', 'S24_32LE', 'S32LE', 'F32LE'].map((x) => [x, x])
+                              ])}
+                              <p>
+                                {cn(
+                                  '设备不支持请求的格式时，优先在当前设备和模式下自动协商。仍无法播放时回退到系统共享输出。',
+                                  'If the requested format is unsupported, try a compatible format on the same device in the same mode before falling back to system shared output.'
+                                )}
+                              </p>
+                              <p>{s.outputInfo}</p>
+                            </>
+                          )}
+                        </Reveal>
+                        <Reveal>
+                          {p.output === 'browser' &&
+                            selectOne('device', cn('输出设备', 'Output'), [
+                              ['', cn('系统默认', 'System default')],
+                              ...devices.map((d, i) => [d.deviceId, d.label || 'Device ' + (i + 1)]),
+                              ...(p.device && !devices.some((d) => d.deviceId === p.device)
+                                ? [[p.device, cn('已选设备暂不可用', 'Selected device unavailable')]]
                                 : [])
                             ])}
-                            {range('resampleQuality', cn('重采样质量', 'Resampling quality'), 0, 10)}
-                            {check('lowLatency', cn('低延迟', 'Low latency'))}
-                            {selectOne('depth', cn('请求格式', 'Requested format'), [
-                              ['auto', cn('自动协商', 'Negotiate')],
-                              ...['S16LE', 'S24LE', 'S24_32LE', 'S32LE', 'F32LE'].map((x) => [x, x])
-                            ])}
-                            <p>
-                              {cn(
-                                '设备不支持请求的格式时，优先在当前设备和模式下自动协商。仍无法播放时回退到系统共享输出。',
-                                'If the requested format is unsupported, try a compatible format on the same device in the same mode before falling back to system shared output.'
-                              )}
-                            </p>
-                            <p>{s.outputInfo}</p>
-                          </>
-                        ) : (
-                          selectOne('device', cn('输出设备', 'Output'), [
-                            ['', cn('系统默认', 'System default')],
-                            ...devices.map((d, i) => [d.deviceId, d.label || 'Device ' + (i + 1)]),
-                            ...(p.device && !devices.some((d) => d.deviceId === p.device)
-                              ? [[p.device, cn('已选设备暂不可用', 'Selected device unavailable')]]
-                              : [])
-                          ])
-                        )}
+                        </Reveal>
                       </>
                     )
                   },
@@ -1135,20 +1157,22 @@ export function Options({
                           'autoRate',
                           cn('自动选择采样率（重启生效）', 'Automatic sample rate (restart)')
                         )}
-                        {!p.autoRate &&
-                          explain(
-                            'rate',
-                            cn('处理采样率', 'Processing rate'),
-                            <SegmentSetting
-                              title={cn('处理采样率', 'Processing rate')}
-                              value={String(p.rate)}
-                              options={[44100, 48000, 88200, 96000, 192000].map((n) => [
-                                String(n),
-                                n / 1000 + ' kHz'
-                              ])}
-                              change={(value) => set({ rate: Number(value) })}
-                            />
-                          )}
+                        <Reveal>
+                          {!p.autoRate &&
+                            explain(
+                              'rate',
+                              cn('处理采样率', 'Processing rate'),
+                              <SegmentSetting
+                                title={cn('处理采样率', 'Processing rate')}
+                                value={String(p.rate)}
+                                options={[44100, 48000, 88200, 96000, 192000].map((n) => [
+                                  String(n),
+                                  n / 1000 + ' kHz'
+                                ])}
+                                change={(value) => set({ rate: Number(value) })}
+                              />
+                            )}
+                        </Reveal>
                       </>
                     )
                   }
@@ -1179,28 +1203,32 @@ export function Options({
                             />
                           </label>
                         )}
-                        {p.rememberSort && (
-                          <>
-                            {selectOne('sort', cn('排序字段', 'Sort by'), [
-                              ['', cn('导入顺序', 'Import order')],
-                              ...sorts.map(([key, , zh, eng]) => [key, cn(zh, eng)])
-                            ])}
-                            {p.sort &&
-                              explain(
-                                'desc',
-                                cn('排序方向', 'Direction'),
-                                <SegmentSetting
-                                  title={cn('排序方向', 'Direction')}
-                                  value={p.desc ? 'desc' : 'asc'}
-                                  options={[
-                                    ['asc', cn('升序', 'Ascending')],
-                                    ['desc', cn('降序', 'Descending')]
-                                  ]}
-                                  change={(dir) => set({ desc: dir === 'desc' })}
-                                />
-                              )}
-                          </>
-                        )}
+                        <Reveal>
+                          {p.rememberSort && (
+                            <>
+                              {selectOne('sort', cn('排序字段', 'Sort by'), [
+                                ['', cn('导入顺序', 'Import order')],
+                                ...sorts.map(([key, , zh, eng]) => [key, cn(zh, eng)])
+                              ])}
+                              <Reveal>
+                                {p.sort &&
+                                  explain(
+                                    'desc',
+                                    cn('排序方向', 'Direction'),
+                                    <SegmentSetting
+                                      title={cn('排序方向', 'Direction')}
+                                      value={p.desc ? 'desc' : 'asc'}
+                                      options={[
+                                        ['asc', cn('升序', 'Ascending')],
+                                        ['desc', cn('降序', 'Descending')]
+                                      ]}
+                                      change={(dir) => set({ desc: dir === 'desc' })}
+                                    />
+                                  )}
+                              </Reveal>
+                            </>
+                          )}
+                        </Reveal>
                       </>
                     )
                   },
@@ -1355,8 +1383,10 @@ export function Options({
                           cn('保存独立译文和罗马音', 'Save translation and romanization files')
                         )}
                         {check('verbatimTimeline', cn('保留逐字时间轴', 'Keep word timing'))}
-                        {p.verbatimTimeline &&
-                          check('lyricLrcCopy', cn('额外保存逐行 LRC', 'Also save a line-timed LRC'))}
+                        <Reveal>
+                          {p.verbatimTimeline &&
+                            check('lyricLrcCopy', cn('额外保存逐行 LRC', 'Also save a line-timed LRC'))}
+                        </Reveal>
                       </>
                     )
                   }
@@ -1423,8 +1453,10 @@ export function Options({
                           ['fixed', cn('固定', 'Fixed')],
                           ['muted', cn('静音', 'Muted')]
                         ])}
-                        {p.volumeMode === 'fixed' &&
-                          range('fixedVolume', cn('固定音量', 'Fixed volume'), 0, 1, 0.01)}
+                        <Reveal>
+                          {p.volumeMode === 'fixed' &&
+                            range('fixedVolume', cn('固定音量', 'Fixed volume'), 0, 1, 0.01)}
+                        </Reveal>
                       </>
                     )
                   },

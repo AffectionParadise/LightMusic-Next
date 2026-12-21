@@ -2,7 +2,7 @@
 .playback-route .pill,
 .playback-jump,
 .blend-preview,
-.pref-card > p.playback-gain {
+.pref-card .playback-gain {
   display: flex;
   align-items: center;
   gap: 10px;

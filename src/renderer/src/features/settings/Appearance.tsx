@@ -164,38 +164,42 @@ export function PaletteSettings({ s, set, en }: Part) {
           options={materialChoices(en, s.prefs.material)}
         />
       </SettingExplanation>
-      {s.prefs.material !== 'none' && !s.materialActive && (
-        <p>{cn('当前环境不支持，使用应用背景', 'Unavailable on this system. Using app background.')}</p>
-      )}
-      {s.prefs.material !== 'none' && (
-        <>
-          <SettingExplanation pref="glassTint" title={fields.glassTint} en={en}>
-            <Slider
-              label={fields.glassTint}
-              min={0}
-              max={80}
-              step={0.1}
-              unit="%"
-              neutral={12.5}
-              value={s.prefs.glassTint / 10}
-              change={(value) => set({ glassTint: Math.round(value * 10) })}
-            />
-          </SettingExplanation>
-          <div className="material-sample" data-tip={cn('主题底色叠加示意', 'Theme tint preview')} />
-          <div className="material-note">
-            <small>
-              {cn(
-                '上方为底色叠加示意。数值越高，主题底色越浓。模糊由系统控制。',
-                'Preview of the theme tint. Higher values deepen the tint. The system controls blur.'
-              )}
-            </small>
-            <button disabled={s.prefs.glassTint === 125} onClick={() => set({ glassTint: 125 })}>
-              <ActionIcon name="resetTint" size={16} />
-              {cn('恢复默认', 'Reset')}
-            </button>
-          </div>
-        </>
-      )}
+      <Reveal>
+        {s.prefs.material !== 'none' && !s.materialActive && (
+          <p>{cn('当前环境不支持，使用应用背景', 'Unavailable on this system. Using app background.')}</p>
+        )}
+      </Reveal>
+      <Reveal>
+        {s.prefs.material !== 'none' && (
+          <>
+            <SettingExplanation pref="glassTint" title={fields.glassTint} en={en}>
+              <Slider
+                label={fields.glassTint}
+                min={0}
+                max={80}
+                step={0.1}
+                unit="%"
+                neutral={12.5}
+                value={s.prefs.glassTint / 10}
+                change={(value) => set({ glassTint: Math.round(value * 10) })}
+              />
+            </SettingExplanation>
+            <div className="material-sample" data-tip={cn('主题底色叠加示意', 'Theme tint preview')} />
+            <div className="material-note">
+              <small>
+                {cn(
+                  '上方为底色叠加示意。数值越高，主题底色越浓。模糊由系统控制。',
+                  'Preview of the theme tint. Higher values deepen the tint. The system controls blur.'
+                )}
+              </small>
+              <button disabled={s.prefs.glassTint === 125} onClick={() => set({ glassTint: 125 })}>
+                <ActionIcon name="resetTint" size={16} />
+                {cn('恢复默认', 'Reset')}
+              </button>
+            </div>
+          </>
+        )}
+      </Reveal>
       <SettingExplanation
         pref="barStyle"
         title={fields.barStyle}
@@ -430,15 +434,17 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
         disabled={(source) => source === 'custom' && !s.wallpaper && !style.image}
         change={(source) => apply({ source })}
       />
-      {style.source === 'solid' && (
-        <ColorSetting
-          pref="color"
-          title={cn('背景颜色', 'Background color')}
-          en={en}
-          value={style.color}
-          change={(color) => apply({ color })}
-        />
-      )}
+      <Reveal>
+        {style.source === 'solid' && (
+          <ColorSetting
+            pref="color"
+            title={cn('背景颜色', 'Background color')}
+            en={en}
+            value={style.color}
+            change={(color) => apply({ color })}
+          />
+        )}
+      </Reveal>
       <button
         className="pill"
         {...helpTip('wallpaper', en)}
@@ -459,27 +465,31 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
           ))}
         </select>
       </SettingRow>
-      {!isStatic && (
-        <SettingRow pref="motion" title={fields.motion} en={en}>
-          <select
-            value={style.motion}
-            onChange={(e) => apply({ motion: e.target.value as Picture['motion'] })}
-          >
-            {motions.map((k, i) => (
-              <option key={k} value={k}>
-                {motionLabel(i)}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-      )}
-      {s.materialActive ? (
-        <p>{cn('系统材质已启用，关闭后显示背景。', 'Turn off window material to show this background.')}</p>
-      ) : isStatic ? (
-        <p>{cn('此场景只使用静态画面。', 'This scene uses a still frame.')}</p>
-      ) : still ? (
-        <p>{cn('减少动画已开启。', 'Reduced motion is enabled.')}</p>
-      ) : null}
+      <Reveal>
+        {!isStatic && (
+          <SettingRow pref="motion" title={fields.motion} en={en}>
+            <select
+              value={style.motion}
+              onChange={(e) => apply({ motion: e.target.value as Picture['motion'] })}
+            >
+              {motions.map((k, i) => (
+                <option key={k} value={k}>
+                  {motionLabel(i)}
+                </option>
+              ))}
+            </select>
+          </SettingRow>
+        )}
+      </Reveal>
+      <Reveal>
+        {s.materialActive ? (
+          <p>{cn('系统材质已启用，关闭后显示背景。', 'Turn off window material to show this background.')}</p>
+        ) : isStatic ? (
+          <p>{cn('此场景只使用静态画面。', 'This scene uses a still frame.')}</p>
+        ) : still ? (
+          <p>{cn('减少动画已开启。', 'Reduced motion is enabled.')}</p>
+        ) : null}
+      </Reveal>
       <SettingRow pref="adaptive" title={fields.adaptive} en={en}>
         <input
           type="checkbox"
@@ -501,15 +511,17 @@ export function Background({ s, en, send, theme, bins }: Part & { theme: Theme; 
         {range('grain', fields.grain, 0, 20)}
         {range('zoom', fields.zoom, 100, 150)}
       </details>
-      {!isStatic && (
-        <details className="picture-settings">
-          <summary>{fields.performance}</summary>
-          {range('speed', fields.speed, 10, 200)}
-          {range('strength', fields.strength, 0, 100)}
-          {range('fade', fields.fade, 0, 2000)}
-          {range('fps', fields.fps, 10, 60)}
-        </details>
-      )}
+      <Reveal>
+        {!isStatic && (
+          <details className="picture-settings">
+            <summary>{fields.performance}</summary>
+            {range('speed', fields.speed, 10, 200)}
+            {range('strength', fields.strength, 0, 100)}
+            {range('fade', fields.fade, 0, 2000)}
+            {range('fps', fields.fps, 10, 60)}
+          </details>
+        )}
+      </Reveal>
       <details className="picture-settings">
         <summary>{fields.classic}</summary>
         <div className="theme-tools">

@@ -19,7 +19,7 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.startup-preview small { flex-basis: 100% }
+.startup-preview > .reveal-block { flex-basis: 100% }
 .browse-management > div, .browse-management > label {
   display: flex;
   align-items: center;

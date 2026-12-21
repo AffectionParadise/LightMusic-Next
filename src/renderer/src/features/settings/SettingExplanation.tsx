@@ -68,8 +68,9 @@ export function SettingExplanation({
   title,
   en,
   children,
-  action
-}: HelpProps & { action?: ReactNode }) {
+  action,
+  detail
+}: HelpProps & { action?: ReactNode; detail?: ReactNode }) {
   const [expanded, toggle] = useState(false)
   const id = useId()
   const description = useRef<HTMLDivElement>(null)
@@ -113,6 +114,7 @@ export function SettingExplanation({
           <p>{settingHelp(pref, en)}</p>
         </div>
       </div>
+      {detail}
     </div>
   )
 }
