@@ -32,6 +32,10 @@
 .hist-page button:disabled {
   opacity: 0.48;
 }
+/* Block stale actions immediately, but dim them only on a slow refresh. */
+.hist-header[data-refreshing='true'] button:disabled {
+  transition: color 100ms ease-out, opacity 0s 300ms;
+}
 .hist-page :is(button, .hist-row):focus-visible,
 .hist-search:has(> input:focus-visible) {
   outline: 2px solid var(--ink);
@@ -651,11 +655,13 @@ button.hist-report {
   font-size: 12px;
   color: var(--ink);
 }
-.hist-loading:has(progress) {
+.hist-loading:has(progress),
+.hist-refresh {
   position: absolute;
   left: 50%;
   translate: -50% 0;
-  width: min(480px, 88%);
+  width: 480px;
+  max-width: 88%;
   bottom: calc(var(--bar-space) + 10px);
   z-index: 4;
   margin: 0;
@@ -665,6 +671,9 @@ button.hist-report {
   border-radius: 18px;
   box-shadow: 0 6px 20px #0001;
   pointer-events: none;
+}
+.hist-refresh {
+  width: max-content;
 }
 .hist-loading progress {
   background: transparent;

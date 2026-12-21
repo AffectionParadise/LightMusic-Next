@@ -42,6 +42,20 @@ import './history.css'
 
 const viewIcons = { recent: History, timeline: CalendarClock, resume: CirclePlay }
 
+function RefreshNotice({ en }: { en: boolean }) {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 300)
+    return () => clearTimeout(timer)
+  }, [])
+  return visible ? (
+    <div className="hist-loading hist-refresh" role="status">
+      <BusyIcon inline={false} />
+      {en ? 'Refreshing history…' : '正在更新历史…'}
+    </div>
+  ) : null
+}
+
 export type Menu = {
   anchor: HTMLElement | { x: number; y: number; origin?: HTMLElement }
   row?: Row
@@ -76,10 +90,8 @@ export function HistoryPage(props: Props) {
   const { s, en, send, set, memory, report, library, lookup, playingPage } = props
   const t = (zh: string, eng: string) => (en ? eng : zh),
     l = labels(en)
-  const { data, week, today, loading, error, retry, undo, progress, pageRevision } = useHistory(
-    s,
-    !!(memory.focus || memory.top || memory.picked)
-  )
+  const { data: snapshot, week, today, loading, error, retry, undo, progress, pageRevision, tailRevision } =
+    useHistory(s, !!(memory.focus || memory.top || memory.picked))
   const [f, filter] = useState(() => {
     const saved = memory.filter
     if (memory.returnTo || saved.reportOnly || memory.picked || memory.focus || memory.top) return saved
@@ -130,13 +142,12 @@ export function HistoryPage(props: Props) {
     [s.tracks]
   )
   const liked = useMemo(() => new Set(s.lists.find((x) => x.id === 'liked')?.ids), [s.lists])
-  const { hits, pending, fallback } = useHistorySearch(
-    data,
+  const { hits, pending, fallback: searchFallback } = useHistorySearch(
+    snapshot,
     s.tracks,
     f.search,
     !loading && !progress && !error
   )
-  const waiting = pending || !!(progress && f.search.trim())
   const refreshing =
     !error &&
     !loading &&
@@ -144,26 +155,30 @@ export function HistoryPage(props: Props) {
     s.historyRevision !== undefined &&
     s.historyRevision > (pageRevision ?? 0)
   const busy = loading || !!progress || pending || error || refreshing
-  const rows = useMemo(
-    () =>
-      waiting
-        ? []
-        : historyResults(data, f, liked, available, s.prefs.historySkip, s.prefs.historyShowSkips, hits),
-    [data, f, liked, available, s.prefs.historySkip, s.prefs.historyShowSkips, hits, waiting]
-  )
-  // Keep already painted rows visible while the next search runs. They stay inert and
-  // are never passed to selection, playback or report commands.
+  // Finishing the previous play and starting the next can each publish a new
+  // revision. Keep a complete view until both its index and search are ready.
+  // Never reuse search results across a deletion, clear or change of filters.
   const painted = useRef<
-    { rows: typeof rows; view: HistoryFilter['view']; source: typeof data.ordinal } | undefined
+    { rows: Row[]; data: typeof snapshot; filter: HistoryFilter; tailRevision?: number; fallback: boolean } | undefined
   >(undefined)
+  const last = painted.current
+  const retained =
+    (refreshing || pending) && last?.filter === f && last.tailRevision === tailRevision ? last : undefined
+  const data = retained?.data ?? snapshot
+  const fallback = retained?.fallback ?? searchFallback
+  const filtering = pending && !retained
+  const waiting = filtering || !!(progress && f.search.trim())
+  const rows = useMemo(() => {
+    if (waiting) return []
+    if (retained) return retained.rows
+    return historyResults(data, f, liked, available, s.prefs.historySkip, s.prefs.historyShowSkips, hits)
+  }, [data, f, liked, available, s.prefs.historySkip, s.prefs.historyShowSkips, hits, waiting, retained])
   useLayoutEffect(() => {
-    if (!busy) painted.current = { rows, view: f.view, source: data.ordinal }
+    if (!busy) painted.current = { rows, filter: f, data, tailRevision, fallback }
     if (error) painted.current = undefined
-  }, [rows, f.view, busy, error, data.ordinal])
+  }, [rows, f, busy, error, data, tailRevision, fallback])
   const visibleRows =
-    pending && painted.current?.source === data.ordinal && painted.current.view === f.view
-      ? painted.current.rows
-      : rows
+    filtering && last?.data.ordinal === data.ordinal && last.filter.view === f.view ? last.rows : rows
   const playingId = active(s)?.id
   const playingRow = useMemo(
     () => (playingId ? rows.find((e) => e.id === playingId) : undefined),
@@ -438,7 +453,7 @@ export function HistoryPage(props: Props) {
   }
   return (
     <div className="hist-page" lang={en ? 'en' : 'zh'} data-reduce={motion.lists || motion.overlays} data-view={f.view}>
-      <div className="hist-header" data-expanded={expanded}>
+      <div className="hist-header" data-expanded={expanded} data-refreshing={!!retained}>
         <div className="hist-head">
           {memory.returnTo && (
             <button
@@ -461,7 +476,7 @@ export function HistoryPage(props: Props) {
           >
             <Icon name={reportIcon} size={16} />
           </button>
-          <label className="hist-search" data-searching={pending}>
+          <label className="hist-search" data-searching={filtering}>
             <Search size={16} />
             <input
               type="search"
@@ -522,8 +537,14 @@ export function HistoryPage(props: Props) {
               week={week}
               comparable={!busy && memory.revision === s.historyRevision}
               actions={
-                selected.length && !busy ? (
-                  <div ref={batchExit} className="hist-batch" role="group" aria-label={t('批量操作', 'Batch actions')}>
+                selected.length && (!busy || retained) ? (
+                  <div
+                    ref={batchExit}
+                    className="hist-batch"
+                    inert={busy}
+                    role="group"
+                    aria-label={t('批量操作', 'Batch actions')}
+                  >
                     <button
                       onClick={invert}
                       aria-label={t('反选当前列表', 'Invert selection')}
@@ -602,7 +623,7 @@ export function HistoryPage(props: Props) {
             items={(['recent', 'timeline', 'resume'] as const).map((id) => {
               const total = progress && id === 'timeline' ? progress.total : data[id].length
               const count =
-                f.view === id && pending
+                f.view === id && filtering
                   ? '…'
                   : f.view === id && rows.length !== total
                     ? rows.length + ' / ' + total
@@ -663,11 +684,12 @@ export function HistoryPage(props: Props) {
           group={() => group(!gather)}
         />
       </div>
-      {(progress || refreshing || fallback || overLimit) && (
+      {(refreshing || retained) && !fallback && !overLimit && <RefreshNotice en={en} />}
+      {(progress || fallback || overLimit) && (
         <div className="hist-loading" role="status">
-          {(progress || refreshing) && <BusyIcon inline={false} />}
           {progress ? (
             <>
+              <BusyIcon inline={false} />
               <span>{t('正在载入历史', 'Loading history')}</span>
               <progress
                 aria-label={t('读取进度', 'Loading progress')}
@@ -678,8 +700,6 @@ export function HistoryPage(props: Props) {
                 {progress.done.toLocaleString()} / {progress.total.toLocaleString()}
               </span>
             </>
-          ) : refreshing ? (
-            t('正在更新历史…', 'Refreshing history…')
           ) : overLimit ? (
             t(
               '单次操作最多 20 万条，请缩小日期范围或选择部分记录。',
@@ -695,7 +715,7 @@ export function HistoryPage(props: Props) {
         ref={body}
         data-detail={!!current}
         aria-busy={busy && !error}
-        data-filtering={pending}
+        data-filtering={filtering}
         inert={!!progress || refreshing || pending}
       >
         {error || loading || !visibleRows.length ? (

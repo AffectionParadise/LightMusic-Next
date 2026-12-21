@@ -111,6 +111,39 @@ try {
     }
     throw Error('No acknowledged playback clock for ' + id)
   }
+  async function checkHistoryPlay(button, id) {
+    const ready = w.locator('.hist-body[aria-busy=false] .hist-scroll')
+    await ready.waitFor()
+    // A refresh can finish between two Playwright assertions. Observe every
+    // commit from the click through the first acknowledged playback position.
+    const observation = await w.locator('.hist-page').evaluateHandle((root) => {
+      const body = root.querySelector('.hist-body')
+      const list = body.querySelector('.hist-scroll')
+      const batch = root.querySelector('.hist-summary .hist-batch')
+      const top = body.getBoundingClientRect().top
+      const issues = new Set()
+      let since
+      const observer = new MutationObserver(() => {
+        if (body.ariaBusy === 'true') since ??= performance.now()
+        else since = undefined
+        if (Math.abs(body.getBoundingClientRect().top - top) > 0.5) issues.add('list shifted')
+        if (!list.isConnected || root.querySelector('.hist-empty')) issues.add('results cleared')
+        if (batch && !batch.isConnected) issues.add('selection toolbar remounted')
+        if (since !== undefined && performance.now() - since < 250 && root.querySelector('.hist-loading'))
+          issues.add('refresh notice flashed')
+      })
+      observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] })
+      return () => {
+        observer.disconnect()
+        return [...issues]
+      }
+    })
+    await button.click()
+    await waitForId(id)
+    await ready.waitFor()
+    assert.deepEqual(await observation.evaluate((finish) => finish()), [])
+    await observation.dispose()
+  }
   const pause = async () => {
     if ((await state()).playing) await send({ type: 'toggle' })
   }
@@ -144,9 +177,16 @@ try {
   assert.equal(await w.locator('.hist-row input:checked').count(), 0)
   assert.equal((await state()).session, initialSession)
   await w.getByRole('checkbox', { name: '选择 光落在你肩上' }).check()
-  await w.getByRole('button', { name: '播放 · 风吹过北岸', exact: true }).click()
-  await waitForId('t5')
+  const cover = w.getByRole('button', { name: '播放 · 风吹过北岸', exact: true })
+  const scrollTop = () => w.locator('.hist-scroll').evaluate((el) => el.scrollTop)
+  await cover.evaluate((el) => {
+    el.closest('.hist-scroll').scrollTop = el.closest('.hist-row').offsetTop
+  })
+  const anchor = await scrollTop()
+  assert(anchor > 0)
+  await checkHistoryPlay(cover, 't5')
   assert.equal((await state()).history[0], 't5')
+  assert.equal(await scrollTop(), anchor)
   await w.keyboard.press('Delete')
   await w.locator('.hist-undo').waitFor()
   assert(!(await state()).history.includes('t1'))
@@ -158,9 +198,12 @@ try {
   await pause()
   const first = (await page()).events[0]
   assert(first.ms > 2300)
-  await play('t2')
-  await waitForId('t2')
+  await w.locator('.hist-search input').fill('暮色航线')
+  await checkHistoryPlay(w.locator('.hist-play'), 't2')
   await pause()
+  await w.locator('.hist-search input').fill('')
+  await w.locator('.hist-body[aria-busy=false]').waitFor()
+  console.log('PASS history replay keeps the list, filtered results and selection toolbar stable')
   const before = await total()
   const second = (await page()).events[0]
   assert.equal(before, 40000 + first.ms + second.ms)

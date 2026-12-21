@@ -231,6 +231,7 @@ export function HistoryList({
       }
     return Array.from(starts)
   }, [layout, lines, f.sessions])
+  const now = active(s)?.id
   const anchor = useRef<{ lines: typeof lines; layout: Layout; reset: number } | undefined>(undefined)
   useLayoutEffect(() => {
     const prior = anchor.current
@@ -246,12 +247,15 @@ export function HistoryList({
       while (prior.lines[i]?.day !== undefined) i++
       if (!prior.lines[i]) return
       const key = rowKey(prior.lines[i].rows[0], f.view)
+      // Replaying the anchor song can move it to the start of the list.
+      // Keep the viewport in place instead of following that song to the top.
+      if (f.view !== 'timeline' && key === now) return
       const match = (j: number) =>
         lines[j]?.day === undefined && !!lines[j] && rowKey(lines[j].rows[0], f.view) === key
       const j = match(i) ? i : lines.findIndex((_, index) => match(index))
       if (j >= 0) el.scrollTop += layout.offsets[j] - prior.layout.offsets[i]
     }
-  }, [lines, layout, reset, f.view])
+  }, [lines, layout, reset, f.view, now])
   const browseKey = 'history.' + f.view + '.' + viewId(JSON.stringify([f.range, f.sessions, f.sort]))
   useBrowsePosition(scroll, lines.length && !f.reportOnly && !f.search ? browseKey : '', {
     count: lines.length, index: (y) => layout.indexAt(y), top: (i) => layout.offsets[i],
@@ -365,7 +369,6 @@ export function HistoryList({
     e.preventDefault()
     e.stopPropagation()
   }
-  const now = active(s)?.id
   return (
     <HistoryWindow
       scroll={scroll}

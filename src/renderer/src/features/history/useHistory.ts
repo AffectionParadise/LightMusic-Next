@@ -115,6 +115,7 @@ export function useHistory(s: State, restoring: boolean) {
     error,
     progress,
     pageRevision: page?.head.revision,
+    tailRevision: page?.head.tailRevision,
     loading: !page && !error,
     retry: () => {
       setPage(undefined)
