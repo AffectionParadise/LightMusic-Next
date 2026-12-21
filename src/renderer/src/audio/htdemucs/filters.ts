@@ -49,28 +49,34 @@ export function compileStems(req: NeuralRequest, audio: Float32Array[][][]) {
   const pair: NeuralPair = [new Float32Array(frames * taps), new Float32Array(frames * taps)]
   const logGain = new Float32Array(512)
   let energy = 0
+  let overlap = 0
   for (let f = 0; f < frames; f++) {
     const elapsed = f / 50
     const t = clamp((elapsed - lead) / Math.max(0.01, seconds - lead), 0, 1)
     const amounts = audio.map((lane, i) => powers(lane, Math.round(elapsed * 44100 * (i ? rate : 1))))
     const both = Math.min(...amounts.map(activity))
-    const conflict = req.vocals ? clamp((both - 0.075) / 0.3, 0, 1) : 0
+    const target = req.vocals ? clamp((both - 0.077) / 0.177, 0, 1) : 0
+    overlap += (target - overlap) * (target > overlap ? 0.9 : 0.78)
     const exchange = clamp((t - pivot) * 7 + 0.5, 0, 1)
     const active = Math.min(1, t * 7, (1 - t) * 7)
     for (let side = 0; side < 2; side++) {
       const off = side ? 1 - exchange : exchange
-      const cut = [off * 0.33, req.bass ? off * 0.72 : 0, 0.055, off * 0.88 * conflict]
+      const cut = [off * 0.33, req.bass ? off * 0.72 : 0, 0.055, off * 0.94 * overlap]
       for (let k = 0; k <= 256; k++) {
         const center = Math.round(((k * sampleRate) / 44100) * 2)
         let sum = 1e-7,
-          removed = 0
+          removed = 0,
+          vocal = 0
         // A small neighbourhood reduces musical noise and tolerates decoder jitter.
-        for (let j = Math.max(0, center - 3); j <= Math.min(512, center + 3); j++)
+        for (let j = Math.max(0, center - 2); j <= Math.min(512, center + 2); j++)
           for (let s = 0; s < 4; s++) {
-            const e = amounts[side][s][j] * (4 - Math.abs(center - j))
+            const e = amounts[side][s][j] * (3 - Math.abs(center - j))
             sum += e
-            removed += cut[s] * e
+            if (s === 3) vocal += e
+            else removed += cut[s] * e
           }
+        // A low-confidence voice estimate in a drum or backing bin is often bleed.
+        removed += cut[3] * vocal * clamp((vocal / sum - 0.22) / 0.5, 0, 1)
         energy += sum - 1e-7
         logGain[k] = logGain[(512 - k) % 512] = Math.log(1 - (active * removed) / sum)
       }

@@ -7,15 +7,21 @@ async function separate(net: HtdemucsWgsl, input: Int16Array) {
   const norm = new Float32Array(n)
   const left = new Float32Array(size),
     right = new Float32Array(size)
-  const edge = size / 4
-  for (let pos = 0; pos < n; pos += size - edge) {
+  // Reflect the boundary instead of predicting against a sudden silence.
+  // Three staggered windows per segment, with a ~3 ms offset coprime to
+  // the STFT hop, avoid repeating the same frame alignment at each seam.
+  const edge = size / 2
+  const hop = Math.floor(size / 3) + 137
+  for (let pos = -Math.floor(size / 3); pos < n; pos += hop) {
     const len = Math.min(n - pos, size)
     for (let i = 0; i < size; i++) {
-      left[i] = i < len ? input[(pos + i) * 2] / 32768 : 0
-      right[i] = i < len ? input[(pos + i) * 2 + 1] / 32768 : 0
+      const t = Math.abs(pos + i) % (2 * n)
+      const a = (t < n ? t : 2 * n - 1 - t) * 2
+      left[i] = input[a] / 32768
+      right[i] = input[a + 1] / 32768
     }
     const y = await net.run(left, right, { slice: 'paced' })
-    for (let i = 0; i < len; i++) {
+    for (let i = Math.max(0, -pos); i < len; i++) {
       const w = Math.min(1, (i + 1) / edge, (size - i) / edge)
       norm[pos + i] += w
       for (let k = 0; k < 4; k++) {
@@ -23,7 +29,7 @@ async function separate(net: HtdemucsWgsl, input: Int16Array) {
         stems[k][1][pos + i] += w * y.stems[k].right[i]
       }
     }
-    if (pos + len >= n) break
+    if (pos + size >= n + size / 8) break
   }
   for (const lane of stems)
     for (const channel of lane)
@@ -34,7 +40,7 @@ async function separate(net: HtdemucsWgsl, input: Int16Array) {
   return stems
 }
 
-export async function render(req: NeuralRequest, progress?: (stage: string) => void) {
+export async function predict(req: NeuralRequest, progress?: (stage: string) => void) {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })
   if (!adapter || adapter.info?.isFallbackAdapter) throw Error('WebGPU unavailable')
   const device = await adapter.requestDevice()
@@ -55,11 +61,15 @@ export async function render(req: NeuralRequest, progress?: (stage: string) => v
     progress?.('outgoing')
     const b = await separate(net, req.pcm[1])
     progress?.('incoming')
-    return compileStems(req, [a, b])
+    return [a, b]
   } finally {
     net?.destroy()
     device.destroy()
   }
+}
+
+export async function render(req: NeuralRequest, progress?: (stage: string) => void) {
+  return compileStems(req, await predict(req, progress))
 }
 
 if (typeof document === 'undefined' && typeof self !== 'undefined')
