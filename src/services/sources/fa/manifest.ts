@@ -2,7 +2,7 @@ import type { SourceManifest } from '../../../shared/sources'
 export default {
   group: 'other',
   playable: true,
-  lyrics: false,
+  lyrics: true,
   video: true,
   order: 8,
   browse: ['hotSongs', 'mvTop']

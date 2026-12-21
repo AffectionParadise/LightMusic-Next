@@ -385,7 +385,7 @@ export function extendedCommands(
     '下载歌词',
     'Download lyrics',
     () => send({ type: 'downloadLyric', id: t.id }),
-    t?.source && lyricSources.includes(t.source) ? undefined : unavailable
+    t?.source && !t.video && lyricSources.includes(t.source) ? undefined : unavailable
   )
   add(
     'sourcePage',

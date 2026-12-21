@@ -24,13 +24,14 @@
 | [GG 咕咕音乐](../../src/services/sources/gg/manifest.ts) | ✓ | — | — | ✓ | — | 帖子、新歌、热歌 |
 | [FS 5sing](../../src/services/sources/fs/manifest.ts) | ✓ | — | — | — | ✓ | 歌单、用户、新歌、MV |
 | [YY 音悦台](../../src/services/sources/yy/manifest.ts) | — | — | — | — | ✓ | MV 搜索 |
-| [FA 发姐](../../src/services/sources/fa/manifest.ts) | — | — | — | — | ✓ | 热门歌曲和 MV |
+| [FA 发姐](../../src/services/sources/fa/manifest.ts) | — | — | — | ✓ | ✓ | 热门歌曲和 MV |
 | [LZ 李志](../../src/services/sources/lz/manifest.ts) | — | — | — | ✓ | ✓ | 专辑、专辑编号和 MV |
 | [QS 汽水音乐](../../src/services/sources/qs/manifest.ts) | ✓ | — | — | ✓ | — | 榜单、歌单、专辑和歌手 |
 
 ## 为什么同一站的入口不同
 
 - 哔哩哔哩、发姐和李志有音频播放路径，可以从歌单、热歌或专辑进入。它们不属于通用歌名搜索组。
+- 发姐的热门歌曲使用[官网电台](https://www.chatcyf.com/radio/)的歌曲编号获取歌词。有时间戳的歌词按 LRC 同步显示，只有文本时保留原文。视频文章编号和只有音频链接的旧记录无法用于这个接口。
 - 论坛帖可能引用另一站的播放器。例如 HiFiTi 的条目可能通过酷我播放，保存时仍要检查被引用媒体的下载状态。
 - 推荐页上的分类来自内置规则、站点动态选项或两者组合。将新选项写进界面并不会自动改变目录请求。修改时一起检查[推荐规则](../../src/shared/recommendations.ts)、[来源声明](../../src/services/sources/)和[标签验证](../reports/recommendation-check.md)。
 - 豆瓣和堆糖可以用于查资料或浏览图片。默认构建的 19 个来源与 Java 的 15 个音频、11 个视频取流入口统计口径不同。

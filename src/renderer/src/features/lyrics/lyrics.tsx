@@ -821,7 +821,7 @@ export function Lyrics({
           <Choice icon="lyricFile" click={() => open('lyricFile')}>
             {cn('查看歌词文件', 'View lyrics file')}
           </Choice>
-          {track?.source && lyricSources.includes(track.source) && (
+          {track?.source && !track.video && lyricSources.includes(track.source) && (
             <Choice icon="lyricDownload" click={() => send({ type: 'downloadLyric', id: track.id })}>
               {cn('下载歌词', 'Download lyrics')}
             </Choice>
