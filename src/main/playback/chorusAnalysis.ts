@@ -63,7 +63,7 @@ export async function decodeChorus(
           '!',
           'audioresample',
           '!',
-          'audio/x-raw,format=S16LE,channels=' + channels + ',rate=' + rate,
+          'audio/x-raw,format=S16LE,layout=interleaved,channels=' + channels + ',rate=' + rate,
           '!',
           'fdsink',
           'fd=1'
@@ -91,6 +91,10 @@ export async function decodeChorus(
     const ok = await new Promise<boolean>((resolve, reject) => {
       const child = spawn(gstCommand || ffmpeg!, args, {
         cwd: cache,
+        // Windows still allocates a console host for hidden CLI children,
+        // including those inheriting our verified descriptor. Detach from
+        // the console only. Keep the child referenced, piped and abortable.
+        detached: process.platform === 'win32',
         windowsHide: true,
         env,
         signal,

@@ -49,6 +49,7 @@ export function sinkProcess(
       'sync=false'
     ],
     {
+      detached: process.platform === 'win32',
       windowsHide: true,
       cwd: cache,
       env: {

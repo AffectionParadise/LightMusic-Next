@@ -437,7 +437,7 @@ export async function convert(root: string, cache: string, t: Local) {
           '!',
           'audioresample',
           '!',
-          'audio/x-raw,format=S16LE,channels=2,rate=44100',
+          'audio/x-raw,format=S16LE,layout=interleaved,channels=2,rate=44100',
           '!',
           'wavenc',
           '!',
@@ -446,6 +446,7 @@ export async function convert(root: string, cache: string, t: Local) {
         ],
     {
       cwd: cache,
+      detached: process.platform === 'win32',
       windowsHide: true,
       stdio: 'ignore',
       timeout: 60000,
