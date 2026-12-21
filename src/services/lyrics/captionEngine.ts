@@ -16,6 +16,8 @@ const engine = root && !process.defaultApp ? root : resolve('.scratch/build/medi
 // hexadecimal strings. Decode these before considering a generic transcript.
 export function encodedCaptions(ext: string, bytes: Buffer) {
   if (['mcc', 'scc', 'dvbttx'].includes(ext)) return true
+  if (ext === 'cin' && bytes.toString('latin1', 0, 8) === 'Captions') return true
+  if ((ext === 'ult' || ext === 'uld') && bytes.toString('latin1', 0, 7) === 'ULTECH\0') return true
   return ext === 'stl' && /^\d{3}STL(?:25|30)\.01/.test(bytes.toString('ascii', 0, 11))
 }
 export const available = () => existsSync(engine)

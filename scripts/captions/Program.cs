@@ -112,6 +112,65 @@ internal static class Captions
         }
     }
 
+    // The paired Caption Inc records written by libse 5.4 are misread by its
+    // generic reader as fragments of timecodes. Only handle this exact layout.
+    static bool PairedCaptions(string file, double rate)
+    {
+        var raw = Encoding.GetEncoding(1252).GetString(File.ReadAllBytes(file));
+        if (!raw.StartsWith("Captions", StringComparison.Ordinal)) return false;
+        const string clock = @"[0-9]{2}:[0-5][0-9]:[0-5][0-9]:[0-9]{2}";
+        var records = new Regex(
+            @"\xFE([0-9]{3})(" + clock + @")\r?\n\x14 \x14\.\x14T\x17[!""]([^\r\n\xFE]+?)\x14t\x14/\r?\n\xFE0020(" + clock + ")",
+            RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
+        double Millis(string t) => 1000 * (int.Parse(t[..2]) * 3600 + int.Parse(t[3..5]) * 60
+            + int.Parse(t[6..8]) + int.Parse(t[9..]) / rate);
+        var rows = new List<(double start, double end, string text)>();
+        foreach (Match match in records.Matches(raw)) {
+            var value = match.Groups[3].Value;
+            if (value.Length + 10 != int.Parse(match.Groups[1].Value) || rows.Count >= 60000) return false;
+            var text = value.Replace("\x14t\x14t", "\n");
+            if (text.Contains('\x14')) return false;
+            rows.Add((Millis(match.Groups[2].Value), Millis(match.Groups[4].Value), text));
+        }
+        if (rows.Count == 0 || rows.Count * 2 != raw.Count(c => c == '\xFE')) return false;
+        foreach (var row in rows) Add(row.start, row.end, row.text);
+        Save("Caption Inc");
+        return true;
+    }
+
+    // Ultech 1.30's short text packets (under eight characters) can be
+    // skipped even between two longer captions. Read complete paired records
+    // only, leaving other layouts to the registered decoder.
+    static bool PairedUltech(string file, double rate)
+    {
+        var data = File.ReadAllBytes(file);
+        if (data.Length < 512 || !data.AsSpan().StartsWith("ULTECH\01.30\0"u8)) return false;
+        int count = data[16] + data[17] * 256;
+        if (count == 0 || count > 60000) return false;
+        double Millis(int i) => 1000 * (data[i + 3] * 3600 + data[i + 4] * 60 + data[i + 5] + data[i + 6] / rate);
+        var rows = new List<(double start, double end, string text)>();
+        int pos = 512;
+        for (int i = 0; i < count; i++) {
+            if (pos + 19 > data.Length || data[pos] != 0xf1 || data[pos + 2] != 0) return false;
+            var stop = pos + data[pos + 1] + 3;
+            if (stop <= pos + 18 || stop + 10 > data.Length ||
+                !data.AsSpan(pos + 7).StartsWith("\u0014 \u0014.\u0014"u8) ||
+                !data.AsSpan(pos + 13).StartsWith("\u0017!"u8) ||
+                !data.AsSpan(stop - 3).StartsWith("\u0014/\0"u8) ||
+                data[stop] != 0xf1 || data[stop + 1] != 7 || data[stop + 2] != 0 ||
+                !data.AsSpan(stop + 7).StartsWith("\u0014,\0"u8)) return false;
+            var text = Encoding.GetEncoding(1252).GetString(data, pos + 15, stop - pos - 18)
+                .Replace("\u0014T\u0017!", "\n");
+            if (text.Contains('\x14')) return false;
+            rows.Add((Millis(pos), Millis(stop), text));
+            pos = stop + 10;
+        }
+        if (pos + 14 != data.Length || data[pos] != 0xf1 || data[pos + 1] != 11) return false;
+        foreach (var row in rows) Add(row.start, row.end, row.text);
+        Save("Ultech 1.30 Caption");
+        return true;
+    }
+
     static void Decode(string file, string ext, double rate)
     {
         switch (ext) {
@@ -137,6 +196,8 @@ internal static class Captions
                 return;
         }
         if (new FileInfo(file).Length > 16000000) return;
+        if (ext == ".cin" && PairedCaptions(file, rate)) return;
+        if ((ext == ".ult" || ext == ".uld") && PairedUltech(file, rate)) return;
         var sub = new Subtitle();
         var detected = sub.LoadSubtitle(file, out var encoding, null, true, rate);
         if (detected != null) Rows(sub.Paragraphs, detected.Name);
@@ -146,7 +207,8 @@ internal static class Captions
         var lines = File.ReadLines(file, encoding ?? Encoding.UTF8).Take(100001).ToList();
         if (lines.Count > 100000) return;
         foreach (var parser in SubtitleFormat.GetBinaryFormats(true).Concat(SubtitleFormat.GetTextOtherFormats())) {
-            if (!string.Equals(parser.Extension, ext, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(parser.Extension, ext, StringComparison.OrdinalIgnoreCase) &&
+                !parser.AlternateExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)) continue;
             try {
                 parser.BatchMode = true;
                 if (!parser.IsMine(lines, file)) continue;

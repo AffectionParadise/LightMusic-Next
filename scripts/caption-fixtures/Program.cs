@@ -58,6 +58,22 @@ foreach (SubtitleFormat format in new SubtitleFormat[]{new Ebu(), new DvbTeletex
     } else File.WriteAllText(file,format.ToText(sub,"Fixture"),new UTF8Encoding(false));
 }
 
+// Exercise binary writers independently of the text writer registry.
+Directory.CreateDirectory("binary");
+Configuration.Settings.General.CurrentFrameRate = 25;
+Configuration.Settings.General.DefaultFrameRate = 25;
+var binary = new Subtitle();
+binary.Paragraphs.Add(new Paragraph("Sky", 3000d, 6320d){ Number=1 });
+binary.Paragraphs.Add(new Paragraph("Water", 7600d, 9120d){ Number=2 });
+CaptionsInc.Save("binary/CaptionsInc.cin", binary);
+Ultech130.Save("binary/Ultech130.ult", binary);
+File.Copy("binary/Ultech130.ult", "binary/Ultech130.uld", true);
+new Pac().Save("binary/Pac.pac", binary);
+new PacUnicode().Save("binary/PacUnicode.fpc", binary);
+new Cavena890().Save("binary/Cavena890.890", binary, true);
+using (var stream = File.Create("binary/Ayato.aya"))
+    new Ayato().Save("binary/Ayato.aya", stream, binary, true);
+
 sealed class FixtureHeader : Ebu.IEbuUiHelper {
     public void Initialize(Ebu.EbuGeneralSubtitleInformation header, byte justificationCode, string fileName, Subtitle subtitle) {}
     public bool ShowDialogOk()=>true;

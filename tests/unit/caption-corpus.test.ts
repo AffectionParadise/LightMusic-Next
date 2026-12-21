@@ -100,17 +100,25 @@ it.runIf(run)(
   240000
 )
 it.runIf(run).each([
-  ['Ebu.stl', 25],
-  ['DvbTeletext.dvbttx', 25],
-  ['MacCaption10.mcc', 30000 / 1001],
-  ['ScenaristClosedCaptions.scc', 30000 / 1001],
-  ['ScenaristClosedCaptionsDropFrame.scc', 30000 / 1001]
+  ['broadcast/Ebu.stl', 25],
+  ['broadcast/DvbTeletext.dvbttx', 25],
+  ['broadcast/MacCaption10.mcc', 30000 / 1001],
+  ['broadcast/ScenaristClosedCaptions.scc', 30000 / 1001],
+  ['broadcast/ScenaristClosedCaptionsDropFrame.scc', 30000 / 1001],
+  ['binary/CaptionsInc.cin', 25],
+  ['binary/Ultech130.ult', 25],
+  ['binary/Ultech130.uld', 25],
+  ['binary/Pac.pac', 25],
+  ['binary/PacUnicode.fpc', 25],
+  ['binary/Cavena890.890', 25],
+  ['binary/Ayato.aya', 25]
 ] as const)(
-  'reads encoded broadcast sample %s with its project frame rate',
+  'reads encoded sample %s with its project frame rate',
   async (file, hz) => {
-    const [track] = await captionFile(join(root, 'broadcast', file), hz)
+    const path = join(root, file)
+    const [track] = await captionFile(path, hz)
     expect(track.cues.map((c) => c.text)).toEqual(['Sky', 'Water'])
-    const { lyric } = await readLyrics(join(root, 'broadcast', file))
+    const { lyric } = await readLyrics(path)
     expect(lyric).toContain('Sky')
     expect(lyric).toContain('Water')
     for (const [i, c] of track.cues.entries()) {
