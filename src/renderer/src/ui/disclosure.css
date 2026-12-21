@@ -60,7 +60,7 @@ details[open]::details-content,
 }
 .disclosure-label > span {
   grid-area: 1 / 1;
-  white-space: nowrap;
+  white-space: var(--disclosure-label-wrap, nowrap);
   transition:
     translate var(--disclosure-time) var(--ease-out),
     opacity var(--disclosure-fade);

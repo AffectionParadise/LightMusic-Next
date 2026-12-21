@@ -1,6 +1,6 @@
-import { Reveal } from '../../ui/Disclosure'
+import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { mixEvents } from '../../audio/mixEvents'
 import { AudioLines, ChevronRight, Headphones, RadioTower } from 'lucide-react'
 import { active, type State, type Prefs } from '../../../../shared/model'
@@ -61,7 +61,12 @@ function BlendPreview({ s, en }: Pick<Controls, 's' | 'en'>) {
   const current = active(s)
   const next = s.next ? s.tracks[s.next] : undefined
   const bpm = s.tools?.notes.measurement?.bpm ?? current?.bpm
-  const { seconds, bars } = mixPlan(p, bpm, next?.bpm)
+  const adaptive = mixPlan(
+    { transition: p.transition, speed: p.speed, crossfadeSeconds: p.crossfadeSeconds, adaptiveMix: true },
+    bpm,
+    next?.bpm
+  )
+  const { seconds, bars } = p.adaptiveMix ? adaptive : { seconds: p.crossfadeSeconds, bars: 0 }
   const power = p.crossfadeCurve === 'power'
   const curves = Array.from({ length: 41 }, (_, i) => transitionGains(i / 40, power))
   const unavailable =
@@ -88,17 +93,23 @@ function BlendPreview({ s, en }: Pick<Controls, 's' | 'en'>) {
           {' · '}
           {+seconds.toFixed(2)} s
         </strong>
-        <small>
-          {unavailable
-            ? cn('当前播放条件不支持重叠', 'Overlap unavailable for this playback')
-            : bars
-              ? Math.round(bpm!) + ' → ' + Math.round(next!.bpm!) + ' BPM'
-              : p.adaptiveMix
-                ? cn(
-                    '缺少节奏数据或时长不足，使用固定时长',
-                    'Fixed length when tempo or time is insufficient'
-                  )
-                : cn('曲目过短或缓冲不足时缩短衔接', 'Short tracks or limited buffers reduce the overlap')}
+        <small className="blend-hint">
+          {unavailable ? (
+            cn('当前播放条件不支持重叠', 'Overlap unavailable for this playback')
+          ) : (
+            <DisclosureLabel
+              expanded={p.adaptiveMix}
+              more={cn('曲目过短或缓冲不足时缩短衔接', 'Short tracks or limited buffers reduce the overlap')}
+              less={
+                adaptive.bars
+                  ? Math.round(bpm!) + ' → ' + Math.round(next!.bpm!) + ' BPM'
+                  : cn(
+                      '缺少节奏数据或时长不足，使用固定时长',
+                      'Fixed length when tempo or time is insufficient'
+                    )
+              }
+            />
+          )}
         </small>
       </div>
     </div>
@@ -118,6 +129,22 @@ function AutoMixPanel({
     view = s.autoMix,
     plan = view?.plan
   const recent = useSyncExternalStore(mixEvents.subscribe, mixEvents.get)
+  const preview = useRef<HTMLDivElement>(null)
+  // Reanalysis temporarily drops the plan and trace. Keep only the last measured
+  // size for this track pair, never the previous analysis or its accessible text.
+  useLayoutEffect(() => {
+    const el = preview.current
+    if (!el || view?.session == null) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (el.getAttribute('aria-busy') === 'true') return
+      el.style.setProperty('--mix-preview-size', entry.borderBoxSize[0].blockSize + 'px')
+    })
+    observer.observe(el, { box: 'border-box' })
+    return () => {
+      observer.disconnect()
+      el.style.removeProperty('--mix-preview-size')
+    }
+  }, [view?.session, view?.key, en])
   const strategy = {
     gapless: cn('专辑无缝', 'Album gapless'),
     beat: cn('节拍同步', 'Beat match'),
@@ -159,9 +186,9 @@ function AutoMixPanel({
   const selected = analysisModels + Number(neural)
   return (
     <>
-      <div className="blend-preview automix-preview" role="status">
+      <div className="blend-preview automix-preview">
         <Icon name="autoMix" size={26} />
-        <div>
+        <div role="status" ref={preview} aria-busy={view?.status === 'analyzing'}>
           <strong>{message}</strong>
           {plan && plan.seconds > 0 && (
             <small>
@@ -236,16 +263,6 @@ function AutoMixPanel({
                 .join('')}
             </small>
           )}
-          <Reveal>
-            {view?.models && !p.mixSuspend && analysisModels > 0 && (
-              <small>
-                {cn('两曲均使用的模型', 'Models used on both tracks')} ·{' '}
-                {view.models.join(' / ') || cn('内置算法', 'Built-in analysis')}
-                {view.providers?.some(Boolean) &&
-                  ' · ' + view.providers.map((v) => v || cn('内置', 'DSP')).join(' → ')}
-              </small>
-            )}
-          </Reveal>
         </div>
       </div>
       {segmented('mixStyle', cn('混音风格', 'Mix style'), [
@@ -341,11 +358,6 @@ function AutoMixPanel({
         )}
       </div>
       {check('mixSuspend', cn('暂停模型推理', 'Suspend model inference'))}
-      <Reveal>
-        {!p.mixSuspend &&
-          analysisModels > 0 &&
-          range('mixThreads', cn('每曲推理线程数', 'Threads per track'), 1, 8)}
-      </Reveal>
       {check('mixBeatModel', cn('Beat This! · 节拍', 'Beat This! · Beats'))}
       {check('mixGpu', cn('GPU 加速 · Beat This!', 'GPU acceleration · Beat This!'))}
       <Reveal>
@@ -376,6 +388,21 @@ function AutoMixPanel({
       </Reveal>
       {check('mixKeyModel', cn('S-KEY · 调性', 'S-KEY · Key'))}
       {check('mixVocalModel', cn('MDX-Net · 人声', 'MDX-Net · Vocals'))}
+      <Reveal>
+        {!p.mixSuspend &&
+          analysisModels > 0 &&
+          range('mixThreads', cn('每曲推理线程数', 'Threads per track'), 1, 8)}
+      </Reveal>
+      <Reveal>
+        {view?.models && !p.mixSuspend && analysisModels > 0 && (
+          <p role="status">
+            {cn('两曲均使用的模型', 'Models used on both tracks')} ·{' '}
+            {view.models.join(' / ') || cn('内置算法', 'Built-in analysis')}
+            {view.providers?.some(Boolean) &&
+              ' · ' + view.providers.map((v) => v || cn('内置', 'DSP')).join(' → ')}
+          </p>
+        )}
+      </Reveal>
       <Reveal>
         {s.mixFiles && (
           <div className="mix-inventory">

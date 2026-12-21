@@ -82,6 +82,15 @@
   gap: 14px;
   margin-block: 12px 6px;
 }
+.blend-hint {
+  display: grid;
+  --disclosure-label-wrap: normal;
+}
+.automix-preview > [aria-busy='true'] {
+  /* Before the first result, reserve the heading and two detail lines. */
+  min-block-size: var(--mix-preview-size, calc(1lh + 2 * (18px + 4px)));
+  align-content: center;
+}
 .blend-preview svg {
   flex: 1 1 150px;
   height: 52px;
@@ -119,10 +128,15 @@
 }
 .mix-inventory {
   opacity: 0.8;
+  row-gap: 0;
 }
 
+.mix-inventory > .reveal-block {
+  width: 100%;
+}
 .mix-inventory .playback-route {
   width: 100%;
+  margin-block: 10px;
   flex-wrap: wrap;
 }
 .mix-inventory .playback-route small {
