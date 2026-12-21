@@ -14,7 +14,8 @@
 ### 分轨混音和诊断
 
 - 在智能混音选项里开启「分轨混音 · 人声、鼓点、低频与伴奏」。默认关闭，开启后无需下载模型就能使用。人声避让控制人声冲突处理，低频交接控制低频让位。想保留完整人声时可先关闭人声避让。
-- 如需神经网络分轨，打开分轨开关后保留「HTDemucs · 神经网络分轨（WebGPU）」勾选。在下方的模型清单里点击 HTDemucs 旁的「导入」，选择兼容的 `htdemucs-wgsl.bin`。例如已安装 Folia 且随附此文件时，可从其 `resources/models` 目录选取。LightMusic 校验并复制权重，不依赖 Folia 进程。该文件不随应用分发，也不在下方的自动下载范围内。
+- 如需神经网络分轨，打开「分轨混音」，保留「HTDemucs · 神经网络分轨（WebGPU）」勾选。勾选「缺少 HTDemucs 时自动下载（91.84 MB）」后，模型缺失时会在后台获取。自动下载默认关闭，暂停模型推理时不会自动发起。取消或失败后，切歌不会触发反复下载，可从模型清单手动重试。移除模型会关闭自动下载。
+- 也可以单独点击 HTDemucs 旁的「下载」，或用「校验并下载」一起获取启用的模型。已有兼容的 `htdemucs-wgsl.bin` 时可直接「导入」。LightMusic 校验并复制权重，不需要启动其他客户端。
 - 播放时在最近一次衔接中查看「分轨 · HTDemucs」。它表示本次实际使用了神经网络滤波器。文件大小只表示目录清单，完整性在导入及读取时核验。WebGPU 不可用、暂停推理、音频不完整或来不及计算时，播放器沿用已有的分轨估算或原曲混合。无需等候推理才能切歌。
 - 安装并开启 MDX-Net 后，交接区域可使用更细的人声频带估计。实时分离可能把吉他或居中的乐器误认为人声。遇到人声变薄或鼓点力度不足时，可关闭分轨，保留智能选点、对拍和响度补偿。
 - 设置页列出本次候选数量、主要淘汰原因和最多三种不同方案的分数。分数仅在同一对歌曲间比较。最近一次实际交接另行显示，便于分辨是否使用了模型掩码，或因缓冲不足、启动延迟和解码中断回退。
@@ -28,6 +29,9 @@
 | Beat This! | [beat_this.onnx 和 mel-filterbank.bin](https://huggingface.co/musetric/beat-this-onnx/tree/main) | 辅助节拍和小节线识别 |
 | S-KEY | [skey.onnx](https://huggingface.co/aaatmy/skey-onnx/tree/main) | 调性匹配 |
 | MDX-Net | [UVR-MDX-NET-Voc_FT.onnx](https://huggingface.co/Blane187/all_public_uvr_models/tree/main) | 估算交接附近的人声活动，CPU、内存消耗最高 |
+| HTDemucs | [htdemucs-wgsl.bin](https://github.com/chthollyphile/folia-major/releases/tag/models-v1) | WebGPU 四分轨。内置站点均从 Folia 的 GitHub 发布资产获取，支持接受分段请求的自定义 HTTPS 镜像及整包响应 |
+
+HTDemucs 自定义镜像需提供路径 `/HUAI4236/folia-models/resolve/main/htdemucs-wgsl.bin`。下载中断时在当前任务内尝试续传。取消会清理临时文件，重新下载将从头开始。
 
 模型在本机运行。下载时只请求模型，不上传音频。内置分析先给出方案，推理完成后可更新计划。临近混出点时锁定，避免迟到结果挪动交接点。MDX-Net 只分析所需一端的约 21 秒，超过 8 分钟会跳过。
 
@@ -82,6 +86,7 @@ HTDemucs 使用 WebGPU 自行选择硬件，和 Beat This! 的 DirectML 适配�
 | `node tests/e2e/playback-controls.mjs` | 中英文设置、选项联动、窄窗口与旧模式 |
 | `node tests/e2e/automix-neural.mjs` | 检查分轨选项、窄窗、中英文及无效文件。指定 `LIGHTMUSIC_TEST_MIX_DIR` 后还检查权重导入、取消与模拟移除 |
 | `node tests/integration/automix-neural.mjs A.wav B.wav C.wav --matrix` | 先构建并将 `LIGHTMUSIC_TEST_MIX_DIR` 指向含 Beat This!、配套滤波器和 HTDemucs 的目录。选三段适合重叠的实曲，逐对验证两路滤波器。缺少分轨或不适用时测试会失败。省略 `--matrix` 仅跑系统共享直解，完整矩阵会短时独占声卡 |
+| `node tests/integration/automix-stem-quality.mjs <目录> 12` | 用独立分轨验证模型和实时处理器。设定同一个模型目录，提供偶数首、每首约 6.8 秒的本地素材。要求 WebGPU，读取规则见[测试报告](../reports/automix.md) |
 | `node tests/integration/automix-models.mjs <模型目录>` | 使用预先准备的四个文件验证实际模型推理与分阶段结果 |
 | `node tests/integration/automix-models.mjs <模型目录> 1` | 指定 DXGI 编号。用 `99 cpu` 替换编号可检查无效设备回退 |
 | `node tests/e2e/output-transitions.mjs browser mix --network-fixture --unknown-duration --late-deck` | 缺少时长的下一曲，额外延迟 210 毫秒启动 |
