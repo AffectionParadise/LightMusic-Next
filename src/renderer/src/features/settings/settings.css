@@ -150,12 +150,10 @@
 .pref-card {
   position: relative;
   padding: 14px 18px 9px;
-  border-radius: 17px;
-  background: color-mix(in srgb, var(--hover) 63%, transparent);
+  border-radius: var(--card-radius);
   border: 1px solid var(--line);
-  box-shadow:
-    inset 0 1px 0 #ffffff08,
-    0 5px 14px #07101c05;
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
   margin: 2px 0 14px;
 }
 .pref-card:has(.about-music) {
@@ -168,7 +166,7 @@
   margin-block: 4px 12px;
   padding: 0 14px 10px;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--hover) 60%, transparent);
+  background: var(--card-fill);
 }
 .reading-fields summary {
   color: var(--accent);
@@ -382,6 +380,10 @@
 .pref-card label > select,
 .pref-card .setting-line select {
   max-width: 50%;
+}
+.pref-card .proxy-address {
+  width: 210px;
+  padding: 8px 12px;
 }
 .pref-card .hotkey {
   min-width: 0;

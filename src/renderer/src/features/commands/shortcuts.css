@@ -102,8 +102,7 @@
   min-width: 80px;
   width: 42%;
   height: 32px;
-  padding: 0 4px;
-  text-align: center;
+  padding: 0 10px;
   font-size: 0.89em;
   cursor: pointer;
 }

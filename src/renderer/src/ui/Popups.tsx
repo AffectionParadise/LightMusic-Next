@@ -256,6 +256,11 @@ function fadeMenu(el: HTMLElement) {
   if (!el.isConnected || el.closest('.reduce,.still-overlays') ||
       (!el.classList.contains('child-menu') && document.querySelectorAll('.popup-menu:not(.child-menu)').length > 1)) return
   const copy = el.cloneNode(true) as HTMLElement
+  // A clone does not inherit the Web Animation's current time.
+  if (copy.hasAttribute('data-dialog-blend')) {
+    delete copy.dataset.dialogBlend
+    copy.style.backgroundImage = getComputedStyle(el).backgroundImage
+  }
   copy.classList.replace('popup-menu', 'menu-exit')
   copy.querySelector('.menu-highlight')?.remove()
   copy.inert = true

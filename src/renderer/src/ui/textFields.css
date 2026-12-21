@@ -38,6 +38,7 @@ textarea::selection {
 /* Feature styles own typography and dimensions. */
 input:where(:not([type]), [type='text'], [type='search'], [type='url'], [type='password'], [type='email'], [type='tel']),
 textarea {
+  text-align: left;
   appearance: none;
   min-width: 0;
   max-width: 100%;
@@ -53,6 +54,7 @@ textarea {
     box-shadow var(--field-out, 0s) ease-out;
 
   &::placeholder {
+    text-align: left;
     color: var(--muted);
     opacity: 1;
   }

@@ -145,7 +145,7 @@ export function Network({ s, set, en }: Part) {
       <SettingExplanation pref="proxy" title={en ? 'Online proxy' : '在线代理'} en={en} />
       <div className="row">
         <input
-          className="hotkey grow"
+          className="proxy-address grow"
           aria-label={en ? 'Online proxy' : '在线代理'}
           value={url}
           maxLength={200}

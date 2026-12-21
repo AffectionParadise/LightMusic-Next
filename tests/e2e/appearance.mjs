@@ -143,6 +143,8 @@ if (detectTest) {
   writeFileSync(second + '.lrc', '无时间轴的样本')
 }
 assert.ok((await parseFile(track + '.wav')).common.picture?.length)
+const matrix = process.argv.includes('--overlay-matrix')
+const overlayTest = process.argv.some(arg => arg.startsWith('--overlay-'))
 const env = { ...process.env, LIGHTMUSIC_PROFILE: join(dir, 'profile') }
 if (smtc) env.LIGHTMUSIC_TEST_WINDOWS = 'hidden'
 delete env.ELECTRON_RUN_AS_NODE
@@ -164,7 +166,7 @@ const app = await electron.launch({
     '--mute-audio',
     // The guide and live chorus tests need a continuous Web Audio clock
     // even if the workstation's default output disconnects.
-    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') ? ['--disable-audio-output'] : []),
+    ...((detectTest && !earlyTest) || process.argv.includes('--player-ui') || overlayTest ? ['--disable-audio-output'] : []),
     '--force-device-scale-factor=' + scale
   ],
   env
@@ -215,12 +217,12 @@ try {
   const playerUi = process.argv.includes('--player-ui')
   if (playerUi) await testGuide({ app, w, click, snap, read, send, dir })
   else await click('添加歌曲文件')
-  if (playerUi || covers || immersive || island || process.argv.includes('--media-tools')) {
+  if (playerUi || covers || immersive || island || matrix || process.argv.includes('--media-tools')) {
     await w.locator('[data-track="晚风来信"]').waitFor()
     const id = Object.values((await read()).tracks).find((t) => t.title === '晚风来信').id
     const selected = immersive || process.argv.includes('--media-tools') ? Object.keys((await read()).tracks) : [id]
     if (smtc) selected.push(Object.values((await read()).tracks).find((t) => t.title === '云上车站').id)
-    const writing = send({ type: 'tags', ids: selected, patch: { artist: '林屿', album: '山海之间' } })
+    const writing = send({ type: 'tags', ids: selected, patch: matrix ? { artist: '林屿' } : { artist: '林屿', album: '山海之间' } })
     await answerPrompt(w, 'edit')
     await writing
   }
@@ -642,6 +644,12 @@ try {
     console.log('PASS mixed and untimed TTML, no false seeks, desktop reading and mini player text')
   } else if (process.argv.includes('--mini')) {
     await testMini({ app, w, send, read, snap, click })
+  } else if (process.argv.includes('--overlay-motion')) {
+    const { testOverlayMotion } = await import('./overlay-motion.mjs')
+    await testOverlayMotion({ app, w, send, read })
+  } else if (overlayTest) {
+    const { testOverlayMatrix } = await import('./overlay-matrix.mjs')
+    await testOverlayMatrix({ app, w, send, read, snap, shots, click })
   } else if (process.argv.includes('--dialog-surfaces')) {
     await testDialogSurfaces({ w, click, send, read, snap })
   } else if (process.argv.includes('--forms')) {

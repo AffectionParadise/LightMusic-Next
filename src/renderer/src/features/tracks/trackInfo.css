@@ -72,9 +72,10 @@
   border-radius: 4px;
 }
 .info-media {
-  background: color-mix(in srgb, var(--base) 34%, transparent);
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: var(--card-radius);
   margin-bottom: 7px;
 }
 .info-origin,
@@ -146,10 +147,52 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.nc-details > button {
-  padding: 7px 12px;
-  border: 1px solid currentColor;
-  border-radius: 8px;
+.track-info :is(.nc-details, .info-origin) > button {
+  --action-tint: color-mix(in srgb, var(--accent) 14%, var(--card-fill));
+  min-height: 36px;
+  max-width: 100%;
+  height: auto;
+  padding: 8px 13px;
+  gap: 8px;
+  color: var(--fg);
+  background-color: var(--action-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: var(--field-radius, 11px);
+  font-weight: 550;
+  line-height: 1.45;
+  text-align: left;
+}
+.track-info :is(.nc-details, .info-origin) > button .control-icon {
+  color: var(--action-ink);
+}
+.nc-details > button small {
+  display: block;
+  font-weight: 400;
+  margin-top: 2px;
+  color: var(--muted);
+}
+:where(html:not([data-list-keys])) .track-info :is(.nc-details, .info-origin) > button:enabled:hover {
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--card-fill));
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 52%, transparent);
+}
+.track-info :is(.nc-details, .info-origin) > button:enabled:active {
+  background-color: color-mix(in srgb, var(--base) 22%, var(--action-tint));
+  scale: 0.98;
+}
+.track-info .nc-details > button[aria-busy='true'] {
+  opacity: 0.82;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduce, .still-feedback) .track-info :is(.nc-details, .info-origin) > button {
+    transition: background-color 140ms ease, box-shadow 140ms ease, scale 110ms ease;
+  }
+}
+@media (forced-colors: active) {
+  .track-info :is(.nc-details, .info-origin) > button {
+    border: 1px solid ButtonText;
+  }
 }
 .nc-details dl .info-long dt {
   flex: 0 1 auto;

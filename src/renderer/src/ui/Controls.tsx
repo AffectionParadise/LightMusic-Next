@@ -157,6 +157,9 @@ import saveQueue from '../../../../resources/icon/action/saveQueue.svg?inline'
 import editTags from '../../../../resources/icon/action/editTags.svg?inline'
 import reloadTags from '../../../../resources/icon/action/reloadTags.svg?inline'
 import downloadSource from '../../../../resources/icon/action/downloadSource.svg?inline'
+import matchTrackInfo from '../../../../resources/icon/action/matchTrackInfo.svg?inline'
+import playAlternate from '../../../../resources/icon/action/playAlternate.svg?inline'
+import retryTrackInfo from '../../../../resources/icon/action/retryTrackInfo.svg?inline'
 import matchRecording from '../../../../resources/icon/action/matchRecording.svg?inline'
 import coverView from '../../../../resources/icon/action/coverView.svg?inline'
 import lyricsView from '../../../../resources/icon/action/lyricsView.svg?inline'
@@ -1289,6 +1292,9 @@ const art = {
   editTags,
   reloadTags,
   downloadSource,
+  matchTrackInfo,
+  playAlternate,
+  retryTrackInfo,
   matchRecording,
   coverView,
   lyricsView,

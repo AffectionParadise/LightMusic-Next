@@ -452,7 +452,7 @@
 .podcast-shelf {
   padding: var(--hub-pad) 14px 0;
   border-right: 1px solid var(--hub-rule);
-  background: color-mix(in srgb, var(--fg) 2.5%, transparent);
+  background: var(--card-fill);
 }
 .podcast-shelf > .hub-input {
   flex: none;
@@ -549,9 +549,10 @@
 }
 .hub-device,
 .hub-transfer button {
-  background: color-mix(in srgb, var(--fg) 3%, transparent);
-  border: 1px solid var(--hub-rule);
-  border-radius: 14px;
+  background: var(--card-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
   padding: 22px;
 }
 .hub-device {

@@ -31,9 +31,9 @@
 .source-now {
   padding: 13px;
   gap: 14px;
-  border-radius: 15px;
-  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 14%, transparent), var(--hover));
-  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: var(--card-radius);
+  background: var(--card-fill);
+  box-shadow: inset 0 0 0 1px var(--line), var(--card-shadow);
 }
 .source-now > img {
   width: 66px;
@@ -213,7 +213,7 @@
   border-radius: 12px;
   cursor: pointer;
   border: 1px solid transparent;
-  background: color-mix(in srgb, var(--hover) 55%, transparent);
+  background: var(--card-fill);
 }
 :where(html:not([data-list-keys])) .recording-picker .source-version:hover {
   background-color: var(--hover);

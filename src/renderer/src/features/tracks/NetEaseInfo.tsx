@@ -1,3 +1,4 @@
+import { Icon } from '../../ui/Controls'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -58,6 +59,7 @@ export function NetEasePanel({ track, en, send }: Props) {
       <div className="nc-details">
         <button
           type="button"
+          aria-busy={status === 'loading'}
           disabled={status === 'loading'}
           onClick={() => {
             update('loading')
@@ -67,9 +69,10 @@ export function NetEasePanel({ track, en, send }: Props) {
               .catch(() => update('failed'))
           }}
         >
-          {cn('用网易云匹配这首歌…', 'Match this song with NetEase…')}
+          {status === 'loading' ? <BusyIcon /> : <Icon name="matchTrackInfo" />}
+          <span>{cn('用网易云匹配这首歌…', 'Match this song with NetEase…')}</span>
         </button>
-        {status && <p role="status">{status === 'loading' && <BusyIcon />}{labels[status]}</p>}
+        {status && <p role="status">{labels[status]}</p>}
       </div>
     )
   if (track.source !== 'NC') return null
@@ -136,8 +139,11 @@ export function NetEasePanel({ track, en, send }: Props) {
           )}
           {version && (
             <button type="button" onClick={() => send({ type: 'play', ids: [version.id], index: 0 })}>
-              {cn('播放其他版本', 'Play another version')} · {version.title} · {version.artist}{' '}
-              {Math.round(version.duration)} s
+              <Icon name="playAlternate" />
+              <span>
+                {cn('播放其他版本', 'Play another version')}
+                <small>{version.title} · {version.artist} · {Math.round(version.duration)} s</small>
+              </span>
             </button>
           )}
           {!status && !visible.length && !info?.levels?.length && !version && (
@@ -145,6 +151,7 @@ export function NetEasePanel({ track, en, send }: Props) {
           )}
           {(status === 'failed' || (info?.partial && status !== 'loading')) && (
             <button type="button" onClick={() => retry((n) => n + 1)}>
+              <Icon name="retryTrackInfo" />
               {cn('重试', 'Retry')}
             </button>
           )}

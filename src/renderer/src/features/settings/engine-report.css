@@ -14,9 +14,10 @@
 }
 .engine-route {
   border: 1px solid color-mix(in srgb, var(--accent) 21%, var(--line));
-  border-radius: 16px;
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
   padding: 14px 16px 12px;
-  background: radial-gradient(ellipse at 18% 0%, var(--tint), transparent 80%), var(--hover);
+  background: radial-gradient(ellipse at 18% 0%, var(--tint), transparent 80%), var(--card-fill);
 }
 .engine-head,
 .engine-head strong,
@@ -46,8 +47,8 @@
 .engine-head > span {
   padding: 3px 10px;
   font-size: 12px;
-  color: var(--muted);
-  background: var(--hover);
+  color: var(--fg);
+  background: var(--card-well);
   border-radius: 20px;
 }
 .engine-head > span::before {

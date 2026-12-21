@@ -5,7 +5,7 @@ import { sceneSource } from '../../../shared/sceneSource'
 import { active, type State } from '../../../shared/model'
 import type { Theme } from '../../../core/theme'
 import { engine } from '../audio/dsp'
-import { loadArtwork, surface, render, filters, flowing, rgb, type Artwork, type Settings } from '../lib/artwork'
+import { loadArtwork, surface, render, dialogMask, filters, flowing, rgb, type Artwork, type Settings } from '../lib/artwork'
 
 const amplitude = { home: 0.55, player: 1, visual: 0.22, dialog: 0, mini: 0 }
 const still = { bass: 0, low: 0, mid: 0, high: 0, level: 0 }
@@ -132,7 +132,8 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       }
       raw = surface(width, height)
       out = surface(width, height)
-      mask = surface(Math.max(1, Math.floor(w / 72)), Math.max(1, Math.floor(h / 72)))
+      mask = scene === 'dialog' ? dialogMask()
+        : surface(Math.max(1, Math.floor(w / 72)), Math.max(1, Math.floor(h / 72)))
       dirty = true
       queue()
     }
@@ -180,7 +181,7 @@ export function Ambient({ s, theme, scene, bins, suspended = false, preview = fa
       const { width: w, height: h } = raw.canvas
       if (dirty || (animateTexture && step > 0)) {
         render(raw, art, settings, animateTexture ? textureTime * (motion === 'tide' ? 0.5 : 1) : 0)
-        filters(raw, out, mask, settings, baseRGB, textRGB)
+        filters(raw, out, mask, settings, baseRGB, textRGB, scene === 'dialog')
         // Resizing clears the visible canvas. Commit its size and pixels in the
         // same frame, even if several ResizeObserver notifications preceded it.
         if (el.width !== w) el.width = w

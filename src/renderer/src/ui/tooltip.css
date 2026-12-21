@@ -42,6 +42,7 @@
   transform-origin: var(--tip-anchor) 100%;
   transform: translateY(3px) scale(0.98);
   transition:
+    background-color var(--dialog-fade, 0s) ease-in-out,
     opacity var(--tip-time) ease-out,
     transform var(--tip-time) cubic-bezier(0.2, 0.7, 0.25, 1),
     display var(--tip-time) allow-discrete,
@@ -161,6 +162,10 @@
   line-height: 16px;
   vertical-align: 1px;
 }
+.control-hint::before,
+.tip {
+  transition: background-color var(--dialog-fade, 0s) ease-in-out;
+}
 .tip {
   animation: tip-in var(--tip-time) ease-out;
 }
@@ -175,6 +180,7 @@
 }
 .volume output {
   transition:
+    background-color var(--dialog-fade, 0s) ease-in-out,
     opacity var(--tip-time),
     display var(--tip-time) allow-discrete;
 }

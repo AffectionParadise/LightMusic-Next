@@ -226,7 +226,6 @@ dialog.color-picker {
     14px Consolas,
     monospace;
   letter-spacing: 0.6px;
-  text-align: center;
 }
 .color-channel .lm-spinner:focus-within {
   box-shadow: inset 0 0 0 1.5px var(--accent);

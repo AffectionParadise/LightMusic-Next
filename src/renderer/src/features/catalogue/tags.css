@@ -118,10 +118,6 @@
   font-weight: 500;
   line-height: 1.5;
 }
-.tag-editor .tag-field :is(input, textarea)::placeholder {
-  color: color-mix(in srgb, var(--fg) 63%, var(--base));
-  opacity: 1;
-}
 .tag-field .row {
   font-size: 12px;
   color: var(--muted);

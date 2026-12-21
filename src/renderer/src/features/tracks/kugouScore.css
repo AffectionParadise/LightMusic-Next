@@ -58,7 +58,7 @@
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  background: var(--base);
+  background: var(--card-well);
   min-height: 0;
 }
 .score-row,
@@ -197,7 +197,7 @@
   overflow: auto;
   border-radius: 0;
   padding: 16px;
-  background: color-mix(in srgb, var(--base) 87%, var(--fg));
+  background: var(--card-fill);
 }
 .score-library .score-view {
   scrollbar-gutter: stable both-edges;

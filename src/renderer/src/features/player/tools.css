@@ -66,7 +66,7 @@
   position: relative;
   height: 100%;
   overflow: auto;
-  background: #0002;
+  background: var(--card-well);
   border-radius: 10px;
 }
 .score-view img {

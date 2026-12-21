@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { SceneSource } from '../../../shared/sceneSource'
-import { filters, loadArtwork, render, rgb, surface, type Artwork } from '../lib/artwork'
+import { dialogMask, filters, loadArtwork, render, rgb, surface, type Artwork } from '../lib/artwork'
 
 // The dialog scene has zero motion. Paint one still per window, including for
 // native top-layer controls (::picker, popovers) which cannot host a canvas.
@@ -11,7 +11,7 @@ function paint(source: SceneSource, art: Artwork) {
   const raw = surface(width, height)
   const out = surface(width, height)
   render(raw, art, p, 0)
-  filters(raw, out, surface(12, 9), p, rgb(base), rgb(fg))
+  filters(raw, out, dialogMask(), p, rgb(base), rgb(fg), true)
   if (p.zoom === 100) return out.canvas
   const scale = p.zoom / 100
   raw.translate(width / 2, height / 2)
@@ -20,41 +20,135 @@ function paint(source: SceneSource, art: Artwork) {
   return raw.canvas
 }
 
+// Keep the transition on the painted surfaces. Animating an inherited
+// property on <html> would invalidate every virtual list row every frame.
+const overlays = [
+  '.dialog:not(:has(> .ambient))',
+  'dialog[open]',
+  '.queue-panel',
+  '.popup-menu',
+  '.photo-view',
+  '.follow',
+  '.lookup-tips',
+  '.lookup-recent',
+  '.hist-detail',
+  '.hist-undo',
+  '.hist-loading:has(progress)',
+  '.toast',
+  '.qs-hint',
+  '.qs-player',
+  '.tray-menu',
+  '.mini-drawer',
+  '.desk-bar',
+  '.desk-choices',
+  '.desk-lock-hint',
+  '.video-stats',
+  '.video-status'
+].join(',')
+
+function publish(art: string, tone: string, fade: number) {
+  const root = document.documentElement.style
+  const previous = root.getPropertyValue('--dialog-art')
+  const instant =
+    !previous ||
+    !fade ||
+    document.hidden ||
+    matchMedia(
+      '(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active)'
+    ).matches
+  const duration = instant ? 0 : Math.min(fade, 480)
+  root.setProperty('--dialog-fade', duration + 'ms')
+  root.setProperty('--dialog-tone', tone)
+  if (previous === art) return
+  root.setProperty('--dialog-art', art)
+  if (!duration) return
+  const animations: Animation[] = []
+  for (const node of document.querySelectorAll<HTMLElement>(overlays)) {
+    if (node.closest('.reduce, .still-overlays, [inert]') || !node.getClientRects().length) continue
+    node.dataset.dialogBlend = ''
+    const animation = node.animate([{ '--dialog-reveal': '0%' }, { '--dialog-reveal': '100%' }], {
+      duration,
+      easing: 'ease-in-out',
+      fill: 'backwards'
+    })
+    animations.push(animation)
+    const release = () => delete node.dataset.dialogBlend
+    animation.finished.then(release, release)
+  }
+  if (!animations.length) return
+  root.setProperty('--dialog-previous', previous)
+  return animations
+}
+
 function clearSurface() {
   const root = document.documentElement.style
+  root.removeProperty('--dialog-previous')
   root.removeProperty('--dialog-art')
   root.removeProperty('--dialog-tone')
+  root.removeProperty('--dialog-fade')
 }
 
 export function useDialogSurface(scene?: SceneSource) {
+  const blending = useRef<Animation[]>([])
   const key = useMemo(() => scene && JSON.stringify(scene), [scene])
   useEffect(() => {
     const root = document.documentElement.style
-    if (!key) return clearSurface()
+    if (!key) {
+      blending.current.forEach((animation) => animation.cancel())
+      return clearSurface()
+    }
     const source: SceneSource = JSON.parse(key)
     let cancelled = false
     let idle = 0
     const reader = new FileReader()
     // Retain the last frame during a track change. Never replace it with a
     // late cover decode or encode from an earlier selection.
-    void loadArtwork(source).then(art => {
+    void loadArtwork(source).then((art) => {
       if (cancelled) return
-      idle = requestIdleCallback(() => {
-        const frame = paint(source, art)
-        // Tiny labels, their arrow and native selects use an untextured solid tint.
-        const average = surface(1, 1)
-        average.imageSmoothingQuality = 'high'
-        average.drawImage(frame, 0, 0, 1, 1)
-        const [r, g, b] = average.getImageData(0, 0, 1, 1).data
-        reader.onload = () => {
-          if (cancelled) return
-          root.setProperty('--dialog-tone', 'rgb(' + [r, g, b].join(' ') + ')')
-          root.setProperty('--dialog-art', 'url("' + reader.result + '")')
-        }
-        frame.toBlob(blob => {
-          if (!cancelled && blob) reader.readAsDataURL(blob)
-        }, 'image/webp', 0.92)
-      }, { timeout: 350 })
+      idle = requestIdleCallback(
+        () => {
+          const frame = paint(source, art)
+          // Tiny labels, their arrow and native selects use an untextured solid tint.
+          const average = surface(1, 1)
+          average.imageSmoothingQuality = 'high'
+          average.drawImage(frame, 0, 0, 1, 1)
+          const [r, g, b] = average.getImageData(0, 0, 1, 1).data
+          reader.onload = async () => {
+            if (cancelled || typeof reader.result !== 'string') return
+            const next = new Image()
+            next.src = reader.result
+            try {
+              await next.decode()
+            } catch {
+              return
+            }
+            // On rapid skips keep the current blend intact, dropping superseded
+            // frames before they can reach the screen.
+            await Promise.allSettled(blending.current.map((animation) => animation.finished))
+            if (cancelled) return
+            const animations = publish(
+              'url("' + next.src + '")',
+              'rgb(' + [r, g, b].join(' ') + ')',
+              source.settings.fade
+            )
+            if (!animations) return
+            blending.current = animations
+            await Promise.allSettled(animations.map((animation) => animation.finished))
+            if (blending.current === animations) {
+              blending.current = []
+              root.removeProperty('--dialog-previous')
+            }
+          }
+          frame.toBlob(
+            (blob) => {
+              if (!cancelled && blob) reader.readAsDataURL(blob)
+            },
+            'image/webp',
+            0.92
+          )
+        },
+        { timeout: 350 }
+      )
     })
     return () => {
       cancelled = true

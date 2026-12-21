@@ -50,6 +50,10 @@ function leave(node: HTMLElement, modal: boolean) {
     shell.style.opacity = backdrop.opacity
   }
   const copy = node.cloneNode(true) as HTMLElement
+  if (copy.hasAttribute('data-dialog-blend')) {
+    delete copy.dataset.dialogBlend
+    copy.style.backgroundImage = style.backgroundImage
+  }
   copy.removeAttribute('open')
   copy.removeAttribute('id')
   for (const child of copy.querySelectorAll('[id],[autofocus],[name]')) {

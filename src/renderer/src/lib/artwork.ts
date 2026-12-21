@@ -151,8 +151,10 @@ export function render(g: Pen, art: Artwork, p: Settings, t: number) {
 const luminance = (color: RGB) =>
   linear(color[0]) * 0.2126 + linear(color[1]) * 0.7152 + linear(color[2]) * 0.0722
 // Local, smoothly interpolated readability mask, as in BackgroundReadability.
-// Only mix in the theme base where the text contrast would fall below 5.5.
-function protect(g: Pen, mask: Pen, frame: ImageData, base: RGB, fg: RGB) {
+// Dialog text can have multiple translucent cards and highlights below it.
+export const dialogMask = () => surface(32, 24)
+
+function protect(g: Pen, mask: Pen, frame: ImageData, base: RGB, fg: RGB, target: number) {
   const text = luminance(fg) + 0.05
   const { width: w, height: h, data } = frame,
     { width: nx, height: ny } = mask.canvas
@@ -170,7 +172,7 @@ function protect(g: Pen, mask: Pen, frame: ImageData, base: RGB, fg: RGB) {
               0.2126 * linear(data[pos] * f + base[0] * strength) +
               0.7152 * linear(data[pos + 1] * f + base[1] * strength) +
               0.0722 * linear(data[pos + 2] * f + base[2] * strength)
-            if (Math.max(text, lum) >= 5.5 * Math.min(text, lum)) break
+            if (Math.max(text, lum) >= target * Math.min(text, lum)) break
             strength += 0.06
           }
         }
@@ -181,7 +183,7 @@ function protect(g: Pen, mask: Pen, frame: ImageData, base: RGB, fg: RGB) {
   g.drawImage(mask.canvas, 0, 0, w, h)
 }
 
-export function filters(raw: Pen, out: Pen, mask: Pen, p: Settings, base: RGB, fg: RGB) {
+export function filters(raw: Pen, out: Pen, mask: Pen, p: Settings, base: RGB, fg: RGB, dialog = false) {
   const { width: w, height: h } = raw.canvas
   const blur = Math.min(w, h) * (p.texture === 'fluid' ? 0.008 + p.blur / 2100 : p.blur / 950)
   // Draw beyond the crop so blur never exposes transparent edges.
@@ -217,5 +219,5 @@ export function filters(raw: Pen, out: Pen, mask: Pen, p: Settings, base: RGB, f
     }
   }
   out.putImageData(frame, 0, 0)
-  if (p.adaptive) protect(out, mask, frame, base, fg)
+  if (p.adaptive) protect(out, mask, frame, base, fg, dialog ? 7.8 : 5.5)
 }

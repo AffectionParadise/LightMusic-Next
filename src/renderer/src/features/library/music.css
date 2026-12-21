@@ -45,9 +45,10 @@
   display: grid;
   gap: 12px;
   padding: 14px 16px;
-  background: var(--music-well);
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--card-radius);
   min-width: 0;
 }
 .music-layout-preview > div {
@@ -250,10 +251,6 @@
 .music-dialog .lm-spinner button + button {
   border-top: 1px solid var(--line);
 }
-.music-dialog .music-body input::placeholder {
-  color: color-mix(in srgb, var(--fg) 63%, var(--base));
-  opacity: 1;
-}
 .music-dialog .music-fields label > select:enabled:hover,
 .music-dialog .music-field .lm-spinner:hover {
   background-color: color-mix(in srgb, var(--accent) 6%, var(--music-well));
@@ -337,9 +334,10 @@
   outline-offset: -2px;
 }
 .music-option-group {
-  background: var(--music-well);
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: var(--card-radius);
   padding: 0 14px;
   margin-bottom: 14px;
 }

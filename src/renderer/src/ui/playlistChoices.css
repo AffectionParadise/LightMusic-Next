@@ -36,7 +36,7 @@
   line-height: 1.5;
   gap: 5px 8px;
   padding: 14px;
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  background: var(--card-fill);
 }
 .playlist-choices label:has(input:checked) {
   background: color-mix(in srgb, var(--accent) 12%, transparent);

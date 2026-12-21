@@ -8,6 +8,7 @@ import { bindFont, cssFont } from '../../../../shared/registerFont'
 import { fontFamily } from '../../../../shared/fonts'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { Check, Power } from 'lucide-react'
+import { brightness } from '../../../../core/palette'
 import type { TrayView } from '../../../../shared/tray'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import fallback from '../../../../../resources/icon/brand/cover.svg'
@@ -69,7 +70,7 @@ export function TrayMenu() {
   return (
     <main
       lang={en ? 'en' : 'zh-CN'}
-      className={'tray-window' + (view.reduce ? ' reduce' : '') + (closing ? ' closing' : '')}
+      className={'tray-window' + (brightness(view.background) > brightness(view.foreground) ? ' light' : ' dark') + (view.reduce ? ' reduce' : '') + (closing ? ' closing' : '')}
       style={
         { '--base': view.background, '--fg': view.foreground, '--accent': view.accent } as CSSProperties
       }

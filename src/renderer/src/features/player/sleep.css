@@ -1,7 +1,8 @@
 .sleep-card {
   border: 1px solid var(--line);
-  background: linear-gradient(130deg, color-mix(in srgb, var(--accent) 10%, transparent), var(--hover));
-  border-radius: 16px;
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
+  border-radius: var(--card-radius);
   padding: 14px 18px;
   margin: 10px 0;
 }
@@ -114,7 +115,8 @@
   margin: 0;
   padding: 22px 24px 18px;
   border: none;
-  background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 82%);
+  background: none;
+  box-shadow: none;
 }
 .sleep-dialog .sleep-heading {
   font-size: 19px;

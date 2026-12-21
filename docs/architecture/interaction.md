@@ -96,7 +96,22 @@
 
 ## 选择、菜单与弹层
 
-弹窗使用[共享背景样式](../../src/renderer/src/ui/dialogSurface.css)。原生 `dialog` 与 `.backdrop > [role="dialog"]` 自动套用设置页的背景，紧凑菜单用 `--flyout-background`，短提示和下拉列表用 `--control-background`。需要独立窗口时，传递解析后的[场景参数](../../src/shared/sceneSource.ts)，由[窗口内的静态背景](../../src/renderer/src/ui/useDialogSurface.ts)统一绘制。构建后运行 `node tests/e2e/appearance.mjs --dialog-surfaces`，复查主背景继承、单独指定对话框背景、清除覆盖、浅色窄窗和强制颜色。
+弹窗使用[共享背景样式](../../src/renderer/src/ui/dialogSurface.css)。原生 `dialog` 与 `.backdrop > [role="dialog"]` 自动套用设置页的背景，紧凑菜单用 `--flyout-background`，短提示和下拉列表用 `--control-background`。需要独立窗口时，传递解析后的[场景参数](../../src/shared/sceneSource.ts)，由[窗口内的背景绘制器](../../src/renderer/src/ui/useDialogSurface.ts)统一绘制。构建后运行 `node tests/e2e/appearance.mjs --dialog-surfaces`，复查主背景继承、单独指定对话框背景、清除覆盖、浅色窄窗和强制颜色。
+
+同级内容卡片使用设置页的 `--card-fill`、`--card-radius`、`--card-shadow` 和 `--line`。内嵌区域可用 `--card-well`，弹窗外遮罩使用 `--dialog-scrim`。图片、乐谱纸张、主题预览、危险操作和已选状态保留各自的含义。普通文本框的内容和占位文字均左对齐，数值微调框保留数字对齐。歌曲信息中的资料匹配、重试、其他版本、文件定位和换源使用同一组按钮，图标表达不同操作。
+
+### 弹层实测
+
+参见[四种背景的实测记录](../reports/overlay-surfaces.md)。构建后依次运行 `node tests/e2e/appearance.mjs`，每次带一个下列参数。测试使用隔离曲库，截图和采样结果写到 `LIGHTMUSIC_SHOTS` 指定的目录，默认使用 `.scratch/runs/appearance/`。
+
+| 参数 | 检查范围 |
+| --- | --- |
+| `--overlay-matrix` | 设置各子页、音频信息和授权取消、各音效页、队列、播放工具、定时、换源、歌词效果、主题编辑、命令面板、级联菜单、图片查看器等 |
+| `--overlay-content` | 模拟评论、曲谱和 MV 数据，打开回复、歌单管理、音乐资料、文件标签与智能歌单 |
+| `--overlay-windows` | 歌单和历史菜单、历史详情、日期选择器、音源下拉框、搜索建议、Windows 托盘及提示、桌面歌词工具栏和迷你抽屉 |
+| `--overlay-motion` | 使用两首内嵌不同封面的合成歌曲，采集队列留白区域在切换前、过渡中及结束后的像素，检查快速切换、关闭菜单及减少背景动效 |
+
+前三项分别使用深色、浅色、自定义图片和歌曲封面。对可见文字行、占位提示和单色图标，临时隐藏字形后截取实际底色，按元素中心点的前景色与底色估算对比度。检查线为文字 4.5∶1、图标 3∶1。该方法用于发现低对比区域，未覆盖每个像素、禁用态、图中自带文字和任意用户图片。仍需复核长文案、控件边缘、焦点轮廓和连续动画。
 
 - **列表行高亮**。快速划过再反向移动，原行的悬停底色应立即消失。停住鼠标，按方向键、Home、End 和 Shift 连选，再滚动并移回鼠标。核对焦点、已选项和当前播放标记，特别检查队列复用行时是否叠色。构建后运行 `node tests/e2e/list-feedback.mjs`，可分别加 `--125`、`--150` 复测缩放。
 - **互斥选项**。少量、常比较的值可用分段按钮。候选数量多、文字较长或需要图标时采用下拉列表。保留完整选项文字，核对长名称、缩放和英文布局。分段切换检查方向键及 Home、End。

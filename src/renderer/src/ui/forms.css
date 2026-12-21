@@ -314,6 +314,7 @@ main option {
     opacity: 0;
     translate: 0 -3px;
     transition:
+      background-color var(--dialog-fade, 0s) ease-in-out,
       opacity 0.12s,
       translate 0.12s var(--ease-out),
       display 0.12s allow-discrete,

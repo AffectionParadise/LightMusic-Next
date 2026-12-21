@@ -96,7 +96,7 @@
   margin-top: 2px;
 }
 .storage-item > svg {
-  color: color-mix(in srgb, var(--kind, var(--accent)) 78%, currentColor);
+  color: color-mix(in srgb, var(--kind, var(--accent)) 54%, currentColor);
   background: color-mix(in srgb, var(--kind, var(--accent)) 13%, transparent);
   padding: 8px;
   border-radius: 11px;

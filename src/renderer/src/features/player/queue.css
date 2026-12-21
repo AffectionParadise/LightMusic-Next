@@ -79,8 +79,9 @@
   gap: 12px;
   padding: 11px 12px;
   margin: 0 5px 5px;
-  background: linear-gradient(112deg, var(--qb-color), var(--hover));
-  border-radius: 14px;
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
+  border-radius: var(--card-radius);
   border: 1px solid var(--line);
   min-width: 0;
 }
@@ -295,7 +296,7 @@
 }
 .qb-menu .qb-danger,
 .qb-label.qb-error {
-  color: color-mix(in srgb, #f05360 78%, var(--fg));
+  color: var(--danger);
 }
 .queue-board.queue-full h2 {
   font-size: 22px;

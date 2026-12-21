@@ -1607,11 +1607,6 @@ footer {
 .pref-grid h3 {
   margin: 0 0 14px;
 }
-.hotkey {
-  padding: 8px 12px;
-  width: 210px;
-  text-align: center;
-}
 .pref-page .row {
   flex-wrap: wrap;
 }

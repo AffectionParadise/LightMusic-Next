@@ -85,7 +85,7 @@ main.tray-window {
 .tray-controls .tray-play:enabled:hover {
   width: 40px;
   height: 40px;
-  color: var(--base);
+  color: var(--on-accent);
   background: var(--fg);
 }
 :where(html:not([data-list-keys])) .tray-controls .tray-play:enabled:hover {

@@ -24,7 +24,7 @@
 .fx-workspace {
   --gutter: 22px;
   flex-direction: column;
-  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  background: var(--card-fill);
 }
 .fx-toolbar,
 .fx-actions,

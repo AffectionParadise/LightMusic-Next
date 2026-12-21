@@ -41,6 +41,7 @@ try {
       .find((w) => w.webContents.getURL().endsWith('#main'))
       ?.setContentSize(720, 540)
     globalThis.ncRequests = 0
+    globalThis.partialDetails = true
     globalThis.fetch = async (url) => {
       const path = new URL(url).pathname
       const ok = (data) => Response.json({ code: 200, data })
@@ -53,7 +54,10 @@ try {
         })
       }
       if (path === '/api/song/music/detail/get') return ok({ songId: 800, sq: { sr: 44100, br: 750000 } })
-      if (path === '/api/song/red/count') return ok({ count: 125 })
+      if (path === '/api/song/red/count') {
+        if (globalThis.partialDetails) throw Error('offline')
+        return ok({ count: 125 })
+      }
       if (path === '/api/song/play/about/block/page') return ok({ blocks: [] })
       if (path === '/eapi/song/copyright/rcmd')
         return ok({
@@ -76,15 +80,36 @@ try {
     const box = page.locator('.nc-details')
     const summary = box.locator('summary')
     await summary.waitFor()
-    assert.equal(await app.evaluate(() => globalThis.ncRequests), en ? 1 : 0)
+    assert.equal(await app.evaluate(() => globalThis.ncRequests), en ? 2 : 0)
     await summary.focus()
     await page.keyboard.press('Enter')
     await box.getByText('First / Second').waitFor()
     await box.getByText(/44.1 kHz/).waitFor()
+    if (!en) {
+      const retry = box.getByRole('button', { name: '重试' })
+      await retry.locator('[data-icon="retryTrackInfo"]').waitFor()
+      await retry.hover()
+      await app.evaluate(() => { globalThis.partialDetails = false })
+      await retry.click()
+      await retry.waitFor({ state: 'hidden' })
+    }
     await box.getByText('125', { exact: true }).waitFor()
-    await box.getByRole('button', { name: /Another/ }).waitFor()
+    const alternate = box.getByRole('button', { name: /Another/ })
+    await alternate.locator('[data-icon="playAlternate"]').waitFor()
+    await alternate.hover()
+    assert.ok(await alternate.evaluate(el =>
+      el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height >= 36
+    ))
     assert(await box.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
     assert.equal(await page.locator('.info-record').getByText('Example', { exact: true }).count(), 1)
+    if (en) {
+      await alternate.click()
+      await page.waitForFunction(async () => {
+        const s = await window.light.initial()
+        const current = s.queue.find(item => item.key === s.current)
+        return s.tracks[current?.id]?.title === 'Another'
+      })
+    }
     await page.keyboard.press('Escape')
     await box.waitFor({ state: 'detached' })
   }

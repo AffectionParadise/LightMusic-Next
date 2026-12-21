@@ -83,7 +83,7 @@
 .cx-body {
   margin: 14px 0 0;
   padding: 4px 14px 12px;
-  background: color-mix(in srgb, var(--base) 38%, transparent);
+  background: var(--card-well);
   border: 1px solid var(--line);
   border-radius: 14px;
 }
