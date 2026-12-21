@@ -90,6 +90,7 @@ export class DesktopSettings {
   private dockHidden = false
   private status: Windowing['wallpaper'] = 'off'
   private target = ''
+  private sentStyle?: Pick<Prefs, 'style' | 'wallpaperStyle'>
   private started = false
   private ready = false
   private unsupported = false
@@ -289,12 +290,16 @@ export class DesktopSettings {
     if (s.windowing) s.windowing.wallpaper = this.status
     this.source.notify()
   }
-  private visibility() {
+  private visibility(update = false) {
     if (!this.stage || !this.ready || this.status === 'starting' || this.stage.isDestroyed()) return
     const s = this.source.state()
     const hide = !s.playing && s.prefs.wallpaperIdle === 'hide'
+    const styleChanged =
+      this.sentStyle?.style !== s.prefs.style || this.sentStyle?.wallpaperStyle !== s.prefs.wallpaperStyle
+    // Keep style changes current even during idle hiding. Queue a fresh snapshot
+    // before showing the window again, without forwarding hidden playback ticks.
+    if (styleChanged || hide !== (this.status === 'hidden') || (update && !hide)) this.push()
     if (hide && this.status !== 'hidden') {
-      this.push()
       this.stage.webContents.setBackgroundThrottling(true)
       this.stage.hide()
     } else if (!hide && !this.stage.isVisible()) {
@@ -316,16 +321,19 @@ export class DesktopSettings {
     }
   }
   private push() {
-    if (this.ready && this.stage && !this.stage.isDestroyed())
-      this.stage.webContents.send('state', stageState(this.source.state()))
+    if (!this.ready || !this.stage || this.stage.isDestroyed()) return
+    const state = stageState(this.source.state())
+    const { style, wallpaperStyle } = state.prefs
+    this.sentStyle = { style, wallpaperStyle }
+    this.stage.webContents.send('state', state)
   }
   broadcast(channel: string, value: unknown) {
     if (!this.stage || !this.ready || this.stage.isDestroyed()) return
     if (channel === 'state') {
-      this.visibility()
+      if (this.status === 'starting') this.push()
+      else this.visibility(true)
       const s = this.source.state()
       if (s.windowing) s.windowing.wallpaper = this.status
-      if (this.status !== 'hidden') this.push()
     } else if (
       channel === 'clock' &&
       this.status === 'active' &&
@@ -348,6 +356,7 @@ export class DesktopSettings {
     const w = this.stage
     this.stage = undefined
     this.ready = false
+    this.sentStyle = undefined
     this.layerCheck = undefined
     if (w && !w.isDestroyed()) w.destroy()
   }

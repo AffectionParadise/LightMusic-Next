@@ -37,11 +37,12 @@ type Props = {
   duration: number
   preview: boolean
   studio?: boolean
+  wallpaper?: boolean
 }
 
 // The sandbox owns the WebGL contexts. Only its private port receives the
 // selected song, lyric timeline and audio samples, never the player API.
-export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio }: Props) {
+export function Folia({ s, coverColor, theme, clock, time, duration, preview, studio, wallpaper }: Props) {
   const [port, setPort] = useState<MessagePort>()
   const stageFrame = useRef<HTMLIFrameElement>(null)
   useEffect(() => {
@@ -77,6 +78,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       config: {
         fontKey: p.lyricFont === 'inherit' ? p.uiFont : p.lyricFont,
         mode: p.style,
+        wallpaper,
         staticMode: still,
         frameLimit: fps,
         renderScale: p.lyricRenderScale,
@@ -121,6 +123,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
   }, [
     port,
     p.style,
+    wallpaper,
     still,
     fps,
     p.lyricRenderScale,
@@ -143,6 +146,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     duration,
     roman
   ])
+  // Send an anchor immediately after a style change, even with a paused clock.
   useEffect(() => {
     if (!port) return
     const bins = !still && clock.session === s.session ? Uint8Array.from(clock.bins) : new Uint8Array(0)
@@ -158,7 +162,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       },
       [bins.buffer]
     )
-  }, [port, clock, s.session, time, p.offset, p.speed, paused, still, previewDuration])
+  }, [port, clock, s.session, time, p.style, p.offset, p.speed, paused, still, previewDuration])
   return (
     <iframe
       ref={stageFrame}

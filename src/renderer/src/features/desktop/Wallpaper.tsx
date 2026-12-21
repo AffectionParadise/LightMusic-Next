@@ -73,6 +73,7 @@ function Stage({ s, clock }: { s: State; clock: Clock }) {
       <div className="desktop-stage-content" data-dim={dim}>
         {visual ? (
           <Folia
+            wallpaper
             s={s}
             coverColor={sample}
             theme={theme}

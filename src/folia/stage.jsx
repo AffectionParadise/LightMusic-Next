@@ -123,6 +123,7 @@ function Stage({ port }) {
         const {
           language,
           fontKey,
+          wallpaper,
           profile = {},
           frameLimit,
           quantize,
@@ -152,7 +153,10 @@ function Stage({ port }) {
         // timeline until the player supplies a replacement (including []).
         props.lines ??= lines
         lines = props.lines
-        configure(props)
+        // Let the wallpaper switch as soon as the lazy renderer is ready. Keep
+        // its current canvas painted while loading, including across Folium mods.
+        if (wallpaper) React.startTransition(() => configure(props))
+        else configure(props)
       } else {
         if (data.bins) {
           audioBands.spectrum.set(data.bins)
