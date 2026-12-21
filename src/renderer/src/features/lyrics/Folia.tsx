@@ -152,6 +152,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     const bins = !still && clock.session === s.session ? Uint8Array.from(clock.bins) : new Uint8Array(0)
     port.postMessage(
       {
+        session: s.session,
+        buffering: clock.session !== s.session || !!clock.buffering,
         time: time + p.offset,
         speed: p.speed,
         paused,

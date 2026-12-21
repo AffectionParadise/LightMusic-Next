@@ -15,6 +15,7 @@ import Renderer from '@/components/visualizer/VisualizerRenderer'
 import { findLatestActiveLineIndex } from '@/utils/appPlaybackHelpers'
 import i18n from '@/i18n/config'
 import { useEffectAssets } from './effectAssets'
+import { canPredict, predictionLimit } from './playbackClock'
 import modules from 'virtual:folia-mods'
 import '@/index.css'
 
@@ -95,6 +96,7 @@ function Stage({ port }) {
       staticTimer,
       anchor = 0,
       position = 0,
+      advancing = false,
       still = false,
       lastIndex = -1,
       lines = []
@@ -105,9 +107,9 @@ function Stage({ port }) {
     function tick() {
       if (!clock) return
       const elapsed =
-        clock.previewDuration || still || clock.paused
+        clock.previewDuration || still || !advancing
           ? 0
-          : Math.max(0, Math.min(0.35, (Date.now() - clock.sent) / 1000))
+          : Math.max(0, Math.min(predictionLimit, (Date.now() - clock.sent) / 1000))
       const time = clock.previewDuration ? previewTime() : clock.time + elapsed * clock.speed
       currentTime.set(time)
       const next = findLatestActiveLineIndex(lines, time)
@@ -115,7 +117,7 @@ function Stage({ port }) {
         lastIndex = next
         setIndex(next)
       }
-      if (!still && elapsed < 0.35 && !clock.paused) frame = requestAnimationFrame(tick)
+      if (!still && elapsed < predictionLimit && advancing) frame = requestAnimationFrame(tick)
       if (clock.previewDuration && still && !clock.paused) staticTimer = setTimeout(tick, 125)
     }
     port.onmessage = ({ data }) => {
@@ -167,7 +169,8 @@ function Stage({ port }) {
           if (clock?.previewDuration === data.previewDuration && clock.paused === data.paused) return
           position = clock?.previewDuration ? previewTime() : data.time
           anchor = performance.now()
-        }
+          advancing = !data.paused
+        } else advancing = canPredict(clock, data)
         clock = data
       }
       cancelAnimationFrame(frame)

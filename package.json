@@ -39,7 +39,7 @@
     "test:output-devices": "npm run build && node tests/e2e/output-transitions.mjs browser wav --devices && node tests/e2e/output-transitions.mjs shared wav --devices && node tests/e2e/output-transitions.mjs exclusive wav --devices",
     "test:output-transitions": "npm run build && node tests/e2e/output-transitions.mjs browser && node tests/e2e/output-transitions.mjs shared && node tests/e2e/output-transitions.mjs exclusive",
     "test:transitions": "npm run build && node tests/e2e/transition-ui.mjs && node tests/e2e/playback-controls.mjs",
-    "test:lyrics": "npm run build && node tests/e2e/appearance.mjs --lyrics",
+    "test:lyrics": "npm run build && node tests/e2e/appearance.mjs --lyrics && node tests/e2e/folia-seek.mjs",
     "test:chorus": "npm run build && node tests/e2e/appearance.mjs --early-chorus && node tests/e2e/appearance.mjs --detect-chorus",
     "test:surfaces": "npm run build && node tests/e2e/appearance.mjs --surfaces && node tests/e2e/appearance.mjs --dialog-surfaces && node tests/e2e/appearance.mjs --sections",
     "test:quality-live": "npm run build && node tests/live/quality-live.mjs",

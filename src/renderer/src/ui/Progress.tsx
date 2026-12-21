@@ -9,7 +9,7 @@ import { currentLine } from '../../../core/lyrics'
 import { rangePosition, rangeStyle } from './Inputs'
 import { media, role } from '../audio/audio'
 
-type Drag = { session: number; time: number } | null
+type Drag = { session: number; time: number; pendingFrom?: number } | null
 type Props = {
   s: Pick<State, 'session' | 'playing' | 'stopping' | 'lines' | 'songSections'> & {
     prefs: Pick<Prefs, 'remaining' | 'videoRemaining' | 'seekStep' | 'videoSeek' | 'offset'>
@@ -67,20 +67,15 @@ function SeekProgress({
   const total = Number.isFinite(length) && length > 0 ? length : 0
   const p = s.prefs,
     session = s.session
-  const pos = drag?.session === session ? drag.time : time
+  const position = drag?.session === session ? drag : null
+  const shown = position?.time ?? time
+  const pending = position?.pendingFrom !== undefined ? position : null
+  const dragging = !!position && !pending
   const input = useRef<HTMLInputElement>(null)
   const owner = useRef<number | null>(null)
   const [hover, preview] = useState<number | null>(null)
-  const [pending, hold] = useState<number | null>(null)
-  const shown = drag ? pos : (pending ?? pos)
-  useProgressMotion(
-    input,
-    session,
-    shown,
-    total,
-    smooth && s.playing && !s.stopping && !drag && pending === null
-  )
-  const target = drag ? pos : hover
+  useProgressMotion(input, session, shown, total, smooth && s.playing && !s.stopping && !position)
+  const target = dragging ? shown : hover
   const hitWindow = useRef(0)
   const parts = useMemo(
     () => (!video && total ? songSections(s.songSections, total) : []),
@@ -124,18 +119,23 @@ function SeekProgress({
   function seek(v: number) {
     if (!total || readOnly) return
     const next = Math.max(0, Math.min(total, v))
-    hold(next)
+    // Keep the lyric preview and the slider at the same target until the
+    // decoder acknowledges it. Releasing the pointer must not replay the old clock.
+    dragTo({ session, time: next, pendingFrom: time })
     send({ type: 'seek', session, time: next })
   }
   function at(e: PointerEvent<HTMLInputElement>) {
     if (parts.length) hitWindow.current = 5 * total / Math.max(1, e.currentTarget.clientWidth)
     return rangePosition(e) * total
   }
-  function cancel() {
+  function release() {
     const id = owner.current
     owner.current = null
     if (id !== null && input.current?.hasPointerCapture(id)) input.current.releasePointerCapture(id)
     preview(null)
+  }
+  function cancel() {
+    release()
     dragTo(null)
   }
   useEffect(() => {
@@ -160,22 +160,23 @@ function SeekProgress({
       document.removeEventListener('visibilitychange', cancel)
       document.removeEventListener('keydown', escape, true)
       window.removeEventListener('blur', cancel)
-      if (owner.current !== null) dragTo(null)
+      dragTo(null)
       owner.current = null
     }
   }, [session])
   useEffect(() => {
-    hold(null)
     preview(null)
   }, [session])
   useEffect(() => {
     if (pending === null) return
-    const timeout = window.setTimeout(() => hold(null), 1000)
+    const timeout = window.setTimeout(() => dragTo(null), 1000)
     return () => clearTimeout(timeout)
-  }, [pending])
+  }, [pending, dragTo])
   useEffect(() => {
-    if (pending !== null && Math.abs(time - pending) < 0.45) hold(null)
-  }, [time, pending])
+    // A short seek is already inside the tolerance before the first new tick.
+    if (!pending || (time === pending.pendingFrom && time !== pending.time)) return
+    if (Math.abs(time - pending.time) < 0.45) dragTo(null)
+  }, [time, pending, dragTo])
   const lyric = target === null ? '' : s.lines[currentLine(s.lines, target + p.offset)]?.text
   return (
     <div className="progress">
@@ -193,7 +194,7 @@ function SeekProgress({
           change={seek}
         />
       </small>
-      <div className="seek-rail" style={bar} data-hover={(!!total && !drag && hover !== null) || undefined}>
+      <div className="seek-rail" style={bar} data-hover={(!!total && !dragging && hover !== null) || undefined}>
         <SongSections parts={parts} total={total} focus={focus} />
         <input
           ref={input}
@@ -212,7 +213,6 @@ function SeekProgress({
             e.currentTarget.focus({ preventScroll: true })
             e.currentTarget.setPointerCapture(e.pointerId)
             owner.current = e.pointerId
-            hold(null)
             dragTo({ session, time: at(e) })
           }}
           onPointerMove={(e) => {
@@ -225,8 +225,9 @@ function SeekProgress({
           }}
           onPointerUp={(e) => {
             if (owner.current !== e.pointerId) return
-            if (drag?.session === session) seek(at(e))
-            cancel()
+            if (!dragging) return cancel()
+            seek(at(e))
+            release()
           }}
           onPointerCancel={cancel}
           onLostPointerCapture={() => {
