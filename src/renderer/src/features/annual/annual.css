@@ -4,6 +4,8 @@
   container: annual / inline-size;
 }
 .annual {
+  flex: 1;
+  min-height: 0;
   --paper: color-mix(in srgb, var(--base) 78%, transparent);
   --ink: color-mix(in srgb, var(--accent) 60%, var(--fg));
   overflow: auto;

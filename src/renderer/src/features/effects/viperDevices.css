@@ -14,6 +14,11 @@
 }
 .device-export {
   padding-block: 10px;
+  row-gap: 0;
+}
+.device-export > :not(:first-child, .reveal-block),
+.device-export > .reveal-block > * {
+  margin-block-start: 10px;
 }
 .device-name {
   display: flex;

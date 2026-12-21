@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { AudioLines, Check, LayoutGrid, Sparkles, SlidersHorizontal } from 'lucide-react'
 import type { Shared } from '../../App'
+import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { sceneIcons } from './sceneIcons'
 import { Slider } from '../../ui/Inputs'
@@ -14,15 +15,19 @@ function SceneGlyph({ id, size }: { id: SceneId; size: number }) {
   return <Icon name={sceneIcons[id]} size={size} />
 }
 
-export function StageStatus({ en }: Pick<Props, 'en'>) {
+export function StageStatus({ en, enabled }: Pick<Props, 'en'> & { enabled: boolean }) {
   const failed = useSyncExternalStore(subscribeStage, stageFailed)
-  return failed ? (
-    <p className="listen-alert" role="alert">
-      {en
-        ? 'Sound scenes and acoustic tuning unavailable. Playback continues.'
-        : '推荐音效与声学适配加载失败，已旁路这两项处理。'}
-    </p>
-  ) : null
+  return (
+    <Reveal>
+      {enabled && failed && (
+        <p className="listen-alert" role="alert">
+          {en
+            ? 'Sound scenes and acoustic tuning unavailable. Playback continues.'
+            : '推荐音效与声学适配加载失败，已旁路这两项处理。'}
+        </p>
+      )}
+    </Reveal>
+  )
 }
 
 export function SoundScenes({ s, set, en }: Props) {

@@ -1,3 +1,4 @@
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { useState, type ReactNode } from 'react'
 import {
   Check,
@@ -95,7 +96,7 @@ export function controls({ s, en, set }: Context) {
 }
 
 export function Channels(props: Context) {
-  const { range, check, tr, reset } = controls(props)
+  const { range, check, tr, reset, p } = controls(props)
   return (
     <Module title={tr('声道', 'Channels')} icon={Headphones} en={props.en} reset={reset('mono', 'pan')}>
       {range('pan', tr('左右平衡', 'Pan'), -1, 1, 0.01, '', 0)}
@@ -105,6 +106,16 @@ export function Channels(props: Context) {
         <span>R</span>
       </div>
       {check('mono', tr('单声道', 'Mono'))}
+      <Reveal>
+        {p.mono && (
+          <p>
+            {tr(
+              '单声道已启用。关闭单声道后可听到立体声宽度的变化。',
+              'Turn off mono to hear stereo width.'
+            )}
+          </p>
+        )}
+      </Reveal>
     </Module>
   )
 }
@@ -129,14 +140,7 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
           <Module title={tr('立体声', 'Stereo')} icon={Speaker} en={en} reset={reset('stereo', 'karaoke')}>
             {range('stereo', tr('立体声拓宽', 'Stereo width'), 0, 100, 1, '%', 0)}
             {range('karaoke', tr('卡拉 OK · 中置消除', 'Karaoke · Center cancellation'), 0, 100, 1, '%', 0)}
-            {p.mono && (
-              <p>
-                {tr(
-                  '单声道已启用。关闭单声道后可听到立体声宽度的变化。',
-                  'Turn off mono to hear stereo width.'
-                )}
-              </p>
-            )}
+
           </Module>
           <Channels {...shared} />
         </div>
@@ -186,10 +190,14 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
             reset={reset('replay', 'albumGain', 'smartGain', 'smartTarget')}
           >
             {check('replay', 'ReplayGain')}
-            {p.replay && check('smartGain', tr('智能平衡', 'Smart balance'))}
-            {p.replay && p.smartGain
-              ? range('smartTarget', tr('响度上限', 'Loudness ceiling'), -23, -10, 1, ' LUFS')
-              : check('albumGain', tr('优先专辑增益', 'Prefer album gain'))}
+            <Reveal>
+              {p.replay && check('smartGain', tr('智能平衡', 'Smart balance'))}
+            </Reveal>
+            <ActionSwitch selected={p.replay && p.smartGain} className="gain-mode">
+              {p.replay && p.smartGain
+                ? range('smartTarget', tr('响度上限', 'Loudness ceiling'), -23, -10, 1, ' LUFS')
+                : check('albumGain', tr('优先专辑增益', 'Prefer album gain'))}
+            </ActionSwitch>
           </Module>
         </div>
         <div className="studio-column">
@@ -201,14 +209,16 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
           >
             {range('high', tr('高通', 'High pass'), 20, 4000, 10, ' Hz', 20)}
             {range('low', tr('低通', 'Low pass'), 1000, 20000, 100, ' Hz', 20000)}
-            {p.high >= p.low && (
-              <p role="status">
-                {tr(
-                  '高通频率已达到或超过低通频率，声音可能明显变小。',
-                  'High pass meets or exceeds low pass. Output may be very quiet.'
-                )}
-              </p>
-            )}
+            <Reveal>
+              {p.high >= p.low && (
+                <p role="status">
+                  {tr(
+                    '高通频率已达到或超过低通频率，声音可能明显变小。',
+                    'High pass meets or exceeds low pass. Output may be very quiet.'
+                  )}
+                </p>
+              )}
+            </Reveal>
           </Module>
           <Module
             title={tr('FIR 滤波器', 'FIR filter')}
@@ -220,33 +230,39 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
             }}
           >
             {check('fir', tr('启用 FIR 滤波', 'Enable FIR filter'))}
-            {p.fir && (
-              <>
-                {p.taps.length>1 && range('firLatency',tr('FIR 延迟补偿','FIR latency compensation'),0,p.taps.length-1,1,tr(' 采样',' samples'),0)}
-                <SettingExplanation pref="taps" title={tr('FIR 系数', 'FIR coefficients')} en={en} />
-                <textarea
-                  className="fx-taps"
-                  aria-label={tr('FIR 系数', 'FIR coefficients')}
-                  aria-invalid={!valid}
-                  rows={3}
-                  maxLength={5000}
-                  value={taps}
-                  onChange={(e) => write(e.target.value)}
-                />
-                {!valid && (
-                  <p role="alert">
-                    {tr(
-                      '输入 1 至 257 个介于 −8 和 8 之间的数值。',
-                      'Enter 1–257 values between −8 and 8.'
+            <Reveal>
+              {p.fir && (
+                <>
+                  <Reveal>
+                    {p.taps.length>1 && range('firLatency',tr('FIR 延迟补偿','FIR latency compensation'),0,p.taps.length-1,1,tr(' 采样',' samples'),0)}
+                  </Reveal>
+                  <SettingExplanation pref="taps" title={tr('FIR 系数', 'FIR coefficients')} en={en} />
+                  <textarea
+                    className="fx-taps"
+                    aria-label={tr('FIR 系数', 'FIR coefficients')}
+                    aria-invalid={!valid}
+                    rows={3}
+                    maxLength={5000}
+                    value={taps}
+                    onChange={(e) => write(e.target.value)}
+                  />
+                  <Reveal>
+                    {!valid && (
+                      <p role="alert">
+                        {tr(
+                          '输入 1 至 257 个介于 −8 和 8 之间的数值。',
+                          'Enter 1–257 values between −8 and 8.'
+                        )}
+                      </p>
                     )}
-                  </p>
-                )}
-                <button className="pill" disabled={!valid} onClick={() => set({ taps: values })}>
-                  <Check size={16} />
-                  {tr('应用系数', 'Apply taps')} · {values.length}/257
-                </button>
-              </>
-            )}
+                  </Reveal>
+                  <button className="pill" disabled={!valid} onClick={() => set({ taps: values })}>
+                    <Check size={16} />
+                    {tr('应用系数', 'Apply taps')} · {values.length}/257
+                  </button>
+                </>
+              )}
+            </Reveal>
           </Module>
         </div>
       </div>
@@ -306,12 +322,14 @@ export function Advanced({ page, taps, write, loaded, ...shared }: Props) {
         </p>
       </Module>
       <Module title={tr('已保存', 'Saved') + ' · ' + s.presets.length} icon={BookMarked}>
-        {!s.presets.length && (
-          <div className="fx-empty">
-            <SlidersHorizontal size={28} />
-            {tr('还没有保存的音效', 'No saved effects yet')}
-          </div>
-        )}
+        <Reveal>
+          {!s.presets.length && (
+            <div className="fx-empty">
+              <SlidersHorizontal size={28} />
+              {tr('还没有保存的音效', 'No saved effects yet')}
+            </div>
+          )}
+        </Reveal>
         {s.presets.map((x) => (
           <div key={x.name} className="fx-saved">
             <button

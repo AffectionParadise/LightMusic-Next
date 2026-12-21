@@ -1,3 +1,4 @@
+import { ActionSwitch } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useMotion } from '../../lib/useMotion'
 import { SettingExplanation } from '../settings/SettingExplanation'
@@ -430,60 +431,62 @@ export function Equalizer({
           adjust={(i, gain) => update(p.parametric ? 'peaks' : 'eq', i, gain)}
         />
       </div>
-      {!p.parametric ? (
-        <>
-          <SettingExplanation pref="eq" title={cn('频段增益', 'Band gain')} en={en} />
-          <div className="eq">
-            {p.eq.map((gain, i) => (
-              <div key={i} className={active === i ? 'hot' : ''}>
-                <Slider
-                  label={frequencies[i] + 'Hz'}
-                  unit=" dB"
-                  min={-12}
-                  max={12}
-                  value={gain}
-                  neutral={0}
-                  vertical
-                  active={(on) => mark(on ? i : -1)}
-                  change={(n) => update('eq', i, n)}
-                />
-                <small>{hz(frequencies[i])}</small>
-              </div>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="param-grid param-head">
-            <span>#</span>
-            {(['centers', 'widths', 'peaks'] as const).map((key) => (
-              <SettingExplanation key={key} pref={key} title={columns[key]} en={en} />
-            ))}
-          </div>
-          {p.centers.map((_, i) => (
-            <div
-              className="param-grid"
-              key={i}
-              onPointerEnter={() => mark(i)}
-              onPointerLeave={() => mark(-1)}
-              onFocus={() => mark(i)}
-              onBlur={() => mark(-1)}
-            >
-              <span>{i + 1}</span>
-              {(['centers', 'widths', 'peaks'] as const).map((k) => (
-                <Spinner
-                  key={k}
-                  label={cn('频段 ', 'Band ') + (i + 1) + ' ' + columns[k]}
-                  value={p[k][i]}
-                  min={k === 'peaks' ? -12 : k === 'centers' ? 20 : 10}
-                  max={k === 'peaks' ? 12 : 20000}
-                  change={(n) => update(k, i, n)}
-                />
+      <ActionSwitch selected={p.parametric} className="eq-controls">
+        {!p.parametric ? (
+          <>
+            <SettingExplanation pref="eq" title={cn('频段增益', 'Band gain')} en={en} />
+            <div className="eq">
+              {p.eq.map((gain, i) => (
+                <div key={i} className={active === i ? 'hot' : ''}>
+                  <Slider
+                    label={frequencies[i] + 'Hz'}
+                    unit=" dB"
+                    min={-12}
+                    max={12}
+                    value={gain}
+                    neutral={0}
+                    vertical
+                    active={(on) => mark(on ? i : -1)}
+                    change={(n) => update('eq', i, n)}
+                  />
+                  <small>{hz(frequencies[i])}</small>
+                </div>
               ))}
             </div>
-          ))}
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            <div className="param-grid param-head">
+              <span>#</span>
+              {(['centers', 'widths', 'peaks'] as const).map((key) => (
+                <SettingExplanation key={key} pref={key} title={columns[key]} en={en} />
+              ))}
+            </div>
+            {p.centers.map((_, i) => (
+              <div
+                className="param-grid"
+                key={i}
+                onPointerEnter={() => mark(i)}
+                onPointerLeave={() => mark(-1)}
+                onFocus={() => mark(i)}
+                onBlur={() => mark(-1)}
+              >
+                <span>{i + 1}</span>
+                {(['centers', 'widths', 'peaks'] as const).map((k) => (
+                  <Spinner
+                    key={k}
+                    label={cn('频段 ', 'Band ') + (i + 1) + ' ' + columns[k]}
+                    value={p[k][i]}
+                    min={k === 'peaks' ? -12 : k === 'centers' ? 20 : 10}
+                    max={k === 'peaks' ? 12 : 20000}
+                    change={(n) => update(k, i, n)}
+                  />
+                ))}
+              </div>
+            ))}
+          </>
+        )}
+      </ActionSwitch>
       <div className="eq-foot">
         {!p.effectsOn
           ? cn('音效已关闭 · 仅预览曲线', 'Effects off · Preview only')

@@ -1,3 +1,4 @@
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Ear, Headphones, Speaker } from 'lucide-react'
@@ -116,16 +117,18 @@ function PersonalCurve({ s, en, set }: Props) {
         <Ear size={18} />
         <h3>{tr('个人耳纹', 'Personal tuning')}</h3>
       </div>
-      {!draft && (
-        <SettingRow pref="earEnabled" en={en} title={tr('应用耳纹', 'Apply personal curve')}>
-          <input
-            type="checkbox"
-            checked={p.earEnabled}
-            disabled={!saved && !p.earEnabled}
-            onChange={(e) => set({ earEnabled: e.target.checked })}
-          />
-        </SettingRow>
-      )}
+      <Reveal>
+        {!draft && (
+          <SettingRow pref="earEnabled" en={en} title={tr('应用耳纹', 'Apply personal curve')}>
+            <input
+              type="checkbox"
+              checked={p.earEnabled}
+              disabled={!saved && !p.earEnabled}
+              onChange={(e) => set({ earEnabled: e.target.checked })}
+            />
+          </SettingRow>
+        )}
+      </Reveal>
       <SettingExplanation pref="earCurve" en={en} title={tr('左右耳偏好', 'Per-ear preferences')} />
       <div className="ear-chart">
         <span />
@@ -157,127 +160,131 @@ function PersonalCurve({ s, en, set }: Props) {
           </div>
         ))}
       </div>
-      {draft ? (
-        <div className="ear-editor">
-          <div className="ear-step">
-            <button
-              aria-label={tr('上一频段', 'Previous band')}
-              disabled={!index}
-              onClick={() => jump(index - 1)}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <b>{label}</b>
-            <small>
-              {index + 1} / {values.length}
-            </small>
-            <button
-              aria-label={tr('下一频段', 'Next band')}
-              disabled={index === values.length - 1}
-              onClick={() => jump(index + 1)}
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-          <Slider
-            label={tr('偏好增益', 'Preferred gain')}
-            min={-4}
-            max={4}
-            step={0.5}
-            value={values[index]}
-            unit=" dB"
-            signed
-            neutral={0}
-            change={(n) => edit(values.map((v, i) => (index === i ? n : v)))}
-          />
-          <p>
-            {tr(
-              '请佩戴耳机，从较低音量开始。先听 1 kHz 参考音，再听所选频段，按喜好调节。无需追求等响。',
-              'Use headphones at low volume. Compare the 1 kHz reference and the selected tone. Adjust to taste.'
-            )}
-          </p>
-          <div className="ear-actions">
-            <button className="pill" disabled={!!blocked} onClick={() => void listen()}>
-              {busy ? <Icon name="audioCompareStop" size={14} /> : <Icon name="audioCompare" size={14} />}
-              {busy ? tr('停止试听', 'Stop') : tr('对比试听', 'Compare tones')}
-            </button>
-            <button
-              className="pill"
-              onClick={() => {
-                stop()
-                edit(undefined)
-              }}
-            >
-              <Icon name="cancelEdit" size={15} />
-              {tr('取消', 'Cancel')}
-            </button>
-            <button
-              className="studio-done"
-              onClick={() => {
-                stop()
-                set({ earCurve: draft, earEnabled: draft.some(Boolean) })
-                edit(undefined)
-              }}
-            >
-              <Icon name="earSave" size={15} />
-              {tr('保存耳纹', 'Save curve')}
-            </button>
-          </div>
-          {(blocked || failed) && (
-            <p role="status">
-              {blocked || tr('试听不可用，请检查音频输出。', 'Unable to play. Check the output.')}
+      <ActionSwitch selected={!!draft} className="ear-mode">
+        {draft ? (
+          <div className="ear-editor">
+            <div className="ear-step">
+              <button
+                aria-label={tr('上一频段', 'Previous band')}
+                disabled={!index}
+                onClick={() => jump(index - 1)}
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <b>{label}</b>
+              <small>
+                {index + 1} / {values.length}
+              </small>
+              <button
+                aria-label={tr('下一频段', 'Next band')}
+                disabled={index === values.length - 1}
+                onClick={() => jump(index + 1)}
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+            <Slider
+              label={tr('偏好增益', 'Preferred gain')}
+              min={-4}
+              max={4}
+              step={0.5}
+              value={values[index]}
+              unit=" dB"
+              signed
+              neutral={0}
+              change={(n) => edit(values.map((v, i) => (index === i ? n : v)))}
+            />
+            <p>
+              {tr(
+                '请佩戴耳机，从较低音量开始。先听 1 kHz 参考音，再听所选频段，按喜好调节。无需追求等响。',
+                'Use headphones at low volume. Compare the 1 kHz reference and the selected tone. Adjust to taste.'
+              )}
             </p>
-          )}
-        </div>
-      ) : (
-        <>
-          <p>
-            {tr(
-              '每只耳朵可独立微调六个频段。耳纹只记录你的听感偏好，不用于听力诊断。',
-              'Fine-tune six bands per ear. This local profile reflects listening preferences only.'
-            )}
-          </p>
-          <div className="ear-actions">
-            {remove ? (
-              <>
-                <button className="pill" onClick={() => ask(false)}>
+            <div className="ear-actions">
+              <button className="pill" disabled={!!blocked} onClick={() => void listen()}>
+                {busy ? <Icon name="audioCompareStop" size={14} /> : <Icon name="audioCompare" size={14} />}
+                {busy ? tr('停止试听', 'Stop') : tr('对比试听', 'Compare tones')}
+              </button>
+              <button
+                className="pill"
+                onClick={() => {
+                  stop()
+                  edit(undefined)
+                }}
+              >
                 <Icon name="cancelEdit" size={15} />
-                  {tr('取消', 'Cancel')}
-                </button>
-                <button
-                  className="pill"
-                  onClick={() => {
-                    set({ earEnabled: false, earCurve: acousticDefaults.earCurve })
-                    ask(false)
-                  }}
-                >
-                  <Icon name="earRemove" size={15} />
-                {tr('确认清除耳纹', 'Confirm deletion')}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  className="studio-done"
-                  onClick={() => {
-                    edit([...values])
-                    jump(0)
-                  }}
-                >
-                  <Ear size={16} />
-                  {saved ? tr('编辑耳纹', 'Edit curve') : tr('创建耳纹', 'Create curve')}
-                </button>
-                {saved && (
-                  <button className="pill" onClick={() => ask(true)}>
-                    <Icon name="earRemove" size={15} />
-                    {tr('清除耳纹', 'Clear curve')}
-                  </button>
-                )}
-              </>
-            )}
+                {tr('取消', 'Cancel')}
+              </button>
+              <button
+                className="studio-done"
+                onClick={() => {
+                  stop()
+                  set({ earCurve: draft, earEnabled: draft.some(Boolean) })
+                  edit(undefined)
+                }}
+              >
+                <Icon name="earSave" size={15} />
+                {tr('保存耳纹', 'Save curve')}
+              </button>
+            </div>
+            <Reveal>
+              {(blocked || failed) && (
+                <p role="status">
+                  {blocked || tr('试听不可用，请检查音频输出。', 'Unable to play. Check the output.')}
+                </p>
+              )}
+            </Reveal>
           </div>
-        </>
-      )}
+        ) : (
+          <>
+            <p>
+              {tr(
+                '每只耳朵可独立微调六个频段。耳纹只记录你的听感偏好，不用于听力诊断。',
+                'Fine-tune six bands per ear. This local profile reflects listening preferences only.'
+              )}
+            </p>
+            <div className="ear-actions">
+              {remove ? (
+                <>
+                  <button className="pill" onClick={() => ask(false)}>
+                  <Icon name="cancelEdit" size={15} />
+                    {tr('取消', 'Cancel')}
+                  </button>
+                  <button
+                    className="pill"
+                    onClick={() => {
+                      set({ earEnabled: false, earCurve: acousticDefaults.earCurve })
+                      ask(false)
+                    }}
+                  >
+                    <Icon name="earRemove" size={15} />
+                  {tr('确认清除耳纹', 'Confirm deletion')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="studio-done"
+                    onClick={() => {
+                      edit([...values])
+                      jump(0)
+                    }}
+                  >
+                    <Ear size={16} />
+                    {saved ? tr('编辑耳纹', 'Edit curve') : tr('创建耳纹', 'Create curve')}
+                  </button>
+                  {saved && (
+                    <button className="pill" onClick={() => ask(true)}>
+                      <Icon name="earRemove" size={15} />
+                      {tr('清除耳纹', 'Clear curve')}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </ActionSwitch>
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { useDisclosureViewport } from '../../ui/Disclosure'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { Check as ActionCheck } from 'lucide-react'
 import { Acoustics } from './Acoustics'
@@ -36,6 +37,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
   const [tuningSession, resetTuning] = useState(0)
   const [taps, write] = useState(p.taps.join(', '))
   const area = useRef<HTMLDivElement>(null)
+  useDisclosureViewport(area, page)
   usePaneMotion(area, page, overlays)
   const tabs: [StudioPage, IconName, string][] = [
     ['scenes', 'soundScenes', tr('推荐音效', 'Scenes')],
@@ -111,7 +113,7 @@ export function SoundStudio({ dialog, bins, close, ...shared }: Props) {
           ))}
         </nav>
         <div className="body studio-body" ref={area}>
-          {p.effectsOn && <StageStatus en={en} />}
+          <StageStatus en={en} enabled={p.effectsOn} />
           {page === 'scenes' && <SoundScenes {...shared} />}
           {page === 'acoustics' && <Acoustics key={tuningSession} {...shared} />}
           {page === 'equalizer' && (

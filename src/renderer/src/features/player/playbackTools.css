@@ -82,10 +82,10 @@
 .playback-tools p[role='alert'] {
   color: var(--danger);
 }
-.playback-tools .tool-section > :is(.media-actions, .tool-points, p, .media-mark, .tool-wave, input) {
+.playback-tools :is(.tool-section, .tool-section > .reveal-block, .tool-processing) > :is(.media-actions, .tool-points, p, .media-mark, .tool-wave, input) {
   margin-top: 9px;
 }
-.playback-tools .tool-section > .explained-setting:not(:first-child) {
+.playback-tools :is(.tool-section, .tool-section > .reveal-block, .tool-processing) > .explained-setting:not(:first-child) {
   margin-top: 5px;
 }
 .playback-tools .explained-setting {

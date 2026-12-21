@@ -165,6 +165,9 @@ function watchSize(el: HTMLElement, place?: () => void) {
       !old.height ||
       old.vw !== innerWidth ||
       old.vh !== innerHeight ||
+      // A dialog that is itself a disclosure viewport animates its height
+      // and offset together. Scaling it here would also move its controls.
+      el.hasAttribute('data-disclosure-viewport') ||
       el.closest('.reduce,.still-overlays,[inert]')
     )
       return

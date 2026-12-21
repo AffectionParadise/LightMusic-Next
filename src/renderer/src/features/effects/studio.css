@@ -169,9 +169,17 @@
   margin: 0;
 }
 .studio .equalizer .explained-setting,
-.studio .tone-card .explained-setting,
-.fx-module .explained-setting:last-child {
+.studio .tone-card .explained-setting {
   border: 0;
+}
+.fx-module > .explained-setting:last-child,
+.fx-module > .reveal-block:last-child > .explained-setting:last-child {
+  border-bottom-color: transparent;
+}
+.studio .eq-controls {
+  display: grid;
+  align-content: start;
+  gap: 4px;
 }
 .studio .equalizer {
   display: flex;
@@ -332,7 +340,7 @@
 .eq-graph.bypass :is(polyline, circle, .eq-area) {
   opacity: 0.46;
 }
-.studio .equalizer > [data-pref='eq'] .setting-line {
+.studio .equalizer [data-pref='eq'] .setting-line {
   min-height: 24px;
   padding: 0;
   font-size: 13px;

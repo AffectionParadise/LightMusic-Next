@@ -103,6 +103,28 @@ details[open] > summary::before {
   rotate: 180deg;
 }
 
+/* The absolute extent is a floor, not padding added below every form. */
+[data-disclosure-viewport] {
+  position: relative;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+[data-disclosure-viewport]::after {
+  content: '';
+  position: absolute;
+  inset: 100% auto auto 0;
+  width: 1px;
+  height: var(--disclosure-floor, 0px);
+  pointer-events: none;
+}
+[data-disclosure-viewport='initial'],
+.still-overlays [data-disclosure-viewport]:not(.annual),
+.still-lists .annual {
+  --disclosure-time: 0s;
+  --disclosure-fade: 0s;
+}
+
 /* Only these small, transient groups change size. Virtual rows stay mounted. */
 .reveal-block,
 .action-switch {
@@ -154,6 +176,11 @@ details[open] > summary::before {
   display: grid;
   align-items: start;
 }
+/* Absolute exit faces must not extend the panel's scroll range. */
+[data-disclosure-viewport] .action-switch:has(> [inert]) {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
 .reveal-face {
   grid-area: 1 / 1;
   min-width: 0;
@@ -199,6 +226,7 @@ details[open] > summary::before {
     translate: 0 -6px;
   }
 }
+.still-overlays .queue-panel,
 .still-lists :is(.library, .queue-panel) {
   --disclosure-time: 0s;
   --disclosure-fade: 0s;

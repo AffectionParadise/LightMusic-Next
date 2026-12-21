@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import {
   AudioLines,
   Check,
@@ -194,7 +195,9 @@ export function ViperTuning({ section, ...props }: Props & { section: number }) 
           reset={reset('viperReference', 'viperLatency')}
         >
           {check('viperReference', tr('原版响应校准', 'Reference tuning'))}
-          {p.viperReference && check('viperLatency', tr('匹配原版延迟', 'Match driver latency'))}
+          <Reveal>
+            {p.viperReference && check('viperLatency', tr('匹配原版延迟', 'Match driver latency'))}
+          </Reveal>
         </Module>
         <Module
           icon={Gauge}
@@ -204,7 +207,9 @@ export function ViperTuning({ section, ...props }: Props & { section: number }) 
         >
           {check('viperFet', tr('启用压缩', 'Enable compressor'))}
           {check('viperAutoKnee', tr('自动拐点', 'Auto knee'))}
-          {!p.viperAutoKnee && slider('viperKnee', tr('拐点宽度', 'Knee width'), ' dB', 0.5)}
+          <Reveal>
+            {!p.viperAutoKnee && slider('viperKnee', tr('拐点宽度', 'Knee width'), ' dB', 0.5)}
+          </Reveal>
           {slider('viperKneeGain', tr('拐点迟滞', 'Knee hysteresis'))}
         </Module>
         <Module
@@ -214,7 +219,9 @@ export function ViperTuning({ section, ...props }: Props & { section: number }) 
           reset={reset('viperAutoGain', 'viperMakeup')}
         >
           {check('viperAutoGain', tr('自动补偿', 'Auto make-up'))}
-          {!p.viperAutoGain && slider('viperMakeup', tr('手动补偿', 'Manual gain'), ' dB', 0.5)}
+          <Reveal>
+            {!p.viperAutoGain && slider('viperMakeup', tr('手动补偿', 'Manual gain'), ' dB', 0.5)}
+          </Reveal>
         </Module>
       </div>
       <div className="studio-column">

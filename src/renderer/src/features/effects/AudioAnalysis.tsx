@@ -137,79 +137,85 @@ export function AudioAnalysis({ s, en, send }: Pick<Shared, 's' | 'en' | 'send'>
           </span>
         )}
       </div>
-      {album && (
-        <>
-          <ToolHeading pref="albumTarget" title={cn('专辑目标响度', 'Album target')} en={en} />
-          <div className="media-actions">
-            <span>
-              {cn('专辑', 'Album')} · {album.count} · {album.lufs} LUFS · {album.peak} dBTP{' '}
-              {album.target ? targetGain(album, album.target).toFixed(1) + ' dB' : ''}
-            </span>
-            {[-14, -16, -18, -23, 0].map((value) => (
+      <Reveal>
+        {album && (
+          <>
+            <ToolHeading pref="albumTarget" title={cn('专辑目标响度', 'Album target')} en={en} />
+            <div className="media-actions">
+              <span>
+                {cn('专辑', 'Album')} · {album.count} · {album.lufs} LUFS · {album.peak} dBTP{' '}
+                {album.target ? targetGain(album, album.target).toFixed(1) + ' dB' : ''}
+              </span>
+              {[-14, -16, -18, -23, 0].map((value) => (
+                <button
+                  key={value}
+                  aria-pressed={(album.target ?? 0) === value}
+                  onClick={() =>
+                    send({ type: 'playbackTools', session: s.session, action: 'albumTarget', value })
+                  }
+                >
+                  {value
+                    ? cn('全专辑 ', 'Album ') + value + ' LUFS'
+                    : cn('恢复单曲设置', 'Use track settings')}
+                </button>
+              ))}
               <button
-                key={value}
-                aria-pressed={(album.target ?? 0) === value}
+                {...helpTip('albumAnalysis', en)}
                 onClick={() =>
-                  send({ type: 'playbackTools', session: s.session, action: 'albumTarget', value })
+                  send({ type: 'playbackTools', session: s.session, action: 'clearAlbumAnalysis' })
                 }
-              >
-                {value
-                  ? cn('全专辑 ', 'Album ') + value + ' LUFS'
-                  : cn('恢复单曲设置', 'Use track settings')}
+              ><Icon name="albumAnalysisRemove" size={15} cls="action-symbol" />
+                {cn('删除专辑分析', 'Remove album analysis')}
               </button>
-            ))}
-            <button
-              {...helpTip('albumAnalysis', en)}
-              onClick={() =>
-                send({ type: 'playbackTools', session: s.session, action: 'clearAlbumAnalysis' })
-              }
-            ><Icon name="albumAnalysisRemove" size={15} cls="action-symbol" />
-              {cn('删除专辑分析', 'Remove album analysis')}
-            </button>
-          </div>
-        </>
-      )}
+            </div>
+          </>
+        )}
+      </Reveal>
       <Reveal>{error && <p role="alert">{error}</p>}</Reveal>
-      {meter && (
-        <>
-          <button
-            className="tool-wave"
-            aria-label={cn('按波形跳转', 'Seek waveform')}
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect()
-              const ratio = e.detail ? (e.clientX - rect.left) / rect.width : 0.5
-              send({ type: 'seek', time: ratio * s.duration, session: s.session })
-            }}
-          >
-            {meter.wave.map((value, i) => (
-              <i key={i} style={{ height: Math.max(3, value) + '%' }} />
-            ))}
-          </button>
-          <ToolHeading pref="trackTarget" title={cn('单曲目标响度', 'Track target')} en={en} />
-          <div className="media-actions">
-            {[-14, -16, -18, -23, 0].map((db) => (
-              <button
-                key={db}
-                disabled={!!album?.target}
-                aria-pressed={!album?.target && (notes.target || 0) === db}
-                onClick={() =>
-                  send({ type: 'playbackTools', session: s.session, action: 'loudness', value: db })
-                }
-              >
-                {db ? db + ' LUFS' : cn('跟随全局', 'Default')}
-              </button>
-            ))}
-          </div>
-          {album?.target ? (
-            <p>{cn('专辑增益优先。', 'Album adjustment is active.')}</p>
-          ) : notes.target ? (
-            <p>
-              {cn('单曲增益 ', 'Track gain ')}
-              {targetGain(meter, notes.target).toFixed(1)} dB
-            </p>
-          ) : null}
-        </>
-      )}
+      <Reveal>
+        {meter && (
+          <>
+            <button
+              className="tool-wave"
+              aria-label={cn('按波形跳转', 'Seek waveform')}
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect()
+                const ratio = e.detail ? (e.clientX - rect.left) / rect.width : 0.5
+                send({ type: 'seek', time: ratio * s.duration, session: s.session })
+              }}
+            >
+              {meter.wave.map((value, i) => (
+                <i key={i} style={{ height: Math.max(3, value) + '%' }} />
+              ))}
+            </button>
+            <ToolHeading pref="trackTarget" title={cn('单曲目标响度', 'Track target')} en={en} />
+            <div className="media-actions">
+              {[-14, -16, -18, -23, 0].map((db) => (
+                <button
+                  key={db}
+                  disabled={!!album?.target}
+                  aria-pressed={!album?.target && (notes.target || 0) === db}
+                  onClick={() =>
+                    send({ type: 'playbackTools', session: s.session, action: 'loudness', value: db })
+                  }
+                >
+                  {db ? db + ' LUFS' : cn('跟随全局', 'Default')}
+                </button>
+              ))}
+            </div>
+            <Reveal>
+              {album?.target ? (
+                <p>{cn('专辑增益优先。', 'Album adjustment is active.')}</p>
+              ) : notes.target ? (
+                <p>
+                  {cn('单曲增益 ', 'Track gain ')}
+                  {targetGain(meter, notes.target).toFixed(1)} dB
+                </p>
+              ) : null}
+            </Reveal>
+          </>
+        )}
+      </Reveal>
     </section>
   )
 }

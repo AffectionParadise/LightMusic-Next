@@ -1,3 +1,4 @@
+import { Reveal } from '../../ui/Disclosure'
 import { Icon } from '../../ui/Controls'
 import { useEffect, useState } from 'react'
 import { Check, AudioLines, FileOutput, Link2, MonitorSpeaker, Unlink } from 'lucide-react'
@@ -240,37 +241,41 @@ function ViperExport({ s: { prefs: p }, en }: Props) {
                   'Android single-output profile. Keep the suggested filename.'
                 )}
         </p>
-        {!folder && (
-          <>
-            <strong>{text('目标设备', 'Target output')}</strong>
-            <Segments
-              label={text('目标设备', 'Target output')}
-              items={en ? ['Headset', 'Bluetooth', 'USB', 'Speaker'] : ['耳机', '蓝牙', 'USB', '扬声器']}
-              value={target}
-              change={(i) => {
-                select(i)
-                note('')
-              }}
-            />
-          </>
-        )}
-        {(folder || legacy) && (
-          <div className="device-name">
-            <strong>{text('预设名称', 'Profile name')}</strong>
-            <ClearField
-              className="pattern"
-              value={name}
-              change={(v) => {
-                rename(v)
-                note('')
-              }}
-              maxLength={60}
-              placeholder={text('预设名称', 'Profile name')}
-              aria-label={text('预设名称', 'Profile name')}
-              clearLabel={text('清空名称', 'Clear name')}
-            />
-          </div>
-        )}
+        <Reveal>
+          {!folder && (
+            <>
+              <strong>{text('目标设备', 'Target output')}</strong>
+              <Segments
+                label={text('目标设备', 'Target output')}
+                items={en ? ['Headset', 'Bluetooth', 'USB', 'Speaker'] : ['耳机', '蓝牙', 'USB', '扬声器']}
+                value={target}
+                change={(i) => {
+                  select(i)
+                  note('')
+                }}
+              />
+            </>
+          )}
+        </Reveal>
+        <Reveal>
+          {(folder || legacy) && (
+            <div className="device-name">
+              <strong>{text('预设名称', 'Profile name')}</strong>
+              <ClearField
+                className="pattern"
+                value={name}
+                change={(v) => {
+                  rename(v)
+                  note('')
+                }}
+                maxLength={60}
+                placeholder={text('预设名称', 'Profile name')}
+                aria-label={text('预设名称', 'Profile name')}
+                clearLabel={text('清空名称', 'Clear name')}
+              />
+            </div>
+          )}
+        </Reveal>
         <div className="device-compat">
           <strong>{text('转换说明', 'Compatibility')}</strong>
           <p>
@@ -290,12 +295,16 @@ function ViperExport({ s: { prefs: p }, en }: Props) {
               'Excludes the main EQ, personal VDC, FET, AnalogX and impulse files.'
             )}
           </p>
-          {p.viperImpulse && (
-            <p>{text('需在目标设备上重新选择脉冲。', 'Select the impulse again on the target device.')}</p>
-          )}
-          {!p.viperEnabled && (
-            <p>{text('当前增强关闭，导出的开关也会关闭。', 'The exported stage will be off.')}</p>
-          )}
+          <Reveal>
+            {p.viperImpulse && (
+              <p>{text('需在目标设备上重新选择脉冲。', 'Select the impulse again on the target device.')}</p>
+            )}
+          </Reveal>
+          <Reveal>
+            {!p.viperEnabled && (
+              <p>{text('当前增强关闭，导出的开关也会关闭。', 'The exported stage will be off.')}</p>
+            )}
+          </Reveal>
         </div>
         <button className="device-main" disabled={!valid || busy} onClick={save}>
           <Icon name="exportFx" size={15} />

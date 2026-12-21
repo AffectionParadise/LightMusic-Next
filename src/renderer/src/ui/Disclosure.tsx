@@ -1,4 +1,42 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+
+// Dynamic forms may shrink past the current scroll offset. Keep just enough
+// scroll range for the active control, then give it back as the user scrolls up.
+// Re-evaluate on pane changes so a retained dialog never inherits a previous floor.
+export function useDisclosureViewport(
+  ref: RefObject<HTMLElement | null>,
+  pane: string | undefined
+) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !pane) return
+    const hold = () => {
+      if (el.scrollTop > 0) el.style.setProperty('--disclosure-floor', el.scrollTop + 'px')
+    }
+    const release = () => {
+      const floor = parseFloat(el.style.getPropertyValue('--disclosure-floor'))
+      if (el.scrollTop < floor) {
+        if (el.scrollTop > 0) hold()
+        else el.style.removeProperty('--disclosure-floor')
+      }
+    }
+    // Suppress entry only for content already present at mount. Nested panels
+    // should not unfurl again when navigating between tabs.
+    el.dataset.disclosureViewport = 'initial'
+    el.getBoundingClientRect()
+    el.dataset.disclosureViewport = 'ready'
+    el.addEventListener('click', hold, true)
+    el.addEventListener('change', hold, true)
+    el.addEventListener('scroll', release)
+    return () => {
+      el.removeEventListener('click', hold, true)
+      el.removeEventListener('change', hold, true)
+      el.removeEventListener('scroll', release)
+      el.style.removeProperty('--disclosure-floor')
+      delete el.dataset.disclosureViewport
+    }
+  }, [ref, pane])
+}
 
 export function DisclosureLabel({
   expanded,

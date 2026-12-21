@@ -333,6 +333,12 @@
 }
 .viper-nav [role='status'] {
   flex: 1 1 205px;
+  /* Keep the controls below in place when a warning wraps. Long lists of
+     conflicts remain readable and scrollable without moving the whole form. */
+  block-size: 2lh;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  align-content: safe center;
   text-align: right;
   overflow-wrap: anywhere;
 }

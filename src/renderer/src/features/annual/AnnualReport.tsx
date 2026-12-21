@@ -4,6 +4,7 @@ import { Choice } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { recordHistory } from '../../../../shared/playHistory'
 import { useMotion } from '../../lib/useMotion'
+import { Reveal, useDisclosureViewport } from '../../ui/Disclosure'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { HistoryDrill, ReportSelection } from '../../../../core/historyView'
 import { Icon as Glyph } from '../../ui/Controls'
@@ -64,6 +65,7 @@ export function AnnualReport(props: Props & { back?: () => void }) {
   const { reduce } = useMotion(s.prefs)
   const { bookmark } = props
   const page = useRef<HTMLDivElement>(null)
+  useDisclosureViewport(page, 'annual')
   const [selection, limit] = useState(bookmark.fullReport ? undefined : bookmark.selection)
   const [query, change] = useState<Query>(() => bookmark.query ?? { kind: 'year', day: localDay() })
   function choose(q: Query) {
@@ -236,25 +238,27 @@ export function AnnualReport(props: Props & { back?: () => void }) {
         </div>
       )}
       <ReportRange query={query} choose={choose} years={report?.years ?? []} en={en} />
-      {info && (
-        <div className="annual-info">
-          {t(
-            '按本地日期统计实际收听时长，包含音频节目，排除视频、暂停和跳过的片段。周一为每周起点。听歌日均仅计算有记录的日期。上期取上一完整自然周期，自定义范围则取此前相同天数。曲目按编号去重，歌手按署名归组。首次记录以本机保留的最早日期和时段为准。跨日或跨时段统计同一曲目在至少两天或两个时段出现的情况，时长占比计入这些曲目的全部收听时长。统计保存在本机，暂停记录会保留历史与报告。旧版统计可能没有逐次播放明细。',
-            'Audio and spoken programmes count by local date. Video, pauses and skipped sections are excluded. Weeks start on Monday. Averages use active days. Comparisons use the previous full period or the same number of preceding days for custom dates. Tracks use library IDs and artists use credited names. First recorded means the earliest entry still on this device. Repeat share includes all time spent on tracks heard on multiple days or, for a single day, in multiple time slots. Pausing preserves records and reports. Older totals may have no individual plays.'
-          )}
-          {!selection && report?.hasData ? (
-            <button
-              onClick={async () => {
-                await api.send({ type: 'clearHistory' })
-                reload(retry + 1)
-              }}
-            >
-              <Glyph name="historyClear" size={15} cls="action-symbol" />
-              {t('清空播放历史与报告', 'Clear history and reports')}
-            </button>
-          ) : null}
-        </div>
-      )}
+      <Reveal>
+        {info && (
+          <div className="annual-info">
+            {t(
+              '按本地日期统计实际收听时长，包含音频节目，排除视频、暂停和跳过的片段。周一为每周起点。听歌日均仅计算有记录的日期。上期取上一完整自然周期，自定义范围则取此前相同天数。曲目按编号去重，歌手按署名归组。首次记录以本机保留的最早日期和时段为准。跨日或跨时段统计同一曲目在至少两天或两个时段出现的情况，时长占比计入这些曲目的全部收听时长。统计保存在本机，暂停记录会保留历史与报告。旧版统计可能没有逐次播放明细。',
+              'Audio and spoken programmes count by local date. Video, pauses and skipped sections are excluded. Weeks start on Monday. Averages use active days. Comparisons use the previous full period or the same number of preceding days for custom dates. Tracks use library IDs and artists use credited names. First recorded means the earliest entry still on this device. Repeat share includes all time spent on tracks heard on multiple days or, for a single day, in multiple time slots. Pausing preserves records and reports. Older totals may have no individual plays.'
+            )}
+            {!selection && report?.hasData ? (
+              <button
+                onClick={async () => {
+                  await api.send({ type: 'clearHistory' })
+                  reload(retry + 1)
+                }}
+              >
+                <Glyph name="historyClear" size={15} cls="action-symbol" />
+                {t('清空播放历史与报告', 'Clear history and reports')}
+              </button>
+            ) : null}
+          </div>
+        )}
+      </Reveal>
       {story && !!report?.ms && (
         <AnnualStory
           report={story.data}
@@ -726,7 +730,9 @@ function Edition({
                   )
                 })}
               </ol>
-              {artists && !r.artists.length && <p>{t('还没有标注歌手的曲目', 'No artist credits yet')}</p>}
+              <Reveal>
+                {artists && !r.artists.length && <p>{t('还没有标注歌手的曲目', 'No artist credits yet')}</p>}
+              </Reveal>
               {r.daily.length >= 7 && h && (
                 <section className="report-weekdays">
                   <div className="annual-heading">

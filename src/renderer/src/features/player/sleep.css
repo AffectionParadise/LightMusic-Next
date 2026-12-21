@@ -116,8 +116,14 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 8px 0;
+  /* A trailing margin would collapse with the preview only after the warning
+     unmounts, triggering a second (whole-dialog) resize. */
+  margin-top: 8px;
   font-size: 13px;
+}
+.sleep-option:has(.sleep-finish) {
+  min-height: 38px;
+  --reveal-gap: 8px;
 }
 .sleep-card .sleep-option .segments {
   max-width: 100%;
@@ -172,13 +178,25 @@
 .sleep-card .lm-spinner {
   max-width: 108px;
 }
+.dialog.playback-tools.sleep-dialog:has(.sleep-card[data-running='true']) {
+  --timer-inset: max(4dvh, 50dvh - 135px);
+}
 .dialog.playback-tools.sleep-dialog {
+  /* Reserve a common top edge for all editing modes. */
+  --timer-inset: max(4dvh, 50dvh - 276px);
+  align-self: start;
+  margin-block-start: var(--timer-inset);
+  max-height: calc(96dvh - var(--timer-inset));
+  transition:
+    margin-block-start var(--disclosure-time) var(--ease-out),
+    max-height var(--disclosure-time) var(--ease-out);
   height: auto;
   width: min(488px, 94%);
   padding: 0;
   overflow: auto;
 }
 .sleep-dialog .sleep-card {
+  flex: none;
   margin: 0;
   padding: 22px 24px 18px;
   border: none;

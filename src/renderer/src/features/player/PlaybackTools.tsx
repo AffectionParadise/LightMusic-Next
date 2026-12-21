@@ -1,4 +1,4 @@
-import { Reveal } from '../../ui/Disclosure'
+import { ActionSwitch, Reveal, useDisclosureViewport } from '../../ui/Disclosure'
 import {
   MapPin as ActionMapPin,
   Crosshair as ActionCrosshair,
@@ -16,7 +16,7 @@ import { CaptionEditor } from '../lyrics/CaptionEditor'
 import { discovery } from '../../../../core/discovery'
 import { PracticeCountIn } from './PracticeCountIn'
 import { AudioAnalysis } from '../effects/AudioAnalysis'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Captions, FilePenLine } from 'lucide-react'
 import { Icon, Segments } from '../../ui/Controls'
 import { active, type State } from '../../../../shared/model'
@@ -200,6 +200,8 @@ export function PlaybackToolsPanel({
   const close = () => open('')
   const cmd = (action: ToolCommand['action'], value?: number, label?: string) =>
     send({ type: 'playbackTools', session: s.session, action, value, label })
+  const body = useRef<HTMLDivElement>(null)
+  useDisclosureViewport(timer ? ref : body, t && tools ? (timer ? 'sleep' : tab) : undefined)
   if (!t || !tools) return null
   if (timer)
     return (
@@ -318,7 +320,7 @@ export function PlaybackToolsPanel({
             }}
           />
         </nav>
-        <div className="body tool-body scroll" key={tab}>
+        <div className="body tool-body scroll" key={tab} ref={body}>
           {tab === 'edit' && <CaptionEditor s={s} send={send} en={en} />}
           {tab === 'discovery' && (
             <section className="tool-section">
@@ -388,14 +390,16 @@ export function PlaybackToolsPanel({
                     {cn('复位', 'Reset')}
                   </button>
                 </div>
-                {anchor && !canAlign && (
-                  <p>
-                    {cn(
-                      '请在首点 0.5 秒后输入第二个字幕时间，倍率需在 0.5–2 之间，偏移不超过 ±600 秒。',
-                      'Enter the second cue over 0.5 s after the first. Use a ratio of 0.5–2 and an offset within ±600 s.'
-                    )}
-                  </p>
-                )}
+                <Reveal>
+                  {anchor && !canAlign && (
+                    <p>
+                      {cn(
+                        '请在首点 0.5 秒后输入第二个字幕时间，倍率需在 0.5–2 之间，偏移不超过 ±600 秒。',
+                        'Enter the second cue over 0.5 s after the first. Use a ratio of 0.5–2 and an offset within ±600 s.'
+                      )}
+                    </p>
+                  )}
+                </Reveal>
               </section>
               {tools.primary >= 0 && exportRow()}
               {tools.secondary >= 0 && exportRow(true)}
@@ -488,24 +492,28 @@ export function PlaybackToolsPanel({
                   >
                     <input type="checkbox" checked={!!tools.stopAt} onChange={() => cmd('chapterEnd')} />
                   </SettingRow>
-                  {!marks.length && (
-                    <p>
-                      {cn(
-                        '暂无章节。开启暂停后，播放会在本曲结尾停止。',
-                        'No chapters yet. Enable the switch to pause at the end of this track.'
-                      )}
-                    </p>
-                  )}
+                  <Reveal>
+                    {!marks.length && (
+                      <p>
+                        {cn(
+                          '暂无章节。开启暂停后，播放会在本曲结尾停止。',
+                          'No chapters yet. Enable the switch to pause at the end of this track.'
+                        )}
+                      </p>
+                    )}
+                  </Reveal>
                 </>
               )}
-              {(marks.length > 8 || filter) && (
-                <input
-                  aria-label={cn('筛选', 'Filter')}
-                  placeholder={cn('筛选', 'Filter')}
-                  value={filter}
-                  onChange={(e) => search(e.target.value)}
-                />
-              )}
+              <Reveal>
+                {(marks.length > 8 || filter) && (
+                  <input
+                    aria-label={cn('筛选', 'Filter')}
+                    placeholder={cn('筛选', 'Filter')}
+                    value={filter}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                )}
+              </Reveal>
               <Reveal>{filter && !filtered.length && <p>{cn('没有匹配项', 'No matches')}</p>}</Reveal>
               {filtered.map((x) => (
                 <div className="media-mark" key={x.time}>
@@ -589,105 +597,109 @@ export function PlaybackToolsPanel({
               {(!t.source || t.video) && (
                 <details className="tool-section">
                   <summary>{cn('本地转录与分轨', 'Offline tools')}</summary>
-                  {!t.source && !tools.processing && (
-                    <>
-                      <ToolHeading
-                        pref="speechModel"
-                        title={cn('转录模型', 'Transcription model')}
-                        en={en}
-                      />
-                      <div className="media-actions">
-                        <button aria-pressed={!n.speechModel} onClick={() => cmd('speechModel', 0, '')}><Icon name="modelDefaults" size={15} cls="action-symbol" />
-                          {cn('环境变量模型', 'Configured model')}
-                        </button>
-                        {tools.offline?.models?.map((m) =>
-                          m.installed ? (
-                            <div className="media-actions" key={m.name}>
-                              <button
-                                aria-pressed={n.speechModel === m.name}
-                                onClick={() => cmd('speechModel', 0, m.name)}
-                              >
-                                <ActionCpu size={15} aria-hidden="true" />
-                                {m.name}
-                              </button>
-                              <button onClick={() => cmd('removeModel', 0, m.name)}><Icon name="modelRemove" size={15} cls="action-symbol" />
-                                {cn('移除', 'Remove')} {m.name}
-                              </button>
-                            </div>
-                          ) : (
-                            <button key={m.name} onClick={() => cmd('installModel', 0, m.name)}><Icon name="modelInstall" size={15} cls="action-symbol" />
-                              {cn('下载', 'Download')} {m.name} · {m.mb} MB
-                            </button>
-                          )
-                        )}
-                      </div>
-                      <ToolHeading pref="voiceMode" title={cn('说话人识别', 'Speaker detection')} en={en} />
-                      <div className="media-actions">
-                        {['', 'stereo', 'turns'].map((m, i) => (
-                          <button
-                            key={m}
-                            aria-pressed={(n.voiceMode ?? tools.offline?.mode ?? '') === m}
-                            onClick={() => cmd('voiceMode', 0, m)}
-                          >
-                            {i === 0 ? <ActionAudioLines size={15} aria-hidden="true" /> :
-                              i === 1 ? <ActionSplit size={15} aria-hidden="true" /> :
-                              <Icon name="voiceTurns" size={15} />}
-                            {en
-                              ? ['Mono', 'Stereo speakers', 'Turns (TDRZ model)'][i]
-                              : ['普通转录', '双声道说话人', '轮次（需 TDRZ 模型）'][i]}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  {tools.processing ? (
-                    <div className="media-actions">
-                      <span role="status">{tools.processing}</span>
-                      <button onClick={() => cmd('cancelProcessing')}><Icon name="processingStop" size={15} cls="action-symbol" />{cn('取消处理', 'Cancel')}</button>
-                    </div>
-                  ) : (
-                    <>
-                      {!t.source && (
-                        <>
-                          <SettingExplanation
-                            pref="speechTranscribe"
-                            title="Whisper"
-                            en={en}
-                            action={
-                              <button disabled={!tools.offline?.speech} onClick={() => cmd('speech')}><Icon name="transcribe" size={15} />
-                                {cn('语音转录', 'Transcribe')}
-                              </button>
-                            }
-                          />
-                          <SettingExplanation
-                            pref="speechStems"
-                            title="Demucs"
-                            en={en}
-                            action={
-                              <button disabled={!tools.offline?.stems} onClick={() => cmd('stems')}><Icon name="splitStems" size={15} />
-                                {cn('导出人声和伴奏', 'Export stems')}
-                              </button>
-                            }
-                          />
-                        </>
-                      )}
-                      {t.video && (
-                        <SettingExplanation
-                          pref="speechOcr"
-                          title="Tesseract"
+                  <Reveal>
+                    {!t.source && !tools.processing && (
+                      <>
+                        <ToolHeading
+                          pref="speechModel"
+                          title={cn('转录模型', 'Transcription model')}
                           en={en}
-                          action={
-                            <button
-                              disabled={!tools.offline?.ocr || tools.primary < 0}
-                              onClick={() => cmd('ocr')}
-                            ><ActionScanText size={15} aria-hidden="true" className="action-symbol" />
-                              {cn('位图转文字', 'Bitmap OCR')}
-                            </button>
-                          }
                         />
-                      )}
-                    </>
-                  )}
+                        <div className="media-actions">
+                          <button aria-pressed={!n.speechModel} onClick={() => cmd('speechModel', 0, '')}><Icon name="modelDefaults" size={15} cls="action-symbol" />
+                            {cn('环境变量模型', 'Configured model')}
+                          </button>
+                          {tools.offline?.models?.map((m) =>
+                            m.installed ? (
+                              <div className="media-actions" key={m.name}>
+                                <button
+                                  aria-pressed={n.speechModel === m.name}
+                                  onClick={() => cmd('speechModel', 0, m.name)}
+                                >
+                                  <ActionCpu size={15} aria-hidden="true" />
+                                  {m.name}
+                                </button>
+                                <button onClick={() => cmd('removeModel', 0, m.name)}><Icon name="modelRemove" size={15} cls="action-symbol" />
+                                  {cn('移除', 'Remove')} {m.name}
+                                </button>
+                              </div>
+                            ) : (
+                              <button key={m.name} onClick={() => cmd('installModel', 0, m.name)}><Icon name="modelInstall" size={15} cls="action-symbol" />
+                                {cn('下载', 'Download')} {m.name} · {m.mb} MB
+                              </button>
+                            )
+                          )}
+                        </div>
+                        <ToolHeading pref="voiceMode" title={cn('说话人识别', 'Speaker detection')} en={en} />
+                        <div className="media-actions">
+                          {['', 'stereo', 'turns'].map((m, i) => (
+                            <button
+                              key={m}
+                              aria-pressed={(n.voiceMode ?? tools.offline?.mode ?? '') === m}
+                              onClick={() => cmd('voiceMode', 0, m)}
+                            >
+                              {i === 0 ? <ActionAudioLines size={15} aria-hidden="true" /> :
+                                i === 1 ? <ActionSplit size={15} aria-hidden="true" /> :
+                                <Icon name="voiceTurns" size={15} />}
+                              {en
+                                ? ['Mono', 'Stereo speakers', 'Turns (TDRZ model)'][i]
+                                : ['普通转录', '双声道说话人', '轮次（需 TDRZ 模型）'][i]}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </Reveal>
+                  <ActionSwitch selected={!!tools.processing} className="tool-processing">
+                    {tools.processing ? (
+                      <div className="media-actions">
+                        <span role="status">{tools.processing}</span>
+                        <button onClick={() => cmd('cancelProcessing')}><Icon name="processingStop" size={15} cls="action-symbol" />{cn('取消处理', 'Cancel')}</button>
+                      </div>
+                    ) : (
+                      <>
+                        {!t.source && (
+                          <>
+                            <SettingExplanation
+                              pref="speechTranscribe"
+                              title="Whisper"
+                              en={en}
+                              action={
+                                <button disabled={!tools.offline?.speech} onClick={() => cmd('speech')}><Icon name="transcribe" size={15} />
+                                  {cn('语音转录', 'Transcribe')}
+                                </button>
+                              }
+                            />
+                            <SettingExplanation
+                              pref="speechStems"
+                              title="Demucs"
+                              en={en}
+                              action={
+                                <button disabled={!tools.offline?.stems} onClick={() => cmd('stems')}><Icon name="splitStems" size={15} />
+                                  {cn('导出人声和伴奏', 'Export stems')}
+                                </button>
+                              }
+                            />
+                          </>
+                        )}
+                        {t.video && (
+                          <SettingExplanation
+                            pref="speechOcr"
+                            title="Tesseract"
+                            en={en}
+                            action={
+                              <button
+                                disabled={!tools.offline?.ocr || tools.primary < 0}
+                                onClick={() => cmd('ocr')}
+                              ><ActionScanText size={15} aria-hidden="true" className="action-symbol" />
+                                {cn('位图转文字', 'Bitmap OCR')}
+                              </button>
+                            }
+                          />
+                        )}
+                      </>
+                    )}
+                  </ActionSwitch>
                   <p role="status">
                     {tools.result ||
                       cn(

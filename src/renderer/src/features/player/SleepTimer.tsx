@@ -1,3 +1,4 @@
+import { ActionSwitch, Reveal } from '../../ui/Disclosure'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AlarmClock, ClockPlus, Hourglass, ListMusic, Timer, TimerReset } from 'lucide-react'
 import { active, type State } from '../../../../shared/model'
@@ -195,23 +196,25 @@ function Editor({
           changeDate()
         }}
       />
-      {mode !== 1 && (
-        <div className="sleep-quick">
-          {presets.map((n) => (
-            <button
-              key={n}
-              aria-pressed={+value === n}
-              onClick={() => {
-                change(String(n))
-                changeDate()
-              }}
-            >
-              {n}
-              {mode === 2 && n === 1 ? cn(' 首', ' track') : ''}
-            </button>
-          ))}
-        </div>
-      )}
+      <Reveal>
+        {mode !== 1 && (
+          <div className="sleep-quick">
+            {presets.map((n) => (
+              <button
+                key={n}
+                aria-pressed={+value === n}
+                onClick={() => {
+                  change(String(n))
+                  changeDate()
+                }}
+              >
+                {n}
+                {mode === 2 && n === 1 ? cn(' 首', ' track') : ''}
+              </button>
+            ))}
+          </div>
+        )}
+      </Reveal>
       <SettingExplanation
         pref="sleepTimer"
         title={mode === 1 ? cn('本地时间', 'Local time') : unit}
@@ -241,41 +244,49 @@ function Editor({
           )
         }
       />
-      {mode !== 2 && (
-        <label className="sleep-finish">
-          <input type="checkbox" checked={byEnd} disabled={plan.live} onChange={() => after(!finish)} />
-          {cn('到点后听完当前曲目', 'Finish the playing track when time is up')}
-        </label>
-      )}
-      {plan.live && (
-        <p>{cn('直播没有固定结尾，请按时间暂停', 'Live streams have no fixed end. Use a time limit.')}</p>
-      )}
-      {byEnd && (
-        <div className="sleep-option">
+      <Reveal>
+        {mode !== 2 && (
           <label className="sleep-finish">
-            <input
-              type="checkbox"
-              checked={limited}
-              onChange={() => {
-                limitEnd(!limited)
-                changeDate()
-              }}
-            />
-            {cn('最晚暂停', 'Cutoff')}
+            <input type="checkbox" checked={byEnd} disabled={plan.live} onChange={() => after(!finish)} />
+            {cn('到点后听完当前曲目', 'Finish the playing track when time is up')}
           </label>
-          {limited && (
-            <TimeField
-              en={en}
-              label={cn('最晚暂停时刻', 'Cutoff time')}
-              value={cutoff}
-              change={(v) => {
-                until(v)
-                changeDate()
-              }}
-            />
-          )}
-        </div>
-      )}
+        )}
+      </Reveal>
+      <Reveal>
+        {plan.live && (
+          <p>{cn('直播没有固定结尾，请按时间暂停', 'Live streams have no fixed end. Use a time limit.')}</p>
+        )}
+      </Reveal>
+      <Reveal>
+        {byEnd && (
+          <div className="sleep-option">
+            <label className="sleep-finish">
+              <input
+                type="checkbox"
+                checked={limited}
+                onChange={() => {
+                  limitEnd(!limited)
+                  changeDate()
+                }}
+              />
+              {cn('最晚暂停', 'Cutoff')}
+            </label>
+            <Reveal mode="inline">
+              {limited && (
+                <TimeField
+                  en={en}
+                  label={cn('最晚暂停时刻', 'Cutoff time')}
+                  value={cutoff}
+                  change={(v) => {
+                    until(v)
+                    changeDate()
+                  }}
+                />
+              )}
+            </Reveal>
+          </div>
+        )}
+      </Reveal>
       <div className="sleep-option">
         <span>{cn('柔和淡出', 'Fade out')}</span>
         <Segments
@@ -295,91 +306,109 @@ function Editor({
           change={(i) => exit(i === 1)}
         />
       </div>
-      {quit && (
-        <p className="sleep-warning">
-          {cn(
-            '仅本次生效。将关闭全部窗口并退出托盘，进行中的任务可能中断。',
-            'This timer only. All windows and the tray will close. Running tasks may be interrupted.'
-          )}
-        </p>
-      )}
-      {changed ? (
-        <p role="alert">
-          {cn('其他入口已修改定时，请返回查看。', 'Timer changed elsewhere. Go back to review it.')}
-        </p>
-      ) : !valid ? (
-        <p role="alert">
-          {mode !== 1 && !validNumber
-            ? cn('请输入整数', 'Whole numbers only') + ' · 1–' + limit
-            : cn('该本地时刻不可用，请重新选择', 'This local time is unavailable. Pick another time.')}
-        </p>
-      ) : (
-        <div className="sleep-preview">
-          {mode === 2 ? (
-            <p>
-              {cn('含正在播放的这一首，手动切歌不计入曲数', 'Includes this track. Skips do not count.')}
-            </p>
-          ) : (
-            <p>
-              {sleepTime(deadline!, en, now)} · {byEnd ? cn('听完后', 'Finish track, then ') : ''}
-              {action}
-              {latest && ' · ' + cn('最晚 ', 'By ') + sleepTime(latest, en, now)}
-            </p>
-          )}
-          {expected && (
-            <div className="sleep-running">
+      <Reveal>
+        {quit && (
+          <p className="sleep-warning">
+            {cn(
+              '仅本次生效。将关闭全部窗口并退出托盘，进行中的任务可能中断。',
+              'This timer only. All windows and the tray will close. Running tasks may be interrupted.'
+            )}
+          </p>
+        )}
+      </Reveal>
+      <ActionSwitch selected={!!changed || !valid} className="sleep-summary">
+        {changed ? (
+          <p role="alert">
+            {cn('其他入口已修改定时，请返回查看。', 'Timer changed elsewhere. Go back to review it.')}
+          </p>
+        ) : !valid ? (
+          <p role="alert">
+            {mode !== 1 && !validNumber
+              ? cn('请输入整数', 'Whole numbers only') + ' · 1–' + limit
+              : cn('该本地时刻不可用，请重新选择', 'This local time is unavailable. Pick another time.')}
+          </p>
+        ) : (
+          <div className="sleep-preview">
+            {mode === 2 ? (
               <p>
-                {cn('预计听到 ', 'Estimated end · ') +
-                  sleepTime(Math.min(expected, latest ?? Infinity), en, now)}
+                {cn('含正在播放的这一首，手动切歌不计入曲数', 'Includes this track. Skips do not count.')}
               </p>
-              <button onClick={() => after(false)}>{cn('改为到点', 'At deadline · ') + action}</button>
-            </div>
-          )}
-          {byEnd && (!left || s.deferred) && (
-            <p>
-              {cn(
-                '到点仍无法判断曲尾时将直接执行',
-                'If the end is unknown, the timer runs at the deadline.'
+            ) : (
+              <p>
+                {sleepTime(deadline!, en, now)} · {byEnd ? cn('听完后', 'Finish track, then ') : ''}
+                {action}
+                {latest && ' · ' + cn('最晚 ', 'By ') + sleepTime(latest, en, now)}
+              </p>
+            )}
+            <Reveal>
+              {expected && (
+                <div className="sleep-running">
+                  <p>
+                    {cn('预计听到 ', 'Estimated end · ') +
+                      sleepTime(Math.min(expected, latest ?? Infinity), en, now)}
+                  </p>
+                  <button onClick={() => after(false)}>{cn('改为到点', 'At deadline · ') + action}</button>
+                </div>
               )}
-            </p>
-          )}
-          {shortage && <p>{cn('当前队列可能提前结束', 'The queue may end early.')}</p>}
-          {byEnd && plan.b != null && (
-            <p>
-              {cn(
-                '到点退出循环，再听到本曲结束',
-                'The loop will end at the deadline to finish this track.'
+            </Reveal>
+            <Reveal>
+              {byEnd && (!left || s.deferred) && (
+                <p>
+                  {cn(
+                    '到点仍无法判断曲尾时将直接执行',
+                    'If the end is unknown, the timer runs at the deadline.'
+                  )}
+                </p>
               )}
-            </p>
-          )}
-          {conflict && (
-            <div className="sleep-running">
-              <p>{cn('需要退出区间循环才能按曲数停止', 'Leave the loop to count tracks.')}</p>
-              <button
-                onClick={() => {
-                  pick(0)
-                  after(false)
-                }}
-              >
-                {cn('保留循环，改用倒计时', 'Keep loop and use duration')}
-              </button>
-            </div>
-          )}
-          {plan.stopAt != null && (
-            <p>
-              {cn(
-                '已设章节末暂停，先到者生效。章节先结束时仅暂停。',
-                'The first stop wins. An earlier chapter stop only pauses.'
+            </Reveal>
+            <Reveal>
+              {shortage && <p>{cn('当前队列可能提前结束', 'The queue may end early.')}</p>}
+            </Reveal>
+            <Reveal>
+              {byEnd && plan.b != null && (
+                <p>
+                  {cn(
+                    '到点退出循环，再听到本曲结束',
+                    'The loop will end at the deadline to finish this track.'
+                  )}
+                </p>
               )}
-            </p>
-          )}
-        </div>
-      )}
-      {confirm && (
-        <p role="alert">
-          {cn('目标日期已变化，请核对后再次确认', 'The date changed. Review it and confirm again.')}
-        </p>
-      )}
+            </Reveal>
+            <Reveal>
+              {conflict && (
+                <div className="sleep-running">
+                  <p>{cn('需要退出区间循环才能按曲数停止', 'Leave the loop to count tracks.')}</p>
+                  <button
+                    onClick={() => {
+                      pick(0)
+                      after(false)
+                    }}
+                  >
+                    {cn('保留循环，改用倒计时', 'Keep loop and use duration')}
+                  </button>
+                </div>
+              )}
+            </Reveal>
+            <Reveal>
+              {plan.stopAt != null && (
+                <p>
+                  {cn(
+                    '已设章节末暂停，先到者生效。章节先结束时仅暂停。',
+                    'The first stop wins. An earlier chapter stop only pauses.'
+                  )}
+                </p>
+              )}
+            </Reveal>
+          </div>
+        )}
+      </ActionSwitch>
+      <Reveal>
+        {confirm && (
+          <p role="alert">
+            {cn('目标日期已变化，请核对后再次确认', 'The date changed. Review it and confirm again.')}
+          </p>
+        )}
+      </Reveal>
       <div className="media-actions sleep-actions">
         {editing && <button onClick={back}>{cn('返回', 'Back')}</button>}
         <button className="tool-primary" aria-label={button} disabled={!valid} onClick={start}>
@@ -419,13 +448,16 @@ export function SleepTimer(props: TimerProps) {
   }
   const previous = useRef(running)
   useLayoutEffect(() => {
+    if (previous.current !== running) root.current?.closest('.sleep-dialog')?.scrollTo(0, 0)
     if (
       previous.current !== running &&
       (document.activeElement === document.body || root.current?.contains(document.activeElement))
     )
       root.current
         ?.querySelector<HTMLButtonElement>(
-          running ? '.sleep-running button:enabled' : '.sleep-modes button[aria-pressed=true]'
+          running
+            ? '.sleep-content:not([inert]) .sleep-running button:enabled'
+            : '.sleep-content:not([inert]) .sleep-modes button[aria-pressed=true]'
         )
         ?.focus()
     previous.current = running
@@ -435,6 +467,7 @@ export function SleepTimer(props: TimerProps) {
     <section
       ref={root}
       className="sleep-card"
+      data-running={running}
       onKeyDown={(e) => {
         if (
           editing &&
@@ -455,99 +488,113 @@ export function SleepTimer(props: TimerProps) {
         {dismiss}
       </div>
       <div role="status" aria-atomic="true" className="sleep-state">
-        {result && (
-          <div className="sleep-running">
+        <Reveal>
+          {result && (
+            <div className="sleep-running">
+              <p>
+                {reasons[result.reason][en ? 1 : 0]} · {localClock(new Date(result.at))}
+              </p>
+              {!s.playing && (
+                <button onClick={() => send({ type: 'toggle' })}>
+                  {result.reason === 'skipped'
+                    ? cn('播放 ', 'Play ') + track
+                    : cn('继续播放', 'Resume playback')}
+                </button>
+              )}
+              <button onClick={() => submit(undefined, 'dismiss')}>{cn('知道了', 'Dismiss')}</button>
+            </div>
+          )}
+        </Reveal>
+        <Reveal>
+          {plan.sleepId && (
             <p>
-              {reasons[result.reason][en ? 1 : 0]} · {localClock(new Date(result.at))}
+              {waiting
+                ? (plan.sleepMode === 'current' ? '' : cn('已到点 · ', 'Time is up · ')) +
+                  cn('听完《' + track + '》后', 'Finish “' + track + '”, then ') +
+                  action
+                : plan.timer
+                  ? sleepTime(plan.timer, en) +
+                    (plan.finishTrack ? cn(' 到点，听完后', ' · Finish track, then ') : ' · ') +
+                    action
+                  : timerLabel(plan, en) +
+                    ' · ' +
+                    action +
+                    ' · ' +
+                    cn('手动切歌不计入曲数', 'Skips do not count')}
+              {plan.latest && ' · ' + cn('最晚 ', 'By ') + sleepTime(plan.latest, en)}
             </p>
-            {!s.playing && (
-              <button onClick={() => send({ type: 'toggle' })}>
-                {result.reason === 'skipped'
-                  ? cn('播放 ', 'Play ') + track
-                  : cn('继续播放', 'Resume playback')}
-              </button>
-            )}
-            <button onClick={() => submit(undefined, 'dismiss')}>{cn('知道了', 'Dismiss')}</button>
+          )}
+        </Reveal>
+      </div>
+      <Reveal>
+        {plan.restoreLoop && (
+          <div className="sleep-running">
+            <button onClick={() => submit(undefined, 'restore')}>{cn('恢复循环', 'Restore loop')}</button>
           </div>
         )}
-        {plan.sleepId && (
+      </Reveal>
+      <ActionSwitch selected={running} className="sleep-content">
+        {running ? (
+          <>
+            <div className="sleep-running">
+              {extend && (
+                <button disabled={tooLate} onClick={() => submit(undefined, 'extend')}>
+                  <ClockPlus size={15} aria-hidden />
+                  {waiting ? cn('再听 5 分钟', '5 more minutes') : cn('+5 分钟', '+5 min')}
+                </button>
+              )}
+              {waiting && (
+                <button onClick={() => submit(undefined, 'pause')}>{cn('立即暂停', 'Pause now')}</button>
+              )}
+              <button onClick={() => edit(plan.sleepId)}>{cn('修改', 'Edit')}</button>
+            </div>
+            <Reveal>
+              {tooLate && (
+                <p>
+                  {cn(
+                    '再加 5 分钟将超出 24 小时或最晚暂停时间',
+                    'Another 5 minutes exceeds 24 hours or the cutoff.'
+                  )}
+                </p>
+              )}
+            </Reveal>
+            <Reveal>
+              {waiting && !tooLate && (
+                <p>
+                  {cn('选择再听 5 分钟，将从现在起 5 分钟后', '5 more minutes will run from now, then ') +
+                    action}
+                </p>
+              )}
+            </Reveal>
+            {plan.fadeSeconds ? (
+              <p>{cn('最后 ', 'Fade over the last ') + plan.fadeSeconds + cn(' 秒淡出', ' seconds')}</p>
+            ) : null}
+            <SettingExplanation
+              pref="sleepTimer"
+              title={title}
+              en={en}
+              action={
+                <button className="tool-primary" onClick={() => submit(0)}>
+                  <TimerReset size={15} aria-hidden />
+                  {cn('取消定时', 'Cancel timer')}
+                </button>
+              }
+            />
+          </>
+        ) : (
+          <Editor {...props} editing={editing} back={() => edit(undefined)} submit={submit} />
+        )}
+      </ActionSwitch>
+      <Reveal>
+        {(t?.video || s.mePlayback) && (
           <p>
-            {waiting
-              ? (plan.sleepMode === 'current' ? '' : cn('已到点 · ', 'Time is up · ')) +
-                cn('听完《' + track + '》后', 'Finish “' + track + '”, then ') +
-                action
-              : plan.timer
-                ? sleepTime(plan.timer, en) +
-                  (plan.finishTrack ? cn(' 到点，听完后', ' · Finish track, then ') : ' · ') +
-                  action
-                : timerLabel(plan, en) +
-                  ' · ' +
-                  action +
-                  ' · ' +
-                  cn('手动切歌不计入曲数', 'Skips do not count')}
-            {plan.latest && ' · ' + cn('最晚 ', 'By ') + sleepTime(plan.latest, en)}
+            {cn(
+              '当前输出不支持淡出，到点直接执行',
+              'Fade unavailable on this output. The timer still applies.'
+            )}
           </p>
         )}
-      </div>
-      {plan.restoreLoop && (
-        <div className="sleep-running">
-          <button onClick={() => submit(undefined, 'restore')}>{cn('恢复循环', 'Restore loop')}</button>
-        </div>
-      )}
-      {running ? (
-        <>
-          <div className="sleep-running">
-            {extend && (
-              <button disabled={tooLate} onClick={() => submit(undefined, 'extend')}>
-                <ClockPlus size={15} aria-hidden />
-                {waiting ? cn('再听 5 分钟', '5 more minutes') : cn('+5 分钟', '+5 min')}
-              </button>
-            )}
-            {waiting && (
-              <button onClick={() => submit(undefined, 'pause')}>{cn('立即暂停', 'Pause now')}</button>
-            )}
-            <button onClick={() => edit(plan.sleepId)}>{cn('修改', 'Edit')}</button>
-          </div>
-          {tooLate && (
-            <p>
-              {cn(
-                '再加 5 分钟将超出 24 小时或最晚暂停时间',
-                'Another 5 minutes exceeds 24 hours or the cutoff.'
-              )}
-            </p>
-          )}
-          {waiting && !tooLate && (
-            <p>
-              {cn('选择再听 5 分钟，将从现在起 5 分钟后', '5 more minutes will run from now, then ') +
-                action}
-            </p>
-          )}
-          {plan.fadeSeconds ? (
-            <p>{cn('最后 ', 'Fade over the last ') + plan.fadeSeconds + cn(' 秒淡出', ' seconds')}</p>
-          ) : null}
-          <SettingExplanation
-            pref="sleepTimer"
-            title={title}
-            en={en}
-            action={
-              <button className="tool-primary" onClick={() => submit(0)}>
-                <TimerReset size={15} aria-hidden />
-                {cn('取消定时', 'Cancel timer')}
-              </button>
-            }
-          />
-        </>
-      ) : (
-        <Editor {...props} editing={editing} back={() => edit(undefined)} submit={submit} />
-      )}
-      {(t?.video || s.mePlayback) && (
-        <p>
-          {cn(
-            '当前输出不支持淡出，到点直接执行',
-            'Fade unavailable on this output. The timer still applies.'
-          )}
-        </p>
-      )}
+      </Reveal>
     </section>
   )
 }
