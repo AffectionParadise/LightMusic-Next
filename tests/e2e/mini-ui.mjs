@@ -2,7 +2,7 @@ import { checkSurface } from './dialog-surfaces.mjs'
 import assert from 'node:assert/strict'
 import { clickGlyph } from '../helpers/icon-target.mjs'
 
-async function checkPlayerSwitch(app, w, player, send, read) {
+async function checkPlayerSwitch(app, w, player, send, read, transparent) {
   await player.evaluate(() => {
     window.switchSizes = []
     window.switchOpacity = []
@@ -26,6 +26,7 @@ async function checkPlayerSwitch(app, w, player, send, read) {
     const mini = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith('#mini'))
     globalThis.playerFrames = []
     globalThis.recordPlayer = setInterval(() => {
+      if (mini.isDestroyed()) return clearInterval(globalThis.recordPlayer)
       if (mini.isVisible()) globalThis.playerFrames.push(mini.getBounds().y)
     }, 10)
   })
@@ -64,7 +65,8 @@ async function checkPlayerSwitch(app, w, player, send, read) {
     window.watchOpacity.disconnect()
     return { steps: window.switchOpacity, final: getComputedStyle(document.documentElement).opacity }
   })
-  if (process.platform === 'win32') assert.ok(opacity.steps.some((value) => value > 0 && value < 1))
+  if (process.platform === 'win32')
+    assert.equal(opacity.steps.some((value) => value > 0 && value < 1), transparent)
   assert.equal(opacity.final, '1')
   assert.equal((await read()).prefs.miniPosition, 513)
   await send({ type: 'settings', patch: { reduce: true } })
@@ -194,7 +196,7 @@ async function checkMiniPlayback(w, mini, send, read) {
 
 // Renderer frames exclude Windows' fill outside the animated region. Expose
 // the backing surface below the player to verify that it supports transparency.
-async function checkMiniBacking(app, mini) {
+async function checkMiniBacking(app, mini, transparent) {
   const clip = await mini.addStyleTag({ content: '.mini { clip-path: inset(0 0 4px 0) }' })
   try {
     await mini.evaluate(
@@ -207,7 +209,7 @@ async function checkMiniBacking(app, mini) {
       const pixels = frame.toBitmap()
       return [pixels[3], pixels.at(-1)]
     })
-    assert.deepEqual(alpha, [255, 0], 'Expected an opaque player over a transparent window')
+    assert.deepEqual(alpha, transparent ? [255, 0] : [255, 255], 'Unexpected player or backing opacity')
   } finally {
     await clip.evaluate((node) => node.remove())
   }
@@ -246,10 +248,29 @@ export async function testMini({ app, w, send, read, snap, click }) {
   await mini.locator('.mini-transport .play [data-icon="playSolid"]').waitFor()
   await mini.locator('.mini-transport [data-icon="previousSolid"]').waitFor()
   await mini.locator('.mini-transport [data-icon="nextSolid"]').waitFor()
+  // A hidden renderer can mount the strip well before the native handoff.
+  const { dockTop, transparent } = await app.evaluate(async ({ BrowserWindow, screen, app }) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#mini'))
+    const main = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('#main'))
+    if (main.isVisible()) await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('Mini window did not take over')), 4500)
+      main.once('hide', () => {
+        clearTimeout(timer)
+        resolve()
+      })
+    })
+    if (!win.isVisible()) throw Error('Main window hidden without a visible mini player')
+    return {
+      dockTop: screen.getDisplayMatching(win.getBounds()).workArea.y,
+      transparent: app.isHardwareAccelerationEnabled() && app.getGPUFeatureStatus().gpu_compositing.startsWith('enabled')
+    }
+  })
+  await mini.waitForFunction((top) => Math.abs(screenY - top) <= 1 &&
+    getComputedStyle(document.documentElement).opacity === '1', dockTop)
   await shot('strip')
-  await checkPlayerSwitch(app, w, mini, send, read)
+  await checkPlayerSwitch(app, w, mini, send, read, transparent)
   await checkMiniPlayback(w, mini, send, read)
-  if (process.platform === 'win32') await checkMiniBacking(app, mini)
+  if (process.platform === 'win32') await checkMiniBacking(app, mini, transparent)
   const base = await mini.evaluate(() => innerHeight)
   await mini.evaluate(() => {
     window.sizes = []
@@ -266,7 +287,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
   })
   // Windows reveals a pre-sized surface. Observe the native region as well
   // as the renderer viewport, which should only grow once in that case.
-  if (process.platform === 'win32') await app.evaluate(({ BrowserWindow, screen }) => {
+  if (process.platform === 'win32' && transparent) await app.evaluate(({ BrowserWindow, screen }) => {
     const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#mini'))
     const shape = win.setShape
     const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
@@ -305,7 +326,7 @@ export async function testMini({ app, w, send, read, snap, click }) {
   assert.equal(await mini.getByText('歌词样式').count(), 0)
   const viewport = await mini.evaluate(() => window.sizes)
   const sizes = [...viewport]
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' && transparent) {
     const { heights, edges } = await app.evaluate(() => globalThis.stopMiniCapture())
     assert.deepEqual([...new Set(viewport)], [viewport.at(-1)], 'exposed intermediate window size')
     assert.equal(heights[0], base)

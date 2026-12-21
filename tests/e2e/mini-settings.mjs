@@ -56,6 +56,10 @@ export async function testMiniSettings({ app, w, send, read, snap, click }) {
   await w.locator('.toast').waitFor({ state: 'hidden' })
   await page.locator('.mini-sample canvas[data-art]').waitFor()
   await snap('mini-settings')
+  if (process.platform === 'win32') {
+    await field('miniCompatibility').locator('input').click()
+    await wait('miniCompatibility', true)
+  }
   const player = page.locator('.mini-sample')
   const state = await read()
   const id = state.queue.find((entry) => entry.key === state.current).id
@@ -109,6 +113,7 @@ export async function testMiniSettings({ app, w, send, read, snap, click }) {
   await page.locator('.mini-reset').click()
   await wait('miniWidth', 460)
   const p = (await read()).prefs
+  assert.equal(p.miniCompatibility, false)
   assert.equal(p.showSeekButtons && p.showSheetButton, true)
   assert.deepEqual(
     [p.miniEdge, p.miniLyricSize, p.miniHide, p.miniVolumeStep, p.miniQueueRows],

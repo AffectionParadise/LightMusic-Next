@@ -198,7 +198,7 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
     {
       title: cn('窗口与显示', 'Window & display'),
       keywords:
-        '迷你窗宽度 迷你窗口 歌词字号 置顶 预览 Mini player width size lyrics font pin always on top preview',
+        '迷你窗宽度 迷你窗口 歌词字号 置顶 预览 任务栏 透明 兼容显示 硬件加速 Mini player width size lyrics font pin always on top preview GPU compatibility',
       body: (
         <>
           <MiniPreview s={s} time={time} en={en} theme={theme} />
@@ -215,6 +215,7 @@ export function miniSections({ s, en, set, send, check, time, theme }: Controls)
           </div>
           {slider('miniWidth', cn('窗口宽度', 'Window width'), ' px')}
           {check('miniTop', cn('窗口置顶', 'Always on top'))}
+          {s.windowing?.platform === 'win32' && check('miniCompatibility', cn('迷你窗口兼容显示', 'Mini window compatibility mode'))}
           {check('miniLyric', cn('显示当前歌词', 'Show current lyrics'))}
           {p.miniLyric && slider('miniLyricSize', cn('迷你歌词字号', 'Mini lyric size'), ' px')}
         </>

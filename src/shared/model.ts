@@ -152,6 +152,7 @@ export const spectrumDefaults = {
 }
 export const miniDefaults = {
   miniTop: true,
+  miniCompatibility: false,
   miniEdge: 'free',
   miniPosition: 500,
   miniWidth: 460,

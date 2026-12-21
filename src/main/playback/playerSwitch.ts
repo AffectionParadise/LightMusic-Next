@@ -4,7 +4,7 @@ import { screen, type BrowserWindow } from 'electron'
 
 // 0 = full player, 1 = mini. Both windows use the same clock; a reversal
 // continues at the current displacement instead of replaying the entrance.
-export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (dy?: number) => void) {
+export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (dy?: number) => void, transparent: boolean) {
   let timer: NodeJS.Timeout | undefined
   let phase = 0,
     direction = 1
@@ -16,8 +16,9 @@ export function playerSwitch(main: BrowserWindow, mini: BrowserWindow, shift: (d
     if (w.isDestroyed()) return
     // Windows already composites the mini HWND per pixel. Changing its native
     // layered alpha (especially showing it at zero) can leave the surface blank.
-    if (w === mini && process.platform === 'win32') w.webContents.send('mini-opacity', alpha)
-    else if (!backgroundTest && process.platform !== 'linux') w.setOpacity(alpha)
+    if (w === mini && process.platform === 'win32') {
+      if (transparent) w.webContents.send('mini-opacity', alpha)
+    } else if (!backgroundTest && process.platform !== 'linux') w.setOpacity(alpha)
   }
   function finish(toMini: boolean) {
     stop()

@@ -1300,6 +1300,10 @@ export const explanations: Record<SettingKey, [string, string]> = {
     '在进度条旁显示距歌曲结束的时间，再次切换可查看总时长。',
     'Show the time left in the song instead of its total duration.'
   ],
+  miniCompatibility: [
+    '如果只出现任务栏图标，开启后重新进入迷你模式。小窗将使用不透明背景并关闭原生裁切动画，不改变主窗口的硬件加速设置。关闭后恢复自动选择。',
+    'If only the taskbar icon appears, enable this and reopen the mini player. Uses an opaque window without native clipping. Hardware acceleration elsewhere is unchanged. Turn off for automatic selection.'
+  ],
   miniTop: [
     '让迷你播放器浮在其他普通窗口上方，方便随时控制播放。',
     'Keep the mini player above regular windows for quick playback access.'

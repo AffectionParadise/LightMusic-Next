@@ -51,6 +51,58 @@ export function miniBounds(area: Rect, window: Rect, anchor: MiniAnchor): Rect {
   }
   return { x: area.x + x, y: area.y + y, width, height }
 }
+
+type MiniDisplay = { id: number; workArea: Rect }
+
+// Electron reports work areas and window bounds in DIP, including negative
+// origins. Keep a free window's relative position on a monitor that changed DPI.
+export function miniPlacement(
+  saved: Rect | undefined,
+  displays: MiniDisplay[],
+  fallback: Rect,
+  anchor: MiniAnchor,
+  previous?: MiniDisplay
+) {
+  const usable = displays.filter(({ workArea: a }) => a.width >= miniLimits.miniWidth[0] && a.height >= 88)
+  const primary = fallback.width >= 340 && fallback.height >= 88 ? fallback : usable[0]?.workArea ?? fallback
+  const center = () => miniBounds(primary, {
+    x: primary.x + Math.round((primary.width - anchor.miniWidth) / 2),
+    y: primary.y + Math.round((primary.height - 88) / 2),
+    width: anchor.miniWidth, height: 88
+  }, anchor)
+  if (!saved || ![saved.x, saved.y, saved.width, saved.height].every(Number.isSafeInteger) ||
+      saved.width <= 0 || saved.height <= 0) return center()
+  if (previous) {
+    const area = usable.find((d) => d.id === previous.id)?.workArea
+    if (!area) return center()
+    const old = previous.workArea
+    const position = (offset: number, span: number, next: number) =>
+      Math.round(clamp(offset / Math.max(1, span), 0, 1) * Math.max(0, next))
+    return miniBounds(area, {
+      ...saved,
+      x: area.x + position(saved.x - old.x, old.width - saved.width, area.width - anchor.miniWidth),
+      y: area.y + position(saved.y - old.y, old.height - saved.height, area.height - 88)
+    }, anchor)
+  }
+  let best: Rect | undefined
+  let pixels = 0
+  for (const { workArea: area } of usable) {
+    const width = Math.min(saved.x + saved.width, area.x + area.width) - Math.max(saved.x, area.x)
+    const height = Math.min(saved.y + saved.height, area.y + area.height) - Math.max(saved.y, area.y)
+    if (width >= 48 && height >= 24 && width * height > pixels) {
+      pixels = width * height
+      best = area
+    }
+  }
+  return best ? miniBounds(best, saved, anchor) : center()
+}
+
+// Native bounds may round outward by a DIP at each edge on fractional scales.
+export function miniVisible(rect: Rect, displays: MiniDisplay[]) {
+  return rect.width >= 338 && rect.height >= 86 && displays.some(({ workArea: area }) =>
+    rect.x >= area.x - 2 && rect.y >= area.y - 2 &&
+    rect.x + rect.width <= area.x + area.width + 2 && rect.y + rect.height <= area.y + area.height + 2)
+}
 export const miniPanels = ['queue', 'playback', 'window', 'lyrics', 'tools'] as const
 export type MiniPanel = (typeof miniPanels)[number]
 export type MiniLayout = { panel: MiniPanel | null; above: boolean; panelHeight: number }

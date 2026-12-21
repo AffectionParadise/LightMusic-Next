@@ -2,7 +2,9 @@ import { expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import type { BrowserWindow } from 'electron'
 import { dock } from '../../src/main/windows/miniDock'
-import { miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds } from '../../src/core/mini'
+import {
+  miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
+} from '../../src/core/mini'
 import { defaults, miniDefaults } from '../../src/shared/model'
 import { update } from '../../src/main/preferences/preferences'
 
@@ -13,12 +15,30 @@ vi.mock('electron', () => ({
   screen: {
     getDisplayMatching: () => display,
     getCursorScreenPoint: () => cursor,
-    getAllDisplays: () => screens
+    getAllDisplays: () => screens.map((d) => ({ ...d, workArea: d.bounds }))
   }
 }))
 
 it('paces native mini window updates to avoid redundant work on slower displays', () => {
   expect([0, 60, 90, 120, 165, 300].map(miniFrameInterval)).toEqual([16, 16, 11, 8, 8, 8])
+})
+
+it('keeps a negative-origin secondary display, rescales by work area and recovers on unplug', () => {
+  const left = { id: 2, scaleFactor: 1.25, workArea: { x: -1536, y: -200, width: 1536, height: 864 } }
+  const moved = { id: 2, scaleFactor: 1.5, workArea: { x: 1280, y: 80, width: 1280, height: 720 } }
+  const saved = { x: -998, y: 188, width: 460, height: 88 }
+  expect(miniPlacement(saved, [display, left], display.workArea, miniDefaults)).toEqual(saved)
+  const next = miniPlacement(saved, [display, moved], display.workArea, miniDefaults, left)
+  expect(next).toEqual({ x: 1690, y: 396, width: 460, height: 88 })
+  const docked = { ...miniDefaults, miniEdge: 'right', miniPosition: 750 }
+  expect(miniPlacement(saved, [display, moved], display.workArea, docked, left))
+    .toMatchObject({ x: 2100, y: 554 })
+  expect(miniPlacement(saved, [display], display.workArea, miniDefaults, left))
+    .toMatchObject({ x: 410, y: 356 })
+  expect(miniPlacement({ ...saved, x: 1277 }, [display, left], left.workArea, miniDefaults)).toEqual(saved)
+  expect(miniVisible({ ...saved, x: -1537, width: 462, y: -201 }, [left])).toBe(true)
+  expect(miniVisible({ ...saved, x: -1600 }, [left])).toBe(false)
+  expect(miniVisible({ ...saved, height: 1 }, [left])).toBe(false)
 })
 
 it('preserves an older mini window configuration and rejects invalid edits', () => {
@@ -28,6 +48,9 @@ it('preserves an older mini window configuration and rejects invalid edits', () 
   update(prefs, { miniEdge: 'center', miniHide: 'no' })
   expect(prefs.miniEdge).toBe('right')
   expect(prefs.miniHide).toBe(true)
+  update(prefs, { miniCompatibility: true })
+  update(prefs, { miniCompatibility: 'false' })
+  expect(prefs.miniCompatibility).toBe(true)
   for (const [field, [low, high]] of Object.entries(miniLimits)) {
     for (const value of [low, high]) {
       update(prefs, { [field]: value })
@@ -81,6 +104,46 @@ it('ignores disabled and horizontal wheel events and bounds the active volume', 
   expect(miniWheelVolume(0.55, 30, 5)).toBe(0.5)
   expect(miniWheelVolume(0.02, 1, 8)).toBe(0)
   expect(miniWheelVolume(0.99, -120, 10)).toBe(1)
+})
+
+it('repaints an empty mini frame, ignores stale checks and recovers a stalled compositor', async () => {
+  vi.useFakeTimers()
+  const failed = vi.fn()
+  const invalidate = vi.fn()
+  const frame = (alpha: number) => ({ toBitmap: () => Buffer.from([0, 0, 0, alpha]) })
+  const capturePage = vi.fn().mockResolvedValueOnce(frame(0)).mockResolvedValueOnce(frame(255))
+    .mockImplementation(() => new Promise(() => {}))
+  let bounds = { x: 410, y: 0, width: 460, height: 88 }
+  const win = Object.assign(new EventEmitter(), {
+    webContents: Object.assign(new EventEmitter(), { send: vi.fn(), ipc: new EventEmitter(), capturePage, invalidate }),
+    getBounds: () => bounds,
+    setBounds: (rect: typeof bounds) => { bounds = rect },
+    getMaximumSize: () => [640, 88],
+    isVisible: () => true,
+    isDestroyed: () => false,
+    isMinimized: () => false
+  })
+  try {
+    dock(win as unknown as BrowserWindow, () => defaults, vi.fn(),
+      { transparent: true, fallback: () => display.workArea, failed })
+    win.emit('show')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(capturePage).toHaveBeenCalledTimes(2)
+    expect(invalidate).toHaveBeenCalledOnce()
+    expect(failed).not.toHaveBeenCalled()
+    win.emit('restore')
+    await vi.advanceTimersByTimeAsync(150)
+    win.emit('hide')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(failed).not.toHaveBeenCalled()
+    win.emit('show')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(failed).toHaveBeenCalledOnce()
+    win.emit('closed')
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('uses the configured delay, reveals on hover and avoids adjacent screens or open menus', () => {

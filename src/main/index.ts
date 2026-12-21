@@ -58,6 +58,7 @@ import { PlaybackTools } from './playback/playbackTools'
 import { empty, active, type Command, type Clock, type State } from '../shared/model'
 import type { Local, LxPlayback } from '../shared/model'
 import { fitWindow, mainBounds } from '../core/layout'
+import { miniPlacement } from '../core/mini'
 import { Failures } from '../core/failures'
 import { readTags, editTags, displayLyrics, lyricText, lyricGraphic } from './work'
 import { outputPreference } from '../shared/output'
@@ -739,21 +740,32 @@ function fail(msg: string, playbackErrorId?: string) {
   s.error = msg
   refresh()
 }
+function miniWorkArea() {
+  const player = windows.get('main')
+  return player && !player.isDestroyed()
+    ? screen.getDisplayMatching(player.isMinimized() ? player.getNormalBounds() : player.getBounds()).workArea
+    : screen.getPrimaryDisplay().workArea
+}
+let miniSurfaceFailed = false
+function transparentMini() {
+  if (process.platform !== 'win32' || s.prefs.miniCompatibility || miniSurfaceFailed) return false
+  return app.isHardwareAccelerationEnabled() && !/disabled|software|unavailable/.test(app.getGPUFeatureStatus().gpu_compositing)
+}
 function fit(role: 'main' | 'mini', box = lib.bounds[role]) {
+  if (role === 'mini') return miniPlacement(box, screen.getAllDisplays(), miniWorkArea(), s.prefs)
   return fitWindow(
     box,
     screen.getPrimaryDisplay().workArea,
     screen.getAllDisplays().map((d) => d.workArea),
-    role === 'main' ? 690 : role === 'mini' ? 340 : 320,
-    role === 'main' ? 490 : 88,
-    role !== 'main'
+    690,
+    490
   )
 }
 function rescueWindows() {
   for (const [role, w] of windows) {
     if (w.isDestroyed() || w.isMaximized() || w.isFullScreen()) continue
     if (role === 'mini') {
-      miniDock?.reset()
+      miniDock?.relocate()
       continue
     }
     if (role === 'desktop') {
@@ -799,7 +811,7 @@ function show(role: Role) {
   // with white until the drawer finishes opening. Let the desktop show through.
   const desk = role === 'desktop',
     main = role === 'main',
-    transparent = desk || (role === 'mini' && process.platform === 'win32'),
+    transparent = desk || (role === 'mini' && transparentMini()),
     bounds = screen.getPrimaryDisplay().workArea
   const reading = desk ? restoreDesk(bounds, deskHeight(s.prefs)) : undefined
   const initial = mainBounds(s.prefs.windowSize, bounds)
@@ -832,10 +844,13 @@ function show(role: Role) {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
-      backgroundThrottling: !main || s.prefs.backgroundThrottling
+      // The hidden mini renderer must be able to acknowledge its first paint
+      // even if Chromium has already classified the window as occluded.
+      backgroundThrottling: role === 'mini' ? false : !main || s.prefs.backgroundThrottling
     }
   })
   windows.set(role, w)
+  let retryOpaque = false
   attachHintRegions(w)
   if (process.platform === 'win32' && !desk && !backgroundTest) {
     const sync = taskbarPlayback(
@@ -869,6 +884,15 @@ function show(role: Role) {
         lib.bounds.mini = b
         Object.assign(s.prefs, a)
         refresh()
+      },
+      {
+        transparent,
+        fallback: miniWorkArea,
+        failed: () => {
+          if (exiting || !s.mini || w.isDestroyed()) return
+          if (transparent) retryOpaque = miniSurfaceFailed = true
+          w.destroy()
+        }
       }
     )
   const remember = () => {
@@ -928,6 +952,11 @@ function show(role: Role) {
         if (player && !player.isDestroyed()) {
           if (player.isMinimized()) player.restore()
           present(player, 'focus')
+          if (retryOpaque) {
+            s.mini = true
+            show('mini')
+            return
+          }
           player.webContents.send('mini-failure', s.prefs.language === 'en'
             ? 'Mini player unavailable. Returned to the main window.'
             : '迷你播放器未能显示，已返回主窗口。')
@@ -950,8 +979,9 @@ function show(role: Role) {
       if (args.length || event.senderFrame !== w.webContents.mainFrame || switching || !miniDock || exiting) return
       clearTimeout(deadline)
       const player = windows.get('main')!
-      switching = playerSwitch(player, w, miniDock.shift)
+      switching = playerSwitch(player, w, miniDock.shift, transparent)
       if (s.mini) switching.switchTo(true, s.prefs.reduce)
+      w.webContents.setBackgroundThrottling(true)
     })
     void w.loadURL(base + '#mini').catch(failed)
     return w
@@ -982,6 +1012,10 @@ function show(role: Role) {
   return w
 }
 function toggleWindow(role: 'mini' | 'desktop') {
+  // An existing BrowserWindow cannot switch between opaque and transparent
+  // compositing. Recreate it while the main player is still in control.
+  if (role === 'mini' && !s.mini && miniDock && miniDock.transparent !== transparentMini())
+    windows.get('mini')?.destroy()
   s[role] = !s[role]
   if (role === 'mini') {
     // Leave the main window painted until the first mini frame is ready.
@@ -4468,6 +4502,7 @@ else {
       connect()
       connections.start()
       screen.on('display-removed', rescueWindows)
+      screen.on('display-added', rescueWindows)
       screen.on('display-metrics-changed', rescueWindows)
       if (s.current) select(s.current, s.prefs.autoResume && !active(s)?.video, s.time)
       s.dark = nativeTheme.shouldUseDarkColors

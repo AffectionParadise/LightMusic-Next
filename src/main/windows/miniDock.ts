@@ -8,14 +8,19 @@ import {
   collapsedBounds,
   miniAnchor,
   miniBounds,
+  miniPlacement,
+  miniVisible,
   intersects,
   type MiniAnchor
 } from '../../core/mini'
 import { resizeMotion } from './resize'
 import type { Rect } from '../../core/layout'
 
-export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a: MiniAnchor) => void) {
+type MiniSurface = { transparent: boolean; fallback: () => Rect; failed: () => void }
+
+export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a: MiniAnchor) => void, surface?: MiniSurface) {
   let base = w.getBounds(),
+    monitor = screen.getDisplayMatching(base),
     last = Date.now(),
     hover = 0,
     progress = 0,
@@ -75,6 +80,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     last = Date.now()
     if (progress) reset()
     else place(backing ?? requested)
+    if (dy === undefined) verify()
   }
   function move(b: Rect) {
     if (w.isDestroyed()) return
@@ -109,6 +115,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (!moving || equal(requested, target)) return start()
     if (
       process.platform !== 'win32' ||
+      surface?.transparent === false ||
       above ||
       requested.width !== target.width ||
       requested.x !== target.x ||
@@ -140,18 +147,82 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     clearInterval(motion)
     motion = undefined
   }
-  function reset(rect = base) {
+  function reset(rect = base, animate = true) {
     stop()
     clearTimeout(settle)
     settle = undefined
     hover = progress = 0
     last = Date.now()
-    const area = screen.getDisplayMatching(rect).workArea
-    base = miniBounds(area, rect, prefs())
-    layout()
+    monitor = screen.getDisplayMatching(rect)
+    base = miniBounds(monitor.workArea, rect, prefs())
+    layout(animate)
+  }
+  function relocate() {
+    if (!surface || w.isDestroyed()) return
+    const rect = miniPlacement(base, screen.getAllDisplays(), surface.fallback(), prefs(), monitor)
+    resize.stop()
+    clearClip()
+    reset(rect, false)
+    verify()
+  }
+  // A visible HWND can still be off-screen or have an empty compositor
+  // surface. Inspect only a small alpha sample after the switch, never on
+  // playback ticks. Discard replies from a prior show or a new drag.
+  let check: NodeJS.Timeout | undefined
+  let generation = 0
+  function cancelCheck() {
+    clearTimeout(check)
+    check = undefined
+    generation++
+  }
+  function verify() {
+    cancelCheck()
+    if (!surface || !w.isVisible() || w.isMinimized() || offset !== undefined) return
+    const token = generation
+    const ready = () => token === generation && !w.isDestroyed() && w.isVisible() && !w.isMinimized() &&
+      !menu && !progress && !motion && !settle && offset === undefined
+    const inspect = async (retry: boolean) => {
+      if (token !== generation) return
+      check = undefined
+      if (!ready()) return
+      const bounds = w.getBounds()
+      const displays = screen.getAllDisplays()
+      const placed = miniVisible(bounds, displays)
+      let ok = placed
+      if (ok && surface.transparent) {
+        // A graphics driver reset can leave a readback pending indefinitely.
+        // Cancel this generation before replacing the backing window.
+        check = setTimeout(() => {
+          if (token !== generation) return
+          check = undefined
+          if (ready()) {
+            cancelCheck()
+            surface.failed()
+          }
+        }, 1800)
+        try {
+          const pixels = (await w.webContents.capturePage({
+            x: Math.floor(bounds.width / 2), y: 40, width: 4, height: 4
+          })).toBitmap()
+          ok = pixels.some((value, index) => index % 4 === 3 && value > 0)
+        } catch {
+          ok = false
+        }
+        if (token !== generation) return
+        clearTimeout(check)
+        check = undefined
+      }
+      if (!ready() || ok) return
+      if (retry) return surface.failed()
+      if (!placed) reset(miniPlacement(undefined, displays, surface.fallback(), prefs()), false)
+      w.webContents.invalidate()
+      check = setTimeout(() => void inspect(true), 160)
+    }
+    check = setTimeout(() => void inspect(false), 100)
   }
   function changed() {
-    if (applying || w.isDestroyed() || offset !== undefined || w.isMinimized() || equal(known, w.getBounds())) return
+    if (applying || w.isDestroyed() || offset !== undefined || !w.isVisible() || w.isMinimized() || equal(known, w.getBounds())) return
+    cancelCheck()
     stop()
     resize.stop()
     clearClip()
@@ -167,8 +238,10 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
           y: bounds.y + (above ? bounds.height - base.height : 0),
           height: base.height
         },
-        area = screen.getDisplayMatching(rect).workArea
+        display = screen.getDisplayMatching(rect)
+      const area = display.workArea
       const anchor = miniAnchor(area, rect)
+      monitor = display
       // Windows can round both edges outwards on fractional display scales.
       if (Math.abs(rect.width - known.width) <= 2) anchor.miniWidth = prefs().miniWidth
       base = miniBounds(area, rect, anchor)
@@ -197,6 +270,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       !w.isVisible() ||
       w.isMinimized() ||
       offset !== undefined ||
+      check ||
       settle ||
       motion ||
       resize.active() ||
@@ -242,19 +316,22 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     }
   })
   w.on('hide', () => {
+    cancelCheck()
     offset = undefined
     panel(null)
   })
-  w.on('show', () => reset())
+  const reveal = () => surface ? relocate() : reset()
+  w.on('show', reveal)
   // A minimized or edge-hidden window can be restored onto a different work
   // area without a show event. Reveal the strip before restarting auto-hide.
-  w.on('restore', () => reset())
+  w.on('restore', reveal)
   w.once('closed', () => {
+    cancelCheck()
     cancelPending()
     clearInterval(timer)
     clearTimeout(settle)
     stop()
   })
   reset()
-  return { reset, panel, shift }
+  return { reset, panel, shift, relocate, transparent: surface?.transparent }
 }

@@ -10,8 +10,10 @@ export async function checkSurface(page, selector) {
   assert.ok(await page.locator(selector).first().evaluate((el) => {
     const box = el.getBoundingClientRect()
     const style = getComputedStyle(el)
+    // DOMRect and VisualViewport retain fractional CSS pixels at mixed DPI.
+    // innerWidth rounds e.g. a 578 physical-pixel surface at 125% to 462.
     return style.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
-      box.width <= innerWidth && box.height <= innerHeight
+      box.width <= visualViewport.width && box.height <= visualViewport.height
   }), selector)
 }
 
