@@ -93,6 +93,7 @@ import { videoPip } from './windows/videoPip'
 import { attachHintRegions } from './windows/hintRegions'
 import { playerSwitch } from './playback/playerSwitch'
 import { trayPanel } from './windows/trayPanel'
+import { systemTrayMenu } from './windows/systemTrayMenu'
 import { taskbarPlayback } from './windows/taskbarPlayback'
 import type { TrayAction, TrayView } from '../shared/tray'
 let switching: ReturnType<typeof playerSwitch> | undefined
@@ -1104,32 +1105,7 @@ function trayCommand(action: TrayAction, value?: number) {
   } else if (action !== 'dismiss' && action !== 'ready') void command({ type: action })
 }
 function nativeTrayMenu() {
-  const en = s.prefs.language === 'en'
-  return Menu.buildFromTemplate([
-    { label: en ? 'Open LightMusic' : '打开 LightMusic', click: bring },
-    { type: 'separator' },
-    { label: en ? 'Play / Pause' : '播放 / 暂停', click: toggle },
-    { label: en ? 'Previous' : '上一首', click: () => move(-1) },
-    { label: en ? 'Next' : '下一首', click: () => move() },
-    { type: 'separator' },
-    { label: en ? 'Volume' : '音量', submenu: [
-      {label:en?'Toggle mute':'切换静音',click:()=>trayCommand('mute')},
-      ...[0,25,50,75,100].map(n=>({label:n+'%',click:()=>trayCommand('volume',n/100)}))
-    ]},
-    { label: en ? 'Mini player' : '迷你模式', click: () => toggleWindow('mini') },
-    { label: en ? 'Music Island' : '音乐岛', type: 'checkbox', checked: !!island, click: () => trayCommand('island') },
-    { label: en ? 'Live wallpaper' : '动态壁纸', type: 'checkbox', checked: s.wallpaperEnabled, enabled: s.windowing?.wallpaper !== 'unsupported', click: () => trayCommand('wallpaperMode') },
-    { label: en ? 'Desktop lyrics' : '桌面歌词', click: () => toggleWindow('desktop') },
-    { label: en ? 'Unlock lyrics' : '解锁桌面歌词', click: () => void command({ type: 'unlock' }) },
-    { label: en ? 'Recenter lyrics' : '移回桌面歌词', click: () => void command({ type: 'recenter' }) },
-    { type: 'separator' },
-    { label: en ? 'Downloads' : '下载管理', submenu: [
-      { label: en ? 'Pause all downloads' : '暂停全部下载', click: () => trayCommand('pauseDownloads') },
-      { label: en ? 'Resume all downloads' : '继续全部下载', click: () => trayCommand('resumeDownloads') }
-    ] },
-    { label: en ? 'Settings' : '设置', click: () => trayCommand('settings') },
-    { label: en ? 'Quit' : '退出', click: () => app.quit() }
-  ])
+  return systemTrayMenu(traySnapshot, trayCommand)
 }
 function trayActions() {
   if (!tray) return

@@ -156,6 +156,7 @@ const scale =
   process.argv.includes('--mini-settings') ||
   process.argv.includes('--desktop') ||
   process.argv.includes('--forms') ||
+  process.argv.includes('--tray-ui') ||
   process.argv.includes('--spectrum')
     ? Number(process.env.LIGHTMUSIC_TEST_SCALE || 1)
     : 1

@@ -528,7 +528,8 @@ main .time-field > select::picker(select) {
 }
 
 /* Keep the switch thumb 3px from the track edge at any scale. */
-main input[type='checkbox']:not([data-multi]) {
+main input[type='checkbox']:not([data-multi]),
+main .switch-indicator {
   appearance: none;
   position: relative;
   flex: none;
@@ -545,7 +546,8 @@ main input[type='checkbox']:not([data-multi]) {
   background: color-mix(in srgb, var(--fg) 28%, var(--base));
   transition: background-color 0.18s;
 }
-main input[type='checkbox']:not([data-multi])::after {
+main input[type='checkbox']:not([data-multi])::after,
+main .switch-indicator::after {
   content: '';
   position: absolute;
   inset: 3px auto auto 3px;
@@ -558,10 +560,12 @@ main input[type='checkbox']:not([data-multi])::after {
     background-color 0.18s,
     scale 0.12s;
 }
-main input[type='checkbox']:not([data-multi]):checked {
+main input[type='checkbox']:not([data-multi]):checked,
+main [aria-pressed='true'] > .switch-indicator {
   background-color: var(--accent);
 }
-main input[type='checkbox']:not([data-multi]):checked::after {
+main input[type='checkbox']:not([data-multi]):checked::after,
+main [aria-pressed='true'] > .switch-indicator::after {
   background: var(--base);
   transform: translateX(calc(var(--switch-width, 44px) - var(--switch-height, 26px)));
 }
@@ -729,7 +733,8 @@ input[type='range']:disabled {
   .list-check > span {
     display: none;
   }
-  main input[type='checkbox']:not([data-multi]) {
+  main input[type='checkbox']:not([data-multi]),
+  main .switch-indicator {
     forced-color-adjust: none;
     --fg: ButtonText;
     --base: ButtonFace;
@@ -738,7 +743,8 @@ input[type='range']:disabled {
     background-color: ButtonFace;
     box-shadow: inset 0 0 0 1px ButtonText;
   }
-  main input[type='checkbox']:not([data-multi]):checked::after {
+  main input[type='checkbox']:not([data-multi]):checked::after,
+  main [aria-pressed='true'] > .switch-indicator::after {
     background: HighlightText;
   }
   input[type='range'],

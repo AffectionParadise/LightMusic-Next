@@ -3,8 +3,9 @@ import type { Track } from './model'
 
 export type TrayView = {
   dialog?: SceneSource
-  downloadActive?:number
-  downloadPaused?:number
+  origin?: { x: number; y: number }
+  downloadActive?: number
+  downloadPaused?: number
   upcoming?: string
   track?: Pick<Track, 'id' | 'title' | 'artist' | 'cover'>
   volume: number
@@ -48,3 +49,23 @@ export const trayActions = [
   'quit'
 ] as const
 export type TrayAction = (typeof trayActions)[number]
+
+// Electron's work area and cursor use screen DIPs. Keep the animation
+// anchored to the invoking edge, including on displays with negative origins.
+export function trayPlacement(
+  area: { x: number; y: number; width: number; height: number },
+  cursor: { x: number; y: number }
+) {
+  const width = Math.min(368, area.width)
+  const height = Math.min(436, area.height)
+  const above = cursor.y - area.y
+  const below = area.height - above
+  const up = above >= height || (below < height && above >= below)
+  const x = Math.round(Math.max(area.x, Math.min(cursor.x - width / 2, area.x + area.width - width)))
+  const y = Math.max(area.y, Math.min(up ? cursor.y - height : cursor.y, area.y + area.height - height))
+  const percent = (offset: number, size: number) => Math.max(0, Math.min(100, 100 * offset / size))
+  return {
+    bounds: { x, y, width, height },
+    origin: { x: percent(cursor.x - x, width), y: percent(cursor.y - y, height) }
+  }
+}

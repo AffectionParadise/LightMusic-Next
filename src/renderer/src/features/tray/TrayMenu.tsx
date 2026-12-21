@@ -1,20 +1,272 @@
-import { useDialogSurface } from '../../ui/useDialogSurface'
-import { Hints } from '../../ui/Tooltip'
-import { Wallpaper } from 'lucide-react'
-import { rangeStyle } from '../../ui/Inputs'
-import { useInputModality } from '../../lib/Interactions'
-import { VolumeValue } from '../../ui/ExactValue'
-import { bindFont, cssFont } from '../../../../shared/registerFont'
-import { fontFamily } from '../../../../shared/fonts'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { Check, Power } from 'lucide-react'
+import { Check, Power, Wallpaper } from 'lucide-react'
 import { brightness } from '../../../../core/palette'
+import { fontFamily } from '../../../../shared/fonts'
+import { bindFont, cssFont } from '../../../../shared/registerFont'
 import type { TrayView } from '../../../../shared/tray'
+import { useInputModality } from '../../lib/Interactions'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
-import fallback from '../../../../../resources/icon/brand/cover.svg'
+import { Cover } from '../../ui/Cover'
+import { Reveal } from '../../ui/Disclosure'
+import { VolumeValue } from '../../ui/ExactValue'
+import { rangeStyle } from '../../ui/Inputs'
+import { Hints, iconHint } from '../../ui/Tooltip'
+import { useDialogSurface } from '../../ui/useDialogSurface'
 import './tray.css'
 
 const send = window.light.tray
+const controls = 'button:enabled, input:enabled'
+
+function navigate(e: KeyboardEvent<HTMLElement>) {
+  if (e.key === 'Escape') return send('dismiss')
+  if (
+    e.target instanceof HTMLElement &&
+    e.target.matches('.tray-menu') &&
+    (e.key === ' ' || e.key === 'Enter')
+  ) {
+    e.preventDefault()
+    if (!e.repeat) {
+      const play = e.target.querySelector<HTMLButtonElement>('.tray-play:enabled')
+      if (play) play.click()
+      else if (e.key === 'Enter') send('main')
+    }
+    return
+  }
+  if (e.target instanceof HTMLInputElement && e.key !== 'Tab') return
+  if (!['Tab', 'Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(controls)).filter(
+    (item) => !item.closest('[inert]') && item.getClientRects().length
+  )
+  if (!items.length) return
+  const current = document.activeElement as HTMLElement
+  const index = items.indexOf(current)
+  const back = e.key === 'Tab' ? e.shiftKey : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+  let next = items[(index + (back ? -1 : 1) + items.length) % items.length]
+  if (index < 0) next = items[back ? items.length - 1 : 0]
+  if (e.key === 'Home') next = items[0]
+  if (e.key === 'End') next = items[items.length - 1]
+  // Tab follows document order. Vertical navigation stays in the same
+  // visual column even when a row has fewer actions or disabled buttons.
+  if (index >= 0 && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    const row = (el: Element) => el.closest('[data-tray-row]')
+    const rows = Array.from(new Set(items.map(row)))
+    const target = rows[(rows.indexOf(row(current)) + (back ? -1 : 1) + rows.length) % rows.length]
+    const center = (el: Element) => {
+      const rect = el.getBoundingClientRect()
+      return rect.left + rect.width / 2
+    }
+    const x = center(current)
+    next = items
+      .filter((el) => row(el) === target)
+      .reduce((a, b) => (Math.abs(center(a) - x) <= Math.abs(center(b) - x) ? a : b))
+  }
+  e.preventDefault()
+  next.focus()
+}
+
+const cn = (en: boolean) => (zh: string, english: string) => (en ? english : zh)
+
+function Playback({ view }: { view: TrayView }) {
+  const { track, playing, liked, en, volume, mute, upcoming } = view
+  const t = cn(en)
+  const main = t('打开 LightMusic', 'Open LightMusic')
+  const queue = t('播放队列', 'Play queue')
+  const next = t('下一首', 'Next')
+  const status = track
+    ? playing
+      ? t('正在播放', 'Playing')
+      : t('已暂停', 'Paused')
+    : t('尚未播放', 'Nothing playing')
+  const title = track?.title || 'LightMusic'
+  const subtitle = track?.artist || status
+  return (
+    <div className="tray-player">
+      <button
+        className="tray-record tray-open"
+        data-tray-row=""
+        aria-label={main}
+        aria-description={title + ' · ' + subtitle}
+        data-tip={track ? main + ' · ' + title + ' — ' + subtitle : main}
+        onClick={() => send('main')}
+      >
+        <span className="tray-art">
+          <Cover key={track?.cover} src={track?.cover} paused={false} reduce={view.reduce} tilt={false} />
+        </span>
+        <span className="tray-copy" key={track?.id} aria-hidden="true">
+          <strong>{title}</strong>
+          <span className="tray-byline">
+            {playing && (
+              <span className="tray-beat">
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+            <span>{subtitle}</span>
+          </span>
+        </span>
+        <Icon name="mainWindow" size={18} />
+      </button>
+      <div className="tray-controls" data-tray-row="">
+        <button
+          disabled={!track}
+          aria-pressed={liked}
+          {...iconHint(liked ? t('取消收藏', 'Unlike') : t('收藏', 'Like'))}
+          onClick={() => send('like')}
+        >
+          <Icon name={liked ? 'favorited' : 'favorite'} size={19} />
+        </button>
+        <button disabled={!track} {...iconHint(t('上一首', 'Previous'))} onClick={() => send('previous')}>
+          <Icon name="previousSolid" size={21} />
+        </button>
+        <button
+          className="tray-play"
+          disabled={!view.available}
+          {...iconHint(playing ? t('暂停', 'Pause') : t('播放', 'Play'))}
+          onClick={() => send('toggle')}
+        >
+          <PlaybackToggleIcon playing={playing} size={23} />
+        </button>
+        <button
+          disabled={!track}
+          aria-label={next}
+          data-tip={upcoming ? next + ' · ' + upcoming : next}
+          onClick={() => send('next')}
+        >
+          <Icon name="nextSolid" size={21} />
+        </button>
+        <button
+          aria-label={queue}
+          data-tip={upcoming ? queue + ' · ' + next + ' · ' + upcoming : queue}
+          onClick={() => send('queue')}
+        >
+          <Icon name="queue" size={19} />
+        </button>
+      </div>
+      <div className="tray-volume" data-tray-row="">
+        <button
+          {...iconHint(mute ? t('取消静音', 'Unmute') : t('静音', 'Mute'))}
+          aria-pressed={mute}
+          onClick={() => send('mute')}
+        >
+          <Icon name={mute ? 'mute' : 'volume'} size={18} />
+        </button>
+        <input
+          type="range"
+          style={rangeStyle(volume)}
+          min={0}
+          max={100}
+          value={Math.round(volume * 100)}
+          aria-valuetext={Math.round(volume * 100) + '%'}
+          aria-label={t('音量', 'Volume')}
+          onChange={(e) => send('volume', e.target.valueAsNumber / 100)}
+        />
+        <output>
+          <VolumeValue en={en} value={volume} change={(v) => send('volume', v)} />
+        </output>
+      </div>
+    </div>
+  )
+}
+
+function Shortcuts({ view }: { view: TrayView }) {
+  const { en, desktop, locked, wallpaperMode, downloadActive = 0, downloadPaused = 0 } = view
+  const t = cn(en)
+  const lock = locked ? t('解锁桌面歌词', 'Unlock lyrics') : t('锁定桌面歌词', 'Lock lyrics')
+  const modes = [
+    { action: 'mini', active: view.mini, label: t('迷你模式', 'Mini player'), icon: <Icon name="mini" /> },
+    {
+      action: 'island',
+      active: view.island,
+      label: t('音乐岛', 'Music Island'),
+      icon: <Icon name="musicIsland" />
+    },
+    {
+      action: 'wallpaperMode',
+      active: wallpaperMode,
+      label: t('动态壁纸', 'Live wallpaper'),
+      icon: <Wallpaper />
+    }
+  ] as const
+  return (
+    <>
+      <div className="tray-modes" data-tray-row="">
+        {modes.map(
+          ({ action, active, label, icon }) =>
+            active !== undefined && (
+              <button
+                key={action}
+                aria-label={label}
+                className="tray-tool"
+                aria-pressed={active}
+                onClick={() => send(action)}
+              >
+                {icon}
+                <span>{label}</span>
+                <Check className="tray-check" aria-hidden />
+              </button>
+            )
+        )}
+      </div>
+      <div className="tray-lyrics" data-tray-row="">
+        <button aria-pressed={desktop} onClick={() => send('desktop')}>
+          <Icon name="desktop" size={18} />
+          {t('桌面歌词', 'Desktop lyrics')}
+          <span className="switch-indicator" aria-hidden />
+        </button>
+        <Reveal mode="inline" className="tray-lyric-tools">
+          {desktop && (
+            <>
+              <button
+                className="tray-tool"
+                {...iconHint(lock)}
+                aria-pressed={locked}
+                onClick={() => send('lock')}
+              >
+                <Icon name={locked ? 'unlock' : 'lock'} size={17} />
+              </button>
+              <button
+                className="tray-tool"
+                {...iconHint(t('移回桌面歌词', 'Recenter lyrics'))}
+                onClick={() => send('recenter')}
+              >
+                <Icon name="recenter" size={17} />
+              </button>
+            </>
+          )}
+        </Reveal>
+      </div>
+      <Reveal className="tray-jobs">
+        {downloadActive + downloadPaused > 0 && (
+          <div className="tray-downloads" data-tray-row="">
+            <Icon name="downloads" size={18} />
+            <span>{t('下载', 'Downloads')}</span>
+            {downloadActive > 0 && (
+              <button
+                className="tray-tool"
+                {...iconHint(t('暂停全部下载', 'Pause all downloads'))}
+                onClick={() => send('pauseDownloads')}
+              >
+                <Icon name="pauseDownloads" size={17} />
+                {downloadActive.toLocaleString(en ? 'en' : 'zh-CN')}
+              </button>
+            )}
+            {downloadPaused > 0 && (
+              <button
+                className="tray-tool"
+                {...iconHint(t('继续全部下载', 'Resume all downloads'))}
+                onClick={() => send('resumeDownloads')}
+              >
+                <Icon name="resumeDownloads" size={17} />
+                {downloadPaused.toLocaleString(en ? 'en' : 'zh-CN')}
+              </button>
+            )}
+          </div>
+        )}
+      </Reveal>
+    </>
+  )
+}
 
 export function TrayMenu() {
   useInputModality()
@@ -24,55 +276,45 @@ export function TrayMenu() {
   useLayoutEffect(() => {
     const off = window.light.onTray((next) => {
       close(!next)
-      if (next) {
-        bindFont('tray', next.uiFont || 'system')
-        document.documentElement.style.setProperty(
-          '--ui-type',
-          cssFont(fontFamily(next.uiFont || 'system') || 'Segoe UI')
-        )
-        update(next)
-      }
+      if (next) update(next)
     })
     send('ready')
     return off
   }, [])
+  useLayoutEffect(() => {
+    const font = view?.uiFont || 'system'
+    bindFont('tray', font)
+    document.documentElement.style.setProperty('--ui-type', cssFont(fontFamily(font) || 'Segoe UI'))
+  }, [view?.uiFont])
   useDialogSurface(view?.dialog)
   const visible = !!view && !closing
+  // Focus the dialog without opening a tooltip. Recover keyboard navigation
+  // if the active control disappears, for example when the last job finishes.
   useLayoutEffect(() => {
-    if (visible) root.current?.querySelector<HTMLButtonElement>('.tray-play:enabled, .tray-open')?.focus()
+    const focused = document.activeElement
+    if (visible && (focused === document.body || focused?.closest('[inert], :disabled')))
+      root.current?.focus({ preventScroll: true })
+  }, [view, visible])
+  useLayoutEffect(() => {
+    if (visible) root.current?.querySelector('.tray-body')?.scrollTo(0, 0)
   }, [visible])
   if (!view) return null
-  const { en, track, playing, liked, locked, desktop } = view
-  const cn = (zh: string, english: string) => (en ? english : zh)
-  const lock = locked ? cn('解锁桌面歌词', 'Unlock lyrics') : cn('锁定桌面歌词', 'Lock lyrics')
-  const reset = cn('移回桌面歌词', 'Recenter lyrics')
-  function navigate(e: KeyboardEvent) {
-    if (e.key === 'Escape') return send('dismiss')
-    if(e.target instanceof HTMLInputElement && e.key!=='Tab') return
-    const buttons = Array.from(root.current!.querySelectorAll<HTMLElement>('button:enabled,input:enabled'))
-    const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
-    const n = buttons.length
-    const next = (i + 1) % n
-    const prev = (i - 1 + n) % n
-    const index = new Map([
-      ['ArrowLeft', prev],
-      ['ArrowUp', prev],
-      ['ArrowRight', next],
-      ['ArrowDown', next],
-      ['Home', 0],
-      ['End', n - 1],
-      ['Tab', e.shiftKey ? prev : next]
-    ]).get(e.key)
-    if (index === undefined) return
-    e.preventDefault()
-    buttons[index].focus()
-  }
+  const t = cn(view.en)
+  const light = brightness(view.background) > brightness(view.foreground)
   return (
     <main
-      lang={en ? 'en' : 'zh-CN'}
-      className={'tray-window' + (brightness(view.background) > brightness(view.foreground) ? ' light' : ' dark') + (view.reduce ? ' reduce' : '') + (closing ? ' closing' : '')}
+      lang={view.en ? 'en' : 'zh-CN'}
+      className={['tray-window', light ? 'light' : 'dark', view.reduce && 'reduce', closing && 'closing']
+        .filter(Boolean)
+        .join(' ')}
       style={
-        { '--base': view.background, '--fg': view.foreground, '--accent': view.accent } as CSSProperties
+        {
+          '--base': view.background,
+          '--fg': view.foreground,
+          '--accent': view.accent,
+          '--tray-x': (view.origin?.x ?? 50) + '%',
+          '--tray-y': (view.origin?.y ?? 100) + '%'
+        } as CSSProperties
       }
       onKeyDown={navigate}
       onPointerDown={(e) => {
@@ -83,137 +325,23 @@ export function TrayMenu() {
       <div
         className="tray-menu"
         role="dialog"
-        aria-label={cn('LightMusic 托盘菜单', 'LightMusic tray menu')}
+        tabIndex={-1}
+        aria-label={t('LightMusic 托盘菜单', 'LightMusic tray menu')}
         ref={root}
+        inert={closing}
       >
-        <div className="tray-record">
-          <img
-            alt=""
-            src={track?.cover || fallback}
-            onError={(e) => {
-              e.currentTarget.src = fallback
-            }}
-          />
-          <div className="song">
-            <strong data-tip={track?.title}>{track?.title || 'LightMusic'}</strong>
-            <span>
-              {track
-                ? track.artist || (playing ? cn('正在播放', 'Playing') : cn('已暂停', 'Paused'))
-                : cn('尚未播放', 'Nothing playing')}
-            </span>
-          </div>
-          <button
-            disabled={!track}
-            aria-pressed={liked}
-            aria-label={liked ? cn('取消收藏', 'Unlike') : cn('收藏', 'Like')}
-            onClick={() => send('like')}
-          >
-            <Icon name={liked ? 'favorited' : 'favorite'} />
-          </button>
+        <div className="tray-body">
+          <Playback view={view} />
+          <Shortcuts view={view} />
         </div>
-        <div className="tray-controls">
-          <button disabled={!track} aria-label={cn('上一首', 'Previous')} onClick={() => send('previous')}>
-            <Icon name="previousSolid" />
-          </button>
-          <button
-            className="tray-play"
-            disabled={!view.available}
-            aria-label={playing ? cn('暂停', 'Pause') : cn('播放', 'Play')}
-            onClick={() => send('toggle')}
-          >
-            <PlaybackToggleIcon playing={playing} />
-          </button>
-          <button disabled={!track} aria-label={cn('下一首', 'Next')} data-tip={view.upcoming} onClick={() => send('next')}>
-            <Icon name="nextSolid" />
-          </button>
-        </div>
-        <div className="tray-volume">
-          <button
-            aria-label={view.mute ? cn('取消静音', 'Unmute') : cn('静音', 'Mute')}
-            aria-pressed={view.mute}
-            onClick={() => send('mute')}
-          >
-            <Icon name={view.mute ? 'mute' : 'volume'} />
-          </button>
-          <input
-            type="range"
-            style={rangeStyle(view.volume)}
-            min={0}
-            max={100}
-            value={Math.round(view.volume * 100)}
-            aria-label={cn('音量', 'Volume')}
-            onChange={(e) => send('volume', e.target.valueAsNumber / 100)}
-          />
-          <output><VolumeValue en={en} value={view.volume} change={v=>send('volume',v)}/></output>
-        </div>
-        <div className="tray-list">
-          <div className="tray-lyrics">
-            <button className="tray-open" onClick={() => send('main')}>
-              <Icon name="mainWindow" />
-              {cn('打开 LightMusic', 'Open LightMusic')}
-            </button>
-            <button className="tray-tool" aria-label={cn('播放队列','Play queue')}
-              data-tip={view.upcoming?cn('下一首 · ','Next · ')+view.upcoming:cn('播放队列','Play queue')}
-              onClick={()=>send('queue')}><Icon name="queue"/></button>
-            {view.wallpaperMode !== undefined && (
-              <button className="tray-tool" data-tip={cn('动态壁纸', 'Live wallpaper')}
-                aria-label={cn('动态壁纸', 'Live wallpaper')} aria-pressed={view.wallpaperMode}
-                onClick={() => send('wallpaperMode')}>
-                <Wallpaper />
-              </button>
-            )}
-          </div>
-          <div className="tray-lyrics">
-            <button aria-pressed={view.mini} onClick={() => send('mini')}>
-              <Icon name="mini" />
-              {cn('迷你模式', 'Mini player')}
-              {view.mini && <Check className="tray-check" />}
-            </button>
-            {!!view.downloadActive && <button className="tray-tool" data-tip={cn('暂停全部下载','Pause all downloads')} aria-label={cn('暂停全部下载','Pause all downloads')} onClick={()=>send('pauseDownloads')}><Icon name="pauseDownloads"/></button>}
-            {!!view.downloadPaused && <button className="tray-tool" data-tip={cn('继续全部下载','Resume all downloads')} aria-label={cn('继续全部下载','Resume all downloads')} onClick={()=>send('resumeDownloads')}><Icon name="resumeDownloads"/></button>}
-            <button className="tray-tool" data-tip={cn('音乐岛', 'Music Island')}
-              aria-label={cn('音乐岛', 'Music Island')} aria-pressed={view.island}
-              onClick={() => send('island')}>
-              <Icon name="musicIsland" />
-            </button>
-          </div>
-          <div className="tray-lyrics">
-            <button aria-pressed={desktop} onClick={() => send('desktop')}>
-              <Icon name="desktop" />
-              {cn('桌面歌词', 'Desktop lyrics')}
-              {desktop && <Check className="tray-check" />}
-            </button>
-            {desktop && (
-              <>
-                <button
-                  className="tray-tool"
-                  aria-label={lock}
-                  data-tip={lock}
-                  aria-pressed={locked}
-                  onClick={() => send('lock')}
-                >
-                  <Icon name={locked ? 'unlock' : 'lock'} />
-                </button>
-                <button
-                  className="tray-tool"
-                  aria-label={reset}
-                  data-tip={reset}
-                  onClick={() => send('recenter')}
-                >
-                  <Icon name="recenter" />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-        <div className="tray-bottom">
+        <div className="tray-bottom" data-tray-row="">
           <button onClick={() => send('settings')}>
-            <Icon name="settings" />
-            {cn('设置', 'Settings')}
+            <Icon name="settings" size={17} />
+            {t('设置', 'Settings')}
           </button>
           <button className="tray-quit" onClick={() => send('quit')}>
             <Power />
-            {cn('退出 LightMusic', 'Quit LightMusic')}
+            {t('退出 LightMusic', 'Quit LightMusic')}
           </button>
         </div>
       </div>

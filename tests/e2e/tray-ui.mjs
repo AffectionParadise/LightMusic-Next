@@ -29,6 +29,33 @@ export async function testTray({ app, w, send, read, snap }) {
   await button('下一首').locator('[data-icon="nextSolid"]').waitFor()
   await menu.waitForTimeout(320)
   assert.equal(await menu.locator('[title],svg title').count(), 0)
+  assert.equal(await menu.locator('.control-hint:popover-open').count(), 0)
+  const focused = (selector) => menu.locator(selector + ':focus').waitFor()
+  await menu.keyboard.press('Tab')
+  await focused('.tray-open')
+  await menu.keyboard.press('ArrowDown')
+  await focused('.tray-play')
+  await menu.keyboard.press('ArrowRight')
+  await focused('[aria-label="下一首"]')
+  await menu.keyboard.press('ArrowLeft')
+  await focused('.tray-play')
+  await menu.keyboard.press('ArrowDown')
+  await focused('.tray-volume input[type=range]')
+  await menu.keyboard.press('Tab')
+  await focused('.tray-volume .exact-readout')
+  await menu.keyboard.press('Tab')
+  await focused('[aria-label="迷你模式"]')
+  await menu.keyboard.press('ArrowRight')
+  await focused('[aria-label="音乐岛"]')
+  await menu.keyboard.press('ArrowDown')
+  await focused('.tray-lyrics > button')
+  await menu.keyboard.press('End')
+  await focused('.tray-quit')
+  await menu.keyboard.press('Tab')
+  await focused('.tray-open')
+  await menu.keyboard.press('Shift+Tab')
+  await focused('.tray-quit')
+  await menu.mouse.move(10, 10)
   await button('暂停').hover()
   const hint = menu.locator('.control-hint:popover-open')
   await hint.filter({ hasText: '暂停' }).waitFor()
@@ -61,11 +88,24 @@ export async function testTray({ app, w, send, read, snap }) {
     const css=getComputedStyle(el)
     return parseFloat(css.getPropertyValue('--knob'))>=12 && Number(css.getPropertyValue('--value'))===0.57
   }))
+  await menu.locator('.tray-menu').focus()
+  await menu.mouse.move(5, 5)
+  await menu.waitForTimeout(250)
   await snap('tray', menu)
   await checkSurface(menu, '.tray-menu')
   assert.ok(await menu.locator('.tray-menu').evaluate((el) => el.scrollHeight <= el.clientHeight))
   assert.equal(await menu.evaluate(() => window.light.initial()), undefined)
   assert.equal(await menu.evaluate(() => window.light.send({ type: 'quit' })), '无效操作')
+  await menu.emulateMedia({ reducedMotion: 'no-preference' })
+  await settings({ reduce: false })
+  await menu.locator('main:not(.reduce)').waitFor()
+  await menu.locator('.tray-menu').evaluate((node) => {
+    node.addEventListener('transitionrun', (event) => {
+      if (event.target === node && event.propertyName === 'transform') {
+        node.dataset.motion = node.closest('.closing') ? 'close' : 'open'
+      }
+    })
+  })
   await button('暂停').click()
   await button('播放').waitFor()
   await button('播放').locator('[data-icon="playSolid"]').waitFor()
@@ -75,6 +115,7 @@ export async function testTray({ app, w, send, read, snap }) {
   await button('收藏').click()
   await button('取消收藏').waitFor()
   await menu.keyboard.press('Escape')
+  await menu.locator('.tray-menu[data-motion=close]').waitFor({ state: 'attached' })
   const shown = () =>
     app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()
@@ -84,7 +125,9 @@ export async function testTray({ app, w, send, read, snap }) {
   await menu.waitForTimeout(270)
   assert.equal(await shown(), false)
   await open()
-  await menu.locator('main:not(.closing)').waitFor()
+  await menu.locator('main:not(.closing) .tray-menu[data-motion=open]').waitFor()
+  await menu.waitForTimeout(230)
+  assert.equal(await menu.locator('.control-hint:popover-open').count(), 0)
   await menu.keyboard.press('Escape')
   await open()
   await menu.waitForTimeout(270)
@@ -116,7 +159,10 @@ export async function testTray({ app, w, send, read, snap }) {
   assert.equal((await read()).island, false)
   await open()
   await menu.locator('main:not(.closing) .tray-menu').waitFor()
-  await button('桌面歌词').click()
+  const switchX = () => menu.locator('.switch-indicator').evaluate((el) => el.getBoundingClientRect().x)
+  await menu.waitForTimeout(250)
+  const offX = await switchX()
+  await menu.locator('.switch-indicator').click()
   await menu.waitForTimeout(650)
   if (!(await shown())) await open()
   await menu.locator('main:not(.closing)').waitFor()
@@ -125,7 +171,12 @@ export async function testTray({ app, w, send, read, snap }) {
   assert.equal((await read()).prefs.lock, true)
   await menu.waitForTimeout(300)
   assert.equal(await shown(), true)
+  assert.ok(Math.abs(await switchX() - offX) <= 1)
+  await menu.mouse.move(5, 5)
+  await menu.waitForTimeout(200)
   await snap('tray-light', menu)
+  await button('移回桌面歌词').click()
+  assert.equal((await read()).desktop, true)
   await button('解锁桌面歌词').click()
   await button('桌面歌词').click()
   await menu.keyboard.press('Home')
@@ -149,4 +200,69 @@ export async function testTray({ app, w, send, read, snap }) {
   await w.waitForTimeout(300)
   assert.equal(await shown(), false)
   console.log('PASS tray menu, isolated IPC, playback, favorites, desktop lock, navigation and dismiss')
+  // Verify the actual tray at the extremes without changing the user's jobs
+  // or downloading media. The transport and volume checks above use real IPC.
+  await w.keyboard.press('Escape')
+  await open()
+  await menu.locator('main:not(.closing)').waitFor()
+  const sample = {
+    en: true, reduce: false, wallpaperMode: true, desktop: true, locked: true,
+    mini: true, island: true, volume: 1, mute: false, playing: false, liked: true, available: true,
+    track: { id: 'long', title: 'Evening light in the mountains '.repeat(4), artist: 'Long artist name '.repeat(7) },
+    background: '#1a2530', foreground: '#f0f5ff', accent: '#85b6ff'
+  }
+  const display = async (patch, width = 368, height = 436) => {
+    await app.evaluate(({ BrowserWindow }, { state, width, height }) => {
+      const win = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().endsWith('#tray'))
+      win.setContentSize(width, height)
+      win.webContents.send('tray-view', state)
+    }, { state: { ...sample, ...patch }, width, height })
+    await menu.locator('main[lang="en"]').waitFor()
+    await menu.waitForFunction((width) => Math.abs(innerWidth - width) < 2, width)
+  }
+  const layout = () => menu.locator('.tray-body').evaluate((body) => ({
+    scroll: body.scrollHeight - body.clientHeight,
+    overflow: [body, ...body.querySelectorAll('button, .tray-downloads, .tray-controls, .tray-volume')].some(
+      (el) => el.scrollWidth > el.clientWidth + 1
+    ),
+    bottom: document.querySelector('.tray-bottom').getBoundingClientRect().top
+  }))
+  await display({})
+  await menu.waitForTimeout(300)
+  const initial = await layout()
+  await display({ downloadActive: 12, downloadPaused: 3 })
+  await button('Pause all downloads').waitFor()
+  await button('Resume all downloads').waitFor()
+  await menu.waitForTimeout(300)
+  const full = await layout()
+  assert.equal(full.overflow, false)
+  assert.ok(full.scroll <= 1)
+  assert.ok(Math.abs(initial.bottom - full.bottom) <= 1)
+  await snap('tray-downloads', menu)
+  await display({ downloadActive: 12, downloadPaused: 3, reduce: true }, 300, 332)
+  await menu.locator('main.reduce').waitFor()
+  assert.equal((await layout()).overflow, false)
+  assert.equal(await menu.locator('main').evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  await button('Resume all downloads').focus()
+  await menu.waitForFunction(() => document.querySelector('.tray-body').scrollTop > 0)
+  assert.ok(await button('Resume all downloads').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+  }))
+  await snap('tray-compact', menu)
+  await display({ track: undefined, desktop: false, available: false, liked: false, wallpaperMode: undefined })
+  await menu.getByText('Nothing playing').waitFor()
+  assert.equal(await button('Play').isDisabled(), true)
+  assert.equal(await button('Previous').isDisabled(), true)
+  assert.equal(await button('Next').isDisabled(), true)
+  assert.equal(await button('Like').isDisabled(), true)
+  assert.equal(await button('Live wallpaper').count(), 0)
+  await menu.locator('.tray-jobs').waitFor({ state: 'detached' })
+  await menu.waitForTimeout(280)
+  await snap('tray-empty', menu)
+  await focused('.tray-menu')
+  await button('Open LightMusic').click()
+  await menu.waitForTimeout(250)
+  assert.equal(await shown(), false)
+  console.log('PASS English, empty library, compact scrolling, long titles and simultaneous downloads')
 }

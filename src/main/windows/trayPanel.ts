@@ -2,7 +2,7 @@ import { displayPartition } from './displaySession'
 import { backgroundTest, present, testWindowOptions } from './testWindow'
 import { attachHintRegions } from './hintRegions'
 import { BrowserWindow, ipcMain, screen, type IpcMainEvent, type Tray } from 'electron'
-import { trayActions, type TrayAction, type TrayView } from '../../shared/tray'
+import { trayActions, trayPlacement, type TrayAction, type TrayView } from '../../shared/tray'
 
 // The popup is deliberately outside the player window registry. It receives
 // only the current track and controls, never the library, clock or audio stream.
@@ -19,16 +19,18 @@ export function trayPanel(
   let open = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let last: TrayView | undefined
+  let origin: TrayView['origin']
   function refresh() {
     if (!panel || !ready || !open) return
     const next = snapshot()
     if (last && JSON.stringify(last) === JSON.stringify(next)) return
     last = next
-    panel.webContents.send('tray-view', next)
+    panel.webContents.send('tray-view', { ...next, origin })
   }
   function dismiss() {
     if (!panel || !open) return
     open = false
+    const reduce = last?.reduce
     last = undefined
     panel.webContents.send('tray-view', null)
     clearTimeout(timer)
@@ -38,7 +40,7 @@ export function trayPanel(
         // Reuse on quick reopens, then release the extra Chromium renderer.
         timer = setTimeout(() => panel?.destroy(), 30000)
       },
-      snapshot().reduce ? 0 : 145
+      reduce ? 0 : 160
     )
   }
   function show() {
@@ -77,14 +79,9 @@ export function trayPanel(
     try {
       const cursor = screen.getCursorScreenPoint()
       const area = screen.getDisplayNearestPoint(cursor).workArea
-      const width = Math.min(320, area.width)
-      const height = Math.min(382, area.height)
-      const x = Math.max(area.x, Math.min(cursor.x - width / 2, area.x + area.width - width))
-      const y = Math.max(
-        area.y,
-        Math.min(cursor.y - area.y >= height ? cursor.y - height : cursor.y, area.y + area.height - height)
-      )
-      const bounds = { x: Math.round(x), y, width, height }
+      const placement = trayPlacement(area, cursor)
+      const { bounds } = placement
+      origin = placement.origin
       if (panel) {
         panel.setBounds(bounds)
         show()
