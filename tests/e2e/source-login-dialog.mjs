@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict'
+import { _electron as electron } from 'playwright'
+import { mkdtempDisposableSync, mkdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-login-dialog-'))
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile.path, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+delete env.ELECTRON_RUN_AS_NODE
+let app
+try {
+  app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+  const w = await app.firstWindow()
+  w.setDefaultTimeout(8000)
+  await w.waitForSelector('main')
+  const main = await app.browserWindow(w)
+  const settings = (patch) => w.evaluate((patch) => window.light.send({ type: 'settings', patch }), patch)
+  const shots = process.env.LIGHTMUSIC_SHOTS
+  const shot = async (name) => {
+    if (!shots) return
+    mkdirSync(shots, { recursive: true })
+    await w.waitForTimeout(300)
+    await w.screenshot({ path: join(shots, name + '.png') })
+  }
+  // Local image stands in for both a QR challenge and the verified portrait.
+  const image =
+    'data:image/jpeg;base64,' + readFileSync('resources/theme/images/autumn.jpg').toString('base64')
+  await app.evaluate(({ ipcMain }, image) => {
+    ipcMain.removeHandler('source-account')
+    const accounts = ['NC', 'KG', 'QQ', 'QS', 'KW', 'MG'].map((source, i) => ({
+      source,
+      revision: 1,
+      phase: i < 4 ? 'guest' : 'public',
+      feeds: ['daily', 'likes', 'playlists', 'recent']
+    }))
+    let firstLogin = true
+    ipcMain.handle('source-account', (_, q) => {
+      if (q.op === 'status') return { accounts: globalThis.noSources ? [] : accounts }
+      const row = accounts.find((a) => a.source === q.source)
+      if (q.revision !== row.revision) throw Error('Stale account')
+      if (q.op === 'login') {
+        if (firstLogin) {
+          firstLogin = false
+          return { accounts, error: 'network' }
+        }
+        row.phase = 'pending'
+        row.revision++
+        return { accounts, qr: image }
+      }
+      if (q.op === 'check') {
+        if (globalThis.acceptScan) {
+          Object.assign(row, {
+            phase: 'active',
+            revision: row.revision + 1,
+            name: row.source === 'NC' ? '听风' : '秋日' + '音乐'.repeat(40),
+            avatar: row.source === 'NC' ? image : undefined,
+            checked: Date.now()
+          })
+        }
+      } else if (q.op === 'disconnect') {
+        Object.assign(row, {
+          phase: 'guest',
+          revision: row.revision + 1,
+          avatar: undefined,
+          name: undefined,
+          checked: undefined
+        })
+      } else if (q.op === 'feed') return { accounts, page: { items: [], more: false } }
+      else throw Error('Unexpected account operation')
+      return { accounts }
+    })
+  }, image)
+  const trigger = w.locator('.account-login-trigger')
+  const dialog = w.locator('.source-login-dialog')
+  const row = (source) => w.locator('.source-account[data-account="' + source + '"]')
+  const action = (source, name) => row(source).getByRole('button', { name, exact: true })
+  const nav = (source) => w.locator('aside .account-nav[data-source="' + source + '"]')
+  const openSettings = async () => {
+    await w.getByRole('button', { name: '设置', exact: true }).first().click()
+    await w.locator('.pref-side nav button[data-page="sources"]').click()
+    await row('NC').waitFor()
+  }
+  const escape = async () => {
+    await w.keyboard.press('Escape')
+    await w.locator('.source-accounts').waitFor({ state: 'detached' })
+  }
+  const checkDialog = async () => {
+    await row('MG').waitFor()
+    assert.equal(await dialog.locator('.source-account').count(), 6)
+    assert.equal(await dialog.getAttribute('aria-modal'), 'true')
+    assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)))
+    assert.ok(await trigger.evaluate((el) => !!el.closest('[inert]')))
+    assert.deepEqual(
+      await dialog.evaluate((el) =>
+        [el, ...el.querySelectorAll('.body,.account-line,.source-login-title')]
+          .filter((r) => r.scrollWidth > r.clientWidth + 1)
+          .map((r) => r.className)
+      ),
+      []
+    )
+  }
+
+  await main.evaluate((win) => win.setSize(1120, 740))
+  await settings({ language: 'zh', appearanceMode: 'dark', followOS: false })
+  await trigger.focus()
+  await w.keyboard.press('Enter')
+  await checkDialog()
+  await w.keyboard.press('Shift+Tab')
+  assert.ok(await action('MG', '仅在官网登录').evaluate((e) => e === document.activeElement))
+  await w.keyboard.press('Tab')
+  assert.ok(
+    await dialog.getByRole('button', { name: '关闭' }).evaluate((e) => e === document.activeElement)
+  )
+  await action('KG', '登记设备并登录').click()
+  await w.locator('dialog:modal').waitFor()
+  await w.keyboard.press('Escape')
+  await w.locator('dialog:modal').waitFor({ state: 'hidden' })
+  await action('NC', '登录').click()
+  await row('NC').getByText('无法验证平台响应，请稍后重试').waitFor()
+  assert.equal(await nav('NC').count(), 0)
+  await action('NC', '登录').click()
+  await row('NC').locator('.account-qr img').waitFor()
+  await shot('pending')
+  await escape()
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement))
+  await openSettings()
+  await row('NC').locator('.account-qr img').waitFor()
+  await app.evaluate(() => {
+    globalThis.acceptScan = true
+  })
+  await action('NC', '检查登录').click()
+  await row('NC').locator('.account-avatar img[data-ready]').waitFor()
+  await escape()
+  assert.equal(await w.locator('.account-caption').innerText(), '已登录音源')
+  await trigger.click()
+  await checkDialog()
+  await row('NC').locator('.account-avatar img[data-ready]').waitFor()
+  await action('KG', '登录').click()
+  await action('KG', '检查登录').click()
+  await action('KG', '退出账号').waitFor()
+  assert.equal(await dialog.getByRole('status').innerText(), '已登录 2 个音源')
+  await shot('signed-in')
+  await dialog.getByRole('button', { name: '关闭' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await nav('NC').click()
+  const heading = w.locator('.account-heading')
+  const tabs = w.locator('.account-content > .page-tabs')
+  await heading.locator('.account-avatar img[data-ready]').waitFor()
+  assert.equal(await heading.locator('h1').innerText(), '听风')
+  assert.match(await heading.locator('small').innerText(), /^网易云.*本次登录.*已验证/)
+  assert.ok(
+    await tabs.evaluate((el) => {
+      const title = el.previousElementSibling.getBoundingClientRect()
+      const bar = el.getBoundingClientRect()
+      return bar.top > title.bottom && Math.abs(bar.width - title.width) < 1
+    })
+  )
+  await tabs.getByRole('button', { name: '推荐' }).focus()
+  await w.keyboard.press('ArrowRight')
+  assert.equal(await tabs.locator('button:focus').innerText(), '收藏')
+  await w.keyboard.press('Enter')
+  await tabs.locator('[aria-label="收藏"][aria-pressed="true"]').waitFor()
+  await shot('profile')
+  await trigger.click()
+  await escape()
+  assert.ok(await tabs.locator('[aria-label="收藏"][aria-pressed="true"]').isVisible())
+  await nav('KG').click()
+  await heading.getByText(/^秋日/).last().waitFor()
+  assert.equal(await heading.locator('.account-avatar').innerText(), '秋')
+  assert.ok(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await openSettings()
+  await action('KG', '退出账号').click()
+  await action('KG', '登录').waitFor()
+  await escape()
+  assert.equal(await nav('KG').count(), 0)
+  await nav('NC').click()
+  await settings({ language: 'en', appearanceMode: 'light', showTabText: false })
+  await main.evaluate((win) => win.setSize(690, 490))
+  await w.locator('main.light aside.icons-only .account-login-trigger').click()
+  await checkDialog()
+  await action('KG', 'Sign in').waitFor()
+  await shot('narrow')
+  await main.evaluate((win) => win.webContents.setZoomFactor(1.5))
+  await w.waitForFunction(() => innerWidth < 510)
+  await checkDialog()
+  await shot('zoom')
+  await main.evaluate((win) => win.webContents.setZoomFactor(2))
+  await w.waitForFunction(() => innerWidth < 370)
+  await checkDialog()
+  await escape()
+  await settings({ showTabText: true })
+  await w.locator('aside:not(.icons-only) .account-login-trigger').waitFor()
+  const more = tabs.getByRole('button', { name: 'More categories' })
+  await more.waitFor()
+  assert.ok(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await more.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await more.click()
+  await w.getByRole('menuitem', { name: 'History', exact: true }).click()
+  await tabs.locator('[aria-label="History"][aria-pressed="true"]').waitFor()
+  await trigger.click()
+  await action('NC', 'Sign out').click()
+  await action('NC', 'Sign in').waitFor()
+  await escape()
+  assert.equal(await nav('NC').count(), 0)
+  assert.equal(await heading.count(), 0)
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement))
+  await app.evaluate(() => {
+    globalThis.noSources = true
+  })
+  await trigger.click()
+  await dialog.getByText('No music sources available.').waitFor()
+  await w.locator('.popup-layer:not([inert]) > .backdrop').click({ position: { x: 2, y: 2 } })
+  await dialog.waitFor({ state: 'detached' })
+  assert.ok(await trigger.evaluate((el) => el === document.activeElement))
+  console.log('PASS sidebar sign-in, shared QR, two-way session updates, focus, profile and account tabs')
+} finally {
+  try {
+    await app?.close()
+  } finally {
+    profile.remove()
+  }
+}

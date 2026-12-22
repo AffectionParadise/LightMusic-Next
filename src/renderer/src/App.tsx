@@ -77,6 +77,7 @@ import { PlayerHint } from './features/library/QuickStart'
 import { HomePanel } from './features/catalogue/HomePanel'
 import { PodcastPanel } from './features/catalogue/PodcastPanel'
 import { PlaybackToolsPanel } from './features/player/PlaybackTools'
+import { SourceLoginDialog } from './features/settings/SourceAccounts'
 import { Options } from './features/settings/Options'
 import { CommandPalette } from './features/commands/CommandPalette'
 import { modes, modeLabels, modeEnglish, playerCommands, type PaletteContext } from './features/commands/playerCommands'
@@ -1352,7 +1353,9 @@ export function App() {
         <CommandPalette {...commandContext} initial={commandInput} close={() => open('')} />
       )}
       <Layer fullscreen>
-        {panel === 'homeLibrary' ? (
+        {panel === 'sourceLogin' ? (
+          <SourceLoginDialog en={en} close={() => open('')} />
+        ) : panel === 'homeLibrary' ? (
           <HomePanel {...shared} />
         ) : panel === 'podcast' ? (
           <PodcastPanel {...shared} />

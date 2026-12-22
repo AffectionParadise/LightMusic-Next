@@ -115,6 +115,12 @@
     font-size: 13px;
   }
 }
+@container (max-width: 185px) {
+  .adaptive-tabs .page-tab-more .page-tab-content {
+    font-size: 0;
+    gap: 0;
+  }
+}
 @media (max-height: 610px) {
   .page-tabs {
     padding-block: 3px;

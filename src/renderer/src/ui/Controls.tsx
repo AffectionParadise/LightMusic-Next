@@ -564,6 +564,7 @@ import themeFolder from '../../../../resources/icon/action/themeFolder.svg?inlin
 import themeNext from '../../../../resources/icon/action/themeNext.svg?inline'
 import themePrevious from '../../../../resources/icon/action/themePrevious.svg?inline'
 import themeSettings from '../../../../resources/icon/action/themeSettings.svg?inline'
+import sourceLogin from '../../../../resources/icon/action/sourceLogin.svg?inline'
 import userSearch from '../../../../resources/icon/action/userSearch.svg?inline'
 import users from '../../../../resources/icon/action/users.svg?inline'
 import videoFocus from '../../../../resources/icon/action/videoFocus.svg?inline'
@@ -991,6 +992,7 @@ const art = {
   themeNext,
   themePrevious,
   themeSettings,
+  sourceLogin,
   userSearch,
   users,
   videoFocus,

@@ -21,6 +21,7 @@ type Props<K extends string> = {
   items: Item<K>[]
   current?: K
   onChange: (id: K) => void
+  disabled?: boolean
   navigation?: boolean
   moreClassName?: string
   actions?: (id: K) => ReactNode
@@ -51,6 +52,7 @@ export function PageTabs<K extends string>({
   current,
   onChange,
   actions,
+  disabled,
   navigation,
   moreClassName = ''
 }: Props<K>) {
@@ -106,6 +108,7 @@ export function PageTabs<K extends string>({
       <button
         key={id}
         role="menuitem"
+        disabled={disabled}
         aria-label={count == null ? name : name + ' · ' + count}
         aria-current={id === current ? 'page' : undefined}
         onClick={() => onChange(id)}
@@ -130,7 +133,8 @@ export function PageTabs<K extends string>({
       {items.map(({ id, icon: Glyph, label: name, count, description }, i) => (
         <button
           key={id}
-          {...menu.bind(id)}
+          {...(!disabled && menu.bind(id))}
+          disabled={disabled}
           type="button"
           aria-current={navigation && id === current ? 'page' : undefined}
           aria-pressed={navigation ? undefined : id === current}
@@ -156,6 +160,7 @@ export function PageTabs<K extends string>({
       ))}
       <MenuButton
         key={folded ? 'overflow' : 'measure'}
+        disabled={disabled}
         cls={'page-tab-more ' + moreClassName}
         menuClass="library-actions page-tab-menu"
         title={en ? 'More categories' : '更多分类'}

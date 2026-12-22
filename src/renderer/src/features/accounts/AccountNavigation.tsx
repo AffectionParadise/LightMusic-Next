@@ -2,6 +2,8 @@ import { createContext, useContext, useLayoutEffect, useRef, useState } from 're
 import type { AccountSource, SourceAccount, PersonalFeed } from '../../../../shared/sourceAccounts'
 import { sourceName } from '../../../../shared/catalogue'
 import { ChevronDown } from 'lucide-react'
+import { iconHint } from '../../ui/Tooltip'
+import { Icon } from '../../ui/Controls'
 import { MenuButton } from '../../ui/Popups'
 import { SourceBadge } from '../tracks/TrackBadges'
 import { useSignedInAccounts } from './session'
@@ -79,12 +81,26 @@ export function useAccountNavigation(beforeOpen: () => void) {
   return { navigation, current, route, back, changeSection, close: () => move(undefined) }
 }
 
-export function AccountSidebar({ en, labels }: { en: boolean; labels: boolean }) {
+export function AccountSidebar({ en, labels, login }: { en: boolean; labels: boolean; login: () => void }) {
   const nav = useContext(AccountNavigation)
-  if (!nav?.accounts.length) return null
+  if (!nav) return null
+  const title = en ? 'Sign in to a music source' : '登录音源'
+  const caption = nav.accounts.length ? (en ? 'SIGNED IN' : '已登录音源') : (en ? 'ACCOUNTS' : '音源账号')
   return (
     <>
-      <div className="caption">{en ? 'MUSIC ACCOUNTS' : '已登录音源'}</div>
+      <div className="caption row account-caption">
+        {labels && caption}
+        <div className="grow" />
+        <button
+          type="button"
+          className="btn account-login-trigger"
+          {...iconHint(title)}
+          aria-haspopup="dialog"
+          onClick={login}
+        >
+          <Icon name="sourceLogin" />
+        </button>
+      </div>
       {nav.accounts.map((a) => {
         const selected = nav.route?.source === a.source
         const name = sourceName(a.source)

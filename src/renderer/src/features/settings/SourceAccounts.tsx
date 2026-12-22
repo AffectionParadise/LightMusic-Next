@@ -10,13 +10,70 @@ import {
   refreshAccounts
 } from '../accounts/session'
 import { askUser } from '../../ui/DecisionDialog'
+import { Icon } from '../../ui/Controls'
+import { useDialogFocus } from '../../ui/Popups'
+import { iconHint } from '../../ui/Tooltip'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { UserAvatar } from '../../ui/UserAvatar'
 import { SourceBadge } from '../tracks/TrackBadges'
 import './sourceAccounts.css'
 
+export function SourceLoginDialog({ en, close }: { en: boolean; close: () => void }) {
+  const ref = useDialogFocus<HTMLElement>('sourceLogin', '.account-login-trigger')
+  const accounts = useAccounts()
+  const signedIn = accounts?.filter((a) => a.phase === 'active').length ?? 0
+  return (
+    <div
+      className="backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <section
+        ref={ref}
+        className="dialog source-login-dialog"
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="source-login-title"
+        aria-describedby="source-login-note"
+      >
+        <div className="source-login-title">
+          <h2 id="source-login-title">{en ? 'Music accounts' : '音源登录'}</h2>
+          {accounts && (
+            <span role="status">{en ? signedIn + ' signed in' : '已登录 ' + signedIn + ' 个音源'}</span>
+          )}
+          <button type="button" className="btn" {...iconHint(en ? 'Close' : '关闭')} onClick={close}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="body">
+          <p className="source-login-note" id="source-login-note">
+            {en
+              ? 'Sign in to multiple sources for this session. Manage the same accounts in Settings.'
+              : '可同时登录多个音源，账号与设置同步。登录仅在本次运行有效。'}
+          </p>
+          <AccountList accounts={accounts} en={en} dialog />
+        </div>
+      </section>
+    </div>
+  )
+}
+
 export function SourceAccounts({ en }: { en: boolean }) {
   const accounts = useAccounts()
+  return <AccountList accounts={accounts} en={en} />
+}
+
+function AccountList({
+  accounts,
+  en,
+  dialog
+}: {
+  accounts: ReturnType<typeof useAccounts>
+  en: boolean
+  dialog?: boolean
+}) {
   const cn = (a: string, b: string) => (en ? b : a)
   if (accounts === null)
     return (
@@ -28,6 +85,23 @@ export function SourceAccounts({ en }: { en: boolean }) {
       </div>
     )
   if (!accounts) return <BusyIcon />
+  if (!accounts.length)
+    return <p role="status">{cn('暂无可用的音源账号。', 'No music sources available.')}</p>
+  const row = (account: AccountView) => <LoginRow key={account.source} account={account} en={en} />
+  if (dialog) {
+    const websites = accounts.filter((a) => a.phase === 'public')
+    return (
+      <div className="source-accounts">
+        {accounts.filter((a) => a.phase !== 'public').map(row)}
+        {!!websites.length && (
+          <>
+            <h3>{cn('仅支持官网登录', 'Website sign-in only')}</h3>
+            {websites.map(row)}
+          </>
+        )}
+      </div>
+    )
+  }
   return (
     <div className="source-accounts">
       <small>
@@ -36,9 +110,7 @@ export function SourceAccounts({ en }: { en: boolean }) {
           'Sign in for this session. Open a signed-in source from the main sidebar.'
         )}
       </small>
-      {accounts.map((a) => (
-        <LoginRow key={a.source} account={a} en={en} />
-      ))}
+      {accounts.map(row)}
     </div>
   )
 }
@@ -57,6 +129,14 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
   const returnTo = useRef<HTMLElement | null>(null)
   const active = a.phase === 'active',
     pending = a.phase === 'pending'
+  useLayoutEffect(() => {
+    if (!pending || !qr) return
+    const row = heading.current?.parentElement
+    if (!row) return
+    const body = row.closest('.source-login-dialog .body')
+    const target = body && row.clientHeight > body.clientHeight ? row.querySelector('.account-qr img') : row
+    target?.scrollIntoView({ block: 'nearest' })
+  }, [pending, qr])
   const { source, revision } = a,
     base = { source, revision }
   const status = {

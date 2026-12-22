@@ -1225,7 +1225,7 @@ export function Library({
         <div className="caption">{cn('我的音乐', 'LIBRARY')}</div>
         {nav.map(([id, name, icon]) => (
           <div key={id}>
-            {id === 'search' && <AccountSidebar en={en} labels={p.showTabText} />}
+            {id === 'search' && <AccountSidebar en={en} labels={p.showTabText} login={() => open('sourceLogin')} />}
             {id === 'search' && <div className="caption">{cn('在线音乐', 'ONLINE')}</div>}
             <button
               aria-current={!account && id === selectedPage ? 'page' : undefined}

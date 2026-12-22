@@ -8,14 +8,15 @@ import type {
   PersonalItem,
   SyncPreview
 } from '../../../../shared/sourceAccounts'
-import { Icon, Segments } from '../../ui/Controls'
+import { Icon } from '../../ui/Controls'
+import { PageTabs } from '../../ui/PageTabs'
+import { UserAvatar } from '../../ui/UserAvatar'
 import { askUser } from '../../ui/DecisionDialog'
 import { BusyIcon } from '../../ui/BusyIcon'
 import { useItemMenu } from '../../ui/useItemMenu'
 import { isRowContent } from '../../ui/rowActions'
 import { appendPage, replaceKeys, type Loaded } from './pages'
 import { Sparkles, Heart, History, UserRound } from 'lucide-react'
-import { SourceBadge } from '../tracks/TrackBadges'
 import { ResultBack } from '../catalogue/LookupSummary'
 import { RecommendationChoices } from '../catalogue/RecommendationChoices'
 import { accountError, requestAccount, currentSession } from './session'
@@ -70,13 +71,6 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
   const [editable, editList] = useState<{ key: string; title: string }>()
   const request = useRef(0)
   const heading = useRef<HTMLDivElement>(null)
-  const [compact, collapse] = useState(false)
-  useLayoutEffect(() => {
-    const el = heading.current!
-    const observer = new ResizeObserver(([entry]) => collapse(entry.contentRect.width < (en ? 320 : 218)))
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [en])
   const returnTo = useRef<HTMLElement | null>(null)
   const { source, revision } = a,
     base = { source, revision }
@@ -450,47 +444,43 @@ export function AccountPage({ account: a, en, initial, changeSection, back, noti
     }
   }, [])
   const play = cn('播放', 'Play')
+  const nickname = a.name || cn('已登录', 'Signed in')
+  const identity = [
+    sourceName(source),
+    cn('本次登录', 'This session'),
+    a.checked && cn('已验证 ', 'Verified ') + new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')
+  ].filter(Boolean).join(' · ')
   return (
     <>
       <div className="account-heading" ref={heading}>
         <ResultBack back={previous} en={en} />
-        <SourceBadge source={source} en={en} />
+        <UserAvatar className="account-avatar" src={a.avatar} name={nickname} en={en} />
         <div className="account-identity">
-          <h1>{sourceName(source)}</h1>
-          <small data-tip={a.name}>
-            {a.name || cn('已登录', 'Signed in')} · {cn('本次登录', 'This session')}
-            {a.checked && (
-              <span className="account-verified">
-                {' '}
-                · {cn('已验证 ', 'Verified ')}
-                {new Date(a.checked).toLocaleTimeString(en ? 'en' : 'zh-CN')}
-              </span>
-            )}
-          </small>
+          <h1 data-tip={nickname}>{nickname}</h1>
+          <small data-tip={identity}>{identity}</small>
         </div>
-        {sections.length > 1 && (
-          <Segments
-            label={cn('账号栏目', 'Account sections')}
-            items={sections.map(
-              (id) =>
-                (en ? ['For you', 'Library', 'History', 'Profile'] : ['推荐', '收藏', '记录', '我的'])[id]
-            )}
-            value={sections.indexOf(section)}
-            iconOnly={compact}
-            icons={sections.map((id) => {
-              const Symbol = [Sparkles, Heart, History, UserRound][id]
-              return compact || section === id ? <Symbol size={16} aria-hidden="true" /> : null
-            })}
-            disabled={sections.map(() => writing)}
-            change={(i) => {
-              if (!writing && (sections[i] !== section || !!plan || !!parent)) {
-                explain(false)
-                openSection(sections[i])
-              }
-            }}
-          />
-        )}
       </div>
+      {sections.length > 1 && (
+        <PageTabs
+          className="account-tabs"
+          label={cn('账号栏目', 'Account sections')}
+          en={en}
+          disabled={writing}
+          current={String(section)}
+          items={sections.map((id) => ({
+            id: String(id),
+            label: (en ? ['For you', 'Library', 'History', 'Profile'] : ['推荐', '收藏', '记录', '我的'])[id],
+            icon: [Sparkles, Heart, History, UserRound][id]
+          }))}
+          onChange={(id) => {
+            const next = sections.find((s) => String(s) === id)
+            if (!writing && next !== undefined && (next !== section || plan || parent)) {
+              explain(false)
+              openSection(next)
+            }
+          }}
+        />
+      )}
       {visible.length > 1 && (
         <RecommendationChoices
           label={cn('账号分类', 'Personal categories')}
