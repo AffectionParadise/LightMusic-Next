@@ -663,16 +663,16 @@ it.each(['enabled', 'disabled', 'other release', 'trial', 'denied alternate'] as
     expect(tiers).toEqual(['download/320'])
     expect(calls).not.toContain('m.kugou.com')
     expect(lib.data.x.source).toBe('KG')
-    if (variant === 'enabled') {
+    if (variant === 'enabled' || variant === 'trial') {
       expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'KW', trackId: 'x' })
       expect(readFileSync(lib.published.x)).toEqual(bytes)
     } else {
       expect(lib.s.jobs[0].state).toBe('失败')
       expect(readdirSync(dir)).toEqual([])
     }
-    if (variant === 'disabled' || variant === 'trial') expect(calls).toEqual(['gateway.kugou.com'])
+    if (variant === 'disabled') expect(calls).toEqual(['gateway.kugou.com'])
     else expect(calls).toContain('search.kuwo.cn')
-    expect(ids).toEqual(variant === 'enabled' || variant === 'denied alternate' ? ['46'] : [])
+    expect(ids).toEqual(variant === 'disabled' || variant === 'other release' ? [] : ['46'])
   }
 )
 
@@ -1210,48 +1210,221 @@ it('publishes an opted-in exact match without replacing the original track', asy
   expect(sent).not.toContain('m.kugou.com')
   expect(sent).toContain('cdn.kugou.com')
 })
-it.each(['denied', 'html'])(
-  'never publishes a %s download or switches away from an explicit denial',
+it.each(['denied', 'html', 'preview', 'login', 'limited', 'protected', 'missing album', 'no match', 'off'])(
+  'matches only an independent full download when the original returns %s',
   async (mode) => {
-    lib.s.prefs.downloadSwitch = true
-    lib.s.prefs.javaResolvers = false
-    const req = vi.fn(async (input: string | URL) =>
-      String(input).includes('player/url')
-        ? Response.json({
-            data: [
-              { code: 200, type: 'mp3', url: 'https://cdn.music.126.net/demo.mp3', freeTrialInfo: null }
-            ]
-          })
-        : new Response('  <html>login</html>', {
-            status: mode === 'denied' ? 403 : 200,
-            headers: { 'Content-Type': 'audio/mpeg' }
-          })
-    )
-    vi.stubGlobal('fetch', req)
+    Object.assign(lib.s.prefs, {
+      downloadSwitch: mode !== 'off',
+      javaResolvers: false,
+      downloadLyrics: false,
+      downloadQuality: 128000
+    })
+    const original = lib.data.x
+    original.album = mode === 'missing album' ? '' : '原专辑'
+    if (mode === 'protected') original.remote!.isDrm = true
+    const hits: string[] = []
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const url = new URL(input)
+      if (url.pathname.endsWith('/v3/song/detail'))
+        return Response.json({ code: 200, privileges: [{ id: 13, st: 0, dl: 128000 }] })
+      hits.push(url.hostname)
+      if (url.pathname.includes('player/url')) {
+        if (mode === 'login') return Response.json({ code: 301 })
+        if (mode === 'limited') return new Response(null, { status: 429 })
+        return Response.json({
+          data: [
+            {
+              id: 13,
+              code: 200,
+              type: 'mp3',
+              url: 'https://cdn.music.126.net/demo.mp3',
+              freeTrialInfo: mode === 'denied' || mode === 'html' ? null : { end: 3 }
+            }
+          ]
+        })
+      }
+      if (url.hostname === 'cdn.music.126.net')
+        return new Response('  <html>login</html>', {
+          status: mode === 'denied' ? 403 : 200,
+          headers: { 'content-type': 'audio/mpeg' }
+        })
+      if (url.hostname === 'search.kuwo.cn')
+        return Response.json({
+          abslist: [
+            {
+              MUSICRID: 'MUSIC_14',
+              SONGNAME: title,
+              ARTIST: '测试',
+              DURATION: '4',
+              ALBUM: mode === 'no match' ? '不同专辑' : '原专辑'
+            }
+          ]
+        })
+      if (url.hostname === 'mobi.kuwo.cn')
+        return Response.json({ data: { duration: 4, url: 'https://file.kuwo.cn/full.mp3' } })
+      if (url.hostname === 'file.kuwo.cn')
+        return new Response(bytes, { headers: { 'content-type': 'audio/mpeg' } })
+      return new Response(null, { status: 503 })
+    })
     d.add('x')
     await done()
-    expect(req).toHaveBeenCalledTimes(2)
-    expect(readdirSync(dir)).toEqual([])
-    expect(lib.s.jobs[0].state).toBe('失败')
+    expect(hits.filter((h) => h === 'cdn.music.126.net')).toHaveLength(
+      mode === 'denied' || mode === 'html' ? 1 : 0
+    )
+    expect(hits.includes('search.kuwo.cn')).toBe(mode !== 'off')
+    if (mode === 'off' || mode === 'no match') {
+      expect(hits).not.toContain('mobi.kuwo.cn')
+      expect(lib.s.jobs[0].state).toBe('失败')
+      expect(readdirSync(dir)).toEqual([])
+    } else {
+      expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'KW', trackId: 'x' })
+      expect(readFileSync(lib.published.x)).toEqual(bytes)
+      expect(lib.data.x.source).toBe('NC')
+      expect(readdirSync(dir).filter((name) => name.endsWith('.part'))).toEqual([])
+    }
   }
 )
-it('does not retry a preview through other sources even when automatic matching is on', async () => {
-  lib.s.prefs.downloadSwitch = true
-  lib.s.prefs.javaResolvers = false
-  const request = vi.fn(async () =>
-    Response.json({
-      data: [
-        { code: 200, url: 'https://cdn.music.126.net/preview.mp3', freeTrialInfo: { end: 3 }, type: 'mp3' }
-      ]
+
+it.each(['matched', 'wrong episode', 'disabled'] as const)(
+  'looks for the same episode after a protected MissEvan manifest (%s)',
+  async (mode) => {
+    Object.assign(lib.s.prefs, {
+      downloadSwitch: mode !== 'disabled',
+      javaResolvers: false,
+      downloadLyrics: false,
+      downloadQuality: 128000
     })
-  )
-  vi.stubGlobal('fetch', request)
+    Object.assign(lib.data.x, { source: 'ME', format: 'ME', album: '' })
+    const hits: string[] = []
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const u = new URL(input)
+      hits.push(u.hostname + u.pathname)
+      if (u.pathname === '/sound/getsound')
+        return Response.json({
+          info: { sound: { id: 13, download: 1, soundurl: 'https://static.missevan.com/audio.m3u8' } }
+        })
+      if (u.pathname === '/audio.m3u8')
+        return new Response('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="key"\n')
+      if (u.pathname === '/revision/search/main')
+        return Response.json({
+          data: {
+            track: {
+              docs: [
+                {
+                  id: 17,
+                  title,
+                  nickname: '测试',
+                  albumTitle: '节目集',
+                  duration: mode === 'wrong episode' ? 8 : 4
+                }
+              ]
+            }
+          }
+        })
+      if (u.pathname === '/revision/play/v1/audio')
+        return Response.json({
+          ret: 200,
+          data: { trackId: 17, duration: 4, src: 'https://a.xmcdn.com/full.mp3' }
+        })
+      if (u.hostname === 'a.xmcdn.com')
+        return new Response(bytes, { headers: { 'content-type': 'audio/mpeg' } })
+      return new Response(null, { status: 403 })
+    })
+    d.add('x')
+    await done()
+    expect(hits).toContain('static.missevan.com/audio.m3u8')
+    expect(hits.some((h) => h.endsWith('/key') || h.includes('kuwo.cn'))).toBe(false)
+    expect(hits.includes('www.ximalaya.com/revision/search/main')).toBe(mode !== 'disabled')
+    if (mode === 'matched') {
+      expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'XM', trackId: 'x' })
+      expect(readFileSync(lib.published.x)).toEqual(bytes)
+    } else {
+      expect(hits).not.toContain('www.ximalaya.com/revision/play/v1/audio')
+      expect(lib.s.jobs[0].reason).toContain('受保护')
+      expect(readdirSync(dir)).toEqual([])
+    }
+  }
+)
+it.each(['same', 'different album', 'missing album'] as const)(
+  'requires release evidence before replacing an unavailable Ximalaya recording with a song (%s)',
+  async (mode) => {
+    Object.assign(lib.s.prefs, {
+      downloadSwitch: true,
+      downloadQuality: 128000,
+      javaResolvers: false,
+      downloadLyrics: false
+    })
+    Object.assign(lib.data.x, {
+      source: 'XM',
+      format: 'XM',
+      album: mode === 'missing album' ? '' : '原专辑',
+      remote: { id: 13, isTrial: 1 }
+    })
+    const hits: string[] = []
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const u = new URL(input)
+      hits.push(u.hostname)
+      if (u.hostname === 'search.kuwo.cn')
+        return Response.json({
+          abslist: [
+            {
+              MUSICRID: 'MUSIC_23',
+              SONGNAME: title,
+              ARTIST: '测试',
+              ALBUM: mode === 'different album' ? '其他' : '原专辑',
+              DURATION: '4'
+            }
+          ]
+        })
+      if (u.hostname === 'mobi.kuwo.cn')
+        return Response.json({ data: { duration: 4, url: 'https://file.kuwo.cn/full.mp3' } })
+      if (u.hostname === 'file.kuwo.cn')
+        return new Response(bytes, { headers: { 'content-type': 'audio/mpeg' } })
+      return new Response(null, { status: 403 })
+    })
+    d.add('x')
+    await done()
+    expect(hits).not.toContain('www.ximalaya.com')
+    expect(hits).toContain('www.missevan.com')
+    expect(hits.includes('search.kuwo.cn')).toBe(mode !== 'missing album')
+    if (mode === 'same') {
+      expect(lib.s.jobs[0]).toMatchObject({ state: '已完成', actualSource: 'KW', trackId: 'x' })
+      expect(readFileSync(lib.published.x)).toEqual(bytes)
+    } else {
+      expect(hits).not.toContain('mobi.kuwo.cn')
+      expect(lib.s.jobs[0].state).toBe('失败')
+      expect(readdirSync(dir)).toEqual([])
+    }
+  }
+)
+
+it('does not try another source after a local space error with automatic matching enabled', async () => {
+  Object.assign(lib.s.prefs, {
+    downloadSwitch: true,
+    downloadQuality: 128000,
+    downloadLyrics: false,
+    javaResolvers: false,
+    downloadReserve: 0
+  })
+  const calls: string[] = []
+  Object.assign(lib.data.x, { source: 'KW', format: 'KW' })
+  vi.stubGlobal('fetch', async (input: string | URL) => {
+    const { hostname } = new URL(input)
+    calls.push(hostname)
+    if (hostname === 'mobi.kuwo.cn')
+      return Response.json({ data: { duration: 4, url: 'https://file.kuwo.cn/full.mp3' } })
+    // The free-space check must fail after resolving the URL, inside transfer().
+    return new Response(bytes, {
+      headers: { 'content-type': 'audio/mpeg', 'content-length': String(Number.MAX_SAFE_INTEGER) }
+    })
+  })
   d.add('x')
   await done()
-  expect(lib.s.jobs[0].state).toBe('失败')
-  expect(request).toHaveBeenCalledTimes(1)
+  expect(calls).toEqual(['mobi.kuwo.cn', 'file.kuwo.cn'])
+  expect(lib.s.jobs[0]).toMatchObject({ state: '失败', reason: '磁盘空间不足' })
   expect(readdirSync(dir)).toEqual([])
 })
+
 it('restores missing covers from Java without reviving removed favorites', () => {
   lib.s.favorites = [
     { id: '7', source: 'NC', kind: 'album', name: '海风', by: '' },

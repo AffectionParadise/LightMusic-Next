@@ -6,7 +6,8 @@ import { Library } from '../../src/main/library/library'
 import { Downloads } from '../../src/main/downloads/downloads'
 import { remoteTrack } from '../../src/services/media/remote'
 import { stream } from '../../src/services/online'
-import { canMatchDownload } from '../../src/shared/download'
+import { canMatchDownload, canRequestDownload } from '../../src/shared/download'
+import { miniActions } from '../../src/shared/miniActions'
 import { installedSources } from '../../src/shared/sources'
 
 vi.mock('electron', () => ({ dialog: {}, shell: {} }))
@@ -56,7 +57,21 @@ function response(payload: unknown) {
   return Response.json(payload)
 }
 
-it('covers every installed song download entry, excluding videos, programmes and image catalogues', () => {
+it('allows automatic matching for on-demand episodes without offering live radio or video matches', () => {
+  for (const source of ['ME', 'XM']) {
+    const episode = { ...track(source), noDownload: true }
+    expect(canMatchDownload(episode)).toBe(false)
+    expect(canMatchDownload(episode, 'automatic')).toBe(true)
+    expect(canRequestDownload(episode)).toBe(true)
+    expect(miniActions(episode).download).toBe(true)
+  }
+  const live = { ...track('XM'), format: 'M3U8', noDownload: true }
+  expect(canRequestDownload(live)).toBe(false)
+  expect(miniActions(live).download).toBe(false)
+  expect(canMatchDownload({ ...track('KG'), video: true }, 'automatic')).toBe(false)
+})
+
+it('covers every manual song download entry, excluding videos, programmes and image catalogues', () => {
   const audio = installedSources.filter((s) =>
     canMatchDownload({ ...track(s), video: ['HK', 'YY'].includes(s) })
   )
@@ -169,7 +184,7 @@ it.each<[string, unknown[]]>([
   ['LZ', [session, { trackId: 13, preview: true, url: null }]],
   ['FA', [radio, { msg: { songs: [{ id: 13, loginRequired: true, url: '' }] } }]],
   ['FS', [{ success: true, data: { songId: '42', canDownload: false } }]]
-])('keeps %s identity errors, login and protected responses terminal', async (source, replies) => {
+])('ends the original %s request on identity errors, login and protected responses', async (source, replies) => {
   const inputs = [...replies]
   vi.stubGlobal('fetch', async () => response(inputs.shift()))
   await expect(

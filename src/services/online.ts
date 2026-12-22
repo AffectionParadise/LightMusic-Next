@@ -17,7 +17,7 @@ import { detectMedia, prefixDuration, qualityLabel, rememberDelivery } from './m
 import { sourceAdapter } from './sources/registry'
 import { listener } from './integrations/sourceAccount'
 import { checkEmbeddedRecording, ggRecording } from './sources/forumPlayback'
-import { sourceManifest, songChannels } from '../shared/sources'
+import { programOnly, sourceManifest, songChannels } from '../shared/sources'
 import { downloadMirror, renditionChecksums, strongTag, validMediaRange } from './media/mediaResponse'
 import { playbackRestricted, deniesDownload, hasPlaybackBlock } from '../shared/access'
 import { musicdlLinks, musicdlMedia } from './integrations/musicdl'
@@ -232,7 +232,15 @@ export async function* alternativeBatches(
 async function* rankedAlternatives(t: Local, signal: AbortSignal, mode: SwitchMode) {
   const manual = mode === 'manual'
   if (t.video || !t.source || !t.title || (!t.artist && !manual)) return
-  const targets = [...songChannels, 'ME'].filter((k) => k !== t.source && sourceManifest(k))
+  // Programme sites can also publish songs. Only look in music catalogues
+  // when the download manager can verify the exact release and duration.
+  const episode = mode === 'download' && sourceManifest(t.source)?.group === 'program'
+  const catalogues = episode
+    ? t.album && t.duration > 0
+      ? [...programOnly, ...songChannels]
+      : programOnly
+    : [...songChannels, 'ME']
+  const targets = catalogues.filter((k) => k !== t.source && sourceManifest(k))
   const tried = new Set<string>()
   const keywords = [t.title + ' ' + t.artist, mode === 'upgrade' ? '' : alternateKeywords(t)]
   // Some catalogues return nothing for "title artist" despite having an

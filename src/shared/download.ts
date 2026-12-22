@@ -1,6 +1,6 @@
 import { isLyricFormat, lyricExtensions } from './lyricFiles'
 import type { Job, Local, TagPatch, Track } from './model'
-import { firstParty } from './sources'
+import { firstParty, sourceManifest } from './sources'
 
 // Tag the requested release. A matched recording can fill gaps but must not
 // rename the song or clear tags already embedded in the downloaded audio.
@@ -30,14 +30,15 @@ export function canDownload(track?: Track) {
   return !!track?.source && firstParty.includes(track.source) && !track.noDownload
 }
 
-// An explicit request to search other providers never requests the original
-// stream or passes a playback URL to the transfer manager.
-export function canMatchDownload(track?: Track) {
+// On-demand episodes can recover through another programme catalogue.
+// The manual song chooser and live radio keep their original scope.
+export function canMatchDownload(track?: Track, mode: 'manual' | 'automatic' = 'manual') {
   return (
     !!track?.source &&
     firstParty.includes(track.source) &&
     !track.video &&
-    !['ME', 'XM'].includes(track.source) &&
+    (sourceManifest(track.source)?.group !== 'program' ||
+      (mode === 'automatic' && !(track.source === 'XM' && track.format === 'M3U8'))) &&
     !track.suggestion &&
     !!track.title &&
     !!track.artist
@@ -47,7 +48,7 @@ export function canMatchDownload(track?: Track) {
 // An ordinary click always asks for this recording. The transfer manager
 // rechecks provider permissions. Only the explicit alternate action skips it.
 export function canRequestDownload(track?: Track) {
-  return canDownload(track) || canMatchDownload(track)
+  return canDownload(track) || canMatchDownload(track, 'automatic')
 }
 
 export type JobAction = 'cancel' | 'retry' | 'remove'

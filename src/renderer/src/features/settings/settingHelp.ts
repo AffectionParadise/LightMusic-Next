@@ -273,8 +273,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'On by default. When quality falls short, check the title, artists, album and duration. Switch at the current position once the same recording meets your preference. Manual selections and radio episodes stay on their current source.'
   ],
   downloadSwitch: [
-    '单曲和批量下载都生效，无需先播放。原源没有可下载版本或未达到下载偏好时，查找其他来源允许下载的同版录音。若原文件可用，只替换为实测档位更高的版本。地址失效或传输失败时也会尝试换源。取消或磁盘错误时停止。',
-    'Works for individual and batch downloads without prior playback. If a download is unavailable or below your target, check other sources for the same recording. Replace a usable file only with a verified quality improvement. Also try another source on transfer failure. Stop on cancellation or disk errors.'
+    '单曲和批量下载无需先播放。原音源只有试听、要求登录、音轨受保护或无法下载时，查找其他来源允许下载的同版录音。原文件可用时，仅在音质低于偏好且找到更高音质时替换。取消或磁盘错误时停止。',
+    'Works for single and batch downloads without prior playback. For previews, sign-in requirements, protected audio or failed downloads, look for an independently downloadable copy of the same recording. Replace a usable file below your target only for better quality. Stop on cancellation or disk errors.'
   ],
   downloadSwitchAudioOnly: [
     '自动换源或手动匹配下载时，优先保存原音源的歌词、翻译和罗马音。取不到歌词时改用新音源。歌名、歌手、专辑和封面始终优先保留原曲信息。关闭后歌词跟随下载音源。',

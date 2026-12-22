@@ -32,6 +32,7 @@ import { dialog, shell, type WebContents } from 'electron'
 import type { Job, Local, Prefs } from '../../shared/model'
 import { improveDownload, missedPlayback, type DownloadUpgrade } from './downloadUpgrade'
 import { rankSources, sameRecording } from '../../core/match'
+import { sourceManifest } from '../../shared/sources'
 import { downloadReference } from '../../services/media/downloadReference'
 import {
   acceptsJob,
@@ -453,10 +454,19 @@ async function transfer(
   }
 }
 
+// A refusal ends requests to this provider. A different provider must
+// independently offer a full download, including after a preview or login page.
+function sourceRefused(error: unknown) {
+  return (
+    error instanceof NotAvailable ||
+    (error instanceof Error &&
+      /^(?:(?:HTTP|schema) (?:401|402|403|405|412|429|451)|restricted)$/.test(error.message))
+  )
+}
+
 function retryDownload(error: unknown) {
   if (error instanceof EmptyMediaLink) return true
-  if (error instanceof NotAvailable || !(error instanceof Error)) return false
-  if (/^(?:(?:HTTP|schema) (?:401|402|403|405|412|429|451)|restricted)$/.test(error.message)) return false
+  if (!(error instanceof Error) || sourceRefused(error)) return false
   // Changing providers cannot recover a disk, filename or permission error.
   const code = (error as NodeJS.ErrnoException).code
   return (
@@ -1248,8 +1258,16 @@ export class Downloads {
             ? await downloadReference(known, control.signal)
             : known
         const preferred = context?.replacement
+        const programme = sourceManifest(reference.source)?.group === 'program'
+        const automatic = prefs.downloadSwitch && canMatchDownload(t, 'automatic')
         const eligible =
-          preferred && !preferred.path && preferred.remote && rankSources(reference, [preferred]).length > 0
+          preferred &&
+          !preferred.path &&
+          preferred.remote &&
+          (!programme ||
+            sourceManifest(preferred.source)?.group === 'program' ||
+            sameRecording(reference, preferred)) &&
+          rankSources(reference, [preferred]).length > 0
             ? preferred
             : undefined
         const tried = new Set<string>()
@@ -1265,13 +1283,7 @@ export class Downloads {
             return true
           } catch (failure) {
             control.signal.throwIfAborted()
-            if (
-              failure instanceof NotAvailable ||
-              retryDownload(failure) ||
-              (failure instanceof Error &&
-                /^(?:(?:HTTP|schema) (401|402|403|405|412|429|451)|restricted)$/.test(failure.message))
-            )
-              return false
+            if (sourceRefused(failure) || retryDownload(failure)) return false
             throw failure
           }
         }
@@ -1293,13 +1305,7 @@ export class Downloads {
           const provider = job.actualSource
           const paused = this.pausedMatches.get(job)
           this.pausedMatches.delete(job)
-          if (
-            !provider ||
-            provider === t.source ||
-            !(job.matchOnly || prefs.downloadSwitch) ||
-            !canMatchDownload(t)
-          )
-            return false
+          if (!provider || provider === t.source || !(job.matchOnly || automatic)) return false
           // If there was no safe validator (for example a weak ETag), the
           // selected recording is still useful. Reopen it from byte zero.
           if (!job.checkpointBytes || !this.lib.resumeDir) {
@@ -1345,21 +1351,13 @@ export class Downloads {
           } catch (error) {
             control.signal.throwIfAborted()
             tried.add(t.id)
-            if (!prefs.downloadSwitch || !canMatchDownload(t)) throw error
-            // No downloadable rendition here. Only an independently authorized exact
-            // match may replace it. Never retry previews, login pages or partial files.
-            const unavailable =
-              error instanceof NotAvailable &&
-              (error.detail === 'audio-download' ||
-                error.detail === 'qq-address' ||
-                error.detail === 'region' ||
-                error instanceof EmptyMediaLink) &&
-              !ownTemp &&
-              !job.bytes &&
-              reference.duration > 0 &&
-              !!reference.album
-            if (!unavailable && !retryDownload(error)) throw error
-            if (!(await match(unavailable || !!job.upgradeOf))) throw error
+            if (!automatic) throw error
+            const refused = sourceRefused(error)
+            if (!refused && !retryDownload(error)) throw error
+            // Use the exact release when known. Partial catalogues can still
+            // match by credits and duration or album via rankSources.
+            const exact = (refused || programme) && reference.duration > 0 && !!reference.album
+            if (!(await match(exact || !!job.upgradeOf))) throw error
           }
         }
         if (
