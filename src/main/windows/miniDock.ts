@@ -3,6 +3,7 @@ import type { Prefs } from '../../shared/model'
 import {
   miniFrame,
   miniShape,
+  miniContains,
   miniRadius,
   miniHeightStep,
   miniFrameInterval,
@@ -40,44 +41,76 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   let requested = base,
     known = base,
     applying = false,
+    userWidth: number | undefined,
     settle: NodeJS.Timeout | undefined,
     motion: NodeJS.Timeout | undefined
   // On Windows a growing HWND can expose its unpainted bottom edge between
   // Chromium frames. Keep the backing window still and reveal its region.
   let backing: Rect | undefined
   let revision = 0
+  let repaint: number | undefined
   let pending: { start: () => void; timeout: NodeJS.Timeout } | undefined
-  // Transparent windows use the renderer's antialiased edge at rest. During
-  // reveal the backing surface is taller than the visible player, so round
-  // the moving region itself. Opaque windows need a real cutout at all times.
+  // Chromium paints the antialiased transparent edge. Opaque windows
+  // rely on the native region for both the outline and hit testing.
   const opaque = surface?.transparent === false
-  const roundClient = opaque ? miniClientCorners(w) : undefined
+  const roundClient = surface && miniClientCorners(w, surface.transparent)
   const nativeCorners = opaque && (!!roundClient || process.platform === 'linux')
   function clip({ width, height }: Rect) {
-    w.setShape(miniShape(width, height))
+    if (opaque && roundClient) {
+      const scale = screen.getDisplayMatching(w.getBounds()).scaleFactor
+      roundClient(miniRadius * scale, false, Math.round(height * scale))
+    } else w.setShape(miniShape(width, height))
   }
-  let shaped: { width: number; height: number; scale: number } | undefined
-  function syncCorners() {
-    if (!nativeCorners || w.isDestroyed() || w.isMinimized()) return
+  let shaped: { width: number; height: number } | undefined
+  function syncCorners(force = false) {
+    if (backing || (!nativeCorners && !roundClient) || w.isDestroyed() || w.isMinimized()) return
     const bounds = w.getBounds()
-    const scale = screen.getDisplayMatching(bounds).scaleFactor
-    if (shaped?.width === bounds.width && shaped.height === bounds.height && shaped.scale === scale) return
-    shaped = { width: bounds.width, height: bounds.height, scale }
-    if (roundClient) roundClient(miniRadius * scale)
-    else clip(bounds)
+    if (roundClient) {
+      roundClient(miniRadius * screen.getDisplayMatching(bounds).scaleFactor, force)
+    } else if (force || shaped?.width !== bounds.width || shaped.height !== bounds.height) {
+      shaped = bounds
+      clip(bounds)
+    }
   }
-  if (nativeCorners) w.on('resize', syncCorners)
+  if (nativeCorners || roundClient) {
+    // SetWindowRgn sends synchronous position notifications. Let Windows
+    // finish the current sizing message before updating the hit region.
+    let refresh: NodeJS.Immediate | undefined
+    const update = () => {
+      if (applying || refresh) return
+      refresh = setImmediate(() => {
+        refresh = undefined
+        syncCorners()
+      })
+    }
+    w.once('closed', () => clearImmediate(refresh))
+    w.on('move', update)
+    w.on('resize', update)
+  }
   function cancelPending() {
     clearTimeout(pending?.timeout)
     pending = undefined
   }
   function clearClip() {
     cancelPending()
-    if (backing) w.setShape([])
+    if (!backing) return
+    if (!opaque) w.setShape([])
     backing = undefined
+    syncCorners(true)
+    // Request a fresh frame after swapping the cropped surface for its
+    // final size, even if the player is paused and has no other invalidation.
+    if (surface) {
+      repaint = ++revision
+      w.webContents.send('mini-frame', repaint)
+    }
   }
   w.webContents.ipc.on('mini-frame', (event, id: unknown) => {
-    if (pending && id === revision && event.senderFrame === w.webContents.mainFrame) pending.start()
+    if (typeof id !== 'number' || id !== revision || event.senderFrame !== w.webContents.mainFrame) return
+    if (pending) pending.start()
+    else if (id === repaint) {
+      repaint = undefined
+      w.webContents.invalidate()
+    }
   })
   const equal = (a: Rect, b: Rect) =>
     a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
@@ -109,6 +142,15 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     else place(backing ?? requested)
     if (dy === undefined) verify()
   }
+  function constrain(height: number) {
+    // Windows may resize synchronously while applying a smaller maximum.
+    applying = true
+    try {
+      w.setMaximumSize(640, height)
+    } finally {
+      applying = false
+    }
+  }
   function move(b: Rect) {
     if (w.isDestroyed()) return
     // Whole-pixel snapping can produce identical consecutive frames.
@@ -118,10 +160,10 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     // Apply the final constraint before positioning the frame. Changing it
     // afterwards can leave an extra physical pixel at the bottom on Windows.
     const atRest = !resize.active() || (!menu && b.height === base.height)
-    if (atRest && w.getMaximumSize()[1] !== b.height) w.setMaximumSize(640, b.height)
+    if (atRest && w.getMaximumSize()[1] !== b.height) constrain(b.height)
     place(b)
     if (backing) clearClip()
-    syncCorners()
+    else syncCorners()
   }
   const resize = resizeMotion(w, move)
   function layout(animate = true) {
@@ -129,7 +171,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     const frame = miniFrame(display.workArea, base, menu, queueLength, prefs().miniQueueRows)
     if (menu) above = frame.above
     w.webContents.send('mini-layout', { panel: menu, above, panelHeight: frame.rect.height - base.height, nativeCorners })
-    if (menu && w.getMaximumSize()[1] < frame.rect.height) w.setMaximumSize(640, frame.rect.height)
+    if (menu && w.getMaximumSize()[1] < frame.rect.height) constrain(frame.rect.height)
     const target = frame.rect
     const moving = animate && !prefs().reduce && w.isVisible()
     const start = () => {
@@ -143,7 +185,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     if (!moving || equal(requested, target)) return start()
     if (
       process.platform !== 'win32' ||
-      surface?.transparent === false ||
+      (opaque && !roundClient) ||
       above ||
       requested.width !== target.width ||
       requested.x !== target.x ||
@@ -158,15 +200,22 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     resize.stop()
     cancelPending()
     clip(requested)
-    backing = target
-    place(backing)
+    // A second request may arrive before the first compositor acknowledgement.
+    // Never shrink the underlying surface past the currently visible edge.
+    if (target.height > backing.height) {
+      backing = target
+      place(backing)
+    }
     // A hidden or stalled renderer may not schedule another animation frame.
     pending = { start, timeout: setTimeout(start, 120) }
     w.webContents.send('mini-frame', ++revision)
   }
   function panel(value: MiniPanel | null, count = 0) {
-    queueLength = count
     if (w.isDestroyed()) return
+    // A click may arrive before the final native move/resize has settled.
+    // Capture that frame with the previous drawer orientation still intact.
+    if (settle && w.isVisible() && !w.isMinimized() && !acceptBounds()) return
+    queueLength = count
     menu = value
     keyboard = false
     reset()
@@ -179,6 +228,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     stop()
     clearTimeout(settle)
     settle = undefined
+    userWidth = undefined
     hover = progress = 0
     last = Date.now()
     monitor = screen.getDisplayMatching(rect)
@@ -192,6 +242,7 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     cancelCheck()
     clearTimeout(settle)
     settle = undefined
+    userWidth = undefined
     stop()
     resize.stop()
     cancelPending()
@@ -248,7 +299,9 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       if (token !== generation) return
       check = undefined
       if (!ready()) return
-      const bounds = w.getBounds()
+      // On fractional DPI Windows can round the invisible resize margins
+      // outward a second time. Verify the painted client, not those margins.
+      const bounds = w.getContentBounds?.() ?? w.getBounds()
       const displays = screen.getAllDisplays()
       if (!displays.some(miniDisplayReady)) return recovery?.changed()
       const placed = miniVisible(bounds, displays) &&
@@ -285,37 +338,53 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
     }
     check = setTimeout(() => void inspect(false), 100)
   }
+  function acceptBounds() {
+    clearTimeout(settle)
+    settle = undefined
+    const bounds = w.getBounds()
+    // Only the width is user-resizable. Outward rounding of the HWND
+    // height must not push an upward-opening strip down a DIP on each drag.
+    const drawer = above ? requested.height - base.height : 0
+    const rect = { ...bounds, y: bounds.y + drawer, height: base.height }
+    const display = screen.getDisplayMatching(rect)
+    const area = display.workArea
+    if (recovery && (!miniDisplayReady(display) || !intersects(area, rect))) {
+      recovery.changed()
+      return false
+    }
+    detached = undefined
+    // Prefer an explicit resize over a transient width reported during
+    // WM_DPICHANGED. A move on its own must preserve the saved logical width.
+    if (userWidth !== undefined) rect.width = userWidth
+    else if (display.scaleFactor !== monitor.scaleFactor || Math.abs(rect.width - known.width) <= 2)
+      rect.width = prefs().miniWidth
+    userWidth = undefined
+    const anchor = miniAnchor(area, rect)
+    monitor = display
+    base = miniBounds(area, rect, anchor)
+    requested = { ...base, y: base.y - drawer, height: requested.height }
+    remember(base, anchor)
+    return true
+  }
   function changed() {
     if (applying || recovery?.busy() || w.isDestroyed() || offset !== undefined || !w.isVisible() || w.isMinimized() || equal(known, w.getBounds())) return
     cancelCheck()
     stop()
     resize.stop()
-    clearClip()
+    // A drag can interrupt the wait for a compositor frame. Keep the visible
+    // crop until layout commits the new width, rather than flashing the whole drawer.
+    if (backing) {
+      cancelPending()
+      clip({ ...requested, width: w.getBounds().width })
+    }
     progress = 0
     last = Date.now()
     clearTimeout(settle)
     settle = setTimeout(() => {
       settle = undefined
       if (w.isDestroyed() || !w.isVisible() || w.isMinimized()) return
-      const bounds = w.getBounds()
-      const rect = {
-          ...bounds,
-          y: bounds.y + (above ? bounds.height - base.height : 0),
-          height: base.height
-        },
-        display = screen.getDisplayMatching(rect)
-      const area = display.workArea
-      if (recovery && (!miniDisplayReady(display) || !intersects(area, rect))) return recovery.changed()
-      detached = undefined
-      const anchor = miniAnchor(area, rect)
-      // A monitor crossing may deliver the previous physical width before
-      // Windows adjusts the frame to the destination DPI.
-      if (display.scaleFactor !== monitor.scaleFactor || Math.abs(rect.width - known.width) <= 2)
-        anchor.miniWidth = prefs().miniWidth
-      monitor = display
-      base = miniBounds(area, rect, anchor)
+      if (!acceptBounds()) return
       layout(false)
-      remember(base, anchor)
       verify()
     }, 120)
   }
@@ -356,7 +425,16 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
       return
     }
     const cursor = screen.getCursorScreenPoint()
-    if (intersects(w.getBounds(), { ...cursor, width: 1, height: 1 })) {
+    const visible = w.getContentBounds?.() ?? w.getBounds()
+    // The shell can move a tucked window back onto its work area without
+    // sending a user move or changing the monitor. Repair only that snap-back.
+    if (progress === 1 && Math.abs(visible.x - base.x) <= 2 && Math.abs(visible.y - base.y) <= 2 &&
+        !equal(known, w.getBounds())) {
+      move(requested)
+      hover = 0
+      return
+    }
+    if (miniContains(visible, cursor)) {
       last = now
       if (!hover) hover = now
       if (progress && now - hover >= 80) slide(0)
@@ -371,10 +449,19 @@ export function dock(w: BrowserWindow, prefs: () => Prefs, remember: (b: Rect, a
   }, 80)
   // A deliberate drag takes priority over the delayed OS restore pass.
   const userMove = () => {
-    if (!applying && !recovery?.paused()) recovery?.cancel()
+    if (applying || recovery?.paused()) return
+    recovery?.cancel()
+    if (progress) {
+      stop()
+      progress = 0
+      last = Date.now()
+    }
   }
   w.on('will-move', userMove)
-  w.on('will-resize', userMove)
+  w.on('will-resize', (_, bounds) => {
+    if (!applying && !recovery?.paused()) userWidth = bounds?.width
+    userMove()
+  })
   w.on('moved', changed)
   w.on('resized', changed)
   w.on('focus', () => {

@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events'
 import { powerMonitor, screen, type BrowserWindow } from 'electron'
 import { dock } from '../../src/main/windows/miniDock'
 import {
-  miniRadius, miniShape, miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
+  miniRadius, miniShape, miniContains, miniBounds, miniFrameInterval, miniFrame, miniWheelVolume, miniLimits, collapsedBounds, miniPlacement, miniVisible
 } from '../../src/core/mini'
 import { defaults, miniDefaults } from '../../src/shared/model'
 import { update } from '../../src/main/preferences/preferences'
@@ -40,6 +40,71 @@ vi.mock('electron', async () => {
       getCursorScreenPoint: () => cursor,
       getAllDisplays: all
     })
+  }
+})
+
+it('ignores the cut-outs at all four corners, including on a partly hidden strip', () => {
+  const rect = { x: -1053, y: -80, width: 553, height: 88 }
+  for (const right of [false, true]) {
+    for (const bottom of [false, true]) {
+      const hit = (dx: number, dy: number) => miniContains(rect, {
+        x: rect.x + (right ? rect.width - 1 - dx : dx),
+        y: rect.y + (bottom ? rect.height - 1 - dy : dy)
+      })
+      expect(hit(1, 1)).toBe(false)
+      expect(hit(5, 5)).toBe(false)
+      expect(hit(6, 6)).toBe(true)
+      expect(hit(20, 0)).toBe(true)
+      expect(hit(0, 20)).toBe(true)
+      expect(hit(20, -1)).toBe(false)
+    }
+  }
+})
+
+it.each([true, false])('retains an unfinished drag before a drawer change across DPI boundaries (transparent=%s)', (transparent) => {
+  vi.useFakeTimers()
+  const p = { ...defaults, miniWidth: 461, miniHide: false, miniEdge: 'free', reduce: true }
+  const saved = vi.fn((_box, anchor) => Object.assign(p, anchor))
+  let rect = { x: 200, y: 100, width: 461, height: 88 }
+  const win = Object.assign(new EventEmitter(), {
+    webContents: Object.assign(new EventEmitter(), { send: vi.fn(), ipc: new EventEmitter() }),
+    getBounds: () => rect,
+    setBounds: (next: typeof rect) => { rect = next },
+    setShape: vi.fn(),
+    getMaximumSize: () => [640, 88],
+    setMaximumSize: vi.fn(),
+    isVisible: () => true,
+    isDestroyed: () => false,
+    isMinimized: () => false
+  })
+  screens.push({ id: 2, scaleFactor: 1.75, bounds: { x: -1280, y: -144, width: 1280, height: 900 } })
+  try {
+    const player = dock(win as unknown as BrowserWindow, () => p, saved,
+      { transparent, fallback: () => display.workArea, failed: vi.fn() })
+    win.emit('will-move')
+    rect = { x: -850, y: 620, width: 398, height: 89 }
+    win.emit('moved')
+    player.panel('tools')
+    expect(rect).toEqual({ x: -850, y: 440, width: 461, height: 268 })
+    const next = { ...rect, width: 553, x: -942 }
+    win.emit('will-resize', {}, next)
+    rect = { ...next, width: 555, height: 269 }
+    win.emit('resized')
+    player.panel('queue', 3)
+    player.panel(null)
+    expect(rect).toEqual({ x: -942, y: 620, width: 553, height: 88 })
+    expect(saved).toHaveBeenCalledTimes(2)
+    win.emit('will-move')
+    rect = { x: 106, y: 124, width: 640, height: 89 }
+    win.emit('moved')
+    vi.advanceTimersByTime(125)
+    expect(rect).toEqual({ x: 106, y: 124, width: 553, height: 88 })
+    expect(p.miniWidth).toBe(553)
+    expect(saved).toHaveBeenCalledTimes(3)
+  } finally {
+    win.emit('closed')
+    screens.pop()
+    vi.useRealTimers()
   }
 })
 
@@ -295,6 +360,15 @@ it('uses the configured delay, reveals on hover and avoids adjacent screens or o
     expect(rect.y).toBe(0)
     vi.advanceTimersByTime(1)
     expect(rect.y).toBe(22 - 88)
+    cursor.x = rect.x + 1
+    cursor.y = 20
+    vi.advanceTimersByTime(320)
+    expect(rect.y).toBe(-66)
+    rect = { ...rect, y: 0 }
+    win.emit('move')
+    vi.advanceTimersByTime(80)
+    expect(rect.y).toBe(-66)
+    cursor.x = 640
     cursor.y = 10
     vi.advanceTimersByTime(160)
     expect(rect.y).toBe(0)
@@ -314,6 +388,14 @@ it('uses the configured delay, reveals on hover and avoids adjacent screens or o
     expect(rect.y).toBe(0)
     vi.advanceTimersByTime(800)
     expect(rect.y).toBe(-66)
+    win.emit('will-move')
+    rect = { ...rect, y: 0 }
+    win.emit('move')
+    vi.advanceTimersByTime(80)
+    expect(rect.y).toBe(0)
+    win.emit('moved')
+    vi.advanceTimersByTime(160)
+    expect(rect.y).toBe(0)
     win.emit('closed')
     expect(vi.getTimerCount()).toBe(0)
   } finally {
@@ -353,6 +435,19 @@ it('keeps a drawer moving through synchronous, rounded native resize events', ()
     expect(heights.length).toBeGreaterThan(4)
     expect(heights).toEqual([...heights].sort((a, b) => a - b))
     expect(rect.height).toBe(88 + 180)
+    if (process.platform === 'win32') {
+      // Reverse a second grow before the renderer has acknowledged it.
+      player.panel('window')
+      expect(rect.height).toBe(88 + 244)
+      player.panel(null)
+      expect(rect.height).toBe(88 + 244)
+      const heightCount = heights.length
+      win.webContents.ipc.emit('mini-frame', { senderFrame: undefined }, 2)
+      vi.advanceTimersByTime(80)
+      expect(heights).toHaveLength(heightCount)
+      vi.advanceTimersByTime(270)
+      expect(rect.height).toBe(88)
+    }
     expect(remember).not.toHaveBeenCalled()
     win.emit('closed')
     expect(vi.getTimerCount()).toBe(0)

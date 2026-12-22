@@ -32,7 +32,7 @@
     "test:annual": "npm run build && node tests/e2e/annual.mjs",
     "test:e2e": "npm run build && node tests/e2e/app.mjs",
     "test:appearance": "npm run build && node tests/e2e/appearance.mjs",
-    "test:mini": "npm run build && node tests/e2e/appearance.mjs --mini && node tests/e2e/appearance.mjs --mini-settings && node tests/e2e/mini-compatibility.mjs",
+    "test:mini": "npm run build && node tests/e2e/appearance.mjs --mini && node tests/e2e/appearance.mjs --mini-settings && node tests/e2e/mini-compatibility.mjs && node tests/e2e/mini-dpi.mjs",
     "test:desktop": "npm run build && node tests/e2e/appearance.mjs --desktop && node tests/e2e/desktop-settings.mjs",
     "test:weak": "npm run build && node tests/e2e/output-transitions.mjs browser --weak && node tests/e2e/output-transitions.mjs shared --weak && node tests/e2e/output-transitions.mjs exclusive --weak",
     "test:weak-live": "npm run build && node tests/live/weak-online.mjs && node tests/live/weak-online.mjs --hls",

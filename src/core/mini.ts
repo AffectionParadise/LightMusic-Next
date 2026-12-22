@@ -5,13 +5,13 @@ export const miniRadius = 20
 
 // Electron takes the union of DIP rectangles. Nested bands keep fractional
 // scaling from opening seams between rows and keep the central edge full height.
-export function miniShape(width: number, height: number): Rect[] {
-  const radius = Math.min(miniRadius, Math.floor(Math.min(width, height) / 2))
+export function miniShape(width: number, height: number, curve = miniRadius, fringe = 0): Rect[] {
+  const radius = Math.min(curve, Math.floor(Math.min(width, height) / 2))
   const bands: Rect[] = []
   let last = Infinity
   for (let y = 0; y <= radius; y++) {
     const dy = Math.max(0, radius - y - 0.5)
-    const inset = Math.round(radius - Math.sqrt(radius ** 2 - dy ** 2))
+    const inset = Math.max(0, Math.round(radius - Math.sqrt((radius + fringe) ** 2 - dy ** 2)))
     if (inset === last) continue
     bands.push({ x: inset, y, width: width - 2 * inset, height: height - 2 * y })
     last = inset
@@ -160,6 +160,17 @@ export function collapsedBounds(window: Rect, edge: string, progress: number, pe
     (edge === 'top' ? -1 : edge === 'bottom' ? 1 : 0) * Math.round((window.height - peek) * fraction)
   return { ...window, x: window.x + x, y: window.y + y }
 }
+// Auto-hide polls the cursor in DIP, including when most of the strip is
+// outside the work area. Test the visible rounded outline, not its bounding box.
+export function miniContains(rect: Rect, cursor: Pick<Rect, 'x' | 'y'>) {
+  const x = cursor.x - rect.x + 0.5, y = cursor.y - rect.y + 0.5
+  if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return false
+  const radius = Math.min(miniRadius, rect.width / 2, rect.height / 2)
+  const dx = Math.max(0, radius - Math.min(x, rect.width - x))
+  const dy = Math.max(0, radius - Math.min(y, rect.height - y))
+  return dx * dx + dy * dy <= radius * radius
+}
+
 export function intersects(rect: Rect, other: Rect) {
   return (
     rect.x < other.x + other.width &&
