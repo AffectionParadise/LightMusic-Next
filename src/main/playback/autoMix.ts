@@ -98,6 +98,7 @@ export class AutoMix {
   }
   private scans = new Map<string, MixFeatures>()
   private listeners = new Map<Local, Observation>()
+  private nextRecording?: Local
   constructor(
     private root: string,
     private cache: string,
@@ -122,11 +123,12 @@ export class AutoMix {
     this.sections = undefined
     this.token = ''
     this.listeners.clear()
+    this.nextRecording = undefined
   }
 
   // Observe the same response being played, without another request or a disk
   // cache. Reject fragments, live streams and permission-limited deliveries.
-  observe(t: Local, r: Response, session: string | null, s: State): Writer | undefined {
+  observe(t: Local, r: Response, session: string | null, s: State, delivered = t): Writer | undefined {
     const observer = this.listeners.get(t)
     const size = fullLength(r),
       range = r.headers.get('content-range')
@@ -136,6 +138,8 @@ export class AutoMix {
       observer.pending ||
       t.noDownload ||
       t.restricted ||
+      delivered.restricted ||
+      delivered.noDownload ||
       !size ||
       size > 32 * 1024 * 1024 ||
       (session !== String(s.session) && session !== 'next-' + s.session) ||
@@ -159,7 +163,10 @@ export class AutoMix {
       finish: async (ok) => {
         if (observer !== this.listeners.get(t)) return
         observer.pending = false
-        if (ok && offset === size) observer.resolve({ bytes: memory })
+        if (ok && offset === size) {
+          if (session === 'next-' + s.session) this.nextRecording = delivered
+          observer.resolve({ bytes: memory })
+        }
       }
     }
   }
@@ -315,6 +322,7 @@ export class AutoMix {
       s.handoff,
       ak,
       bk,
+      b.source && p.autoSwitch,
       // A remote duration can arrive with the first audio frames. Restarting
       // here would lose the only response that contains the beginning.
       a.path ? Math.round(duration) : undefined,
@@ -392,7 +400,7 @@ export class AutoMix {
       if (this.job !== job || s.autoMix !== view || !value || signal.aborted) return
       if (view.plan && s.time >= view.plan.exit - 0.5) return
       if (side === 'a' && !a.path && s.duration && Math.abs(value.duration - s.duration) > 2) return
-      const t = side === 'a' ? a : b
+      const t = side === 'a' ? a : this.nextRecording ?? b
       if (!t.path && t.source && !s.handoff) {
         if (this.streamed.size >= 4) this.streamed.delete(this.streamed.keys().next().value!)
         this.streamed.set(t, {
@@ -414,7 +422,9 @@ export class AutoMix {
         prior &&
         !s.handoff &&
         prior.models === modelKey &&
-        (!length || Math.abs(prior.scan.duration - length) < 0.5) &&
+        // Matched online releases may round their durations to whole seconds.
+        (!length || Math.abs(prior.scan.duration - length) < 0.5 ||
+          (side === 'a' && s.actualRecording && Math.abs(prior.scan.duration - length) <= 1)) &&
         (prior.session === session || (side === 'a' && prior.session === s.transitionFrom)) &&
         prior.key === (side === 'a' ? s.current : key)
       ) {

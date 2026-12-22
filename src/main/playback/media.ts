@@ -6,6 +6,7 @@ import { responseBytes } from '../../services/media/remote'
 import { artworkCandidates, avatarCandidates, rasterMime } from '../../shared/picture'
 import { fetchArtwork } from '../fetchArtwork'
 import { bufferBudget, fullLength, readAhead, type AudioCache } from './mediaBuffer'
+import type { NextRendition, NextSource } from './nextSource'
 import { openStream } from './openStream'
 import { lxStream } from '../integrations/lx'
 import { fontPath } from '../preferences/fontLibrary'
@@ -120,7 +121,8 @@ export function setupProtocol(
   watch?: (id: string, track: Local, session?: string | null) => (e?: unknown, timeout?: boolean) => void,
   audioCache?: AudioCache,
   profile?: string,
-  observeMix?: (t: Local, response: Response, session: string | null) => import('./mediaBuffer').Writer | undefined
+  observeMix?: (t: Local, response: Response, session: string | null, delivered: Local) => import('./mediaBuffer').Writer | undefined,
+  prepareNext?: (t: Local, session: string | null) => NextSource | undefined
 ) {
   const displays = session.fromPartition(displayPartition)
   displays.setPermissionCheckHandler(() => false)
@@ -296,36 +298,45 @@ export function setupProtocol(
       if (u.host === 'media' && t) {
         if (t.path) file = t.path
         else {
+          const session = u.searchParams.get('session')
+          const next = prepareNext?.(t, session)
           const settings = prefs(id)
-          const key = listener(t.source) ? '' : audioCache?.key(t, settings, true) || ''
+          const key = next?.selected || listener(t.source) ? '' : audioCache?.key(t, settings, true) || ''
           const cached = key && (await audioCache?.hit(key, headers.get('range'), id === t.id))
           if (cached) {
-            quality(id, t, cached.label, cached.via, undefined, u.searchParams.get('session'))
+            quality(id, t, cached.label, cached.via, undefined, session)
             return cached.response
           }
-          const report = watch?.(id, t, u.searchParams.get('session'))
+          const report = watch?.(id, t, session)
           const deadline = new AbortController()
           const timer = setTimeout(() => deadline.abort(), prefs().mediaTimeout * 1000)
           // Stop timing after the first response. A healthy stream can last hours.
           const signal = AbortSignal.any([req.signal, deadline.signal])
           const range = headers.get('range')
           let lx: LxPlayback | undefined
-          const r = await openStream(signal, !t.video && settings.connectionRetries > 0, () =>
-            playbackStream(t, range, signal, settings, (result) => {
-              lx = result
-            })
-          )
+          const open = ({ track, request }: NextRendition) => {
+            const options = request == null ? settings : { ...settings, playQuality: request, preferLossless: false }
+            lx = undefined
+            return openStream(signal, !track.video && settings.connectionRetries > 0, () =>
+              playbackStream(track, range, signal, options, (result) => {
+                lx = result
+              })
+            )
+          }
+          const pending = next ? next.open(range, signal, preferredAudio(settings), open) : open({ track: t })
+          const r = await pending
             .catch((e) => {
               if (!req.signal.aborted && lx)
-                quality(id, t, '', undefined, lx, u.searchParams.get('session'))
+                quality(id, t, '', undefined, lx, session)
               if (!req.signal.aborted) report?.(e, deadline.signal.aborted)
               throw e
             })
             .finally(() => clearTimeout(timer))
           report?.()
-          const source = deliveredSource(t, r)
-          const label = qualityLabel(t, r)
-          quality(id, t, label, source === t.source ? undefined : source, lx, u.searchParams.get('session'), biliDelivery(r))
+          const delivered = next?.selected?.track ?? t
+          const source = deliveredSource(delivered, r)
+          const label = qualityLabel(delivered, r)
+          quality(id, delivered, label, source === delivered.source ? undefined : source, lx, session, biliDelivery(r))
           const h = new Headers({
             'Access-Control-Allow-Origin': '*',
             'Content-Type': r.headers.get('content-type') || (t.video ? 'video/mp4' : 'audio/mpeg')
@@ -333,19 +344,20 @@ export function setupProtocol(
           for (const k of ['content-range', 'content-length', 'accept-ranges'])
             if (r.headers.has(k)) h.set(k, r.headers.get(k)!)
           if (!r.body || !r.ok) return new Response(r.body, { headers: h, status: r.status })
-          const budget = bufferBudget(settings, fullLength(r), t.duration, t.bitrate)
+          const budget = bufferBudget(settings, fullLength(r), delivered.duration, delivered.bitrate)
           // Keep the delivered label for automatic upgrades. A lower rendition
           // is reusable briefly, never for a staged manual or upgrade probe.
           const level = preferredAudio(settings)
           const cacheable = (typeof level === 'number' && level < 999000) || !!streamTier(label)
           const writer =
-            key && !listener(t.source) && cacheable && !lx?.used && audioCache?.key(t, prefs(id), true) === key
+            delivered === t && key && !listener(t.source) && cacheable && !lx?.used && audioCache?.key(t, prefs(id), true) === key
               ? await audioCache.begin(
                   key, r, label, source === t.source ? undefined : source, belowPreference(label, level)
                 )
               : undefined
-          const observer=writer || lx?.used || t.noDownload || t.restricted || t.video || settings.transition!=='automix'
-            ? undefined : observeMix?.(t,r,u.searchParams.get('session'))
+          // An alternate recording may feed this mix, never the original's cache.
+          const observer = writer || lx?.used || t.video || settings.transition !== 'automix'
+            ? undefined : observeMix?.(t, r, session, delivered)
           return new Response(readAhead(r.body, budget, writer??observer, audioCache?.measure(budget)), {
             headers: h,
             status: r.status

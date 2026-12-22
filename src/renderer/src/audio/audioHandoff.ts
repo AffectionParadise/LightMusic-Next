@@ -32,6 +32,7 @@ export function audioHandoff(
   other.preload = 'auto'
   let live = deck(initial, 1),
     spare = deck(other, 0)
+  let preloadId = 0
   let pending = '',
     poll = 0,
     retire = 0
@@ -64,6 +65,7 @@ export function audioHandoff(
         session: number
         id: string
         requested: boolean
+        autoSwitch?: boolean
         duration: number
         failed?: boolean
         primed?: boolean
@@ -92,7 +94,10 @@ export function audioHandoff(
       clearPrepared()
     if (settings.transition === 'automix' && settings.mixStems) prepareStems(ctx)
     if (!key || !id || pending || prepared || retire || blend) return
-    prepared = { key, id, session: session(), requested: false, duration: remote ? duration : 0 }
+    prepared = {
+      key, id, session: session(), requested: false, duration: remote ? duration : 0,
+      autoSwitch: remote ? settings.autoSwitch : undefined
+    }
     const { el, volume } = spare
     volume.gain.cancelScheduledValues(ctx.currentTime)
     volume.gain.setValueAtTime(0, ctx.currentTime)
@@ -125,7 +130,10 @@ export function audioHandoff(
           el.load()
         }
       }
-      el.src = 'light://media/' + id + '?session=' + token
+      // Chromium can reuse a previous media element's bytes for the same URL
+      // after a queue edit or a change to automatic switching. Let the main
+      // process revalidate the source and decide whether replay is allowed.
+      el.src = 'light://media/' + id + '?session=' + token + (remote ? '&read=' + ++preloadId : '')
       el.load()
     }
   }
@@ -475,8 +483,9 @@ export function audioHandoff(
     outcome: () => outcome,
     commit,
     prepare,
-    retain(key: string, id: string) {
-      if (prepared && (prepared.key !== key || prepared.id !== id)) clearPrepared()
+    retain(key: string, id: string, autoSwitch: boolean) {
+      if (prepared && (prepared.key !== key || prepared.id !== id ||
+          (prepared.autoSwitch != null && prepared.autoSwitch !== autoSwitch))) clearPrepared()
     },
     consider,
     reason() {

@@ -181,6 +181,8 @@ it('never analyzes partial or restricted delivery, or damages playback on cancel
   const { response, full } = stream()
   const partial = new Response(null, { status: 206, headers: { 'Content-Range': 'bytes 0-99/1536' } })
   expect(mix.observe(a, partial, '42', state)).toBeUndefined()
+  expect(mix.observe(b, response, 'next-42', state, { ...b, noDownload: true })).toBeUndefined()
+  expect(mix.observe(b, response, 'next-42', state, { ...b, restricted: true })).toBeUndefined()
   b.noDownload = true
   expect(mix.observe(b, response, 'next-42', state)).toBeUndefined()
   const audio = readAhead(response.body!, 16, mix.observe(a, response, '42', state))

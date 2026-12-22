@@ -191,6 +191,7 @@ const tracks = ids.map((id, i) =>
       : playlist(id, 440 * (i + 1), i === 1 ? 44100 : 48000)
 )
 const onlinePair = smart && process.argv.includes('--online-pair')
+const switchPreload = onlinePair && process.argv.includes('--switch-preload')
 const interrupted = onlinePair && process.argv.includes('--pause-preload')
 const remoteMix = onlinePair || (smart && process.argv.includes('--network-fixture'))
 if (remoteMix) {
@@ -203,6 +204,10 @@ if (remoteMix) {
     ids[i] = 'KW-' + rid
     tracks[i] = { ...tracks[i], path: undefined, id: ids[i], source: 'KW', format: 'KW', remote: { id: rid } }
   }
+}
+if (switchPreload) {
+  ids[1] = 'QQ-second'
+  tracks[1] = { ...tracks[1], id: ids[1], source: 'QQ', format: 'QQ', remote: { id: 'abc763', mediaMid: 'asset' } }
 }
 const queue = ids.map((id, i) => ({ id, key: 'song-' + i }))
 writeFileSync(
@@ -225,7 +230,7 @@ writeFileSync(
       skipFailed: false,
       transcodeFallback: true,
       preload: true,
-      autoSwitch: false,
+      autoSwitch: switchPreload,
       javaResolvers: false,
       connectionRetries: 2,
       transition: 'gapless',
@@ -245,13 +250,23 @@ try {
   })
   const failNext = onlinePair && process.argv.includes('--fail-preload')
   if (remoteMix)
-    await app.evaluate((_, { encoded, interrupted, failNext }) => {
+    await app.evaluate((_, { encoded, interrupted, failNext, switchPreload }) => {
       const audio = Object.fromEntries(
         Object.entries(encoded).map(([id, wav]) => [id, Buffer.from(wav, 'base64')])
       )
       globalThis.mixReads = []
+      globalThis.mixProbes = []
       globalThis.fetch = async (input, options) => {
         const u = new URL(input.url || input)
+        if (switchPreload && u.host === 'u.y.qq.com')
+          return Response.json({ code: 0, req: { code: 0, data: { midurlinfo: [{ songmid: 'abc763', errtype: 1 }] } } })
+        if (switchPreload && u.host === 'search.kuwo.cn')
+          return Response.json({
+            abslist: [
+              { MUSICRID: 'MUSIC_720', NAME: 'Test 880', ARTIST: 'Another artist', ALBUM: 'Tones', DURATION: 24 },
+              { MUSICRID: 'MUSIC_721', NAME: 'Test 880', ARTIST: 'Test', ALBUM: 'Tones', DURATION: 24 }
+            ]
+          })
         if (u.host === 'mobi.kuwo.cn') {
           const rid = u.searchParams.get('rid')
           if (failNext && rid === '721') return Response.json({ code: 407, msg: 'Region unavailable' })
@@ -263,7 +278,6 @@ try {
         const rid = u.pathname.slice(1, -4)
         const wav = audio[rid]
         if (u.host !== 'cdn.kuwo.cn' || !wav) return new Response(null, { status: 404 })
-        globalThis.mixReads.push(rid)
         const match = new Headers(options?.headers).get('range')?.match(/^bytes=(\d+)-(\d*)$/)
         const from = Number(match?.[1] || 0),
           to = Math.min(wav.length - 1, Number(match?.[2] || wav.length - 1))
@@ -273,6 +287,8 @@ try {
           'accept-ranges': 'bytes'
         })
         if (match) headers.set('content-range', 'bytes ' + from + '-' + to + '/' + wav.length)
+        if (to === 1023) globalThis.mixProbes.push(rid)
+        else globalThis.mixReads.push(rid)
         const body = wav.subarray(from, to + 1)
         const init = { status: match ? 206 : 200, headers }
         if (!interrupted) return new Response(body, init)
@@ -287,7 +303,7 @@ try {
           }
         }), init)
       }
-    }, { encoded: fixtures.wav, interrupted, failNext })
+    }, { encoded: fixtures.wav, interrupted, failNext, switchPreload })
   if (weak)
     await app.evaluate((_, parts) => {
       globalThis.failures = 0
@@ -550,7 +566,26 @@ try {
     assert.equal(first.current, first.queue[0].key)
     if (onlinePair) {
       assert.deepEqual(await app.evaluate(() => globalThis.mixReads), ['720', '721'])
+      if (switchPreload) {
+        assert.deepEqual(await app.evaluate(() => globalThis.mixProbes), ['721'])
+        assert.equal(first.actualSource, undefined)
+        assert.equal(first.tracks[ids[1]].source, 'QQ')
+        const replay = JSON.parse(await send({ type: 'streamMetrics' })).replayBytes
+        assert.equal(replay, first.prefs.memoryReplay ? Buffer.from(fixtures.wav['720'], 'base64').length : 0)
+      }
       if (!first.prefs.memoryReplay) assert.equal(JSON.parse(await send({ type: 'streamMetrics' })).replayBytes, 0)
+    }
+    if (switchPreload) {
+      await send({ type: 'settings', patch: { autoSwitch: false } })
+      const blocked = await wait(s => s.autoMix?.status === 'preloadFailed')
+      assert.equal(blocked.session, first.session)
+      assert.equal(blocked.playing, true)
+      assert.deepEqual(await app.evaluate(() => globalThis.mixProbes), ['721'])
+      await send({ type: 'settings', patch: { autoSwitch: true } })
+      const restored = await wait(s => s.autoMix?.status === 'ready')
+      assert.equal(restored.session, first.session)
+      assert.equal(restored.autoMix.plan.kind, first.autoMix.plan.kind)
+      assert.deepEqual(await app.evaluate(() => globalThis.mixProbes), ['721', '721'])
     }
     console.log(output, first.autoMix.status, first.autoMix.plan?.kind, first.autoMix.trace)
     assert.ok(first.autoMix.trace?.top.length)
@@ -575,6 +610,13 @@ try {
     assert.equal(mid.current, mid.queue[1].key)
     assert.equal(mid.transitionFrom, first.session)
     assert.equal(mid.pcmSession, first.session)
+    if (switchPreload) {
+      assert.equal(mid.queue[1].id, ids[1])
+      assert.equal(mid.tracks[ids[1]].source, 'QQ')
+      assert.equal(mid.actualSource, 'KW')
+      assert.equal(mid.actualRecording.artist, 'Test')
+      assert.ok(mid.actualQuality)
+    }
     const at = await wait((s) => s.time > 0)
     assert.ok(at.time > plan.seconds * 0.4 && at.time < plan.seconds * 0.8)
     const outlines = w.locator('.playback-mix-cue')
@@ -619,6 +661,7 @@ try {
     await send({ type: 'seek', session: album.session, time: duration - 0.9 })
     const third = await wait((s) => s.current === s.queue[2].key && s.time > 0.15)
     assert.equal(third.transitionFrom, album.session)
+    if (switchPreload) assert.equal(third.actualSource, undefined)
     await send({ type: 'settings', patch: { mixAlbum: false } })
     const last = await wait((s) => s.autoMix?.plan?.seconds > 0)
     await send({ type: 'seek', session: last.session, time: last.autoMix.plan.exit - 0.5 })

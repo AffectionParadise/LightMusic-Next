@@ -610,12 +610,12 @@ export function attachAudio(notify: (c: Clock) => void) {
     if (s.tools?.sleepId && !s.nextKey) handoff.stopOverlap()
     // Dropping a partially loaded online deck on pause can make Chromium
     // resume from a byte range, leaving AutoMix without a complete input.
-    if (advance) handoff.retain(advance.key, advance.id)
+    if (advance) handoff.retain(advance.key, advance.id, p.autoSwitch)
     else if (
       !changed && !playing && mixing && p.transition === 'automix' && !s.stopping &&
       s.autoMix?.session === token && s.autoMix.key === s.nextKey &&
       s.autoMix.status !== 'unsupported' && upcoming && upcoming.source && !handoff.blending()
-    ) handoff.retain(s.autoMix.key, upcoming.id)
+    ) handoff.retain(s.autoMix.key, upcoming.id, p.autoSwitch)
     else handoff.clearPrepared()
     if (!s.playing || (!mixing && !next && s.transitionFrom != null && !s.handoff)) handoff.stopOverlap()
     fadeDuration = track?.video || mixing ? 0 : p.fade / 1000

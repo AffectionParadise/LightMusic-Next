@@ -267,8 +267,8 @@ export const explanations: Record<SettingKey, [string, string]> = {
     'Enabled by default. NetEase, KuGou, QQ Music and Kuwo may share a track ID or hash and quality with third-party resolvers. Backup APIs from musicdl can recover playback, source switches and permitted downloads. Provider APIs remain available when disabled.'
   ],
   autoSwitch: [
-    '歌曲或点播节目拿不到完整音频时，包括仅限试听、要求登录或音轨受保护，会按标题、歌手或主播、版本、专辑和时长匹配其他来源。同等匹配下优先选择符合音质偏好的版本。未匹配到时，支持原站播放的节目仍会尝试原站播放器。',
-    'If a song or episode has no full stream, including previews, sign-in requirements and protected audio, look for a playable copy by title, artist or host, version, album and duration. Ties favour your preferred quality. If no match works, supported episodes fall back to the provider’s player.'
+    '歌曲或点播节目拿不到完整音频时，包括仅限试听、要求登录或音轨受保护，会按标题、歌手或主播、版本、专辑和时长匹配其他来源。同等匹配下优先选择符合音质偏好的版本。下一首在线歌曲预读失败时，也会提前匹配同一录音，保留队列中的原曲。未匹配到时，支持原站播放的节目仍会尝试原站播放器。',
+    'If a song or episode has no full stream, including previews, sign-in requirements and protected audio, look for a playable copy by title, artist or host, version, album and duration. Ties favour your preferred quality. If the next song fails to preload, try the same recording from another source and keep the original queue entry. If no match works, supported episodes fall back to the provider’s player.'
   ],
   autoUpgrade: [
     '默认开启。实际音质低于偏好时，核对歌名、歌手、专辑和时长。确认是同一录音且新音源达到偏好后，从当前进度切换。手动选择的音源和电台节目保持不变。',

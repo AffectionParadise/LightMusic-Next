@@ -129,6 +129,7 @@ import { available as captionsAvailable } from '../services/lyrics/captionEngine
 import type { DeveloperInfo } from '../shared/model'
 import { readLyrics, songFileExtensions } from '../services/lyrics/localLyrics'
 import { AudioCache } from './playback/mediaBuffer'
+import { NextSource } from './playback/nextSource'
 import { scan, setupProtocol, convert, playbackStream } from './playback/media'
 import {
   alternativeBatches,
@@ -761,6 +762,11 @@ function refresh() {
   const next = timerBlocksNext ? undefined : order.peek(s.queue, s.current, s.prefs.mode, 1, true)
   s.nextKey = next
   s.next = s.queue.find((x) => x.key === next)?.id
+  if (nextSource && !nextSource.matches(s, lib.data[s.next ?? ''])) {
+    nextSource.cancel()
+    nextSource = undefined
+  }
+  if (nextQuality && (nextQuality.session !== s.session || nextQuality.key !== next)) nextQuality = undefined
   syncAutoMix()
   broadcast('state', s)
   lib.later()
@@ -1360,6 +1366,16 @@ async function findSources(session: number, token: string, currentOnly: boolean)
   menu.choices = matches.filter((item) => item.id !== replacement?.id)
   return menu.choices.map(publicInfo)
 }
+async function probeRecording(item: Local, signal: AbortSignal, level: AudioLevel) {
+  const probeMs = item.source === 'QQ' && s.prefs.javaResolvers ? 6500 : 3500
+  return probeStream(item, AbortSignal.any([signal, AbortSignal.timeout(probeMs)]), level)
+}
+async function probeStream(item: Local, signal: AbortSignal, level: AudioLevel) {
+  const r = await playbackStream(item, 'bytes=0-1023', signal, playbackPrefs(level))
+  const label = qualityLabel(item, r)
+  await r.body?.cancel().catch(() => {})
+  return label
+}
 async function switchSource(
   request:
     'failure' | 'upgrade' | { token: string; session: number; id: string; quality?: AudioLevel } = 'failure'
@@ -1423,14 +1439,7 @@ async function switchSource(
       // For a running track the second decoder performs the validation itself.
       // Avoid another probe in front of the user's choice.
       const manualHandoff = !!choice && s.playing && s.startedSession === session && !s.deferred && !s.error
-      const probe = async (item: Local, group: AbortSignal, level: AudioLevel) => {
-        const probeMs = item.source === 'QQ' && s.prefs.javaResolvers ? 6500 : 3500
-        const attempt = automatic ? AbortSignal.any([group, AbortSignal.timeout(probeMs)]) : group
-        const r = await playbackStream(item, 'bytes=0-1023', attempt, playbackPrefs(level))
-        const label = qualityLabel(item, r)
-        await r.body?.cancel().catch(() => {})
-        return label
-      }
+      const probe = automatic ? probeRecording : probeStream
       let selection: { track: Local; request?: AudioLevel } | undefined
       let stage: WarmTrack | undefined
       if (chosen) {
@@ -1715,7 +1724,8 @@ function startMePlayback() {
   }
   return true
 }
-let nextQuality: { id: string; session: number; label: string; via?: string; lx?: LxPlayback } | undefined
+let nextSource: NextSource | undefined
+let nextQuality: { id: string; key?: string; session: number; label: string; via?: string; lx?: LxPlayback } | undefined
 let lyricRequest: AbortController | undefined
 let manualLyricSession = -1
 function select(key: string, play = true, time = 0, options: {
@@ -1926,13 +1936,22 @@ async function move(step = 1, auto = false, prepared = false, position = 0) {
     }
   }
   const previousSession = s.session
+  const substitute = prepared && nextSource?.matches(s, lib.data[target?.id ?? '']) && nextSource.key === key
+    ? nextSource.selected : undefined
+  const quality = nextQuality
   select(key, true, position, { prepared, explicit: position > 0 })
   if (prepared) {
     s.transitionFrom = previousSession
-    if (nextQuality && nextQuality.id === target?.id && nextQuality.session === previousSession) {
-      s.actualQuality = nextQuality.label
-      s.embeddedSource = nextQuality.via
-      s.lxPlayback = nextQuality.lx
+    if (substitute) {
+      replacement = substitute.track
+      playbackLevel = substitute.request
+      s.actualSource = replacement.source
+      s.actualRecording = publicInfo(replacement)
+    }
+    if (quality && quality.key === key && quality.id === target?.id && quality.session === previousSession) {
+      s.actualQuality = quality.label
+      s.embeddedSource = quality.via
+      s.lxPlayback = quality.lx
     }
   }
   refresh()
@@ -4704,7 +4723,7 @@ else {
           if (s.transitionFrom != null && session === 'next-' + s.transitionFrom && id === active(s)?.id)
             session = String(s.session)
           if (session === 'next-' + s.session && id === s.next) {
-            nextQuality = { id, session: s.session, label, via, lx }
+            nextQuality = { id, key: s.nextKey, session: s.session, label, via, lx }
             return
           }
           if (warming?.id === id && warming.track === track) {
@@ -4781,7 +4800,12 @@ else {
         },
         audioCache,
         profile,
-        (t, response, session) => autoMix.observe(t, response, session, s)
+        (t, response, session, delivered) => autoMix.observe(t, response, session, s, delivered),
+        (track, session) => {
+          if (!s.nextKey || session !== 'next-' + s.session || track !== lib.data[s.next ?? ''] ||
+              !s.prefs.autoSwitch || (!s.playing && !nextSource) || s.deferred || s.stopping || s.error) return
+          return nextSource ??= new NextSource(s.session, s.nextKey, track, probeRecording)
+        }
       )
       const sourceAccounts = connect()
       connections.start()
