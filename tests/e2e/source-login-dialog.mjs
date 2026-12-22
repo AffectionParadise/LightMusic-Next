@@ -48,6 +48,14 @@ try {
         return { accounts, qr: image }
       }
       if (q.op === 'check') {
+        if (q.source === 'QS') {
+          Object.assign(row, {
+            phase: 'guest',
+            revision: row.revision + 1,
+            loginRetryAt: Date.now() + 2300
+          })
+          return { accounts, error: 'qrLimited' }
+        }
         if (globalThis.acceptScan) {
           Object.assign(row, {
             phase: 'active',
@@ -121,10 +129,27 @@ try {
   await action('NC', '登录').click()
   await row('NC').locator('.account-qr img').waitFor()
   await shot('pending')
+  await action('QS', '登录').click()
+  await action('QS', '检查登录').click()
+  await row('QS')
+    .getByText(/操作频繁/)
+    .waitFor()
+  assert.equal(await row('QS').locator('.account-qr').count(), 0)
+  assert.ok(await action('QS', '登录').isDisabled())
   await escape()
   assert.ok(await trigger.evaluate((el) => el === document.activeElement))
   await openSettings()
   await row('NC').locator('.account-qr img').waitFor()
+  await row('QS')
+    .getByText(/操作频繁/)
+    .waitFor()
+  assert.ok(await action('QS', '登录').isDisabled())
+  await row('QS')
+    .getByText(/可手动重试/)
+    .waitFor()
+  assert.ok(await action('QS', '登录').isEnabled())
+  assert.equal(await nav('QS').count(), 0)
+  console.log('PASS shared QR cooldown across the sidebar and settings, no automatic sign-in')
   await app.evaluate(() => {
     globalThis.acceptScan = true
   })
@@ -138,7 +163,10 @@ try {
   await action('KG', '登录').click()
   await action('KG', '检查登录').click()
   await action('KG', '退出账号').waitFor()
-  assert.equal(await dialog.getByRole('status').innerText(), '已登录 2 个音源')
+  assert.equal(
+    await dialog.locator('.source-login-title').getByRole('status').innerText(),
+    '已登录 2 个音源'
+  )
   await shot('signed-in')
   await dialog.getByRole('button', { name: '关闭' }).click()
   await dialog.waitFor({ state: 'detached' })

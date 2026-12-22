@@ -82,7 +82,10 @@ export function requestAccount(q: AccountRequest, wanted = always): Promise<Acco
       if (
         own &&
         result.error &&
-        (view.phase === 'expired' || result.error === 'qrRejected' || result.error === 'qrUnconfirmed')
+        (view.phase === 'expired' ||
+          result.error === 'qrLimited' ||
+          result.error === 'qrRejected' ||
+          result.error === 'qrUnconfirmed')
       )
         return { ...view, login: { error: result.error } }
       return view.phase !== 'active' && login?.error && !login.qr ? { ...view, login } : view
@@ -152,6 +155,10 @@ export function useSignedInAccounts() {
 
 const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
   expired: ['登录已过期，请重新登录', 'Session expired. Sign in again.'],
+  qrLimited: [
+    '汽水音乐提示操作频繁，已停止扫码检查。请至少等 1 分钟，再重新登录。',
+    'Soda Music rate-limited sign-in. Checking has stopped. Wait at least a minute before trying again.'
+  ],
   qrUnconfirmed: [
     '汽水音乐未确认本次登录（7），请在手机端核对后重新扫码。',
     'Soda Music did not confirm sign-in (7). Check your phone before retrying.'
@@ -161,8 +168,8 @@ const errors: Record<NonNullable<AccountResult['error']>, [string, string]> = {
     'Soda Music declined the QR sign-in (2156). Try again later.'
   ],
   listRestricted: [
-    '酷狗未授权读取歌单成员（20028），无法确认喜欢状态。可退出账号后尝试「登记设备并登录」。',
-    'Kugou denied playlist access (20028). Sign out to try “Register device and sign in”.'
+    '酷狗要求安全验证或限制了歌单请求（20028 / 34139）。请在酷狗查看验证提示，至少 1 分钟后重试。未把读取失败视为空歌单。',
+    'Kugou requires verification or limited playlist requests (20028 / 34139). Check Kugou and retry after at least a minute. The list is still unverified.'
   ],
   renewUnchanged: [
     '本人身份仍有效，平台未返回新凭据，无法确认有效期是否延长。',

@@ -115,6 +115,7 @@ type Entry = {
   items: Map<string, AccountItem>
   preview?: Preview
   working?: boolean
+  lastPoll?: { time: number; scanned: boolean }
   poll?: () => Promise<'pending' | 'scanned' | 'confirmed' | 'expired'>
 }
 type Options = {
@@ -128,6 +129,7 @@ type Options = {
 const nativeId = (t: Local) => String(t.remote?.id || '')
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => b[i] === id)
 export class SourceAccounts {
+  private qrRetry = new Map<AccountSource, number>()
   private sessions = new Map<AccountSource, Entry>()
   private sites = new Map<AccountSource, PlatformWindow>()
   private revisions = new Map<AccountSource, number>()
@@ -168,6 +170,7 @@ export class SourceAccounts {
         name: entry?.user?.name,
         avatar: entry?.portrait && 'light://art/' + entry.portrait.key,
         checked: entry?.checked,
+        loginRetryAt: (this.qrRetry.get(source) ?? 0) > Date.now() ? this.qrRetry.get(source) : undefined,
         feeds: api?.feeds ?? [],
         likes: !!(api?.likes && api.like),
         sync: !!(api?.likes && api.resolve && api.like),
@@ -225,6 +228,7 @@ export class SourceAccounts {
     }
     if (q.op === 'login') {
       if (entry) throw Error('busy')
+      if (Date.now() < (this.qrRetry.get(source) ?? 0)) throw Error('qrLimited')
       const window = this.options.open(source, () => {
         if (this.sessions.get(source)?.window === window) this.close(source)
       })
@@ -263,13 +267,20 @@ export class SourceAccounts {
     try {
       // Authenticate against the provider's own current-user endpoint before any private operation.
       if (entry.poll) {
+        // Manual checks and the automatic timer share the same polling budget.
+        if (source === 'QS' && entry.lastPoll && Date.now() - entry.lastPoll.time < 4000)
+          return { scanned: entry.lastPoll.scanned, error: 'pending' }
         const status = await entry.poll()
         validate()
         if (status === 'expired') {
           this.close(source, true)
           return { error: 'expired' }
         }
-        if (status !== 'confirmed') return { scanned: status === 'scanned', error: 'pending' }
+        if (status !== 'confirmed') {
+          const scanned = status === 'scanned'
+          entry.lastPoll = { time: Date.now(), scanned }
+          return { scanned, error: 'pending' }
+        }
         entry.poll = undefined
       }
       const user = await api.self(client)
@@ -581,11 +592,12 @@ export class SourceAccounts {
     } catch (error) {
       validate()
       const message = error instanceof Error ? error.message : 'network'
+      if (message === 'listRestricted') entry.preview = undefined
       if (q.op === 'logout' && entry.user && api.logout) {
         this.close(source)
         return { error: 'uncertain' }
       }
-      if ((message === 'qrRejected' || message === 'qrUnconfirmed') && entry.poll) this.close(source)
+      if (['qrRejected', 'qrUnconfirmed', 'qrLimited'].includes(message) && entry.poll) this.close(source)
       if (message === 'expired') {
         if (!entry.user && !api.challenge) return { error: 'pending' }
         this.close(source, true)
@@ -611,6 +623,13 @@ export class SourceAccounts {
       return { ...result, accounts: this.views() }
     } catch (e) {
       const error = e instanceof Error ? e.message : 'network'
+      if (
+        error === 'qrLimited' &&
+        (q.op === 'login' || q.op === 'check') &&
+        !this.sessions.has(q.source) &&
+        Date.now() >= (this.qrRetry.get(q.source) ?? 0)
+      )
+        this.qrRetry.set(q.source, Date.now() + 60000)
       const known = [
         'changed',
         'expired',
@@ -622,6 +641,7 @@ export class SourceAccounts {
         'unchanged',
         'renewDenied',
         'renewUnchanged',
+        'qrLimited',
         'qrRejected',
         'qrUnconfirmed',
         'listRestricted'

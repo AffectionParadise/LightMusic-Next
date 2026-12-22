@@ -46,6 +46,7 @@ export type SourceAccount = {
   /** Opaque light://art handle, valid only for this signed-in session. */
   avatar?: string
   checked?: number
+  loginRetryAt?: number
   feeds: PersonalFeed[]
   likes: boolean
   sync: boolean
@@ -117,6 +118,7 @@ export type AccountResult = {
     | 'renewUnchanged'
     | 'qrRejected'
     | 'qrUnconfirmed'
+    | 'qrLimited'
     | 'listRestricted'
     | 'unavailable'
     | 'network'

@@ -119,11 +119,23 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
   const [busy, wait] = useState(false),
     [message, show] = useState('')
   const { qr, scanned, error } = a.login ?? {}
-  const feedback = a.login
-    ? scanned
-      ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
-      : accountError(error, en)
-    : message
+  const retryAt = a.loginRetryAt ?? 0
+  const [elapsed, markElapsed] = useState(() => Date.now())
+  const cooling = retryAt > elapsed
+  useLayoutEffect(() => {
+    if (!cooling) return
+    const timeout = setTimeout(() => markElapsed(retryAt), Math.max(0, retryAt - Date.now()))
+    return () => clearTimeout(timeout)
+  }, [cooling, retryAt])
+  const feedback = cooling
+    ? accountError('qrLimited', en)
+    : error === 'qrLimited'
+      ? cn('已结束本地等待，可手动重试。', 'You can try signing in again.')
+      : a.login
+        ? scanned
+          ? cn('已扫码，请在手机确认', 'Scanned. Confirm on your phone.')
+          : accountError(error, en)
+        : message
   const request = useRef(0)
   const heading = useRef<HTMLDivElement>(null)
   const returnTo = useRef<HTMLElement | null>(null)
@@ -174,7 +186,12 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
     }
   }
   const button = (text: string, click: () => void, primary = false) => (
-    <button type="button" className={'pill' + (primary ? ' primary' : '')} disabled={busy} onClick={click}>
+    <button
+      type="button"
+      className={'pill' + (primary ? ' primary' : '')}
+      disabled={busy || cooling}
+      onClick={click}
+    >
       {text}
     </button>
   )
@@ -222,8 +239,8 @@ function LoginRow({ account: a, en }: { account: AccountView; en: boolean }) {
                 { ...base, op: 'login', registerDevice: true },
                 cn('向酷狗登记本次登录设备', 'Register this session with Kugou'),
                 cn(
-                  '歌单受限时可尝试此方式。轻音将向酷狗提交本次随机标识，不读取硬件序列号。退出后轻音会清除标识，酷狗可能保留设备记录。',
-                  'For restricted playlists, send a random session ID to Kugou. No hardware serial is collected. LightMusic forgets the ID on sign-out. Kugou may keep the device record.'
+                  '登记设备不保证解除歌单限制。轻音将向酷狗提交本次随机标识，不读取硬件序列号。退出后轻音会清除标识，酷狗可能保留设备记录。',
+                  'Registration may not lift playlist restrictions. Sends a random session ID to Kugou. No hardware serial is collected. LightMusic forgets the ID on sign-out. Kugou may keep the device record.'
                 )
               )
           )}

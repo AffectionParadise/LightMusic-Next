@@ -411,7 +411,7 @@ try {
   await use('已购专辑')
   await use('赞过的视频')
   await use('预览收藏同步')
-  await panel.getByText(/酷狗未授权读取歌单成员/).waitFor()
+  await panel.getByText(/酷狗要求安全验证/).waitFor()
   await use('我的')
   await panel.locator('.account-tools b').getByText('会员状态').waitFor()
   await use('续期登录')
